@@ -30,16 +30,14 @@ export function RoleBadge({
         isMentor ? "Role: mentor, change to mentee" : "Role: mentee, change to mentor"
       }
       className={cn(
-        "inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-medium transition-colors",
-        isMentor
-          ? "border-transparent bg-os-accent/15 text-os-accent hover:bg-os-accent/25"
-          : "border-transparent bg-os-container text-os-grey hover:text-foreground",
+        "inline-flex items-center gap-1 rounded text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus",
+        isMentor ? "text-os-accent hover:text-os-accent/80" : "text-muted-foreground hover:text-foreground",
       )}
     >
       {isMentor ? (
-        <GraduationCap className="w-2.5 h-2.5" aria-hidden />
+        <GraduationCap className="w-3 h-3" aria-hidden />
       ) : (
-        <Sprout className="w-2.5 h-2.5" aria-hidden />
+        <Sprout className="w-3 h-3" aria-hidden />
       )}
       {isMentor ? "Mentor" : "Mentee"}
     </button>

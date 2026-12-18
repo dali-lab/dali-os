@@ -100,3 +100,78 @@ describe("MemberCard level menu", () => {
     expect(p1.querySelector("svg.text-os-amber")).toBeNull();
   });
 });
+
+const placed = {
+  ...card,
+  columnKey: "p1",
+  domainLevels: [{ domainId: "eng", domainName: "Engineering", level: "P2" }],
+  assignmentDomainIds: ["eng"],
+  topPreferences: [
+    { projectId: "p1", rank: 1 },
+    { projectId: "p2", rank: 2 },
+  ],
+} as unknown as MemberCardModel;
+
+describe("MemberCard layout", () => {
+  it("opens the member's bid from the card, whose name reads as a link", () => {
+    const { container, onOpenBid } = mount({ card: placed, projectNames: { p1: "Atlas", p2: "Beacon" } });
+    const name = [...container.querySelectorAll("span")].find((el) => el.textContent === "Ada Lovelace")!;
+    expect(name.className).toContain("underline");
+    expect(name.className).toContain("group-hover:text-os-accent");
+    click(container.querySelector("[role=button]")!);
+    expect(onOpenBid).toHaveBeenCalledTimes(1);
+  });
+
+  it("removes with a named Remove button that does not open the bid", () => {
+    const onRemove = vi.fn();
+    const { container, onOpenBid } = mount({ card: placed, onRemove });
+    const remove = container.querySelector<HTMLButtonElement>("button[aria-label='Remove Ada Lovelace from project']")!;
+    expect(remove.textContent).toBe("Remove");
+    expect(remove.className).toContain("opacity-0");
+    expect(remove.className).toContain("group-hover:opacity-100");
+    click(remove);
+    expect(onRemove).toHaveBeenCalledTimes(1);
+    expect(onOpenBid).not.toHaveBeenCalled();
+    expect(container.textContent).not.toContain("×");
+  });
+
+  it("colors the role chip by domain instead of a plain grey fill", () => {
+    const { container } = mount({ card: placed });
+    const chip = container.querySelector("[data-testid=member-domain-strip] span[aria-label]")!;
+    expect(chip.className).toContain("--os-role-");
+    expect(chip.className).not.toContain("bg-muted");
+  });
+
+  it("greys a domain the member is eligible in but not staffed in", () => {
+    const both = {
+      ...placed,
+      domainLevels: [
+        { domainId: "eng", domainName: "Engineering", level: "P2" },
+        { domainId: "des", domainName: "Design", level: "P1" },
+      ],
+    } as unknown as MemberCardModel;
+    const { container } = mount({ card: both });
+    const chips = [...container.querySelectorAll("[data-testid=member-domain-strip] span[aria-label]")];
+    expect(chips[0].className).toContain("--os-role-");
+    expect(chips[1].className).toContain("bg-muted");
+  });
+
+  it("puts the mentor marker in the role row, not on its own row", () => {
+    const { container } = mount({ card: placed, mentorSlot: <button>Mentee</button> });
+    expect(container.querySelector("[data-testid=member-domain-strip]")!.textContent).toContain("Mentee");
+  });
+
+  it("shows who the member is paired with under their roles", () => {
+    const { container } = mount({ card: placed, pairLine: <a href="/x">Mentored by Riley</a> });
+    expect(container.textContent).toContain("Mentored by Riley");
+  });
+
+  it("lists ranked projects in plain type with this column's pick emphasised", () => {
+    const { container } = mount({ card: placed, projectNames: { p1: "Atlas", p2: "Beacon" } });
+    const rows = [...container.querySelectorAll("ol > li")];
+    expect(rows.map((r) => r.textContent)).toEqual(["1Atlas", "2Beacon"]);
+    expect(rows[0].className).toContain("text-foreground");
+    expect(rows[1].className).not.toContain("text-foreground");
+    expect(container.querySelector("ol")!.className).toContain("text-xs");
+  });
+});

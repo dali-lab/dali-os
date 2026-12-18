@@ -253,7 +253,7 @@ function PanelFrameInner({
         </Tooltip>
         {fullPage && panel.type !== "help" && (
           <Tooltip content="Open full page">
-            <Link to={fullPage} aria-label="Open full page" className={HEADER_BUTTON}>
+            <Link to={fullPage} onClick={() => setKeptSidePanel(null)} aria-label="Open full page" className={HEADER_BUTTON}>
               <Maximize2 className="h-4 w-4" aria-hidden />
             </Link>
           </Tooltip>

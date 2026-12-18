@@ -79,7 +79,7 @@ function DayCell({
       <span
         className={cn(
           "flex h-6 w-6 items-center justify-center rounded-full text-xs",
-          day === today ? "bg-os-accent font-semibold text-os-bg" : muted ? "text-os-muted" : "text-foreground",
+          day === today ? "bg-os-accent font-semibold text-os-on-accent" : muted ? "text-os-muted" : "text-foreground",
         )}
       >
         {Number(day.slice(8, 10))}

@@ -48,7 +48,7 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-const trigger = () => [...container.querySelectorAll("button")].find((b) => /planned|Planning/.test(b.textContent ?? ""));
+const trigger = () => [...container.querySelectorAll("button")].find((b) => /assigned|Planning/.test(b.textContent ?? ""));
 
 describe("StaffingPlanSubtitle", () => {
   it("shows only the assigned count when Planning has nothing for the project", async () => {
@@ -59,8 +59,7 @@ describe("StaffingPlanSubtitle", () => {
 
   it("opens the plan on click: spots against assignments, team size, PI, funding and note", async () => {
     await mount(plan);
-    expect(container.textContent).toContain("1 assigned ·");
-    expect(trigger()!.textContent).toBe("3 planned");
+    expect(trigger()!.textContent).toBe("1 of 3 assigned");
     await act(async () => trigger()!.click());
     const text = document.body.textContent ?? "";
     expect(text).toContain("Planned for this term");
@@ -96,12 +95,12 @@ describe("StaffingPlanSubtitle", () => {
         }),
       );
     });
-    expect(container.textContent).toBe("2 assigned · 1 possible hire ·3 planned");
+    expect(container.textContent).toBe("2 of 3 assigned· 1 possible hire");
   });
 
   it("labels a plan with no spots and leaves out what wasn't set", async () => {
     await mount({ spots: [], total: 0, pi: null, funding: null, note: "Waiting on the partner" });
-    expect(trigger()!.textContent).toBe("Planning");
+    expect(trigger()!.textContent).toBe("1 assigned");
     await act(async () => trigger()!.click());
     const text = document.body.textContent ?? "";
     expect(text).toContain("No spots planned.");

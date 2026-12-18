@@ -1,5 +1,8 @@
 import { useMemo } from "react";
-import { SidePanelContent } from "~/components/side-panel/SidePanelContent";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Modal, ModalHeader } from "~/components/Modal";
+import { modalCardClass } from "~/components/os-chrome";
+import { IconButton } from "~/components/ui/IconButton";
 import { useRecordPanel } from "~/components/side-panel/use-side-panel";
 import type { MemberCardModel } from "../lib/staffing-board";
 import { BidPanelBody, type BidPanelMember } from "./BidPanelBody";
@@ -42,7 +45,7 @@ type Props = {
   onPlace: (userId: string, projectId: string) => void;
 };
 
-export function BidSidePanel({
+export function BidModal({
   cards,
   getMember,
   projectNames,
@@ -75,17 +78,21 @@ export function BidSidePanel({
   }
 
   return (
-    <SidePanelContent
-      type="bid"
-      id={id}
-      title={name}
-      crumbs={[
-        { id: "bids", label: "Bids", onSelect: close },
-        { id, label: name },
-      ]}
-      nav={nav}
-      onClose={close}
-    >
+    <Modal open onClose={close} labelledBy="bid-modal-title" containerClassName={modalCardClass("max-w-2xl")}>
+      <ModalHeader
+        titleId="bid-modal-title"
+        title={name}
+        onClose={close}
+        actions={
+          nav && (
+            <>
+              <span className="mr-1 text-xs tabular-nums text-muted-foreground">{nav.position}</span>
+              <IconButton label="Previous" icon={ChevronLeft} disabled={!nav.prev} onClick={nav.prev} />
+              <IconButton label="Next" icon={ChevronRight} disabled={!nav.next} onClick={nav.next} />
+            </>
+          )
+        }
+      />
       <BidPanelBody
         key={id}
         member={member}
@@ -98,6 +105,6 @@ export function BidSidePanel({
         canManage={canManage}
         onPlace={place}
       />
-    </SidePanelContent>
+    </Modal>
   );
 }

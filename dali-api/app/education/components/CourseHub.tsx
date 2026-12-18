@@ -172,7 +172,7 @@ export function CourseHub({
           >
             {t.label}
             {t.key === "sessions" && openAssignments > 0 && (
-              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-os-accent px-1.5 text-[11px] font-bold text-os-card">
+              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-os-accent px-1.5 text-[11px] font-bold text-os-on-accent">
                 {openAssignments}
               </span>
             )}
@@ -900,7 +900,7 @@ function SessionDot({
 }) {
   if (present) {
     return (
-      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-os-accent text-os-card">
+      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-os-accent text-os-on-accent">
         <Check className="h-3 w-3" aria-hidden />
       </span>
     );

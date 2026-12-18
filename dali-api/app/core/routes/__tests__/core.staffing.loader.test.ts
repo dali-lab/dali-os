@@ -11,6 +11,7 @@ const prisma = vi.hoisted(() => ({
   formSubmission: { findMany: vi.fn() },
   staffingBoardMember: { findMany: vi.fn() },
   projectTerm: { findMany: vi.fn() },
+  mentorshipPair: { findMany: vi.fn() },
   user: { findMany: vi.fn() },
 }));
 vi.mock("~/lib/db.server", () => ({ prisma }));
@@ -107,6 +108,7 @@ beforeEach(() => {
   prisma.formSubmission.findMany.mockResolvedValue([]);
   prisma.staffingBoardMember.findMany.mockResolvedValue([]);
   prisma.projectTerm.findMany.mockResolvedValue([]);
+  prisma.mentorshipPair.findMany.mockResolvedValue([]);
   prisma.user.findMany.mockResolvedValue([]);
   vi.mocked(loadStaffingPlans).mockResolvedValue({});
 });
@@ -163,6 +165,29 @@ describe("staffing loader", () => {
     await run();
     expect(canViewStaffing).toHaveBeenCalledWith("u1", expect.any(Request));
     expect(canManageStaffing).toHaveBeenCalledWith("u1", expect.any(Request));
+  });
+
+  it("returns the term's mentor pairs with names for the board's pair lines", async () => {
+    prisma.project.findMany.mockResolvedValue([project("p1", "Alpha")]);
+    prisma.mentorshipPair.findMany.mockResolvedValue([
+      {
+        projectId: "p1",
+        mentorUserId: "u2",
+        menteeUserId: "u3",
+        mentor: { firstName: "Ada", lastName: "Lovelace", daliEmail: "ada@dali.lab" },
+        mentee: { firstName: "Bea", lastName: null, daliEmail: "bea@dali.lab" },
+      },
+    ]);
+
+    const data = await run();
+
+    expect(prisma.mentorshipPair.findMany.mock.calls[0][0].where).toMatchObject({
+      termId: TERM.id,
+      projectId: { in: ["p1"] },
+    });
+    expect(data.mentorPairs).toEqual([
+      { projectId: "p1", mentorUserId: "u2", menteeUserId: "u3", mentorName: "Ada Lovelace", menteeName: "Bea" },
+    ]);
   });
 
   it("returns an empty board without a cycle when no terms exist", async () => {

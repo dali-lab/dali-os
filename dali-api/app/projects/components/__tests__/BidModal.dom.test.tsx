@@ -3,11 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { RouterProvider, createMemoryRouter, useSearchParams } from "react-router";
-import { SidePanelSlotProvider } from "~/components/side-panel/slot";
 import { DialogProvider } from "~/components/ui/dialog";
 import { ToastProvider } from "~/components/ui/toast";
 import type { MemberCardModel } from "../../lib/staffing-board";
-import { BidSidePanel, bidAfterPlace, bidOrder } from "../BidSidePanel";
+import { BidModal, bidAfterPlace, bidOrder } from "../BidModal";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -80,7 +79,7 @@ function Page({ cards, canManage }: { cards: MemberCardModel[]; canManage: boole
       <button type="button" data-open onClick={() => setParams({ side: "bid:a" })}>
         open a
       </button>
-      <BidSidePanel
+      <BidModal
         cards={cards}
         getMember={(u) => MEMBERS[u]}
         projectNames={{ p1: "Alpha", p2: "Beta", p3: "Gamma" }}
@@ -106,9 +105,7 @@ async function mount(cards: MemberCardModel[], url = "/?side=bid:a", canManage =
         element: (
           <ToastProvider>
             <DialogProvider>
-              <SidePanelSlotProvider>
-                <Page cards={cards} canManage={canManage} />
-              </SidePanelSlotProvider>
+              <Page cards={cards} canManage={canManage} />
             </DialogProvider>
           </ToastProvider>
         ),
@@ -129,7 +126,7 @@ const click = async (el: Element | null) => {
   await act(async () => (el as HTMLElement).click());
   await act(async () => {});
 };
-const panel = () => document.querySelector("aside[data-side-panel=bid]");
+const panel = () => document.querySelector("[role=dialog]");
 const side = () => new URLSearchParams(router.state.location.search).get("side");
 const place = () => [...document.querySelectorAll("button")].find((b) => b.textContent === "Place here") ?? null;
 
@@ -142,10 +139,11 @@ afterEach(() => {
 
 const COLUMN = [card("a", "u"), card("b", "u"), card("c", "u"), card("d", "p1")];
 
-describe("BidSidePanel", () => {
-  it("opens from the url with crumbs and position", async () => {
+describe("BidModal", () => {
+  it("opens as a popup from the url with the name and position", async () => {
     await mount(COLUMN);
-    expect(panel()?.textContent).toContain("Bids");
+    expect(panel()?.getAttribute("aria-modal")).toBe("true");
+    expect(document.querySelector("aside[data-side-panel]")).toBeNull();
     expect(panel()?.textContent).toContain("A Test");
     expect(panel()?.textContent).toContain("1 of 4");
   });

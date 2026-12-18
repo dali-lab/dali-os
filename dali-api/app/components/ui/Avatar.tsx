@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { cn } from "~/lib/cn";
 import { initialsFromName } from "~/lib/display";
 import { Tooltip } from "~/components/ui/floating";
@@ -48,11 +49,20 @@ export function Avatar({ photoUrl, name, size = "md", className, userId }: Avata
   // (stacked avatar groups, tight lists) are too small and too numerous.
   const showDot = !!userId && size !== "xs" && size !== "compact";
   const tint = useInitialsTint();
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const imgRef = useRef<HTMLImageElement>(null);
+  useEffect(() => {
+    setFailedUrl(null);
+    const img = imgRef.current;
+    if (img && img.complete && img.naturalWidth === 0) setFailedUrl(photoUrl ?? null);
+  }, [photoUrl]);
 
-  const avatarEl = photoUrl ? (
+  const avatarEl = photoUrl && failedUrl !== photoUrl ? (
     <img
+      ref={imgRef}
       src={photoUrl}
       alt={name}
+      onError={() => setFailedUrl(photoUrl)}
       className={cn("rounded-full object-cover", SIZES[size], className)}
     />
   ) : (

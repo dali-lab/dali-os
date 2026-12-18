@@ -806,6 +806,8 @@ export function FormQuestionField({
         disabled={disabled}
         aria-disabled={disabled || undefined}
         placeholder={isEmail ? "name@example.com" : "Your answer"}
+        min={isEmail ? undefined : question.data.min}
+        max={isEmail ? undefined : question.data.max}
       />
     );
   }

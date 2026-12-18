@@ -120,7 +120,7 @@ export function RosterMatrix({
               className={cn(
                 "rounded-os-item px-4 py-1.5 font-medium transition-colors",
                 view === v
-                  ? "bg-os-accent text-os-card"
+                  ? "bg-os-accent text-os-on-accent"
                   : "text-os-grey hover:text-foreground",
               )}
             >

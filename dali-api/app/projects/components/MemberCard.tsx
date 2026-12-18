@@ -5,6 +5,7 @@ import { IconButton } from "~/components/ui/IconButton";
 import { Button } from "~/components/ui/Button";
 import { fullName as buildFullName } from "~/lib/display";
 import { Avatar } from "~/components/ui/Avatar";
+import { osRoleChipClass } from "~/components/DomainChips";
 import { ALL_LEVELS, type Level } from "~/lib/level";
 import { UNASSIGNED, type DomainLevel, type MemberCardModel } from "../lib/staffing-board";
 import { Menu, Select, Tooltip, InfoTip } from "~/components/ui/floating";
@@ -77,6 +78,8 @@ type Props = {
   onMove?: (columnKey: string) => void;
   /** Accept a placed possible hire off the waitlist. */
   onAccept?: () => void;
+  /** Who this member is paired with this term, shown under their roles. */
+  pairLine?: ReactNode;
 };
 
 export function MemberCard({
@@ -98,6 +101,7 @@ export function MemberCard({
   moveTargets,
   onMove,
   onAccept,
+  pairLine,
 }: Props) {
   const fullName = buildFullName(card);
 
@@ -135,14 +139,14 @@ export function MemberCard({
       }}
       aria-label={`View ${fullName}'s bid`}
       className={cn(
-        "p-2.5 flex flex-col gap-1.5 select-none rounded-os-item border",
+        "group relative p-3 flex flex-col gap-2.5 select-none rounded-os-item",
         card.possibleHire
           ? card.possibleHire.staleDomainIds.length > 0
-            ? "border-dashed border-os-amber bg-os-amber/5"
-            : "border-dashed border-os-container-hi bg-background/60"
+            ? "border border-dashed border-os-amber bg-os-amber/5"
+            : "border border-dashed border-os-container-hi bg-background/60"
           : accentExternal
-            ? "border-os-accent/40 bg-background"
-            : "border-os-container bg-background",
+            ? "bg-background ring-1 ring-os-accent/40"
+            : "bg-background",
         draggable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
         isDragging ? "opacity-40" : "transition-shadow hover:shadow-[0_6px_16px_-10px_var(--color-os-shadow)]",
       )}
@@ -160,24 +164,31 @@ export function MemberCard({
         onToggleAssignmentDomain={onToggleAssignmentDomain}
         moveTargets={moveTargets}
         onMove={onMove}
+        mentorSlot={mentorSlot}
+        pairLine={pairLine}
       />
       {card.possibleHire && card.columnKey !== UNASSIGNED && (
         <PossibleHireFooter card={card} onAccept={onAccept} />
       )}
-      {mentorSlot && (
-        // Keep drag/click off the mentorship control: a press here must not
-        // start a card drag or open the bid modal.
-        <div
-          onClick={(e) => e.stopPropagation()}
-          onKeyDown={(e) => e.stopPropagation()}
-          onPointerDown={(e) => e.stopPropagation()}
-          onMouseDown={(e) => e.stopPropagation()}
-          className="cursor-default"
-        >
-          {mentorSlot}
-        </div>
-      )}
     </div>
+  );
+}
+
+function RemoveButton({ label, onRemove }: { label: string; onRemove: () => void }) {
+  return (
+    <Button
+      variant="ghost"
+      size="xs"
+      aria-label={label}
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        e.stopPropagation();
+        onRemove();
+      }}
+      className="absolute right-1.5 top-1.5 bg-background/90 opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 touch:opacity-100"
+    >
+      Remove
+    </Button>
   );
 }
 
@@ -194,7 +205,7 @@ function ExternalMentorCard({
   onRemove?: () => void;
 }) {
   return (
-    <div className="p-2.5 flex flex-col gap-1.5 select-none border rounded-os-item bg-background border-os-accent/40">
+    <div className="group relative p-3 flex flex-col gap-2.5 select-none rounded-os-item bg-background ring-1 ring-os-accent/40">
       <div className="flex items-center gap-2">
         <Avatar photoUrl={card.photoUrl} name={fullName} size="sm" userId={card.userId} />
         <div className="min-w-0 flex-1">
@@ -214,16 +225,7 @@ function ExternalMentorCard({
           </div>
         </div>
         {onRemove && (
-          <Tooltip content="Remove external mentor">
-            <button
-              type="button"
-              onClick={onRemove}
-              aria-label={`Remove external mentor ${fullName}`}
-              className="flex-shrink-0 text-muted-foreground hover:text-destructive text-sm leading-none px-1 rounded hover:bg-muted"
-            >
-              ×
-            </button>
-          </Tooltip>
+          <RemoveButton label={`Remove external mentor ${fullName}`} onRemove={onRemove} />
         )}
       </div>
       <DomainLevelStrip card={card} />
@@ -247,10 +249,14 @@ function MemberCardBody({
   onToggleAssignmentDomain,
   moveTargets,
   onMove,
+  mentorSlot,
+  pairLine,
 }: {
   card: MemberCardModel;
   fullName: string;
   projectNames: Record<string, string>;
+  mentorSlot?: ReactNode;
+  pairLine?: ReactNode;
   onRemove?: () => void;
   canEditDomains?: boolean;
   allDomains?: DomainOption[];
@@ -266,8 +272,16 @@ function MemberCardBody({
       <div className="flex items-center gap-2">
         <Avatar photoUrl={card.photoUrl} name={fullName} size="sm" userId={card.userId} />
         <div className="min-w-0 flex-1">
-          <div className="flex items-baseline gap-1.5 flex-wrap">
-            <span className="text-sm font-semibold text-foreground truncate text-left">
+          <div
+            className={cn(
+              "flex items-baseline gap-1.5 flex-wrap",
+              onRemove && "transition-[padding] group-hover:pr-16 group-focus-within:pr-16",
+            )}
+          >
+            <span
+              title={fullName}
+              className="text-sm font-medium text-foreground truncate text-left underline decoration-foreground/20 underline-offset-2 transition-colors group-hover:text-os-accent group-hover:decoration-os-accent"
+            >
               {fullName}
             </span>
             {card.unresolvedBid && (
@@ -319,31 +333,14 @@ function MemberCardBody({
           </span>
         )}
         {onRemove && (
-          <Tooltip
-            content={
+          <RemoveButton
+            label={
               card.columnKey === UNASSIGNED
-                ? "Remove from board"
-                : "Remove from project"
+                ? `Remove ${fullName} from board`
+                : `Remove ${fullName} from project`
             }
-          >
-            <button
-              type="button"
-              // Stop the press from starting a drag or opening the bid modal.
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.stopPropagation();
-                onRemove();
-              }}
-              aria-label={
-                card.columnKey === UNASSIGNED
-                  ? `Remove ${fullName} from board`
-                  : `Remove ${fullName} from project`
-              }
-              className="flex-shrink-0 text-muted-foreground hover:text-destructive text-sm leading-none px-1 rounded hover:bg-muted"
-            >
-              ×
-            </button>
-          </Tooltip>
+            onRemove={onRemove}
+          />
         )}
       </div>
 
@@ -358,8 +355,10 @@ function MemberCardBody({
         onAddDomain={onAddDomain}
         assignmentDomainIds={assignmentDomainIds}
         onToggleAssignmentDomain={onToggleAssignmentDomain}
+        trailing={mentorSlot}
       />
       )}
+      {pairLine}
       {!card.possibleHire && <BidStrip card={card} projectNames={projectNames} />}
     </>
   );
@@ -376,7 +375,7 @@ export function MemberCardPreview({
 }) {
   const fullName = buildFullName(card);
   return (
-    <div className="p-2.5 flex flex-col gap-1.5 select-none shadow-lg cursor-grabbing border rounded-os-item bg-os-card border-os-container">
+    <div className="group p-3 flex flex-col gap-2.5 select-none shadow-lg cursor-grabbing rounded-os-item bg-os-card">
       <MemberCardBody
         card={card}
         fullName={fullName}
@@ -394,7 +393,9 @@ function DomainLevelStrip({
   onAddDomain,
   assignmentDomainIds,
   onToggleAssignmentDomain,
+  trailing,
 }: {
+  trailing?: ReactNode;
   card: MemberCardModel;
   canEdit?: boolean;
   allDomains?: DomainOption[];
@@ -426,7 +427,7 @@ function DomainLevelStrip({
   return (
     <div
       data-testid="member-domain-strip"
-      className="flex flex-wrap gap-1 items-center self-start"
+      className="flex flex-wrap gap-1.5 items-center self-start"
       onClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
@@ -438,21 +439,22 @@ function DomainLevelStrip({
           domain={d}
           canEdit={!!canEdit && !!onChangeLevel}
           isAssignment={selected.has(d.domainId)}
+          dimmed={selected.size > 0 && !selected.has(d.domainId)}
           canToggleAssignment={!!onToggleAssignmentDomain}
           onToggleAssignment={() => onToggleAssignmentDomain?.(d.domainId)}
           onChangeLevel={(level) => onChangeLevel?.(d.domainId, level)}
         />
       ))}
+      {trailing && <span className="ml-1">{trailing}</span>}
       {canEdit && onAddDomain && !adding && available.length > 0 && (
-        <Tooltip content="Add a domain eligibility to this member">
+        <Tooltip content="Add a domain">
           <button
             type="button"
             onClick={() => setAdding(true)}
             aria-label="Add domain"
-            className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-medium rounded border border-dashed border-border text-muted-foreground hover:text-foreground hover:bg-muted"
+            className="absolute right-[4.75rem] top-2 inline-flex h-5 w-5 items-center justify-center rounded-full text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 touch:opacity-100"
           >
-            <Plus className="w-2.5 h-2.5" aria-hidden />
-            Domain
+            <Plus className="h-3 w-3" aria-hidden />
           </button>
         </Tooltip>
       )}
@@ -514,6 +516,7 @@ function DomainLevelChip({
   domain,
   canEdit,
   isAssignment,
+  dimmed,
   canToggleAssignment,
   onToggleAssignment,
   onChangeLevel,
@@ -521,6 +524,7 @@ function DomainLevelChip({
   domain: DomainLevel;
   canEdit: boolean;
   isAssignment: boolean;
+  dimmed: boolean;
   canToggleAssignment: boolean;
   onToggleAssignment: () => void;
   onChangeLevel: (level: Level) => void;
@@ -556,11 +560,10 @@ function DomainLevelChip({
   return (
     <Tooltip variant="rich" content={chipTipContent}>
     <span
-      className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-medium rounded ${
-        isAssignment
-          ? "bg-os-accent/15 text-foreground ring-1 ring-os-accent/40"
-          : "bg-muted text-foreground"
-      }`}
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
+        dimmed ? "bg-muted text-muted-foreground" : osRoleChipClass(domain.domainName),
+      )}
       aria-label={chipTitle}
     >
       {nameButton}
@@ -607,13 +610,17 @@ function BidStrip({
     );
   }
   return (
-    <ol className="text-[11px] text-muted-foreground flex flex-col gap-0.5">
+    <ol className="text-xs text-muted-foreground flex flex-col gap-0.5">
       {/* Project only: the bid's domain can be stale (submitted wrong, fixed
           later), so the card's domain chips carry the real domain. */}
       {card.topPreferences.map((p) => (
-        <li key={`${p.projectId}-${p.rank}`} className="truncate">
-          <span className="font-semibold">#{p.rank}</span>{" "}
-          {projectNames[p.projectId] ?? p.projectId}
+        <li
+          key={`${p.projectId}-${p.rank}`}
+          title={projectNames[p.projectId] ?? p.projectId}
+          className={cn("flex gap-2", p.projectId === card.columnKey && "text-foreground")}
+        >
+          <span className="w-3 shrink-0 text-right tabular-nums">{p.rank}</span>
+          <span className="truncate">{projectNames[p.projectId] ?? p.projectId}</span>
         </li>
       ))}
     </ol>

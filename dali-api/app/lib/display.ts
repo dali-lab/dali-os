@@ -1,11 +1,25 @@
 import { APPLICATION_TZ, formatInTimeZone } from "~/lib/timezone";
 
-/** "Jane Smith" -> "JS"; "Jane" -> "JA"; "" -> "?". */
+const NAME_SUFFIX = /^(jr|sr|ii|iii|iv|v|phd|md)\.?$/i;
+const HAS_LETTER = /[\p{L}\p{N}]/u;
+
+function leadingGraphemes(word: string, count: number): string {
+  const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+  return Array.from(segmenter.segment(word), (s) => s.segment)
+    .slice(0, count)
+    .join("");
+}
+
+/** "Jane Smith" -> "JS"; "Jane" -> "JA"; "Jo Li III" -> "JL"; "" -> "?". */
 export function initialsFromName(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const words = name.trim().split(/\s+/).filter((w) => HAS_LETTER.test(w));
+  while (words.length > 1 && NAME_SUFFIX.test(words[words.length - 1]!)) words.pop();
+  const parts = words.map((w) => w.replace(/^[^\p{L}\p{N}]+/u, ""));
   if (parts.length === 0) return "?";
-  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
-  return (parts[0]![0]! + parts[parts.length - 1]![0]!).toUpperCase();
+  if (parts.length === 1) return leadingGraphemes(parts[0]!, 2).toUpperCase();
+  return (
+    leadingGraphemes(parts[0]!, 1) + leadingGraphemes(parts[parts.length - 1]!, 1)
+  ).toUpperCase();
 }
 
 /** Two-letter initials derived from a user object. */

@@ -1,5 +1,6 @@
 import type { SyntheticEvent } from "react";
 import { Popover } from "~/components/ui/floating";
+import { cn } from "~/lib/cn";
 import { fundingLabel, type StaffingPlan } from "~/projects/lib/staffing-plan";
 
 const stop = (e: SyntheticEvent) => e.stopPropagation();
@@ -18,14 +19,13 @@ export function StaffingPlanSubtitle({
   assignedByDomain: Map<string, number>;
   plan: StaffingPlan | undefined;
 }) {
-  const assigned =
-    possibleHires > 0
-      ? `${assignedCount} assigned · ${possibleHires} possible hire${possibleHires === 1 ? "" : "s"}`
-      : `${assignedCount} assigned`;
-  if (!plan) return <>{assigned}</>;
+  const hires =
+    possibleHires > 0 ? `${possibleHires} possible hire${possibleHires === 1 ? "" : "s"}` : null;
+  if (!plan) {
+    return <>{[`${assignedCount} assigned`, hires].filter(Boolean).join(" · ")}</>;
+  }
   return (
     <span className="inline-flex items-center gap-1">
-      {assigned} ·
       <Popover
         ariaLabel={`Planning for ${projectName}`}
         panelClassName="w-72"
@@ -35,9 +35,13 @@ export function StaffingPlanSubtitle({
             onMouseDown={stop}
             onPointerDown={stop}
             onClick={stop}
-            className="rounded underline decoration-dotted underline-offset-2 transition-colors hover:text-os-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
+            aria-haspopup="dialog"
+            className={cn(
+              "rounded underline decoration-foreground/20 underline-offset-2 transition-colors hover:text-os-accent hover:decoration-os-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40",
+              plan.total > 0 && assignedCount > plan.total && "text-os-amber",
+            )}
           >
-            {plan.total > 0 ? `${plan.total} planned` : "Planning"}
+            {plan.total > 0 ? `${assignedCount} of ${plan.total} assigned` : `${assignedCount} assigned`}
           </button>
         }
       >
@@ -76,6 +80,7 @@ export function StaffingPlanSubtitle({
           {plan.note && <p className="whitespace-pre-line border-t border-os-container pt-2 text-muted-foreground">{plan.note}</p>}
         </div>
       </Popover>
+      {hires && <span>· {hires}</span>}
     </span>
   );
 }

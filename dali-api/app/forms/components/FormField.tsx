@@ -71,6 +71,8 @@ export function FormField({
     );
   }
 
+  const rangeHint = question.type === "number" ? numberRangeHint(question.data.min, question.data.max) : null;
+
   return (
     <div id={id}>
       <label className={`block text-sm ${labelClassName} text-foreground mb-1`}>
@@ -94,12 +96,20 @@ export function FormField({
           onUrlBlur={onUrlBlur}
         />
       )}
+      {rangeHint && <p className="text-xs text-muted-foreground mt-1">{rangeHint}</p>}
       {question.data.prefillHint && (
         <p className="text-xs text-muted-foreground mt-1">{question.data.prefillHint}</p>
       )}
       {belowField}
     </div>
   );
+}
+
+function numberRangeHint(min?: number, max?: number) {
+  if (min != null && max != null) return `Between ${min} and ${max}`;
+  if (min != null) return `At least ${min}`;
+  if (max != null) return `At most ${max}`;
+  return null;
 }
 
 export interface FormFieldListProps {

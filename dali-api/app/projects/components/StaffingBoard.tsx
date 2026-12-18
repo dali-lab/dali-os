@@ -23,17 +23,18 @@ import {
   type Assignment,
   type Preference,
 } from "../lib/staffing-board";
-import { AlertCircle, CheckCircle2, X, XCircle } from "lucide-react";
+import { AlertCircle, Check, CheckCircle2, X } from "lucide-react";
 import { Button } from "~/components/ui/Button";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { TextInput } from "~/components/ui/TextInput";
-import { ProjectIcon } from "~/components/ProjectIcon";
+import { IconButton } from "~/components/ui/IconButton";
+import { mentorPairLabel, type BoardMentorPair } from "../lib/mentor-pair-label";
 import { filterPillClass } from "~/components/ui/floating/styles";
 import { Tooltip } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
 import { MemberCard, MemberCardPreview } from "./MemberCard";
 import { RoleBadge } from "./RoleBadge";
-import { BidSidePanel } from "./BidSidePanel";
+import { BidModal } from "./BidModal";
 import { useRecordPanel } from "~/components/side-panel/use-side-panel";
 import { FinalizeModal } from "./FinalizeModal";
 import type { PiPerson } from "./PiPicker";
@@ -70,6 +71,7 @@ type Props = {
   projects: ProjectMeta[];
   /** Planning's tentative staffing per project id for the term. */
   plans?: Record<string, StaffingPlan>;
+  mentorPairs?: BoardMentorPair[];
   members: MemberInput[];
   initialAssignments: Assignment[];
   // Manual within-column card order rows from the server (userId, columnKey,
@@ -100,6 +102,7 @@ export function StaffingBoard({
   selectedDomainId,
   projects,
   plans,
+  mentorPairs = [],
   members,
   initialAssignments,
   cardOrder,
@@ -800,7 +803,6 @@ export function StaffingBoard({
         "w-4 h-4",
         finalizeState === "finalized" && "text-os-green fill-os-green/20",
         finalizeState === "drifted" && "text-destructive",
-        finalizeState !== "finalized" && finalizeState !== "drifted" && assignedCount > 0 && "text-destructive",
       );
       const finalizeIcon =
         finalizeState === "drifted" ? (
@@ -815,10 +817,8 @@ export function StaffingBoard({
               {pending}
             </span>
           </span>
-        ) : finalizeState === "finalized" ? (
-          <CheckCircle2 className={finalizeIconClass} />
         ) : (
-          <XCircle className={finalizeIconClass} />
+          <CheckCircle2 className={finalizeIconClass} />
         );
       const finalizeReadOnly =
         finalizeState === "finalized" || finalizeState === "drifted" ? (
@@ -833,20 +833,18 @@ export function StaffingBoard({
       return {
         id: p.id,
         title: (
-          <span className="flex items-center gap-1.5 min-w-0">
-            <ProjectIcon iconEmoji={p.iconEmoji} />
-            <Link
-              to={`/projects/${p.id}`}
-              prefetch="intent"
-              onMouseDown={(e) => e.stopPropagation()}
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => e.stopPropagation()}
-              aria-label={`Open ${p.name}`}
-              className="min-w-0 truncate rounded transition-colors hover:text-os-accent hover:underline hover:underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
-            >
-              {p.name}
-            </Link>
-          </span>
+          <Link
+            to={`/projects/${p.id}`}
+            prefetch="intent"
+            onMouseDown={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+            aria-label={`Open ${p.name}`}
+            title={p.name}
+            className="min-w-0 truncate rounded font-medium underline decoration-foreground/20 underline-offset-4 transition-colors hover:text-os-accent hover:decoration-os-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
+          >
+            {p.name}
+          </Link>
         ),
         subtitle,
         cards,
@@ -858,31 +856,33 @@ export function StaffingBoard({
             variant="rich"
             content={`Accept or remove ${listNames(possibleHires)} first. Finalizing never accepts anyone off the waitlist.`}
           >
-            <span
-              role="button"
+            <button
+              type="button"
               aria-disabled="true"
               aria-label={`Finalize ${p.name}`}
-              className="flex-shrink-0 inline-flex text-os-muted opacity-60"
+              className="inline-flex flex-shrink-0 cursor-not-allowed items-center justify-center rounded-md p-1.5 text-muted-foreground opacity-50"
             >
-              <XCircle className="w-4 h-4" aria-hidden />
-            </span>
+              <Check className="h-4 w-4" aria-hidden />
+            </button>
           </Tooltip>
-        ) : canManage ? (
+        ) : canManage && (finalizeState === "finalized" || finalizeState === "drifted") ? (
           <Tooltip variant="rich" content={finalizeTooltip}>
             <button
               type="button"
               onClick={() => setFinalizeProjectId(p.id)}
               aria-label={`Finalize ${p.name}`}
-              className={cn(
-                "flex-shrink-0 transition-colors",
-                finalizeState === "finalized" || finalizeState === "drifted"
-                  ? undefined
-                  : "text-os-muted hover:text-os-accent",
-              )}
+              className="flex-shrink-0 rounded transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
             >
               {finalizeIcon}
             </button>
           </Tooltip>
+        ) : canManage ? (
+          <IconButton
+            label={`Finalize ${p.name}`}
+            icon={Check}
+            onClick={() => setFinalizeProjectId(p.id)}
+            className="flex-shrink-0"
+          />
         ) : (
           finalizeReadOnly
         ),
@@ -1088,6 +1088,22 @@ export function StaffingBoard({
             onMove={(to) => moveMember(card.userId, card.columnKey, to)}
             dragHandleProps={dragHandleProps}
             isDragging={isDragging}
+            pairLine={(() => {
+              if (card.isExternalMentor || card.columnKey === UNASSIGNED) return undefined;
+              const label = mentorPairLabel(mentorPairs, card.userId, card.columnKey);
+              if (!label) return undefined;
+              return (
+                <Link
+                  to={`/projects/${card.columnKey}?tab=mentorship`}
+                  onClick={(e) => e.stopPropagation()}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  title={label}
+                  className="truncate text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                >
+                  {label}
+                </Link>
+              );
+            })()}
             mentorSlot={(() => {
               // Mentor/mentee role badge, on project-column cards for managers.
               // Default role follows the assignment level (P3 → mentor); the
@@ -1135,7 +1151,7 @@ export function StaffingBoard({
         }}
       />
 
-      <BidSidePanel
+      <BidModal
         cards={columns.flatMap((c) => c.cards)}
         getMember={(userId) => memberById.get(userId)}
         projectNames={projectNames}

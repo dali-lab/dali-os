@@ -294,6 +294,24 @@ export async function loader({ request }: Route.LoaderArgs) {
     domainNames: new Map(domains.map((d) => [d.id, d.displayName])),
   });
 
+  const mentorPairRows = await prisma.mentorshipPair.findMany({
+    where: { termId: selectedTerm.id, projectId: { in: projects.map((p) => p.id) } },
+    select: {
+      projectId: true,
+      mentorUserId: true,
+      menteeUserId: true,
+      mentor: { select: { firstName: true, lastName: true, daliEmail: true } },
+      mentee: { select: { firstName: true, lastName: true, daliEmail: true } },
+    },
+  });
+  const mentorPairs = mentorPairRows.map((r) => ({
+    projectId: r.projectId,
+    mentorUserId: r.mentorUserId,
+    menteeUserId: r.menteeUserId,
+    mentorName: personName(r.mentor),
+    menteeName: personName(r.mentee),
+  }));
+
   const prefsByUser = new Map<string, Preference[]>();
   for (const p of preferences) {
     const list = prefsByUser.get(p.userId) ?? [];
@@ -437,6 +455,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     canManage,
     projects,
     plans,
+    mentorPairs,
     pisByProject: Object.fromEntries(
       await Promise.all(
         piRows.flatMap((r) =>
@@ -504,6 +523,7 @@ export default function StaffingPage() {
         selectedDomainId={data.selectedDomainId}
         projects={data.projects}
         plans={data.plans}
+        mentorPairs={data.mentorPairs}
         members={data.members}
         initialAssignments={data.initialAssignments}
         cardOrder={data.cardOrder}
