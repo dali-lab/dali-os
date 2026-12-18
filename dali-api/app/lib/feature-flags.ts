@@ -137,6 +137,12 @@ export const FEATURE_FLAGS = [
     description:
       "Creating a meeting asks one thing (a Meeting notes checkbox) and shows who can open the notes. Notes for meetings outside a project or Core go in General > Meetings and are private to the people invited unless the organizer picks Everyone in the lab. Moving a note of a repeating meeting offers to keep future notes in that notebook. Ships off.",
   },
+  {
+    key: "blocknote-ai",
+    label: "New AI writing assistant",
+    description:
+      "In documents, Resources pages and stories, Ask AI and Edit with AI use BlockNote's assistant: the AI edits blocks in place, shows each change as a suggestion to accept or reject, and other editors don't see its changes until you accept. Off, the current assistant stays. Ships off.",
+  },
 ] as const satisfies readonly FeatureFlagDef[];
 
 export type FeatureFlagKey = (typeof FEATURE_FLAGS)[number]["key"];

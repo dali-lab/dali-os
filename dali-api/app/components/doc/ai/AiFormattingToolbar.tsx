@@ -35,6 +35,7 @@ import {
 import { useToast } from "~/components/ui/toast";
 import type { DocEditorInstance } from "../schema/build";
 import type { AiBarConfig } from "./AiBar";
+import { BlockNoteAiToolbarButton } from "./blocknote-ai";
 
 // ── Prop types ────────────────────────────────────────────────────────────────
 
@@ -42,6 +43,7 @@ interface AiFormattingToolbarProps {
   aiEnabled?: boolean;
   editable?: boolean;
   openSession?: (config: AiBarConfig) => void;
+  blockNoteAi?: boolean;
 }
 
 // ── AI sparkle button ─────────────────────────────────────────────────────────
@@ -184,6 +186,7 @@ export function AiFormattingToolbar(props: AiFormattingToolbarProps) {
       <CreateLinkButton key="createLinkButton" />
       <AddCommentButton key="addCommentButton" />
       <AddTiptapCommentButton key="addTiptapCommentButton" />
+      {props.blockNoteAi && <BlockNoteAiToolbarButton key="blockNoteAiButton" />}
       {showAi && (
         <AiToolbarButton
           key="aiButton"
@@ -205,10 +208,12 @@ export function buildAiFormattingToolbar(
   aiEnabled: boolean,
   editable: boolean,
   openSession: (config: AiBarConfig) => void,
+  blockNoteAi = false,
 ): () => React.JSX.Element {
   return function AiFormattingToolbarInstance() {
     return (
       <AiFormattingToolbar
+        blockNoteAi={blockNoteAi}
         aiEnabled={aiEnabled}
         editable={editable}
         openSession={openSession}

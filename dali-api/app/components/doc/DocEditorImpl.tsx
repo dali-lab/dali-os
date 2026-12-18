@@ -83,6 +83,13 @@ import { usePresence, useRegisterCollabEditor } from "../collab/PresenceProvider
 import type { DocCollabConfig, DocCommentsConfig, DocEditorProps } from "./types";
 import { uploadEditorImage, withUploadErrorToast } from "./upload";
 import { useAiSlashMenuItems } from "./ai/AiSlashMenuItems";
+import { AIMenuController } from "@blocknote/xl-ai";
+import {
+  blockNoteAiDictionary,
+  blockNoteAiExtension,
+  blockNoteAiSlashItems,
+  useBlockNoteAi,
+} from "./ai/blocknote-ai";
 import { isAiEnvEnabled } from "./ai/env";
 import { Modal } from "~/components/Modal";
 import { useToast } from "~/components/ui/toast";
@@ -120,6 +127,7 @@ function LocalDoc(props: ResolvedProps) {
     return blocks && readOnly ? trimTrailingEmptyBlocks(blocks) : blocks;
   }, [props.initialContent, readOnly]);
 
+  const blockNoteAi = useBlockNoteAi(props.aiEnabled);
   const editor = useCreateBlockNote(
     {
       schema,
@@ -128,10 +136,10 @@ function LocalDoc(props: ResolvedProps) {
       uploadFile: (props.features.images || props.features.files) ? uploadFile : undefined,
       tables: { splitCells: true, cellBackgroundColor: true, cellTextColor: true, headers: true },
       pasteHandler: docPasteHandler as never,
-      extensions: [MediaDropExtension()],
+      extensions: [MediaDropExtension(), ...(blockNoteAi ? [blockNoteAiExtension()] : [])],
       ...(props.features.columns ? { dropCursor: multiColumnDropCursor } : {}),
     },
-    [schema, dictionary],
+    [schema, dictionary, blockNoteAi],
   );
 
   return <DocView {...props} editor={editor} />;
@@ -169,8 +177,10 @@ function CollabDocInner(
   const uploadFile = useMemo(() => withUploadErrorToast((file) => uploadEditorImage(file, toast.info), toast.error), [toast]);
   const threadStore = useThreadStore(props.comments);
   const hostUndo = undoOptions(props);
+  const blockNoteAi = useBlockNoteAi(props.aiEnabled);
   const extensions = [
     MediaDropExtension(),
+    ...(blockNoteAi ? [blockNoteAiExtension()] : []),
     ...(threadStore
       ? [CommentsExtension({ schema: commentEditorSchema, threadStore, resolveUsers: makeResolveDocUsers(threadStore) })]
       : []),
@@ -215,7 +225,7 @@ function CollabDocInner(
     // threadStore is stable per (pageId, userId) via useThreadStore; adding it
     // here is safe and ensures the editor is re-created if comments config
     // changes (e.g. canEdit toggle).
-    [schema, dictionary, entry, threadStore, props.fragment, props.undoExtension],
+    [schema, dictionary, entry, threadStore, props.fragment, props.undoExtension, blockNoteAi],
   );
 
   useMemo(() => (props.undoExtension ? undefined : keepCollabUndoAlive(editor)), [editor, props.undoExtension]);
@@ -322,7 +332,8 @@ function DocView(
   const toast = useToast();
   const dialog = useDialog();
   // Per-mount opt-in AND the server-published env flag (see ai/env.ts).
-  const aiEnabled = (props.aiEnabled ?? false) && isAiEnvEnabled();
+  const blockNoteAi = useBlockNoteAi(props.aiEnabled);
+  const aiEnabled = (props.aiEnabled ?? false) && isAiEnvEnabled() && !blockNoteAi;
   const editable = props.editable ?? true;
 
   // AI session — set when a slash or toolbar AI item is clicked; cleared when
@@ -356,14 +367,15 @@ function DocView(
     [],
   );
 
-  const aiItems = useAiSlashMenuItems(editor, aiEnabled, openSession);
+  const legacyAiItems = useAiSlashMenuItems(editor, aiEnabled, openSession);
+  const aiItems = blockNoteAi && editable ? blockNoteAiSlashItems(editor) : legacyAiItems;
 
   // Build a stable FormattingToolbar component reference so the controller
   // doesn't remount on every render when aiEnabled/editable change.
   // openSession is stable (useCallback with no deps), so it's safe in useMemo deps.
   const aiFormattingToolbar = useMemo(
-    () => buildAiFormattingToolbar(aiEnabled, editable, openSession),
-    [aiEnabled, editable, openSession],
+    () => buildAiFormattingToolbar(aiEnabled, editable, openSession, blockNoteAi),
+    [aiEnabled, editable, openSession, blockNoteAi],
   );
 
   // Hand hosts the live instance (ref-routed so a new callback identity per
@@ -717,6 +729,7 @@ function DocView(
           enabled. The component is memoized in DocView so its identity is stable
           and FormattingToolbarController doesn't remount on every state tick. */}
       <FormattingToolbarController formattingToolbar={aiFormattingToolbar} />
+      {blockNoteAi && <AIMenuController />}
       {/* Every comment surface below writes and shows comments in our own
           editor (member @mentions), not BlockNote's paragraph-only one. */}
       <CommentEditorProvider>
@@ -925,7 +938,7 @@ function useDocSchema(features: Features) {
 // multi_column is merged in unconditionally: getMultiColumnSlashMenuItems calls
 // getMultiColumnDictionary, which THROWS when the key is absent rather than
 // degrading, and the dictionary is inert data on surfaces without columns.
-const docDictionaryBase = { ...en, multi_column: multiColumnLocales.en };
+const docDictionaryBase = { ...en, multi_column: multiColumnLocales.en, ai: blockNoteAiDictionary };
 
 function useDocDictionary(placeholder: string | undefined) {
   return useMemo(() => {

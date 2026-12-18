@@ -1010,6 +1010,7 @@ export default [
   // AI document-writing assistant — requires an AI provider key to be active
   // (ANTHROPIC_API_KEY, or DARTMOUTH_CHAT_API_KEY for the Dartmouth Chat gateway).
   route("api/ai/doc", "routes/api.ai.doc.ts"),
+  route("api/ai/doc/blocknote", "routes/api.ai.doc.blocknote.ts"),
   route("api/ask", "routes/api.ask.ts"),
   route("api/ask/starters", "routes/api.ask.starters.ts"),
   route("api/help/pages", "routes/api.help.pages.ts"),
