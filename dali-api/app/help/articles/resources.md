@@ -21,6 +21,7 @@ Each hub is a page you read like any document. You can edit it if you are Core, 
 - Once a hub is published, your changes save as you type and show to members as you edit.
 - Select **Preview** to see the page as members see it, and **Back to editing** to return.
 - Select **Delete** to remove the whole hub.
+- To reuse a block from a document or another hub, open its handle menu, select **Copy**, then paste it where you want it in this hub.
 
 ## Change the title, description and cover
 
