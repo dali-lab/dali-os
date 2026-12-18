@@ -1,6 +1,6 @@
 import { prisma } from "~/lib/db.server";
 import { isCore, isProjectMember } from "~/lib/roles";
-import { markMeetingAttendance } from "~/calendar/lib/meeting-roster.server";
+import { setAttendanceStatus, type SetAttendanceResult } from "~/calendar/lib/attendance-write.server";
 import { parseOccurrenceParam, tracksAttendance } from "~/calendar/lib/meeting-occurrences";
 import {
   classifyWalletScanFailure,
@@ -101,23 +101,27 @@ export async function runMarkMeetingAttendance(callerId: string, input: Input): 
     return scanAttendee(callerId, meeting.id, input.memberToken, parseOccurrenceParam(input.occurrenceStart));
   }
 
-  const result = await markMeetingAttendance(
-    meeting.id,
-    input.userId!,
-    input.present!,
-    callerId,
-    parseOccurrenceParam(input.occurrenceStart),
-  );
+  const result = await setAttendanceStatus({
+    meetingId: meeting.id,
+    occurrenceStart: parseOccurrenceParam(input.occurrenceStart),
+    userId: input.userId!,
+    status: input.present ? "Here" : null,
+    actorId: callerId,
+    actorIsCoreOrAdmin: core,
+    source: "Marker",
+  });
   throwOnFailure(result, "Attendance update failed");
   return { ok: true };
 }
 
-function throwOnFailure(result: { ok: boolean; status?: number; error?: string }, fallback: string) {
-  if (result.ok) return;
-  const status = result.status ?? 400;
-  if (status === 404) throw new McpNotFoundError(result.error ?? "Not found");
-  if (status === 403) throw new McpForbiddenError(result.error ?? "Forbidden");
-  throw new McpInvalidError(result.error ?? fallback);
+function throwOnFailure(result: SetAttendanceResult, fallback: string) {
+  if (result.kind === "ok") return;
+  if (result.kind === "not_found") throw new McpNotFoundError("Not found");
+  if (result.kind === "window_closed") {
+    throw new McpForbiddenError(`Changes to this meeting's attendance closed ${result.endsAt.toISOString()}. Core can still change it.`);
+  }
+  if (result.kind === "invalid") throw new McpInvalidError(result.error);
+  throw new McpInvalidError(fallback);
 }
 
 async function scanAttendee(
@@ -154,7 +158,13 @@ async function scanAttendee(
     throw new McpInvalidError("Invalid or revoked pass");
   }
 
-  const result = await markMeetingAttendance(meetingId, scanned.id, true, callerId, occurrence ?? new Date(), {
+  const result = await setAttendanceStatus({
+    meetingId,
+    occurrenceStart: occurrence ?? new Date(),
+    userId: scanned.id,
+    status: "Here",
+    actorId: callerId,
+    source: "Scan",
     refuseCancelled: true,
   });
   throwOnFailure(result, "Scan check-in failed");

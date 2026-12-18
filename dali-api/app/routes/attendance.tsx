@@ -17,6 +17,8 @@ import { isCore, isProjectMember } from "~/lib/roles";
 import { redirectToLogin } from "~/lib/login-next";
 import { prisma } from "~/lib/db.server";
 import { loadAttendanceFeed, type AttendanceCard } from "~/lib/attendance-feed.server";
+import { setAttendanceStatus } from "~/calendar/lib/attendance-write.server";
+import { attendanceResultResponse } from "~/calendar/lib/attendance-response.server";
 import { meetingOccurrenceHref } from "~/calendar/lib/meeting-href";
 import { parseOccurrenceParam } from "~/calendar/lib/meeting-occurrences";
 import { fullName, formatDateShort, formatDateTime } from "~/lib/display";
@@ -104,19 +106,24 @@ export async function action({ request }: Route.ActionArgs) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  // Note-only write: `present` and its TimeEntry mirror are untouched, and a
-  // row that doesn't exist means the person isn't on this roster.
-  const updated = await prisma.meetingAttendance.updateMany({
-    where: {
-      scheduledMeetingId: meeting.id,
-      userId,
-      // Each occurrence keeps its own roster; a note is on one of them.
-      ...(occurrenceStart ? { occurrenceStart } : {}),
-    },
-    data: { absenceNote },
+  const onRoster = await prisma.meetingAttendance.findFirst({
+    where: { scheduledMeetingId: meeting.id, userId, ...(occurrenceStart ? { occurrenceStart } : {}) },
+    orderBy: { occurrenceStart: "asc" },
+    select: { occurrenceStart: true },
   });
-  if (updated.count === 0) {
-    return Response.json({ error: "Not on this roster" }, { status: 404 });
+  if (!onRoster) return Response.json({ error: "Not on this roster" }, { status: 404 });
+
+  const result = await setAttendanceStatus({
+    meetingId: meeting.id,
+    occurrenceStart: onRoster.occurrenceStart,
+    userId,
+    note: absenceNote,
+    actorId: auth.user.sub,
+    actorIsCoreOrAdmin: core,
+    source: "Marker",
+  });
+  if (result.kind !== "ok") {
+    return attendanceResultResponse(result, { viewerId: auth.user.sub, canSeeTimes: false });
   }
   return Response.json({ ok: true });
 }

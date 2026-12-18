@@ -136,7 +136,7 @@ describe("applyGoogleReconcile", () => {
     const past = new Date("2026-10-06T14:00:00Z");
     const future = new Date("2026-10-20T14:00:00Z");
     for (const occurrenceStart of [past, future]) {
-      await prisma.meetingAttendance.create({ data: { scheduledMeetingId: meeting.id, userId: organizer.id, occurrenceStart, present: occurrenceStart === past } });
+      await prisma.meetingAttendance.create({ data: { scheduledMeetingId: meeting.id, userId: organizer.id, occurrenceStart, present: occurrenceStart === past, status: occurrenceStart === past ? "Here" : null } });
     }
     const master = view({ start: new Date("2026-09-01T15:00:00Z"), end: new Date("2026-09-01T16:00:00Z") });
 

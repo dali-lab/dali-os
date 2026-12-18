@@ -65,11 +65,18 @@ const att = (id: string, userId: string, key: Date, over: Partial<FoldAttendance
   userId,
   key,
   present: false,
+  status: null,
+  checkedInAt: null,
+  arrivedAt: null,
+  late: false,
+  source: null,
   markedAt: null,
   markedByUserId: null,
   absenceNote: null,
   ...over,
 });
+
+const here = (over: Partial<FoldAttendance> = {}): Partial<FoldAttendance> => ({ present: true, status: "Here", ...over });
 
 const entry = (id: string, userId: string, key: Date | null): FoldTimeEntry => ({ id, userId, key });
 
@@ -335,32 +342,73 @@ describe("attendance", () => {
     const at = d("2026-10-12T13:02:00Z");
     const p = fold(
       data({ attendance: [att("pa", "u1", OCT12)] }),
-      data({ attendance: [att("a1", "u1", OCT12, { present: true, markedAt: at, markedByUserId: "m1" })] }),
+      data({
+        attendance: [
+          att("a1", "u1", OCT12, here({ markedAt: at, markedByUserId: "m1", checkedInAt: at, source: "Scan", late: true, arrivedAt: at })),
+        ],
+      }),
     );
     expect(p.attendanceMoves).toEqual([]);
     expect(p.attendanceMerges).toEqual([
-      { parentRowId: "pa", splitRowId: "a1", set: { present: true, markedAt: at, markedByUserId: "m1" } },
+      {
+        parentRowId: "pa",
+        splitRowId: "a1",
+        set: {
+          present: true,
+          status: "Here",
+          markedAt: at,
+          markedByUserId: "m1",
+          checkedInAt: at,
+          arrivedAt: at,
+          late: true,
+          source: "Scan",
+        },
+      },
     ]);
+  });
+
+  it("keeps the earliest check-in time when both were here", () => {
+    const early = d("2026-10-12T13:01:00Z");
+    const late = d("2026-10-12T13:09:00Z");
+    const p = fold(
+      data({ attendance: [att("pa", "u1", OCT12, here({ markedAt: early, checkedInAt: late }))] }),
+      data({ attendance: [att("a1", "u1", OCT12, here({ markedAt: late, checkedInAt: early }))] }),
+    );
+    expect(p.attendanceMerges[0]!.set).toEqual({ checkedInAt: early });
+  });
+
+  it("carries the split's Absent or Excused onto an unmarked parent row, but never over a status", () => {
+    const at = d("2026-10-12T14:00:00Z");
+    const onto = fold(
+      data({ attendance: [att("pa", "u1", OCT12)] }),
+      data({ attendance: [att("a1", "u1", OCT12, { status: "Excused", markedAt: at, markedByUserId: "m1", source: "Marker" })] }),
+    );
+    expect(onto.attendanceMerges[0]!.set).toEqual({ status: "Excused", markedAt: at, markedByUserId: "m1", source: "Marker" });
+    const over = fold(
+      data({ attendance: [att("pa", "u1", OCT12, { status: "Absent" })] }),
+      data({ attendance: [att("a1", "u1", OCT12, { status: "Excused" })] }),
+    );
+    expect(over.attendanceMerges[0]!.set).toEqual({});
   });
 
   it("keeps the earliest markedAt when both were present", () => {
     const early = d("2026-10-12T13:01:00Z");
     const late = d("2026-10-12T13:09:00Z");
     const earlySplit = fold(
-      data({ attendance: [att("pa", "u1", OCT12, { present: true, markedAt: late, markedByUserId: "p" })] }),
-      data({ attendance: [att("a1", "u1", OCT12, { present: true, markedAt: early, markedByUserId: "s" })] }),
+      data({ attendance: [att("pa", "u1", OCT12, here({ markedAt: late, markedByUserId: "p" }))] }),
+      data({ attendance: [att("a1", "u1", OCT12, here({ markedAt: early, markedByUserId: "s" }))] }),
     );
     expect(earlySplit.attendanceMerges[0]!.set).toEqual({ markedAt: early, markedByUserId: "s" });
     const earlyParent = fold(
-      data({ attendance: [att("pa", "u1", OCT12, { present: true, markedAt: early })] }),
-      data({ attendance: [att("a1", "u1", OCT12, { present: true, markedAt: late })] }),
+      data({ attendance: [att("pa", "u1", OCT12, here({ markedAt: early }))] }),
+      data({ attendance: [att("a1", "u1", OCT12, here({ markedAt: late }))] }),
     );
     expect(earlyParent.attendanceMerges[0]!.set).toEqual({});
   });
 
   it("never downgrades a present parent row to the split's absent one", () => {
     const p = fold(
-      data({ attendance: [att("pa", "u1", OCT12, { present: true, markedAt: OCT12 })] }),
+      data({ attendance: [att("pa", "u1", OCT12, here({ markedAt: OCT12 }))] }),
       data({ attendance: [att("a1", "u1", OCT12)] }),
     );
     expect(p.attendanceMerges[0]!.set).toEqual({});
@@ -450,7 +498,7 @@ describe("Domain Leads fixture", () => {
     const plan = run([parent, split], {
       cmu5tijvi00ijj4s9a6gwd1z8: data({
         notes: [note("note-oct19", OCT19)],
-        attendance: [att("att-p-oct19", "steph", OCT19, { present: true })],
+        attendance: [att("att-p-oct19", "steph", OCT19, here())],
       }),
       cmuueevyq01fkj4s9eijyeabu: data({
         notes: [
@@ -458,9 +506,9 @@ describe("Domain Leads fixture", () => {
           note("note-oct12", OCT12, { parentPageId: "nb-domain-leads" }),
         ],
         attendance: [
-          att("att-oct5", "steph", OCT5, { present: true }),
-          att("att-oct5-s", "sophie", OCT5, { present: true }),
-          att("att-oct12", "steph", OCT12, { present: true }),
+          att("att-oct5", "steph", OCT5, here()),
+          att("att-oct5-s", "sophie", OCT5, here()),
+          att("att-oct12", "steph", OCT12, here()),
         ],
         recordings: [{ id: "rec-oct12", key: OCT12 }],
       }),

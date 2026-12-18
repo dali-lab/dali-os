@@ -12,9 +12,11 @@ import { prisma } from "~/lib/db.server";
 import { getDisplayCheckIns, isCheckedIn } from "~/lib/display-check-ins.server";
 
 const occurrenceStart = new Date("2026-10-23T22:00:00Z");
-const row = (id: string, present: boolean, minute: number, photoUrl: string | null = null) => ({
+const at = (minute: number) => new Date(occurrenceStart.getTime() + minute * 60_000);
+const row = (id: string, present: boolean, minute: number, photoUrl: string | null = null, checkedInMinute?: number) => ({
   present,
-  markedAt: new Date(occurrenceStart.getTime() + minute * 60_000),
+  markedAt: at(minute),
+  checkedInAt: checkedInMinute === undefined ? null : at(checkedInMinute),
   user: { id, firstName: id.toUpperCase(), lastName: "L", photoUrl },
 });
 
@@ -28,14 +30,25 @@ beforeEach(() => {
 });
 
 describe("getDisplayCheckIns", () => {
-  it("reads one occurrence's attendance, latest first", async () => {
+  it("reads one occurrence's attendance", async () => {
     await getDisplayCheckIns("m1", occurrenceStart, 4);
     expect(prisma.meetingAttendance.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { scheduledMeetingId: "m1", occurrenceStart },
-        orderBy: { markedAt: "desc" },
-      }),
+      expect.objectContaining({ where: { scheduledMeetingId: "m1", occurrenceStart } }),
     );
+  });
+
+  it("orders and times check-ins by when they first checked in, falling back to the last mark", async () => {
+    vi.mocked(prisma.meetingAttendance.findMany).mockResolvedValue([
+      row("a", true, 30, null, 2),
+      row("b", true, 5),
+      row("c", true, 40, null, 1),
+    ] as never);
+    const { recent } = await getDisplayCheckIns("m1", occurrenceStart, 4);
+    expect(recent.map((r) => [r.id, r.at])).toEqual([
+      ["b", at(5).toISOString()],
+      ["a", at(2).toISOString()],
+      ["c", at(1).toISOString()],
+    ]);
   });
 
   it("counts only people marked present", async () => {

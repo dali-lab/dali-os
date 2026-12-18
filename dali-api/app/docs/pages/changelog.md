@@ -22,6 +22,7 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 
 ### Changed
 
+- The `meeting.attendance_marked` event carries `status`: `Here`, `Absent`, `Excused`, or null when someone is no longer marked. `mark_meeting_attendance` can change a sitting's attendance until 7 days after it ends; after that only Core and Admin can.
 - `finalize_staffing` takes an optional `slackWelcome`: `edit` updates the project's last Slack welcome post in place, `new` posts another. Without it a re-run leaves the earlier post as is.
 - `list_core_milestones` returns each item's `dueOn` deadline, and `manage_core_milestone` takes `dueOn` on create and update (null or empty clears it).
 - `list_core_milestones` returns each item's `groups`, `projects` and `showOnProjects`, and `manage_core_milestone` takes `groupIds`, `projectIds` and `showOnProjects`. An item shows on a project's timeline when it is for every project or lists that project.

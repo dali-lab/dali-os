@@ -22,7 +22,7 @@ Everyone invited to an event can see who has checked in. Only the organizer, Cor
 
 ## How a check-in counts
 
-Marking someone present does two things. It counts them in the checked-in total for that date, and it adds a time entry of the meeting's length to that person's timesheet. Marking them absent again removes that entry. A repeating meeting keeps a separate list for each date.
+Marking someone present does two things. It counts them in the checked-in total for that date, and it adds a time entry of the meeting's length to that person's timesheet. Marking them absent again keeps that entry, so hours already logged stay on their timesheet. A repeating meeting keeps a separate list for each date.
 
 Only people who were invited can be marked present. The exception is a self check-in event, where scanning any DALI member's wallet pass adds them.
 

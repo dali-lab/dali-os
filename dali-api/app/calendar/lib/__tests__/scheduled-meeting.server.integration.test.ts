@@ -30,7 +30,7 @@ async function seriesWithKeys(weeks: number[]) {
   const meeting = await makeMeeting(ada.id, { selectedAt: FIRST, recurrenceRule: "FREQ=WEEKLY;COUNT=6", participantUserIds: [grace.id] });
   for (const w of weeks) {
     await prisma.meetingAttendance.create({
-      data: { scheduledMeetingId: meeting.id, userId: grace.id, occurrenceStart: at(w), present: w % 2 === 0 },
+      data: { scheduledMeetingId: meeting.id, userId: grace.id, occurrenceStart: at(w), present: w % 2 === 0, status: w % 2 === 0 ? "Here" : null },
     });
     await prisma.timeEntry.create({
       data: { userId: grace.id, source: "Meeting", scheduledMeetingId: meeting.id, occurrenceStart: at(w), date: at(w), hours: 1 },
@@ -273,9 +273,9 @@ describe("editing the guest list of a series", () => {
     const future = new Date(Date.now() + 14 * 24 * 3_600_000);
     await prisma.meetingAttendance.createMany({
       data: [
-        { scheduledMeetingId: meeting.id, userId: grace.id, occurrenceStart: past, present: true },
+        { scheduledMeetingId: meeting.id, userId: grace.id, occurrenceStart: past, present: true, status: "Here" },
         { scheduledMeetingId: meeting.id, userId: grace.id, occurrenceStart: future },
-        { scheduledMeetingId: meeting.id, userId: walkIn.id, occurrenceStart: past, present: true },
+        { scheduledMeetingId: meeting.id, userId: walkIn.id, occurrenceStart: past, present: true, status: "Here" },
       ],
     });
 
@@ -382,7 +382,7 @@ describe("a whole-series time change cuts a continuation at the first future occ
       ...(link ? { externalEventId: "evt1", iCalUID: "evt1@google.com", googleEventOrigin: "Created", organizerCalendarLinkId: link.id } : {}),
     });
     for (const w of [0, 1, 2, 3]) {
-      await prisma.meetingAttendance.create({ data: { scheduledMeetingId: meeting.id, userId: grace.id, occurrenceStart: at(w), present: w < 2 } });
+      await prisma.meetingAttendance.create({ data: { scheduledMeetingId: meeting.id, userId: grace.id, occurrenceStart: at(w), present: w < 2, status: w < 2 ? "Here" : null } });
       await prisma.timeEntry.create({ data: { userId: grace.id, source: "Meeting", scheduledMeetingId: meeting.id, occurrenceStart: at(w), date: at(w), hours: 1 } });
       await prisma.page.create({ data: { workspaceType: "Lab", createdById: ada.id, title: `Note ${w}`, meetingNoteId: meeting.id, meetingOccurrenceStart: at(w) } });
     }

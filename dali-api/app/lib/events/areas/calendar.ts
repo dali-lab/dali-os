@@ -44,6 +44,7 @@ export const CALENDAR_EVENTS = {
       occurrenceStart: z.string(),
       userId: z.string(),
       present: z.boolean(),
+      status: z.enum(["Here", "Absent", "Excused"]).nullable(),
     }),
     visibility: "calendar-attendance",
     audit: false,

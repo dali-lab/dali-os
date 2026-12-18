@@ -25,9 +25,7 @@ vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
   return { ...real, isCore: vi.fn(), isProjectMember: vi.fn() };
 });
-vi.mock("~/calendar/lib/meeting-roster.server", () => ({
-  markMeetingAttendance: vi.fn(),
-}));
+vi.mock("~/calendar/lib/attendance-write.server", () => ({ setAttendanceStatus: vi.fn() }));
 vi.mock("~/wallet/lib/wallet-token.server", () => ({
   walletTokensConfigured: vi.fn(),
   memberIdFromToken: vi.fn(),
@@ -40,7 +38,7 @@ vi.mock("~/lib/photo", () => ({
 
 import { prisma } from "~/lib/db.server";
 import { isCore, isProjectMember } from "~/lib/roles";
-import { markMeetingAttendance } from "~/calendar/lib/meeting-roster.server";
+import { setAttendanceStatus } from "~/calendar/lib/attendance-write.server";
 import { walletTokensConfigured, memberIdFromToken, verifyWalletToken } from "~/wallet/lib/wallet-token.server";
 import { runMarkMeetingAttendance, MARK_MEETING_ATTENDANCE_DEF } from "~/mcp/tools/calendar-extra/mark-meeting-attendance";
 
@@ -89,7 +87,7 @@ describe("mark_meeting_attendance with memberToken", () => {
     await expect(
       runMarkMeetingAttendance("u-org", { meetingId: "m1", memberToken: "tok", present: false }),
     ).rejects.toMatchObject({ name: "McpInvalidError" });
-    expect(markMeetingAttendance).not.toHaveBeenCalled();
+    expect(setAttendanceStatus).not.toHaveBeenCalled();
   });
 
   it("scans a meeting that has no attendance roster", async () => {
@@ -100,10 +98,16 @@ describe("mark_meeting_attendance with memberToken", () => {
     vi.mocked(memberIdFromToken).mockReturnValue("u-member");
     mockPrisma.user.findUnique.mockResolvedValue({ id: "u-member", firstName: "D", lastName: "B", photoUrl: null, walletPassSecret: "s" });
     vi.mocked(verifyWalletToken).mockReturnValue({ ok: true, memberId: "u-member" });
-    vi.mocked(markMeetingAttendance).mockResolvedValue({ ok: true });
+    vi.mocked(setAttendanceStatus).mockResolvedValue({ kind: "ok", changed: true } as never);
     const out = await runScanAttendee("u-org", { meetingId: "m1", memberToken: "tok" });
     expect(out.ok).toBe(true);
-    expect(markMeetingAttendance).toHaveBeenCalledWith("m1", "u-member", true, "u-org", expect.any(Date), {
+    expect(setAttendanceStatus).toHaveBeenCalledWith({
+      meetingId: "m1",
+      occurrenceStart: expect.any(Date),
+      userId: "u-member",
+      status: "Here",
+      actorId: "u-org",
+      source: "Scan",
       refuseCancelled: true,
     });
   });
@@ -114,11 +118,11 @@ describe("mark_meeting_attendance with memberToken", () => {
     vi.mocked(memberIdFromToken).mockReturnValue("u-member");
     mockPrisma.user.findUnique.mockResolvedValue({ id: "u-member", firstName: "D", lastName: "B", photoUrl: null, walletPassSecret: "s" });
     vi.mocked(verifyWalletToken).mockReturnValue({ ok: true, memberId: "u-member" });
-    vi.mocked(markMeetingAttendance).mockResolvedValue({ ok: true });
+    vi.mocked(setAttendanceStatus).mockResolvedValue({ kind: "ok", changed: true } as never);
     await runScanAttendee("u-org", { meetingId: "m1", memberToken: "tok", occurrenceStart: "2026-09-17T15:00:00.000Z" });
-    expect(markMeetingAttendance).toHaveBeenCalledWith("m1", "u-member", true, "u-org", new Date("2026-09-17T15:00:00.000Z"), {
-      refuseCancelled: true,
-    });
+    expect(setAttendanceStatus).toHaveBeenCalledWith(
+      expect.objectContaining({ occurrenceStart: new Date("2026-09-17T15:00:00.000Z"), source: "Scan" }),
+    );
   });
 
   it("throws McpInvalidError when wallet tokens not configured", async () => {
@@ -174,7 +178,7 @@ describe("mark_meeting_attendance with memberToken", () => {
       walletPassSecret: "secret",
     });
     vi.mocked(verifyWalletToken).mockReturnValue({ ok: true, memberId: "u-member" });
-    vi.mocked(markMeetingAttendance).mockResolvedValue({ ok: true });
+    vi.mocked(setAttendanceStatus).mockResolvedValue({ kind: "ok", changed: true } as never);
 
     const out = await runScanAttendee("u-core", { meetingId: "m1", memberToken: "valid-tok" });
     expect(out.ok).toBe(true);

@@ -25,11 +25,11 @@ vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
   return { ...real, isCore: vi.fn(), isProjectMember: vi.fn() };
 });
-vi.mock("~/calendar/lib/meeting-roster.server", () => ({ markMeetingAttendance: vi.fn() }));
+vi.mock("~/calendar/lib/attendance-write.server", () => ({ setAttendanceStatus: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { isCore, isProjectMember } from "~/lib/roles";
-import { markMeetingAttendance } from "~/calendar/lib/meeting-roster.server";
+import { setAttendanceStatus } from "~/calendar/lib/attendance-write.server";
 import {
   runMarkMeetingAttendance,
   MARK_MEETING_ATTENDANCE_DEF,
@@ -38,6 +38,8 @@ import {
 const mockPrisma = prisma as unknown as {
   scheduledMeeting: { findUnique: ReturnType<typeof vi.fn> };
 };
+
+const OK = { kind: "ok", changed: true } as never;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -82,11 +84,19 @@ describe("mark_meeting_attendance", () => {
     });
     vi.mocked(isCore).mockResolvedValue(false);
     vi.mocked(isProjectMember).mockResolvedValue(false);
-    vi.mocked(markMeetingAttendance).mockResolvedValue({ ok: true });
+    vi.mocked(setAttendanceStatus).mockResolvedValue(OK);
 
     const out = await runMarkMeetingAttendance("u-org", { meetingId: "m1", userId: "u2", present: true });
     expect(out).toEqual({ ok: true });
-    expect(markMeetingAttendance).toHaveBeenCalledWith("m1", "u2", true, "u-org", null);
+    expect(setAttendanceStatus).toHaveBeenCalledWith({
+      meetingId: "m1",
+      occurrenceStart: null,
+      userId: "u2",
+      status: "Here",
+      actorId: "u-org",
+      actorIsCoreOrAdmin: false,
+      source: "Marker",
+    });
   });
 
   it("throws McpForbiddenError for non-member non-Core non-organizer", async () => {
@@ -112,11 +122,19 @@ describe("mark_meeting_attendance", () => {
     });
     vi.mocked(isCore).mockResolvedValue(false);
     vi.mocked(isProjectMember).mockResolvedValue(false);
-    vi.mocked(markMeetingAttendance).mockResolvedValue({ ok: true });
+    vi.mocked(setAttendanceStatus).mockResolvedValue(OK);
 
     const out = await runMarkMeetingAttendance("u-org", { meetingId: "m1", userId: "u2", present: true });
     expect(out).toEqual({ ok: true });
-    expect(markMeetingAttendance).toHaveBeenCalledWith("m1", "u2", true, "u-org", null);
+    expect(setAttendanceStatus).toHaveBeenCalledWith({
+      meetingId: "m1",
+      occurrenceStart: null,
+      userId: "u2",
+      status: "Here",
+      actorId: "u-org",
+      actorIsCoreOrAdmin: false,
+      source: "Marker",
+    });
   });
 
   it("succeeds for Core caller", async () => {
@@ -128,13 +146,35 @@ describe("mark_meeting_attendance", () => {
     });
     vi.mocked(isCore).mockResolvedValue(true);
     vi.mocked(isProjectMember).mockResolvedValue(false);
-    vi.mocked(markMeetingAttendance).mockResolvedValue({ ok: true });
+    vi.mocked(setAttendanceStatus).mockResolvedValue(OK);
 
     const out = await runMarkMeetingAttendance("u-core", { meetingId: "m1", userId: "u2", present: false });
     expect(out).toEqual({ ok: true });
+    expect(setAttendanceStatus).toHaveBeenCalledWith(
+      expect.objectContaining({ status: null, actorIsCoreOrAdmin: true, source: "Marker" }),
+    );
   });
 
-  it("throws McpInvalidError when markMeetingAttendance returns error", async () => {
+  it("throws McpForbiddenError with the deadline once the change window has closed", async () => {
+    mockPrisma.scheduledMeeting.findUnique.mockResolvedValue({
+      id: "m1",
+      organizerId: "u-org",
+      projectId: null,
+      meetingType: "Other",
+    });
+    vi.mocked(isCore).mockResolvedValue(false);
+    vi.mocked(isProjectMember).mockResolvedValue(false);
+    vi.mocked(setAttendanceStatus).mockResolvedValue({
+      kind: "window_closed",
+      endsAt: new Date("2026-12-24T20:30:00Z"),
+    });
+
+    await expect(
+      runMarkMeetingAttendance("u-org", { meetingId: "m1", userId: "u2", present: true }),
+    ).rejects.toMatchObject({ name: "McpForbiddenError", message: expect.stringContaining("2026-12-24T20:30:00.000Z") });
+  });
+
+  it("throws McpInvalidError when the write is refused", async () => {
     mockPrisma.scheduledMeeting.findUnique.mockResolvedValue({
       id: "m1",
       organizerId: "u-org",
@@ -143,11 +183,7 @@ describe("mark_meeting_attendance", () => {
     });
     vi.mocked(isCore).mockResolvedValue(true);
     vi.mocked(isProjectMember).mockResolvedValue(false);
-    vi.mocked(markMeetingAttendance).mockResolvedValue({
-      ok: false,
-      error: "User was not invited to this meeting",
-      status: 400,
-    });
+    vi.mocked(setAttendanceStatus).mockResolvedValue({ kind: "invalid", error: "User was not invited to this meeting" });
 
     await expect(
       runMarkMeetingAttendance("u-core", { meetingId: "m1", userId: "u-uninvited", present: true }),

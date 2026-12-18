@@ -2342,6 +2342,8 @@ describe("updateScheduledMeeting", () => {
       const moved = raw().map(([sql]) => String(sql).match(/UPDATE "(\w+)"/)![1]);
       expect(moved).toEqual([
         "MeetingAttendance",
+        "MeetingAttendanceChange",
+        "MeetingExcuseRequest",
         "TimeEntry",
         "MeetingRecording",
         "MeetingReminderLog",

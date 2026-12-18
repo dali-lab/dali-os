@@ -289,6 +289,7 @@ Meeting attendance marked. Entity: `MeetingAttendance`. Audited: no.
 | `meetingId` | string | Yes |  |
 | `occurrenceStart` | string | Yes |  |
 | `present` | boolean | Yes |  |
+| `status` | enum or null | Yes |  |
 | `userId` | string | Yes |  |
 
 ### `meeting.cancelled`

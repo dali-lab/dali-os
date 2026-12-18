@@ -566,6 +566,21 @@ export const prisma = {
     updateMany: vi.fn().mockResolvedValue({ count: 0 }),
     deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
   },
+  meetingAttendanceChange: {
+    create: vi.fn().mockResolvedValue({}),
+    createMany: vi.fn().mockResolvedValue({ count: 0 }),
+    findMany: vi.fn().mockResolvedValue([]),
+    findFirst: vi.fn().mockResolvedValue(null),
+  },
+  meetingExcuseRequest: {
+    findUnique: vi.fn(),
+    findFirst: vi.fn().mockResolvedValue(null),
+    findMany: vi.fn().mockResolvedValue([]),
+    create: vi.fn(),
+    update: vi.fn(),
+    updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+    count: vi.fn().mockResolvedValue(0),
+  },
   meetingException: {
     findMany: vi.fn().mockResolvedValue([]),
     findUnique: vi.fn(),
@@ -574,6 +589,8 @@ export const prisma = {
   },
   meetingReminderLog: {
     create: vi.fn(),
+    findFirst: vi.fn().mockResolvedValue(null),
+    findMany: vi.fn().mockResolvedValue([]),
     count: vi.fn(),
     deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
   },
