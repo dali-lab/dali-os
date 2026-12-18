@@ -2,7 +2,12 @@ import { prisma } from "~/lib/db.server";
 import { nextTermCode } from "~/lib/terms.shared";
 import { currentTerm } from "~/lib/roles";
 import { currentTermWeek, termLabel } from "~/core/lib/milestones";
-import { getTermMilestones, listCoreMembersForTerm } from "~/core/lib/milestones.server";
+import {
+  getTermMilestones,
+  listAudienceOptions,
+  listCoreMeetingNotes,
+  listCoreMembersForTerm,
+} from "~/core/lib/milestones.server";
 
 const DAY_MS = 86_400_000;
 const utcDay = (ms: number) => Math.floor(ms / DAY_MS) * DAY_MS;
@@ -54,9 +59,12 @@ export async function loadMilestonesPage(request: Request, todayUtcMs: number) {
 
   const idx = terms.findIndex((t) => t.id === term.id);
   const startMs = utcDay(term.startDate.getTime());
-  const [{ items, previousTerm, previousTermItems }, members] = await Promise.all([
+  const span = { startMs, endMs: utcDay(term.endDate.getTime()) };
+  const [{ items, previousTerm, previousTermItems }, members, audience, meetingNotes] = await Promise.all([
     getTermMilestones(term.id),
     listCoreMembersForTerm(term.id),
+    listAudienceOptions(term.id),
+    listCoreMeetingNotes(span),
   ]);
   const currentWeek = currentTermWeek(todayUtcMs, { startMs, endMs: utcDay(term.endDate.getTime()) });
   const weekParam = parseWeekParam(url.searchParams.get("week"));
@@ -69,6 +77,9 @@ export async function loadMilestonesPage(request: Request, todayUtcMs: number) {
     nextExists: idx < terms.length - 1,
     items,
     members,
+    groups: audience.groups,
+    projects: audience.projects,
+    meetingNotes,
     currentWeek,
     selectedWeek: weekParam ?? currentWeek ?? 0,
     previousTerm: previousTermRow ? { code: previousTermRow.code, label: termLabel(previousTermRow) } : null,

@@ -104,3 +104,47 @@ describe("TasksDrawer", () => {
     expect(container.textContent).toContain("New tasks will show up here.");
   });
 });
+
+describe("stacked notifications", () => {
+  const invite = (id: string, title: string) => ({
+    id,
+    kind: "MeetingInvite" as const,
+    eventType: "meeting.invite",
+    title,
+    body: null,
+    link: null,
+    readAt: null,
+    createdAt: "2026-12-18T12:00:00.000Z",
+    scheduledMeetingId: null,
+    rsvp: null,
+  });
+
+  function mountStack() {
+    mount({
+      tasks: [],
+      singleFeed: true,
+      notifications: [invite("a", "Ada invited you"), invite("b", "Bo invited you"), invite("c", "Cy invited you")],
+    });
+  }
+  const stack = () => container.querySelector<HTMLElement>('[data-feed-stack="meeting.invite"]')!;
+
+  it("shows the newest one on top with a count of the rest", () => {
+    mountStack();
+    expect(stack().getAttribute("data-open")).toBe("0");
+    expect(stack().textContent).toContain("Ada invited you");
+    expect(stack().textContent).not.toContain("Bo invited you");
+    expect(stack().textContent).toContain("2 more");
+  });
+
+  it("opens to show every card, then folds back", () => {
+    mountStack();
+    act(() => container.querySelector<HTMLButtonElement>('[aria-label="Show 2 more: Meeting invites"]')!.click());
+    expect(stack().getAttribute("data-open")).toBe("1");
+    expect(stack().textContent).toContain("Meeting invites · 3");
+    expect(stack().textContent).toContain("Bo invited you");
+    expect(stack().textContent).toContain("Cy invited you");
+    const less = [...stack().querySelectorAll("button")].find((b) => b.textContent === "Show less")!;
+    act(() => less.click());
+    expect(stack().getAttribute("data-open")).toBe("0");
+  });
+});

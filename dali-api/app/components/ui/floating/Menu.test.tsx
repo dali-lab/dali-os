@@ -53,6 +53,14 @@ describe("Menu rows", () => {
     expect(del.className).not.toContain("red-600");
   });
 
+  it("sets a destructive row's tinted plate apart from the rows beside it", () => {
+    const rows = openMenu();
+    expect(rows[2].classList.contains("my-1")).toBe(true);
+    expect(rows[2].classList.contains("first:mt-0")).toBe(true);
+    expect(rows[2].classList.contains("last:mb-0")).toBe(true);
+    expect(rows[0].classList.contains("my-1")).toBe(false);
+  });
+
   it("tints a destructive row's icon red and a plain row's icon grey", () => {
     openMenu();
     expect(document.querySelector("[data-testid='del-icon']")!.parentElement!.classList.contains("text-destructive")).toBe(true);

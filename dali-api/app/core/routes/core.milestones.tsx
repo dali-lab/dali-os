@@ -8,10 +8,16 @@ import { localTodayUtcDay } from "~/projects/lib/timeline-days";
 import { loadMilestonesPage } from "~/core/lib/milestones-page.server";
 import {
   MilestoneError,
+  addChecklistItem,
+  addMilestoneToTaskboard,
+  clearChecklist,
   createMilestone,
   deleteMilestone,
   fillTermFromPreviousTerm,
   moveMilestone,
+  removeChecklistItem,
+  renameChecklistItem,
+  setChecklistDone,
   updateMilestone,
 } from "~/core/lib/milestones.server";
 import { milestoneIntent, parseMilestoneForm } from "~/core/lib/milestones-input";
@@ -58,6 +64,23 @@ export async function action({ request }: Route.ActionArgs) {
       case "fill":
         await fillTermFromPreviousTerm(input.termId, actor);
         break;
+      case "checklist-add":
+        await addChecklistItem(input, actor);
+        break;
+      case "checklist-rename":
+        await renameChecklistItem(input, actor);
+        break;
+      case "checklist-remove":
+        await removeChecklistItem(input.itemId, actor);
+        break;
+      case "checklist-clear":
+        await clearChecklist(input.id, actor);
+        break;
+      case "checklist-done":
+        await setChecklistDone(input, actor);
+        break;
+      case "to-taskboard":
+        return { ok: true, taskId: (await addMilestoneToTaskboard(input.id, actor)).taskId };
     }
   } catch (err) {
     if (err instanceof MilestoneError) return data({ error: err.message }, { status: err.status });

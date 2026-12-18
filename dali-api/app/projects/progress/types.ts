@@ -1,3 +1,4 @@
+import type { ProjectChecklistItem } from "~/core/lib/milestones";
 import type { BoardSprint, SprintAnchorKind } from "~/lib/board-sprints.shared";
 import type { YearColumn } from "~/education/lib/taskboard/year-columns";
 import type { TimelineEpic } from "~/projects/lib/timeline-types";
@@ -23,6 +24,8 @@ export type LabMilestone = {
   notes: string | null;
   startsOn: number;
   endsOn: number;
+  dueOn?: string | null;
+  checklist?: ProjectChecklistItem[];
 };
 
 export type ProgressRollup = { computed: TaskStatus; override: TaskStatus | null; effective: TaskStatus };

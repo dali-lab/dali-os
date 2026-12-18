@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal, Plus } from "lucide-react";
 import { IconButton } from "~/components/ui/IconButton";
 import { Menu, MenuItem } from "~/components/ui/floating";
@@ -9,6 +9,7 @@ import {
   LABEL_COLUMN_COMPACT_PX,
   LABEL_COLUMN_PX,
   MIN_BAR_LABEL_PX,
+  centerScrollLeft,
   gridMinWidth,
   columnStarts,
   dragEdge,
@@ -19,6 +20,7 @@ import {
   type Span,
   type TimelineColumn,
 } from "./layout";
+import { MilestoneChip } from "./MilestoneChip";
 import { carryLabel, type TimelineMilestone, type TimelineRow } from "./sources";
 import { TONE_EDGE, TONE_FILL, TONE_INK } from "./tones";
 import { EmptyState, type EmptyStateArt } from "~/components/ui/empty-state/EmptyState";
@@ -36,6 +38,7 @@ export type PlanTimelineProps = {
   onOpen?: (kind: TimelineRow["kind"], id: string) => void;
   onColumnClick?: (column: TimelineColumn) => void;
   onReschedule?: (id: string, span: Span) => void;
+  onToggleCheck?: (itemId: string, done: boolean) => void;
   onAddStory?: (epicId: string) => void;
   emptyText: string;
   emptyArt?: EmptyStateArt;
@@ -44,6 +47,7 @@ export type PlanTimelineProps = {
 
 const ROW_H = 40;
 const STORY_ROW_H = 30;
+const MILESTONE_LANE_H = 60;
 
 function useElementWidth(override: number | undefined) {
   const ref = useRef<HTMLDivElement | null>(null);
@@ -66,7 +70,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
   const { ref: rootRef, width } = useElementWidth(props.measuredWidth);
   const compact = isCompact(width, props.panelOpen);
   const labelPx = compact ? LABEL_COLUMN_COMPACT_PX : LABEL_COLUMN_PX;
-  const minGridPx = gridMinWidth(columns);
+  const minGridPx = gridMinWidth(columns, compact);
   const scrolls = width > 0 && width - labelPx < minGridPx;
   const gridPx = Math.max(scrolls ? minGridPx : 0, width - labelPx);
   const gridRef = useRef<HTMLDivElement | null>(null);
@@ -80,7 +84,19 @@ export function PlanTimeline(props: PlanTimelineProps) {
   const showCaptions = allTerms && !compact;
   const headerH = showCaptions ? 52 : 36;
   const todayFrac = placeDay(columns, props.todayMs);
-  const milestoneCols = new Set(milestones.map((m) => m.columnKey));
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
+  const centeredFor = useRef<string | null>(null);
+  const columnsKey = columns.map((c) => c.key).join(",");
+  const laneH = milestones.length > 0 ? MILESTONE_LANE_H : 0;
+
+  useLayoutEffect(() => {
+    const el = scrollerRef.current;
+    if (!el || !scrolls || centeredFor.current === columnsKey) return;
+    const left = centerScrollLeft(columns, gridPx, el.clientWidth, todayFrac);
+    if (left === null) return;
+    el.scrollLeft = left;
+    centeredFor.current = columnsKey;
+  }, [columnsKey, scrolls, gridPx, columns, todayFrac]);
 
   const visible = rows.flatMap((r) => [r, ...(expanded.has(r.id) ? r.children : [])]);
 
@@ -140,9 +156,11 @@ export function PlanTimeline(props: PlanTimelineProps) {
     <div ref={rootRef} data-timeline data-compact={compact ? "1" : "0"} className="flex w-full min-w-0 text-sm">
       <div className="shrink-0" style={{ width: labelPx }}>
         <div style={{ height: headerH }} className="flex items-end pb-1.5 text-xs font-medium text-muted-foreground" />
-        <div style={{ height: ROW_H }} className="flex items-center text-xs font-medium text-muted-foreground">
-          {milestones.length > 0 && (compact ? "" : "Lab milestones")}
-        </div>
+        {milestones.length > 0 && (
+          <div style={{ height: MILESTONE_LANE_H }} className="flex items-center text-xs font-medium text-muted-foreground">
+            {compact ? "" : "Milestones"}
+          </div>
+        )}
         {visible.map((row) => (
           <LabelCell
             key={row.id}
@@ -159,7 +177,11 @@ export function PlanTimeline(props: PlanTimelineProps) {
         ))}
       </div>
 
-      <div data-timeline-scroll={scrolls ? "1" : undefined} className={cn("min-w-0 flex-1", scrolls && "overflow-x-auto overflow-y-hidden")}>
+      <div
+        ref={scrollerRef}
+        data-timeline-scroll={scrolls ? "1" : undefined}
+        className={cn("min-w-0 flex-1", scrolls && "overflow-x-auto overflow-y-hidden", scrolls && !compact && "snap-x snap-mandatory")}
+      >
         <div ref={gridRef} data-timeline-grid className="relative" style={scrolls ? { minWidth: minGridPx } : undefined}>
           <div style={{ height: headerH }} className="flex">
             {columns.map((c) => {
@@ -173,7 +195,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
                   data-current={c.current ? "1" : undefined}
                   style={{ flexGrow: c.weight, flexBasis: 0 }}
                   className={cn(
-                    "min-w-0 border-l border-border px-1 pb-1.5 pt-1 text-center text-xs",
+                    "min-w-0 snap-start border-l border-border px-1 pb-1.5 pt-1 text-center text-xs",
                     c.current ? "bg-os-accent/15 font-semibold text-foreground" : "text-muted-foreground",
                     c.muted && "opacity-60",
                     props.onColumnClick && "cursor-pointer hover:bg-muted/40",
@@ -191,25 +213,24 @@ export function PlanTimeline(props: PlanTimelineProps) {
             })}
           </div>
 
-          <div style={{ height: ROW_H }} className="relative">
-            {milestones.map((m) => {
-              const idx = columns.findIndex((c) => c.key === m.columnKey);
-              const left = (starts[idx]! / total) * 100;
-              return (
-                <HoverCard key={m.id} model={m.hover}>
-                  <span
-                    data-milestone={m.id}
-                    style={{ left: `${left}%`, maxWidth: `${(columns[idx]!.weight / total) * 100}%` }}
-                    className="absolute top-1/2 z-10 inline-flex -translate-y-1/2 items-center gap-1 truncate rounded-full bg-os-amber/20 px-1.5 py-0.5 text-[11px] font-medium text-os-amber"
-                  >
-                    <span aria-hidden>{"◆"}</span>
-                    {!compact && <span className="truncate">{m.title}</span>}
-                    {compact && <span className="sr-only">{m.title}</span>}
-                  </span>
-                </HoverCard>
-              );
-            })}
-          </div>
+          {milestones.length > 0 && (
+            <div style={{ height: MILESTONE_LANE_H }} className="relative">
+              {milestones.map((m) => {
+                const idx = columns.findIndex((c) => c.key === m.columnKey);
+                const left = (starts[idx]! / total) * 100;
+                const width = (columns[idx]!.weight / total) * 100;
+                return (
+                  <MilestoneChip
+                    key={m.id}
+                    milestone={m}
+                    compact={compact}
+                    style={{ left: `calc(${left}% + 4px)`, width: `calc(${width}% - 8px)` }}
+                    onToggleCheck={props.onToggleCheck}
+                  />
+                );
+              })}
+            </div>
+          )}
 
           {visible.map((row) => {
             const live = drag?.id === row.id ? drag.span : null;
@@ -299,15 +320,15 @@ export function PlanTimeline(props: PlanTimelineProps) {
             {columns.map((c, i) => (
               <span
                 key={c.key}
-                className={cn("absolute inset-y-0 border-l border-border/50", milestoneCols.has(c.key) && "bg-os-amber/10")}
+                className="absolute inset-y-0 border-l border-border/50"
                 style={{ left: `${(starts[i]! / total) * 100}%`, width: `${(c.weight / total) * 100}%` }}
               />
             ))}
             {todayFrac !== null && (
               <span
                 data-today
-                className="pointer-events-none absolute inset-y-0 z-10 w-[2px] -translate-x-1/2 bg-[var(--area,var(--color-os-accent))]"
-                style={{ left: `${todayFrac * 100}%` }}
+                className="pointer-events-none absolute bottom-0 z-10 w-[2px] -translate-x-1/2 bg-[var(--area,var(--color-os-accent))]"
+                style={{ left: `${todayFrac * 100}%`, top: laneH }}
               >
                 <span className="absolute left-1/2 top-0 h-2 w-2 -translate-x-1/2 rounded-full bg-[var(--area,var(--color-os-accent))]" />
               </span>

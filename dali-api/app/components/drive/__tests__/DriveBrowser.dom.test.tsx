@@ -2020,10 +2020,11 @@ describe("DriveBrowser open to the side", () => {
     expect(onOpenBeside).not.toHaveBeenCalled();
   });
 
-  it("marks the row whose document is open in the side panel", async () => {
+  it("tints the row whose document is open in the side panel, without a label", async () => {
     await mount({ view: "list", beside: true, entry: "/?side=doc:d2" });
-    expect(row("doc", "d2").textContent).toContain("Open beside");
-    expect(row("doc", "d1").textContent).not.toContain("Open beside");
+    expect(row("doc", "d2").className).toContain("bg-os-accent/10");
+    expect(row("doc", "d1").className).not.toContain("bg-os-accent/10");
+    expect(row("doc", "d2").textContent).not.toContain("Open beside");
   });
 });
 

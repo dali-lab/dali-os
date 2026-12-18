@@ -219,16 +219,18 @@ describe("ScopeContents on touch and narrow screens", () => {
     expect(cls).toContain("max-md:touch:hidden");
   });
 
-  it("collapses the list to name and actions below md, keeping every desktop column at md", () => {
+  it("sizes its columns to the listing's own width, so a narrow pane keeps the name column", () => {
     const out = render([doc("d1")], { atScopeTop: false });
+    expect(classOf(out, "drive-listing").split(" ")).toContain("@container");
     const header = classOf(out, "drive-list-header");
     const rowCls = classOf(out, "drive-item-doc-d1");
     for (const cls of [header, rowCls]) {
       expect(cls).toContain("grid-cols-[minmax(0,1fr)_2.75rem]");
-      expect(cls).toContain("md:grid-cols-[minmax(0,1fr)_9rem_5rem_3.75rem]");
+      expect(cls).toContain("@2xl:grid-cols-[minmax(0,1fr)_9rem_5rem_3.75rem]");
+      expect(cls).not.toMatch(/(^|\s)md:grid-cols/);
     }
-    expect(classOf(out, "drive-sort-modified")).toContain("hidden md:inline-flex");
-    expect(classOf(out, "drive-sort-size")).toContain("hidden md:inline-flex");
+    expect(classOf(out, "drive-sort-modified")).toContain("hidden @2xl:inline-flex");
+    expect(classOf(out, "drive-sort-size")).toContain("hidden @2xl:inline-flex");
     expect(classOf(out, "drive-sort-name")).not.toContain("hidden");
     expect(out).not.toContain("grid-template-columns");
   });
