@@ -17,6 +17,9 @@ import {
   Slack,
   Layers,
   Figma,
+  PenTool,
+  WandSparkles,
+  type LucideIcon,
 } from "lucide-react";
 import { DomainChips } from "~/components/DomainChips";
 import {
@@ -36,6 +39,27 @@ import { type ProjectStatus } from "~/projects/lib/project-lifecycle";
 import { DOT_TONES } from "~/components/ui/Pill";
 import { PROJECT_STATUS_TONES, StatusBadge } from "~/projects/components/detail/StatusBadge";
 import { type LoaderData } from "~/projects/components/detail/types";
+import { figmaLabel, numberedLabels } from "~/projects/lib/overview";
+
+type DesignLinkField = "figmaUrls" | "paperUrls" | "magicPatternsUrls";
+
+const DESIGN_LINK_ROWS: {
+  field: DesignLinkField;
+  label: string;
+  icon: LucideIcon;
+  placeholder: string;
+  labels: (urls: string[]) => string[];
+}[] = [
+  { field: "figmaUrls", label: "Figma", icon: Figma, placeholder: "https://figma.com/design/…", labels: (urls) => urls.map(figmaLabel) },
+  { field: "paperUrls", label: "Paper", icon: PenTool, placeholder: "Paper file link", labels: (urls) => numberedLabels("Paper", urls) },
+  {
+    field: "magicPatternsUrls",
+    label: "Magic Patterns",
+    icon: WandSparkles,
+    placeholder: "Magic Patterns project link",
+    labels: (urls) => numberedLabels("Magic Patterns", urls),
+  },
+];
 
 export function DescriptionSegment({
   description,
@@ -516,16 +540,6 @@ function DetailsReadOs({
 }) {
   const [showMore, setShowMore] = useState(false);
   const repoName = (url: string) => url.replace(/\/+$/, "").split("/").pop() || url;
-  // figma.com/{file|design}/{key}/{name} — show the readable name segment, with
-  // dashes turned back into spaces; fall back to "Figma" for a bare file URL.
-  const figmaName = (url: string) => {
-    try {
-      const name = new URL(url).pathname.split("/").filter(Boolean)[2];
-      return name ? decodeURIComponent(name).replace(/-/g, " ") : "Figma";
-    } catch {
-      return "Figma";
-    }
-  };
   const dash = <span className="text-os-muted">—</span>;
   const ic = OS_DETAIL_ICON;
 
@@ -586,25 +600,31 @@ function DetailsReadOs({
         )}
       </DetailRow>
 
-      <DetailRow icon={<Figma className={ic} />} label="Figma">
-        {project.figmaUrls.length > 0 ? (
-          <div className="flex flex-wrap justify-end gap-1.5">
-            {project.figmaUrls.map((url) => (
-              <a
-                key={url}
-                href={url}
-                target="_blank"
-                rel="noreferrer"
-                className="rounded-full bg-os-container px-2.5 py-0.5 text-xs font-medium text-foreground transition-colors hover:text-os-accent"
-              >
-                {figmaName(url)}
-              </a>
-            ))}
-          </div>
-        ) : (
-          dash
-        )}
-      </DetailRow>
+      {DESIGN_LINK_ROWS.map(({ field, label, icon: Icon, labels }) => {
+        const urls = project[field];
+        const names = labels(urls);
+        return (
+          <DetailRow key={field} icon={<Icon className={ic} />} label={label}>
+            {urls.length > 0 ? (
+              <div className="flex flex-wrap justify-end gap-1.5">
+                {urls.map((url, i) => (
+                  <a
+                    key={url}
+                    href={url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="rounded-full bg-os-container px-2.5 py-0.5 text-xs font-medium text-foreground transition-colors hover:text-os-accent"
+                  >
+                    {names[i]}
+                  </a>
+                ))}
+              </div>
+            ) : (
+              dash
+            )}
+          </DetailRow>
+        );
+      })}
 
       <DetailRow icon={<Globe className={ic} />} label="Deployment">
         {project.deploymentUrl ? (
@@ -743,20 +763,11 @@ export function DetailsEditOs({
         )}
       </DetailEditRow>
 
-      <DetailEditRow
-        icon={<Figma className={ic} />}
-        label="Figma"
-        infoTip={<InfoTip content="One URL per line" />}
-      >
-        <TextArea
-          size="sm"
-          name="figmaUrls"
-          rows={3}
-          defaultValue={project.figmaUrls.join("\n")}
-          placeholder="https://figma.com/design/…"
-          mono
-        />
-      </DetailEditRow>
+      {DESIGN_LINK_ROWS.map(({ field, label, icon: Icon, placeholder }) => (
+        <DetailEditRow key={field} icon={<Icon className={ic} />} label={label} infoTip={<InfoTip content="One URL per line" />}>
+          <TextArea size="sm" name={field} rows={3} defaultValue={project[field].join("\n")} placeholder={placeholder} mono />
+        </DetailEditRow>
+      ))}
 
       <DetailEditRow icon={<Globe className={ic} />} label="Deployment">
         <TextInput

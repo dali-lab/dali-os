@@ -28,7 +28,7 @@ The top of the page shows the project's icon, name, terms and roles. Below it is
 
 - **Progress**: the Board, List and Timeline of epics, stories, tasks and sprints. See [Project progress, sprints and the board](/help/articles/project-progress) and [Tasks and the project board](/help/articles/tasks).
 - **Drive**: the project's documents and files.
-- **Project details**: the description, this term's challenge, partner organizations, details like the GitHub team, Slack channel, repositories, Figma and deployment, the team for each term, and the principal investigators. Under **Additional details**, **Team email group** shows the project's team address once one exists.
+- **Project details**: the description, this term's challenge, partner organizations, details like the GitHub team, Slack channel, repositories, design files (Figma, Paper and Magic Patterns) and deployment, the team for each term, and the principal investigators. Under **Additional details**, **Team email group** shows the project's team address once one exists.
 - **Mentorship**: only visible to lab mentors and Core.
 
 Opening a project from a link to the old Overview or Tasks tabs lands you on **Project details** or **Progress**.

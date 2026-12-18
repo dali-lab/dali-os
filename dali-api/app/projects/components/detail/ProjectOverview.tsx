@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Form, Link } from "react-router";
-import { ChevronDown, ChevronRight, Figma, Github, Globe, Plus, Slack, type LucideIcon } from "lucide-react";
+import { ChevronDown, ChevronRight, Figma, Github, Globe, PenTool, Plus, Slack, WandSparkles, type LucideIcon } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
 import { Button } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
@@ -33,6 +33,8 @@ const CHIP_ICONS: Record<LinkChipKind, LucideIcon> = {
   slack: Slack,
   repo: Github,
   figma: Figma,
+  paper: PenTool,
+  magicPatterns: WandSparkles,
 };
 
 function SectionHead({ title, meta, action }: { title: string; meta?: string; action?: ReactNode }) {

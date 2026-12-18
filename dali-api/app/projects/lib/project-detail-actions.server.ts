@@ -236,6 +236,8 @@ const details: ProjectActionHandler = async ({ request, projectId, userId, core,
       isCore: core,
       patch: {
         figmaUrls: linesToList(text("figmaUrls")),
+        paperUrls: linesToList(text("paperUrls")),
+        magicPatternsUrls: linesToList(text("magicPatternsUrls")),
         deploymentUrl: text("deploymentUrl"),
         deploymentUrlPartnerVisible: form.get("deploymentUrlPartnerVisible") === "on",
         termCount: Number(text("termCount")),

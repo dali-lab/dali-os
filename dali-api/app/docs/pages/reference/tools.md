@@ -4683,7 +4683,7 @@ Edit your own profile fields. All fields are optional; provide only those you wa
 
 ### `update_project`
 
-Edit a project's settings. Writable fields: name, status (Active/Paused/Archived), iconEmoji, description, imageUrl, isPrivate, calendarEmail, repoUrls, deploymentUrl, termCount, githubTeamSlug, slackChannelName. Requires Core or project-member access; status, isPrivate, calendarEmail, repoUrls, githubTeamSlug and slackChannelName are Core only. Pairs with `get_project (include settings)` which reads these same fields.
+Edit a project's settings. Writable fields: name, status (Active/Paused/Archived), iconEmoji, description, imageUrl, isPrivate, calendarEmail, repoUrls, figmaUrls, paperUrls, magicPatternsUrls, deploymentUrl, termCount, githubTeamSlug, slackChannelName. Requires Core or project-member access; status, isPrivate, calendarEmail, repoUrls, githubTeamSlug and slackChannelName are Core only. Pairs with `get_project (include settings)` which reads these same fields.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow
@@ -4696,11 +4696,14 @@ Edit a project's settings. Writable fields: name, status (Active/Paused/Archived
 | `deploymentUrl` | string | No | Live deployment URL. Pass an empty string to clear. |
 | `deploymentUrlPartnerVisible` | boolean | No | When true, partners linked to the project can open the deployment URL from the partner portal. |
 | `description` | string | No | Short plain-text description. Pass an empty string to clear. |
+| `figmaUrls` | string[] | No | Figma file links (one per entry). Replaces the full list; an empty array clears it. |
 | `githubTeamSlug` | string | No | GitHub team slug (will be normalised to lowercase-hyphenated). Core only. Pass an empty string to clear. |
 | `iconEmoji` | string | No | Single emoji icon. Pass an empty string to clear. |
 | `imageUrl` | string | No | Banner image URL. Pass an empty string to clear. |
 | `isPrivate` | boolean | No | When true the project is hidden from non-members. |
+| `magicPatternsUrls` | string[] | No | Magic Patterns project links (one per entry). Replaces the full list; an empty array clears it. |
 | `name` | string | No | Display name. Minimum length 1. |
+| `paperUrls` | string[] | No | Paper design file links (one per entry). Replaces the full list; an empty array clears it. |
 | `projectId` | string | Yes | Project.id to update. Minimum length 1. |
 | `repoUrls` | string[] | No | GitHub repo links, https://github.com/&lt;org&gt;/&lt;repo&gt;, in the lab's GitHub organization (one per entry). Core only. Replaces the full list. |
 | `slackChannelName` | string | No | Slack channel name (will be normalised to Slack rules). Core only. Pass an empty string to clear. |

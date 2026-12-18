@@ -5,11 +5,12 @@ import {
   formatDay,
   formatMonthDay,
   hostLabel,
+  numberedLabels,
   pickOverviewTeam,
   repoLabel,
 } from "../overview";
 
-const none = { deploymentUrl: null, slackChannelName: null, slackChannelId: null, repoUrls: [], figmaUrls: [] };
+const none = { deploymentUrl: null, slackChannelName: null, slackChannelId: null, repoUrls: [], figmaUrls: [], paperUrls: [], magicPatternsUrls: [] };
 
 describe("buildLinkChips", () => {
   it("shows nothing when no link is filled in", () => {
@@ -54,15 +55,35 @@ describe("buildLinkChips", () => {
     expect(chips.map((c) => c.label)).toEqual(["Field app designs", "Figma"]);
   });
 
-  it("orders deployment, Slack, repositories, then Figma", () => {
+  it("labels Paper and Magic Patterns links by tool, numbered when there are several", () => {
+    const chips = buildLinkChips({
+      ...none,
+      paperUrls: ["https://paper.design/file/a", "https://paper.design/file/b"],
+      magicPatternsUrls: ["https://www.magicpatterns.com/c/x"],
+    });
+    expect(chips).toEqual([
+      { key: "paper:https://paper.design/file/a", kind: "paper", label: "Paper 1", href: "https://paper.design/file/a" },
+      { key: "paper:https://paper.design/file/b", kind: "paper", label: "Paper 2", href: "https://paper.design/file/b" },
+      {
+        key: "magicPatterns:https://www.magicpatterns.com/c/x",
+        kind: "magicPatterns",
+        label: "Magic Patterns",
+        href: "https://www.magicpatterns.com/c/x",
+      },
+    ]);
+  });
+
+  it("orders deployment, Slack, repositories, Figma, Paper, then Magic Patterns", () => {
     const chips = buildLinkChips({
       deploymentUrl: "https://a.dev",
       slackChannelName: "x",
       slackChannelId: null,
       repoUrls: ["https://github.com/o/r"],
       figmaUrls: ["https://figma.com/design/k/n"],
+      paperUrls: ["https://paper.design/file/a"],
+      magicPatternsUrls: ["https://www.magicpatterns.com/c/x"],
     });
-    expect(chips.map((c) => c.kind)).toEqual(["deployment", "slack", "repo", "figma"]);
+    expect(chips.map((c) => c.kind)).toEqual(["deployment", "slack", "repo", "figma", "paper", "magicPatterns"]);
   });
 });
 
@@ -71,6 +92,12 @@ describe("label helpers", () => {
     expect(hostLabel("not a url/")).toBe("not a url");
     expect(repoLabel("owner/repo")).toBe("repo");
     expect(figmaLabel("nonsense")).toBe("Figma");
+  });
+
+  it("numbers labels only when there is more than one link", () => {
+    expect(numberedLabels("Paper", [])).toEqual([]);
+    expect(numberedLabels("Paper", ["a"])).toEqual(["Paper"]);
+    expect(numberedLabels("Paper", ["a", "b", "c"])).toEqual(["Paper 1", "Paper 2", "Paper 3"]);
   });
 });
 

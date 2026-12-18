@@ -73,6 +73,29 @@ describe("update_project", () => {
     expect(UPDATE_PROJECT_TOOL.inputSchema.properties.deploymentUrlPartnerVisible).toMatchObject({ type: "boolean" });
   });
 
+  it("lets a project member replace and clear the design links", async () => {
+    vi.mocked(isCore).mockResolvedValue(false);
+    vi.mocked(isProjectMember).mockResolvedValue(true);
+    mockPrisma.project.findUnique.mockResolvedValue({ id: "p1" });
+    await runUpdateProject("u1", {
+      projectId: "p1",
+      figmaUrls: [],
+      paperUrls: [" https://paper.design/file/a ", ""],
+      magicPatternsUrls: ["https://www.magicpatterns.com/c/x"],
+    });
+    expect(mockPrisma.project.update).toHaveBeenCalledWith({
+      where: { id: "p1" },
+      data: {
+        figmaUrls: [],
+        paperUrls: ["https://paper.design/file/a"],
+        magicPatternsUrls: ["https://www.magicpatterns.com/c/x"],
+      },
+    });
+    for (const field of ["figmaUrls", "paperUrls", "magicPatternsUrls"] as const) {
+      expect(UPDATE_PROJECT_TOOL.inputSchema.properties[field]).toMatchObject({ type: "array", items: { type: "string" } });
+    }
+  });
+
   it("emits project.updated attributed to the caller", async () => {
     vi.mocked(isCore).mockResolvedValue(false);
     vi.mocked(isProjectMember).mockResolvedValue(true);

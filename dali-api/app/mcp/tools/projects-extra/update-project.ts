@@ -16,7 +16,7 @@ export class UpdateProjectError extends Error {
 export const UPDATE_PROJECT_TOOL = {
   name: "update_project",
   description:
-    "Edit a project's settings. Writable fields: name, status (Active/Paused/Archived), iconEmoji, description, imageUrl, isPrivate, calendarEmail, repoUrls, deploymentUrl, termCount, githubTeamSlug, slackChannelName. Requires Core or project-member access; status, isPrivate, calendarEmail, repoUrls, githubTeamSlug and slackChannelName are Core only. Pairs with `get_project (include settings)` which reads these same fields.",
+    "Edit a project's settings. Writable fields: name, status (Active/Paused/Archived), iconEmoji, description, imageUrl, isPrivate, calendarEmail, repoUrls, figmaUrls, paperUrls, magicPatternsUrls, deploymentUrl, termCount, githubTeamSlug, slackChannelName. Requires Core or project-member access; status, isPrivate, calendarEmail, repoUrls, githubTeamSlug and slackChannelName are Core only. Pairs with `get_project (include settings)` which reads these same fields.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -51,6 +51,21 @@ export const UPDATE_PROJECT_TOOL = {
         type: "array",
         items: { type: "string" },
         description: "GitHub repo links, https://github.com/<org>/<repo>, in the lab's GitHub organization (one per entry). Core only. Replaces the full list.",
+      },
+      figmaUrls: {
+        type: "array",
+        items: { type: "string" },
+        description: "Figma file links (one per entry). Replaces the full list; an empty array clears it.",
+      },
+      paperUrls: {
+        type: "array",
+        items: { type: "string" },
+        description: "Paper design file links (one per entry). Replaces the full list; an empty array clears it.",
+      },
+      magicPatternsUrls: {
+        type: "array",
+        items: { type: "string" },
+        description: "Magic Patterns project links (one per entry). Replaces the full list; an empty array clears it.",
       },
       deploymentUrl: {
         type: "string",
@@ -90,6 +105,9 @@ type UpdateProjectInput = {
   isPrivate?: boolean;
   calendarEmail?: string;
   repoUrls?: string[];
+  figmaUrls?: string[];
+  paperUrls?: string[];
+  magicPatternsUrls?: string[];
   deploymentUrl?: string;
   deploymentUrlPartnerVisible?: boolean;
   termCount?: number;

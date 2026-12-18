@@ -4361,6 +4361,10 @@ model Project {
   // repoUrls — a first-class list of design links shown on the detail page.
   figmaUrls String[] @default([])
 
+  // Paper design files and Magic Patterns projects (URLs). Same shape as figmaUrls.
+  paperUrls         String[] @default([])
+  magicPatternsUrls String[] @default([])
+
   // Live deployment / hosted URL for the project (e.g. a Fly/Vercel app).
   // Single link, shown on the project detail page next to the repos. Null
   // until a lead sets it.

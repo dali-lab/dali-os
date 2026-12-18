@@ -23,6 +23,8 @@ const PROJECT = {
   termCount: 3,
   repoUrls: ["https://github.com/example/harbor"],
   figmaUrls: [],
+  paperUrls: [],
+  magicPatternsUrls: [],
   deploymentUrl: null,
   deploymentUrlPartnerVisible: true,
   slackChannelName: "harbor",
@@ -69,6 +71,20 @@ describe("project settings", () => {
     expect(out.imageUrl).toBe("https://cdn.example/photo.jpg");
     expect(resolvePhotoUrl).toHaveBeenCalledWith("s3://key");
     expect(out.showcaseStatus).toBe("Draft");
+  });
+
+  it("returns each design tool's links", async () => {
+    mockPrisma.project.findUnique.mockResolvedValue({
+      ...PROJECT,
+      figmaUrls: ["https://figma.com/design/k/n"],
+      paperUrls: ["https://paper.design/file/a"],
+      magicPatternsUrls: ["https://www.magicpatterns.com/c/x"],
+    });
+    expect(await runGetProjectSettings("u1", { projectId: "p1" })).toMatchObject({
+      figmaUrls: ["https://figma.com/design/k/n"],
+      paperUrls: ["https://paper.design/file/a"],
+      magicPatternsUrls: ["https://www.magicpatterns.com/c/x"],
+    });
   });
 
   it("returns whether partners can open the deployment link", async () => {

@@ -1,4 +1,4 @@
-export type LinkChipKind = "deployment" | "slack" | "repo" | "figma";
+export type LinkChipKind = "deployment" | "slack" | "repo" | "figma" | "paper" | "magicPatterns";
 
 export type LinkChip = { key: string; kind: LinkChipKind; label: string; href: string | null };
 
@@ -8,6 +8,8 @@ type LinkSource = {
   slackChannelId: string | null;
   repoUrls: string[];
   figmaUrls: string[];
+  paperUrls: string[];
+  magicPatternsUrls: string[];
 };
 
 function parse(url: string): URL | null {
@@ -39,6 +41,10 @@ export function figmaLabel(url: string): string {
   }
 }
 
+export function numberedLabels(name: string, urls: string[]): string[] {
+  return urls.length === 1 ? [name] : urls.map((_, i) => `${name} ${i + 1}`);
+}
+
 export function buildLinkChips(project: LinkSource): LinkChip[] {
   const chips: LinkChip[] = [];
   if (project.deploymentUrl) {
@@ -65,6 +71,14 @@ export function buildLinkChips(project: LinkSource): LinkChip[] {
   for (const url of project.figmaUrls) {
     chips.push({ key: `figma:${url}`, kind: "figma", label: figmaLabel(url), href: url });
   }
+  const paperLabels = numberedLabels("Paper", project.paperUrls);
+  project.paperUrls.forEach((url, i) => {
+    chips.push({ key: `paper:${url}`, kind: "paper", label: paperLabels[i], href: url });
+  });
+  const magicPatternsLabels = numberedLabels("Magic Patterns", project.magicPatternsUrls);
+  project.magicPatternsUrls.forEach((url, i) => {
+    chips.push({ key: `magicPatterns:${url}`, kind: "magicPatterns", label: magicPatternsLabels[i], href: url });
+  });
   return chips;
 }
 

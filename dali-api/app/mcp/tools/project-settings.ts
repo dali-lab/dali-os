@@ -21,6 +21,8 @@ export type ProjectSettings = {
   domains: { id: string; code: string; displayName: string }[];
   repoUrls: string[];
   figmaUrls: string[];
+  paperUrls: string[];
+  magicPatternsUrls: string[];
   deploymentUrl: string | null;
   deploymentUrlPartnerVisible: boolean;
   slackChannelName: string | null;
@@ -50,6 +52,8 @@ export async function runGetProjectSettings(
       termCount: true,
       repoUrls: true,
       figmaUrls: true,
+      paperUrls: true,
+      magicPatternsUrls: true,
       deploymentUrl: true,
       deploymentUrlPartnerVisible: true,
       slackChannelName: true,
@@ -88,6 +92,8 @@ export async function runGetProjectSettings(
     domains: project.domains.map((d) => d.domain),
     repoUrls: project.repoUrls,
     figmaUrls: project.figmaUrls,
+    paperUrls: project.paperUrls,
+    magicPatternsUrls: project.magicPatternsUrls,
     deploymentUrl: project.deploymentUrl,
     deploymentUrlPartnerVisible: project.deploymentUrlPartnerVisible,
     slackChannelName: project.slackChannelName,

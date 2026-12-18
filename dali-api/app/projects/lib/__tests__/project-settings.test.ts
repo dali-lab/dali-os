@@ -150,8 +150,17 @@ describe("updateProjectSettings", () => {
   });
 
   it("lets a non-Core caller edit the other fields", async () => {
-    await save({ description: " hi ", termCount: 0, figmaUrls: [" a ", ""] }, false);
-    expect(update.mock.calls[0][0].data).toEqual({ description: "hi", termCount: 1, figmaUrls: ["a"] });
+    await save(
+      { description: " hi ", termCount: 0, figmaUrls: [" a ", ""], paperUrls: [" p ", " "], magicPatternsUrls: ["", " m "] },
+      false,
+    );
+    expect(update.mock.calls[0][0].data).toEqual({
+      description: "hi",
+      termCount: 1,
+      figmaUrls: ["a"],
+      paperUrls: ["p"],
+      magicPatternsUrls: ["m"],
+    });
   });
 });
 

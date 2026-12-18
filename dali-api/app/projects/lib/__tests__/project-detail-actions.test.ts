@@ -340,6 +340,8 @@ describe("details", () => {
         termCount: "",
         repoUrls: "https://github.com/dali-lab/a\n\n https://github.com/dali-lab/b.git \n",
         figmaUrls: "",
+        paperUrls: "",
+        magicPatternsUrls: "",
         calendarEmail: "",
         deploymentUrl: "  ",
       },
@@ -351,6 +353,8 @@ describe("details", () => {
       termCount: 1,
       repoUrls: ["https://github.com/dali-lab/a", "https://github.com/dali-lab/b"],
       figmaUrls: [],
+      paperUrls: [],
+      magicPatternsUrls: [],
       calendarEmail: null,
       deploymentUrl: null,
     });
@@ -369,9 +373,24 @@ describe("details", () => {
   );
 
   it("lets a project member save the other details and leaves the Core-only ones alone", async () => {
-    await run({ intent: "details", figmaUrls: "https://figma.com/x", deploymentUrl: "", termCount: "2" }, false);
+    await run(
+      {
+        intent: "details",
+        figmaUrls: "https://figma.com/x",
+        paperUrls: "https://paper.design/file/a\n\n https://paper.design/file/b ",
+        magicPatternsUrls: "https://www.magicpatterns.com/c/x",
+        deploymentUrl: "",
+        termCount: "2",
+      },
+      false,
+    );
     const data = updateData();
-    expect(data).toMatchObject({ figmaUrls: ["https://figma.com/x"], termCount: 2 });
+    expect(data).toMatchObject({
+      figmaUrls: ["https://figma.com/x"],
+      paperUrls: ["https://paper.design/file/a", "https://paper.design/file/b"],
+      magicPatternsUrls: ["https://www.magicpatterns.com/c/x"],
+      termCount: 2,
+    });
     for (const field of ["calendarEmail", "repoUrls", "githubTeamSlug", "slackChannelName"]) {
       expect(data).not.toHaveProperty(field);
     }

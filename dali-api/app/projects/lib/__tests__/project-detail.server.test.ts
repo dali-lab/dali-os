@@ -14,6 +14,8 @@ const { prismaMock, projectRow } = vi.hoisted(() => {
     iconEmoji: null,
     repoUrls: [],
     figmaUrls: [],
+    paperUrls: [],
+    magicPatternsUrls: [],
     deploymentUrl: null,
     githubTeamSlug: null,
     slackChannelName: null,

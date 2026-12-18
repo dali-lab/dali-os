@@ -12,6 +12,8 @@ const project = {
   slackChannelName: "trail-map",
   repoUrls: ["https://github.com/dali-lab/trail-map"],
   figmaUrls: [],
+  paperUrls: ["https://paper.design/file/a", "https://paper.design/file/b"],
+  magicPatternsUrls: [],
   deploymentUrl: null,
   deploymentUrlPartnerVisible: false,
   teamGroupEmail: null,
@@ -36,7 +38,12 @@ describe("DetailsEditOs", () => {
     expect(container.textContent).toContain("Core or Admin can change the calendar email, GitHub team, Slack channel and repositories.");
     expect(container.textContent).toContain("trail@dali.dartmouth.edu");
     expect(container.textContent).toContain("https://github.com/dali-lab/trail-map");
-    expect(container.querySelector('[name="figmaUrls"]')).not.toBeNull();
+    for (const name of ["figmaUrls", "paperUrls", "magicPatternsUrls"]) {
+      expect(container.querySelector(`[name="${name}"]`)).not.toBeNull();
+    }
+    expect(container.querySelector<HTMLTextAreaElement>('[name="paperUrls"]')?.value).toBe(
+      "https://paper.design/file/a\nhttps://paper.design/file/b",
+    );
     expect(container.querySelector('[name="termCount"]')).not.toBeNull();
   });
 

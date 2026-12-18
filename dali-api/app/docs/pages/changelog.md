@@ -28,6 +28,7 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 - `outline_content`, `get_content_blocks`, `edit_content` and `point_at_content` accept a Resources hub as `target`: `{ type: 'resourcesPage', id: hubId }`. Only the hub's editors can edit it or point in it.
 - `get_application` matches the application page: reviewers who aren't leads get submitted reviews and released decisions only, with no interviewer rec notes or prep note.
 - `get_delibs_session`: cycle managers read any session; a domain's reviewers read only its active session. Personal API keys can't read delibs.
+- `get_project_overview` and `get_project` (settings) return `paperUrls` and `magicPatternsUrls` next to `figmaUrls`. `update_project` takes `figmaUrls`, `paperUrls` and `magicPatternsUrls`, each replacing the full list; project members can set them.
 - `list_epics` checks board access and returns not found for an unknown project. `list_archived_tasks` needs edit access to the project, so `member_read` service account keys no longer have it; `project` keys keep it for their project.
 - `list_project_files`, `list_project_pages` and `list_lab_documents` return only what you can open, and their totals count only those. `includeArchived` needs edit access to the project. `list_lab_documents` returns not found for a folder you can't open.
 - `list_groups` is for current members.

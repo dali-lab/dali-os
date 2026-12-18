@@ -59,6 +59,8 @@ export async function runGetProjectOverview(input: Input) {
       imageUrl: true,
       repoUrls: true,
       figmaUrls: true,
+      paperUrls: true,
+      magicPatternsUrls: true,
       overviewPageId: true,
       prdPageId: true,
       projectTerms: {
@@ -154,6 +156,8 @@ export async function runGetProjectOverview(input: Input) {
     imageUrl: externalImageUrl(project.imageUrl),
     repoUrls: project.repoUrls,
     figmaUrls: project.figmaUrls,
+    paperUrls: project.paperUrls,
+    magicPatternsUrls: project.magicPatternsUrls,
     overviewPageId: project.overviewPageId,
     prdPageId: project.prdPageId,
     termCodes,

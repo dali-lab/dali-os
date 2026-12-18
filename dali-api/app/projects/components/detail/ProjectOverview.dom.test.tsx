@@ -38,6 +38,8 @@ const base = {
     slackChannelId: "C1",
     repoUrls: ["https://github.com/dali-lab/trails-app"],
     figmaUrls: [],
+    paperUrls: [],
+    magicPatternsUrls: [],
     partners: [],
   },
   teams: [

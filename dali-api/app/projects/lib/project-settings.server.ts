@@ -23,6 +23,8 @@ export type ProjectSettingsPatch = {
   calendarEmail?: string;
   repoUrls?: string[];
   figmaUrls?: string[];
+  paperUrls?: string[];
+  magicPatternsUrls?: string[];
   deploymentUrl?: string;
   deploymentUrlPartnerVisible?: boolean;
   termCount?: number;
@@ -137,6 +139,8 @@ export async function updateProjectSettings(
     data.repoUrls = checkedRepoUrls(patch.repoUrls, current?.repoUrls ?? []);
   }
   if (patch.figmaUrls !== undefined) data.figmaUrls = cleanList(patch.figmaUrls);
+  if (patch.paperUrls !== undefined) data.paperUrls = cleanList(patch.paperUrls);
+  if (patch.magicPatternsUrls !== undefined) data.magicPatternsUrls = cleanList(patch.magicPatternsUrls);
   if (patch.deploymentUrl !== undefined) data.deploymentUrl = blankToNull(patch.deploymentUrl);
   if (patch.deploymentUrlPartnerVisible !== undefined) {
     data.deploymentUrlPartnerVisible = patch.deploymentUrlPartnerVisible;
