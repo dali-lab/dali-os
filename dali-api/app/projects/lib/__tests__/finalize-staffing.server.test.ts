@@ -61,6 +61,7 @@ vi.mock("../project-assignments.server", () => ({
 vi.mock("../project-settings.server", () => ({ updateProjectSettings: vi.fn() }));
 vi.mock("~/lib/notify.server", () => ({ notify: vi.fn() }));
 vi.mock("~/lib/outbound.server", () => ({ enqueueOutbound: vi.fn(), drainNow: vi.fn() }));
+vi.mock("../staffing-welcome.server", () => ({ findLatestStaffingWelcome: vi.fn() }));
 vi.mock("~/lib/promotion-notify.server", () => {
   const rank = { P1: 1, P2: 2, P3: 3 } as Record<string, number>;
   return {
@@ -92,6 +93,7 @@ import {
 } from "../project-assignments.server";
 import { updateProjectSettings } from "../project-settings.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
+import { findLatestStaffingWelcome } from "../staffing-welcome.server";
 import { notify } from "~/lib/notify.server";
 import { notifyAdminsOfPromotion } from "~/lib/promotion-notify.server";
 import { publishCycleChange } from "../staffing-events.server";
@@ -735,6 +737,81 @@ describe("slack step", () => {
       const out = (await run({ automations: ["slack"] })) as { results: Record<string, { status: string; message: string }> };
       expect(out.results.slack.status).toBe("ok");
       expect(out.results.slack.message).toBe("#atlas (new) · 2 invited · welcome already posted · 1 no Slack account");
+    });
+
+    describe("an earlier welcome", () => {
+      const firstKey = `staffing.finalize_welcome:${CYCLE.id}:${PROJECT.id}`;
+      const slackMessage = async (body: Parameters<typeof run>[0]) =>
+        ((await run({ automations: ["slack"], ...body })) as { results: Record<string, { message: string }> })
+          .results.slack.message;
+
+      it("is left alone when no mode is given", async () => {
+        vi.mocked(enqueueOutbound).mockResolvedValue({ id: null, deduped: true });
+        expect(await slackMessage({})).toContain("welcome already posted");
+        expect(enqueueOutbound).toHaveBeenCalledTimes(1);
+        expect(findLatestStaffingWelcome).not.toHaveBeenCalled();
+      });
+
+      it("is edited in place, in the channel it was posted to, with the current text", async () => {
+        vi.mocked(findLatestStaffingWelcome).mockResolvedValue({ target: "C-old", slackTs: "111.222", sentAt: new Date() });
+        vi.mocked(enqueueOutbound).mockResolvedValue({ id: "ob-edit", deduped: false });
+        expect(await slackMessage({ slackWelcome: "edit" })).toBe(
+          "#atlas (new) · 2 invited · welcome edited · 1 no Slack account",
+        );
+        expect(findLatestStaffingWelcome).toHaveBeenCalledWith(CYCLE.id, PROJECT.id);
+        expect(enqueueOutbound).toHaveBeenCalledTimes(1);
+        const arg = vi.mocked(enqueueOutbound).mock.calls[0][0];
+        expect(arg).toMatchObject({
+          channel: "slack_channel",
+          target: "C-old",
+          slackEditTs: "111.222",
+          eventType: "staffing.finalize",
+          createdByUserId: ACTOR,
+        });
+        expect(arg.slackText).toContain("*Welcome to Atlas 26F!*");
+        expect(arg.dedupKey).toMatch(new RegExp(`^${firstKey}:edit:[0-9a-f-]{36}$`));
+        expect(drainNow).toHaveBeenCalledWith(["ob-edit"]);
+      });
+
+      it("gets a fresh key on every edit so a second fix isn't deduped", async () => {
+        vi.mocked(findLatestStaffingWelcome).mockResolvedValue({ target: "C1", slackTs: "1.2", sentAt: new Date() });
+        await run({ automations: ["slack"], slackWelcome: "edit" });
+        await run({ automations: ["slack"], slackWelcome: "edit" });
+        const keys = vi.mocked(enqueueOutbound).mock.calls.map((c) => c[0].dedupKey);
+        expect(keys[0]).not.toBe(keys[1]);
+      });
+
+      it("posts a new welcome when asked to", async () => {
+        vi.mocked(enqueueOutbound)
+          .mockResolvedValueOnce({ id: null, deduped: true })
+          .mockResolvedValueOnce({ id: "ob-new", deduped: false });
+        expect(await slackMessage({ slackWelcome: "new" })).toContain("new welcome posted");
+        expect(findLatestStaffingWelcome).not.toHaveBeenCalled();
+        const [first, repost] = vi.mocked(enqueueOutbound).mock.calls.map((c) => c[0]);
+        expect(first.dedupKey).toBe(firstKey);
+        expect(repost.target).toBe("C1");
+        expect(repost).not.toHaveProperty("slackEditTs");
+        expect(repost.dedupKey).toMatch(new RegExp(`^${firstKey}:repost:`));
+        expect(drainNow).toHaveBeenCalledWith(["ob-new"]);
+      });
+
+      it("posts a new welcome when the earlier one has no stored ts to edit", async () => {
+        vi.mocked(findLatestStaffingWelcome).mockResolvedValue({ target: "C1", slackTs: null, sentAt: new Date() });
+        vi.mocked(enqueueOutbound)
+          .mockResolvedValueOnce({ id: null, deduped: true })
+          .mockResolvedValueOnce({ id: "ob-new", deduped: false });
+        expect(await slackMessage({ slackWelcome: "edit" })).toContain(
+          "earlier welcome can't be edited, posted a new one",
+        );
+        expect(vi.mocked(enqueueOutbound).mock.calls[1][0].dedupKey).toMatch(/:repost:/);
+      });
+
+      it.each(["edit", "new"] as const)("posts the first welcome normally with mode %s when none exists", async (mode) => {
+        vi.mocked(findLatestStaffingWelcome).mockResolvedValue(null);
+        expect(await slackMessage({ slackWelcome: mode })).toContain("3 announced");
+        expect(enqueueOutbound).toHaveBeenCalledTimes(1);
+        expect(vi.mocked(enqueueOutbound).mock.calls[0][0].dedupKey).toBe(firstKey);
+      });
     });
 
     it("a mentor-role override beats the P3 default for the (mentor) tag", async () => {

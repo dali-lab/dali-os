@@ -23,6 +23,7 @@ import {
   sendDm,
   postMessage,
   postBlocks,
+  editMessage,
   uploadFileToThread,
 } from "~/slack/lib/slack-client";
 import { getObjectBytes } from "~/lib/s3.server";
@@ -59,6 +60,8 @@ export type EnqueueOutboundArgs = {
   // uploaded into the post's thread.
   slackBlocks?: KnownBlock[] | null;
   slackFileKey?: string | null;
+  // slack_channel only: the ts of an earlier post in `target` to edit in place.
+  slackEditTs?: string | null;
   eventType?: string | null;
   createdByUserId?: string | null;
   // Email only: Reply-To header.
@@ -146,6 +149,7 @@ export async function enqueueOutbound(
           ? (args.slackBlocks as unknown as Prisma.InputJsonValue)
           : Prisma.DbNull,
         slackFileKey: args.slackFileKey ?? null,
+        slackEditTs: args.slackEditTs ?? null,
         eventType: args.eventType ?? null,
         createdByUserId: args.createdByUserId ?? null,
         replyTo: args.replyTo ?? null,
@@ -336,6 +340,7 @@ async function sendOne(
     slackBlocks: Prisma.JsonValue | null;
     slackFileKey: string | null;
     slackTs: string | null;
+    slackEditTs?: string | null;
     replyTo?: string | null;
   },
   saveSlackTs: (ts: string) => Promise<unknown>,
@@ -384,8 +389,15 @@ async function sendOne(
       await sendDm(row.target, text);
       return {};
     }
+    if (row.slackEditTs) {
+      await editMessage(row.target, row.slackEditTs, text);
+      return {};
+    }
     if (!row.slackBlocks) {
-      await postMessage(row.target, text);
+      const { ts } = await postMessage(row.target, text);
+      await saveSlackTs(ts).catch((err) =>
+        console.error(`[outbound] slack post ${ts} sent but its ts was not saved:`, err),
+      );
       return {};
     }
     let ts = row.slackTs;

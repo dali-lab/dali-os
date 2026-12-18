@@ -7418,6 +7418,9 @@ model OutboundMessage {
   slackBlocks  Json?
   slackFileKey String?
   slackTs      String?
+  // slack_channel only: when set, the drain edits this earlier post in place
+  // (chat.update) instead of posting a new message.
+  slackEditTs  String?
 
   // Lifecycle. status: Pending | Sending | Sent | Dead | Canceled.
   // nextAttemptAt doubles as the claim-lock stamp while Sending (a stale

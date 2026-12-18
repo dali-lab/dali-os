@@ -21,6 +21,7 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 
 ### Changed
 
+- `finalize_staffing` takes an optional `slackWelcome`: `edit` updates the project's last Slack welcome post in place, `new` posts another. Without it a re-run leaves the earlier post as is.
 - `outline_content`, `get_content_blocks`, `edit_content` and `point_at_content` accept a Resources hub as `target`: `{ type: 'resourcesPage', id: hubId }`. Only the hub's editors can edit it or point in it.
 - `get_application` matches the application page: reviewers who aren't leads get submitted reviews and released decisions only, with no interviewer rec notes or prep note.
 - `get_delibs_session`: cycle managers read any session; a domain's reviewers read only its active session. Personal API keys can't read delibs.

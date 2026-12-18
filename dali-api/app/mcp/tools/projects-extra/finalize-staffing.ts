@@ -45,6 +45,12 @@ export const FINALIZE_STAFFING_TOOL = {
         type: "boolean",
         description: "When true, promote override-mentors below P3 to P3 during assignments step.",
       },
+      slackWelcome: {
+        type: "string",
+        enum: ["edit", "new"],
+        description:
+          "Slack step, when a welcome was already posted for this project and cycle: 'edit' updates the last post in place, 'new' posts another. Omit to leave the earlier post as is.",
+      },
     },
     required: ["cycleId", "projectId", "automations"],
     additionalProperties: false,
@@ -60,6 +66,7 @@ type FinalizeStaffingInput = {
   githubTeamSlug?: string;
   saveFieldsOnly?: boolean;
   promoteMentors?: boolean;
+  slackWelcome?: "edit" | "new";
 };
 
 export async function runFinalizeStaffing(
