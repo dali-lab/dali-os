@@ -103,7 +103,7 @@ export function coreClusterByKey(key: string): NavCluster | undefined {
   return findCluster(CORE_CLUSTERS, key);
 }
 
-export function coreTrail(active: string, isAdmin: boolean) {
+export function coreTrail(active: string) {
   const standalone = STANDALONE_LABELS[active];
   if (standalone) {
     return [
@@ -116,7 +116,6 @@ export function coreTrail(active: string, isAdmin: boolean) {
     rootPath: "/core",
     clusters: CORE_CLUSTERS,
     active,
-    isAdmin,
   });
 }
 
@@ -138,8 +137,7 @@ export function coreHandle(
 ) {
   return {
     breadcrumbTrail: (data: unknown) => {
-      const d = data as { isAdmin?: boolean; viewerIsAdmin?: boolean } | null;
-      const trail = coreTrail(active, !!d?.isAdmin || !!d?.viewerIsAdmin);
+      const trail = coreTrail(active);
       const label = leafLabel?.(data);
       return label ? [...trail, { label }] : trail;
     },

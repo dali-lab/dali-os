@@ -93,11 +93,13 @@ const data = (over: Partial<TermFormPageData> & Record<string, unknown> = {}): T
     ...over,
   }) as unknown as TermFormPageData;
 
+let router: ReturnType<typeof createMemoryRouter>;
+
 async function mount(d: TermFormPageData, url = "/core/term-forms/intent-to-work?term=t27w") {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
-  const router = createMemoryRouter([{ path: "/core/term-forms/:slot", loader: () => null, element: createElement(TermFormPage, { data: d }) }], {
+  router = createMemoryRouter([{ path: "/core/term-forms/:slot", loader: () => null, element: createElement(TermFormPage, { data: d }) }], {
     initialEntries: [url],
   });
   await act(async () => {
@@ -158,6 +160,16 @@ describe("a closed intent to work form", () => {
 });
 
 describe("Missing", () => {
+  it("keeps the chosen tab in the URL so a refresh or a shared link reopens it", async () => {
+    const el = await mount(data());
+    await act(async () => button(/^Missing/)!.click());
+    expect(new URLSearchParams(router.state.location.search).get("view")).toBe("missing");
+    expect(el.textContent).toContain("Dorothy Vaughan");
+    await act(async () => button(/^Responded/)!.click());
+    expect(new URLSearchParams(router.state.location.search).get("view")).toBeNull();
+    expect(new URLSearchParams(router.state.location.search).get("term")).toBe("t27w");
+  });
+
   it("lists who is missing with Add response, and disables Remind while the form is closed", async () => {
     const el = await mount(data(), "/core/term-forms/intent-to-work?term=t27w&view=missing");
     expect(el.textContent).toContain("Dorothy Vaughan");

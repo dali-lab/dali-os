@@ -48,6 +48,7 @@ import { TextInput } from "~/components/ui/TextInput";
 import { Tooltip as UiTooltip, InfoTip } from "~/components/ui/floating";
 import { PayrollUploadModal } from "~/admin/components/PayrollUploadModal";
 import { PayrollBudgetPanel } from "~/admin/components/PayrollBudgetPanel";
+import { useSearchParamChoice } from "~/hooks/useSearchParamState";
 
 export const handle = adminHandle("reconcile");
 
@@ -233,19 +234,21 @@ export async function action({ request }: Route.ActionArgs) {
   }
 }
 
-type TabKey =
-  | "summary"
-  | "payroll-data"
-  | "projects"
-  | "chart-strings"
-  | "discrepancies"
-  | "external"
-  | "budget";
+const TAB_KEYS = [
+  "summary",
+  "payroll-data",
+  "projects",
+  "chart-strings",
+  "discrepancies",
+  "external",
+  "budget",
+] as const;
+type TabKey = (typeof TAB_KEYS)[number];
 
 export default function PayrollReconcile() {
   const data = useLoaderData<typeof loader>();
   const { panel, actionBtnPrimary, bodyText } = useOsChrome();
-  const [tab, setTab] = useState<TabKey>("summary");
+  const [tab, setTab] = useSearchParamChoice("tab", TAB_KEYS, "summary");
   const [uploadOpen, setUploadOpen] = useState(false);
   const [chartWarningDismissed, setChartWarningDismissed] = useState(false);
 

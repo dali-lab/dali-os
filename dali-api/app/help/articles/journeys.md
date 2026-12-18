@@ -11,7 +11,7 @@ Journeys are self-paced onboarding courses, grouped by domain. Each journey is a
 
 ## Find journeys
 
-Open [Journeys](/journeys). If you are in your first term, it is pinned in the sidebar under Drive. Everyone else finds it in the Lab area. You land on your own domain, and tabs along the top switch between domains. If nothing has been published yet, the page says so.
+Open [Journeys](/journeys). If you are in your first term, it is pinned in the sidebar under Drive. Everyone else finds it in the Education area. You land on your own domain, and tabs along the top switch between domains. If nothing has been published yet, the page says so.
 
 On a domain page, journeys are grouped as **Continue where you left off**, a recommended one at the top, **Not started yet**, and **Completed**.
 

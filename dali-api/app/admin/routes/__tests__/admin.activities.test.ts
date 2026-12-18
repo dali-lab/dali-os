@@ -65,7 +65,7 @@ describe("onboarding breadcrumbs", () => {
   const labels = (trail: { label: string }[]) => trail.map((c) => c.label);
 
   it("reads Admin › Onboarding on the list", () => {
-    expect(labels(listHandle.breadcrumbTrail({ viewerIsAdmin: true }))).toEqual(["Admin", "Onboarding"]);
+    expect(labels(listHandle.breadcrumbTrail())).toEqual(["Admin", "Onboarding"]);
   });
 
   it("reads Admin › Onboarding › <name> on an activity", () => {

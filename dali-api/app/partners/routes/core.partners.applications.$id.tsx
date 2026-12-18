@@ -7,7 +7,6 @@ import {
   useLoaderData,
   useNavigate,
   useRevalidator,
-  useSearchParams,
 } from "react-router";
 import {
   Pencil,
@@ -72,7 +71,7 @@ import { postPartnerApplicationIntent } from "../lib/partner-detail-fetch";
 import { ProjectIconPicker } from "~/projects/components/ProjectIconPicker";
 import { listActiveCoreMembers, resolveApplicationIcon } from "~/lib/core-members.server";
 import { DetailsLayout, RailGroup, STAGE_TONE } from "../components/application/rail";
-import { initialRecordTab, type RecordTab } from "../lib/record-tab";
+import { useRecordTab } from "../lib/use-record-tab";
 import { EvaluationTab } from "../components/application/EvaluationTab";
 import { ActivityTab } from "../components/application/ActivityTab";
 import { EmailTab } from "../components/application/EmailTab";
@@ -827,8 +826,7 @@ export default function PartnerApplicationDetail() {
   const actionData = useActionData<typeof action>();
   const revalidator = useRevalidator();
   const refresh = () => revalidator.revalidate();
-  const [searchParams] = useSearchParams();
-  const [tab, setTab] = useState<RecordTab>(() => initialRecordTab(searchParams.get("tab")));
+  const [tab, setTab] = useRecordTab();
   const [showScheduler, setShowScheduler] = useState(false);
 
   const topBar = actionData?.error ? (

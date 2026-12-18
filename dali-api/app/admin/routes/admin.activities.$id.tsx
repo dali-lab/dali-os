@@ -44,10 +44,8 @@ import { fullName } from "~/lib/display";
 
 export const handle = {
   breadcrumbTrail: (data: unknown) => {
-    const d = data as
-      | { activity?: { name: string }; viewerIsAdmin?: boolean; isAdmin?: boolean }
-      | undefined;
-    const base = adminTrail("onboarding", !!d?.isAdmin || !!d?.viewerIsAdmin);
+    const d = data as { activity?: { name: string } } | undefined;
+    const base = adminTrail("onboarding");
     return d?.activity?.name ? [...base, { label: d.activity.name }] : base;
   },
 };

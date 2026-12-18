@@ -87,7 +87,7 @@ let container: HTMLDivElement;
 let root: Root;
 const actionSpy = vi.fn();
 
-async function mount(data: unknown = LOADER_DATA) {
+async function mount(data: unknown = LOADER_DATA, entry = "/admin/payroll/reconcile") {
   const Stub = createRoutesStub([
     {
       path: "/admin/payroll/reconcile",
@@ -104,7 +104,7 @@ async function mount(data: unknown = LOADER_DATA) {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
-  await act(async () => root.render(createElement(Stub, { initialEntries: ["/admin/payroll/reconcile"] })));
+  await act(async () => root.render(createElement(Stub, { initialEntries: [entry] })));
   await act(async () => {});
 }
 
@@ -153,6 +153,20 @@ describe("Payroll reconcile page", () => {
     expect(link().getAttribute("href")).toBe("/admin/payroll.csv?view=summary&term=term-26s");
     await click(tab("Chart Strings"));
     expect(link().getAttribute("href")).toBe("/admin/payroll.csv?view=chart-strings&term=term-26s");
+  });
+
+  it("opens the view named in the link and keeps the chosen view in the URL", async () => {
+    await mount(LOADER_DATA, "/admin/payroll/reconcile?tab=chart-strings");
+    expect(tab("Chart Strings").getAttribute("aria-selected")).toBe("true");
+    await click(tab("Discrepancies"));
+    expect(tab("Discrepancies").getAttribute("aria-selected")).toBe("true");
+    const link = document.querySelector<HTMLAnchorElement>("a[aria-label='Export CSV']")!;
+    expect(link.getAttribute("href")).toBe("/admin/payroll.csv?view=discrepancies&term=term-26s");
+  });
+
+  it("reads an unknown view as Summary", async () => {
+    await mount(LOADER_DATA, "/admin/payroll/reconcile?tab=nope");
+    expect(tab("Summary").getAttribute("aria-selected")).toBe("true");
   });
 
   it("payroll data searches, sorts and opens notes", async () => {

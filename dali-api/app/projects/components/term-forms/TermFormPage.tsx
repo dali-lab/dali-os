@@ -1,6 +1,7 @@
 import type { ComponentProps } from "react";
 import { useEffect, useState } from "react";
 import { useRevalidator, useSearchParams } from "react-router";
+import { useSearchParamChoice } from "~/hooks/useSearchParamState";
 import { Button } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
 import { Menu } from "~/components/ui/floating";
@@ -48,7 +49,8 @@ export type TermFormPageData = {
 };
 
 type DialogName = "open" | "reopen" | "remind" | "other-bid-forms" | "settings" | null;
-type View = "responded" | "missing";
+const VIEWS = ["responded", "missing"] as const;
+type View = (typeof VIEWS)[number];
 
 export function TermFormPage({ data }: { data: TermFormPageData }) {
   const { slot, row, picker, canManage, board, missing, reuse, forms } = data;
@@ -63,7 +65,8 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
   const [dialog, setDialog] = useState<DialogName>(null);
   const [adding, setAdding] = useState(false);
   const [formId, setFormId] = useState<string | undefined>(undefined);
-  const [view, setView] = useState<View>(params.get("view") === "missing" && config.hasMissing ? "missing" : "responded");
+  const [viewParam, setView] = useSearchParamChoice<View>("view", VIEWS, "responded");
+  const view: View = config.hasMissing ? viewParam : "responded";
 
   const term = row.term;
   const binding = row.binding;

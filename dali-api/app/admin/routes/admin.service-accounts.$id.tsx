@@ -20,7 +20,7 @@ import { keyAllowsTool } from "~/mcp/tool-policy";
 
 export const handle = {
   breadcrumbTrail: (loaderData: unknown) => [
-    ...adminTrail("service-accounts", true),
+    ...adminTrail("service-accounts"),
     { label: (loaderData as { account?: { name?: string } } | undefined)?.account?.name || "Service account" },
   ],
 };

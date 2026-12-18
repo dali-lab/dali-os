@@ -169,7 +169,7 @@ export function sectionLanding(
   return visibleTabs(section, isAdmin, flags)[0]?.to ?? null;
 }
 
-export function adminTrail(active: string, isAdmin: boolean) {
+export function adminTrail(active: string) {
   // A single-tab section stops the trail at the section, so it never reads
   // "Onboarding › Onboarding".
   const single = ADMIN_SECTIONS.find((s) => s.sections.length === 1 && s.sections[0]!.key === active);
@@ -178,20 +178,11 @@ export function adminTrail(active: string, isAdmin: boolean) {
     rootPath: "/admin",
     clusters: ADMIN_SECTIONS,
     active: single?.key ?? active,
-    isAdmin,
   });
 }
 
-// A route's `handle` opts into the admin trail: `export const handle =
-// adminHandle("jobs")`. Reads the viewer's admin status from the route's loader
-// data (`isAdmin`, or `viewerIsAdmin` on the pages that name it that way).
 export function adminHandle(active: string) {
-  return {
-    breadcrumbTrail: (data: unknown) => {
-      const d = data as { isAdmin?: boolean; viewerIsAdmin?: boolean } | null;
-      return adminTrail(active, !!d?.isAdmin || !!d?.viewerIsAdmin);
-    },
-  };
+  return { breadcrumbTrail: () => adminTrail(active) };
 }
 
 /** The viewer's admin status from the app shell, for client-side tab gating. */

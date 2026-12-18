@@ -2,17 +2,11 @@ import { describe, it, expect } from "vitest";
 import { coreHandle, coreTrail } from "~/core/coreNav";
 
 describe("coreTrail", () => {
-  it("gives a Communications tool a full Core trail with a section switcher", () => {
-    const trail = coreTrail("email", false);
+  it("gives a Communications tool a plain linked Core trail, with no switcher menus", () => {
+    const trail = coreTrail("email");
     expect(trail.map((c) => c.label)).toEqual(["Core", "Communications", "Email templates"]);
-    expect(trail[0]?.to).toBe("/core");
-    expect(trail[2]?.siblings?.map((s) => s.to)).toEqual([
-      "/core/communications/announcements",
-      "/core/communications/listserv",
-      "/core/communications/banners",
-      "/core/communications/email",
-    ]);
-    expect(trail[2]?.siblings?.find((s) => s.current)?.label).toBe("Email templates");
+    expect(trail.map((c) => c.to)).toEqual(["/core", "/core/communications", "/core/communications/email"]);
+    for (const c of trail) expect(c.siblings).toBeUndefined();
   });
 
   // The Communications pages share one tab strip, so their trail stops at the
@@ -23,14 +17,14 @@ describe("coreTrail", () => {
   });
 
   it("gives Roles & domains a flat Core trail", () => {
-    expect(coreTrail("alumni", false)).toEqual([{ label: "Core", to: "/core" }, { label: "Alumni" }]);
-    expect(coreTrail("access", false)).toEqual([{ label: "Core", to: "/core" }, { label: "Roles & domains" }]);
+    expect(coreTrail("alumni")).toEqual([{ label: "Core", to: "/core" }, { label: "Alumni" }]);
+    expect(coreTrail("access")).toEqual([{ label: "Core", to: "/core" }, { label: "Roles & domains" }]);
   });
 
   // An unknown key yields a lone root crumb, which Breadcrumbs hides — so a
   // typo'd key fails quietly. Worth pinning as the known shape.
   it("falls back to a lone root crumb for an unknown key", () => {
-    expect(coreTrail("nope", false)).toEqual([{ label: "Core", to: "/core" }]);
+    expect(coreTrail("nope")).toEqual([{ label: "Core", to: "/core" }]);
   });
 
   // A record page (Partner CRM's org/application detail) appends a leaf

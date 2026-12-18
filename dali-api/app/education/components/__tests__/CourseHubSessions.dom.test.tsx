@@ -67,7 +67,7 @@ const hub = (): HubData =>
 let container: HTMLDivElement;
 let root: Root;
 
-async function mount(data: HubData, basePath = "/education/off1") {
+async function mount(data: HubData, basePath = "/education/off1", entry = "/?tab=sessions") {
   const Stub = createRoutesStub([
     { path: "/", Component: () => <CourseHub data={data} basePath={basePath} />, loader: () => null },
   ]);
@@ -79,7 +79,7 @@ async function mount(data: HubData, basePath = "/education/off1") {
       createElement(
         ToastProvider,
         null,
-        createElement(DialogProvider, null, createElement(Stub, { initialEntries: ["/?tab=sessions"] })),
+        createElement(DialogProvider, null, createElement(Stub, { initialEntries: [entry] })),
       ),
     ),
   );
@@ -132,6 +132,12 @@ describe("CourseHub sessions", () => {
     expect(document.body.textContent).toContain("January 2027");
     expect(document.body.querySelector('[aria-label^="Add a session"]')).toBeNull();
     expect(buttons().some((b) => b.textContent?.startsWith("1. Kickoff"))).toBe(true);
+  });
+
+  it("opens the calendar layout named in the link", async () => {
+    await mount(hub(), "/education/off1", "/?tab=sessions&layout=month");
+    expect(document.body.textContent).toContain("January 2027");
+    expect(buttons().find((b) => b.textContent === "Month")?.getAttribute("aria-checked")).toBe("true");
   });
 
   it("opens a session from the calendar with its journey modules", async () => {

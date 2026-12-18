@@ -57,13 +57,6 @@ import { CORE_CLUSTERS } from "~/core/coreNav";
 import { clusterEntryPath } from "~/lib/cluster-nav";
 import type { FeatureFlagMap } from "~/lib/feature-flags";
 
-// Single source of truth for the sidebar's "active area" dropdown and its
-// vertical sub-tab children. Consolidates what used to be per-area *Pills.tsx
-// factories and the inline pill arrays. The pinned trio (Home, My Tasks,
-// Calendar) is rendered separately in Layout and is intentionally NOT an area
-// here. Admin's children derive from ADMIN_SECTIONS so its structure has one
-// owner (app/admin/adminNav.tsx), not two.
-
 // The role flags the layout already resolves and hands to <Layout>. Gates are
 // expressed against these so the sidebar can filter areas + sub-tabs without
 // any extra queries.
@@ -443,7 +436,7 @@ const REGROUPED_AREAS: NavArea[] = [
     label: "Core",
     icon: Shield,
     hubPath: "/core",
-    description: "Staffing, payroll, processes",
+    description: "Staffing, partners, term forms",
     gate: (r) => r.isCore,
     subtabs: [
       CORE_TASKBOARD_NAV_ITEM,
@@ -524,7 +517,7 @@ const REGROUPED_AREAS: NavArea[] = [
     label: "Admin",
     icon: Settings,
     hubPath: "/admin",
-    description: "Members, roles, settings",
+    description: "Accounts, messaging, platform",
     gate: (r) => r.isCore,
     // Same system-level clusters as the flag-off nav — Admin's structure no
     // longer depends on the (retired) nav-regroup flag.

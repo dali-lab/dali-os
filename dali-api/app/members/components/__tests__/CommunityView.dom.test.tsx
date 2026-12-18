@@ -279,6 +279,12 @@ describe("filters button", () => {
     expect(names()).toHaveLength(5);
   });
 
+  it("opens on Events from a link and keeps the chosen tab in the URL", async () => {
+    await mount({}, { entry: "/community?tab=events" });
+    expect(radio("Events").getAttribute("aria-checked")).toBe("true");
+    expect(text()).toContain("Event ev1");
+  });
+
   it("has its own event filters on the Events tab", async () => {
     await mount();
     await click(radio("Events"));

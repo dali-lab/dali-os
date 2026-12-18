@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { useFetcher, useNavigate, useSearchParams } from "react-router";
+import { useSearchParamChoice } from "~/hooks/useSearchParamState";
 import { ChevronDown, Coffee, FileText } from "lucide-react";
 import { Popover } from "~/components/ui/floating";
 import { FilterToggleRow, filterPanelClass } from "~/components/ui/filter-panel";
@@ -90,11 +91,13 @@ function OpenToMenu({ openTo }: { openTo: CommunityViewData["openTo"] }) {
   );
 }
 
+const COMMUNITY_TABS = ["people", "events"] as const satisfies readonly CommunityTab[];
+
 export function CommunityView({ data }: { data: CommunityViewData }) {
   const { viewer, people, events, filterOptions, unplaced, tz, openTo } = data;
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const [tab, setTab] = useState<CommunityTab>("people");
+  const [tab, setTab] = useSearchParamChoice<CommunityTab>("tab", COMMUNITY_TABS, "people");
   const [query, setQuery] = useState("");
   const [peopleFilters, setPeopleFilters] = useState<PeopleFilters>(() =>
     peopleFiltersFromSearch(params, filterOptions.projects.map((p) => p.id)),

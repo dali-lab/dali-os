@@ -653,6 +653,17 @@ describe("area tones and descriptions", () => {
     }
   });
 
+  it("describes Core and Admin only by pages their sidebar lists", () => {
+    const named = (key: string) => {
+      const area = areasFor({ "core-term-forms": true }).find((a) => a.key === key)!;
+      const labels = area.subtabs.map((t) => t.label.toLowerCase());
+      return area.description!.split(", ").map((part) => [part, labels.includes(part.toLowerCase())]);
+    };
+    for (const key of ["core", "admin"]) {
+      for (const [part, listed] of named(key)) expect(listed, `${key}: ${part}`).toBe(true);
+    }
+  });
+
   it("keeps descriptions free of em dashes", () => {
     for (const a of all) expect(a.description).not.toContain("\u2014");
   });

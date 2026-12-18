@@ -67,20 +67,18 @@ function resolve(
 }
 
 /**
- * A nested area's breadcrumb trail: Root › Cluster ▾ › Section ▾ › [View ▾].
- * The cluster/section/view crumbs carry `siblings` so the shared Breadcrumbs
- * renders them as dropdown switchers. `active` is a section, sub-tab, or
- * cluster key; an unknown key (or the hub itself) yields a lone root crumb,
- * which Breadcrumbs hides — exactly what a hub page wants.
+ * A nested area's breadcrumb trail: Root › Cluster › Section › [View]. Plain
+ * links only: the sidebar already switches clusters and the page's own tab
+ * strip switches sections, so the trail carries no sibling menus. An unknown
+ * key (or the hub itself) yields a lone root crumb, which Breadcrumbs hides.
  */
 export function clusterTrail(opts: {
   rootLabel: string;
   rootPath: string;
   clusters: readonly NavCluster[];
   active: string;
-  isAdmin: boolean;
 }): Crumb[] {
-  const { rootLabel, rootPath, clusters, active, isAdmin } = opts;
+  const { rootLabel, rootPath, clusters, active } = opts;
   const direct = findCluster(clusters, active);
   const found = direct ? null : resolve(clusters, active);
   const cluster = direct ?? found?.cluster;
@@ -91,37 +89,9 @@ export function clusterTrail(opts: {
 
   const crumbs: Crumb[] = [
     { label: rootLabel, to: rootPath },
-    {
-      label: cluster.label,
-      // Cluster switcher is access-filtered (Finance is Admin-only).
-      siblings: clusters
-        .filter((c) => isAdmin || !c.adminOnly)
-        .map((c) => ({
-          label: c.label,
-          to: clusterEntryPath(c),
-          current: c.key === cluster.key,
-        })),
-    },
+    { label: cluster.label, to: clusterEntryPath(cluster) },
   ];
-  if (section) {
-    crumbs.push({
-      label: section.label,
-      siblings: cluster.sections.filter((s) => isAdmin || !s.adminOnly).map((s) => ({
-        label: s.label,
-        to: s.to,
-        current: s.key === section.key,
-      })),
-    });
-  }
-  if (subtab && section?.subtabs) {
-    crumbs.push({
-      label: subtab.label,
-      siblings: section.subtabs.map((s) => ({
-        label: s.label,
-        to: s.to,
-        current: s.key === active,
-      })),
-    });
-  }
+  if (section) crumbs.push({ label: section.label, to: section.to });
+  if (subtab) crumbs.push({ label: subtab.label, to: subtab.to });
   return crumbs;
 }

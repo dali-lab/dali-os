@@ -51,7 +51,7 @@ describe("sectionLanding", () => {
 });
 
 describe("adminTrail", () => {
-  const labels = (active: string, isAdmin = true) => adminTrail(active, isAdmin).map((c) => c.label);
+  const labels = (active: string) => adminTrail(active).map((c) => c.label);
 
   it("reads Admin › Section › Tab on a tab page", () => {
     expect(labels("outbox")).toEqual(["Admin", "Messaging", "Outbox"]);
@@ -63,15 +63,10 @@ describe("adminTrail", () => {
     expect(labels("rooms")).toEqual(["Admin", "Rooms"]);
   });
 
-  it("keeps Payroll and admin-only tabs out of a Core member's switchers", () => {
-    const [, section, tab] = adminTrail("security", false);
-    expect(section!.siblings!.map((s) => s.label)).not.toContain("Payroll");
-    expect(tab!.siblings!.map((s) => s.label)).toEqual(["Security"]);
-  });
-
-  it("gives every section switcher entry a real URL", () => {
-    const [, section] = adminTrail("jobs", true);
-    for (const s of section!.siblings!) expect(s.to).toMatch(/^\/admin\/[a-z-]+$/);
+  it("links each crumb to its page and carries no switcher menus, which the sidebar and tabs already provide", () => {
+    const trail = adminTrail("security");
+    expect(trail.map((c) => c.to)).toEqual(["/admin", "/admin/accounts", "/admin/accounts/security"]);
+    for (const c of trail) expect(c.siblings).toBeUndefined();
   });
 
   it("yields a lone root crumb for an unknown key, which the shell hides", () => {

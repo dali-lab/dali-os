@@ -1,5 +1,6 @@
 import { Link, Form, useSearchParams } from "react-router";
 import { useEffect, useId, useMemo, useState } from "react";
+import { useSearchParamChoice } from "~/hooks/useSearchParamState";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { formatDateTime, formatSessionWhen } from "~/lib/display";
@@ -619,6 +620,8 @@ function SessionCheckInButton({
  * session. Sequenced-content home over a tab-per-concept split; see
  * specs/education-student-ui.md.
  */
+const SESSION_LAYOUTS = ["list", "month", "week"] as const satisfies readonly CalendarView[];
+
 function SessionTimeline({
   sessions,
   materials,
@@ -659,7 +662,7 @@ function SessionTimeline({
       }),
     [sessions],
   );
-  const [view, setView] = useState<CalendarView>("list");
+  const [view, setView] = useSearchParamChoice<CalendarView>("layout", SESSION_LAYOUTS, "list");
   const [focusDay, setFocusDay] = useState(() => initialFocusDay(calendarSessions, today));
   const [openId, setOpenId] = useState<string | null>(null);
   const titleId = useId();
