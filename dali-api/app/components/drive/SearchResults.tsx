@@ -44,13 +44,13 @@ export function SearchResults({
   const t = useDriveText();
   if (hits.length === 0) return <EmptyLine>No matches.</EmptyLine>;
   return (
-    <div className="p-1" data-testid="drive-search-results">
+    <div className="@container p-1" data-testid="drive-search-results">
       <div
         className={`grid items-center gap-2 border-b border-border px-2.5 py-1.5 ${FLAT_LIST_GRID} ${t.label} font-medium uppercase tracking-wide text-muted-foreground`}
       >
         <span>Name</span>
-        <span className="hidden md:inline">Location</span>
-        <span className="hidden md:inline">Modified</span>
+        <span className="hidden @2xl:inline">Location</span>
+        <span className="hidden @2xl:inline">Modified</span>
         <span aria-hidden="true" />
       </div>
       <div className="flex flex-col divide-y divide-border/50">
@@ -97,10 +97,10 @@ export function SearchResults({
                 </span>
               )}
               </span>
-              <span className="hidden md:contents">
+              <span className="hidden @2xl:contents">
                 <LocationLink location={hit.location} onNavigate={onOpenLocation} />
               </span>
-              <span className={`hidden md:block ${t.meta} text-muted-foreground tabular-nums truncate`}>
+              <span className={`hidden @2xl:block ${t.meta} text-muted-foreground tabular-nums truncate`}>
                 {modifiedLabel(hit.item.updatedAt)}
               </span>
               <span className="flex items-center justify-end">
