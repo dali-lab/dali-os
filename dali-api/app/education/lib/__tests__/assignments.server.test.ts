@@ -54,8 +54,8 @@ describe("offeringIdForAssignment", () => {
 });
 
 describe("submissionDocRoom", () => {
-  it("is deterministic per assignment and student", () => {
-    expect(submissionDocRoom("a1", "s1")).toBe("edusubmission:a1:s1:body");
+  it("names the submission's content room", () => {
+    expect(submissionDocRoom("sub-1")).toBe("edusubmission:sub-1:content");
   });
 });
 
@@ -418,30 +418,61 @@ describe("submitAssignment", () => {
     expect(create).toMatchObject({ textContent: null, files: [], link: null, contentDocId: null });
   });
 
-  it("Doc: binds the deterministic collab room and keeps other fields untouched on update", async () => {
+  it("Doc: binds the submission's content room and keeps other fields untouched on update", async () => {
     setup({ submissionType: "Doc" });
+    db.educationSubmission.upsert.mockResolvedValue({ id: "sub-1", contentDocId: null });
     await submitAssignment(base);
-    const { update, create } = lastUpsert();
-    expect(create.contentDocId).toBe("edusubmission:a1:st-1:body");
-    expect(update.contentDocId).toBe("edusubmission:a1:st-1:body");
+    const { update } = lastUpsert();
     expect(update).not.toHaveProperty("textContent");
     expect(update).not.toHaveProperty("files");
+    expect(db.educationSubmission.update).toHaveBeenCalledWith({
+      where: { id: "sub-1" },
+      data: { contentDocId: "edusubmission:sub-1:content" },
+    });
+  });
+
+  it("Doc: leaves a correctly bound room alone", async () => {
+    setup({ submissionType: "Doc" });
+    db.educationSubmission.upsert.mockResolvedValue({ id: "sub-1", contentDocId: "edusubmission:sub-1:content" });
+    await submitAssignment(base);
+    expect(db.educationSubmission.update).not.toHaveBeenCalled();
   });
 });
 
 describe("ensureDocSubmissionRow", () => {
-  it("creates an unsubmitted row bound to the room, and on update only sets the room (never submittedAt)", async () => {
-    await ensureDocSubmissionRow({ assignmentId: "a1", studentId: "st-1", applicationId: "app-1" });
+  const args = { assignmentId: "a1", studentId: "st-1", applicationId: "app-1" };
+
+  it("creates an unsubmitted row and binds it to its content room", async () => {
+    db.educationSubmission.upsert.mockResolvedValue({ id: "sub-1", contentDocId: null });
+    await ensureDocSubmissionRow(args);
     const call = db.educationSubmission.upsert.mock.calls[0][0];
     expect(call.create).toEqual({
       assignmentId: "a1",
       studentId: "st-1",
       educationApplicationId: "app-1",
-      contentDocId: "edusubmission:a1:st-1:body",
       files: [],
       submittedAt: null,
     });
-    expect(call.update).toEqual({ contentDocId: "edusubmission:a1:st-1:body" });
+    expect(call.update).toEqual({});
+    expect(db.educationSubmission.update).toHaveBeenCalledWith({
+      where: { id: "sub-1" },
+      data: { contentDocId: "edusubmission:sub-1:content" },
+    });
+  });
+
+  it("rebinds a row still pointing at the old four-part room", async () => {
+    db.educationSubmission.upsert.mockResolvedValue({ id: "sub-1", contentDocId: "edusubmission:a1:st-1:body" });
+    await ensureDocSubmissionRow(args);
+    expect(db.educationSubmission.update).toHaveBeenCalledWith({
+      where: { id: "sub-1" },
+      data: { contentDocId: "edusubmission:sub-1:content" },
+    });
+  });
+
+  it("does nothing more when the room is already bound", async () => {
+    db.educationSubmission.upsert.mockResolvedValue({ id: "sub-1", contentDocId: "edusubmission:sub-1:content" });
+    await ensureDocSubmissionRow(args);
+    expect(db.educationSubmission.update).not.toHaveBeenCalled();
   });
 });
 

@@ -2,6 +2,7 @@ export type EditableGroup = {
   type: "Static" | "Dynamic";
   systemKey: string | null;
   staticMemberIds: string[];
+  createdById?: string | null;
 };
 
 export function canEditGroup(
@@ -9,5 +10,9 @@ export function canEditGroup(
   viewer: { userId: string; manageAll: boolean },
 ): boolean {
   if (group.type !== "Static" || group.systemKey !== null) return false;
-  return viewer.manageAll || group.staticMemberIds.includes(viewer.userId);
+  return (
+    viewer.manageAll ||
+    group.createdById === viewer.userId ||
+    group.staticMemberIds.includes(viewer.userId)
+  );
 }

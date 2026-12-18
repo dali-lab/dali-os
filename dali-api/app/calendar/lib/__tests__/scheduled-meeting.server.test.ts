@@ -9,6 +9,7 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 }));
 vi.mock("~/lib/notify.server", () => ({ notify: vi.fn() }));
 vi.mock("~/calendar/lib/meeting-shares.server", () => ({ syncMeetingShares: vi.fn() }));
+vi.mock("~/booking/lib/booking.server", () => ({ syncBookingsToMeeting: vi.fn(async () => {}) }));
 vi.mock("~/calendar/lib/google-reconcile.server", () => ({ readBeforeWrite: vi.fn(async () => {}), recordPushedSnapshot: vi.fn(async () => {}), markPushPending: vi.fn(async () => {}) }));
 vi.mock("~/calendar/lib/tracked-edit.server", () => ({ trackedBlockedMessage: vi.fn(async () => "BLOCKED") }));
 vi.mock("~/calendar/lib/tracked-edit-write.server", () => ({ updateTrackedMeeting: vi.fn(), cancelTrackedMeeting: vi.fn() }));
@@ -84,6 +85,7 @@ import { moveItem } from "~/drive/lib/drive-items.server";
 import { NotebookError, createNotebook, loadEditableNotebook, loadShareableNotebook } from "~/calendar/lib/notebooks.server";
 import { markPushPending, readBeforeWrite, recordPushedSnapshot } from "~/calendar/lib/google-reconcile.server";
 import { syncMeetingShares } from "~/calendar/lib/meeting-shares.server";
+import { syncBookingsToMeeting } from "~/booking/lib/booking.server";
 import { cancelTrackedMeeting, updateTrackedMeeting } from "~/calendar/lib/tracked-edit-write.server";
 import { readDocAsBlocks } from "~/collab/read";
 import { blocksToPlainText } from "~/components/doc/schema/configs";
@@ -153,6 +155,7 @@ describe("cancelScheduledMeeting", () => {
     const res = await cancelScheduledMeeting("m1", "org-1");
 
     expect(res).toEqual({ ok: true, alreadyCancelled: false });
+    expect(syncBookingsToMeeting).toHaveBeenCalledWith("m1", "org-1");
     expect(mockPrisma.scheduledMeeting.update).toHaveBeenCalledWith({
       where: { id: "m1" },
       data: { status: "Cancelled", cancelReason: "CancelledInDali" },
@@ -305,6 +308,7 @@ describe("cancelScheduledMeeting", () => {
 
     expect(res).toEqual({ ok: true, alreadyCancelled: true });
     expect(mockPrisma.scheduledMeeting.update).not.toHaveBeenCalled();
+    expect(syncBookingsToMeeting).not.toHaveBeenCalled();
     expect(mockNotify).not.toHaveBeenCalled();
     expect(emit).not.toHaveBeenCalled();
   });
@@ -1473,6 +1477,7 @@ describe("updateScheduledMeeting", () => {
     });
 
     expect(res.ok).toBe(true);
+    expect(syncBookingsToMeeting).toHaveBeenCalledWith("m1", "org-1");
     // u4 added, u3 removed, u2 + organizer retained (rows untouched).
     expect(p.meetingAttendance.createMany).toHaveBeenCalledWith({
       data: [

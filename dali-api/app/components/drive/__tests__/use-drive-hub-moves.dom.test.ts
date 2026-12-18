@@ -371,6 +371,55 @@ describe("useDriveHubMoves: destination picker", () => {
   });
 });
 
+describe("useDriveHubMoves: moving within My Drive", () => {
+  const editable = { edit: true, organize: true, delete: true, share: true };
+  const mineFolder = { ...folder("mf"), can: editable } as DriveItem;
+  const mineDoc = { ...doc("md"), can: editable } as DriveItem;
+  const nested = { ...doc("nd", "mf"), can: editable } as DriveItem;
+  const mine: DriveTreeScope = { id: "mine", label: "My Drive", iconEmoji: null, items: [mineFolder, mineDoc, nested] };
+
+  it("offers My Drive and its folders for an item already in it", () => {
+    const { result } = setup({ driveScopes: [lab, mine], effectiveScopeId: "mine" });
+    act(() => void result.current.requestMoveCrossDrive("mine", mineDoc));
+    expect(result.current.movePicker?.drives.map((d) => d.id)).toContain("mine");
+    expect(result.current.movePicker?.folders.map((f) => f.id)).toContain("mf");
+  });
+
+  it("does not offer My Drive for an item from another drive", () => {
+    const { result } = setup({ driveScopes: [lab, mine] });
+    act(() => void result.current.requestMoveCrossDrive("lab", lab.items[0]));
+    expect(result.current.movePicker?.drives.map((d) => d.id)).not.toContain("mine");
+  });
+
+  it("files a doc into a My Drive folder through the picker", async () => {
+    const { result } = setup({ driveScopes: [lab, mine], effectiveScopeId: "mine" });
+    let done!: Promise<void>;
+    act(() => {
+      done = result.current.requestMoveCrossDrive("mine", mineDoc);
+    });
+    await act(async () => {
+      result.current.resolveMovePicker({ driveId: "mine", folderId: "mf" });
+      await done;
+    });
+    expect(moveCalls()).toHaveLength(1);
+    expect(JSON.parse(moveCalls()[0][1].body)).toEqual({ itemType: "page", itemId: "md", destFolderPageId: "mf" });
+  });
+
+  it("moves a doc back to the top of My Drive without naming a drive the move route refuses", async () => {
+    const { result } = setup({ driveScopes: [lab, mine], effectiveScopeId: "mine" });
+    let done!: Promise<void>;
+    act(() => {
+      done = result.current.requestMoveCrossDrive("mine", nested);
+    });
+    await act(async () => {
+      result.current.resolveMovePicker({ driveId: "mine", folderId: null });
+      await done;
+    });
+    expect(JSON.parse(moveCalls()[0][1].body)).toEqual({ itemType: "page", itemId: "nd", destFolderPageId: null });
+    expect(JSON.parse(previewCalls()[0][1].body)).not.toHaveProperty("destDrive");
+  });
+});
+
 describe("useDriveHubMoves: drives that are not loaded yet", () => {
   const unloaded: DriveTreeScope = { id: "education", label: "Education", iconEmoji: null, items: [], loaded: false };
   const loadedEducation: DriveTreeScope = { ...unloaded, items: [folder("course")], loaded: undefined };

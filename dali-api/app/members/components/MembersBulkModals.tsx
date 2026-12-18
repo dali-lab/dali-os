@@ -18,9 +18,17 @@ export type BulkGroupOption = { id: string; name: string; memberCount: number };
 export type BulkDomainOption = { id: string; name: string };
 export type BulkModalKind = "group" | "message" | "core-title" | "domain-lead" | "status";
 
+export const BULK_INTENT: Record<BulkModalKind, string> = {
+  group: "add-to-group",
+  message: "message",
+  "core-title": "core-title",
+  "domain-lead": "domain-lead",
+  status: "set-status",
+};
+
 type BulkResult = { ok?: boolean; error?: string } & Record<string, unknown>;
 
-function useBulkSubmit(memberIds: string[], onDone: (data: BulkResult) => void) {
+function useBulkSubmit(intent: string, memberIds: string[], onDone: (data: BulkResult) => void) {
   const fetcher = useFetcher<BulkResult>();
   const handled = useRef<unknown>(null);
   const [error, setError] = useState<string | null>(null);
@@ -40,6 +48,7 @@ function useBulkSubmit(memberIds: string[], onDone: (data: BulkResult) => void) 
     submit(fields: Record<string, string>) {
       setError(null);
       const fd = new FormData();
+      fd.set("intent", intent);
       fd.set("memberIds", JSON.stringify(memberIds));
       for (const [k, v] of Object.entries(fields)) fd.set(k, v);
       fetcher.submit(fd, { method: "post", action: "/members/bulk" });
@@ -137,7 +146,7 @@ export function BulkModal({
   const [domainId, setDomainId] = useState(domains[0]?.id ?? "");
   const [status, setStatus] = useState<"Alumni" | "Active">("Alumni");
 
-  const action = useBulkSubmit(memberIds, (d) => {
+  const action = useBulkSubmit(BULK_INTENT[kind], memberIds, (d) => {
     if (kind === "group") {
       finish(`Added ${d.added} to ${d.groupName}.`);
     } else if (kind === "message") {

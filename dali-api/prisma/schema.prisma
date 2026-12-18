@@ -3526,6 +3526,7 @@ model GroupDefinition {
   // auto-archives). When non-empty, the group auto-archives once the latest
   // bound term's endDate has passed. System (Dynamic) groups never use this.
   boundTermIds    String[]  @default([])
+  createdById     String?
 
   createdAt DateTime @default(now())
 

@@ -22,7 +22,7 @@ Click a group's name or the arrow to open it and see its roster. Each person lin
 
 ## Two kinds of group
 
-**Custom groups** are the ones members make. Anyone in the group, and Core and Admin, can change who is in it.
+**Custom groups** are the ones members make. The person who made it, anyone in it, and Core and Admin can change who is in it.
 
 **Auto groups** carry an **Auto** badge. They fill in by themselves from assignments: Core, the hiring team, mentors, alumni, and one group per project, domain, term and offering. You can't edit or delete them. Project and domain groups have an **Open in People directory** button that opens the directory filtered to the same people.
 
