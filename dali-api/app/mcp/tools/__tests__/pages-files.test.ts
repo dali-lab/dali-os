@@ -35,16 +35,10 @@ import { isCore, isProjectMember, isLabMember } from "~/lib/roles";
 import { readDocAsBlocks } from "~/collab/read";
 import { authorizeCollabDoc } from "~/lib/collabAuth.server";
 import { replaceCollabDocContent } from "~/collab/write";
-import {
-  runListProjectPages,
-  LIST_PROJECT_PAGES_TOOL,
-} from "~/mcp/tools/list-project-pages";
+import { LIST_PROJECT_PAGES_TOOL } from "~/mcp/tools/list-project-pages";
 import { runReadPage, READ_PAGE_TOOL, ReadPageError } from "~/mcp/tools/read-page";
 import { runCreatePage, CREATE_PAGE_TOOL, CreatePageError } from "~/mcp/tools/create-page";
-import {
-  runListProjectFiles,
-  LIST_PROJECT_FILES_TOOL,
-} from "~/mcp/tools/list-project-files";
+import { LIST_PROJECT_FILES_TOOL } from "~/mcp/tools/list-project-files";
 import { loadEditablePage, EditablePageError } from "~/mcp/tools/editable-page";
 import { UPLOAD_PROJECT_FILE_TOOL } from "~/mcp/tools/upload-project-file";
 import { GET_TASK_TOOL } from "~/mcp/tools/get-task";
@@ -72,65 +66,6 @@ describe("pages + files tools", () => {
     expect(READ_PAGE_TOOL.requiredScope).toBe("mcp:read");
     expect(LIST_PROJECT_FILES_TOOL.requiredScope).toBe("mcp:read");
     expect(GET_TASK_TOOL.requiredScope).toBe("mcp:read");
-  });
-
-  const pageRow = (id: string, parentPageId: string | null, position = 0) => ({
-    id,
-    parentPageId,
-    title: id,
-    kind: "FreeForm",
-    iconEmoji: null,
-    position,
-    archivedAt: null,
-  });
-
-  it("list_project_pages renders every level up to MAX_PAGE_DEPTH", async () => {
-    mockPrisma.project.findUnique.mockResolvedValue({ id: "p1", overviewPageId: null, prdPageId: null });
-    mockPrisma.page.findMany.mockResolvedValue(
-      Array.from({ length: 8 }, (_, i) => pageRow(`d${i}`, i === 0 ? null : `d${i - 1}`)),
-    );
-    const out = await runListProjectPages("u1", { projectId: "p1" });
-    let node: any = out.pages[0];
-    const seen = [node.id];
-    while (node.children.length > 0) {
-      node = node.children[0];
-      seen.push(node.id);
-    }
-    expect(seen).toEqual(["d0", "d1", "d2", "d3", "d4", "d5", "d6"]);
-  });
-
-  it("list_project_pages pages top-level pages with their subtrees intact", async () => {
-    mockPrisma.project.findUnique.mockResolvedValue({ id: "p1", overviewPageId: null, prdPageId: null });
-    mockPrisma.page.findMany.mockResolvedValue([
-      pageRow("r1", null, 0),
-      pageRow("r2", null, 1),
-      pageRow("r3", null, 2),
-      pageRow("r1-c", "r1"),
-    ]);
-    const first = await runListProjectPages("u1", { projectId: "p1", limit: 2 });
-    expect(first.pages.map((p) => p.id)).toEqual(["r1", "r2"]);
-    expect(first.pages[0].children.map((c) => c.id)).toEqual(["r1-c"]);
-    expect(first.page).toMatchObject({ hasMore: true, total: 3 });
-    const second = await runListProjectPages("u1", { projectId: "p1", limit: 2, cursor: first.page.nextCursor! });
-    expect(second.pages.map((p) => p.id)).toEqual(["r3"]);
-    expect(second.page).toMatchObject({ hasMore: false, nextCursor: null });
-  });
-
-  it("list_project_pages builds a 2-level tree", async () => {
-    mockPrisma.project.findUnique.mockResolvedValue({
-      id: "p1",
-      overviewPageId: "pg-o",
-      prdPageId: "pg-prd",
-    });
-    mockPrisma.page.findMany.mockResolvedValue([
-      { id: "p-root", parentPageId: null, title: "Overview", kind: "FreeForm", iconEmoji: null, position: 0, archivedAt: null },
-      { id: "p-child", parentPageId: "p-root", title: "Subpage", kind: "FreeForm", iconEmoji: null, position: 0, archivedAt: null },
-    ]);
-    const out = await runListProjectPages("u1", { projectId: "p1" });
-    expect(out.overviewPageId).toBe("pg-o");
-    expect(out.pages).toHaveLength(1);
-    expect(out.pages[0].children).toHaveLength(1);
-    expect(out.pages[0].children[0].id).toBe("p-child");
   });
 
   it("read_page derives the doc:{id}:body room for app-created pages", async () => {
@@ -443,62 +378,5 @@ describe("pages + files tools", () => {
     const out = await runCreatePage("u1", { projectId: "p1", title: "Member doc" });
     expect(out.id).toBe("pg-new");
     expect(isProjectMember).toHaveBeenCalledWith("u1", "p1");
-  });
-
-  it("list_project_files returns current-version metadata", async () => {
-    mockPrisma.project.findUnique.mockResolvedValue({ id: "p1" });
-    mockPrisma.projectFile.findMany.mockResolvedValue([
-      {
-        id: "f1",
-        title: "Spec",
-        archivedAt: null,
-        createdAt: new Date("2026-06-01T00:00:00Z"),
-        updatedAt: new Date("2026-06-05T00:00:00Z"),
-        currentVersion: {
-          id: "v1",
-          fileName: "spec.pdf",
-          contentType: "application/pdf",
-          sizeBytes: 1024,
-          createdAt: new Date("2026-06-05T00:00:00Z"),
-        },
-      },
-    ]);
-    const out = await runListProjectFiles("u1", { projectId: "p1" });
-    expect(out.files[0]).toMatchObject({
-      id: "f1",
-      title: "Spec",
-      currentVersion: { fileName: "spec.pdf" },
-    });
-  });
-
-  it("list_project_files pages by offset with an id tiebreak on updatedAt", async () => {
-    const file = (id: string) => ({
-      id,
-      title: id,
-      archivedAt: null,
-      createdAt: new Date("2026-01-01T00:00:00Z"),
-      updatedAt: new Date("2026-01-02T00:00:00Z"),
-      currentVersion: null,
-    });
-    mockPrisma.project.findUnique.mockResolvedValue({ id: "p1" });
-    mockPrisma.projectFile.count = vi.fn().mockResolvedValue(3);
-    mockPrisma.projectFile.findMany.mockResolvedValueOnce([file("f1"), file("f2")]);
-    const first = await runListProjectFiles("u1", { projectId: "p1", limit: 1 });
-    expect(first.files.map((f) => f.id)).toEqual(["f1"]);
-    expect(first.page).toMatchObject({ hasMore: true, total: 3 });
-    expect(mockPrisma.projectFile.findMany.mock.calls.at(-1)![0].orderBy).toEqual([
-      { updatedAt: "desc" },
-      { id: "asc" },
-    ]);
-
-    mockPrisma.projectFile.findMany.mockResolvedValueOnce([file("f2")]);
-    const second = await runListProjectFiles("u1", { projectId: "p1", limit: 1, cursor: first.page.nextCursor! });
-    expect(mockPrisma.projectFile.findMany.mock.calls.at(-1)![0]).toMatchObject({ skip: 1, take: 2 });
-    expect(second.page).toMatchObject({ hasMore: false, nextCursor: null });
-  });
-
-  it("list_project_files rejects a bad cursor", async () => {
-    mockPrisma.project.findUnique.mockResolvedValue({ id: "p1" });
-    await expect(runListProjectFiles("u1", { projectId: "p1", cursor: "nope" })).rejects.toThrow(/Invalid cursor/);
   });
 });

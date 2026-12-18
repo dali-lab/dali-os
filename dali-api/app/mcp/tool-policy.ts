@@ -218,7 +218,6 @@ const MEMBER_READ_TOOLS = [
   "get_sharing",
   "get_slide_deck",
   "get_task",
-  "list_archived_tasks",
   "list_blog_posts",
   "list_board_tasks",
   "list_collab_versions",
@@ -250,9 +249,10 @@ const MEMBER_READ_TOOLS = [
   "whoami",
 ] as const;
 
-const PROJECT_WRITE_TOOLS = [
+const PROJECT_KEY_TOOLS = [
   "create_project_file_upload",
   "finalize_project_file_upload",
+  "list_archived_tasks",
   "manage_comment",
   "manage_project_file",
   "manage_story",
@@ -263,7 +263,7 @@ const PROJECT_WRITE_TOOLS = [
 // One explicit allowlist per service-account policy. `public_site` reaches /api/v1/public/* only.
 export const SERVICE_POLICY_TOOLS: Record<ServicePolicy, ReadonlySet<string>> = {
   member_read: new Set<string>(MEMBER_READ_TOOLS),
-  project: new Set<string>([...MEMBER_READ_TOOLS, ...PROJECT_WRITE_TOOLS]),
+  project: new Set<string>([...MEMBER_READ_TOOLS, ...PROJECT_KEY_TOOLS]),
   public_site: new Set<string>(),
 };
 

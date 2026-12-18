@@ -152,6 +152,11 @@ describe("MCP registry invariants", () => {
       for (const n of SERVICE_POLICY_TOOLS.member_read) expect(SERVICE_POLICY_TOOLS.project.has(n)).toBe(true);
     });
 
+    it("offers list_archived_tasks only to project keys, which can edit their own project", () => {
+      expect(SERVICE_POLICY_TOOLS.member_read.has("list_archived_tasks")).toBe(false);
+      expect(SERVICE_POLICY_TOOLS.project.has("list_archived_tasks")).toBe(true);
+    });
+
     it("gives public_site no tools and lets keys read events", () => {
       expect(SERVICE_POLICY_TOOLS.public_site.size).toBe(0);
       expect(keyAllowsTool("list_events", null)).toBe(true);
