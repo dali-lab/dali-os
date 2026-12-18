@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   SKIN_TONES,
   EYE_COLORS,
@@ -9,7 +9,13 @@ import {
   avatarPaletteMap,
   swapPalette,
   hexToRgb,
-  findEyeRects,
+  idleFrameIndex,
+  walkFrameIndex,
+  sitFrameIndex,
+  WALK_FRAME_MS,
+  buildAvatarSprite,
+  IDLE_FRAME_MS,
+  IDLE_HEAD_DIPS,
   type AvatarConfig,
 } from "../pixel-avatar";
 
@@ -151,36 +157,96 @@ describe("swapPalette", () => {
   });
 });
 
-describe("findEyeRects", () => {
-  it("boxes the iris and sclera grays into a left and a right eye", () => {
-    const w = 20;
-    const h = 10;
-    const data = new Uint8ClampedArray(w * h * 4);
-    const put = (x: number, y: number, rgb: [number, number, number]) => {
-      const i = (y * w + x) * 4;
-      data[i] = rgb[0];
-      data[i + 1] = rgb[1];
-      data[i + 2] = rgb[2];
-      data[i + 3] = 255;
-    };
-    // Left eye: iris + sclera across (2-4, 3-4). Right eye at (14-15, 3).
-    put(2, 3, [69, 66, 66]);
-    put(3, 3, [91, 91, 91]);
-    put(4, 4, [244, 243, 243]);
-    put(14, 3, [223, 220, 220]);
-    put(15, 3, [69, 66, 66]);
-    // Skin and outline noise that must not join the boxes.
-    put(8, 8, [183, 181, 178]);
-    put(0, 0, [0, 0, 0]);
-    const rects = findEyeRects(data, w, h);
-    expect(rects).toEqual([
-      { x: 2, y: 3, w: 3, h: 2 },
-      { x: 14, y: 3, w: 2, h: 1 },
-    ]);
+describe("idleFrameIndex", () => {
+  it("steps through every frame and loops", () => {
+    const n = IDLE_HEAD_DIPS.length;
+    const seen = Array.from({ length: n + 1 }, (_, i) => idleFrameIndex(i * IDLE_FRAME_MS));
+    expect(seen).toEqual([0, 1, 2, 3, 4, 5, 0]);
   });
+});
 
-  it("returns nothing when no eye grays exist", () => {
-    expect(findEyeRects(new Uint8ClampedArray(16), 2, 2)).toEqual([]);
+describe("walkFrameIndex", () => {
+  it("steps through all eight frames and loops", () => {
+    const seen = Array.from({ length: 9 }, (_, i) => walkFrameIndex(i * WALK_FRAME_MS));
+    expect(seen).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 0]);
+  });
+});
+
+describe("sitFrameIndex", () => {
+  it("sits down once and holds the last frame", () => {
+    expect([-5, 0, 100, 800, 5000].map(sitFrameIndex)).toEqual([0, 0, 1, 8, 8]);
+  });
+});
+
+describe("buildAvatarSprite", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("cuts one frame per idle pose and moves the hair with the head", async () => {
+    const calls: unknown[][][] = [];
+    vi.stubGlobal("document", {
+      createElement: () => {
+        const drawn: unknown[][] = [];
+        calls.push(drawn);
+        const ctx = {
+          drawImage: (...args: unknown[]) => drawn.push(args),
+          getImageData: () => ({ data: new Uint8ClampedArray(4) }),
+          putImageData: () => {},
+          save: () => {},
+          restore: () => {},
+          translate: () => {},
+          scale: () => {},
+        };
+        return { getContext: () => ctx };
+      },
+    });
+    vi.stubGlobal(
+      "Image",
+      class {
+        onload = () => {};
+        set src(_: string) {
+          queueMicrotask(() => this.onload());
+        }
+      },
+    );
+
+    const { frames, walkDown, walkSide, walkUp, sit } = await buildAvatarSprite(DEFAULT_AVATAR, {
+      base: "base.png",
+      walkDown: "walk-down.png",
+      walkSide: "walk-side.png",
+      walkUp: "walk-up.png",
+      sit: { down: "d.png", up: "u.png", left: "l.png", right: "r.png" },
+      hairBack: Object.fromEntries(HAIRSTYLES.map((h) => [h.asset, h.asset])),
+      hairSide: Object.fromEntries(HAIRSTYLES.map((h) => [h.asset, h.asset])),
+      hair: Object.fromEntries(HAIRSTYLES.map((h) => [h.asset, h.asset])),
+    });
+
+    expect(frames).toHaveLength(6);
+    const [, , , ...perFrame] = calls;
+    expect(walkDown).toHaveLength(8);
+    const idle = perFrame.slice(0, 6);
+    const walk = perFrame.slice(6, 14);
+    const side = perFrame.slice(14, 23);
+    const up = perFrame.slice(23, 32);
+    const sitting = perFrame.slice(32);
+    for (const frames of Object.values(sit)) expect(frames).toHaveLength(9);
+    const [satDown, satUp, satLeft, satRight] = [0, 9, 18, 27].map((from) => sitting.slice(from, from + 9));
+    expect(satDown.map((d) => d[1][2])).toEqual([0, 0, 0, 20, 65, 65, 65, 65, 65]);
+    expect(satUp.map((d) => d[1][2])).toEqual([-5, 25, 65, 85, 85, 85, 85, 85, 85]);
+    expect(satRight.map((d) => d[1][1])).toEqual([0, 0, 0, -5, -25, -40, -45, -45, -45]);
+    // Mirrored hair is drawn at the negated offset.
+    expect(satLeft.map((d) => Number(d[1][1]) + 0)).toEqual([-5, 0, 5, 5, 5, -5, -5, -5, -5]);
+    expect(walkUp).toHaveLength(9);
+    expect(up.map((d) => d[0][1])).toEqual([0, 64, 128, 192, 256, 320, 384, 448, 512]);
+    expect(up.map((d) => d[1][1])).toEqual([0, 0, 0, 0, -5, -5, -5, -5, 0]);
+    expect(up.map((d) => d[1][2])).toEqual([-5, -5, 0, 5, 0, -5, 0, 5, 0]);
+    expect(walkSide).toHaveLength(9);
+    expect(side.map((d) => d[0][1])).toEqual([0, 64, 128, 192, 256, 320, 384, 448, 512]);
+    expect(side.map((d) => d[1][2])).toEqual([0, 0, 5, 5, 0, 0, 0, 5, 5]);
+    expect(idle.map((d) => d[0][1])).toEqual([0, 64, 128, 192, 256, 320]);
+    expect(idle.map((d) => d[1][2])).toEqual([0, 5, 10, 5, 0, 0]);
+    expect(walk.map((d) => d[0][1])).toEqual([0, 64, 128, 192, 256, 320, 384, 448]);
+    expect(walk.map((d) => d[1][1])).toEqual([0, 0, 0, -5, -10, -10, -5, 0]);
+    expect(walk.map((d) => d[1][2])).toEqual([5, 5, 0, 0, 5, 5, 0, 0]);
   });
 });
 

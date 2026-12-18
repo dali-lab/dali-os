@@ -14,9 +14,10 @@ import {
   nearestHotspot,
   hotspotAtPoint,
   type Hotspot,
+  type Seat,
   type Npc,
 } from "./lab-data";
-import { SPRITE_VIEW, type AvatarSprites } from "./pixel-avatar";
+import { SPRITE_VIEW, idleFrameIndex, walkFrameIndex, sitFrameIndex, type AvatarSprites, type Heading } from "./pixel-avatar";
 
 export type LabAssets = {
   base: string;
@@ -37,6 +38,7 @@ export type RemotePlayerState = {
   sprites: AvatarSprites;
   x: number;
   y: number;
+  sitting?: Heading;
 };
 
 export type LabScene = {
@@ -47,7 +49,7 @@ export type LabScene = {
   setMarker: (npc: "tim" | "lorie", on: boolean) => void;
   // Other alumni on the same server; positions are lerped between updates.
   setRemotePlayers: (players: RemotePlayerState[]) => void;
-  getPosition: () => { x: number; y: number };
+  getPosition: () => { x: number; y: number; sitting?: Heading };
   clearHighlight: () => void;
 };
 
@@ -78,6 +80,7 @@ export function clampPanAxis(pan: number, center: number, view: number, worldSiz
 function hintFor(spot: Hotspot | null): string | null {
   if (!spot) return null;
   if (spot.kind === "npc") return `Click ${spot.target.name} to talk`;
+  if (spot.kind === "seat") return `Click ${spot.target.label} to sit`;
   return `Click ${spot.target.label} to open it`;
 }
 
@@ -178,12 +181,37 @@ export function createLabScene(
   const open = new Set<string>();
   const markers = new Set<"tim" | "lorie">();
   const speech = new Map<"tim" | "lorie", { text: string; until: number }>();
-  type Remote = RemotePlayerState & { rx: number; ry: number };
+  type Remote = RemotePlayerState & { rx: number; ry: number; satAt: number };
   const remotes = new Map<string, Remote>();
   let highlighted: { kind: "npc" | "remote"; id: string } | null = null;
   const keys = new Set<string>();
   let walkMs = 0;
-  let nextBlinkAt = performance.now() + 2200;
+  let satAt: number | null = null;
+  // Set while on a seat: the floor spot to stand back up on, since seats are
+  // inside furniture the avatar can't walk through.
+  let onSeat: { id: string; from: { x: number; y: number } } | null = null;
+
+  function standUp() {
+    satAt = null;
+    if (!onSeat) return;
+    pos.x = onSeat.from.x;
+    pos.y = onSeat.from.y;
+    onSeat = null;
+  }
+
+  function sitOn(seat: Seat) {
+    if (onSeat?.id === seat.id) {
+      standUp();
+      return;
+    }
+    onSeat = { id: seat.id, from: onSeat?.from ?? { x: pos.x, y: pos.y } };
+    pos.x = seat.sit.x;
+    pos.y = seat.sit.y;
+    dir = seat.facing;
+    satAt = performance.now();
+    walkMs = 0;
+    keys.clear();
+  }
   let lastHint: string | null = null;
   let last = performance.now();
 
@@ -253,6 +281,8 @@ export function createLabScene(
         open.add(id);
         cb.onFlavor(spot.target.flavor);
       }
+    } else if (spot.kind === "seat") {
+      sitOn(spot.target);
     } else {
       cb.onNpc(spot.target.id);
     }
@@ -263,7 +293,15 @@ export function createLabScene(
     const k = e.key.toLowerCase();
     if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
     if (k === "e" || k === "enter" || k === " ") {
-      interact(nearestHotspot(pos.x, pos.y));
+      if (onSeat) standUp();
+      else interact(nearestHotspot(pos.x, pos.y));
+      return;
+    }
+    if (k === "c" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      if (satAt === null) satAt = performance.now();
+      else standUp();
+      clickTarget = null;
+      keys.clear();
       return;
     }
     keys.add(k);
@@ -291,8 +329,9 @@ export function createLabScene(
     const spot = hotspotAtPoint(wx, wy);
     highlighted = spot?.kind === "npc" ? { kind: "npc", id: spot.target.id } : null;
     if (spot) {
-      const reach = Math.hypot(pos.x - spot.target.at.x, pos.y - spot.target.at.y);
-      if (reach <= INTERACT_RADIUS) {
+      const from = onSeat?.from ?? pos;
+      const reach = Math.hypot(from.x - spot.target.at.x, from.y - spot.target.at.y);
+      if (reach <= INTERACT_RADIUS || (spot.kind === "seat" && onSeat?.id === spot.target.id)) {
         interact(spot);
         clickTarget = null;
         return;
@@ -341,6 +380,10 @@ export function createLabScene(
     const moving = dx !== 0 || dy !== 0;
     if (!moving) {
       walkMs = 0;
+      return;
+    }
+    if (satAt !== null) {
+      standUp();
       return;
     }
     if (dx !== 0) dir = dx > 0 ? "right" : "left";
@@ -401,9 +444,40 @@ export function createLabScene(
     paint("#FFD24A", 0, 0);
   }
 
+  function idleFrame(sprites: AvatarSprites, now: number): HTMLCanvasElement {
+    return sprites.frames[reducedMotion ? 0 : idleFrameIndex(now)];
+  }
+
+  type Pose = { img: HTMLCanvasElement; mirrored: boolean };
+
+  function walkPose(sprites: AvatarSprites, heading: typeof dir, ms: number): Pose | null {
+    if (reducedMotion) return null;
+    const strips = { up: sprites.walkUp, down: sprites.walkDown, left: sprites.walkSide, right: sprites.walkSide };
+    const strip = strips[heading];
+    return { img: strip[walkFrameIndex(ms, strip.length)], mirrored: heading === "left" };
+  }
+
+  // Remote players only send positions, so their heading comes from the glide.
+  function remotePose(r: Remote, now: number): Pose {
+    if (r.sitting) {
+      const strip = r.sprites.sit[r.sitting];
+      const frame = reducedMotion ? strip.length - 1 : sitFrameIndex(now - r.satAt);
+      return { img: strip[frame], mirrored: false };
+    }
+    const dx = r.x - r.rx;
+    const dy = r.y - r.ry;
+    let pose: Pose | null = null;
+    if (Math.abs(dx) > 4 && Math.abs(dx) >= Math.abs(dy)) {
+      pose = walkPose(r.sprites, dx > 0 ? "right" : "left", now);
+    } else if (Math.abs(dy) > 4) {
+      pose = walkPose(r.sprites, dy > 0 ? "down" : "up", now);
+    }
+    return pose ?? { img: idleFrame(r.sprites, now), mirrored: false };
+  }
+
   function avatarTopY(): number {
     const s = AVATAR_WORLD_HEIGHT / (SPRITE_VIEW.feetY - SPRITE_VIEW.bodyTop);
-    return pos.y - SPRITE_VIEW.h * s;
+    return pos.y - (SPRITE_VIEW.feetY - SPRITE_VIEW.y) * s;
   }
 
   function drawTag(text: string, worldX: number, worldTopY: number) {
@@ -426,20 +500,24 @@ export function createLabScene(
   }
 
   // Draws a player sprite (remote or local base pose) with feet at (x, y).
-  function drawPlayerSpriteTo(c: CanvasRenderingContext2D, img: HTMLCanvasElement, x: number, y: number) {
+  function drawPlayerSpriteTo(c: CanvasRenderingContext2D, pose: Pose, x: number, y: number) {
     const s = AVATAR_WORLD_HEIGHT / (SPRITE_VIEW.feetY - SPRITE_VIEW.bodyTop);
     const dw = SPRITE_VIEW.w * s;
     const dh = SPRITE_VIEW.h * s;
-    c.drawImage(img, SPRITE_VIEW.x, SPRITE_VIEW.y, SPRITE_VIEW.w, SPRITE_VIEW.h, x - dw / 2, y - dh, dw, dh);
+    c.save();
+    c.translate(x, y);
+    if (pose.mirrored) c.scale(-1, 1);
+    c.drawImage(pose.img, SPRITE_VIEW.x, SPRITE_VIEW.y, SPRITE_VIEW.w, SPRITE_VIEW.h, -dw / 2, -(SPRITE_VIEW.feetY - SPRITE_VIEW.y) * s, dw, dh);
+    c.restore();
   }
 
-  function drawPlayerSprite(img: HTMLCanvasElement, x: number, y: number) {
-    drawPlayerSpriteTo(ctx!, img, x, y);
+  function drawPlayerSprite(pose: Pose, x: number, y: number) {
+    drawPlayerSpriteTo(ctx!, pose, x, y);
   }
 
   function remoteTopY(r: Remote): number {
     const s = AVATAR_WORLD_HEIGHT / (SPRITE_VIEW.feetY - SPRITE_VIEW.bodyTop);
-    return r.ry - SPRITE_VIEW.h * s;
+    return r.ry - (SPRITE_VIEW.feetY - SPRITE_VIEW.y) * s;
   }
 
   function drawNameTags() {
@@ -516,11 +594,11 @@ export function createLabScene(
             const s = AVATAR_WORLD_HEIGHT / (SPRITE_VIEW.feetY - SPRITE_VIEW.bodyTop);
             const dw = SPRITE_VIEW.w * s;
             const dh = SPRITE_VIEW.h * s;
-            drawWithOutline(r.rx - dw / 2, r.ry - dh, dw, dh, (c) =>
-              drawPlayerSpriteTo(c, r.sprites.open, r.rx, r.ry),
+            drawWithOutline(r.rx - dw / 2, r.ry - (SPRITE_VIEW.feetY - SPRITE_VIEW.y) * s, dw, dh, (c) =>
+              drawPlayerSpriteTo(c, remotePose(r, now), r.rx, r.ry),
             );
           } else {
-            drawPlayerSprite(r.sprites.open, r.rx, r.ry);
+            drawPlayerSprite(remotePose(r, now), r.rx, r.ry);
           }
         },
       });
@@ -533,20 +611,23 @@ export function createLabScene(
         const s = AVATAR_WORLD_HEIGHT / (SPRITE_VIEW.feetY - SPRITE_VIEW.bodyTop);
         const dw = SPRITE_VIEW.w * s;
         const dh = SPRITE_VIEW.h * s;
-        // Blink: ~140ms every 2.2-5s, also while walking.
-        const blinking = now >= nextBlinkAt && now < nextBlinkAt + 140;
-        if (now >= nextBlinkAt + 140) nextBlinkAt = now + 2200 + Math.random() * 2800;
-        const img = blinking ? avatarSprites.closed : avatarSprites.open;
         const moving = walkMs > 0;
+        const step = moving ? walkPose(avatarSprites, dir, walkMs) : null;
+        const seated =
+          satAt === null
+            ? null
+            : avatarSprites.sit[dir][reducedMotion ? avatarSprites.sit[dir].length - 1 : sitFrameIndex(now - satAt)];
+        const img = seated ?? step?.img ?? idleFrame(avatarSprites, now);
         ctx!.save();
-        if (dir === "left") {
+        if (dir === "left" && !seated) {
           ctx!.translate(pos.x, 0);
           ctx!.scale(-1, 1);
           ctx!.translate(-pos.x, 0);
         }
-        // Walking: a step-synced waddle (tilt around the feet) plus a bob.
-        const bob = moving && !reducedMotion ? Math.abs(Math.sin(walkMs / 110)) * 6 : 0;
-        const tilt = moving && !reducedMotion ? Math.sin(walkMs / 110) * 0.055 : 0;
+        // Without drawn steps, walking is a waddle (tilt around the feet) plus a bob.
+        const waddling = moving && !step && !reducedMotion;
+        const bob = waddling ? Math.abs(Math.sin(walkMs / 110)) * 6 : 0;
+        const tilt = waddling ? Math.sin(walkMs / 110) * 0.055 : 0;
         ctx!.translate(pos.x, pos.y);
         ctx!.rotate(tilt);
         ctx!.drawImage(
@@ -556,7 +637,7 @@ export function createLabScene(
           SPRITE_VIEW.w,
           SPRITE_VIEW.h,
           -dw / 2,
-          -dh + bob,
+          -(SPRITE_VIEW.feetY - SPRITE_VIEW.y) * s + bob,
           dw,
           dh,
         );
@@ -646,16 +727,23 @@ export function createLabScene(
       for (const p of players) {
         const existing = remotes.get(p.id);
         if (existing) {
+          if (p.sitting !== existing.sitting) {
+            // Sitting down or getting up jumps to the seat rather than gliding through furniture.
+            existing.rx = p.x;
+            existing.ry = p.y;
+            existing.satAt = performance.now();
+            existing.sitting = p.sitting;
+          }
           existing.x = p.x;
           existing.y = p.y;
           existing.sprites = p.sprites;
           existing.name = p.name;
         } else {
-          remotes.set(p.id, { ...p, rx: p.x, ry: p.y });
+          remotes.set(p.id, { ...p, rx: p.x, ry: p.y, satAt: 0 });
         }
       }
     },
-    getPosition: () => ({ x: pos.x, y: pos.y }),
+    getPosition: () => ({ x: pos.x, y: pos.y, ...(satAt === null ? {} : { sitting: dir }) }),
     clearHighlight() {
       highlighted = null;
     },

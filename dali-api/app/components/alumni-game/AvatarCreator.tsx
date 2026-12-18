@@ -11,6 +11,8 @@ import {
   avatarPaletteMap,
   swapPalette,
   SPRITE,
+  IDLE_FRAME_MS,
+  idleFrameIndex,
   type AvatarAssets,
   type AvatarConfig,
 } from "./pixel-avatar";
@@ -29,7 +31,7 @@ function SpritePreview({
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     let cancelled = false;
-    let blinkTimer: ReturnType<typeof setTimeout> | undefined;
+    let timer: ReturnType<typeof setInterval> | undefined;
     buildAvatarSprite(config, assets)
       .then((sprites) => {
         const canvas = ref.current;
@@ -40,26 +42,20 @@ function SpritePreview({
           ctx.clearRect(0, 0, canvas.width, canvas.height);
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         };
-        paint(sprites.open);
+        paint(sprites.frames[0]);
         const reducedMotion =
           typeof matchMedia === "function" &&
           matchMedia("(prefers-reduced-motion: reduce)").matches;
         if (reducedMotion) return;
-        const blink = () => {
-          if (cancelled) return;
-          paint(sprites.closed);
-          blinkTimer = setTimeout(() => {
-            if (cancelled) return;
-            paint(sprites.open);
-            blinkTimer = setTimeout(blink, 2200 + Math.random() * 2800);
-          }, 140);
-        };
-        blinkTimer = setTimeout(blink, 2200);
+        timer = setInterval(
+          () => paint(sprites.frames[idleFrameIndex(performance.now())]),
+          IDLE_FRAME_MS,
+        );
       })
       .catch(() => {});
     return () => {
       cancelled = true;
-      clearTimeout(blinkTimer);
+      clearInterval(timer);
     };
   }, [config, assets]);
   const height = Math.round((width * SPRITE.height) / SPRITE.width);

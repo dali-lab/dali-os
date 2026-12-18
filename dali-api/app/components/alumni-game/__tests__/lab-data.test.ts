@@ -4,6 +4,7 @@ import {
   SPAWN,
   INTERACT_RADIUS,
   INTERACTABLES,
+  SEATS,
   NPCS,
   isBlocked,
   nearestHotspot,
@@ -35,6 +36,23 @@ describe("map data", () => {
     const tim = NPCS.find((n) => n.id === "tim")!;
     expect(lorie.at.x).toBeLessThan(WORLD.width / 2);
     expect(tim.at.x).toBeGreaterThan(WORLD.width / 2);
+  });
+});
+
+describe("seats", () => {
+  it("have unique ids and a walk-up point the player can get near", () => {
+    expect(new Set(SEATS.map((s) => s.id)).size).toBe(SEATS.length);
+    for (const seat of SEATS) {
+      const near = [-100, 0, 100].some((dx) =>
+        [-100, 0, 100].some((dy) => !isBlocked(seat.at.x + dx, seat.at.y + dy)),
+      );
+      expect(near, seat.id).toBe(true);
+    }
+  });
+
+  it("are offered to the keyboard when standing at them", () => {
+    const seat = SEATS.find((s) => s.id === "beanbag")!;
+    expect(nearestHotspot(seat.at.x, seat.at.y)?.target.id).toBe("beanbag");
   });
 });
 
@@ -98,9 +116,12 @@ describe("hotspotAtPoint", () => {
     expect(hotspotAtPoint(1800, 950)).toBeNull();
   });
 
-  it("no longer treats the chairs as hotspots", () => {
-    expect(hotspotAtPoint(924, 770)).toBeNull();
-    expect(hotspotAtPoint(330, 1290)).toBeNull();
+  it("treats every seat as a hotspot", () => {
+    for (const seat of SEATS) {
+      const { x, y, w, h } = seat.rect;
+      const spot = hotspotAtPoint(x + w / 2, y + h / 2);
+      expect(spot?.target.id).toBe(seat.id);
+    }
   });
 });
 

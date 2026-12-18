@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { createLabScene, type LabScene, type RemotePlayerState } from "./scene";
 import { QuestPhone } from "./QuestPhone";
 import { DialogueBox, type DialogueSpec } from "./DialogueBox";
-import { buildAvatarSprite, type AvatarConfig, type AvatarSprites } from "./pixel-avatar";
+import { buildAvatarSprite, type AvatarConfig, type AvatarSprites, type Heading } from "./pixel-avatar";
 import { ART, AVATAR_ASSETS } from "./assets";
 import { onboardingExitPath, withNext, worthALookItems, type WorthALookItem } from "~/alumni/lib/alumni-onboarding";
 import { usePixelNavigate } from "~/components/pixel-transition/PixelTransition";
@@ -88,7 +88,7 @@ export function LabSceneView({
   }
 
   function timDialogue(): DialogueSpec {
-    const portrait = ART["npc-tim.gif"];
+    const portrait = ART["npc-tim.png"];
     const first = playerName || "there";
     if (!questEnabled) {
       return { name: "Tim", portrait, lines: [`hi ${first}!  good to see you around the lab`] };
@@ -158,7 +158,7 @@ export function LabSceneView({
           "pod-appa": ART["pod-door-1.png"],
           "pod-momo": ART["pod-door-2.png"],
         },
-        npcs: { tim: ART["npc-tim.gif"], lorie: ART["npc-lorie.gif"] },
+        npcs: { tim: ART["npc-tim.png"], lorie: ART["npc-lorie.png"] },
       },
       sprite,
       playerName,
@@ -174,7 +174,7 @@ export function LabSceneView({
             setMetTim(true);
             setDialogue(timDialogue());
           } else {
-            setDialogue({ name: "Lorie", portrait: ART["npc-lorie.gif"], lines: LORIE_LINES });
+            setDialogue({ name: "Lorie", portrait: ART["npc-lorie.png"], lines: LORIE_LINES });
           }
         },
       },
@@ -215,7 +215,7 @@ export function LabSceneView({
           ok?: boolean;
           server?: LabServerId;
           counts?: Record<string, number>;
-          players?: { id: string; name: string; avatar: AvatarConfig; x: number; y: number }[];
+          players?: { id: string; name: string; avatar: AvatarConfig; x: number; y: number; sitting?: Heading }[];
         } | null;
         if (cancelled || !data) return;
         if (data.counts) setCounts(data.counts);
@@ -232,7 +232,7 @@ export function LabSceneView({
             sprites = await buildAvatarSprite(p.avatar, AVATAR_ASSETS);
             spriteCache.current.set(key, sprites);
           }
-          players.push({ id: p.id, name: p.name, sprites, x: p.x, y: p.y });
+          players.push({ id: p.id, name: p.name, sprites, x: p.x, y: p.y, sitting: p.sitting });
         }
         if (!cancelled) sceneRef.current?.setRemotePlayers(players);
       } catch {
@@ -305,7 +305,7 @@ export function LabSceneView({
             );
           })}
         </div>
-        <span className="ag-lab-keys">Click to move and interact · scroll to zoom · drag with the scroll wheel to look around</span>
+        <span className="ag-lab-keys">Click to move and interact · C to sit · scroll to zoom · drag with the scroll wheel to look around</span>
       </div>
       {flavor && !phoneOpen && !dialogue ? (
         <div className="ag-lab-hint ag-lab-hint--flavor">{flavor}</div>

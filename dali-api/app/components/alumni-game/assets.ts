@@ -12,7 +12,21 @@ export const ART: Record<string, string> = Object.fromEntries(
   ).map(([path, url]) => [path.split("/").pop()!, url]),
 );
 
+const hairSheets = (prefix: string) =>
+  Object.fromEntries(HAIRSTYLES.map((h) => [h.asset, ART[`${h.asset.replace("hair-", prefix)}.png`]]));
+
 export const AVATAR_ASSETS: AvatarAssets = {
   base: ART["base.png"],
-  hair: Object.fromEntries(HAIRSTYLES.map((h) => [h.asset, ART[`${h.asset}.png`]])),
+  walkDown: ART["walk-down.png"],
+  walkSide: ART["walk-side.png"],
+  walkUp: ART["walk-up.png"],
+  sit: {
+    down: ART["sit-down.png"],
+    up: ART["sit-up.png"],
+    left: ART["sit-left.png"],
+    right: ART["sit-right.png"],
+  },
+  hair: hairSheets("hair-"),
+  hairSide: hairSheets("hair-side-"),
+  hairBack: hairSheets("hair-back-"),
 };

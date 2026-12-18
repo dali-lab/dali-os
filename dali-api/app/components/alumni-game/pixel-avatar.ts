@@ -182,19 +182,75 @@ export function swapPalette(data: Uint8ClampedArray, map: Record<string, Rgb>) {
   }
 }
 
-export type AvatarAssets = { base: string; hair: Record<string, string> };
+export type AvatarAssets = {
+  base: string;
+  walkDown: string;
+  walkSide: string;
+  walkUp: string;
+  sit: Record<Heading, string>;
+  hair: Record<string, string>;
+  hairSide: Record<string, string>;
+  hairBack: Record<string, string>;
+};
 
-// Open- and closed-eye variants of the same composited sprite; the scene
-// swaps them to blink.
+// The base sheet is a strip of idle frames at 1/5 of SPRITE size. Each entry
+// is how far the head sits below its resting spot, in strip pixels, so the
+// hair layer can follow it.
+export const IDLE_HEAD_DIPS = [0, 1, 2, 1, 0, 0] as const;
+export const IDLE_FRAME_MS = 150;
+const STRIP_SCALE = 5;
+
+export function idleFrameIndex(now: number): number {
+  return Math.floor(now / IDLE_FRAME_MS) % IDLE_HEAD_DIPS.length;
+}
+
+// Hair shift per walk-toward-camera frame, [x, y] in strip pixels.
+export const WALK_DOWN_HAIR = [
+  [0, 1], [0, 1], [0, 0], [-1, 0], [-2, 1], [-2, 1], [-1, 0], [0, 0],
+] as const;
+// The walk-to-the-right strip; walking left mirrors it.
+export const WALK_SIDE_DIPS = [0, 0, 1, 1, 0, 0, 0, 1, 1] as const;
+export const WALK_UP_HAIR = [
+  [0, -1], [0, -1], [0, 0], [0, 1], [-1, 0], [-1, -1], [-1, 0], [-1, 1], [0, 0],
+] as const;
+export const HEADINGS = ["down", "up", "left", "right"] as const;
+export type Heading = (typeof HEADINGS)[number];
+
+export function isHeading(value: unknown): value is Heading {
+  return HEADINGS.some((h) => h === value);
+}
+
+// Head shift per sitting-down frame for each heading, [x, y] in strip pixels.
+export const SIT_HAIR: Record<Heading, readonly (readonly [number, number])[]> = {
+  down: [[0, 0], [0, 0], [0, 0], [0, 4], [-1, 13], [-1, 13], [-1, 13], [-1, 13], [-1, 13]],
+  up: [[0, -1], [0, 5], [0, 13], [0, 17], [0, 17], [0, 17], [0, 17], [0, 17], [0, 17]],
+  left: [[1, 0], [0, 0], [-1, 6], [-1, 13], [-1, 18], [1, 18], [1, 18], [1, 18], [1, 18]],
+  right: [[0, 0], [0, 0], [0, 0], [-1, 2], [-5, 16], [-8, 16], [-9, 16], [-9, 16], [-9, 16]],
+};
+export const WALK_FRAME_MS = 100;
+
+// Sitting down plays once and holds the last frame.
+export function sitFrameIndex(ms: number): number {
+  return Math.min(Math.max(Math.floor(ms / WALK_FRAME_MS), 0), SIT_HAIR.down.length - 1);
+}
+
+export function walkFrameIndex(ms: number, count: number = WALK_DOWN_HAIR.length): number {
+  return Math.floor(ms / WALK_FRAME_MS) % count;
+}
+
+// One composited canvas per animation frame.
 export type AvatarSprites = {
-  open: HTMLCanvasElement;
-  closed: HTMLCanvasElement;
+  frames: HTMLCanvasElement[];
+  walkDown: HTMLCanvasElement[];
+  walkSide: HTMLCanvasElement[];
+  walkUp: HTMLCanvasElement[];
+  sit: Record<Heading, HTMLCanvasElement[]>;
 };
 
 // Content geometry inside the 320x500 frame: the sheets carry wide transparent
 // margins, so the scene crops to this box and scales by body height (hair can
-// poke above it). Feet sit at the crop's bottom edge.
-export const SPRITE_VIEW = { x: 30, y: 45, w: 260, h: 345, bodyTop: 80, feetY: 390 } as const;
+// poke above it). Standing feet sit at feetY; stepping and sitting feet reach below it.
+export const SPRITE_VIEW = { x: 0, y: 45, w: 320, h: 375, bodyTop: 80, feetY: 390 } as const;
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -205,90 +261,73 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-const EYE_SOURCE_COLORS = new Set(["69,66,66", "91,91,91", "244,243,243", "223,220,220"]);
-
-// Finds the two eye bounding boxes from the untinted base's known grays,
-// split left/right of the sprite's center line.
-export function findEyeRects(
-  data: Uint8ClampedArray,
-  width: number,
-  height: number,
-): { x: number; y: number; w: number; h: number }[] {
-  const boxes = [
-    { minX: width, minY: height, maxX: -1, maxY: -1 },
-    { minX: width, minY: height, maxX: -1, maxY: -1 },
-  ];
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const i = (y * width + x) * 4;
-      if (data[i + 3] === 0) continue;
-      if (!EYE_SOURCE_COLORS.has(`${data[i]},${data[i + 1]},${data[i + 2]}`)) continue;
-      const b = boxes[x < width / 2 ? 0 : 1];
-      if (x < b.minX) b.minX = x;
-      if (x > b.maxX) b.maxX = x;
-      if (y < b.minY) b.minY = y;
-      if (y > b.maxY) b.maxY = y;
-    }
-  }
-  return boxes
-    .filter((b) => b.maxX >= 0)
-    .map((b) => ({ x: b.minX, y: b.minY, w: b.maxX - b.minX + 1, h: b.maxY - b.minY + 1 }));
-}
-
 function tintedLayer(
   img: HTMLImageElement,
   map: Record<string, Rgb>,
+  sourceX?: number,
 ): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } {
   const canvas = document.createElement("canvas");
   canvas.width = SPRITE.width;
   canvas.height = SPRITE.height;
   const ctx = canvas.getContext("2d")!;
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(img, 0, 0, SPRITE.width, SPRITE.height);
+  if (sourceX === undefined) {
+    ctx.drawImage(img, 0, 0, SPRITE.width, SPRITE.height);
+  } else {
+    const w = SPRITE.width / STRIP_SCALE;
+    const h = SPRITE.height / STRIP_SCALE;
+    ctx.drawImage(img, sourceX, 0, w, h, 0, 0, SPRITE.width, SPRITE.height);
+  }
   const image = ctx.getImageData(0, 0, SPRITE.width, SPRITE.height);
   swapPalette(image.data, map);
   ctx.putImageData(image, 0, 0);
   return { canvas, ctx };
 }
 
-// Builds the tinted, hair-composited sprites for a config. Closed eyes are
-// painted on the base before the hair lands, so bangs stay intact.
+// Builds the tinted, hair-composited idle frames for a config.
 export async function buildAvatarSprite(
   config: AvatarConfig,
   assets: AvatarAssets,
 ): Promise<AvatarSprites> {
   const style = HAIRSTYLES.find((h) => h.key === config.hairstyle) ?? HAIRSTYLES[0];
-  const [baseImg, hairImg] = await Promise.all([
+  const [baseImg, walkImg, sideImg, sideHairImg, upImg, backHairImg, sitDown, sitUp, sitLeft, sitRight, hairImg] = await Promise.all([
     loadImage(assets.base),
+    loadImage(assets.walkDown),
+    loadImage(assets.walkSide),
+    loadImage(assets.hairSide[style.asset]),
+    loadImage(assets.walkUp),
+    loadImage(assets.hairBack[style.asset]),
+    loadImage(assets.sit.down),
+    loadImage(assets.sit.up),
+    loadImage(assets.sit.left),
+    loadImage(assets.sit.right),
     loadImage(assets.hair[style.asset]),
   ]);
   const map = avatarPaletteMap(config);
-  const skin = resolveSkin(config.skinTone);
-
-  // Eye boxes come from the untinted base.
-  const probe = document.createElement("canvas");
-  probe.width = SPRITE.width;
-  probe.height = SPRITE.height;
-  const probeCtx = probe.getContext("2d")!;
-  probeCtx.drawImage(baseImg, 0, 0, SPRITE.width, SPRITE.height);
-  const eyes = findEyeRects(
-    probeCtx.getImageData(0, 0, SPRITE.width, SPRITE.height).data,
-    SPRITE.width,
-    SPRITE.height,
-  );
-
-  const open = tintedLayer(baseImg, map);
-  const closed = tintedLayer(baseImg, map);
-  const lash = darken(skin.base, 0.45);
-  for (const eye of eyes) {
-    closed.ctx.fillStyle = `rgb(${skin.base[0]},${skin.base[1]},${skin.base[2]})`;
-    closed.ctx.fillRect(eye.x, eye.y, eye.w, eye.h);
-    closed.ctx.fillStyle = `rgb(${lash[0]},${lash[1]},${lash[2]})`;
-    closed.ctx.fillRect(eye.x, eye.y + eye.h - 5, eye.w, 5);
-  }
-
   const hair = tintedLayer(hairImg, map);
-  open.ctx.drawImage(hair.canvas, 0, 0);
-  closed.ctx.drawImage(hair.canvas, 0, 0);
-  return { open: open.canvas, closed: closed.canvas };
+  const sideHair = tintedLayer(sideHairImg, map, 0);
+  const backHair = tintedLayer(backHairImg, map, 0);
+  const compose = (strip: HTMLImageElement, i: number, dx: number, dy: number, top = hair, mirror = false) => {
+    const frame = tintedLayer(strip, map, (i * SPRITE.width) / STRIP_SCALE);
+    if (mirror) {
+      frame.ctx.save();
+      frame.ctx.translate(SPRITE.width, 0);
+      frame.ctx.scale(-1, 1);
+    }
+    frame.ctx.drawImage(top.canvas, (mirror ? -dx : dx) * STRIP_SCALE, dy * STRIP_SCALE);
+    if (mirror) frame.ctx.restore();
+    return frame.canvas;
+  };
+  return {
+    frames: IDLE_HEAD_DIPS.map((dip, i) => compose(baseImg, i, 0, dip)),
+    walkDown: WALK_DOWN_HAIR.map(([dx, dy], i) => compose(walkImg, i, dx, dy)),
+    walkSide: WALK_SIDE_DIPS.map((dip, i) => compose(sideImg, i, 0, dip, sideHair)),
+    walkUp: WALK_UP_HAIR.map(([dx, dy], i) => compose(upImg, i, dx, dy, backHair)),
+    sit: {
+      down: SIT_HAIR.down.map(([dx, dy], i) => compose(sitDown, i, dx, dy)),
+      up: SIT_HAIR.up.map(([dx, dy], i) => compose(sitUp, i, dx, dy, backHair)),
+      left: SIT_HAIR.left.map(([dx, dy], i) => compose(sitLeft, i, dx, dy, sideHair, true)),
+      right: SIT_HAIR.right.map(([dx, dy], i) => compose(sitRight, i, dx, dy, sideHair)),
+    },
+  };
 }

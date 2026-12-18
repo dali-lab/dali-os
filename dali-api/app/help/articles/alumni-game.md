@@ -17,7 +17,7 @@ On [Welcome back](/alumni/welcome), pick a skin color, eye color and hairstyle. 
 
 ## Walk around the lab
 
-In the lab, move with the arrow keys or WASD and press **E** to interact with what is near you:
+In the lab, move with the arrow keys or WASD and click a chair, couch or beanbag to sit on it (or press **C** to sit on the floor). Move to stand up. Press **E** to interact with what is near you:
 
 - Open the fridge, the cabinets and the pizza box, and peek into the APPA and MOMO pods.
 - Talk to Tim and Lorie, the two people standing in the lab.

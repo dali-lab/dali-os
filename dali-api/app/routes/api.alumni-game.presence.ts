@@ -2,7 +2,7 @@ import type { Route } from "./+types/api.alumni-game.presence";
 import { requireLabMemberSession } from "~/lib/auth";
 import { heartbeat, leave } from "~/alumni/lib/alumni-presence.server";
 import { isLabServerId } from "~/components/alumni-game/servers";
-import { isAvatarConfig } from "~/components/alumni-game/pixel-avatar";
+import { isAvatarConfig, isHeading } from "~/components/alumni-game/pixel-avatar";
 import { WORLD } from "~/components/alumni-game/lab-data";
 
 export async function action({ request }: Route.ActionArgs) {
@@ -19,6 +19,7 @@ export async function action({ request }: Route.ActionArgs) {
     avatar?: unknown;
     x?: unknown;
     y?: unknown;
+    sitting?: unknown;
   } | null;
 
   if (body?.intent === "leave") {
@@ -44,6 +45,7 @@ export async function action({ request }: Route.ActionArgs) {
     avatar: body.avatar,
     x: Math.min(Math.max(body.x, 0), WORLD.width),
     y: Math.min(Math.max(body.y, 0), WORLD.height),
+    ...(isHeading(body.sitting) ? { sitting: body.sitting } : {}),
   });
   if (!result.ok) {
     return Response.json({ error: "full", counts: result.counts }, { status: 409 });
@@ -58,6 +60,7 @@ export async function action({ request }: Route.ActionArgs) {
       avatar: p.avatar,
       x: p.x,
       y: p.y,
+      sitting: p.sitting,
     })),
   });
 }

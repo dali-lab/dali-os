@@ -4,7 +4,7 @@ import {
   SERVER_CAPACITY,
   type LabServerId,
 } from "~/components/alumni-game/servers";
-import type { AvatarConfig } from "~/components/alumni-game/pixel-avatar";
+import type { AvatarConfig, Heading } from "~/components/alumni-game/pixel-avatar";
 import { getEnv } from "~/lib/env.server";
 
 export type PresenceEntry = {
@@ -13,6 +13,8 @@ export type PresenceEntry = {
   avatar: AvatarConfig;
   x: number;
   y: number;
+  // The way the player is facing while sitting; absent when on their feet.
+  sitting?: Heading;
   ts: number;
 };
 

@@ -85,6 +85,25 @@ describe("POST /api/alumni-game/presence", () => {
     expect((await res.json()).error).toBe("full");
   });
 
+  it("passes on which way another player is sitting", async () => {
+    vi.mocked(requireLabMemberSession).mockResolvedValue({
+      ok: true,
+      auth: { user: { sub: "u2", firstName: "Grace" } },
+    } as never);
+    await post({ ...beat, sitting: "left" });
+    vi.mocked(requireLabMemberSession).mockResolvedValue({
+      ok: true,
+      auth: { user: { sub: "u1", firstName: "Ada" } },
+    } as never);
+    expect((await (await post(beat)).json()).players[0].sitting).toBe("left");
+  });
+
+  it("ignores a sitting value that is not a direction", async () => {
+    await post({ ...beat, sitting: "sideways" });
+    const seen = await heartbeat("lab-1", { userId: "u2", name: "Grace", avatar: DEFAULT_AVATAR, x: 0, y: 0 });
+    expect(seen.ok && seen.players[0].sitting).toBeUndefined();
+  });
+
   it("clamps coordinates into the world", async () => {
     const res = await post({ ...beat, x: 99999, y: -50 });
     expect(res.status).toBe(200);
