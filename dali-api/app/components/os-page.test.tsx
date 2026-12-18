@@ -99,6 +99,26 @@ describe("PageTabRow", () => {
     expect(container.querySelector('[data-slot="island"]')!.classList).toContain("max-w-full");
   });
 
+  it("leaves room beside the island for the gear, so a long strip scrolls and the gear stays on its row", () => {
+    const { container } = renderDom(<PageTabRow label="Sections" tabs={TABS} onSettings={() => {}} />);
+    const island = container.querySelector('[data-slot="island"]')!;
+    expect(island.classList).toContain("max-w-[calc(100%-4.5rem)]");
+    expect(island.classList).not.toContain("max-w-full");
+  });
+
+  it("hides an empty controls slot so it takes no gap, and keeps the gear pinned right", () => {
+    const { container } = renderDom(<PageTabRow label="Sections" tabs={TABS} onSettings={() => {}} />);
+    expect(container.querySelector('[data-slot="controls"]')!.classList).toContain("empty:hidden");
+    expect(container.querySelector('[data-slot="gear"]')!.classList).toContain("ml-auto");
+  });
+
+  it("leaves the gear right after the controls when there are some", () => {
+    mockWidths();
+    const { container } = mountRow({ onSettings: () => {} });
+    resize!(2000);
+    expect(container.querySelector('[data-slot="gear"]')!.classList).not.toContain("ml-auto");
+  });
+
   it("names the gear with settingsLabel", () => {
     const { container } = renderDom(
       <PageTabRow label="Sections" tabs={TABS} onSettings={() => {}} settingsLabel="Partner settings" />,

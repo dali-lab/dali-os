@@ -1,5 +1,6 @@
 import { Sparkles } from "lucide-react";
-import { pageBarTextButton } from "~/components/shell/page-bar-slot";
+import { PAGE_BAR_ICON_ON_PHONE, pageBarTextButton } from "~/components/shell/page-bar-slot";
+import { cn } from "~/lib/cn";
 import { Tooltip } from "~/components/ui/floating";
 import { ASK_SHORTCUT } from "~/lib/shortcuts";
 import { useEffect } from "react";
@@ -17,9 +18,9 @@ export function AskButton() {
   }, []);
   return (
     <Tooltip content={`Ask DALI · ${ASK_SHORTCUT}`}>
-      <button type="button" onClick={toggle} aria-pressed={isOpen} className={pageBarTextButton(isOpen)}>
+      <button type="button" onClick={toggle} aria-pressed={isOpen} className={cn(pageBarTextButton(isOpen), PAGE_BAR_ICON_ON_PHONE)}>
         <Sparkles className="h-4 w-4" aria-hidden />
-        Ask
+        <span className="max-md:sr-only">Ask</span>
       </button>
     </Tooltip>
   );

@@ -16,7 +16,7 @@ export function SprintPicker() {
   if (data.anchor === "None") return null;
 
   return (
-    <div className="inline-flex items-center gap-0.5" role="group" aria-label="Sprint">
+    <div className="inline-flex min-w-0 max-w-full items-center gap-0.5" role="group" aria-label="Sprint">
       <IconButton label="Previous sprint" icon={ChevronLeft} disabled={!canPrev} onClick={() => step(-1)} />
       <Popover
         ariaLabel="Sprint settings"
@@ -26,11 +26,11 @@ export function SprintPicker() {
             aria-haspopup="dialog"
             aria-expanded={open}
             className={cn(
-              "inline-flex h-8 items-center rounded-md px-2.5 text-sm font-medium tabular-nums text-foreground transition-colors hover:bg-muted/60",
+              "inline-flex h-8 min-w-0 items-center rounded-md px-2.5 text-sm font-medium tabular-nums text-foreground transition-colors hover:bg-muted/60 touch:h-[40px]",
               open && "bg-muted/60",
             )}
           >
-            <span key={all ? "all" : (selected?.startsOn ?? "none")} className="motion-safe:animate-fade-rise">
+            <span key={all ? "all" : (selected?.startsOn ?? "none")} className="min-w-0 truncate motion-safe:animate-fade-rise">
               {all ? "All sprints" : selected ? sprintCaption(selected, data.currentSprintStart, data.todayMs) : "No sprints"}
             </span>
           </button>

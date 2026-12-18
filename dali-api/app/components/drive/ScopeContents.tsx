@@ -10,6 +10,7 @@
 //   favorites, rename, move, delete, bulk actions, context menu, breadcrumb, sort.
 
 import { useDraggable, useDroppable } from "@dnd-kit/core";
+import { EmptyFolderLine } from "~/components/drive/EmptyFolderLine";
 import { ChevronDown, ChevronUp, Handshake } from "lucide-react";
 import type { DriveItem } from "~/drive/lib/drive.server";
 import type { DriveTreeScope } from "~/drive/lib/drive-scopes.server";
@@ -69,7 +70,7 @@ export function ScopeContents({
     const empty = isSharedSpace ? (
       <EmptyLine>Documents shared with you by name appear here.</EmptyLine>
     ) : (
-      <EmptyState art="folder-upload" title="This folder is empty">Files dropped here upload to this folder.</EmptyState>
+      <EmptyState art="folder-upload" title="This folder is empty"><EmptyFolderLine /></EmptyState>
     );
     return spaces ? <div className="os-glass os-glass-gloss rounded-xl p-1.5">{empty}</div> : empty;
   }

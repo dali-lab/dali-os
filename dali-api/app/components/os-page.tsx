@@ -594,7 +594,11 @@ export function PageTabRow({
       className={cn("flex flex-wrap items-center gap-x-3 gap-y-2", className)}
     >
       {tabs.length > 0 && (
-        <div ref={islandRef} data-slot="island" className="max-w-full shrink-0">
+        <div
+          ref={islandRef}
+          data-slot="island"
+          className={cn("shrink-0", onSettings ? "max-w-[calc(100%-4.5rem)]" : "max-w-full")}
+        >
           <SegmentedTabButtons items={tabs} label={label} />
         </div>
       )}
@@ -602,7 +606,7 @@ export function PageTabRow({
         ref={clusterRef}
         data-slot="controls"
         className={cn(
-          "flex items-center gap-1",
+          "flex items-center gap-1 empty:hidden",
           density === "stacked" ? "order-last w-full justify-start" : "ml-auto shrink-0",
         )}
       >
@@ -612,7 +616,7 @@ export function PageTabRow({
         <div
           ref={gearRef}
           data-slot="gear"
-          className={cn("flex items-center gap-1", density === "stacked" && "ml-auto")}
+          className={cn("flex items-center gap-1", (density === "stacked" || all.length === 0) && "ml-auto")}
         >
           {DIVIDER}
           <IconButton

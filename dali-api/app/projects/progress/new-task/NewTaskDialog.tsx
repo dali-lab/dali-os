@@ -427,7 +427,7 @@ function NewTaskForm() {
           />
           <Button onClick={() => void submit()} disabled={!canSubmit(form) || busy || uploading}>
             Create task
-            <span className="font-mono text-[11px] font-normal">{submitShortcutLabel()}</span>
+            <span className="font-mono text-[11px] font-normal touch:hidden">{submitShortcutLabel()}</span>
           </Button>
         </div>
       </div>

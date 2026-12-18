@@ -200,7 +200,7 @@ export function ChartStringPanel({
         <button
           type="button"
           onClick={openForm}
-          className="flex items-center gap-1.5 self-start text-xs text-os-grey hover:text-foreground"
+          className="flex items-center gap-1.5 self-start text-xs text-os-grey hover:text-foreground touch:min-h-[40px]"
         >
           <Plus className="h-3.5 w-3.5" />
           Add a chart string

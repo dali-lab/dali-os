@@ -43,13 +43,16 @@ describe("SegmentedTabButtons", () => {
 });
 
 describe("SegmentedTabButtons island", () => {
-  function mountItems(items: Parameters<typeof SegmentedTabButtons>[0]["items"]) {
+  function mountItems(
+    items: Parameters<typeof SegmentedTabButtons>[0]["items"],
+    size?: Parameters<typeof SegmentedTabButtons>[0]["size"],
+  ) {
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
     act(() => {
       root.render(
-        createElement(MemoryRouter, null, createElement(SegmentedTabButtons, { items, label: "View" })),
+        createElement(MemoryRouter, null, createElement(SegmentedTabButtons, { items, label: "View", size })),
       );
     });
     return [...container.querySelectorAll<HTMLElement>('[role="tab"], a')];
@@ -64,6 +67,19 @@ describe("SegmentedTabButtons island", () => {
     expect(tabs[0].className).toContain("bg-os-bg");
     expect(tabs[0].className).toContain("shadow-");
     expect(tabs[1].className).not.toContain("bg-os-bg");
+  });
+
+  it("grows each tab to a fingertip-sized height on touch screens", () => {
+    const tabs = mountItems([
+      { label: "Day", active: true, onClick: () => {} },
+      { label: "Week", onClick: () => {} },
+    ]);
+    expect(tabs.every((t) => t.className.split(" ").includes("touch:h-[40px]"))).toBe(true);
+  });
+
+  it("keeps small tabs at least 40px tall on touch screens", () => {
+    const tabs = mountItems([{ label: "Day", active: true, onClick: () => {} }], "sm");
+    expect(tabs[0].className.split(" ")).toContain("touch:min-h-[40px]");
   });
 
   it("renders an icon beside the label", () => {
@@ -105,5 +121,103 @@ describe("SegmentedTabButtons island", () => {
     expect(onC).toHaveBeenCalledTimes(2);
     key(tabs[2], "Home");
     expect(onA).toHaveBeenCalledOnce();
+  });
+});
+
+describe("SegmentedTabButtons overflow", () => {
+  const TAB_WIDTH = 100;
+  const TRACK_WIDTH = 250;
+
+  let restoreLayout: (() => void) | null = null;
+  afterEach(() => {
+    restoreLayout?.();
+    restoreLayout = null;
+  });
+
+  function stubLayout() {
+    const spies = [
+      vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (this: HTMLElement) {
+        return this.getAttribute("role") === "tablist" || this.tagName === "NAV" ? this.querySelectorAll('[role="tab"], a').length * TAB_WIDTH : 0;
+      }),
+      vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+        return this.getAttribute("role") === "tablist" || this.tagName === "NAV" ? TRACK_WIDTH : 0;
+      }),
+      vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+        return this.getAttribute("role") === "tab" || this.tagName === "A" ? TAB_WIDTH : 0;
+      }),
+      vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockImplementation(function (this: HTMLElement) {
+        const tabs = [...(this.parentElement?.querySelectorAll('[role="tab"], a') ?? [])];
+        return Math.max(0, tabs.indexOf(this)) * TAB_WIDTH;
+      }),
+    ];
+    restoreLayout = () => spies.forEach((s) => s.mockRestore());
+  }
+
+  function mount(active: number, links = false) {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    const items = ["Progress", "Drive", "Details", "Mentorship"].map((label, i) => ({
+      label,
+      active: i === active,
+      ...(links ? { href: `/${label}` } : { onClick: () => {} }),
+    }));
+    act(() => {
+      root.render(createElement(MemoryRouter, null, createElement(SegmentedTabButtons, { items, label: "Sections" })));
+    });
+    return container.querySelector<HTMLElement>('[role="tablist"], nav')!;
+  }
+
+  it("scrolls a tab that opens past the edge into view", () => {
+    stubLayout();
+    const track = mount(3);
+    expect(track.scrollLeft).toBe(150);
+  });
+
+  it("does the same for a strip of links", () => {
+    stubLayout();
+    const track = mount(3, true);
+    expect(track.scrollLeft).toBe(150);
+  });
+
+  it("leaves the strip alone when the open tab is already on screen", () => {
+    stubLayout();
+    const track = mount(0);
+    expect(track.scrollLeft).toBe(0);
+  });
+
+  it("fades the edge that has more tabs past it, and updates as the strip scrolls", () => {
+    stubLayout();
+    const track = mount(0);
+    expect(track.hasAttribute("data-overflow-start")).toBe(false);
+    expect(track.hasAttribute("data-overflow-end")).toBe(true);
+    expect(track.style.getPropertyValue("--os-edge-mask")).toMatch(/^linear-gradient\(to right, #000, #000, #000 calc\(100% - 24px\), transparent\)$/);
+    act(() => {
+      track.scrollLeft = 150;
+      track.dispatchEvent(new Event("scroll"));
+    });
+    expect(track.hasAttribute("data-overflow-start")).toBe(true);
+    expect(track.hasAttribute("data-overflow-end")).toBe(false);
+    expect(track.style.getPropertyValue("--os-edge-mask")).toMatch(/^linear-gradient\(to right, transparent, #000 24px, #000, #000\)$/);
+  });
+
+  it("measures again when tabs are added to a strip already at full width", () => {
+    stubLayout();
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    const items = (labels: string[]) => labels.map((label, i) => ({ label, active: i === 0, onClick: () => {} }));
+    act(() => root.render(createElement(SegmentedTabButtons, { items: items(["A", "B"]), label: "Sections" })));
+    const track = container.querySelector<HTMLElement>('[role="tablist"]')!;
+    expect(track.hasAttribute("data-overflow-end")).toBe(false);
+    act(() => root.render(createElement(SegmentedTabButtons, { items: items(["A", "B", "C", "D"]), label: "Sections" })));
+    expect(track.hasAttribute("data-overflow-end")).toBe(true);
+  });
+
+  it("shows no fade when every tab fits", () => {
+    const track = mount(0);
+    expect(track.hasAttribute("data-overflow-start")).toBe(false);
+    expect(track.hasAttribute("data-overflow-end")).toBe(false);
+    expect(track.getAttribute("style")).toBeNull();
   });
 });

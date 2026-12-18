@@ -10,6 +10,8 @@ export function pageBarTextButton(active = false): string {
     : 'inline-flex h-os-pagebar-btn items-center justify-center gap-1.5 rounded-lg px-2 text-[13px] text-os-grey transition-colors hover:bg-os-hover hover:text-foreground'
 }
 
+export const PAGE_BAR_ICON_ON_PHONE = 'max-md:w-os-pagebar-btn max-md:px-0 touch:min-h-[40px] touch:min-w-[40px]'
+
 type PageBarContextValue = {
   targets: Record<PageBarSlotName, HTMLElement | null>
   setTarget: (slot: PageBarSlotName, el: HTMLElement | null) => void

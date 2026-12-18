@@ -49,7 +49,7 @@ export function TimelineControls() {
   const prev = stepTerm(codes, shown, -1);
   const next = stepTerm(codes, shown, 1);
   return (
-    <div className="flex flex-1 items-center gap-2" data-timeline-controls>
+    <div className="flex flex-1 flex-wrap items-center gap-2" data-timeline-controls>
       <Segmented
         ariaLabel="Timeline zoom"
         value={zoom}
