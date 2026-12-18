@@ -19,8 +19,17 @@ export function focusPane(el: Element) {
   el.closest<HTMLElement>("[data-drive-pane]")?.focus({ preventScroll: true });
 }
 
+/** The plain listing's columns take about 18rem, so it shows them from @lg; the wider layouts wait for @2xl. */
 export const LIST_GRID =
-  "grid-cols-[minmax(0,1fr)_2.75rem] @2xl:grid-cols-[minmax(0,1fr)_9rem_5rem_3.75rem] @2xl:touch:grid-cols-[minmax(0,1fr)_9rem_5rem_5.5rem]";
+  "grid-cols-[minmax(0,1fr)_2.75rem] @lg:grid-cols-[minmax(0,1fr)_9rem_5rem_3.75rem] @lg:touch:grid-cols-[minmax(0,1fr)_9rem_5rem_5.5rem]";
+
+const LIST_COLUMN = { block: "hidden @lg:block", inlineFlex: "hidden @lg:inline-flex" } as const;
+const WIDE_LIST_COLUMN = { block: "hidden @2xl:block", inlineFlex: "hidden @2xl:inline-flex" } as const;
+
+/** Classes for a listing's Modified and Size columns, shown at the same width as its grid's columns. */
+export function listColumn(spaces: boolean, shared: boolean) {
+  return spaces || shared ? WIDE_LIST_COLUMN : LIST_COLUMN;
+}
 
 /** Flat listings (search, tag and type results) trade Size for where the item lives. */
 export const FLAT_LIST_GRID =
