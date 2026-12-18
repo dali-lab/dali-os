@@ -33,13 +33,16 @@ export async function ledDomainIds(userId: string): Promise<string[]> {
   return rows.map((r) => r.domainId);
 }
 
+export const LAB_WIDE_HUB = "lab-wide";
+export const LAB_WIDE_LABEL = "Lab-wide";
+
 export interface HubDomainOption {
   id: string;
   name: string;
   taken: boolean;
 }
 
-/** The domains this user may start a hub for: every domain for Core, the ones they lead this term otherwise. */
+/** The domains this user may start a hub for: Lab-wide and every domain for Core, the ones they lead this term otherwise. */
 export async function hubDomainOptions(userId: string, core: boolean): Promise<HubDomainOption[]> {
   const led = core ? null : await ledDomainIds(userId);
   if (led && led.length === 0) return [];
@@ -48,7 +51,8 @@ export async function hubDomainOptions(userId: string, core: boolean): Promise<H
     select: { id: true, displayName: true, resourcesPage: { select: { id: true } } },
     orderBy: { displayName: "asc" },
   });
-  return rows.map((d) => ({ id: d.id, name: d.displayName, taken: d.resourcesPage !== null }));
+  const domains = rows.map((d) => ({ id: d.id, name: d.displayName, taken: d.resourcesPage !== null }));
+  return core ? [{ id: LAB_WIDE_HUB, name: LAB_WIDE_LABEL, taken: false }, ...domains] : domains;
 }
 
 /** A current member (or Core): who may open Resources at all. Null otherwise. */
@@ -61,6 +65,7 @@ export interface HubAccess {
   hub: {
     id: string;
     title: string;
+    description: string | null;
     coverUrl: string | null;
     publishedAt: Date | null;
     domainId: string | null;
@@ -87,6 +92,7 @@ export async function loadHubAccess(
     select: {
       id: true,
       title: true,
+      description: true,
       coverUrl: true,
       publishedAt: true,
       domainId: true,
@@ -127,6 +133,7 @@ export async function loadHubShell(request: Request, pageId: string) {
     select: {
       id: true,
       title: true,
+      description: true,
       coverUrl: true,
       publishedAt: true,
       domainId: true,

@@ -26,7 +26,7 @@ async function requireHub(ctx: McpCtx, ref: HubRef): Promise<HubAccess> {
 export const LIST_RESOURCES_PAGES_TOOL = {
   name: "list_resources_pages",
   description:
-    "List the Resources pages you can open, one per domain: id, domain, title, whether it is published, whether you can edit it, and its URL. Everyone sees published hubs; drafts show only to Core, the hub's creator and the leads of its domain.",
+    "List the Resources pages you can open: id, domain (null for a lab-wide hub), title, description, whether it is published, whether you can edit it, and its URL. Each domain has at most one hub; Core can add lab-wide hubs. Everyone sees published hubs; drafts show only to Core, the hub's creator and the leads of its domain.",
   inputSchema: { type: "object" as const, properties: {}, additionalProperties: false },
   requiredScope: "mcp:read" as const,
 };
@@ -50,6 +50,7 @@ export async function runListResourcesPages(ctx: McpCtx) {
     select: {
       id: true,
       title: true,
+      description: true,
       publishedAt: true,
       domainId: true,
       createdById: true,
@@ -62,6 +63,7 @@ export async function runListResourcesPages(ctx: McpCtx) {
       domainId: r.domainId,
       domain: r.domain?.displayName ?? null,
       title: r.title,
+      description: r.description,
       published: r.publishedAt !== null,
       canEdit: viewer.core || r.createdById === userId || (r.domainId !== null && led.includes(r.domainId)),
       url: hubUrl(r.id),
@@ -72,7 +74,7 @@ export async function runListResourcesPages(ctx: McpCtx) {
 export const GET_RESOURCES_PAGE_TOOL = {
   name: "get_resources_page",
   description:
-    "One Resources page: title, domain, published state and its page as Markdown. Pass hubId or domainId. A draft hub is not found unless you can edit it. Long pages come back in chunks of limit characters: pass page.nextCursor as cursor until page.hasMore is false.",
+    "One Resources page: title, description, domain (null for a lab-wide hub), published state and its page as Markdown. Pass hubId or domainId. A draft hub is not found unless you can edit it. Long pages come back in chunks of limit characters: pass page.nextCursor as cursor until page.hasMore is false.",
   inputSchema: {
     type: "object" as const,
     properties: { ...hubRef, ...pageProps(TEXT_PAGE_LIMITS) },
@@ -89,6 +91,7 @@ export async function runGetResourcesPage(ctx: McpCtx, input: HubRef & PageArgs)
   return {
     id: hub.id,
     title: hub.title,
+    description: hub.description,
     domainId: hub.domainId,
     domain: hub.domain?.displayName ?? null,
     published: hub.publishedAt !== null,

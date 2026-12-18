@@ -5,9 +5,9 @@ import { uploadEditorImage } from "~/components/doc";
 import { PageRowControlsScope, PageTabRow } from "~/components/os-page";
 import { isPatternCover } from "~/components/cover/CoverPattern";
 import { HubHeader } from "~/components/resources/HubHeader";
-import { HubCoverStudio } from "~/components/resources/HubCoverStudio";
+import { HubCoverStudio, hubDescription } from "~/components/resources/HubCoverStudio";
 import { updateResourcesPageBanner } from "~/resources/lib/resources-page.server";
-import { loadHubShell } from "~/resources/lib/resources.server";
+import { LAB_WIDE_LABEL, loadHubShell } from "~/resources/lib/resources.server";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const { page, canEdit } = await loadHubShell(request, params.pageId!);
@@ -15,9 +15,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     hub: {
       id: page.id,
       title: page.title,
+      description: page.description,
       coverUrl: page.coverUrl,
       published: page.publishedAt !== null,
-      domainName: page.domain?.displayName ?? null,
+      domainName: page.domain?.displayName ?? LAB_WIDE_LABEL,
     },
     canEdit,
   };
@@ -40,6 +41,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     actorId: viewer.user.sub,
     pageId: page.id,
     title,
+    description: hubDescription(form.get("description")) || null,
     coverUrl: url || null,
     request,
   });
@@ -60,6 +62,7 @@ export default function ResourcesLayout() {
       <div className="flex min-h-dvh flex-col gap-4">
         <HubHeader
           title={hub.title}
+          description={hub.description}
           domainName={hub.domainName}
           coverUrl={hub.coverUrl}
           published={hub.published}
@@ -75,23 +78,24 @@ export default function ResourcesLayout() {
                 }
               : undefined
           }
-          settingsLabel="Edit title and cover"
+          settingsLabel="Edit hub details"
           settingsActive={editing}
         />
         <Outlet />
         {editing && (
           <HubCoverStudio
             busy={fetcher.state !== "idle"}
-            heading="Edit title and cover"
+            heading="Edit hub details"
             submitLabel="Save"
             initialTitle={hub.title}
+            initialDescription={hub.description ?? ""}
             initialCover={hub.coverUrl}
             uploadImage={uploadEditorImage}
             serverError={fetcher.data === staleResult ? null : (fetcher.data?.error ?? null)}
             onClose={() => setEditing(false)}
-            onSubmit={(title, url) => {
+            onSubmit={({ title, description, cover }) => {
               if (!title.trim()) return;
-              fetcher.submit({ intent: "banner", title, url }, { method: "post" });
+              fetcher.submit({ intent: "banner", title, description, url: cover }, { method: "post" });
             }}
           />
         )}

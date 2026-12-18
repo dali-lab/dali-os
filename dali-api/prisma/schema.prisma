@@ -8435,6 +8435,7 @@ model BlogPost {
 model ResourcesPage {
   id          String    @id @default(cuid())
   title       String    @default("Untitled hub")
+  description String?
   coverUrl    String?
   publishedAt DateTime?
   contentJson Json?

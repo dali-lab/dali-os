@@ -5,7 +5,7 @@ import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit
 type Ctx = { actorId: string; request?: Request };
 
 export async function createResourcesPage(
-  args: Ctx & { domainId: string; title?: string; coverUrl?: string },
+  args: Ctx & { domainId: string | null; title?: string; description?: string; coverUrl?: string },
   tx?: EventTx,
 ): Promise<{ id: string }> {
   return withEventsTx(tx, async (db) => {
@@ -14,6 +14,7 @@ export async function createResourcesPage(
         createdById: args.actorId,
         domainId: args.domainId,
         ...(args.title ? { title: args.title } : null),
+        ...(args.description ? { description: args.description } : null),
         ...(args.coverUrl ? { coverUrl: args.coverUrl } : null),
       },
       select: { id: true },
@@ -30,16 +31,16 @@ export async function createResourcesPage(
 }
 
 export async function updateResourcesPageBanner(
-  args: Ctx & { pageId: string; title: string; coverUrl: string | null },
+  args: Ctx & { pageId: string; title: string; description: string | null; coverUrl: string | null },
   tx?: EventTx,
 ): Promise<void> {
   await withEventsTx(tx, async (db) => {
-    await db.resourcesPage.update({ where: { id: args.pageId }, data: { title: args.title, coverUrl: args.coverUrl } });
+    await db.resourcesPage.update({ where: { id: args.pageId }, data: { title: args.title, description: args.description, coverUrl: args.coverUrl } });
     await emit(db, {
       type: "resources_page.updated",
       entityId: args.pageId,
       actor: memberActor(args.actorId),
-      data: { fields: ["title", "coverUrl"] },
+      data: { fields: ["title", "description", "coverUrl"] },
       request: args.request,
     });
   });

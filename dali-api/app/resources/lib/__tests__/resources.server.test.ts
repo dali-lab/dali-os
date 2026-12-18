@@ -9,7 +9,7 @@ vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { currentTerm, isCore, isCurrentMember } from "~/lib/roles";
-import { hubDomainOptions, loadHubAccess, resourcesViewer } from "../resources.server";
+import { LAB_WIDE_HUB, hubDomainOptions, loadHubAccess, resourcesViewer } from "../resources.server";
 
 const db = vi.mocked(prisma, true);
 const row = (id: string, displayName: string, hub: boolean) => ({ id, displayName, resourcesPage: hub ? { id: `p-${id}` } : null });
@@ -20,9 +20,10 @@ beforeEach(() => {
 });
 
 describe("hubDomainOptions", () => {
-  it("offers every active domain to Core and flags the ones that already have a hub", async () => {
+  it("offers Core Lab-wide first, then every active domain, flagging the ones that already have a hub", async () => {
     db.domain.findMany.mockResolvedValue([row("d1", "Design", true), row("d2", "Fullstack", false)] as any);
     expect(await hubDomainOptions("u1", true)).toEqual([
+      { id: LAB_WIDE_HUB, name: "Lab-wide", taken: false },
       { id: "d1", name: "Design", taken: true },
       { id: "d2", name: "Fullstack", taken: false },
     ]);
@@ -36,6 +37,12 @@ describe("hubDomainOptions", () => {
     expect(await hubDomainOptions("u1", false)).toEqual([{ id: "d2", name: "Fullstack", taken: false }]);
     expect(db.domainLeadAssignment.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: "u1", termId: "t1" } }));
     expect(db.domain.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { active: true, isSystem: false, id: { in: ["d2"] } } }));
+  });
+
+  it("never offers Lab-wide to a lead who isn't Core", async () => {
+    db.domainLeadAssignment.findMany.mockResolvedValue([{ domainId: "d2" }] as any);
+    db.domain.findMany.mockResolvedValue([row("d2", "Fullstack", false)] as any);
+    expect((await hubDomainOptions("u1", false)).map((o) => o.id)).not.toContain(LAB_WIDE_HUB);
   });
 
   it("offers nothing to someone who leads no domain", async () => {

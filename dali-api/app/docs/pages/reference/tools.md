@@ -1236,7 +1236,7 @@ One project's cloud infrastructure, as the project's Infrastructure page shows i
 
 ### `get_resources_page`
 
-One Resources page: title, domain, published state and its page as Markdown. Pass hubId or domainId. A draft hub is not found unless you can edit it. Long pages come back in chunks of limit characters: pass page.nextCursor as cursor until page.hasMore is false.
+One Resources page: title, description, domain (null for a lab-wide hub), published state and its page as Markdown. Pass hubId or domainId. A draft hub is not found unless you can edit it. Long pages come back in chunks of limit characters: pass page.nextCursor as cursor until page.hasMore is false.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -2446,7 +2446,7 @@ List projects. Default: every project in the lab (id, name, status, terms, partn
 
 ### `list_resources_pages`
 
-List the Resources pages you can open, one per domain: id, domain, title, whether it is published, whether you can edit it, and its URL. Everyone sees published hubs; drafts show only to Core, the hub's creator and the leads of its domain.
+List the Resources pages you can open: id, domain (null for a lab-wide hub), title, description, whether it is published, whether you can edit it, and its URL. Each domain has at most one hub; Core can add lab-wide hubs. Everyone sees published hubs; drafts show only to Core, the hub's creator and the leads of its domain.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow

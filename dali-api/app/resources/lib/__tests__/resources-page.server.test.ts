@@ -51,8 +51,19 @@ describe("createResourcesPage", () => {
     });
   });
 
-  it("leaves out an empty title and cover, and emits nothing when the create throws", async () => {
-    await createResourcesPage({ actorId: "u1", domainId: "d1", title: "", coverUrl: "" });
+  it("creates a lab-wide hub with no domain and saves its description", async () => {
+    await createResourcesPage({ actorId: "u1", domainId: null, title: "Guide", description: "Start here", request });
+    expect(db.resourcesPage.create.mock.calls[0][0].data).toEqual({
+      createdById: "u1",
+      domainId: null,
+      title: "Guide",
+      description: "Start here",
+    });
+    expect(vi.mocked(emit).mock.calls[0][1]).toMatchObject({ type: "resources_page.created", data: { domainId: null } });
+  });
+
+  it("leaves out an empty title, description and cover, and emits nothing when the create throws", async () => {
+    await createResourcesPage({ actorId: "u1", domainId: "d1", title: "", description: "", coverUrl: "" });
     expect(db.resourcesPage.create.mock.calls[0][0].data).toEqual({ createdById: "u1", domainId: "d1" });
     db.resourcesPage.create.mockRejectedValue(new Error("P2002"));
     vi.mocked(emit).mockClear();
@@ -62,14 +73,14 @@ describe("createResourcesPage", () => {
 });
 
 describe("updateResourcesPageBanner", () => {
-  it("updates title and cover and emits resources_page.updated", async () => {
-    await updateResourcesPageBanner({ actorId: "u1", pageId: "h1", title: "T", coverUrl: null });
-    expect(db.resourcesPage.update).toHaveBeenCalledWith({ where: { id: "h1" }, data: { title: "T", coverUrl: null } });
+  it("updates title, description and cover and emits resources_page.updated", async () => {
+    await updateResourcesPageBanner({ actorId: "u1", pageId: "h1", title: "T", description: "D", coverUrl: null });
+    expect(db.resourcesPage.update).toHaveBeenCalledWith({ where: { id: "h1" }, data: { title: "T", description: "D", coverUrl: null } });
     expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
       type: "resources_page.updated",
       entityId: "h1",
       actor,
-      data: { fields: ["title", "coverUrl"] },
+      data: { fields: ["title", "description", "coverUrl"] },
       request: undefined,
     });
   });
