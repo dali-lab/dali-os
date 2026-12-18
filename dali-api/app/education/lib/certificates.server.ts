@@ -1,11 +1,10 @@
 import { prisma } from "~/lib/db.server";
 import { notify } from "~/lib/notify.server";
 import { afterCommit, emit, emitMany, memberActor, withEventsTx, MAX_EMIT_MANY, type EventTx } from "~/lib/events/emit.server";
-import { grantTeachingCredits } from "./ce-credits.server";
+import { grantTeachingCredits, termForDate } from "./ce-credits.server";
 import { requestInstructorExitSurveys } from "./feedback.server";
 import { lockOffering } from "./apply.server";
 import { resolveCertificateTemplateId } from "./certificate-templates.server";
-import { currentTerm } from "~/lib/roles";
 import { isMultiSession, type OfferingType } from "~/education/lib/offering-type";
 
 // Completion certificates. Pure derived data — the HTML page and PDF are
@@ -53,6 +52,8 @@ export async function closeOutOffering(args: {
       title: true,
       type: true,
       status: true,
+      startsAt: true,
+      registrationOpensAt: true,
       endsAt: true,
       closedOutAt: true,
       completionThreshold: true,
@@ -109,7 +110,9 @@ export async function closeOutOffering(args: {
   const certificateTemplateId = await resolveCertificateTemplateId(args.offeringId);
   // Teaching earns a CE credit too — but only on the FIRST close-out, since
   // manual-style rows (sessionId null) have no uniqueness to lean on.
-  const term = firstCloseOut ? await currentTerm() : null;
+  const term = firstCloseOut
+    ? await termForDate(prisma, offering.startsAt ?? offering.registrationOpensAt)
+    : null;
 
   for (const application of offering.applications) {
     if (application.certificate) {

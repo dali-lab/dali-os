@@ -161,6 +161,8 @@ describe("closeOutOffering", () => {
       title: "Test Workshop",
       type: "Workshop",
       closedOutAt: null,
+      startsAt: null,
+      registrationOpensAt: new Date("2026-09-01T00:00:00Z"),
       completionThreshold: 0.8,
       _count: { sessions: 1 },
       applications: [
@@ -308,6 +310,24 @@ describe("closeOutOffering", () => {
           userId: "instr-1",
           reason: "Taught Test Workshop",
         }),
+      }),
+    );
+  });
+
+  it("credits instructors in the term the offering ran in, even when closed out after it ends", async () => {
+    const ranAt = new Date("2026-11-04T23:30:00Z");
+    mockPrisma.educationOffering.findUnique.mockResolvedValue(
+      offeringRow({ startsAt: ranAt, registrationOpensAt: new Date("2026-10-20T00:00:00Z") }),
+    );
+    mockPrisma.term.findFirst.mockImplementation(async (args: { where: { startDate?: { lte?: Date } } }) =>
+      args.where.startDate?.lte?.getTime() === ranAt.getTime() ? { id: "term-26F" } : { id: "term-27W" },
+    );
+
+    await closeOutOffering({ offeringId: "off-1", actorId: "core-1" });
+
+    expect(mockPrisma.cECredit.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ userId: "instr-1", termId: "term-26F" }),
       }),
     );
   });

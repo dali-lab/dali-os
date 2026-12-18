@@ -42,6 +42,18 @@ export async function termForDate(
   });
 }
 
+export async function termForOffering(
+  tx: Prisma.TransactionClient,
+  offeringId: string,
+): Promise<{ id: string } | null> {
+  const offering = await tx.educationOffering.findUnique({
+    where: { id: offeringId },
+    select: { startsAt: true, registrationOpensAt: true },
+  });
+  if (!offering) return null;
+  return termForDate(tx, offering.startsAt ?? offering.registrationOpensAt);
+}
+
 /**
  * Keep the ledger in sync with an attendance mark, inside the attendance
  * save transaction. Present → grant (upsert); anything else → revoke the

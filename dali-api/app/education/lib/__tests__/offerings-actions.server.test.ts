@@ -11,6 +11,7 @@ vi.mock("~/lib/db.server", () => {
       educationAssignment: model("findMany"),
       educationSubmission: model("findMany"),
       instructorAssignment: model("deleteMany", "createMany", "findMany", "findFirst", "create"),
+      term: model("findFirst"),
       user: model("upsert"),
       $transaction: vi.fn(),
     },
@@ -827,10 +828,11 @@ describe("set-instructors / invite validation not covered elsewhere", () => {
     offeringDb.findUnique.mockResolvedValue({ id: "o1", type: "Workshop", status: "Draft", title: "T", sessions: [] });
   });
 
-  it("set-instructors fails when no term is configured", async () => {
-    vi.mocked((await import("~/lib/roles")).currentTerm).mockResolvedValue(null as never);
+  it("set-instructors fails when no term covers the offering's dates", async () => {
+    offeringDb.findUnique.mockResolvedValue({ id: "o1", type: "Workshop", status: "Draft", title: "T", sessions: [], startsAt: null, registrationOpensAt: new Date("2099-01-01T00:00:00Z") });
+    p.term.findFirst.mockResolvedValue(null);
     expect(await runOfferingAction(fd({ intent: "set-instructors", offeringId: "o1", userIds: "u1" }), "U")).toEqual({
-      error: "No current term configured",
+      error: "No term covers this offering's dates",
       status: 500,
     });
     expect(p.instructorAssignment.deleteMany).not.toHaveBeenCalled();

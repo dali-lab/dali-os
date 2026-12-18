@@ -11,6 +11,7 @@ import { manageableOfferingIds, isOfferingManager } from "./access.server";
 import { notifyExternalInstructorInvite } from "./notifications.server";
 import { createOfferingApplicationForm } from "./application-form.server";
 import type { OfferingStatus, OfferingType } from "~/generated/prisma/client";
+import { termForOffering } from "./ce-credits.server";
 import { isMultiSession, isOfferingType } from "./offering-type";
 import { parseCompletionRule } from "./completion-rule";
 import { expandSessionRepeat } from "./session-repeat";
@@ -1018,8 +1019,8 @@ export async function runOfferingAction(
         .getAll("userIds")
         .map((v) => String(v))
         .filter(Boolean);
-      const term = await currentTerm();
-      if (!term) return bad("No current term configured", 500);
+      const term = await termForOffering(prisma, offeringId);
+      if (!term) return bad("No term covers this offering's dates", 500);
       const priorInstructorIds = new Set(
         (
           await prisma.instructorAssignment.findMany({
@@ -1074,8 +1075,8 @@ export async function runOfferingAction(
       const lastName = String(formData.get("lastName") ?? "").trim();
       if (!netId) return bad("NetID is required");
       if (!firstName || !lastName) return bad("First and last name are required");
-      const term = await currentTerm();
-      if (!term) return bad("No current term configured", 500);
+      const term = await termForOffering(prisma, offeringId);
+      if (!term) return bad("No term covers this offering's dates", 500);
 
       // Verify a real Dartmouth account exists before creating a shell user.
       // peopleByNetId returns null on 404 and throws on transport errors.
