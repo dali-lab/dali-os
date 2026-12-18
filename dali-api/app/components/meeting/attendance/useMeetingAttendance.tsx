@@ -102,7 +102,7 @@ export function useMeetingAttendance(data: AttendancePanelData, { now = () => ne
             source: a.source,
             markedByUserId: a.markedByUserId,
             markedByName: a.markedByUserId ? (data.names[a.markedByUserId] ?? viewerName) : null,
-            markedAfterMeeting: statusChanged ? (data.canSeeTimes || row.userId === data.viewerId) && afterMeeting() : before.markedAfterMeeting,
+            markedAfterMeeting: statusChanged ? a.status !== null && afterMeeting() : before.markedAfterMeeting,
             checkedInAt: a.checkedInAt,
             arrivedAt: a.arrivedAt,
             markedAt: a.markedAt,

@@ -277,7 +277,7 @@ async function buildCards(
           markedByName: a.markedByUserId ? (names.get(a.markedByUserId) ?? null) : null,
           markedAfterMeeting:
             status !== null &&
-            a.source === "Marker" &&
+            (a.source === "Marker" || a.source === "Scan") &&
             end !== null &&
             a.markedAt !== null &&
             a.markedAt.getTime() > end.getTime(),

@@ -189,6 +189,111 @@ describe("runMeetingAttendanceWrapUp", () => {
   });
 });
 
+describe("Can’t make it requests still waiting", () => {
+  const H = 3_600_000;
+  const waitingMeeting = (over: Record<string, unknown> = {}) => ({
+    id: "m2",
+    title: "Prod Tales",
+    status: "Confirmed",
+    organizerId: "org",
+    selectedAt: START,
+    createdAt: START,
+    durationMinutes: 60,
+    recurrenceRule: null,
+    externalEventId: null,
+    exceptions: [],
+    ...over,
+  });
+  const request = (userId: string, firstName: string, reason: string, meetingOver: Record<string, unknown> = {}) => ({
+    userId,
+    reason,
+    occurrenceStart: START,
+    user: { firstName, lastName: "Bell" },
+    meeting: waitingMeeting(meetingOver),
+  });
+
+  beforeEach(() => {
+    mockList.mockResolvedValue([] as never);
+    fake.state.waiting = [request("ava", "Ava", "Exam at 7")];
+  });
+
+  it("reminds the organizer once, 48 hours after the end, with the person and reason", async () => {
+    await run(new Date(END.getTime() + 47 * H));
+    expect(calls("meeting.excuse_requested")).toEqual([]);
+    await run(new Date(END.getTime() + 48 * H));
+    await run(new Date(END.getTime() + 49 * H));
+    const sent = calls("meeting.excuse_requested");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({
+      recipients: [{ userId: "org" }],
+      message: {
+        copyKey: "meeting.excuse_requested.waiting",
+        vars: { personName: "Ava Bell", itemTitle: "Prod Tales", when: "Thu, Dec 17", itemDetail: "Exam at 7" },
+        link: `/calendar/meeting/m2?occurrence=${encodeURIComponent(START.toISOString())}`,
+        scheduledMeetingId: "m2",
+        dedupKey: expect.stringContaining("ExcuseRequestWaiting"),
+      },
+    });
+    expect(fake.state.logs).toEqual([expect.objectContaining({ scheduledMeetingId: "m2", userId: "org", kind: "ExcuseRequestWaiting" })]);
+  });
+
+  it("sends one reminder for several requests on the same sitting", async () => {
+    fake.state.waiting = [request("ava", "Ava", "Exam"), request("eli", "Eli", "Sick")];
+    await run(new Date(END.getTime() + 48 * H));
+    const sent = calls("meeting.excuse_requested");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.message).toMatchObject({
+      copyKey: "meeting.excuse_requested.waiting_many",
+      vars: { count: "2", itemDetail: "Ava and Eli." },
+    });
+  });
+
+  it("uses a rescheduled sitting’s own end", async () => {
+    const overrideStart = new Date(START.getTime() + 24 * H);
+    fake.state.waiting = [
+      request("ava", "Ava", "Exam", {
+        recurrenceRule: "FREQ=WEEKLY",
+        exceptions: [{ originalStart: START, overrideStart, overrideDurationMin: 60, cancelled: false }],
+      }),
+    ];
+    await run(new Date(END.getTime() + 48 * H));
+    expect(calls("meeting.excuse_requested")).toEqual([]);
+    await run(new Date(overrideStart.getTime() + 49 * H));
+    expect(calls("meeting.excuse_requested")).toHaveLength(1);
+  });
+
+  it("skips cancelled meetings and sittings, and requests past the change window", async () => {
+    fake.state.waiting = [request("ava", "Ava", "Exam", { status: "Cancelled" })];
+    await run(new Date(END.getTime() + 48 * H));
+    fake.state.waiting = [
+      request("ava", "Ava", "Exam", {
+        recurrenceRule: "FREQ=WEEKLY",
+        exceptions: [{ originalStart: START, overrideStart: null, overrideDurationMin: null, cancelled: true }],
+      }),
+    ];
+    await run(new Date(END.getTime() + 48 * H));
+    fake.state.waiting = [request("ava", "Ava", "Exam")];
+    await run(new Date(END.getTime() + 7 * 24 * H));
+    expect(calls("meeting.excuse_requested")).toEqual([]);
+  });
+
+  it("only asks the database for pending requests", async () => {
+    await run(new Date(END.getTime() + 48 * H));
+    expect(prisma.meetingExcuseRequest.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ state: "Pending" }) }),
+    );
+  });
+
+  it("retries a failed send next run and reports the failure", async () => {
+    mockNotify.mockRejectedValueOnce(new Error("down"));
+    const first = await run(new Date(END.getTime() + 48 * H));
+    expect(first.failed).toBe(1);
+    expect(fake.state.logs).toEqual([]);
+    const second = await run(new Date(END.getTime() + 49 * H));
+    expect(second.items).toBe(1);
+  });
+});
+
 describe("nextMorning", () => {
   it("is the morning hour, Eastern, on the day after the sitting ends", () => {
     expect(nextMorning(END, 9).toISOString()).toBe("2026-12-18T14:00:00.000Z");

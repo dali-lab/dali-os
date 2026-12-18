@@ -2,9 +2,10 @@ import { prisma } from "~/lib/db.server";
 import { notify } from "~/lib/notify.server";
 import { jobFailures } from "~/lib/job-failures.server";
 import { listMeetingsWithOccurrenceIn } from "~/calendar/lib/due-meetings.server";
-import { expandOccurrences, noteForOccurrence, type Occurrence } from "~/calendar/lib/meeting-occurrences";
+import { expandOccurrences, noteForOccurrence, resolveOccurrence, type Occurrence } from "~/calendar/lib/meeting-occurrences";
+import { changeWindowEndsAt } from "~/calendar/lib/attendance-summary";
 import { meetingOccurrenceHref } from "~/calendar/lib/meeting-href";
-import { APPLICATION_TZ, getZonedYMD, zonedWallTimeUtc } from "~/lib/timezone";
+import { APPLICATION_TZ, formatInTimeZone, getZonedYMD, resolveUserTimeZone, zonedWallTimeUtc } from "~/lib/timezone";
 import { claimLabel, claimMeetingReminder, sendClaimed, type MeetingReminderClaim } from "~/jobs/meeting-reminder-log.server";
 import {
   firstNamesSentence,
@@ -19,6 +20,7 @@ import type { JobContext, JobResult } from "~/jobs/registry";
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const LOOKBACK_MS = 48 * HOUR_MS;
+const REQUEST_WAIT_MS = 48 * HOUR_MS;
 const OVERRIDE_BAND_MS = 7 * 24 * HOUR_MS;
 const CAP = 200;
 
@@ -103,6 +105,13 @@ export async function runMeetingAttendanceWrapUp({ now, settings }: JobContext):
         failures.record(`wrap-up ${claimLabel(claim)}`, err);
       }
     }
+  }
+
+  if (!capped) {
+    const waiting = await remindWaitingRequests(now, CAP - attempted, failures);
+    attempted += waiting.attempted;
+    sent += waiting.sent;
+    capped = waiting.capped;
   }
 
   return {
@@ -207,4 +216,134 @@ async function nextDay(
   attempted += 1;
   sent += await sendUnmarked(meeting, occ, claim, unmarked);
   return { attempted, sent };
+}
+
+type WaitingRequest = {
+  userId: string;
+  reason: string;
+  occurrenceStart: Date;
+  user: { firstName: string; lastName: string };
+  meeting: {
+    id: string;
+    title: string;
+    status: string;
+    organizerId: string;
+    selectedAt: Date | null;
+    createdAt: Date;
+    durationMinutes: number;
+    recurrenceRule: string | null;
+    externalEventId: string | null;
+    exceptions: { originalStart: Date; overrideStart: Date | null; overrideDurationMin: number | null; cancelled: boolean }[];
+  };
+};
+
+async function remindWaitingRequests(
+  now: Date,
+  budget: number,
+  failures: ReturnType<typeof jobFailures>,
+): Promise<{ attempted: number; sent: number; capped: boolean }> {
+  const requests: WaitingRequest[] = await prisma.meetingExcuseRequest.findMany({
+    where: {
+      state: "Pending",
+      occurrenceStart: { lte: now, gt: new Date(now.getTime() - REQUEST_WAIT_MS - 2 * OVERRIDE_BAND_MS) },
+    },
+    orderBy: { createdAt: "asc" },
+    select: {
+      userId: true,
+      reason: true,
+      occurrenceStart: true,
+      user: { select: { firstName: true, lastName: true } },
+      meeting: {
+        select: {
+          id: true,
+          title: true,
+          status: true,
+          organizerId: true,
+          selectedAt: true,
+          createdAt: true,
+          durationMinutes: true,
+          recurrenceRule: true,
+          externalEventId: true,
+          exceptions: {
+            select: { originalStart: true, overrideStart: true, overrideDurationMin: true, cancelled: true },
+          },
+        },
+      },
+    },
+  });
+
+  const sittings = new Map<string, WaitingRequest[]>();
+  for (const r of requests) {
+    const key = `${r.meeting.id}|${r.occurrenceStart.toISOString()}`;
+    sittings.set(key, [...(sittings.get(key) ?? []), r]);
+  }
+
+  let attempted = 0;
+  let sent = 0;
+  for (const group of sittings.values()) {
+    const { meeting, occurrenceStart } = group[0]!;
+    if (meeting.status === "Cancelled") continue;
+    if (meeting.exceptions.some((e) => e.cancelled && e.originalStart.getTime() === occurrenceStart.getTime())) continue;
+    const occ = resolveOccurrence(meeting, meeting.exceptions, occurrenceStart);
+    if (occ.originalStart.getTime() !== occurrenceStart.getTime()) continue;
+    if (now.getTime() < occ.end.getTime() + REQUEST_WAIT_MS) continue;
+    if (now.getTime() >= changeWindowEndsAt(occ.end).getTime()) continue;
+
+    const claim: MeetingReminderClaim = {
+      scheduledMeetingId: meeting.id,
+      occurrenceStart,
+      userId: meeting.organizerId,
+      kind: "ExcuseRequestWaiting",
+    };
+    if (await prisma.meetingReminderLog.findFirst({ where: claim, select: { id: true } })) continue;
+    if (attempted >= budget) return { attempted, sent, capped: true };
+    attempted += 1;
+    try {
+      const organizer = (await loadPeople([meeting.organizerId])).get(meeting.organizerId);
+      const when = formatInTimeZone(occ.start, resolveUserTimeZone(organizer), {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+      });
+      const base = {
+        link: meetingOccurrenceHref(meeting.id, occurrenceStart.toISOString()),
+        scheduledMeetingId: meeting.id,
+        occurrenceStart,
+      };
+      const outcome = await sendClaimed(claim, (dedupKey) =>
+        notify({
+          eventType: "meeting.excuse_requested",
+          message:
+            group.length === 1
+              ? {
+                  ...base,
+                  dedupKey,
+                  copyKey: "meeting.excuse_requested.waiting",
+                  vars: {
+                    personName: `${group[0]!.user.firstName} ${group[0]!.user.lastName}`.trim(),
+                    itemTitle: meeting.title,
+                    when,
+                    itemDetail: group[0]!.reason,
+                  },
+                }
+              : {
+                  ...base,
+                  dedupKey,
+                  copyKey: "meeting.excuse_requested.waiting_many",
+                  vars: {
+                    count: String(group.length),
+                    itemTitle: meeting.title,
+                    when,
+                    itemDetail: firstNamesSentence(group.map((r) => ({ id: r.userId, timeZone: null, ...r.user }))),
+                  },
+                },
+          recipients: [{ userId: meeting.organizerId }],
+        }),
+      );
+      if (outcome === "sent") sent += 1;
+    } catch (err) {
+      failures.record(`waiting requests ${claimLabel(claim)}`, err);
+    }
+  }
+  return { attempted, sent, capped: false };
 }

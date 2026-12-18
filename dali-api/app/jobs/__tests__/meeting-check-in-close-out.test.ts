@@ -157,7 +157,7 @@ describe("runMeetingCheckInCloseOut", () => {
     await run();
     expect(mockSet).not.toHaveBeenCalled();
     await run(new Date(overrideStart.getTime() + 76 * 60_000));
-    expect(mockSet.mock.calls.every(([i]) => i.occurrenceStart.getTime() === START.getTime())).toBe(true);
+    expect(mockSet.mock.calls.every(([i]) => i.occurrenceStart?.getTime() === START.getTime())).toBe(true);
     expect(mockSet).toHaveBeenCalledTimes(3);
   });
 

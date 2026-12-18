@@ -24,7 +24,6 @@ export type PanelRow = {
   source: AttendanceSource | null;
   markedByUserId: string | null;
   markedByName: string | null;
-  /** Only set for viewers who may see this person's times. */
   markedAfterMeeting: boolean;
   checkedInAt: string | null;
   arrivedAt: string | null;

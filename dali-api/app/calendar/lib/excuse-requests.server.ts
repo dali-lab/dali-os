@@ -5,6 +5,7 @@ import { resolveMeetingOccurrence } from "~/calendar/lib/meeting-roster.server";
 import { setAttendanceStatus } from "~/calendar/lib/attendance-write.server";
 import { changeWindowEndsAt } from "~/calendar/lib/attendance-summary";
 import { meetingOccurrenceHref } from "~/calendar/lib/meeting-href";
+import { publishAttendanceChange } from "~/calendar/lib/attendance-events.server";
 import type { Occurrence } from "~/calendar/lib/meeting-occurrences";
 import type { Prisma } from "~/generated/prisma/client";
 import { EXCUSE_REASON_MAX, type ExcuseRequestState } from "~/components/meeting/attendance/excuse-requests";
@@ -134,6 +135,7 @@ export async function createExcuseRequest(args: {
       data: { reason },
       select: REQUEST_SELECT,
     });
+    publishAttendanceChange(meeting.id);
     return { kind: "ok", request: toView(row) };
   }
 
@@ -146,6 +148,7 @@ export async function createExcuseRequest(args: {
     if (!raced) throw err;
     return { kind: "ok", request: toView(raced) };
   }
+  publishAttendanceChange(meeting.id);
 
   const tz = await zoneOf(meeting.organizerId);
   await notify({
@@ -178,6 +181,7 @@ export async function withdrawExcuseRequest(args: {
     const now = await prisma.meetingExcuseRequest.findUnique({ where: { id: row.id }, select: { state: true } });
     return { kind: "already_decided", state: now?.state ?? "Withdrawn" };
   }
+  publishAttendanceChange(row.scheduledMeetingId);
   return { kind: "ok", request: { ...toView(row), state: "Withdrawn" } };
 }
 
@@ -267,6 +271,7 @@ export async function decideExcuseRequest(args: {
     },
     recipients: [{ userId: row.userId }],
   });
+  publishAttendanceChange(meeting.id);
   return { kind: "ok", request: { ...toView(row), state } };
 }
 

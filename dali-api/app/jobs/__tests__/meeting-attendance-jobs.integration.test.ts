@@ -131,4 +131,28 @@ describe("meeting-attendance-wrap-up (database)", () => {
       await prisma.meetingReminderLog.count({ where: { scheduledMeetingId: roster.id, kind: "WrapUp" } }),
     ).toBe(1);
   });
+
+  it("reminds the organizer once about a request still pending 48 hours after the end", async () => {
+    const m = await meeting("SelfCheckIn");
+    await prisma.meetingExcuseRequest.create({
+      data: { scheduledMeetingId: m.id, occurrenceStart: START, userId: ids.cal, reason: "Exam" },
+    });
+    await prisma.meetingExcuseRequest.create({
+      data: { scheduledMeetingId: m.id, occurrenceStart: START, userId: ids.ben, reason: "Sick", state: "Withdrawn" },
+    });
+    const run = (now: Date) => runMeetingAttendanceWrapUp({ now, lastSuccessAt: null, settings: { morningHour: 9 } });
+    const at48 = new Date(END.getTime() + 48 * 3_600_000);
+    await run(new Date(at48.getTime() - 60_000));
+    expect(sentTypes()).toEqual([]);
+    await run(at48);
+    await run(new Date(at48.getTime() + 5 * 60_000));
+    expect(sentTypes()).toEqual([`meeting.excuse_requested:${ids.org}`]);
+    expect(vi.mocked(notify).mock.calls[0]![0].message).toMatchObject({
+      copyKey: "meeting.excuse_requested.waiting",
+      vars: { personName: "Cal Tester", itemDetail: "Exam" },
+    });
+    expect(
+      await prisma.meetingReminderLog.count({ where: { scheduledMeetingId: m.id, kind: "ExcuseRequestWaiting" } }),
+    ).toBe(1);
+  });
 });

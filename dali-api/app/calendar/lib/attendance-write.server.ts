@@ -306,7 +306,7 @@ export async function selfCheckIn(meetingId: string, userId: string, now: Date =
     },
   });
   if (!meeting || meeting.attendanceMode !== "SelfCheckIn") return { kind: "not_found" };
-  if (!meeting.selectedAt) return { kind: "invalid", error: "This meeting doesn't have a scheduled time yet" };
+  if (!meeting.selectedAt) return { kind: "invalid", error: "This meeting doesn’t have a scheduled time yet" };
   if (!isWithinCheckInWindow(meeting, meeting.exceptions, now.getTime())) return { kind: "closed" };
 
   const result = await setAttendanceStatus({

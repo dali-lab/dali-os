@@ -781,7 +781,7 @@ export const JOBS: JobDefinition[] = [
   {
     name: "meeting-attendance-wrap-up",
     description:
-      "For meetings with notes and self check-in off: tells the organizer at the end when people aren't marked, and again the next morning. The next morning it also tells anyone a marker set absent.",
+      "For meetings with notes and self check-in off: tells the organizer at the end when people aren't marked, and again the next morning. The next morning it also tells anyone a marker set absent. For any meeting, it reminds the organizer once about Can't make it requests still undecided 48 hours after the end.",
     intervalMinutes: 5,
     settings: [
       { key: "morningHour", label: "Next-morning send hour (Eastern)", unit: "hour", min: 5, max: 12, default: 9 },

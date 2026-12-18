@@ -451,6 +451,12 @@ describe("loadAttendanceFeed", () => {
       });
     });
 
+    it("counts a pass scanned after the end as marked after the meeting, for everyone", async () => {
+      setup([meeting("m1", [attendanceRow(at, "maya", null, { source: "Scan", markedAt: fixedAt })])], [], ["m1"]);
+      const { items } = await loadAttendanceFeed(viewer, {});
+      expect(items[0].attendees[0]).toMatchObject({ markedAfterMeeting: true, markedAt: null });
+    });
+
     it("has no last change for a first mark", async () => {
       db.meetingAttendanceChange.findMany.mockResolvedValue([history[0]]);
       setup([meeting("m1", [attendanceRow(at, "maya", null, { status: "Absent", present: false, source: "System" })])], [], ["m1"]);

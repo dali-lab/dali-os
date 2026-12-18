@@ -15,7 +15,7 @@ Attendance tracks who came to each meeting or event. Every meeting that tracks a
 - **Excused**: you couldn’t come and the organizer knew. An excused person isn’t counted against the meeting.
 - **Not marked**: nobody has recorded anything for you yet.
 
-The organizer can mark a guest **Optional** when editing the meeting. Optional guests are listed in their own section. They aren’t expected, so they don’t count toward the total, and they get no attendance reminders. If an optional guest comes, they count as here like anyone else.
+The organizer can make a guest optional when editing the meeting: under **Optional guests**, switch on the toggle next to their name. This isn’t offered when you first create a meeting. Optional guests are listed in their own section. They aren’t expected, so they don’t count toward the total, and they get no attendance reminders. If an optional guest comes, they count as here like anyone else.
 
 The count on each meeting reads **X of Y here**. Y is everyone invited, minus people who are excused or optional, plus optional guests who came.
 
@@ -35,7 +35,7 @@ The page lists events you organize or are invited to. Core members see the same 
 - Each card shows the event name, date, organizer and **X of Y here**.
 - Click a card to open its lists: **Here**, **Absent**, **Excused**, **Not marked** and **Optional**.
 - A past meeting with self check-in off that still has people unmarked two days after it ended shows **Attendance not taken**, so Core can follow up. Nobody is marked absent because an organizer forgot.
-- The clipboard button (**Check in or mark attendance**) opens the meeting page.
+- The clipboard button (**Open meeting**) opens the meeting page.
 - Organizers and Core also get **Event options**, with **Edit event** and **Cancel event**. Cancelling removes the event for everyone invited and can't be undone. On a repeating event it cancels only that date.
 
 ## Check yourself in
@@ -62,7 +62,7 @@ With self check-in off, you get the same notice the morning after the meeting if
 
 Before a meeting starts, open it and click **Can’t make it**. Add a reason; it’s required. Your request shows as pending until the organizer decides, and you can withdraw it while it’s pending.
 
-The organizer, or Core, approves or declines it from the meeting page. If they approve it, you’re **Excused** and your reason shows next to your name. If they decline it after the meeting has started, you’re marked **Absent**. You get a notification either way.
+The organizer, or Core, approves or declines it from the meeting page. If they approve it, you’re **Excused** and your reason shows next to your name. If they decline it after the meeting has started, you’re marked **Absent**. You get a notification either way. If a request is still waiting 48 hours after the meeting ends, the organizer gets one reminder; after that it shows as not marked.
 
 ## Mark attendance
 
@@ -71,7 +71,7 @@ The organizer, Core and project members can mark attendance from the meeting pag
 Click a person’s status to change it: **Here**, **Here, late**, **Absent** or **Excused**, or **Add reason**. A few rules:
 
 - During the meeting, marking someone **Here** more than 10 minutes after the start marks them late, with now as their arrival time. You can switch it back to on time.
-- After the meeting has ended, choosing **Here** asks whether they were on time or late. Late asks when they arrived. The row then says "Marked after the meeting".
+- After the meeting has ended, choosing **Here** asks whether they were on time or late. Late asks when they arrived. The row then says who marked it after the meeting, such as "Riley P. marked this after the meeting". Everyone invited sees this.
 - Marking someone **Absent** after they checked in asks you to confirm first.
 - If someone else changed the same person a moment ago, you see who and what instead of overwriting it, such as "Ava B. was just marked Here by Ada L."
 

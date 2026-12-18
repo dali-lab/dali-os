@@ -10,6 +10,7 @@ export function fakeAttendanceDb(prisma: Record<string, Record<string, unknown>>
     rows: [] as FakeRow[],
     logs: [] as FakeLog[],
     pending: [] as { userId: string; occurrenceStart: Date }[],
+    waiting: [] as Record<string, unknown>[],
     users: [] as { id: string; firstName: string; lastName: string; timeZone: string | null }[],
     logMeeting: undefined as unknown,
   };
@@ -35,7 +36,9 @@ export function fakeAttendanceDb(prisma: Record<string, Record<string, unknown>>
   };
   prisma.meetingExcuseRequest = {
     findMany: vi.fn(async ({ where }: any) =>
-      state.pending.filter((p) => same(p.occurrenceStart, where.occurrenceStart)).map((p) => ({ userId: p.userId })),
+      where.occurrenceStart instanceof Date
+        ? state.pending.filter((p) => same(p.occurrenceStart, where.occurrenceStart)).map((p) => ({ userId: p.userId }))
+        : state.waiting,
     ),
   };
   prisma.meetingReminderLog = {

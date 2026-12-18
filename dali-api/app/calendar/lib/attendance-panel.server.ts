@@ -98,7 +98,6 @@ export async function loadAttendancePanel({
   const panelRows: PanelRow[] = rows.map((r) => {
     const time = (t: Date | null) =>
       visibleTime({ viewerId, rowUserId: r.userId, canSeeTimes: caps.canSeeTimes, time: t })?.toISOString() ?? null;
-    const timesVisible = r.userId === viewerId || caps.canSeeTimes;
     const toChange = (c: (typeof changes)[number] | undefined): PanelChange | null =>
       c
         ? {
@@ -126,7 +125,6 @@ export async function loadAttendancePanel({
       markedByUserId: r.markedByUserId,
       markedByName: r.markedByUserId ? (names[r.markedByUserId] ?? null) : null,
       markedAfterMeeting:
-        timesVisible &&
         r.status !== null &&
         (source === "Marker" || source === "Scan") &&
         r.markedAt !== null &&

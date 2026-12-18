@@ -425,7 +425,7 @@ describe("selfCheckIn", () => {
     p.scheduledMeeting.findUnique.mockResolvedValue({ ...SELF, selectedAt: null });
     expect(await selfCheckIn("m1", "u2", min(3))).toEqual({
       kind: "invalid",
-      error: "This meeting doesn't have a scheduled time yet",
+      error: "This meeting doesn’t have a scheduled time yet",
     });
   });
 });

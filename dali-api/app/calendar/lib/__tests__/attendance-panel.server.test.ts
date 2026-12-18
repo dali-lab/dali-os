@@ -144,10 +144,10 @@ describe("loadAttendancePanel", () => {
     expect(maya.before).toMatchObject({ toStatus: "Absent", source: "System", at: "2026-12-17T21:15:00.000Z" });
   });
 
-  it("strips other people's times for an attendee but keeps statuses, Late, reasons and who changed what", async () => {
+  it("strips other people's times for an attendee but keeps statuses, Late, reasons, marked after the meeting and who changed what", async () => {
     const panel = await load("ava", caps());
     const maya = panel.rows.find((r) => r.userId === "maya")!;
-    expect(maya).toMatchObject({ checkedInAt: null, arrivedAt: null, markedAt: null, markedAfterMeeting: false });
+    expect(maya).toMatchObject({ checkedInAt: null, arrivedAt: null, markedAt: null, markedAfterMeeting: true });
     expect(maya.lastChange).toMatchObject({ actorName: "Riley Park", reason: "Phone died at the door.", at: null });
     expect(maya.before?.at).toBeNull();
     const noah = panel.rows.find((r) => r.userId === "noah")!;

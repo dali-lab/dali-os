@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { prisma } from "~/lib/db.server";
 import { notify } from "~/lib/notify.server";
 import { setAttendanceStatus } from "~/calendar/lib/attendance-write.server";
+import { publishAttendanceChange } from "~/calendar/lib/attendance-events.server";
 import {
   createExcuseRequest,
   decideExcuseRequest,
@@ -15,6 +16,7 @@ import {
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/notify.server", () => ({ notify: vi.fn().mockResolvedValue({ inApp: 1, emailed: 0, slackDmed: 0 }) }));
 vi.mock("~/calendar/lib/attendance-write.server", () => ({ setAttendanceStatus: vi.fn() }));
+vi.mock("~/calendar/lib/attendance-events.server", () => ({ publishAttendanceChange: vi.fn() }));
 
 type Mocked = Record<string, Record<string, ReturnType<typeof vi.fn>>>;
 const p = prisma as unknown as Mocked;
@@ -80,12 +82,14 @@ describe("createExcuseRequest", () => {
     expect(call.message.body).toBe("“Exam at 7”");
     expect(call.message.link).toBe(`/calendar/meeting/m1?occurrence=${encodeURIComponent(START.toISOString())}`);
     expect(call.message.scheduledMeetingId).toBeUndefined();
+    expect(publishAttendanceChange).toHaveBeenCalledWith("m1");
   });
 
   it("requires a reason", async () => {
     expect(await create({ reason: "   " })).toEqual({ kind: "invalid", error: "Add a reason." });
     expect(await create({ reason: "x".repeat(281) })).toMatchObject({ kind: "invalid" });
     expect(p.meetingExcuseRequest.create).not.toHaveBeenCalled();
+    expect(publishAttendanceChange).not.toHaveBeenCalled();
   });
 
   it("refuses people who aren't invited guests, and the organizer", async () => {
@@ -120,6 +124,7 @@ describe("createExcuseRequest", () => {
     expect(res).toMatchObject({ kind: "ok", request: { reason: "New reason" } });
     expect(p.meetingExcuseRequest.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "r1" }, data: { reason: "New reason" } }));
     expect(notify).not.toHaveBeenCalled();
+    expect(publishAttendanceChange).toHaveBeenCalledWith("m1");
   });
 
   it("returns the winner when two requests race", async () => {
@@ -144,12 +149,14 @@ describe("withdrawExcuseRequest", () => {
       where: { id: "r1", state: "Pending" },
       data: { state: "Withdrawn" },
     });
+    expect(publishAttendanceChange).toHaveBeenCalledWith("m1");
   });
 
   it("refuses someone else's request and a request on another meeting", async () => {
     p.meetingExcuseRequest.findUnique.mockResolvedValue(requestRow());
     expect(await withdrawExcuseRequest({ meetingId: "m1", requestId: "r1", userId: "noor" })).toMatchObject({ kind: "forbidden" });
     expect(await withdrawExcuseRequest({ meetingId: "m2", requestId: "r1", userId: "ava" })).toEqual({ kind: "not_found" });
+    expect(publishAttendanceChange).not.toHaveBeenCalled();
   });
 
   it("reports a request that was already decided", async () => {
@@ -208,6 +215,7 @@ describe("decideExcuseRequest", () => {
     const call = vi.mocked(notify).mock.calls[0]![0];
     expect(call.message.title).toBe("Riley Park declined your request for Prod Tales on Tue, Oct 6");
     expect(call.message.body).toBeNull();
+    expect(publishAttendanceChange).toHaveBeenCalledWith("m1");
   });
 
   it("declining after the start marks an unmarked person Absent", async () => {

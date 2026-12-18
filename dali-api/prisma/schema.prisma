@@ -3688,6 +3688,7 @@ enum MeetingReminderKind {
   WrapUp
   WrapUpNextDay
   MarkedAbsent
+  ExcuseRequestWaiting
 }
 
 // Per-user calendar preferences. Lazily upserted on first write.
