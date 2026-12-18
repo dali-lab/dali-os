@@ -106,9 +106,9 @@ describe("ProfileMentorshipTab", () => {
     expect(text()).toContain("Shared with Jonah");
     expect(container.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(true);
     expect(container.querySelector('[data-testid="notepad"]')).not.toBeNull();
-    const setTime = [...container.querySelectorAll("button")].find((b) => /Set a 1:1 time|Reschedule/.test(b.textContent ?? ""))!;
-    expect(setTime.className).toContain("hover:underline");
-    expect(setTime.className).not.toMatch(/(^|\s)underline(\s|$)/);
+    const setTime = [...container.querySelectorAll("button")].find((b) => /Set a one-on-one time|Reschedule/.test(b.textContent ?? ""))!;
+    // A real button, not a text link.
+    expect(setTime.className).toContain("dali-btn--secondary");
     expect(text()).toContain("Notes from your 1:1s are shared between Jonah and Core only.");
   });
 
@@ -320,12 +320,7 @@ describe("opening a week's note", () => {
 });
 
 describe("touch targets", () => {
-  it("grows Set a 1:1 time and the mentee name links to 44px on touch screens", async () => {
-    await mount(base("self", { mentor: pairing("p1", "Noor") }));
-    const setTime = [...container.querySelectorAll("button")].find((b) => /Set a 1:1 time|Reschedule/.test(b.textContent ?? ""))!;
-    expect(setTime.className).toContain("touch:before:-inset-y-[13px]");
-    act(() => root.unmount());
-    container.remove();
+  it("grows the mentee name links to 44px on touch screens", async () => {
     await mount(base("self", { mentees: [pairing("p2", "Casey")] }));
     const link = container.querySelector('a[href="/members/u-p2"]')!;
     expect(link.className).toContain("touch:before:-inset-y-[13px]");

@@ -281,7 +281,7 @@ describe("idCardChips", () => {
     await mount({ member: { ...baseMember, timeZone: "America/New_York" } as ProfileMember });
     const clock = [...container.querySelectorAll("span.tabular-nums")].find((s) => s.textContent?.endsWith(" now"))!;
     const line = clock.parentElement!.textContent!;
-    expect(line).toMatch(/\) · \d{1,2}:\d{2}/);
-    expect(line).not.toMatch(/\) ·/);
+    expect(line).toMatch(/^ET\u00a0· \d{1,2}:\d{2}/);
+    expect(line).not.toMatch(/ET ·/);
   });
 });

@@ -4,11 +4,12 @@ import { FileText, Flag, Plus, Send, Trash2 } from "lucide-react";
 import { WarnedAvatar } from "./WarnedAvatar";
 import { SubmitWarningModal } from "./SubmitWarningModal";
 import { blocksToPlainText } from "../lib/note-preview";
+import { useAnyNoteOpen } from "../lib/open-note";
 import { Popover, Select, Tooltip } from "~/components/ui/floating";
 import { isFormComplete, pairFormStatuses, type FormAssignment, type PairFormStatus } from "../lib/form-assignments";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
-import { VIBE_META } from "../lib/vibe";
+import { VIBE_META, type Vibe } from "../lib/vibe";
 import type {
   GridCell,
   GridMenteeRow,
@@ -64,7 +65,7 @@ function prefetchRow(row: GridMenteeRow) {
   for (const c of row.cells) if (c.state === "submitted" && c.noteId && c.canOpen !== false) void prefetchNoteText(c.noteId);
 }
 
-export function NotePreview({ noteId, week }: { noteId: string; week: number }) {
+export function NotePreview({ noteId, week, vibe }: { noteId: string; week: number; vibe?: Vibe | null }) {
   const [text, setText] = useState<string | null>(noteTextCache.get(noteId) ?? null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -77,16 +78,27 @@ export function NotePreview({ noteId, week }: { noteId: string; week: number }) 
       live = false;
     };
   }, [noteId]);
+  // The rating is already on the cell, so a note with a rating but no words
+  // still has something to show: the rating itself.
+  const empty = text === "" || (text !== null && text.trim() === "");
   return (
-    <div className="flex flex-col gap-1">
-      <span className="text-xs text-os-grey">Week {week}</span>
-      {text ? (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center gap-2">
+        <span className="text-xs text-os-grey">Week {week}</span>
+        {vibe && (
+          <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium", VIBE_META[vibe].pill)}>
+            <span aria-hidden className={cn("size-1.5 rounded-full", VIBE_META[vibe].dot)} />
+            {VIBE_META[vibe].label}
+          </span>
+        )}
+      </div>
+      {text && !empty ? (
         <span className="whitespace-pre-wrap wrap-anywhere">{text}</span>
       ) : failed ? (
         <span className="text-os-muted">Couldn't load this note</span>
       ) : text === null ? (
         <span className="text-os-muted">Loading…</span>
-      ) : (
+      ) : vibe ? null : (
         <span className="text-os-muted">Nothing written yet</span>
       )}
     </div>
@@ -240,7 +252,7 @@ function MentorGroup({
   formAssignments: FormAssignment[];
   warnedIds?: ReadonlySet<string>;
   onWarn?: (member: { id: string; name: string }) => void;
-  onOpenNote: (noteId: string, anchor?: DOMRect) => void;
+  onOpenNote: (noteId: string, anchor?: DOMRect | Element) => void;
 }) {
   const { panel } = useOsChrome();
   const [open, setOpen] = useState(true);
@@ -566,13 +578,15 @@ export function GridCellView({
   termId: string;
   highlightMissing: boolean;
   isCurrent: boolean;
-  onOpenNote: (noteId: string, anchor?: DOMRect) => void;
+  onOpenNote: (noteId: string, anchor?: DOMRect | Element) => void;
   /** Names the cell for screen readers, so a column of mentees' weeks reads apart. */
   menteeName?: string;
 }) {
   const [busy, setBusy] = useState(false);
-  // The hover preview steps aside once the cell is pressed, so it never sits on top of the note it opened.
+  // The hover preview steps aside from the moment a cell is pressed until the
+  // note card it opened is gone, so a preview never sits on top of a note.
   const [pressed, setPressed] = useState(false);
+  const noteOpen = useAnyNoteOpen();
   const who = menteeName ? `${menteeName}, week ${cell.week}` : `Week ${cell.week}`;
 
   // On touch the hit area grows to 44px tall and into the gaps, not onto the next week.
@@ -603,7 +617,7 @@ export function GridCellView({
       ? `${VIBE_META[cell.vibe].dot} text-os-id-chip-ink/70`
       : UNFILLED;
     return (
-      <Tooltip variant="card" disabled={pressed} content={<NotePreview noteId={cell.noteId ?? ""} week={cell.week} />}>
+      <Tooltip variant="card" disabled={pressed || noteOpen} content={<NotePreview noteId={cell.noteId ?? ""} week={cell.week} vibe={cell.vibe} />}>
         {/* A real link (new tab / copy address still work); a plain click opens
             the overlay instead of navigating. */}
         <a
@@ -612,8 +626,9 @@ export function GridCellView({
             if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
             e.preventDefault();
             setPressed(true);
-            if (cell.noteId) onOpenNote(cell.noteId, e.currentTarget.getBoundingClientRect());
+            if (cell.noteId) onOpenNote(cell.noteId, e.currentTarget);
           }}
+          data-note-id={cell.noteId}
           onPointerLeave={() => setPressed(false)}
           onBlur={() => setPressed(false)}
           onPointerEnter={() => prefetchRow(row)}
@@ -649,7 +664,7 @@ export function GridCellView({
   // The mentor: clicking opens the week's note, creating it if needed.
   async function openNote(e: MouseEvent<HTMLButtonElement>) {
     if (busy) return;
-    const anchor = e.currentTarget.getBoundingClientRect();
+    const anchor = e.currentTarget;
     setBusy(true);
     try {
       const res = await fetch("/api/mentorship/notes", {

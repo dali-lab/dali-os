@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from "react";
 import {
   autoUpdate,
   flip,
@@ -16,6 +16,9 @@ import { cn } from "~/lib/cn";
 import { Z } from "~/components/ui/z";
 import { isInFloatingLayer } from "./outside";
 
+/** Where a card opens from: a rect, or the element itself so the card follows it when the page scrolls. */
+export type CardAnchor = DOMRect | Element;
+
 const MARGIN = 8;
 const UNANCHORED_TOP = 72;
 
@@ -28,9 +31,10 @@ export function AnchoredCard({
   excludeRef,
   placement = "right-start",
   fallbackPlacement = "left-start",
+  grow = false,
   children,
 }: {
-  anchor?: DOMRect | null;
+  anchor?: CardAnchor | null;
   onClose: () => void;
   ariaLabel?: string;
   className?: string;
@@ -41,11 +45,13 @@ export function AnchoredCard({
   /** Which side of the anchor the card opens on, and where it flips to when there is no room. */
   placement?: Placement;
   fallbackPlacement?: Placement;
+  /** Opens by growing out of the anchor (a hover preview becoming the full card) instead of appearing. */
+  grow?: boolean;
   children: ReactNode;
 }) {
   const [dragPos, setDragPos] = useState<{ left: number; top: number } | null>(null);
 
-  const { refs, floatingStyles, context } = useFloating({
+  const { refs, floatingStyles, context, isPositioned } = useFloating({
     open: true,
     onOpenChange: (open) => {
       if (!open) onClose();
@@ -61,9 +67,35 @@ export function AnchoredCard({
   });
 
   useLayoutEffect(() => {
-    refs.setPositionReference(anchor ? { getBoundingClientRect: () => anchor } : null);
+    if (!anchor) refs.setPositionReference(null);
+    else if (anchor instanceof Element) {
+      // Live: the card keeps to the element through scrolls and resizes, and holds
+      // its last place if the element is swapped out from under it.
+      let last = anchor.getBoundingClientRect();
+      refs.setPositionReference({
+        contextElement: anchor,
+        getBoundingClientRect: () => {
+          if (anchor.isConnected) last = anchor.getBoundingClientRect();
+          return last;
+        },
+      });
+    } else refs.setPositionReference({ getBoundingClientRect: () => anchor });
     setDragPos(null);
   }, [anchor, refs]);
+
+  // Where the card grows from: the anchor's centre, in the card's own coordinates.
+  // Measured once the card has its place, then the grow plays (see .os-grow).
+  const [origin, setOrigin] = useState<string | null>(null);
+  const grown = useRef(false);
+  useLayoutEffect(() => {
+    if (!grow || !anchor || !isPositioned || grown.current) return;
+    const card = refs.floating.current;
+    if (!card) return;
+    grown.current = true;
+    const r = card.getBoundingClientRect();
+    const a = anchor instanceof Element ? anchor.getBoundingClientRect() : anchor;
+    setOrigin(`${a.left + a.width / 2 - r.left}px ${a.top + a.height / 2 - r.top}px`);
+  }, [grow, anchor, isPositioned, refs]);
 
   const dismiss = useDismiss(context, {
     outsidePressEvent: "mousedown",
@@ -122,7 +154,15 @@ export function AnchoredCard({
           className={cn("fixed", Z.modal, className)}
           style={style}
         >
-          {children}
+          {grow && anchor ? (
+            // The outer node is placed by floating-ui (it writes a transform), so
+            // the grow lives on this inner one. Hidden until its origin is known.
+            <div className={origin ? "os-grow" : "opacity-0"} style={origin ? { transformOrigin: origin } : undefined}>
+              {children}
+            </div>
+          ) : (
+            children
+          )}
         </div>
       </FloatingFocusManager>
     </FloatingPortal>

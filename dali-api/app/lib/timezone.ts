@@ -380,6 +380,21 @@ export function zonedDayLabel(
 }
 
 /**
+ * The zone as short as it can honestly be: "ET", "PT", "CT" where the region has a
+ * short generic name, else the city ("London", "Kolkata"). The card uses this
+ * beside the local time; pickers keep `formatZoneLabel` so zones stay telling apart.
+ */
+export function formatZoneShort(timezone: string | null | undefined): string {
+  if (!isValidTimezone(timezone)) return timezone ?? "";
+  const abbr =
+    new Intl.DateTimeFormat("en-US", { timeZone: timezone, timeZoneName: "shortGeneric" })
+      .formatToParts(new Date())
+      .find((p) => p.type === "timeZoneName")?.value ?? "";
+  if (/^[A-Z]{2,4}$/.test(abbr)) return abbr;
+  return timezone.split("/").pop()?.replace(/_/g, " ") ?? timezone;
+}
+
+/**
  * Friendly, human label for a stored IANA zone, e.g. "Pacific Time · Los Angeles
  * (UTC-7)". For read-only display (the profile). Falls back to the raw zone if
  * invalid.

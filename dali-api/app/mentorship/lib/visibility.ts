@@ -1,4 +1,5 @@
-import { isCore, isLabMentor } from "~/lib/roles";
+import { currentTerm, isCore, isLabMentor } from "~/lib/roles";
+import { prisma } from "~/lib/db.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 
 // Area gate for `/mentorship` surfaces. Mentees are excluded: only active lab
@@ -8,7 +9,22 @@ import { getPageAccess } from "~/lib/pageAccess.server";
 // is editable only by its author or Core, and a pairing only by Core.
 export async function canViewMentorship(userId: string): Promise<boolean> {
   if (await isCore(userId)) return true;
-  return isLabMentor(userId);
+  if (await isLabMentor(userId)) return true;
+  return mentorsAnyone(userId);
+}
+
+/** Someone paired as a mentor this term is a mentor, whatever their level:
+ *  they get in, but only to their own pairs and notes (see `mentorNoteWhere`
+ *  and `mentorshipPairWhere`, which keep anyone who isn't a lab mentor to
+ *  what they author). */
+async function mentorsAnyone(userId: string): Promise<boolean> {
+  const term = await currentTerm();
+  if (!term) return false;
+  const pair = await prisma.mentorshipPair.findFirst({
+    where: { mentorUserId: userId, termId: term.id },
+    select: { id: true },
+  });
+  return pair !== null;
 }
 
 /**

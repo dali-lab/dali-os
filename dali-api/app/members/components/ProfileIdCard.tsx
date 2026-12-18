@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { ChevronDown, Pencil } from "lucide-react";
 import { ProfilePhotoAvatar } from "~/components/ProfilePhotoAvatar";
 import { cn } from "~/lib/cn";
-import { formatZoneLabel } from "~/lib/timezone";
+import { formatZoneShort } from "~/lib/timezone";
 import type { ProfileMember, ProfilePageData } from "~/members/lib/profile-page.server";
 import { MAIN_ROWS, ROW, ROW_ICON, ROW_LABEL, RowIcon, type RowField } from "./profile-rows";
 
@@ -99,7 +99,7 @@ const VIEW_ROWS: {
     node: (m, localTime) =>
       m.timeZone && (
         <>
-          {formatZoneLabel(m.timeZone)}
+          {formatZoneShort(m.timeZone)}
           <span className={cn(!localTime && "invisible")}>{"\u00a0·"}</span>{" "}
           <span className={cn("whitespace-nowrap tabular-nums", !localTime && "invisible")}>{localTime ?? "12:00 PM"} now</span>
         </>
@@ -225,37 +225,44 @@ export function ProfileIdCard({
               size="card"
             />
           </div>
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <h1 className="wrap-anywhere hyphens-auto text-[26px] font-semibold leading-[30px] tracking-tight 2xl:text-[30px] 2xl:leading-[34px]">{name}</h1>
-            {editor ? (
-              sublineEditor
-            ) : subline ? (
-              <p className="wrap-anywhere text-[13px] font-medium leading-[18px]">{subline}</p>
-            ) : (
-              canEdit &&
-              onEditProfile && (
-                <button
-                  type="button"
-                  onClick={onEditProfile}
-                  className={cn("self-start rounded-os-item text-left text-[13px] font-medium leading-[18px] text-os-id-sub hover:text-os-id-ink", ID_CARD_PRESSABLE)}
-                >
-                  Add pronouns and handle
-                </button>
-              )
-            )}
-            {presenceLabel ? (
-              <p className="flex items-center gap-1.5 text-xs leading-4 text-os-id-sub">
-                {presenceState === "active" && <span aria-hidden className="size-1.5 rounded-full bg-os-green" />}
-                {presenceLabel}
-              </p>
-            ) : (
-              presencePending && (
-                <p aria-hidden className="invisible text-xs leading-4">
-                  Active now
+          {editor ? (
+            // Editing shows only what can change: the photo, pronouns and handle.
+            // The name and "Active …" can't be edited here, so they step aside.
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <h1 className="sr-only">{name}</h1>
+              {sublineEditor}
+            </div>
+          ) : (
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <h1 className="wrap-anywhere hyphens-auto text-[26px] font-semibold leading-[30px] tracking-tight 2xl:text-[30px] 2xl:leading-[34px]">{name}</h1>
+              {subline ? (
+                <p className="wrap-anywhere text-[13px] font-medium leading-[18px]">{subline}</p>
+              ) : (
+                canEdit &&
+                onEditProfile && (
+                  <button
+                    type="button"
+                    onClick={onEditProfile}
+                    className={cn("self-start rounded-os-item text-left text-[13px] font-medium leading-[18px] text-os-id-sub hover:text-os-id-ink", ID_CARD_PRESSABLE)}
+                  >
+                    Add pronouns and handle
+                  </button>
+                )
+              )}
+              {presenceLabel ? (
+                <p className="flex items-center gap-1.5 text-xs leading-4 text-os-id-sub">
+                  {presenceState === "active" && <span aria-hidden className="size-1.5 rounded-full bg-os-green" />}
+                  {presenceLabel}
                 </p>
-              )
-            )}
-          </div>
+              ) : (
+                presencePending && (
+                  <p aria-hidden className="invisible text-xs leading-4">
+                    Active now
+                  </p>
+                )
+              )}
+            </div>
+          )}
         </div>
 
       </div>

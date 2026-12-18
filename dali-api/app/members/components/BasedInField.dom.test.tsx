@@ -36,10 +36,9 @@ const freeFound: BasedInValue = {
 };
 
 describe("BasedInFeedback", () => {
-  it("names where free text landed on the map", () => {
+  it("says nothing when free text landed on the map: only a miss needs a note", () => {
     const { container } = renderDom(<BasedInFeedback value={freeFound} />);
-    expect(container.textContent).toBe("On the map as Hanover, New Hampshire, United States");
-    expect(container.querySelector("strong")?.textContent).toBe("Hanover, New Hampshire, United States");
+    expect(container.textContent).toBe("");
   });
 
   it("warns when free text has no coordinates", () => {
@@ -77,11 +76,11 @@ describe("BasedInField", () => {
   const hidden = (c: HTMLElement, name: string) =>
     c.querySelector<HTMLInputElement>(`input[name='${name}']`)!.value;
 
-  it("starts from the saved value with its feedback line", () => {
+  it("starts from the saved value, with no note when it is on the map", () => {
     const { container } = renderDom(<BasedInField value={freeFound} />);
     expect(hidden(container, "currentLocation")).toBe("hanover nh");
     expect(hidden(container, "currentLocationGeonameId")).toBe("");
-    expect(container.textContent).toContain("On the map as");
+    expect(container.textContent).not.toContain("On the map as");
   });
 
   it("posts the picked city's label and geoname id", async () => {

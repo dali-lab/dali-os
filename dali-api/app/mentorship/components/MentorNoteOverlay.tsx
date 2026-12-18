@@ -10,6 +10,7 @@ import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
 import { cn } from "~/lib/cn";
 import { MentorNoteView, type MentorNoteData } from "./MentorNoteView";
 import { VIBES, VIBE_META } from "../lib/vibe";
+import { markNoteOpen } from "../lib/open-note";
 
 const TITLE_ID = "mentor-note-overlay-title";
 
@@ -38,7 +39,7 @@ export function MentorNoteOverlay({
    *  floating card beside the row it came from, so the profile stays in view. */
   variant?: "modal" | "card";
   /** Where the card opens from, for variant "card". */
-  anchor?: DOMRect | null;
+  anchor?: DOMRect | Element | null;
   /** The header the opener already knows, shown from the first frame so it
    *  doesn't swap from a placeholder when the note lands. */
   initial?: { title: string; week: string | null } | null;
@@ -56,6 +57,9 @@ export function MentorNoteOverlay({
     if (noteId) load(`/mentorship/notes/${noteId}?overlay`);
     else setStepping(null);
   }, [noteId, load]);
+  // While a note is open, the week cells show no hover previews.
+  const isOpen = noteId != null;
+  useEffect(() => (isOpen ? markNoteOpen() : undefined), [isOpen]);
 
   const loaded = fetcher.data && fetcher.data.id === noteId ? fetcher.data : null;
   const error = loaded && "error" in loaded ? loaded.error : null;
@@ -131,8 +135,10 @@ export function MentorNoteOverlay({
         anchor={anchor}
         onClose={onClose}
         ariaLabel={title}
-        placement="bottom-start"
-        fallbackPlacement="top-start"
+        // Where the hover preview sat, and growing out of it.
+        placement="top"
+        fallbackPlacement="bottom"
+        grow
         className={cn(OS_SURFACE_CLASS, "w-[min(34rem,calc(100vw-2rem))] p-5")}
       >
         <div className="mb-4 flex items-start justify-between gap-3">

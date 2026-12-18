@@ -33,18 +33,8 @@ export function BasedInFeedback({ value }: { value: BasedInValue }) {
       </p>
     );
   }
-  const as =
-    [value.currentLocationCity, value.currentLocationRegion, value.currentLocationCountry]
-      .filter(Boolean)
-      .join(", ") || value.currentLocation;
-  return (
-    <p className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-      <MapPin className="h-3.5 w-3.5 shrink-0 text-os-accent" aria-hidden />
-      <span>
-        On the map as <strong className="font-semibold text-foreground">{as}</strong>
-      </span>
-    </p>
-  );
+  // A place that is on the map needs no note; only one that is not does.
+  return null;
 }
 
 function BoldPrefix({ text, query }: { text: string; query: string }) {

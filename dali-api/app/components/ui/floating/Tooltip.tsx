@@ -41,6 +41,7 @@ import { Z } from "~/components/ui/z";
 //    of explanatory copy (jargon definitions, "why is this disabled"). Hoverable
 //    (safePolygon) so the reader can move onto it and select text.
 //  • "card"  — the roomier hover card that previews content (a week's note).
+//    Not hoverable and one at a time, so it follows the pointer cell to cell.
 //
 // Opens on hover (after `delay`) and on keyboard focus; dismisses on Escape.
 // `role="tooltip"` wires the accessible description automatically.
@@ -56,12 +57,15 @@ let lastClosedAt = 0;
 let openTips = 0;
 // Tips still fading out. A warm open cuts their fade, so two never stack.
 const fading = new Set<() => void>();
+// Open hover cards. Only one shows at a time: opening one closes the rest, so
+// sweeping across a row of week cells never leaves a card behind on the last one.
+const openCards = new Set<() => void>();
 
 const RICH_CLASS =
   "max-w-[260px] rounded-os-item border border-os-container bg-os-card px-3 py-2 text-xs leading-relaxed text-foreground shadow-[0_16px_40px_var(--color-os-shadow)]";
 
 const CARD_CLASS =
-  "max-w-[320px] rounded-os-card border border-os-container/60 bg-os-card p-4 text-sm text-os-fg shadow-[0_16px_40px_var(--color-os-shadow)]";
+  "pointer-events-none max-w-[320px] rounded-os-card border border-os-container/60 bg-os-card p-4 text-sm text-os-fg shadow-[0_16px_40px_var(--color-os-shadow)]";
 
 const VARIANT_CLASS = { label: LABEL_CLASS, rich: RICH_CLASS, card: CARD_CLASS } as const;
 
@@ -102,6 +106,8 @@ export const Tooltip = forwardRef<
 ) {
   const [open, setOpen] = useState(false);
   const [instant, setInstant] = useState(false);
+  // Set when another tip opens while this one is still fading out: it goes at once.
+  const [cutShort, setCutShort] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => {
     if (timer.current) clearTimeout(timer.current);
@@ -113,6 +119,26 @@ export const Tooltip = forwardRef<
       openTips -= 1;
       lastClosedAt = Date.now();
     };
+  }, [open]);
+  useEffect(() => {
+    if (!open || variant !== "card") return;
+    // Instant, not faded: a card that is leaving must not share the screen with the one arriving.
+    const close = () => {
+      setInstant(true);
+      setOpen(false);
+    };
+    for (const other of openCards) other();
+    openCards.add(close);
+    return () => {
+      openCards.delete(close);
+    };
+  }, [open, variant]);
+  // Switched off while open (a note card took over): close at once, don't just hide.
+  useEffect(() => {
+    if (disabled && open) setOpen(false);
+  }, [disabled, open]);
+  useEffect(() => {
+    if (open) setCutShort(false);
   }, [open]);
 
   const onOpenChange = (next: boolean, _event?: Event, reason?: string) => {
@@ -142,12 +168,14 @@ export const Tooltip = forwardRef<
   });
 
   const hover = useHover(context, {
+    enabled: !disabled,
     move: false,
     // rich tips are hoverable so the reader can move onto them; a safe polygon
-    // keeps the tip open while the cursor travels the gap.
-    handleClose: variant === "label" ? null : safePolygon(),
+    // keeps the tip open while the cursor travels the gap. Label and card tips
+    // are only looked at, so they close the moment the pointer leaves.
+    handleClose: variant === "rich" ? safePolygon() : null,
   });
-  const focus = useFocus(context);
+  const focus = useFocus(context, { enabled: !disabled });
   const tap = useClick(context, { enabled: openOnTap, ignoreMouse: true });
   // A label tip is only the control's name, so Escape also reaches whatever
   // holds the control (a dialog closes on the first press, not the second).
@@ -161,7 +189,10 @@ export const Tooltip = forwardRef<
   });
   useEffect(() => {
     if (open || !isMounted) return;
-    const cut = () => setInstant(true);
+    const cut = () => {
+      setInstant(true);
+      setCutShort(true);
+    };
     fading.add(cut);
     return () => {
       fading.delete(cut);
@@ -190,7 +221,7 @@ export const Tooltip = forwardRef<
   return (
     <>
       {trigger}
-      {!disabled && hasContent && isMounted && (
+      {!disabled && hasContent && isMounted && !cutShort && (
         <FloatingPortal>
           {/* Outer node owns positioning (floating-ui writes a translate
               transform here); inner node owns the open/close animation — keep
@@ -200,7 +231,7 @@ export const Tooltip = forwardRef<
             ref={refs.setFloating}
             style={floatingStyles}
             {...getFloatingProps()}
-            className={cn(Z.tooltip, variant === "label" && "pointer-events-none")}
+            className={cn(Z.tooltip, variant !== "rich" && "pointer-events-none")}
           >
             <div
               style={transitionStyles}

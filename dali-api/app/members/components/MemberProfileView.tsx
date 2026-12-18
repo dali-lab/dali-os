@@ -73,7 +73,7 @@ import {
   type WorkExperienceItem,
 } from "~/members/lib/work-experience";
 import type { Level } from "~/admin/lib/eligibility";
-import { APPLICATION_TZ, formatZoneLabel } from "~/lib/timezone";
+import { APPLICATION_TZ, formatZoneLabel, formatZoneShort } from "~/lib/timezone";
 import type {
   ProfileMember,
   ProfilePageData,
@@ -456,7 +456,7 @@ export function SublineEditor({ member }: { member: ProfileMember }) {
   const { formClass } = useOsChrome();
   const fid = useId();
   return (
-    <div className={cn(formClass, "os-profile-form os-profile-subline flex items-center gap-1 text-[13px] font-medium leading-[18px]")}>
+    <div className={cn(formClass, "os-profile-form flex flex-col gap-1")}>
       <label htmlFor={`${fid}-pronouns`} className="sr-only">
         Pronouns
       </label>
@@ -466,22 +466,26 @@ export function SublineEditor({ member }: { member: ProfileMember }) {
         name="pronouns"
         defaultValue={member.pronouns ?? ""}
         placeholder="Pronouns"
-        className="w-[4.75rem] shrink-0"
+        className="w-full min-w-0"
       />
       <label htmlFor={`${fid}-handle`} className="sr-only">
         Handle
       </label>
-      <span aria-hidden className="-mr-0.5">
-        @
-      </span>
-      <input
-        id={`${fid}-handle`}
-        form={ABOUT_FORM_ID}
-        name="handle"
-        defaultValue={member.handle ?? ""}
-        placeholder="handle"
-        className="min-w-0 flex-1"
-      />
+      <div className="relative">
+        <span aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-os-id-sub">
+          @
+        </span>
+        <input
+          id={`${fid}-handle`}
+          form={ABOUT_FORM_ID}
+          name="handle"
+          defaultValue={member.handle ?? ""}
+          placeholder="handle"
+          // Clears the "@" that sits inside the well.
+          style={{ paddingLeft: "1.75rem" }}
+          className="w-full min-w-0"
+        />
+      </div>
     </div>
   );
 }
@@ -1497,6 +1501,7 @@ export function TimeZoneField({
         value={value}
         options={options}
         onChange={setValue}
+        displayValue={value ? formatZoneShort(value) : undefined}
         ariaLabel="Time zone"
         placeholder="Search for a time zone"
         emptyLabel="No time zones found"

@@ -101,7 +101,8 @@ describe("AboutEditor", () => {
     act(() => row!.click());
     const form = container.querySelector("form")!;
     expect(new FormData(form).getAll("timeZone")).toEqual(["America/New_York"]);
-    expect(input.value).toMatch(/^Eastern Time · New York \(UTC-[45]\)$/);
+    // The closed field is short ("ET"); the list rows keep the full name so zones stay tellable apart.
+    expect(input.value).toBe("ET");
   });
 
   it("finds a time zone by the names people search for, not just its id", async () => {

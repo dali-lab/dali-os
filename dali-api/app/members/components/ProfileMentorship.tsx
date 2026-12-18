@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useFetcher, useRevalidator } from "react-router";
-import { CalendarDays, Lock, X } from "lucide-react";
+import { CalendarClock, CalendarDays, Lock, X } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
 import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
 import { useOsChrome } from "~/components/os-chrome";
@@ -121,9 +121,10 @@ function RescheduleButton({ pairId, slot }: { pairId: string; slot: OneOnOne | n
       align="right"
       ariaLabel="Set your 1:1 time"
       trigger={
-        <button type="button" className={cn("text-[13px]", TEXT_ACTION, TOUCH_TARGET)}>
-          {slot ? "Reschedule" : "Set a 1:1 time"}
-        </button>
+        <Button variant="secondary" size="sm">
+          <CalendarClock className="size-4" aria-hidden />
+          {slot ? "Reschedule" : "Set a one-on-one time"}
+        </Button>
       }
     >
       {(close) => (
@@ -177,7 +178,7 @@ function shortDate(iso: string) {
 /** Opens a pairing's notes in a card beside the row, with the week arrows. */
 function useNoteOverlay(rows: Array<GridMenteeRow | null>) {
   const [openId, setOpenId] = useState<string | null>(null);
-  const [anchor, setAnchor] = useState<DOMRect | null>(null);
+  const [anchor, setAnchor] = useState<DOMRect | Element | null>(null);
   const openRow = useMemo(() => rows.find((r) => r?.cells.some((c) => c.noteId === openId)) ?? null, [rows, openId]);
   const written = useMemo(() => openRow?.cells.filter((c) => c.noteId) ?? [], [openRow]);
   const at = written.findIndex((c) => c.noteId === openId);
@@ -194,7 +195,7 @@ function useNoteOverlay(rows: Array<GridMenteeRow | null>) {
       next={at >= 0 ? step(written[at + 1]) : null}
     />
   );
-  const open = (id: string, from?: DOMRect) => {
+  const open = (id: string, from?: DOMRect | Element) => {
     setAnchor(from ?? null);
     setOpenId(id);
   };
@@ -382,7 +383,7 @@ function SelfMentee({
                 href={mentor.slackUrl}
                 target="_blank"
                 rel="noreferrer"
-                className={cn("text-[13px]", TEXT_ACTION)}
+                className={buttonClasses("secondary", "sm")}
               >
                 Message on Slack
               </a>
@@ -427,7 +428,7 @@ function MenteeRows({
 }: {
   data: ProfileMentorship;
   title: string;
-  onOpenNote: (noteId: string, anchor?: DOMRect) => void;
+  onOpenNote: (noteId: string, anchor?: DOMRect | Element) => void;
   highlightMissing: boolean;
   showOneOnOne?: boolean;
 }) {

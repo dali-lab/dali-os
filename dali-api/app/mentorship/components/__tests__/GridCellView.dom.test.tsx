@@ -118,4 +118,23 @@ describe("GridCellView", () => {
     expect(text?.className).toContain("wrap-anywhere");
     vi.unstubAllGlobals();
   });
+
+  it("shows the rating as a pill in the preview, so a rated note with no words still shows something", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ contentJson: [] }))));
+    await act(async () => {
+      root.render(createElement(NotePreview, { noteId: "empty-rated", week: 3, vibe: "Good" }));
+    });
+    expect(container.textContent).toContain("Excellent");
+    expect(container.textContent).not.toContain("Nothing written yet");
+    vi.unstubAllGlobals();
+  });
+
+  it("still says nothing is written when there are no words and no rating", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ contentJson: [] }))));
+    await act(async () => {
+      root.render(createElement(NotePreview, { noteId: "empty-unrated", week: 3, vibe: null }));
+    });
+    expect(container.textContent).toContain("Nothing written yet");
+    vi.unstubAllGlobals();
+  });
 });

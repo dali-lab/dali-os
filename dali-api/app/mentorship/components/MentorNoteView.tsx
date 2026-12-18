@@ -166,13 +166,18 @@ export function MentorNoteView({
             </span>
           )}
           {statusText && <span className="text-xs text-os-grey">{statusText}</span>}
-          {data.canWarn && vibe === "Bad" && (
-            <Button variant="secondary" size="xs" className="ml-auto" onClick={() => setWarnOpen(true)}>
-              <Flag className="h-3.5 w-3.5" aria-hidden />
-              Submit a warning
-            </Button>
-          )}
         </div>
+        {data.canWarn && vibe === "Bad" && (
+          // The same size and shape as the vibe pills above, on its own line under them.
+          <button
+            type="button"
+            onClick={() => setWarnOpen(true)}
+            className="inline-flex h-8 w-fit items-center gap-1.5 rounded-os-item border border-os-container px-2.5 text-sm text-os-grey transition-colors hover:bg-os-hover hover:text-foreground"
+          >
+            <Flag className="size-4" aria-hidden />
+            Submit a warning
+          </button>
+        )}
         {editor}
       </div>
     );

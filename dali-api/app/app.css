@@ -2492,7 +2492,7 @@ html:root .font-heading.text-\[32px\] {
   border-radius: 10px;
   box-shadow: none;
   color: var(--color-os-id-ink);
-  font-size: 14px;
+  font-size: 0.875rem; /* the card's own line size (text-sm) */
   font-weight: 400;
   line-height: 18px;
   min-height: 2.25rem; /* = the card's 36px-class row (rem is 15px here) */
@@ -2514,7 +2514,7 @@ html:root .font-heading.text-\[32px\] {
   background: transparent;
   border: 0;
   box-shadow: none;
-  font-size: 14px;
+  font-size: 0.875rem;
   padding: 6px 4px 6px 8px;
   line-height: 18px;
 }
@@ -2538,15 +2538,22 @@ html:root .font-heading.text-\[32px\] {
   color: color-mix(in oklab, var(--color-os-id-ink) 50%, transparent);
 }
 
-/* Pronouns and handle, edited in the line under the name: same 18px line as the
-   read-only text, the wells just a touch taller than it. */
-.os-shell .os-profile-form.os-profile-subline input:not([role="combobox"]):not([type="hidden"]) {
-  min-height: 22px;
-  height: 22px;
-  margin-block: -2px;
-  padding: 0 6px;
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 18px;
-  border-radius: 8px;
+/* A hover preview becoming the full card: it grows out of the cell it came from. */
+@keyframes os-grow {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.os-grow {
+  animation: os-grow 170ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .os-grow {
+    animation: none;
+  }
 }
