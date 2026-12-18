@@ -8,6 +8,7 @@
 
 import type { RoleInstance } from "~/lib/roles";
 import type { GeneralCalendarState } from "~/calendar/lib/general-calendar";
+import type { OfferingInstructor, OfferingLevel, OfferingSession } from "~/calendar/lib/offering";
 
 /** The unified calendar's three views. */
 export type CalendarView = "day" | "week" | "month" | "agenda";
@@ -92,6 +93,15 @@ export type ClassMeetingDTO = {
   days: number[];
   startMin: number;
   endMin: number;
+  location?: string | null;
+  startDate?: string;
+  endDate?: string;
+};
+
+export type ClassPendingChangeDTO = {
+  kinds: ("time" | "room" | "dates")[];
+  summary: string;
+  offeringFingerprint: string;
 };
 
 /** A member's class this term, for the manager list. */
@@ -117,6 +127,10 @@ export type MemberClassDTO = {
   subject: string | null;
   courseNumber: string | null;
   section: string | null;
+  /** How the stored class differs from the current section; null when it matches or the member kept their version. */
+  pendingChange: ClassPendingChangeDTO | null;
+  /** True when the class differs from the current section and the member chose to keep theirs. */
+  kept: boolean;
 };
 
 /** One course-section hit from the timetable-autofill typeahead
@@ -127,16 +141,29 @@ export type CourseHitDTO = {
   subject: string;
   number: string;
   section: string;
+  /** Full catalog title when known, else the section's short name. */
   title: string;
+  shortTitle: string | null;
+  level: OfferingLevel | null;
+  sectionType: string | null;
   periodCode: string | null;
   periodText: string | null;
   building: string | null;
   room: string | null;
+  /** Instructor names joined for display (netids where a name is unknown). */
   instructor: string | null;
+  instructors: OfferingInstructor[];
   crosslist: string | null;
+  description: string | null;
+  prerequisites: string | null;
   distributive: string | null;
+  distributives: string[];
+  worldCulture: string | null;
+  sessions: OfferingSession[];
+  startDate: string | null;
+  endDate: string | null;
+  /** Seat cap; null when unlimited or unknown. */
   enrollLimit: number | null;
-  enrollCurrent: number | null;
 };
 
 /** A destination the add-class form can target. `local` renders in DALI only;
@@ -399,6 +426,10 @@ export type LoaderData = {
   classTerm: { id: string; code: string } | null;
   classTerms: { id: string; code: string }[];
   memberClasses: MemberClassDTO[];
+  /** Selectable terms the member marked "Not taking classes". */
+  notTakingClassTermIds: string[];
+  /** The same flag for classTerm. */
+  notTakingClasses: boolean;
   classDestinations: ClassDestinationDTO[];
   // defaultEventDest is the last-used write calendar (from the dali_event_dest
   // cookie), "linkId:calendarId".

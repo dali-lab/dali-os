@@ -103,6 +103,7 @@ import { runDocSearchIndex } from "~/jobs/doc-search-index.server";
 import { runInfraSnapshot } from "~/jobs/infra-snapshot.server";
 import { runInfraSetupResume } from "~/jobs/infra-setup-resume.server";
 import { runTimetableSync } from "~/jobs/timetable-sync.server";
+import { runClassReminders } from "~/jobs/class-reminders.server";
 import { runWalletRestyleBroadcastJob } from "~/jobs/wallet-restyle-broadcast.server";
 import { runApplicantEmailIndex } from "~/jobs/applicant-email-index.server";
 import { runPartnerStaleSweep } from "~/jobs/partner-stale-sweep.server";
@@ -548,7 +549,7 @@ export const JOBS: JobDefinition[] = [
   {
     name: "timetable-sync",
     description:
-      "Pre-syncs the Dartmouth public timetable into CourseOffering so the class composer can autofill title / period / location. One request per term fetches that term's whole catalog; each current/upcoming term is replaced atomically (adds, drops cancelled sections). Off by default — turn on with the classes feature.",
+      "Pre-syncs Dartmouth's Undergrad and Grad sections (Academic Sections and Courses APIs) into CourseOffering so the class composer can autofill title, times and rooms. Each current/upcoming term is replaced atomically (adds, drops cancelled sections). Fails when every term fails. Off by default — turn on with the classes feature.",
     intervalMinutes: 360,
     enabledByDefault: false,
     settings: [
@@ -570,6 +571,13 @@ export const JOBS: JobDefinition[] = [
       },
     ],
     handler: runTimetableSync,
+  },
+  {
+    name: "class-reminders",
+    description:
+      "Reminds current members to add their classes 7 days, 3 days and the day a term starts, until they add a class or mark the term as not taking classes. Only sends for terms with a synced timetable.",
+    intervalMinutes: 1440,
+    handler: runClassReminders,
   },
   {
     name: "applicant-email-index",

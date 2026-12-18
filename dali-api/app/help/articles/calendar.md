@@ -39,7 +39,9 @@ In **Calendar settings**, open **Working hours** and switch on **Working hours e
 
 Your free time is your working hours minus your busy events. If working hours are off, you count as free any time you are not busy. DALI OS pads 15 minutes on each side of every busy event, so nobody is booked straight up against one. There is no setting for the buffer in the app today.
 
-The **Classes** section lists your classes this term so nobody books over them.
+The **Classes** section lists your classes this term so nobody books over them. Search the Dartmouth timetable for undergraduate and graduate sections, and DALI OS fills in the title, meeting times, x-hour and rooms. The timetable does not show how full a class is.
+
+When Dartmouth changes the time or room of a class you added, you get a notice. Choose **Update calendar** to match Dartmouth, or **Keep mine** to leave your version alone. You hear about the next change after that. Before a term starts, DALI OS reminds you to add your classes until you do. If you are not taking classes that term, turn on **Not taking classes this term** to stop the reminders.
 
 ## What DALI OS writes to Google
 

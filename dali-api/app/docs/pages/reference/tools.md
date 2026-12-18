@@ -2638,7 +2638,7 @@ Remove a connected calendar account link, or toggle a sub-calendar's visibility 
 
 ### `manage_class`
 
-Create, update, or delete a Dartmouth class for yourself. Classes appear in the DALI calendar. Use 'create' or 'update' with a periodCode (e.g. '2A') for scheduled classes, or omit it and provide customMeetings for irregular schedules. The destination controls where events live — use 'local' for DALI-only.
+Create, update, or delete a Dartmouth class for yourself. Classes appear in the DALI calendar. Use 'create' or 'update' with a periodCode (e.g. '2A') for scheduled classes, or omit it and provide customMeetings for irregular schedules. A class from search_timetable_courses can pass just offeringCrn: its meeting times and rooms (x-hour included when includeXHour is true) come from the section. The destination controls where events live — use 'local' for DALI-only.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow
@@ -2658,7 +2658,7 @@ Create, update, or delete a Dartmouth class for yourself. Classes appear in the 
 | `includeXHour` | boolean | No | Include the x-hour meeting for this period (default false). |
 | `location` | string | No | Classroom or location string (optional). Maximum length 200. |
 | `offeringCrn` | string | No | CourseOffering CRN from the timetable (optional). |
-| `periodCode` | string | No | Dartmouth period code (e.g. '2A', '10'). Either periodCode OR customMeetings must be provided for create/update. Maximum length 10. |
+| `periodCode` | string | No | Dartmouth period code (e.g. '2A', '10'). Provide periodCode, customMeetings or offeringCrn for create/update. Maximum length 10. |
 | `section` | string | No | Section identifier, e.g. '01' (optional). |
 | `subject` | string | No | Subject code, e.g. 'COSC' (optional). |
 | `termId` | string | No | Term.id for the class — required for 'create' and 'update'. Minimum length 1. |
@@ -4400,7 +4400,7 @@ Search mail threads across your connected project and shared inboxes, or in one 
 
 ### `search_timetable_courses`
 
-Search the Dartmouth timetable course cache for a given term. Returns matching course sections with period, location, and enrollment info, 20 per page by default. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Use the returned CRN, subject, courseNumber, and section when calling manage_class.
+Search the Dartmouth timetable course cache for a given term. Returns matching Dartmouth Undergrad and Grad course sections with full title, description, prerequisites, distributives, instructors, meeting sessions (times and rooms, x-hours included), section dates, and the seat cap (null when unlimited; current enrollment is not available), 20 per page by default. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Use the returned CRN, subject, courseNumber, and section when calling manage_class.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow

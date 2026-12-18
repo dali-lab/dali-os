@@ -58,6 +58,8 @@ export type AttentionNotification = {
   readAt: string | null;
   createdAt: string;
   scheduledMeetingId: string | null;
+  memberClassId?: string | null;
+  termId?: string | null;
   rsvp: "Accepted" | "Declined" | "Tentative" | null;
 };
 

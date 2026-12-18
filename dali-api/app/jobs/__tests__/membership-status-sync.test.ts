@@ -129,6 +129,22 @@ describe("membership-status-sync candidates", () => {
     expect(result).toEqual({ items: 1, failed: 1, errors: ["user a: People API 503"], note: "1 refreshed" });
   });
 
+  it("fails the run when every refresh fails, after the cached recompute", async () => {
+    db.user.findMany
+      .mockReset()
+      .mockResolvedValueOnce([{ id: "a" }, { id: "b" }] as never)
+      .mockResolvedValueOnce([member({ membershipStatus: "Active" })] as never);
+    syncAndRecomputeMembershipStatus.mockRejectedValue(new Error("People API 503"));
+    resolveMembershipStatus.mockReturnValue("Alumni");
+
+    await expect(runMembershipStatusSync(ctx())).rejects.toThrow("Every Dartmouth refresh failed (2)");
+    expect(writeMembershipStatus).toHaveBeenCalledWith(expect.objectContaining({ userId: "u1", to: "Alumni" }));
+  });
+
+  it("does not fail when there was nothing to refresh", async () => {
+    await expect(runMembershipStatusSync(ctx())).resolves.toMatchObject({ failed: 0 });
+  });
+
   it("remembers a member whose refresh failed, so the next runs reach the members behind them", async () => {
     db.user.findMany.mockReset().mockResolvedValueOnce([{ id: "a" }, { id: "b" }] as never).mockResolvedValueOnce([] as never);
     syncAndRecomputeMembershipStatus.mockRejectedValueOnce(new Error("People API 503"));

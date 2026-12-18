@@ -48,7 +48,7 @@ function graduatedCohortCutoff(now: Date): number {
 export const MEMBERSHIP_STATUS_SYNC_JOB = "membership-status-sync";
 export const REFRESH_RETRY_DAYS = 3;
 
-async function refreshCandidates(now: Date, maxApiPerRun: number, failures: JobFailures): Promise<{ refreshed: number; held: number }> {
+async function refreshCandidates(now: Date, maxApiPerRun: number, failures: JobFailures): Promise<{ refreshed: number; held: number; attempted: number; failedNow: number }> {
   const recent = await readRecentFailures(MEMBERSHIP_STATUS_SYNC_JOB, now, REFRESH_RETRY_DAYS);
   const held = Object.keys(recent);
   const phase = await currentTermPhase();
@@ -104,7 +104,7 @@ async function refreshCandidates(now: Date, maxApiPerRun: number, failures: JobF
     }
   }
   if (failedNow > 0) await writeRecentFailures(MEMBERSHIP_STATUS_SYNC_JOB, recent, maxApiPerRun * 5);
-  return { refreshed, held: held.length };
+  return { refreshed, held: held.length, attempted: candidates.length, failedNow };
 }
 
 export async function runMembershipStatusSync({
@@ -114,9 +114,9 @@ export async function runMembershipStatusSync({
   const failures = jobFailures(MEMBERSHIP_STATUS_SYNC_JOB);
   const apiConfigured = Boolean(process.env.DARTMOUTH_API_KEY);
   if (!apiConfigured && getAppEnv() === "prod") throw new Error("DARTMOUTH_API_KEY is not set");
-  const { refreshed, held } = apiConfigured
+  const { refreshed, held, attempted, failedNow } = apiConfigured
     ? await refreshCandidates(now, settings.maxApiPerRun ?? 200, failures)
-    : { refreshed: 0, held: 0 };
+    : { refreshed: 0, held: 0, attempted: 0, failedNow: 0 };
 
   // ── Phase C: DB-only recompute of every member (catches time crossings,
   // reconciles, and backfills on first run) ───────────────────────────────
@@ -147,6 +147,10 @@ export async function runMembershipStatusSync({
         failures.record(`status write ${m.id}`, err);
       }
     }
+  }
+
+  if (attempted > 0 && failedNow === attempted) {
+    throw new Error(`Every Dartmouth refresh failed (${failedNow}): ${failures.result().errors.join("; ")}`);
   }
 
   const parts: string[] = [];

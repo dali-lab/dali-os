@@ -238,8 +238,18 @@ describe("ClassesManagerBody while a write is in flight", () => {
     instructor: null,
     crosslist: null,
     distributive: null,
+    shortTitle: null,
+    level: "Undergrad" as const,
+    sectionType: null,
+    instructors: [],
+    description: null,
+    prerequisites: null,
+    distributives: [],
+    worldCulture: null,
+    sessions: [],
+    startDate: null,
+    endDate: null,
     enrollLimit: null,
-    enrollCurrent: null,
   });
 
   it("hides a class being removed and brings it back if the removal fails", async () => {
