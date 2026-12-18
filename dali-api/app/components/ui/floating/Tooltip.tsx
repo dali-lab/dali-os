@@ -108,6 +108,13 @@ export const Tooltip = forwardRef<
   const [instant, setInstant] = useState(false);
   // Set when another tip opens while this one is still fading out: it goes at once.
   const [cutShort, setCutShort] = useState(false);
+  // Joins `fading` the instant this tip is told to close, not after React has
+  // rendered the close: moving from one cell to the next, the leave and the enter
+  // run in one batch, so a late registration would miss the tip that is leaving.
+  const cut = useRef(() => {
+    setInstant(true);
+    setCutShort(true);
+  });
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => {
     if (timer.current) clearTimeout(timer.current);
@@ -147,11 +154,13 @@ export const Tooltip = forwardRef<
     if (!next) {
       setInstant(openTips > 1);
       setOpen(false);
+      fading.add(cut.current);
       return;
     }
+    fading.delete(cut.current);
     const warm = openTips > 0 || Date.now() - lastClosedAt < WARM_MS;
     setInstant(warm);
-    if (warm) for (const cut of fading) cut();
+    if (warm) for (const other of fading) other();
     if (reason === "hover" && delay > 0 && !warm) {
       timer.current = setTimeout(() => setOpen(true), delay);
       return;
@@ -187,17 +196,20 @@ export const Tooltip = forwardRef<
     duration: instant ? 0 : 120,
     initial: { opacity: 0, transform: "scale(0.97)" },
   });
+  // Gone from the screen (or unmounted): nothing left to cut.
   useEffect(() => {
-    if (open || !isMounted) return;
-    const cut = () => {
-      setInstant(true);
-      setCutShort(true);
-    };
-    fading.add(cut);
+    const mine = cut.current;
+    if (!isMounted) fading.delete(mine);
     return () => {
-      fading.delete(cut);
+      if (!isMounted) fading.delete(mine);
     };
-  }, [open, isMounted]);
+  }, [isMounted]);
+  useEffect(() => {
+    const mine = cut.current;
+    return () => {
+      fading.delete(mine);
+    };
+  }, []);
 
   const childRef = (children as { ref?: unknown }).ref ?? (children.props as { ref?: unknown }).ref;
   const ref = useMergeRefs([refs.setReference, forwardedRef as never, childRef as never]);

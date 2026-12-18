@@ -190,4 +190,29 @@ describe("Tooltip", () => {
     rerender(tip(false));
     expect(tips()).toEqual([]);
   });
+
+  it("moving straight from one cell to the next, in one event, leaves no fading card behind", async () => {
+    vi.useFakeTimers();
+    const { container } = renderDom(
+      <div>
+        <Tooltip content="Week 1" variant="card">
+          <button type="button">1</button>
+        </Tooltip>
+        <Tooltip content="Week 2" variant="card">
+          <button type="button">2</button>
+        </Tooltip>
+      </div>,
+    );
+    const [a, b] = [...container.querySelectorAll("button")];
+    enter(a);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(260);
+    });
+    // The browser fires the leave and the enter together; React handles both in one batch.
+    act(() => {
+      a.dispatchEvent(new MouseEvent("mouseleave"));
+      b.dispatchEvent(new MouseEvent("mouseenter"));
+    });
+    expect(tips()).toEqual(["Week 2"]);
+  });
 });
