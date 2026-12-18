@@ -35,7 +35,7 @@ export function MarkAfterMeetingModal({
   const ready = when === "on-time" || (when === "late" && arrivedAt !== null);
 
   return (
-    <Modal open onClose={onClose} labelledBy={titleId} className="max-w-md">
+    <Modal open onClose={onClose} labelledBy={titleId}>
       <ModalHeader
         titleId={titleId}
         title={`Mark ${shortName(name)} here`}
@@ -45,6 +45,7 @@ export function MarkAfterMeetingModal({
       <div className="flex flex-col gap-4">
         <Segmented
           ariaLabel="Arrival"
+          fullWidth
           value={when}
           onChange={setWhen}
           options={[

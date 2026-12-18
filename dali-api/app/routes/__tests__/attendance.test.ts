@@ -202,6 +202,7 @@ describe("GET /attendance - scope label", () => {
     mockPrisma.projectAssignment.findMany.mockResolvedValue([]);
     mockPrisma.meetingException.findMany.mockResolvedValue([]);
     mockPrisma.meetingAttendanceChange.findMany.mockResolvedValue([]);
+    mockPrisma.meetingExcuseRequest.findMany.mockResolvedValue([]);
     mockPrisma.user.findMany.mockResolvedValue([]);
     mockPrisma.meetingAttendance.groupBy.mockImplementation(async (args: { by: string[] }) =>
       args.by.length === 1

@@ -143,6 +143,23 @@ describe("AttendancePanel", () => {
     expect(text).toContain("Only the organizer, project mentors and Core see other people’s times.");
   });
 
+  it("shows Not marked as avatar rows, and a Can’t make it row with an avatar, for someone who can’t change", async () => {
+    await mount(data({ viewerId: "ava", canMark: false, canSeeTimes: false, isOrganizer: false, canChangeNow: false }));
+    const notMarked = container.querySelector("section[aria-label='Not marked']")!;
+    expect(notMarked.querySelectorAll("[data-testid=attendance-row]")).toHaveLength(1);
+    expect(notMarked.textContent).toContain("Riley Park");
+    const request = container.querySelector("[data-testid=attendance-request-row]")!;
+    expect(request.textContent).toContain("PN");
+    expect(request.textContent).toContain("Priya Nair");
+  });
+
+  it("only opens the hover card from the name itself, not the rest of the row", async () => {
+    await mount(data());
+    const name = container.querySelector<HTMLElement>("[data-testid=attendance-name]")!;
+    expect(name.className).toContain("inline-block");
+    expect(name.className.split(" ")).not.toContain("block");
+  });
+
   it("gives an attendee no menus, their own time, and the unmarked as a plain list", async () => {
     const d = data({
       viewerId: "ava",

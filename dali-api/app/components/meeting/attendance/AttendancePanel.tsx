@@ -55,7 +55,11 @@ function Row({
       <Avatar photoUrl={row.photoUrl} name={row.name} size="compact" />
       <div className="min-w-0 flex-1">
         <AttendanceHoverCard row={row} startIso={data.startIso}>
-          <span tabIndex={0} className="block truncate text-sm text-foreground focus-visible:underline focus-visible:outline-none">
+          <span
+            tabIndex={0}
+            data-testid="attendance-name"
+            className="inline-block max-w-full truncate align-top text-sm text-foreground focus-visible:underline focus-visible:outline-none"
+          >
             {row.name}
             {you && <span className="text-os-muted"> (you)</span>}
           </span>
@@ -94,6 +98,7 @@ export function AttendancePanel({
   className?: string;
 }) {
   const rows = att.rows;
+  const photoById = useMemo(() => new Map(rows.map((r) => [r.userId, r.photoUrl])), [rows]);
   const pendingIds = useMemo(() => new Set(data.pendingRequests.map((r) => r.userId)), [data.pendingRequests]);
   const summary = summarize({
     rows: rows.map((r) => ({ userId: r.userId, status: r.status, late: r.late })),
@@ -135,7 +140,7 @@ export function AttendancePanel({
     ) : null;
 
   return (
-    <div className={cn("flex flex-col gap-5", className)} data-testid="attendance-panel">
+    <div className={cn("flex flex-col gap-5", className)} data-testid="attendance-panel" data-attendance-boundary="">
       <div className="flex flex-col gap-2 px-2">
         <p className="font-heading text-2xl font-semibold tabular-nums text-foreground">
           {summary.here}
@@ -171,14 +176,17 @@ export function AttendancePanel({
       <Section title="Can’t make it" count={data.pendingRequests.length}>
         <ul>
           {data.pendingRequests.map((q) => (
-            <li key={q.id} className="px-2 py-1.5">
+            <li key={q.id} className="px-2 py-1.5" data-testid="attendance-request-row">
               {renderRequest ? (
                 renderRequest(q)
               ) : (
-                <>
-                  <p className="text-sm text-foreground">{q.name}</p>
-                  <p className="text-xs text-os-grey">“{q.reason}”</p>
-                </>
+                <div className="flex items-center gap-2.5">
+                  <Avatar photoUrl={photoById.get(q.userId) ?? null} name={q.name} size="compact" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm text-foreground">{q.name}</p>
+                    <p className="truncate text-xs text-os-grey">“{q.reason}”</p>
+                  </div>
+                </div>
               )}
             </li>
           ))}
@@ -210,15 +218,11 @@ export function AttendancePanel({
       </Section>
 
       <Section title="Not marked" count={notMarked.length}>
-        {data.canChangeNow ? (
-          <ul>
-            {notMarked.map((r) => (
-              <Row key={r.userId} row={r} data={data} att={att} quoteReason={false} />
-            ))}
-          </ul>
-        ) : (
-          <p className="px-2 text-sm text-foreground">{notMarked.map((r) => r.name).join(", ")}</p>
-        )}
+        <ul>
+          {notMarked.map((r) => (
+            <Row key={r.userId} row={r} data={data} att={att} quoteReason={false} />
+          ))}
+        </ul>
       </Section>
 
       <Section title="Optional" count={sections.optional.length}>

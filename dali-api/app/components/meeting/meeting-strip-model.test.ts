@@ -1,12 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { attendanceLabel, meetingPlaceLabel, meetingSubtitle } from "./meeting-strip-model";
+import { meetingPlaceLabel, meetingSubtitle } from "./meeting-strip-model";
 
 describe("meeting strip model", () => {
-  it("counts who came out of who was expected", () => {
-    expect(attendanceLabel([{ present: true }, { present: false }, { present: true }])).toBe("2 of 3");
-    expect(attendanceLabel([])).toBe("0 of 0");
-  });
-
   it("prefers room names over free-text location", () => {
     expect(meetingPlaceLabel({ roomNames: ["Studio A", "Studio B"], location: "Hall" })).toBe("Studio A, Studio B");
     expect(meetingPlaceLabel({ roomNames: [], location: " Hall " })).toBe("Hall");

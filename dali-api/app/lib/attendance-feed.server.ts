@@ -13,7 +13,7 @@ import {
   type AttendanceStatus,
   type AttendanceSummary,
 } from "~/calendar/lib/attendance-summary";
-import type { PanelChange, PanelRow } from "~/components/meeting/attendance/types";
+import type { PanelChange, PanelRequest, PanelRow } from "~/components/meeting/attendance/types";
 
 export const OLDER_PAGE_SIZE = 30;
 const CURRENT_WINDOW_MS = 24 * 60 * 60_000;
@@ -53,6 +53,8 @@ export interface AttendanceCard {
   savesToGoogle: boolean;
   recurring: boolean;
   attendees: AttendanceCardAttendee[];
+  /** Undecided "Can't make it" requests, shown to everyone invited like statuses. */
+  pendingRequests: PanelRequest[];
 }
 
 interface Viewer {
@@ -206,7 +208,7 @@ async function buildCards(
     for (const a of m.attendance) seen.set(a.occurrenceStart.getTime(), a.occurrenceStart);
     return [...seen.values()].map((occurrenceStart) => ({ scheduledMeetingId: m.id, occurrenceStart }));
   });
-  const [savesToGoogleEntries, history] = await Promise.all([
+  const [savesToGoogleEntries, history, pending] = await Promise.all([
     Promise.all(
       meetings.map(async (m): Promise<[string, boolean]> => [
         m.id,
@@ -214,11 +216,19 @@ async function buildCards(
       ]),
     ),
     loadHistory(keys),
+    keys.length
+      ? prisma.meetingExcuseRequest.findMany({
+          where: { state: "Pending", OR: keys },
+          orderBy: { createdAt: "asc" },
+          select: { id: true, userId: true, reason: true, scheduledMeetingId: true, occurrenceStart: true },
+        })
+      : [],
   ]);
   const savesToGoogle = new Map(savesToGoogleEntries);
   const names = await loadNames([
     ...meetings.flatMap((m) => m.attendance.flatMap((a) => (a.markedByUserId ? [a.markedByUserId] : []))),
     ...[...history.values()].flatMap((rows) => rows.flatMap((r) => (r.actorUserId ? [r.actorUserId] : []))),
+    ...pending.map((q) => q.userId),
   ]);
 
   const now = new Date();
@@ -298,6 +308,14 @@ async function buildCards(
       const changesClosed = windowEnd !== null && now.getTime() >= windowEnd.getTime();
       const checkInOpensAt = selfCheckIn && start ? start.getTime() - CHECK_IN_GRACE_MIN * 60_000 : null;
       const viewerRow = attendees.find((a) => a.userId === userId);
+      const pendingRequests = pending
+        .filter((q) => q.scheduledMeetingId === m.id && q.occurrenceStart.getTime() === key)
+        .map((q) => ({
+          id: q.id,
+          userId: q.userId,
+          name: attendees.find((a) => a.userId === q.userId)?.name ?? names.get(q.userId) ?? "Someone",
+          reason: q.reason,
+        }));
       return [
         {
           id: `${m.id}:${key}`,
@@ -336,6 +354,7 @@ async function buildCards(
           savesToGoogle: savesToGoogle.get(m.id) ?? false,
           recurring: m.recurrenceRule !== null,
           attendees,
+          pendingRequests,
         },
       ];
     });

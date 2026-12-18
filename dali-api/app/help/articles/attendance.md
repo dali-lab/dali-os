@@ -29,11 +29,11 @@ Hover over a name to see more: their status, when they arrived if they were late
 
 ## What the Attendance page shows
 
-The page lists events you organize or are invited to. Core members see the same list as everyone else, not every event in the lab. Events are split into **Upcoming** and **Past**, and older ones load as you scroll to the bottom.
+The page lists events you organize or are invited to. Core members see the same list as everyone else, not every event in the lab. Events are split into **Happening now**, **Upcoming** and **Past**, and older ones load as you scroll to the bottom.
 
 - Search by event, organizer, project or attendee name. Use the sort menu to order the names inside each list.
-- Each card shows the event name, date, organizer and **X of Y here**.
-- Click a card to open its lists: **Here**, **Absent**, **Excused**, **Not marked** and **Optional**.
+- Each card shows the event name, date, organizer and **X of Y here**, with how many are absent, excused, waiting on a **Can’t make it** request, or optional. An event that hasn’t started shows how many people are invited.
+- Click a card to open its lists: **Here**, **Can’t make it**, **Marked absent at close** (self check-in only), **Absent**, **Excused**, **Not marked** and **Optional**. Before an event starts, it lists who is invited instead.
 - A past meeting with self check-in off that still has people unmarked two days after it ended shows **Attendance not taken**, so Core can follow up. Nobody is marked absent because an organizer forgot.
 - The clipboard button (**Open meeting**) opens the meeting page.
 - Organizers and Core also get **Event options**, with **Edit event** and **Cancel event**. Cancelling removes the event for everyone invited and can't be undone. On a repeating event it cancels only that date.
@@ -42,7 +42,7 @@ The page lists events you organize or are invited to. Core members see the same 
 
 If the organizer turned on self check-in, the meeting page and its check-in link show a **Check in** button. Click it and you are marked here. It reads **Checked in** afterward.
 
-Self check-in works from 15 minutes before the meeting starts until 15 minutes after it ends. Outside that, you see that the check-in window has closed. If you were not invited, there is nothing to check in to. Organizers, Core and project members can mark people or scan passes at any time.
+Self check-in works from 15 minutes before the meeting starts until 15 minutes after it ends. Before that, the card says when check-in opens. After it, the card says check-in closed and there is no button. Organizers and Core still see the QR code and PDF so they can print it ahead, but the link is hidden once check-in closes. If you were not invited, there is nothing to check in to. Organizers, Core and project members can mark people or scan passes at any time.
 
 Organizers, Core and project members see a QR code instead of, or as well as, the button. They can open it fullscreen to show a room, open the link, or use **Download PDF** to print it. People scan the code with their phone and check in.
 

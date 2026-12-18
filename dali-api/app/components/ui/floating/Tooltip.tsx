@@ -12,6 +12,7 @@ import {
   offset,
   safePolygon,
   shift,
+  size,
   useDismiss,
   useFloating,
   useFocus,
@@ -22,6 +23,7 @@ import {
   useTransitionStyles,
   FloatingPortal,
   type Placement,
+  type MiddlewareState,
 } from "@floating-ui/react";
 import { Info } from "lucide-react";
 import { cn } from "~/lib/cn";
@@ -47,6 +49,14 @@ const LABEL_CLASS =
 const RICH_CLASS =
   "max-w-[260px] rounded-os-item border border-os-container bg-os-card px-3 py-2 text-xs leading-relaxed text-foreground shadow-[0_16px_40px_var(--color-os-shadow)]";
 
+const MIN_RICH_WIDTH = 160;
+
+function collisionOptions(state: MiddlewareState, boundaryOf?: (reference: Element) => Element | null) {
+  const reference = state.elements.reference;
+  const boundary = boundaryOf && reference instanceof Element ? boundaryOf(reference) : null;
+  return boundary ? { padding: 8, boundary } : { padding: 8 };
+}
+
 export const Tooltip = forwardRef<
   HTMLElement,
   {
@@ -60,6 +70,8 @@ export const Tooltip = forwardRef<
     delay?: number;
     disabled?: boolean;
     className?: string;
+    /** The element a rich tip must stay inside (a side panel), found from its trigger. Defaults to the viewport. */
+    collisionBoundary?: (reference: Element) => Element | null;
   }
 >(function Tooltip(
   {
@@ -70,6 +82,7 @@ export const Tooltip = forwardRef<
     delay = 250,
     disabled = false,
     className,
+    collisionBoundary,
     // A parent floating primitive (Popover/Menu) that uses this Tooltip as its
     // `trigger` clones us with a ref + reference props (onClick, aria-expanded…).
     // Capture and forward them to the real child button — otherwise the parent's
@@ -85,7 +98,21 @@ export const Tooltip = forwardRef<
     onOpenChange: setOpen,
     placement,
     whileElementsMounted: autoUpdate,
-    middleware: [offset(6), flip({ padding: 8 }), shift({ padding: 8 })],
+    middleware: [
+      offset(6),
+      flip({ padding: 8 }),
+      shift((state) => collisionOptions(state, collisionBoundary)),
+      ...(variant === "rich"
+        ? [
+            size((state) => ({
+              ...collisionOptions(state, collisionBoundary),
+              apply({ availableWidth, elements }) {
+                elements.floating.style.maxWidth = `${Math.max(MIN_RICH_WIDTH, Math.floor(availableWidth))}px`;
+              },
+            })),
+          ]
+        : []),
+    ],
   });
 
   const hover = useHover(context, {

@@ -74,6 +74,7 @@ function card(over: Partial<AttendanceCard> = {}): AttendanceCard {
     tracked: false,
     savesToGoogle: false,
     recurring: false,
+    pendingRequests: [],
     attendees: [
       person("ava", { late: true }),
       person("riley", { optional: true }),
@@ -134,6 +135,80 @@ describe("Attendance page", () => {
     expect(container.textContent).toContain("5 of 7 here");
     expect(container.textContent).toContain("1 excused · 2 optional");
     expect(container.textContent).toContain("Organizer Ada Lin · Evergreen");
+  });
+
+  it("puts absent people in the summary line", async () => {
+    const { container } = render([card()]);
+    await settle();
+    expect(container.querySelector("[data-testid=attendance-card-summary]")!.textContent).toBe(
+      "5 of 7 here · 1 absent · 1 excused · 2 optional",
+    );
+  });
+
+  it("lists a meeting in progress under Happening now, not Upcoming", async () => {
+    const { container } = render([
+      card({ id: "live", title: "Live one", isPast: false, started: true }),
+      card({ id: "soon", title: "Later one", isPast: false, started: false }),
+    ]);
+    await settle();
+    expect(section(container, "Happening now")!.textContent).toContain("Live one");
+    expect(section(container, "Upcoming")!.textContent).not.toContain("Live one");
+    expect(section(container, "Upcoming")!.textContent).toContain("Later one");
+  });
+
+  it("shows an upcoming sitting as invited, not as nobody here", async () => {
+    const { container } = render([card({ isPast: false, started: false, invited: 6 })]);
+    await settle();
+    expect(container.querySelector("[data-testid=attendance-card-summary]")!.textContent).toContain("6 invited");
+    expect(container.textContent).not.toContain("of 7 here");
+    expand(container);
+    expect(section(container, "Invited")).not.toBeNull();
+    expect(section(container, "Not marked")).toBeNull();
+    expect(container.textContent).not.toContain("Counts as not here");
+  });
+
+  it("labels people absent when self check-in closed apart from other absences", async () => {
+    const closed = person("drew", { status: "Absent", present: false, source: "System", markedByUserId: null, markedByName: null });
+    const { container } = render([card({ selfCheckIn: true, attendees: [...card().attendees, closed] })]);
+    await settle();
+    expand(container);
+    expect(section(container, "Marked absent at close")!.textContent).toContain("drew Lee");
+    expect(section(container, "Absent")!.textContent).not.toContain("drew Lee");
+    expect(section(container, "Absent")!.textContent).toContain("jordan Lee");
+  });
+
+  it("shows pending Can’t make it requests on the card, apart from Not marked", async () => {
+    const { container } = render([
+      card({ pendingRequests: [{ id: "r1", userId: "theo", name: "theo Lee", reason: "Exam at 3" }] }),
+    ]);
+    await settle();
+    expand(container);
+    expect(section(container, "Can’t make it")!.textContent).toContain("“Exam at 3”");
+    expect(section(container, "Not marked")).toBeNull();
+  });
+
+  it("centers each row so Change lines up with the name", async () => {
+    const { container } = render([card({ canChange: true, canManage: true })]);
+    await settle();
+    expand(container);
+    const row = container.querySelector("[data-testid=attendance-roster-row]")!;
+    expect(row.className).toContain("items-center");
+    expect(row.className).not.toContain("items-start");
+  });
+
+  it("offers Recently marked only to someone who sees marked times", async () => {
+    const sortLabels = async (cards: AttendanceCard[]) => {
+      const { container } = render(cards);
+      await settle();
+      const trigger = container.querySelector<HTMLElement>('[aria-label="Sort attendees"]')!;
+      click(trigger);
+      await settle();
+      const text = document.body.textContent ?? "";
+      document.body.innerHTML = "";
+      return text;
+    };
+    expect(await sortLabels([card()])).not.toContain("Recently marked first");
+    expect(await sortLabels([card({ canSeeTimes: true })])).toContain("Recently marked first");
   });
 
   it("splits the roster into Here, Absent, Excused, Not marked and Optional", async () => {

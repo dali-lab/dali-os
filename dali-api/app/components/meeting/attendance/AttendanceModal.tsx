@@ -69,6 +69,7 @@ export function AttendanceModal({
   const [justNow, setJustNow] = useState<Map<string, number>>(new Map());
   const [scans, setScans] = useState<ScanEntry[]>([]);
   const mine = useRef<Set<string>>(new Set());
+  const summaryRef = useRef<HTMLParagraphElement | null>(null);
   const prevRows = useRef<PanelRow[]>(panel.rows);
 
   useEffect(() => {
@@ -202,7 +203,13 @@ export function AttendanceModal({
   const nowMs = now();
 
   return (
-    <Modal open={open} onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("max-w-[560px]")}>
+    <Modal
+      open={open}
+      onClose={onClose}
+      labelledBy={titleId}
+      initialFocusRef={summaryRef}
+      containerClassName={modalCardClass("max-w-[560px]")}
+    >
       <ModalHeader
         titleId={titleId}
         title={`Who made it to ${panel.meetingTitle}?`}
@@ -214,8 +221,13 @@ export function AttendanceModal({
       />
 
       <div className="flex items-center justify-between gap-3">
-        <p className="font-heading text-xl tabular-nums text-os-grey" data-testid="attendance-prompt-summary">
-          <span className="font-semibold text-foreground">{summary.here}</span> of {summary.of} here
+        <p
+          ref={summaryRef}
+          tabIndex={-1}
+          className="text-xl font-normal tabular-nums text-os-grey focus:outline-none"
+          data-testid="attendance-prompt-summary"
+        >
+          <span className="font-medium text-foreground">{summary.here}</span> of {summary.of} here
           {summary.excused > 0 && ` · ${summary.excused} excused`}
         </p>
         <Button variant="secondary" size="sm" disabled={targets.length === 0 || bulkBusy} onClick={() => void markEveryone()}>

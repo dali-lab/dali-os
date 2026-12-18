@@ -10,6 +10,7 @@ import {
   recordedLine,
   shortName,
   statusWord,
+  turnOffSelfCheckInLine,
 } from "./attendance-copy";
 import type { PanelChange, PanelRow } from "./types";
 
@@ -114,6 +115,34 @@ describe("hoverCard", () => {
   });
 });
 
+describe("hoverCard history", () => {
+  it("drops Before when it only repeats the change line", () => {
+    const card = hoverCard(
+      row({
+        late: true,
+        lastChange: change({ toLate: true, reason: "Came in after class" }),
+        before: change({ fromStatus: null, toStatus: "Absent", reason: null, at: "2026-12-18T15:10:00.000Z" }),
+      }),
+      START,
+    );
+    expect(card.lines).toContain("Changed from Absent by Riley Park, Dec 18, 10:12 AM");
+    expect(card.footnote).toBeNull();
+  });
+
+  it("keeps Before when someone else marked it first", () => {
+    const card = hoverCard(
+      row({ lastChange: change(), before: change({ fromStatus: null, toStatus: "Absent", actorName: "Sam Ortiz" }) }),
+      START,
+    );
+    expect(card.footnote).toBe("Before: marked absent by Sam Ortiz, Dec 18, 10:12 AM.");
+  });
+
+  it("gives a marker-set row its marked time when the server sent it, such as the viewer's own row", () => {
+    const card = hoverCard(row({ markedAt: "2026-12-17T20:02:00.000Z" }), START);
+    expect(card.lines).toEqual(["Marked by Riley Park, Dec 17, 3:02 PM"]);
+  });
+});
+
 describe("inlineNote", () => {
   it("tells an attendee their own check-in time", () => {
     expect(inlineNote(row({ source: "SelfCheckIn", checkedInAt: "2026-12-17T20:19:00.000Z" }), "u1")).toBe("You checked in at 3:19 PM");
@@ -145,5 +174,17 @@ describe("arrival times", () => {
     expect(clockValue(iso)).toBe("15:20");
     expect(new Date(iso).getTime() - new Date(START).getTime()).toBeLessThan(24 * 3_600_000);
     expect(arrivalIso(START, "nope")).toBeNull();
+  });
+});
+
+describe("turnOffSelfCheckInLine", () => {
+  it("says nobody has checked in instead of counting 0 people", () => {
+    expect(turnOffSelfCheckInLine(0)).toContain("Nobody has checked in yet.");
+    expect(turnOffSelfCheckInLine(0)).not.toContain("0 people");
+  });
+
+  it("uses the singular for one person and the plural otherwise", () => {
+    expect(turnOffSelfCheckInLine(1)).toContain("The 1 person who already checked in stays checked in.");
+    expect(turnOffSelfCheckInLine(3)).toContain("The 3 people who already checked in stay checked in.");
   });
 });

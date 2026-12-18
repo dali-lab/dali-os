@@ -6,6 +6,7 @@ const { db } = vi.hoisted(() => ({
     meetingException: { findMany: vi.fn() },
     meetingAttendance: { groupBy: vi.fn() },
     meetingAttendanceChange: { findMany: vi.fn() },
+    meetingExcuseRequest: { findMany: vi.fn() },
     projectAssignment: { findMany: vi.fn() },
     user: { findMany: vi.fn() },
   },
@@ -87,6 +88,7 @@ beforeEach(() => {
   vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
   vi.clearAllMocks();
   db.meetingException.findMany.mockResolvedValue([]);
+  db.meetingExcuseRequest.findMany.mockResolvedValue([]);
   db.projectAssignment.findMany.mockResolvedValue([]);
   db.meetingAttendanceChange.findMany.mockResolvedValue([]);
   db.user.findMany.mockResolvedValue([]);
@@ -484,6 +486,23 @@ describe("loadAttendanceFeed", () => {
       expect(db.scheduledMeeting.findFirst.mock.calls[0][0].where).toMatchObject({
         id: "m1",
         AND: [{ OR: [{ organizerId: "viewer" }, { participantUserIds: { has: "viewer" } }] }, { attendance: { some: {} } }],
+      });
+    });
+
+    it("carries the sitting's pending Can't make it requests, and only that sitting's", async () => {
+      const at = hoursAgo(2);
+      db.scheduledMeeting.findFirst.mockResolvedValue({ id: "m1" });
+      setup([meeting("m1", [attendanceRow(at, "ada"), attendanceRow(at, "bo")])], []);
+      db.meetingExcuseRequest.findMany.mockResolvedValue([
+        { id: "r1", userId: "bo", reason: "Exam", scheduledMeetingId: "m1", occurrenceStart: at },
+        { id: "r2", userId: "ada", reason: "Other week", scheduledMeetingId: "m1", occurrenceStart: hoursAgo(200) },
+      ]);
+      db.user.findMany.mockResolvedValue([]);
+      const card = await loadAttendanceCard(viewer, "m1", at);
+      expect(card?.pendingRequests).toEqual([{ id: "r1", userId: "bo", name: "bo Lovelace", reason: "Exam" }]);
+      expect(db.meetingExcuseRequest.findMany.mock.calls[0][0].where).toEqual({
+        state: "Pending",
+        OR: [{ scheduledMeetingId: "m1", occurrenceStart: at }],
       });
     });
 

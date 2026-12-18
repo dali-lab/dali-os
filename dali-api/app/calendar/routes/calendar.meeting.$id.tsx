@@ -48,6 +48,7 @@ import { useMeetingAttendance } from "~/components/meeting/attendance/useMeeting
 import { CantMakeItButton } from "~/components/meeting/attendance/CantMakeItButton";
 import { PendingRequestRow } from "~/components/meeting/attendance/PendingRequestRow";
 import type { PanelRequest } from "~/components/meeting/attendance/types";
+import { turnOffSelfCheckInLine } from "~/components/meeting/attendance/attendance-copy";
 import { expandOccurrences, noteForOccurrence, ownsGoogleEvent, resolveOccurrence } from "~/calendar/lib/meeting-occurrences";
 import { trackedEditAccess } from "~/calendar/lib/tracked-edit.server";
 import { Tooltip } from "~/components/ui/floating";
@@ -805,9 +806,7 @@ export default function CalendarMeetingPage() {
     const checkedIn = d.panel.rows.filter((r) => r.status === "Here").length;
     const ok = await dialog.confirm({
       title: "Turn off self check-in?",
-      description: `The QR code and check-in link stop working, and walk-ins aren’t added anymore. ${
-        checkedIn === 1 ? "The 1 person who already checked in stays" : `The ${checkedIn} people who already checked in stay`
-      } checked in. You can turn it back on later.`,
+      description: turnOffSelfCheckInLine(checkedIn),
       confirmLabel: "Turn off",
     });
     if (ok) selfCheckInFetcher.submit({ intent: "disable-self-check-in" }, { method: "post" });
@@ -1103,6 +1102,7 @@ export default function CalendarMeetingPage() {
             initialPresent={d.viewerPresent}
             checkInUrl={d.checkInUrl}
             checkInQrSvg={d.checkInQrSvg}
+            window={{ startIso: d.panel.startIso, endIso: d.panel.endIso }}
           />
         )}
 

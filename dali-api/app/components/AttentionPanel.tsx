@@ -758,7 +758,7 @@ function TaskCard({
     <Meta text={t.source === "meeting" ? "Awaiting your response" : "Action needed"} />
   );
   const shell = (children?: ReactNode, corner?: ReactNode) => (
-    <CardShell filled={filled} title={t.title} meta={meta} corner={corner}>
+    <CardShell filled={filled} title={t.title} body={t.body} meta={meta} corner={corner}>
       {children}
     </CardShell>
   );

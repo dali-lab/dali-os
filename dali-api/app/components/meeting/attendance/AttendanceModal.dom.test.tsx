@@ -134,6 +134,15 @@ describe("AttendanceModal", () => {
     expect(buttonByText("Skip attendance")).toBeUndefined();
   });
 
+  it("opens with focus on the summary, not the close button, in regular weight", () => {
+    render(basePanel());
+    const summary = document.querySelector<HTMLElement>("[data-testid='attendance-prompt-summary']")!;
+    expect(document.activeElement).toBe(summary);
+    expect(document.activeElement).not.toBe(byLabel("Close"));
+    expect(summary.className).toContain("font-normal");
+    expect(summary.className).not.toContain("font-heading");
+  });
+
   it("marks a tapped person here and sends the status it last saw", async () => {
     render(basePanel());
     await click(byLabel("Zoe Park"));

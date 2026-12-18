@@ -515,7 +515,7 @@ export function EditMeetingModal({
                 .filter((id) => id !== ctx.meeting.organizerId)
                 .map((id) => {
                   const u = usersById.get(id);
-                  return { id, name: (u && fullName(u)) || u?.daliEmail || id, photoUrl: u?.photoUrl };
+                  return { id, name: (u && fullName(u)) || u?.daliEmail || "Unnamed member", photoUrl: u?.photoUrl };
                 })}
               optionalIds={optionalUserIds}
               onChange={setOptionalUserIds}

@@ -79,6 +79,11 @@ function beforeLine(c: PanelChange): string {
   return `Before: ${how}${when}.${tail}`;
 }
 
+/** "Changed from Absent by X" already says a marker set the old status; Before only helps when it was recorded another way or by someone else. */
+function beforeAddsSomething(before: PanelChange, last: PanelChange): boolean {
+  return before.source !== "Marker" || before.actorName !== last.actorName;
+}
+
 export type HoverCard = { title: string; lines: string[]; footnote: string | null };
 
 /** Everything the hover card says about one row. Times are already stripped server-side for viewers who can't see them. */
@@ -90,17 +95,21 @@ export function hoverCard(row: PanelRow, startIso: string): HoverCard {
 
   const lines: string[] = [];
   const recorded = recordedLine(row.source, row.status, row.markedByName);
+  const last = row.lastChange && row.lastChange.fromStatus !== null ? row.lastChange : null;
   const firstIn = row.checkedInAt && (row.source === "SelfCheckIn" || row.source === "Scan") ? row.checkedInAt : null;
+  const markedAt = row.source === "Marker" && !last ? row.markedAt : null;
   if (recorded) {
-    lines.push(firstIn ? `${recorded} ${formatClock(firstIn)}, ${sinceStart(firstIn, startIso)}` : recorded);
+    if (firstIn) lines.push(`${recorded} ${formatClock(firstIn)}, ${sinceStart(firstIn, startIso)}`);
+    else if (markedAt) lines.push(`${recorded}, ${formatDayTime(markedAt)}`);
+    else lines.push(recorded);
   }
   if (row.reason) lines.push(`Reason: ${row.reason}`);
-  const last = row.lastChange;
-  if (last && last.fromStatus !== null) {
+  if (last) {
     lines.push(changeLine(last));
     if (last.reason && last.reason !== row.reason) lines.push(`Reason: ${last.reason}`);
   }
-  return { title: parts.join(" · "), lines, footnote: last && last.fromStatus !== null && row.before ? beforeLine(row.before) : null };
+  const before = last && row.before && beforeAddsSomething(row.before, last) ? beforeLine(row.before) : null;
+  return { title: parts.join(" · "), lines, footnote: before };
 }
 
 /** The line a row shows inline, beside the name. */
@@ -116,6 +125,16 @@ export function inlineNote(row: PanelRow, viewerId: string): string | null {
 export function conflictMessage(name: string, status: AttendanceStatus | null, late: boolean, byName: string | null): string {
   const word = status === null ? "not marked" : statusWord(status, late);
   return byName ? `${name} was just marked ${word} by ${byName}.` : `${name} was just marked ${word}.`;
+}
+
+export function turnOffSelfCheckInLine(checkedIn: number): string {
+  const kept =
+    checkedIn === 0
+      ? "Nobody has checked in yet."
+      : checkedIn === 1
+        ? "The 1 person who already checked in stays checked in."
+        : `The ${checkedIn} people who already checked in stay checked in.`;
+  return `The QR code and check-in link stop working, and walk-ins aren’t added anymore. ${kept} You can turn it back on later.`;
 }
 
 export function lockedLine(endsAtIso: string): string {

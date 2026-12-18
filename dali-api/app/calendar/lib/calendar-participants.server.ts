@@ -70,6 +70,7 @@ export async function buildCalendarLinkDTO(
 export async function loadParticipantOptions(
   request: Request,
   viewerId: string,
+  alsoNameUserIds: string[] = [],
 ): Promise<{ groups: GroupOption[]; users: UserOption[]; mentorPairs: MentorPairOption[] }> {
   const memberWhere = await currentTermMemberWhere(request);
   const [groups, users, mentorPairs, viewerIsCore, viewerProjects] = await Promise.all([
@@ -103,7 +104,7 @@ export async function loadParticipantOptions(
   }
   const knownUserIds = new Set(users.map((u) => u.id));
   const missingMemberIds = Array.from(
-    new Set(groups.flatMap((g) => g.memberIds).filter((id) => !knownUserIds.has(id))),
+    new Set([...groups.flatMap((g) => g.memberIds), ...alsoNameUserIds].filter((id) => !knownUserIds.has(id))),
   );
   const extraGroupMembers = missingMemberIds.length
     ? await prisma.user.findMany({

@@ -31,7 +31,7 @@ import { EditMeetingModal } from "~/calendar/components/EditMeetingModal";
 import { useCancelAttendanceEvent } from "~/calendar/lib/attendance-cancel";
 import { STOP_TRACKING_LABEL } from "~/calendar/lib/stop-tracking";
 import { ABSENCE_NOTE_MAX } from "~/components/AbsenceNoteButton";
-import { attendeeSortOptions, sortAttendees, type AttendeeSort } from "~/lib/attendee-sort";
+import { sortAttendees, type AttendeeSort } from "~/lib/attendee-sort";
 import { attendanceSections } from "~/calendar/lib/attendance-summary";
 import { Avatar } from "~/components/ui/Avatar";
 import { Button, buttonClasses } from "~/components/ui/Button";
@@ -47,7 +47,11 @@ import {
   lockedLine,
 } from "~/components/meeting/attendance/attendance-copy";
 
-const SORTS = attendeeSortOptions(["name-asc", "name-desc", "marked-desc"]);
+const NAME_SORTS: { value: AttendeeSort; label: string }[] = [
+  { value: "name-asc", label: "Names A to Z" },
+  { value: "name-desc", label: "Names Z to A" },
+];
+const MARKED_SORT: { value: AttendeeSort; label: string } = { value: "marked-desc", label: "Recently marked first" };
 
 export const meta: Route.MetaFunction = () => [{ title: "Attendance · DALI OS" }];
 
@@ -175,15 +179,18 @@ export default function AttendancePage() {
     resetKey: data.q,
   });
 
-  const { upcoming, past } = useMemo(() => {
-    const up = events
-      .filter((e) => !e.isPast)
-      .sort((a, b) => startMs(a, Number.POSITIVE_INFINITY) - startMs(b, Number.POSITIVE_INFINITY));
+  const { now, upcoming, past } = useMemo(() => {
+    const ascending = (a: AttendanceEvent, b: AttendanceEvent) =>
+      startMs(a, Number.POSITIVE_INFINITY) - startMs(b, Number.POSITIVE_INFINITY);
+    const nowList = events.filter((e) => e.started && !e.isPast).sort(ascending);
+    const up = events.filter((e) => !e.started && !e.isPast).sort(ascending);
     const pa = events
       .filter((e) => e.isPast)
       .sort((a, b) => startMs(b, Number.NEGATIVE_INFINITY) - startMs(a, Number.NEGATIVE_INFINITY));
-    return { upcoming: up, past: pa };
+    return { now: nowList, upcoming: up, past: pa };
   }, [events]);
+  // Marked times are only sent to people who may see them, so the order is only real for them.
+  const sorts = events.some((e) => e.canSeeTimes) ? [...NAME_SORTS, MARKED_SORT] : NAME_SORTS;
 
   return (
     <div className="flex flex-col gap-4">
@@ -205,7 +212,7 @@ export default function AttendancePage() {
               />
               <Select
                 value={sort}
-                options={SORTS}
+                options={sorts}
                 onChange={setSort}
                 ariaLabel="Sort attendees"
                 align="right"
@@ -217,6 +224,7 @@ export default function AttendancePage() {
             <NoAttendanceMatchState />
           ) : (
             <>
+              <EventSection title="Happening now" events={now} sort={sort} />
               <EventSection title="Upcoming" events={upcoming} sort={sort} />
               <EventSection title="Past" events={past} sort={sort} />
               <LoadMore {...pager} />
@@ -239,7 +247,7 @@ function EventSection({
 }) {
   if (events.length === 0) return null;
   return (
-    <section className="flex flex-col gap-2">
+    <section className="flex flex-col gap-2" aria-label={title}>
       <h2 className="text-xs font-medium uppercase tracking-wide text-muted-foreground flex items-center gap-1.5">
         <CalendarClock className="w-3.5 h-3.5" aria-hidden /> {title}
         <span className="tabular-nums text-muted-foreground/70">· {events.length}</span>
@@ -334,8 +342,11 @@ function EventCard({ event: loaded, sort }: { event: AttendanceEvent; sort: Atte
 
   const { summary } = event;
   const pct = summary.denominator > 0 ? Math.round((summary.here / summary.denominator) * 100) : 0;
+  const pendingIds = new Set(event.pendingRequests.map((q) => q.userId));
   const extras = [
+    summary.absent ? `${summary.absent} absent` : null,
     summary.excused ? `${summary.excused} excused` : null,
+    event.pendingRequests.length ? `${event.pendingRequests.length} can’t make it` : null,
     event.optionalCount ? `${event.optionalCount} optional` : null,
   ].filter(Boolean);
   const viewer = event.attendees.find((a) => a.userId === event.viewerId) ?? null;
@@ -343,6 +354,12 @@ function EventCard({ event: loaded, sort }: { event: AttendanceEvent; sort: Atte
     rows: event.attendees,
     optionalUserIds: event.attendees.filter((a) => a.optional).map((a) => a.userId),
   });
+  const closedAbsent = event.selfCheckIn ? sections.absent.filter((r) => r.source === "System") : [];
+  const otherAbsent = sections.absent.filter((r) => !closedAbsent.includes(r));
+  const notMarked = sections.notMarked.filter((r) => !pendingIds.has(r.userId));
+  const invited = [...sections.here, ...sections.absent, ...notMarked, ...sections.optional].filter(
+    (r) => !pendingIds.has(r.userId),
+  );
   const sorted = (rows: Attendee[]) => sortAttendees(rows, sort);
   const subtitle = [
     event.startsAt ? formatDateShort(new Date(event.startsAt), tz) : "No start time",
@@ -366,16 +383,20 @@ function EventCard({ event: loaded, sort }: { event: AttendanceEvent; sort: Atte
           <div className="min-w-0 flex-1">
             <h3 className="font-heading font-semibold text-foreground truncate">{event.title}</h3>
             <p className="text-xs text-muted-foreground mt-1">{subtitle.join(" · ")}</p>
-            {(event.started || event.isPast) && (
+            {event.started || event.isPast ? (
               <div className="mt-2.5 flex flex-wrap items-center gap-3">
                 <ProgressBar pct={pct} className="w-full max-w-xs flex-1" />
-                <span className="text-xs text-foreground tabular-nums flex-shrink-0">
-                  {summary.here} of {summary.denominator} here
+                <span className="text-xs tabular-nums text-muted-foreground" data-testid="attendance-card-summary">
+                  <span className="text-foreground">
+                    {summary.here} of {summary.denominator} here
+                  </span>
+                  {extras.map((x) => ` · ${x}`).join("")}
                 </span>
-                {extras.length > 0 && (
-                  <span className="text-xs text-muted-foreground tabular-nums">{extras.join(" · ")}</span>
-                )}
               </div>
+            ) : (
+              <p className="mt-1 text-xs tabular-nums text-muted-foreground" data-testid="attendance-card-summary">
+                {[`${event.invited} invited`, ...extras].join(" · ")}
+              </p>
             )}
           </div>
         </button>
@@ -454,20 +475,41 @@ function EventCard({ event: loaded, sort }: { event: AttendanceEvent; sort: Atte
                 </p>
               )}
               <div className="grid sm:grid-cols-2 gap-x-6 gap-y-4 px-4 py-4">
-                <div className="min-w-0">
-                  <RosterSection title="Here" rows={sorted(sections.here)} event={event} onSave={saveChange} />
-                </div>
-                <div className="min-w-0 flex flex-col gap-4">
-                  <RosterSection title="Absent" rows={sorted(sections.absent)} event={event} onSave={saveChange} />
-                  <RosterSection title="Excused" rows={sorted(sections.excused)} event={event} onSave={saveChange} />
-                  <RosterSection title="Not marked" rows={sorted(sections.notMarked)} event={event} onSave={saveChange} />
-                  <RosterSection
-                    title="Optional, not counted"
-                    rows={sorted(sections.optional)}
-                    event={event}
-                    onSave={saveChange}
-                  />
-                </div>
+                {event.started || event.isPast ? (
+                  <>
+                    <div className="min-w-0">
+                      <RosterSection title="Here" rows={sorted(sections.here)} event={event} onSave={saveChange} />
+                    </div>
+                    <div className="min-w-0 flex flex-col gap-4">
+                      <PendingSection event={event} />
+                      <RosterSection
+                        title="Marked absent at close"
+                        rows={sorted(closedAbsent)}
+                        event={event}
+                        onSave={saveChange}
+                      />
+                      <RosterSection title="Absent" rows={sorted(otherAbsent)} event={event} onSave={saveChange} />
+                      <RosterSection title="Excused" rows={sorted(sections.excused)} event={event} onSave={saveChange} />
+                      <RosterSection title="Not marked" rows={sorted(notMarked)} event={event} onSave={saveChange} />
+                      <RosterSection
+                        title="Optional, not counted"
+                        rows={sorted(sections.optional)}
+                        event={event}
+                        onSave={saveChange}
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="min-w-0">
+                      <RosterSection title="Invited" rows={sorted(invited)} event={event} onSave={saveChange} />
+                    </div>
+                    <div className="min-w-0 flex flex-col gap-4">
+                      <PendingSection event={event} />
+                      <RosterSection title="Excused" rows={sorted(sections.excused)} event={event} onSave={saveChange} />
+                    </div>
+                  </>
+                )}
               </div>
               <p className="border-t border-border px-4 py-3 text-xs text-muted-foreground">
                 {event.canSeeTimes ? "Hover a name to see when they arrived. " : "Only you see your own check-in time. "}
@@ -512,6 +554,28 @@ function EventHeadStatus({ event, viewer, tz }: { event: AttendanceEvent; viewer
   );
 }
 
+function PendingSection({ event }: { event: AttendanceEvent }) {
+  if (event.pendingRequests.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-1" aria-label="Can’t make it">
+      <h4 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        Can’t make it · {event.pendingRequests.length}
+      </h4>
+      <ul className="flex flex-col">
+        {event.pendingRequests.map((q) => (
+          <li key={q.id} className="flex items-center gap-2.5 py-1.5 text-sm">
+            <Avatar name={q.name} size="compact" className="flex-shrink-0" />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-foreground">{q.name}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground break-words">“{q.reason}” · Waiting for a decision</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function RosterSection({
   title,
   rows,
@@ -524,7 +588,7 @@ function RosterSection({
   onSave: (row: Attendee, change: ChangeSubmit) => Promise<boolean>;
 }) {
   const [showAll, setShowAll] = useState(false);
-  if (rows.length === 0 && title !== "Here") return null;
+  if (rows.length === 0 && title !== "Here" && title !== "Invited") return null;
   const visible = showAll || rows.length <= SECTION_LIMIT + 1 ? rows : rows.slice(0, SECTION_LIMIT);
   return (
     <section className="flex flex-col gap-1" aria-label={title}>
@@ -560,13 +624,13 @@ function RosterRow({
 }) {
   const startIso = event.startsAt ?? event.occurrenceStart;
   return (
-    <li className="flex items-start gap-2.5 py-1.5 text-sm">
-      <Avatar name={row.name} size="compact" className="mt-px flex-shrink-0" />
+    <li className="flex items-center gap-2.5 py-1.5 text-sm" data-testid="attendance-roster-row">
+      <Avatar name={row.name} size="compact" className="flex-shrink-0" />
       <div className="min-w-0 flex-1">
         <AttendanceHoverCard row={row} startIso={startIso}>
           <span
             tabIndex={0}
-            className="block truncate text-foreground rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
+            className="inline-block max-w-full truncate align-top text-foreground rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
           >
             {row.name}
           </span>
@@ -578,7 +642,7 @@ function RosterRow({
       <div className="flex flex-shrink-0 items-center gap-2">
         {row.late && <LatePill />}
         {row.optional && row.status === "Here" && <span className="text-xs text-muted-foreground">Optional</span>}
-        {row.status === null && !row.optional && (
+        {row.status === null && !row.optional && event.started && (
           <span className="text-xs text-muted-foreground">Counts as not here</span>
         )}
         {event.canChange && event.endsAt && (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countedRows, presenceRows } from "./panel-rows";
+import { hereCount, presenceRows } from "./panel-rows";
 import type { PanelRow } from "./types";
 
 const row = (userId: string, status: PanelRow["status"]) => ({ userId, name: userId, photoUrl: null, status }) as PanelRow;
@@ -19,6 +19,6 @@ describe("panel rows for the strip and the top-bar count", () => {
   });
 
   it("counts everyone but Excused and optional people who didn't come", () => {
-    expect(countedRows(rows, ["opt", "optHere"]).map((r) => r.userId)).toEqual(["here", "absent", "none", "optHere"]);
+    expect(hereCount(rows, ["opt", "optHere"])).toEqual({ here: 2, of: 4 });
   });
 });

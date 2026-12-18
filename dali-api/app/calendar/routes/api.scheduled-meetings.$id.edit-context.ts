@@ -70,7 +70,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // editor draws when the meeting has guests (same inputs the calendar loader
   // gives the create modal).
   const [{ users, groups, mentorPairs }, rsvpRows, viewerRow, whRows, notesPlace] = await Promise.all([
-    loadParticipantOptions(request, auth.user.sub),
+    loadParticipantOptions(request, auth.user.sub, [...meeting.participantUserIds, ...meeting.optionalUserIds]),
     prisma.notification.findMany({
       where: { scheduledMeetingId: params.id!, rsvp: { not: null } },
       select: { recipientUserId: true, rsvp: true },

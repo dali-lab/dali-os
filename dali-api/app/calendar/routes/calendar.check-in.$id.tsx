@@ -79,6 +79,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     viewerPresent: viewerRow?.present ?? false,
     checkInUrl,
     checkInQrSvg,
+    window: { startIso: now.start.toISOString(), endIso: now.end.toISOString() },
   };
 }
 
@@ -93,6 +94,7 @@ export default function CalendarCheckInPage() {
         initialPresent={data.viewerPresent}
         checkInUrl={data.checkInUrl}
         checkInQrSvg={data.checkInQrSvg}
+        window={data.window}
       />
       {!data.viewerInvited && !data.checkInUrl && (
         <p className="text-sm text-muted-foreground mt-4 text-center">

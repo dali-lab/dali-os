@@ -221,6 +221,20 @@ describe("listOpenTasks", () => {
     });
   });
 
+  it("dates a meeting notice by its own sitting, not the series' first one", async () => {
+    mockPrisma.notification.findMany.mockResolvedValue([
+      notifRow(1, {
+        kind: "General",
+        eventType: "meeting.marked_absent",
+        scheduledMeetingId: "m1",
+        occurrenceStart: new Date("2026-12-17T12:30:00Z"),
+        scheduledMeeting: { selectedAt: new Date("2026-12-10T12:30:00Z"), status: "Confirmed" },
+      }),
+    ]);
+    const tasks = await listOpenTasks("user-1");
+    expect(tasks[0]!.dueAt).toBe("2026-12-17T12:30:00.000Z");
+  });
+
   it("treats MeetingReminder as dismissible (hasAction false) even with scheduledMeetingId", async () => {
     mockPrisma.notification.findMany.mockResolvedValue([
       {

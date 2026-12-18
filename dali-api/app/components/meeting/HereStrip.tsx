@@ -3,24 +3,27 @@ import { Avatar } from "~/components/ui/Avatar";
 import { cn } from "~/lib/cn";
 import { useBump } from "./use-bump";
 import type { AttendanceRow } from "~/components/AttendanceChecklist";
+import type { HereCount } from "./attendance/panel-rows";
 
 /** Attendance at the top of the note, where it's taken: everyone invited as a
  *  face you tap to mark here. The full roster (notes, scan, QR) is one click away. */
 export function HereStrip({
   rows,
+  count,
   canMark,
   pendingIds,
   onToggle,
   onOpenRoster,
 }: {
   rows: AttendanceRow[];
+  /** From summarize, so it agrees with the panel and the top bar. */
+  count: HereCount;
   canMark: boolean;
   pendingIds?: Set<string>;
   onToggle: (userId: string, next: boolean) => void;
   onOpenRoster: () => void;
 }) {
-  const here = rows.filter((r) => r.present).length;
-  const bump = useBump(here);
+  const bump = useBump(count.here);
   return (
     <section
       data-testid="here-strip"
@@ -31,9 +34,9 @@ export function HereStrip({
           <span className="text-[13px] font-semibold text-foreground">Who&rsquo;s here</span>
           <span className="font-heading text-lg font-semibold tabular-nums text-foreground">
             <span key={bump} className={cn("inline-block", bump > 0 && "os-pop")}>
-              {here}
+              {count.here}
             </span>
-            <span className="text-os-muted">/{rows.length}</span>
+            <span className="text-os-muted">/{count.of}</span>
           </span>
         </p>
         <button

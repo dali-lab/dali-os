@@ -41,7 +41,7 @@ import { AttendanceDrawer } from "~/components/meeting/AttendanceDrawer";
 import { AttendancePromptMount } from "~/components/meeting/attendance/AttendancePromptMount";
 import { PendingRequestRow } from "~/components/meeting/attendance/PendingRequestRow";
 import { useMeetingAttendance } from "~/components/meeting/attendance/useMeetingAttendance";
-import { NO_PANEL, countedRows, presenceRows } from "~/components/meeting/attendance/panel-rows";
+import { NO_PANEL, hereCount, presenceRows } from "~/components/meeting/attendance/panel-rows";
 import type { AttendancePanelData } from "~/components/meeting/attendance/types";
 import { RecordingPresencePill } from "~/components/RecordingPresencePill";
 import { RecordPromptBanner } from "~/components/RecordPromptBanner";
@@ -868,6 +868,7 @@ function DocumentPage() {
               ) : attendance && att.rows.length > 0 ? (
                 <HereStrip
                   rows={presenceRows(att.rows)}
+                  count={hereCount(att.rows, attendance.panel.optionalUserIds)}
                   canMark={attendance.panel.canChangeNow}
                   pendingIds={att.pendingIds}
                   onToggle={att.setHere}
@@ -895,7 +896,7 @@ function DocumentPage() {
                 )}
                 {attendance && (
                   <NoteAttendanceButton
-                    rows={countedRows(att.rows, attendance.panel.optionalUserIds)}
+                    count={hereCount(att.rows, attendance.panel.optionalUserIds)}
                     rosterOpen={rosterOpen}
                     onToggleRoster={toggleRoster}
                   />
@@ -943,6 +944,7 @@ function DocumentPage() {
                   initialPresent={attendance.viewerPresent}
                   checkInUrl={attendance.checkInUrl}
                   checkInQrSvg={attendance.checkInQrSvg}
+                  window={{ startIso: attendance.panel.startIso, endIso: attendance.panel.endIso }}
                 />
               )}
               <CloseWhen when={Boolean(rec?.open && rosterOpen)} close={() => setRosterOpen(false)} />

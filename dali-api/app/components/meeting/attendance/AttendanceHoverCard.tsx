@@ -3,6 +3,10 @@ import { Tooltip } from "~/components/ui/floating";
 import { hoverCard } from "./attendance-copy";
 import type { PanelRow } from "./types";
 
+const ATTENDANCE_BOUNDARY_ATTR = "data-attendance-boundary";
+
+const attendanceBoundary = (reference: Element) => reference.closest(`[${ATTENDANCE_BOUNDARY_ATTR}]`);
+
 export function AttendanceHoverCardBody({ row, startIso }: { row: PanelRow; startIso: string }) {
   const card = hoverCard(row, startIso);
   return (
@@ -35,6 +39,7 @@ export function AttendanceHoverCard({
       variant="rich"
       placement="bottom-start"
       className="max-w-[340px]"
+      collisionBoundary={attendanceBoundary}
       content={<AttendanceHoverCardBody row={row} startIso={startIso} />}
     >
       {children}

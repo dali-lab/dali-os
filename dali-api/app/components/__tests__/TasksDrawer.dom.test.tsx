@@ -63,6 +63,22 @@ describe("TasksDrawer", () => {
     expect(onOpen).toHaveBeenCalledWith("/notifications", "My Tasks");
   });
 
+  it("shows a task's body under its title, like notification cards", () => {
+    mount({
+      tasks: [
+        {
+          id: "a1",
+          title: "You were marked absent from All-lab meeting",
+          body: "Check-in closed with no check-in for you. If you were there, tell Mira Chen by Dec 24.",
+          link: "/calendar/meeting/m1",
+          eventType: "meeting.marked_absent",
+        },
+      ],
+      singleFeed: true,
+    });
+    expect(container.textContent).toContain("Check-in closed with no check-in for you.");
+  });
+
   it("says nothing extra when every row is shown", () => {
     mount({ totals: { generalTasks: 50 } });
     expect(container.textContent).not.toContain("Showing");

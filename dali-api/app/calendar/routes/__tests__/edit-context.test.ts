@@ -30,6 +30,7 @@ import { requireAuth } from "~/lib/auth";
 import { meetingNotesPlace } from "~/calendar/lib/meeting-notes-stream.server";
 import { prisma } from "~/lib/db.server";
 import { trackedEditAccess } from "~/calendar/lib/tracked-edit.server";
+import { loadParticipantOptions } from "~/calendar/lib/calendar-participants.server";
 import { loader } from "~/calendar/routes/api.scheduled-meetings.$id.edit-context";
 
 const findMeeting = prisma.scheduledMeeting.findUnique as unknown as ReturnType<typeof vi.fn>;
@@ -49,6 +50,7 @@ const meeting = (over: Record<string, unknown> = {}) => ({
   scopeType: "None",
   scopeId: null,
   participantUserIds: [],
+  optionalUserIds: [],
   guestEmails: [],
   externalEventId: "gcal-1",
   location: null,
@@ -173,5 +175,11 @@ describe("edit-context optional guests", () => {
     findMeeting.mockResolvedValue(meeting({ participantUserIds: ["u1", "u2"], optionalUserIds: ["u2"] }));
     const res = (await load()) as unknown as { meeting: { optionalUserIds: string[] } };
     expect(res.meeting.optionalUserIds).toEqual(["u2"]);
+  });
+
+  it("asks for names of every invited and optional person, so none shows as an id", async () => {
+    findMeeting.mockResolvedValue(meeting({ participantUserIds: ["u1", "u2"], optionalUserIds: ["u3"] }));
+    await load();
+    expect(loadParticipantOptions).toHaveBeenCalledWith(expect.any(Request), "org1", ["u1", "u2", "u3"]);
   });
 });
