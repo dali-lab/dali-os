@@ -44,6 +44,7 @@ vi.mock("~/education/lib/assignments.server", () => ({
   getAssignmentForStudent: m.getAssignmentForStudent,
   submitAssignment: m.submitAssignment,
   ensureDocSubmissionRow: m.ensureDocSubmissionRow,
+  submissionDocRoom: (id: string) => `edusubmission:${id}:content`,
 }));
 vi.mock("~/lib/user-pages.server", () => ({ recordRouteVisit: m.recordRouteVisit }));
 
@@ -178,6 +179,31 @@ describe("loadMaterialPage", () => {
 });
 
 describe("assignments", () => {
+  const docAssignment = (submission: { id: string; contentDocId: string | null } | null) => ({
+    assignment: { id: "a1", submissionType: "Doc", instructionsDocId: null },
+    submission: submission && { ...submission, files: [], gradedAt: null },
+  });
+
+  it("binds a Doc submission room on first open and when the row points at a stale room", async () => {
+    m.requireEnrollment.mockResolvedValue({ auth: { user: { sub: "u1" } }, applicationId: "ap", isManager: false });
+    for (const first of [null, { id: "sub-1", contentDocId: "edusubmission:a1:u1:body" }]) {
+      m.ensureDocSubmissionRow.mockClear();
+      m.getAssignmentForStudent
+        .mockResolvedValueOnce(docAssignment(first))
+        .mockResolvedValueOnce(docAssignment({ id: "sub-1", contentDocId: "edusubmission:sub-1:content" }));
+      const out = await loadAssignment(args(), MEMBER_SURFACE);
+      expect(m.ensureDocSubmissionRow).toHaveBeenCalledWith({ assignmentId: "a1", studentId: "u1", applicationId: "ap" });
+      expect(out.submission?.contentDocId).toBe("edusubmission:sub-1:content");
+    }
+  });
+
+  it("leaves a correctly bound Doc submission alone", async () => {
+    m.requireEnrollment.mockResolvedValue({ auth: { user: { sub: "u1" } }, applicationId: "ap", isManager: false });
+    m.getAssignmentForStudent.mockResolvedValue(docAssignment({ id: "sub-1", contentDocId: "edusubmission:sub-1:content" }));
+    await loadAssignment(args(), MEMBER_SURFACE);
+    expect(m.ensureDocSubmissionRow).not.toHaveBeenCalled();
+  });
+
   it("gates the loader with the surface kind and 404s a missing assignment", async () => {
     m.requireEnrollment.mockResolvedValue({ auth: { user: { sub: "u1" } }, applicationId: "ap", isManager: false });
     m.getAssignmentForStudent.mockResolvedValue(null);

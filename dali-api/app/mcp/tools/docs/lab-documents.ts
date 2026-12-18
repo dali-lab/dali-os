@@ -1,9 +1,9 @@
 import { prisma } from "~/lib/db.server";
 import { isLabMember } from "~/lib/roles";
 import { createLabPage, pageDepth, MAX_PAGE_DEPTH } from "~/lib/pages.server";
-import { getPageAccess } from "~/lib/pageAccess.server";
+import { getPageAccess, getPageAccessBulk, PAGE_ACCESS_SELECT } from "~/lib/pageAccess.server";
 import { duplicatePage } from "~/drive/lib/page-copy.server";
-import { offsetPage, offsetWindow, pageProps, type PageArgs } from "../../pagination";
+import { pageArray, pageProps, type PageArgs } from "../../pagination";
 
 const PAGE_LIMITS = { defaultLimit: 50, maxLimit: 200 };
 
@@ -41,34 +41,32 @@ export async function runListLabDocuments(callerId: string, input: ListInput) {
     throw new LabDocumentError("Forbidden", 403);
   }
 
-  const where = {
-    workspaceType: "Lab" as const,
-    workspaceId: null,
-    archivedAt: null,
-    parentPageId: input.parentPageId ?? null,
-  };
-  const window = offsetWindow(input, PAGE_LIMITS);
-  const [fetched, total] = await Promise.all([
-    prisma.page.findMany({
-      where,
-      orderBy: [{ pinnedAt: "desc" }, { position: "asc" }, { id: "asc" }],
-      skip: window.skip,
-      take: window.take,
-      select: {
-        id: true,
-        title: true,
-        kind: true,
-        parentPageId: true,
-        pinnedAt: true,
-        position: true,
-        updatedAt: true,
-        iconEmoji: true,
-        tags: { select: { tag: { select: { id: true, label: true, color: true } } } },
-      },
-    }),
-    prisma.page.count({ where }),
-  ]);
-  const { rows: pages, page } = offsetPage(fetched, window, total);
+  if (input.parentPageId && !(await getPageAccess(callerId, input.parentPageId)).canView) {
+    throw new LabDocumentError("Folder not found", 404);
+  }
+
+  const rows = await prisma.page.findMany({
+    where: {
+      workspaceType: "Lab",
+      workspaceId: null,
+      archivedAt: null,
+      parentPageId: input.parentPageId ?? null,
+    },
+    orderBy: [{ pinnedAt: "desc" }, { position: "asc" }, { id: "asc" }],
+    select: {
+      ...PAGE_ACCESS_SELECT,
+      title: true,
+      kind: true,
+      pinnedAt: true,
+      position: true,
+      updatedAt: true,
+      iconEmoji: true,
+      tags: { select: { tag: { select: { id: true, label: true, color: true } } } },
+    },
+  });
+  const access = await getPageAccessBulk(callerId, rows);
+  const visible = rows.filter((r) => access.get(r.id)?.canView);
+  const { rows: pages, page } = pageArray(visible, input, PAGE_LIMITS);
 
   return {
     page,

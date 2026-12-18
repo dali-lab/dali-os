@@ -1,6 +1,9 @@
 import { runOfferingAction } from "~/education/lib/offerings.server";
 import { setSessionCheckInOpen } from "~/education/lib/session-checkin.server";
 import { isOfferingManager } from "~/education/lib/access.server";
+import { toDatetimeLocal } from "~/education/lib/datetime-local";
+import { APPLICATION_TZ, zonedDateTimeLocalToUtc } from "~/lib/timezone";
+import { prisma } from "~/lib/db.server";
 import {
   requireForAction,
   McpNotFoundError,
@@ -13,7 +16,7 @@ import {
 export const MANAGE_EDUCATION_SESSION_TOOL = {
   name: "manage_education_session",
   description:
-    "Create, update, delete or bulk-generate sessions for an education offering, or open and close the self-check-in QR window. Actions: create · update · delete · generate_series · set_check_in_open. generate_series runs in weekday mode or interval mode; sessions are always renumbered chronologically. Instructor or Core only.",
+    "Create, update, delete or bulk-generate sessions for an education offering, or open and close the self-check-in QR window. Actions: create · update · delete · generate_series · set_check_in_open. update keeps any field you omit; pass an empty string to clear one. generate_series runs in weekday mode or interval mode; sessions are always renumbered chronologically. Instructor or Core only.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -28,11 +31,11 @@ export const MANAGE_EDUCATION_SESSION_TOOL = {
       },
       datetime: {
         type: "string",
-        description: "ISO datetime start. Required for create and update.",
+        description: "ISO datetime start. Required for create.",
       },
       endsAt: {
         type: "string",
-        description: "Optional ISO datetime end (create and update). Must be after datetime.",
+        description: "Optional ISO datetime end (create and update). Must be after datetime. On update, moving datetime without endsAt keeps the session's length.",
       },
       title: { type: "string", description: "Optional session title." },
       location: { type: "string", description: "Optional location." },
@@ -108,10 +111,17 @@ type Args = {
   open?: boolean;
 };
 
+function shiftedEnd(stored: { datetime: Date; endsAt: Date | null }, newStart: string | undefined): Date | null {
+  if (!stored.endsAt || !newStart) return stored.endsAt;
+  const start = zonedDateTimeLocalToUtc(newStart, APPLICATION_TZ);
+  if (!start) return stored.endsAt;
+  return new Date(start.getTime() + (stored.endsAt.getTime() - stored.datetime.getTime()));
+}
+
 export async function runManageEducationSession(ctx: McpCtx, args: Args) {
   requireForAction(args.action, args, {
     create: ["datetime"],
-    update: ["sessionId", "datetime"],
+    update: ["sessionId"],
     delete: ["sessionId"],
     generate_series: [],
     set_check_in_open: ["sessionId"],
@@ -149,12 +159,36 @@ export async function runManageEducationSession(ctx: McpCtx, args: Args) {
   fd.set("offeringId", args.offeringId);
 
   if (args.sessionId) fd.set("sessionId", args.sessionId);
-  if (args.datetime) fd.set("datetime", args.datetime);
-  if (args.endsAt !== undefined) fd.set("endsAt", args.endsAt);
-  if (args.title !== undefined) fd.set("title", args.title);
-  if (args.location !== undefined) fd.set("location", args.location);
-  if (args.notes !== undefined) fd.set("notes", args.notes);
-  if (args.recordingUrl !== undefined) fd.set("recordingUrl", args.recordingUrl);
+  if (args.action === "update") {
+    const stored = await prisma.educationSession.findUnique({
+      where: { id: args.sessionId! },
+      select: {
+        offeringId: true,
+        datetime: true,
+        endsAt: true,
+        title: true,
+        location: true,
+        notes: true,
+        recordingUrl: true,
+      },
+    });
+    if (!stored || stored.offeringId !== args.offeringId) {
+      throw new McpNotFoundError("Session not found");
+    }
+    fd.set("datetime", args.datetime ?? toDatetimeLocal(stored.datetime));
+    fd.set("endsAt", args.endsAt ?? toDatetimeLocal(shiftedEnd(stored, args.datetime)));
+    fd.set("title", args.title ?? stored.title ?? "");
+    fd.set("location", args.location ?? stored.location ?? "");
+    fd.set("notes", args.notes ?? stored.notes ?? "");
+    fd.set("recordingUrl", args.recordingUrl ?? stored.recordingUrl ?? "");
+  } else {
+    if (args.datetime) fd.set("datetime", args.datetime);
+    if (args.endsAt !== undefined) fd.set("endsAt", args.endsAt);
+    if (args.title !== undefined) fd.set("title", args.title);
+    if (args.location !== undefined) fd.set("location", args.location);
+    if (args.notes !== undefined) fd.set("notes", args.notes);
+    if (args.recordingUrl !== undefined) fd.set("recordingUrl", args.recordingUrl);
+  }
   if (args.weekdays) for (const d of args.weekdays) fd.append("weekdays", String(d));
   if (args.startDate) fd.set("startDate", args.startDate);
   if (args.startTime) fd.set("startTime", args.startTime);

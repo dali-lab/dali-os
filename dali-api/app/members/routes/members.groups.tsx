@@ -58,6 +58,7 @@ type GroupRow = {
   type: "Static" | "Dynamic";
   systemKey: string | null;
   memberIds: string[];
+  createdById: string | null;
   archived: boolean;
   // True when archived because someone clicked Archive (vs. term auto-archive).
   manuallyArchived: boolean;
@@ -139,6 +140,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     type: g.type,
     systemKey: g.systemKey,
     memberIds: g.memberIds,
+    createdById: g.createdById,
     archived: g.archived,
     manuallyArchived: g.archivedAt !== null,
     boundTermCodes: g.boundTermIds
@@ -377,7 +379,7 @@ export default function AdminConsoleGroups() {
                     members={members}
                     membersById={membersById}
                     canEdit={canEditGroup(
-                      { type: g.type, systemKey: g.systemKey, staticMemberIds: g.memberIds },
+                      { type: g.type, systemKey: g.systemKey, staticMemberIds: g.memberIds, createdById: g.createdById },
                       { userId: viewerId, manageAll: canManage },
                     )}
                     selected={selectedGroupIds.has(g.id)}

@@ -10,7 +10,6 @@ const m = vi.hoisted(() => ({
     educationCertificate: { count: vi.fn() },
     expense: { count: vi.fn() },
   },
-  isFeatureEnabled: vi.fn(),
   currentTerm: vi.fn(),
   currentTermPhase: vi.fn(),
   getInternalCycleApplyTasks: vi.fn(),
@@ -25,7 +24,6 @@ const m = vi.hoisted(() => ({
 }));
 
 vi.mock("~/lib/db.server", () => ({ prisma: m.prisma }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: m.isFeatureEnabled }));
 vi.mock("~/lib/roles", () => ({ currentTerm: m.currentTerm, currentTermPhase: m.currentTermPhase }));
 vi.mock("~/lib/tasks.server", () => ({ getInternalCycleApplyTasks: m.getInternalCycleApplyTasks }));
 vi.mock("~/expenses/lib/cards.server", () => ({ listCards: m.listCards }));
@@ -49,7 +47,6 @@ const card = (over = {}) => ({ id: "c1", nickname: "Design", last4: "4242", owne
 
 beforeEach(() => {
   vi.clearAllMocks();
-  m.isFeatureEnabled.mockResolvedValue(true);
   m.currentTerm.mockResolvedValue({ id: "t26f", season: "F", year: 2026 });
   m.currentTermPhase.mockResolvedValue({ state: "in-term", term: { id: "t26f" } });
   m.getInternalCycleApplyTasks.mockResolvedValue([]);
@@ -129,21 +126,10 @@ describe("loadPaperworkInput", () => {
     ]);
   });
 
-  it("skips every expense query while expenses are off", async () => {
-    m.isFeatureEnabled.mockImplementation(async (key: string) => key !== "expenses");
+  it("counts the referrals this member sent", async () => {
     const input = await loadPaperworkInput("u1", roles(), request, NOW);
-    expect(input.expensesEnabled).toBe(false);
-    expect(input.returnedExpenses).toEqual([]);
-    expect(m.loadExpenseViewer).not.toHaveBeenCalled();
-    expect(m.listExpenses).not.toHaveBeenCalled();
-  });
-
-  it("skips the referral count while referrals are off", async () => {
-    m.isFeatureEnabled.mockImplementation(async (key: string) => key !== "refer-a-partner");
-    const input = await loadPaperworkInput("u1", roles(), request, NOW);
-    expect(input.referEnabled).toBe(false);
-    expect(input.referralCount).toBe(0);
-    expect(m.prisma.partnerReferral.count).not.toHaveBeenCalled();
+    expect(input.referralCount).toBe(1);
+    expect(m.prisma.partnerReferral.count).toHaveBeenCalledWith({ where: { referredByUserId: "u1" } });
   });
 
   it("passes signatures, staffing forms and applications through", async () => {
@@ -213,15 +199,8 @@ describe("loadPaperworkCount", () => {
     m.prisma.expense.count.mockResolvedValue(1);
     m.listOutstandingBindings.mockResolvedValue([{ bindingId: "b1" }, { bindingId: "b2" }]);
     m.listMemberStaffingForms.mockResolvedValue([{ submitted: false }, { submitted: true }]);
-    expect(await loadPaperworkCount("u1", roles(), request)).toBe(4);
+    expect(await loadPaperworkCount("u1", request)).toBe(4);
     expect(m.listMemberStaffingForms).toHaveBeenCalledWith("u1", request);
     expect(m.prisma.expense.count).toHaveBeenCalledWith({ where: { submitterId: "u1", status: "RETURNED" } });
-  });
-
-  it("leaves expenses out of the count while they're off", async () => {
-    m.isFeatureEnabled.mockResolvedValue(false);
-    m.prisma.expense.count.mockResolvedValue(5);
-    expect(await loadPaperworkCount("u1", roles(), request)).toBe(0);
-    expect(m.prisma.expense.count).not.toHaveBeenCalled();
   });
 });

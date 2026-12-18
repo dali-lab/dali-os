@@ -22,10 +22,7 @@ vi.mock("~/mcp/registry", () => {
 });
 
 vi.mock("~/lib/db.server");
-vi.mock("~/lib/roles", async (orig) => {
-  const real = await orig<typeof import("~/lib/roles")>();
-  return { ...real, hasCycleAccess: vi.fn() };
-});
+vi.mock("~/hiring/lib/cycle-access.server", () => ({ canManageCycle: vi.fn() }));
 vi.mock("~/hiring/lib/confidentiality", async (importOriginal) => ({
   // Keep the pure access helpers real; only the DB-backed state is stubbed.
   ...(await importOriginal<typeof import("~/hiring/lib/confidentiality")>()),
@@ -33,12 +30,13 @@ vi.mock("~/hiring/lib/confidentiality", async (importOriginal) => ({
 }));
 
 import { prisma } from "~/lib/db.server";
-import { hasCycleAccess } from "~/lib/roles";
+import { canManageCycle } from "~/hiring/lib/cycle-access.server";
 import { getCycleConfidentialityState } from "~/hiring/lib/confidentiality";
 import { GET_DELIBS_SESSION_TOOL, runGetDelibsSession } from "../get-delibs-session";
 
 const mockPrisma = prisma as unknown as {
   delibsSession: { findUnique: ReturnType<typeof vi.fn> };
+  cycleReviewer: { findFirst: ReturnType<typeof vi.fn> };
 };
 
 const fakeSession = {
@@ -68,17 +66,57 @@ describe("get_delibs_session", () => {
     ).rejects.toMatchObject({ status: 404 });
   });
 
-  it("throws forbidden when caller has no cycle access", async () => {
+  const signed = () =>
+    vi.mocked(getCycleConfidentialityState).mockResolvedValue({
+      status: "signed",
+      activeVersionId: "v1",
+      exempt: false,
+    });
+
+  it("refuses a caller who neither manages the session nor reviews its domain", async () => {
     mockPrisma.delibsSession.findUnique.mockResolvedValue(fakeSession);
-    vi.mocked(hasCycleAccess).mockResolvedValue(false);
+    vi.mocked(canManageCycle).mockResolvedValue(false);
+    mockPrisma.cycleReviewer.findFirst.mockResolvedValue(null);
+    signed();
+    await expect(
+      runGetDelibsSession("u1", { delibsSessionId: "ds1" }),
+    ).rejects.toMatchObject({ status: 403 });
+    expect(canManageCycle).toHaveBeenCalledWith("u1", "cy1", "dom1");
+    expect(mockPrisma.cycleReviewer.findFirst).toHaveBeenCalledWith({
+      where: { userId: "u1", applicationCycleId: "cy1", domainId: "dom1" },
+      select: { id: true },
+    });
+  });
+
+  it("lets a reviewer of the session's domain read the active board", async () => {
+    mockPrisma.delibsSession.findUnique.mockResolvedValue(fakeSession);
+    vi.mocked(canManageCycle).mockResolvedValue(false);
+    mockPrisma.cycleReviewer.findFirst.mockResolvedValue({ id: "cr1" });
+    signed();
+    await expect(runGetDelibsSession("u1", { delibsSessionId: "ds1" })).resolves.toMatchObject({ id: "ds1" });
+  });
+
+  it("refuses a domain reviewer once the session is closed", async () => {
+    mockPrisma.delibsSession.findUnique.mockResolvedValue({ ...fakeSession, status: "Closed" });
+    vi.mocked(canManageCycle).mockResolvedValue(false);
+    mockPrisma.cycleReviewer.findFirst.mockResolvedValue({ id: "cr1" });
+    signed();
     await expect(
       runGetDelibsSession("u1", { delibsSessionId: "ds1" }),
     ).rejects.toMatchObject({ status: 403 });
   });
 
+  it("lets a cycle manager read a closed session", async () => {
+    mockPrisma.delibsSession.findUnique.mockResolvedValue({ ...fakeSession, status: "Closed" });
+    vi.mocked(canManageCycle).mockResolvedValue(true);
+    signed();
+    await expect(runGetDelibsSession("u1", { delibsSessionId: "ds1" })).resolves.toMatchObject({ status: "Closed" });
+    expect(mockPrisma.cycleReviewer.findFirst).not.toHaveBeenCalled();
+  });
+
   it("throws forbidden when confidentiality not signed", async () => {
     mockPrisma.delibsSession.findUnique.mockResolvedValue(fakeSession);
-    vi.mocked(hasCycleAccess).mockResolvedValue(true);
+    vi.mocked(canManageCycle).mockResolvedValue(true);
     vi.mocked(getCycleConfidentialityState).mockResolvedValue({
       status: "no_agreement",
       activeVersionId: null,
@@ -89,9 +127,9 @@ describe("get_delibs_session", () => {
     ).rejects.toMatchObject({ status: 403 });
   });
 
-  it("returns session board state for a signed caller with cycle access", async () => {
+  it("returns session board state for a signed cycle manager", async () => {
     mockPrisma.delibsSession.findUnique.mockResolvedValue(fakeSession);
-    vi.mocked(hasCycleAccess).mockResolvedValue(true);
+    vi.mocked(canManageCycle).mockResolvedValue(true);
     vi.mocked(getCycleConfidentialityState).mockResolvedValue({
       status: "signed",
       activeVersionId: "v1",

@@ -56,13 +56,28 @@ type Db = Pick<
 
 type BookingRow = Booking & {
   link: LinkWithOwner;
-  scheduledMeeting: { meetingUrl: string | null; title: string; guestEmails: string[] } | null;
+  scheduledMeeting: {
+    meetingUrl: string | null;
+    title: string;
+    guestEmails: string[];
+    participantUserIds: string[];
+  } | null;
 };
 
 const BOOKING_INCLUDE = {
   link: { include: { owner: { select: OWNER_SELECT } } },
-  scheduledMeeting: { select: { meetingUrl: true, title: true, guestEmails: true } },
+  scheduledMeeting: { select: { meetingUrl: true, title: true, guestEmails: true, participantUserIds: true } },
 } as const;
+
+function memberGuestId(b: Pick<Booking, "guestUserId"> & { link: { ownerId: string } }): string | null {
+  return b.guestUserId && b.guestUserId !== b.link.ownerId ? b.guestUserId : null;
+}
+
+function meetingScope(participantUserIds: string[]) {
+  return participantUserIds.length > 0
+    ? { type: "UserList" as const, participantUserIds }
+    : { type: "None" as const };
+}
 
 const end = (start: Date, durationMin: number) => new Date(start.getTime() + durationMin * MINUTE);
 
@@ -369,18 +384,28 @@ async function siblingMeetingId(b: BookingRow, start: Date): Promise<string | nu
   return sibling?.scheduledMeetingId ?? null;
 }
 
-async function addGuestToMeeting(meetingId: string, ownerId: string, email: string): Promise<boolean> {
+async function addGuestToMeeting(meetingId: string, b: BookingRow): Promise<boolean> {
   const meeting = await prisma.scheduledMeeting.findUnique({
     where: { id: meetingId },
-    select: { title: true, durationMinutes: true, selectedAt: true, guestEmails: true, status: true },
+    select: {
+      title: true,
+      durationMinutes: true,
+      selectedAt: true,
+      guestEmails: true,
+      participantUserIds: true,
+      status: true,
+    },
   });
   if (!meeting || meeting.status === "Cancelled" || !meeting.selectedAt) return false;
-  const result = await updateScheduledMeeting(meetingId, ownerId, {
+  const memberId = memberGuestId(b);
+  const result = await updateScheduledMeeting(meetingId, b.link.ownerId, {
     title: meeting.title,
     durationMinutes: meeting.durationMinutes,
-    scope: { type: "None" },
+    scope: meetingScope(
+      memberId ? [...new Set([...meeting.participantUserIds, memberId])] : meeting.participantUserIds,
+    ),
     startTime: meeting.selectedAt.toISOString(),
-    guestEmails: [...new Set([...meeting.guestEmails, email])],
+    guestEmails: memberId ? meeting.guestEmails : [...new Set([...meeting.guestEmails, b.guestEmail])],
   });
   return result.ok;
 }
@@ -388,12 +413,13 @@ async function addGuestToMeeting(meetingId: string, ownerId: string, email: stri
 async function attachMeeting(b: BookingRow, start: Date): Promise<{ meetingId: string | null; meetingUrl: string | null }> {
   const owner = b.link.owner;
   const sibling = await siblingMeetingId(b, start);
-  if (sibling && (await addGuestToMeeting(sibling, owner.id, b.guestEmail))) {
+  if (sibling && (await addGuestToMeeting(sibling, b))) {
     const meeting = await prisma.scheduledMeeting.findUnique({ where: { id: sibling }, select: { meetingUrl: true } });
     return { meetingId: sibling, meetingUrl: meeting?.meetingUrl ?? null };
   }
 
   const organizerLink = await organizerLinkFor(owner.id);
+  const memberId = memberGuestId(b);
   const isOfficeHours = b.link.kind === "OfficeHours";
   const descriptionParts = [
     b.link.description,
@@ -405,13 +431,13 @@ async function attachMeeting(b: BookingRow, start: Date): Promise<{ meetingId: s
     organizerEmail: organizerLink?.externalEmail ?? ownerReplyEmail(owner),
     title: isOfficeHours ? b.link.title : `${b.link.title} with ${b.guestName}`,
     durationMinutes: b.durationMinutes,
-    scope: { type: "None" },
+    scope: meetingScope(memberId ? [memberId] : []),
     startTime: start.toISOString(),
     organizerCalendarLinkId: organizerLink?.id ?? null,
     location: b.link.locationKind === "Meet" ? null : whereText(b.link, null),
     description: descriptionParts.length ? descriptionParts.join("\n\n") : null,
     addMeet: b.link.locationKind === "Meet",
-    guestEmails: [b.guestEmail],
+    guestEmails: memberId ? [] : [b.guestEmail],
     ...(isOfficeHours ? { guestsCanSeeOtherGuests: false } : {}),
   });
   if (!created.ok) throw new Error(created.error);
@@ -535,13 +561,14 @@ async function detachFromMeeting(b: BookingRow): Promise<void> {
     if (others > 0) {
       const meeting = await prisma.scheduledMeeting.findUnique({
         where: { id: b.scheduledMeetingId },
-        select: { title: true, durationMinutes: true, selectedAt: true, guestEmails: true },
+        select: { title: true, durationMinutes: true, selectedAt: true, guestEmails: true, participantUserIds: true },
       });
       if (meeting?.selectedAt) {
+        const memberId = memberGuestId(b);
         await updateScheduledMeeting(b.scheduledMeetingId, ownerId, {
           title: meeting.title,
           durationMinutes: meeting.durationMinutes,
-          scope: { type: "None" },
+          scope: meetingScope(meeting.participantUserIds.filter((id) => id !== memberId)),
           startTime: meeting.selectedAt.toISOString(),
           guestEmails: meeting.guestEmails.filter((e) => e.toLowerCase() !== b.guestEmail),
         });
@@ -603,7 +630,7 @@ export async function rescheduleBooking(args: {
       const moved = await updateScheduledMeeting(b.scheduledMeetingId, b.link.ownerId, {
         title: b.scheduledMeeting.title,
         durationMinutes: b.durationMinutes,
-        scope: { type: "None" },
+        scope: meetingScope(b.scheduledMeeting.participantUserIds),
         startTime: start.toISOString(),
         guestEmails: b.scheduledMeeting.guestEmails,
       });
@@ -786,4 +813,50 @@ export async function deleteLink(args: {
     });
   });
   return { ok: true, cancelled };
+}
+
+export async function syncBookingsToMeeting(meetingId: string, actorUserId: string): Promise<void> {
+  const meeting = await prisma.scheduledMeeting.findUnique({
+    where: { id: meetingId },
+    select: { status: true, selectedAt: true, durationMinutes: true },
+  });
+  if (!meeting) return;
+
+  if (meeting.status === "Cancelled") {
+    const bookings = await prisma.booking.findMany({
+      where: { scheduledMeetingId: meetingId, status: "Confirmed" },
+      select: { id: true, linkId: true },
+    });
+    if (bookings.length === 0) return;
+    const now = new Date();
+    await withEvents(async (tx) => {
+      for (const b of bookings) {
+        const updated = await tx.booking.updateMany({
+          where: { id: b.id, status: "Confirmed" },
+          data: { status: "Cancelled", cancelledBy: "Host", cancelledAt: now },
+        });
+        if (updated.count !== 1) continue;
+        await emit(tx, {
+          type: "booking.cancelled",
+          entityId: b.id,
+          actor: memberActor(actorUserId),
+          data: { linkId: b.linkId, by: "Host" },
+        });
+      }
+    });
+    return;
+  }
+
+  if (!meeting.selectedAt) return;
+  await prisma.booking.updateMany({
+    where: {
+      scheduledMeetingId: meetingId,
+      status: "Confirmed",
+      OR: [
+        { startTime: { not: meeting.selectedAt } },
+        { durationMinutes: { not: meeting.durationMinutes } },
+      ],
+    },
+    data: { startTime: meeting.selectedAt, durationMinutes: meeting.durationMinutes },
+  });
 }

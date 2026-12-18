@@ -154,7 +154,9 @@ describe("project-board resource", () => {
     });
   });
 
-  it("names list_archived_tasks in the description", () => {
-    expect(PROJECT_BOARD_RESOURCE.description).toContain("list_archived_tasks");
+  it("names list_archived_tasks and its edit-access gate in the description", () => {
+    expect(PROJECT_BOARD_RESOURCE.description).toContain(
+      "list_archived_tasks (needs edit access to the project)",
+    );
   });
 });

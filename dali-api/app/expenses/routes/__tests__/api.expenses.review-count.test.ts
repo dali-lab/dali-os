@@ -23,7 +23,7 @@ describe("expense review count", () => {
     expect(await (await run()).json()).toEqual({ count: 0 });
     expect(m.count).not.toHaveBeenCalled();
   });
-  it("is zero when the flag is off", async () => {
+  it("is zero when the guard 404s, as for alumni", async () => {
     m.guard.mockResolvedValue({ ok: false, response: new Response(null, { status: 404 }) });
     expect(await (await run()).json()).toEqual({ count: 0 });
   });

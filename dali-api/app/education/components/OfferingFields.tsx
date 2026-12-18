@@ -6,7 +6,7 @@ import { DateField } from "~/components/ui/DateField";
 import { OfferingCoverField } from "~/education/components/OfferingCover";
 
 import { Select, type SelectOption, Tooltip, InfoTip } from "~/components/ui/floating";
-import { APPLICATION_TZ, getZonedParts } from "~/lib/timezone";
+import { toDatetimeLocal } from "~/education/lib/datetime-local";
 import {
   OFFERING_TYPES,
   OFFERING_TYPE_DESCRIPTIONS,
@@ -15,6 +15,8 @@ import {
 } from "~/education/lib/offering-type";
 import type { CompletionMode } from "~/education/lib/completion-rule";
 import { TextInput } from "~/components/ui/TextInput";
+
+export { toDatetimeLocal };
 
 const COMPLETION_MODE_OPTIONS: SelectOption<CompletionMode>[] = [
   { value: "percent", label: "% of sessions" },
@@ -34,22 +36,6 @@ type Values = {
   completionThreshold?: number | null;
   completionMinSessions?: number | null;
 };
-
-/**
- * Instant → the `datetime-local` input string (YYYY-MM-DDTHH:mm), rendered in
- * the lab zone (APPLICATION_TZ/ET). The inverse of zonedDateTimeLocalToUtc, so
- * an edit form round-trips to the same wall clock the value was saved with.
- * Zone-explicit (not the host's getHours()) so SSR and client agree — no
- * hydration flip, and re-saving an untouched field doesn't drift the time.
- */
-export function toDatetimeLocal(value: string | Date | undefined): string {
-  if (!value) return "";
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return "";
-  const { year, month, day, hour, minute } = getZonedParts(d, APPLICATION_TZ);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${year}-${pad(month)}-${pad(day)}T${pad(hour)}:${pad(minute)}`;
-}
 
 // Both callers (the create page and the Details tab) wrap this set in
 // `os-form`, which dresses the controls themselves — so a field only has to

@@ -12,6 +12,7 @@ export async function createGroup(
         name: args.name,
         type: "Static",
         staticMemberIds: args.staticMemberIds,
+        createdById: args.actorId,
         ...(args.boundTermIds ? { boundTermIds: args.boundTermIds } : {}),
       },
     });

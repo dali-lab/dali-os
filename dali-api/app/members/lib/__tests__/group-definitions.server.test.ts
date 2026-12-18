@@ -35,7 +35,7 @@ describe("createGroup", () => {
   it("creates a Static group and emits group.created with the name only in the audit", async () => {
     await createGroup({ name: "Crew", staticMemberIds: ["a", "b"], boundTermIds: ["t1"], actorId: "admin", request });
     expect(db.groupDefinition.create).toHaveBeenCalledWith({
-      data: { name: "Crew", type: "Static", staticMemberIds: ["a", "b"], boundTermIds: ["t1"] },
+      data: { name: "Crew", type: "Static", staticMemberIds: ["a", "b"], createdById: "admin", boundTermIds: ["t1"] },
     });
     expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
       type: "group.created",

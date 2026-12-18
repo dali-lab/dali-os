@@ -264,3 +264,65 @@ describe("get_application interview rounds", () => {
     );
   });
 });
+
+describe("get_application lead-only sections", () => {
+  const leadOnlyDa = {
+    ...fakeDa,
+    interviewPrepNote: "Ask about the rollback plan",
+    reviews: [
+      { id: "submitted", submittedAt: new Date("2026-10-01"), rubricVersionId: null },
+      { id: "draft", submittedAt: null, rubricVersionId: null },
+    ],
+    decisions: [
+      { id: "released", stage: "Released", type: "Accepted" },
+      { id: "draft", stage: "Draft", type: "Rejected" },
+      { id: "final", stage: "Final", type: "Rejected" },
+    ],
+    interviews: [
+      {
+        id: "iv1",
+        status: "Completed",
+        startTime: new Date("2026-10-01T15:00:00Z"),
+        endTime: new Date("2026-10-01T15:30:00Z"),
+        room: null,
+        assignments: [{ id: "a1", cycleInterviewer: { user: { firstName: "Ada", lastName: "Lovelace" } } }],
+      },
+    ],
+  };
+
+  const setup = (roles: Record<string, boolean>) => {
+    mockPrisma.domainApplication.findUnique.mockResolvedValue(leadOnlyDa);
+    vi.mocked(hasCycleAccess).mockResolvedValue(true);
+    vi.mocked(getUserRoles).mockResolvedValue(roles as any);
+    mockPrisma.cycleReviewer.findFirst.mockResolvedValue({ id: "cr1" });
+    vi.mocked(getCycleConfidentialityState).mockResolvedValue({ status: "signed", activeVersionId: "v1", exempt: false });
+    mockPrisma.domainApplicationCycle.findUnique.mockResolvedValue(null);
+    mockPrisma.rubricVersion.findUnique.mockResolvedValue(null);
+    mockPrisma.collabDocumentVersion.findMany.mockImplementation(async ({ where }: any) =>
+      [
+        { name: "interview:iv1:notes", plainText: "joint" },
+        { name: "interview:iv1:rec-notes-a1", plainText: "private rec" },
+      ].filter((r) => where.name.in.includes(r.name)),
+    );
+  };
+
+  it("hides drafts, unreleased decisions, rec notes and the prep note from a plain reviewer", async () => {
+    setup({ isAdmin: false, isCore: false, isDomainLead: false });
+    const result = (await runGetApplication("u1", { domainApplicationId: "da1" })) as any;
+    expect(result.reviews.map((r: any) => r.id)).toEqual(["submitted"]);
+    expect(result.decisions.map((d: any) => d.id)).toEqual(["released"]);
+    expect(result.domainApplication.interviewPrepNote).toBeNull();
+    expect(result.interviews[0].jointNotes).toBe("joint");
+    expect(result.interviews[0].assignments[0].recNotes).toBeNull();
+    expect(mockPrisma.collabDocumentVersion.findMany.mock.calls.at(-1)![0].where.name.in).toEqual(["interview:iv1:notes"]);
+  });
+
+  it("shows a lead everything", async () => {
+    setup({ isAdmin: false, isCore: true, isDomainLead: false });
+    const result = (await runGetApplication("u1", { domainApplicationId: "da1" })) as any;
+    expect(result.reviews.map((r: any) => r.id)).toEqual(["submitted", "draft"]);
+    expect(result.decisions.map((d: any) => d.id)).toEqual(["released", "draft", "final"]);
+    expect(result.domainApplication.interviewPrepNote).toBe("Ask about the rollback plan");
+    expect(result.interviews[0].assignments[0].recNotes).toBe("private rec");
+  });
+});

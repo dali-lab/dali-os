@@ -11,6 +11,7 @@ vi.mock("~/partners/lib/partner-org-records.server", () => ({
   mergePartnerOrgs: vi.fn(),
   deletePartnerOrg: vi.fn(),
 }));
+vi.mock("~/partners/lib/org-details.server", () => ({ saveOrgDetails: vi.fn() }));
 // Stub the registry so the BY_NAME map side-effect doesn't pull in every
 // tool module. We only need the error classes here.
 vi.mock("~/mcp/registry", () => {
@@ -46,8 +47,8 @@ import {
   createPartnerOrg,
   deletePartnerOrg,
   mergePartnerOrgs,
-  updatePartnerOrg,
 } from "~/partners/lib/partner-org-records.server";
+import { saveOrgDetails } from "~/partners/lib/org-details.server";
 import { runManagePartnerOrg, MANAGE_PARTNER_ORG_TOOL } from "../manage-partner-org";
 
 const mockPrisma = prisma as unknown as {
@@ -137,42 +138,124 @@ describe("manage_partner_org", () => {
   });
 
   describe("update", () => {
-    it("writes the CRM fields and logs OrgUpdated", async () => {
+    const stored = {
+      id: "org-1",
+      name: "Acme",
+      website: "acme.com",
+      logoUrl: "acme.com/logo.png",
+      isIndividual: false,
+      primaryContactId: "m1",
+      type: "Company",
+      address: "1 Main St",
+      legalEntityName: "Acme LLC",
+      tags: ["ai"],
+      notes: "Long-time partner",
+      showcaseConsent: false,
+      referredByContactId: "c9",
+      memberships: [{ contact: { email: "ada@acme.com" } }],
+    };
+
+    function withStored(row: unknown = stored) {
       vi.mocked(isCore).mockResolvedValue(true);
       mockPrisma.partnerOrg = {
         create: vi.fn(),
-        findUnique: vi.fn().mockResolvedValue({ id: "org-1" }),
-        update: vi.fn().mockResolvedValue({}),
+        findUnique: vi.fn().mockResolvedValue(row),
+        update: vi.fn(),
         delete: vi.fn(),
       };
+      vi.mocked(saveOrgDetails).mockResolvedValue({ ok: true });
+    }
 
-      const out = await runManagePartnerOrg("u1", {
-        action: "update",
-        orgId: "org-1",
-        name: "Acme",
-        type: "Company",
-        tags: ["ai"],
-        showcaseConsent: true,
-      });
-      expect(out).toMatchObject({ ok: true });
-      expect(updatePartnerOrg).toHaveBeenCalledWith(
-        "org-1",
-        expect.objectContaining({ type: "Company", tags: ["ai"], showcaseConsent: true }),
+    it("404s for an unknown org", async () => {
+      withStored(null);
+      await expect(
+        runManagePartnerOrg("u1", { action: "update", orgId: "missing" }),
+      ).rejects.toMatchObject({ name: "McpNotFoundError" });
+      expect(saveOrgDetails).not.toHaveBeenCalled();
+    });
+
+    it("keeps every omitted field, name included, at its stored value", async () => {
+      withStored();
+      const out = await runManagePartnerOrg("u1", { action: "update", orgId: "org-1", notes: "Renewed" });
+      expect(out).toEqual({ ok: true });
+      expect(saveOrgDetails).toHaveBeenCalledWith(
+        stored,
+        {
+          name: "Acme",
+          isIndividual: false,
+          email: "ada@acme.com",
+          website: "acme.com",
+          logoUrl: "acme.com/logo.png",
+          primaryContactId: "m1",
+          type: "Company",
+          address: "1 Main St",
+          legalEntityName: "Acme LLC",
+          tags: ["ai"],
+          notes: "Renewed",
+          showcaseConsent: false,
+          referredByContactId: "c9",
+        },
         { actorUserId: "u1" },
       );
     });
 
+    it("clears fields passed as empty string, null or an empty list", async () => {
+      withStored();
+      await runManagePartnerOrg("u1", {
+        action: "update",
+        orgId: "org-1",
+        website: "",
+        logoUrl: null,
+        primaryContactId: "",
+        type: null,
+        address: " ",
+        legalEntityName: null,
+        tags: [],
+        notes: "",
+        referredByContactId: null,
+        showcaseConsent: true,
+      });
+      expect(vi.mocked(saveOrgDetails).mock.calls[0][1]).toMatchObject({
+        name: "Acme",
+        website: null,
+        logoUrl: null,
+        primaryContactId: null,
+        type: null,
+        address: null,
+        legalEntityName: null,
+        tags: [],
+        notes: null,
+        referredByContactId: null,
+        showcaseConsent: true,
+      });
+    });
+
+    it("routes an individual through the shared save with the contact's stored email", async () => {
+      withStored({ ...stored, isIndividual: true });
+      await runManagePartnerOrg("u1", { action: "update", orgId: "org-1", name: "Ada" });
+      expect(vi.mocked(saveOrgDetails).mock.calls[0][1]).toMatchObject({
+        name: "Ada",
+        isIndividual: true,
+        email: "ada@acme.com",
+      });
+    });
+
+    it("surfaces the shared save's refusal", async () => {
+      withStored();
+      vi.mocked(saveOrgDetails).mockResolvedValue({
+        error: "That address belongs to a DALI member or Dartmouth account. Partners use a separate work email.",
+      });
+      await expect(
+        runManagePartnerOrg("u1", { action: "update", orgId: "org-1", isIndividual: true, email: "a@dartmouth.edu" }),
+      ).rejects.toMatchObject({ name: "McpInvalidError", message: expect.stringContaining("DALI member") });
+    });
+
     it("rejects an invalid type", async () => {
-      vi.mocked(isCore).mockResolvedValue(true);
-      mockPrisma.partnerOrg = {
-        create: vi.fn(),
-        findUnique: vi.fn().mockResolvedValue({ id: "org-1" }),
-        update: vi.fn(),
-        delete: vi.fn(),
-      };
+      withStored();
       await expect(
         runManagePartnerOrg("u1", { action: "update", orgId: "org-1", name: "Acme", type: "NotAType" }),
       ).rejects.toMatchObject({ name: "McpInvalidError" });
+      expect(saveOrgDetails).not.toHaveBeenCalled();
     });
   });
 

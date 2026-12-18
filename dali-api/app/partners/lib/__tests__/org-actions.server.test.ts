@@ -8,7 +8,7 @@ const tx = vi.hoisted(() => ({
   partnerActivity: { updateMany: vi.fn() },
   partnerInvoice: { updateMany: vi.fn() },
   projectPartner: { updateMany: vi.fn(), deleteMany: vi.fn() },
-  partnerContact: { update: vi.fn(), upsert: vi.fn() },
+  partnerContact: { update: vi.fn(), upsert: vi.fn(), create: vi.fn() },
 }));
 
 vi.mock("~/lib/db.server", () => ({
@@ -53,10 +53,10 @@ import {
 } from "../partner-access";
 import { createPartnerInvite } from "../invites.server";
 import { classifyPartnerEmail, issuePartnerMagicLink } from "../magic-link.server";
-import { PARTNER_ORG_ACTIONS, isPartnerOrgIntent, runPartnerOrgAction } from "../org-actions.server";
+import { PARTNER_ORG_ACTIONS, isPartnerOrgIntent, runPartnerOrgAction, type PartnerOrgActionOrg } from "../org-actions.server";
 
 const db = prisma as any;
-const org = { id: "org1", name: "Acme", primaryContactId: "m-primary", isIndividual: false };
+const org: PartnerOrgActionOrg = { id: "org1", name: "Acme", primaryContactId: "m-primary", isIndividual: false };
 
 function run(intent: string, fields: Record<string, string> = {}, over: Partial<typeof org> = {}) {
   const form = new FormData();
@@ -378,6 +378,32 @@ describe("org-details", () => {
     expect(tx.partnerOrg.updateMany).toHaveBeenCalledWith({
       where: { id: "org1" },
       data: expect.objectContaining({ isIndividual: true, website: null, logoUrl: null }),
+    });
+  });
+
+  it("an individual with no membership gets a contact, a membership and that primary contact", async () => {
+    vi.mocked(classifyPartnerEmail).mockResolvedValue({ kind: "new" } as never);
+    db.partnerMembership.findFirst.mockResolvedValue(null);
+    db.partnerContact.findUnique.mockResolvedValue(null);
+    tx.partnerContact.create.mockResolvedValue({ id: "c-new", name: "Ada" });
+    expect(
+      await run(
+        "org-details",
+        { name: "Ada", isIndividual: "on", email: "ada@example.org", website: "ada.dev" },
+        { primaryContactId: null },
+      ),
+    ).toEqual({ ok: true });
+    expect(tx.partnerContact.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { email: "ada@example.org", name: "Ada" } }),
+    );
+    expect(tx.partnerOrg.updateMany).toHaveBeenCalledWith({
+      where: { id: "org1" },
+      data: expect.objectContaining({
+        isIndividual: true,
+        website: null,
+        logoUrl: null,
+        primaryContactId: "m-new",
+      }),
     });
   });
 

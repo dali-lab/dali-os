@@ -1704,6 +1704,7 @@ export async function updateScheduledMeeting(
 ): Promise<UpdateScheduledMeetingResult> {
   const result = await updateScheduledMeetingImpl(meetingId, actorUserId, input);
   if (result.ok) {
+    await (await import("~/booking/lib/booking.server")).syncBookingsToMeeting(meetingId, actorUserId);
     await markCalendarChanged(actorUserId, [result.meeting.organizerId, ...(result.meeting.participantUserIds ?? [])]);
   }
   return result;
@@ -1716,6 +1717,7 @@ export async function cancelScheduledMeeting(
 ): Promise<CancelScheduledMeetingResult> {
   const result = await cancelScheduledMeetingImpl(meetingId, actorUserId, opts);
   if (result.ok && !result.alreadyCancelled) {
+    await (await import("~/booking/lib/booking.server")).syncBookingsToMeeting(meetingId, actorUserId);
     const meeting = await prisma.scheduledMeeting.findUnique({
       where: { id: meetingId },
       select: { organizerId: true, participantUserIds: true },

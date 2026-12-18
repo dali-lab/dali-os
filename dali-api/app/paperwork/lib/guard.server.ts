@@ -7,7 +7,6 @@ export type PaperworkGuard =
 
 export async function guardPaperwork(request: Request, opts: { page: boolean }): Promise<PaperworkGuard> {
   const guard = await guardFeatureOutsideAlumniView(request, {
-    flag: "paperwork",
     page: opts.page,
     json: (error) => ({ error }),
     unauthorizedMessage: "Unauthorized",
