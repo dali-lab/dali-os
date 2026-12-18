@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DAY_MS } from "~/lib/lab-weeks.shared";
-import { columnIndexAt, dragEdge, isCompact, placeBar, placeDay } from "../layout";
+import { MIN_COLUMN_PX, WEEK_COLUMN_PX, centerScrollLeft, columnIndexAt, dragEdge, gridMinWidth, isCompact, placeBar, placeDay } from "../layout";
 import { applyWeekToBoardParams, applyZoomToParams, parseZoom, stepTerm } from "../params";
 import {
   buildEpicRows,
@@ -10,6 +10,7 @@ import {
   epicsInTerm,
   countTasks,
   milestonesForColumns,
+  withChecks,
   pickTerm,
   weekHover,
 } from "../sources";
@@ -259,14 +260,57 @@ describe("milestones and week hover", () => {
       { t1: "26S" },
     );
     expect(m!.columnKey).toBe("26S:6");
+    expect(m!.more).toBe(0);
+    expect(m!.due).toBeNull();
     expect(m!.hover).toEqual({
       kind: "milestone",
-      kicker: "LAB MILESTONE · WEEK 6",
+      kicker: "MILESTONE · WEEK 6",
       title: "Bug hunt",
       dates: "May 4 to May 10",
       notes: "Bring a laptop",
-      footer: "Set by Core for every project this term.",
+      due: null,
+      also: [],
     });
+  });
+
+  it("carries a milestone's deadline to the lane and the hover", () => {
+    const [m] = milestonesForColumns(
+      cols,
+      [{ id: "m1", termId: "t1", week: 6, kind: "x", title: "Freeze", notes: null, startsOn: d("2026-05-04"), endsOn: d("2026-05-10"), dueOn: "2026-05-08" }],
+      { t1: "26S" },
+    );
+    expect(m!.due).toBe("Due May 8");
+    expect(m!.hover).toMatchObject({ due: "Due May 8" });
+  });
+
+  it("is green only when every checklist item in the week is ticked", () => {
+    const at = (id: string, done: boolean[]) => ({
+      id,
+      termId: "t1",
+      week: 3,
+      kind: "x",
+      title: id,
+      notes: null,
+      startsOn: d("2026-04-13"),
+      endsOn: d("2026-04-19"),
+      checklist: done.map((v, i) => ({ id: `${id}-${i}`, title: `${id} ${i}`, done: v })),
+    });
+    const [open] = milestonesForColumns(cols, [at("m1", [true, false])], { t1: "26S" });
+    expect(open!.state).toBe("open");
+    expect(open!.entries).toEqual([{ id: "m1", title: "m1", checklist: at("m1", [true, false]).checklist }]);
+    const [done] = milestonesForColumns(cols, [at("m1", [true, true]), at("m2", [true])], { t1: "26S" });
+    expect(done!.state).toBe("done");
+    expect(done!.entries.map((e) => e.id)).toEqual(["m1", "m2"]);
+    const [none] = milestonesForColumns(cols, [at("m1", [])], { t1: "26S" });
+    expect(none!.state).toBe("none");
+  });
+
+  it("puts a week's milestones together, first one leading", () => {
+    const at = (id: string, title: string) => ({ id, termId: "t1", week: 3, kind: "x", title, notes: null, startsOn: d("2026-04-13"), endsOn: d("2026-04-19") });
+    const out = milestonesForColumns(cols, [at("m1", "Low-fi wireframes"), at("m2", "Prod Tales")], { t1: "26S" });
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ id: "m1", title: "Low-fi wireframes", more: 1, columnKey: "26S:3" });
+    expect(out[0]!.hover).toMatchObject({ kicker: "2 MILESTONES · WEEK 3", also: ["Prod Tales"] });
   });
 
   it("drops a milestone from another term", () => {
@@ -373,5 +417,75 @@ describe("epicsInTerm", () => {
     const past = epic("2026-06-01", "2026-08-01");
     expect(epicsInTerm([unscheduled, past], term)).toEqual([unscheduled]);
     expect(epicsInTerm([unscheduled, past], null)).toEqual([unscheduled, past]);
+  });
+});
+
+describe("week width and centering", () => {
+  const weeks = columnsForTerm(TERM, d("2026-04-22"));
+
+  it("gives week columns room for milestone titles", () => {
+    expect(gridMinWidth(weeks, false)).toBe(weeks.length * WEEK_COLUMN_PX);
+  });
+
+  it("squeezes weeks when compact and terms always", () => {
+    expect(gridMinWidth(weeks, true)).toBe(weeks.length * MIN_COLUMN_PX);
+    const terms = columnsForAllTerms([TERM_W, TERM, TERM_F], d("2026-04-22"));
+    expect(gridMinWidth(terms, false)).toBe(terms.length * MIN_COLUMN_PX);
+  });
+
+  it("centers the current week in the view", () => {
+    const idx = weeks.findIndex((c) => c.current);
+    expect(idx).toBeGreaterThan(0);
+    const gridPx = weeks.length * 160;
+    const left = centerScrollLeft(weeks, gridPx, 480, null)!;
+    expect(left + 240).toBeCloseTo((idx + 0.5) * 160, 0);
+  });
+
+  it("stays inside the grid near either end", () => {
+    const first = weeks.map((c, i) => ({ ...c, current: i === 0 }));
+    expect(centerScrollLeft(first, 2000, 800, null)).toBe(0);
+    const last = weeks.map((c, i) => ({ ...c, current: i === weeks.length - 1 }));
+    expect(centerScrollLeft(last, 2000, 800, null)).toBe(1200);
+  });
+
+  it("lands on a whole week so no title is cut at the left edge", () => {
+    const left = centerScrollLeft(weeks, weeks.length * 160, 500, null)!;
+    expect(left % 160).toBe(0);
+  });
+
+  it("falls back to today, and does nothing when everything fits", () => {
+    const none = weeks.map((c) => ({ ...c, current: false }));
+    expect(centerScrollLeft(none, 2000, 800, 0.5)).toBe(600);
+    expect(centerScrollLeft(none, 2000, 800, null)).toBeNull();
+    expect(centerScrollLeft(weeks, 800, 800, 0.5)).toBeNull();
+  });
+});
+
+describe("withChecks", () => {
+  const m = {
+    id: "m1",
+    termId: "t1",
+    week: 3,
+    kind: "x",
+    title: "Bug hunt",
+    notes: null,
+    startsOn: 0,
+    endsOn: 0,
+    checklist: [
+      { id: "a", title: "A", done: false },
+      { id: "b", title: "B", done: true },
+    ],
+  };
+
+  it("applies ticks made before the page reloads", () => {
+    const [out] = withChecks([m], { a: true, b: false });
+    expect(out!.checklist!.map((c) => c.done)).toEqual([true, false]);
+    expect(m.checklist[0]!.done).toBe(false);
+  });
+
+  it("leaves milestones alone with no ticks or no checklist", () => {
+    expect(withChecks([m], {})[0]).toBe(m);
+    const plain = { ...m, checklist: undefined };
+    expect(withChecks([plain], { a: true })[0]).toBe(plain);
   });
 });

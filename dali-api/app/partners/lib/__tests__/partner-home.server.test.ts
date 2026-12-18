@@ -176,7 +176,7 @@ describe("loadHomeProjects", () => {
         nextLine: "Next: Midterm demos on Nov 2",
       },
     ]);
-    expect(listShowOnProjectsMilestones).toHaveBeenCalledWith("t1");
+    expect(listShowOnProjectsMilestones).toHaveBeenCalledWith("t1", "p1");
   });
 
   it("has no context or next line when no term is running", async () => {

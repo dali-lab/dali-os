@@ -31,7 +31,7 @@ export async function loadPartnerProgress(
       take: TASK_LIMIT,
       select: { id: true, status: true, epicId: true, storyId: true, completedAt: true },
     }),
-    termId ? listShowOnProjectsMilestones(termId) : Promise.resolve([]),
+    termId ? listShowOnProjectsMilestones(termId, projectId) : Promise.resolve([]),
   ]);
 
   const tasks = taskRows.map((t) => ({
@@ -49,6 +49,8 @@ export async function loadPartnerProgress(
     kind: m.kind,
     title: m.title,
     notes: m.notes,
+    dueOn: m.dueOn ?? null,
+    checklist: m.checklist,
     startsOn: m.startsOn.getTime(),
     endsOn: m.endsOn.getTime(),
   }));

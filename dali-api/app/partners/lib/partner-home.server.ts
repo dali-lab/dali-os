@@ -92,11 +92,16 @@ export type HomeProjectCard = {
 
 export type HomeProjects = { cards: HomeProjectCard[]; waiting: WaitingItem[] };
 
-async function milestonesForTerm(cache: Map<string, Promise<Awaited<ReturnType<typeof listShowOnProjectsMilestones>>>>, termId: string) {
-  let p = cache.get(termId);
+async function milestonesForTerm(
+  cache: Map<string, Promise<Awaited<ReturnType<typeof listShowOnProjectsMilestones>>>>,
+  termId: string,
+  projectId: string,
+) {
+  const key = `${termId}:${projectId}`;
+  let p = cache.get(key);
   if (!p) {
-    p = listShowOnProjectsMilestones(termId);
-    cache.set(termId, p);
+    p = listShowOnProjectsMilestones(termId, projectId);
+    cache.set(key, p);
   }
   return p;
 }
@@ -167,7 +172,7 @@ export async function loadHomeProjects(orgIds: string[], now = new Date()): Prom
     const term = currentCardTerm(cardTerms, now);
     let nextLine: string | null = null;
     if (term) {
-      const milestones = await milestonesForTerm(cache, term.id);
+      const milestones = await milestonesForTerm(cache, term.id, p.id);
       nextLine = milestoneLine(nextMilestone(milestones.map((m) => ({ ...m, endsOn: m.endsOn.getTime(), startsOn: m.startsOn.getTime() })), now), now);
     }
     cards.push({

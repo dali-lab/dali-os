@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useRevalidator } from "react-router";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
@@ -6,7 +6,7 @@ import { useProgress } from "../context";
 import { useSidePanel } from "../hooks";
 import { flattenSprints } from "../sprints";
 import { PlanTimeline } from "../timeline/PlanTimeline";
-import { createStory, rescheduleEpic } from "../timeline/actions";
+import { createStory, rescheduleEpic, setMilestoneCheck } from "../timeline/actions";
 import { applyWeekToBoardParams } from "../timeline/params";
 import { useTimelineParams } from "../timeline/TimelineControls";
 import {
@@ -19,6 +19,7 @@ import {
   pickTerm,
   sprintForColumn,
   weekHover,
+  withChecks,
 } from "../timeline/sources";
 import { EducationTimelineView } from "./EducationTimelineView";
 import type { TimelineViewProps } from "./props";
@@ -77,10 +78,22 @@ function PlanTimelineView(_props: TimelineViewProps) {
   }, [timeline, tasks, data.rollups, sprints, canEdit, zoom, columns, epicScope, term]);
 
   const termCodeById = useMemo(() => Object.fromEntries(data.terms.map((t) => [t.id, t.code])), [data.terms]);
+  const [checks, setChecks] = useState<Record<string, boolean>>({});
+  const labMilestones = useMemo(() => withChecks(data.labMilestones, checks), [data.labMilestones, checks]);
   const milestones = useMemo(
-    () => (zoom === "term" ? milestonesForColumns(columns, data.labMilestones, termCodeById) : []),
-    [zoom, columns, data.labMilestones, termCodeById],
+    () => (zoom === "term" ? milestonesForColumns(columns, labMilestones, termCodeById) : []),
+    [zoom, columns, labMilestones, termCodeById],
   );
+
+  function toggleCheck(itemId: string, done: boolean) {
+    setChecks((prev) => ({ ...prev, [itemId]: done }));
+    setMilestoneCheck(data.projectId, itemId, done)
+      .then(() => revalidator.revalidate())
+      .catch((e: unknown) => {
+        setChecks((prev) => ({ ...prev, [itemId]: !done }));
+        toast.error(e instanceof Error ? e.message : "That item could not be saved.");
+      });
+  }
 
   if (!timeline) {
     return (
@@ -107,6 +120,7 @@ function PlanTimelineView(_props: TimelineViewProps) {
         const sprint = sprintForColumn(c, sprints);
         if (c.week !== null && sprint) write((p) => applyWeekToBoardParams(p, sprint.startsOn, data.currentSprintStart));
       }}
+      onToggleCheck={canEdit ? toggleCheck : undefined}
       onReschedule={(id, span) => {
         rescheduleEpic(id, span)
           .then(() => revalidator.revalidate())

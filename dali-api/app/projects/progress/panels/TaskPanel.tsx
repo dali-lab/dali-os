@@ -28,7 +28,7 @@ import { parentIds, parentOptions, parentValue } from "./parent";
 import type { TaskPanelProps } from "./props";
 
 const NO_SPRINT = "none";
-type OptionalField = "starts" | "blocked" | "domain" | "github" | "files";
+type OptionalField = "starts" | "domain" | "github" | "files";
 const STATUS_OPTIONS = TASK_STATUSES.map((value) => ({ value, label: TASK_STATUS_LABELS[value] }));
 
 export function TaskPanel({ id, onClose }: TaskPanelProps) {
@@ -124,7 +124,6 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
   const domainOn = hasDomain && options.domains.length > 0;
   const optional: { key: OptionalField; label: string; set: boolean; shown: boolean }[] = [
     { key: "starts", label: "Start date", set: !!task.startsAt, shown: true },
-    { key: "blocked", label: "Blocked by", set: task.dependsOn.length > 0, shown: true },
     { key: "domain", label: "Domain", set: !!task.domain, shown: domainOn },
     { key: "github", label: "GitHub", set: task.githubIssueNumber !== null, shown: true },
     { key: "files", label: "Files", set: task.files.length > 0, shown: true },
@@ -284,30 +283,30 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
             />
           </PanelRow>
         )}
-        {visible("blocked") && (
-          <PanelRow label="Blocked by">
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <MultiSelect
-                ariaLabel="Blocked by"
-                values={blockedBy}
-                options={blockOptions}
-                disabled={!canEdit}
-                placeholder="Nothing"
-                chips={false}
-                buttonClassName={PANEL_VALUE}
-                onChange={(next) => {
-                  setBlockedBy(next);
-                  void patch({ dependsOn: next });
-                }}
-              />
-              <DependencyLinks
-                items={blockedByLinks.map((t) => ({ id: t.id, label: t.title, open: t.status !== "Done" && t.status !== "Cancelled" }))}
-                onSelect={openTask}
-                empty="Not blocked"
-              />
-            </div>
-          </PanelRow>
-        )}
+        <PanelRow label="Blocked by">
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <MultiSelect
+              ariaLabel="Blocked by"
+              values={blockedBy}
+              options={blockOptions}
+              disabled={!canEdit}
+              placeholder="None"
+              chips={false}
+              buttonClassName={PANEL_VALUE}
+              onChange={(next) => {
+                setBlockedBy(next);
+                void patch({ dependsOn: next });
+              }}
+            />
+            {blockedByLinks.length > 0 && (
+<DependencyLinks
+              items={blockedByLinks.map((t) => ({ id: t.id, label: t.title, open: t.status !== "Done" && t.status !== "Cancelled" }))}
+              onSelect={openTask}
+             
+            />
+            )}
+          </div>
+        </PanelRow>
         {blocks.length > 0 && (
           <PanelRow label="Blocks">
             <DependencyLinks

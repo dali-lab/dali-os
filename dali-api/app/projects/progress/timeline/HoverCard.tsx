@@ -81,9 +81,21 @@ export function HoverBody({ model }: { model: HoverModel }) {
         <div className="flex flex-col gap-1.5">
           <Kicker>{model.kicker}</Kicker>
           <p className="font-heading text-sm font-semibold text-foreground">{model.title}</p>
-          <p className="text-xs text-muted-foreground">{model.dates}</p>
+          <p className="text-xs text-muted-foreground">
+            {model.dates}
+            {model.due && <span className="font-medium text-foreground"> · {model.due}</span>}
+          </p>
           {model.notes && <p className="text-xs text-foreground">{model.notes}</p>}
-          <p className="text-[11px] text-muted-foreground">{model.footer}</p>
+          {model.also && model.also.length > 0 && (
+            <ul className="flex flex-col gap-1 border-t border-border/60 pt-1.5">
+              {model.also.map((t, i) => (
+                <li key={i} className="text-xs font-medium text-foreground">
+                  {t}
+                </li>
+              ))}
+            </ul>
+          )}
+          {model.footer && <p className="text-[11px] text-muted-foreground">{model.footer}</p>}
         </div>
       );
     case "offering":

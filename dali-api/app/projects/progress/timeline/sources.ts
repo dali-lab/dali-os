@@ -5,9 +5,9 @@ import type { TimelineEpic } from "~/projects/lib/timeline-types";
 import type { TaskStatus } from "~/projects/lib/task-board";
 import { formatDay } from "../sprints";
 import type { LabMilestone, ProgressRollup } from "../types";
+import { checklistState, formatDueOn, type ChecklistState, type ProjectChecklistItem } from "~/core/lib/milestones";
 import type { TimelineColumn } from "./layout";
 import {
-  MILESTONE_FOOTER,
   WEEK_HINT,
   epicHintFor,
   ratio,
@@ -121,8 +121,12 @@ export function epicsInTerm<E extends EpicSpanInput>(epics: readonly E[], term: 
 export type TimelineMilestone = {
   id: string;
   title: string;
+  due: string | null;
+  more: number;
   columnKey: string;
   hover: HoverModel;
+  state: ChecklistState;
+  entries: { id: string; title: string; checklist: ProjectChecklistItem[] }[];
 };
 
 export function milestonesForColumns(
@@ -130,26 +134,31 @@ export function milestonesForColumns(
   milestones: readonly LabMilestone[],
   termCodeById: Record<string, string>,
 ): TimelineMilestone[] {
-  return milestones.flatMap((m) => {
+  const byColumn = new Map<string, LabMilestone[]>();
+  for (const m of milestones) {
     const code = termCodeById[m.termId];
     const col = columns.find((c) => c.week === m.week && c.termCode === code);
-    if (!col) return [];
-    return [
-      {
-        id: m.id,
-        title: m.title,
-        columnKey: col.key,
-        hover: {
-          kind: "milestone" as const,
-          kicker: `LAB MILESTONE · WEEK ${m.week}`,
-          title: m.title,
-          dates: dayRange(m.startsOn, m.endsOn),
-          notes: m.notes,
-          footer: MILESTONE_FOOTER,
-        },
-      },
-    ];
-  });
+    if (!col) continue;
+    byColumn.set(col.key, [...(byColumn.get(col.key) ?? []), m]);
+  }
+  return [...byColumn].map(([columnKey, [first, ...rest]]) => ({
+    id: first!.id,
+    title: first!.title,
+    due: first!.dueOn ? formatDueOn(first!.dueOn) : null,
+    more: rest.length,
+    columnKey,
+    state: checklistState([first!, ...rest].flatMap((m) => m.checklist ?? [])),
+    entries: [first!, ...rest].map((m) => ({ id: m.id, title: m.title, checklist: m.checklist ?? [] })),
+    hover: {
+      kind: "milestone" as const,
+      kicker: rest.length > 0 ? `${rest.length + 1} MILESTONES · WEEK ${first!.week}` : `MILESTONE · WEEK ${first!.week}`,
+      title: first!.title,
+      dates: dayRange(first!.startsOn, first!.endsOn),
+      notes: first!.notes,
+      due: first!.dueOn ? formatDueOn(first!.dueOn) : null,
+      also: rest.map((m) => m.title),
+    },
+  }));
 }
 
 export type CountTask = {
@@ -381,4 +390,13 @@ export function weekHover(
 
 export function sprintForColumn(column: TimelineColumn, sprints: readonly SprintLite[]): SprintLite | null {
   return sprints.find((s) => s.startsOn <= column.endMs && s.endsOn >= column.startMs) ?? null;
+}
+
+export function withChecks(milestones: readonly LabMilestone[], checks: Record<string, boolean>): LabMilestone[] {
+  if (Object.keys(checks).length === 0) return [...milestones];
+  return milestones.map((m) =>
+    m.checklist
+      ? { ...m, checklist: m.checklist.map((c) => (c.id in checks ? { ...c, done: checks[c.id]! } : c)) }
+      : m,
+  );
 }

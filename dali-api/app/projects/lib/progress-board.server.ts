@@ -86,7 +86,7 @@ export async function loadProgressBoardData(args: {
   const [team, meetingOptions, milestoneRows, rollups, taskRows, projectRow, assignmentRows] = await Promise.all([
     resolveProjectTeam(projectId, { request }),
     loadMeetingOptions(projectId, ctx.kind),
-    showMilestones ? Promise.all(terms.map((t) => listShowOnProjectsMilestones(t.id))) : Promise.resolve([]),
+    showMilestones ? Promise.all(terms.map((t) => listShowOnProjectsMilestones(t.id, projectId))) : Promise.resolve([]),
     hasStories ? loadProjectRollups(projectId) : Promise.resolve(null),
     prisma.task.findMany({
       where: { projectId, archivedAt: null },
@@ -125,6 +125,8 @@ export async function loadProgressBoardData(args: {
       kind: m.kind,
       title: m.title,
       notes: m.notes,
+      dueOn: m.dueOn ?? null,
+      checklist: m.checklist,
       startsOn: m.startsOn.getTime(),
       endsOn: m.endsOn.getTime(),
     })),
