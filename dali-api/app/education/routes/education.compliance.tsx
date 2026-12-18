@@ -279,6 +279,18 @@ function ResponseModal({ row, onClose }: { row: CeStatusRow; onClose: () => void
   );
 }
 
+export function ComplianceStatusPill({ compliant }: { compliant: boolean }) {
+  return compliant ? (
+    <Pill size="sm" dot="success">
+      Met
+    </Pill>
+  ) : (
+    <span className="inline-flex items-center whitespace-nowrap rounded-full bg-os-red/15 px-2.5 py-0.5 text-xs font-medium text-[color-mix(in_srgb,var(--color-os-red)_65%,var(--color-os-fg))]">
+      Not yet
+    </span>
+  );
+}
+
 export default function CECompliance() {
   const data = useLoaderData<typeof loader>();
   const { terms, selected, termId, rows, editing, viewing } = data;
@@ -401,9 +413,7 @@ export default function CECompliance() {
                       </span>
                     </td>
                     <td className="px-4 py-3">
-                      <Pill size="sm" dot={r.compliant ? "success" : "danger"}>
-                        {r.compliant ? "Met" : "Not yet"}
-                      </Pill>
+                      <ComplianceStatusPill compliant={r.compliant} />
                     </td>
                     <td className="px-4 py-3">
                       {first ? (

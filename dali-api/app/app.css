@@ -1929,6 +1929,28 @@ html.os-shell > body::-webkit-scrollbar-track {
   padding-right: 12px;
 }
 
+/* Combobox is a bordered box around a bare input and its chevron: the box takes
+   the field shape so the caret sits inside it, and the input draws nothing. */
+.os-shell .os-form [data-combobox] {
+  background: var(--color-os-well);
+  border: 1px solid var(--color-os-container);
+  border-radius: 8px;
+  padding: 0 12px;
+  transition: border-color 0.15s ease;
+}
+.os-shell .os-form [data-combobox]:hover {
+  border-color: var(--color-os-container-hi);
+}
+.os-shell .os-form [data-combobox]:focus-within {
+  border-color: var(--color-os-accent);
+}
+.os-shell .os-form [data-combobox] input[type="text"] {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 8px 0;
+}
+
 /* Some of these forms state their fields as a <dl> two-column grid (label
    left, value right) rather than a <label> column. The design has one field
    shape — caption over value, full width — so the grid collapses to one column

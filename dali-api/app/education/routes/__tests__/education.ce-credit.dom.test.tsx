@@ -93,6 +93,31 @@ describe("member CE credit page", () => {
     expect([...steps].map((li) => li.textContent?.includes("done"))).toEqual([true, false, false]);
   });
 
+  it("draws a 1px quiet connector between steps, left aligned, with a gap on each side", async () => {
+    await mount(data());
+    const tracker = container.querySelector("[aria-label='CE credit progress']")!;
+    const lines = tracker.querySelectorAll("[data-step-line]");
+    expect(lines.length).toBe(2);
+    for (const line of lines) {
+      const cls = line.className.split(/\s+/);
+      expect(cls).toContain("h-px");
+      expect(cls).toContain("mx-2");
+      expect(cls).not.toContain("h-1");
+      expect(cls).toContain("bg-os-container");
+    }
+    for (const li of tracker.querySelectorAll("li")) {
+      expect(li.className).toContain("items-start");
+      expect(li.className).not.toContain("text-center");
+    }
+  });
+
+  it("keeps the dropdown caret inside the field box", async () => {
+    await mount(data());
+    const field = container.querySelector("[data-combobox]")!;
+    expect(field.querySelector("input[role='combobox']")).not.toBeNull();
+    expect(field.querySelector("svg")).not.toBeNull();
+  });
+
   it("shows the progress tracker and a reflection summary once submitted", async () => {
     await mount(data({ reflection: submitted, state: "auto" }));
     const tracker = container.querySelector("[aria-label='CE credit progress']")!;
@@ -140,12 +165,5 @@ describe("member CE credit page", () => {
     await mount(data({ reflection: submitted, state: "marked_incomplete" }));
     const steps = container.querySelectorAll("[aria-label='CE credit progress'] li");
     expect(steps[2].textContent).toContain("to do");
-  });
-
-  it("keeps the connecting lines clear of the circles", async () => {
-    await mount(data({ reflection: submitted, state: "auto" }));
-    const line = container.querySelector("[aria-label='CE credit progress'] li:nth-child(2) > span[aria-hidden]")!;
-    expect(line.className).toContain("right-[calc(50%+20px)]");
-    expect(line.className).toContain("w-[calc(100%-40px)]");
   });
 });

@@ -191,6 +191,9 @@ describe("FinalizeAction celebration", () => {
     expect(btn.className).toMatch(/bg-os-success-fill/);
     expect(btn.className).toMatch(/text-os-success-ink/);
     expect(btn.className).not.toMatch(/opacity-/);
+    expect(btn.className).not.toMatch(/disabled|cursor-not-allowed/);
+    expect(btn.className).toMatch(/font-semibold/);
+    expect(btn.hasAttribute("aria-disabled")).toBe(false);
     expect(btn.querySelector("svg")).toBeNull();
   });
 

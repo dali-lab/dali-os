@@ -96,7 +96,8 @@ export function StaffingPlanSubtitle({ possibleHires = 0, action }: { possibleHi
 const FINALIZE_BUTTON =
   "relative inline-flex min-h-9 w-full items-center justify-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium leading-5 text-os-on-band transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-on-band";
 const FINALIZE_IDLE = "bg-os-on-band/15 hover:bg-os-on-band/25";
-const FINALIZE_DONE = "bg-os-success-fill text-os-success-ink hover:brightness-95";
+const FINALIZE_DONE =
+  "bg-os-success-fill font-semibold tracking-wide text-os-success-ink shadow-[inset_0_1px_0_0_var(--color-os-on-band)] ring-1 ring-inset ring-os-success-ink/20 hover:brightness-95";
 
 type FinalizeState = "none" | "unfinalized" | "drifted" | "finalized";
 
@@ -171,7 +172,7 @@ export function FinalizeAction({
         <Tooltip variant="rich" content={tooltip}>
           <span
             aria-label={label}
-            className={cn(FINALIZE_BUTTON, "cursor-default", done ? "bg-os-success-fill text-os-success-ink" : "bg-os-on-band/10")}
+            className={cn(FINALIZE_BUTTON, "cursor-default", done ? FINALIZE_DONE : "bg-os-on-band/10")}
           >
             {content}
           </span>

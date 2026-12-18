@@ -32,6 +32,9 @@ describe("project status pill", () => {
       expect(r).toBeGreaterThanOrEqual(4.5);
     }
   });
+  it("has no outline on any status", () => {
+    for (const c of Object.values(PROJECT_STATUS_PILL)) expect(c.split(/\s+/).filter((t) => /^(border|outline|ring)(-|$)/.test(t))).toEqual([]);
+  });
   it("is thinner than the old 5px chip padding and keeps Archived grey", () => {
     for (const c of Object.values(PROJECT_STATUS_PILL)) expect(c).toContain("py-0.5");
     expect(PROJECT_STATUS_PILL.Archived).toContain("text-os-grey");

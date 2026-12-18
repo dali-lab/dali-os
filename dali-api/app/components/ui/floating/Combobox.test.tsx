@@ -3,6 +3,9 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { createElement, act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Combobox } from "./Combobox";
+import { renderToStaticMarkup } from "react-dom/server";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { SelectOption } from "./Select";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -173,5 +176,23 @@ describe("Combobox", () => {
     open();
     type(input(), "3");
     expect(options()[0].textContent).toContain("30 min|3");
+  });
+});
+
+describe("Combobox field box", () => {
+  it("holds the input and the caret in one data-combobox wrapper", () => {
+    const html = renderToStaticMarkup(
+      createElement(Combobox, { value: "", onChange: () => {}, options: [], ariaLabel: "x" }),
+    );
+    const wrapper = html.match(/<div[^>]*data-combobox[^>]*>([\s\S]*?)<\/div>/);
+    expect(wrapper).not.toBeNull();
+    expect(wrapper![1]).toContain("<input");
+    expect(wrapper![1]).toContain("<svg");
+  });
+
+  it("styles the wrapper, not the input, as the form field so the caret sits inside", () => {
+    const css = readFileSync(join(process.cwd(), "app/app.css"), "utf8");
+    expect(css).toMatch(/\.os-form \[data-combobox\] \{[^}]*border: 1px solid/);
+    expect(css).toMatch(/\.os-form \[data-combobox\] input\[type="text"\] \{[^}]*border: 0/);
   });
 });

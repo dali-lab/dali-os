@@ -94,27 +94,30 @@ function ProgressTracker({ steps }: { steps: TrackStep[] }) {
   return (
     <ol className="grid grid-cols-3" aria-label="CE credit progress">
       {steps.map((step, i) => (
-        <li key={step.title} className="relative flex flex-col items-center gap-2 px-2 text-center">
-          {i > 0 && (
+        <li key={step.title} className="flex flex-col items-start gap-2">
+          <div className="flex w-full items-center">
             <span
-              aria-hidden="true"
               className={cn(
-                "absolute right-[calc(50%+20px)] top-[14px] h-1 w-[calc(100%-40px)] rounded-full",
-                step.done ? "bg-[var(--os-status-done-fill)]" : "bg-os-container",
+                "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
+                step.done
+                  ? "bg-[var(--os-status-done-fill)] text-[var(--os-status-done-ink)]"
+                  : "border-2 border-os-container bg-background text-os-grey",
               )}
-            />
-          )}
-          <span
-            className={cn(
-              "relative flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold",
-              step.done
-                ? "bg-[var(--os-status-done-fill)] text-[var(--os-status-done-ink)]"
-                : "border-2 border-os-container bg-background text-os-grey",
+            >
+              {step.done ? <Check className="h-4 w-4" strokeWidth={3} /> : i + 1}
+              <span className="sr-only">{step.done ? " done" : " to do"}</span>
+            </span>
+            {i < steps.length - 1 && (
+              <span
+                aria-hidden="true"
+                data-step-line
+                className={cn(
+                  "mx-2 h-px flex-1",
+                  steps[i + 1].done ? "bg-[var(--os-status-done-edge)]" : "bg-os-container",
+                )}
+              />
             )}
-          >
-            {step.done ? <Check className="h-4 w-4" strokeWidth={3} /> : i + 1}
-            <span className="sr-only">{step.done ? " done" : " to do"}</span>
-          </span>
+          </div>
           <p className="text-sm font-semibold text-foreground">{step.title}</p>
         </li>
       ))}

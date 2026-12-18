@@ -174,21 +174,29 @@ export function MemberCard({
   );
 }
 
+// Revealed on hover or focus as a full-width strip across the card's bottom edge; always
+// shown on touch screens. The grid-row trick animates the height without measuring.
 function RemoveButton({ label, onRemove }: { label: string; onRemove: () => void }) {
   return (
-    <Button
-      variant="ghost"
-      size="xs"
-      aria-label={label}
-      onPointerDown={(e) => e.stopPropagation()}
-      onClick={(e) => {
-        e.stopPropagation();
-        onRemove();
-      }}
-      className="absolute right-full top-0 mr-1 bg-background/90 opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 touch:opacity-100"
+    <div
+      data-testid="member-remove"
+      className="-mx-3 -mb-3 -mt-2.5 grid grid-rows-[0fr] transition-[grid-template-rows] duration-200 group-hover:mt-0 group-hover:grid-rows-[1fr] group-focus-within:mt-0 group-focus-within:grid-rows-[1fr] touch:mt-0 touch:grid-rows-[1fr]"
     >
-      Remove
-    </Button>
+      <div className="min-h-0 overflow-hidden rounded-b-os-item">
+        <button
+          type="button"
+          aria-label={label}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            onRemove();
+          }}
+          className="inline-flex min-h-9 w-full items-center justify-center whitespace-nowrap bg-muted px-3 py-2 text-sm font-medium leading-5 text-os-red transition-colors hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-os-focus"
+        >
+          Remove
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -224,11 +232,9 @@ function ExternalMentorCard({
             </span>
           </div>
         </div>
-        {onRemove && (
-          <RemoveButton label={`Remove external mentor ${fullName}`} onRemove={onRemove} />
-        )}
       </div>
       <DomainLevelStrip card={card} />
+      {onRemove && <RemoveButton label={`Remove external mentor ${fullName}`} onRemove={onRemove} />}
     </div>
   );
 }
@@ -272,15 +278,10 @@ function MemberCardBody({
       <div className="flex items-center gap-2">
         <Avatar photoUrl={card.photoUrl} name={fullName} size="sm" userId={card.userId} />
         <div className="min-w-0 flex-1">
-          <div
-            className={cn(
-              "flex items-baseline gap-x-1.5 gap-y-1 flex-wrap",
-              onRemove && "transition-[padding] group-hover:pr-16 group-focus-within:pr-16",
-            )}
-          >
+          <div className="flex items-baseline gap-x-1.5 gap-y-1 flex-wrap">
             <span
               title={fullName}
-              className="text-sm font-medium text-foreground truncate text-left cursor-pointer transition-colors group-hover:text-os-accent"
+              className="min-w-0 break-words text-sm font-medium text-foreground text-left cursor-pointer transition-colors group-hover:text-os-accent"
             >
               {fullName}
             </span>
@@ -332,18 +333,8 @@ function MemberCardBody({
             </Menu>
           </span>
         )}
-        {(mentorSlot || onRemove) && (
+        {mentorSlot && (
           <div className="relative -my-1 flex min-w-0 flex-shrink-0 items-start self-start">
-            {onRemove && (
-              <RemoveButton
-                label={
-                  card.columnKey === UNASSIGNED
-                    ? `Remove ${fullName} from board`
-                    : `Remove ${fullName} from project`
-                }
-                onRemove={onRemove}
-              />
-            )}
             {mentorSlot}
           </div>
         )}
@@ -364,6 +355,14 @@ function MemberCardBody({
       )}
       {pairLine}
       {!card.possibleHire && <BidStrip card={card} projectNames={projectNames} />}
+      {onRemove && (
+        <RemoveButton
+          label={
+            card.columnKey === UNASSIGNED ? `Remove ${fullName} from board` : `Remove ${fullName} from project`
+          }
+          onRemove={onRemove}
+        />
+      )}
     </>
   );
 }
@@ -562,7 +561,7 @@ function DomainLevelChip({
     <Tooltip variant="rich" content={chipTipContent}>
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium leading-4",
+        "inline-flex items-center justify-center gap-1.5 rounded-os-item py-1.5 pl-2.5 pr-1.5 text-[11px] font-medium leading-4",
         dimmed ? "bg-muted text-muted-foreground" : osRoleChipClass(domain.domainName),
       )}
       aria-label={chipTitle}
@@ -575,13 +574,13 @@ function DomainLevelChip({
           onChange={(value) => onChangeLevel(value as Level)}
           options={hiredLevelOptions(domain.level)}
           buttonClassName={cn(
-            "rounded border-0 px-1 py-0 text-[10px] leading-4 font-bold focus:outline-none focus:ring-1 inline-flex items-center justify-between gap-0.5 transition-colors",
+            "rounded-md border-0 px-1 py-0 text-[10px] leading-4 font-bold focus:outline-none focus:ring-1 inline-flex items-center justify-between gap-0.5 transition-colors",
             "focus:ring-os-accent/40",
             LEVEL_BADGE[domain.level],
           )}
         />
       ) : (
-        <span className={cn("inline-flex items-center px-1 rounded text-[10px] leading-4 font-bold", LEVEL_BADGE[domain.level])}>
+        <span className={cn("inline-flex items-center px-1 rounded-md text-[10px] leading-4 font-bold", LEVEL_BADGE[domain.level])}>
           {domain.level}
         </span>
       )}

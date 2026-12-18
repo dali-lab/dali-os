@@ -4,6 +4,9 @@ import { useOutreachOptional } from "~/alumni/components/outreach/outreach-conte
 import { useProgress } from "./context";
 import { useNewTask } from "./new-task";
 
+/** Borderless keycap: a translucent wash of the on-accent ink with that same ink as the letter, so it reads on the accent fill in both themes. */
+export const KEYCAP_CLASS = "rounded-[4px] bg-[color-mix(in_srgb,var(--color-os-on-accent)_18%,transparent)] px-1 font-mono text-[10px] leading-4 text-os-on-accent";
+
 export function NewTaskButton() {
   const { canEdit, boardKind } = useProgress();
   const newTask = useNewTask();
@@ -13,7 +16,7 @@ export function NewTaskButton() {
     <Button size="sm" disabled={boardKind === "AlumniOutreach" && outreach?.initiatives.length === 0} onClick={() => newTask.open()} aria-keyshortcuts="C">
       <Plus className="h-3.5 w-3.5" aria-hidden />
       {boardKind === "AlumniOutreach" ? "Add alum" : "New task"}
-      <kbd className="rounded-[4px] border border-current/35 px-1 font-mono text-[10px] leading-4 opacity-80">C</kbd>
+      <kbd className={KEYCAP_CLASS}>C</kbd>
     </Button>
   );
 }

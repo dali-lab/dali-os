@@ -128,8 +128,6 @@ describe("MemberCard layout", () => {
     const { container, onOpenBid } = mount({ card: placed, onRemove });
     const remove = container.querySelector<HTMLButtonElement>("button[aria-label='Remove Ada Lovelace from project']")!;
     expect(remove.textContent).toBe("Remove");
-    expect(remove.className).toContain("opacity-0");
-    expect(remove.className).toContain("group-hover:opacity-100");
     click(remove);
     expect(onRemove).toHaveBeenCalledTimes(1);
     expect(onOpenBid).not.toHaveBeenCalled();
@@ -165,18 +163,33 @@ describe("MemberCard layout", () => {
     expect(marker.parentElement!.previousElementSibling!.className).toMatch(/flex-1/);
   });
 
-  it("keeps Remove beside the marker, not over it", () => {
+  it("shows Remove as a full-width strip across the card bottom, revealed on hover, focus and touch", () => {
     const { container } = mount({ card: placed, onRemove: vi.fn(), mentorSlot: <button>Mentee</button> });
-    const remove = container.querySelector("button[aria-label='Remove Ada Lovelace from project']")!;
-    expect(remove.className).toMatch(/right-full/);
-    expect(remove.parentElement!.contains([...container.querySelectorAll("button")].find((b) => b.textContent === "Mentee")!)).toBe(true);
+    const remove = container.querySelector<HTMLButtonElement>("button[aria-label='Remove Ada Lovelace from project']")!;
+    expect(remove.className).toMatch(/\bw-full\b/);
+    expect(remove.className).toMatch(/text-os-red/);
+    const wrap = container.querySelector("[data-testid=member-remove]")!;
+    expect(wrap.className).toMatch(/group-hover:grid-rows-\[1fr\]/);
+    expect(wrap.className).toMatch(/group-focus-within:grid-rows-\[1fr\]/);
+    expect(wrap.className).toMatch(/touch:grid-rows-\[1fr\]/);
+    expect(wrap.parentElement!.lastElementChild).toBe(wrap);
+    const mentee = [...container.querySelectorAll("button")].find((b) => b.textContent === "Mentee")!;
+    expect(mentee.contains(remove)).toBe(false);
+  });
+
+  it("keeps the name untruncated", () => {
+    const { container } = mount({ card: placed, onRemove: vi.fn() });
+    const name = [...container.querySelectorAll("span")].find((e) => e.textContent === "Ada Lovelace")!;
+    expect(name.className).not.toMatch(/truncate/);
   });
 
   it("centers domain chips with a fixed line height and comfortable padding", () => {
     const { container } = mount({ card: placed });
     const chip = container.querySelector("[data-testid=member-domain-strip] [aria-label]")!;
     expect(chip.className).toMatch(/items-center/);
-    expect(chip.className).toMatch(/py-1\b/);
+    expect(chip.className).toMatch(/py-1\.5/);
+    expect(chip.className).not.toMatch(/rounded-full/);
+    expect(chip.className).toMatch(/rounded-os-item/);
     expect(chip.className).toMatch(/leading-4/);
   });
 

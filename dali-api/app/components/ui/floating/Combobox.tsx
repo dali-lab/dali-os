@@ -162,6 +162,7 @@ export function Combobox<T extends string = string>({
     <>
       <div
         ref={refs.setReference}
+        data-combobox
         className={cn(
           "relative inline-flex items-center gap-2 focus-within:border-os-accent",
           className,
