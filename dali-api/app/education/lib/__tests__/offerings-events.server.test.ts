@@ -47,9 +47,10 @@ beforeEach(() => {
   vi.mocked(isCore).mockResolvedValue(true);
   vi.mocked(isOfferingManager).mockResolvedValue(true);
   vi.mocked(currentTerm).mockResolvedValue({ id: "term-1" } as never);
+  m.term.findFirst.mockResolvedValue({ id: "term-1" });
   vi.mocked(notifyAdminsOfPromotion).mockResolvedValue(undefined as never);
   vi.mocked(notifyExternalInstructorInvite).mockResolvedValue(undefined);
-  m.educationOffering.findUnique.mockResolvedValue({ id: "off-1", title: "Git", type: "Workshop", status: "Draft", sessions: [] });
+  m.educationOffering.findUnique.mockResolvedValue({ id: "off-1", title: "Git", type: "Workshop", status: "Draft", sessions: [], startsAt: null, registrationOpensAt: new Date("2026-09-01T00:00:00Z") });
   m.educationSession.findMany.mockResolvedValue([]);
   m.educationOffering.update.mockResolvedValue({});
 });
@@ -162,6 +163,21 @@ describe("set-instructors", () => {
     });
     expect(notifyAdminsOfPromotion).toHaveBeenCalledTimes(1);
     expect(notifyAdminsOfPromotion).toHaveBeenCalledWith(expect.objectContaining({ userId: "new" }));
+  });
+
+  it("files instructors under the term the offering ran in, not the current term", async () => {
+    const ranAt = new Date("2025-09-22T21:30:00Z");
+    vi.mocked(currentTerm).mockResolvedValue({ id: "term-27W" } as never);
+    m.educationOffering.findUnique.mockResolvedValue({ id: "off-1", title: "Git", type: "Workshop", status: "Archived", sessions: [], startsAt: ranAt, registrationOpensAt: new Date("2025-09-08T00:00:00Z") });
+    m.term.findFirst.mockImplementation(async (args: { where: { startDate?: { lte?: Date } } }) =>
+      args.where.startDate?.lte?.getTime() === ranAt.getTime() ? { id: "term-25F" } : null,
+    );
+    m.instructorAssignment.findMany.mockResolvedValue([]);
+    await run({ intent: "set-instructors", userIds: ["new"] });
+    expect(m.instructorAssignment.createMany).toHaveBeenCalledWith({
+      data: [{ userId: "new", offeringId: "off-1", termId: "term-25F" }],
+      skipDuplicates: true,
+    });
   });
 
   it("emits and notifies nothing when the write throws", async () => {
