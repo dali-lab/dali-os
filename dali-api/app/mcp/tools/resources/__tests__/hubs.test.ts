@@ -9,13 +9,15 @@ const hub = vi.hoisted(() => ({
   ledDomainIds: vi.fn(),
 }));
 const read = vi.hoisted(() => ({ readDocAsBlocks: vi.fn() }));
+const writes = vi.hoisted(() => ({ setResourcesPagePublished: vi.fn(), updateResourcesPageBanner: vi.fn() }));
 
 vi.mock("~/lib/db.server", () => ({ prisma: db }));
 vi.mock("~/resources/lib/resources.server", () => hub);
 vi.mock("~/collab/read", () => read);
+vi.mock("~/resources/lib/resources-page.server", () => writes);
 vi.mock("~/collab/blocknote-server", () => ({ blocksToMarkdown: vi.fn(async () => "# Welcome\n\nBody text") }));
 
-import { runGetResourcesPage, runListResourcesPages } from "../hubs";
+import { runGetResourcesPage, runListResourcesPages, runManageResourcesPage } from "../hubs";
 import { RESOURCES_TOOLS } from "..";
 import type { McpCtx } from "~/mcp/registry";
 
@@ -53,16 +55,18 @@ beforeEach(() => {
 });
 
 describe("registration", () => {
-  it("lists two read-only tools open to every member", () => {
+  it("lists the hub tools, open to every member", () => {
     expect(RESOURCES_TOOLS.map((t) => t.def.name)).toEqual([
       "list_resources_pages",
       "get_resources_page",
+      "manage_resources_page",
     ]);
     expect(RESOURCES_TOOLS.every((t) => t.featureFlag === undefined)).toBe(true);
     const scopes = Object.fromEntries(RESOURCES_TOOLS.map((t) => [t.def.name, t.def.requiredScope]));
     expect(scopes).toEqual({
       list_resources_pages: "mcp:read",
       get_resources_page: "mcp:read",
+      manage_resources_page: "mcp:write",
     });
   });
 });
@@ -153,5 +157,74 @@ describe("get_resources_page", () => {
   it("returns an empty page for a hub nobody has written in yet", async () => {
     read.readDocAsBlocks.mockResolvedValue([]);
     expect((await runGetResourcesPage(ctx(), { hubId: "hub1" })).markdown).toBe("");
+  });
+});
+
+describe("manage_resources_page", () => {
+  const DRAFT: HubRow = { ...HUB, publishedAt: null, coverUrl: "/cover.png", description: "Where to start" };
+
+  it("rejects an unknown action or a rename without a title before loading the hub", async () => {
+    await expect(runManageResourcesPage(ctx(), { action: "archive" as never, hubId: "hub1" })).rejects.toMatchObject({ status: 400 });
+    await expect(runManageResourcesPage(ctx(), { action: "rename", hubId: "hub1" })).rejects.toMatchObject({ status: 400 });
+    await expect(runManageResourcesPage(ctx(), { action: "rename", hubId: "hub1", title: " \n " })).rejects.toMatchObject({ status: 400 });
+    expect(hub.loadHubAccess).not.toHaveBeenCalled();
+  });
+
+  it("asks for a hubId or domainId", async () => {
+    await expect(runManageResourcesPage(ctx(), { action: "publish" })).rejects.toMatchObject({ status: 400 });
+  });
+
+  it("is not found when the hub is hidden from the caller", async () => {
+    hub.loadHubAccess.mockResolvedValue(null);
+    await expect(runManageResourcesPage(ctx(), { action: "publish", hubId: "hub1" })).rejects.toMatchObject({ status: 404 });
+    expect(writes.setResourcesPagePublished).not.toHaveBeenCalled();
+  });
+
+  it("refuses a member who can read the hub but not edit it", async () => {
+    await expect(runManageResourcesPage(ctx(), { action: "unpublish", hubId: "hub1" })).rejects.toMatchObject({ status: 403 });
+    await expect(runManageResourcesPage(ctx(), { action: "rename", hubId: "hub1", title: "New" })).rejects.toMatchObject({ status: 403 });
+    expect(writes.setResourcesPagePublished).not.toHaveBeenCalled();
+    expect(writes.updateResourcesPageBanner).not.toHaveBeenCalled();
+  });
+
+  it("publishes a draft as the caller", async () => {
+    hub.loadHubAccess.mockResolvedValue(access({ canEdit: true, hub: DRAFT }));
+    const out = await runManageResourcesPage(ctx(), { action: "publish", domainId: "d1" });
+    expect(hub.loadHubAccess).toHaveBeenCalledWith("me", { action: "publish", domainId: "d1" }, expect.any(Request));
+    expect(writes.setResourcesPagePublished).toHaveBeenCalledWith({
+      actorId: "me",
+      pageId: "hub1",
+      request: expect.any(Request),
+      published: true,
+    });
+    expect(out).toEqual({ id: "hub1", title: "Design", published: true, url: "/resources/hub1" });
+  });
+
+  it("unpublishes a hub back to a draft", async () => {
+    hub.loadHubAccess.mockResolvedValue(access({ canEdit: true }));
+    const out = await runManageResourcesPage(ctx(), { action: "unpublish", hubId: "hub1" });
+    expect(writes.setResourcesPagePublished).toHaveBeenCalledWith(expect.objectContaining({ pageId: "hub1", published: false }));
+    expect(out.published).toBe(false);
+  });
+
+  it("renames with a tidied title and keeps the description, cover and published state", async () => {
+    hub.loadHubAccess.mockResolvedValue(access({ canEdit: true, hub: DRAFT }));
+    const out = await runManageResourcesPage(ctx(), { action: "rename", hubId: "hub1", title: "  Design \n guides  " });
+    expect(writes.updateResourcesPageBanner).toHaveBeenCalledWith({
+      actorId: "me",
+      pageId: "hub1",
+      request: expect.any(Request),
+      title: "Design guides",
+      description: "Where to start",
+      coverUrl: "/cover.png",
+    });
+    expect(writes.setResourcesPagePublished).not.toHaveBeenCalled();
+    expect(out).toEqual({ id: "hub1", title: "Design guides", published: false, url: "/resources/hub1" });
+  });
+
+  it("cuts a long title to 120 characters", async () => {
+    hub.loadHubAccess.mockResolvedValue(access({ canEdit: true }));
+    await runManageResourcesPage(ctx(), { action: "rename", hubId: "hub1", title: "x".repeat(130) });
+    expect(writes.updateResourcesPageBanner.mock.calls[0][0].title).toHaveLength(120);
   });
 });

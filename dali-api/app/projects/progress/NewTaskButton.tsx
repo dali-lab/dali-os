@@ -10,10 +10,10 @@ export function NewTaskButton() {
   const outreach = useOutreachOptional();
   if (!canEdit) return null;
   return (
-    <Button size="sm" disabled={boardKind === "AlumniOutreach" && outreach?.initiatives.length === 0} onClick={() => newTask.open()} aria-keyshortcuts="C">
+    <Button size="sm" className="shrink-0 whitespace-nowrap" disabled={boardKind === "AlumniOutreach" && outreach?.initiatives.length === 0} onClick={() => newTask.open()} aria-keyshortcuts="C">
       <Plus className="h-3.5 w-3.5" aria-hidden />
       {boardKind === "AlumniOutreach" ? "Add alum" : "New task"}
-      <kbd className="rounded-[4px] border border-current/35 px-1 font-mono text-[10px] leading-4 opacity-80">C</kbd>
+      <kbd className="touch:hidden rounded-[4px] border border-current/35 px-1 font-mono text-[10px] leading-4 opacity-80">C</kbd>
     </Button>
   );
 }

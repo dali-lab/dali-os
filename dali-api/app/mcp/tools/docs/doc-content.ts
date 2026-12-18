@@ -2,7 +2,8 @@ import { prisma } from "~/lib/db.server";
 import { authorizeCollabDoc } from "~/lib/collabAuth.server";
 import { findBlogPost } from "~/blog/lib/blog-post.server";
 import { blocksToMarkdown, markdownToBlocks, type DocBlock } from "~/collab/blocknote-server";
-import { blogPostRoomName, pageDocName } from "~/collab/roomName";
+import { blogPostRoomName, pageDocName, resourcesRoomName } from "~/collab/roomName";
+import { loadHubAccess } from "~/resources/lib/resources.server";
 import {
   DocEditError,
   applyDocOps,
@@ -34,21 +35,29 @@ const MAX_OPS = 50;
 const MAX_GET_BLOCKS = 100;
 const OUTLINE_LIMITS = { defaultLimit: 200, maxLimit: 1000 };
 
-type Target = { type: "page" | "blogPost"; id: string };
+type Target = { type: "page" | "blogPost" | "resourcesPage"; id: string };
 type ResolvedTarget = { docName: string; presenceRoom?: string; pageId?: string };
 
 const TARGET_SCHEMA = {
   type: "object" as const,
-  description: "The document: { type: 'page', id: pageId } or { type: 'blogPost', id: postId }.",
+  description:
+    "The document: { type: 'page', id: pageId }, { type: 'blogPost', id: postId } or { type: 'resourcesPage', id: hubId } (a Resources hub from list_resources_pages).",
   properties: {
-    type: { type: "string", enum: ["page", "blogPost"] },
+    type: { type: "string", enum: ["page", "blogPost", "resourcesPage"] },
     id: { type: "string", minLength: 1 },
   },
   required: ["type", "id"],
   additionalProperties: false,
 };
 
-async function resolveTarget(callerId: string, target: Target, mode: "read" | "write"): Promise<ResolvedTarget> {
+async function resolveTarget(ctx: McpCtx, target: Target, mode: "read" | "write"): Promise<ResolvedTarget> {
+  const callerId = ctx.user.id;
+  if (target.type === "resourcesPage") {
+    const access = await loadHubAccess(callerId, { hubId: target.id }, ctx.request);
+    if (!access) throw new McpNotFoundError("Resources page not found");
+    if (mode === "write" && !access.canEdit) throw new McpForbiddenError();
+    return { docName: resourcesRoomName(access.hub.id) };
+  }
   if (target.type === "blogPost") {
     const found = await findBlogPost(await requireViewer(callerId), target.id);
     if (!found) throw new McpNotFoundError("Post not found");
@@ -82,7 +91,7 @@ async function resolveTarget(callerId: string, target: Target, mode: "read" | "w
 export const OUTLINE_CONTENT_TOOL = {
   name: "outline_content",
   description:
-    "List a page's or blog post's blocks, one row each: id, type, depth, parentId, an 80-character text preview, childCount, table size, hash, and for blocks with children a treeHash covering the block and everything under it. Start here before edit_content: it gives you block ids and the hashes edit_content checks. Then fetch only the blocks you need with get_content_blocks.",
+    "List a page's, blog post's or Resources hub's blocks, one row each: id, type, depth, parentId, an 80-character text preview, childCount, table size, hash, and for blocks with children a treeHash covering the block and everything under it. Start here before edit_content: it gives you block ids and the hashes edit_content checks. Then fetch only the blocks you need with get_content_blocks.",
   inputSchema: {
     type: "object" as const,
     properties: { target: TARGET_SCHEMA, ...pageProps(OUTLINE_LIMITS) },
@@ -93,7 +102,7 @@ export const OUTLINE_CONTENT_TOOL = {
 };
 
 export async function runOutlineContent(ctx: McpCtx, input: PageArgs & { target: Target }) {
-  const resolved = await resolveTarget(ctx.user.id, input.target, "read");
+  const resolved = await resolveTarget(ctx, input.target, "read");
   const { blocks } = await outlineDoc(resolved.docName);
   const { rows, page } = pageArray(blocks, input, OUTLINE_LIMITS);
   if (resolved.presenceRoom) void announceAgent({ action: "reading", presenceRoom: resolved.presenceRoom });
@@ -105,7 +114,7 @@ export async function runOutlineContent(ctx: McpCtx, input: PageArgs & { target:
 export const GET_CONTENT_BLOCKS_TOOL = {
   name: "get_content_blocks",
   description:
-    "Read chosen blocks of a page or blog post, each with its hash (and treeHash when it has children). format 'markdown' (default) returns each block as Markdown, including its children; mentions read as [@Name](/members/<id>), page links as [Title](/documents/<id>). markdownSafe: false means Markdown can't hold that block exactly (callouts, toggles, columns, embeds, signing fields); edit those with JSON (the 'json' field is included for them). format 'json' returns BlockNote JSON for every block. Omit blockIds for every top-level block.",
+    "Read chosen blocks of a page, blog post or Resources hub, each with its hash (and treeHash when it has children). format 'markdown' (default) returns each block as Markdown, including its children; mentions read as [@Name](/members/<id>), page links as [Title](/documents/<id>). markdownSafe: false means Markdown can't hold that block exactly (callouts, toggles, columns, embeds, signing fields); edit those with JSON (the 'json' field is included for them). format 'json' returns BlockNote JSON for every block. Omit blockIds for every top-level block.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -132,7 +141,7 @@ export async function runGetContentBlocks(
   ctx: McpCtx,
   input: { target: Target; blockIds?: string[]; format?: "markdown" | "json" },
 ) {
-  const resolved = await resolveTarget(ctx.user.id, input.target, "read");
+  const resolved = await resolveTarget(ctx, input.target, "read");
   let found;
   try {
     found = await getDocBlocks(resolved.docName, input.blockIds);
@@ -217,7 +226,7 @@ const POSITION_SCHEMA = {
 export const EDIT_CONTENT_TOOL = {
   name: "edit_content",
   description: [
-    "Edit part of a page or blog post without resending the whole body. Edits apply in order, all or none, live to anyone who has it open. Before a delete, replace_all or children replacement the current state is saved to version history.",
+    "Edit part of a page, blog post or Resources hub without resending the whole body. Edits apply in order, all or none, live to anyone who has it open. Before a delete, replace_all or children replacement the current state is saved to version history.",
     "Read block ids and hashes with outline_content / get_content_blocks first; every edit on an existing block needs its expectedHash, and a stale one fails with BLOCK_CHANGED plus the block's current content. A block you already changed earlier in the same call needs no new hash.",
     "Returns the new hash (and treeHash) of every block you touched, and seenBy: how many people had it open (null when unknown).",
   ].join("\n"),
@@ -389,7 +398,7 @@ function toMcpError(err: unknown): unknown {
 }
 
 export async function runEditContent(ctx: McpCtx, input: { target: Target; edits: InputEdit[] }) {
-  const resolved = await resolveTarget(ctx.user.id, input.target, "write");
+  const resolved = await resolveTarget(ctx, input.target, "write");
   const warnings: string[] = [];
   const ops: DocOp[] = [];
   for (const [i, op] of input.edits.entries()) ops.push(await toEngineOp(op, i, warnings));
@@ -444,7 +453,7 @@ const POINT_PROPS = {
 export const POINT_AT_CONTENT_TOOL = {
   name: "point_at_content",
   description:
-    "Put your caret, or a selection, in a page or blog post people have open, to show them what you're looking at or about to change. Changes no content. Everyone with it open sees it under your name and colour for about a minute. blockId comes from outline_content. selectTo selects from the caret to a second point (its blockId defaults to the same block). edit_content already leaves your caret after what it wrote. Returns seenBy: how many people have it open (null when unknown); 0 means nobody saw it.",
+    "Put your caret, or a selection, in a page, blog post or Resources hub people have open, to show them what you're looking at or about to change. Changes no content. Everyone with it open sees it under your name and colour for about a minute. blockId comes from outline_content. selectTo selects from the caret to a second point (its blockId defaults to the same block). edit_content already leaves your caret after what it wrote. Returns seenBy: how many people have it open (null when unknown); 0 means nobody saw it.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -467,7 +476,7 @@ export async function runPointAtContent(
   ctx: McpCtx,
   input: { target: Target; blockId: string; offset?: number; at?: "start" | "end"; selectTo?: PointInput },
 ) {
-  const resolved = await resolveTarget(ctx.user.id, input.target, "write");
+  const resolved = await resolveTarget(ctx, input.target, "write");
   try {
     const { blocks } = await outlineDoc(resolved.docName);
     const ids = new Set(blocks.map((b) => b.id));

@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
   notify: vi.fn(),
-  flag: vi.fn(),
   resolveGroupMembers: vi.fn(),
   approverUserIds: vi.fn(),
   prisma: {
@@ -20,7 +19,6 @@ vi.mock("../expenses.server", () => ({
   approverUserIds: m.approverUserIds,
   expenseLink: (id: string) => `/expenses?expense=${id}`,
 }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabledForEveryone: m.flag }));
 
 import type { ExpenseViewer } from "../access";
 import { requestReceipt, runFilerNudges, runReviewReminders, runStatementReminders, runUnpaidExpenseReminders } from "../reminders.server";
@@ -40,7 +38,6 @@ const NOW = new Date("2026-11-20T12:00:00Z");
 beforeEach(() => {
   vi.clearAllMocks();
   m.notify.mockResolvedValue({ inApp: 1, emailed: 0, slackDmed: 0 });
-  m.flag.mockResolvedValue(true);
   m.prisma.cardStatementCharge.findUnique.mockResolvedValue(charge());
   m.prisma.notification.findMany.mockResolvedValue([]);
 });
@@ -138,13 +135,6 @@ describe("runUnpaidExpenseReminders", () => {
     m.prisma.adminMembership.findMany.mockResolvedValue([{ userId: "s1" }, { userId: "s2" }]);
   });
 
-  it("does nothing when the flag is off", async () => {
-    m.flag.mockResolvedValue(false);
-    const res = await runUnpaidExpenseReminders({ now: NOW, lastSuccessAt: null, settings: {} });
-    expect(res).toEqual({ items: 0, note: "expenses flag is off" });
-    expect(m.prisma.expense.findMany).not.toHaveBeenCalled();
-    expect(m.notify).not.toHaveBeenCalled();
-  });
 
   it("selects approved own-card expenses decided before the cutoff", async () => {
     m.prisma.expense.findMany.mockResolvedValue([]);
@@ -245,11 +235,6 @@ describe("runReviewReminders", () => {
     m.approverUserIds.mockResolvedValue(["s1", "owner"]);
   });
 
-  it("does nothing when the flag is off", async () => {
-    m.flag.mockResolvedValue(false);
-    expect(await run()).toEqual({ items: 0, note: "expenses flag is off" });
-    expect(m.prisma.expense.findMany).not.toHaveBeenCalled();
-  });
 
   it("only looks at submitted expenses older than the cutoff", async () => {
     m.prisma.expense.findMany.mockResolvedValue([]);
@@ -295,10 +280,6 @@ describe("runFilerNudges", () => {
   });
   const run = () => runFilerNudges({ now: NOW, lastSuccessAt: null, settings: { idleDays: 7 } });
 
-  it("does nothing when the flag is off", async () => {
-    m.flag.mockResolvedValue(false);
-    expect(await run()).toEqual({ items: 0, note: "expenses flag is off" });
-  });
 
   it("only looks at idle drafts and returned expenses", async () => {
     m.prisma.expense.findMany.mockResolvedValue([]);
@@ -337,10 +318,6 @@ describe("runStatementReminders", () => {
     m.prisma.expenseCard.findMany.mockResolvedValue([card]);
   });
 
-  it("does nothing when the flag is off", async () => {
-    m.flag.mockResolvedValue(false);
-    expect(await run(NOW)).toEqual({ items: 0, note: "expenses flag is off" });
-  });
 
   it("waits for the day of the month", async () => {
     expect(await run(new Date("2026-11-04T12:00:00Z"))).toEqual({ items: 0 });

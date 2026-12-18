@@ -273,8 +273,6 @@ function summarizeOne(
       return { kind: "project", label: "Project team · lab can view", permission: "Edit" };
     case "EducationOffering":
       return { kind: "project", label: "Instructors · lab can view", permission: "Edit" };
-    case "Member":
-      return { kind: "private", label: ownerLabel, permission: "Edit" };
     default:
       if (shares.length > 0) {
         return {

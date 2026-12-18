@@ -25,6 +25,11 @@ export const COMPACT_BELOW_PX = 720;
 export const LABEL_COLUMN_PX = 240;
 export const LABEL_COLUMN_COMPACT_PX = 140;
 export const MIN_BAR_LABEL_PX = 96;
+export const MIN_COLUMN_PX = 30;
+
+export function gridMinWidth(columns: readonly TimelineColumn[]): number {
+  return columns.length * MIN_COLUMN_PX;
+}
 
 export function isCompact(containerWidth: number, panelOpen: boolean): boolean {
   return panelOpen || (containerWidth > 0 && containerWidth < COMPACT_BELOW_PX);

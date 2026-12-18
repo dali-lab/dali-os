@@ -23,6 +23,8 @@ Each hub is a page you read like any document. You can edit it if you are Core, 
 - Select **Delete** to remove the whole hub.
 - To reuse a block from a document or another hub, open its handle menu, select **Copy**, then paste it where you want it in this hub.
 
+A [connected AI assistant](/help/articles/ai-assistants) can read any hub you can see. If you can edit a hub, it can also edit the page, rename the hub, and publish or unpublish it. It can't change the cover or delete the hub.
+
 ## Change the title, description and cover
 
 If you can edit the hub, the gear at the end of the page row opens **Edit hub details**. Change the title or the optional description, which shows under the title, then pick a pattern or upload an image for the cover, and select **Save**.

@@ -13,14 +13,12 @@ const base = (over: Partial<PaperworkInput> = {}): PaperworkInput => ({
   termIsNext: false,
   returnedExpenses: [],
   unpaidExpenseCount: 0,
-  expensesEnabled: true,
   fileableCards: [],
   outstandingSignatures: [],
   signedCount: 0,
   staffingForms: [],
   classCount: null,
   applications: [],
-  referEnabled: true,
   referralCount: 0,
   certificateCount: 0,
   wallet: null,
@@ -167,13 +165,8 @@ describe("anytime", () => {
     expect(tiles[0].detail).toBe("1 not paid back yet");
   });
 
-  it("hides the expense tile while expenses are off, even with staff cards", () => {
-    const tiles = buildPaperwork(base({ expensesEnabled: false, fileableCards: [{ nickname: "Design", last4: "4242" }] })).anytime;
-    expect(tiles.map((t) => t.id)).toEqual(["refer"]);
-  });
-
-  it("hides referrals when the member can't use them", () => {
-    expect(buildPaperwork(base({ referEnabled: false })).anytime.map((t) => t.id)).toEqual(["expense"]);
+  it("always offers the expense and referral tiles", () => {
+    expect(buildPaperwork(base()).anytime.map((t) => t.id)).toEqual(["expense", "refer"]);
   });
 });
 

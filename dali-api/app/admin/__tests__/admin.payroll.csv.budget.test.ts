@@ -1,14 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), forbidden: vi.fn(() => Response.json({}, { status: 403 })) }));
-vi.mock("~/lib/roles", () => ({ isAdmin: vi.fn().mockResolvedValue(true), getUserRoles: vi.fn().mockResolvedValue({}) }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ isAdmin: vi.fn().mockResolvedValue(true) }));
 vi.mock("~/lib/terms", () => ({ resolveTermFilter: vi.fn().mockResolvedValue({ termId: "t1", terms: [{ id: "t1", code: "26F" }], selected: "t1" }) }));
 vi.mock("~/admin/lib/payroll-reconcile.server", () => ({ getReconciliation: vi.fn() }));
 vi.mock("~/admin/lib/budget", () => ({ getBudgetData: vi.fn() }));
 
 import { requireAuth } from "~/lib/auth";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { getBudgetData } from "~/admin/lib/budget";
 import { loader } from "~/admin/routes/admin.payroll.csv";
 
@@ -38,20 +36,11 @@ beforeEach(() => {
 });
 
 describe("budget CSV purchases column", () => {
-  it("adds Purchases when the expenses flag is on", async () => {
-    vi.mocked(isFeatureEnabled).mockResolvedValue(true);
+  it("includes Purchases", async () => {
     const lines = await run();
-    expect(getBudgetData).toHaveBeenCalledWith("t1", { purchases: true });
+    expect(getBudgetData).toHaveBeenCalledWith("t1");
     expect(lines[0]).toBe("Project,Chart String,Type,Revenue,Adj. Revenue,Expense,Purchases,Net");
     expect(lines[1]).toBe("Alpha,cs-1,,100,100,10,5,85");
     expect(lines[2]).toBe("Grand total,,,100,100,10,5,85");
-  });
-
-  it("keeps the old columns when the flag is off", async () => {
-    vi.mocked(isFeatureEnabled).mockResolvedValue(false);
-    const lines = await run();
-    expect(getBudgetData).toHaveBeenCalledWith("t1", { purchases: false });
-    expect(lines[0]).toBe("Project,Chart String,Type,Revenue,Adj. Revenue,Expense,Net");
-    expect(lines[1]).toBe("Alpha,cs-1,,100,100,10,85");
   });
 });

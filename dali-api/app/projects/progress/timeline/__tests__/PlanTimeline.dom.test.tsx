@@ -4,6 +4,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { PlanTimeline, type PlanTimelineProps } from "../PlanTimeline";
 import { columnsForTerm, type TimelineRow } from "../sources";
+import { MIN_COLUMN_PX } from "../layout";
 
 const d = (s: string) => Date.parse(`${s}T00:00:00Z`);
 const TERM = { code: "26S", startsAt: "2026-03-30T00:00:00.000Z", endsAt: "2026-06-10T00:00:00.000Z" };
@@ -127,6 +128,21 @@ describe("PlanTimeline", () => {
     expect(container.querySelector(".overflow-auto, .overflow-y-auto, .overflow-x-auto")).toBeNull();
   });
 
+  it("scrolls the week grid sideways on a phone, keeping the epic names in place and every week number whole", () => {
+    const { props, container } = setup({ measuredWidth: 335 });
+    const scroller = container.querySelector<HTMLElement>("[data-timeline-scroll]")!;
+    expect(scroller.className).toContain("overflow-x-auto");
+    const grid = scroller.firstElementChild as HTMLElement;
+    expect(grid.style.minWidth).toBe(`${props.columns.length * MIN_COLUMN_PX}px`);
+    expect(scroller.contains(container.querySelector('[data-label="e1"]'))).toBe(false);
+    expect(scroller.querySelectorAll("[data-column]")).toHaveLength(props.columns.length);
+  });
+
+  it("fits the grid to the width with no sideways scroll when there is room", () => {
+    const { container } = setup({ measuredWidth: 1100 });
+    expect(container.querySelector("[data-timeline-scroll]")).toBeNull();
+  });
+
   it("expands an epic into story rows", () => {
     setup();
     expect(screen.queryByText("Sign up")).toBeNull();
@@ -172,7 +188,7 @@ describe("PlanTimeline", () => {
   it("drags an epic end to a whole week and reports the snapped dates", () => {
     const onReschedule = vi.fn();
     const { container } = setup({ onReschedule });
-    const grid = container.querySelector("[data-timeline] > .relative") as HTMLElement;
+    const grid = container.querySelector("[data-timeline-grid]") as HTMLElement;
     grid.getBoundingClientRect = () => ({ left: 240, width: 860, top: 0, height: 0, right: 1100, bottom: 0, x: 240, y: 0, toJSON() {} });
     const handle = container.querySelector("[data-bar='e1'] [data-handle='end']") as HTMLElement;
     fireEvent.pointerDown(handle, { clientX: 500 });
@@ -193,7 +209,7 @@ describe("PlanTimeline", () => {
   it("drops a drag the browser cancels, without rescheduling", () => {
     const onReschedule = vi.fn();
     const { container } = setup({ onReschedule });
-    const grid = container.querySelector("[data-timeline] > .relative") as HTMLElement;
+    const grid = container.querySelector("[data-timeline-grid]") as HTMLElement;
     grid.getBoundingClientRect = () => ({ left: 240, width: 860, top: 0, height: 0, right: 1100, bottom: 0, x: 240, y: 0, toJSON() {} });
     const handle = container.querySelector("[data-bar='e1'] [data-handle='end']") as HTMLElement;
     fireEvent.pointerDown(handle, { clientX: 500 });
