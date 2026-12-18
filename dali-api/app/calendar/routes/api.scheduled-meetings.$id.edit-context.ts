@@ -34,6 +34,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       scopeType: true,
       scopeId: true,
       participantUserIds: true,
+      optionalUserIds: true,
       guestEmails: true,
       externalEventId: true,
       googleEventOrigin: true,
@@ -115,6 +116,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         scopeType: meeting.scopeType,
         groupId: meeting.scopeType === "Group" ? meeting.scopeId : null,
         participantUserIds: meeting.participantUserIds,
+        optionalUserIds: meeting.optionalUserIds,
         guestEmails: meeting.guestEmails,
         // Email guests are invited through the Google event, so they can only
         // be added while one exists.

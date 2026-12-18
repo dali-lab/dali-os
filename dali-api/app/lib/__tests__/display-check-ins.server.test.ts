@@ -15,6 +15,7 @@ const occurrenceStart = new Date("2026-10-23T22:00:00Z");
 const at = (minute: number) => new Date(occurrenceStart.getTime() + minute * 60_000);
 const row = (id: string, present: boolean, minute: number, photoUrl: string | null = null, checkedInMinute?: number) => ({
   present,
+  status: present ? "Here" : null,
   markedAt: at(minute),
   checkedInAt: checkedInMinute === undefined ? null : at(checkedInMinute),
   user: { id, firstName: id.toUpperCase(), lastName: "L", photoUrl },
@@ -25,6 +26,7 @@ beforeEach(() => {
   vi.mocked(prisma.scheduledMeeting.findUnique).mockResolvedValue({
     organizerId: "org",
     participantUserIds: ["a", "b", "c"],
+    optionalUserIds: [],
   } as never);
   vi.mocked(prisma.meetingAttendance.findMany).mockResolvedValue([]);
 });
@@ -68,6 +70,26 @@ describe("getDisplayCheckIns", () => {
       row("walk-in", true, 1),
     ] as never);
     expect((await getDisplayCheckIns("m1", occurrenceStart, 4)).expected).toBe(5);
+  });
+
+  it("leaves excused and optional people out of expected, and counts optional people who came", async () => {
+    vi.mocked(prisma.scheduledMeeting.findUnique).mockResolvedValue({
+      organizerId: "org",
+      participantUserIds: ["a", "b", "c", "d"],
+      optionalUserIds: ["c", "d"],
+    } as never);
+    vi.mocked(prisma.meetingAttendance.findMany).mockResolvedValue([
+      row("a", true, 2),
+      { ...row("b", false, 3), status: "Excused" },
+      row("c", true, 4),
+    ] as never);
+    const result = await getDisplayCheckIns("m1", occurrenceStart, 4);
+    expect(result).toMatchObject({ count: 2, expected: 3 });
+  });
+
+  it("still expects people marked absent", async () => {
+    vi.mocked(prisma.meetingAttendance.findMany).mockResolvedValue([{ ...row("a", false, 2), status: "Absent" }] as never);
+    expect((await getDisplayCheckIns("m1", occurrenceStart, 4)).expected).toBe(4);
   });
 
   it("caps the recent list but not the count", async () => {

@@ -167,3 +167,11 @@ describe("edit-context editLockedReason", () => {
     expect(await field("savesToGoogle")).toBe(true);
   });
 });
+
+describe("edit-context optional guests", () => {
+  it("returns the meeting's optional guests", async () => {
+    findMeeting.mockResolvedValue(meeting({ participantUserIds: ["u1", "u2"], optionalUserIds: ["u2"] }));
+    const res = (await load()) as unknown as { meeting: { optionalUserIds: string[] } };
+    expect(res.meeting.optionalUserIds).toEqual(["u2"]);
+  });
+});

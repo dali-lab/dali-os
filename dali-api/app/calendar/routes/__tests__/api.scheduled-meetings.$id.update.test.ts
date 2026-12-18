@@ -121,6 +121,12 @@ describe("POST /api/scheduled-meetings/:id/update", () => {
     });
   });
 
+  it("passes the optional guests through", async () => {
+    await post({ ...base, optionalUserIds: ["u2"] });
+
+    expect(update.mock.calls[0]![2].optionalUserIds).toEqual(["u2"]);
+  });
+
   it("keeps the extra guests on a Group scope", async () => {
     await post({ ...base, scopeType: "Group", groupId: "g1", extraUserIds: ["u9"] });
 

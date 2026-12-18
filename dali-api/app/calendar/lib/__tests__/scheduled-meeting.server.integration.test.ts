@@ -473,3 +473,52 @@ describe("a whole-series time change cuts a continuation at the first future occ
     expect((await prisma.scheduledMeeting.findUniqueOrThrow({ where: { id: meeting.id } })).recurrenceRule).toBe(RULE);
   });
 });
+
+describe("optional guests and can't make it requests on edits and cancels", () => {
+  async function setup() {
+    const ada = await makeUser();
+    const grace = await makeUser("Grace", "Hopper");
+    const alan = await makeUser("Alan", "Turing");
+    const meeting = await makeMeeting(ada.id, {
+      selectedAt: FIRST,
+      recurrenceRule: "FREQ=WEEKLY;COUNT=6",
+      participantUserIds: [grace.id, alan.id],
+      optionalUserIds: [grace.id, alan.id],
+    });
+    const ask = (userId: string, week: number) =>
+      prisma.meetingExcuseRequest.create({
+        data: { scheduledMeetingId: meeting.id, occurrenceStart: at(week), userId, reason: "Away" },
+      });
+    const state = async (id: string) => (await prisma.meetingExcuseRequest.findUniqueOrThrow({ where: { id } })).state;
+    return { ada, grace, alan, meeting, ask, state };
+  }
+
+  it("removing a guest drops them from Optional and withdraws only their pending requests", async () => {
+    const { ada, grace, alan, meeting, ask, state } = await setup();
+    const graces = await ask(grace.id, 2);
+    const alans = await ask(alan.id, 2);
+
+    const r = await updateScheduledMeeting(meeting.id, ada.id, {
+      ...withGuest(grace),
+      recurrenceRule: "FREQ=WEEKLY;COUNT=6",
+      startTime: FIRST.toISOString(),
+    });
+
+    expect(r.ok).toBe(true);
+    const row = await prisma.scheduledMeeting.findUniqueOrThrow({ where: { id: meeting.id } });
+    expect(row.optionalUserIds).toEqual([grace.id]);
+    expect(await state(alans.id)).toBe("Withdrawn");
+    expect(await state(graces.id)).toBe("Pending");
+  });
+
+  it("cancelling one sitting withdraws the requests on it and leaves the others", async () => {
+    const { ada, grace, meeting, ask, state } = await setup();
+    const week2 = await ask(grace.id, 2);
+    const week3 = await ask(grace.id, 3);
+
+    await cancelScheduledMeeting(meeting.id, ada.id, { scope: "this", occurrenceStart: at(2).toISOString() });
+
+    expect(await state(week2.id)).toBe("Withdrawn");
+    expect(await state(week3.id)).toBe("Pending");
+  });
+});

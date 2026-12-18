@@ -25,6 +25,7 @@ function meeting(overrides: Record<string, unknown> = {}) {
     title: "Design sync",
     organizerId: "org",
     participantUserIds: ["u1", "u2"],
+    optionalUserIds: [] as string[],
     selectedAt: IN_10_MIN,
     durationMinutes: 30,
     recurrenceRule: null,
@@ -215,6 +216,20 @@ describe("runMeetingReminders", () => {
     ]);
     const result = await runMeetingReminders({ now: NOW, lastSuccessAt: null, settings: { leadMinutes: 15 } });
     expect(result.items).toBe(2);
+  });
+
+  it("skips optional guests and offers everyone else but the organizer a Can’t make it link", async () => {
+    mockPrisma.scheduledMeeting.findMany.mockResolvedValue([meeting({ optionalUserIds: ["u2"] })]);
+
+    await runMeetingReminders({ now: NOW, settings: { leadMinutes: 15 } } as never);
+
+    const byUser = new Map(mockNotify.mock.calls.map((c) => [c[0].recipients[0].userId, c[0].message]));
+    expect([...byUser.keys()].sort()).toEqual(["org", "u1"]);
+    expect(byUser.get("u1").secondaryLink).toEqual({
+      label: "Can’t make it",
+      href: `/calendar/meeting/m1?occurrence=${encodeURIComponent(IN_10_MIN.toISOString())}`,
+    });
+    expect(byUser.get("org")).not.toHaveProperty("secondaryLink");
   });
 
   it("skips recipients who declined the invite", async () => {

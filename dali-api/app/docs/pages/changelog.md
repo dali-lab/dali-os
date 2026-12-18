@@ -23,6 +23,10 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 ### Changed
 
 - The `meeting.attendance_marked` event carries `status`: `Here`, `Absent`, `Excused`, or null when someone is no longer marked. `mark_meeting_attendance` can change a sitting's attendance until 7 days after it ends; after that only Core and Admin can.
+- `meeting.attendance_marked` events, in `list_events` and webhooks, reach the person marked, the organizer, P3 mentors on the meeting's project this term, and Core. Other project members no longer get them.
+- `mark_meeting_attendance` takes `status` (`Here`, `Absent`, `Excused`, or null to clear), `late`, `arrivedAt`, `note` and `reason`; `present` still works. It returns `changed` and the `attendance` row, with times only if you can see them.
+- `get_meeting_attendance` returns each attendee's `status`, `late`, `optional`, `reason`, `source`, `arrivedAt` and `markedAt`, and a `summary` with the counts and `attendanceRate`. `checkedInAt` is now when the person first checked in, not their last mark. Other people's times come back only to the organizer, P3 mentors on the project this term, and Core.
+- `get_attendance_overview` returns each meeting's `summary` with `attendanceRate`, which leaves out excused and optional guests and counts optional guests who came, and each attendee's `status`, `late`, `optional`, `reason` and `checkedInAt`. `checkInRate` stays.
 - `finalize_staffing` takes an optional `slackWelcome`: `edit` updates the project's last Slack welcome post in place, `new` posts another. Without it a re-run leaves the earlier post as is.
 - `list_core_milestones` returns each item's `dueOn` deadline, and `manage_core_milestone` takes `dueOn` on create and update (null or empty clears it).
 - `list_core_milestones` returns each item's `groups`, `projects` and `showOnProjects`, and `manage_core_milestone` takes `groupIds`, `projectIds` and `showOnProjects`. An item shows on a project's timeline when it is for every project or lists that project.

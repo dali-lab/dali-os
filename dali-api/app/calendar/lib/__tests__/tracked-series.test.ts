@@ -24,6 +24,7 @@ const master = (over: Partial<GoogleEventView> = {}): GoogleEventView => ({
   guestsCanModify: false,
   continuation: null,
   attendeeEmails: null,
+  optionalAttendeeEmails: null,
   ...over,
 });
 

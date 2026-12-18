@@ -10,13 +10,14 @@ import { PageBarMenuItems, usePageBarSlot } from "~/components/shell/page-bar-sl
 import { Menu } from "~/components/ui/floating";
 import type { Route } from "./+types/documents.$pageId";
 import { prisma } from "~/lib/db.server";
-import { ensureOccurrenceRoster } from "~/calendar/lib/meeting-roster.server";
+import { ensureOccurrenceRoster, resolveMeetingOccurrence } from "~/calendar/lib/meeting-roster.server";
+import { getAttendanceCaps } from "~/calendar/lib/attendance-access.server";
+import { loadAttendancePanel } from "~/calendar/lib/attendance-panel.server";
 import { noteMeetingInfo } from "~/calendar/lib/note-meeting-info.server";
 import { ACTIVE_RECORDING_STATUSES, latestRecordingFor } from "~/calendar/lib/meeting-recording.server";
 import { requireAuth, redirectPartnerToPortal, isLabMemberSession } from "~/lib/auth";
 import { publicDocRedirectForPath } from "~/lib/public-doc.server";
 import { getCollabToken } from "~/lib/collab-token.server";
-import { fullName } from "~/lib/display";
 import { getPresenceUser } from "~/lib/presence-user.server";
 import { PAGE_ACCESS_SELECT, getPageAccess, getPageAccessBulk } from "~/lib/pageAccess.server";
 import { canEditProject } from "~/lib/project-access.server";
@@ -31,14 +32,17 @@ import { driveFolderCrumbs } from "~/drive/lib/drive-crumbs.server";
 import { workspaceDriveScope } from "~/drive/lib/drive-crumbs";
 import type { ItemLocation } from "~/components/drive/location";
 import { DocumentEditor } from "~/components/DocumentEditor";
-import type { AttendanceRow } from "~/components/AttendanceChecklist";
 import { CheckInPanel } from "~/components/CheckInPanel";
 import { NoteAttendanceButton, NoteRecordButton } from "~/components/meeting/NoteMeetingStrip";
 import { RecordingDock, dockHasContent } from "~/components/meeting-recorder/RecordingDock";
 import { HereStrip } from "~/components/meeting/HereStrip";
 import { CancelledMeetingBanner, type CancelledMeeting } from "~/components/meeting/CancelledMeetingBanner";
 import { AttendanceDrawer } from "~/components/meeting/AttendanceDrawer";
-import { useAttendanceRows } from "~/components/meeting/attendance-rows";
+import { AttendancePromptMount } from "~/components/meeting/attendance/AttendancePromptMount";
+import { PendingRequestRow } from "~/components/meeting/attendance/PendingRequestRow";
+import { useMeetingAttendance } from "~/components/meeting/attendance/useMeetingAttendance";
+import { NO_PANEL, countedRows, presenceRows } from "~/components/meeting/attendance/panel-rows";
+import type { AttendancePanelData } from "~/components/meeting/attendance/types";
 import { RecordingPresencePill } from "~/components/RecordingPresencePill";
 import { RecordPromptBanner } from "~/components/RecordPromptBanner";
 import { TranscriptChipHoverLayer } from "~/components/meeting-recorder/TranscriptChipHoverLayer";
@@ -343,6 +347,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
               id: true,
               organizerId: true,
               participantUserIds: true,
+              optionalUserIds: true,
+              projectId: true,
+              externalEventId: true,
               selectedAt: true,
               createdAt: true,
               recurrenceRule: true,
@@ -403,7 +410,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         /** The meeting's linked whiteboard, when it has one (whiteboard flag). */
         whiteboardPageId: string | null;
         canMark: boolean;
-        rows: AttendanceRow[];
+        panel: AttendancePanelData;
         selfCheckIn: boolean;
         viewerInvited: boolean;
         viewerPresent: boolean;
@@ -437,20 +444,17 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (meeting && !cancelledMeeting) {
     const occurrenceStart = page.meetingOccurrenceStart ?? meeting.selectedAt ?? meeting.createdAt;
     await ensureOccurrenceRoster(meeting, occurrenceStart);
-    const rows = await prisma.meetingAttendance.findMany({
-      where: { scheduledMeetingId: meeting.id, occurrenceStart },
-      select: {
-        userId: true,
-        present: true,
-        user: { select: { firstName: true, lastName: true, daliEmail: true, photoUrl: true } },
-      },
-    });
+    const [occurrence, caps] = await Promise.all([
+      resolveMeetingOccurrence(meeting, occurrenceStart),
+      getAttendanceCaps(auth, meeting, { request }),
+    ]);
+    const panel = await loadAttendancePanel({ meeting, occurrence, viewerId: auth.user.sub, caps });
     const label =
       meeting.meetingType === "Other"
         ? meeting.meetingTypeLabel || "Other"
         : (meeting.meetingType ?? "Meeting");
-    const canMark = canEdit || auth.user.sub === meeting.organizerId;
-    const viewerRow = rows.find((a) => a.userId === auth.user.sub);
+    const canMark = caps.canMark;
+    const viewerRow = panel.rows.find((a) => a.userId === auth.user.sub);
     const selfCheckIn = meeting.attendanceMode === "SelfCheckIn";
 
     // Only the organizer/Core need the QR/link to display at the event —
@@ -477,22 +481,17 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       meetingLabel: label,
       whiteboardPageId: meeting.whiteboardPage?.id ?? null,
       canMark,
-      rows: rows.map((a) => ({
-        userId: a.userId,
-        name: fullName(a.user) || a.user.daliEmail || a.userId,
-        present: a.present,
-        photoUrl: a.user.photoUrl,
-      })),
+      panel,
       selfCheckIn,
       viewerInvited: viewerRow !== undefined,
-      viewerPresent: viewerRow?.present ?? false,
+      viewerPresent: viewerRow?.status === "Here",
       checkInUrl,
       checkInQrSvg,
       walletConfigured: walletTokensConfigured(),
       recordingPolicy: meeting.project?.recordingPolicy ?? "Allowed",
       recordPromptEnabled: meeting.recordPrompt,
       canDontSuggestRecording: auth.user.sub === meeting.organizerId || roles.isCore,
-      windowEndIso: new Date(occurrenceStart.getTime() + meeting.durationMinutes * 60_000).toISOString(),
+      windowEndIso: occurrence.end.toISOString(),
     };
   }
 
@@ -734,11 +733,7 @@ function DocumentPage() {
 
   // One live roster for every attendance surface on the page: the strip's
   // count, the here strip, and the side panel all mark through it.
-  const att = useAttendanceRows({
-    meetingId: attendance?.meetingId ?? "",
-    occurrenceStart: attendance?.occurrenceStart ?? "",
-    initial: attendance?.rows ?? [],
-  });
+  const att = useMeetingAttendance(attendance?.panel ?? NO_PANEL);
   const [rosterOpen, setRosterOpen] = useState(false);
 
   async function dontSuggestRecording() {
@@ -768,7 +763,7 @@ function DocumentPage() {
       documentName={pageDocName(pageId)}
       scheduledMeetingId={attendance?.meetingId}
       occurrenceStart={attendance?.occurrenceStart}
-      roster={attendance?.rows.map((r) => ({ userId: r.userId, name: r.name }))}
+      roster={attendance?.panel.rows.map((r) => ({ userId: r.userId, name: r.name }))}
       canEdit={canEdit}
       isCore={isCore}
       latestRecording={latestRecording}
@@ -794,15 +789,21 @@ function DocumentPage() {
             ? {
                 node: (
                   <AttendanceDrawer
-                    rows={att.rows}
-                    canMark={attendance.canMark}
+                    data={attendance.panel}
+                    att={att}
                     canScan={attendance.walletConfigured && attendance.canMark}
-                    meetingId={attendance.meetingId}
-                    occurrenceStart={attendance.occurrenceStart}
-                    pendingIds={att.pendingIds}
                     checkInQrSvg={attendance.checkInQrSvg}
-                    onToggle={(id, next) => void att.toggle(id, next)}
-                    onMarkScanned={att.markScanned}
+                    renderRequest={
+                      (attendance.panel.isOrganizer || attendance.panel.isCoreOrAdmin) && attendance.panel.canChangeNow
+                        ? (q) => (
+                            <PendingRequestRow
+                              meetingId={attendance.meetingId}
+                              request={q}
+                              started={Date.now() >= new Date(attendance.panel.startIso).getTime()}
+                            />
+                          )
+                        : undefined
+                    }
                     onClose={() => setRosterOpen(false)}
                   />
                 ),
@@ -866,10 +867,10 @@ function DocumentPage() {
                 <CancelledMeetingBanner meeting={cancelledMeeting} />
               ) : attendance && att.rows.length > 0 ? (
                 <HereStrip
-                  rows={att.rows}
-                  canMark={attendance.canMark}
+                  rows={presenceRows(att.rows)}
+                  canMark={attendance.panel.canChangeNow}
                   pendingIds={att.pendingIds}
-                  onToggle={(id, next) => void att.toggle(id, next)}
+                  onToggle={att.setHere}
                   onOpenRoster={openRoster}
                 />
               ) : undefined
@@ -893,7 +894,11 @@ function DocumentPage() {
                   <WhiteboardLink pageId={attendance.whiteboardPageId} />
                 )}
                 {attendance && (
-                  <NoteAttendanceButton rows={att.rows} rosterOpen={rosterOpen} onToggleRoster={toggleRoster} />
+                  <NoteAttendanceButton
+                    rows={countedRows(att.rows, attendance.panel.optionalUserIds)}
+                    rosterOpen={rosterOpen}
+                    onToggleRoster={toggleRoster}
+                  />
                 )}
                 {attendance && <NoteRecordButton rec={rec} dockHidden={dockHidden} onShowDock={() => setDockHidden(false)} />}
               </>
@@ -941,6 +946,15 @@ function DocumentPage() {
                 />
               )}
               <CloseWhen when={Boolean(rec?.open && rosterOpen)} close={() => setRosterOpen(false)} />
+              {att.modal}
+              {attendance && (
+                <AttendancePromptMount
+                  meetingId={attendance.meetingId}
+                  occurrenceStart={attendance.occurrenceStart}
+                  canMark={attendance.canMark}
+                  selfCheckIn={attendance.selfCheckIn}
+                />
+              )}
               {notebook && (
                 <NoteLocationLine
                   notebook={notebook}

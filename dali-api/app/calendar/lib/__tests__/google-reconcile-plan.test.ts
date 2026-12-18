@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   exdatesOf,
   normalizeGoogleRule,
+  pruneOptional,
   planGoogleReconcile,
   rruleLine,
   splitParentId,
@@ -40,6 +41,7 @@ function view(over: Partial<GoogleEventView> = {}): GoogleEventView {
     guestsCanModify: false,
     continuation: null,
     attendeeEmails: ["lead@dali.dartmouth.edu"],
+    optionalAttendeeEmails: null,
     ...over,
   };
 }
@@ -71,6 +73,8 @@ function meeting(over: Partial<PlanMeeting> = {}): PlanMeeting {
     externalEventId: "evt1",
     iCalUID: "evt1@google.com",
     participantUserIds: [],
+    optionalUserIds: [],
+    googleOptionalSynced: null,
     googleAddedUserIds: [],
     googleOrganizerEmail: "lead@dali.dartmouth.edu",
     organizerCalendarLinkId: "l1",
@@ -764,5 +768,61 @@ describe("folding a continuation back after Google rejoins a split", () => {
 
   it("folds a continuation with no keys", () => {
     expect(find(run(child({ keys: [] })), "fold")).toBeDefined();
+  });
+});
+
+describe("tracked optional guests", () => {
+  const users = new Map([
+    ["lead@dali.dartmouth.edu", "u-org"],
+    ["ada@dali.dartmouth.edu", "u-ada"],
+    ["grace@dali.dartmouth.edu", "u-grace"],
+  ]);
+  const both = ["lead@dali.dartmouth.edu", "ada@dali.dartmouth.edu", "grace@dali.dartmouth.edu"];
+  const plan = (m: Partial<PlanMeeting>, optional: string[] | null) =>
+    planGoogleReconcile(
+      meeting({ participantUserIds: ["u-ada", "u-grace"], ...m }),
+      read(view({ attendeeEmails: both, optionalAttendeeEmails: optional })),
+      ctx({ usersByEmail: users }),
+      NOW,
+    );
+
+  it("takes Google's optional guests on the first sync, never the organizer", () => {
+    const p = plan({}, ["ada@dali.dartmouth.edu", "lead@dali.dartmouth.edu", "nobody@example.com"]);
+    expect(find(p, "optional")).toEqual({ kind: "optional", optionalUserIds: ["u-ada"], synced: ["u-ada"], conflict: false });
+  });
+
+  it("takes a change made only in Google", () => {
+    const p = plan({ optionalUserIds: ["u-ada"], googleOptionalSynced: ["u-ada"] }, ["grace@dali.dartmouth.edu"]);
+    expect(find(p, "optional")).toEqual({ kind: "optional", optionalUserIds: ["u-grace"], synced: ["u-grace"], conflict: false });
+  });
+
+  it("keeps a change made only in DALI", () => {
+    const p = plan({ optionalUserIds: ["u-grace"], googleOptionalSynced: ["u-ada"] }, ["ada@dali.dartmouth.edu"]);
+    expect(find(p, "optional")).toBeUndefined();
+  });
+
+  it("lets DALI win when both sides changed, and flags it", () => {
+    const p = plan({ optionalUserIds: ["u-grace"], googleOptionalSynced: [] }, ["ada@dali.dartmouth.edu"]);
+    expect(find(p, "optional")).toEqual({ kind: "optional", optionalUserIds: ["u-grace"], synced: ["u-ada"], conflict: true });
+  });
+
+  it("records the synced set when both sides made the same change", () => {
+    const p = plan({ optionalUserIds: ["u-ada"], googleOptionalSynced: [] }, ["ada@dali.dartmouth.edu"]);
+    expect(find(p, "optional")).toEqual({ kind: "optional", optionalUserIds: ["u-ada"], synced: ["u-ada"], conflict: false });
+  });
+
+  it("writes nothing once both sides agree with the last sync", () => {
+    expect(find(plan({ optionalUserIds: ["u-ada"], googleOptionalSynced: ["u-ada"] }, ["ada@dali.dartmouth.edu"]), "optional")).toBeUndefined();
+  });
+
+  it("ignores events whose guest list Google hides, and created events", () => {
+    expect(find(plan({}, null), "optional")).toBeUndefined();
+    expect(find(plan({ googleEventOrigin: "Created" }, ["ada@dali.dartmouth.edu"]), "optional")).toBeUndefined();
+  });
+});
+
+describe("pruneOptional", () => {
+  it("keeps only invited guests other than the organizer, once each", () => {
+    expect(pruneOptional(["u-ada", "u-ada", "u-org", "u-gone"], ["u-ada", "u-org"], "u-org")).toEqual(["u-ada"]);
   });
 });

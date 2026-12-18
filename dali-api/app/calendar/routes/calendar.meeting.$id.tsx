@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { reconcileForPageLoad } from "~/calendar/lib/google-reconcile.server";
 import {
   cancelMaybeDeletedMeeting,
@@ -20,6 +20,7 @@ import {
   Shapes,
   Plus,
   QrCode,
+  ScanLine,
   Tablet,
   X,
 } from "lucide-react";
@@ -39,7 +40,14 @@ import { getActiveDisplayScan, startDisplayScan, stopDisplayScan } from "~/lib/d
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { fullName } from "~/lib/display";
-import { AttendanceChecklist, type AttendanceRow } from "~/components/AttendanceChecklist";
+import { AttendeeScanner } from "~/components/AttendeeScanner";
+import { getAttendanceCaps } from "~/calendar/lib/attendance-access.server";
+import { loadAttendancePanel } from "~/calendar/lib/attendance-panel.server";
+import { AttendancePanel } from "~/components/meeting/attendance/AttendancePanel";
+import { useMeetingAttendance } from "~/components/meeting/attendance/useMeetingAttendance";
+import { CantMakeItButton } from "~/components/meeting/attendance/CantMakeItButton";
+import { PendingRequestRow } from "~/components/meeting/attendance/PendingRequestRow";
+import type { PanelRequest } from "~/components/meeting/attendance/types";
 import { expandOccurrences, noteForOccurrence, ownsGoogleEvent, resolveOccurrence } from "~/calendar/lib/meeting-occurrences";
 import { trackedEditAccess } from "~/calendar/lib/tracked-edit.server";
 import { Tooltip } from "~/components/ui/floating";
@@ -120,6 +128,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       externalEventId: true,
       googleEventOrigin: true,
       participantUserIds: true,
+      optionalUserIds: true,
       location: true,
       description: true,
       status: true,
@@ -167,12 +176,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     (cancelled ? Promise.resolve() : ensureOccurrenceRoster(meeting, occurrence.originalStart)).then(() =>
       prisma.meetingAttendance.findMany({
         where: { scheduledMeetingId: meeting.id, occurrenceStart: occurrence.originalStart },
-        select: {
-          userId: true,
-          present: true,
-          absenceNote: true,
-          user: { select: { firstName: true, lastName: true, daliEmail: true } },
-        },
+        select: { userId: true },
       }),
     ),
     meeting.projectId ? isProjectMember(auth.user.sub, meeting.projectId, request) : false,
@@ -217,6 +221,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (!canManage && !invited && !labWide) throw new Response("Not found", { status: 404 });
 
   const selfCheckIn = meeting.attendanceMode === "SelfCheckIn";
+  const caps = await getAttendanceCaps(auth, meeting, { request });
+  const panel = await loadAttendancePanel({ meeting, occurrence, viewerId: auth.user.sub, caps });
 
   // Adding a note after the fact is the organizer's or Core's call — narrower
   // than canManage (a project member marks attendance but doesn't file the
@@ -344,16 +350,16 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     // canViewForms gate). The action re-checks both.
     canEnableSelfCheckIn:
       !cancelled && !selfCheckIn && (auth.user.sub === meeting.organizerId || roles.isCore) && roles.canViewForms,
-    rows: attendance.map((a) => ({
-      userId: a.userId,
-      name: fullName(a.user) || a.user.daliEmail || a.userId,
-      present: a.present,
-      // Withheld rather than merely hidden: a note can say why someone was
-      // out, so a viewer who can't mark attendance never receives one.
-      absenceNote: canManage ? a.absenceNote : null,
-    })) satisfies AttendanceRow[],
+    canDisableSelfCheckIn: !cancelled && selfCheckIn && isOrganizerOrCore,
+    canRequestExcuse:
+      !cancelled &&
+      invited &&
+      auth.user.sub !== meeting.organizerId &&
+      meeting.selectedAt !== null &&
+      occurrence.start.getTime() > Date.now(),
+    panel,
     viewerInvited: viewerRow !== undefined,
-    viewerPresent: viewerRow?.present ?? false,
+    viewerPresent: panel.rows.some((r) => r.userId === auth.user.sub && r.status === "Here"),
     checkInUrl,
     checkInQrSvg,
     walletConfigured: walletTokensConfigured(),
@@ -411,7 +417,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     await patchScheduledMeeting(params.id, { recordPrompt: false }, "record_prompt", auth.user.sub);
     return Response.json({ ok: true });
   }
-  if (intent !== "enable-self-check-in") {
+  if (intent !== "enable-self-check-in" && intent !== "disable-self-check-in") {
     return Response.json({ error: "Unknown intent" }, { status: 400 });
   }
 
@@ -431,11 +437,27 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
   const roles = await getUserRoles(auth.user.sub, request);
   const canEdit = auth.user.sub === meeting.organizerId || roles.isCore;
+  if (intent === "disable-self-check-in") {
+    if (!canEdit) return Response.json({ error: "Forbidden" }, { status: 403 });
+    await patchScheduledMeeting(
+      meeting.id,
+      { attendanceMode: "Roster", selfCheckInSince: null },
+      "attendance_mode",
+      auth.user.sub,
+    );
+    await stopDisplayScan(meeting.id);
+    return Response.json({ ok: true });
+  }
   if (!canEdit || !roles.canViewForms) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  await patchScheduledMeeting(meeting.id, { attendanceMode: "SelfCheckIn" }, "attendance_mode", auth.user.sub);
+  await patchScheduledMeeting(
+    meeting.id,
+    { attendanceMode: "SelfCheckIn", selfCheckInSince: new Date() },
+    "attendance_mode",
+    auth.user.sub,
+  );
   await seedMeetingRoster(meeting);
   return Response.json({ ok: true });
 }
@@ -708,15 +730,8 @@ export default function CalendarMeetingPage() {
   const d = useLoaderData<typeof loader>();
   const { pageTitle, sectionTitle } = useOsChrome();
   const when = d.selectedAtIso ? formatWhen(d.selectedAtIso) : "Time not set";
-  const [liveRoster, setLiveRoster] = useState<{ occurrenceStart: string; rows: AttendanceRow[] } | null>(null);
-  const rosterRows = liveRoster?.occurrenceStart === d.occurrenceStart ? liveRoster.rows : d.rows;
-  const present = rosterRows.filter((r) => r.present).length;
-  const pct = rosterRows.length > 0 ? Math.round((present / rosterRows.length) * 100) : 0;
-  const occurrenceStart = d.occurrenceStart;
-  const handleRowsChange = useCallback(
-    (rows: AttendanceRow[]) => setLiveRoster({ occurrenceStart, rows }),
-    [occurrenceStart],
-  );
+  const att = useMeetingAttendance(d.panel);
+  const [scanning, setScanning] = useState(true);
   // Same gate as the Add-to-Wallet buttons and the standalone scan station;
   // the /calendar/scan route re-checks both server-side. The checklist only
   // renders with a roster, since scanning into a meeting with no
@@ -776,6 +791,27 @@ export default function CalendarMeetingPage() {
     ipadFetcher.submit({ intent, occurrenceStart: d.occurrenceStart }, { method: "post" });
   }
   const showProject = d.projectId || d.canSetProject;
+  const showScanner = d.walletConfigured && d.panel.canChangeNow;
+  const canDecideRequests = (d.panel.isOrganizer || d.panel.isCoreOrAdmin) && d.panel.canChangeNow;
+  const renderRequest = (q: PanelRequest) => (
+    <PendingRequestRow
+      meetingId={d.meetingId}
+      request={q}
+      started={Date.now() >= new Date(d.panel.startIso).getTime()}
+    />
+  );
+
+  async function turnOffSelfCheckIn() {
+    const checkedIn = d.panel.rows.filter((r) => r.status === "Here").length;
+    const ok = await dialog.confirm({
+      title: "Turn off self check-in?",
+      description: `The QR code and check-in link stop working, and walk-ins aren’t added anymore. ${
+        checkedIn === 1 ? "The 1 person who already checked in stays" : `The ${checkedIn} people who already checked in stay`
+      } checked in. You can turn it back on later.`,
+      confirmLabel: "Turn off",
+    });
+    if (ok) selfCheckInFetcher.submit({ intent: "disable-self-check-in" }, { method: "post" });
+  }
 
   return (
     // Full-bleed and left-aligned: the app shell already supplies the page
@@ -1010,6 +1046,17 @@ export default function CalendarMeetingPage() {
                     : "Enable attendance tracking from iPad"}
               </button>
             )}
+            {d.canDisableSelfCheckIn && (
+              <button
+                type="button"
+                onClick={() => void turnOffSelfCheckIn()}
+                disabled={selfCheckInFetcher.state !== "idle"}
+                className={cn(actionBtnClass, "disabled:opacity-50")}
+              >
+                <QrCode className="h-4 w-4" />
+                {selfCheckInFetcher.state !== "idle" ? "Turning off…" : "Turn off self check-in"}
+              </button>
+            )}
             {d.canEnableSelfCheckIn && (
               <selfCheckInFetcher.Form method="post">
                 <input type="hidden" name="intent" value="enable-self-check-in" />
@@ -1043,20 +1090,6 @@ export default function CalendarMeetingPage() {
         )}
         {ipadFetcher.data?.error && <p className="text-sm text-destructive">{ipadFetcher.data.error}</p>}
 
-        {d.canManage && d.rows.length > 0 && (
-          <div className="flex items-center gap-4">
-            <div className="h-3 max-w-xl flex-1 overflow-hidden rounded-full bg-os-container">
-              <div
-                className="h-full rounded-full bg-os-accent transition-[width] duration-300"
-                style={{ width: `${pct}%` }}
-              />
-            </div>
-            <span className="text-base font-medium tabular-nums text-foreground">
-              {present} of {rosterRows.length} present
-            </span>
-          </div>
-        )}
-
         {d.selfCheckIn && (d.canManage || d.viewerInvited) && (
           <CheckInPanel
             // Prefixed, not the bare occurrence: this and the checklist below are
@@ -1073,34 +1106,41 @@ export default function CalendarMeetingPage() {
           />
         )}
 
-        {/* The scanner is the point of opening this page during an event, so
-            the camera comes up on its own. /calendar/scan/:id stays as the
-            kiosk for a door station. */}
-        {d.canManage && d.rows.length > 0 && (
-          <AttendanceChecklist
-            // Keyed by occurrence: the checklist keeps its own row state, which
-            // must not carry over when the page moves to another occurrence.
-            key={`roster-${d.occurrenceStart}`}
+        {d.canRequestExcuse && (
+          <CantMakeItButton
+            key={`excuse-${d.occurrenceStart}`}
             meetingId={d.meetingId}
             occurrenceStart={d.occurrenceStart}
-            meetingLabel={d.meetingLabel}
-            canEdit
-            canNote={d.canManage}
-            canScan={d.walletConfigured}
-            defaultScanning
-            plain
-            attendees={d.rows}
-            onRowsChange={handleRowsChange}
+            meetingTitle={d.meetingLabel}
+            request={d.panel.ownRequest ?? null}
           />
         )}
 
-        {!d.canManage && !d.selfCheckIn && (
-          <p className="text-base text-os-grey">
-            {d.viewerPresent
-              ? "You're marked present for this meeting."
-              : "Your attendance will be marked by the organizer."}
-          </p>
+        {d.panel.rows.length > 0 && (
+          <div
+            key={`roster-${d.occurrenceStart}`}
+            className={cn("grid gap-8", showScanner && "lg:grid-cols-[minmax(0,1fr)_minmax(0,480px)]")}
+          >
+            {showScanner && (
+              <div className="flex flex-col gap-3 lg:order-2">
+                {scanning && (
+                  <AttendeeScanner meetingId={d.meetingId} occurrenceStart={d.occurrenceStart} onMarked={att.markScanned} />
+                )}
+                <button type="button" onClick={() => setScanning((v) => !v)} className={cn(actionBtnClass, "self-start")}>
+                  <ScanLine className="h-4 w-4" />
+                  {scanning ? "Stop scanning" : "Scan passes"}
+                </button>
+              </div>
+            )}
+            <AttendancePanel
+              data={d.panel}
+              att={att}
+              renderRequest={canDecideRequests ? renderRequest : undefined}
+              className="max-w-2xl lg:order-1"
+            />
+          </div>
         )}
+        {att.modal}
       </section>
       )}
 

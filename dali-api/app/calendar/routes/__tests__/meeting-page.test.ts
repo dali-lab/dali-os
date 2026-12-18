@@ -32,6 +32,8 @@ vi.mock("~/calendar/lib/google-sync-state.server", () => ({
 }));
 vi.mock("~/calendar/lib/tracked-edit.server", () => ({ trackedEditAccess: vi.fn() }));
 vi.mock("qrcode", () => ({ default: { toString: vi.fn().mockResolvedValue("<svg/>") } }));
+vi.mock("~/calendar/lib/attendance-access.server", () => ({ getAttendanceCaps: vi.fn() }));
+vi.mock("~/calendar/lib/attendance-panel.server", () => ({ loadAttendancePanel: vi.fn() }));
 
 import { emit } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
@@ -48,6 +50,8 @@ import { simpleFilingEnabled } from "~/calendar/lib/simple-filing.server";
 import { loadNotesStream } from "~/calendar/lib/meeting-notes-stream.server";
 import { getActiveDisplayScan, startDisplayScan, stopDisplayScan } from "~/lib/display-scan.server";
 import { action, loader } from "~/calendar/routes/calendar.meeting.$id";
+import { getAttendanceCaps } from "~/calendar/lib/attendance-access.server";
+import { loadAttendancePanel } from "~/calendar/lib/attendance-panel.server";
 
 const mockPrisma = prisma as unknown as Record<string, Record<string, ReturnType<typeof vi.fn>>>;
 const mockAuth = requireAuth as ReturnType<typeof vi.fn>;
@@ -97,9 +101,54 @@ beforeEach(() => {
   mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(meeting());
   mockPrisma.meetingTimeProposal.findMany.mockResolvedValue([]);
   mockPrisma.meetingAttendance.findFirst.mockResolvedValue({ id: "row" });
-  mockPrisma.meetingAttendance.findMany.mockResolvedValue([
-    { userId: "member-1", present: false, user: { firstName: "Bo", lastName: "Ng", daliEmail: null } },
-  ]);
+  mockPrisma.meetingAttendance.findMany.mockResolvedValue([{ userId: "member-1" }]);
+  vi.mocked(getAttendanceCaps).mockResolvedValue({ canMark: false, canSeeTimes: false, isCoreOrAdmin: false, isOrganizer: false });
+  vi.mocked(loadAttendancePanel).mockResolvedValue({
+    rows: [{ userId: "member-1", status: null }],
+  } as never);
+});
+
+describe("meeting page — attendance panel", () => {
+  it("loads the panel for this occurrence with the viewer's own caps", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "organizer-1", type: "member" } });
+    const caps = { canMark: true, canSeeTimes: true, isCoreOrAdmin: false, isOrganizer: true };
+    vi.mocked(getAttendanceCaps).mockResolvedValue(caps);
+    const d = (await load()) as unknown as { panel: unknown; viewerPresent: boolean };
+    expect(getAttendanceCaps).toHaveBeenCalledWith(
+      { ok: true, user: { sub: "organizer-1", type: "member" } },
+      expect.objectContaining({ id: "m1", organizerId: "organizer-1", projectId: "p1" }),
+      { request: expect.any(Request) },
+    );
+    expect(loadAttendancePanel).toHaveBeenCalledWith({
+      meeting: expect.objectContaining({ id: "m1" }),
+      occurrence: expect.objectContaining({ originalStart: new Date("2026-01-05T15:00:00.000Z") }),
+      viewerId: "organizer-1",
+      caps,
+    });
+    expect(d.panel).toEqual({ rows: [{ userId: "member-1", status: null }] });
+    expect(d.viewerPresent).toBe(false);
+  });
+
+  it("offers Can't make it to an invitee before the start, not to the organizer or after it starts", async () => {
+    const future = new Date(Date.now() + 2 * 86_400_000);
+    mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(meeting({ selectedAt: future }));
+    const canRequest = async (sub: string) => {
+      mockAuth.mockResolvedValue({ ok: true, user: { sub, type: "member" } });
+      return ((await load()) as unknown as { canRequestExcuse: boolean }).canRequestExcuse;
+    };
+    expect(await canRequest("member-1")).toBe(true);
+    expect(await canRequest("organizer-1")).toBe(false);
+    mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(meeting());
+    expect(await canRequest("member-1")).toBe(false);
+    mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(meeting({ selectedAt: future, status: "Cancelled" }));
+    expect(await canRequest("member-1")).toBe(false);
+  });
+
+  it("says the viewer is present only when their own row is Here", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "member-1", type: "member" } });
+    vi.mocked(loadAttendancePanel).mockResolvedValue({ rows: [{ userId: "member-1", status: "Here" }] } as never);
+    expect(((await load()) as unknown as { viewerPresent: boolean }).viewerPresent).toBe(true);
+  });
 });
 
 describe("meeting page — Google refresh", () => {
@@ -373,7 +422,7 @@ describe("meeting page — turning on self check-in later", () => {
     expect(res.status).toBe(200);
     expect(mockPrisma.scheduledMeeting.update).toHaveBeenCalledWith({
       where: { id: "m1" },
-      data: { attendanceMode: "SelfCheckIn" },
+      data: { attendanceMode: "SelfCheckIn", selfCheckInSince: expect.any(Date) },
     });
     expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
       type: "meeting.updated",
@@ -403,6 +452,71 @@ describe("meeting page — turning on self check-in later", () => {
     mockAuth.mockResolvedValue({ ok: true, user: { sub: "member-1", type: "member" } });
     mockRoles.mockResolvedValue({ isCore: false, isLabMember: true, isCurrentMember: true, canViewForms: true });
     expect((await enable()).status).toBe(403);
+  });
+});
+
+describe("meeting page — turning self check-in off", () => {
+  function disable() {
+    const body = new FormData();
+    body.set("intent", "disable-self-check-in");
+    return action({
+      request: new Request(`http://localhost/calendar/meeting/m1`, { method: "POST", body }),
+      params: { id: "m1" },
+      context: {},
+    } as never) as Promise<Response>;
+  }
+
+  beforeEach(() => {
+    mockPrisma.scheduledMeeting.update.mockResolvedValue({});
+    mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(meeting({ attendanceMode: "SelfCheckIn" }));
+  });
+
+  it("offers it to the organizer on a self check-in meeting, and not to an invitee", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "organizer-1", type: "member" } });
+    const organizerView = (await load()) as unknown as { canDisableSelfCheckIn: boolean; canEnableSelfCheckIn: boolean };
+    expect(organizerView).toMatchObject({ canDisableSelfCheckIn: true, canEnableSelfCheckIn: false });
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "member-1", type: "member" } });
+    expect(((await load()) as unknown as { canDisableSelfCheckIn: boolean }).canDisableSelfCheckIn).toBe(false);
+  });
+
+  it("is not offered once the meeting is already off", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "organizer-1", type: "member" } });
+    mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(meeting());
+    expect(((await load()) as unknown as { canDisableSelfCheckIn: boolean }).canDisableSelfCheckIn).toBe(false);
+  });
+
+  it("switches back to marking, clears the switch-on time and ends the door-display scan", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "organizer-1", type: "member" } });
+    mockRoles.mockResolvedValue({ isCore: false, isLabMember: true, isCurrentMember: true, canViewForms: false });
+    const res = await disable();
+    expect(res.status).toBe(200);
+    expect(mockPrisma.scheduledMeeting.update).toHaveBeenCalledWith({
+      where: { id: "m1" },
+      data: { attendanceMode: "Roster", selfCheckInSince: null },
+    });
+    expect(stopDisplayScan).toHaveBeenCalledWith("m1");
+    expect(mockPrisma.meetingAttendance.updateMany).not.toHaveBeenCalled();
+    expect(mockPrisma.meetingAttendance.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("lets Core turn it off", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "core-1", type: "member" } });
+    mockRoles.mockResolvedValue({ isCore: true, isLabMember: true, isCurrentMember: true, canViewForms: true });
+    expect((await disable()).status).toBe(200);
+  });
+
+  it("refuses a project member who isn't the organizer", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "member-1", type: "member" } });
+    mockRoles.mockResolvedValue({ isCore: false, isLabMember: true, isCurrentMember: true, canViewForms: true });
+    expect((await disable()).status).toBe(403);
+    expect(mockPrisma.scheduledMeeting.update).not.toHaveBeenCalled();
+    expect(stopDisplayScan).not.toHaveBeenCalled();
+  });
+
+  it("404s a cancelled meeting", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "organizer-1", type: "member" } });
+    mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(meeting({ status: "Cancelled" }));
+    expect((await disable()).status).toBe(404);
   });
 });
 

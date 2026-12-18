@@ -35,6 +35,7 @@ function view(over: Partial<GoogleEventView> = {}): GoogleEventView {
     guestsCanModify: false,
     continuation: null,
     attendeeEmails: ["lead@example.edu"],
+    optionalAttendeeEmails: null,
     ...over,
   };
 }
@@ -255,6 +256,38 @@ describe("applyGoogleReconcile", () => {
     row = await prisma.scheduledMeeting.findUniqueOrThrow({ where: { id: meeting.id } });
     expect(row.participantUserIds).toEqual([grace.id]);
     expect(row.googleAddedUserIds).toEqual([]);
+  });
+
+  it("syncs optional guests from Google, remembers the synced set, and prunes them when Google drops the guest", async () => {
+    const ada = await makeUser({ daliEmail: "ada@example.edu" });
+    const grace = await makeUser({ daliEmail: "grace@example.edu" });
+    const { meeting } = await makeMeeting({ participantUserIds: [grace.id] });
+    const users = new Map([["ada@example.edu", ada.id], ["grace@example.edu", grace.id]]);
+    const both = ["ada@example.edu", "grace@example.edu"];
+
+    await apply(meeting.id, read(view({ attendeeEmails: both, optionalAttendeeEmails: ["ada@example.edu"] })), ctx({ usersByEmail: users }));
+    let row = await prisma.scheduledMeeting.findUniqueOrThrow({ where: { id: meeting.id } });
+    expect(row.optionalUserIds).toEqual([ada.id]);
+    expect(row.googleSnapshot).toEqual({ optionalUserIds: [ada.id] });
+
+    const again = await apply(meeting.id, read(view({ attendeeEmails: both, optionalAttendeeEmails: ["ada@example.edu"] })), ctx({ usersByEmail: users }));
+    expect(again?.changes).toEqual([]);
+
+    await prisma.scheduledMeeting.update({ where: { id: meeting.id }, data: { optionalUserIds: [ada.id, grace.id] } });
+    await apply(meeting.id, read(view({ attendeeEmails: both, optionalAttendeeEmails: [] })), ctx({ usersByEmail: users }));
+    row = await prisma.scheduledMeeting.findUniqueOrThrow({ where: { id: meeting.id } });
+    expect(row.optionalUserIds).toEqual([ada.id, grace.id]);
+    const conflict = await prisma.googleReconcileLog.findFirst({ where: { scheduledMeetingId: meeting.id, kind: "optional" }, orderBy: { createdAt: "desc" } });
+    expect(conflict?.after).toMatchObject({ conflict: "dali_wins" });
+
+    const request = await prisma.meetingExcuseRequest.create({
+      data: { scheduledMeetingId: meeting.id, occurrenceStart: START, userId: ada.id, reason: "Away" },
+    });
+    await apply(meeting.id, read(view({ attendeeEmails: ["grace@example.edu"], optionalAttendeeEmails: [] })), ctx({ usersByEmail: users }));
+    row = await prisma.scheduledMeeting.findUniqueOrThrow({ where: { id: meeting.id } });
+    expect(row.participantUserIds).toEqual([grace.id]);
+    expect(row.optionalUserIds).toEqual([grace.id]);
+    expect((await prisma.meetingExcuseRequest.findUniqueOrThrow({ where: { id: request.id } })).state).toBe("Withdrawn");
   });
 
   it("cancels on a deleted Google event, releases the room holds, and reopens it when the event returns", async () => {

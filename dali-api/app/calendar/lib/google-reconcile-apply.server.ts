@@ -5,6 +5,7 @@ import { maybeDeletedUpdate } from "~/calendar/lib/google-sync-ux";
 import { rekeyOccurrences } from "~/calendar/lib/occurrence-keys.server";
 import {
   planGoogleReconcile,
+  pruneOptional,
   type ContinuationSpec,
   type GoogleReadResult,
   type PlanContext,
@@ -14,6 +15,7 @@ import {
   type Snapshot,
 } from "~/calendar/lib/google-reconcile-plan";
 import type { HoldMove } from "~/rooms/lib/continuation-holds.server";
+import { withdrawRequestsForRemovedGuests } from "~/calendar/lib/excuse-requests.server";
 import type { Prisma } from "~/generated/prisma/client";
 
 export type ReadStatus = { error: string | null };
@@ -56,6 +58,7 @@ export const meetingSelect = {
   externalEventId: true,
   iCalUID: true,
   participantUserIds: true,
+  optionalUserIds: true,
   googleAddedUserIds: true,
   googleOrganizerEmail: true,
   googleSnapshot: true,
@@ -74,6 +77,7 @@ export const meetingSelect = {
   projectId: true,
   notebookId: true,
   attendanceMode: true,
+  selfCheckInSince: true,
   isCoreMeeting: true,
   recordPrompt: true,
   meetingUrl: true,
@@ -89,6 +93,19 @@ export type MeetingRow = Prisma.ScheduledMeetingGetPayload<{ select: typeof meet
 
 const asSnapshot = (v: unknown): Snapshot | null => (v && typeof v === "object" ? (v as Snapshot) : null);
 
+const snapshotObject = (v: unknown): Record<string, unknown> =>
+  v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+
+export function optionalSyncedOf(snapshot: unknown): string[] | null {
+  const ids = snapshotObject(snapshot).optionalUserIds;
+  return Array.isArray(ids) && ids.every((id) => typeof id === "string") ? ids : null;
+}
+
+const sameIds = (a: string[], b: string[]) => {
+  const x = new Set(a);
+  return x.size === new Set(b).size && b.every((id) => x.has(id));
+};
+
 export function toPlanMeeting(row: MeetingRow): PlanMeeting {
   return {
     id: row.id,
@@ -103,6 +120,8 @@ export function toPlanMeeting(row: MeetingRow): PlanMeeting {
     externalEventId: row.externalEventId,
     iCalUID: row.iCalUID,
     participantUserIds: row.participantUserIds,
+    optionalUserIds: row.optionalUserIds,
+    googleOptionalSynced: optionalSyncedOf(row.googleSnapshot),
     googleAddedUserIds: row.googleAddedUserIds,
     googleOrganizerEmail: row.googleOrganizerEmail,
     organizerCalendarLinkId: row.organizerCalendarLinkId,
@@ -225,6 +244,7 @@ export async function createContinuationRow(
       scopeType: parent.scopeType,
       scopeId: parent.scopeId,
       participantUserIds: parent.participantUserIds,
+      optionalUserIds: parent.optionalUserIds,
       guestEmails: parent.guestEmails,
       selectedAt: spec.selectedAt,
       externalEventId: spec.externalEventId,
@@ -242,6 +262,7 @@ export async function createContinuationRow(
       projectId: parent.projectId,
       notebookId: parent.notebookId,
       attendanceMode: parent.attendanceMode,
+      selfCheckInSince: parent.selfCheckInSince,
       isCoreMeeting: parent.isCoreMeeting,
       recordPrompt: parent.recordPrompt,
       googleOrganizerEmail: spec.googleOrganizerEmail,
@@ -453,7 +474,16 @@ async function applyWrite(tx: EventTx, row: MeetingRow, write: ReconcileWrite, c
       if (add.length === 0 && remove.length === 0) return false;
       const participantUserIds = [...row.participantUserIds.filter((id) => !remove.includes(id)), ...add];
       const googleAddedUserIds = [...new Set([...row.googleAddedUserIds.filter((id) => !remove.includes(id)), ...add])];
-      await tx.scheduledMeeting.update({ where: { id: meetingId }, data: { participantUserIds, googleAddedUserIds } });
+      const optionalUserIds = pruneOptional(row.optionalUserIds, participantUserIds, row.organizerId);
+      await tx.scheduledMeeting.update({
+        where: { id: meetingId },
+        data: {
+          participantUserIds,
+          googleAddedUserIds,
+          ...(optionalUserIds.length !== row.optionalUserIds.length ? { optionalUserIds } : {}),
+        },
+      });
+      await withdrawRequestsForRemovedGuests(tx, meetingId, remove);
       await c.log(
         "guests",
         { participantUserIds: row.participantUserIds, googleAddedUserIds: row.googleAddedUserIds },
@@ -462,6 +492,31 @@ async function applyWrite(tx: EventTx, row: MeetingRow, write: ReconcileWrite, c
       c.out.addedUserIds.push(...add);
       c.out.changedShares.push(meetingId);
       return true;
+    }
+    case "optional": {
+      const fresh = await tx.scheduledMeeting.findUniqueOrThrow({
+        where: { id: meetingId },
+        select: { participantUserIds: true, optionalUserIds: true, organizerId: true, googleSnapshot: true },
+      });
+      const optionalUserIds = pruneOptional(write.optionalUserIds, fresh.participantUserIds, fresh.organizerId);
+      const changed = !sameIds(optionalUserIds, fresh.optionalUserIds);
+      const synced = optionalSyncedOf(fresh.googleSnapshot);
+      if (!changed && synced !== null && sameIds(synced, write.synced)) return false;
+      await tx.scheduledMeeting.update({
+        where: { id: meetingId },
+        data: {
+          ...(changed ? { optionalUserIds } : {}),
+          googleSnapshot: { ...snapshotObject(fresh.googleSnapshot), optionalUserIds: write.synced } as Prisma.InputJsonValue,
+        },
+      });
+      if (changed || write.conflict) {
+        await c.log(
+          "optional",
+          { optionalUserIds: fresh.optionalUserIds },
+          { optionalUserIds, ...(write.conflict ? { conflict: "dali_wins" } : {}) },
+        );
+      }
+      return changed;
     }
     case "cancel": {
       if (row.status === "Cancelled") return false;

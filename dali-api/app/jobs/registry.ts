@@ -114,6 +114,8 @@ import { runPartnerSurveySend } from "~/jobs/partner-survey-send.server";
 import { runRecordingFinalizer } from "~/jobs/recording-finalizer.server";
 import { runMeetingRecordPrompts } from "~/jobs/meeting-record-prompts.server";
 import { runMeetingNotesNudge } from "~/jobs/meeting-notes-nudge.server";
+import { runMeetingCheckInCloseOut } from "~/jobs/meeting-check-in-close-out.server";
+import { runMeetingAttendanceWrapUp } from "~/jobs/meeting-attendance-wrap-up.server";
 import { runOpportunitiesFreshness } from "~/jobs/opportunities-freshness.server";
 import { runAlumniOutreachNudge } from "~/jobs/alumni-outreach-nudge.server";
 import { runFilerNudges, runReviewReminders, runStatementReminders, runUnpaidExpenseReminders } from "~/expenses/lib/reminders.server";
@@ -765,6 +767,26 @@ export const JOBS: JobDefinition[] = [
       },
     ],
     handler: runMeetingNotesNudge,
+  },
+  {
+    name: "meeting-check-in-close-out",
+    description:
+      "When self check-in closes (15 min after a sitting ends), marks required people who didn't check in absent, tells each of them, and sends the organizer a summary. Skips optional people, anyone excused or with a pending request, cancelled sittings, and sittings that opened before self check-in was turned on. A sitting moved back into the future is reopened.",
+    intervalMinutes: 5,
+    settings: [
+      { key: "lookbackHours", label: "Catch up on sittings closed in the last", unit: "hours", min: 1, max: 168, default: 24 },
+    ],
+    handler: runMeetingCheckInCloseOut,
+  },
+  {
+    name: "meeting-attendance-wrap-up",
+    description:
+      "For meetings with notes and self check-in off: tells the organizer at the end when people aren't marked, and again the next morning. The next morning it also tells anyone a marker set absent.",
+    intervalMinutes: 5,
+    settings: [
+      { key: "morningHour", label: "Next-morning send hour (Eastern)", unit: "hour", min: 5, max: 12, default: 9 },
+    ],
+    handler: runMeetingAttendanceWrapUp,
   },
   {
     name: "opportunities-freshness",

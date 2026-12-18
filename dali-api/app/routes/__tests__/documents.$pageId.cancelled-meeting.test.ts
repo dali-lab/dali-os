@@ -38,7 +38,9 @@ vi.mock("~/calendar/lib/meeting-recording.server", () => ({
   latestRecordingFor: vi.fn(),
 }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn(), isProjectMember: vi.fn() }));
-vi.mock("~/calendar/lib/meeting-roster.server", () => ({ ensureOccurrenceRoster: vi.fn() }));
+vi.mock("~/calendar/lib/meeting-roster.server", () => ({ ensureOccurrenceRoster: vi.fn(), resolveMeetingOccurrence: vi.fn() }));
+vi.mock("~/calendar/lib/attendance-access.server", () => ({ getAttendanceCaps: vi.fn() }));
+vi.mock("~/calendar/lib/attendance-panel.server", () => ({ loadAttendancePanel: vi.fn() }));
 vi.mock("~/drive/lib/drive-crumbs.server", () => ({ driveFolderCrumbs: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
@@ -49,7 +51,9 @@ import { notebookItemLocation, pageItemLocation } from "~/lib/note-path.server";
 import { canManageNotebook } from "~/calendar/lib/notebooks.server";
 import { nextNoteTargets } from "~/calendar/lib/notebook-series.server";
 import { getUserRoles } from "~/lib/roles";
-import { ensureOccurrenceRoster } from "~/calendar/lib/meeting-roster.server";
+import { ensureOccurrenceRoster, resolveMeetingOccurrence } from "~/calendar/lib/meeting-roster.server";
+import { getAttendanceCaps } from "~/calendar/lib/attendance-access.server";
+import { loadAttendancePanel } from "~/calendar/lib/attendance-panel.server";
 import { latestRecordingFor } from "~/calendar/lib/meeting-recording.server";
 import { loader } from "../documents.$pageId";
 
@@ -162,7 +166,16 @@ beforeEach(() => {
   vi.mocked(getUserRoles).mockResolvedValue({ isCore: false } as any);
   vi.mocked(latestRecordingFor).mockResolvedValue(null as any);
   vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canEdit: true, canComment: true } as any);
+  vi.mocked(resolveMeetingOccurrence).mockResolvedValue(OCCURRENCE);
+  vi.mocked(getAttendanceCaps).mockResolvedValue({ canMark: false, canSeeTimes: false, isCoreOrAdmin: false, isOrganizer: false });
+  vi.mocked(loadAttendancePanel).mockResolvedValue({ rows: [{ userId: "u1", status: "Here" }] } as any);
 });
+
+const OCCURRENCE = {
+  originalStart: new Date("2026-10-14T15:00:00Z"),
+  start: new Date("2026-10-14T15:00:00Z"),
+  end: new Date("2026-10-14T16:00:00Z"),
+};
 
 describe("documents.$pageId loader for a cancelled meeting", () => {
   it("offers attendance and recording for a live meeting", async () => {
@@ -170,6 +183,31 @@ describe("documents.$pageId loader for a cancelled meeting", () => {
     expect(data.cancelledMeeting).toBeNull();
     expect(data.attendance).toMatchObject({ meetingId: "m1" });
     expect(ensureOccurrenceRoster).toHaveBeenCalled();
+  });
+
+  it("feeds the panel for this note's sitting and takes the marking gate from the attendance caps", async () => {
+    const caps = { canMark: true, canSeeTimes: false, isCoreOrAdmin: false, isOrganizer: false };
+    vi.mocked(getAttendanceCaps).mockResolvedValue(caps);
+    const data = await call();
+    expect(resolveMeetingOccurrence).toHaveBeenCalledWith(expect.objectContaining({ id: "m1" }), new Date("2026-10-14T15:00:00Z"));
+    expect(loadAttendancePanel).toHaveBeenCalledWith({
+      meeting: expect.objectContaining({ id: "m1" }),
+      occurrence: OCCURRENCE,
+      viewerId: "u1",
+      caps,
+    });
+    expect(data.attendance).toMatchObject({
+      canMark: true,
+      panel: { rows: [{ userId: "u1", status: "Here" }] },
+      viewerInvited: true,
+      viewerPresent: true,
+      windowEndIso: "2026-10-14T16:00:00.000Z",
+    });
+  });
+
+  it("does not let a document editor mark when the attendance caps say no", async () => {
+    const data = await call();
+    expect(data.attendance).toMatchObject({ canMark: false });
   });
 
   it("replaces attendance with the cancelled banner when the whole meeting is cancelled", async () => {

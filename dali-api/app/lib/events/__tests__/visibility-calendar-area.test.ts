@@ -7,6 +7,7 @@ const h = vi.hoisted(() => ({
   findReadableAccount: vi.fn(),
   canReadRecording: vi.fn(),
   listGroups: vi.fn(),
+  getAttendanceCaps: vi.fn(),
 }));
 vi.mock("~/lib/db.server", () => {
   const model = () => ({ findUnique: vi.fn() });
@@ -28,6 +29,7 @@ vi.mock("~/calendar/lib/meeting-access.server", () => ({
   canViewMeeting: h.canViewMeeting,
   canManageMeeting: h.canManageMeeting,
 }));
+vi.mock("~/calendar/lib/attendance-access.server", () => ({ getAttendanceCaps: h.getAttendanceCaps }));
 vi.mock("~/email/lib/access.server", () => ({ findReadableAccount: h.findReadableAccount }));
 vi.mock("~/calendar/lib/meeting-recording.server", () => ({ canReadRecording: h.canReadRecording }));
 
@@ -134,15 +136,22 @@ describe("calendar rules", () => {
     expect(await rule("calendar-meeting", row())).toBe(false);
   });
 
-  it("shows attendance to the person marked and to people who can manage the meeting", async () => {
+  it("shows attendance to the person marked and to the people who can see attendance times", async () => {
     const event = row({ data: { meetingId: "m1", userId: "marked" } });
+    const caps = (canSeeTimes: boolean, canMark = true) => ({ canMark, canSeeTimes, isCoreOrAdmin: false, isOrganizer: false });
     expect(await rule("calendar-attendance", event, "marked")).toBe(true);
+    expect(h.getAttendanceCaps).not.toHaveBeenCalled();
     db.scheduledMeeting.findUnique.mockResolvedValue(meeting);
-    h.canManageMeeting.mockResolvedValue(false);
-    expect(await rule("calendar-attendance", event, "peer")).toBe(false);
-    h.canManageMeeting.mockResolvedValue(true);
-    expect(await rule("calendar-attendance", event, "lead")).toBe(true);
-    expect(await rule("calendar-attendance", row({ data: {} }), "lead")).toBe(false);
+    h.getAttendanceCaps.mockResolvedValue(caps(false));
+    expect(await rule("calendar-attendance", event, "project-member")).toBe(false);
+    h.getAttendanceCaps.mockResolvedValue(caps(false, false));
+    expect(await rule("calendar-attendance", event, "invitee")).toBe(false);
+    h.getAttendanceCaps.mockResolvedValue(caps(true));
+    expect(await rule("calendar-attendance", event, "mentor")).toBe(true);
+    expect(h.getAttendanceCaps).toHaveBeenLastCalledWith({ user: { sub: "mentor" } }, meeting, { request });
+    expect(await rule("calendar-attendance", row({ data: {} }), "mentor")).toBe(false);
+    db.scheduledMeeting.findUnique.mockResolvedValue(null);
+    expect(await rule("calendar-attendance", event, "mentor")).toBe(false);
   });
 
   it("shows recordings to whoever can read the note, and a deleted one to its owner only", async () => {

@@ -3,6 +3,7 @@ import { SYSTEM, emit, memberActor, withEvents, type EventTx } from "~/lib/event
 import { isCore } from "~/lib/roles";
 import { createTimeEntry, updateTimeEntryById } from "~/calendar/lib/time-entry-writes.server";
 import { resolveMeetingOccurrence } from "~/calendar/lib/meeting-roster.server";
+import { publishAttendanceChange } from "~/calendar/lib/attendance-events.server";
 import {
   CHECK_IN_GRACE_MIN,
   isWithinCheckInWindow,
@@ -137,7 +138,7 @@ export async function setAttendanceStatus(input: SetAttendanceInput): Promise<Se
   }
 
   const key = { scheduledMeetingId: meeting.id, occurrenceStart: occ.originalStart, userId: input.userId };
-  return withEvents(async (tx) => {
+  const result = await withEvents(async (tx): Promise<SetAttendanceResult> => {
     await tx.meetingAttendance.createMany({ data: [key], skipDuplicates: true });
     await tx.$queryRaw`SELECT "id" FROM "MeetingAttendance" WHERE "scheduledMeetingId" = ${key.scheduledMeetingId} AND "occurrenceStart" = ${key.occurrenceStart} AND "userId" = ${key.userId} FOR UPDATE`;
     const current = (await tx.meetingAttendance.findUnique({
@@ -212,6 +213,8 @@ export async function setAttendanceStatus(input: SetAttendanceInput): Promise<Se
     }
     return { kind: "ok", row, changed: true, occurrence: occ };
   });
+  if (result.kind === "ok" && result.changed) publishAttendanceChange(meeting.id);
+  return result;
 }
 
 function nextState(current: AttendanceRow, input: SetAttendanceInput, occ: Occurrence, now: Date) {

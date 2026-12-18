@@ -70,4 +70,4 @@ Meetings that already happened keep their notes, recordings and attendance. If y
 
 ## Check in
 
-Meetings keep an attendance list for everyone invited. People can be marked present in three ways: the organizer, Core or a project member marks them on the meeting page; people check themselves in if self check-in is on; or the organizer, Core or a project member scans their wallet pass. See [Attendance](/help/articles/attendance) for the details.
+Meetings keep an attendance list for everyone invited, with each person **Here**, **Absent**, **Excused** or **Not marked**. People can be marked here in three ways: the organizer, Core or a project member marks them on the meeting page; people check themselves in if self check-in is on; or the organizer, Core or a project member scans their wallet pass. If you can’t come, click **Can’t make it** on the meeting page before it starts. See [Attendance](/help/articles/attendance) for the details, including who sees check-in times and how long attendance can be changed.

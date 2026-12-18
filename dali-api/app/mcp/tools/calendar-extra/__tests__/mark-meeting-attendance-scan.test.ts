@@ -23,7 +23,7 @@ vi.mock("~/mcp/registry", () => {
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
-  return { ...real, isCore: vi.fn(), isProjectMember: vi.fn() };
+  return { ...real, isCore: vi.fn(), isProjectMember: vi.fn(), currentTerm: vi.fn(async () => null) };
 });
 vi.mock("~/calendar/lib/attendance-write.server", () => ({ setAttendanceStatus: vi.fn() }));
 vi.mock("~/wallet/lib/wallet-token.server", () => ({
@@ -48,6 +48,22 @@ const runScanAttendee = (callerId: string, input: { meetingId: string; memberTok
 const mockPrisma = prisma as unknown as {
   scheduledMeeting: { findUnique: ReturnType<typeof vi.fn> };
   user: { findUnique: ReturnType<typeof vi.fn> };
+};
+
+const ROW = {
+  id: "att1",
+  scheduledMeetingId: "m1",
+  occurrenceStart: new Date("2026-08-10T14:00:00Z"),
+  userId: "u-member",
+  status: "Here",
+  present: true,
+  late: true,
+  arrivedAt: new Date("2026-08-10T14:12:00Z"),
+  checkedInAt: new Date("2026-08-10T14:12:00Z"),
+  markedAt: new Date("2026-08-10T14:12:00Z"),
+  markedByUserId: "u-org",
+  absenceNote: null,
+  source: "Marker",
 };
 
 const MEETING = {
@@ -80,12 +96,15 @@ describe("mark_meeting_attendance with memberToken", () => {
     expect(mockPrisma.scheduledMeeting.findUnique).not.toHaveBeenCalled();
   });
 
-  it("requires present with userId and refuses to mark a scanned pass absent", async () => {
+  it("requires a change with userId and refuses to mark a scanned pass anything but Here", async () => {
     await expect(runMarkMeetingAttendance("u-org", { meetingId: "m1", userId: "u2" })).rejects.toMatchObject({
       name: "McpInvalidError",
     });
     await expect(
       runMarkMeetingAttendance("u-org", { meetingId: "m1", memberToken: "tok", present: false }),
+    ).rejects.toMatchObject({ name: "McpInvalidError" });
+    await expect(
+      runMarkMeetingAttendance("u-org", { meetingId: "m1", memberToken: "tok", status: "Excused" }),
     ).rejects.toMatchObject({ name: "McpInvalidError" });
     expect(setAttendanceStatus).not.toHaveBeenCalled();
   });
@@ -98,7 +117,7 @@ describe("mark_meeting_attendance with memberToken", () => {
     vi.mocked(memberIdFromToken).mockReturnValue("u-member");
     mockPrisma.user.findUnique.mockResolvedValue({ id: "u-member", firstName: "D", lastName: "B", photoUrl: null, walletPassSecret: "s" });
     vi.mocked(verifyWalletToken).mockReturnValue({ ok: true, memberId: "u-member" });
-    vi.mocked(setAttendanceStatus).mockResolvedValue({ kind: "ok", changed: true } as never);
+    vi.mocked(setAttendanceStatus).mockResolvedValue({ kind: "ok", changed: true, row: ROW } as never);
     const out = await runScanAttendee("u-org", { meetingId: "m1", memberToken: "tok" });
     expect(out.ok).toBe(true);
     expect(setAttendanceStatus).toHaveBeenCalledWith({
@@ -118,7 +137,7 @@ describe("mark_meeting_attendance with memberToken", () => {
     vi.mocked(memberIdFromToken).mockReturnValue("u-member");
     mockPrisma.user.findUnique.mockResolvedValue({ id: "u-member", firstName: "D", lastName: "B", photoUrl: null, walletPassSecret: "s" });
     vi.mocked(verifyWalletToken).mockReturnValue({ ok: true, memberId: "u-member" });
-    vi.mocked(setAttendanceStatus).mockResolvedValue({ kind: "ok", changed: true } as never);
+    vi.mocked(setAttendanceStatus).mockResolvedValue({ kind: "ok", changed: true, row: ROW } as never);
     await runScanAttendee("u-org", { meetingId: "m1", memberToken: "tok", occurrenceStart: "2026-09-17T15:00:00.000Z" });
     expect(setAttendanceStatus).toHaveBeenCalledWith(
       expect.objectContaining({ occurrenceStart: new Date("2026-09-17T15:00:00.000Z"), source: "Scan" }),
@@ -178,7 +197,7 @@ describe("mark_meeting_attendance with memberToken", () => {
       walletPassSecret: "secret",
     });
     vi.mocked(verifyWalletToken).mockReturnValue({ ok: true, memberId: "u-member" });
-    vi.mocked(setAttendanceStatus).mockResolvedValue({ kind: "ok", changed: true } as never);
+    vi.mocked(setAttendanceStatus).mockResolvedValue({ kind: "ok", changed: true, row: ROW } as never);
 
     const out = await runScanAttendee("u-core", { meetingId: "m1", memberToken: "valid-tok" });
     expect(out.ok).toBe(true);

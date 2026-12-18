@@ -1,0 +1,149 @@
+import { describe, expect, it } from "vitest";
+import {
+  arrivalIso,
+  clockValue,
+  conflictMessage,
+  deadlineLine,
+  hoverCard,
+  inlineNote,
+  lockedLine,
+  recordedLine,
+  shortName,
+  statusWord,
+} from "./attendance-copy";
+import type { PanelChange, PanelRow } from "./types";
+
+const START = "2026-12-17T20:00:00.000Z"; // 3:00 PM ET
+
+function row(over: Partial<PanelRow> = {}): PanelRow {
+  return {
+    userId: "u1",
+    name: "Maya Chen",
+    photoUrl: null,
+    optional: false,
+    status: "Here",
+    late: false,
+    reason: null,
+    source: "Marker",
+    markedByUserId: "o1",
+    markedByName: "Riley Park",
+    markedAfterMeeting: false,
+    checkedInAt: null,
+    arrivedAt: null,
+    markedAt: null,
+    lastChange: null,
+    before: null,
+    ...over,
+  };
+}
+
+function change(over: Partial<PanelChange> = {}): PanelChange {
+  return {
+    fromStatus: "Absent",
+    toStatus: "Here",
+    fromLate: false,
+    toLate: false,
+    actorName: "Riley Park",
+    reason: "Messaged me Friday.",
+    source: "Marker",
+    at: "2026-12-18T15:12:00.000Z",
+    ...over,
+  };
+}
+
+describe("statusWord", () => {
+  it("names every status, Late on Here, and unmarked", () => {
+    expect(statusWord("Here")).toBe("Here");
+    expect(statusWord("Here", true)).toBe("Here, late");
+    expect(statusWord("Absent", true)).toBe("Absent");
+    expect(statusWord("Excused")).toBe("Excused");
+    expect(statusWord(null)).toBe("Not marked");
+  });
+});
+
+describe("recordedLine", () => {
+  it("says how each source recorded the row", () => {
+    expect(recordedLine("SelfCheckIn", "Here", null)).toBe("Checked in");
+    expect(recordedLine("Scan", "Here", null)).toBe("Pass scanned");
+    expect(recordedLine("Marker", "Absent", "Riley Park")).toBe("Marked by Riley Park");
+    expect(recordedLine("System", "Absent", null)).toBe("Marked absent when check-in closed");
+    expect(recordedLine(null, null, null)).toBeNull();
+  });
+});
+
+describe("hoverCard", () => {
+  it("gives a self check-in its time and minutes after the start when times are visible", () => {
+    const card = hoverCard(row({ source: "SelfCheckIn", late: true, checkedInAt: "2026-12-17T20:19:00.000Z", arrivedAt: "2026-12-17T20:19:00.000Z" }), START);
+    expect(card.title).toBe("Here, late · arrived 3:19 PM");
+    expect(card.lines).toEqual(["Checked in 3:19 PM, 19 min after the start"]);
+  });
+
+  it("drops every time when the server stripped them", () => {
+    const card = hoverCard(row({ source: "SelfCheckIn", late: true }), START);
+    expect(card.title).toBe("Here, late");
+    expect(card.lines).toEqual(["Checked in"]);
+    expect(card.lines.join(" ")).not.toMatch(/\d:\d\d/);
+  });
+
+  it("shows the last change with who, when and reason, and what came before", () => {
+    const card = hoverCard(
+      row({
+        markedAfterMeeting: true,
+        lastChange: change(),
+        before: change({ fromStatus: null, toStatus: "Absent", source: "System", actorName: null, reason: null, at: "2026-12-18T01:45:00.000Z" }),
+      }),
+      START,
+    );
+    expect(card.title).toBe("Here, on time · marked after the meeting");
+    expect(card.lines).toEqual([
+      "Marked by Riley Park",
+      "Changed from Absent by Riley Park, Dec 18, 10:12 AM",
+      "Reason: Messaged me Friday.",
+    ]);
+    expect(card.footnote).toBe("Before: marked absent when check-in closed, Dec 17, 8:45 PM. No check-in or pass scan.");
+  });
+
+  it("keeps the reason for an absence and leaves a first mark out of the change lines", () => {
+    const card = hoverCard(
+      row({ status: "Excused", reason: "At a conference", lastChange: change({ fromStatus: null, toStatus: "Excused" }) }),
+      START,
+    );
+    expect(card.title).toBe("Excused");
+    expect(card.lines).toEqual(["Marked by Riley Park", "Reason: At a conference"]);
+    expect(card.footnote).toBeNull();
+  });
+});
+
+describe("inlineNote", () => {
+  it("tells an attendee their own check-in time", () => {
+    expect(inlineNote(row({ source: "SelfCheckIn", checkedInAt: "2026-12-17T20:19:00.000Z" }), "u1")).toBe("You checked in at 3:19 PM");
+  });
+
+  it("names who marked a row after the meeting", () => {
+    expect(inlineNote(row({ markedAfterMeeting: true }), "viewer")).toBe("Riley P. marked this after the meeting");
+    expect(inlineNote(row(), "viewer")).toBeNull();
+  });
+});
+
+describe("lines for the change window and conflicts", () => {
+  it("phrases the deadline, the lock and a conflict", () => {
+    expect(deadlineLine("2026-12-25T01:30:00.000Z")).toBe("You can change this until Dec 24, 8:30 PM.");
+    expect(lockedLine("2026-12-25T01:30:00.000Z")).toBe("Changes closed Dec 24. Core can still change this.");
+    expect(conflictMessage("Ava Brooks", "Here", false, "Ada Lin")).toBe("Ava Brooks was just marked Here by Ada Lin.");
+    expect(conflictMessage("Ava Brooks", null, false, null)).toBe("Ava Brooks was just marked not marked.");
+  });
+
+  it("shortens names to first name and last initial", () => {
+    expect(shortName("Maya Chen")).toBe("Maya C.");
+    expect(shortName("Cher")).toBe("Cher");
+  });
+});
+
+describe("arrival times", () => {
+  it("round-trips a picked clock time on the sitting's day", () => {
+    const iso = arrivalIso(START, "15:20")!;
+    expect(clockValue(iso)).toBe("15:20");
+    expect(new Date(iso).getTime() - new Date(START).getTime()).toBeLessThan(24 * 3_600_000);
+    expect(arrivalIso(START, "nope")).toBeNull();
+  });
+});

@@ -147,10 +147,13 @@ async function mergedAttendees(
   event: GoogleEventView,
   participantUserIds: string[],
   guestEmails: string[],
+  optionalUserIds: string[],
 ): Promise<GoogleAttendee[] | undefined> {
   if (event.attendeeEmails === null) return undefined;
   const current = new Set(event.attendeeEmails);
-  const desired = await googleAttendeesFor(participantUserIds, guestEmails);
+  const googleOptional = new Set(event.optionalAttendeeEmails ?? []);
+  const desired = await googleAttendeesFor(participantUserIds, guestEmails, optionalUserIds);
+  const desiredByEmail = new Map(desired.map((a) => [a.email.toLowerCase(), a]));
   const removedIds = meeting.participantUserIds.filter(
     (id) => !participantUserIds.includes(id) && id !== meeting.organizerId,
   );
@@ -158,8 +161,15 @@ async function mergedAttendees(
     (removedIds.length > 0 ? await googleAttendeesFor(removedIds, []) : []).map((a) => a.email.toLowerCase()),
   );
   const added = desired.filter((a) => !current.has(a.email.toLowerCase()));
-  if (added.length === 0 && removed.size === 0) return undefined;
-  const kept = event.attendeeEmails.filter((e) => !removed.has(e)).map((email) => ({ email }));
+  const kept = event.attendeeEmails
+    .filter((e) => !removed.has(e))
+    .map((email): GoogleAttendee => {
+      const want = desiredByEmail.get(email);
+      const optional = want ? want.optional === true : googleOptional.has(email);
+      return optional ? { email, optional: true } : { email };
+    });
+  const optionalChanged = kept.some((a) => (a.optional === true) !== googleOptional.has(a.email));
+  if (added.length === 0 && removed.size === 0 && !optionalChanged) return undefined;
   return [...kept, ...added];
 }
 
@@ -170,6 +180,7 @@ export async function updateTrackedMeeting(opts: {
   editScope: "this" | "following" | "all";
   participantUserIds: string[];
   guestEmails: string[];
+  optionalUserIds: string[];
 }): Promise<{ ok: true } | Failure> {
   const { meeting, actorUserId, input, editScope } = opts;
   const opened = await openEditor(meeting, actorUserId);
@@ -222,7 +233,7 @@ export async function updateTrackedMeeting(opts: {
     const shownAt = moved?.overrideStart ?? cut;
     const newStart = new Date(cut.getTime() + (startDate ? startDate.getTime() - shownAt.getTime() : 0));
     const attendees =
-      (await mergedAttendees(meeting, event, opts.participantUserIds, opts.guestEmails)) ??
+      (await mergedAttendees(meeting, event, opts.participantUserIds, opts.guestEmails, opts.optionalUserIds)) ??
       (event.attendeeEmails ?? []).map((email) => ({ email }));
     try {
       await patchGoogleCalendarEvent({ ...base, eventId: event.id, recurrenceRule: truncated });
@@ -290,7 +301,13 @@ export async function updateTrackedMeeting(opts: {
       seriesStart !== null &&
       (seriesStart.getTime() !== meeting.selectedAt?.getTime() || input.durationMinutes !== meeting.durationMinutes);
     const ruleChanged = input.recurrenceRule !== undefined && input.recurrenceRule !== meeting.recurrenceRule;
-    const attendees = await mergedAttendees(meeting, event, opts.participantUserIds, opts.guestEmails);
+    const attendees = await mergedAttendees(
+      meeting,
+      event,
+      opts.participantUserIds,
+      opts.guestEmails,
+      opts.optionalUserIds,
+    );
     try {
       await patchGoogleCalendarEvent({
         ...base,
@@ -313,6 +330,7 @@ export async function updateTrackedMeeting(opts: {
         ...(location !== undefined ? { location: location || null } : {}),
         ...(description !== undefined ? { description: description || null } : {}),
         ...(input.roomIds !== undefined ? { rooms: { set: input.roomIds.map((id) => ({ id })) } } : {}),
+        ...(input.optionalUserIds !== undefined ? { optionalUserIds: opts.optionalUserIds } : {}),
       },
     });
   }

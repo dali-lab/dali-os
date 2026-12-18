@@ -68,7 +68,9 @@ export async function buildPerRecipientIcs(args: {
 export async function googleAttendeesFor(
   userIds: string[],
   guestEmails: string[] = [],
+  optionalUserIds: string[] = [],
 ): Promise<GoogleAttendee[]> {
+  const optional = new Set(optionalUserIds);
   const users = await prisma.user.findMany({
     where: { id: { in: userIds } },
     select: {
@@ -83,7 +85,11 @@ export async function googleAttendeesFor(
   for (const u of users) {
     const email = primaryEmail(u);
     if (!email) continue;
-    attendees.push({ email, displayName: `${u.firstName} ${u.lastName}`.trim() || email });
+    attendees.push({
+      email,
+      displayName: `${u.firstName} ${u.lastName}`.trim() || email,
+      ...(optional.has(u.id) ? { optional: true } : {}),
+    });
   }
   for (const email of normalizeGuestEmails(guestEmails, attendees.map((a) => a.email))) {
     attendees.push({ email });
