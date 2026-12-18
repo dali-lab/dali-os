@@ -17,7 +17,6 @@ import { ItemTitle } from "./inline-rename";
 import { LocationLink } from "~/components/drive/LocationLink";
 import { RowTags } from "./ColumnView";
 import { itemMenuItems, RowActionsMenu } from "./RowActionsMenu";
-import { BesideMark } from "./beside";
 import { modifiedLabel, type SearchHit } from "./browser-items";
 import { useDriveText } from "./drive-text";
 import { FLAT_LIST_GRID } from "./drop-zone";
@@ -84,7 +83,6 @@ export function SearchResults({
               <span className="flex min-w-0 items-center gap-2">
                 <ItemGlyphTip item={hit.item} />
                 <ItemTitle item={hit.item} className="text-foreground" />
-                <BesideMark item={hit.item} />
 <RowTags item={hit.item} actions={getScopeActions(hit.scope.id)} />
                 {/* Signal ②: process linkage pill in search results. */}
                 {hit.item.linkedProcess && (

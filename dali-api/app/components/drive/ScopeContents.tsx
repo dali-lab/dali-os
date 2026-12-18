@@ -23,7 +23,7 @@ import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { ModifiedCaption, RowTags, RowAudience } from "./ColumnView";
 import { itemMenuItems, RowActionsMenu } from "./RowActionsMenu";
 import { EmptyLine } from "./SearchResults";
-import { useBeside, BesideMark } from "./beside";
+import { useBeside } from "./beside";
 import { formatSize, modifiedLabel, type SortKey, type SortDir } from "./browser-items";
 import { spaceKindForScope, useSpacesLayout } from "./spaces/spaces-layout";
 import { itemSecondLine, whoCanSeeLabel } from "~/drive/lib/space-ui";
@@ -253,7 +253,6 @@ export function ListRow({
   const titleCluster = (
     <>
       <ItemTitle item={item} className="text-foreground" />
-      <BesideMark item={item} />
       <RowTags item={item} actions={actions} />
       {!spaces && <RowAudience item={item} actions={actions} />}
       {item.linkedProcess && <ProcessLinkPill label={item.linkedProcess.label} href={item.linkedProcess.href} />}
@@ -434,7 +433,6 @@ export function GridTile({
         />
       </ItemTitle>
       <ModifiedCaption item={item} />
-      <BesideMark item={item} />
 <RowTags item={item} actions={actions} />
       <RowAudience item={item} actions={actions} />
       {/* Signal ②: process linkage pill. Centered below the title. */}
@@ -528,7 +526,6 @@ export function FolderCard({
         <ItemTitle item={item} className={`${t.row} text-foreground`} />
         <span className="flex items-center gap-2">
           <ModifiedCaption item={item} />
-          <BesideMark item={item} />
 <RowTags item={item} actions={actions} />
           <RowAudience item={item} actions={actions} />
         </span>
