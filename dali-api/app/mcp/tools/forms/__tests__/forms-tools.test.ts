@@ -61,6 +61,7 @@ vi.mock("~/forms/lib/version-responses.server", () => ({ versionResponsesWhere: 
 vi.mock("~/collab/write", () => ({ replaceFormDraftRoom: vi.fn() }));
 vi.mock("~/forms/lib/form-usages.server", () => ({
   formUsages: vi.fn(),
+  applicantFillRedirect: vi.fn(),
   staffingUsage: (usages: { kind: string }[]) => usages.find((u) => u.kind === "staffing") ?? null,
 }));
 
@@ -74,7 +75,7 @@ import { loadVersionSummary } from "~/forms/lib/version-summary.server";
 import { versionResponsesWhere } from "~/forms/lib/version-responses.server";
 import { prisma } from "~/lib/db.server";
 import { replaceFormDraftRoom } from "~/collab/write";
-import { formUsages } from "~/forms/lib/form-usages.server";
+import { applicantFillRedirect, formUsages } from "~/forms/lib/form-usages.server";
 
 import { LIST_FORMS_TOOL, runListForms } from "../list-forms";
 import { GET_FORM_TOOL, runGetForm } from "../get-form";
@@ -126,6 +127,7 @@ const BIDS_26F = {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(formUsages).mockResolvedValue([]);
+  vi.mocked(applicantFillRedirect).mockResolvedValue(null);
 });
 
 // ─── Scopes ──────────────────────────────────────────────────────────────────
@@ -539,6 +541,17 @@ describe("submit_form", () => {
     await expect(
       runSubmitForm(ctx(), { token: "bad-tok", versionId: "v1", answers: {} })
     ).rejects.toMatchObject({ name: "McpNotFoundError" });
+  });
+
+  it("refuses a hiring or partner application form and points to where it is filled", async () => {
+    vi.mocked(formAccessMeta).mockResolvedValue({ id: "fm1", name: "App" });
+    vi.mocked(formFillAccess).mockResolvedValue("ok");
+    vi.mocked(applicantFillRedirect).mockResolvedValue("/apply/cycle1");
+    await expect(
+      runSubmitForm(ctx(), { token: "tok1", versionId: "v1", answers: {} })
+    ).rejects.toMatchObject({ status: 409, message: "This form is filled out at /apply/cycle1." });
+    expect(applicantFillRedirect).toHaveBeenCalledWith("fm1");
+    expect(submitMemberForm).not.toHaveBeenCalled();
   });
 
   it("throws forbidden when access is denied", async () => {

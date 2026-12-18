@@ -9,6 +9,7 @@ import { loadCycleTimeline } from "~/hiring/lib/cycle-timeline.server";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
 import { requireCycleAccess } from "~/hiring/lib/cycle-access.server";
 import { openDelibsSession } from "~/hiring/lib/delibs.server";
+import { readableDelibsSessions } from "~/hiring/lib/delibs-access.server";
 
 const CreateDelibsSchema = z.object({
   domainId: idSchema,
@@ -31,7 +32,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     orderBy: { createdAt: "desc" },
   });
 
-  return Response.json(sessions);
+  return Response.json(await readableDelibsSessions(auth.user.sub, sessions));
 }
 
 export async function action({ request, params }: Route.ActionArgs) {

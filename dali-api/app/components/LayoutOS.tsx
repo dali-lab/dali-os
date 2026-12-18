@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { TOGGLE_SIDEBAR_SHORTCUT } from '~/lib/shortcuts'
 import { readStorage, writeStorage } from '~/lib/safe-storage'
 import { useToggleSidebarShortcut } from '~/components/shell/useToggleSidebarShortcut'
-import { Link, useLocation, useNavigation } from 'react-router'
+import { useLocation, useNavigation } from 'react-router'
 import { Tooltip } from "~/components/ui/floating";
 import { ArrowRight, Bell, Menu, PanelLeft, Search, X } from 'lucide-react'
 import type { FavoritePage } from '~/lib/user-pages.server'
@@ -59,6 +59,7 @@ import { Rail } from '~/components/shell/Rail'
 import { useUpcomingMeetings } from '~/components/shell/RailUpcoming'
 import { RailEdgeHandle } from '~/components/shell/RailEdgeHandle'
 import { userMenuEntries } from '~/components/shell/rail-model'
+import { TopBarAccountMenu } from '~/components/shell/AccountMenu'
 import { PageBar } from '~/components/shell/PageBar'
 import { NewTaskAnywhere } from '~/projects/progress/new-task/NewTaskAnywhere'
 import { DockedNavigationProgress } from '~/components/NavigationProgress'
@@ -229,9 +230,6 @@ export function LayoutOS({
   // Every nav matcher below has to be handed the same map.
   const navFlags = {
     'onboarding-journeys': useFeatureFlag('onboarding-journeys'),
-    'refer-a-partner': useFeatureFlag('refer-a-partner'),
-    expenses: useFeatureFlag('expenses'),
-    paperwork: useFeatureFlag('paperwork'),
     'core-term-forms': useFeatureFlag('core-term-forms'),
     'infra-dashboard': useFeatureFlag('infra-dashboard'),
   }
@@ -286,6 +284,7 @@ export function LayoutOS({
   }
 
   const initials = userInitials(user)
+  const userName = [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email
   const { tasks: openTasks, items: feedItems, projectTasks, totals: feedTotals } = useAttentionFeed()
   const taskCount = attentionTotal(openTasks, feedItems, projectTasks, feedTotals)
   const upcoming = useUpcomingMeetings(true)
@@ -299,17 +298,6 @@ export function LayoutOS({
   const seeAllProps = tabClickProps({ url: '/notifications', label: 'My Tasks' })
 
   /* ---------------- Rail ---------------- */
-
-  const avatar = (size: string) =>
-    photoUrl ? (
-      <img src={photoUrl} alt="" className={`${size} shrink-0 rounded-full object-cover`} />
-    ) : (
-      <span
-        className={`${size} flex shrink-0 items-center justify-center rounded-full bg-os-container text-[10px] font-bold text-foreground`}
-      >
-        {initials}
-      </span>
-    )
 
   const browserDesktop = useIsBrowserDesktopCandidate()
   const openCurrentPageInDesktop = useOpenCurrentPageInDesktop()
@@ -366,7 +354,7 @@ export function LayoutOS({
 
   const renderRail = (hideable: boolean) => (
     <Rail
-      userName={[user.firstName, user.lastName].filter(Boolean).join(' ') || user.email}
+      userName={userName}
       initials={initials}
       photoUrl={photoUrl}
       path={path}
@@ -486,9 +474,13 @@ export function LayoutOS({
               </span>
             )}
           </button>
-          <Link to="/profile" aria-label="Profile" className="flex items-center">
-            {avatar('h-8 w-8')}
-          </Link>
+          <TopBarAccountMenu
+            userName={userName}
+            initials={initials}
+            photoUrl={photoUrl}
+            items={userMenuItems}
+            onOpen={openInWorkspace}
+          />
         </div>
       </div>
 

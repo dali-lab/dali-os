@@ -12,6 +12,11 @@ describe("canEditGroup", () => {
     expect(canEditGroup(custom, { userId: "alan", manageAll: false })).toBe(false);
   });
 
+  it("lets the person who made a custom group change it without being in it", () => {
+    expect(canEditGroup({ ...custom, createdById: "alan" }, { userId: "alan", manageAll: false })).toBe(true);
+    expect(canEditGroup({ ...custom, createdById: "alan" }, { userId: "linus", manageAll: false })).toBe(false);
+  });
+
   it("lets Core and Admin change any custom group", () => {
     expect(canEditGroup(custom, { userId: "alan", manageAll: true })).toBe(true);
   });

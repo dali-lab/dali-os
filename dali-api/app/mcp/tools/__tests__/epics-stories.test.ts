@@ -77,7 +77,29 @@ describe("epic + story tools", () => {
     stories: [{ id: `${id}-s`, title: "S", notes: "n", checklist: [{ text: "a", done: true }], _count: { comments: 2 } }],
   });
 
+  it("list_epics 404s on a missing project", async () => {
+    mockPrisma.project.findUnique.mockResolvedValue(null);
+    await expect(runListEpics("u1", { projectId: "nope" })).rejects.toMatchObject({ name: "McpNotFoundError" });
+    expect(mockPrisma.epic.findMany).not.toHaveBeenCalled();
+  });
+
+  it("list_epics refuses a Core board to a non-Core caller", async () => {
+    mockPrisma.project.findUnique.mockResolvedValue({ kind: "CoreBoard" });
+    vi.mocked(isCore).mockResolvedValue(false);
+    await expect(runListEpics("u1", { projectId: "p1" })).rejects.toMatchObject({ name: "McpForbiddenError" });
+    expect(mockPrisma.epic.findMany).not.toHaveBeenCalled();
+  });
+
+  it("list_epics reads a Core board for a Core caller", async () => {
+    mockPrisma.project.findUnique.mockResolvedValue({ kind: "CoreBoard" });
+    vi.mocked(isCore).mockResolvedValue(true);
+    mockPrisma.epic.findMany.mockResolvedValue([epicRow("e1")]);
+    const out = await runListEpics("u1", { projectId: "p1" });
+    expect(out.epics.map((e) => e.id)).toEqual(["e1"]);
+  });
+
   it("list_epics returns effective, computed and override status with checklist and comment count", async () => {
+    mockPrisma.project.findUnique.mockResolvedValue({ kind: "Standard" });
     mockPrisma.epic.findMany.mockResolvedValue([epicRow("e1")]);
     vi.mocked(loadProjectRollups).mockResolvedValue({
       epics: new Map([["e1", rollup("InProgress", "Done")]]),
@@ -100,6 +122,7 @@ describe("epic + story tools", () => {
   });
 
   it("list_epics filters on the effective status and pages in memory", async () => {
+    mockPrisma.project.findUnique.mockResolvedValue({ kind: "Standard" });
     mockPrisma.epic.findMany.mockResolvedValue([epicRow("e1"), epicRow("e2"), epicRow("e3")]);
     vi.mocked(loadProjectRollups).mockResolvedValue({
       epics: new Map([
@@ -118,6 +141,7 @@ describe("epic + story tools", () => {
   });
 
   it("list_epics rejects a bad cursor", async () => {
+    mockPrisma.project.findUnique.mockResolvedValue({ kind: "Standard" });
     await expect(runListEpics("u1", { projectId: "p1", cursor: "nope" })).rejects.toThrow(/Invalid cursor/);
   });
 

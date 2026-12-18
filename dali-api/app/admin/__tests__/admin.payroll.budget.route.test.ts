@@ -6,8 +6,7 @@ vi.mock("~/lib/auth", () => ({
     Response.json({ error: "Forbidden" }, { status: 403 }),
   ),
 }));
-vi.mock("~/lib/roles", () => ({ isAdmin: vi.fn(), getUserRoles: vi.fn().mockResolvedValue({}) }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn().mockResolvedValue(false) }));
+vi.mock("~/lib/roles", () => ({ isAdmin: vi.fn() }));
 vi.mock("~/lib/terms", () => ({ resolveTermFilter: vi.fn() }));
 // Mutation helpers + the loader's data source are stubbed so this stays a pure
 // gating/validation/dispatch test. Plain factory only — no importActual: the
@@ -25,7 +24,6 @@ vi.mock("~/admin/lib/budget", () => ({
 
 import { requireAuth } from "~/lib/auth";
 import { isAdmin } from "~/lib/roles";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { resolveTermFilter } from "~/lib/terms";
 import {
   getBudgetData,
@@ -122,15 +120,7 @@ describe("budget loader — auth gate", () => {
     const body = await res.json();
     expect(body.ok).toBe(true);
     expect(body.termId).toBe("term-25f");
-    expect(getBudgetData).toHaveBeenCalledWith("term-25f", { purchases: false });
-  });
-
-  it("asks for purchases only when the expenses flag is on for the admin", async () => {
-    asAdmin();
-    vi.mocked(isFeatureEnabled).mockResolvedValueOnce(true);
-    await loader({ request: getReq(), params: {}, context: {} } as any);
-    expect(isFeatureEnabled).toHaveBeenCalledWith("expenses", ADMIN_ID, expect.anything(), expect.anything());
-    expect(getBudgetData).toHaveBeenCalledWith("term-25f", { purchases: true });
+    expect(getBudgetData).toHaveBeenCalledWith("term-25f");
   });
 });
 

@@ -64,6 +64,7 @@ import {
   listHostBookings,
   rescheduleBooking,
   resendCode,
+  syncBookingsToMeeting,
   verifyAndConfirm,
   type Viewer,
 } from "~/booking/lib/booking.server";
@@ -287,7 +288,7 @@ describe("holdSlot success", () => {
 
   it("confirms a signed-in member straight away with no code", async () => {
     const held = bookingRow({ guestUserId: "g1", verifiedAt: NOW, codeHash: null });
-    const confirmed = bookingRow({ status: "Confirmed", scheduledMeetingId: "m1", scheduledMeeting: { meetingUrl: "https://meet.google.com/abc", title: "t", guestEmails: [] } });
+    const confirmed = bookingRow({ status: "Confirmed", scheduledMeetingId: "m1", scheduledMeeting: { meetingUrl: "https://meet.google.com/abc", title: "t", guestEmails: [], participantUserIds: [] } });
     p.booking.findUnique.mockResolvedValueOnce(held).mockResolvedValueOnce(confirmed);
     const result = await holdSlot({ link: link(), request, viewer: member, ip: "1.2.3.4", now: NOW });
     expect(result).toMatchObject({ ok: true, needsCode: false, booking: { status: "Confirmed" } });
@@ -365,7 +366,7 @@ describe("verifyAndConfirm", () => {
     bookingRow({
       status: "Confirmed",
       scheduledMeetingId: "m1",
-      scheduledMeeting: { meetingUrl: "https://meet.google.com/abc", title: "t", guestEmails: ["grace@example.edu"] },
+      scheduledMeeting: { meetingUrl: "https://meet.google.com/abc", title: "t", guestEmails: ["grace@example.edu"], participantUserIds: [] },
       ...over,
     });
 
@@ -536,6 +537,7 @@ describe("office hours meetings", () => {
       durationMinutes: 30,
       selectedAt: START,
       guestEmails: ["first@example.edu"],
+      participantUserIds: [],
       status: "Confirmed",
       meetingUrl: "https://meet.google.com/shared",
     });
@@ -577,7 +579,7 @@ describe("manage by token", () => {
         heldUntil: null,
         codeHash: null,
         scheduledMeetingId: "m1",
-        scheduledMeeting: { meetingUrl: "https://meet.google.com/abc", title: "General meeting with Grace Hopper", guestEmails: ["grace@example.edu"] },
+        scheduledMeeting: { meetingUrl: "https://meet.google.com/abc", title: "General meeting with Grace Hopper", guestEmails: ["grace@example.edu"], participantUserIds: [] },
         ...over,
       },
       linkOver,
@@ -689,6 +691,7 @@ describe("manage by token", () => {
         durationMinutes: 30,
         selectedAt: START,
         guestEmails: ["grace@example.edu", "other@example.edu"],
+        participantUserIds: [],
       });
       await move();
       expect(updateScheduledMeeting).toHaveBeenCalledWith(
@@ -752,6 +755,7 @@ describe("manage by token", () => {
         durationMinutes: 30,
         selectedAt: START,
         guestEmails: ["grace@example.edu", "other@example.edu"],
+        participantUserIds: [],
       });
       await cancelBookingByGuest({ token: "t", now: NOW });
       expect(cancelScheduledMeeting).not.toHaveBeenCalled();
@@ -877,5 +881,152 @@ describe("listHostBookings", () => {
     expect(p.booking.findMany).toHaveBeenLastCalledWith(
       expect.objectContaining({ where: { link: { ownerId: "host1" }, status: { in: ["Confirmed", "Cancelled"] } } }),
     );
+  });
+});
+
+describe("member guests", () => {
+  const oh = { kind: "OfficeHours", seats: 3, durations: [30] };
+  const meetingRow = (over: Record<string, unknown> = {}) => ({
+    meetingUrl: "https://meet.google.com/abc",
+    title: "General meeting with Grace Hopper",
+    guestEmails: [],
+    participantUserIds: ["g1"],
+    ...over,
+  });
+
+  it("puts a signed-in guest on the meeting as a participant instead of an email guest", async () => {
+    p.booking.findUnique.mockResolvedValue(bookingRow({ guestUserId: "g1" }));
+    await verifyAndConfirm({ bookingId: "b1", code: "123456", now: NOW });
+    expect(createScheduledMeeting).toHaveBeenCalledWith(
+      expect.objectContaining({ scope: { type: "UserList", participantUserIds: ["g1"] }, guestEmails: [] }),
+    );
+  });
+
+  it("keeps an anonymous guest, or the host booking their own link, as an email guest", async () => {
+    p.booking.findUnique.mockResolvedValue(bookingRow());
+    await verifyAndConfirm({ bookingId: "b1", code: "123456", now: NOW });
+    expect(createScheduledMeeting).toHaveBeenLastCalledWith(
+      expect.objectContaining({ scope: { type: "None" }, guestEmails: ["grace@example.edu"] }),
+    );
+
+    p.booking.findUnique.mockResolvedValue(bookingRow({ guestUserId: "host1" }));
+    await verifyAndConfirm({ bookingId: "b1", code: "123456", now: NOW });
+    expect(createScheduledMeeting).toHaveBeenLastCalledWith(
+      expect.objectContaining({ scope: { type: "None" }, guestEmails: ["grace@example.edu"] }),
+    );
+  });
+
+  it("adds a member to an office hours meeting's participants and keeps the others", async () => {
+    p.booking.findUnique.mockResolvedValue(bookingRow({ guestUserId: "g2" }, oh));
+    p.booking.findFirst.mockResolvedValue({ scheduledMeetingId: "m-shared" });
+    p.scheduledMeeting.findUnique.mockResolvedValue({
+      title: "General meeting",
+      durationMinutes: 30,
+      selectedAt: START,
+      guestEmails: ["first@example.edu"],
+      participantUserIds: ["g1"],
+      status: "Confirmed",
+      meetingUrl: null,
+    });
+    await verifyAndConfirm({ bookingId: "b1", code: "123456", now: NOW });
+    expect(updateScheduledMeeting).toHaveBeenCalledWith(
+      "m-shared",
+      "host1",
+      expect.objectContaining({
+        scope: { type: "UserList", participantUserIds: ["g1", "g2"] },
+        guestEmails: ["first@example.edu"],
+      }),
+    );
+  });
+
+  it("keeps the member on the meeting when a one on one booking moves", async () => {
+    const row = bookingRow({ status: "Confirmed", heldUntil: null, codeHash: null, guestUserId: "g1", scheduledMeetingId: "m1", scheduledMeeting: meetingRow() });
+    p.booking.findUnique.mockResolvedValueOnce(row).mockResolvedValueOnce({ ...row, startTime: OTHER_START });
+    vi.mocked(loadSlots).mockResolvedValue(open(OTHER_START));
+    await rescheduleBooking({ token: "t", start: OTHER_START.toISOString(), now: NOW });
+    expect(updateScheduledMeeting).toHaveBeenCalledWith(
+      "m1",
+      "host1",
+      expect.objectContaining({ scope: { type: "UserList", participantUserIds: ["g1"] } }),
+    );
+  });
+
+  it("takes only the leaving member off a shared office hours meeting", async () => {
+    const row = bookingRow({ status: "Confirmed", heldUntil: null, codeHash: null, guestUserId: "g1", scheduledMeetingId: "m1", scheduledMeeting: meetingRow() }, oh);
+    p.booking.findUnique.mockResolvedValueOnce(row).mockResolvedValueOnce({ ...row, status: "Cancelled" });
+    p.booking.count.mockResolvedValue(1);
+    p.scheduledMeeting.findUnique.mockResolvedValue({
+      title: "General meeting",
+      durationMinutes: 30,
+      selectedAt: START,
+      guestEmails: ["other@example.edu"],
+      participantUserIds: ["g1", "g2"],
+    });
+    await cancelBookingByGuest({ token: "t", now: NOW });
+    expect(cancelScheduledMeeting).not.toHaveBeenCalled();
+    expect(updateScheduledMeeting).toHaveBeenCalledWith(
+      "m1",
+      "host1",
+      expect.objectContaining({
+        scope: { type: "UserList", participantUserIds: ["g2"] },
+        guestEmails: ["other@example.edu"],
+      }),
+    );
+  });
+});
+
+describe("syncBookingsToMeeting", () => {
+  beforeEach(() => {
+    p.booking.updateMany.mockResolvedValue({ count: 1 });
+    p.booking.findMany.mockResolvedValue([]);
+  });
+  it("moves the meeting's confirmed bookings to its current time and length", async () => {
+    p.scheduledMeeting.findUnique.mockResolvedValue({ status: "Confirmed", selectedAt: START, durationMinutes: 45 });
+    await syncBookingsToMeeting("m1", "host1");
+    expect(p.booking.updateMany).toHaveBeenCalledWith({
+      where: {
+        scheduledMeetingId: "m1",
+        status: "Confirmed",
+        OR: [{ startTime: { not: START } }, { durationMinutes: { not: 45 } }],
+      },
+      data: { startTime: START, durationMinutes: 45 },
+    });
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("cancels the confirmed bookings of a cancelled meeting as the host", async () => {
+    p.scheduledMeeting.findUnique.mockResolvedValue({ status: "Cancelled", selectedAt: START, durationMinutes: 30 });
+    p.booking.findMany.mockResolvedValue([{ id: "b1", linkId: "l1" }]);
+    await syncBookingsToMeeting("m1", "host1");
+    expect(p.booking.findMany).toHaveBeenCalledWith({
+      where: { scheduledMeetingId: "m1", status: "Confirmed" },
+      select: { id: true, linkId: true },
+    });
+    expect(p.booking.updateMany).toHaveBeenCalledWith({
+      where: { id: "b1", status: "Confirmed" },
+      data: expect.objectContaining({ status: "Cancelled", cancelledBy: "Host" }),
+    });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(p, {
+      type: "booking.cancelled",
+      entityId: "b1",
+      actor: { kind: "member", userId: "host1" },
+      data: { linkId: "l1", by: "Host" },
+    });
+  });
+
+  it("emits nothing for a booking another cancel already took", async () => {
+    p.scheduledMeeting.findUnique.mockResolvedValue({ status: "Cancelled", selectedAt: START, durationMinutes: 30 });
+    p.booking.findMany.mockResolvedValue([{ id: "b1", linkId: "l1" }]);
+    p.booking.updateMany.mockResolvedValue({ count: 0 });
+    await syncBookingsToMeeting("m1", "host1");
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("leaves bookings alone for a missing or unscheduled meeting", async () => {
+    p.scheduledMeeting.findUnique.mockResolvedValueOnce(null);
+    await syncBookingsToMeeting("m1", "host1");
+    p.scheduledMeeting.findUnique.mockResolvedValueOnce({ status: "Searching", selectedAt: null, durationMinutes: 30 });
+    await syncBookingsToMeeting("m1", "host1");
+    expect(p.booking.updateMany).not.toHaveBeenCalled();
   });
 });

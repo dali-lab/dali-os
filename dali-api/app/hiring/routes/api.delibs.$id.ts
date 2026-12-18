@@ -2,12 +2,12 @@ import type { Route } from "./+types/api.delibs.$id";
 import { z } from "zod";
 import { prisma } from "~/lib/db.server";
 import { requireAuth, requireCoreOrDomainLead, forbidden, hasLabMemberRecord } from "~/lib/auth";
-import { hasCycleAccess } from "~/lib/roles";
 import { parseJson } from "~/lib/validate";
 import { findRound, parseTimeline } from "~/hiring/lib/cycle-timeline";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
 import { requireCycleAccess } from "~/hiring/lib/cycle-access.server";
 import { closeDelibsSession } from "~/hiring/lib/delibs.server";
+import { canReadDelibsSession } from "~/hiring/lib/delibs-access.server";
 import type { DecisionType } from "~/generated/prisma/client";
 
 const DelibsActionSchema = z.object({
@@ -26,7 +26,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     return Response.json({ error: "Not found" }, { status: 404 });
   }
 
-  if (!(await hasCycleAccess(auth.user.sub, session.applicationCycleId)))
+  if (!(await canReadDelibsSession(auth.user.sub, session)))
     return forbidden(request);
 
   const gate = await requireApiSignedOrForbidden(

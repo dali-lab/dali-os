@@ -53,19 +53,14 @@ const row = (title: string) =>
   [...document.body.querySelectorAll<HTMLButtonElement>("button[data-idx]")].find((b) => b.textContent?.includes(title));
 
 describe("CommandPalette New expense", () => {
-  it("is absent while the expenses flag is off", () => {
-    mount({});
-    expect(row("New expense")).toBeUndefined();
-  });
-
   it("is absent for alumni", () => {
-    mount({ flags: { expenses: true }, roles: { hasAlumniView: true } });
+    mount({ roles: { hasAlumniView: true } });
     expect(row("New expense")).toBeUndefined();
   });
 
-  it("opens the Expenses page when the flag is on", () => {
+  it("opens the Expenses page for a member", () => {
     const onOpen = vi.fn();
-    mount({ flags: { expenses: true }, roles: {}, onOpen });
+    mount({ roles: {}, onOpen });
     act(() => row("New expense")!.click());
     expect(onOpen).toHaveBeenCalledWith("/expenses", "Expenses", false);
   });

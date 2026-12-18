@@ -242,6 +242,12 @@ describe("summarizeAudience: no scope", () => {
     expect(a).toEqual({ kind: "private", label: "Only you", permission: "Edit" });
   });
 
+  it("a shared Member page says who it is shared with, not 'Only you'", async () => {
+    db.pageShare.findMany.mockResolvedValue([share("p", "User", "u1", "Edit")]);
+    const a = await one(row({ id: "p", workspaceType: "Member", createdById: VIEWER }));
+    expect(a).toEqual({ kind: "people", label: "Shared with 1 person or group", count: 1, permission: "Edit" });
+  });
+
   it("an unshared restricted Lab page is private", async () => {
     expect(await one(row({ id: "p", createdById: VIEWER }))).toEqual({
       kind: "private",

@@ -329,7 +329,7 @@ below: 54px tall, 44px (`h-os-pagebar`) under the tab strip.
 ### 5.2 Mobile
 
 Below `md` the rail becomes a 56px (`h-os-topbar`) top bar on `os-nav` (menu,
-wordmark, feedback, search, the My Tasks link with its count badge, avatar) and a 276px drawer that slides over an
+wordmark, feedback, search, the My Tasks link with its count badge, and the avatar, which opens the same account menu as the rail's user row) and a 276px drawer that slides over an
 `os-overlay` scrim. The feedback button moves from its floating corner into
 this bar, so nothing floats over the page. The partner portal's bar has its
 own bell.

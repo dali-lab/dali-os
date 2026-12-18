@@ -29,7 +29,6 @@ import {
   runListExpenses,
   runManageExpense,
 } from "./expenses";
-import { EXPENSES_FLAG } from "./shared";
 
 export const EXPENSES_TOOLS: McpTool[] = [
   { def: LIST_EXPENSES_DEF, run: runListExpenses },
@@ -44,4 +43,4 @@ export const EXPENSES_TOOLS: McpTool[] = [
   { def: CREATE_CARD_STATEMENT_UPLOAD_DEF, run: runCreateCardStatementUpload },
   { def: IMPORT_CARD_STATEMENT_DEF, run: runImportCardStatement },
   { def: LIST_CARD_CHARGES_DEF, run: runListCardCharges },
-].map((t) => ({ ...t, featureFlag: EXPENSES_FLAG }));
+];

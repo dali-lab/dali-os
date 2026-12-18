@@ -79,6 +79,7 @@ test.describe('shell on a phone @mobile', () => {
       bar.getByRole('button', { name: 'Search', exact: true }),
       bar.getByRole('button', { name: /^My Tasks/ }),
       bar.getByRole('button', { name: 'Feedback' }),
+      bar.getByRole('button', { name: /^Account: / }),
     ]) {
       await expectTouchTarget(button);
       await expectInViewport(page, button);
@@ -87,6 +88,21 @@ test.describe('shell on a phone @mobile', () => {
     await expect(page.locator('div.fixed.bottom-4').filter({ has: page.locator('button[aria-label="Feedback"]') })).toBeHidden();
 
     await untilShown(() => bar.getByRole('button', { name: 'Feedback' }).tap(), page.getByRole('menuitem', { name: 'Send feedback' }));
+  });
+
+  test('the top bar avatar opens the account menu, the same one the sidebar has', async ({ page, loginAs }) => {
+    await loginAs({ daliEmail: ADMIN });
+    await page.goto('/notifications', { waitUntil: 'domcontentloaded' });
+    const bar = page.locator('div.fixed.top-0.md\\:hidden');
+    const account = bar.getByRole('button', { name: /^Account: / });
+    await expect(account).toBeVisible({ timeout: 60_000 });
+    await expect(bar.getByRole('link', { name: 'Profile' })).toHaveCount(0);
+    await untilShown(() => account.tap(), page.getByRole('menuitem', { name: 'Log out' }));
+    for (const name of ['Profile', 'Settings', 'Help']) {
+      await expectInViewport(page, page.getByRole('menuitem', { name }));
+    }
+    await page.getByRole('menuitem', { name: 'Settings' }).tap();
+    await expect(page).toHaveURL(/\/settings/);
   });
 
   test('the page bar keeps More actions on screen and offers favorites in it', async ({ page, loginAs }) => {

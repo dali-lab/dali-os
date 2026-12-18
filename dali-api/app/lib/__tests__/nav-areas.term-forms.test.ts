@@ -29,7 +29,7 @@ const hrefs = (flags: Parameters<typeof areasFor>[0]) => visibleSubtabs(core(fla
 
 describe("Core nav with core-term-forms", () => {
   it("lists Term forms and Agreements, then Core settings last", () => {
-    expect(hrefs({ ...ON, expenses: true })).toEqual([
+    expect(hrefs(ON)).toEqual([
       "/core",
       "/core/milestones",
       "/core/staffing",
@@ -73,7 +73,7 @@ describe("Core nav with core-term-forms", () => {
   });
 
   it("gives every sub-tab label across areas once", () => {
-    const labels = areasFor({ ...ON, expenses: true, paperwork: true }).flatMap((a) =>
+    const labels = areasFor(ON).flatMap((a) =>
       a.subtabs.filter((t) => a.key === "core" || ["Term forms", "Core settings", "Paperwork"].includes(t.label)).map((t) => t.label),
     );
     for (const label of ["Term forms", "Core settings", "Paperwork"]) {

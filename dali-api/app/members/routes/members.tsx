@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { canEditGroup } from "~/members/lib/group-access";
 import {
   Form,
   redirect,
@@ -113,7 +114,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     prisma.groupDefinition.findMany({
       where: { type: "Static", systemKey: null, archivedAt: null },
       orderBy: { name: "asc" },
-      select: { id: true, name: true, staticMemberIds: true },
+      select: { id: true, name: true, staticMemberIds: true, createdById: true },
     }),
   ]);
   const domainRows = canEdit
@@ -232,7 +233,12 @@ export async function loader({ request }: Route.LoaderArgs) {
     canGrantRoles,
     status,
     groups: groupRows
-      .filter((g) => canEdit || g.staticMemberIds.includes(auth.user.sub))
+      .filter((g) =>
+        canEditGroup(
+          { type: "Static", systemKey: null, staticMemberIds: g.staticMemberIds, createdById: g.createdById },
+          { userId: auth.user.sub, manageAll: canEdit },
+        ),
+      )
       .map((g) => ({ id: g.id, name: g.name, memberCount: g.staticMemberIds.length })),
     domains: domainRows.map((d) => ({ id: d.id, name: d.displayName })),
   };

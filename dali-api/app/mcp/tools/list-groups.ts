@@ -1,9 +1,6 @@
-// MCP `list_groups` — every lab group (Static and Dynamic) with its resolved
-// membership. Groups are not member-scoped: any authenticated member can list
-// them and see rosters, matching the web scheduler (which lets anyone schedule
-// a meeting with any team). Requires the `mcp:read` scope.
-
 import { listAllGroups } from "~/lib/groups.server";
+import { isCurrentMember } from "~/lib/roles";
+import { McpForbiddenError } from "../errors";
 import { pageArray, pageProps, type PageArgs } from "../pagination";
 
 const PAGE_LIMITS = { defaultLimit: 50, maxLimit: 200 };
@@ -34,7 +31,8 @@ export const LIST_GROUPS_TOOL = {
 
 type Input = PageArgs & { includeArchived?: boolean; includeMemberIds?: boolean };
 
-export async function runListGroups(_callerId: string, input: Input) {
+export async function runListGroups(callerId: string, input: Input) {
+  if (!(await isCurrentMember(callerId))) throw new McpForbiddenError();
   const includeArchived = input.includeArchived ?? false;
   const all = await listAllGroups();
   const { rows, page } = pageArray(

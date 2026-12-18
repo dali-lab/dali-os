@@ -1,5 +1,4 @@
 import { prisma } from "~/lib/db.server";
-import { isFeatureEnabledForEveryone } from "~/lib/feature-flags.server";
 import { notify } from "~/lib/notify.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
 import { jobFailures } from "~/lib/job-failures.server";
@@ -67,8 +66,6 @@ export async function requestReceipt(
 }
 
 export async function runUnpaidExpenseReminders({ now, settings }: JobContext): Promise<JobResult> {
-  if (!(await isFeatureEnabledForEveryone("expenses"))) return { items: 0, note: "expenses flag is off" };
-
   const days = Math.max(1, Math.floor(settings.unpaidAfterDays ?? UNPAID_DEFAULT_DAYS));
   const cutoff = new Date(now.getTime() - days * DAY_MS);
   const expenses = await prisma.expense.findMany({
@@ -112,7 +109,6 @@ export async function runUnpaidExpenseReminders({ now, settings }: JobContext): 
   return { items, ...failures.result(), note };
 }
 
-const FLAG_OFF = { items: 0, note: "expenses flag is off" };
 const REMINDER_CAP = 200;
 const titleFor = (e: { merchant: string | null; total: { toString(): string } | null }) => {
   const cents = e.total === null ? null : parseMoneyToCents(e.total.toString());
@@ -121,7 +117,6 @@ const titleFor = (e: { merchant: string | null; total: { toString(): string } | 
 const atLeast1 = (v: number | undefined, fallback: number) => Math.max(1, Math.floor(v ?? fallback));
 
 export async function runReviewReminders({ now, settings }: JobContext): Promise<JobResult> {
-  if (!(await isFeatureEnabledForEveryone("expenses"))) return FLAG_OFF;
   const afterDays = atLeast1(settings.afterDays, 3);
   const everyDays = atLeast1(settings.everyDays, 7);
   const expenses = await prisma.expense.findMany({
@@ -167,7 +162,6 @@ export async function runReviewReminders({ now, settings }: JobContext): Promise
 }
 
 export async function runFilerNudges({ now, settings }: JobContext): Promise<JobResult> {
-  if (!(await isFeatureEnabledForEveryone("expenses"))) return FLAG_OFF;
   const idleDays = atLeast1(settings.idleDays, 7);
   const expenses = await prisma.expense.findMany({
     where: { status: { in: ["DRAFT", "RETURNED"] }, updatedAt: { lte: new Date(now.getTime() - idleDays * DAY_MS) } },
@@ -204,7 +198,6 @@ export async function runFilerNudges({ now, settings }: JobContext): Promise<Job
 }
 
 export async function runStatementReminders({ now, settings }: JobContext): Promise<JobResult> {
-  if (!(await isFeatureEnabledForEveryone("expenses"))) return FLAG_OFF;
   const day = Math.min(28, atLeast1(settings.dayOfMonth, 5));
   if (now.getUTCDate() < day) return { items: 0 };
   const month = now.toISOString().slice(0, 7);
