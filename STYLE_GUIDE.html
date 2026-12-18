@@ -528,7 +528,7 @@
       </div>
       <p class="note">Three visible planes: the nav is recessed below the page, the card sits above it. The shadow color is a token and tints with the mode.</p>
       <div class="eyebrow">Glass</div>
-      <p class="note">Journey pages only: <code>.os-glass</code> (cards) and <code>.os-glass-well</code> (nested wells) are translucent surfaces that blur a soft neutral ground (<code>.os-glass-backdrop</code>, supplied by the journeys layout). They sit in <code>@layer components</code>, so any utility overrides them, and they go solid under reduced transparency.</p>
+      <p class="note">Journey pages only: <code>.os-glass</code> (cards) and <code>.os-glass-well</code> (nested wells) are translucent surfaces that blur a soft neutral ground (<code>.os-glass-backdrop</code>, supplied by the journeys layout; a route whose <code>handle</code> sets <code>plainGround: true</code>, like the journeys list, skips it). They sit in <code>@layer components</code>, so any utility overrides them, and they go solid under reduced transparency.</p>
       <div class="eyebrow">Layers</div>
       <p class="note">Stacking classes live in <code>Z</code> (<code>ui/z.ts</code>): sticky 10, chrome 30 and 40, takeover 45 and 46, modal 50, popover 60, tooltip 70, top 100. Use them instead of a raw <code>z-[NN]</code>.</p>
     </section>

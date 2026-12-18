@@ -25,7 +25,7 @@ import {
   X,
 } from "lucide-react";
 import { fullName } from "~/lib/display";
-import { getZonedYMD, zonedWallTimeUtc } from "~/lib/timezone";
+import { getZonedYMD } from "~/lib/timezone";
 import { formatDayRange, formatPayPeriod, payPeriodFor } from "~/lib/pay-period";
 import { useToast } from "~/components/ui/toast";
 import { useDialog } from "~/components/ui/dialog";
@@ -99,6 +99,7 @@ import { applyPending, pendingFromFetchers, type PendingSubmission } from "~/cal
 import { useBackgroundSubmissionToasts, useSubmitBackground } from "~/calendar/lib/background-submissions";
 import { newPendingId, PendingSubmissionsProvider, usePendingSubmissions } from "~/calendar/lib/pending-submissions";
 import { isTrackedMeeting } from "~/calendar/lib/stop-tracking";
+import { dropYmd, formatDropDate, useRetimeTimeEntry, wallHourIso } from "~/calendar/lib/time-entry-retime";
 import { MonthGrid } from "~/calendar/components/MonthGrid";
 import { AgendaView } from "~/calendar/components/AgendaView";
 import { TimesheetEditPopover, TimesheetDragPopover, LogHoursDialog } from "~/calendar/components/timesheet";
@@ -403,38 +404,20 @@ function CalendarScreen({ data }: { data: LoaderData }) {
     [data.externalEvents],
   );
   useBackgroundSubmissionToasts(describeSuccess);
-  // The wall-clock Y/M/D a drag lands on: the target day column when the move
-  // crossed to another date, else the item's own start day. dayIdx columns are
-  // UTC-midnight anchored, so their calendar date reads off the UTC fields.
-  const dropYmd = (fallbackIso: string, dayIdx?: number) => {
-    const col = dayIdx != null ? days[dayIdx] : undefined;
-    if (col)
-      return { year: col.dateUtc.getUTCFullYear(), month: col.dateUtc.getUTCMonth() + 1, day: col.dateUtc.getUTCDate() };
-    return getZonedYMD(new Date(fallbackIso), data.timezone);
-  };
   // Drag-move/resize of a writable event → patch just its time (new day when the
   // move crossed columns, new hours), in the display timezone. A stray drag
   // would silently reschedule a real event, so the block holds at the drop
   // while the user confirms, and snaps back on cancel.
   const moveEvent = async (e: ExternalEventDTO, startHour: number, endHour: number, dayIdx?: number) => {
     if (!e.eventId || !e.linkId) return;
-    const { year, month, day } = dropYmd(e.startIso, dayIdx);
-    const toIso = (h: number) => {
-      const mins = Math.round(h * 60);
-      return zonedWallTimeUtc(year, month, day, Math.floor(mins / 60), mins % 60, data.timezone).toISOString();
-    };
-    const startIso = toIso(startHour);
-    const endIso = toIso(endHour);
+    const ymd = dropYmd(days, data.timezone, e.startIso, dayIdx);
+    const startIso = wallHourIso(ymd, startHour, data.timezone);
+    const endIso = wallHourIso(ymd, endHour, data.timezone);
     const hold = pendingStore.register({
       id: newPendingId("move-hold"),
       fields: { intent: "event-move", eventId: e.eventId, startIso, endIso },
     });
-    const dateLabel = new Date(startIso).toLocaleDateString(undefined, {
-      timeZone: data.timezone,
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-    });
+    const dateLabel = formatDropDate(startIso, data.timezone);
     const ok = await confirm({
       title: "Change event time?",
       description: `${e.title || "Untitled event"} will move to ${dateLabel}, ${formatHourMinute(startHour)} to ${formatHourMinute(endHour)}.`,
@@ -507,6 +490,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
     goToday,
     goToDay,
   } = useCalendarView(data.timezone);
+  const retimeEntry = useRetimeTimeEntry(days, data.timezone);
   const rangeStartIso = rangeStart.toISOString();
   const rangeEndIso = rangeEnd.toISOString();
 
@@ -672,6 +656,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
           meetings: !workOnly && layers.external,
           events: layers.external,
         },
+        onEntryRetime: retimeEntry,
         onEntryClick: (t, startIso, endIso) => {
           if (t.id.startsWith("pending:")) return;
           const { dayIdx, startHour, endHour } = toGridRange(days, data.timezone, startIso, endIso);

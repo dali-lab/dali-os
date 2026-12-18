@@ -501,6 +501,7 @@ export function buildLoggedTimeLayer(
   opts: {
     excludedRoleKeys?: Set<string>;
     onEntryClick?: (t: TimeEntryDTO, startIso: string, endIso: string) => void;
+    onEntryRetime?: (t: TimeEntryDTO, startIso: string, startHour: number, endHour: number, dayIdx?: number) => void;
     /** Skip entries whose source is already drawn by another layer — the
      *  source block carries a `loggedAccent` instead — so a logged meeting or a
      *  work-marked event doesn't draw a duplicate overlapping block on top of
@@ -535,6 +536,10 @@ export function buildLoggedTimeLayer(
         issue: timeEntryIssue(t) ?? undefined,
         roleKeys: [roleKey],
         onClick: opts.onEntryClick ? () => opts.onEntryClick!(t, startIso, endIso) : undefined,
+        onMoveResize:
+          opts.onEntryRetime && !t.id.startsWith("pending:")
+            ? (s, en, di) => opts.onEntryRetime!(t, startIso, s, en, di)
+            : undefined,
       },
       into,
     );
