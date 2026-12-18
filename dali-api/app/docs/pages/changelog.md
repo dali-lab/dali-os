@@ -18,6 +18,7 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 - `manage_staffing` `set_slot_mapping` sets which question or built-in value fills each column of an Intent to Work, Project Bids or Level Up board. `get_form` `usedBy` shows each staffing slot's current `columns`.
 - The `project.pi.changed` event fires when a project's PI for a term is set or cleared, with the old and new PI.
 - `manage_resources_page` renames, publishes and unpublishes a Resources hub.
+- `list_api_key_usage` shows daily request counts for every API key, by route and by day, with when it was last used. Admins only.
 
 ### Changed
 

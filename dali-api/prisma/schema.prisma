@@ -9282,9 +9282,23 @@ model ApiKey {
 
   user           User?           @relation(fields: [userId], references: [id], onDelete: Cascade)
   serviceAccount ServiceAccount? @relation(fields: [serviceAccountId], references: [id], onDelete: Cascade)
+  usage          ApiKeyUsage[]
 
   @@index([userId])
   @@index([serviceAccountId])
+}
+
+model ApiKeyUsage {
+  id       String @id @default(cuid())
+  apiKeyId String
+  day      String // UTC date "YYYY-MM-DD"
+  route    String
+  count    Int    @default(0)
+
+  apiKey ApiKey @relation(fields: [apiKeyId], references: [id], onDelete: Cascade)
+
+  @@unique([apiKeyId, day, route])
+  @@index([day])
 }
 
 // Exactly one of userId / serviceAccountId is set (check constraint in the migration).
