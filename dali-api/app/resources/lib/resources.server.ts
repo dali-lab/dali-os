@@ -4,6 +4,7 @@ import { requireAuth, redirectPartnerToPortal, isLabMemberSession } from "~/lib/
 import { elevatedRolesWithheld } from "~/lib/elevated-roles.server";
 import { redirectToLogin } from "~/lib/login-next";
 import { currentTerm, isCore, isCurrentMember } from "~/lib/roles";
+import { LAB_WIDE_HUB, LAB_WIDE_LABEL } from "./hubs";
 
 // Core, the page's creator, or a lead of its domain this term lays it out.
 export async function canEditResourcesPage(
@@ -33,13 +34,15 @@ export async function ledDomainIds(userId: string): Promise<string[]> {
   return rows.map((r) => r.domainId);
 }
 
+export { LAB_WIDE_HUB, LAB_WIDE_LABEL };
+
 export interface HubDomainOption {
   id: string;
   name: string;
   taken: boolean;
 }
 
-/** The domains this user may start a hub for: every domain for Core, the ones they lead this term otherwise. */
+/** The domains this user may start a hub for: Lab-wide and every domain for Core, the ones they lead this term otherwise. */
 export async function hubDomainOptions(userId: string, core: boolean): Promise<HubDomainOption[]> {
   const led = core ? null : await ledDomainIds(userId);
   if (led && led.length === 0) return [];
@@ -48,7 +51,8 @@ export async function hubDomainOptions(userId: string, core: boolean): Promise<H
     select: { id: true, displayName: true, resourcesPage: { select: { id: true } } },
     orderBy: { displayName: "asc" },
   });
-  return rows.map((d) => ({ id: d.id, name: d.displayName, taken: d.resourcesPage !== null }));
+  const domains = rows.map((d) => ({ id: d.id, name: d.displayName, taken: d.resourcesPage !== null }));
+  return core ? [{ id: LAB_WIDE_HUB, name: LAB_WIDE_LABEL, taken: false }, ...domains] : domains;
 }
 
 /** A current member (or Core): who may open Resources at all. Null otherwise. */
@@ -61,6 +65,7 @@ export interface HubAccess {
   hub: {
     id: string;
     title: string;
+    description: string | null;
     coverUrl: string | null;
     publishedAt: Date | null;
     domainId: string | null;
@@ -87,6 +92,7 @@ export async function loadHubAccess(
     select: {
       id: true,
       title: true,
+      description: true,
       coverUrl: true,
       publishedAt: true,
       domainId: true,
@@ -127,6 +133,7 @@ export async function loadHubShell(request: Request, pageId: string) {
     select: {
       id: true,
       title: true,
+      description: true,
       coverUrl: true,
       publishedAt: true,
       domainId: true,

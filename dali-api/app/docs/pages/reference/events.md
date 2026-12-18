@@ -3475,7 +3475,7 @@ Resources hub created. Entity: `ResourcesPage`. Audited: no.
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `domainId` | string | Yes |  |
+| `domainId` | string or null | Yes |  |
 
 ### `resources_page.deleted`
 

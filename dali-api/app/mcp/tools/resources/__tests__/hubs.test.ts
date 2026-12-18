@@ -27,10 +27,11 @@ const ctx = (id = "me"): McpCtx => ({
   request: new Request("http://x/mcp", { method: "POST" }),
 });
 
-type HubRow = { id: string; title: string; coverUrl: string | null; publishedAt: Date | null; domainId: string | null; createdById: string | null; domain: { displayName: string } | null };
+type HubRow = { id: string; title: string; description: string | null; coverUrl: string | null; publishedAt: Date | null; domainId: string | null; createdById: string | null; domain: { displayName: string } | null };
 const HUB: HubRow = {
   id: "hub1",
   title: "Design",
+  description: "Design guides",
   coverUrl: null,
   publishedAt: new Date(0),
   domainId: "d1",
@@ -74,6 +75,7 @@ describe("list_resources_pages", () => {
   const row = (id: string, publishedAt: Date | null, domainId: string | null, createdById: string | null) => ({
     id,
     title: `Hub ${id}`,
+    description: id === "h1" ? "About h1" : null,
     publishedAt,
     domainId,
     createdById,
@@ -98,9 +100,19 @@ describe("list_resources_pages", () => {
       OR: [{ publishedAt: { not: null } }, { createdById: "me" }, { domainId: { in: ["d2"] } }],
     });
     expect(hubs).toEqual([
-      { id: "h1", domainId: "d1", domain: "Domain d1", title: "Hub h1", published: true, canEdit: false, url: "/resources/h1" },
-      { id: "h2", domainId: "d2", domain: "Domain d2", title: "Hub h2", published: false, canEdit: true, url: "/resources/h2" },
-      { id: "h3", domainId: "d3", domain: "Domain d3", title: "Hub h3", published: false, canEdit: true, url: "/resources/h3" },
+      { id: "h1", domainId: "d1", domain: "Domain d1", title: "Hub h1", description: "About h1", published: true, canEdit: false, url: "/resources/h1" },
+      { id: "h2", domainId: "d2", domain: "Domain d2", title: "Hub h2", description: null, published: false, canEdit: true, url: "/resources/h2" },
+      { id: "h3", domainId: "d3", domain: "Domain d3", title: "Hub h3", description: null, published: false, canEdit: true, url: "/resources/h3" },
+    ]);
+  });
+
+  it("lists a lab-wide hub with no domain, editable only by its creator among members", async () => {
+    hub.ledDomainIds.mockResolvedValue(["d2"]);
+    db.resourcesPage.findMany.mockResolvedValue([row("h4", new Date(0), null, "x"), row("h5", null, null, "me")]);
+    const { hubs } = await runListResourcesPages(ctx());
+    expect(hubs.map((h) => [h.id, h.domainId, h.domain, h.canEdit])).toEqual([
+      ["h4", null, null, false],
+      ["h5", null, null, true],
     ]);
   });
 
@@ -133,6 +145,7 @@ describe("get_resources_page", () => {
     expect(out).toMatchObject({
       id: "hub1",
       title: "Design",
+      description: "Design guides",
       domain: "Design",
       published: true,
       canEdit: false,
@@ -148,7 +161,7 @@ describe("get_resources_page", () => {
 });
 
 describe("manage_resources_page", () => {
-  const DRAFT: HubRow = { ...HUB, publishedAt: null, coverUrl: "/cover.png" };
+  const DRAFT: HubRow = { ...HUB, publishedAt: null, coverUrl: "/cover.png", description: "Where to start" };
 
   it("rejects an unknown action or a rename without a title before loading the hub", async () => {
     await expect(runManageResourcesPage(ctx(), { action: "archive" as never, hubId: "hub1" })).rejects.toMatchObject({ status: 400 });
@@ -194,7 +207,7 @@ describe("manage_resources_page", () => {
     expect(out.published).toBe(false);
   });
 
-  it("renames with a tidied title and keeps the cover and published state", async () => {
+  it("renames with a tidied title and keeps the description, cover and published state", async () => {
     hub.loadHubAccess.mockResolvedValue(access({ canEdit: true, hub: DRAFT }));
     const out = await runManageResourcesPage(ctx(), { action: "rename", hubId: "hub1", title: "  Design \n guides  " });
     expect(writes.updateResourcesPageBanner).toHaveBeenCalledWith({
@@ -202,6 +215,7 @@ describe("manage_resources_page", () => {
       pageId: "hub1",
       request: expect.any(Request),
       title: "Design guides",
+      description: "Where to start",
       coverUrl: "/cover.png",
     });
     expect(writes.setResourcesPagePublished).not.toHaveBeenCalled();

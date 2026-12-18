@@ -29,6 +29,7 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 - `list_groups` is for current members.
 - `get_education_offering` returns the public course page fields to people who don't manage the course, plus session notes and recordings for enrolled students. Archived courses can be read like on the web, and a draft course by anyone who applied to it. `manage_education_session` `update` that moves `datetime` without `endsAt` keeps the session's length.
 - `manage_partner_org`, `manage_education_offering`, `manage_education_session` and `manage_education_assignment` `update` keep any field you leave out. `manage_partner_org` runs the same individual partner checks as the web. An unreadable `dueAt` is refused.
+- `list_resources_pages` and `get_resources_page` return each hub's `description`. A lab-wide hub has a null `domainId` and `domain`, and `resources_page.created` carries a null `domainId` for one.
 - `submit_form` refuses hiring and partner application forms, which are filled out on their own pages.
 - `mark_notification_read` leaves coffee chat and resume review invites until they're answered.
 - `finalize_staffing`: the Slack welcome post names the project's PI for the term when one is set.

@@ -7,11 +7,13 @@ import { cn } from "~/lib/cn";
 
 export function HubHeader({
   title,
+  description,
   domainName,
   coverUrl,
   published,
 }: {
   title: string;
+  description?: string | null;
   domainName: string | null;
   coverUrl: string | null;
   published: boolean;
@@ -33,6 +35,7 @@ export function HubHeader({
             Resources
           </Link>
           <h1 className="font-heading text-[32px] font-semibold tracking-[-0.02em] text-os-on-band [overflow-wrap:anywhere]">{title}</h1>
+          {description && <p className="max-w-[60ch] text-[15px] text-os-on-band [overflow-wrap:anywhere]">{description}</p>}
           {domainName && <p className="text-sm text-os-on-band-meta">{domainName}</p>}
         </div>
         {!published && (

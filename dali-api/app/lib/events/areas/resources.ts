@@ -6,7 +6,7 @@ export const RESOURCES_EVENTS = {
     label: "Resources hub created",
     area: "resources",
     entity: "ResourcesPage",
-    data: z.object({ domainId: z.string() }),
+    data: z.object({ domainId: z.string().nullable() }),
     visibility: "resources-view",
     audit: false,
   },

@@ -30,6 +30,7 @@ const params = { pageId: "p1" };
 const page = (over: Record<string, unknown> = {}) => ({
   id: "p1",
   title: "Design",
+  description: "Our guides",
   coverUrl: "pattern:petal-ledger?d=frame&c=plum",
   publishedAt: new Date(0),
   domainId: "d1",
@@ -59,11 +60,24 @@ beforeEach(() => {
 });
 
 describe("loader", () => {
-  it("hands the hub page the hub's title, cover, domain and whether the viewer can edit", async () => {
+  it("hands the hub page the hub's title, description, cover, domain and whether the viewer can edit", async () => {
     expect(await get()).toEqual({
-      hub: { id: "p1", title: "Design", coverUrl: "pattern:petal-ledger?d=frame&c=plum", published: true, domainName: "Design" },
+      hub: { id: "p1", title: "Design", description: "Our guides", coverUrl: "pattern:petal-ledger?d=frame&c=plum", published: true, domainName: "Design" },
       canEdit: false,
     });
+  });
+
+  it("labels a hub with no domain as lab-wide", async () => {
+    db.resourcesPage.findUnique.mockResolvedValue(page({ domainId: null, domain: null }) as never);
+    expect((await get()).hub.domainName).toBe("Lab-wide");
+  });
+
+  it("lets only Core and its creator edit a lab-wide hub", async () => {
+    db.resourcesPage.findUnique.mockResolvedValue(page({ domainId: null, domain: null }) as never);
+    db.domainLeadAssignment.findFirst.mockResolvedValue({ id: "a1" } as never);
+    expect((await get()).canEdit).toBe(false);
+    vi.mocked(isCore).mockResolvedValue(true);
+    expect((await get()).canEdit).toBe(true);
   });
 
   it("marks a lead of the hub's domain as an editor", async () => {
@@ -88,15 +102,25 @@ describe("loader", () => {
 describe("banner action", () => {
   beforeEach(() => db.resourcesPage.findUnique.mockResolvedValue(page({ createdById: "u1" }) as never));
 
-  it("saves the title and cover for an editor", async () => {
-    expect(await post({ intent: "banner", title: "  Design   studio ", url: "pattern:orbit-field" })).toEqual({ ok: true });
+  it("saves the title, description and cover for an editor", async () => {
+    expect(
+      await post({ intent: "banner", title: "  Design   studio ", description: " What  we\n share ", url: "pattern:orbit-field" }),
+    ).toEqual({ ok: true });
     expect(updateResourcesPageBanner).toHaveBeenCalledWith({
       actorId: "u1",
       pageId: "p1",
       title: "Design studio",
+      description: "What we share",
       coverUrl: "pattern:orbit-field",
       request: expect.any(Request),
     });
+  });
+
+  it("clears a blank description and caps a long one", async () => {
+    await post({ intent: "banner", title: "Design", description: "   ", url: "" });
+    expect(updateResourcesPageBanner).toHaveBeenLastCalledWith(expect.objectContaining({ description: null }));
+    await post({ intent: "banner", title: "Design", description: "x".repeat(400), url: "" });
+    expect(updateResourcesPageBanner).toHaveBeenLastCalledWith(expect.objectContaining({ description: "x".repeat(280) }));
   });
 
   it("keeps a stored legacy cover with a decor query valid", async () => {
