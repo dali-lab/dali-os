@@ -10,6 +10,7 @@ vi.mock("~/journeys/lib/studio.server", () => ({}));
 
 import DomainJourneys, { handle } from "../journeys.$domain";
 import { handle as journeyHandle } from "../journeys.$domain.$journeyId";
+import { handle as editorHandle } from "../journeys.$domain.$journeyId.edit";
 import { DialogProvider } from "~/components/ui/dialog";
 import { ToastProvider } from "~/components/ui/toast";
 
@@ -119,6 +120,14 @@ describe("journeys domain page search", () => {
     expect(text()).toContain("No journeys have been published for Design yet.");
   });
 
+  it("cuts a long description to two lines, with the full text on hover", async () => {
+    const long = "From your first line of code at DALI to shipping a ticket on a partner project.";
+    await mount({ ...LOADER, published: [summary(journey("j9", "Web foundations", long))], drafts: [] });
+    const p = [...host.querySelectorAll("p")].find((el) => el.textContent === long)!;
+    expect(p.className).toContain("line-clamp-2");
+    expect(p.getAttribute("title")).toBe(long);
+  });
+
   it("asks the journeys layout for a plain background", () => {
     expect(handle.plainGround).toBe(true);
   });
@@ -133,6 +142,10 @@ describe("journeys domain page search", () => {
 describe("journey page background", () => {
   it("asks the journeys layout for a plain background in map and list views alike", () => {
     expect(journeyHandle.plainGround).toBe(true);
+  });
+
+  it("asks for a plain background in the editor too", () => {
+    expect(editorHandle.plainGround).toBe(true);
   });
 });
 
