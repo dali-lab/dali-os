@@ -54,6 +54,7 @@ import {
   isLastOwner,
   listRevisions,
   loadJourneyTabs,
+  loadMyJourneys,
   moveJourney,
   loadLearnerJourney,
   loadPreviewJourney,
@@ -689,6 +690,29 @@ describe("access", () => {
     expect(await removeCollaborator(member, "j1", "me")).toMatchObject({ ok: false, status: 400 });
     db.onboardingJourneyCollaborator.findMany.mockResolvedValue(owners("me", "u2"));
     expect(await removeCollaborator(member, "j1", "me")).toEqual({ ok: true });
+  });
+});
+
+describe("loadMyJourneys", () => {
+  it("lists journeys the viewer owns or edits in every domain, newest first", async () => {
+    db.onboardingJourney.findMany.mockResolvedValue([
+      { id: "j2", draft: { title: "Figma basics" }, published: null, domain: { code: "Design", displayName: "Design" }, collaborators: [{ role: "Editor" }] },
+      { id: "j1", draft: { title: "Git" }, published: { title: "Git" }, domain: { code: "Dev", displayName: "Development" }, collaborators: [{ role: "Owner" }] },
+    ]);
+    expect(await loadMyJourneys(member)).toEqual([
+      { id: "j2", title: "Figma basics", domain: { slug: "design", name: "Design" }, role: "editor", isPublished: false },
+      { id: "j1", title: "Git", domain: { slug: "dev", name: "Development" }, role: "owner", isPublished: true },
+    ]);
+    const args = db.onboardingJourney.findMany.mock.calls[0][0];
+    expect(args.where).toEqual({ collaborators: { some: { userId: "me" } } });
+    expect(args.where).not.toHaveProperty("domainId");
+    expect(args.orderBy).toEqual({ updatedAt: "desc" });
+  });
+
+  it("leaves out journeys Core can manage but was never added to", async () => {
+    db.onboardingJourney.findMany.mockResolvedValue([]);
+    expect(await loadMyJourneys(core)).toEqual([]);
+    expect(db.onboardingJourney.findMany.mock.calls[0][0].where).toEqual({ collaborators: { some: { userId: "core" } } });
   });
 });
 
