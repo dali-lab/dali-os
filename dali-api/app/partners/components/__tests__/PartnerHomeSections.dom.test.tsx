@@ -49,6 +49,7 @@ const application = (over: Partial<HomeApplication> = {}): HomeApplication => ({
   submittedBy: "Ada Lovelace",
   termCodes: ["27W"],
   nextMeetingAt: null,
+  isApplicant: true,
   isSigner: true,
   signerName: "Ada Lovelace",
   hasContract: false,

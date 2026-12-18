@@ -880,6 +880,7 @@ export default [
   route("api/partner-applications/:id/domains", "partners/routes/api.partner-applications.$id.domains.ts"),
   // PartnerApplicationModal's data load (GET).
   route("api/partner-applications/:id", "partners/routes/api.partner-applications.$id.ts"),
+  route("api/partner-applications/:id/contract.pdf", "partners/routes/api.partner-applications.$id.contract-pdf.ts"),
   route("api/partner-application-domains/:id", "partners/routes/api.partner-application-domains.$id.ts"),
   route(
     "api/partner-contacts/:id/email-thread/:indexId",
