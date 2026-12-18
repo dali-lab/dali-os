@@ -10,6 +10,7 @@ export function PartnerSowEditor({
   userId,
   above,
   className,
+  editable = true,
 }: {
   applicationId: string;
   collabToken: string | null;
@@ -18,6 +19,7 @@ export function PartnerSowEditor({
   /** Rendered inside the presence provider, so it can hold a PresenceBar. */
   above?: ReactNode;
   className?: string;
+  editable?: boolean;
 }) {
   if (!collabToken) {
     return <p className="text-sm italic text-muted-foreground">Sign in again to view the statement of work.</p>;
@@ -27,7 +29,7 @@ export function PartnerSowEditor({
       {above}
       <DocEditor
         features="sow"
-        editable
+        editable={editable}
         placeholder="No content yet."
         className={className}
         collab={{ documentName: sowDocumentName(applicationId), token: collabToken, userName, userId }}
