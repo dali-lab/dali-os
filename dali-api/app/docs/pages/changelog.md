@@ -17,9 +17,11 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 - `import_card_statement` accepts an optional `status` column in its mapping and returns `skippedPending`. The `expense.statement.undone` event fires when a statement upload is undone.
 - `manage_staffing` `set_slot_mapping` sets which question or built-in value fills each column of an Intent to Work, Project Bids or Level Up board. `get_form` `usedBy` shows each staffing slot's current `columns`.
 - The `project.pi.changed` event fires when a project's PI for a term is set or cleared, with the old and new PI.
+- `manage_resources_page` renames, publishes and unpublishes a Resources hub.
 
 ### Changed
 
+- `outline_content`, `get_content_blocks`, `edit_content` and `point_at_content` accept a Resources hub as `target`: `{ type: 'resourcesPage', id: hubId }`. Only the hub's editors can edit it or point in it.
 - `get_application` matches the application page: reviewers who aren't leads get submitted reviews and released decisions only, with no interviewer rec notes or prep note.
 - `get_delibs_session`: cycle managers read any session; a domain's reviewers read only its active session. Personal API keys can't read delibs.
 - `list_epics` checks board access and returns not found for an unknown project. `list_archived_tasks` needs edit access to the project, so `member_read` service account keys no longer have it; `project` keys keep it for their project.

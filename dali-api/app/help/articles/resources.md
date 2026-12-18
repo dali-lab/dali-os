@@ -22,6 +22,8 @@ Each hub is a page you read like any document. You can edit it if you are Core, 
 - Select **Preview** to see the page as members see it, and **Back to editing** to return.
 - Select **Delete** to remove the whole hub.
 
+A [connected AI assistant](/help/articles/ai-assistants) can read any hub you can see. If you can edit a hub, it can also edit the page, rename the hub, and publish or unpublish it. It can't change the cover or delete the hub.
+
 ## Change the title and cover
 
 If you can edit the hub, the gear at the end of the page row opens **Edit title and cover**. Change the title, then pick a pattern or upload an image for the cover, and select **Save**.

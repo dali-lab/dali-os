@@ -4,8 +4,10 @@ import type { McpTool } from "../../registry";
 import {
   GET_RESOURCES_PAGE_TOOL,
   LIST_RESOURCES_PAGES_TOOL,
+  MANAGE_RESOURCES_PAGE_TOOL,
   runGetResourcesPage,
   runListResourcesPages,
+  runManageResourcesPage,
 } from "./hubs";
 
 export const RESOURCES_TOOLS: McpTool[] = [
@@ -13,5 +15,9 @@ export const RESOURCES_TOOLS: McpTool[] = [
   {
     def: GET_RESOURCES_PAGE_TOOL,
     run: (ctx, args) => runGetResourcesPage(ctx, args as Parameters<typeof runGetResourcesPage>[1]),
+  },
+  {
+    def: MANAGE_RESOURCES_PAGE_TOOL,
+    run: (ctx, args) => runManageResourcesPage(ctx, args as Parameters<typeof runManageResourcesPage>[1]),
   },
 ];
