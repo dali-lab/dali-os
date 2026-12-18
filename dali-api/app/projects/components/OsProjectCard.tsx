@@ -2,6 +2,7 @@ import { Link } from "react-router";
 import { Globe } from "lucide-react";
 import { ProjectCoverImage } from "~/projects/components/ProjectCoverImage";
 import { ProjectIcon } from "~/components/ProjectIcon";
+import { PROJECT_STATUS_PILL } from "~/projects/lib/status-pill";
 import { Pill } from "~/components/ui/Pill";
 import type { ShowcaseStatusValue } from "~/projects/lib/showcase-filter";
 
@@ -29,12 +30,7 @@ const PROJECT_CHIP =
 // The design's status tag: a translucent plate that reads on any photo, tinted
 // per status.
 export function OsStatusTag({ status }: { status: ProjectStatus }) {
-  const palette: Record<ProjectStatus, string> = {
-    Active: "text-os-green border-os-green/35",
-    Archived: "text-os-grey border-os-grey/35",
-    Paused: "text-os-amber border-os-amber/35",
-  };
-  return <span className={`${PROJECT_CHIP} ${palette[status]}`}>{status}</span>;
+  return <span className={PROJECT_STATUS_PILL[status]}>{status}</span>;
 }
 
 // Marks a project as live on dali.website. Only Published gets a badge: it's
@@ -95,7 +91,7 @@ export function OsProjectCard({
       </div>
       <div className="flex flex-1 flex-col gap-3 p-[17px]">
         <span className="flex min-w-0 items-center gap-1.5 text-xl text-foreground">
-          <ProjectIcon iconEmoji={project.iconEmoji} size="inherit" />
+          {project.iconEmoji && <ProjectIcon iconEmoji={project.iconEmoji} size="inherit" />}
           <span className="truncate">{project.name}</span>
         </span>
         {project.firstTermCode && (

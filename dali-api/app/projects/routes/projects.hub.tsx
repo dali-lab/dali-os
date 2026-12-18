@@ -596,7 +596,7 @@ function ProjectsTable({ rows }: { rows: ProjectRow[] }) {
               <td className="px-4 py-2">
                 <div className="flex items-center gap-3 min-w-0">
                   <ProjectThumb project={p} />
-                  <ProjectIcon iconEmoji={p.iconEmoji} />
+                  {p.iconEmoji && <ProjectIcon iconEmoji={p.iconEmoji} />}
                   {/* A real anchor so cmd/ctrl/middle-click opens a browser
                       tab; a plain click defers to the row's embed-aware
                       handler (same behavior as clicking anywhere else). */}
@@ -673,7 +673,7 @@ function ProjectCard({ project }: { project: ProjectRow }) {
       <div className="flex flex-col gap-2 p-3">
       <div className="flex items-start justify-between gap-2">
         <span className="flex items-center gap-1.5 min-w-0 font-semibold text-foreground">
-          <ProjectIcon iconEmoji={project.iconEmoji} />
+          {project.iconEmoji && <ProjectIcon iconEmoji={project.iconEmoji} />}
           <span className="truncate">{project.name}</span>
         </span>
         <div className="flex items-center gap-1.5 flex-shrink-0">

@@ -18,7 +18,7 @@ export function GalleryFilterMenu({ active, userId }: { active: ActiveFilters; u
       ariaLabel="Filter"
       panelClassName={cn(OS_PANEL_CLASS, "flex w-72 flex-col gap-1")}
       trigger={(open) => (
-        <button type="button" className={cn(filterPillClass(), "shrink-0 gap-2 px-3", open && "border-os-accent")}>
+        <button type="button" className={cn(filterPillClass(), "shrink-0 gap-2 px-3", open && "bg-os-accent/15 text-os-accent")}>
           <ListFilter className="h-3.5 w-3.5" aria-hidden />
           Filter
           <ChevronDown className="h-3.5 w-3.5 text-os-grey" aria-hidden />

@@ -1,17 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { DOT_TONES } from "~/components/ui/Pill";
-import { PROJECT_STATUS_TONES, StatusBadge } from "../StatusBadge";
+import { PROJECT_STATUS_PILL } from "~/projects/lib/status-pill";
+import { OsStatusTag } from "../../OsProjectCard";
+import { StatusBadge } from "../StatusBadge";
 
-describe("project StatusBadge", () => {
-  it.each([
-    ["Active", "success"],
-    ["Paused", "warning"],
-    ["Archived", "neutral"],
-  ] as const)("shows %s as a neutral chip with a %s dot and the same label", (status, tone) => {
-    expect(PROJECT_STATUS_TONES[status]).toBe(tone);
-    const html = renderToStaticMarkup(<StatusBadge status={status} />);
-    expect(html).toContain(DOT_TONES[tone]);
-    expect(html).toContain(`>${status}</span>`);
+describe("project status pill", () => {
+  it.each(["Active", "Paused", "Archived"] as const)("%s renders the same shared pill in badge and tag", (status) => {
+    const badge = renderToStaticMarkup(<StatusBadge status={status} />);
+    const tag = renderToStaticMarkup(<OsStatusTag status={status} />);
+    expect(badge).toContain(PROJECT_STATUS_PILL[status]);
+    expect(tag).toContain(PROJECT_STATUS_PILL[status]);
+    expect(badge).toContain(`>${status}</span>`);
   });
 });

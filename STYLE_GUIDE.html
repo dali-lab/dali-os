@@ -17,6 +17,7 @@
     --green: #0f7a4d; --amber: #8f5400; --danger: #c0362f;
     --shadow: rgba(19, 41, 58, 0.16); --overlay: rgba(19, 41, 58, 0.38);
     --add-bg: #d9e2ec; --add-bg-hover: #c6d3e0;
+    --btn: rgba(19, 41, 58, 0.08); --btn-hover: rgba(19, 41, 58, 0.14);
     --hover: rgba(19, 41, 58, 0.06);
     --epic-fill: #a48bf0; --epic-ink: #241056;
     --story-fill: #4fc7c3; --story-ink: #023b3a;
@@ -253,12 +254,14 @@
   .btn-primary:hover { background: var(--accent-hover); }
   .btn-ghost { padding: 6px 14px; background: transparent; color: var(--grey); font-weight: 500; }
   .btn-ghost:hover { background: var(--container); color: var(--fg); }
-  .btn-add { padding: 6px 14px; background: var(--add-bg); border-color: var(--container); color: var(--fg); font-weight: 900; }
-  .btn-add:hover { background: var(--add-bg-hover); border-color: var(--container-hi); }
+  .btn-add { padding: 6px 14px; background: var(--add-bg); color: var(--fg); font-weight: 900; }
+  .btn-add:hover { background: var(--add-bg-hover); }
   .btn-add.sm { height: 28px; padding: 4px 10px; font-size: 12px; gap: 6px; }
-  .btn-edit { padding: 6px 14px; background: transparent; border-color: var(--container); color: var(--grey); font-weight: 600; }
-  .btn-edit:hover { border-color: var(--container-hi); color: var(--fg); }
-  .btn-edit[aria-pressed="true"] { background: var(--accent); border-color: var(--accent-ink); color: var(--on-accent); }
+  .btn-secondary { padding: 6px 14px; background: var(--btn); color: var(--fg); font-weight: 600; }
+  .btn-secondary:hover { background: var(--btn-hover); }
+  .btn-edit { padding: 6px 14px; background: var(--btn); color: var(--grey); font-weight: 600; }
+  .btn-edit:hover { background: var(--btn-hover); color: var(--fg); }
+  .btn-edit[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
   .btn-action { padding: 6px 12px; font-size: 13px; border-color: var(--container); color: var(--grey); background: transparent; }
   .btn-action:hover { border-color: var(--container-hi); color: var(--fg); }
   .btn-action.active { border-color: color-mix(in srgb, var(--accent-ink) 30%, transparent); background: color-mix(in srgb, var(--accent-ink) 15%, transparent); color: var(--accent-ink); }
@@ -571,10 +574,11 @@
       <div class="eyebrow">Dialog pair</div>
       <div class="btns">
         <button class="btn btn-primary" type="button">Save changes</button>
+        <button class="btn btn-secondary" type="button">Secondary</button>
         <button class="btn btn-ghost" type="button">Cancel</button>
         <button class="btn btn-danger" type="button">Delete</button>
       </div>
-      <p class="note">Buttons are 13px with an 8px corner and 32px tall. Primary is the pastel accent fill with the area ink mixed 55% with black as its label, in both modes. Sizes xs, sm and md (36px); a destructive variant fills red. Solid primary (<code>&lt;Button solid&gt;</code>) is the full accent-ink fill (<code>--os-accent-ink</code>) with the page background as its label, used only for the one decisive action on an onboarding screen. Ghost is grey text that gains the container fill on hover. Destructive confirms use the danger ink. <code>&lt;Button tone="danger"&gt;</code> turns a secondary or ghost label to that ink without filling it.</p>
+      <p class="note">Buttons are 13px with an 8px corner and 32px tall. Primary is the pastel accent fill with the area ink mixed 55% with black as its label, in both modes. Sizes xs, sm and md (36px); a destructive variant fills red. Solid primary (<code>&lt;Button solid&gt;</code>) is the full accent-ink fill (<code>--os-accent-ink</code>) with the page background as its label, used only for the one decisive action on an onboarding screen. Secondary is a borderless wash (<code>os-btn</code>, 8% navy in light, 9% white in dark; <code>os-btn-hover</code> 14% / 15%) with no hairline outline, as are the add, mode-toggle and toolbar filter pills; outlines stay on form fields, cards and popovers. Ghost is grey text that gains the container fill on hover. Destructive confirms use the danger ink. <code>&lt;Button tone="danger"&gt;</code> turns a secondary or ghost label to that ink without filling it.</p>
       <div class="eyebrow">Add and mode toggle</div>
       <div class="btns">
         <button class="btn btn-add" type="button"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New project</button>
@@ -895,6 +899,8 @@
     ['os-accent-hover', '#c1d7f8', '#c1d7f8', 'Hover on the fill: tint at 55% over white'],
     ['os-accent-ink', '#2f5fb5', '#8fb6f2', 'Ink: text, borders, thin washes'],
     ['os-green', '#0f7a4d', '#9fe0a8', 'Success, active'],
+    ['os-success-fill', '#5fdc8a', '#5fdc8a', 'Bright success fill, the Finalized button'],
+    ['os-success-ink', '#0a3320', '#0a3320', 'Text on os-success-fill'],
     ['os-amber', '#8f5400', '#f2b84b', 'Warning, in progress'],
     ['os-red', '#c0362f', '#ff6b6b', 'Status red: danger pill dot, danger buttons'],
     ['--os-danger-ink', '#c0362f', '#ff6b6b', 'Errors, required marks, destructive']

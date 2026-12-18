@@ -59,7 +59,7 @@ function RequestButton({
         type="button"
         onClick={() => void send()}
         disabled={disabled}
-        className="inline-flex items-center gap-1.5 rounded-full border border-os-container px-3 py-1 text-[12px] font-semibold text-os-grey transition-colors hover:border-os-container-hi hover:text-foreground disabled:pointer-events-none disabled:opacity-70"
+        className="inline-flex items-center gap-1.5 rounded-full bg-os-btn px-3 py-1 text-[12px] font-semibold text-os-grey transition-colors hover:bg-os-btn-hover hover:text-foreground disabled:pointer-events-none disabled:opacity-70"
       >
         <Icon className="h-3.5 w-3.5" />
         {done ? copy.sentLabel : copy.label}

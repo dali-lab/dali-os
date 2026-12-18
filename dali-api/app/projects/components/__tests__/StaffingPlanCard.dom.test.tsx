@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { FinalizeAction, StaffingPlanSubtitle } from "../StaffingPlanCard";
+import { FinalizeAction, StaffingPlanPill, StaffingPlanSubtitle } from "../StaffingPlanCard";
 import type { StaffingPlan } from "~/projects/lib/staffing-plan";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -32,8 +32,7 @@ async function mount(p: StaffingPlan | undefined, onParentDown = vi.fn()) {
       createElement(
         "div",
         { onPointerDown: onParentDown, onMouseDown: onParentDown },
-        createElement(StaffingPlanSubtitle, {
-          projectName: "Alpha",
+        createElement(StaffingPlanPill, {
           assignedCount: 1,
           assignedByDomain: new Map([["ios", 1]]),
           plan: p,
@@ -52,7 +51,7 @@ afterEach(() => {
 
 const trigger = () => [...container.querySelectorAll("button")].find((b) => /assigned|Planning/.test(b.textContent ?? ""));
 
-describe("StaffingPlanSubtitle", () => {
+describe("StaffingPlanPill", () => {
   it("shows only the assigned count when Planning has nothing for the project", async () => {
     await mount(undefined);
     expect(container.textContent).toBe("1 assigned");
@@ -89,7 +88,7 @@ describe("StaffingPlanSubtitle", () => {
     document.body.appendChild(container);
     root = createRoot(container);
     await act(async () => {
-      root.render(createElement(StaffingPlanSubtitle, { projectName: "A", assignedCount: 5, assignedByDomain: new Map(), plan }));
+      root.render(createElement(StaffingPlanPill, { assignedCount: 5, assignedByDomain: new Map(), plan }));
     });
     expect(trigger()!.className).toMatch(/bg-os-amber\/25/);
   });
@@ -117,16 +116,26 @@ describe("StaffingPlanSubtitle", () => {
     root = createRoot(container);
     await act(async () => {
       root.render(
-        createElement(StaffingPlanSubtitle, {
-          projectName: "Alpha",
-          assignedCount: 2,
-          possibleHires: 1,
-          assignedByDomain: new Map(),
-          plan,
-        }),
+        createElement(
+          "div",
+          null,
+          createElement(StaffingPlanPill, { assignedCount: 2, assignedByDomain: new Map(), plan }),
+          createElement(StaffingPlanSubtitle, { possibleHires: 1 }),
+        ),
       );
     });
     expect(container.textContent).toBe("2 of 3 assigned1 possible hire");
+  });
+
+  it("stacks the possible hires count above the full-width action", async () => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => {
+      root.render(createElement(StaffingPlanSubtitle, { possibleHires: 2, action: createElement("button", null, "Go") }));
+    });
+    expect(container.firstElementChild!.className).toMatch(/flex-col/);
+    expect(container.textContent).toBe("2 possible hiresGo");
   });
 
   it("labels a plan with no spots and leaves out what wasn't set", async () => {
@@ -173,6 +182,26 @@ describe("FinalizeAction celebration", () => {
     expect(celebrating()).toBeNull();
     expect(container.querySelector(".os-finalize-ring")).toBeNull();
     expect(container.querySelector("button")!.textContent).toBe("Finalized");
+  });
+
+  it("finalized reads as done: green backing, text only, still clickable", async () => {
+    mountEmpty();
+    await renderFinalize("finalized");
+    const btn = container.querySelector("button")!;
+    expect(btn.className).toMatch(/bg-os-success-fill/);
+    expect(btn.className).toMatch(/text-os-success-ink/);
+    expect(btn.className).not.toMatch(/opacity-/);
+    expect(btn.querySelector("svg")).toBeNull();
+  });
+
+  it("unfinalized is text only, and drifted says Finalize again with the amber count", async () => {
+    mountEmpty();
+    await renderFinalize("unfinalized");
+    expect(container.querySelector("button")!.textContent).toBe("Finalize");
+    expect(container.querySelector("svg")).toBeNull();
+    await renderFinalize("drifted");
+    expect(container.querySelector("button")!.textContent).toBe("Finalize again1");
+    expect(container.querySelector(".bg-os-amber\\/25")).not.toBeNull();
   });
 
   it("stops after it has played", async () => {
@@ -242,5 +271,6 @@ describe("staffing band contrast", () => {
     expect(ratio(white, amberChip)).toBeGreaterThanOrEqual(4.5);
     const button = mix(white, band, 0.15);
     expect(ratio(white, button)).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(rgb(hex("os-success-ink", theme)), rgb(hex("os-success-fill", theme)))).toBeGreaterThanOrEqual(4.5);
   });
 });

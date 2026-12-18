@@ -1,48 +1,30 @@
 import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
-import { AlertCircle, Check, CheckCircle2 } from "lucide-react";
 import { Tooltip } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
 import { fundingLabel, type StaffingPlan } from "~/projects/lib/staffing-plan";
 
-const PILL = "inline-flex max-w-full min-w-0 items-center rounded-full px-2.5 py-1 text-xs font-medium tabular-nums";
+const PILL =
+  "inline-flex max-w-full min-w-0 items-center rounded-full px-2 py-0.5 text-[11px] font-medium leading-4 tabular-nums";
 
 const stop = (e: SyntheticEvent) => e.stopPropagation();
 
-/** A column's subtitle: how many are assigned, and what Planning set for the term on hover or focus. */
-export function StaffingPlanSubtitle({
-  projectName,
+/** A column's status pill: how many are assigned, and what Planning set for the term on hover or focus. */
+export function StaffingPlanPill({
   assignedCount,
-  possibleHires = 0,
   assignedByDomain,
   plan,
-  action,
 }: {
-  projectName: string;
   assignedCount: number;
-  possibleHires?: number;
   assignedByDomain: Map<string, number>;
   plan: StaffingPlan | undefined;
-  /** The column's Finalize control, set on the right of the same row as the pill. */
-  action?: ReactNode;
 }) {
-  const hires =
-    possibleHires > 0 ? `${possibleHires} possible hire${possibleHires === 1 ? "" : "s"}` : null;
-  const row = (pill: ReactNode) => (
-    <div className="flex items-start justify-between gap-2 pt-2">
-      <div className="flex min-w-0 flex-col items-start gap-1">
-        {pill}
-        {hires && <span className="max-w-full truncate text-os-on-band-meta">{hires}</span>}
-      </div>
-      {action && <div className="flex-shrink-0">{action}</div>}
-    </div>
-  );
   if (!plan) {
-    return row(<span className={cn(PILL, "bg-os-on-band/10 text-os-on-band-meta")}>{`${assignedCount} assigned`}</span>);
+    return <span className={cn(PILL, "bg-os-on-band/10 text-os-on-band-meta")}>{`${assignedCount} assigned`}</span>;
   }
-  return row(
+  return (
       <Tooltip
         variant="rich"
-        placement="bottom-start"
+        placement="bottom-end"
         className="w-72 max-w-none p-0"
         content={
         <div onMouseDown={stop} onPointerDown={stop} className="flex flex-col gap-3 p-3 text-sm">
@@ -96,17 +78,30 @@ export function StaffingPlanSubtitle({
         >
           <span className="truncate">{plan.total > 0 ? `${assignedCount} of ${plan.total} assigned` : `${assignedCount} assigned`}</span>
         </button>
-      </Tooltip>,
+      </Tooltip>
+  );
+}
+
+/** The rows under a column's title: the possible hires count, then the Finalize control across the full width. */
+export function StaffingPlanSubtitle({ possibleHires = 0, action }: { possibleHires?: number; action?: ReactNode }) {
+  const hires = possibleHires > 0 ? `${possibleHires} possible hire${possibleHires === 1 ? "" : "s"}` : null;
+  return (
+    <div className="flex flex-col gap-2 pt-2">
+      {hires && <span className="max-w-full truncate text-os-on-band-meta">{hires}</span>}
+      {action}
+    </div>
   );
 }
 
 const FINALIZE_BUTTON =
-  "relative inline-flex flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md bg-os-on-band/15 px-3 py-1.5 text-xs font-medium text-os-on-band transition-colors hover:bg-os-on-band/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-on-band";
+  "relative inline-flex min-h-9 w-full items-center justify-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium leading-5 text-os-on-band transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-on-band";
+const FINALIZE_IDLE = "bg-os-on-band/15 hover:bg-os-on-band/25";
+const FINALIZE_DONE = "bg-os-success-fill text-os-success-ink hover:brightness-95";
 
 type FinalizeState = "none" | "unfinalized" | "drifted" | "finalized";
 
 /**
- * A column's Finalize control. Plays a short celebration on the check when the project
+ * A column's Finalize control. Plays a short celebration around the button when the project
  * moves to finalized while this is mounted, never on the first render of an already
  * finalized project. The motion is transform and opacity only and is switched off for
  * reduced-motion in app.css.
@@ -148,9 +143,8 @@ export function FinalizeAction({
           type="button"
           aria-disabled="true"
           aria-label={label}
-          className={cn(FINALIZE_BUTTON, "cursor-not-allowed opacity-60 hover:bg-os-on-band/15")}
+          className={cn(FINALIZE_BUTTON, "cursor-not-allowed bg-os-on-band/5 text-os-on-band-meta opacity-60")}
         >
-          <Check className="h-4 w-4" aria-hidden />
           Finalize
         </button>
       </Tooltip>
@@ -158,24 +152,28 @@ export function FinalizeAction({
   }
   if (state === "finalized" || state === "drifted") {
     const done = state === "finalized";
-    const icon = done ? (
-      <span className="relative inline-flex h-4 w-4 items-center justify-center">
+    const text = done ? "Finalized" : "Finalize again";
+    const content = (
+      <>
         {celebrating && (
-          <span aria-hidden className="os-finalize-ring pointer-events-none absolute inset-0 rounded-full bg-os-on-band/40" />
+          <span aria-hidden className="os-finalize-ring pointer-events-none absolute inset-0 rounded-md" />
         )}
-        <CheckCircle2 className={cn("h-4 w-4", celebrating && "os-finalize-pop")} />
-      </span>
-    ) : (
-      <span className="inline-flex items-center gap-1">
-        <AlertCircle className="h-4 w-4 text-os-amber" aria-hidden />
-        <span className="rounded-full bg-os-amber/25 px-1.5 py-0.5 text-[10px] font-semibold leading-none">{pending}</span>
-      </span>
+        <span className={cn("inline-flex items-center gap-2", celebrating && "os-finalize-pop")}>
+          <span className={cn(celebrating && "os-finalize-label")}>{text}</span>
+          {!done && (
+            <span className="rounded-full bg-os-amber/25 px-1.5 py-0.5 text-[10px] font-semibold leading-none">{pending}</span>
+          )}
+        </span>
+      </>
     );
     if (!canManage) {
       return (
         <Tooltip variant="rich" content={tooltip}>
-          <span aria-label={label} className="inline-flex flex-shrink-0 rounded-md bg-os-on-band/10 px-2 py-1.5">
-            {icon}
+          <span
+            aria-label={label}
+            className={cn(FINALIZE_BUTTON, "cursor-default", done ? "bg-os-success-fill text-os-success-ink" : "bg-os-on-band/10")}
+          >
+            {content}
           </span>
         </Tooltip>
       );
@@ -187,18 +185,16 @@ export function FinalizeAction({
           onClick={onFinalize}
           aria-label={label}
           data-celebrating={celebrating || undefined}
-          className={FINALIZE_BUTTON}
+          className={cn(FINALIZE_BUTTON, done ? FINALIZE_DONE : FINALIZE_IDLE)}
         >
-          {icon}
-          <span className={cn(celebrating && "os-finalize-label")}>{done ? "Finalized" : "Finalize again"}</span>
+          {content}
         </button>
       </Tooltip>
     );
   }
   if (!canManage) return null;
   return (
-    <button type="button" aria-label={label} onClick={onFinalize} className={FINALIZE_BUTTON}>
-      <Check className="h-4 w-4" aria-hidden />
+    <button type="button" aria-label={label} onClick={onFinalize} className={cn(FINALIZE_BUTTON, FINALIZE_IDLE)}>
       Finalize
     </button>
   );

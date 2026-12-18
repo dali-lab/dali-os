@@ -113,10 +113,11 @@ const placed = {
 } as unknown as MemberCardModel;
 
 describe("MemberCard layout", () => {
-  it("opens the member's bid from the card, whose name reads as a link", () => {
+  it("opens the member's bid from the card, whose name reads as a link without an underline", () => {
     const { container, onOpenBid } = mount({ card: placed, projectNames: { p1: "Atlas", p2: "Beacon" } });
     const name = [...container.querySelectorAll("span")].find((el) => el.textContent === "Ada Lovelace")!;
-    expect(name.className).toContain("underline");
+    expect(name.className).not.toContain("underline");
+    expect(name.className).toContain("cursor-pointer");
     expect(name.className).toContain("group-hover:text-os-accent");
     click(container.querySelector("[role=button]")!);
     expect(onOpenBid).toHaveBeenCalledTimes(1);
@@ -156,9 +157,27 @@ describe("MemberCard layout", () => {
     expect(chips[1].className).toContain("bg-muted");
   });
 
-  it("puts the mentor marker in the role row, not on its own row", () => {
+  it("puts the mentor marker in the top right, beside the name and not in the role row", () => {
     const { container } = mount({ card: placed, mentorSlot: <button>Mentee</button> });
-    expect(container.querySelector("[data-testid=member-domain-strip]")!.textContent).toContain("Mentee");
+    expect(container.querySelector("[data-testid=member-domain-strip]")!.textContent).not.toContain("Mentee");
+    const marker = [...container.querySelectorAll("button")].find((b) => b.textContent === "Mentee")!;
+    expect(marker.parentElement!.className).toMatch(/flex-shrink-0/);
+    expect(marker.parentElement!.previousElementSibling!.className).toMatch(/flex-1/);
+  });
+
+  it("keeps Remove beside the marker, not over it", () => {
+    const { container } = mount({ card: placed, onRemove: vi.fn(), mentorSlot: <button>Mentee</button> });
+    const remove = container.querySelector("button[aria-label='Remove Ada Lovelace from project']")!;
+    expect(remove.className).toMatch(/right-full/);
+    expect(remove.parentElement!.contains([...container.querySelectorAll("button")].find((b) => b.textContent === "Mentee")!)).toBe(true);
+  });
+
+  it("centers domain chips with a fixed line height and comfortable padding", () => {
+    const { container } = mount({ card: placed });
+    const chip = container.querySelector("[data-testid=member-domain-strip] [aria-label]")!;
+    expect(chip.className).toMatch(/items-center/);
+    expect(chip.className).toMatch(/py-1\b/);
+    expect(chip.className).toMatch(/leading-4/);
   });
 
   it("shows who the member is paired with under their roles", () => {

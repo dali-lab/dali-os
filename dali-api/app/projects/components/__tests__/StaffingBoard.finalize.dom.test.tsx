@@ -118,7 +118,6 @@ afterEach(() => {
 const extra = (id: string) => container.querySelector(`[data-column="${id}"] [data-subtitle]`) as HTMLElement;
 const subtitle = (id: string) => container.querySelector(`[data-column="${id}"] [data-subtitle]`) as HTMLElement;
 const X_ICON = "svg.lucide-circle-x, svg.lucide-x-circle, svg.lucide-x";
-const CHECK_ICON = "svg.lucide-check";
 const title = (id: string) => container.querySelector(`[data-column="${id}"] [data-title]`) as HTMLElement;
 const base = {
   members: [member("u1"), member("u2", { possibleHire: hire })],
@@ -132,13 +131,12 @@ const base = {
 };
 
 describe("StaffingBoard column finalize control", () => {
-  it("not finalized: a check button named for the project with visible Finalize text", async () => {
+  it("not finalized: a text-only button named for the project", async () => {
     await mount(base);
     const btn = extra("a").querySelector("button")!;
     expect(btn.getAttribute("aria-label")).toBe("Finalize Proj a");
     expect(btn.textContent).toBe("Finalize");
-    expect(btn.querySelector(CHECK_ICON)).not.toBeNull();
-    expect(btn.className).toMatch(/text-xs/);
+    expect(btn.querySelector("svg")).toBeNull();
   });
 
   it("column header is a filled band with no divider line", async () => {
@@ -159,7 +157,7 @@ describe("StaffingBoard column finalize control", () => {
     expect(container.querySelector('[data-testid="finalize-modal"]')?.textContent).toBe("a");
   });
 
-  it("possible hires: a real check button with aria-disabled and a Finalize name", async () => {
+  it("possible hires: a real button with aria-disabled and a Finalize name", async () => {
     await mount({
       members: [member("u2", { possibleHire: hire })],
       assignments: [asg("u2", "d", "Proposed")],
@@ -168,7 +166,7 @@ describe("StaffingBoard column finalize control", () => {
     expect(btn).not.toBeNull();
     expect(btn.getAttribute("aria-disabled")).toBe("true");
     expect(btn.getAttribute("aria-label")).toBe("Finalize Proj d");
-    expect(btn.querySelector(CHECK_ICON)).not.toBeNull();
+    expect(btn.querySelector("svg")).toBeNull();
   });
 
   it("possible hires: the disabled control never shows an X icon", async () => {
@@ -188,15 +186,16 @@ describe("StaffingBoard column finalize control", () => {
     expect(container.querySelector('[data-testid="finalize-modal"]')).toBeNull();
   });
 
-  it("finalized keeps its green check", async () => {
+  it("finalized says Finalized on a green backing", async () => {
     await mount(base);
-    expect(extra("b").querySelector("svg.lucide-circle-check, svg.lucide-check-circle-2, svg.lucide-circle-check-big")).not.toBeNull();
+    expect(extra("b").querySelector("button")!.textContent).toBe("Finalized");
+    expect(extra("b").querySelector("button")!.className).toMatch(/bg-os-success-fill/);
     expect(extra("b").querySelector(X_ICON)).toBeNull();
   });
 
-  it("drifted keeps its alert and pending count", async () => {
+  it("drifted says Finalize again with the pending count", async () => {
     await mount(base);
-    expect(extra("c").querySelector("svg.lucide-circle-alert, svg.lucide-alert-circle")).not.toBeNull();
+    expect(extra("c").textContent).toContain("Finalize again");
     expect(extra("c").textContent).toContain("1");
   });
 
@@ -216,12 +215,12 @@ describe("StaffingBoard column finalize control", () => {
 
   it("without a plan the subtitle only counts who is assigned", async () => {
     await mount(base);
-    expect(subtitle("a").textContent).toContain("1 assigned");
+    expect(title("a").textContent).toContain("1 assigned");
   });
 
   it("with a plan the subtitle reads assigned of planned and opens the plan", async () => {
     await mount({ ...base, withPlan: true });
-    const trigger = subtitle("a").querySelector("button")!;
+    const trigger = title("a").querySelector("button")!;
     expect(trigger.textContent).toBe("1 of 4 assigned");
     expect(trigger.className).not.toMatch(/underline/);
     expect(title("a").querySelector("a")!.className).not.toMatch(/underline/);
@@ -230,30 +229,39 @@ describe("StaffingBoard column finalize control", () => {
 });
 
 describe("column header layout", () => {
-  it("puts the pill and Finalize in one real row of the subtitle, with no absolute positioning", async () => {
+  it("puts the name and the status pill on one row, and Finalize full width below", async () => {
     await mount(base);
-    const row = subtitle("a").firstElementChild as HTMLElement;
-    expect(row.className).toMatch(/flex/);
+    const row = title("a").firstElementChild as HTMLElement;
     expect(row.className).toMatch(/justify-between/);
-    expect(row.querySelector("button")!.textContent).toBe("Finalize");
+    expect(row.querySelector("a")!.textContent).toBe("Proj a");
+    expect(row.textContent).toContain("1 assigned");
+    expect(subtitle("a").querySelector("button")!.className).toMatch(/\bw-full\b/);
     expect(subtitle("a").innerHTML).not.toMatch(/absolute/);
+    expect(title("a").innerHTML).not.toMatch(/absolute/);
     const cls = container.querySelector('[data-column="a"]')!.getAttribute("data-header-class")!;
     expect(cls).not.toMatch(/relative/);
     expect(cls).toMatch(/py-3/);
-    expect(extra("a").querySelector("button")).not.toBeNull();
   });
 
-  it("gives Finalize a filled backing and keeps it from wrapping or shrinking", async () => {
+  it("reserves two title lines so every column header has the same height", async () => {
+    await mount(base);
+    expect((title("a").firstElementChild as HTMLElement).className).toMatch(/min-h-12/);
+    expect((title("b").firstElementChild as HTMLElement).className).toMatch(/min-h-12/);
+  });
+
+  it("gives Finalize a filled backing and keeps it from wrapping", async () => {
     await mount(base);
     const cls = subtitle("a").querySelector("button")!.className;
     expect(cls).toMatch(/bg-os-on-band\/15/);
     expect(cls).toMatch(/whitespace-nowrap/);
-    expect(cls).toMatch(/flex-shrink-0/);
     expect(cls).toMatch(/rounded-md/);
   });
 
-  it("the project title link is a block so a long name ends in an ellipsis", async () => {
+  it("lets a long project name wrap to two lines and keeps the pill from shrinking", async () => {
     await mount(base);
-    expect(title("a").querySelector("a")!.className).toMatch(/\bblock\b.*\btruncate\b/);
+    const link = title("a").querySelector("a")!;
+    expect(link.className).toMatch(/line-clamp-2/);
+    expect(link.getAttribute("title")).toBe("Proj a");
+    expect((title("a").querySelector("a")!.nextElementSibling as HTMLElement).className).toMatch(/flex-shrink-0/);
   });
 });

@@ -46,7 +46,7 @@ import type { Level } from "~/lib/level";
 import type { DomainLevel } from "../lib/staffing-board";
 import { promotionConfirm } from "../lib/level-rules";
 import { countAssignedByDomain, type StaffingPlan } from "../lib/staffing-plan";
-import { FinalizeAction, StaffingPlanSubtitle } from "./StaffingPlanCard";
+import { FinalizeAction, StaffingPlanPill, StaffingPlanSubtitle } from "./StaffingPlanCard";
 
 type ProjectMeta = {
   id: string;
@@ -805,18 +805,12 @@ export function StaffingBoard({
         />
       );
       const subtitle = (
-        <StaffingPlanSubtitle
-          action={finalizeAction}
-          projectName={p.name}
-          assignedCount={assignedCount}
-          possibleHires={possibleHires.length}
-          assignedByDomain={countAssignedByDomain(assignments, p.id)}
-          plan={plans?.[p.id]}
-        />
+        <StaffingPlanSubtitle action={finalizeAction} possibleHires={possibleHires.length} />
       );
       return {
         id: p.id,
         title: (
+          <div className="flex min-h-12 items-start justify-between gap-3 whitespace-normal">
           <Link
             to={`/projects/${p.id}`}
             prefetch="intent"
@@ -825,10 +819,18 @@ export function StaffingBoard({
             onClick={(e) => e.stopPropagation()}
             aria-label={`Open ${p.name}`}
             title={p.name}
-            className="block min-w-0 truncate rounded font-medium text-os-on-band transition-colors hover:text-os-on-band-meta focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-on-band"
+            className="block min-w-0 flex-1 break-words rounded font-medium leading-6 text-os-on-band transition-colors line-clamp-2 hover:text-os-on-band-meta focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-on-band"
           >
             {p.name}
           </Link>
+          <div className="flex min-h-6 max-w-[55%] flex-shrink-0 items-center">
+            <StaffingPlanPill
+              assignedCount={assignedCount}
+              assignedByDomain={countAssignedByDomain(assignments, p.id)}
+              plan={plans?.[p.id]}
+            />
+          </div>
+          </div>
         ),
         subtitle,
         cards,

@@ -5,7 +5,7 @@ import { LoadMore } from "~/components/ui/Pager";
 import { useClientSlice } from "~/hooks/useClientSlice";
 import { isNewMember, isBirthdayToday } from "~/members/lib/warmth";
 import { NewDot, BirthdayBadge } from "~/members/components/WarmthBadges";
-import { MoreHorizontal } from "lucide-react";
+import { Minus, MoreHorizontal } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { Menu, MenuItem } from "~/components/ui/floating";
 import { Checkbox } from "~/components/ui/Checkbox";
@@ -71,11 +71,20 @@ export function MembersTable({
   // for alumni, and class year is the more useful axis.
   const showClass = status === "alumni";
   const open = (m: MemberRow) => navigate(`/members/${m.id}`);
+  const selectedCount = selection ? rows.filter((r) => selection.ids.has(r.id)).length : 0;
+  const allSelected = rows.length > 0 && selectedCount === rows.length;
+  const partial = selectedCount > 0 && !allSelected;
+  const anySelected = (selection?.ids.size ?? 0) > 0;
+  const reveal = (always: boolean) =>
+    cn(
+      "transition-opacity touch:opacity-100",
+      always ? "opacity-100" : "opacity-0 focus-within:opacity-100",
+    );
   return (
     <div className="relative max-w-5xl overflow-x-auto">
       <table className="w-full min-w-[520px] table-fixed text-sm">
         <colgroup>
-          {selection && <col className="w-10" />}
+          {selection && <col className="w-11" />}
           <col className="w-[46%]" />
           <col />
           <col className="w-12 touch:w-16" />
@@ -83,12 +92,32 @@ export function MembersTable({
         <thead>
           <tr className="border-b border-border/40 text-[11px] font-medium text-muted-foreground/80">
             {selection && (
-              <th className="px-3 py-2 text-left">
-                <Checkbox
-                  aria-label="Select everyone listed"
-                  checked={rows.length > 0 && rows.every((r) => selection.ids.has(r.id))}
-                  onChange={(e) => selection.onToggleAll(e.target.checked)}
-                />
+              <th className="group/head px-3 py-2 text-left">
+                <span
+                  data-testid="select-all-wrap"
+                  className={cn(
+                    "relative flex h-5 items-center",
+                    reveal(anySelected),
+                    "group-hover/head:opacity-100",
+                  )}
+                >
+                  <Checkbox
+                    aria-label="Select all"
+                    shape="square"
+                    tone="os"
+                    checked={allSelected}
+                    onChange={(e) => selection.onToggleAll(e.target.checked)}
+                  />
+                  {partial && (
+                    <span
+                      data-testid="select-all-partial"
+                      aria-hidden
+                      className="pointer-events-none absolute left-0 top-1/2 flex h-4 w-4 -translate-y-1/2 items-center justify-center rounded-[4px] bg-os-accent text-os-on-accent"
+                    >
+                      <Minus className="h-3 w-3" strokeWidth={3} />
+                    </span>
+                  )}
+                </span>
               </th>
             )}
             <th className="px-3 py-2 text-left font-medium">Member</th>
@@ -113,23 +142,36 @@ export function MembersTable({
             return (
               <tr
                 key={m.id}
-                onClick={() => open(m)}
+                onClick={(e) => {
+                  const t = e.target as HTMLElement;
+                  if (!e.currentTarget.contains(t) || t.closest("[data-row-control]")) return;
+                  open(m);
+                }}
                 className={cn(
-                  "cursor-pointer border-t border-border/30 first:border-t-0 transition-colors hover:bg-muted/30",
+                  "group/row cursor-pointer border-t border-border/30 first:border-t-0 transition-colors hover:bg-muted/30",
                   selection?.ids.has(m.id) && "bg-muted/40",
                 )}
               >
                 {selection && (
-                  <td className="px-3 py-1.5" onClick={(e) => e.stopPropagation()}>
-                    <Checkbox
-                      aria-label={`Select ${name}`}
-                      checked={selection.ids.has(m.id)}
-                      onChange={() => undefined}
-                      onClick={(e) => selection.onToggle(m.id, e.shiftKey)}
-                    />
+                  <td className="px-3 py-2" data-row-control>
+                    <span
+                      className={cn(
+                        "flex h-5 items-center group-hover/row:opacity-100",
+                        reveal(anySelected || selection.ids.has(m.id)),
+                      )}
+                    >
+                      <Checkbox
+                        aria-label={`Select ${name}`}
+                        shape="square"
+                        tone="os"
+                        checked={selection.ids.has(m.id)}
+                        onChange={() => undefined}
+                        onClick={(e) => selection.onToggle(m.id, e.shiftKey)}
+                      />
+                    </span>
                   </td>
                 )}
-                <td className="px-3 py-1.5">
+                <td className="px-3 py-2">
                   <div className="flex items-center gap-3">
                     <Avatar photoUrl={m.photoUrl} name={name} size="sm" userId={m.id} className="flex-shrink-0" />
                     <div className="flex min-w-0 flex-col leading-tight">
@@ -149,7 +191,7 @@ export function MembersTable({
                     </div>
                   </div>
                 </td>
-                <td className="px-3 py-1.5">
+                <td className="px-3 py-2">
                   {showClass ? (
                     <span className="text-xs text-muted-foreground">
                       {m.classYear ? `Class of ${m.classYear}` : (m.gradProgram ?? "—")}
@@ -174,7 +216,7 @@ export function MembersTable({
                     </span>
                   )}
                 </td>
-                <td className="px-3 py-1.5 text-right" onClick={(e) => e.stopPropagation()}>
+                <td className="px-3 py-2 text-right" data-row-control>
                   <Menu
                     align="right"
                     ariaLabel={`Actions for ${name}`}

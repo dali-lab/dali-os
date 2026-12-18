@@ -49,7 +49,7 @@ export function ProjectIconPicker({
         className={
           iconEmoji
             ? "text-2xl leading-none hover:opacity-80"
-            : "text-xs text-muted-foreground hover:text-foreground rounded border border-dashed border-border px-2 py-1"
+            : "text-xs text-muted-foreground hover:text-foreground rounded bg-os-btn hover:bg-os-btn-hover px-2 py-1"
         }
       >
         {iconEmoji ?? "Add icon"}

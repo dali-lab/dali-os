@@ -162,7 +162,7 @@ function TimesheetEntryForm({
         <button
           type="button"
           onClick={onClose}
-          className="rounded-full border border-border px-4 py-2 text-sm font-medium hover:bg-muted"
+          className="rounded-full bg-os-btn px-4 py-2 text-sm font-medium hover:bg-os-btn-hover"
         >
           Cancel
         </button>

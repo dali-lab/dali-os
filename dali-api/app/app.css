@@ -208,6 +208,8 @@
   --color-os-grey:         #bababa;  /* secondary text */
   --color-os-muted:        #6a6a73;  /* tertiary text / placeholders */
   --color-os-green:        #9fe0a8;  /* "Active" status */
+  --color-os-success-fill: #5fdc8a;  /* bright success fill (Finalized) */
+  --color-os-success-ink:  #0a3320;  /* text on the success fill */
   --color-os-amber:        #f2b84b;
   --color-os-red:          #ff6b6b;  /* status red — same read as --os-danger-ink */
 
@@ -217,6 +219,10 @@
   --color-os-shadow:       rgba(0, 0, 0, 0.5);
   --color-os-add-bg:       #1e1e1f;  /* the add-pill fill */
   --color-os-add-bg-hover: #2b2b2c;
+  /* The secondary button's fill: a translucent ink wash, so it reads as a
+     button on the page, a card or a well without drawing a hairline. */
+  --color-os-btn:          rgba(255, 255, 255, 0.09);
+  --color-os-btn-hover:    rgba(255, 255, 255, 0.15);
   /* The timeline's sprint band. One colour, not two alternating: the pair it
      used to alternate between were the epic plate and the story plate, so a
      sprint read as an epic on odd weeks and as a story on even ones. It is a
@@ -717,13 +723,13 @@ select:not(:disabled) {
 .os-pop {
   animation: os-pop 240ms cubic-bezier(0.23, 1, 0.32, 1);
 }
-/* Finalize celebration on the staffing column: the check pops, a ring bursts behind it, the label fades in. */
+/* Finalize celebration on the staffing column: the label pops and a soft green ring bursts out of the button. */
 @keyframes os-finalize-pop {
   0% {
-    transform: scale(0.6);
+    transform: scale(0.92);
   }
   55% {
-    transform: scale(1.15);
+    transform: scale(1.06);
   }
   100% {
     transform: scale(1);
@@ -731,12 +737,10 @@ select:not(:disabled) {
 }
 @keyframes os-finalize-ring {
   from {
-    opacity: 0.6;
-    transform: scale(0.6);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-os-success-fill) 80%, transparent);
   }
   to {
-    opacity: 0;
-    transform: scale(2.4);
+    box-shadow: 0 0 0 10px color-mix(in srgb, var(--color-os-success-fill) 0%, transparent);
   }
 }
 @keyframes os-finalize-label {
@@ -1468,12 +1472,16 @@ html.light .os-shell,
   --color-os-grey:         #4d5c69;  /* secondary text */
   --color-os-muted:        #78899a;  /* tertiary text / placeholders */
   --color-os-green:        #0f7a4d;  /* "Active" status */
+  --color-os-success-fill: #5fdc8a;  /* bright success fill (Finalized) */
+  --color-os-success-ink:  #0a3320;  /* text on the success fill */
   --color-os-amber:        #8f5400;
   --color-os-red:          #c0362f;  /* status red — same read as --os-danger-ink */
   --color-os-fg:           #13293a;  /* primary ink = the brand's deep navy */
   --color-os-shadow:       rgba(19, 41, 58, 0.16);
   --color-os-add-bg:       #d9e2ec;  /* the add-pill fill — a step under the page */
   --color-os-add-bg-hover: #c6d3e0;
+  --color-os-btn:          rgba(19, 41, 58, 0.08);
+  --color-os-btn-hover:    rgba(19, 41, 58, 0.14);
   --color-os-sprint-band:  #dbe3ec;
   --color-os-sprint-ink:   #4d5c69;
 
@@ -1728,15 +1736,13 @@ html.os-shell > body::-webkit-scrollbar-track {
   padding: 6px 14px;
   border-radius: 8px;
   background: var(--color-os-add-bg);
-  border: 1px solid var(--color-os-container);
   color: var(--color-os-fg);
   font-size: 13px;
   font-weight: 900;
-  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+  transition: background-color 0.15s ease, transform 0.1s ease;
 }
 .os-add-btn:hover {
   background: var(--color-os-add-bg-hover);
-  border-color: var(--color-os-container-hi);
 }
 .os-add-btn:active {
   transform: scale(0.97);
@@ -2302,14 +2308,11 @@ html.os-shell > body::-webkit-scrollbar-track {
   background: color-mix(in srgb, var(--os-accent-ink) 85%, var(--color-os-fg));
 }
 .os-shell .dali-btn--secondary {
-  background: transparent;
-  border: 1px solid var(--color-os-container);
-  color: var(--color-os-grey);
+  background: var(--color-os-btn);
+  color: var(--color-os-fg);
 }
 .os-shell .dali-btn--secondary:hover {
-  border-color: var(--color-os-container-hi);
-  background: var(--color-os-hover);
-  color: var(--color-os-fg);
+  background: var(--color-os-btn-hover);
 }
 .os-shell .dali-btn--secondary.dali-btn--danger,
 .os-shell .dali-btn--ghost.dali-btn--danger {
@@ -2368,20 +2371,18 @@ html.os-shell > body::-webkit-scrollbar-track {
   gap: 8px;
   padding: 6px 14px;
   border-radius: 8px;
-  background: transparent;
-  border: 1px solid var(--color-os-container);
+  background: var(--color-os-btn);
   color: var(--color-os-grey);
   font-size: 13px;
   font-weight: 600;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 .os-edit-btn:hover {
-  border-color: var(--color-os-container-hi);
+  background: var(--color-os-btn-hover);
   color: var(--color-os-fg);
 }
 .os-edit-btn[aria-pressed="true"] {
   background: var(--color-os-accent);
-  border-color: var(--color-os-accent);
   color: var(--color-os-bg);
 }
 

@@ -185,7 +185,7 @@ function RemoveButton({ label, onRemove }: { label: string; onRemove: () => void
         e.stopPropagation();
         onRemove();
       }}
-      className="absolute right-1.5 top-1.5 bg-background/90 opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 touch:opacity-100"
+      className="absolute right-full top-0 mr-1 bg-background/90 opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 touch:opacity-100"
     >
       Remove
     </Button>
@@ -274,13 +274,13 @@ function MemberCardBody({
         <div className="min-w-0 flex-1">
           <div
             className={cn(
-              "flex items-baseline gap-1.5 flex-wrap",
+              "flex items-baseline gap-x-1.5 gap-y-1 flex-wrap",
               onRemove && "transition-[padding] group-hover:pr-16 group-focus-within:pr-16",
             )}
           >
             <span
               title={fullName}
-              className="text-sm font-medium text-foreground truncate text-left underline decoration-foreground/20 underline-offset-2 transition-colors group-hover:text-os-accent group-hover:decoration-os-accent"
+              className="text-sm font-medium text-foreground truncate text-left cursor-pointer transition-colors group-hover:text-os-accent"
             >
               {fullName}
             </span>
@@ -332,15 +332,20 @@ function MemberCardBody({
             </Menu>
           </span>
         )}
-        {onRemove && (
-          <RemoveButton
-            label={
-              card.columnKey === UNASSIGNED
-                ? `Remove ${fullName} from board`
-                : `Remove ${fullName} from project`
-            }
-            onRemove={onRemove}
-          />
+        {(mentorSlot || onRemove) && (
+          <div className="relative -my-1 flex min-w-0 flex-shrink-0 items-start self-start">
+            {onRemove && (
+              <RemoveButton
+                label={
+                  card.columnKey === UNASSIGNED
+                    ? `Remove ${fullName} from board`
+                    : `Remove ${fullName} from project`
+                }
+                onRemove={onRemove}
+              />
+            )}
+            {mentorSlot}
+          </div>
         )}
       </div>
 
@@ -355,7 +360,6 @@ function MemberCardBody({
         onAddDomain={onAddDomain}
         assignmentDomainIds={assignmentDomainIds}
         onToggleAssignmentDomain={onToggleAssignmentDomain}
-        trailing={mentorSlot}
       />
       )}
       {pairLine}
@@ -393,9 +397,7 @@ function DomainLevelStrip({
   onAddDomain,
   assignmentDomainIds,
   onToggleAssignmentDomain,
-  trailing,
 }: {
-  trailing?: ReactNode;
   card: MemberCardModel;
   canEdit?: boolean;
   allDomains?: DomainOption[];
@@ -445,7 +447,6 @@ function DomainLevelStrip({
           onChangeLevel={(level) => onChangeLevel?.(d.domainId, level)}
         />
       ))}
-      {trailing && <span className="ml-1">{trailing}</span>}
       {canEdit && onAddDomain && !adding && available.length > 0 && (
         <Tooltip content="Add a domain">
           <button
@@ -539,12 +540,12 @@ function DomainLevelChip({
           : `Staff in ${domain.domainName}`
       }
       aria-pressed={isAssignment}
-      className="hover:underline focus:outline-none focus:underline"
+      className="leading-4 hover:underline focus:outline-none focus:underline"
     >
       {domain.domainName}
     </button>
   ) : (
-    <span>{domain.domainName}</span>
+    <span className="leading-4">{domain.domainName}</span>
   );
 
   const chipTitle = isAssignment
@@ -561,7 +562,7 @@ function DomainLevelChip({
     <Tooltip variant="rich" content={chipTipContent}>
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
+        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium leading-4",
         dimmed ? "bg-muted text-muted-foreground" : osRoleChipClass(domain.domainName),
       )}
       aria-label={chipTitle}
@@ -574,13 +575,13 @@ function DomainLevelChip({
           onChange={(value) => onChangeLevel(value as Level)}
           options={hiredLevelOptions(domain.level)}
           buttonClassName={cn(
-            "rounded border-0 px-1 py-0 text-[10px] font-bold focus:outline-none focus:ring-1 inline-flex items-center justify-between gap-0.5 transition-colors",
+            "rounded border-0 px-1 py-0 text-[10px] leading-4 font-bold focus:outline-none focus:ring-1 inline-flex items-center justify-between gap-0.5 transition-colors",
             "focus:ring-os-accent/40",
             LEVEL_BADGE[domain.level],
           )}
         />
       ) : (
-        <span className={cn("px-1 rounded font-bold", LEVEL_BADGE[domain.level])}>
+        <span className={cn("inline-flex items-center px-1 rounded text-[10px] leading-4 font-bold", LEVEL_BADGE[domain.level])}>
           {domain.level}
         </span>
       )}

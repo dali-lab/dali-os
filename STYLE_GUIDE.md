@@ -89,6 +89,8 @@ and a card is a quiet cool step **darker** than it.
 | `os-grey`         | `#4d5c69` | `#bababa` | Secondary text, labels, icons       |
 | `os-muted`        | `#78899a` | `#6a6a73` | Tertiary text, placeholders         |
 | `os-green`        | `#0f7a4d` | `#9fe0a8` | Success, active                     |
+| `os-success-fill` | `#5fdc8a` | `#5fdc8a` | Bright success fill, the Finalized button |
+| `os-success-ink`  | `#0a3320` | `#0a3320` | Text on `os-success-fill` (8:1)     |
 | `os-amber`        | `#8f5400` | `#f2b84b` | Warning, in progress                |
 | `os-red`          | `#c0362f` | `#ff6b6b` | Status red: the danger `Pill` dot, `tone="danger"` buttons |
 | `--os-danger-ink` | `#c0362f` | `#ff6b6b` | Errors, required marks, destructive (same values as `os-red`) |
@@ -150,7 +152,9 @@ the variables, not new hues:
 - Categorical chips (see `DomainChips`): `--os-role-{amber,teal,violet,pink,blue,green,orange,magenta,slate,cyan,red,lime,indigo,sand}-{fill,ink}`
 - Smaller sets read only from `app.css`: `--os-partner-{fill,fill-hover,ink}`
   (the partner type badge), `--os-incomplete-{fill,ink}`, `os-add-bg` /
-  `os-add-bg-hover` (the Add button), `os-sprint-band` and `os-sprint-ink`.
+  `os-add-bg-hover` (the Add button), `os-btn` / `os-btn-hover` (the quiet
+  button fill: an ink wash, 9% / 15% white in dark, 8% / 14% navy in light),
+  `os-sprint-band` and `os-sprint-ink`.
 - Calendar events wear `.event-pastel` on a `.cal-surface`; don't restyle them
   per view.
 
@@ -386,8 +390,8 @@ Buttons are 13px with an 8px corner.
 | Primary | `.os-btn-primary` (`--sm` inline) | Pastel accent fill, near-black label |
 | Solid primary | `<Button solid>` (`.dali-btn--solid`) | Solid accent fill (`--os-accent-ink`) with the page background as its label, for the one decisive action on an auth or onboarding screen; pastel is for everything else |
 | Ghost | `.os-btn-ghost` | Grey text, container fill on hover |
-| Add | `.os-add-btn` (`--sm`, or `chrome.quietBtn`) | Bordered, heavy plus, for "make a new one" |
-| Mode toggle | `.os-edit-btn` + `aria-pressed` | Outlined; fills with the accent when pressed |
+| Add | `.os-add-btn` (`--sm`, or `chrome.quietBtn`) | Borderless dark fill, heavy plus, for "make a new one" |
+| Mode toggle | `.os-edit-btn` + `aria-pressed` | `os-btn` wash, no outline; fills with the accent when pressed |
 | Page action | `chrome.actionBtn(active)` + `chrome.actionIcon` | 30px (`h-8`), bordered, `rounded-lg`; accent ink and wash when active |
 | Page lead action | `chrome.actionBtnPrimary` | `actionBtn` filled with the accent |
 | Page bar | `PAGE_BAR_BUTTON` | 30px icon square, borderless |
@@ -396,11 +400,17 @@ Buttons are 13px with an 8px corner.
 
 `<Button>` from `ui/Button.tsx` is restyled inside the shell (`.dali-btn`):
 8px corner, 13px, a fixed 32px height (36px for `size="md"`), primary on the
-pastel accent, secondary outlined, ghost quiet, `destructive` filled red (what
+pastel accent, secondary a borderless `os-btn` wash (hover `os-btn-hover`), ghost quiet, `destructive` filled red (what
 destructive confirms use). Sizes `xs`, `sm`, `md`. `tone="danger"` turns a
 secondary or ghost label to the danger ink (`--color-os-red`) without filling
 it. For a `<Link>` or a bare submit button, `buttonClasses(variant, size,
 className, solid, tone)` gives the same dress. Use it freely.
+
+Buttons carry no hairline outline: a secondary control is a fill (`os-btn`),
+not a border, and the toolbar filter pill (`filterPillClass()`) and the
+`FilterPill` toggle wear the same wash, with the accent wash when on. Outlines
+stay on form fields, cards and popovers only. The keyboard focus ring is
+unchanged.
 
 `.os-btn-tint` (a half-strength tint with the area ink as the label) and the
 `.os-edit-btn--sm` / `--strong` modifiers exist but have one or two users each;

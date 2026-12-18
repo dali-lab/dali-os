@@ -17,34 +17,36 @@ function pill(props: { selected: boolean; size?: "sm" | "md"; variant?: "default
 describe("FilterPill", () => {
   it("draws the default selected pill as an accent tint", () => {
     const html = pill({ selected: true });
-    expect(html).toContain("border-os-accent bg-os-accent/15 text-os-accent");
+    expect(html).toContain("bg-os-accent/15 text-os-accent");
     expect(html).toContain('aria-pressed="true"');
   });
 
-  it("draws the default unselected pill without a card fill, even at md", () => {
+  it("draws the default unselected pill on the button wash with no outline, even at md", () => {
     const html = pill({ selected: false, size: "md" });
-    expect(html).toContain("border-os-container text-os-grey");
-    expect(html).not.toContain("bg-card");
+    expect(html).toContain("bg-os-btn text-os-grey");
+    expect(html).not.toMatch(/\bborder\b/);
   });
 
   it("fills the selected pill solid in the filled variant", () => {
     expect(pill({ selected: true, variant: "filled", size: "md" })).toContain(
-      "border-os-accent bg-os-accent font-medium text-os-on-accent",
+      "bg-os-accent font-medium text-os-on-accent",
     );
   });
 
-  it("rests the filled variant on the card at md and not at sm", () => {
-    expect(pill({ selected: false, variant: "filled", size: "md" })).toContain(
-      "border-border text-muted-foreground hover:bg-muted/40 hover:text-foreground bg-card",
-    );
-    expect(filterPillStateClass(false, "sm", "filled")).not.toContain("bg-card");
+  it("rests the filled variant on the button wash, with no outline at any size", () => {
+    for (const size of ["sm", "md"] as const) {
+      const cls = filterPillStateClass(false, size, "filled");
+      expect(cls).toContain("bg-os-btn");
+      expect(cls).not.toMatch(/\bborder/);
+    }
   });
 });
 
 describe("filter panel classes", () => {
-  it("marks the customize button active with the accent border", () => {
-    expect(customizeButtonClass(true)).toContain("border-os-accent text-os-accent");
-    expect(customizeButtonClass(false)).not.toContain("border-os-accent");
+  it("marks the customize button active with the accent wash, never an outline", () => {
+    expect(customizeButtonClass(true)).toContain("bg-os-accent/15 text-os-accent");
+    expect(customizeButtonClass(false)).not.toContain("text-os-accent");
+    expect(customizeButtonClass(true)).not.toMatch(/\bborder/);
   });
 
   it("layers the panel above floating content", () => {

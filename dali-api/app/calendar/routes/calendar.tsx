@@ -810,11 +810,11 @@ function CalendarScreen({ data }: { data: LoaderData }) {
   const navBtn =
     "inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground";
   const iconToolBtn =
-    "inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 text-sm font-medium text-foreground hover:bg-muted";
+    "inline-flex h-8 items-center gap-1.5 rounded-lg bg-os-btn px-2.5 text-sm font-medium text-foreground hover:bg-os-btn-hover";
   // Calendars, classes and working hours are all "how this page is set up",
   // so they share one pill and one dialog rather than a row of them.
   const iconPill =
-    "inline-flex h-9 w-9 items-center justify-center rounded-full border border-os-accent/35 bg-os-accent/10 text-os-accent transition-colors hover:bg-os-accent/20";
+    "inline-flex h-9 w-9 items-center justify-center rounded-full bg-os-accent/15 text-os-accent transition-colors hover:bg-os-accent/20";
 
   return (
     <div className="flex w-full min-h-0 flex-1 flex-col gap-3">
@@ -835,7 +835,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
           <button
             type="button"
             onClick={goToday}
-            className="rounded-md border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted"
+            className="rounded-md bg-os-btn px-3 py-1.5 text-sm font-medium text-foreground hover:bg-os-btn-hover"
           >
             Today
           </button>

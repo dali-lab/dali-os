@@ -33,7 +33,7 @@ export const OS_SELECT_TRIGGER_CLASS =
  * a width alongside it (`cn(filterPillClass(), "w-full sm:w-40")`).
  */
 export const OS_FILTER_PILL_CLASS =
-  "inline-flex h-9 items-center justify-between gap-2 rounded-lg border border-border bg-card px-4 text-sm text-foreground transition-[background-color,transform] duration-150 hover:bg-muted/40 active:scale-[0.98]";
+  "inline-flex h-9 items-center justify-between gap-2 rounded-lg bg-os-btn px-4 text-sm text-foreground transition-[background-color,transform] duration-150 hover:bg-os-btn-hover active:scale-[0.98]";
 
 export function filterPillClass() {
   return OS_FILTER_PILL_CLASS;

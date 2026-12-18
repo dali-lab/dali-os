@@ -11,9 +11,9 @@ export const EVENT_CORAL = `bg-accent-coral-light ${EVENT_TEXT}`;
 // Dark keeps the mockup's pill, a shade *darker* than the page: a black plate
 // with light ink.
 export const ADD_EVENT_BTN =
-  "inline-flex items-center gap-2 rounded-full border border-transparent px-4 py-2 text-sm font-extrabold " +
+  "inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-extrabold " +
   "bg-os-accent text-os-bg transition-[transform,background-color] hover:bg-os-accent-hover active:scale-[0.97] " +
-  "dark:border-border dark:bg-black/40 dark:text-foreground dark:hover:bg-black/25";
+  "dark:bg-black/40 dark:text-foreground dark:hover:bg-black/25";
 
 // Classes-this-term blocks use the brand navy (every accent token is already
 // claimed by blocks/meetings/roles). Dark enough to carry white ink, distinct

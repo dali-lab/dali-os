@@ -144,4 +144,51 @@ describe("MembersTable selection", () => {
     });
     expect(calls).toEqual(["toggle:m1:false", "all:true"]);
   });
+
+  const sel = (ids: string[]) => ({ ids: new Set(ids), onToggle: () => undefined, onToggleAll: () => undefined });
+  const mountSel = (ids: string[]) =>
+    mount(() => createElement(MembersTable, { rows: many(3), status: "active", resetKey: "k", selection: sel(ids) }));
+  const wrapOf = (name: string) =>
+    container.querySelector(`input[aria-label="${name}"]`)!.closest("span.flex") as HTMLElement;
+
+  it("labels the boxes, squares them, and hides them until hover when nothing is selected", async () => {
+    await mountSel([]);
+    expect(container.querySelector('input[aria-label="Select all"]')).not.toBeNull();
+    expect(container.querySelector('input[aria-label="Select Ada0 Tester"]')).not.toBeNull();
+    expect(container.querySelectorAll(".dali-check.rounded-\\[4px\\]")).toHaveLength(4);
+    expect(wrapOf("Select Ada0 Tester").className).toContain("opacity-0");
+    expect(wrapOf("Select Ada0 Tester").className).toContain("group-hover/row:opacity-100");
+    expect(wrapOf("Select all").className).toContain("group-hover/head:opacity-100");
+  });
+
+  it("keeps every box visible once something is selected", async () => {
+    await mountSel(["m1"]);
+    expect(wrapOf("Select Ada0 Tester").className).not.toContain("opacity-0");
+    expect(wrapOf("Select all").className).not.toContain("opacity-0");
+  });
+
+  it("marks select-all as partial only for a partial selection", async () => {
+    await mountSel(["m1"]);
+    expect(container.querySelector('[data-testid="select-all-partial"]')).not.toBeNull();
+    act(() => root.unmount());
+    container.remove();
+    await mountSel(["m0", "m1", "m2"]);
+    expect(container.querySelector('[data-testid="select-all-partial"]')).toBeNull();
+    expect(container.querySelector<HTMLInputElement>('input[aria-label="Select all"]')!.checked).toBe(true);
+  });
+
+  it("does not navigate when a row checkbox is clicked", async () => {
+    const Stub = createRoutesStub([
+      { path: "/", Component: () => createElement(MembersTable, { rows: many(1), status: "active", resetKey: "k", selection: sel([]) }) },
+      { path: "/members/:id", Component: () => createElement("p", { id: "profile" }, "profile") },
+    ]);
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => {
+      root.render(createElement(Stub, { initialEntries: ["/"] }));
+    });
+    await act(async () => container.querySelector<HTMLInputElement>('input[aria-label="Select Ada0 Tester"]')!.click());
+    expect(container.querySelector("#profile")).toBeNull();
+  });
 });

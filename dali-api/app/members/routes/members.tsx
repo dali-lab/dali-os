@@ -426,8 +426,8 @@ export default function MembersList() {
             onClick={() => setCreating(true)}
             className="os-add-btn !font-medium"
           >
-            <Plus className="h-[17px] w-[17px]" strokeWidth={3} aria-hidden />
             New member
+            <Plus className="h-[17px] w-[17px]" strokeWidth={1.5} aria-hidden />
           </button>
         )}
       </div>
@@ -481,7 +481,6 @@ function StatusTabs({ status }: { status: MemberStatus }) {
       onChange={set}
       ariaLabel="Member status"
       size="md"
-      pill
       options={[
         { value: "active", label: "Active" },
         { value: "alumni", label: "Alumni" },

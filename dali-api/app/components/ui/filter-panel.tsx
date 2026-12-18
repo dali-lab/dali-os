@@ -19,7 +19,7 @@ import { Z } from "~/components/ui/z";
 
 /** The trigger pill. `active` when at least one slice is on. */
 export function customizeButtonClass(active: boolean) {
-  return cn(filterPillClass(), "gap-2", active && "border-os-accent text-os-accent");
+  return cn(filterPillClass(), "gap-2", active && "bg-os-accent/15 text-os-accent");
 }
 
 /** Pass to <Popover panelClassName>. */
@@ -177,15 +177,12 @@ export function filterPillStateClass(
     // The shell's accent is a pale pastel of the area tint in both themes, so
     // the label is always dark ink, never the theme background.
     return selected
-      ? "border-os-accent bg-os-accent font-medium text-os-on-accent"
-      : cn(
-          "border-border text-muted-foreground hover:bg-muted/40 hover:text-foreground",
-          size === "md" && "bg-card",
-        );
+      ? "bg-os-accent font-medium text-os-on-accent"
+      : "bg-os-btn text-muted-foreground hover:bg-os-btn-hover hover:text-foreground";
   }
   return selected
-    ? "border-os-accent bg-os-accent/15 text-os-accent"
-    : "border-os-container text-os-grey hover:border-os-container-hi hover:text-foreground";
+    ? "bg-os-accent/15 text-os-accent"
+    : "bg-os-btn text-os-grey hover:bg-os-btn-hover hover:text-foreground";
 }
 
 /** `filled` is the solid accent selection the education catalog uses beside its search field. */
@@ -208,7 +205,7 @@ export function FilterPill({
       onClick={onClick}
       aria-pressed={selected}
       className={cn(
-        "max-w-full truncate rounded-lg border transition-colors",
+        "max-w-full truncate rounded-lg transition-colors",
         size === "md" && "inline-flex items-center",
         PILL_SIZES[size],
         filterPillStateClass(selected, size, variant),

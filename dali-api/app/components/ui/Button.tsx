@@ -13,7 +13,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
   primary:
     "bg-accent-coral text-white hover:bg-accent-coral/90",
   secondary:
-    "bg-card text-foreground border border-border hover:bg-muted",
+    "bg-muted text-foreground hover:bg-muted/70",
   ghost: "text-muted-foreground hover:text-foreground hover:bg-muted",
   destructive:
     "bg-destructive text-destructive-foreground hover:bg-destructive/90",

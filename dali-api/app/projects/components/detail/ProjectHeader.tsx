@@ -195,9 +195,9 @@ export function ProjectHeader({
           editing
           onChange={(v) => saveHeader({ iconEmoji: v })}
         />
-      ) : (
+      ) : project.iconEmoji ? (
         <ProjectIcon iconEmoji={project.iconEmoji} size="inherit" />
-      )}
+      ) : null}
       {canEdit && editingName ? (
         <TextInput
           variant="bare"

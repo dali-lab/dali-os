@@ -86,7 +86,7 @@ export function FilterBar({
           onClick={() => (open ? close() : setOpen(true))}
           aria-haspopup="menu"
           aria-expanded={open}
-          className={cn("h-8", open && "border-os-container-hi bg-os-hover")}
+          className={cn("h-8", open && "!bg-os-btn-hover")}
         >
           <ListFilter className="h-4 w-4" aria-hidden />
           Filter
@@ -166,8 +166,8 @@ export function FilterBar({
 
 function FilterPill({ column }: { column: FilterBarColumn }) {
   return (
-    <div className="flex h-8 items-center overflow-hidden rounded-lg border border-os-container bg-os-card text-sm transition-colors">
-      <span className="flex h-full items-center gap-1.5 pl-2.5 pr-2 text-os-grey">
+    <div className="flex h-8 items-center gap-px overflow-hidden rounded-lg text-sm transition-colors">
+      <span className="flex h-full items-center gap-1.5 bg-os-btn pl-2.5 pr-2 text-os-grey">
         {column.icon && <column.icon className="h-3.5 w-3.5" aria-hidden />}
         {column.label}
       </span>
@@ -177,7 +177,7 @@ function FilterPill({ column }: { column: FilterBarColumn }) {
           <button
             type="button"
             aria-label={`${column.label}: ${column.detail ?? column.summary}. Edit`}
-            className="flex h-8 max-w-[220px] items-center gap-1 border-l border-os-container px-2 font-semibold text-foreground transition-colors hover:bg-os-hover focus-visible:bg-os-hover focus-visible:outline-none"
+            className="flex h-8 max-w-[220px] items-center gap-1 bg-os-btn px-2 font-semibold text-foreground transition-colors hover:bg-os-btn-hover focus-visible:bg-os-btn-hover focus-visible:outline-none"
           >
             <span className="truncate">{column.summary}</span>
             <ChevronDown
@@ -193,7 +193,7 @@ function FilterPill({ column }: { column: FilterBarColumn }) {
         type="button"
         onClick={column.onClear}
         aria-label={`Remove ${column.label} filter`}
-        className="flex h-full w-7 items-center justify-center border-l border-os-container text-os-muted transition-colors hover:bg-os-hover hover:text-foreground focus-visible:bg-os-hover focus-visible:outline-none"
+        className="flex h-full w-7 items-center justify-center bg-os-btn text-os-muted transition-colors hover:bg-os-btn-hover hover:text-foreground focus-visible:bg-os-btn-hover focus-visible:outline-none"
       >
         <X className="h-3.5 w-3.5" />
       </button>

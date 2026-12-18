@@ -493,7 +493,7 @@ function CardEditControls({
     <button
       type="button"
       onClick={onEdit}
-      className="inline-flex items-center gap-1 text-[12px] font-semibold text-os-grey hover:text-foreground border border-os-container hover:border-os-container-hi px-2.5 py-1 rounded-full transition-colors"
+      className="inline-flex items-center gap-1 text-[12px] font-semibold text-os-grey hover:text-foreground bg-os-btn hover:bg-os-btn-hover px-2.5 py-1 rounded-full transition-colors"
     >
       <Pencil className="w-3 h-3" />
       Edit
@@ -1200,7 +1200,7 @@ function WorkExperienceCard({
 }
 
 const CARD_PILL_CLASS =
-  "inline-flex items-center gap-1 text-[12px] font-semibold text-os-grey hover:text-foreground border border-os-container hover:border-os-container-hi px-2.5 py-1 rounded-full transition-colors";
+  "inline-flex items-center gap-1 text-[12px] font-semibold text-os-grey hover:text-foreground bg-os-btn hover:bg-os-btn-hover px-2.5 py-1 rounded-full transition-colors";
 
 const RESUME_ACTION_CLASS = "font-semibold text-os-grey hover:text-foreground transition-colors";
 

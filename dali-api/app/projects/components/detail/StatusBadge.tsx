@@ -1,5 +1,6 @@
-import { Pill, type PillTone } from "~/components/ui/Pill";
+import type { PillTone } from "~/components/ui/Pill";
 import type { ProjectStatus } from "~/projects/lib/project-lifecycle";
+import { PROJECT_STATUS_PILL } from "~/projects/lib/status-pill";
 
 export const PROJECT_STATUS_TONES: Record<ProjectStatus, PillTone> = {
   Active: "success",
@@ -8,9 +9,5 @@ export const PROJECT_STATUS_TONES: Record<ProjectStatus, PillTone> = {
 };
 
 export function StatusBadge({ status }: { status: ProjectStatus }) {
-  return (
-    <Pill dot={PROJECT_STATUS_TONES[status]} size="sm">
-      {status}
-    </Pill>
-  );
+  return <span className={PROJECT_STATUS_PILL[status]}>{status}</span>;
 }
