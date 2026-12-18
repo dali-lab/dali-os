@@ -4,14 +4,14 @@ import "@blocknote/xl-ai/style.css";
 import { FormattingToolbarExtension } from "@blocknote/core/extensions";
 import { useBlockNoteEditor, useComponentsContext, useExtension, type DefaultReactSuggestionItem } from "@blocknote/react";
 import { DefaultChatTransport } from "ai";
-import { useFeatureFlag } from "~/components/FeatureFlags";
 import { nameToHexColor } from "../collab-doc";
 import type { DocEditorInstance } from "../schema/build";
-import { isAiEnvEnabled } from "./env";
 import { AiSparkleIcon } from "./AiSparkleIcon";
 
+export { AIMenuController } from "@blocknote/xl-ai";
+export { fitAiForkToCollab } from "./collab-ai";
+
 export const BLOCKNOTE_AI_ENDPOINT = "/api/ai/doc/blocknote";
-export const BLOCKNOTE_AI_FLAG = "blocknote-ai" as const;
 
 export const blockNoteAiDictionary = {
   ...aiEn,
@@ -28,12 +28,6 @@ export const blockNoteAiDictionary = {
     status: { ...aiEn.ai_menu.status, error: "Something went wrong. Try again." },
   },
 };
-
-/** Whether this mount runs BlockNote's AI: the surface opts in, the server has a key, and the flag is on for this member. */
-export function useBlockNoteAi(aiEnabled: boolean | undefined): boolean {
-  const flag = useFeatureFlag(BLOCKNOTE_AI_FLAG);
-  return (aiEnabled ?? false) && flag && isAiEnvEnabled();
-}
 
 export function blockNoteAiExtension() {
   return AIExtension({

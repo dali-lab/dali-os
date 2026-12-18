@@ -3,12 +3,7 @@ import { BlockNoteEditor } from "@blocknote/core";
 import { en } from "@blocknote/core/locales";
 import { AIExtension } from "@blocknote/xl-ai";
 import { locales as multiColumnLocales } from "@blocknote/xl-multi-column";
-import { act } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-const flags = vi.hoisted(() => ({ on: true }));
-vi.mock("~/components/FeatureFlags", () => ({ useFeatureFlag: (key: string) => key === "blocknote-ai" && flags.on }));
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { EDITOR_PRESETS } from "../../features";
 import { buildSchema } from "../../schema/build";
@@ -17,30 +12,7 @@ import {
   blockNoteAiDictionary,
   blockNoteAiExtension,
   blockNoteAiSlashItems,
-  useBlockNoteAi,
 } from "../blocknote-ai";
-
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
-function setAiEnv(on: boolean) {
-  document.head.querySelector('meta[name="dali-ai-enabled"]')?.remove();
-  const meta = document.createElement("meta");
-  meta.name = "dali-ai-enabled";
-  meta.content = on ? "1" : "0";
-  document.head.append(meta);
-}
-
-function gate(aiEnabled: boolean | undefined): boolean {
-  let result = false;
-  function Probe() {
-    result = useBlockNoteAi(aiEnabled);
-    return null;
-  }
-  const root = createRoot(document.createElement("div"));
-  act(() => root.render(<Probe />));
-  act(() => root.unmount());
-  return result;
-}
 
 function editor(withAi: boolean): BlockNoteEditor {
   return BlockNoteEditor.create({
@@ -50,24 +22,7 @@ function editor(withAi: boolean): BlockNoteEditor {
   } as never);
 }
 
-beforeEach(() => {
-  flags.on = true;
-  setAiEnv(true);
-});
 afterEach(() => vi.unstubAllGlobals());
-
-describe("useBlockNoteAi", () => {
-  it("is on only when the surface opts in, the server has a key and the flag is on", () => {
-    expect(gate(true)).toBe(true);
-    expect(gate(false)).toBe(false);
-    expect(gate(undefined)).toBe(false);
-    setAiEnv(false);
-    expect(gate(true)).toBe(false);
-    setAiEnv(true);
-    flags.on = false;
-    expect(gate(true)).toBe(false);
-  });
-});
 
 describe("blockNoteAiExtension", () => {
   it("sends requests to the BlockNote AI route", async () => {

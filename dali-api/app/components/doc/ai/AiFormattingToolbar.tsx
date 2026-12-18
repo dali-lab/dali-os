@@ -7,7 +7,7 @@
 // Selection block ids are captured AT CLICK TIME before opening the session,
 // because the selection is cleared as soon as focus moves to the AiBar input.
 
-import React from "react";
+import React, { type ComponentType } from "react";
 import { ArrowDown, ArrowUp, Copy, Trash2 } from "lucide-react";
 import { AiSparkleIcon } from "./AiSparkleIcon";
 import { useMediaQuery } from "~/hooks/useIsMobile";
@@ -35,7 +35,6 @@ import {
 import { useToast } from "~/components/ui/toast";
 import type { DocEditorInstance } from "../schema/build";
 import type { AiBarConfig } from "./AiBar";
-import { BlockNoteAiToolbarButton } from "./blocknote-ai";
 
 // ── Prop types ────────────────────────────────────────────────────────────────
 
@@ -43,7 +42,7 @@ interface AiFormattingToolbarProps {
   aiEnabled?: boolean;
   editable?: boolean;
   openSession?: (config: AiBarConfig) => void;
-  blockNoteAi?: boolean;
+  BlockNoteAiButton?: ComponentType | null;
 }
 
 // ── AI sparkle button ─────────────────────────────────────────────────────────
@@ -186,7 +185,7 @@ export function AiFormattingToolbar(props: AiFormattingToolbarProps) {
       <CreateLinkButton key="createLinkButton" />
       <AddCommentButton key="addCommentButton" />
       <AddTiptapCommentButton key="addTiptapCommentButton" />
-      {props.blockNoteAi && <BlockNoteAiToolbarButton key="blockNoteAiButton" />}
+      {props.BlockNoteAiButton && <props.BlockNoteAiButton key="blockNoteAiButton" />}
       {showAi && (
         <AiToolbarButton
           key="aiButton"
@@ -208,12 +207,12 @@ export function buildAiFormattingToolbar(
   aiEnabled: boolean,
   editable: boolean,
   openSession: (config: AiBarConfig) => void,
-  blockNoteAi = false,
+  BlockNoteAiButton: ComponentType | null = null,
 ): () => React.JSX.Element {
   return function AiFormattingToolbarInstance() {
     return (
       <AiFormattingToolbar
-        blockNoteAi={blockNoteAi}
+        BlockNoteAiButton={BlockNoteAiButton}
         aiEnabled={aiEnabled}
         editable={editable}
         openSession={openSession}
