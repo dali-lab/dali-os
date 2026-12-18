@@ -11,6 +11,7 @@ const server = vi.hoisted(() => ({
   moveJourney: vi.fn(),
   loadDomainJourneys: vi.fn(),
   loadJourneyTabs: vi.fn(),
+  loadMyJourneys: vi.fn(),
 }));
 const viewer = { id: "me", isCore: false, isInstructor: false, leadDomainIds: [] };
 
@@ -81,5 +82,15 @@ describe("domain journeys loader", () => {
     const out = await loader({ request: new Request("http://os.test/journeys/web"), params } as never);
     expect(out.moveTargets).toEqual([{ id: "dom-2", slug: "ios", name: "iOS" }]);
     expect(out.canDuplicate).toBe(true);
+  });
+
+  it("loads the viewer's own journeys across every domain", async () => {
+    const mine = [{ id: "j9", title: "Swift", domain: { slug: "ios", name: "iOS" }, role: "editor", isPublished: true }];
+    server.loadJourneyTabs.mockResolvedValue({ tabs: [{ id: "dom-1", code: "WEB", displayName: "Web" }] });
+    server.loadDomainJourneys.mockResolvedValue({ published: [], drafts: [], progress: {} });
+    server.loadMyJourneys.mockResolvedValue(mine);
+    const out = await loader({ request: new Request("http://os.test/journeys/web"), params } as never);
+    expect(server.loadMyJourneys).toHaveBeenCalledWith(viewer);
+    expect(out.myJourneys).toEqual(mine);
   });
 });

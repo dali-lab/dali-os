@@ -9,6 +9,7 @@ import { cn } from "~/lib/cn";
 import { DomainNav } from "~/journeys/components/DomainNav";
 import { JourneyFeatureCard, JourneyInProgressCard, JourneyRow } from "~/journeys/components/JourneyCards";
 import { JourneyRowActions } from "~/journeys/components/JourneyRowActions";
+import { MyJourneys } from "~/journeys/components/MyJourneys";
 import { NoJourneysMatchState } from "~/journeys/components/JourneyEmptyStates";
 import {
   canCreateIn,
@@ -19,6 +20,7 @@ import {
   findDomain,
   loadDomainJourneys,
   loadJourneyTabs,
+  loadMyJourneys,
   requireJourneyViewer,
   toDomain,
 } from "~/journeys/lib/journeys.server";
@@ -36,10 +38,11 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const viewer = await requireJourneyViewer(request);
   const row = await findDomain(params.domain);
   if (!row) throw redirect(JOURNEYS_HOME);
-  const [{ tabs }, journeys, mentor] = await Promise.all([
+  const [{ tabs }, journeys, mentor, myJourneys] = await Promise.all([
     loadJourneyTabs(viewer),
     loadDomainJourneys(viewer, row.id),
     isJourneyMentor(viewer),
+    loadMyJourneys(viewer),
   ]);
   const domain = { id: row.id, ...toDomain(row) };
   const tabList = tabs.some((t) => t.id === row.id) ? tabs : [...tabs, row];
@@ -47,6 +50,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     domain,
     tabs: tabList.map(toDomain),
     ...journeys,
+    myJourneys,
     canCreate: canCreateIn(viewer, row.id),
     canDuplicate: canCreateIn(viewer, row.id),
     moveTargets: tabList.filter((t) => t.id !== row.id && canCreateIn(viewer, t.id)).map((t) => ({ id: t.id, ...toDomain(t) })),
@@ -84,7 +88,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 type JourneyState = "in-progress" | "new" | "completed";
 
 export default function DomainJourneys({ loaderData }: Route.ComponentProps) {
-  const { domain, tabs, published, drafts, progress, canCreate, canDuplicate, moveTargets, waitingReviews } = loaderData;
+  const { domain, tabs, published, drafts, progress, myJourneys, canCreate, canDuplicate, moveTargets, waitingReviews } = loaderData;
   const creating = useNavigation().formData?.get("intent") === "create";
   const [query, setQuery] = useState("");
   const needle = query.trim().toLowerCase();
@@ -128,10 +132,10 @@ export default function DomainJourneys({ loaderData }: Route.ComponentProps) {
   const href = (j: Journey) => journeyPath(domain.slug, j.id);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
       <div className="flex min-w-0 flex-col gap-10">
         <header className="flex items-end justify-between gap-4">
-          <div className="flex min-w-0 flex-col gap-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-3">
             <DomainNav domains={tabs} active={domain.slug} />
             {allJourneys.length + drafts.length > 0 && (
               <SearchInput
@@ -139,7 +143,7 @@ export default function DomainJourneys({ loaderData }: Route.ComponentProps) {
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search journeys"
                 aria-label="Search journeys"
-                containerClassName="w-72 max-w-full"
+                containerClassName="w-full max-w-2xl"
               />
             )}
           </div>
@@ -237,6 +241,9 @@ export default function DomainJourneys({ loaderData }: Route.ComponentProps) {
           </Form>
         )}
       </div>
+      <aside aria-label="My journeys" className="lg:sticky lg:top-6 lg:self-start">
+        <MyJourneys journeys={myJourneys} />
+      </aside>
     </div>
   );
 }

@@ -9,6 +9,7 @@ vi.mock("~/journeys/lib/journeys.server", () => ({}));
 vi.mock("~/journeys/lib/studio.server", () => ({}));
 
 import DomainJourneys, { handle } from "../journeys.$domain";
+import { handle as journeyHandle } from "../journeys.$domain.$journeyId";
 import { DialogProvider } from "~/components/ui/dialog";
 import { ToastProvider } from "~/components/ui/toast";
 
@@ -26,6 +27,10 @@ const LOADER = {
   ],
   drafts: [{ ...summary(journey("j3", "Motion draft", "Prototyping animation")), role: "owner", isPublished: false }],
   progress: {},
+  myJourneys: [
+    { id: "m1", title: "Git workflow", domain: { slug: "dev", name: "Development" }, role: "owner", isPublished: true },
+    { id: "m2", title: "", domain: { slug: "design", name: "Design" }, role: "editor", isPublished: false },
+  ],
   canCreate: false,
   canDuplicate: false,
   moveTargets: [],
@@ -116,5 +121,45 @@ describe("journeys domain page search", () => {
 
   it("asks the journeys layout for a plain background", () => {
     expect(handle.plainGround).toBe(true);
+  });
+
+  it("gives the search bar the full width of the header column", async () => {
+    await mount();
+    expect(search().parentElement!.className).toContain("w-full");
+    expect(search().parentElement!.className).not.toContain("w-72");
+  });
+});
+
+describe("journey page background", () => {
+  it("asks the journeys layout for a plain background in map and list views alike", () => {
+    expect(journeyHandle.plainGround).toBe(true);
+  });
+});
+
+describe("my journeys column", () => {
+  const column = () => host.querySelector<HTMLElement>('aside[aria-label="My journeys"]')!;
+
+  it("lists every journey the viewer can edit, from any domain", async () => {
+    await mount();
+    const links = [...column().querySelectorAll("a")];
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["/journeys/dev/m1", "/journeys/design/m2/edit"]);
+    expect(column().textContent).toContain("Git workflow");
+    expect(column().textContent).toContain("Development");
+    expect(column().textContent).toContain("Untitled journey");
+    expect(column().textContent).toContain("Owner");
+    expect(column().textContent).toContain("Editor");
+    expect(column().textContent).toContain("Draft");
+  });
+
+  it("is not narrowed by the search", async () => {
+    await mount();
+    await type("figma");
+    expect(column().textContent).toContain("Git workflow");
+  });
+
+  it("says what shows up there when the viewer has none", async () => {
+    await mount({ ...LOADER, myJourneys: [] });
+    expect(column().textContent).toContain("Journeys you own or can edit show up here.");
+    expect(column().querySelector("a")).toBeNull();
   });
 });

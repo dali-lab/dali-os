@@ -10,7 +10,9 @@ import {
   connectionPath,
   contentBounds,
   edgePath,
+  FOCUS_ZOOM,
   fitTransform,
+  focusTransform,
   nodeAt,
   nodeBox,
   roundedPath,
@@ -223,5 +225,29 @@ describe("boxesKey", () => {
   it("changes when the node set changes", () => {
     expect(boxesKey([nodeBox("x", { x: 0, y: 0 })])).not.toBe(boxesKey([nodeBox("z", { x: 0, y: 0 })]));
     expect(boxesKey([])).toBe("");
+  });
+});
+
+describe("focusTransform", () => {
+  const viewport = { width: 800, height: 600 };
+
+  it("fits everything when the whole graph is readable", () => {
+    const boxes = [nodeBox("a", { x: 0, y: 0 }), nodeBox("b", { x: 300, y: 0 })];
+    expect(focusTransform(boxes, boxes[1], viewport)).toEqual(fitTransform(contentBounds(boxes), viewport));
+  });
+
+  it("centres the focus node at the readable zoom when the graph is too big to read", () => {
+    const boxes = Array.from({ length: 12 }, (_, i) => nodeBox(`m${i}`, { x: i * 400, y: (i % 3) * 300 }));
+    expect(fitTransform(contentBounds(boxes), viewport).k).toBeLessThan(FOCUS_ZOOM);
+    const focus = boxes[7];
+    const t = focusTransform(boxes, focus, viewport);
+    expect(t.k).toBe(FOCUS_ZOOM);
+    expect(t.x + (focus.x + focus.width / 2) * t.k).toBe(viewport.width / 2);
+    expect(t.y + (focus.y + focus.height / 2) * t.k).toBe(viewport.height / 2);
+  });
+
+  it("fits everything when there is no focus node", () => {
+    const boxes = Array.from({ length: 12 }, (_, i) => nodeBox(`m${i}`, { x: i * 400, y: 0 }));
+    expect(focusTransform(boxes, null, viewport)).toEqual(fitTransform(contentBounds(boxes), viewport));
   });
 });
