@@ -770,7 +770,11 @@ The rail's pill and label morph at 220ms, the island's thumb slides in 200ms.
 Entrances are short and only where content appears in place: floating panels
 (`animate-panel-in`, 120ms), side and detail panels, and the meeting, recorder
 and notebook surfaces (`.os-enter-rise`, `.os-enter-slide`, `.os-pop`,
-220–280ms). No entrance on a page load. Every animation stops under
+220–280ms). No entrance on a page load, with one exception: opening a
+Resources hub. The clicked card presses and launches its arrow, morphs into
+the hub's band through a view transition (`hub-band`, `hub-title`,
+`hub-cover`, 480ms with a slight overshoot), and the hub's parts rise in
+60–220ms apart (`.hub-rise`, `--hub-delay`). Every animation stops under
 `prefers-reduced-motion`.
 
 ---
