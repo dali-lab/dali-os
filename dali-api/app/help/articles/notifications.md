@@ -19,6 +19,8 @@ The number on the bell is how many things need your attention. Click it to open 
 
 Items you have to act on stay until you deal with them. Other notifications clear once you dismiss or open them. Click **See all** in the panel to open [My Tasks](/notifications).
 
+When several notifications of the same kind arrive, such as a few meeting invites, they stack into one card showing the newest. Select **N more** to open the stack and see each one, and **Show less** to fold it back. Project work cards never stack.
+
 ## My Tasks
 
 [My Tasks](/notifications) is the full list. It has three tabs:

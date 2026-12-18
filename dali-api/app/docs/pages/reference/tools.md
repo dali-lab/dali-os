@@ -1673,7 +1673,7 @@ List comment threads on a document (Page) or project file. With targetType story
 
 ### `list_core_milestones`
 
-List Core's term plan: for each week 0 to 10 of a term, its milestones (lab-wide goals) and plan items (things to do), in order, with owners and notes. Core only. termCode like '26F' defaults to the current term. kind filters to Milestone or Plan.
+List Core's term plan: for each week 0 to 10 of a term, its milestones (lab-wide goals) and plan items (things to do), in order, with owners, groups, projects (showOnProjects means every project), notes and deadlines (dueOn, YYYY-MM-DD or null). Core only. termCode like '26F' defaults to the current term. kind filters to Milestone or Plan.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Core members
@@ -2678,7 +2678,7 @@ Create, edit, react, unreact, or delete a comment on a document (Page) or projec
 
 ### `manage_core_milestone`
 
-Create and manage Core milestones and plan items. Core only. Actions: create (termId, week 0-10, title; optional kind, notes, ownerIds), update (id; optional title, notes, ownerIds, kind; an empty title deletes), move (id, toWeek; optional toPosition), delete (id), fill_from_last_year (termId; copies last year's same-season term into weeks that have no items). Owners must be Core members for that term; no owners means the whole lab.
+Create and manage Core milestones and plan items. Core only. Actions: create (termId, week 0-10, title; optional kind, notes, dueOn, ownerIds, groupIds, projectIds, showOnProjects), update (id; optional title, notes, dueOn, ownerIds, groupIds, projectIds, showOnProjects, kind; an empty title deletes; dueOn null or empty clears the deadline), move (id, toWeek; optional toPosition), delete (id), fill_from_last_year (termId; copies last year's same-season term into weeks that have no items). Owners must be Core members for that term and projects must run that term. An item shows on a project's timeline when showOnProjects is true or the project is in projectIds; showOnProjects true drops projectIds. No owners, groups or projects means the whole lab.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Core members
@@ -2688,10 +2688,14 @@ Create and manage Core milestones and plan items. Core only. Actions: create (te
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `action` | enum | Yes | One of `"create"`, `"update"`, `"move"`, `"delete"`, `"fill_from_last_year"`. |
+| `dueOn` | string or null | No | Deadline as YYYY-MM-DD. Null or empty clears it. |
+| `groupIds` | string[] | No |  |
 | `id` | string | No |  |
 | `kind` | enum | No | One of `"Milestone"`, `"Plan"`. |
 | `notes` | string | No |  |
 | `ownerIds` | string[] | No |  |
+| `projectIds` | string[] | No |  |
+| `showOnProjects` | boolean | No | Show on every project's timeline. |
 | `termId` | string | No |  |
 | `title` | string | No |  |
 | `toPosition` | integer | No | Minimum 0. |

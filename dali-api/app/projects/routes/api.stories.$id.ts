@@ -77,6 +77,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       statusOverride: true,
       epicId: true,
       epic: { select: { title: true, projectId: true } },
+      dependencies: { select: { dependsOnStoryId: true } },
+      blocking: { select: { storyId: true } },
     },
   });
   if (!story || !(await canReadBoardProject(gate.auth.user.sub, story.epic.projectId, request))) {
@@ -92,6 +94,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       checklist: story.checklist ?? [],
       statusOverride: story.statusOverride,
       epicId: story.epicId,
+      dependsOn: story.dependencies.map((d) => d.dependsOnStoryId),
+      blocks: story.blocking.map((d) => d.storyId),
       epicTitle: story.epic.title,
     }),
   );

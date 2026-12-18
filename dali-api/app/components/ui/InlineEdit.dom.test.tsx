@@ -115,3 +115,47 @@ describe("InlineEdit", () => {
     expect(onSettled).toHaveBeenCalledTimes(3);
   });
 });
+
+describe("InlineEdit multiline", () => {
+  function setupMulti() {
+    const onSave = vi.fn();
+    const onCancel = vi.fn();
+    const root = mount(createElement(InlineEdit, { value: "Title", onSave, onCancel, ariaLabel: "Title", multiline: true }));
+    return { el: root.querySelector("textarea")!, onSave, onCancel, root };
+  }
+
+  it("renders a growing text area instead of an input", () => {
+    const { el, root } = setupMulti();
+    expect(el).not.toBeNull();
+    expect(root.querySelector("input")).toBeNull();
+    expect(el.rows).toBe(1);
+  });
+
+  it("saves on Enter without adding a line", () => {
+    const { el, onSave } = setupMulti();
+    focus(el);
+    typeInto(el, "A much longer title");
+    const event = press(el, "Enter");
+    expect(event.defaultPrevented).toBe(true);
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledWith("A much longer title");
+  });
+
+  it("turns pasted line breaks into spaces", () => {
+    const { el, onSave } = setupMulti();
+    focus(el);
+    typeInto(el, "Line one\nline two");
+    blur(el);
+    expect(onSave).toHaveBeenCalledWith("Line one line two");
+  });
+
+  it("restores the old value on Escape", () => {
+    const { el, onSave, onCancel } = setupMulti();
+    focus(el);
+    typeInto(el, "Changed");
+    press(el, "Escape");
+    expect(onSave).not.toHaveBeenCalled();
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(el.value).toBe("Title");
+  });
+});

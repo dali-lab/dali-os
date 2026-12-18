@@ -21,6 +21,8 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 
 ### Changed
 
+- `list_core_milestones` returns each item's `dueOn` deadline, and `manage_core_milestone` takes `dueOn` on create and update (null or empty clears it).
+- `list_core_milestones` returns each item's `groups`, `projects` and `showOnProjects`, and `manage_core_milestone` takes `groupIds`, `projectIds` and `showOnProjects`. An item shows on a project's timeline when it is for every project or lists that project.
 - `outline_content`, `get_content_blocks`, `edit_content` and `point_at_content` accept a Resources hub as `target`: `{ type: 'resourcesPage', id: hubId }`. Only the hub's editors can edit it or point in it.
 - `get_application` matches the application page: reviewers who aren't leads get submitted reviews and released decisions only, with no interviewer rec notes or prep note.
 - `get_delibs_session`: cycle managers read any session; a domain's reviewers read only its active session. Personal API keys can't read delibs.

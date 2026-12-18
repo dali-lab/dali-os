@@ -63,7 +63,7 @@ describe("access", () => {
 
 describe("list_core_milestones", () => {
   const items = [
-    { id: "a", week: 1, kind: "Milestone", title: "Goal", notes: null, position: 0, owners: [] },
+    { id: "a", week: 1, kind: "Milestone", title: "Goal", notes: null, position: 0, owners: [], dueOn: "2026-12-04", groups: [{ id: "g", name: "Design" }], projects: [{ id: "p", name: "Wiki" }] },
     { id: "b", week: 1, kind: "Plan", title: "Do", notes: null, position: 0, owners: [] },
   ];
 
@@ -74,6 +74,15 @@ describe("list_core_milestones", () => {
     expect(out.termCode).toBe("26F");
     expect(out.weeks).toHaveLength(11);
     expect(out.weeks[1].items.map((i: any) => i.id)).toEqual(["a", "b"]);
+  });
+
+  it("includes each item's deadline", async () => {
+    m.currentTerm.mockResolvedValue({ id: "t1", code: "26F" });
+    m.getTermMilestones.mockResolvedValue({ items });
+    const out = (await runListCoreMilestones(ctx, {})) as any;
+    expect(out.weeks[1].items[0].dueOn).toBe("2026-12-04");
+    expect(out.weeks[1].items[0].groups).toEqual([{ id: "g", name: "Design" }]);
+    expect(out.weeks[1].items[0].projects).toEqual([{ id: "p", name: "Wiki" }]);
   });
 
   it("filters by kind and resolves a term code", async () => {
@@ -113,6 +122,34 @@ describe("manage_core_milestone", () => {
     expect(m.deleteMilestone).toHaveBeenCalledWith("a", expect.anything());
     await runManageCoreMilestone(ctx, { action: "fill_from_last_year", termId: "t1" });
     expect(m.fillTermFromLastYear).toHaveBeenCalledWith("t1", expect.anything());
+  });
+
+  it("passes a deadline through and clears it with null", async () => {
+    m.createMilestone.mockResolvedValue({ id: "n" });
+    await runManageCoreMilestone(ctx, { action: "create", termId: "t1", week: 2, title: "x", dueOn: "2026-12-04" });
+    expect(m.createMilestone).toHaveBeenLastCalledWith(expect.objectContaining({ dueOn: "2026-12-04" }), expect.anything());
+    await runManageCoreMilestone(ctx, { action: "update", id: "a", dueOn: null });
+    expect(m.updateMilestone).toHaveBeenLastCalledWith(expect.objectContaining({ id: "a", dueOn: null }), expect.anything());
+    await runManageCoreMilestone(ctx, { action: "update", id: "a", title: "y" });
+    expect(m.updateMilestone).toHaveBeenLastCalledWith(expect.objectContaining({ dueOn: undefined }), expect.anything());
+  });
+
+  it("passes groups, projects and all projects through", async () => {
+    m.createMilestone.mockResolvedValue({ id: "n" });
+    await runManageCoreMilestone(ctx, {
+      action: "create",
+      termId: "t1",
+      week: 2,
+      title: "x",
+      groupIds: ["g1"],
+      projectIds: ["p1"],
+    });
+    expect(m.createMilestone).toHaveBeenLastCalledWith(
+      expect.objectContaining({ groupIds: ["g1"], projectIds: ["p1"], showOnProjects: undefined }),
+      expect.anything(),
+    );
+    await runManageCoreMilestone(ctx, { action: "update", id: "a", showOnProjects: true });
+    expect(m.updateMilestone).toHaveBeenLastCalledWith(expect.objectContaining({ id: "a", showOnProjects: true }), expect.anything());
   });
 
   it("maps a domain error to an invalid-params error", async () => {
