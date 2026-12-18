@@ -665,12 +665,14 @@ test.describe('Drive spaces (flag on)', () => {
 
   test('Trash opens from the column', async ({ page }) => {
     await page.goto('/drive');
+    await page.waitForLoadState('networkidle');
     await page.getByTestId('drive-space-trash').click();
     await expect(page.getByRole('dialog')).toBeVisible();
   });
 
   test('Copy to is in an item menu', async ({ page }) => {
     await page.goto('/drive?scope=lab');
+    await page.waitForLoadState('networkidle');
     const row = page.locator('[data-testid^="drive-item-doc-"]').first();
     test.skip((await row.count()) === 0, 'the seeded lab drive has no document');
     await row.click({ button: 'right' });

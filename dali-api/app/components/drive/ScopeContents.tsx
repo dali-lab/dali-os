@@ -28,7 +28,7 @@ import { formatSize, modifiedLabel, type SortKey, type SortDir } from "./browser
 import { spaceKindForScope, useSpacesLayout } from "./spaces/spaces-layout";
 import { itemSecondLine, whoCanSeeLabel } from "~/drive/lib/space-ui";
 import { useDriveText } from "./drive-text";
-import { LIST_GRID, SHARED_LIST_GRID, SPACES_LIST_GRID, GRID_CONTAINER, GRID_TILE, acceptsDrops, canDrag, dropData, useFileDropFolder, DROP_RING, GRID_LABEL } from "./drop-zone";
+import { LIST_GRID, listColumn, SHARED_LIST_GRID, SPACES_LIST_GRID, GRID_CONTAINER, GRID_TILE, acceptsDrops, canDrag, dropData, useFileDropFolder, DROP_RING, GRID_LABEL } from "./drop-zone";
 import { ItemGlyphTip } from "./item-icons";
 import type { RowHandlers, RowActions } from "./row-types";
 
@@ -148,8 +148,8 @@ export function ScopeContents({
             )}
             {spaces && <span className="hidden @2xl:inline">Owner</span>}
             {spaces && <span className="hidden @2xl:inline">Who can see it</span>}
-            <SortHeader label="Modified" active={sort.key === "modified"} dir={sort.dir} onClick={() => onToggleSort("modified")} testid="drive-sort-modified" className="hidden @2xl:inline-flex" />
-            {!spaces && <SortHeader label="Size" active={sort.key === "size"} dir={sort.dir} onClick={() => onToggleSort("size")} align="right" testid="drive-sort-size" className="hidden @2xl:inline-flex" />}
+            <SortHeader label="Modified" active={sort.key === "modified"} dir={sort.dir} onClick={() => onToggleSort("modified")} testid="drive-sort-modified" className={listColumn(spaces, isSharedSpace).inlineFlex} />
+            {!spaces && <SortHeader label="Size" active={sort.key === "size"} dir={sort.dir} onClick={() => onToggleSort("size")} align="right" testid="drive-sort-size" className={listColumn(spaces, isSharedSpace).inlineFlex} />}
             <span aria-hidden="true" />
           </div>
           <div className={`flex flex-col ${spaces ? "" : "divide-y divide-border/50"}`}>
@@ -319,8 +319,8 @@ export function ListRow({
           {who.text}
         </span>
       )}
-      <span className={`hidden @2xl:block ${t.meta} text-muted-foreground tabular-nums truncate`}>{modifiedLabel(item.updatedAt)}</span>
-      {!spaces && <span className={`hidden @2xl:block ${t.meta} text-muted-foreground tabular-nums text-right`}>{formatSize(item.sizeBytes)}</span>}
+      <span className={`${listColumn(spaces, scopeId === SHARED_SPACE_KEY).block} ${t.meta} text-muted-foreground tabular-nums truncate`}>{modifiedLabel(item.updatedAt)}</span>
+      {!spaces && <span className={`${listColumn(spaces, scopeId === SHARED_SPACE_KEY).block} ${t.meta} text-muted-foreground tabular-nums text-right`}>{formatSize(item.sizeBytes)}</span>}
       <span className="flex items-center justify-end">
         <RowActionsMenu
           item={item}
