@@ -19,6 +19,7 @@ import type {
 import { domainTermForms, type DomainTermForms, type TermForms } from "../lib/term-forms";
 import { FormStateBadge, WeekFormsDialog, type WeekFormSide } from "./TermFormStatus";
 import { MentorNoteOverlay } from "./MentorNoteOverlay";
+import { VibePill } from "./VibePill";
 
 // Core-only inline editing (behind the mentorship-manage flag). When present,
 // each mentee row gains a reassign picker + a remove button. Left undefined for
@@ -85,12 +86,7 @@ export function NotePreview({ noteId, week, vibe }: { noteId: string; week: numb
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center gap-2">
         <span className="text-xs text-os-grey">Week {week}</span>
-        {vibe && (
-          <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium", VIBE_META[vibe].pill)}>
-            <span aria-hidden className={cn("size-1.5 rounded-full", VIBE_META[vibe].dot)} />
-            {VIBE_META[vibe].label}
-          </span>
-        )}
+        {vibe && <VibePill vibe={vibe} />}
       </div>
       {text && !empty ? (
         <span className="whitespace-pre-wrap wrap-anywhere">{text}</span>

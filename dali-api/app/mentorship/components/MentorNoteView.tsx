@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { Smile, Meh, Frown, Flag } from "lucide-react";
+import { Flag } from "lucide-react";
 import { Tooltip, InfoTip } from "~/components/ui/floating";
 import { DocEditor } from "~/components/doc";
 import { pageDocName } from "~/collab/roomName";
@@ -9,6 +9,7 @@ import { cn } from "~/lib/cn";
 import { Button } from "~/components/ui/Button";
 import { SubmitWarningModal } from "./SubmitWarningModal";
 import { VIBES, VIBE_META, type Vibe } from "../lib/vibe";
+import { VIBE_ICON, VIBE_PILL_BASE } from "./VibePill";
 
 export type MentorNoteData = {
   id: string;
@@ -45,8 +46,6 @@ function fmt(d: string) {
 const EDITOR_CLASS = "min-h-[24rem]";
 // In the overlay the card supplies the gutter, so the text sits flush with the title.
 const OVERLAY_EDITOR_CLASS = "dali-doc--flush min-h-24";
-
-const VIBE_ICON = { Good: Smile, Ok: Meh, Bad: Frown } as const;
 
 function VibeIcon({ vibe }: { vibe: Vibe }) {
   const Icon = VIBE_ICON[vibe];
@@ -143,7 +142,7 @@ export function MentorNoteView({
                     onClick={() => pickVibe(v)}
                     aria-pressed={active}
                     className={cn(
-                      "inline-flex h-8 items-center gap-1.5 rounded-os-item border px-2.5 text-sm transition-colors",
+                      VIBE_PILL_BASE,
                       active ? VIBE_META[v].pill : "border-os-container text-os-grey hover:bg-os-hover hover:text-foreground",
                     )}
                   >
