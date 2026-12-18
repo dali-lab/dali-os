@@ -142,4 +142,14 @@ describe("EditorModuleList", () => {
     expect(cards()).toHaveLength(0);
     expect(container.textContent).toContain("No modules yet");
   });
+
+  it("gives each module, page, slides deck and quiz a drag handle", () => {
+    mount([
+      mod("a", { title: "Intro", pages: [page("p1", "Welcome")], slides: [createSlide("title")], quiz: { id: "q", title: "Check", questions: [] } as never }),
+      mod("b", { title: "Next" }),
+    ]);
+    const labels = [...container.querySelectorAll("button")].map((b) => b.getAttribute("aria-label")).filter((l) => l?.startsWith("Drag"));
+    expect(labels).toEqual(["Drag to reorder Intro", "Drag to move page", "Drag to move slides", "Drag to move quiz", "Drag to reorder Next"]);
+  });
 });
+

@@ -1,9 +1,23 @@
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
+import {
+  DndContext,
+  DragOverlay,
+  useDraggable,
+  useDroppable,
+  type Announcements,
+  type DragEndEvent,
+  type DragOverEvent,
+  type DragStartEvent,
+  type UniqueIdentifier,
+} from "@dnd-kit/core";
+import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import {
   AlertTriangle,
   ChevronDown,
   FileText,
   Folder,
+  GripVertical,
   ListChecks,
   Maximize2,
   PlayCircle,
@@ -30,24 +44,112 @@ import {
 } from "~/journeys/lib/journey-edit";
 import type { JourneyIssue } from "~/journeys/lib/journey-validation";
 import type { Journey, JourneyModule, LessonPage } from "~/journeys/lib/types";
+import { useSlideSortSensors } from "~/components/slides/collab/drag-sensors";
 import { SectionLabel } from "../ModuleListView";
 import { FullscreenEditor } from "./FullscreenEditor";
 import { LabTab } from "./LabTab";
 import { QuizTab } from "./QuizTab";
 import { SlidesTab } from "./SlidesTab";
 import { PageDocumentWorkspace } from "./pages/PageDocumentWorkspace";
+import { applyDrop, dndId, moduleListCollision, moduleOf, parseDndId } from "./module-dnd";
+import type { ModuleSlot } from "~/journeys/lib/journey-edit";
 
 type Panel = "slides" | "lab" | "quiz";
 const ICON = "h-4 w-4";
 
-function Row({ icon, kind, children, actions }: { icon: ReactNode; kind: string; children: ReactNode; actions?: ReactNode }) {
+type DragBits = Pick<ReturnType<typeof useDraggable>, "attributes" | "listeners" | "setActivatorNodeRef">;
+
+function DragHandle({ drag, label, className }: { drag: DragBits; label: string; className?: string }) {
   return (
-    <div className="group flex items-center gap-3 rounded-os-item px-2 py-1.5 text-[13px] transition-colors hover:bg-os-hover focus-within:bg-os-hover">
+    <button
+      type="button"
+      ref={drag.setActivatorNodeRef}
+      {...drag.attributes}
+      {...drag.listeners}
+      aria-label={label}
+      className={cn(
+        "grid shrink-0 cursor-grab touch-none place-items-center rounded text-os-muted transition-colors hover:text-os-grey active:cursor-grabbing",
+        className,
+      )}
+    >
+      <GripVertical className="h-3.5 w-3.5" aria-hidden />
+    </button>
+  );
+}
+
+function Row({
+  icon,
+  kind,
+  children,
+  actions,
+  drag,
+  dragLabel,
+  rowRef,
+  style,
+  dragging,
+}: {
+  icon: ReactNode;
+  kind: string;
+  children: ReactNode;
+  actions?: ReactNode;
+  drag?: DragBits;
+  dragLabel?: string;
+  rowRef?: (el: HTMLElement | null) => void;
+  style?: CSSProperties;
+  dragging?: boolean;
+}) {
+  return (
+    <div
+      ref={rowRef}
+      style={style}
+      className={cn(
+        "group flex items-center gap-3 rounded-os-item px-2 py-1.5 text-[13px] transition-colors hover:bg-os-hover focus-within:bg-os-hover",
+        drag && "-ml-5 pl-0",
+        dragging && "opacity-40",
+      )}
+    >
+      {drag && (
+        <DragHandle
+          drag={drag}
+          label={dragLabel ?? "Drag to move"}
+          className="h-5 w-5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 touch:opacity-100"
+        />
+      )}
       <span className="shrink-0 text-os-muted">{icon}</span>
       <span className="shrink-0 font-semibold text-foreground">{kind}:</span>
       <span className="flex min-w-0 flex-1 items-center gap-2">{children}</span>
       <span className="flex shrink-0 items-center gap-0.5">{actions}</span>
     </div>
+  );
+}
+
+function SortablePageRow(props: Omit<Parameters<typeof Row>[0], "drag" | "rowRef" | "style" | "dragging"> & { pageId: string }) {
+  const { pageId, ...rest } = props;
+  const sortable = useSortable({ id: dndId.page(pageId) });
+  return (
+    <Row
+      {...rest}
+      drag={sortable}
+      dragLabel="Drag to move page"
+      rowRef={sortable.setNodeRef}
+      style={{ transform: CSS.Translate.toString(sortable.transform), transition: sortable.transition }}
+      dragging={sortable.isDragging}
+    />
+  );
+}
+
+function SlotRow(props: Omit<Parameters<typeof Row>[0], "drag" | "rowRef" | "dragging"> & { slot: ModuleSlot; moduleId: string }) {
+  const { slot, moduleId, ...rest } = props;
+  const draggable = useDraggable({ id: dndId.slot(slot, moduleId) });
+  return <Row {...rest} drag={draggable} dragLabel={`Drag to move ${slot}`} rowRef={draggable.setNodeRef} dragging={draggable.isDragging} />;
+}
+
+function DropZone({ id, label, children }: { id: string; label: string; children: ReactNode }) {
+  const { setNodeRef } = useDroppable({ id });
+  return (
+    <section ref={setNodeRef} aria-label={label}>
+      {children}
+    </section>
   );
 }
 
@@ -66,14 +168,17 @@ function ModuleCard({
   mod,
   issues,
   onChange,
+  dropTarget,
 }: {
   index: number;
   journey: Journey;
   mod: JourneyModule;
   issues: JourneyIssue[];
   onChange: (fn: (j: Journey) => Journey) => void;
+  dropTarget: boolean;
 }) {
   const dialog = useDialog();
+  const sortable = useSortable({ id: dndId.module(mod.id) });
   const [open, setOpen] = useState(true);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [pagesOpenAt, setPagesOpenAt] = useState<string | null | undefined>(undefined);
@@ -121,8 +226,17 @@ function ModuleCard({
   );
 
   return (
-    <li className="overflow-hidden os-glass rounded-os-card">
+    <li
+      ref={sortable.setNodeRef}
+      style={{ transform: CSS.Translate.toString(sortable.transform), transition: sortable.transition }}
+      className={cn(
+        "overflow-hidden os-glass rounded-os-card transition-shadow",
+        sortable.isDragging && "opacity-40",
+        dropTarget && "ring-2 ring-os-focus",
+      )}
+    >
       <div className="flex items-center gap-4 px-2 py-2 pr-5">
+        <DragHandle drag={sortable} label={`Drag to reorder ${moduleTitle(mod)}`} className="-mr-3 h-10 w-5" />
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
@@ -208,11 +322,13 @@ function ModuleCard({
             </div>
           </div>
 
-          <section aria-label="Content">
+          <DropZone id={dndId.zone("content", mod.id)} label="Content">
             <SectionLabel>Content</SectionLabel>
+            <SortableContext items={mod.pages.map((p) => dndId.page(p.id))} strategy={verticalListSortingStrategy}>
             {mod.pages.map((page) => (
-              <Row
+              <SortablePageRow
                 key={page.id}
+                pageId={page.id}
                 icon={richDocHas(page.content, "video") ? <PlayCircle className={ICON} aria-hidden /> : <FileText className={ICON} aria-hidden />}
                 kind="Page"
                 actions={
@@ -231,12 +347,15 @@ function ModuleCard({
                   onChange={(e) => setPages((ps) => ps.map((p) => (p.id === page.id ? { ...p, title: e.target.value } : p)))}
                   className="w-full min-w-0"
                 />
-              </Row>
+              </SortablePageRow>
             ))}
+            </SortableContext>
             <AddRow label="Add page" onClick={addPage} />
             {slides.length > 0 ? (
               <>
-                <Row
+                <SlotRow
+                  slot="slides"
+                  moduleId={mod.id}
                   icon={<Presentation className={ICON} aria-hidden />}
                   kind="Slides"
                   actions={
@@ -246,7 +365,7 @@ function ModuleCard({
                   }
                 >
                   <span className="truncate text-foreground">{slides.length} {slides.length === 1 ? "slide" : "slides"}</span>
-                </Row>
+                </SlotRow>
                 {panel === "slides" && panelBody("slides")}
               </>
             ) : (
@@ -255,13 +374,15 @@ function ModuleCard({
                 {panel === "slides" && panelBody("slides")}
               </>
             )}
-          </section>
+          </DropZone>
 
-          <section aria-label="Assignments">
+          <DropZone id={dndId.zone("assignments", mod.id)} label="Assignments">
             <SectionLabel>Assignments</SectionLabel>
             {lab ? (
               <>
-                <Row
+                <SlotRow
+                  slot="lab"
+                  moduleId={mod.id}
                   icon={<Folder className={ICON} aria-hidden />}
                   kind="Assignment"
                   actions={
@@ -272,7 +393,7 @@ function ModuleCard({
                 >
                   <span className="truncate text-foreground">{lab.title}</span>
                   <span className="shrink-0 text-xs text-os-muted">{lab.meta}</span>
-                </Row>
+                </SlotRow>
                 {panel === "lab" && panelBody("lab")}
               </>
             ) : (
@@ -283,7 +404,9 @@ function ModuleCard({
             )}
             {mod.quiz ? (
               <>
-                <Row
+                <SlotRow
+                  slot="quiz"
+                  moduleId={mod.id}
                   icon={<ListChecks className={ICON} aria-hidden />}
                   kind="Quiz"
                   actions={
@@ -294,7 +417,7 @@ function ModuleCard({
                 >
                   <span className="truncate text-foreground">{mod.quiz.title}</span>
                   <span className="shrink-0 text-xs text-os-muted">{mod.quiz.questions.length} questions</span>
-                </Row>
+                </SlotRow>
                 {panel === "quiz" && panelBody("quiz")}
               </>
             ) : (
@@ -303,7 +426,7 @@ function ModuleCard({
                 {panel === "quiz" && panelBody("quiz")}
               </>
             )}
-          </section>
+          </DropZone>
 
           <div className="flex justify-end px-2">
             <button type="button" onClick={deleteModule} className={buttonClasses("ghost", "sm", "hover:text-destructive")}>
@@ -326,7 +449,22 @@ function ModuleCard({
   );
 }
 
-/** The editor's list layout: every module is an outlined card you edit in place, with no separate panel. */
+function dragLabel(journey: Journey, id: UniqueIdentifier): string {
+  const ref = parseDndId(id);
+  if (!ref) return "";
+  if (ref.kind === "page") {
+    const page = journey.modules.flatMap((m) => m.pages).find((p) => p.id === ref.pageId);
+    return page?.title.trim() || "Untitled page";
+  }
+  const mod = journey.modules.find((m) => m.id === ref.moduleId);
+  if (!mod) return "";
+  if (ref.kind !== "slot") return moduleTitle(mod);
+  if (ref.slot === "slides") return `${mod.slides?.length ?? 0} slides`;
+  if (ref.slot === "quiz") return mod.quiz?.title || "Quiz";
+  return getLabInfo(mod)?.title || "Assignment";
+}
+
+/** The editor's list layout: every module is an outlined card you edit in place. Modules, pages, slides, labs and quizzes drag to reorder or move between modules. */
 export function EditorModuleList({
   journey,
   issues,
@@ -336,14 +474,70 @@ export function EditorModuleList({
   issues: JourneyIssue[];
   onChange: (fn: (j: Journey) => Journey) => void;
 }) {
+  const sensors = useSlideSortSensors(4);
+  const [activeId, setActiveId] = useState<UniqueIdentifier | null>(null);
+  const [dropModuleId, setDropModuleId] = useState<string | null>(null);
+
   if (journey.modules.length === 0) {
     return <p className="px-4 py-3 text-sm text-os-muted">No modules yet. Add the first one.</p>;
   }
+
+  const reset = () => {
+    setActiveId(null);
+    setDropModuleId(null);
+  };
+  const onDragStart = (e: DragStartEvent) => setActiveId(e.active.id);
+  const onDragOver = (e: DragOverEvent) => {
+    const active = parseDndId(e.active.id);
+    if (!active || active.kind === "module") return setDropModuleId(null);
+    const target = moduleOf(journey, parseDndId(e.over?.id));
+    setDropModuleId(target && target !== moduleOf(journey, active) ? target : null);
+  };
+  const onDragEnd = (e: DragEndEvent) => {
+    reset();
+    if (e.over) onChange((j) => applyDrop(j, e.active.id, e.over!.id));
+  };
+  const name = (id: UniqueIdentifier) => dragLabel(journey, id);
+  const announcements: Announcements = {
+    onDragStart: ({ active }) => `Picked up ${name(active.id)}.`,
+    onDragOver: ({ active, over }) => (over ? `${name(active.id)} is over ${name(over.id)}.` : `${name(active.id)} is not over a drop target.`),
+    onDragEnd: ({ active, over }) => (over ? `Dropped ${name(active.id)} on ${name(over.id)}.` : `Dropped ${name(active.id)}.`),
+    onDragCancel: ({ active }) => `Stopped moving ${name(active.id)}.`,
+  };
+
   return (
-    <ol className="space-y-5">
-      {journey.modules.map((mod, i) => (
-        <ModuleCard key={mod.id} index={i} journey={journey} mod={mod} issues={issues.filter((x) => x.moduleId === mod.id)} onChange={onChange} />
-      ))}
-    </ol>
+    <DndContext
+      sensors={sensors}
+      collisionDetection={moduleListCollision}
+      accessibility={{ announcements }}
+      onDragStart={onDragStart}
+      onDragOver={onDragOver}
+      onDragEnd={onDragEnd}
+      onDragCancel={reset}
+    >
+      <SortableContext items={journey.modules.map((m) => dndId.module(m.id))} strategy={verticalListSortingStrategy}>
+        <ol className="space-y-5">
+          {journey.modules.map((mod, i) => (
+            <ModuleCard
+              key={mod.id}
+              index={i}
+              journey={journey}
+              mod={mod}
+              issues={issues.filter((x) => x.moduleId === mod.id)}
+              onChange={onChange}
+              dropTarget={dropModuleId === mod.id}
+            />
+          ))}
+        </ol>
+      </SortableContext>
+      <DragOverlay dropAnimation={null}>
+        {activeId != null && (
+          <div className="flex items-center gap-2 os-glass rounded-os-item px-3 py-2 text-[13px] font-semibold text-foreground shadow-lg">
+            <GripVertical className="h-3.5 w-3.5 text-os-muted" aria-hidden />
+            {name(activeId)}
+          </div>
+        )}
+      </DragOverlay>
+    </DndContext>
   );
 }

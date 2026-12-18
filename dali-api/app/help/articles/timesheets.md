@@ -32,6 +32,8 @@ Click **Add entry**. The block appears on the grid right away.
 
 Click an entry on the grid to open **Edit timesheet entry**. Change the times, role or note and save (a role and a note are both required), or choose **Delete** and confirm. Deleting takes the hours off your timesheet for that pay period. You can only change your own entries, and every entry must keep a role.
 
+To change only the times, drag the top or bottom edge of an entry on the week or day grid, or drag the whole entry to another time or day. A window asks you to confirm the new times before they are saved. Choose **Cancel** to put the entry back where it was.
+
 ## Hours from meetings
 
 - Open a meeting you are invited to on the calendar and switch on **Add to timesheet** in its details to log that meeting's time on your own timesheet. It starts with no role. Switch it off to remove it.

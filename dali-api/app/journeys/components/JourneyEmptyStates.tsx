@@ -15,3 +15,11 @@ export function NoReviewsWaitingState() {
     </EmptyState>
   );
 }
+
+export function NoJourneysMatchState() {
+  return (
+    <EmptyState art="search" title="No journeys match this search">
+      Try a different word from a journey's title or description.
+    </EmptyState>
+  );
+}
