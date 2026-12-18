@@ -97,6 +97,7 @@ export const TOOL_AUDIENCE: Record<string, McpAudience> = {
     "create_payroll_csv_upload",
     "get_backfill_state",
     "import_payroll_csvs",
+    "list_api_key_usage",
     "manage_domain_lead",
     "manage_group",
   ]),

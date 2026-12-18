@@ -20,7 +20,7 @@ The routes fail closed. A missing key, a key with another policy, a personal key
 
 The old `api/public/*` paths and the `x-showcase-secret` header no longer work.
 
-Public reads are not recorded one by one. Each call updates the key's last used time and address. The routes send no CORS headers, since the website calls them from its server.
+Public reads are not recorded one by one. Each call adds one to the key's daily count for that route (`projects`, `projects/:id` and so on) and updates its last used time and address. Admins read the counts with the `list_api_key_usage` tool. The routes send no CORS headers, since the website calls them from its server.
 
 ## Routes
 

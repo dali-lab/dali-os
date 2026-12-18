@@ -7687,6 +7687,31 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
   "requiredScope": "mcp:admin"
 }
 {
+  "name": "list_api_key_usage",
+  "description": "Daily request counts for API keys on the public website API (/api/v1/public), over the last 7, 30, or 90 days. For each key: its service account, totals by route and by day, and when and from which IP it was last used. Pass apiKeyId for one key, even with no traffic. Admins only.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "rangeDays": {
+        "type": "number",
+        "enum": [
+          7,
+          30,
+          90
+        ],
+        "description": "Look-back window in days (default: 30)."
+      },
+      "apiKeyId": {
+        "type": "string",
+        "description": "Only this key."
+      }
+    },
+    "required": [],
+    "additionalProperties": false
+  },
+  "requiredScope": "mcp:admin"
+}
+{
   "name": "get_attendance_overview",
   "description": "Admin view of self check-in attendance across all meetings, with optional term filter. Returns meetings newest first (undated meetings last) with per-meeting invited/checkedIn counts and, by default, attendee lists. Pass includeAttendees false for counts only. Pass page.nextCursor as cursor to read the next page until page.hasMore is false; page.total is the number of matching meetings. Core leads only.",
   "inputSchema": {
