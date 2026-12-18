@@ -69,6 +69,7 @@ import { MediaDropExtension } from "./media-drop";
 import { docPasteHandler } from "./paste-embed";
 import { PasteAsMenu } from "./PasteAsMenu";
 import { keepCollabUndoAlive } from "./collab-undo";
+import { fitAiForkToCollab } from "./ai/collab-ai";
 import { createAgentTouchPlugin } from "./agent-touch";
 import { resolveFragment, undoOptions } from "./collab-binding";
 import { createSelectAllPlugin } from "./select-all";
@@ -229,6 +230,7 @@ function CollabDocInner(
   );
 
   useMemo(() => (props.undoExtension ? undefined : keepCollabUndoAlive(editor)), [editor, props.undoExtension]);
+  useMemo(() => (blockNoteAi ? fitAiForkToCollab(editor as never) : undefined), [editor, blockNoteAi]);
 
   useEffect(() => {
     const awareness = entry.provider.awareness;

@@ -91,7 +91,7 @@ describe("validation", () => {
     ["no tools", { body: { messages: [MESSAGE] } }],
     ["a tool without a schema", { body: { messages: [MESSAGE], toolDefinitions: { x: {} } } }],
     ["a malformed message", { body: { messages: [{ role: "user" }], toolDefinitions: TOOLS } }],
-  ])("rejects %s with 400 and claims no quota", async (_, { body, raw }) => {
+  ] as [string, { body?: unknown; raw?: string }][])("rejects %s with 400 and claims no quota", async (_, { body, raw }) => {
     const res = await post(body, { raw });
     expect(res.status).toBe(400);
     expect(claimAiQuota).not.toHaveBeenCalled();

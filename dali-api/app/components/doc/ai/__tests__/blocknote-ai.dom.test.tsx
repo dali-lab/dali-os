@@ -42,7 +42,7 @@ function gate(aiEnabled: boolean | undefined): boolean {
   return result;
 }
 
-function editor(withAi: boolean) {
+function editor(withAi: boolean): BlockNoteEditor {
   return BlockNoteEditor.create({
     schema: buildSchema(EDITOR_PRESETS.document),
     dictionary: { ...en, multi_column: multiColumnLocales.en, ai: blockNoteAiDictionary },
