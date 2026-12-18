@@ -330,10 +330,6 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
               icon: Plus,
               action: { kind: "run", run: () => window.setTimeout(requestNewTask, 0) },
             } satisfies PaletteItem,
-          ]
-        : []),
-      ...(flags.expenses && !roles.hasAlumniView
-        ? [
             {
               id: "cmd-add-receipt",
               title: "New expense",
@@ -342,10 +338,6 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
               icon: Receipt,
               action: { kind: "navigate", url: "/expenses", label: "Expenses" },
             } satisfies PaletteItem,
-          ]
-        : []),
-      ...(flags.paperwork && flags["refer-a-partner"] && !roles.hasAlumniView
-        ? [
             {
               id: "cmd-refer-partner",
               title: "Refer a partner",

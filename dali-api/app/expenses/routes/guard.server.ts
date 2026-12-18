@@ -16,7 +16,6 @@ export async function guardExpenses(
   opts: { write: boolean; page: boolean },
 ): Promise<Guarded> {
   const guard = await guardFeatureOutsideAlumniView(request, {
-    flag: "expenses",
     page: opts.page,
     json: (error) => ({ ok: false, error }),
     unauthorizedMessage: "Sign in again to continue.",

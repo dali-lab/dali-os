@@ -6,8 +6,6 @@ import type { ExpenseViewer } from "~/expenses/lib/access";
 import type { McpCtx } from "../../registry";
 import { McpForbiddenError, McpInvalidError } from "../../errors";
 
-export const EXPENSES_FLAG = "expenses" as const;
-
 export async function requireExpenseAccess(ctx: McpCtx): Promise<void> {
   const roles = await getUserRoles(ctx.user.id, ctx.request);
   const denial = expenseAccessDenial({ isLabMember: roles.isLabMember, hasAlumniView: roles.hasAlumniView, readOnlyImpersonation: false });

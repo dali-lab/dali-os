@@ -80,14 +80,6 @@ export const FEATURE_FLAGS = [
       "Self-paced onboarding at /journeys: per-domain journeys of modules on a prerequisite map, each with lesson pages, slides, an in-browser coding lab and a quiz, with progress saved per member. First-term members find Journeys pinned under Drive; everyone else finds it in the Lab area. Core, instructors and domain leads create journeys and share edit access per journey. Ships off.",
   },
   {
-    key: "refer-a-partner",
-    label: "Refer a partner",
-    description:
-      "The Refer a partner page at /refer, where members and alumni pass along leads for project partners after a short quiz, and its Lab sidebar item. Turning this off hides the page and the sidebar item; referrals already sent stay in Core > Partners > Referrals. Ships on.",
-    defaultEnabled: true,
-    defaultEveryone: true,
-  },
-  {
     key: "website-meeting-requests",
     label: "Website meeting requests",
     description:
@@ -108,22 +100,10 @@ export const FEATURE_FLAGS = [
       "The project Overview tab shows About with link chips, the current term's people, a Partner card and, for Core, the payroll chart string. Off keeps Project details as it is. Ships off.",
   },
   {
-    key: "expenses",
-    label: "Expenses",
-    description:
-      "An Expenses page under Lab where members drop receipts and track what they spent on staff cards or their own, staff and card owners approve, and card statements match to receipts. Ships off.",
-  },
-  {
     key: "mcp-email",
     label: "Email over MCP",
     description:
       "AI assistants connected to DALI OS can search the project and shared inboxes a member can open in Email, read threads, apply labels, comment, and save drafts for the member to send. Personal inboxes are never included. Ships off.",
-  },
-  {
-    key: "paperwork",
-    label: "Paperwork",
-    description:
-      "A Paperwork page under Lab that gathers a member's occasional lab tasks: sent-back expenses and documents to sign, this term's staffing forms, classes and applications, expenses and partner referrals, and one-time setup. Replaces the separate Expenses and Refer a partner items in Lab. Ships off.",
   },
   {
     key: "core-term-forms",
