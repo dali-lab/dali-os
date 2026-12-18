@@ -520,8 +520,7 @@ export function buildLoggedTimeLayer(
     if (opts.suppressSourced?.meetings && t.scheduledMeetingId) continue;
     if (opts.suppressSourced?.events && t.sourceEventId) continue;
     const { startIso, endIso } = timeEntryRange(t, data.timezone);
-    const color = roleColor(roleKey);
-    const custom = opts.roleColors?.[roleKey];
+    const bgColor = opts.roleColors?.[roleKey] ?? roleColor(roleKey).hex;
     placeBlock(
       days,
       data.timezone,
@@ -529,9 +528,8 @@ export function buildLoggedTimeLayer(
       endIso,
       {
         label: t.source === "Meeting" ? t.note || "Meeting" : t.note || "Time entry",
-        className: custom ? "" : color.className,
-        bgColor: custom,
-        borderClassName: custom ? undefined : color.borderClassName,
+        className: "",
+        bgColor,
         issue: timeEntryIssue(t) ?? undefined,
         roleKeys: [roleKey],
         onClick: opts.onEntryClick ? () => opts.onEntryClick!(t, startIso, endIso) : undefined,
