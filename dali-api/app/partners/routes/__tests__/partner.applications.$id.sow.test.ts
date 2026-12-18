@@ -10,8 +10,19 @@ import { prisma } from "~/lib/db.server";
 import { requirePartnerAccount } from "~/partners/lib/partner-auth.server";
 import { setSowState, sowApprovalStatus } from "~/partners/lib/partner-finance.server";
 import { loader, action } from "~/partners/routes/partner.applications.$id.sow";
+import { NOT_APPLICANT_ERROR } from "~/partners/lib/partner-application";
 
 const db = prisma as unknown as Record<string, any>;
+
+const sowApp = (over: Record<string, unknown> = {}) => ({
+  id: "app-1",
+  title: "Pitch",
+  iconEmoji: null,
+  sowState: "Shared",
+  applicantContactId: "c1",
+  applicantContact: { name: "Pat Example" },
+  ...over,
+});
 
 const call = (fn: typeof loader | typeof action, init?: RequestInit) =>
   (fn as any)({ request: new Request("http://x/partner/applications/app-1/sow", init), params: { id: "app-1" }, context: {} });
@@ -23,7 +34,7 @@ beforeEach(() => {
     memberships: [{ orgId: "org-1" }],
     auth: { user: { sub: "u1", firstName: "Pat", lastName: "Example", email: "pat@example.edu" } },
   } as never);
-  db.partnerApplication.findFirst.mockResolvedValue({ id: "app-1", title: "Pitch", iconEmoji: null, sowState: "Shared" });
+  db.partnerApplication.findFirst.mockResolvedValue(sowApp());
   db.partnerActivity.findFirst.mockResolvedValue({ createdAt: new Date("2026-11-03T12:00:00Z"), actorUserId: "u9" });
   db.user.findUnique.mockResolvedValue({ firstName: "Ada", lastName: "Lovelace" });
   vi.mocked(sowApprovalStatus).mockResolvedValue({ approvedAt: null, approvedByName: null, editedSinceApproval: false });
@@ -36,7 +47,7 @@ describe("sow page loader", () => {
   });
 
   it("redirects a draft to the application page", async () => {
-    db.partnerApplication.findFirst.mockResolvedValue({ id: "app-1", title: "Pitch", iconEmoji: null, sowState: "Draft" });
+    db.partnerApplication.findFirst.mockResolvedValue(sowApp({ sowState: "Draft" }));
     await expect(call(loader)).rejects.toMatchObject({ status: 302, headers: expect.anything() });
     try {
       await call(loader);
@@ -49,10 +60,17 @@ describe("sow page loader", () => {
     const data = await call(loader);
     expect(data.metaLine).toBe("Ready for review · Shared Nov 3, 2026 by Ada Lovelace");
     expect(data.session.collabToken).toBe("tok");
+    expect(data).toMatchObject({ isApplicant: true, submittedBy: "Pat Example" });
+    expect(data.application).not.toHaveProperty("applicantContactId");
+  });
+
+  it("marks a teammate as not the applicant", async () => {
+    db.partnerApplication.findFirst.mockResolvedValue(sowApp({ applicantContactId: "c2" }));
+    expect(await call(loader)).toMatchObject({ isApplicant: false, submittedBy: "Pat Example" });
   });
 
   it("describes an approved statement of work", async () => {
-    db.partnerApplication.findFirst.mockResolvedValue({ id: "app-1", title: "Pitch", iconEmoji: null, sowState: "Accepted" });
+    db.partnerApplication.findFirst.mockResolvedValue(sowApp({ sowState: "Accepted" }));
     vi.mocked(sowApprovalStatus).mockResolvedValue({
       approvedAt: new Date("2026-11-05T15:00:00Z"),
       approvedByName: "Pat Example",
@@ -62,7 +80,7 @@ describe("sow page loader", () => {
   });
 
   it("flags changes since approval", async () => {
-    db.partnerApplication.findFirst.mockResolvedValue({ id: "app-1", title: "Pitch", iconEmoji: null, sowState: "Accepted" });
+    db.partnerApplication.findFirst.mockResolvedValue(sowApp({ sowState: "Accepted" }));
     vi.mocked(sowApprovalStatus).mockResolvedValue({
       approvedAt: new Date("2026-11-05T15:00:00Z"),
       approvedByName: "Pat Example",
@@ -83,6 +101,12 @@ describe("sow page action", () => {
     vi.mocked(setSowState).mockResolvedValue({ ok: true });
     expect(await call(action, post("sow-accept"))).toEqual({ ok: true });
     expect(setSowState).toHaveBeenCalledWith({ applicationId: "app-1", to: "Accepted", actorUserId: "u1" });
+  });
+
+  it("refuses a teammate who did not submit the application", async () => {
+    db.partnerApplication.findFirst.mockResolvedValue(sowApp({ applicantContactId: "c2" }));
+    expect(await call(action, post("sow-accept"))).toEqual({ error: NOT_APPLICANT_ERROR });
+    expect(setSowState).not.toHaveBeenCalled();
   });
 
   it("404s outside the viewer's scope", async () => {

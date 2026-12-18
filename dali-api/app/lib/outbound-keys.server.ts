@@ -63,6 +63,16 @@ export function staffingFinalizeWelcomeKey(cycleId: string, projectId: string): 
   return `staffing.finalize_welcome:${cycleId}:${projectId}`;
 }
 
+// A later welcome for the same project: a repost or an edit of the last post.
+export function staffingFinalizeWelcomeFollowUpKey(
+  cycleId: string,
+  projectId: string,
+  kind: "repost" | "edit",
+  nonce: string,
+): string {
+  return `${staffingFinalizeWelcomeKey(cycleId, projectId)}:${kind}:${nonce}`;
+}
+
 // notify() appends the recipient id, so one key per offer is one intro per person.
 export function opportunityChatIntroKey(responseId: string): string {
   return `opportunities.chat_intro:${responseId}`;

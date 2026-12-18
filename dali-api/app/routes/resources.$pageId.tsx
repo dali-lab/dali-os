@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { redirect, useFetcher, useLoaderData } from "react-router";
 import { Cloud, Eye, EyeOff, Trash2, Upload } from "lucide-react";
 import type { Route } from "./+types/resources.$pageId";
@@ -152,7 +152,7 @@ export default function ResourcesPage() {
   }
 
   return (
-    <div onClick={focusEnd} className={`flex-1 ${editing ? "pb-[55vh]" : ""}`}>
+    <div onClick={focusEnd} style={{ "--hub-delay": "200ms" } as CSSProperties} className={`hub-rise flex-1 ${editing ? "pb-[55vh]" : ""}`}>
       <PageRowControls controls={controls} />
       {editing ? (
         <DocEditor

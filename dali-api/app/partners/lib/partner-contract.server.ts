@@ -88,7 +88,7 @@ export async function partnerContractStatus(applicationId: string): Promise<Part
       state: "Signed",
       bindingId,
       signedAt: signature.signedAt.toISOString(),
-      pdfUrl: `/sign/${bindingId}/pdf`,
+      pdfUrl: `/api/partner-applications/${applicationId}/contract.pdf`,
     };
   }
   return { state: "Sent", bindingId, signedAt: null };

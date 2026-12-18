@@ -189,6 +189,35 @@ export async function loadDomainJourneys(viewer: JourneyViewer, domainId: string
   return { published, drafts, progress };
 }
 
+export interface MyJourney {
+  id: string;
+  title: string;
+  domain: JourneyDomain;
+  role: JourneyRole;
+  isPublished: boolean;
+}
+
+export async function loadMyJourneys(viewer: JourneyViewer): Promise<MyJourney[]> {
+  const rows = await prisma.onboardingJourney.findMany({
+    where: { collaborators: { some: { userId: viewer.id } } },
+    select: {
+      id: true,
+      draft: true,
+      published: true,
+      domain: { select: { code: true, displayName: true } },
+      collaborators: { where: { userId: viewer.id }, select: { role: true } },
+    },
+    orderBy: { updatedAt: "desc" },
+  });
+  return rows.map((row) => ({
+    id: row.id,
+    title: content(row.draft).title,
+    domain: toDomain(row.domain),
+    role: ROLE_FROM_DB[row.collaborators[0].role],
+    isPublished: row.published !== null,
+  }));
+}
+
 /** Every journey the viewer can see, across domains: published ones plus drafts they can edit. */
 export async function listViewerJourneys(viewer: JourneyViewer, filter: { id?: string; domainId?: string } = {}) {
   const rows = await prisma.onboardingJourney.findMany({

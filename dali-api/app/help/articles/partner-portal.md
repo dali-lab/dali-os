@@ -12,7 +12,7 @@ The partner portal is where an organization works with the DALI Lab after pitchi
 
 [Home](/partner) opens with a **Waiting on you** section whenever something needs a partner's action. It lists one row for each of these:
 
-- A statement of work that was shared for review, or one that changed after it was approved.
+- A statement of work that was shared for review, or one that changed after it was approved. This shows only for the person who submitted the application.
 - A contract that is ready to sign. Only the organization's primary contact can sign it, or the person who pitched the project when the organization has no primary contact. Teammates see who it is waiting on under Documents.
 - A project survey that was sent when a project ended and has not been answered.
 
@@ -30,17 +30,19 @@ Below that, **Your projects** has one card per project. A running project shows 
 
 When an application is accepted, the DALI team and the partner write the statement of work together in one shared document. Both teams can edit it at any time.
 
+The person who submitted the application edits and approves it. Teammates can read it and see who it is waiting on.
+
 When the document reads the way you want it, select **Approve**. Approving records that version and tells the DALI team by email that it works for you. The DALI team uses it to prepare the contract.
 
 Approval does not lock the document. If anyone edits the statement of work after it was approved, the portal shows that it changed and asks for approval again. The button then reads **Approve changes**.
 
 ## Contract
 
-When the DALI team sends the contract, it appears under **Waiting on you** and on [Documents](/partner/documents). The signer opens it, reviews it and signs it. The primary contact is set in [Settings](/partner/settings) under teammates. A signed contract stays on Documents with a PDF link.
+When the DALI team sends the contract, it appears under **Waiting on you** and on [Documents](/partner/documents). The signer opens it, reviews it and signs it. The primary contact is set in [Settings](/partner/settings) under teammates. A signed contract stays on Documents with a PDF link that anyone on your team can open.
 
 ## Meetings
 
-An application or project page lists upcoming meetings with the DALI team and includes a way to request another one. You choose a time from the available slots, and the DALI team accepts or declines by email. An accepted meeting shows up on the page.
+An application or project page lists upcoming meetings with the DALI team and includes a way to request another one. On an application, only the person who submitted it can request a meeting. You choose a time from the available slots, and the DALI team accepts or declines by email. An accepted meeting shows up on the page.
 
 ## Projects
 
@@ -66,4 +68,4 @@ Draft invoices and draft statements of work stay hidden until the DALI team issu
 [Settings](/partner/settings) has your profile, your organization, your teammates and your notification choices.
 
 - **Teammates**: you can invite colleagues by email. The primary contact can remove teammates and hand the primary role to someone else.
-- **Showcase**: the switch in your organization's section controls whether the lab can name the organization and show its projects on the DALI website. It is off until a member of the organization turns it on, and it can be turned off again at any time.
+- **Showcase**: the switch in your organization's section controls whether the lab can name the organization and show its projects on the DALI website. It is on unless a member of the organization turns it off, and it can be changed at any time.

@@ -14,6 +14,7 @@ import { sowMetaLine, sowStatus } from "~/partners/lib/partner-sow";
 import { PartnerSowEditor } from "~/partners/components/PartnerSowEditor";
 import { SowApproveButton } from "~/partners/components/SowApproveButton";
 import { PresenceBar } from "~/components/collab/PresenceBar";
+import { NOT_APPLICANT_ERROR } from "~/partners/lib/partner-application";
 
 export const meta: Route.MetaFunction = () => [{ title: "Statement of work · DALI OS" }];
 
@@ -38,7 +39,14 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const ctx = await requirePartnerAccount(request);
   const application = await prisma.partnerApplication.findFirst({
     where: partnerApplicationScope(ctx, params.id),
-    select: { id: true, title: true, iconEmoji: true, sowState: true },
+    select: {
+      id: true,
+      title: true,
+      iconEmoji: true,
+      sowState: true,
+      applicantContactId: true,
+      applicantContact: { select: { name: true } },
+    },
   });
   if (!application) throw new Response("Not found", { status: 404 });
   if (application.sowState === "Draft") throw redirect(`/partner/applications/${application.id}`);
@@ -48,8 +56,11 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     loadSowShared(application.id),
     loadSowEditorSession(request, ctx.auth.user),
   ]);
+  const { applicantContactId, applicantContact, ...app } = application;
   return {
-    application,
+    application: app,
+    isApplicant: applicantContactId === ctx.contact.id,
+    submittedBy: applicantContact.name,
     approval,
     metaLine: sowMetaLine(application.sowState, approval, shared),
     session,
@@ -60,16 +71,17 @@ export async function action({ request, params }: Route.ActionArgs) {
   const ctx = await requirePartnerAccount(request);
   const application = await prisma.partnerApplication.findFirst({
     where: partnerApplicationScope(ctx, params.id),
-    select: { id: true, sowState: true },
+    select: { id: true, sowState: true, applicantContactId: true },
   });
   if (!application) throw new Response("Not found", { status: 404 });
+  if (application.applicantContactId !== ctx.contact.id) return { error: NOT_APPLICANT_ERROR };
   const form = await request.formData();
   if (form.get("intent") === "sow-accept") return approveSowAsPartner(application, ctx.auth.user.sub);
   return { error: "Unknown action." };
 }
 
 export default function PartnerSowPage() {
-  const { application, approval, metaLine, session } = useLoaderData<typeof loader>();
+  const { application, isApplicant, submittedBy, approval, metaLine, session } = useLoaderData<typeof loader>();
   const status = sowStatus(application.sowState, approval);
 
   return (
@@ -79,6 +91,7 @@ export default function PartnerSowPage() {
         collabToken={session.collabToken}
         userName={session.userName}
         userId={session.currentUserId}
+        editable={isApplicant}
         className="rounded-os-card bg-os-card py-2"
         above={
           <div className="mb-2 flex flex-wrap items-start justify-between gap-4">
@@ -87,7 +100,12 @@ export default function PartnerSowPage() {
               {metaLine && <p className="mt-1 text-sm text-os-grey">{metaLine}</p>}
             </div>
             <div className="flex items-center gap-3">
-              {status?.approveLabel && <SowApproveButton label={status.approveLabel} />}
+              {status?.approveLabel &&
+                (isApplicant ? (
+                  <SowApproveButton label={status.approveLabel} />
+                ) : (
+                  <p className="text-sm text-os-grey">Waiting for {submittedBy} to approve</p>
+                ))}
               <PresenceBar />
             </div>
           </div>

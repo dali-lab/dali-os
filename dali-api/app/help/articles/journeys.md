@@ -15,6 +15,10 @@ Open [Journeys](/journeys). If you are in your first term, it is pinned in the s
 
 On a domain page, journeys are grouped as **Continue where you left off**, a recommended one at the top, **Not started yet**, and **Completed**.
 
+Use the search bar under the domain tabs to find a journey in that domain by title or description.
+
+If you own or can edit any journeys, **My journeys** on the right lists them all, from every domain. Click a published one to open it, or a draft to open its editor.
+
 ## Work through a journey
 
 Open a journey to see its map. Each module is one of three states:

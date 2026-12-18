@@ -749,6 +749,7 @@ HIGH-BLAST: Confirm proposed staffing assignments for one project and optionally
 | `promoteMentors` | boolean | No | When true, promote override-mentors below P3 to P3 during assignments step. |
 | `saveFieldsOnly` | boolean | No | When true, persist slackChannel/githubTeamSlug without running automations. |
 | `slackChannel` | string | No | Optional Slack channel name override. Persisted and used if provided. |
+| `slackWelcome` | enum | No | Slack step, when a welcome was already posted for this project and cycle: 'edit' updates the last post in place, 'new' posts another. Omit to leave the earlier post as is. One of `"edit"`, `"new"`. |
 
 ### `find_free_times`
 
