@@ -64,7 +64,7 @@ import {
   HOURS, HOUR_PX, SUBDIVISIONS_PER_HOUR, SNAP_HOURS,
   DAY_KEYS,
   toDatetimeLocal, dayHourToLocal,
-  ROLE_COLOR_PALETTE, roleColor,
+  ROLE_COLOR_PALETTE, roleColor, timeEntryRoleKey,
   readableTextColor,
   formatHour, formatHourMinute, shiftWeekParam,
 } from "~/calendar/lib/event-block";
@@ -978,7 +978,15 @@ function CalendarScreen({ data }: { data: LoaderData }) {
                   }}
                   selection={
                     timesheetSel
-                      ? { dayIdx: timesheetSel.dayIdx, startHour: timesheetSel.startHour, endHour: timesheetSel.endHour }
+                      ? {
+                          dayIdx: timesheetSel.dayIdx,
+                          startHour: timesheetSel.startHour,
+                          endHour: timesheetSel.endHour,
+                          color:
+                            timesheetSel.mode === "edit"
+                              ? (roleColors[timeEntryRoleKey(timesheetSel.entry)] ?? roleColor(timeEntryRoleKey(timesheetSel.entry)).dot)
+                              : undefined,
+                        }
                       : createSel
                   }
                   selectionPopover={
