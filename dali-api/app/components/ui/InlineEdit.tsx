@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import type { FocusEvent, KeyboardEvent } from "react";
 import { TextInput } from "./TextInput";
+import { TextArea } from "./TextArea";
 
 /** A text field that looks like text (`bare`, or `quiet` to show a border on hover and focus) that saves on Enter or blur and puts the old value back on Escape. */
 export function InlineEdit({
@@ -18,6 +20,7 @@ export function InlineEdit({
   allowEmpty = false,
   fit = false,
   disabled,
+  multiline = false,
 }: {
   id?: string;
   variant?: "bare" | "quiet";
@@ -37,6 +40,8 @@ export function InlineEdit({
   /** Size the field to its text. */
   fit?: boolean;
   disabled?: boolean;
+  /** Wraps long text onto more lines; still one line of content, saved on Enter. */
+  multiline?: boolean;
 }) {
   const [draft, setDraft] = useState(value);
   const settled = useRef(false);
@@ -47,6 +52,55 @@ export function InlineEdit({
     if (next === value || (!next && !allowEmpty)) setDraft(value);
     else onSave(next);
   };
+
+  const onFocus = (e: FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    settled.current = false;
+    if (selectOnFocus) e.currentTarget.select();
+  };
+  const onBlur = () => {
+    if (!settled.current) {
+      settled.current = true;
+      commit();
+    }
+    onSettled?.();
+  };
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (!settled.current) {
+        settled.current = true;
+        commit();
+      }
+      e.currentTarget.blur();
+    } else if (e.key === "Escape") {
+      settled.current = true;
+      setDraft(value);
+      onCancel?.();
+      e.currentTarget.blur();
+    }
+  };
+
+  if (multiline) {
+    return (
+      <TextArea
+        id={id}
+        variant={variant}
+        aria-label={ariaLabel}
+        value={draft}
+        placeholder={placeholder}
+        maxLength={maxLength}
+        autoFocus={autoFocus}
+        disabled={disabled}
+        autosize
+        rows={1}
+        className={className}
+        onChange={(e) => setDraft(e.target.value.replace(/[\r\n]+/g, " "))}
+        onFocus={onFocus}
+        onBlur={onBlur}
+        onKeyDown={onKeyDown}
+      />
+    );
+  }
 
   return (
     <TextInput
@@ -61,32 +115,9 @@ export function InlineEdit({
       chars={fit ? Math.max(draft.length, 8) : undefined}
       className={className}
       onChange={(e) => setDraft(e.target.value)}
-      onFocus={(e) => {
-        settled.current = false;
-        if (selectOnFocus) e.currentTarget.select();
-      }}
-      onBlur={() => {
-        if (!settled.current) {
-          settled.current = true;
-          commit();
-        }
-        onSettled?.();
-      }}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") {
-          e.preventDefault();
-          if (!settled.current) {
-            settled.current = true;
-            commit();
-          }
-          e.currentTarget.blur();
-        } else if (e.key === "Escape") {
-          settled.current = true;
-          setDraft(value);
-          onCancel?.();
-          e.currentTarget.blur();
-        }
-      }}
+      onFocus={onFocus}
+      onBlur={onBlur}
+      onKeyDown={onKeyDown}
     />
   );
 }

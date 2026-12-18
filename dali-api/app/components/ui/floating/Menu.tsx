@@ -170,7 +170,7 @@ function itemClass(active: boolean, destructive?: boolean, override?: string) {
   // A destructive row sits on its own pastel red plate (ink and icon in the
   // danger red) so it never reads as one more neutral action.
   if (destructive) {
-    return `${OS_MENU_ITEM_CLASS} text-destructive ${
+    return `${OS_MENU_ITEM_CLASS} my-1 first:mt-0 last:mb-0 text-destructive ${
       active ? "bg-destructive/20" : "bg-destructive/10 hover:bg-destructive/20"
     }`;
   }

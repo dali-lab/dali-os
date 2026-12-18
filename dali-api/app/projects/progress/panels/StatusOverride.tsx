@@ -44,9 +44,7 @@ export function StatusOverride({
           ))}
         </Menu>
       )}
-      <p className="text-xs text-muted-foreground">
-        {rollup?.override ? statusCaption(rollup) : "From its tasks. A PM can set it by hand."}
-      </p>
+      {rollup?.override && <p className="text-xs text-muted-foreground">{statusCaption(rollup)}</p>}
     </div>
   );
 }

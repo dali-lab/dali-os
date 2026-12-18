@@ -10361,7 +10361,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "list_core_milestones",
-  "description": "List Core's term plan: for each week 0 to 10 of a term, its milestones (lab-wide goals) and plan items (things to do), in order, with owners and notes. Core only. termCode like '26F' defaults to the current term. kind filters to Milestone or Plan.",
+  "description": "List Core's term plan: for each week 0 to 10 of a term, its milestones (lab-wide goals) and plan items (things to do), in order, with owners, groups, projects (showOnProjects means every project), notes and deadlines (dueOn, YYYY-MM-DD or null). Core only. termCode like '26F' defaults to the current term. kind filters to Milestone or Plan.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -10383,7 +10383,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "manage_core_milestone",
-  "description": "Create and manage Core milestones and plan items. Core only. Actions: create (termId, week 0-10, title; optional kind, notes, ownerIds), update (id; optional title, notes, ownerIds, kind; an empty title deletes), move (id, toWeek; optional toPosition), delete (id), fill_from_last_year (termId; copies last year's same-season term into weeks that have no items). Owners must be Core members for that term; no owners means the whole lab.",
+  "description": "Create and manage Core milestones and plan items. Core only. Actions: create (termId, week 0-10, title; optional kind, notes, dueOn, ownerIds, groupIds, projectIds, showOnProjects), update (id; optional title, notes, dueOn, ownerIds, groupIds, projectIds, showOnProjects, kind; an empty title deletes; dueOn null or empty clears the deadline), move (id, toWeek; optional toPosition), delete (id), fill_from_last_year (termId; copies last year's same-season term into weeks that have no items). Owners must be Core members for that term and projects must run that term. An item shows on a project's timeline when showOnProjects is true or the project is in projectIds; showOnProjects true drops projectIds. No owners, groups or projects means the whole lab.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -10430,11 +10430,34 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       "notes": {
         "type": "string"
       },
+      "dueOn": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Deadline as YYYY-MM-DD. Null or empty clears it."
+      },
       "ownerIds": {
         "type": "array",
         "items": {
           "type": "string"
         }
+      },
+      "groupIds": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "projectIds": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "showOnProjects": {
+        "type": "boolean",
+        "description": "Show on every project's timeline."
       }
     },
     "required": [

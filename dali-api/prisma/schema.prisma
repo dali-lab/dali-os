@@ -3513,6 +3513,7 @@ model GroupDefinition {
   dynamicQuery    String?
   // For static groups: explicit member list.
   staticMemberIds String[]
+  coreMilestones  CoreMilestoneGroup[]
   // Marks a group as system-managed (auto-created and kept in sync with an
   // underlying entity). Matches the canonical dynamicQuery form for default
   // groups, or null for user-created groups. Used to prevent duplicate
@@ -4107,6 +4108,9 @@ model CoreMilestone {
   kind      CoreMilestoneKind @default(Milestone)
   title     String
   notes     String?
+  // Rich notes (BlockNote blocks); `notes` keeps their plain text for text-only readers.
+  notesDoc  Json?
+  dueOn     DateTime?         @db.Date
   // Order within its week and kind; ties fall back to createdAt.
   position  Int               @default(0)
   showOnProjects Boolean       @default(false)
@@ -4114,10 +4118,64 @@ model CoreMilestone {
   updatedAt DateTime          @updatedAt
 
   term Term @relation(fields: [termId], references: [id], onDelete: Cascade)
-  // No owners means the item is for the whole lab.
-  owners CoreMilestoneOwner[]
+  // No owners, groups or projects (and showOnProjects off) means the whole lab.
+  owners   CoreMilestoneOwner[]
+  groups   CoreMilestoneGroup[]
+  projects CoreMilestoneProject[]
+  checklist CoreMilestoneChecklistItem[]
 
   @@index([termId, week, kind])
+}
+
+model CoreMilestoneChecklistItem {
+  id          String   @id @default(cuid())
+  milestoneId String
+  title       String
+  position    Int      @default(0)
+  // Ticked on the Core page, for milestones that don't go to projects.
+  doneAt      DateTime?
+  createdAt   DateTime @default(now())
+
+  milestone CoreMilestone        @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+  // Each project team ticks its own copy of the list.
+  checks    CoreMilestoneCheck[]
+
+  @@index([milestoneId, position])
+}
+
+model CoreMilestoneCheck {
+  itemId    String
+  projectId String
+  checkedAt DateTime @default(now())
+
+  item    CoreMilestoneChecklistItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  project Project                    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@id([itemId, projectId])
+  @@index([projectId])
+}
+
+model CoreMilestoneGroup {
+  milestoneId String
+  groupId     String
+
+  milestone CoreMilestone   @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+  group     GroupDefinition @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@id([milestoneId, groupId])
+  @@index([groupId])
+}
+
+// Shows the item on this project's timeline, alongside showOnProjects items.
+model CoreMilestoneProject {
+  milestoneId String
+  projectId   String
+
+  milestone CoreMilestone @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+  project   Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@id([milestoneId, projectId])
+  @@index([projectId])
 }
 
 model CoreMilestoneOwner {
@@ -4388,6 +4446,8 @@ model Project {
   showcase          ProjectShowcase?
 
   createdAt DateTime @default(now())
+  coreMilestones CoreMilestoneProject[]
+  coreMilestoneChecks CoreMilestoneCheck[]
 }
 
 // The public, curated view of a project — what dali.website shows to the

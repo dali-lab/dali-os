@@ -1,4 +1,6 @@
 import { useMemo, type ReactNode } from "react";
+import { useRevalidator } from "react-router";
+import { useToast } from "~/components/ui/toast";
 import { boardPolicy } from "~/projects/lib/board-policy";
 import type { DragEndEvent } from "@dnd-kit/core";
 import { ChevronsLeft, ChevronsRight } from "lucide-react";
@@ -15,6 +17,7 @@ import { useRegisterTaskOrder } from "../task-order";
 import { offeringNames } from "../offerings";
 import { InlineAdd } from "../board/InlineAdd";
 import { MilestoneBanner } from "../board/MilestoneBanner";
+import { setMilestoneCheck } from "../timeline/actions";
 import { WrapUpBanner } from "../board/WrapUpBanner";
 import { BoardTaskCard, statusAccentFor } from "../board/BoardTaskCard";
 import { useBoardActions } from "../board/useBoardActions";
@@ -43,6 +46,8 @@ const GROUP_SHELL = "w-full md:min-w-[9.5rem] md:flex-1 md:basis-0";
 
 export function BoardView({ allTasks, sprint, filters, display, openTask }: BoardViewProps) {
   const { data, boardKind, options, canEdit, currentUserId, projectId } = useProgress();
+  const revalidator = useRevalidator();
+  const toast = useToast();
   const actions = useBoardActions(allTasks, sprint.selected);
   const { items } = actions;
   const kind = effectiveGroup(display.group, boardKind);
@@ -267,7 +272,16 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
       />,
     );
   }
-  for (const m of milestones) banners.push(<MilestoneBanner key={m.id} milestone={m} />);
+  const toggleCheck = (itemId: string, done: boolean) =>
+    setMilestoneCheck(projectId, itemId, done)
+      .then(() => revalidator.revalidate())
+      .catch((e: unknown) => {
+        toast.error(e instanceof Error ? e.message : "That item could not be saved.");
+        throw e;
+      });
+  for (const m of milestones) {
+    banners.push(<MilestoneBanner key={m.id} milestone={m} onToggleCheck={canEdit ? toggleCheck : undefined} />);
+  }
 
   return (
     <div data-view="board" className="flex min-w-0 flex-col gap-3">
