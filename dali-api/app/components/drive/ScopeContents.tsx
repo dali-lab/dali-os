@@ -23,7 +23,7 @@ import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { ModifiedCaption, RowTags, RowAudience } from "./ColumnView";
 import { itemMenuItems, RowActionsMenu } from "./RowActionsMenu";
 import { EmptyLine } from "./SearchResults";
-import { useBeside, BesideMark } from "./beside";
+import { useBeside } from "./beside";
 import { formatSize, modifiedLabel, type SortKey, type SortDir } from "./browser-items";
 import { spaceKindForScope, useSpacesLayout } from "./spaces/spaces-layout";
 import { itemSecondLine, whoCanSeeLabel } from "~/drive/lib/space-ui";
@@ -132,7 +132,7 @@ export function ScopeContents({
   }
 
   return (
-    <div data-testid="drive-listing">
+    <div className="@container" data-testid="drive-listing">
       {band}
       {filesHeading}
       {files.length > 0 && (
@@ -144,12 +144,12 @@ export function ScopeContents({
           >
             <SortHeader label="Name" active={sort.key === "name"} dir={sort.dir} onClick={() => onToggleSort("name")} testid="drive-sort-name" />
             {isSharedSpace && (
-              <SortHeader label="Shared by" active={sort.key === "shared"} dir={sort.dir} onClick={() => onToggleSort("shared")} testid="drive-sort-shared" className="hidden md:inline-flex" />
+              <SortHeader label="Shared by" active={sort.key === "shared"} dir={sort.dir} onClick={() => onToggleSort("shared")} testid="drive-sort-shared" className="hidden @2xl:inline-flex" />
             )}
-            {spaces && <span className="hidden md:inline">Owner</span>}
-            {spaces && <span className="hidden md:inline">Who can see it</span>}
-            <SortHeader label="Modified" active={sort.key === "modified"} dir={sort.dir} onClick={() => onToggleSort("modified")} testid="drive-sort-modified" className="hidden md:inline-flex" />
-            {!spaces && <SortHeader label="Size" active={sort.key === "size"} dir={sort.dir} onClick={() => onToggleSort("size")} align="right" testid="drive-sort-size" className="hidden md:inline-flex" />}
+            {spaces && <span className="hidden @2xl:inline">Owner</span>}
+            {spaces && <span className="hidden @2xl:inline">Who can see it</span>}
+            <SortHeader label="Modified" active={sort.key === "modified"} dir={sort.dir} onClick={() => onToggleSort("modified")} testid="drive-sort-modified" className="hidden @2xl:inline-flex" />
+            {!spaces && <SortHeader label="Size" active={sort.key === "size"} dir={sort.dir} onClick={() => onToggleSort("size")} align="right" testid="drive-sort-size" className="hidden @2xl:inline-flex" />}
             <span aria-hidden="true" />
           </div>
           <div className={`flex flex-col ${spaces ? "" : "divide-y divide-border/50"}`}>
@@ -253,7 +253,6 @@ export function ListRow({
   const titleCluster = (
     <>
       <ItemTitle item={item} className="text-foreground" />
-      <BesideMark item={item} />
       <RowTags item={item} actions={actions} />
       {!spaces && <RowAudience item={item} actions={actions} />}
       {item.linkedProcess && <ProcessLinkPill label={item.linkedProcess.label} href={item.linkedProcess.href} />}
@@ -307,21 +306,21 @@ export function ListRow({
         )}
       </span>
       {scopeId === SHARED_SPACE_KEY && (
-        <span className={`hidden md:block ${t.meta} text-muted-foreground truncate`}>
+        <span className={`hidden @2xl:block ${t.meta} text-muted-foreground truncate`}>
           {item.type === "doc" || item.type === "file" ? (item.sharedBy?.name ?? "Unknown") : ""}
         </span>
       )}
-      {spaces && <span data-testid="drive-item-owner" className={`hidden md:block ${t.meta} text-muted-foreground truncate`}>{item.ownerName ?? ""}</span>}
+      {spaces && <span data-testid="drive-item-owner" className={`hidden @2xl:block ${t.meta} text-muted-foreground truncate`}>{item.ownerName ?? ""}</span>}
       {who && (
         <span
           data-testid="drive-item-who"
-          className={`hidden md:block ${t.meta} truncate ${who.limited ? "text-os-amber" : "text-muted-foreground"}`}
+          className={`hidden @2xl:block ${t.meta} truncate ${who.limited ? "text-os-amber" : "text-muted-foreground"}`}
         >
           {who.text}
         </span>
       )}
-      <span className={`hidden md:block ${t.meta} text-muted-foreground tabular-nums truncate`}>{modifiedLabel(item.updatedAt)}</span>
-      {!spaces && <span className={`hidden md:block ${t.meta} text-muted-foreground tabular-nums text-right`}>{formatSize(item.sizeBytes)}</span>}
+      <span className={`hidden @2xl:block ${t.meta} text-muted-foreground tabular-nums truncate`}>{modifiedLabel(item.updatedAt)}</span>
+      {!spaces && <span className={`hidden @2xl:block ${t.meta} text-muted-foreground tabular-nums text-right`}>{formatSize(item.sizeBytes)}</span>}
       <span className="flex items-center justify-end">
         <RowActionsMenu
           item={item}
@@ -434,7 +433,6 @@ export function GridTile({
         />
       </ItemTitle>
       <ModifiedCaption item={item} />
-      <BesideMark item={item} />
 <RowTags item={item} actions={actions} />
       <RowAudience item={item} actions={actions} />
       {/* Signal ②: process linkage pill. Centered below the title. */}
@@ -528,7 +526,6 @@ export function FolderCard({
         <ItemTitle item={item} className={`${t.row} text-foreground`} />
         <span className="flex items-center gap-2">
           <ModifiedCaption item={item} />
-          <BesideMark item={item} />
 <RowTags item={item} actions={actions} />
           <RowAudience item={item} actions={actions} />
         </span>
