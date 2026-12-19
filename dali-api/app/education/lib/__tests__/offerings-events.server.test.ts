@@ -123,7 +123,7 @@ describe("duplicate-offering", () => {
 describe("update-session", () => {
   it("emits session.updated with the written fields and recomputes dates in the same transaction", async () => {
     m.educationSession.findUnique.mockResolvedValue({ offeringId: "off-1" });
-    await run({ intent: "update-session", sessionId: "s1", datetime: "2026-09-01T10:00", title: "Intro" });
+    await run({ intent: "update-session", sessionId: "s1", datetime: "2026-09-01T10:00", endsAt: "2026-09-01T11:00", title: "Intro" });
     expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
       type: "education.session.updated",
       entityId: "s1",
@@ -137,7 +137,7 @@ describe("update-session", () => {
   it("emits nothing when the update throws", async () => {
     m.educationSession.findUnique.mockResolvedValue({ offeringId: "off-1" });
     m.educationSession.update.mockRejectedValueOnce(new Error("db"));
-    await expect(run({ intent: "update-session", sessionId: "s1", datetime: "2026-09-01T10:00" })).rejects.toThrow("db");
+    await expect(run({ intent: "update-session", sessionId: "s1", datetime: "2026-09-01T10:00", endsAt: "2026-09-01T11:00" })).rejects.toThrow("db");
     expect(emit).not.toHaveBeenCalled();
   });
 });

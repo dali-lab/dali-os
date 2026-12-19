@@ -1,3 +1,5 @@
+import { resolveKeySegments } from "~/lib/file-validation";
+
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const LEADING_UUID = new RegExp(`^${UUID}-?`, "i");
 const UUID_DASH = new RegExp(`^${UUID}-`, "i");
@@ -8,13 +10,14 @@ const RASTER_IMAGES = "image/png,image/jpeg,image/webp,image/gif";
 /** Every pixel format Excalidraw takes. None of them can carry script. */
 export const WHITEBOARD_RASTER_TYPES = `${RASTER_IMAGES},image/avif,image/bmp,image/x-icon`;
 
-export type UploadAudience = "signedIn" | "labMember";
+export type UploadAudience = "signedIn" | "labMember" | "enrolledStudent";
 
 /** "none": the registrar expects a fixed name shape, so the key carries only the server's uuid. */
 export type UploadPurpose = {
   audience: UploadAudience;
   owner: "tag" | "dir" | "derived" | "none";
   ownerId?: string;
+  assignmentId?: string;
   baseDir?: string;
   accept?: string;
 };
@@ -62,7 +65,7 @@ const RULES: Rule[] = [
     accept: RASTER_IMAGES,
     baseDir: (m) => `project-images/${m[1]}`,
   },
-  { pattern: new RegExp(`^education/submissions/${ID}$`), audience: "signedIn", owner: "tag" },
+  { pattern: new RegExp(`^education/submissions/(${ID})$`), audience: "enrolledStudent", owner: "tag" },
   { pattern: new RegExp(`^offering/${ID}/materials$`), audience: "signedIn", owner: "tag" },
   { pattern: /^(offering-covers|offering-photos)$/, audience: "signedIn", owner: "tag", accept: RASTER_IMAGES },
   { pattern: /^(certificate-templates|email-attachments|listserv)$/, audience: "signedIn", owner: "tag" },
@@ -85,6 +88,7 @@ export function uploadPurposeFor(dir: string): UploadPurpose | null {
       audience: rule.audience,
       owner: rule.owner,
       ...(rule.owner === "dir" ? { ownerId: m[1] } : {}),
+      ...(rule.audience === "enrolledStudent" ? { assignmentId: m[1] } : {}),
       ...(rule.baseDir ? { baseDir: rule.baseDir(m) } : {}),
       ...(rule.accept ? { accept: rule.accept } : {}),
     };
@@ -175,4 +179,12 @@ export function isFileStoreKey(key: string): boolean {
   if (!parts) return false;
   const root = parts.dir.split("/")[0];
   return FILE_STORE_ROOTS.has(root) || COPY_ROOT.test(root);
+}
+
+const SUBMISSION_KEY = /^uploads\/education\/submissions\/([^/]*)(?:\/|$)/;
+
+/** The assignment a key sits under in the submission folder, after resolving `.`, `..` and empty segments; null outside it. */
+export function submissionAssignmentIdForKey(key: string): string | null {
+  const scoped = `uploads/${resolveKeySegments(key).replace(/^uploads\//, "")}`;
+  return SUBMISSION_KEY.exec(scoped)?.[1] ?? null;
 }

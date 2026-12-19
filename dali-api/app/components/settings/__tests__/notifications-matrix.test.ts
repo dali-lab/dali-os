@@ -73,6 +73,7 @@ describe("audiences", () => {
     expect(all("portal")).toEqual([
       "education.announcement",
       "education.decision",
+      "education.application_received",
       "education.assignment",
       "education.discussion",
       "education.feedback_request",

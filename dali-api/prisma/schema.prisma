@@ -5218,10 +5218,7 @@ model EducationSession {
   // back to "Session N" in the UI.
   title          String?
   datetime       DateTime
-  // Optional end of the session. Null falls back to a default duration in the
-  // UI (and the self-check-in window). Nullable for back-compat with sessions
-  // created before end times existed.
-  endsAt         DateTime?
+  endsAt         DateTime
   location       String?
   // Free text the instructor wants students to read alongside the session —
   // prep work, what to bring, a reading link. Shown on the course hub; distinct

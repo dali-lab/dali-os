@@ -16,6 +16,7 @@ import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { isSessionPast } from "~/education/lib/session-time";
+import { DROP_AFTER_START_MESSAGE, enrolledDropLocked, firstSessionStart } from "~/education/lib/withdraw-rules";
 import { scheduleSummary, sessionDay } from "~/education/lib/offering-schedule";
 
 const HOUR_MS = 3_600_000;
@@ -94,7 +95,7 @@ export type SignUpPageOffering = {
     sequence: number;
     title: string | null;
     datetime: string | Date;
-    endsAt: string | Date | null;
+    endsAt: string | Date;
     location: string | null;
   }[];
   instructors: { userId: string; name: string; photoUrl: string | null }[];
@@ -127,7 +128,7 @@ function WithdrawButton({ approved }: { approved: boolean }) {
           const ok = await confirm({
             title: "Withdraw from this offering?",
             description: approved
-              ? "Your seat opens up for the next person on the waitlist."
+              ? "You give up your seat in this course."
               : "This removes your sign-up. You can sign up again while sign-ups are open.",
             confirmLabel: "Withdraw",
             tone: "destructive",
@@ -337,7 +338,11 @@ export function OfferingSignUpPage({
                 </span>
               )
             )}
-            {signedUp && <WithdrawButton approved={myStatus === "Approved"} />}
+            {signedUp && myStatus === "Approved" && enrolledDropLocked(firstSessionStart(sessions), now) ? (
+              <p className="text-center text-sm text-muted-foreground">{DROP_AFTER_START_MESSAGE}</p>
+            ) : (
+              signedUp && <WithdrawButton approved={myStatus === "Approved"} />
+            )}
           </div>
         </aside>
       </div>

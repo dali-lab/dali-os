@@ -13,14 +13,14 @@ describe("expandSessionRepeat", () => {
   });
 
   it("supports several weekdays and an until date", () => {
-    const slots = expandSessionRepeat(start, null, "FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20261110T045959Z");
+    const slots = expandSessionRepeat(start, end, "FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20261110T045959Z");
     expect(iso(slots)).toEqual([
       "2026-10-28T22:30:00.000Z",
       "2026-11-02T23:30:00.000Z",
       "2026-11-04T23:30:00.000Z",
       "2026-11-09T23:30:00.000Z",
     ]);
-    expect(slots.every((s) => s.endsAt === null)).toBe(true);
+    expect(slots.every((s) => s.endsAt.getTime() - s.datetime.getTime() === 90 * 60_000)).toBe(true);
   });
 
   it("caps an open-ended repeat", () => {

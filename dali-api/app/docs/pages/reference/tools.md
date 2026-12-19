@@ -2827,8 +2827,9 @@ Create, update, delete or bulk-generate sessions for an education offering, or o
 | `action` | enum | Yes | One of `"create"`, `"update"`, `"delete"`, `"generate_series"`, `"set_check_in_open"`. |
 | `count` | number | No | generate_series interval mode: number of sessions (max 30). |
 | `datetime` | string | No | ISO datetime start. Required for create. |
-| `endTime` | string | No | generate_series weekday mode: optional HH:MM end time for each session. |
-| `endsAt` | string | No | Optional ISO datetime end (create and update). Must be after datetime. On update, moving datetime without endsAt keeps the session's length. |
+| `durationMinutes` | number | No | generate_series interval mode: length of each session in minutes. Required in interval mode. |
+| `endTime` | string | No | generate_series weekday mode: HH:MM end time for each session. Required; must be after startTime. |
+| `endsAt` | string | No | ISO datetime end. Required for create; must be after datetime. On update, moving datetime without endsAt keeps the session's length. |
 | `intervalDays` | number | No | generate_series interval mode: days between sessions (max 30, default 7). |
 | `location` | string | No | Optional location. |
 | `notes` | string | No | Optional notes. |

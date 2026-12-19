@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Upload } from "lucide-react";
 import { useSubmit, useActionData, useNavigation } from "react-router";
+import { RESUBMITTED_AFTER_GRADING, needsRegrade } from "~/education/lib/regrade";
 import { FileAttachment } from "~/components/FilePreview";
 import { DocEditor, countWords } from "~/components/doc";
 import { PresenceProvider } from "~/components/collab/PresenceProvider";
@@ -154,6 +155,9 @@ export function AssignmentWorkArea({
             : "Graded"}
         {` · ${formatDateTime(submission.gradedAt, tz)}`}
       </p>
+      {needsRegrade(submission) && (
+        <p className="mt-1 text-xs text-muted-foreground">{RESUBMITTED_AFTER_GRADING}</p>
+      )}
       {countWords(submission.feedbackContent) > 0 ? (
         <div className="mt-1">
           <DocEditor
@@ -215,6 +219,7 @@ export function AssignmentWorkArea({
                     <DocEditor
                       key={submission.contentDocId}
                       features="notes"
+                      editable={!pastDue}
                       collab={{
                         documentName: submission.contentDocId,
                         token: collabToken,
@@ -236,9 +241,9 @@ export function AssignmentWorkArea({
               {actionData?.error && (
                 <p className="text-sm text-destructive mt-2">{actionData.error}</p>
               )}
-              {pastDue && !submission?.submittedAt && (
+              {pastDue && (
                 <p className="text-xs text-muted-foreground italic mt-2">
-                  This assignment is past due.
+                  This assignment closed on {formatDateTime(assignment.dueAt!, tz)}.
                 </p>
               )}
               {!pastDue && (

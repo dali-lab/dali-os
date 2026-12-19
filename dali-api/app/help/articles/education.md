@@ -40,7 +40,7 @@ Open an offering to see its cover, dates, location, description, posters and pho
 
 While sign-ups are open, a strip at the top shows how many days are left (or hours, on the last day) and when they close. Before they open, the button shows the date they open; once they close, it reads **Sign-ups closed**. The offering page shows where you stand: **Under review** while your application waits for a decision (click **Edit application** or **Edit sign-up** to change your answers until sign-ups close), **Enrolled** with an **Open course** link, **Waitlisted** with your place in line, **Not accepted**, or **Withdrawn**. If you have already been approved, waitlisted or not accepted, you cannot sign up again.
 
-To back out, click **Withdraw** on the offering page and confirm. If you were approved, your seat goes to the next person on the waitlist. You can re-apply after withdrawing while registration is still open. You get a notification when your application is decided, and an email if one is set up for that decision.
+To back out, click **Withdraw** on the offering page and confirm. Once you are approved, you can withdraw until the first session starts; after that, contact the instructor to drop the course. A pending or waitlisted sign-up can be withdrawn until the course is closed out. While registration is open, a seat you give up goes to the next person on the waitlist; after it closes, the instructor decides who gets it. You can re-apply after withdrawing while registration is still open. On a reviewed offering you get a notification and an email confirming your application is in, then another notification when it is decided, and an email if one is set up for that decision.
 
 ## Take the course
 
@@ -63,10 +63,10 @@ Open an assignment from its session in the hub. What you do depends on its type:
 
 - **Text**, **File** or **Text + files**: write your answer or upload files, then **Submit**. If you already submitted, the button reads **Resubmit**.
 - **Link / URL**: paste a link and **Submit**.
-- **Document (in-app)**: write in a shared doc that saves as you type, then click **Turn in**. Your doc is only recorded as turned in once you click it. Click **Re-turn in** to update it.
+- **Document (in-app)**: write in a shared doc that saves as you type, then click **Turn in**. Your doc is only recorded as turned in once you click it. Click **Re-turn in** to update it. After the due date the doc becomes read-only.
 - **Mark complete only**: click **Mark complete**.
 
-You cannot submit after the due date. When an instructor releases a grade, it shows on the assignment with any score and feedback.
+You cannot submit after the due date. When an instructor releases a grade, it shows on the assignment with any score and feedback. If you resubmit after that, your grade stays with a note that it may change, and your instructor sees the submission as needing a regrade.
 
 ## Certificates
 

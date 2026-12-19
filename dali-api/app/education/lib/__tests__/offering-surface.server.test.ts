@@ -186,6 +186,27 @@ describe("loadMaterialPage", () => {
     const out = await loadMaterialPage(args(), MEMBER_SURFACE);
     expect(out).toMatchObject({ offeringTitle: "Intro", isManager: true, collabToken: null, userName: "Student" });
   });
+
+  it("opens a shared doc live while the offering runs", async () => {
+    m.requireEnrollment.mockResolvedValue({ auth: { user: { sub: "u1" } }, applicationId: "ap", isManager: false });
+    m.findOffering.mockResolvedValue({ title: "Intro", status: "Published", closedOutAt: null });
+    m.readMaterialPage.mockResolvedValue({ id: "p1", title: "Group doc", studentEditable: true, content: null });
+    const out = await loadMaterialPage(args(), PORTAL_SURFACE);
+    expect(m.readMaterialPage).toHaveBeenCalledWith("o1", "p1", { skipShared: true });
+    expect(out.page).toMatchObject({ studentEditable: true, sharedReadOnly: false });
+    expect(out.collabToken).toBe("tok");
+  });
+
+  it("serves a shared doc's content read-only after close-out", async () => {
+    m.requireEnrollment.mockResolvedValue({ auth: { user: { sub: "u1" } }, applicationId: "ap", isManager: false });
+    m.findOffering.mockResolvedValue({ title: "Intro", status: "Published", closedOutAt: new Date() });
+    const blocks = [{ type: "paragraph" }];
+    m.readMaterialPage.mockResolvedValue({ id: "p1", title: "Group doc", studentEditable: true, content: blocks });
+    const out = await loadMaterialPage(args(), PORTAL_SURFACE);
+    expect(m.readMaterialPage).toHaveBeenCalledWith("o1", "p1", { skipShared: false });
+    expect(out.page).toMatchObject({ studentEditable: false, sharedReadOnly: true, content: blocks });
+    expect(out.collabToken).toBeNull();
+  });
 });
 
 describe("assignments", () => {

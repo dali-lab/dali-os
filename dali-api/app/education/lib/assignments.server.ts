@@ -2,6 +2,7 @@ import { prisma } from "~/lib/db.server";
 import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { notifyNewAssignment, notifyGraded } from "./notifications.server";
 import { isUploadKeyIssuedTo } from "~/lib/upload-keys";
+import { needsRegrade } from "./regrade";
 import type { SubmissionType } from "~/generated/prisma/client";
 
 export function submissionDocRoom(submissionId: string): string {
@@ -158,7 +159,7 @@ export async function deleteAssignment(args: {
     where: { assignmentId: args.assignmentId },
   });
   if (submissions > 0)
-    return { error: "Students have submitted — this assignment can't be deleted", status: 400 };
+    return { error: "Students have already submitted work, so this assignment can't be deleted.", status: 400 };
   await withEventsTx(tx, async (db) => {
     await db.educationAssignment.delete({ where: { id: args.assignmentId } });
     await emit(db, {
@@ -211,7 +212,7 @@ export async function getAssignmentForStudent(args: {
       feedbackText: true,
     },
   });
-  return { assignment, submission };
+  return { assignment, submission: submission && { ...submission, needsRegrade: needsRegrade(submission) } };
 }
 
 /**
@@ -383,7 +384,7 @@ export async function ensureDocSubmissionRow(args: {
 }
 
 export async function listSubmissions(assignmentId: string) {
-  return prisma.educationSubmission.findMany({
+  const rows = await prisma.educationSubmission.findMany({
     where: { assignmentId },
     orderBy: { submittedAt: "asc" },
     select: {
@@ -400,6 +401,7 @@ export async function listSubmissions(assignmentId: string) {
       student: { select: { id: true, firstName: true, lastName: true } },
     },
   });
+  return rows.map((r) => ({ ...r, needsRegrade: needsRegrade(r) }));
 }
 
 export async function gradeSubmission(args: {
