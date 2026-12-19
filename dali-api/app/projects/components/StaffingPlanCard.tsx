@@ -86,7 +86,7 @@ export function StaffingPlanPill({
 export function StaffingPlanSubtitle({ possibleHires = 0, action }: { possibleHires?: number; action?: ReactNode }) {
   const hires = possibleHires > 0 ? `${possibleHires} possible hire${possibleHires === 1 ? "" : "s"}` : null;
   return (
-    <div className="flex flex-col gap-2 pt-2">
+    <div className="flex flex-col gap-2 pt-3">
       {hires && <span className="max-w-full truncate text-os-on-band-meta">{hires}</span>}
       {action}
     </div>
@@ -94,7 +94,7 @@ export function StaffingPlanSubtitle({ possibleHires = 0, action }: { possibleHi
 }
 
 const FINALIZE_BUTTON =
-  "relative inline-flex min-h-9 w-full items-center justify-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium leading-5 text-os-on-band transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-on-band";
+  "relative inline-flex min-h-8 w-full items-center justify-center gap-2 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium leading-4 text-os-on-band transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-on-band";
 const FINALIZE_IDLE = "bg-os-on-band/15 hover:bg-os-on-band/25";
 const FINALIZE_DONE =
   "bg-os-success-fill font-semibold tracking-wide text-os-success-ink shadow-[inset_0_1px_0_0_var(--color-os-on-band)] ring-1 ring-inset ring-os-success-ink/20 hover:brightness-95";

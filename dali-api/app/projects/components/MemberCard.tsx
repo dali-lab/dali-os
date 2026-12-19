@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { ArrowRightLeft, ArrowUp, GraduationCap, Plus } from "lucide-react";
+import { ArrowRightLeft, ArrowUp, GraduationCap, Minus, Plus } from "lucide-react";
 import { Link } from "react-router";
 import { IconButton } from "~/components/ui/IconButton";
 import { Button } from "~/components/ui/Button";
@@ -174,29 +174,23 @@ export function MemberCard({
   );
 }
 
-// Revealed on hover or focus as a full-width strip across the card's bottom edge; always
-// shown on touch screens. The grid-row trick animates the height without measuring.
 function RemoveButton({ label, onRemove }: { label: string; onRemove: () => void }) {
   return (
-    <div
-      data-testid="member-remove"
-      className="-mx-3 -mb-3 -mt-2.5 grid grid-rows-[0fr] transition-[grid-template-rows] duration-200 group-hover:mt-0 group-hover:grid-rows-[1fr] group-focus-within:mt-0 group-focus-within:grid-rows-[1fr] touch:mt-0 touch:grid-rows-[1fr]"
-    >
-      <div className="min-h-0 overflow-hidden rounded-b-os-item">
-        <button
-          type="button"
-          aria-label={label}
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => {
-            e.stopPropagation();
-            onRemove();
-          }}
-          className="inline-flex min-h-9 w-full items-center justify-center whitespace-nowrap bg-muted px-3 py-2 text-sm font-medium leading-5 text-os-red transition-colors hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-os-focus"
-        >
-          Remove
-        </button>
-      </div>
-    </div>
+    <Tooltip content="Remove">
+      <button
+        type="button"
+        data-testid="member-remove"
+        aria-label={label}
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation();
+          onRemove();
+        }}
+        className="absolute -right-1.5 -top-1.5 z-10 inline-flex h-5 w-5 items-center justify-center rounded-full bg-os-red text-os-on-band opacity-0 shadow-sm transition-opacity hover:brightness-110 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus group-hover:opacity-100 group-focus-within:opacity-100 touch:opacity-100"
+      >
+        <Minus className="h-3 w-3" strokeWidth={3} aria-hidden />
+      </button>
+    </Tooltip>
   );
 }
 
@@ -334,7 +328,7 @@ function MemberCardBody({
           </span>
         )}
         {mentorSlot && (
-          <div className="relative -my-1 flex min-w-0 flex-shrink-0 items-start self-start">
+          <div className="relative -my-1 mr-1 flex min-w-0 flex-shrink-0 items-start self-start">
             {mentorSlot}
           </div>
         )}
@@ -447,16 +441,18 @@ function DomainLevelStrip({
         />
       ))}
       {canEdit && onAddDomain && !adding && available.length > 0 && (
-        <Tooltip content="Add a domain">
-          <button
-            type="button"
-            onClick={() => setAdding(true)}
-            aria-label="Add domain"
-            className="absolute right-[4.75rem] top-2 inline-flex h-5 w-5 items-center justify-center rounded-full text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 touch:opacity-100"
-          >
-            <Plus className="h-3 w-3" aria-hidden />
-          </button>
-        </Tooltip>
+        <button
+          type="button"
+          onClick={() => setAdding(true)}
+          aria-label="Add domain"
+          className={cn(
+            "inline-flex items-center gap-1 rounded px-1 py-0.5 text-[11px] text-muted-foreground transition-opacity hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus group-hover:opacity-100 group-focus-within:opacity-100 touch:opacity-100",
+            card.domainLevels.length > 0 && "opacity-0",
+          )}
+        >
+          <Plus className="h-3 w-3" aria-hidden />
+          Add domain
+        </button>
       )}
       {canEdit && adding && (
         <div className="flex flex-wrap items-center gap-1 w-full mt-0.5">

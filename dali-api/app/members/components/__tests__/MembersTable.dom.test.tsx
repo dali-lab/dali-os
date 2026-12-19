@@ -161,6 +161,21 @@ describe("MembersTable selection", () => {
     expect(wrapOf("Select all").className).toContain("group-hover/head:opacity-100");
   });
 
+  it("puts the boxes in the left margin and leaves the first column flush left", async () => {
+    await mountSel([]);
+    for (const name of ["Select all", "Select Ada0 Tester"]) {
+      const cls = wrapOf(name).className;
+      expect(cls).toContain("absolute");
+      expect(cls).toContain("right-full");
+    }
+    expect(container.querySelectorAll("colgroup col")).toHaveLength(3);
+    const cells = [container.querySelector("thead th"), container.querySelector("tbody td")] as HTMLElement[];
+    for (const c of cells) {
+      expect(c.className).toContain("pl-0");
+      expect(c.className).not.toMatch(/\bpx-3\b/);
+    }
+  });
+
   it("keeps every box visible once something is selected", async () => {
     await mountSel(["m1"]);
     expect(wrapOf("Select Ada0 Tester").className).not.toContain("opacity-0");

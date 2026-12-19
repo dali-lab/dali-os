@@ -54,6 +54,9 @@ function RoleTag({ children, title }: { children: React.ReactNode; title?: strin
   );
 }
 
+const GUTTER =
+  "absolute right-full top-1/2 mr-3 flex h-5 -translate-y-1/2 items-center max-md:static max-md:mr-2 max-md:inline-flex max-md:translate-y-0";
+
 export function MembersTable({
   rows,
   status,
@@ -81,22 +84,21 @@ export function MembersTable({
       always ? "opacity-100" : "opacity-0 focus-within:opacity-100",
     );
   return (
-    <div className="relative max-w-5xl overflow-x-auto">
+    <div className="relative max-w-5xl overflow-x-auto md:overflow-visible">
       <table className="w-full min-w-[520px] table-fixed text-sm">
         <colgroup>
-          {selection && <col className="w-11" />}
           <col className="w-[46%]" />
           <col />
           <col className="w-12 touch:w-16" />
         </colgroup>
         <thead>
           <tr className="border-b border-border/40 text-[11px] font-medium text-muted-foreground/80">
-            {selection && (
-              <th className="group/head px-3 py-2 text-left">
+            <th className="group/head relative py-2 pl-0 pr-3 text-left font-medium">
+              {selection && (
                 <span
                   data-testid="select-all-wrap"
                   className={cn(
-                    "relative flex h-5 items-center",
+                    GUTTER,
                     reveal(anySelected),
                     "group-hover/head:opacity-100",
                   )}
@@ -118,9 +120,9 @@ export function MembersTable({
                     </span>
                   )}
                 </span>
-              </th>
-            )}
-            <th className="px-3 py-2 text-left font-medium">Member</th>
+              )}
+              Member
+            </th>
             <th className="px-3 py-2 text-left font-medium">{showClass ? "Class" : "Roles"}</th>
             <th className="px-3 py-2">
               <span className="sr-only">Actions</span>
@@ -152,27 +154,27 @@ export function MembersTable({
                   selection?.ids.has(m.id) && "bg-muted/40",
                 )}
               >
-                {selection && (
-                  <td className="px-3 py-2" data-row-control>
-                    <span
-                      className={cn(
-                        "flex h-5 items-center group-hover/row:opacity-100",
-                        reveal(anySelected || selection.ids.has(m.id)),
-                      )}
-                    >
-                      <Checkbox
-                        aria-label={`Select ${name}`}
-                        shape="square"
-                        tone="os"
-                        checked={selection.ids.has(m.id)}
-                        onChange={() => undefined}
-                        onClick={(e) => selection.onToggle(m.id, e.shiftKey)}
-                      />
-                    </span>
-                  </td>
-                )}
-                <td className="px-3 py-2">
+                <td className="relative py-2 pl-0 pr-3">
                   <div className="flex items-center gap-3">
+                    {selection && (
+                      <span
+                        data-row-control
+                        className={cn(
+                          GUTTER,
+                          "group-hover/row:opacity-100",
+                          reveal(anySelected || selection.ids.has(m.id)),
+                        )}
+                      >
+                        <Checkbox
+                          aria-label={`Select ${name}`}
+                          shape="square"
+                          tone="os"
+                          checked={selection.ids.has(m.id)}
+                          onChange={() => undefined}
+                          onClick={(e) => selection.onToggle(m.id, e.shiftKey)}
+                        />
+                      </span>
+                    )}
                     <Avatar photoUrl={m.photoUrl} name={name} size="sm" userId={m.id} className="flex-shrink-0" />
                     <div className="flex min-w-0 flex-col leading-tight">
                       <span className="flex items-center gap-1.5">

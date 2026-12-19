@@ -127,7 +127,7 @@ describe("MemberCard layout", () => {
     const onRemove = vi.fn();
     const { container, onOpenBid } = mount({ card: placed, onRemove });
     const remove = container.querySelector<HTMLButtonElement>("button[aria-label='Remove Ada Lovelace from project']")!;
-    expect(remove.textContent).toBe("Remove");
+    expect(remove.textContent).toBe("");
     click(remove);
     expect(onRemove).toHaveBeenCalledTimes(1);
     expect(onOpenBid).not.toHaveBeenCalled();
@@ -163,18 +163,43 @@ describe("MemberCard layout", () => {
     expect(marker.parentElement!.previousElementSibling!.className).toMatch(/flex-1/);
   });
 
-  it("shows Remove as a full-width strip across the card bottom, revealed on hover, focus and touch", () => {
+  it("shows Remove as a small red circle in the top right corner, revealed on hover, focus and touch", () => {
     const { container } = mount({ card: placed, onRemove: vi.fn(), mentorSlot: <button>Mentee</button> });
     const remove = container.querySelector<HTMLButtonElement>("button[aria-label='Remove Ada Lovelace from project']")!;
-    expect(remove.className).toMatch(/\bw-full\b/);
-    expect(remove.className).toMatch(/text-os-red/);
-    const wrap = container.querySelector("[data-testid=member-remove]")!;
-    expect(wrap.className).toMatch(/group-hover:grid-rows-\[1fr\]/);
-    expect(wrap.className).toMatch(/group-focus-within:grid-rows-\[1fr\]/);
-    expect(wrap.className).toMatch(/touch:grid-rows-\[1fr\]/);
-    expect(wrap.parentElement!.lastElementChild).toBe(wrap);
+    expect(remove.className).toMatch(/\brounded-full\b/);
+    expect(remove.className).toMatch(/\bbg-os-red\b/);
+    expect(remove.className).toMatch(/\babsolute\b/);
+    expect(remove.className).toMatch(/-top-1\.5/);
+    expect(remove.className).toMatch(/-right-1\.5/);
+    expect(remove.className).not.toMatch(/\bw-full\b/);
+    expect(remove.className).toMatch(/group-hover:opacity-100/);
+    expect(remove.className).toMatch(/group-focus-within:opacity-100/);
+    expect(remove.className).toMatch(/touch:opacity-100/);
+    expect(remove.querySelector("svg")).not.toBeNull();
     const mentee = [...container.querySelectorAll("button")].find((b) => b.textContent === "Mentee")!;
     expect(mentee.contains(remove)).toBe(false);
+    expect(mentee.parentElement!.className).toMatch(/\bmr-1\b/);
+  });
+
+  it("pads the card evenly on every side and never clips its content", () => {
+    const { container } = mount({ card: placed, onRemove: vi.fn() });
+    const card = container.querySelector<HTMLElement>("[role=button]")!;
+    expect(card.className).toMatch(/\bp-3\b/);
+    expect(card.className).not.toMatch(/overflow-|\bpb-|\bpt-|\bpx-|\bpy-/);
+    expect(container.innerHTML).not.toMatch(/-mb-3|-mt-2\.5/);
+  });
+
+  it("places Add domain next to the domain chips in the same row", () => {
+    const { container } = mount({
+      card: placed,
+      canEditDomains: true,
+      allDomains: [{ id: "des", name: "Design" }],
+      onAddDomain: vi.fn(),
+    });
+    const strip = container.querySelector("[data-testid=member-domain-strip]")!;
+    const add = strip.querySelector("button[aria-label='Add domain']")!;
+    expect(add.textContent).toBe("Add domain");
+    expect(add.previousElementSibling!.getAttribute("aria-label")).toMatch(/Engineering/);
   });
 
   it("keeps the name untruncated", () => {

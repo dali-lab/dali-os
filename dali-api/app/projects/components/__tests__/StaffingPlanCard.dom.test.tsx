@@ -207,6 +207,18 @@ describe("FinalizeAction celebration", () => {
     expect(container.querySelector(".bg-os-amber\\/25")).not.toBeNull();
   });
 
+  it("uses small text and sits clear of a wrapped title", async () => {
+    mountEmpty();
+    await renderFinalize("unfinalized");
+    const cls = container.querySelector("button")!.className;
+    expect(cls).toMatch(/\btext-xs\b/);
+    expect(cls).not.toMatch(/\btext-sm\b/);
+    act(() => {
+      root.render(createElement(StaffingPlanSubtitle, { action: createElement("span") }));
+    });
+    expect(container.firstElementChild!.className).toMatch(/\bpt-3\b/);
+  });
+
   it("stops after it has played", async () => {
     vi.useFakeTimers();
     try {
