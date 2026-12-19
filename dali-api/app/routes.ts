@@ -513,6 +513,7 @@ export default [
 
   // Global command-palette search (⌘K) — permission-scoped in the loader.
   route("api/search", "routes/api.search.ts"),
+  route("api/portal/search", "routes/api.portal.search.ts"),
 
   // High scores for the tetris game on the week 5 home landing scene.
   route("api/landing/tetris-scores", "routes/api.landing.tetris-scores.ts"),

@@ -136,3 +136,25 @@ describe("CommandPalette search cache", () => {
     expect(active()).toBe("0");
   });
 });
+
+describe("CommandPalette search endpoint", () => {
+  it("queries the endpoint it is given, with its own cache", async () => {
+    act(() =>
+      root.render(
+        createElement(CommandPalette, {
+          open: true,
+          onClose: () => {},
+          focusMode: false,
+          onOpen: () => {},
+          portalNav: [],
+          searchEndpoint: "/api/portal/search",
+        }),
+      ),
+    );
+    await type("ada");
+    await advance(200);
+    expect(String(fetchMock.mock.calls[0][0])).toBe("/api/portal/search?q=ada");
+    expect(text()).toContain("Result for ada");
+    expect(paletteSearchCache.peek("ada")).toBeNull();
+  });
+});
