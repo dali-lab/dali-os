@@ -192,6 +192,17 @@ describe("talking to Tim and Lorie as a current member or an alum", () => {
     expect([...container.querySelectorAll(".ag-dialogue-choices button")].map((b) => b.textContent)).toContain("▸ sure, let's do it!");
   });
 
+  it("points a member with blanks to Tim about their profile, not an alumni profile", async () => {
+    await mount(null, { alumni: false, questAccepted: false, profile: memberFields(false), chatLog: [] });
+    expect(container.querySelector(".ag-find-tim")?.textContent?.trim()).toBe("Tim has questions about your profile.");
+  });
+
+  it("points an alum to Tim about their alumni profile", async () => {
+    const blank = Object.fromEntries(ALUMNI.map((f) => [f.key, null])) as QuestProfile;
+    await mount(null, { alumni: true, questAccepted: false, profile: blank, chatLog: [] });
+    expect(container.querySelector(".ag-find-tim")?.textContent?.trim()).toBe("Tim has questions about your alumni profile.");
+  });
+
   it("keeps Tim's welcome back for an alum", async () => {
     const blank = Object.fromEntries(ALUMNI.map((f) => [f.key, null])) as QuestProfile;
     await mount(null, { alumni: true, questAccepted: false, profile: blank, chatLog: [] });
