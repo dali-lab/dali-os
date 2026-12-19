@@ -43,6 +43,7 @@ import {
 } from "~/forms/lib/form-answers";
 import {
   interpretProfileForm,
+  profileFieldTaken,
   type ProfileUpdate,
 } from "~/members/lib/profile-form-interpreter";
 import { clearOnboardingTask } from "~/members/lib/welcome.server";
@@ -796,28 +797,33 @@ export async function submitMemberForm(args: {
     // Ordinary member submission — record it, attributed to the member, and
     // close any "todo" notification that pointed them at this form so the
     // Home banner / Tasks count clears.
-    await withEvents(async (tx) => {
-      submissionId = (
-        await createFormSubmission(tx, {
-        data: {
-          formId: form.id,
-          formVersionId: version.id,
-          userId: args.userId,
-          mentorshipTermId,
-          answers: args.answers as object,
-        },
-          select: { id: true },
-        })
-      ).id;
-      if (profileUpdate && Object.keys(profileUpdate).length > 0) {
-        await tx.user.update({ where: { id: args.userId }, data: profileUpdate });
-      }
-      if (isProfileForm) {
-        // Submitting the profile form finishes onboarding.
-        await markMemberOnboarded(args.userId, new Date(), tx);
-      }
-      await closeFormTodos(tx, args.userId, form.id);
-    });
+    try {
+      await withEvents(async (tx) => {
+        submissionId = (
+          await createFormSubmission(tx, {
+            data: {
+              formId: form.id,
+              formVersionId: version.id,
+              userId: args.userId,
+              mentorshipTermId,
+              answers: args.answers as object,
+            },
+            select: { id: true },
+          })
+        ).id;
+        if (profileUpdate && Object.keys(profileUpdate).length > 0) {
+          await tx.user.update({ where: { id: args.userId }, data: profileUpdate });
+        }
+        if (isProfileForm) {
+          await markMemberOnboarded(args.userId, new Date(), tx);
+        }
+        await closeFormTodos(tx, args.userId, form.id);
+      });
+    } catch (e) {
+      const taken = profileUpdate ? profileFieldTaken(e) : null;
+      if (taken) return { error: taken, status: 409 };
+      throw e;
+    }
     if (isProfileForm) {
       await clearOnboardingTask(args.userId);
       // Onboarding Slack-account sync: by now the member may have joined Slack

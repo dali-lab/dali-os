@@ -158,7 +158,7 @@ describe("profile field save", () => {
   });
 
   it("rejects a personal email without @", async () => {
-    expect(await run(profile({ personalEmail: "ada.example.edu" }))).toEqual({ error: "Personal email looks malformed." });
+    expect(await run(profile({ personalEmail: "ada.example.edu" }))).toEqual({ error: "Use a personal email you'll keep after Dartmouth, like name@gmail.com." });
     expect(db.user.update).not.toHaveBeenCalled();
   });
 
