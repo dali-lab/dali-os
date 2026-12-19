@@ -109,10 +109,51 @@ test("one room at one time on several dates is the captured Random recurrence", 
   });
 });
 
-test("one date, or more than one room or time, has no captured recurrence yet", () => {
-  assert.equal(B.recurrenceFor(bookingsFor(["2026-12-25"])).known, false);
+const NO_RECURRENCE = {
+  RecurrenceType: "daily",
+  Recurrences: [],
+  RandomDates: [],
+  EndDate: "2026-12-25T05:00:00.000Z",
+  DateType: "enddate",
+  DailyCount: 1,
+  DailyType: "everydays",
+  DateCount: 1,
+  WeeklyCount: 1,
+  WeeklyDays: [],
+  MonthlyType: "everymonths",
+  MonthlyDay: 18,
+  MonthlyCount: 1,
+  MonthlyWeek: "1",
+  MonthlyWeekDay: "0",
+  MonthlyWeekDayCount: 1,
+  IsoStartOfWeek: 7,
+};
+const dec18 = new Date(2026, 11, 18, 22, 0);
+
+test("two rooms or times go in one reservation with EMS's no-recurrence default, as captured", () => {
+  const twoTimes = [
+    ...bookingsFor(["2026-12-25", "2027-01-01"]),
+    ...bookingsFor(["2026-12-29"], { Start: "2026-12-29 19:00:00", End: "2026-12-29 20:30:00", GmtStart: "2026-12-30 00:00:00" }),
+  ];
+  assert.deepEqual(B.recurrenceFor(twoTimes, dec18), { known: true, value: NO_RECURRENCE });
   const twoRooms = [...bookingsFor(["2026-12-25"]), ...bookingsFor(["2027-01-01"], { RoomId: 5200 })];
-  assert.equal(B.recurrenceFor(twoRooms).known, false);
+  assert.deepEqual(B.recurrenceFor(twoRooms, dec18).value, NO_RECURRENCE);
+});
+
+test("one date uses the no-recurrence default", () => {
+  assert.deepEqual(B.recurrenceFor(bookingsFor(["2026-12-25"]), dec18), { known: true, value: NO_RECURRENCE });
+});
+
+test("the default's end date is local midnight of the first date, after daylight saving too", () => {
+  const summer = bookingsFor(["2027-06-03"], { GmtStart: "2027-06-03 12:00:00" });
+  assert.equal(B.recurrenceFor(summer, dec18).value.EndDate, "2027-06-03T04:00:00.000Z");
+});
+
+test("save body with two times keeps every booking in the cart", () => {
+  const twoTimes = [...bookingsFor(["2026-12-25"]), ...bookingsFor(["2027-01-01"], { Start: "2027-01-01 19:00:00", End: "2027-01-01 20:00:00", GmtStart: "2027-01-02 00:00:00" })];
+  const body = B.saveBody(config, twoTimes, details);
+  assert.equal(body.cartBookings.length, 2);
+  assert.equal(body.recurrences.RecurrenceType, "daily");
 });
 
 const details = { eventName: "DALI: Intro to React", eventTypeId: 67, groupId: 1001, contactName: "Doe, Sam", phone: "603-555-0100", email: "sam@example.edu" };

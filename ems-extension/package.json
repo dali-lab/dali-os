@@ -5,6 +5,7 @@
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "package": "./package.sh",
-    "package:store": "./package.sh --store"
+    "package:store": "./package.sh --store",
+    "package:dali": "./package.sh --store && cp dist/ems-extension-*-store.zip ../dali-api/app/ems/extension/ems-extension.zip"
   }
 }
