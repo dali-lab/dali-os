@@ -26,7 +26,7 @@ import { EMOTE_MS, type GestureKey } from "./social";
 import { BUBBLE_COLORS, drawPixelBubble } from "./bubble";
 import { findPath } from "./path";
 import { reactionFrameIndex } from "./reaction";
-import { SPRITE_VIEW, danceFrameIndex, idleFrameIndex, walkFrameIndex, sitFrameIndex, type AvatarSprites, type Heading } from "./pixel-avatar";
+import { FRAME_VIEW, SPRITE_VIEW, danceFrameIndex, idleFrameIndex, walkFrameIndex, sitFrameIndex, type AvatarSprites, type Heading } from "./pixel-avatar";
 
 export type LabAssets = {
   base: string;
@@ -190,6 +190,12 @@ export function clampPanAxis(pan: number, center: number, view: number, worldSiz
   const max = worldSize - view / 2 - center;
   if (min >= max) return 0;
   return Math.min(Math.max(pan, min), max);
+}
+
+export const PAUSED_FRAME_MS = 100;
+
+export function shouldDraw(paused: boolean, now: number, lastDrawAt: number): boolean {
+  return !paused || now - lastDrawAt >= PAUSED_FRAME_MS;
 }
 
 export function hintFor(spot: Hotspot | null): string | null {
@@ -801,7 +807,7 @@ export function createLabScene(
     c.save();
     c.translate(x, y);
     if (pose.mirrored) c.scale(-1, 1);
-    c.drawImage(pose.img, SPRITE_VIEW.x, SPRITE_VIEW.y, SPRITE_VIEW.w, SPRITE_VIEW.h, -dw / 2, -(SPRITE_VIEW.feetY - SPRITE_VIEW.y) * s, dw, dh);
+    c.drawImage(pose.img, FRAME_VIEW.x, FRAME_VIEW.y, FRAME_VIEW.w, FRAME_VIEW.h, -dw / 2, -(SPRITE_VIEW.feetY - SPRITE_VIEW.y) * s, dw, dh);
     c.restore();
   }
 
@@ -903,7 +909,7 @@ export function createLabScene(
     ctx!.save();
     ctx!.scale(s, s);
     ctx!.translate(-cx, -cy);
-    ctx!.drawImage(baseImg, 0, 0);
+    ctx!.drawImage(baseImg, 0, 0, WORLD.width, WORLD.height);
     for (const it of INTERACTABLES) {
       const img = overlayImgs.get(it.id);
       if (!it.overlay || !img?.complete || img.naturalWidth === 0) continue;
@@ -977,10 +983,10 @@ export function createLabScene(
         ctx!.rotate(tilt);
         ctx!.drawImage(
           img,
-          SPRITE_VIEW.x,
-          SPRITE_VIEW.y,
-          SPRITE_VIEW.w,
-          SPRITE_VIEW.h,
+          FRAME_VIEW.x,
+          FRAME_VIEW.y,
+          FRAME_VIEW.w,
+          FRAME_VIEW.h,
           -dw / 2,
           -(SPRITE_VIEW.feetY - SPRITE_VIEW.y) * s + bob,
           dw,
@@ -999,6 +1005,7 @@ export function createLabScene(
   }
 
   let raf = 0;
+  let lastDrawAt = -Infinity;
   function tick(now: number) {
     if (destroyed) return;
     const dt = Math.min((now - last) / 1000, 0.05);
@@ -1029,7 +1036,10 @@ export function createLabScene(
       r.rx += (r.x - r.rx) * k;
       r.ry += (r.y - r.ry) * k;
     }
-    draw(now);
+    if (shouldDraw(paused, now, lastDrawAt)) {
+      lastDrawAt = now;
+      draw(now);
+    }
     raf = requestAnimationFrame(tick);
   }
   raf = requestAnimationFrame(tick);

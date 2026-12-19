@@ -12,6 +12,8 @@ import { loadWorthALook } from "~/alumni/lib/alumni-onboarding.server";
 import { DEFAULT_AVATAR, storedAvatar, wornItems, type AvatarConfig } from "~/components/alumni-game/pixel-avatar";
 import { LabSceneView } from "~/components/alumni-game/LabSceneView";
 
+const CHAT_LOG_LIMIT = 200;
+
 export const meta: Route.MetaFunction = () => [{ title: "The Lab · DALI OS" }];
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -59,8 +61,8 @@ export async function loader({ request }: Route.LoaderArgs) {
     pendingContactCode(userId),
     prisma.alumniChatMessage.findMany({
       where: { userId },
-      orderBy: { createdAt: "asc" },
-      take: 200,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: CHAT_LOG_LIMIT,
       select: { from: true, text: true },
     }),
     roles.hasAlumniView ? loadWorthALook(userId) : Promise.resolve(null),
@@ -77,7 +79,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     worthALook,
     next,
     openBoard,
-    chatLog: chatLog.map((m) => ({ from: m.from as "tim" | "you", text: m.text })),
+    chatLog: chatLog.reverse().map((m) => ({ from: m.from as "tim" | "you", text: m.text })),
   };
 }
 

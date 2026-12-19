@@ -23,6 +23,8 @@ const sceneMock = vi.hoisted(() => ({
   enterPod: vi.fn(),
   assets: null as null | { reactions?: Record<string, string[]> },
   markers: {} as Record<string, boolean>,
+  position: { x: 0, y: 0 },
+  remotes: [] as { id: string }[][],
 }));
 vi.mock("../scene", () => ({
   createLabScene: (_canvas: unknown, assets: never, _sprite: unknown, _name: unknown, callbacks: never) => {
@@ -38,8 +40,8 @@ vi.mock("../scene", () => ({
       setMarker: (npc: string, on: boolean) => {
         sceneMock.markers[npc] = on;
       },
-      setRemotePlayers() {},
-      getPosition: () => ({ x: 0, y: 0 }),
+      setRemotePlayers: (players: { id: string }[]) => sceneMock.remotes.push(players),
+      getPosition: () => ({ ...sceneMock.position }),
       clearHighlight() {},
       leavePod: sceneMock.leavePod,
       enterPod: sceneMock.enterPod,
@@ -52,7 +54,7 @@ vi.mock("../pixel-avatar", async (orig) => ({
 }));
 
 import { LabSceneView } from "../LabSceneView";
-import { DEFAULT_AVATAR } from "../pixel-avatar";
+import { DEFAULT_AVATAR, buildAvatarSprite } from "../pixel-avatar";
 import { questFieldsFor, type QuestProfile } from "~/alumni/lib/quest";
 const ALUMNI = questFieldsFor(false);
 
@@ -512,5 +514,117 @@ describe("gestures from other players", () => {
     expect(container.querySelector(".ag-social-toast")?.textContent).toBe("Grace hugged you");
     await act(async () => new Promise((r) => setTimeout(r, 700)));
     expect(sceneMock.playEmote.mock.calls.filter((c) => c[0] === "u2")).toHaveLength(1);
+  });
+});
+
+describe("presence heartbeat", () => {
+  const presenceCalls = () => vi.mocked(fetch).mock.calls.filter(([u]) => u === "/api/alumni-game/presence").length;
+  const advance = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+  const grace = (x = 0) => ({ id: "u2", name: "Grace", avatar: DEFAULT_AVATAR, x, y: 0 });
+
+  function stubPresence(players: () => unknown[], delayMs = 0) {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url !== "/api/alumni-game/presence") return Response.json({});
+        if (delayMs) await new Promise((r) => setTimeout(r, delayMs));
+        return Response.json({ ok: true, server: "lab-1", counts: {}, players: players() });
+      }),
+    );
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+    sceneMock.position = { x: 0, y: 0 };
+    sceneMock.remotes = [];
+    Reflect.deleteProperty(document, "visibilityState");
+  });
+
+  it("waits for each heartbeat to answer before sending the next", async () => {
+    vi.useFakeTimers();
+    await mount(null);
+    stubPresence(() => [], 2000);
+    await advance(2500);
+    expect(presenceCalls()).toBe(1);
+    await advance(300);
+    expect(presenceCalls()).toBe(2);
+  });
+
+  it("slows to every 1.5 seconds once the room is still, and speeds back up when someone moves", async () => {
+    vi.useFakeTimers();
+    await mount(null);
+    let x = 0;
+    stubPresence(() => [grace(x)]);
+    await advance(7000);
+    vi.mocked(fetch).mockClear();
+    await advance(3000);
+    expect(presenceCalls()).toBe(2);
+    const moving = setInterval(() => (x += 10), 100);
+    await advance(1500);
+    vi.mocked(fetch).mockClear();
+    await advance(3000);
+    clearInterval(moving);
+    expect(presenceCalls()).toBe(5);
+  });
+
+  it("sends right away when you start walking in a still room", async () => {
+    vi.useFakeTimers();
+    await mount(null);
+    stubPresence(() => []);
+    await advance(7000);
+    await advance(1500);
+    vi.mocked(fetch).mockClear();
+    await advance(700);
+    const before = presenceCalls();
+    sceneMock.position = { x: 40, y: 0 };
+    await advance(200);
+    expect(presenceCalls()).toBe(before + 1);
+  });
+
+  it("checks in every 5 seconds while the tab is hidden", async () => {
+    vi.useFakeTimers();
+    await mount(null);
+    stubPresence(() => []);
+    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+    await advance(5000);
+    vi.mocked(fetch).mockClear();
+    await advance(10_000);
+    expect(presenceCalls()).toBe(2);
+  });
+
+  it("builds a look once for two players wearing it, and frees it when they leave", async () => {
+    vi.useFakeTimers();
+    const build = vi.mocked(buildAvatarSprite);
+    await mount(null);
+    build.mockClear();
+    let players: unknown[] = [grace(), { ...grace(), id: "u3", name: "Ada" }];
+    stubPresence(() => players);
+    await advance(700);
+    expect(build).toHaveBeenCalledTimes(1);
+    expect(sceneMock.remotes.at(-1)?.map((p) => p.id)).toEqual(["u2", "u3"]);
+    await advance(1500);
+    expect(build).toHaveBeenCalledTimes(1);
+    players = [];
+    await advance(700);
+    expect(sceneMock.remotes.at(-1)).toEqual([]);
+    players = [grace()];
+    await advance(700);
+    expect(build).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps showing a player in their old look while their new one builds", async () => {
+    vi.useFakeTimers();
+    const build = vi.mocked(buildAvatarSprite);
+    await mount(null);
+    let players: unknown[] = [grace()];
+    stubPresence(() => players);
+    await advance(700);
+    let finish: (v: never) => void = () => {};
+    build.mockImplementationOnce(() => new Promise((r) => (finish = r)));
+    players = [{ ...grace(), avatar: { ...DEFAULT_AVATAR, hairColor: "blonde" } }];
+    await advance(700);
+    expect(sceneMock.remotes.at(-1)?.map((p) => p.id)).toEqual(["u2"]);
+    await act(async () => finish({} as never));
+    expect(sceneMock.remotes.at(-1)?.map((p) => p.id)).toEqual(["u2"]);
   });
 });

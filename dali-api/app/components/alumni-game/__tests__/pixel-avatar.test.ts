@@ -38,6 +38,10 @@ import {
   patternAt,
   sleeveMask,
   type View,
+  FRAME,
+  FRAME_VIEW,
+  SPRITE_VIEW,
+  framePortrait,
 } from "../pixel-avatar";
 
 describe("catalogs", () => {
@@ -266,23 +270,23 @@ describe("buildAvatarSprite", () => {
     const sitting = perFrame.slice(35);
     for (const frames of Object.values(sit)) expect(frames).toHaveLength(9);
     const [satDown, satUp, satLeft, satRight] = [0, 9, 18, 27].map((from) => sitting.slice(from, from + 9));
-    expect(satDown.map((d) => d[1][2])).toEqual([0, 0, 0, 20, 65, 65, 65, 65, 65]);
-    expect(satUp.map((d) => d[1][2])).toEqual([-5, 25, 65, 85, 85, 85, 85, 85, 85]);
-    expect(satRight.map((d) => d[1][1])).toEqual([0, 0, 0, -5, -25, -40, -45, -45, -45]);
+    expect(satDown.map((d) => d[1][2])).toEqual([0, 0, 0, 4, 13, 13, 13, 13, 13]);
+    expect(satUp.map((d) => d[1][2])).toEqual([-1, 5, 13, 17, 17, 17, 17, 17, 17]);
+    expect(satRight.map((d) => d[1][1])).toEqual([0, 0, 0, -1, -5, -8, -9, -9, -9]);
     // Mirrored hair is drawn at the negated offset.
-    expect(satLeft.map((d) => Number(d[1][1]) + 0)).toEqual([-5, 0, 5, 5, 5, -5, -5, -5, -5]);
+    expect(satLeft.map((d) => Number(d[1][1]) + 0)).toEqual([-1, 0, 1, 1, 1, -1, -1, -1, -1]);
     expect(walkUp).toHaveLength(9);
     expect(up.map((d) => d[0][1])).toEqual([0, 64, 128, 192, 256, 320, 384, 448, 512]);
-    expect(up.map((d) => d[1][1])).toEqual([0, 0, 0, 0, -5, -5, -5, -5, 0]);
-    expect(up.map((d) => d[1][2])).toEqual([-5, -5, 0, 5, 0, -5, 0, 5, 0]);
+    expect(up.map((d) => d[1][1])).toEqual([0, 0, 0, 0, -1, -1, -1, -1, 0]);
+    expect(up.map((d) => d[1][2])).toEqual([-1, -1, 0, 1, 0, -1, 0, 1, 0]);
     expect(walkSide).toHaveLength(9);
     expect(side.map((d) => d[0][1])).toEqual([0, 64, 128, 192, 256, 320, 384, 448, 512]);
-    expect(side.map((d) => d[1][2])).toEqual([0, 0, 5, 5, 0, 0, 0, 5, 5]);
+    expect(side.map((d) => d[1][2])).toEqual([0, 0, 1, 1, 0, 0, 0, 1, 1]);
     expect(idle.map((d) => d[0][1])).toEqual([0, 64, 128, 192, 256, 320, 384, 448, 512]);
-    expect(idle.map((d) => d[1][2])).toEqual([0, 0, 5, 15, 15, 5, 0, 0, 0]);
+    expect(idle.map((d) => d[1][2])).toEqual([0, 0, 1, 3, 3, 1, 0, 0, 0]);
     expect(walk.map((d) => d[0][1])).toEqual([0, 64, 128, 192, 256, 320, 384, 448]);
-    expect(walk.map((d) => d[1][1])).toEqual([0, 0, 0, -5, -10, -10, -5, 0]);
-    expect(walk.map((d) => d[1][2])).toEqual([5, 5, 0, 0, 5, 5, 0, 0]);
+    expect(walk.map((d) => d[1][1])).toEqual([0, 0, 0, -1, -2, -2, -1, 0]);
+    expect(walk.map((d) => d[1][2])).toEqual([1, 1, 0, 0, 1, 1, 0, 0]);
   });
 });
 
@@ -348,7 +352,7 @@ describe("buildAvatarSprite dance", () => {
     expect(sprites.dance).toHaveLength(9);
     const dance = calls.filter((drawn) => drawn.length >= 2 && drawn[0][0] !== undefined).slice(-9 - 36, -36);
     expect(dance.map((d) => d[0][1])).toEqual([0, 64, 128, 192, 256, 320, 384, 448, 512]);
-    expect(dance.map((d) => [d[1][1], d[1][2]])).toEqual(DANCE_HAIR.map(([x, y]) => [x * 5, y * 5]));
+    expect(dance.map((d) => [d[1][1], d[1][2]])).toEqual(DANCE_HAIR.map(([x, y]) => [x, y]));
   });
 
   it("draws a bought face on every front-facing frame and nowhere else", async () => {
@@ -1699,5 +1703,73 @@ describe("shoes", () => {
     const after = rows(wear(file, "red"), (c) => SHOE_GRAYS.some((g) => is(g)(c))).filter((y) => y >= 55).length;
     expect(before).toBeGreaterThan(0);
     expect(after).toBe(0);
+  });
+});
+
+describe("sprite frame size", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function stubCanvases() {
+    const canvases: { width: number; height: number; ctx: Record<string, unknown> }[] = [];
+    vi.stubGlobal("document", {
+      createElement: () => {
+        const ctx: Record<string, unknown> = {
+          drawImage: vi.fn(),
+          getImageData: () => ({ data: new Uint8ClampedArray(4) }),
+          putImageData: () => {},
+          save: () => {},
+          restore: () => {},
+          translate: () => {},
+          scale: () => {},
+        };
+        const canvas = { width: 0, height: 0, ctx, getContext: () => ctx, toDataURL: () => "data:image/png;base64,x" };
+        canvases.push(canvas);
+        return canvas;
+      },
+    });
+    vi.stubGlobal(
+      "Image",
+      class {
+        onload = () => {};
+        set src(_: string) {
+          queueMicrotask(() => this.onload());
+        }
+      },
+    );
+    return canvases;
+  }
+
+  it("builds every frame at strip size, 1/25 of the full sheet's pixels", async () => {
+    stubCanvases();
+    const sprites = await buildAvatarSprite(DEFAULT_AVATAR, {
+      base: "base.png",
+      walkDown: "walk-down.png",
+      walkSide: "walk-side.png",
+      walkUp: "walk-up.png",
+      sit: { down: "d.png", up: "u.png", left: "l.png", right: "r.png" },
+      dance: "dance.png",
+      hairBack: Object.fromEntries(HAIRSTYLES.map((h) => [h.asset, h.asset])),
+      hairSide: Object.fromEntries(HAIRSTYLES.map((h) => [h.asset, h.asset])),
+      hair: Object.fromEntries(HAIRSTYLES.map((h) => [h.asset, h.asset])),
+    });
+    const all = [sprites.frames, sprites.walkDown, sprites.walkSide, sprites.walkUp, sprites.dance!, ...Object.values(sprites.sit)].flat();
+    expect(all.length).toBeGreaterThan(70);
+    for (const frame of all) expect([frame.width, frame.height]).toEqual([64, 100]);
+    expect(FRAME).toEqual({ width: 64, height: 100 });
+  });
+
+  it("crops the scene's view of a frame at the same place, in strip pixels", () => {
+    expect(FRAME_VIEW).toEqual({ x: SPRITE_VIEW.x / 5, y: SPRITE_VIEW.y / 5, w: SPRITE_VIEW.w / 5, h: SPRITE_VIEW.h / 5 });
+    for (const v of Object.values(FRAME_VIEW)) expect(Number.isInteger(v)).toBe(true);
+  });
+
+  it("scales a frame up to the full sheet size, unsmoothed, for dialogue portraits", () => {
+    const canvases = stubCanvases();
+    const frame = { width: 64, height: 100 } as HTMLCanvasElement;
+    expect(framePortrait(frame)).toBe("data:image/png;base64,x");
+    const [canvas] = canvases;
+    expect([canvas.width, canvas.height]).toEqual([320, 500]);
+    expect(canvas.ctx.imageSmoothingEnabled).toBe(false);
+    expect(canvas.ctx.drawImage).toHaveBeenCalledWith(frame, 0, 0, 320, 500);
   });
 });

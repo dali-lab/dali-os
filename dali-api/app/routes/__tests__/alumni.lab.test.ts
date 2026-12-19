@@ -58,6 +58,22 @@ describe("alumni lab loader", () => {
     expect((await load()).avatar.shoes).toBe("sneakers");
   });
 
+  it("loads the newest 200 chat messages and hands them over oldest first", async () => {
+    vi.mocked(readOnlyRoles).mockResolvedValue({ isLabMember: true, hasAlumniView: true } as never);
+    db.alumniChatMessage.findMany.mockResolvedValueOnce([
+      { from: "tim", text: "newest" },
+      { from: "you", text: "older" },
+    ]);
+    const { chatLog } = await load();
+    expect(db.alumniChatMessage.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: "u1" }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 200 }),
+    );
+    expect(chatLog).toEqual([
+      { from: "you", text: "older" },
+      { from: "tim", text: "newest" },
+    ]);
+  });
+
   it("gives an alum the alumni quest", async () => {
     vi.mocked(readOnlyRoles).mockResolvedValue({ isLabMember: true, hasAlumniView: true } as never);
     expect((await load()).alumni).toBe(true);
