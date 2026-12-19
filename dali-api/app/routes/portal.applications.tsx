@@ -16,6 +16,8 @@ import { APPLICATION_TZ, formatInTimeZone } from "~/lib/timezone";
 import { listMyApplications } from "~/education/lib/offerings.server";
 import { MyStatusChip } from "~/education/components/OfferingCard";
 import { ApplicantErrorBoundary } from "~/components/ApplicantErrorBoundary";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { buttonClasses } from "~/components/ui/Button";
 
 export const meta: Route.MetaFunction = () => [{ title: "My applications · DALI" }];
 
@@ -152,15 +154,23 @@ export default function PortalApplications() {
       </header>
 
       {isEmpty ? (
-        <div className="rounded-os-card bg-os-card p-8 text-center">
-          <p className="font-heading font-semibold text-foreground">
-            You haven&apos;t applied to anything yet
-          </p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Apply to join the lab or register for a workshop or miniseries — your
-            applications will show up here.
-          </p>
-        </div>
+        <EmptyState
+          art="application-stack"
+          title="You haven't applied to anything yet"
+          className="rounded-os-card bg-os-card py-12"
+          actions={
+            <>
+              <Link to="/portal/hiring" className={buttonClasses("primary", "md")}>
+                Apply to DALI
+              </Link>
+              <Link to="/portal/education?tab=browse" className={buttonClasses("secondary", "md")}>
+                Browse courses
+              </Link>
+            </>
+          }
+        >
+          Apply to join the lab or register for a workshop or miniseries. Your applications show up here.
+        </EmptyState>
       ) : (
         <>
           {hiring.length > 0 && (

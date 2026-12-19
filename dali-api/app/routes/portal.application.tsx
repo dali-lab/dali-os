@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { redirect, useLoaderData, useFetcher, Link } from "react-router";
 import type { Route } from "./+types/portal.application";
 import { prisma } from "~/lib/db.server";
@@ -7,7 +8,9 @@ import { getActiveCycleById } from "~/hiring/lib/cycles";
 import { presignAnswers } from "~/hiring/lib/presign";
 import type { Question } from "~/types";
 import { ApplicantErrorBoundary } from "~/components/ApplicantErrorBoundary";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
+import { useToast } from "~/components/ui/toast";
+import { APPLICATION_TZ, formatInTimeZone } from "~/lib/timezone";
 import { useDialog } from "~/components/ui/dialog";
 import { QuestionList } from "~/hiring/components/ApplicationAnswers";
 import {
@@ -67,7 +70,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       const answers = await presignAnswers(questions, rawAnswers);
       return {
         id: da.id,
-        name: da.domain?.name ?? "Unknown Domain",
+        name: da.domain?.name ?? "Unknown domain",
         questions,
         answers,
         continuedInterest: await loadContinuedInterestView(da),
@@ -113,7 +116,10 @@ export async function action({ request }: Route.ActionArgs) {
   // Withdrawal targets the posted cycle, and only while that cycle is active.
   const active = await getActiveCycleById(String(formData.get("cycleId") ?? ""));
   if (!active) {
-    return Response.json({ error: "No active cycle" }, { status: 400 });
+    return Response.json(
+      { error: "This cycle is closed, so you can't withdraw here. Contact the DALI team." },
+      { status: 400 },
+    );
   }
 
   const application = await prisma.application.findFirst({
@@ -122,15 +128,20 @@ export async function action({ request }: Route.ActionArgs) {
   });
 
   if (!application) {
-    return Response.json({ error: "No application found" }, { status: 404 });
+    return Response.json({ error: "We couldn't find your application for this cycle." }, { status: 404 });
   }
 
   const latest = application.statusUpdates[0]?.newStatus;
   if (latest !== "Submitted") {
     return Response.json(
-          { error: latest === "Withdrawn" ? "Already withdrawn" : "Application is not submitted" },
-          { status: 400 },
-        );
+      {
+        error:
+          latest === "Withdrawn"
+            ? "This application is already withdrawn."
+            : "Only a submitted application can be withdrawn.",
+      },
+      { status: 400 },
+    );
   }
 
   await withdrawApplication({
@@ -141,6 +152,10 @@ export async function action({ request }: Route.ActionArgs) {
   });
 
   return Response.json({ ok: true });
+}
+
+export function formatApplicationDay(iso: string): string {
+  return formatInTimeZone(iso, APPLICATION_TZ, { year: "numeric", month: "long", day: "numeric" });
 }
 
 // ─── Domain section (collapsible) ────────────────────────────────────────────
@@ -196,27 +211,26 @@ export default function PortalApplication() {
 
   const isWithdrawn = withdrawnAt !== null;
   const dialog = useDialog();
-  const withdrawFetcher = useFetcher();
+  const toast = useToast();
+  const withdrawFetcher = useFetcher<{ ok?: boolean; error?: string }>();
   const submittingWithdraw = withdrawFetcher.state !== "idle";
+  const handled = useRef<unknown>(null);
+  useEffect(() => {
+    const data = withdrawFetcher.data;
+    if (withdrawFetcher.state !== "idle" || !data || handled.current === data) return;
+    handled.current = data;
+    if (data.ok) toast.success("Application withdrawn.");
+    else toast.error(data.error ?? "Couldn't withdraw your application. Try again.");
+  }, [withdrawFetcher.state, withdrawFetcher.data, toast]);
 
-  const submittedDate = new Date(submittedAt).toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
-  const withdrawnDate = withdrawnAt
-    ? new Date(withdrawnAt).toLocaleDateString(undefined, {
-        year: "numeric",
-        month: "long",
-        day: "numeric",
-      })
-    : null;
+  const submittedDate = formatApplicationDay(submittedAt);
+  const withdrawnDate = withdrawnAt ? formatApplicationDay(withdrawnAt) : null;
 
   async function withdraw() {
     const ok = await dialog.confirm({
       title: "Withdraw your application?",
       description:
-        "Your application comes out of review. You can't undo this from the portal — you'd need to contact the DALI team to reverse it.",
+        "Your application comes out of review. To undo this, you'd need to contact the DALI team.",
       confirmLabel: "Withdraw",
       cancelLabel: "Keep it in review",
       tone: "destructive",
@@ -242,9 +256,9 @@ export default function PortalApplication() {
             </svg>
             Back to portal
           </Link>
-          <h1 className="font-heading text-4xl font-medium text-foreground">Your Application</h1>
+          <h1 className="font-heading text-4xl font-medium text-foreground">Your application</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Submitted {submittedDate} — this view reflects your most recently saved answers.
+            Submitted {submittedDate}. This shows your most recently saved answers.
           </p>
         </div>
       </div>
@@ -278,21 +292,22 @@ export default function PortalApplication() {
                   Withdrawing removes your application from review. This cannot be undone from the portal.
                 </p>
               </div>
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="md"
+                className="shrink-0"
                 onClick={() => void withdraw()}
                 disabled={submittingWithdraw}
-                className={buttonClasses("secondary", "md", "shrink-0")}
               >
-                {submittingWithdraw ? "Withdrawing…" : "Withdraw Application"}
-              </button>
+                {submittingWithdraw ? "Withdrawing…" : "Withdraw application"}
+              </Button>
             </div>
           ) : null}
 
           {/* General questions */}
           <div className="rounded-os-card bg-os-card px-6 py-5">
             <h2 className="font-heading text-sm font-bold text-foreground uppercase tracking-wider mb-5">
-              General Questions
+              General questions
             </h2>
             <QuestionList questions={generalQuestions} answers={generalAnswers} referenceLabels={referenceLabels} />
           </div>
@@ -301,7 +316,7 @@ export default function PortalApplication() {
           {domains.length > 0 && (
             <div className="space-y-4">
               <h2 className="font-heading text-sm font-bold text-foreground uppercase tracking-wider">
-                Domain Questions
+                Domain questions
               </h2>
               {domains.map(d => (
                 <DomainSection
