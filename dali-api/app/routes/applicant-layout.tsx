@@ -1,10 +1,11 @@
-import { Outlet, useLoaderData, Link, useMatches } from "react-router";
+import { Outlet, useLoaderData, Link, useMatches, useRouteLoaderData } from "react-router";
 import type { Route } from "./+types/applicant-layout";
 import { requireAuth, redirectPartnerToPortal, impersonationAllowsWrites, isImpersonating } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { prisma } from "~/lib/db.server";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { getUserRoles } from "~/lib/roles";
+import { resolveUserTimeZone } from "~/lib/timezone";
 import { resolveFeatureFlags } from "~/lib/feature-flags.server";
 import { FeatureFlagsProvider } from "~/components/FeatureFlags";
 import { ApplicantErrorBoundary } from "~/components/ApplicantErrorBoundary";
@@ -18,11 +19,8 @@ export async function loader({ request }: Route.LoaderArgs) {
 
   const me = await prisma.user.findUnique({
     where: { id: auth.user.sub },
-    select: { photoUrl: true },
+    select: { photoUrl: true, timeZone: true },
   });
-  // Feature flags for the portal: the member shell resolves these in its own
-  // layout, but the applicant portal is a separate layout — without this, every
-  // /portal/* page reads flags as off (useFeatureFlag falls back to false).
   const roles = await getUserRoles(auth.user.sub, request);
   const [avatarUrl, flags] = await Promise.all([
     resolvePhotoUrl(me?.photoUrl),
@@ -33,6 +31,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     user: auth.user,
     avatarUrl,
     flags,
+    userTimeZone: resolveUserTimeZone(me),
     impersonating: isImpersonating(auth),
     impersonationWrites: impersonationAllowsWrites(),
   };
@@ -41,9 +40,6 @@ export async function loader({ request }: Route.LoaderArgs) {
 export default function ApplicantLayout() {
   const { user, avatarUrl, flags, impersonating, impersonationWrites } = useLoaderData<typeof loader>();
 
-  // A page that declares `fitViewport` (the calendar's hour grid) fills the
-  // shell's main column instead of growing past it, so it scrolls inside its
-  // own panes rather than forcing a page scrollbar under the shell chrome.
   const matches = useMatches();
   const fitViewport = matches.some(
     (m) => (m as { handle?: { fitViewport?: boolean } }).handle?.fitViewport,
@@ -59,9 +55,19 @@ export default function ApplicantLayout() {
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  // Layout-level boundary catches errors from this route's own loader
-  // (e.g. requireAuth). Auth state is unknown here, so render a minimal
-  // shell without the user-identity rail to avoid misrepresenting it.
+  const shell = useRouteLoaderData<typeof loader>("routes/applicant-layout");
+  if (shell && !(shell instanceof Response)) {
+    return (
+      <LayoutPortalOS
+        user={shell.user}
+        photoUrl={shell.avatarUrl}
+        impersonating={shell.impersonating}
+        impersonationAllowsWrites={shell.impersonationWrites}
+      >
+        <ApplicantErrorBoundary error={error} />
+      </LayoutPortalOS>
+    );
+  }
   return (
     <div className="os-shell min-h-screen bg-os-bg text-foreground">
       <nav className="os-nav-edge-b flex h-16 items-center bg-os-nav px-4 sm:px-6">

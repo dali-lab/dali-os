@@ -81,6 +81,8 @@ interface CommandPaletteProps {
   onOpen: (url: string, label: string, toSide: boolean) => void;
   /** Set when Ask DALI is on for the viewer; adds the Ask row carrying the typed text. */
   onAsk?: (question: string) => void;
+  /** Where typed queries are searched. `null` turns search off, leaving only the static rows. */
+  searchEndpoint?: string | null;
 }
 
 type PaletteAction =
@@ -169,22 +171,37 @@ const NO_ROLES: CommandPaletteRoles = {
   hasAlumniView: false,
 };
 
-async function fetchPaletteResults(q: string): Promise<SearchResult[] | null> {
-  try {
-    const r = await fetch(`/api/search?q=${encodeURIComponent(q)}`, { credentials: "include" });
-    if (!r.ok) return null;
-    return ((await r.json()) as { results?: SearchResult[] }).results ?? [];
-  } catch {
-    return null;
-  }
+const MEMBER_SEARCH_ENDPOINT = "/api/search";
+
+function fetchPaletteResultsFrom(endpoint: string) {
+  return async (q: string): Promise<SearchResult[] | null> => {
+    try {
+      const r = await fetch(`${endpoint}?q=${encodeURIComponent(q)}`, { credentials: "include" });
+      if (!r.ok) return null;
+      return ((await r.json()) as { results?: SearchResult[] }).results ?? [];
+    } catch {
+      return null;
+    }
+  };
 }
 
 export const paletteSearchCache = createSearchCache<SearchResult>({
-  fetch: fetchPaletteResults,
+  fetch: fetchPaletteResultsFrom(MEMBER_SEARCH_ENDPOINT),
   debounceMs: 150,
 });
 
-export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, flags = {}, portalNav, onOpen, onOpenInDesktop, onAsk }: CommandPaletteProps) {
+const searchCaches = new Map([[MEMBER_SEARCH_ENDPOINT, paletteSearchCache]]);
+
+function searchCacheFor(endpoint: string) {
+  let cache = searchCaches.get(endpoint);
+  if (!cache) {
+    cache = createSearchCache<SearchResult>({ fetch: fetchPaletteResultsFrom(endpoint), debounceMs: 150 });
+    searchCaches.set(endpoint, cache);
+  }
+  return cache;
+}
+
+export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, flags = {}, portalNav, onOpen, onOpenInDesktop, onAsk, searchEndpoint = MEMBER_SEARCH_ENDPOINT }: CommandPaletteProps) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   // The query `results` belong to. Compared against the live query during
@@ -211,19 +228,20 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
   useEffect(() => {
     if (!open) return;
     const q = query.trim();
-    if (q.length < 2) {
+    if (q.length < 2 || !searchEndpoint) {
       setResults([]);
       setResultsQuery(q);
       return;
     }
     let live = true;
-    const hit = paletteSearchCache.peek(q);
+    const cache = searchCacheFor(searchEndpoint);
+    const hit = cache.peek(q);
     const show = (items: SearchResult[]) => setResults((prev) => (sameItems(prev, items) ? prev : items));
     if (hit) {
       show(hit.items);
       setResultsQuery(q);
     }
-    void paletteSearchCache.loadDebounced(q).then((items) => {
+    void cache.loadDebounced(q).then((items) => {
       if (!live) return;
       if (items) show(items);
       setResultsQuery(q);
@@ -231,7 +249,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
     return () => {
       live = false;
     };
-  }, [open, query]);
+  }, [open, query, searchEndpoint]);
 
   // Document/form search results live under one unified "Drive" section, and the
   // "Documents" + "Forms" section-order entries collapse into a single "Drive".

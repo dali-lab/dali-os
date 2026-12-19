@@ -13,10 +13,10 @@ let fetchMock: ReturnType<typeof vi.fn>;
 
 const hit = (title: string) => ({ type: "project", id: title, title, url: `/projects/${title}` });
 
-function mount(open: boolean) {
+function mount(open: boolean, extra: Record<string, unknown> = {}) {
   act(() =>
     root.render(
-      createElement(CommandPalette, { open, onClose: () => {}, focusMode: false, onOpen: () => {} }),
+      createElement(CommandPalette, { open, onClose: () => {}, focusMode: false, onOpen: () => {}, ...extra }),
     ),
   );
 }
@@ -51,6 +51,25 @@ afterEach(() => {
   container.remove();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+describe("CommandPalette search endpoint", () => {
+  it("filters its rows without sending a search query when search is off", async () => {
+    mount(true, { searchEndpoint: null, portalNav: [{ label: "Calendar", href: "/portal/calendar", icon: () => null }] });
+    await type("cal");
+    await advance(500);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(text()).toContain("Calendar");
+    expect(text()).not.toContain("Searching");
+  });
+
+  it("searches the endpoint it is given", async () => {
+    mount(true, { searchEndpoint: "/api/portal/search", portalNav: [] });
+    await type("ada");
+    await advance(200);
+    expect(String(fetchMock.mock.calls[0][0])).toBe("/api/portal/search?q=ada");
+    expect(text()).toContain("Result for ada");
+  });
 });
 
 describe("CommandPalette search cache", () => {
