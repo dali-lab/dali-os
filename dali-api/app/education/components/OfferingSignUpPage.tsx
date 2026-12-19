@@ -13,6 +13,7 @@ import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { isSessionPast } from "~/education/lib/session-time";
+import { DROP_AFTER_START_MESSAGE, enrolledDropLocked, firstSessionStart } from "~/education/lib/withdraw-rules";
 import { scheduleSummary, sessionDay } from "~/education/lib/offering-schedule";
 
 const DAY_MS = 86_400_000;
@@ -281,14 +282,16 @@ export function OfferingSignUpPage({
                 </span>
               )
             )}
-            {signedUp && (
+            {signedUp && myStatus === "Approved" && enrolledDropLocked(firstSessionStart(sessions), now) ? (
+              <p className="text-center text-sm text-muted-foreground">{DROP_AFTER_START_MESSAGE}</p>
+            ) : signedUp && (
               <Form
                 method="post"
                 onSubmit={confirmSubmit({
                   title: "Withdraw from this offering?",
                   description:
                     myStatus === "Approved"
-                      ? "Your seat opens up for the next person on the waitlist."
+                      ? "You give up your seat in this course."
                       : "This removes your sign-up. You can sign up again while sign-ups are open.",
                   confirmLabel: "Withdraw",
                   tone: "destructive",

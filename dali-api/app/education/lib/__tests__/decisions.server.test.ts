@@ -32,7 +32,7 @@ function appRow(overrides: Record<string, unknown> = {}) {
     status: "Submitted",
     waitlistRank: null,
     offeringId: "off-1",
-    offering: { capacity: 2 },
+    offering: { capacity: 2, registrationClosesAt: new Date(Date.now() + 86_400_000) },
     ...overrides,
   };
 }
@@ -154,6 +154,19 @@ describe("decideApplication", () => {
       actor: { kind: "member", userId: "user-1" },
       data: { offeringId: "off-1", freedByApplicationId: "app-1" },
     });
+  });
+
+  it("leaves a freed seat for the instructor once registration has closed", async () => {
+    mockPrisma.educationApplication.findUnique.mockResolvedValue(
+      appRow({ status: "Approved", offering: { capacity: 2, registrationClosesAt: new Date(Date.now() - 60_000) } }),
+    );
+    mockPrisma.educationApplication.findFirst.mockResolvedValue({ id: "app-2", waitlistRank: 1 });
+
+    const res = await decideApplication({ applicationId: "app-1", offeringId: "off-1", status: "Withdrawn", actorId: "user-1" });
+
+    expect(res).toMatchObject({ ok: true, promotedApplicationId: null });
+    expect(mockPrisma.educationApplication.update).toHaveBeenCalledTimes(1);
+    expect(notifyApplicationStatus).toHaveBeenCalledExactlyOnceWith("app-1");
   });
 
   it("emits nothing and notifies nobody when the capacity guard rolls the decision back", async () => {
@@ -416,9 +429,37 @@ describe("withdrawApplication", () => {
     expect(res).toMatchObject({ status: 400 });
   });
 
+  it("refuses an enrolled student once the first session has started", async () => {
+    mockPrisma.educationApplication.findUnique.mockResolvedValue({
+      id: "app-1",
+      status: "Approved",
+      offering: { startsAt: new Date(Date.now() - 60_000), closedOutAt: null },
+    });
+    expect(await withdrawApplication({ userId: "user-1", offeringId: "off-1" })).toEqual({
+      error: "Contact the instructor to drop this course.",
+      status: 400,
+    });
+    expect(mockPrisma.educationApplication.update).not.toHaveBeenCalled();
+  });
+
+  it("lets a waitlisted student withdraw after the course starts, but not after close-out", async () => {
+    const started = new Date(Date.now() - 60_000);
+    mockPrisma.educationApplication.findUnique
+      .mockResolvedValueOnce({ id: "app-1", status: "Waitlisted", offering: { startsAt: started, closedOutAt: null } })
+      .mockResolvedValueOnce(appRow({ status: "Waitlisted", waitlistRank: 1 }));
+    expect(await withdrawApplication({ userId: "user-1", offeringId: "off-1" })).toMatchObject({ ok: true, status: "Withdrawn" });
+
+    mockPrisma.educationApplication.findUnique.mockResolvedValueOnce({
+      id: "app-1",
+      status: "Submitted",
+      offering: { startsAt: started, closedOutAt: new Date() },
+    });
+    expect(await withdrawApplication({ userId: "user-1", offeringId: "off-1" })).toEqual({ error: "This course is closed.", status: 400 });
+  });
+
   it("keeps the original reviewer when the applicant withdraws", async () => {
     mockPrisma.educationApplication.findUnique
-      .mockResolvedValueOnce({ id: "app-1", status: "Approved" })
+      .mockResolvedValueOnce({ id: "app-1", status: "Approved", offering: { startsAt: null, closedOutAt: null } })
       .mockResolvedValueOnce(appRow({ status: "Approved" }));
     await withdrawApplication({ userId: "user-1", offeringId: "off-1" });
     const data = mockPrisma.educationApplication.update.mock.calls[0][0].data;
@@ -435,7 +476,7 @@ describe("withdrawApplication", () => {
 describe("withdrawApplication events", () => {
   it("emits application.withdrawn, not decided, for a self-withdrawal", async () => {
     mockPrisma.educationApplication.findUnique
-      .mockResolvedValueOnce({ id: "app-1", status: "Submitted" })
+      .mockResolvedValueOnce({ id: "app-1", status: "Submitted", offering: { startsAt: null, closedOutAt: null } })
       .mockResolvedValueOnce(appRow());
     const request = new Request("http://x");
     const res = await withdrawApplication({ userId: "user-1", offeringId: "off-1", request });

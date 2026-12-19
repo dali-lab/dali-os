@@ -79,6 +79,19 @@ describe("OfferingSignUpPage", () => {
     expect(aside().querySelector('a[href="/education/o1/hub"]')).not.toBeNull();
   });
 
+  it("tells an enrolled student to contact the instructor once the course has started", () => {
+    const started = { ...base, sessions: [{ ...base.sessions[0]!, datetime: "2026-01-05T15:00:00Z" }, ...base.sessions.slice(1)] };
+    mount({ offering: started, myStatus: "Approved", canApply: false });
+    expect(text()).toContain("Contact the instructor to drop this course.");
+    expect(aside().querySelector("button[type=submit]")).toBeNull();
+  });
+
+  it("still lets a waitlisted student withdraw after the course has started", () => {
+    const started = { ...base, sessions: [{ ...base.sessions[0]!, datetime: "2026-01-05T15:00:00Z" }] };
+    mount({ offering: started, myStatus: "Waitlisted", canApply: false });
+    expect(text()).toContain("Withdraw");
+  });
+
   it("says the person is on the waitlist", () => {
     mount({ myStatus: "Waitlisted", canApply: false });
     expect(text()).toContain("On the waitlist");
