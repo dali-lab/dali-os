@@ -282,7 +282,7 @@ describe("ClassesManagerBody", () => {
       },
     );
     expect(container.textContent).toContain("You're not taking classes in 27W");
-    expect(container.querySelector("input[placeholder^='Search the timetable']")).toBeNull();
+    expect(container.querySelector("input[placeholder^='Add a class']")).toBeNull();
     await act(async () => byText("I'm taking classes")!.click());
     await sleep(20);
     expect(seen).toEqual([{ intent: "class-term-optout", termId: "t1", undo: "1" }]);
@@ -363,7 +363,7 @@ describe("ClassesManagerBody while a write is in flight", () => {
       gated(),
       [{ path: "/api/timetable/courses", loader: () => ({ courses: [hit("1"), hit("2")] }) }],
     );
-    const search = container.querySelector<HTMLInputElement>("input[placeholder^='Search the timetable']")!;
+    const search = container.querySelector<HTMLInputElement>("input[placeholder^='Add a class']")!;
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
     await act(async () => {
       setter.call(search, "COSC");
@@ -371,7 +371,7 @@ describe("ClassesManagerBody while a write is in flight", () => {
     });
     await sleep(400);
 
-    const addButtons = () => Array.from(container.querySelectorAll<HTMLButtonElement>("button[title='Add this class now']"));
+    const addButtons = () => Array.from(container.querySelectorAll<HTMLButtonElement>("button[title='Add this class']"));
     expect(addButtons()).toHaveLength(2);
     await act(async () => addButtons()[0]!.click());
     expect(addButtons()).toHaveLength(1);
@@ -403,7 +403,7 @@ describe("ClassesManagerBody while a write is in flight", () => {
       action,
       [{ path: "/api/timetable/courses", loader: () => ({ courses: hits }) }],
     );
-    const search = container.querySelector<HTMLInputElement>("input[placeholder^='Search the timetable']")!;
+    const search = container.querySelector<HTMLInputElement>("input[placeholder^='Add a class']")!;
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
     await act(async () => {
       setter.call(search, "cosc 52");
@@ -418,7 +418,7 @@ describe("ClassesManagerBody while a write is in flight", () => {
     expect(container.textContent).toContain("Undergrad");
     const tags = Array.from(container.querySelectorAll("span")).map((e) => e.textContent);
     expect(tags).toEqual(expect.arrayContaining(["INT or TMV", "NW", "CI"]));
-    expect(container.textContent).toContain("Mon, Wed, Fri 10:10 to 11:15 am · Kemeny 008 · Ada Lovelace");
+    expect(container.textContent).toContain("Mon, Wed, Fri 10:10 to 11:15 am · Kemeny 008, X-hour Thu · Ada Lovelace");
     expect(container.textContent).not.toContain("Build and deploy web apps.");
     await act(async () => byLabel("Show details for COSC 052.01").click());
     expect(container.textContent).toContain("Thu 12:15 to 1:05 pm · Kemeny 007");
@@ -426,45 +426,160 @@ describe("ClassesManagerBody while a write is in flight", () => {
     expect(container.textContent).toContain("PrerequisitesCOSC 10.".replace("Prerequisites", "Prerequisites "));
   });
 
-  it("adds a picked section with Dartmouth's meetings and the x-hour choice", async () => {
+  const sent = () => {
     const seen: Record<string, string>[] = [];
-    await searchFor([timed], async ({ request }) => {
-      seen.push(Object.fromEntries(await request.formData()) as Record<string, string>);
-      return null;
-    });
-    await act(async () =>
-      Array.from(container.querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent?.includes("Full-Stack"))!.click(),
-    );
-    expect(container.textContent).toContain("Repeats weekly from Jan 5 to Mar 16, three times a week plus the x-hour");
-    expect(container.textContent).not.toContain("When");
-    const xhour = container.querySelector<HTMLInputElement>("input[aria-label='Include the x-hour']")!;
-    await act(async () => xhour.click());
-    expect(container.textContent).toContain("Repeats weekly from Jan 5 to Mar 16, three times a week");
-    expect(container.textContent).not.toContain("plus the x-hour");
-    await submitForm("form");
-    await sleep(20);
+    const action = async ({ request }: { request: Request }) => {
+      const form = Object.fromEntries(await request.formData()) as Record<string, string>;
+      seen.push(form);
+      return form.intent === "class-add" ? { classId: "new-class" } : null;
+    };
+    return { seen, action };
+  };
+  const addButton = () => container.querySelector<HTMLButtonElement>("button[title='Add this class']")!;
+  const toastButton = (label: string) =>
+    Array.from(document.body.querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent === label);
+
+  it("adds a section with its X-hour by default and offers Undo", async () => {
+    const { seen, action } = sent();
+    await searchFor([timed], action);
+    await act(async () => addButton().click());
+    await sleep(30);
     expect(seen[0]).toMatchObject({
       intent: "class-add",
       title: "COSC 52 Full-Stack Web Development",
       offeringCrn: "9",
       periodCode: "10",
-      includeXHour: "",
-      customDays: "",
+      includeXHour: "1",
       location: "Kemeny 008",
+      termId: "t1",
     });
+    expect(document.body.textContent).toContain("Added COSC 52 and its X-hour to your DALI calendar");
+    await act(async () => toastButton("Undo")!.click());
+    await sleep(20);
+    expect(seen[1]).toEqual({ intent: "class-remove", classId: "new-class" });
   });
 
-  it("switches a picked section to custom times prefilled from Dartmouth", async () => {
-    await searchFor([timed], () => null);
+  it("leaves the X-hour out when the member unticks it in the details", async () => {
+    const { seen, action } = sent();
+    await searchFor([timed], action);
+    await act(async () => byLabel("Show details for COSC 052.01").click());
+    const x = container.querySelector<HTMLInputElement>("input[aria-label='Add the X-hour for COSC 052.01']")!;
+    expect(x.checked).toBe(true);
+    await act(async () => x.click());
+    await act(async () => addButton().click());
+    await sleep(30);
+    expect(seen[0]).toMatchObject({ intent: "class-add", includeXHour: "" });
+    expect(document.body.textContent).toContain("Added COSC 52 to your DALI calendar");
+  });
+
+  it("opens the form with the course filled in for a section with no set time", async () => {
+    const { seen, action } = sent();
+    await searchFor([{ ...hit("7"), periodCode: "AR", periodText: "Arranged", building: "Kemeny", room: "105" }], action);
+    expect(addButton()).toBeNull();
+    await act(async () => container.querySelector<HTMLButtonElement>("button[title='Set its times, then add it']")!.click());
+    expect(seen).toEqual([]);
+    expect(container.querySelector<HTMLInputElement>("input[name='title']")!.value).toBe("COSC 52 Course 7");
+    expect(container.querySelector<HTMLInputElement>("input[name='location']")!.value).toBe("Kemeny 105");
+    expect(container.querySelector<HTMLInputElement>("input[name='offeringCrn']")!.value).toBe("7");
+    expect(container.textContent).toContain("Dartmouth lists this as “Arranged”");
+  });
+
+  it("opens an empty form from Add it yourself", async () => {
+    await mount(() => createElement(ClassesManagerBody, { data }), () => null);
     await act(async () =>
-      Array.from(container.querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent?.includes("Full-Stack"))!.click(),
+      Array.from(container.querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent === "Add it yourself")!.click(),
     );
+    expect(container.textContent).toContain("Add a class yourself");
+    expect(container.querySelector<HTMLInputElement>("input[name='title']")!.value).toBe("");
+    expect(container.querySelector<HTMLInputElement>("input[name='intent']")!.value).toBe("class-add");
+  });
+
+  it("edits a class in place in the list", async () => {
+    await mount(() => createElement(ClassesManagerBody, { data }), () => null);
+    await act(async () => byLabel("Edit Class a").click());
+    expect(container.querySelector<HTMLInputElement>("input[name='intent']")!.value).toBe("class-update");
+    expect(container.querySelector<HTMLInputElement>("input[name='classId']")!.value).toBe("a");
+    expect(byLabel("Edit Class a")).toBeNull();
+    expect(byLabel("Edit Class b")).not.toBeNull();
+  });
+});
+
+describe("class rows", () => {
+  const row = (extra: Record<string, unknown> = {}) => ({
+    id: "c1",
+    title: "COSC 52 Full-Stack Web Development",
+    periodCode: "10",
+    meetings: [{ kind: "main", days: [1, 3, 5], startMin: 610, endMin: 675 }],
+    location: "Kemeny 008",
+    storage: "Google",
+    linkId: "l1",
+    calendarId: "cal",
+    destinationLabel: "a@x.edu · Classes",
+    termId: "t1",
+    offeringCrn: "9",
+    subject: "COSC",
+    courseNumber: "052",
+    section: "01",
+    pendingChange: null,
+    kept: false,
+    level: null,
+    sectionType: null,
+    sectionDates: null,
+    xHour: { kind: "xhour", days: [4], startMin: 735, endMin: 785, location: "Kemeny 007" },
+    ...extra,
+  });
+  const dataOf = (c: unknown) =>
+    ({
+      classTerm: { id: "t1", code: "27W" },
+      classTerms: [{ id: "t1", code: "27W" }],
+      classDestinations: [{ kind: "google-dedicated", linkId: "l1", label: "a@x.edu · Classes calendar" }],
+      memberClasses: [c],
+      notTakingClassTermIds: [],
+    }) as unknown as LoaderData;
+  const xBox = () =>
+    container.querySelector<HTMLInputElement>("input[aria-label='Put the X-hour for COSC 52 Full-Stack Web Development on your calendar']");
+
+  it("shows an X-hour that isn't on the calendar and turns it on, with Undo", async () => {
+    const seen: Record<string, string>[] = [];
+    await mount(
+      () => createElement(ClassesManagerBody, { data: dataOf(row()) }),
+      async ({ request }) => {
+        seen.push(Object.fromEntries(await request.formData()) as Record<string, string>);
+        return null;
+      },
+    );
+    expect(container.textContent).toContain("Thu 12:15 to 1:05 pm · Kemeny 007 · not on your calendar");
+    expect(xBox()!.checked).toBe(false);
+    await act(async () => xBox()!.click());
+    await sleep(30);
+    expect(seen[0]).toEqual({ intent: "class-xhour", classId: "c1", on: "1" });
+    expect(document.body.textContent).toContain("Added the X-hour for COSC 52 to your Classes calendar");
     await act(async () =>
-      Array.from(container.querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent === "Set times yourself")!.click(),
+      Array.from(document.body.querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent === "Undo")!.click(),
     );
-    expect(container.querySelector<HTMLInputElement>("input[name='customDays']")!.value).toBe("1,3,5");
-    expect(container.querySelector<HTMLInputElement>("input[name='customStart']")!.value).toBe("10:10");
-    expect(container.textContent).toContain("When");
+    await sleep(20);
+    expect(seen[1]).toEqual({ intent: "class-xhour", classId: "c1", on: "0" });
+  });
+
+  it("has no X-hour line for a class without one", async () => {
+    await mount(() => createElement(ClassesManagerBody, { data: dataOf(row({ xHour: null })) }), () => null);
+    expect(xBox()).toBeNull();
+    expect(container.textContent).not.toContain("X-hour");
+  });
+
+  it("warns that removing a Google class deletes its events there", async () => {
+    await mount(
+      () =>
+        createElement(ClassesManagerBody, {
+          data: dataOf(row({ meetings: [row().meetings[0], { kind: "xhour", days: [4], startMin: 735, endMin: 785 }] })),
+        }),
+      () => null,
+    );
+    await act(async () => byLabel("Remove COSC 52 Full-Stack Web Development").click());
+    expect(document.body.textContent).toContain("Remove COSC 52?");
+    expect(document.body.textContent).toContain(
+      "This deletes its class and X-hour events from your Classes calendar on Google. Notes or links you added to those events in Google are deleted too.",
+    );
   });
 });
 
@@ -487,6 +602,19 @@ describe("hitSummary", () => {
         ],
       }),
     ).toBe("Tue, Thu 2:25 to 4:15 pm · Carson 060, Wed 4:35 to 5:25 pm · Carson 060 · Grace Hopper");
+  });
+
+  it("names the X-hour day after the main meetings", () => {
+    expect(
+      hitSummary({
+        ...base,
+        instructors: [],
+        sessions: [
+          { days: [4], startMin: 735, endMin: 785, isXHour: true, building: null, room: null, startDate: null, endDate: null },
+          { days: [1, 3, 5], startMin: 610, endMin: 675, isXHour: false, building: null, room: null, startDate: null, endDate: null },
+        ],
+      }),
+    ).toBe("Mon, Wed, Fri 10:10 to 11:15 am, X-hour Thu");
   });
 
   it("says when a section has no set time", () => {

@@ -59,7 +59,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       }
       const cls = await prisma.memberClass.findFirst({
         where: { id: notif.memberClassId, userId },
-        select: { id: true, termId: true, offeringCrn: true, meetings: true, keptOfferingFingerprint: true },
+        select: { id: true, termId: true, periodCode: true, offeringCrn: true, meetings: true, keptOfferingFingerprint: true },
       });
       if (!cls) return bad("That class is no longer on your calendar.");
 

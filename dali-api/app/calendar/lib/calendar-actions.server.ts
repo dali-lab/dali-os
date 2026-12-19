@@ -235,6 +235,7 @@ export const CALENDAR_ACTION_HANDLERS: Record<string, CalendarActionHandler> = {
   "class-refresh": classAction("class-refresh"),
   "class-keep-mine": classAction("class-keep-mine"),
   "class-term-optout": classAction("class-term-optout"),
+  "class-xhour": classAction("class-xhour"),
   "event-create": eventAction("event-create"),
   "event-update": eventAction("event-update"),
   "event-delete": eventAction("event-delete"),

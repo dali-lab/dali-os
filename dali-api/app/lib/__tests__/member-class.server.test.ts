@@ -13,6 +13,7 @@ const { prismaMock, gcal, markCalendarChanged, publishNotificationChange } = vi.
   gcal: {
     createGoogleCalendarEvent: vi.fn(),
     deleteGoogleCalendarEvent: vi.fn(),
+    patchGoogleCalendarEvent: vi.fn(),
     getOrCreateNamedCalendar: vi.fn(),
     listCalendarsForLink: vi.fn(),
     subscribeCalendarForLink: vi.fn(),
@@ -36,6 +37,7 @@ import {
   parseDestination,
   refreshClass,
   removeClass,
+  setClassXHour,
   toMemberClassDTO,
   sectionDatesIfDifferent,
   updateClass,
@@ -62,6 +64,8 @@ beforeEach(() => {
   prismaMock.userCalendarLink.findUnique.mockResolvedValue({ subCalendarIds: ["already"] });
   gcal.createGoogleCalendarEvent.mockImplementation(async () => ({ eventId: `ev${gcal.createGoogleCalendarEvent.mock.calls.length}` }));
   gcal.deleteGoogleCalendarEvent.mockResolvedValue(undefined);
+  gcal.patchGoogleCalendarEvent.mockResolvedValue(undefined);
+  prismaMock.memberClass.create.mockResolvedValue({ id: "new-class" });
   gcal.subscribeCalendarForLink.mockResolvedValue(undefined);
   gcal.getOrCreateNamedCalendar.mockResolvedValue("classes-cal");
   gcal.listCalendarsForLink.mockResolvedValue([{ id: "ada@example.edu", primary: true }]);
@@ -106,6 +110,10 @@ describe("createClass", () => {
     });
     expect(data.meetings).toEqual([expect.objectContaining({ kind: "main", days: [1, 3, 5], startMin: 610, endMin: 675 })]);
     expect(markCalendarChanged).toHaveBeenCalledWith("ada");
+  });
+
+  it("returns the new class id", async () => {
+    expect(await createClass(base)).toBe("new-class");
   });
 
   it("nulls the section reference when not autofilled", async () => {
@@ -173,7 +181,9 @@ describe("createClass", () => {
       attendees: [],
     });
     expect(main.recurrenceRule).toMatch(/^FREQ=WEEKLY;BYDAY=MO,WE,FR;UNTIL=/);
-    expect(x.summary).toBe("COSC 52 (x-hour)");
+    expect(x.summary).toBe("COSC 52 · X-hour");
+    expect(x.description).toBe("COSC 52");
+    expect(main.description).toBeUndefined();
     expect(x.recurrenceRule).toMatch(/BYDAY=TH/);
     expect(prismaMock.memberClass.create.mock.calls[0][0].data).toMatchObject({
       storage: "Google",
@@ -244,7 +254,7 @@ describe("updateClass", () => {
     expect(gcal.deleteGoogleCalendarEvent).not.toHaveBeenCalled();
   });
 
-  it("tears down old Google events (best-effort) then rewrites the row", async () => {
+  it("moving a Google class to DALI-only deletes its events (best-effort) and rewrites the row", async () => {
     prismaMock.memberClass.findFirst.mockResolvedValue(googleRow);
     gcal.deleteGoogleCalendarEvent.mockRejectedValueOnce(new Error("gone"));
     await updateClass("c1", { ...base, title: "COSC 52 renamed" });
@@ -257,6 +267,68 @@ describe("updateClass", () => {
       data: expect.objectContaining({ title: "COSC 52 renamed", storage: "Local", linkId: null, calendarId: null, googleEventIds: [] }),
     });
     expect(markCalendarChanged).toHaveBeenCalledWith("ada");
+  });
+
+  describe("on the same Google calendar", () => {
+    const dest = { kind: "google-dedicated", linkId: "L1" } as const;
+    const stored = {
+      ...googleRow,
+      meetings: [
+        { kind: "main", days: [1, 3, 5], startMin: 610, endMin: 675 },
+        { kind: "xhour", days: [4], startMin: 735, endMin: 785 },
+      ],
+    };
+
+    it("edits the existing events in place so changes made in Google survive", async () => {
+      prismaMock.memberClass.findFirst.mockResolvedValue(stored);
+      await updateClass("c1", { ...base, title: "COSC 52 renamed", includeXHour: true, location: null, destination: dest });
+      expect(gcal.deleteGoogleCalendarEvent).not.toHaveBeenCalled();
+      expect(gcal.createGoogleCalendarEvent).not.toHaveBeenCalled();
+      const [main, x] = gcal.patchGoogleCalendarEvent.mock.calls.map((c) => c[0]);
+      expect(main).toMatchObject({ linkId: "L1", calendarId: "classes-cal", eventId: "old1", summary: "COSC 52 renamed", location: null });
+      expect(main.recurrenceRule).toMatch(/BYDAY=MO,WE,FR/);
+      expect(x).toMatchObject({ eventId: "old2", summary: "COSC 52 renamed · X-hour" });
+      expect(prismaMock.memberClass.update.mock.calls[0][0].data).toMatchObject({ storage: "Google", googleEventIds: ["old1", "old2"] });
+    });
+
+    it("deletes events for meetings the class no longer has", async () => {
+      prismaMock.memberClass.findFirst.mockResolvedValue(stored);
+      await updateClass("c1", { ...base, includeXHour: false, destination: dest });
+      expect(gcal.patchGoogleCalendarEvent.mock.calls.map((c) => c[0].eventId)).toEqual(["old1"]);
+      expect(gcal.deleteGoogleCalendarEvent.mock.calls.map((c) => c[0].eventId)).toEqual(["old2"]);
+      expect(prismaMock.memberClass.update.mock.calls[0][0].data.googleEventIds).toEqual(["old1"]);
+    });
+
+    it("creates an event for a meeting it didn't have", async () => {
+      prismaMock.memberClass.findFirst.mockResolvedValue({ ...stored, meetings: [stored.meetings[0]], googleEventIds: ["old1"] });
+      await updateClass("c1", { ...base, includeXHour: true, destination: dest });
+      expect(gcal.patchGoogleCalendarEvent.mock.calls.map((c) => c[0].eventId)).toEqual(["old1"]);
+      expect(gcal.createGoogleCalendarEvent.mock.calls[0][0].summary).toBe("COSC 52 · X-hour");
+      expect(prismaMock.memberClass.update.mock.calls[0][0].data.googleEventIds).toEqual(["old1", "ev1"]);
+    });
+
+    it("re-creates an event someone deleted in Google", async () => {
+      prismaMock.memberClass.findFirst.mockResolvedValue({ ...stored, meetings: [stored.meetings[0]], googleEventIds: ["old1"] });
+      gcal.patchGoogleCalendarEvent.mockRejectedValueOnce(new Error("Google events.patch failed (404): Not Found"));
+      await updateClass("c1", { ...base, destination: dest });
+      expect(prismaMock.memberClass.update.mock.calls[0][0].data.googleEventIds).toEqual(["ev1"]);
+    });
+
+    it("surfaces other Google errors instead of making a duplicate", async () => {
+      prismaMock.memberClass.findFirst.mockResolvedValue(stored);
+      gcal.patchGoogleCalendarEvent.mockRejectedValueOnce(new Error("Google events.patch failed (500): boom"));
+      await expect(updateClass("c1", { ...base, destination: dest })).rejects.toThrow("(500)");
+      expect(gcal.createGoogleCalendarEvent).not.toHaveBeenCalled();
+      expect(prismaMock.memberClass.update).not.toHaveBeenCalled();
+    });
+
+    it("moves to a different calendar by deleting and re-creating", async () => {
+      prismaMock.memberClass.findFirst.mockResolvedValue(stored);
+      await updateClass("c1", { ...base, destination: { kind: "google-calendar", linkId: "L1", calendarId: "c9" } });
+      expect(gcal.patchGoogleCalendarEvent).not.toHaveBeenCalled();
+      expect(gcal.deleteGoogleCalendarEvent.mock.calls.map((c) => c[0].eventId)).toEqual(["old1", "old2"]);
+      expect(gcal.createGoogleCalendarEvent.mock.calls[0][0].calendarId).toBe("c9");
+    });
   });
 
   it("does not delete anything for a Local row", async () => {
@@ -384,7 +456,7 @@ describe("refreshClass", () => {
     expect(data.meetings).toEqual(custom);
   });
 
-  it("re-creates Google events on the saved calendar", async () => {
+  it("updates the Google events in place on the saved calendar", async () => {
     prismaMock.memberClass.findFirst.mockResolvedValue({
       ...row, storage: "Google", linkId: "L1", calendarId: "classes-cal", googleEventIds: ["old"],
     });
@@ -392,8 +464,8 @@ describe("refreshClass", () => {
       periodCode: "10", building: "Carson", room: "1", subject: "COSC", number: "52", section: "01",
     });
     await refreshClass("ada", "c1");
-    expect(gcal.deleteGoogleCalendarEvent).toHaveBeenCalledWith(expect.objectContaining({ eventId: "old" }));
-    expect(gcal.createGoogleCalendarEvent.mock.calls[0][0]).toMatchObject({ linkId: "L1", calendarId: "classes-cal" });
+    expect(gcal.deleteGoogleCalendarEvent).not.toHaveBeenCalled();
+    expect(gcal.patchGoogleCalendarEvent.mock.calls[0][0]).toMatchObject({ linkId: "L1", calendarId: "classes-cal", eventId: "old", location: "Carson 1" });
   });
 
   it("falls back to 'primary' for a Google row without a stored calendar id", async () => {
@@ -614,9 +686,9 @@ describe("loadPendingChanges", () => {
       { termId: "t1", crn: "1", sessions: [sess({ room: "105" })] },
     ]);
     const out = await loadPendingChanges([
-      { id: "a", termId: "t1", offeringCrn: "1", meetings: [{ kind: "main", days: [1, 3, 5], startMin: 610, endMin: 675, location: "Kemeny 008" }], keptOfferingFingerprint: null },
-      { id: "b", termId: "t1", offeringCrn: null, meetings: [], keptOfferingFingerprint: null },
-      { id: "c", termId: "t1", offeringCrn: "gone", meetings: [], keptOfferingFingerprint: null },
+      { id: "a", termId: "t1", periodCode: null, offeringCrn: "1", meetings: [{ kind: "main", days: [1, 3, 5], startMin: 610, endMin: 675, location: "Kemeny 008" }], keptOfferingFingerprint: null },
+      { id: "b", termId: "t1", periodCode: null, offeringCrn: null, meetings: [], keptOfferingFingerprint: null },
+      { id: "c", termId: "t1", periodCode: null, offeringCrn: "gone", meetings: [], keptOfferingFingerprint: null },
     ]);
     expect(out.get("a")?.pendingChange?.kinds).toEqual(["room"]);
     expect(out.has("b")).toBe(false);
@@ -668,7 +740,7 @@ describe("toMemberClassDTO pending change", () => {
       linkId: null, calendarId: null, termId: "t1", offeringCrn: null, subject: null, courseNumber: null, section: null,
     };
     expect(toMemberClassDTO(row, [])).toMatchObject({ pendingChange: null, kept: false });
-    const meta = { level: null, sectionType: null, sectionDates: null };
+    const meta = { xHour: null, level: null, sectionType: null, sectionDates: null };
     const change = { pendingChange: { kinds: ["room" as const], summary: "s", offeringFingerprint: "f" }, kept: false, ...meta };
     expect(toMemberClassDTO(row, [], change).pendingChange).toEqual(change.pendingChange);
     expect(toMemberClassDTO(row, [], { pendingChange: null, kept: true, ...meta }).kept).toBe(true);
@@ -683,6 +755,7 @@ describe("toMemberClassDTO pending change", () => {
     const dto = toMemberClassDTO(row, [], {
       pendingChange: null,
       kept: false,
+      xHour: null,
       level: "Grad",
       sectionType: "Seminar",
       sectionDates: { startDate: "2027-01-11", endDate: "2027-03-05" },
@@ -714,5 +787,96 @@ describe("sectionDatesIfDifferent", () => {
 
   it("is null when the section has no dates", () => {
     expect(sectionDatesIfDifferent({ startDate: null, endDate: null }, term)).toBeNull();
+  });
+});
+
+describe("setClassXHour", () => {
+  const main = { kind: "main", days: [1, 3, 5], startMin: 610, endMin: 675 };
+  const xhour = { kind: "xhour", days: [4], startMin: 735, endMin: 785 };
+  const row = {
+    id: "c1", userId: "ada", termId: "t1", title: "COSC 52 Full-Stack Web Development", subject: "COSC", courseNumber: "052",
+    periodCode: "10", location: "Kemeny 008", offeringCrn: null, storage: "Google", linkId: "L1", calendarId: "classes-cal",
+    meetings: [main], googleEventIds: ["e-main"],
+  };
+
+  it("only touches the member's own class", async () => {
+    prismaMock.memberClass.findFirst.mockResolvedValue(null);
+    await expect(setClassXHour("grace", "c1", true)).rejects.toThrow("Class not found");
+    expect(prismaMock.memberClass.findFirst).toHaveBeenCalledWith({ where: { id: "c1", userId: "grace" } });
+  });
+
+  it("adds only the X-hour event, leaving the lecture event alone", async () => {
+    prismaMock.memberClass.findFirst.mockResolvedValue(row);
+    await setClassXHour("ada", "c1", true);
+    expect(gcal.patchGoogleCalendarEvent).not.toHaveBeenCalled();
+    expect(gcal.deleteGoogleCalendarEvent).not.toHaveBeenCalled();
+    expect(gcal.createGoogleCalendarEvent).toHaveBeenCalledTimes(1);
+    expect(gcal.createGoogleCalendarEvent.mock.calls[0][0]).toMatchObject({
+      linkId: "L1", calendarId: "classes-cal", summary: "COSC 52 · X-hour", description: "COSC 52 Full-Stack Web Development", location: "Kemeny 008",
+    });
+    expect(gcal.createGoogleCalendarEvent.mock.calls[0][0].recurrenceRule).toMatch(/BYDAY=TH/);
+    expect(prismaMock.memberClass.update).toHaveBeenCalledWith({
+      where: { id: "c1" },
+      data: { meetings: [main, expect.objectContaining({ kind: "xhour", days: [4] })], googleEventIds: ["e-main", "ev1"] },
+    });
+    expect(markCalendarChanged).toHaveBeenCalledWith("ada");
+  });
+
+  it("uses the section's own X-hour and room from the timetable", async () => {
+    prismaMock.memberClass.findFirst.mockResolvedValue({ ...row, periodCode: null, offeringCrn: "12345" });
+    prismaMock.courseOffering.findUnique.mockResolvedValue({ sessions: [sess(), xsess] });
+    await setClassXHour("ada", "c1", true);
+    expect(gcal.createGoogleCalendarEvent.mock.calls[0][0].location).toBe("Kemeny 009");
+  });
+
+  it("removes only the X-hour event", async () => {
+    prismaMock.memberClass.findFirst.mockResolvedValue({ ...row, meetings: [main, xhour], googleEventIds: ["e-main", "e-x"] });
+    await setClassXHour("ada", "c1", false);
+    expect(gcal.deleteGoogleCalendarEvent.mock.calls.map((c) => c[0])).toEqual([{ linkId: "L1", calendarId: "classes-cal", eventId: "e-x" }]);
+    expect(gcal.createGoogleCalendarEvent).not.toHaveBeenCalled();
+    expect(prismaMock.memberClass.update).toHaveBeenCalledWith({ where: { id: "c1" }, data: { meetings: [main], googleEventIds: ["e-main"] } });
+  });
+
+  it("does nothing when the X-hour is already in the asked state", async () => {
+    prismaMock.memberClass.findFirst.mockResolvedValue(row);
+    await setClassXHour("ada", "c1", false);
+    expect(prismaMock.memberClass.update).not.toHaveBeenCalled();
+    expect(gcal.deleteGoogleCalendarEvent).not.toHaveBeenCalled();
+  });
+
+  it("rejects a class with no X-hour", async () => {
+    prismaMock.memberClass.findFirst.mockResolvedValue({ ...row, periodCode: null });
+    await expect(setClassXHour("ada", "c1", true)).rejects.toThrow("This class has no X-hour.");
+    expect(prismaMock.memberClass.update).not.toHaveBeenCalled();
+  });
+
+  it("only updates the row for a DALI-only class", async () => {
+    prismaMock.memberClass.findFirst.mockResolvedValue({ ...row, storage: "Local", linkId: null, calendarId: null, googleEventIds: [] });
+    await setClassXHour("ada", "c1", true);
+    expect(gcal.createGoogleCalendarEvent).not.toHaveBeenCalled();
+    expect(prismaMock.memberClass.update.mock.calls[0][0].data.googleEventIds).toEqual([]);
+  });
+});
+
+describe("toMemberClassDTO xHour", () => {
+  const row = {
+    id: "c1", title: "T", periodCode: "10", meetings: [], location: null, storage: "Local",
+    linkId: null, calendarId: null, termId: "t1", offeringCrn: null, subject: null, courseNumber: null, section: null,
+  };
+
+  it("offers the period's X-hour when it isn't on the calendar", () => {
+    expect(toMemberClassDTO(row, []).xHour).toMatchObject({ kind: "xhour", days: [4], startMin: 735 });
+  });
+
+  it("prefers the stored X-hour, then the section's", () => {
+    const stored = { kind: "xhour", days: [2], startMin: 1, endMin: 2 };
+    expect(toMemberClassDTO({ ...row, meetings: [stored] }, []).xHour).toEqual(stored);
+    const fromSection = { kind: "xhour" as const, days: [3], startMin: 5, endMin: 6 };
+    const change = { pendingChange: null, kept: false, xHour: fromSection, level: null, sectionType: null, sectionDates: null };
+    expect(toMemberClassDTO(row, [], change).xHour).toEqual(fromSection);
+  });
+
+  it("is null for a custom class", () => {
+    expect(toMemberClassDTO({ ...row, periodCode: null }, []).xHour).toBeNull();
   });
 });

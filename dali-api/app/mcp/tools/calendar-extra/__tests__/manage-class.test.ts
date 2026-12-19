@@ -73,7 +73,7 @@ describe("manage_class", () => {
   });
 
   it("calls createClass for create action", async () => {
-    vi.mocked(createClass).mockResolvedValue(undefined);
+    vi.mocked(createClass).mockResolvedValue("c1");
     const out = await runManageClass("u1", {
       action: "create",
       termId: "t1",

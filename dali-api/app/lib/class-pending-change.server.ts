@@ -38,7 +38,7 @@ const describeTimes = (ms: PeriodMeeting[]) =>
   ms
     .map(
       (m) =>
-        `${m.kind === "xhour" ? "x-hour " : ""}${[...m.days].sort((x, y) => x - y).map((d) => DAY_NAMES[d]).join(", ")} ${timeRange(m.startMin, m.endMin)}`,
+        `${m.kind === "xhour" ? "X-hour " : ""}${[...m.days].sort((x, y) => x - y).map((d) => DAY_NAMES[d]).join(", ")} ${timeRange(m.startMin, m.endMin)}`,
     )
     .join("; ");
 
