@@ -3,15 +3,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 
 const revalidate = vi.fn();
-vi.mock("react-router", () => ({ useRevalidator: () => ({ revalidate, state: "idle" }) }));
-const toastSuccess = vi.fn();
-vi.mock("~/components/ui/toast", () => ({ useToast: () => ({ success: toastSuccess }) }));
-vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm: vi.fn().mockResolvedValue(true) }) }));
+vi.mock("react-router", () => ({
+  useRevalidator: () => ({ revalidate, state: "idle" }),
+  Link: ({ to, children, className }: { to: string; children: React.ReactNode; className?: string }) => (
+    <a href={to} className={className}>
+      {children}
+    </a>
+  ),
+}));
 vi.mock("~/components/Modal", () => ({
   Modal: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  ModalHeader: () => null,
+  ModalHeader: ({ title, subtitle }: { title: string; subtitle?: string }) => (
+    <header>
+      <h2>{title}</h2>
+      <p>{subtitle}</p>
+    </header>
+  ),
 }));
-vi.mock("~/mentorship/components/PairingReviewPanel", () => ({ PairingReviewPanel: () => null }));
 vi.mock("../PromoteMentorsNotice", () => ({ PromoteMentorsNotice: () => null, useNonP3Mentors: () => [] }));
 import { renderDom, getButton } from "~/test-utils/render";
 import { FinalizeModal } from "../FinalizeModal";
@@ -106,32 +114,66 @@ describe("FinalizeModal PI", () => {
   });
 });
 
-describe("FinalizeModal after a run", () => {
-  const run = async (c: HTMLElement) =>
+describe("FinalizeModal finalize flow", () => {
+  const ok = () =>
+    new Response(JSON.stringify({ results: { assignments: { status: "ok", message: "done" } } }), { status: 200 });
+  const start = async (c: HTMLElement) =>
     act(async () => {
       getButton(c, "Finalize").click();
     });
+  const confirm = async (c: HTMLElement) =>
+    act(async () => {
+      getButton(c, "Finalize now").click();
+    });
 
-  it("closes and stays on the board after a clean run, revalidating in place", async () => {
-    fetchMock.mockResolvedValue(
-      new Response(JSON.stringify({ results: { assignments: { status: "ok", message: "done" } } }), { status: 200 }),
-    );
-    const onClose = vi.fn();
-    const { container } = mount(null, onClose);
-    await run(container);
-    expect(revalidate).toHaveBeenCalled();
-    expect(onClose).toHaveBeenCalledTimes(1);
-    expect(toastSuccess).toHaveBeenCalled();
+  it("asks for a calm blue confirmation before running anything", async () => {
+    const { container } = mount();
+    await start(container);
+    expect(fetchMock).not.toHaveBeenCalled();
+    const btn = getButton(container, "Finalize now");
+    expect(btn.className).toContain("os-role-blue");
+    expect(btn.className).not.toMatch(/destructive|red/);
+    expect(container.innerHTML).not.toMatch(/destructive/);
   });
 
-  it("stays open to show a failed step", async () => {
+  it("goes back from the confirmation without running", async () => {
+    const { container } = mount();
+    await start(container);
+    await act(async () => getButton(container, "Back").click());
+    expect(getButton(container, "Finalize")).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("lands on a finalized view and stays open after a clean run", async () => {
+    vi.useFakeTimers();
+    fetchMock.mockResolvedValue(ok());
+    const onClose = vi.fn();
+    const { container } = mount(null, onClose);
+    await start(container);
+    await confirm(container);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000);
+    });
+    vi.useRealTimers();
+    expect(revalidate).toHaveBeenCalled();
+    expect(container.textContent).toContain("Atlas is finalized");
+    expect(onClose).not.toHaveBeenCalled();
+    const link = Array.from(container.querySelectorAll("a")).find((a) => a.textContent === "Review pairings");
+    expect(link?.getAttribute("href")).toBe("/projects/proj-1?tab=mentorship");
+    await act(async () => getButton(container, "Done").click());
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays on the form to show a failed step", async () => {
     fetchMock.mockResolvedValue(
       new Response(JSON.stringify({ results: { slack: { status: "error", message: "nope" } } }), { status: 200 }),
     );
     const onClose = vi.fn();
     const { container } = mount(null, onClose);
-    await run(container);
+    await start(container);
+    await confirm(container);
     expect(onClose).not.toHaveBeenCalled();
+    expect(container.textContent).not.toContain("is finalized");
     expect(container.textContent).toContain("nope");
   });
 });

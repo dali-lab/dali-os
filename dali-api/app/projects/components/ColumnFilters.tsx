@@ -81,6 +81,8 @@ export function ColumnFilters({
   shownCount,
   noun = ["row", "rows"],
   showCount = true,
+  onClearAll,
+  showClearAll,
 }: {
   columns: FilterColumn[];
   // Unfiltered rows: the value picker offers every response in the column.
@@ -93,6 +95,9 @@ export function ColumnFilters({
   noun?: [singular: string, plural: string];
   // Hide the count when the filters scope something other than the rows shown.
   showCount?: boolean;
+  // Replace the bar's reset when the page owns more state than the filters (a search box).
+  onClearAll?: () => void;
+  showClearAll?: boolean;
 }) {
   const columnKeys = columns.map((c) => c.key);
 
@@ -141,7 +146,8 @@ export function ColumnFilters({
   return (
     <FilterBar
       columns={barColumns}
-      onClearAll={() => onChange([])}
+      onClearAll={onClearAll ?? (() => onChange([]))}
+      showClearAll={showClearAll}
       count={
         showCount
           ? `${shownCount === rows.length ? rows.length : `${shownCount} of ${rows.length}`} ${

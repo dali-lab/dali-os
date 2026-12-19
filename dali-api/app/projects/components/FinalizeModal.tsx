@@ -1,14 +1,11 @@
 import { useState } from "react";
-import { useRevalidator } from "react-router";
+import { Link, useRevalidator } from "react-router";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { Button } from "~/components/ui/Button";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { TextInput } from "~/components/ui/TextInput";
-import { useDialog } from "~/components/ui/dialog";
-import { useToast } from "~/components/ui/toast";
-import { PairingReviewPanel } from "~/mentorship/components/PairingReviewPanel";
 import { buttonClasses } from "~/components/ui/Button";
 import { PromoteMentorsNotice, useNonP3Mentors } from "./PromoteMentorsNotice";
 import { PiPicker, type PiPerson } from "./PiPicker";
@@ -60,7 +57,6 @@ export function FinalizeModal({
   open,
   onClose,
   cycleId,
-  termId,
   projectId,
   projectName,
   defaultSlackChannel,
@@ -81,9 +77,8 @@ export function FinalizeModal({
   pi: PiPerson | null;
   coreMembers: PiPerson[];
 }) {
-  const dialog = useDialog();
   const revalidator = useRevalidator();
-  const toast = useToast();
+  const [confirming, setConfirming] = useState<Automation[] | null>(null);
   const [selected, setSelected] = useState<Set<Automation>>(
     () => new Set(AUTOMATIONS.filter((a) => a.configured).map((a) => a.id)),
   );
@@ -198,22 +193,13 @@ export function FinalizeModal({
     setSelected(new Set());
   }
 
-  async function handleFinalize(ids: Automation[]) {
+  function handleFinalize(ids: Automation[]) {
     if (ids.length === 0) {
       setError("Select at least one automation.");
       return;
     }
-    const stepLabels = ids
-      .map((id) => AUTOMATIONS.find((a) => a.id === id)?.label ?? id)
-      .join(", ");
-    const confirmed = await dialog.confirm({
-      title: `Finalize ${projectName}?`,
-      description: `This will run: ${stepLabels}. External systems (Slack, GitHub, Google Group) will be updated immediately.`,
-      confirmLabel: "Finalize",
-      tone: "destructive",
-    });
-    if (!confirmed) return;
-    return run(ids);
+    setError(null);
+    setConfirming(ids);
   }
 
   async function run(ids: Automation[]) {
@@ -221,6 +207,7 @@ export function FinalizeModal({
       setError("Select at least one automation.");
       return;
     }
+    setConfirming(null);
     setRunning(true);
     setError(null);
     setResults(null);
@@ -250,11 +237,6 @@ export function FinalizeModal({
       setResults(stepResults);
       // Assignments may have changed the board's confirmed state.
       revalidator.revalidate();
-      // A clean run hands the board straight back; a failed step keeps the modal open to show why.
-      if (!Object.values(stepResults).some((r) => r?.status === "error")) {
-        toast.success(`${projectName} finalized. Review pairings on its Mentorship tab.`);
-        onClose();
-      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Network error");
     } finally {
@@ -262,12 +244,95 @@ export function FinalizeModal({
     }
   }
 
+  const succeeded =
+    results !== null && !Object.values(results).some((r) => r?.status === "error");
+
+  if (succeeded) {
+    return (
+      <Modal
+        open={open}
+        onClose={onClose}
+        labelledBy="finalize-modal-title"
+        containerClassName={modalCardClass("max-w-2xl")}
+      >
+        <ModalHeader
+          titleId="finalize-modal-title"
+          title={`${projectName} is finalized`}
+          subtitle="Assignments are saved and pairings are ready to review."
+          onClose={onClose}
+        />
+        <ul className="flex flex-col gap-1.5 rounded-os-item bg-os-well p-3">
+          {AUTOMATIONS.filter((a) => results?.[a.id]).map((a) => {
+            const r = results![a.id]!;
+            return (
+              <li key={a.id} className="text-xs text-muted-foreground">
+                <span className="font-medium text-foreground">{a.label}</span>
+                {` · ${r.message}`}
+              </li>
+            );
+          })}
+        </ul>
+        <div className="mt-4 flex items-center justify-end gap-2">
+          <Link
+            to={`/projects/${projectId}?tab=mentorship`}
+            className={buttonClasses("secondary", "sm")}
+          >
+            Review pairings
+          </Link>
+          <Button variant="primary" size="sm" onClick={onClose}>
+            Done
+          </Button>
+        </div>
+      </Modal>
+    );
+  }
+
+  if (confirming) {
+    const labels = confirming.map((id) => AUTOMATIONS.find((a) => a.id === id)?.label ?? id);
+    return (
+      <Modal
+        open={open}
+        onClose={onClose}
+        labelledBy="finalize-modal-title"
+        containerClassName={modalCardClass("max-w-2xl")}
+      >
+        <ModalHeader
+          titleId="finalize-modal-title"
+          title={`Finalize ${projectName}?`}
+          subtitle="Safe to re-run if anything needs another pass."
+          onClose={onClose}
+        />
+        <div className="rounded-os-item bg-[var(--os-role-blue-fill)] p-3 text-sm text-[var(--os-role-blue-ink)]">
+          <p>This will run the steps below and update Slack, GitHub and Google as selected.</p>
+          <ul className="mt-1.5 list-disc pl-5">
+            {labels.map((l) => (
+              <li key={l}>{l}</li>
+            ))}
+          </ul>
+        </div>
+        <div className="mt-4 flex items-center justify-end gap-2">
+          <Button variant="secondary" size="sm" onClick={() => setConfirming(null)}>
+            Back
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            className="!bg-[var(--os-role-blue-ink)] !text-[var(--os-role-blue-fill)] hover:!bg-[var(--os-role-blue-ink)]/90"
+            onClick={() => void run(confirming)}
+          >
+            Finalize now
+          </Button>
+        </div>
+      </Modal>
+    );
+  }
+
   return (
     <Modal
       open={open}
       onClose={onClose}
       labelledBy="finalize-modal-title"
-      containerClassName={modalCardClass("max-w-lg")}
+      containerClassName={modalCardClass("max-w-2xl")}
       disableEscape={running}
     >
       <ModalHeader
@@ -415,18 +480,6 @@ export function FinalizeModal({
           );
         })}
       </ul>
-
-      {results?.assignments?.status === "ok" && (
-        <div className="mt-4 border-t border-border pt-3">
-          <p className="text-sm font-medium text-foreground">Review pairings</p>
-          <p className="text-xs text-muted-foreground mb-2">
-            Each mentee has one mentor. Reassign to rebalance before you finish.
-          </p>
-          <div className="max-h-[40vh] overflow-y-auto pr-1">
-            <PairingReviewPanel projectId={projectId} termId={termId} cycleId={cycleId} />
-          </div>
-        </div>
-      )}
 
       {/* Save/Cancel persist the channel + slug fields (synced to the project
           details page) without running automations. Shown only when edited. */}

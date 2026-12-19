@@ -23,7 +23,7 @@ import {
   type Assignment,
   type Preference,
 } from "../lib/staffing-board";
-import { AlertCircle, CheckCircle2, ChevronDown, ChevronRight, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, ChevronRight, X } from "lucide-react";
 import { Button } from "~/components/ui/Button";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { TextInput } from "~/components/ui/TextInput";
@@ -46,7 +46,7 @@ import type { Level } from "~/lib/level";
 import type { DomainLevel } from "../lib/staffing-board";
 import { promotionConfirm } from "../lib/level-rules";
 import { countAssignedByDomain, type StaffingPlan } from "../lib/staffing-plan";
-import { FinalizeAction, StaffingPlanPill, StaffingPlanSubtitle } from "./StaffingPlanCard";
+import { FinalizeAction, PausedLabel, StaffingPlanPill, StaffingPlanSubtitle } from "./StaffingPlanCard";
 
 type ProjectMeta = {
   id: string;
@@ -730,7 +730,8 @@ export function StaffingBoard({
   const shell = (tone: "muted" | "active" | "dim", rail = false) =>
     cn(
       "flex-shrink-0 w-full border flex flex-col",
-      rail ? "md:w-12 md:min-h-48" : "md:w-64 max-h-[calc(100vh-12rem)]",
+      "max-h-[calc(100vh-12rem)] motion-safe:transition-[width] motion-safe:duration-200 motion-safe:ease-out",
+      rail ? "md:w-12 md:min-h-48" : "md:w-64",
       // A column is a tall container, not a card: the design's 24px card
       // corner curves away from its own contents at this height, so it takes
       // the 12px item radius instead.
@@ -749,6 +750,12 @@ export function StaffingBoard({
     </div>
   );
 
+  const emptyUnassigned = () => (
+    <div className="flex min-h-[12rem] items-center justify-center text-center text-xs text-muted-foreground">
+      No unassigned members
+    </div>
+  );
+
   const unassignedCards = board[UNASSIGNED] ?? [];
   const unassignedEmpty = unassignedCards.length === 0;
   const unassignedCollapsed = unassignedOverride ?? unassignedEmpty;
@@ -756,68 +763,40 @@ export function StaffingBoard({
   const waitlistCardCount = unassignedCards.filter((c) => c.possibleHire).length;
 
   const columns: KanbanColumn<MemberCardModel>[] = [
-    unassignedCollapsed
-      ? {
-          id: UNASSIGNED,
-          title: null,
-          cards: unassignedCards,
-          className: shell("muted", true),
-          headerClassName: "flex-1 rounded-os-item",
-          listClassName: "hidden",
-          headerExtra: (
-            <button
-              type="button"
-              onClick={toggleUnassigned}
-              aria-expanded={false}
-              aria-label={`Expand Unassigned, ${unassignedCards.length} members`}
-              className="flex h-full w-full flex-row items-center gap-2 rounded-os-item px-3 py-3 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus md:flex-col md:px-0"
-            >
-              <ChevronRight className="h-4 w-4 flex-shrink-0 text-muted-foreground" aria-hidden />
-              <span className="tabular-nums text-muted-foreground">{unassignedCards.length}</span>
-              <span className="md:[writing-mode:vertical-rl]">Unassigned</span>
-            </button>
-          ),
-        }
-      : {
-          id: UNASSIGNED,
-          title: "Unassigned",
-          subtitle: `${unassignedCards.length - waitlistCardCount} bidding`,
-          cards: unassignedCards,
-          className: shell("muted"),
-          listClassName: listClass,
-          headerExtra: (
-            <div className="flex flex-shrink-0 items-center gap-1 text-xs text-muted-foreground">
-              <span className="tabular-nums">{unassignedCards.length}</span>
-              <button
-                type="button"
-                onClick={toggleUnassigned}
-                aria-expanded
-                aria-label="Collapse Unassigned"
-                className="rounded p-1 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
-              >
-                <ChevronDown className="h-4 w-4" aria-hidden />
-              </button>
+    {
+      id: UNASSIGNED,
+      title: null,
+      cards: unassignedCards,
+      className: shell("active", unassignedCollapsed),
+      headerClassName: UNASSIGNED_HEADER,
+      listClassName: unassignedCollapsed ? "min-h-0 flex-1 [&>*]:hidden md:min-h-24" : listClass,
+      headerExtra: (
+        <UnassignedHeader
+          collapsed={unassignedCollapsed}
+          count={unassignedCards.length}
+          bidding={unassignedCards.length - waitlistCardCount}
+          onToggle={toggleUnassigned}
+        />
+      ),
+      renderEmpty: unassignedCollapsed ? undefined : emptyUnassigned,
+      listHeader:
+        !unassignedCollapsed && waitlistCardCount > 0 ? (
+          <div className="flex flex-col gap-0.5 px-0.5 pt-0.5">
+            <div className="flex items-baseline justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--os-role-violet-ink)]">
+                Waitlist
+              </span>
+              <span className="text-xs text-muted-foreground">
+                {waitlistCardCount} start {termCode}
+              </span>
             </div>
-          ),
-          renderEmpty: emptyDropTarget,
-          listHeader:
-            waitlistCardCount > 0 ? (
-              <div className="flex flex-col gap-0.5 px-0.5 pt-0.5">
-                <div className="flex items-baseline justify-between">
-                  <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--os-role-violet-ink)]">
-                    Waitlist
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    {waitlistCardCount} start {termCode}
-                  </span>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  {canManage ? "Not hired yet. Drag onto a project to try them out." : "Not hired yet."}
-                </p>
-              </div>
-            ) : undefined,
-        },
-    ...shownProjects.map<KanbanColumn<MemberCardModel>>((p) => {
+            <p className="text-xs text-muted-foreground">
+              {canManage ? "Not hired yet. Drag onto a project to try them out." : "Not hired yet."}
+            </p>
+          </div>
+        ) : undefined,
+    },
+    ...finalizedLast(shownProjects, assignments).map<KanbanColumn<MemberCardModel>>((p) => {
       const tone = p.status === "Active" ? "active" : "dim";
       // Roster cards first, then external-mentor cards pinned at the end.
       const cards = [
@@ -846,10 +825,13 @@ export function StaffingBoard({
           }
           tooltip={finalizeTooltip}
           onFinalize={() => setFinalizeProjectId(p.id)}
+          hold={finalizeProjectId === p.id}
         />
       );
       const subtitle = (
-        <StaffingPlanSubtitle action={finalizeAction} possibleHires={possibleHires.length} />
+        <StaffingPlanSubtitle
+          action={p.status === "Paused" ? <PausedLabel /> : finalizeAction}
+          possibleHires={possibleHires.length} />
       );
       return {
         id: p.id,
@@ -868,12 +850,12 @@ export function StaffingBoard({
           >
             {p.name}
           </Link>
-          {p.status !== "Active" && (
+          {p.status !== "Active" && p.status !== "Paused" && (
             <span
               data-testid="project-status-tag"
               className={cn(
                 "rounded-full px-2 py-0.5 text-[11px] font-medium leading-4 text-os-on-band",
-                p.status === "Paused" ? "bg-os-red/30" : "bg-os-on-band/15",
+                "bg-os-on-band/15",
               )}
             >
               {p.status}
@@ -1399,4 +1381,67 @@ function mergeColumnOrder(
   );
   const fresh = userIds.map((userId, sortKey) => ({ userId, columnKey, sortKey }));
   return [...kept, ...fresh];
+}
+
+
+export function finalizedLast<T extends { id: string }>(projects: T[], assignments: Assignment[]): T[] {
+  const done = (p: T) => projectFinalizeState(assignments, p.id).state === "finalized";
+  return [...projects.filter((p) => !done(p)), ...projects.filter(done)];
+}
+
+export const UNASSIGNED_HEADER = "flex items-start px-3 py-3 text-foreground";
+
+// Matches the count pill in StaffingPlanPill.
+const COUNT_PILL =
+  "inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium leading-4 tabular-nums text-muted-foreground";
+
+export function UnassignedHeader({
+  collapsed,
+  count,
+  bidding,
+  onToggle,
+}: {
+  collapsed: boolean;
+  count: number;
+  bidding: number;
+  onToggle: () => void;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex w-full items-start gap-2",
+        collapsed ? "md:flex-col md:items-center" : "min-h-12",
+      )}
+    >
+      <button
+        type="button"
+        data-testid="unassigned-toggle"
+        onClick={onToggle}
+        aria-expanded={!collapsed}
+        aria-label={collapsed ? "Expand unassigned" : "Collapse unassigned"}
+        className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded text-muted-foreground transition-colors md:self-start hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
+      >
+        <ChevronRight
+          className={cn("h-4 w-4 motion-safe:transition-transform motion-safe:duration-200", !collapsed && "rotate-90")}
+          aria-hidden
+        />
+      </button>
+      {collapsed ? (
+        <>
+          <span className={cn(COUNT_PILL,)}>{count}</span>
+          <span className="text-base font-medium leading-6 text-foreground md:[writing-mode:vertical-rl]">
+            Unassigned
+          </span>
+        </>
+      ) : (
+        <>
+          <div className="flex min-w-0 flex-1 flex-col items-start">
+            <span className="max-w-full truncate text-base font-medium leading-6 text-foreground">Unassigned</span>
+            <span className="text-xs text-muted-foreground">{bidding} bidding</span>
+          </div>
+          <span className={cn(COUNT_PILL, "mt-0.5")}>{count}</span>
+        </>
+      )}
+    </div>
+  );
 }

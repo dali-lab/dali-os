@@ -5,7 +5,7 @@ import { LoadMore } from "~/components/ui/Pager";
 import { useClientSlice } from "~/hooks/useClientSlice";
 import { isNewMember, isBirthdayToday } from "~/members/lib/warmth";
 import { NewDot, BirthdayBadge } from "~/members/components/WarmthBadges";
-import { Minus, MoreHorizontal } from "lucide-react";
+import { MoreHorizontal } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { Menu, MenuItem } from "~/components/ui/floating";
 import { Checkbox } from "~/components/ui/Checkbox";
@@ -47,7 +47,7 @@ function RoleTag({ children, title }: { children: React.ReactNode; title?: strin
   return (
     <span
       title={title}
-      className="inline-flex items-center rounded-md border border-border/60 px-1.5 py-px text-[11px] leading-4 text-muted-foreground"
+      className="inline-flex items-center rounded-md bg-muted/60 px-1.5 py-px text-[11px] leading-4 text-muted-foreground"
     >
       {children}
     </span>
@@ -108,17 +108,9 @@ export function MembersTable({
                     shape="square"
                     tone="os"
                     checked={allSelected}
+                    indeterminate={partial}
                     onChange={(e) => selection.onToggleAll(e.target.checked)}
                   />
-                  {partial && (
-                    <span
-                      data-testid="select-all-partial"
-                      aria-hidden
-                      className="pointer-events-none absolute start-0 top-1/2 flex h-4 w-4 -translate-y-1/2 items-center justify-center rounded-[4px] bg-os-accent text-os-on-accent"
-                    >
-                      <Minus className="h-3 w-3" strokeWidth={3} />
-                    </span>
-                  )}
                 </span>
               )}
               Member

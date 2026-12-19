@@ -55,10 +55,13 @@ const MENU_CLASS = cn(
 export function FilterBar({
   columns,
   onClearAll,
+  showClearAll,
   count,
 }: {
   columns: FilterBarColumn[];
   onClearAll: () => void;
+  /** Show Clear all even when no column is filtered (the page has a search box too); defaults to any column filtered. */
+  showClearAll?: boolean;
   /** Right-aligned line, e.g. "12 of 49 responses". */
   count?: ReactNode;
 }) {
@@ -149,7 +152,7 @@ export function FilterBar({
       {active.map((col) => (
         <FilterPill key={col.key} column={col} />
       ))}
-      {active.length > 0 && (
+      {(showClearAll ?? active.length > 0) && (
         <Button variant="ghost" size="sm" className="h-8" onClick={onClearAll}>
           Clear all
         </Button>

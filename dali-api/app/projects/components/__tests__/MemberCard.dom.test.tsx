@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from "vitest";
 import { renderDom, click } from "~/test-utils/render";
-import { MemberCard } from "../MemberCard";
+import { renderToStaticMarkup } from "react-dom/server";
+import { MemberCard, MemberCardPreview } from "../MemberCard";
 import type { MemberCardModel } from "../../lib/staffing-board";
 
 const card = {
@@ -168,18 +169,45 @@ describe("MemberCard layout", () => {
     const { container } = mount({ card: placed, onRemove: vi.fn(), mentorSlot: <button>Mentee</button> });
     const remove = container.querySelector<HTMLButtonElement>("button[aria-label='Remove Ada Lovelace from project']")!;
     expect(remove.className).toMatch(/\brounded-full\b/);
-    expect(remove.className).toMatch(/\bbg-os-red\b/);
+    expect(remove.className).toMatch(/\bbg-os-red\/15\b/);
     expect(remove.className).toMatch(/\babsolute\b/);
     expect(remove.className).toMatch(/-top-1\.5/);
     expect(remove.className).toMatch(/-right-1\.5/);
     expect(remove.className).not.toMatch(/\bw-full\b/);
-    expect(remove.className).toMatch(/group-hover:opacity-100/);
-    expect(remove.className).toMatch(/group-focus-within:opacity-100/);
+    expect(remove.className).toMatch(/group-hover\/card:opacity-100/);
+    expect(remove.className).toMatch(/focus-visible:opacity-100/);
     expect(remove.className).toMatch(/touch:opacity-100/);
     expect(remove.querySelector("svg")).not.toBeNull();
     const mentee = [...container.querySelectorAll("button")].find((b) => b.textContent === "Mentee")!;
     expect(mentee.contains(remove)).toBe(false);
     expect(mentee.parentElement!.className).toMatch(/\bmr-1\b/);
+  });
+
+  it("lifts the card with a shadow on hover and shows Remove only for the hovered card", () => {
+    const { container } = mount({ card: placed, onRemove: vi.fn() });
+    const remove = container.querySelector<HTMLButtonElement>("[data-testid='member-remove']")!;
+    expect(remove.className).toContain("group-hover/card:opacity-100");
+    expect(remove.className).not.toContain("group-focus-within");
+    expect(remove.className).toContain("bg-os-red/15");
+    expect(remove.className).not.toContain("wobble");
+    const card = container.querySelector<HTMLElement>("[aria-label$=\"'s bid\"]")!;
+    expect(card.className).toContain("group/card");
+    expect(card.className).toContain("hover:shadow-");
+    expect(card.className).not.toContain("after:");
+  });
+
+  it("keeps the card shape and elevation on the floating drag copy", () => {
+    const html = renderToStaticMarkup(<MemberCardPreview card={placed} projectNames={{}} />);
+    expect(html).toContain("rounded-os-item");
+    expect(html).toContain("shadow-[");
+    expect(html).toContain("w-60");
+    expect(html).not.toContain("bg-os-card");
+  });
+
+  it("numbers the rank list in the body font, not tabular figures", () => {
+    const { container } = mount({ card: placed });
+    const rank = container.querySelector("ol li span");
+    expect(rank?.className ?? "").not.toContain("tabular-nums");
   });
 
   it("keeps the top row clear of the Remove circle, and stacks touch Move under the marker so the name keeps its width", () => {

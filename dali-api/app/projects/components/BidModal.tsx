@@ -81,7 +81,7 @@ export function BidModal({
     <Modal open onClose={close} labelledBy="bid-modal-title" containerClassName={modalCardClass("max-w-2xl")}>
       <ModalHeader
         titleId="bid-modal-title"
-        title={name}
+        title={<span className="sr-only">{name}</span>}
         onClose={close}
         actions={
           nav && (

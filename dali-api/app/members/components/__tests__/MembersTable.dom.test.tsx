@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { act, createElement, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { MembersTable, type MemberRow } from "~/members/components/MembersTable";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -184,12 +186,15 @@ describe("MembersTable selection", () => {
 
   it("marks select-all as partial only for a partial selection", async () => {
     await mountSel(["m1"]);
-    expect(container.querySelector('[data-testid="select-all-partial"]')).not.toBeNull();
+    const all = container.querySelector<HTMLInputElement>('input[aria-label="Select all"]')!;
+    expect(all.getAttribute("aria-checked")).toBe("mixed");
+    expect(all.indeterminate).toBe(true);
     act(() => root.unmount());
     container.remove();
     await mountSel(["m0", "m1", "m2"]);
-    expect(container.querySelector('[data-testid="select-all-partial"]')).toBeNull();
-    expect(container.querySelector<HTMLInputElement>('input[aria-label="Select all"]')!.checked).toBe(true);
+    const all2 = container.querySelector<HTMLInputElement>('input[aria-label="Select all"]')!;
+    expect(all2.getAttribute("aria-checked")).toBeNull();
+    expect(all2.checked).toBe(true);
   });
 
   it("does not navigate when a row checkbox is clicked", async () => {
@@ -231,5 +236,37 @@ describe("MembersTable selection", () => {
     await mount(() => createElement(MembersTable, { rows, status: "active", resetKey: "k", selection: sel([]) }));
     expect(container.querySelectorAll("tbody tr")).toHaveLength(3);
     expect(container.querySelector('a[title="J O"]')).not.toBeNull();
+  });
+});
+
+describe("role tag", () => {
+  const css = readFileSync(join(process.cwd(), "app/app.css"), "utf8");
+  const LIGHT = css.indexOf("html.light .os-shell,\n.light {");
+  const tok = (name: string, light: boolean) => {
+    const m = css.slice(light ? LIGHT : 0).match(new RegExp(`--color-${name}:\\s*(#[0-9a-fA-F]{6})`));
+    return [1, 3, 5].map((i) => parseInt(m![1].slice(i, i + 2), 16));
+  };
+  const lum = (c: number[]) => {
+    const [r, g, b] = c.map((v) => ((v / 255) <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+
+  it("has no outline and a quiet fill with >= 4.5:1 text in both themes", async () => {
+    const row = { ...member(0), domainRoles: [{ domainName: "Design", level: "Lead" }] };
+    await mount(() => createElement(MembersTable, { rows: [row], status: "active", resetKey: "k" }));
+    const tag = container.querySelector('tbody span[title^="Domain Lead"]') as HTMLElement;
+    const cls = tag.className.split(/\s+/);
+    expect(cls.some((c) => c.startsWith("border"))).toBe(false);
+    const fill = cls.find((c) => /^bg-muted\/\d+$/.test(c));
+    expect(fill).toBeDefined();
+    const a = Number(fill!.split("/")[1]) / 100;
+    for (const light of [true, false]) {
+      const bg = tok("os-bg", light);
+      const container_ = tok("os-container", light);
+      const blended = container_.map((v, i) => v * a + bg[i] * (1 - a));
+      const fg = tok("os-grey", light);
+      const [hi, lo] = [lum(fg), lum(blended)].sort((x, y) => y - x);
+      expect((hi + 0.05) / (lo + 0.05)).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });

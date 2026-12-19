@@ -7,7 +7,7 @@ import { ToastProvider } from "~/components/ui/toast";
 import { DialogProvider } from "~/components/ui/dialog";
 import type { KanbanBoardProps } from "~/components/board/KanbanBoard";
 import type { Assignment, MemberInput } from "~/projects/lib/staffing-board";
-import { StaffingBoard } from "../StaffingBoard";
+import { StaffingBoard, finalizedLast } from "../StaffingBoard";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -25,6 +25,7 @@ vi.mock("~/components/board/KanbanBoard", async () => {
             React.createElement("div", { "data-title": true }, c.title),
             React.createElement("div", { "data-subtitle": true }, c.subtitle),
             React.createElement("div", { "data-extra": true }, c.headerExtra),
+            React.createElement("div", { "data-empty": true }, c.renderEmpty?.()),
           ),
         ),
       ),
@@ -205,9 +206,12 @@ describe("StaffingBoard column finalize control", () => {
     expect(extra("a").querySelector("button")).toBeNull();
   });
 
-  it("a paused or archived column carries a full-strength status tag; its header is not dimmed", async () => {
+  it("a paused column shows a Paused label instead of Finalize and no status tag; archived keeps its tag", async () => {
     await mount({ ...base, extraProjects: [project("p", "Paused"), project("z", "Archived")] });
-    expect(title("p").querySelector('[data-testid="project-status-tag"]')!.textContent).toBe("Paused");
+    expect(title("p").querySelector('[data-testid="project-status-tag"]')).toBeNull();
+    const sub = subtitle("p");
+    expect(sub.querySelector("button")).toBeNull();
+    expect(sub.textContent!.match(/Paused/g)).toHaveLength(1);
     expect(title("z").querySelector('[data-testid="project-status-tag"]')!.textContent).toBe("Archived");
     expect(title("a").querySelector('[data-testid="project-status-tag"]')).toBeNull();
     const col = container.querySelector('[data-column="p"]')!;
@@ -249,34 +253,45 @@ describe("StaffingBoard column finalize control", () => {
 
 describe("Unassigned column", () => {
   const withBidders = { members: [member("u1")], assignments: [] as Assignment[] };
+  const col = () => container.querySelector("[data-column=__unassigned__]")!;
+  const toggle = () => col().querySelector<HTMLElement>("button[aria-expanded]")!;
+  const sizeless = (c: string | null) => (c ?? "").split(" ").filter((t) => !/^md:(w|min-h)-/.test(t)).join(" ");
 
-  it("is expanded with a count and a collapse chevron when it has members", async () => {
+  it("is expanded with the title, count and a collapse toggle when it has members", async () => {
     await mount(withBidders);
-    const col = container.querySelector('[data-column]')!;
-    expect(col.querySelector("[data-title]")!.textContent).toBe("Unassigned");
-    const btn = col.querySelector<HTMLElement>("button[aria-expanded]")!;
-    expect(btn.getAttribute("aria-label")).toBe("Collapse Unassigned");
-    expect(col.querySelector("[data-extra]")!.textContent).toBe("1");
+    expect(toggle().getAttribute("aria-expanded")).toBe("true");
+    expect(toggle().getAttribute("aria-label")).toBe("Collapse unassigned");
+    expect(col().querySelector("[data-extra]")!.textContent).toContain("Unassigned");
+    expect(col().querySelector("[data-extra]")!.textContent).toContain("1");
+    expect(col().getAttribute("data-header-class")).not.toMatch(/bg-os-band|text-os-on-band/);
   });
 
-  it("collapses automatically to a narrow rail when empty, and stays a column that can take a drop", async () => {
+  it("collapses automatically to a narrow rail when empty", async () => {
     await mount({ members: [], assignments: [] });
-    const col = container.querySelector('[data-column]')!;
-    expect(col.getAttribute("data-class")).toMatch(/md:w-12/);
-    expect(col.getAttribute("data-list-class")).toBe("hidden");
-    const btn = col.querySelector<HTMLElement>("button[aria-expanded]")!;
-    expect(btn.getAttribute("aria-expanded")).toBe("false");
-    expect(btn.textContent).toContain("Unassigned");
-    expect(btn.textContent).toContain("0");
+    expect(col().getAttribute("data-class")).toMatch(/md:w-12/);
+    expect(toggle().getAttribute("aria-expanded")).toBe("false");
+    expect(toggle().getAttribute("aria-label")).toBe("Expand unassigned");
+    expect(col().querySelector("[data-extra]")!.textContent).toContain("Unassigned");
   });
 
-  it("toggles by hand either way", async () => {
+  it("keeps the same shell, band and toggle in both states", async () => {
     await mount(withBidders);
-    const col = () => container.querySelector('[data-column]')!;
-    await act(async () => col().querySelector<HTMLElement>("button[aria-expanded]")!.click());
-    expect(col().getAttribute("data-list-class")).toBe("hidden");
-    await act(async () => col().querySelector<HTMLElement>("button[aria-expanded]")!.click());
-    expect(col().getAttribute("data-list-class")).not.toBe("hidden");
+    const open = { shell: sizeless(col().getAttribute("data-class")), band: col().getAttribute("data-header-class"), toggle: toggle().className };
+    await act(async () => toggle().click());
+    expect(toggle().getAttribute("aria-expanded")).toBe("false");
+    expect(sizeless(col().getAttribute("data-class"))).toBe(open.shell);
+    expect(col().getAttribute("data-header-class")).toBe(open.band);
+    expect(toggle().className).toBe(open.toggle);
+    expect(col().getAttribute("data-list-class")).toMatch(/\[&>\*\]:hidden/);
+    await act(async () => toggle().click());
+    expect(col().getAttribute("data-list-class")).not.toMatch(/\[&>\*\]:hidden/);
+  });
+
+  it("shows a quiet message when opened with no members, and resets when the count crosses zero", async () => {
+    await mount({ members: [], assignments: [] });
+    await act(async () => toggle().click());
+    expect(toggle().getAttribute("aria-expanded")).toBe("true");
+    expect(col().querySelector("[data-empty]")!.textContent).toBe("No unassigned members");
   });
 });
 
@@ -318,5 +333,16 @@ describe("column header layout", () => {
     expect(link.className.split(" ")).not.toContain("block");
     expect(link.getAttribute("title")).toBe("Proj a");
     expect((title("a").querySelector("a")!.parentElement!.nextElementSibling as HTMLElement).className).toMatch(/flex-shrink-0/);
+  });
+});
+
+describe("finalizedLast", () => {
+  const ps = ["a", "b", "c", "d"].map((id) => ({ id }));
+  it("moves finalized projects to the end, keeping relative order; drifted stays put", () => {
+    const asgs = [asg("u", "a", "Confirmed"), asg("u", "c", "Confirmed"), asg("u", "c", "Proposed"), asg("u", "d", "Confirmed")];
+    expect(finalizedLast(ps, asgs).map((p) => p.id)).toEqual(["b", "c", "a", "d"]);
+  });
+  it("leaves the order alone when nothing is finalized", () => {
+    expect(finalizedLast(ps, [asg("u", "a", "Proposed")]).map((p) => p.id)).toEqual(["a", "b", "c", "d"]);
   });
 });

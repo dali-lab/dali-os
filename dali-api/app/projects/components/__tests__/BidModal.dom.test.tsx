@@ -148,6 +148,19 @@ describe("BidModal", () => {
     expect(panel()?.textContent).toContain("1 of 4");
   });
 
+  it("shows the member's name once visibly, in the body, and still names the dialog", async () => {
+    await mount(COLUMN);
+    const title = panel()?.querySelector("#bid-modal-title");
+    expect(title?.textContent).toBe("A Test");
+    expect(title?.querySelector(".sr-only")).not.toBeNull();
+    expect(panel()?.getAttribute("aria-labelledby")).toBe("bid-modal-title");
+    const visible = [...panel()!.querySelectorAll("p, h1, h2, h3")].filter(
+      (el) => el.textContent === "A Test" && !el.closest(".sr-only") && !el.querySelector(".sr-only"),
+    );
+    expect(visible).toHaveLength(1);
+    expect(visible[0].closest("#bid-modal-title")).toBeNull();
+  });
+
   it("renders nothing for a member that is not on the board", async () => {
     await mount(COLUMN, "/?side=bid:zz");
     expect(panel()).toBeNull();

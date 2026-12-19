@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 vi.mock("~/hooks/useUserTimeZone", () => ({ useUserTimeZone: () => "UTC" }));
 vi.mock("~/components/TermFilter", () => ({ TermFilter: () => null }));
@@ -59,6 +61,22 @@ afterEach(() => {
   view.current = "card";
 });
 
+const css = readFileSync(join(process.cwd(), "app/app.css"), "utf8");
+const LIGHT_BLOCK = css.indexOf("html.light .os-shell,\n.light {");
+const token = (name: string, theme: "dark" | "light") =>
+  css.slice(theme === "dark" ? 0 : LIGHT_BLOCK).match(new RegExp(`--color-${name}:\\s*(#[0-9a-fA-F]{6})`))![1];
+const luminance = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a: string, b: string) => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+
 const actionFor = (id: string) =>
   [...container.querySelectorAll("article")]
     .find((a) => a.textContent?.includes(`Course ${id}`))
@@ -111,6 +129,28 @@ describe("OfferingsBrowser", () => {
     mount([offering("w")]);
     expect(container.querySelector('[data-testid="type-pill"]')?.className).toContain("rounded-os-item");
     expect(container.querySelector("article")?.className).toContain("bg-accent-coral/10");
+  });
+
+  it("backs the type pill with an opaque token fill that reads in both themes", () => {
+    mount([offering("w"), offering("c", { coverSrc: "/cover.jpg" })]);
+    const pills = [...container.querySelectorAll<HTMLElement>('[data-testid="type-pill"]')];
+    expect(pills).toHaveLength(2);
+    for (const pill of pills) {
+      const cls = pill.className.split(/\s+/);
+      expect(cls).toContain("bg-os-card");
+      expect(cls).toContain("text-os-fg");
+      expect(cls.some((c) => /^bg-os-card\//.test(c) || /^border/.test(c))).toBe(false);
+    }
+    for (const theme of ["dark", "light"] as const) {
+      const ratio = contrast(token("os-fg", theme), token("os-card", theme));
+      expect(ratio, `${theme}: ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("shows exactly one Clear all on the filter bar", () => {
+    mount([offering("a")]);
+    const clears = [...container.querySelectorAll("button")].filter((b) => b.textContent === "Clear all");
+    expect(clears).toHaveLength(1);
   });
 
   it("keeps a long title and a long location readable: title attribute, truncating pill", () => {

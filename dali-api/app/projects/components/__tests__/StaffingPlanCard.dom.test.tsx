@@ -176,6 +176,21 @@ describe("FinalizeAction celebration", () => {
     expect(container.querySelector("button")!.getAttribute("aria-label")).toBe("Finalize Alpha");
   });
 
+  it("waits for the finalize modal to close before celebrating", async () => {
+    mountEmpty();
+    const render = (state: "unfinalized" | "finalized", hold: boolean) =>
+      act(async () => {
+        root.render(
+          createElement(FinalizeAction, { projectName: "Alpha", state, pending: 1, canManage: true, tooltip: "t", onFinalize: () => {}, hold }),
+        );
+      });
+    await render("unfinalized", true);
+    await render("finalized", true);
+    expect(celebrating()).toBeNull();
+    await render("finalized", false);
+    expect(celebrating()).not.toBeNull();
+  });
+
   it("does not play on the first render of an already finalized project", async () => {
     mountEmpty();
     await renderFinalize("finalized");

@@ -100,6 +100,14 @@ const FINALIZE_IDLE = "bg-os-on-band/15 hover:bg-os-on-band/25";
 const FINALIZE_DONE =
   "self-end bg-os-success-fill font-semibold tracking-wide text-os-success-ink hover:brightness-95";
 
+export function PausedLabel() {
+  return (
+    <span className="flex min-h-8 w-full items-center justify-center text-xs font-medium leading-4 text-os-on-band-meta">
+      Paused
+    </span>
+  );
+}
+
 type FinalizeState = "none" | "unfinalized" | "drifted" | "finalized";
 
 /**
@@ -116,6 +124,7 @@ export function FinalizeAction({
   blockedReason,
   tooltip,
   onFinalize,
+  hold = false,
 }: {
   projectName: string;
   state: FinalizeState;
@@ -125,17 +134,25 @@ export function FinalizeAction({
   blockedReason?: string | null;
   tooltip: string;
   onFinalize: () => void;
+  /** True while this project's finalize modal is open: the celebration waits until it closes. */
+  hold?: boolean;
 }) {
   const prev = useRef(state);
+  const owed = useRef(false);
   const [celebrating, setCelebrating] = useState(false);
   useEffect(() => {
     const was = prev.current;
     prev.current = state;
-    if (was === "finalized" || state !== "finalized") return;
+    if (was !== "finalized" && state === "finalized") owed.current = true;
+    if (!owed.current || hold) return;
+    owed.current = false;
     setCelebrating(true);
+  }, [state, hold]);
+  useEffect(() => {
+    if (!celebrating) return;
     const t = setTimeout(() => setCelebrating(false), 900);
     return () => clearTimeout(t);
-  }, [state]);
+  }, [celebrating]);
 
   const label = `Finalize ${projectName}`;
   if (canManage && blockedReason) {

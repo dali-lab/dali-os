@@ -38,7 +38,7 @@ const TYPES: { value: OfferingType; label: string }[] = [
 ];
 
 const CHIP =
-  "inline-flex items-center gap-1.5 bg-os-bg/85 px-3 py-[5px] text-xs font-semibold text-foreground";
+  "inline-flex items-center gap-1.5 bg-os-card px-3 py-[5px] text-xs font-semibold text-os-fg";
 
 export function whenLabel(o: Pick<BrowseOffering, "startsAt" | "endsAt" | "sessionCount">, tz: string) {
   if (!o.startsAt) return "Dates TBD";
@@ -66,6 +66,8 @@ function OfferingFilters({
   termId,
   defaultTerm,
   onTermChange,
+  onClearAll,
+  showClearAll,
 }: {
   types: OfferingType[];
   onTypesChange: (next: OfferingType[]) => void;
@@ -73,6 +75,8 @@ function OfferingFilters({
   termId: string;
   defaultTerm: string;
   onTermChange: (id: string) => void;
+  onClearAll: () => void;
+  showClearAll: boolean;
 }) {
   const termLabels = useMemo(() => new Map(termFilterOrder(terms, { includeUpcoming: true }).map((o) => [o.value, o.label])), [terms]);
   const columns = useMemo<FilterColumn[]>(
@@ -95,6 +99,8 @@ function OfferingFilters({
       }}
       shownCount={0}
       showCount={false}
+      onClearAll={onClearAll}
+      showClearAll={showClearAll}
     />
   );
 }
@@ -327,16 +333,9 @@ export function OfferingsBrowser({
             next.set("term", id);
             setSearchParams(next, { replace: true });
           }}
+          onClearAll={clearAll}
+          showClearAll={anyFilter}
         />
-        {anyFilter && (
-          <button
-            type="button"
-            onClick={clearAll}
-            className="text-sm font-medium text-os-grey hover:text-foreground"
-          >
-            Clear all
-          </button>
-        )}
         <div className="ml-auto">
           <ViewToggle value={view} onChange={setView} />
         </div>

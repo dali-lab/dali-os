@@ -82,6 +82,15 @@ type Props = {
   pairLine?: ReactNode;
 };
 
+function surfaceClass(card: MemberCardModel, accentExternal?: boolean) {
+  if (card.possibleHire) {
+    return card.possibleHire.staleDomainIds.length > 0
+      ? "border border-dashed border-os-amber bg-os-amber/5"
+      : "border border-dashed border-os-container-hi bg-background/60";
+  }
+  return accentExternal ? "bg-background ring-1 ring-os-accent/40" : "bg-background";
+}
+
 export function MemberCard({
   card,
   projectNames,
@@ -139,16 +148,12 @@ export function MemberCard({
       }}
       aria-label={`View ${fullName}'s bid`}
       className={cn(
-        "group relative p-3 flex flex-col gap-2.5 select-none rounded-os-item",
-        card.possibleHire
-          ? card.possibleHire.staleDomainIds.length > 0
-            ? "border border-dashed border-os-amber bg-os-amber/5"
-            : "border border-dashed border-os-container-hi bg-background/60"
-          : accentExternal
-            ? "bg-background ring-1 ring-os-accent/40"
-            : "bg-background",
+        "group/card relative p-3 flex flex-col gap-2.5 select-none rounded-os-item",
+        surfaceClass(card, accentExternal),
         draggable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
-        isDragging ? "opacity-40" : "transition-shadow hover:shadow-[0_6px_16px_-10px_var(--color-os-shadow)]",
+        isDragging
+          ? "opacity-40"
+          : "transition-[box-shadow,transform] duration-150 hover:-translate-y-px hover:shadow-[0_10px_24px_-10px_var(--color-os-shadow)]",
       )}
     >
       <MemberCardBody
@@ -191,7 +196,7 @@ function RemoveButton({ label, onRemove }: { label: string; onRemove: () => void
           e.stopPropagation();
           onRemove();
         }}
-        className="absolute -right-1.5 -top-1.5 z-10 inline-flex h-5 w-5 items-center justify-center rounded-full bg-os-red text-os-on-band opacity-0 shadow-sm transition-opacity hover:brightness-110 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus group-hover:opacity-100 group-focus-within:opacity-100 touch:opacity-100"
+        className="absolute -right-1.5 -top-1.5 z-10 inline-flex h-5 w-5 items-center justify-center rounded-full bg-os-red/15 text-os-red opacity-0 transition-[opacity,background-color] hover:bg-os-red/30 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus group-hover/card:opacity-100 touch:opacity-100"
       >
         <Minus className="h-3 w-3" strokeWidth={3} aria-hidden />
       </button>
@@ -378,7 +383,7 @@ export function MemberCardPreview({
 }) {
   const fullName = buildFullName(card);
   return (
-    <div className="group p-3 flex flex-col gap-2.5 select-none shadow-lg cursor-grabbing rounded-os-item bg-os-card">
+    <div className={cn("group/card relative w-60 p-3 flex flex-col gap-2.5 select-none cursor-grabbing rounded-os-item shadow-[0_14px_28px_-10px_var(--color-os-shadow)]", surfaceClass(card))}>
       <MemberCardBody
         card={card}
         fullName={fullName}
@@ -618,7 +623,7 @@ function BidStrip({
           title={projectNames[p.projectId] ?? p.projectId}
           className={cn("flex gap-2", p.projectId === card.columnKey && "text-foreground")}
         >
-          <span className="w-3 shrink-0 text-right tabular-nums">{p.rank}</span>
+          <span className="w-3 shrink-0 text-right">{p.rank}</span>
           <span className="truncate">{projectNames[p.projectId] ?? p.projectId}</span>
         </li>
       ))}
