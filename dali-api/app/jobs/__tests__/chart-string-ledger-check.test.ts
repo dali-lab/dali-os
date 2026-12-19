@@ -10,7 +10,6 @@ const m = vi.hoisted(() => ({
   adminRecipientIds: vi.fn(),
   currentTermStrict: vi.fn(),
   nextTerm: vi.fn(),
-  isFeatureSwitchedOn: vi.fn(),
   checkChartStringLedger: vi.fn(),
   configured: vi.fn(),
 }));
@@ -18,7 +17,6 @@ vi.mock("~/lib/db.server", () => ({ prisma: m.prisma }));
 vi.mock("~/lib/notify.server", () => ({ notify: m.notify }));
 vi.mock("~/lib/promotion-notify.server", () => ({ adminRecipientIds: m.adminRecipientIds }));
 vi.mock("~/lib/roles", () => ({ currentTermStrict: m.currentTermStrict, nextTerm: m.nextTerm }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureSwitchedOn: m.isFeatureSwitchedOn }));
 vi.mock("~/lib/dartmouth-accounts.server", () => ({
   checkChartStringLedger: m.checkChartStringLedger,
   dartmouthAccountsConfigured: m.configured,
@@ -49,7 +47,6 @@ const row = (over: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  m.isFeatureSwitchedOn.mockResolvedValue(true);
   m.configured.mockReturnValue(true);
   m.adminRecipientIds.mockResolvedValue(["admin1"]);
   m.currentTermStrict.mockResolvedValue(null);
@@ -79,12 +76,6 @@ describe("changeDetail", () => {
 });
 
 describe("runChartStringLedgerCheck", () => {
-  it("does nothing while the flag is off", async () => {
-    m.isFeatureSwitchedOn.mockResolvedValue(false);
-    expect(await runChartStringLedgerCheck(ctx)).toEqual({ note: "The chart-string-ledger flag is off." });
-    expect(m.checkChartStringLedger).not.toHaveBeenCalled();
-  });
-
   it("fails loudly without an API key", async () => {
     m.configured.mockReturnValue(false);
     await expect(runChartStringLedgerCheck(ctx)).rejects.toThrow(/DARTMOUTH_API_KEY/);

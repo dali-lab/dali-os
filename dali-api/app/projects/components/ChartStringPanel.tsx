@@ -16,7 +16,6 @@ import { cn } from "~/lib/cn";
 import { Pill } from "~/components/ui/Pill";
 import { InfoTip, Select } from "~/components/ui/floating";
 import { TextInput } from "~/components/ui/TextInput";
-import { useFeatureFlag } from "~/components/FeatureFlags";
 import { LAB_GL_PREFIX } from "~/lib/chart-string-ledger";
 import {
   GrantPicker,
@@ -151,9 +150,8 @@ export function ChartStringPanel({
   const [rapportName, setRapportName] = useState("");
   const isGlType = fundingType === "DALI_GL" || fundingType === "TRANSFER_GL";
   const isPtaeoType = fundingType === "DALI_PTAEO" || fundingType === "OTHER_PTAEO";
-  const ledgerOn = useFeatureFlag("chart-string-ledger");
-  const labLines = useLabLines(ledgerOn && adding && isGlType);
-  const check = useLedgerCheck(chartString, ledgerOn && adding);
+  const labLines = useLabLines(adding && isGlType);
+  const check = useLedgerCheck(chartString, adding);
   const paysFor = chartString.toUpperCase().startsWith(LAB_GL_PREFIX) ? chartString.slice(LAB_GL_PREFIX.length) : "";
   const loudTerms = new Set(upcomingTermIds(termOptions, currentTermId));
 
@@ -199,19 +197,16 @@ export function ChartStringPanel({
           </div>
           <RowSummary row={row} />
           {row.note && <span className="text-xs text-os-grey">{row.note}</span>}
-          {ledgerOn && (
-            <LedgerRowStatus
-              ledger={row.ledger}
-              normalized={row.normalized}
-              loud={loudTerms.has(row.termId)}
-              onUse={(value) => openForm({ termId: row.termId, chartString: value })}
-            />
-          )}
+          <LedgerRowStatus
+            ledger={row.ledger}
+            normalized={row.normalized}
+            loud={loudTerms.has(row.termId)}
+            onUse={(value) => openForm({ termId: row.termId, chartString: value })}
+          />
         </div>
       ))}
 
-      {ledgerOn &&
-        missingTerms(chartStrings, termOptions, currentTermId).map((m) => (
+      {missingTerms(chartStrings, termOptions, currentTermId).map((m) => (
           <div key={m.termId} className="flex flex-col gap-1 border-b border-os-container pb-3 last:border-0">
             <div className="flex items-baseline justify-between gap-3">
               <span className="text-sm font-medium text-foreground">{m.termCode}</span>
@@ -327,7 +322,7 @@ export function ChartStringPanel({
             />
           </label>
 
-          {ledgerOn && isPtaeoType && (
+          {isPtaeoType && (
             <div className="flex flex-col gap-1">
               <span className="text-xs text-os-grey">Grant</span>
               <GrantPicker
@@ -339,7 +334,7 @@ export function ChartStringPanel({
             </div>
           )}
 
-          {ledgerOn && isGlType && labLines.length > 0 && (
+          {isGlType && labLines.length > 0 && (
             <div className="flex flex-col gap-1">
               <span className="text-xs text-os-grey">Pays for</span>
               <PaysForSelect
@@ -365,7 +360,7 @@ export function ChartStringPanel({
             />
           </label>
 
-          {ledgerOn && check && <LedgerCard check={check} onUse={setChartString} />}
+          {check && <LedgerCard check={check} onUse={setChartString} />}
 
           <div className="grid gap-2 sm:grid-cols-2">
             <TextInput name="fpNumber" placeholder="FP number" />

@@ -2,10 +2,9 @@ import { prisma } from "~/lib/db.server";
 import { notify } from "~/lib/notify.server";
 import { adminRecipientIds } from "~/lib/promotion-notify.server";
 import { currentTermStrict, nextTerm } from "~/lib/roles";
-import { isFeatureSwitchedOn } from "~/lib/feature-flags.server";
 import { jobFailures } from "~/lib/job-failures.server";
 import { checkChartStringLedger, dartmouthAccountsConfigured } from "~/lib/dartmouth-accounts.server";
-import { LEDGER_FLAG, ledgerColumns } from "~/lib/chart-string-ledger.server";
+import { ledgerColumns } from "~/lib/chart-string-ledger.server";
 import { isLedgerStatus, type LedgerCheck, type LedgerStatus } from "~/lib/chart-string-ledger";
 import type { JobContext, JobResult } from "~/jobs/registry";
 
@@ -118,7 +117,6 @@ async function missingNextTerm(now: Date): Promise<{ projectId: string; name: st
 }
 
 export async function runChartStringLedgerCheck(ctx: JobContext): Promise<JobResult> {
-  if (!(await isFeatureSwitchedOn(LEDGER_FLAG))) return { note: "The chart-string-ledger flag is off." };
   if (!dartmouthAccountsConfigured()) throw new Error("DARTMOUTH_API_KEY is not set, so chart strings can't be checked.");
 
   const failures = jobFailures("chart-string-ledger-check");

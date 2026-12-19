@@ -576,7 +576,7 @@ export const JOBS: JobDefinition[] = [
   {
     name: "chart-string-ledger-check",
     description:
-      "Checks payroll chart strings for the current and next term, and expense category strings, against Dartmouth's ledger, and records what it says. Admins get a notification when a string's status changes, and two weeks before a term when a sponsored project has no string for it. Does nothing while the chart-string-ledger flag is off. Fails when the Dartmouth API key is missing.",
+      "Checks payroll chart strings for the current and next term, and expense category strings, against Dartmouth's ledger, and records what it says. Admins get a notification when a string's status changes, and two weeks before a term when a sponsored project has no string for it. Fails when the Dartmouth API key is missing.",
     intervalMinutes: 1440,
     settings: [{ key: "maxPerRun", label: "Max project strings checked per run", unit: "", min: 10, max: 1000, default: 150 }],
     handler: runChartStringLedgerCheck,

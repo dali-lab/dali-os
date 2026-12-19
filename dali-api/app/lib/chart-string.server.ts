@@ -81,7 +81,7 @@ export async function recordProjectChartString(
     );
   }
 
-  const ledger = await ledgerForSave(input.chartString, input.request);
+  const ledger = await ledgerForSave(input.chartString);
   const grant = ledger?.summary?.kind === "PTAEO" ? ledger.summary.grant : null;
   const rapportName = input.rapportName?.trim() || grant?.projectName || null;
   const awardEnd = input.awardEnd ?? (grant?.awardEnd ? new Date(grant.awardEnd) : null);

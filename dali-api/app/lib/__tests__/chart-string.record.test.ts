@@ -109,7 +109,7 @@ describe("recordProjectChartString", () => {
       warnings: [{ code: "ledger_grant_status", message: "Dartmouth shows this grant as closed." }],
     });
     const result = await recordProjectChartString({ ...input, request });
-    expect(ledgerForSave).toHaveBeenCalledWith(input.chartString, request);
+    expect(ledgerForSave).toHaveBeenCalledWith(input.chartString);
     const data = db.projectChartString.create.mock.calls[0]![0].data;
     expect(data).toMatchObject({
       rapportName: "Sample Grant",

@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({
   requireAuth: vi.fn(),
   getUserRoles: vi.fn(),
-  isFeatureEnabled: vi.fn(),
   daliGrants: vi.fn(),
   searchGrants: vi.fn(),
   labLines: vi.fn(),
@@ -11,7 +10,6 @@ const m = vi.hoisted(() => ({
 }));
 vi.mock("~/lib/auth", () => ({ requireAuth: m.requireAuth }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: m.getUserRoles }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: m.isFeatureEnabled }));
 vi.mock("~/lib/dartmouth-accounts.server", async (orig) => ({
   DartmouthUnavailableError: (await orig<typeof import("~/lib/dartmouth-accounts.server")>()).DartmouthUnavailableError,
   daliGrants: m.daliGrants,
@@ -19,7 +17,6 @@ vi.mock("~/lib/dartmouth-accounts.server", async (orig) => ({
   labLines: m.labLines,
   checkChartStringLedger: m.checkChartStringLedger,
 }));
-vi.mock("~/lib/chart-string-ledger.server", () => ({ LEDGER_FLAG: "chart-string-ledger" }));
 
 import { loader as grants } from "~/projects/routes/api.chart-strings.grants";
 import { loader as lines } from "~/projects/routes/api.chart-strings.lab-lines";
@@ -33,7 +30,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   m.requireAuth.mockResolvedValue({ ok: true, user: { sub: "u1" } });
   m.getUserRoles.mockResolvedValue({ isCore: true });
-  m.isFeatureEnabled.mockResolvedValue(true);
 });
 
 describe("chart string API access", () => {
@@ -45,12 +41,6 @@ describe("chart string API access", () => {
     m.getUserRoles.mockResolvedValue({ isCore: false });
     expect((await call(loader as never, url)).status).toBe(403);
     expect(m.checkChartStringLedger).not.toHaveBeenCalled();
-  });
-
-  it("is not found while the flag is off for the caller", async () => {
-    m.isFeatureEnabled.mockResolvedValue(false);
-    expect((await call(grants as never, "/api/chart-strings/grants")).status).toBe(404);
-    expect(m.isFeatureEnabled).toHaveBeenCalledWith("chart-string-ledger", "u1", { isCore: true }, expect.any(Request));
   });
 
   it("passes the sign-in response through", async () => {

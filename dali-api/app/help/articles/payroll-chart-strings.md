@@ -2,7 +2,6 @@
 title: Payroll chart strings
 summary: Add a project's payroll chart string for a term, find a grant or lab line from Dartmouth, and read what Dartmouth's ledger says about each string.
 audience: [core, admin]
-flag: chart-string-ledger
 paths: [/projects/:id]
 keywords: [chart string, payroll, PTAEO, GL, grant, award, RAPPORT, OSP, ledger, subactivity]
 questions: ["How do I add a chart string for next term?","What does Turned off mean on a chart string?","Why does a grant say payroll isn't accepted?"]

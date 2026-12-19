@@ -1,10 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { isFeatureSwitchedOn, checkChartStringLedger } = vi.hoisted(() => ({
-  isFeatureSwitchedOn: vi.fn(),
-  checkChartStringLedger: vi.fn(),
-}));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureSwitchedOn }));
+const { checkChartStringLedger } = vi.hoisted(() => ({ checkChartStringLedger: vi.fn() }));
 vi.mock("~/lib/dartmouth-accounts.server", () => ({ checkChartStringLedger }));
 
 import { ledgerColumns, ledgerForSave, toLedgerView } from "~/lib/chart-string-ledger.server";
@@ -13,21 +9,11 @@ const summary = { kind: "GL", legal: true, description: "x", dartmouthSays: null
 
 beforeEach(() => {
   vi.clearAllMocks();
-  isFeatureSwitchedOn.mockResolvedValue(true);
 });
 
 describe("ledgerForSave", () => {
-  it("skips the check while the flag is off", async () => {
-    isFeatureSwitchedOn.mockResolvedValue(false);
-    expect(await ledgerForSave("20.330.161028.128512.4000")).toBeNull();
-    expect(isFeatureSwitchedOn).toHaveBeenCalledWith("chart-string-ledger", undefined);
-    expect(checkChartStringLedger).not.toHaveBeenCalled();
-  });
-
   it("never throws, so a save can't fail because of Dartmouth", async () => {
     checkChartStringLedger.mockRejectedValue(new Error("boom"));
-    expect(await ledgerForSave("20.330.161028.128512.4000")).toBeNull();
-    isFeatureSwitchedOn.mockRejectedValue(new Error("db"));
     expect(await ledgerForSave("20.330.161028.128512.4000")).toBeNull();
   });
 
