@@ -1,3 +1,4 @@
+import { DOMAIN_LEAD_INCLUDE } from "~/admin/lib/domain-lead-shape";
 import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 
 type Ctx = { actorId: string; request?: Request };
@@ -13,7 +14,7 @@ export async function addDomainLead(
       where: key,
       update: {},
       create: { userId: args.userId, domainId: args.domainId, termId: args.termId },
-      include: { user: true, domain: true, term: true },
+      include: DOMAIN_LEAD_INCLUDE,
     });
     if (!existing) {
       await emit(db, {

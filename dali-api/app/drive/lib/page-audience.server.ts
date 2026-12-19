@@ -6,6 +6,7 @@
 // Group member lists are never resolved here; the Share dialog does that.
 
 import { prisma } from "~/lib/db.server";
+import { resolvePhotoUrl } from "~/lib/photo";
 import { findGoverningScopeFor, governingScopeMap, resolvePageGeneralAccess, type AncestorRow } from "~/lib/pageAccess.server";
 import { resolveGeneralAccess, type GeneralAccess } from "~/lib/general-access";
 import { PERMISSION_RANK } from "~/lib/page-sharing.server";
@@ -165,10 +166,12 @@ export async function summarizeAudience(
       })
     : [];
   const personById = new Map<string, AudiencePerson>(
-    users.map((u) => [
-      u.id,
-      { id: u.id, name: `${u.firstName} ${u.lastName}`.trim() || "Unknown member", photoUrl: u.photoUrl ?? null },
-    ]),
+    await Promise.all(
+      users.map(async (u): Promise<[string, AudiencePerson]> => [
+        u.id,
+        { id: u.id, name: `${u.firstName} ${u.lastName}`.trim() || "Unknown member", photoUrl: await resolvePhotoUrl(u.photoUrl) },
+      ]),
+    ),
   );
 
   for (const { row, audience } of drafts) {

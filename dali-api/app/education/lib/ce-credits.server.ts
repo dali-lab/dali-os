@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { resolvePhotoUrl } from "~/lib/photo";
 import type {
   Prisma,
   AttendanceStatus,
@@ -407,7 +408,7 @@ export async function myCeStatus(userId: string, termId: string): Promise<CeStat
   if (!user || isCeExempt({ isStaff: user.adminMembership?.isStaff === true, isAlum: user.membershipStatus === "Alumni" }))
     return null;
   const [row] = await statusRows(termId, [user]);
-  return row;
+  return { ...row, photoUrl: await resolvePhotoUrl(row.photoUrl) };
 }
 
 /** Current-term standing for the /education header line and MCP. */

@@ -1,6 +1,7 @@
 import type { Route } from "./+types/api.domains";
 import { z } from "zod";
 import { prisma } from "~/lib/db.server";
+import { DOMAIN_LEAD_USER_SELECT } from "~/admin/lib/domain-lead-shape";
 import { requireAuth, forbidden } from "~/lib/auth";
 import { isCore, isDomainLead, isAdmin } from "~/lib/roles";
 import { withCors, handlePreflight } from "~/lib/cors";
@@ -30,7 +31,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     orderBy: { displayName: "asc" },
     include: {
       domainLeadAssignments: {
-        include: { user: true },
+        include: { user: { select: DOMAIN_LEAD_USER_SELECT } },
       },
       _count: {
         select: {
