@@ -1,5 +1,5 @@
 import { redirect } from "react-router";
-import { requireAuth } from "~/lib/auth";
+import { isLabMemberSession, requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { ensureBlocks } from "~/collab/legacy/pm-to-blocknote";
 import { getOfferingDetail, registrationOpen } from "~/education/lib/offerings.server";
@@ -28,7 +28,7 @@ type PageArgs = { request: Request; params: { offeringId?: string; pageId?: stri
 export async function loadApply({ request, params }: OfferingArgs, surface: OfferingSurface) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  if (sendsAway(surface, auth.user.type)) {
+  if (sendsAway(surface, await isLabMemberSession(auth, request))) {
     return redirect(`${surface.otherBase}/${params.offeringId}/apply`);
   }
 

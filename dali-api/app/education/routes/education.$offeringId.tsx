@@ -1,7 +1,7 @@
 import { redirect, useLoaderData } from "react-router";
 import { redirectToLogin } from "~/lib/login-next";
 import type { Route } from "./+types/education.$offeringId";
-import { requireAuth } from "~/lib/auth";
+import { isLabMemberSession, requireAuth } from "~/lib/auth";
 import { withdrawOfferingAction } from "~/education/lib/offering-surface.server";
 import { isOfferingManager } from "~/education/lib/access.server";
 import { getOfferingDetail } from "~/education/lib/offerings.server";
@@ -28,7 +28,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (!offering) throw new Response("Not found", { status: 404 });
 
   const isManager = await isOfferingManager(auth.user.sub, offering.id);
-  if (auth.user.type === "dartmouth" && !isManager) {
+  if (!isManager && !(await isLabMemberSession(auth, request))) {
     return redirect(`/portal/education/${offering.id}`);
   }
 

@@ -3,7 +3,7 @@ import { ChevronRight, CircleAlert, CircleCheck } from "lucide-react";
 import type { Route } from "./+types/education";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
-import { redirectDartmouthToPortal } from "~/education/lib/access.server";
+import { redirectNonMemberToPortalEducation } from "~/education/lib/access.server";
 import { listMyApplications } from "~/education/lib/offerings.server";
 import { getStudentDashboard } from "~/education/lib/lms.server";
 import { myCreditStanding } from "~/education/lib/ce-credits.server";
@@ -20,7 +20,7 @@ export const meta: Route.MetaFunction = () => [{ title: "Education · DALI OS" }
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const portalRedirect = redirectDartmouthToPortal(auth);
+  const portalRedirect = await redirectNonMemberToPortalEducation(auth, request);
   if (portalRedirect) return portalRedirect;
 
   const [myApplications, ceStanding, dashboard] = await Promise.all([

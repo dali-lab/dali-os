@@ -4,7 +4,7 @@ import { Pill } from "~/components/ui/Pill";
 import { HIRING_STATUS } from "~/hiring/lib/portal-cycle-card";
 import type { Route } from "./+types/portal.applications";
 import { prisma } from "~/lib/db.server";
-import { requireAuth } from "~/lib/auth";
+import { isLabMemberSession, requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import {
   inferDomainApplicationStatus,
@@ -104,7 +104,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
   // Lab members use the member surfaces (education hub + /hiring), not the portal.
-  if (auth.user.type === "member") return redirect("/education");
+  if (await isLabMemberSession(auth, request)) return redirect("/education");
 
   const [educationApps, hiring] = await Promise.all([
     listMyApplications(auth.user.sub),

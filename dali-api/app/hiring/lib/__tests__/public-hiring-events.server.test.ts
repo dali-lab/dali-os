@@ -5,7 +5,7 @@ vi.mock("~/lib/db.server", () => ({ prisma }));
 vi.mock("~/hiring/lib/cycles", () => ({ getOpenCycles: vi.fn() }));
 
 import { getOpenCycles } from "~/hiring/lib/cycles";
-import { listPublicHiringEvents } from "~/hiring/lib/public-hiring-events.server";
+import { listPublicHiringEvents, upcomingPublicHiringEvents } from "~/hiring/lib/public-hiring-events.server";
 
 const row = {
   id: "e1",
@@ -72,5 +72,23 @@ describe("listPublicHiringEvents", () => {
     vi.mocked(getOpenCycles).mockResolvedValue([]);
     expect(await listPublicHiringEvents()).toEqual([]);
     expect(prisma.hiringEvent.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("upcomingPublicHiringEvents", () => {
+  it("reads nothing without cycles", async () => {
+    expect(await upcomingPublicHiringEvents([])).toEqual([]);
+    expect(prisma.hiringEvent.findMany).not.toHaveBeenCalled();
+  });
+
+  it("reads events that haven't ended, soonest first, with applicant-safe fields only", async () => {
+    const now = new Date("2026-12-19T12:00:00Z");
+    await upcomingPublicHiringEvents(["c1"], now, 3);
+    expect(prisma.hiringEvent.findMany).toHaveBeenCalledWith({
+      where: { applicationCycleId: { in: ["c1"] }, endsAt: { gt: now } },
+      orderBy: { startsAt: "asc" },
+      take: 3,
+      select: { id: true, kind: true, title: true, startsAt: true, endsAt: true, location: true },
+    });
   });
 });
