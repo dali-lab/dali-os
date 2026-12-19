@@ -1196,9 +1196,7 @@
 }
 
 .ag-closet .ag-closet-colors fieldset {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+  display: block;
   margin: 0;
   padding: 0 0 22px;
   border: 0;
@@ -1210,9 +1208,7 @@
 }
 
 .ag-closet .ag-closet-colors legend {
-  float: left;
-  width: 100%;
-  padding: 0;
+  padding: 0 0 18px;
   font-size: 13px;
 }
 
