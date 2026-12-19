@@ -34,7 +34,7 @@ export function ModuleEditorPanel({
   const tabs: { id: Tab; label: string; count?: number }[] = [
     { id: "details", label: "Details" },
     { id: "pages", label: "Pages", count: mod.pages.length },
-    { id: "slides", label: "Slides", count: mod.slides?.length || undefined },
+    { id: "slides", label: "Slides", count: mod.deck ? undefined : mod.slides?.length || undefined },
     { id: "lab", label: "Lab", count: mod.lab?.steps.length ?? mod.studio?.criteria.length },
     { id: "quiz", label: "Quiz", count: mod.quiz?.questions.length },
   ];

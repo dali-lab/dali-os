@@ -26,6 +26,7 @@ const db = vi.hoisted(() => ({
 }));
 const roles = vi.hoisted(() => ({ getUserRoles: vi.fn(), isInstructor: vi.fn(), leadDomainIds: vi.fn() }));
 const flags = vi.hoisted(() => ({ isFeatureEnabled: vi.fn() }));
+const decks = vi.hoisted(() => ({ copyJourneyDecks: vi.fn(), withLiveDecks: vi.fn() }));
 
 vi.mock("~/lib/db.server", async () => {
   const { Prisma } = await import("~/lib/__mocks__/db.server");
@@ -37,6 +38,7 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 }));
 vi.mock("~/lib/roles", () => roles);
 vi.mock("~/lib/feature-flags.server", () => flags);
+vi.mock("../journey-decks.server", () => decks);
 vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn(async () => null) }));
 
 import { runWithoutElevatedRoles } from "~/lib/elevated-roles.server";
@@ -54,6 +56,7 @@ import {
   isLastOwner,
   listRevisions,
   loadJourneyTabs,
+  loadMyJourneys,
   moveJourney,
   loadLearnerJourney,
   loadPreviewJourney,
@@ -99,6 +102,8 @@ beforeEach(() => {
   db.onboardingJourneyProgress.createMany.mockResolvedValue({ count: 1 });
   db.onboardingJourneyCollaborator.deleteMany.mockResolvedValue({ count: 1 });
   db.onboardingJourneyCollaborator.updateMany.mockResolvedValue({ count: 1 });
+  decks.copyJourneyDecks.mockImplementation(async (_userId: string, content: JourneyContent) => ({ content, issues: [] }));
+  decks.withLiveDecks.mockImplementation(async (_userId: string, content: JourneyContent) => content);
 });
 
 describe("who can do what", () => {
@@ -250,6 +255,34 @@ describe("publishing", () => {
     const snapshot = db.onboardingJourneyVersion.create.mock.calls[0][0].data;
     expect(snapshot).toMatchObject({ journeyId: "j1", number: 3 });
     expect(snapshot.content).toEqual(data.published);
+  });
+
+  it("copies each linked Drive deck into the draft, the live journey and the version", async () => {
+    db.onboardingJourney.findUnique.mockResolvedValue(row([{ userId: "me", role: "Owner" }]));
+    db.onboardingJourney.updateMany.mockResolvedValue({ count: 1 });
+    db.onboardingJourneyVersion.findFirst.mockResolvedValue(null);
+    const draft = createJourneyContent();
+    draft.modules[0] = { ...draft.modules[0], deck: { pageId: "p1", title: "Intro" } };
+    const copied = { ...draft, modules: [{ ...draft.modules[0], deck: { pageId: "p1", title: "Intro", copy: { themeId: "dali-dark", slides: [] } } }] };
+    decks.copyJourneyDecks.mockResolvedValue({ content: copied, issues: [] });
+    expect(await publishJourney(member, "j1", draft, V1)).toMatchObject({ ok: true });
+    expect(decks.copyJourneyDecks).toHaveBeenCalledWith("me", draft, undefined);
+    const { data } = db.onboardingJourney.updateMany.mock.calls[0][0];
+    expect(data.draft).toEqual(copied);
+    expect(data.published).toEqual(copied);
+    expect(db.onboardingJourneyVersion.create.mock.calls[0][0].data.content).toEqual(copied);
+  });
+
+  it("refuses to publish when a linked deck can't be copied, and writes nothing", async () => {
+    db.onboardingJourney.findUnique.mockResolvedValue(row([{ userId: "me", role: "Owner" }]));
+    decks.copyJourneyDecks.mockResolvedValue({ content: createJourneyContent(), issues: ["Setup: the Drive deck has no slides."] });
+    expect(await publishJourney(member, "j1", createJourneyContent(), V1)).toEqual({
+      ok: false,
+      status: 400,
+      error: "Setup: the Drive deck has no slides.",
+    });
+    expect(db.onboardingJourney.updateMany).not.toHaveBeenCalled();
+    expect(db.onboardingJourneyVersion.create).not.toHaveBeenCalled();
   });
 
   it("refuses to publish or save while the journey is live", async () => {
@@ -569,6 +602,20 @@ describe("loadPreviewJourney", () => {
     );
   });
 
+  it("shows each linked Drive deck as it is now, read as the viewer", async () => {
+    db.onboardingJourney.findFirst.mockResolvedValue(previewRow([{ userId: "me", role: "Editor" }]));
+    decks.withLiveDecks.mockImplementation(async (_userId: string, content: JourneyContent) => ({ ...content, title: "With live decks" }));
+    const found = await loadPreviewJourney(member, "dom-1", "j1");
+    expect(found?.journey.title).toBe("With live decks");
+    expect(decks.withLiveDecks).toHaveBeenCalledWith("me", expect.objectContaining({ modules: expect.any(Array) }));
+  });
+
+  it("doesn't read decks for someone who can't edit the journey", async () => {
+    db.onboardingJourney.findFirst.mockResolvedValue(previewRow([{ userId: "someone", role: "Owner" }]));
+    expect(await loadPreviewJourney(member, "dom-1", "j1")).toBeNull();
+    expect(decks.withLiveDecks).not.toHaveBeenCalled();
+  });
+
   it("works for drafts that were never published", async () => {
     db.onboardingJourney.findFirst.mockResolvedValue({ ...previewRow([{ userId: "me", role: "Owner" }]), published: null });
     expect(await loadPreviewJourney(member, "dom-1", "j1")).toMatchObject({ role: "owner", preview: true });
@@ -689,6 +736,29 @@ describe("access", () => {
     expect(await removeCollaborator(member, "j1", "me")).toMatchObject({ ok: false, status: 400 });
     db.onboardingJourneyCollaborator.findMany.mockResolvedValue(owners("me", "u2"));
     expect(await removeCollaborator(member, "j1", "me")).toEqual({ ok: true });
+  });
+});
+
+describe("loadMyJourneys", () => {
+  it("lists journeys the viewer owns or edits in every domain, newest first", async () => {
+    db.onboardingJourney.findMany.mockResolvedValue([
+      { id: "j2", draft: { title: "Figma basics" }, published: null, domain: { code: "Design", displayName: "Design" }, collaborators: [{ role: "Editor" }] },
+      { id: "j1", draft: { title: "Git" }, published: { title: "Git" }, domain: { code: "Dev", displayName: "Development" }, collaborators: [{ role: "Owner" }] },
+    ]);
+    expect(await loadMyJourneys(member)).toEqual([
+      { id: "j2", title: "Figma basics", domain: { slug: "design", name: "Design" }, role: "editor", isPublished: false },
+      { id: "j1", title: "Git", domain: { slug: "dev", name: "Development" }, role: "owner", isPublished: true },
+    ]);
+    const args = db.onboardingJourney.findMany.mock.calls[0][0];
+    expect(args.where).toEqual({ collaborators: { some: { userId: "me" } } });
+    expect(args.where).not.toHaveProperty("domainId");
+    expect(args.orderBy).toEqual({ updatedAt: "desc" });
+  });
+
+  it("leaves out journeys Core can manage but was never added to", async () => {
+    db.onboardingJourney.findMany.mockResolvedValue([]);
+    expect(await loadMyJourneys(core)).toEqual([]);
+    expect(db.onboardingJourney.findMany.mock.calls[0][0].where).toEqual({ collaborators: { some: { userId: "core" } } });
   });
 });
 

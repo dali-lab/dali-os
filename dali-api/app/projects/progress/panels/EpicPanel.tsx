@@ -11,14 +11,22 @@ import { useSave } from "./autosave";
 import { PanelEyebrow, PanelRow, PanelSection, TextAreaField, TitleField } from "./fields";
 import { sprintSpan, taskProgress } from "./model";
 import type { EpicPanelProps } from "./props";
+import { DependencyRows } from "./DependencyRows";
 import { StatusOverride } from "./StatusOverride";
 
-type EpicDetail = { description: string | null; statusOverride: TaskStatus | null };
+type EpicDetail = {
+  description: string | null;
+  statusOverride: TaskStatus | null;
+  dependsOn?: string[];
+  blocks?: string[];
+};
+
+const isOpen = (s: TaskStatus | undefined) => s !== "Done" && s !== "Cancelled";
 
 export function EpicPanel({ id }: EpicPanelProps) {
   const { options, data, tasks, canEdit } = useProgress();
   const epic = options.epics.find((e) => e.id === id);
-  const { openStory, openTask } = useSidePanel();
+  const { openEpic, openStory, openTask } = useSidePanel();
   const newTask = useNewTask();
   const save = useSave();
   const [detail, setDetail] = useState<EpicDetail | null>(null);
@@ -80,6 +88,18 @@ export function EpicPanel({ id }: EpicPanelProps) {
         <PanelRow label="Progress">
           <span className="text-sm text-foreground">{taskProgress(own).label}</span>
         </PanelRow>
+        {detail && (
+          <DependencyRows
+            candidates={options.epics
+              .filter((e) => e.id !== id)
+              .map((e) => ({ id: e.id, label: e.title, open: isOpen(data.rollups.epics[e.id]?.effective) }))}
+            dependsOn={detail.dependsOn ?? []}
+            blocks={detail.blocks ?? []}
+            disabled={!canEdit}
+            onChange={(dependsOn) => void patch({ dependsOn }, { dependsOn })}
+            onOpen={openEpic}
+          />
+        )}
       </div>
 
       <PanelSection title="Description">

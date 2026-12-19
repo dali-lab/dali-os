@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { NoJourneysState, NoReviewsWaitingState } from "../JourneyEmptyStates";
+import { NoJourneysMatchState, NoJourneysState, NoReviewsWaitingState } from "../JourneyEmptyStates";
 
 describe("journey empty states", () => {
   it("draws path-flag when no journeys are published", () => {
@@ -13,5 +13,11 @@ describe("journey empty states", () => {
     const html = renderToStaticMarkup(<NoReviewsWaitingState />);
     expect(html).toContain('data-empty-state-art="graded-sheet"');
     expect(html).toContain("Nothing waiting for review");
+  });
+
+  it("draws search when no journey matches the search", () => {
+    const html = renderToStaticMarkup(<NoJourneysMatchState />);
+    expect(html).toContain('data-empty-state-art="search"');
+    expect(html).toContain("No journeys match this search");
   });
 });

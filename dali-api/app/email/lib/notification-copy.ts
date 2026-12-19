@@ -179,13 +179,21 @@ export const NOTIFICATION_COPY = {
     subject: "Your room was released for interviews: {{itemTitle}}",
     body: "{{itemDetail}}",
   },
+  "class.add_reminder": {
+    eventType: "class.add_reminder",
+    label: "Add your classes",
+    description: "Sent before a term starts to members who have not added their classes.",
+    variables: [],
+    subject: "Add your classes",
+    body: "Add your classes so nobody books over them.",
+  },
   "class.schedule_changed": {
     eventType: "class.schedule_changed",
     label: "Class schedule changed",
     description: "Sent when the Dartmouth timetable moves a class a member is enrolled in.",
     variables: ["itemTitle", "itemDetail"],
-    subject: "{{itemTitle}} schedule changed",
-    body: "{{itemDetail}}. Open your calendar to update it.",
+    subject: "{{itemTitle}} changed",
+    body: "{{itemDetail}} Update your calendar or keep your version in Calendar settings.",
   },
 
   // ── Tasks and projects ───────────────────────────────────────────────────
@@ -260,6 +268,22 @@ export const NOTIFICATION_COPY = {
     variables: ["itemTitle"],
     subject: "The webhook {{itemTitle}} was turned off",
     body: "It failed 20 deliveries in a row. Fix the receiving URL and turn it back on in Settings.",
+  },
+  "chart_string.ledger_changed": {
+    eventType: "chart_string.ledger",
+    label: "Chart string status changed",
+    description: "Sent to admins when Dartmouth's ledger changes what it says about a chart string in use.",
+    variables: ["itemTitle", "itemDetail"],
+    subject: "Chart string for {{itemTitle}}",
+    body: "{{itemDetail}}",
+  },
+  "chart_string.missing_next_term": {
+    eventType: "chart_string.ledger",
+    label: "No chart string for next term",
+    description: "Sent to admins two weeks before a term when a sponsored project has no chart string for it.",
+    variables: ["itemTitle", "itemDetail"],
+    subject: "No chart string for {{itemTitle}}",
+    body: "{{itemDetail}}",
   },
   "service-account.disabled": {
     eventType: "service-account.disabled",

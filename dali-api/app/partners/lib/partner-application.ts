@@ -53,6 +53,8 @@ export const OPEN_STAGES: PartnerStage[] = ["New", "Interview", "Deciding"];
 export const UNDECIDED_STAGES: PartnerStage[] = ["Backlog", ...OPEN_STAGES];
 
 // Stages in which the partner may still edit their own pitch from the portal.
+export const NOT_APPLICANT_ERROR = "Only the person who submitted this application can change it.";
+
 export const PARTNER_EDITABLE_STAGES: PartnerStage[] = ["Backlog", "New"];
 
 export function isPartnerStage(x: unknown): x is PartnerStage {

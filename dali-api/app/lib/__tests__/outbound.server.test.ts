@@ -7,6 +7,7 @@ vi.mock("~/slack/lib/slack-client", () => ({
   sendDm: vi.fn(),
   postMessage: vi.fn(),
   postBlocks: vi.fn(),
+  editMessage: vi.fn(),
   uploadFileToThread: vi.fn(),
   slackConfigured: vi.fn(() => true),
 }));
@@ -16,7 +17,7 @@ vi.mock("~/lib/app-env", () => ({ getAppEnv: vi.fn(() => "prod") }));
 import { prisma } from "~/lib/db.server";
 import { sendEmail } from "~/lib/gmail";
 import { getSender, noteSenderHealth } from "~/lib/gmail-integration.server";
-import { sendDm, postMessage, postBlocks, uploadFileToThread } from "~/slack/lib/slack-client";
+import { sendDm, postMessage, postBlocks, editMessage, uploadFileToThread } from "~/slack/lib/slack-client";
 import { getObjectBytes } from "~/lib/s3.server";
 import { getAppEnv } from "~/lib/app-env";
 import { SENT_WRITE_RETRY_MS, enqueueOutbound, runOutboundDrain } from "~/lib/outbound.server";
@@ -91,6 +92,14 @@ describe("enqueueOutbound", () => {
     expect(p.outboundMessage.create).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ replyTo: "host@x.edu" }) }),
     );
+  });
+
+  it("stores slackEditTs on the row, and null when not given", async () => {
+    p.outboundMessage.create.mockResolvedValue({ id: "om1" });
+    await enqueueOutbound({ channel: "slack_channel", target: "C1", slackText: "x", slackEditTs: "1.2" });
+    await enqueueOutbound({ channel: "slack_channel", target: "C1", slackText: "x" });
+    expect(p.outboundMessage.create.mock.calls[0][0].data.slackEditTs).toBe("1.2");
+    expect(p.outboundMessage.create.mock.calls[1][0].data.slackEditTs).toBeNull();
   });
 
   it("rethrows a non-unique error", async () => {
@@ -284,8 +293,9 @@ describe("runOutboundDrain — slack safety", () => {
     expect(res).toMatchObject({ items: 0, failed: 0, note: "1 canceled" });
   });
 
-  it("posts a slack channel message in prod", async () => {
+  it("posts a slack channel message in prod and saves its ts", async () => {
     anyFn(getAppEnv).mockReturnValue("prod");
+    anyFn(postMessage).mockResolvedValue({ ts: "333.444" });
     p.outboundMessage.findUnique.mockResolvedValue(
       emailRow({ channel: "slack_channel", target: "C123", slackText: "standup!", notificationId: null }),
     );
@@ -294,6 +304,60 @@ describe("runOutboundDrain — slack safety", () => {
 
     expect(res.items).toBe(1);
     expect(postMessage).toHaveBeenCalledWith("C123", "standup!");
+    expect(p.outboundMessage.update).toHaveBeenCalledWith({ where: { id: "om1" }, data: { slackTs: "333.444" } });
+  });
+
+  it("still marks the post Sent when saving its ts fails, so it isn't posted again", async () => {
+    anyFn(postMessage).mockResolvedValue({ ts: "333.444" });
+    p.outboundMessage.update.mockImplementation(async (a: { data: Record<string, unknown> }) => {
+      if ("slackTs" in a.data) throw new Error("db blip");
+      return {};
+    });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    p.outboundMessage.findUnique.mockResolvedValue(
+      emailRow({ channel: "slack_channel", target: "C123", slackText: "standup!", notificationId: null }),
+    );
+
+    const res = await runOutboundDrain(ctx());
+
+    expect(res).toMatchObject({ items: 1, failed: 0 });
+    expect(postMessage).toHaveBeenCalledTimes(1);
+    expect(p.outboundMessage.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: "Sent" }) }),
+    );
+  });
+
+  it("edits the earlier post in place when slackEditTs is set", async () => {
+    p.outboundMessage.findUnique.mockResolvedValue(
+      emailRow({
+        channel: "slack_channel",
+        target: "C123",
+        slackText: "fixed roster",
+        slackEditTs: "111.222",
+        notificationId: null,
+      }),
+    );
+
+    const res = await runOutboundDrain(ctx());
+
+    expect(res.items).toBe(1);
+    expect(editMessage).toHaveBeenCalledWith("C123", "111.222", "fixed roster");
+    expect(postMessage).not.toHaveBeenCalled();
+    expect(postBlocks).not.toHaveBeenCalled();
+  });
+
+  it("cancels an edit outside prod without touching Slack", async () => {
+    anyFn(getAppEnv).mockReturnValue("staging");
+    p.outboundMessage.findUnique.mockResolvedValue(
+      emailRow({ channel: "slack_channel", target: "C123", slackText: "x", slackEditTs: "1.2", notificationId: null }),
+    );
+
+    await runOutboundDrain(ctx());
+
+    expect(editMessage).not.toHaveBeenCalled();
+    expect(p.outboundMessage.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: "Canceled" }) }),
+    );
   });
 
   describe("slack_channel with blocks", () => {

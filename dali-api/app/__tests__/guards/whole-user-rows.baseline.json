@@ -1,17 +1,5 @@
 {
-  "admin/lib/domain-leads.server.ts": {
-    "user": 1
-  },
-  "admin/routes/api.domains.$domainId.leads.ts": {
-    "user": 1
-  },
-  "admin/routes/api.domains.ts": {
-    "user": 1
-  },
   "collab/persistence.ts": {
     "user": 1
-  },
-  "signing/routes/core.agreements.$id.tsx": {
-    "createdBy": 1
   }
 }

@@ -43,6 +43,9 @@ vi.mock("~/lib/member-class.server", () => {
     updateClass: vi.fn(),
     removeClass: vi.fn(),
     refreshClass: vi.fn(),
+    keepClassVersion: vi.fn(),
+    optOutOfClassTerm: vi.fn(),
+    setClassXHour: vi.fn(),
     parseDestination: vi.fn((raw: string) => ({ parsed: raw })),
     toMemberClassDTO: vi.fn(),
     buildClassDestinations: vi.fn(),
@@ -121,6 +124,9 @@ import {
   updateClass,
   removeClass,
   refreshClass,
+  keepClassVersion,
+  optOutOfClassTerm,
+  setClassXHour,
   MemberClassError,
 } from "~/lib/member-class.server";
 import { addTimeEntry } from "~/calendar/lib/time-entries.server";
@@ -841,8 +847,50 @@ describe("class-* actions", () => {
     expect((await post({ intent: "class-refresh" }))!.status).toBe(400);
   });
 
-  it("adds a class in an allowed term with trimmed fields and timetable provenance", async () => {
-    expect(await post(classFields)).toBeNull();
+  it("keeps the member's version by class id, needs the id, and reports a rejection", async () => {
+    expect(await post({ intent: "class-keep-mine", classId: "c1" })).toBeNull();
+    expect(keepClassVersion).toHaveBeenCalledWith("u1", "c1");
+    expect((await post({ intent: "class-keep-mine" }))!.status).toBe(400);
+
+    vi.mocked(keepClassVersion).mockRejectedValue(new MemberClassError("Class not found"));
+    expect(await bodyOf(await post({ intent: "class-keep-mine", classId: "other" }))).toEqual({
+      status: 400,
+      json: { error: "Class not found" },
+    });
+  });
+
+  it("turns a class's X-hour on and off by class id, and needs the id", async () => {
+    expect(await post({ intent: "class-xhour", classId: "c1", on: "1" })).toBeNull();
+    expect(setClassXHour).toHaveBeenLastCalledWith("u1", "c1", true);
+    expect(await post({ intent: "class-xhour", classId: "c1", on: "0" })).toBeNull();
+    expect(setClassXHour).toHaveBeenLastCalledWith("u1", "c1", false);
+    expect((await post({ intent: "class-xhour", on: "1" }))!.status).toBe(400);
+
+    vi.mocked(setClassXHour).mockRejectedValue(new MemberClassError("This class has no X-hour."));
+    expect(await bodyOf(await post({ intent: "class-xhour", classId: "c1", on: "1" }))).toEqual({
+      status: 400,
+      json: { error: "This class has no X-hour." },
+    });
+  });
+
+  it("sets and clears the not-taking-classes flag for a term", async () => {
+    expect(await post({ intent: "class-term-optout", termId: "t-next" })).toBeNull();
+    expect(optOutOfClassTerm).toHaveBeenLastCalledWith("u1", "t-next", true);
+    expect(await post({ intent: "class-term-optout", termId: "t-next", undo: "1" })).toBeNull();
+    expect(optOutOfClassTerm).toHaveBeenLastCalledWith("u1", "t-next", false);
+    expect((await post({ intent: "class-term-optout" }))!.status).toBe(400);
+  });
+
+  it("adds a timetable class that has no period or custom time", async () => {
+    const { periodCode: _p, ...rest } = classFields;
+    expect((await post({ ...rest, offeringCrn: "12345" }))!.status).toBe(200);
+    expect(createClass).toHaveBeenCalledWith(expect.objectContaining({ periodCode: null, offeringCrn: "12345" }));
+    expect((await post({ ...rest, offeringCrn: "" }))!.status).toBe(400);
+  });
+
+  it("adds a class in an allowed term with trimmed fields and timetable provenance, returning its id", async () => {
+    vi.mocked(createClass).mockResolvedValue("new-class");
+    expect(await bodyOf(await post(classFields))).toEqual({ status: 200, json: { classId: "new-class" } });
 
     expect(createClass).toHaveBeenCalledWith({
       userId: "u1",

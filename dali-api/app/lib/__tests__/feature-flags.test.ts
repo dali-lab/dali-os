@@ -93,10 +93,9 @@ describe("evaluateVariant", () => {
   });
 });
 
-describe("refer-a-partner flag", () => {
-  it("seeds on for everyone so the live /refer page keeps working until an operator turns it off", () => {
-    const def = FEATURE_FLAGS.find((f) => f.key === "refer-a-partner");
-    expect(def).toMatchObject({ defaultEnabled: true, defaultEveryone: true });
+describe("retired flags", () => {
+  it.each(["paperwork", "expenses", "refer-a-partner"])("%s is no longer a flag", (key) => {
+    expect(isFeatureFlagKey(key)).toBe(false);
   });
 });
 

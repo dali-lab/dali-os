@@ -156,6 +156,16 @@ describe("layout loader gate order", () => {
     expect(layoutFormGate).not.toHaveBeenCalled();
   });
 
+  it("tells the shell whether the member has a pixel avatar, for coin badges", async () => {
+    vi.mocked(layoutRoles).mockResolvedValue({ isLabMember: true, isCurrentMember: false, hasAlumniView: true } as never);
+    vi.mocked(resolveFeatureFlags).mockResolvedValue({} as never);
+    vi.mocked(resolveActiveActivitiesForUser).mockResolvedValue([] as never);
+    vi.mocked(loadShellUser).mockResolvedValue({ photoUrl: null, calendarLinks: [], pixelAvatar: { userId: "ada" } } as never);
+    expect(await run().result).toMatchObject({ hasPixelAvatar: true });
+    vi.mocked(loadShellUser).mockResolvedValue({ photoUrl: null, calendarLinks: [], pixelAvatar: null } as never);
+    expect(await run().result).toMatchObject({ hasPixelAvatar: false });
+  });
+
   describe("alumni", () => {
     it("returns no invite popup data and does no onboarding lookup", async () => {
       vi.mocked(layoutRoles).mockResolvedValue({ isLabMember: true, isCurrentMember: false, hasAlumniView: true } as never);

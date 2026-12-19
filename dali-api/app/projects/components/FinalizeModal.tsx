@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useRevalidator } from "react-router";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
@@ -6,6 +6,7 @@ import { cn } from "~/lib/cn";
 import { Button } from "~/components/ui/Button";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { TextInput } from "~/components/ui/TextInput";
+import { Segmented } from "~/components/ui/Segmented";
 import { buttonClasses } from "~/components/ui/Button";
 import { PromoteMentorsNotice, useNonP3Mentors } from "./PromoteMentorsNotice";
 import { PiPicker, type PiPerson } from "./PiPicker";
@@ -13,6 +14,32 @@ import { PiPicker, type PiPerson } from "./PiPicker";
 type Automation = "assignments" | "slack" | "gmail" | "github";
 
 type StepResult = { status: "ok" | "skipped" | "error"; message: string };
+
+type SlackWelcomeMode = "edit" | "new";
+type SlackWelcomeState = { postedAt: string | null; editable: boolean } | null;
+
+function useSlackWelcome(open: boolean, cycleId: string, projectId: string, version: number) {
+  const [welcome, setWelcome] = useState<SlackWelcomeState>(null);
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    const params = new URLSearchParams({ cycleId, projectId });
+    (async () => {
+      try {
+        const res = await fetch(`/api/staffing/finalize?${params}`, { credentials: "include" });
+        if (!res.ok) return;
+        const d = (await res.json()) as { slackWelcome: SlackWelcomeState };
+        if (!cancelled) setWelcome(d.slackWelcome);
+      } catch {
+        // Without it the choice is hidden and a re-run leaves the earlier post alone.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, cycleId, projectId, version]);
+  return welcome;
+}
 
 const AUTOMATIONS: {
   id: Automation;
@@ -99,6 +126,10 @@ export function FinalizeModal({
   const [savingPi, setSavingPi] = useState(false);
 
   const nonP3Mentors = useNonP3Mentors(open, cycleId, projectId);
+  const [runCount, setRunCount] = useState(0);
+  const slackWelcome = useSlackWelcome(open, cycleId, projectId, runCount);
+  const [welcomeMode, setWelcomeMode] = useState<SlackWelcomeMode>("edit");
+  const effectiveWelcomeMode: SlackWelcomeMode = slackWelcome?.editable ? welcomeMode : "new";
   const [promoteMentors, setPromoteMentors] = useState(true);
 
   // Persist the channel name + GitHub slug to the Project WITHOUT running
@@ -223,6 +254,7 @@ export function FinalizeModal({
           slackChannel: slackChannel.trim() || undefined,
           githubTeamSlug: githubSlug.trim() || undefined,
           promoteMentors: promoteMentors && nonP3Mentors.length > 0,
+          slackWelcome: slackWelcome ? effectiveWelcomeMode : undefined,
         }),
       });
       const json = (await res.json().catch(() => ({}))) as {
@@ -235,6 +267,7 @@ export function FinalizeModal({
       }
       const stepResults = json.results ?? {};
       setResults(stepResults);
+      setRunCount((n) => n + 1);
       // Assignments may have changed the board's confirmed state.
       revalidator.revalidate();
     } catch (err) {
@@ -436,6 +469,29 @@ export function FinalizeModal({
                       Lowercase + hyphens. Shared with the project page. Save to sync; the
                       channel is get-or-created when this automation runs.
                     </p>
+                    {slackWelcome && (
+                      <div className="mt-2">
+                        <p className="text-[11px] font-medium text-foreground">
+                          A welcome was already posted
+                        </p>
+                        <Segmented<SlackWelcomeMode>
+                          className="mt-1"
+                          ariaLabel="Earlier welcome post"
+                          value={effectiveWelcomeMode}
+                          onChange={setWelcomeMode}
+                          disabled={running}
+                          options={[
+                            { value: "edit", label: "Edit that post", disabled: !slackWelcome.editable },
+                            { value: "new", label: "Post a new one" },
+                          ]}
+                        />
+                        <p className="text-[10px] text-muted-foreground mt-0.5">
+                          {slackWelcome.editable
+                            ? "Editing updates the earlier post with the current team, so a fix doesn't add a second message."
+                            : "The earlier post can't be edited, so finalizing posts a new one."}
+                        </p>
+                      </div>
+                    )}
                   </div>
                 )}
                 {a.id === "github" && (

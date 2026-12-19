@@ -14,6 +14,7 @@ import { cn } from "~/lib/cn";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { isSessionPast } from "~/education/lib/session-time";
 import { scheduleSummary, sessionDay } from "~/education/lib/offering-schedule";
+import { CoinBadge } from "~/components/alumni-game/CoinBadge";
 
 const DAY_MS = 86_400_000;
 
@@ -263,13 +264,16 @@ export function OfferingSignUpPage({
                 {myStatus === "Waitlisted" ? "On the waitlist" : "Signed up"}
               </span>
             ) : canApply ? (
-              <Link
-                to={`${base}/${offering.id}/apply`}
-                className={buttonClasses(isManager ? "secondary" : "primary", "sm", "w-full justify-center")}
-              >
-                <CalendarDays className="h-4 w-4" aria-hidden />
-                {myStatus === "Submitted" ? "Edit sign-up" : signUpLabel}
-              </Link>
+              <div className="flex items-center gap-2">
+                <Link
+                  to={`${base}/${offering.id}/apply`}
+                  className={buttonClasses(isManager ? "secondary" : "primary", "sm", "w-full justify-center")}
+                >
+                  <CalendarDays className="h-4 w-4" aria-hidden />
+                  {myStatus === "Submitted" ? "Edit sign-up" : signUpLabel}
+                </Link>
+                {isManager ? null : <CoinBadge reason="workshop" />}
+              </div>
             ) : (
               !signedUp &&
               !isManager && (

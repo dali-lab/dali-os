@@ -7,6 +7,7 @@ import { withCors, handlePreflight } from "~/lib/cors";
 import { canGrantRoles, isRoleGrantTarget, ROLE_GRANT_TARGET_ERROR } from "~/admin/lib/role-grants.server";
 import { parseJson } from "~/lib/validate";
 import { addDomainLead, removeDomainLead } from "~/admin/lib/domain-leads.server";
+import { DOMAIN_LEAD_INCLUDE } from "~/admin/lib/domain-lead-shape";
 
 const AddLeadSchema = z.object({
   userId: z.string().min(1).max(100),
@@ -26,7 +27,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   const leads = await prisma.domainLeadAssignment.findMany({
     where: { domainId: params.domainId },
-    include: { user: true, domain: true, term: true },
+    include: DOMAIN_LEAD_INCLUDE,
   });
 
   return withCors(request, Response.json(leads));

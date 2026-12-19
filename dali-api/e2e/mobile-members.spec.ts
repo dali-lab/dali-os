@@ -107,15 +107,17 @@ test.describe('members, core and admin on a phone @mobile', () => {
     test('a row gives the title room and the drag handle owns the touch gesture', async ({ page, loginAs }) => {
       await loginAs({ daliEmail: ADMIN });
       await page.goto(`/core/milestones?term=${termCode}&week=3`, { waitUntil: 'domcontentloaded' });
-      const row = page.locator('li', { has: page.locator(`input[aria-label="Title"][value="Mobile milestone ${stamp}"]`) });
-      await row.waitFor({ timeout: 60_000 });
+      const titles = page.getByRole('textbox', { name: 'Title' });
+      const findTitle = () => titles.evaluateAll((els, value) => els.findIndex((el) => (el as HTMLTextAreaElement).value === value), `Mobile milestone ${stamp}`);
+      await expect.poll(findTitle, { timeout: 60_000 }).toBeGreaterThan(-1);
+      const row = titles.nth(await findTitle()).locator('xpath=ancestor::li[1]');
       const grip = row.getByRole('button', { name: 'Drag to reorder' });
       expect(await grip.evaluate((el) => getComputedStyle(el).touchAction)).toBe('none');
       const gripBox = (await grip.boundingBox())!;
       expect(gripBox.height).toBeGreaterThan(24);
-      const owners = row.getByRole('combobox', { name: 'Owners' });
-      const ownersBox = (await owners.boundingBox())!;
-      expect(ownersBox.y).toBeGreaterThan(gripBox.y + gripBox.height - 1);
+      const assignedTo = row.getByRole('button', { name: 'Assigned to' });
+      const assignedToBox = (await assignedTo.boundingBox())!;
+      expect(assignedToBox.y).toBeGreaterThan(gripBox.y + gripBox.height - 1);
       const title = row.getByRole('textbox', { name: 'Title' });
       expect((await title.boundingBox())!.width).toBeGreaterThan(120);
       await expectInViewport(page, row.getByRole('button', { name: 'More' }), 'row menu');

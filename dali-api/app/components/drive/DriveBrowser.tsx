@@ -10,6 +10,7 @@
 //   favorites, rename, move, delete, bulk actions, context menu, breadcrumb, sort.
 
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { EmptyFolderLine } from "~/components/drive/EmptyFolderLine";
 import { DndContext, DragOverlay, pointerWithin } from "@dnd-kit/core";
 import { ChevronLeft, ChevronRight, Search, X, List as ListIcon, LayoutGrid, Upload, Columns } from "lucide-react";
 import type { DriveItem } from "~/drive/lib/drive.server";
@@ -1079,7 +1080,7 @@ export function DriveBrowser({
                           ? "Documents shared with you by name appear here."
                           : sId === FAVORITES_SPACE_KEY
                             ? "Items you favorite appear here."
-                            : <EmptyState art="folder-upload" title="This folder is empty" className="py-6">Files dropped here upload to this folder.</EmptyState>
+                            : <EmptyState art="folder-upload" title="This folder is empty" className="py-6"><EmptyFolderLine /></EmptyState>
                       }
                       marquee={marqueeFor(levelIdx)}
                     >

@@ -12,6 +12,7 @@ import { useSave } from "./autosave";
 import { ChecklistField, CommentThread, PanelEyebrow, PanelRow, PanelSection, TextAreaField, TitleField } from "./fields";
 import { PRIORITY_LABELS, STORY_PRIORITIES, STORY_TEMPLATE, notesToSave, sprintSpan, taskProgress, type StoryPriority } from "./model";
 import type { StoryPanelProps } from "./props";
+import { DependencyRows } from "./DependencyRows";
 import { StatusOverride } from "./StatusOverride";
 
 type StoryDetail = {
@@ -22,14 +23,18 @@ type StoryDetail = {
   statusOverride: TaskStatus | null;
   epicId: string;
   epicTitle: string;
+  dependsOn?: string[];
+  blocks?: string[];
 };
+
+const isOpen = (s: TaskStatus | undefined) => s !== "Done" && s !== "Cancelled";
 
 const NO_PRIORITY = "none";
 
 export function StoryPanel({ id }: StoryPanelProps) {
   const { options, data, tasks, canEdit } = useProgress();
   const story = options.stories.find((s) => s.id === id);
-  const { openTask } = useSidePanel();
+  const { openStory, openTask } = useSidePanel();
   const newTask = useNewTask();
   const save = useSave();
   const [detail, setDetail] = useState<StoryDetail | null>(null);
@@ -107,6 +112,18 @@ export function StoryPanel({ id }: StoryPanelProps) {
         <PanelRow label="Progress">
           <span className="text-sm text-foreground">{progress.label}</span>
         </PanelRow>
+        {detail && (
+          <DependencyRows
+            candidates={options.stories
+              .filter((s) => s.id !== id && s.epicId === story.epicId)
+              .map((s) => ({ id: s.id, label: s.title, open: isOpen(data.rollups.stories[s.id]?.effective) }))}
+            dependsOn={detail.dependsOn ?? []}
+            blocks={detail.blocks ?? []}
+            disabled={!canEdit}
+            onChange={(dependsOn) => void patch({ dependsOn }, { dependsOn })}
+            onOpen={openStory}
+          />
+        )}
       </div>
 
       <PanelSection title="Description">

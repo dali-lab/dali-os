@@ -22,7 +22,7 @@ vi.mock("~/education/lib/application-form.server", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
-import { isCore, currentTerm } from "~/lib/roles";
+import { isCore } from "~/lib/roles";
 import { peopleByNetId } from "~/lib/dartmouth-people";
 import { isOfferingManager } from "~/education/lib/access.server";
 import { notifyAdminsOfPromotion } from "~/lib/promotion-notify.server";
@@ -62,7 +62,10 @@ beforeEach(() => {
     id: "off-1",
     title: "CS Design",
     sessions: [],
+    startsAt: null,
+    registrationOpensAt: new Date("2026-09-01T00:00:00Z"),
   });
+  mockPrisma.term.findFirst.mockResolvedValue({ id: "term-1" });
   vi.mocked(isOfferingManager).mockResolvedValue(true);
   // Fire-and-forget notifiers are `void x().catch(...)`, so they must be promises.
   vi.mocked(notifyAdminsOfPromotion).mockResolvedValue(undefined as never);
@@ -82,7 +85,6 @@ describe("invite-external-instructor", () => {
 
   it("rejects a NetID with no Dartmouth account", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
-    vi.mocked(currentTerm).mockResolvedValue({ id: "term-1" } as never);
     vi.mocked(peopleByNetId).mockResolvedValue(null);
     const res = (await runOfferingAction(
       fd({ intent: "invite-external-instructor", offeringId: "off-1", netId: "ghost", firstName: "A", lastName: "B" }),
@@ -94,7 +96,6 @@ describe("invite-external-instructor", () => {
 
   it("upserts by NetID, assigns for the term, and emails the invite", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
-    vi.mocked(currentTerm).mockResolvedValue({ id: "term-1" } as never);
     vi.mocked(peopleByNetId).mockResolvedValue(PERSON);
     mockPrisma.user.upsert.mockResolvedValue({
       id: "u1",
@@ -124,7 +125,6 @@ describe("invite-external-instructor", () => {
 
   it("is idempotent when already assigned this term (no re-create, no re-email)", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
-    vi.mocked(currentTerm).mockResolvedValue({ id: "term-1" } as never);
     vi.mocked(peopleByNetId).mockResolvedValue(PERSON);
     mockPrisma.user.upsert.mockResolvedValue({
       id: "u1",
@@ -148,7 +148,6 @@ describe("invite-external-instructor", () => {
 describe("set-instructors", () => {
   it("only replaces member instructors, leaving external ones intact", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
-    vi.mocked(currentTerm).mockResolvedValue({ id: "term-1" } as never);
     mockPrisma.instructorAssignment.findMany.mockResolvedValue([]);
 
     await runOfferingAction(

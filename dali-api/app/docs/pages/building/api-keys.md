@@ -82,3 +82,7 @@ Each key is limited to 120 calls a minute. Failed key checks are limited per IP 
 ## Activity log
 
 Creating, revoking and expiring a key are recorded as `api_key.create`, `api_key.revoke` and `api_key.expire`. Every tool call made with a key is recorded with `origin: "api"` and the key id, as `mcp.tool_read` for a read tool and `mcp.tool_called` for a write tool.
+
+## Usage
+
+Every accepted request with a key adds one to that key's count for the day (UTC) and route. Routes are named by their path after `/api/v1/`: `public/projects`, `public/projects/:id`, `tools` for the tool list, `tools/list_projects` for a tool call, `tools/:unknown` for a tool name that does not exist, and `events`. A refused key is not counted. Admins read the counts with the `list_api_key_usage` tool.

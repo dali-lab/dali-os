@@ -70,7 +70,7 @@ describe("Resources layout", () => {
     expect(container.querySelector("nav")).toBeNull();
     expect(container.querySelector('[role="tablist"]')).toBeNull();
     expect(container.querySelector('[data-slot="island"]')).toBeNull();
-    expect(rowButtons(container)).toEqual(["Preview", "Delete", "Edit title and cover"]);
+    expect(rowButtons(container)).toEqual(["Preview", "Delete", "Edit hub details"]);
   });
 
   it("renders Resources' preview and delete actions, and no Update button, for a published hub", async () => {
@@ -96,19 +96,19 @@ describe("Resources layout", () => {
   it("shows the gear for editors only", async () => {
     const editor = mount("/resources/p1");
     await settle();
-    expect(editor.container.querySelector('[aria-label="Edit title and cover"]')).not.toBeNull();
+    expect(editor.container.querySelector('[aria-label="Edit hub details"]')).not.toBeNull();
     editor.unmount();
     const viewer = mount("/resources/p1", { canEdit: false });
     await settle();
-    expect(viewer.container.querySelector('[aria-label="Edit title and cover"]')).toBeNull();
+    expect(viewer.container.querySelector('[aria-label="Edit hub details"]')).toBeNull();
   });
 
-  it("opens the title and cover editor from the gear", async () => {
+  it("opens the hub details editor from the gear", async () => {
     const { container } = mount("/resources/p1");
     await settle();
-    click(container.querySelector('[aria-label="Edit title and cover"]')!);
+    click(container.querySelector('[aria-label="Edit hub details"]')!);
     expect((document.body.querySelector("input") as HTMLInputElement).value).toBe("Design");
-    expect(document.body.textContent).toContain("Edit title and cover");
+    expect(document.body.textContent).toContain("Edit hub details");
   });
 
   it("marks a draft hub in the band", async () => {
@@ -120,7 +120,7 @@ describe("Resources layout", () => {
   it("does not show an old save error when the editor is opened again", async () => {
     const { container } = mount("/resources/p1", { layoutAction: () => ({ error: "Title is taken." }) });
     await settle();
-    const gear = () => container.querySelector<HTMLElement>('[aria-label="Edit title and cover"]')!;
+    const gear = () => container.querySelector<HTMLElement>('[aria-label="Edit hub details"]')!;
     click(gear());
     click([...document.body.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Save")!);
     await settle();

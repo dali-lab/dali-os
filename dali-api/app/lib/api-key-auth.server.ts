@@ -3,6 +3,7 @@ import { parseBearerHeader } from "~/lib/cookies";
 import { prisma } from "~/lib/db.server";
 import { apiError } from "~/lib/api-v1.server";
 import { hashApiKey, keyKindOf } from "~/lib/api-keys.server";
+import { recordApiKeyUsage } from "~/lib/api-key-usage.server";
 import { checkRateLimit, getClientIp, isRateLimited } from "~/lib/rate-limit";
 
 export const FAILED_KEY_CHECK_LIMIT = { max: 30, windowMs: 10 * 60_000 };
@@ -105,6 +106,8 @@ export async function authenticateApiKey(
       })
       .catch(() => {});
   }
+
+  recordApiKeyUsage(key.id, request.url, now).catch(() => {});
 
   const { isService: _isService, ...person } = user;
   return { ok: true, keyId: key.id, keyName: key.name, scopes: key.scopes, user: person, serviceAccount };

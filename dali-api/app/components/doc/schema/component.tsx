@@ -20,6 +20,7 @@ import { StatsEditor } from "../components/editors/StatsEditor";
 import { TimelineEditor } from "../components/editors/TimelineEditor";
 import { startItemDrag } from "../components/editors/reorder";
 import { componentConfig } from "./configs";
+import { parseComponent } from "./html-parse";
 import { onFreshComponent, takeFreshComponent } from "./fresh-components";
 
 function ComponentForm({
@@ -276,6 +277,7 @@ export function ComponentBlock({
 }
 
 const createComponentBlock = createReactBlockSpec(componentConfig, {
+  parse: parseComponent,
   render: (props) => (
     <ComponentBlock
       blockId={props.block.id}

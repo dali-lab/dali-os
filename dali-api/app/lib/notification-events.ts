@@ -202,8 +202,16 @@ export const EVENT_TYPES = {
     kind: "General",
     area: "Meetings",
     label: "Class schedule changes",
-    description: "When a class you added has a new time or room on the Dartmouth timetable.",
+    description: "When Dartmouth changes the time or room of a class you added.",
     defaults: { inApp: true, desktop: true, slackDm: false, email: "Off" },
+    timeSensitive: true,
+  },
+  "class.add_reminder": {
+    kind: "General",
+    area: "Meetings",
+    label: "Add your classes",
+    description: "Reminders before a term starts to add your classes, until you do.",
+    defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
   },
   "mentorship.note_reminder": {
     kind: "General",
@@ -845,6 +853,15 @@ export const EVENT_TYPES = {
     label: "Your referral became a project",
     description: "When a partner you referred becomes a DALI project.",
     defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
+  },
+  "chart_string.ledger": {
+    kind: "General",
+    area: "Staffing",
+    label: "Chart strings and Dartmouth's ledger",
+    description:
+      "When Dartmouth's ledger changes what it says about a chart string in use, or a sponsored project has no chart string for the next term.",
+    adminOnly: true,
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Daily" },
   },
   "expense.submitted": {
     kind: "General",

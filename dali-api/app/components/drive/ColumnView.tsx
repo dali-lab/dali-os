@@ -23,7 +23,7 @@ import { ItemTitle } from "./inline-rename";
 import { crumbsFor } from "~/components/drive/location";
 import { MarqueeBox, useMarquee } from "~/components/drive/use-marquee";
 import { RowActionsMenu } from "./RowActionsMenu";
-import { useScopeDrop, useBeside, BesideMark } from "./beside";
+import { useScopeDrop, useBeside } from "./beside";
 import { useDriveText } from "./drive-text";
 import { acceptsDrops, canDrag, dropData, useFileDropFolder, DROP_RING } from "./drop-zone";
 import { ItemGlyphTip, scopeIcon, scopeLabel } from "./item-icons";
@@ -201,7 +201,6 @@ export function ColumnItemRow({
       <ItemGlyphTip item={item} scopeId={scopeId} />
       <ItemTitle item={item} className="flex-1" />
       <ModifiedCaption item={item} />
-      <BesideMark item={item} />
 <RowTags item={item} actions={scopeActions} />
       <RowAudience item={item} actions={scopeActions} />
       {/* Signal ②: process linkage pill. */}

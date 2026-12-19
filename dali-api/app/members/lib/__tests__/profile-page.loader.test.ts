@@ -30,6 +30,7 @@ vi.mock("~/lib/presence-user.server", () => ({ getPresenceUser: vi.fn(async () =
 vi.mock("~/members/lib/achievements.server", () => ({ achievementsForMember: vi.fn(async () => []) }));
 vi.mock("~/projects/lib/member-staffing.server", () => ({ listMemberStaffingForms: vi.fn(async () => []) }));
 vi.mock("~/signing/lib/state.server", () => ({ listMySignedDocuments: vi.fn(async () => []) }));
+vi.mock("~/lib/pixel-lab-access.server", () => ({ canEnterPixelLab: vi.fn(async () => true) }));
 vi.mock("~/lib/roles", () => ({
   canViewForms: vi.fn(async () => false),
   currentTerm: vi.fn(async () => ({ id: "t1", code: "26F" })),
@@ -69,6 +70,7 @@ import { isAdmin, isCore, isLabMentor } from "~/lib/roles";
 import { getEducationProfile } from "~/education/lib/engagement.server";
 import { mentorshipPairWhere } from "~/mentorship/lib/visibility";
 import { myCeStatus } from "~/education/lib/ce-credits.server";
+import { canEnterPixelLab } from "~/lib/pixel-lab-access.server";
 import { loadProfilePage } from "../profile-page.server";
 
 const request = new Request("http://localhost/members/u2");
@@ -166,6 +168,21 @@ describe("loadProfilePage", () => {
   it("does not apply the onboarding gate to someone else's profile", async () => {
     await run();
     expect(prisma.dALIMember.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("says whether the member has a lab board, without sending the avatar row", async () => {
+    prisma.user.findUnique.mockResolvedValue({ ...MEMBER, pixelAvatar: { userId: "u2" } });
+    const withBoard = await run();
+    expect(withBoard.hasPixelBoard).toBe(true);
+    expect(withBoard.member).not.toHaveProperty("pixelAvatar");
+    prisma.user.findUnique.mockResolvedValue({ ...MEMBER, pixelAvatar: null });
+    expect((await run()).hasPixelBoard).toBe(false);
+  });
+
+  it("hides the board link from a viewer who can't get into the lab", async () => {
+    prisma.user.findUnique.mockResolvedValue({ ...MEMBER, pixelAvatar: { userId: "u2" } });
+    vi.mocked(canEnterPixelLab).mockResolvedValueOnce(false);
+    expect((await run()).hasPixelBoard).toBe(false);
   });
 
   it("hides compliance, education and mentorship from an ordinary peer", async () => {

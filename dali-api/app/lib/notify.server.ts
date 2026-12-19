@@ -73,6 +73,8 @@ export type NotifyMessage = {
   // which on meeting.reminder carries the EFFECTIVE start instead.
   occurrenceStart?: Date | null;
   interviewAssignmentId?: string | null;
+  memberClassId?: string | null;
+  termId?: string | null;
   sourceGroupId?: string | null;
   // The ScheduledAnnouncement record this fan-out belongs to.
   announcementId?: string | null;
@@ -230,6 +232,8 @@ export async function notify(args: {
     scheduledMeetingId: r.scheduledMeetingId ?? args.message.scheduledMeetingId ?? null,
     occurrenceStart: r.occurrenceStart ?? args.message.occurrenceStart ?? null,
     interviewAssignmentId: r.interviewAssignmentId ?? args.message.interviewAssignmentId ?? null,
+    memberClassId: r.memberClassId ?? args.message.memberClassId ?? null,
+    termId: r.termId ?? args.message.termId ?? null,
     sourceGroupId: r.sourceGroupId ?? args.message.sourceGroupId ?? null,
     announcementId: r.announcementId ?? args.message.announcementId ?? null,
     kind: r.kind ?? args.message.kind ?? def.kind,

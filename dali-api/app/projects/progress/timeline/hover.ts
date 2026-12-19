@@ -53,7 +53,9 @@ export type MilestoneHover = {
   title: string;
   dates: string;
   notes: string | null;
-  footer: string;
+  due?: string | null;
+  also?: string[];
+  footer?: string;
 };
 
 export type WeekHover = {
@@ -115,5 +117,4 @@ export function weekCountsLine(c: { done: number; movedOn: number; cancelled: nu
   return parts.length ? parts.join(" · ") : null;
 }
 
-export const MILESTONE_FOOTER = "Set by Core for every project this term.";
 export const WEEK_HINT = "Clicking shows this week on the board.";

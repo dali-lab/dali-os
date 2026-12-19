@@ -308,11 +308,7 @@ const ONBOARDING_NAV_ITEM: SubTab = {
   href: "/journeys",
   icon: MapIcon,
 };
-const REFER_NAV_ITEM: SubTab = {
-  label: "Refer a partner",
-  href: "/refer",
-  icon: Handshake,
-};
+const REFER_HREF = "/refer";
 const CORE_TASKBOARD_NAV_ITEM: SubTab = {
   label: "Taskboard",
   href: "/core",
@@ -352,18 +348,19 @@ const CORE_EXPENSE_REVIEW_NAV_ITEM: SubTab = {
   href: CORE_EXPENSE_REVIEW_HREF,
   icon: Receipt,
 };
-const EXPENSES_NAV_ITEM: SubTab = {
-  label: "Expenses",
-  href: "/expenses",
-  icon: Receipt,
-  gate: (r) => !r.hasAlumniView,
-};
 const PAPERWORK_NAV_ITEM: SubTab = {
   label: "Paperwork",
   href: "/paperwork",
   icon: FileText,
   gate: (r) => !r.hasAlumniView,
-  claims: [EXPENSES_NAV_ITEM.href, REFER_NAV_ITEM.href],
+  claims: ["/expenses", REFER_HREF],
+};
+
+const ALUMNI_GAME_NAV_ITEM: SubTab = {
+  label: "Pixel lab",
+  href: "/alumni/lab",
+  icon: Gamepad2,
+  owns: "/alumni",
 };
 
 const REGROUPED_AREAS: NavArea[] = [
@@ -397,8 +394,6 @@ const REGROUPED_AREAS: NavArea[] = [
         icon: ClipboardCheck,
         gate: (r) => !r.hasAlumniView,
       },
-      EXPENSES_NAV_ITEM,
-      REFER_NAV_ITEM,
       PAPERWORK_NAV_ITEM,
     ],
   },
@@ -417,6 +412,7 @@ const REGROUPED_AREAS: NavArea[] = [
       },
       { label: "Gallery", href: "/community/gallery", icon: Images },
       { label: "Stories", href: "/stories", icon: Newspaper },
+      { ...ALUMNI_GAME_NAV_ITEM, gate: (r) => !r.hasAlumniView },
     ],
   },
   {
@@ -597,14 +593,11 @@ export function areasFor(flags: Partial<FeatureFlagMap> = {}): NavArea[] {
   const hidden = new Set<string>();
   hidden.add("/community");
   if (!flags["onboarding-journeys"]) hidden.add(ONBOARDING_NAV_ITEM.href);
-  if (!flags["refer-a-partner"]) hidden.add(REFER_NAV_ITEM.href);
-  if (!flags.expenses || flags.paperwork) hidden.add(EXPENSES_NAV_ITEM.href);
-  if (!flags.expenses) hidden.add(CORE_EXPENSE_REVIEW_HREF);
-  if (flags.paperwork) hidden.add(REFER_NAV_ITEM.href);
-  else hidden.add(PAPERWORK_NAV_ITEM.href);
   if (!flags["infra-dashboard"]) hidden.add("/admin/infrastructure");
   return REGROUPED_AREAS.map((a) =>
-    a.key === "projects" ||
+    a.key === "community" && !flags["pixel-lab-members"]
+      ? { ...a, subtabs: a.subtabs.filter((t) => t.href !== ALUMNI_GAME_NAV_ITEM.href) }
+      : a.key === "projects" ||
     a.key === "core" ||
     a.key === "education" ||
     a.key === "admin"
@@ -666,15 +659,6 @@ const ALUMNI_COMMUNITY_NAV_ITEM: SubTab = {
   claims: ["/coffee-chats"],
 };
 
-// The pixel lab game. Its route blocks play until an avatar exists (the lab
-// loader bounces avatar-less visitors to the creator at /alumni/welcome).
-const ALUMNI_GAME_NAV_ITEM: SubTab = {
-  label: "Pixel lab",
-  href: "/alumni/lab",
-  icon: Gamepad2,
-  owns: "/alumni",
-};
-
 // Alumni get one area, so the sidebar shows no section switcher for them.
 const ALUMNI_AREAS: NavArea[] = [
   {
@@ -695,7 +679,7 @@ const ALUMNI_AREAS: NavArea[] = [
         label: "Opportunities",
         href: "/community/opportunities",
         icon: Lightbulb,
-        claims: [REFER_NAV_ITEM.href],
+        claims: [REFER_HREF],
       },
     ],
   },
@@ -745,11 +729,7 @@ export function areasForViewer(
     }));
   }
   if (!r?.hasAlumniView) return areasFor(flags);
-  if (flags["refer-a-partner"]) return ALUMNI_AREAS;
-  return ALUMNI_AREAS.map((a) => ({
-    ...a,
-    subtabs: a.subtabs.map((t) => (t.claims ? { ...t, claims: t.claims.filter((c) => c !== REFER_NAV_ITEM.href) } : t)),
-  }));
+  return ALUMNI_AREAS;
 }
 
 /** Room booking, carried by the calendar header (and the command palette). */
@@ -766,7 +746,7 @@ export const ROOM_BOOKING_NAV_ITEM: SubTab = {
 // favorite saved under the old nav still resolves its area and icon.
 const ALL_AREAS: NavArea[] = [
   ...NAV_AREAS,
-  ...areasFor({ "onboarding-journeys": true, "refer-a-partner": true }),
+  ...areasFor({ "onboarding-journeys": true }),
 ];
 
 // These matchers are handed a live URL, not a bare pathname: the sidebar

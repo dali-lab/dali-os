@@ -1,0 +1,93 @@
+import { Link } from "react-router";
+import { FileText } from "lucide-react";
+import { itemsFor, type MilestoneItem } from "~/core/lib/milestones";
+import { cn } from "~/lib/cn";
+import type { MilestonesPageData } from "./MilestonesPage";
+import { RAISED } from "./surfaces";
+
+const NOTE_DATE = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+
+export function SideCards({
+  page,
+  week,
+  items,
+  onSelect,
+}: {
+  page: MilestonesPageData;
+  week: number;
+  items: MilestoneItem[];
+  onSelect: (week: number) => void;
+}) {
+  const notes = (page.meetingNotes ?? []).filter((n) => n.week === week);
+  const card = cn(RAISED, "flex flex-col gap-2 rounded-os-card p-4");
+  const previousItems = (page.previousTermItems ?? []).filter((i) => i.week === week);
+  const next = [week + 1, week + 2].filter((w) => w <= 10);
+  return (
+    <aside className="flex flex-col gap-4">
+      <div className={card} data-meeting-notes>
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-os-grey">Core meeting notes</h3>
+        {notes.length === 0 ? (
+          <p className="text-sm text-os-muted">No Core meeting notes this week.</p>
+        ) : (
+          notes.map((n) => (
+            <Link
+              key={n.id}
+              to={`/documents/${n.id}`}
+              className="-mx-2 flex items-start gap-2 rounded-md px-2 py-1 transition-colors hover:bg-os-hover"
+            >
+              <FileText aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-os-grey" />
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate text-sm text-os-fg">{n.meetingTitle}</span>
+                <span className="text-xs text-os-grey">{NOTE_DATE.format(n.occurredMs)}</span>
+              </span>
+            </Link>
+          ))
+        )}
+      </div>
+      <div className={card}>
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-os-grey">Next up</h3>
+        {next.length === 0 && <p className="text-sm text-os-muted">This is the last week.</p>}
+        {next.map((w) => {
+          const ms = itemsFor(items, w, "Milestone");
+          return (
+            <button
+              key={w}
+              type="button"
+              data-next-week={w}
+              onClick={() => onSelect(w)}
+              aria-label={`Open week ${w}`}
+              className="-mx-2 flex flex-col rounded-md px-2 py-1 text-left transition-colors hover:bg-os-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
+            >
+              <span className="text-xs text-os-grey">Week {w}</span>
+              {ms.length === 0 ? (
+                <span className="text-sm text-os-muted">No milestones</span>
+              ) : (
+                ms.map((m) => (
+                  <span key={m.id} className="text-sm text-os-fg">
+                    {m.title}
+                  </span>
+                ))
+              )}
+            </button>
+          );
+        })}
+      </div>
+      <div className={card} data-last-term>
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-os-grey">
+          Same week last term{page.previousTerm ? ` · ${page.previousTerm.label}` : ""}
+        </h3>
+        {!page.previousTerm && <p className="text-sm text-os-muted">No earlier term.</p>}
+        {page.previousTerm && previousItems.length === 0 && <p className="text-sm text-os-muted">Nothing planned.</p>}
+        {(["Milestone", "Plan"] as const).map((kind) =>
+          previousItems
+            .filter((i) => i.kind === kind)
+            .map((i) => (
+              <p key={i.id} className={cn("text-sm", kind === "Plan" ? "text-os-grey" : "text-os-fg")}>
+                {i.title}
+              </p>
+            )),
+        )}
+      </div>
+    </aside>
+  );
+}

@@ -4,7 +4,6 @@ const m = vi.hoisted(() => ({
   requireAuth: vi.fn(),
   isLabMemberSession: vi.fn(async () => true),
   getUserRoles: vi.fn(),
-  isFeatureEnabled: vi.fn(),
   loadPaperwork: vi.fn(),
   loadPaperworkCount: vi.fn(),
 }));
@@ -12,7 +11,7 @@ const m = vi.hoisted(() => ({
 vi.mock("~/lib/auth", () => ({ requireAuth: m.requireAuth, isLabMemberSession: m.isLabMemberSession }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn(() => new Response(null, { status: 302, headers: { Location: "/login" } })) }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: m.getUserRoles }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: m.isFeatureEnabled }));
+vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
 vi.mock("../../lib/paperwork.server", () => ({ loadPaperwork: m.loadPaperwork, loadPaperworkCount: m.loadPaperworkCount }));
 vi.mock("../../components/PaperworkPage", () => ({ PaperworkPage: () => null }));
 
@@ -30,7 +29,6 @@ beforeEach(() => {
   m.requireAuth.mockResolvedValue({ ok: true, user: { sub: "u1" } });
   m.isLabMemberSession.mockResolvedValue(true);
   m.getUserRoles.mockResolvedValue(MEMBER);
-  m.isFeatureEnabled.mockResolvedValue(true);
   m.loadPaperwork.mockResolvedValue({ waiting: [] });
   m.loadPaperworkCount.mockResolvedValue(3);
 });
@@ -39,7 +37,6 @@ describe("/paperwork", () => {
   it("loads the signed-in member's paperwork", async () => {
     expect(await page()).toEqual({ waiting: [] });
     expect(m.loadPaperwork).toHaveBeenCalledWith("u1", MEMBER, expect.any(Request));
-    expect(m.isFeatureEnabled).toHaveBeenCalledWith("paperwork", "u1", MEMBER, expect.any(Request));
   });
 
   it("sends a signed-out visitor to log in", async () => {
@@ -60,25 +57,16 @@ describe("/paperwork", () => {
     expect((await thrown(page()))?.status).toBe(404);
     expect(m.loadPaperwork).not.toHaveBeenCalled();
   });
-
-  it("is not found while the flag is off", async () => {
-    m.isFeatureEnabled.mockResolvedValue(false);
-    expect((await thrown(page()))?.status).toBe(404);
-    expect(m.loadPaperwork).not.toHaveBeenCalled();
-  });
 });
 
 describe("/api/paperwork/count", () => {
   it("returns the member's count", async () => {
     const res = await count();
     expect(await res.json()).toEqual({ count: 3 });
-    expect(m.loadPaperworkCount).toHaveBeenCalledWith("u1", MEMBER, expect.any(Request));
+    expect(m.loadPaperworkCount).toHaveBeenCalledWith("u1", expect.any(Request));
   });
 
-  it("returns zero while the flag is off or for alumni, without loading anything", async () => {
-    m.isFeatureEnabled.mockResolvedValue(false);
-    expect(await (await count()).json()).toEqual({ count: 0 });
-    m.isFeatureEnabled.mockResolvedValue(true);
+  it("returns zero for alumni without loading anything", async () => {
     m.getUserRoles.mockResolvedValue({ ...MEMBER, hasAlumniView: true });
     expect(await (await count()).json()).toEqual({ count: 0 });
     expect(m.loadPaperworkCount).not.toHaveBeenCalled();

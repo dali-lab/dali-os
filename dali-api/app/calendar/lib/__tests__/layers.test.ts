@@ -16,7 +16,7 @@ import {
   placeBlock,
   toGridRange,
 } from "../layers";
-import { EVENT_CORAL, formatHourMinute } from "../event-block";
+import { EVENT_CORAL, eventSkin, formatHourMinute, roleColor } from "../event-block";
 import type { EventBlock, LoaderData, TimeEntryDTO } from "../types";
 
 // Minimal loader fixture — only the fields the builders read. Timezone UTC keeps
@@ -597,6 +597,69 @@ describe("buildLoggedTimeLayer", () => {
       "Missing a note",
       undefined,
     ]);
+  });
+
+  it("gives every entry a hex fill so it draws as a pastel block, custom role colours winning", () => {
+    const days = buildGridDays(WEEK, 7);
+    const base = {
+      source: "Manual", scheduledMeetingId: null, manualBlockId: null, meetingNotePageId: null,
+      projectId: null, date: "2026-08-19", hours: 1, note: "Design",
+      startTime: "2026-08-19T13:00:00.000Z", endTime: "2026-08-19T14:00:00.000Z",
+    };
+    const data = fixture({
+      timeEntries: [
+        { ...base, id: "hashed", assignmentType: "Position", roleRefId: "r1" },
+        { ...base, id: "custom", assignmentType: "Position", roleRefId: "r2" },
+      ] as unknown as LoaderData["timeEntries"],
+    });
+    const [hashed, custom] = buildLoggedTimeLayer(data, days, { roleColors: { "Position:r2": "#7E57C2" } })[3]!;
+    expect(hashed!.bgColor).toBe(roleColor("Position:r1").hex);
+    expect(eventSkin(hashed!).pastel).toBe(true);
+    expect(custom!.bgColor).toBe("#7E57C2");
+    expect(eventSkin(custom!).pastel).toBe(true);
+  });
+});
+
+describe("buildLoggedTimeLayer retiming", () => {
+  const entry = (id: string) => ({
+    id, source: "Manual", scheduledMeetingId: null, manualBlockId: null, meetingNotePageId: null,
+    assignmentType: "Position", roleRefId: "r1", projectId: null, date: "2026-08-19", hours: 2, note: "Design",
+    startTime: "2026-08-19T13:00:00.000Z", endTime: "2026-08-19T15:00:00.000Z",
+  });
+
+  it("makes saved entries draggable and reports the entry with its new hours", () => {
+    const days = buildGridDays(WEEK, 7);
+    const onEntryRetime = vi.fn();
+    const data = fixture({ timeEntries: [entry("t1")] as unknown as LoaderData["timeEntries"] });
+    const [block] = buildLoggedTimeLayer(data, days, { onEntryRetime })[3]!;
+    block!.onMoveResize!(14, 16.5, 4);
+    expect(onEntryRetime).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "t1" }),
+      "2026-08-19T13:00:00.000Z",
+      14,
+      16.5,
+      4,
+    );
+  });
+
+  it("leaves entries still saving, and every entry without a handler, fixed", () => {
+    const days = buildGridDays(WEEK, 7);
+    const data = fixture({
+      timeEntries: [entry("pending:abc"), entry("t1")] as unknown as LoaderData["timeEntries"],
+    });
+    const withHandler = buildLoggedTimeLayer(data, days, { onEntryRetime: vi.fn() })[3]!;
+    expect(withHandler.map((b) => Boolean(b.onMoveResize))).toEqual([false, true]);
+    const without = buildLoggedTimeLayer(data, days)[3]!;
+    expect(without.every((b) => !b.onMoveResize)).toBe(true);
+  });
+
+  it("keeps an overnight entry's clipped segments fixed", () => {
+    const days = buildGridDays(WEEK, 7);
+    const overnight = { ...entry("t1"), startTime: "2026-08-19T22:00:00.000Z", endTime: "2026-08-20T02:00:00.000Z" };
+    const data = fixture({ timeEntries: [overnight] as unknown as LoaderData["timeEntries"] });
+    const layer = buildLoggedTimeLayer(data, days, { onEntryRetime: vi.fn() });
+    expect(layer[3]![0]!.onMoveResize).toBeUndefined();
+    expect(layer[4]![0]!.onMoveResize).toBeUndefined();
   });
 });
 

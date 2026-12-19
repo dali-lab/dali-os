@@ -18,10 +18,12 @@ export function ProjectIconPicker({
   iconEmoji,
   editing,
   onChange,
+  tone = "default",
 }: {
   iconEmoji: string | null;
   editing: boolean;
   onChange: (emoji: string | null) => void;
+  tone?: "default" | "band";
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement | null>(null);
@@ -46,11 +48,15 @@ export function ProjectIconPicker({
         aria-haspopup="true"
         aria-expanded={open}
         title={iconEmoji ? "Change icon" : "Add icon"}
-        className={
+        className={cn(
           iconEmoji
             ? "text-2xl leading-none hover:opacity-80"
-            : "text-xs text-muted-foreground hover:text-foreground rounded bg-os-btn hover:bg-os-btn-hover px-2 py-1"
-        }
+            : "rounded px-2 py-1 text-xs touch:min-h-[40px]",
+          !iconEmoji &&
+            (tone === "band"
+              ? "bg-os-on-band/10 text-os-on-band-meta hover:bg-os-on-band/15 hover:text-os-on-band"
+              : "bg-os-btn text-muted-foreground hover:bg-os-btn-hover hover:text-foreground"),
+        )}
       >
         {iconEmoji ?? "Add icon"}
       </button>

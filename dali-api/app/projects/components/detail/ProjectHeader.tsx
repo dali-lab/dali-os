@@ -192,6 +192,7 @@ export function ProjectHeader({
       {canEdit ? (
         <ProjectIconPicker
           iconEmoji={project.iconEmoji}
+          tone={band ? "band" : "default"}
           editing
           onChange={(v) => saveHeader({ iconEmoji: v })}
         />
@@ -284,7 +285,7 @@ export function ProjectHeader({
               </span>
             ))}
             {people.length > 0 && (
-              <div className="ml-2 flex items-center -space-x-1.5">
+              <div className="ml-2 flex items-center gap-1 md:gap-0 md:-space-x-1.5">
                 {people.map((p) => (
                   <Avatar
                     key={p.userId}

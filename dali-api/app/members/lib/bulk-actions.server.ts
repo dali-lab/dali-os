@@ -69,7 +69,7 @@ export async function addMembersToGroup(
       throw new BulkActionError("Only groups made by hand can be edited here.");
     }
     if (!canEditGroup(group, { userId: args.actorId, manageAll: args.manageAllGroups })) {
-      throw new BulkActionError("Only people in this group, Core and Admin can change it.", 403);
+      throw new BulkActionError("Only the person who made this group, people in it, Core and Admin can change it.", 403);
     }
     if (group.archivedAt) throw new BulkActionError("That group is archived.");
     const existing = new Set(group.staticMemberIds);

@@ -25,10 +25,21 @@ import { renderDom, getButton } from "~/test-utils/render";
 import { FinalizeModal } from "../FinalizeModal";
 
 const fetchMock = vi.fn();
+let postResponse: () => Response;
+let slackWelcome: { postedAt: string | null; editable: boolean } | null;
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+const posts = () => fetchMock.mock.calls.filter(([, init]) => init?.method === "POST");
+const postBody = (i = 0) => JSON.parse(posts()[i][1].body);
 
 beforeEach(() => {
   fetchMock.mockReset();
   revalidate.mockReset();
+  postResponse = () => json({ saved: true });
+  slackWelcome = null;
+  fetchMock.mockImplementation(async (_url: string, init?: RequestInit) =>
+    init?.method === "POST" ? postResponse() : json({ slackWelcome }),
+  );
   vi.stubGlobal("fetch", fetchMock);
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -78,13 +89,11 @@ describe("FinalizeModal PI", () => {
   });
 
   it("saves a new PI right away as a fields-only save", async () => {
-    fetchMock.mockResolvedValue(new Response(JSON.stringify({ saved: true }), { status: 200 }));
     const { container } = mount();
     await pick(container, "Ada Lovelace");
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe("/api/staffing/finalize");
-    expect(JSON.parse(init.body)).toEqual({
+    expect(posts()).toHaveLength(1);
+    expect(posts()[0][0]).toBe("/api/staffing/finalize");
+    expect(postBody()).toEqual({
       cycleId: "cyc-1",
       projectId: "proj-1",
       automations: [],
@@ -96,16 +105,13 @@ describe("FinalizeModal PI", () => {
   });
 
   it("sends null when the PI is cleared", async () => {
-    fetchMock.mockResolvedValue(new Response(JSON.stringify({ saved: true }), { status: 200 }));
     const { container } = mount({ userId: "u-grace", name: "Grace Hopper" });
     await act(async () => getButton(container, "No PI").click());
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body).piUserId).toBeNull();
+    expect(postBody().piUserId).toBeNull();
   });
 
   it("puts the old PI back and shows the error when the save fails", async () => {
-    fetchMock.mockResolvedValue(
-      new Response(JSON.stringify({ error: "A PI must be a Core member." }), { status: 400 }),
-    );
+    postResponse = () => json({ error: "A PI must be a Core member." }, 400);
     const { container } = mount({ userId: "u-grace", name: "Grace Hopper" });
     await pick(container, "Ada Lovelace");
     expect(piValue(container)).toBe("Grace Hopper");
@@ -129,7 +135,7 @@ describe("FinalizeModal finalize flow", () => {
   it("asks for a calm blue confirmation before running anything", async () => {
     const { container } = mount();
     await start(container);
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(posts()).toHaveLength(0);
     const btn = getButton(container, "Finalize now");
     expect(btn.className).toContain("os-role-blue");
     expect(btn.className).not.toMatch(/destructive|red/);
@@ -141,12 +147,12 @@ describe("FinalizeModal finalize flow", () => {
     await start(container);
     await act(async () => getButton(container, "Back").click());
     expect(getButton(container, "Finalize")).toBeTruthy();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(posts()).toHaveLength(0);
   });
 
   it("lands on a finalized view and stays open after a clean run", async () => {
     vi.useFakeTimers();
-    fetchMock.mockResolvedValue(ok());
+    postResponse = () => ok();
     const onClose = vi.fn();
     const { container } = mount(null, onClose);
     await start(container);
@@ -165,9 +171,7 @@ describe("FinalizeModal finalize flow", () => {
   });
 
   it("stays on the form to show a failed step", async () => {
-    fetchMock.mockResolvedValue(
-      new Response(JSON.stringify({ results: { slack: { status: "error", message: "nope" } } }), { status: 200 }),
-    );
+    postResponse = () => json({ results: { slack: { status: "error", message: "nope" } } });
     const onClose = vi.fn();
     const { container } = mount(null, onClose);
     await start(container);
@@ -175,5 +179,74 @@ describe("FinalizeModal finalize flow", () => {
     expect(onClose).not.toHaveBeenCalled();
     expect(container.textContent).not.toContain("is finalized");
     expect(container.textContent).toContain("nope");
+  });
+});
+
+describe("FinalizeModal earlier Slack welcome", () => {
+  async function mountLoaded() {
+    const r = mount();
+    await act(async () => {});
+    return r;
+  }
+  const finalize = async (c: HTMLElement) => {
+    await act(async () => getButton(c, "Finalize").click());
+    await act(async () => getButton(c, "Finalize now").click());
+  };
+  const radio = (label: string) =>
+    Array.from(document.querySelectorAll<HTMLButtonElement>("[role='radio']")).find(
+      (b) => b.textContent === label,
+    )!;
+
+  it("asks the server about an earlier welcome for this cycle and project", async () => {
+    await mountLoaded();
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/staffing/finalize?cycleId=cyc-1&projectId=proj-1",
+      { credentials: "include" },
+    );
+  });
+
+  it("offers no choice and sends no mode when nothing was posted", async () => {
+    postResponse = () => json({ results: {} });
+    const { container } = await mountLoaded();
+    expect(container.textContent).not.toContain("A welcome was already posted");
+    await finalize(container);
+    expect(postBody()).not.toHaveProperty("slackWelcome");
+  });
+
+  it("defaults to editing the earlier post", async () => {
+    slackWelcome = { postedAt: "2026-12-01T00:00:00.000Z", editable: true };
+    postResponse = () => json({ results: {} });
+    const { container } = await mountLoaded();
+    expect(container.textContent).toContain("A welcome was already posted");
+    await finalize(container);
+    expect(postBody().slackWelcome).toBe("edit");
+  });
+
+  it("sends new when the lead picks posting a new one", async () => {
+    slackWelcome = { postedAt: "2026-12-01T00:00:00.000Z", editable: true };
+    postResponse = () => json({ results: {} });
+    const { container } = await mountLoaded();
+    await act(async () => radio("Post a new one").click());
+    await finalize(container);
+    expect(postBody().slackWelcome).toBe("new");
+  });
+
+  it("posts a new one when the earlier post can't be edited", async () => {
+    slackWelcome = { postedAt: null, editable: false };
+    postResponse = () => json({ results: {} });
+    const { container } = await mountLoaded();
+    expect(radio("Edit that post").disabled).toBe(true);
+    expect(container.textContent).toContain("The earlier post can't be edited");
+    await finalize(container);
+    expect(postBody().slackWelcome).toBe("new");
+  });
+
+  it("checks again after a run so the next run can edit the new post", async () => {
+    postResponse = () => json({ results: {} });
+    const { container } = await mountLoaded();
+    const gets = () => fetchMock.mock.calls.filter(([, init]) => init?.method !== "POST").length;
+    expect(gets()).toBe(1);
+    await finalize(container);
+    expect(gets()).toBe(2);
   });
 });

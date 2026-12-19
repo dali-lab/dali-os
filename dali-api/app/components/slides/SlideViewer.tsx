@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Maximize2, X } from "lucide-react";
 import { buttonClasses } from "~/components/ui/Button";
@@ -11,18 +11,26 @@ function isTyping(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && Boolean(target.closest('input, textarea, select, [contenteditable="true"]'));
 }
 
-export function SlideViewer({
-  slides,
-  index,
-  onIndexChange,
-  finalAction,
-}: {
-  slides: Slide[];
+interface StepperProps<S> {
+  slides: S[];
   index: number;
   onIndexChange: (index: number) => void;
   /** Shown in place of "Next" on the last slide. */
   finalAction: { label: string; onClick: () => void };
-}) {
+}
+
+export function SlideViewer(props: StepperProps<Slide>) {
+  return <SlideStepper {...props} renderSlide={(slide, number) => <SlideCanvas slide={slide} number={number} />} />;
+}
+
+/** Steps through any kind of slide: the progress bar, arrow keys and present mode, with `renderSlide` drawing each one. */
+export function SlideStepper<S extends { id: string; title?: string; notes?: string }>({
+  slides,
+  index,
+  onIndexChange,
+  finalAction,
+  renderSlide,
+}: StepperProps<S> & { renderSlide: (slide: S, number: number) => ReactNode }) {
   const [presenting, setPresenting] = useState(false);
   const total = slides.length;
   const slide = slides[index];
@@ -70,7 +78,7 @@ export function SlideViewer({
         </div>
 
         <div className="mt-3 overflow-hidden rounded-os-item ring-1 ring-os-container" aria-live="polite" aria-label={`Slide ${index + 1}`}>
-          <SlideCanvas slide={slide} number={index + 1} />
+          {renderSlide(slide, index + 1)}
         </div>
 
         <div className="mt-5 flex items-center gap-4">
@@ -127,7 +135,7 @@ export function SlideViewer({
           <div role="dialog" aria-modal="true" aria-label="Presenting slides" className={`fixed inset-0 ${Z.takeoverTop} flex flex-col bg-black`}>
             <div className="flex min-h-0 flex-1 items-center justify-center p-4">
               <div className="w-full" style={{ maxWidth: "calc((100vh - 88px) * 16 / 9)" }}>
-                <SlideCanvas slide={slide} number={index + 1} />
+                {renderSlide(slide, index + 1)}
               </div>
             </div>
             <div className="flex h-14 shrink-0 items-center justify-between px-4 text-sm text-white/60">

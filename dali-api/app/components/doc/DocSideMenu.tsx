@@ -1,6 +1,7 @@
 // Custom drag-handle side menu for DocEditor (A8).
 //
 // Notion-ordered items:
+//   0. Copy          — puts the block on the clipboard to paste into another doc or resource page.
 //   1. Duplicate     — deep-copies the block (new IDs) immediately after itself.
 //   1b. Keep/Revert change — only on a block carrying a reserved Enhance mark
 //       (specs/archive/meeting-recording-rail.md Step 2); see EnhanceReviewMenuItems.
@@ -22,13 +23,15 @@ import {
   useComponentsContext,
   useExtensionState,
 } from "@blocknote/react";
-import { Copy, Trash2 } from "lucide-react";
+import { ClipboardCopy, Copy, Trash2 } from "lucide-react";
 import { useCallback, useContext } from "react";
 import type { FC } from "react";
 import type { SideMenuProps } from "@blocknote/react";
 import { markOfProps, firstLineOf } from "~/components/meeting-recorder/enhance-plan";
 import { blockOwnText } from "./schema/configs";
 import { EnhanceReviewContext } from "./enhance-review-context";
+import { copyBlocksToClipboard, stripIds } from "./block-clipboard";
+import { useOptionalToast } from "~/components/ui/toast";
 
 // ── 1. Duplicate item ────────────────────────────────────────────────────────
 
@@ -43,18 +46,8 @@ function DuplicateBlockItem({ children }: { children: React.ReactNode }) {
 
   const onClick = useCallback(() => {
     if (!block) return;
-    // Recursively strip `id` so BlockNote generates fresh IDs for each node.
-    const stripIds = (b: Record<string, unknown>): Record<string, unknown> => {
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const { id: _id, ...rest } = b;
-      if (Array.isArray(rest.children)) {
-        rest.children = (rest.children as Record<string, unknown>[]).map(stripIds);
-      }
-      return rest;
-    };
-    const copy = stripIds(block as unknown as Record<string, unknown>);
     editor.insertBlocks(
-      [copy as Parameters<typeof editor.insertBlocks>[0][number]],
+      [stripIds(block as never) as Parameters<typeof editor.insertBlocks>[0][number]],
       block,
       "after",
     );
@@ -64,6 +57,28 @@ function DuplicateBlockItem({ children }: { children: React.ReactNode }) {
 
   return (
     <Components.Generic.Menu.Item className={"bn-menu-item"} icon={<Copy size={16} strokeWidth={1.5} />} onClick={onClick}>
+      {children}
+    </Components.Generic.Menu.Item>
+  );
+}
+
+function CopyBlockItem({ children }: { children: React.ReactNode }) {
+  const Components = useComponentsContext()!;
+  const editor = useBlockNoteEditor<any, any, any>();
+  const toast = useOptionalToast();
+  const block = useExtensionState(SideMenuExtension, { editor, selector: (state) => state?.block });
+  if (!block) return null;
+  return (
+    <Components.Generic.Menu.Item
+      className="bn-menu-item"
+      icon={<ClipboardCopy size={16} strokeWidth={1.5} />}
+      onClick={() => {
+        void copyBlocksToClipboard(editor, [block]).then((ok) => {
+          if (ok) toast?.success("Block copied. Paste it into any doc or resource page.");
+          else toast?.error("Couldn't copy the block.");
+        });
+      }}
+    >
       {children}
     </Components.Generic.Menu.Item>
   );
@@ -125,6 +140,7 @@ function EnhanceReviewMenuItems() {
 function DaliDragHandleMenu() {
   return (
     <DragHandleMenu>
+      <CopyBlockItem>Copy</CopyBlockItem>
       <DuplicateBlockItem>Duplicate</DuplicateBlockItem>
       <EnhanceReviewMenuItems />
       <BlockColorsItem>Colors</BlockColorsItem>

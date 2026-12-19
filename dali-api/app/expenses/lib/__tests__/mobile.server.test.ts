@@ -8,14 +8,12 @@ const m = vi.hoisted(() => ({
   },
   requireMobileUser: vi.fn(),
   getUserRoles: vi.fn(),
-  isFeatureEnabled: vi.fn(),
   isImpersonating: vi.fn(),
   impersonationAllowsWrites: vi.fn(),
   loadExpenseViewer: vi.fn(),
 }));
 
 vi.mock("~/lib/db.server", () => ({ prisma: m.prisma }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: m.isFeatureEnabled }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: m.getUserRoles }));
 vi.mock("~/lib/auth", () => ({ isImpersonating: m.isImpersonating, impersonationAllowsWrites: m.impersonationAllowsWrites }));
 vi.mock("~/lib/mobile-auth.server", async () => ({
@@ -63,7 +61,6 @@ describe("requireMobileExpenses", () => {
     vi.resetAllMocks();
     m.requireMobileUser.mockResolvedValue({ ok: true, userId: "u1", auth: {} });
     m.getUserRoles.mockResolvedValue({ isLabMember: true, hasAlumniView: false });
-    m.isFeatureEnabled.mockResolvedValue(true);
     m.loadExpenseViewer.mockResolvedValue({ userId: "u1" });
   });
 
@@ -73,21 +70,17 @@ describe("requireMobileExpenses", () => {
     expect(await requireMobileExpenses(req())).toEqual({ ok: false, response });
   });
 
-  it("returns the viewer for a member with the flag on", async () => {
+  it("returns the viewer for a current member", async () => {
     expect(await requireMobileExpenses(req())).toEqual({ ok: true, userId: "u1", viewer: { userId: "u1" } });
   });
 
-  it("404s alumni, non-members and a flag that is off", async () => {
+  it("404s alumni and non-members", async () => {
     m.getUserRoles.mockResolvedValue({ isLabMember: true, hasAlumniView: true });
     const alumni = await requireMobileExpenses(req());
     expect(alumni.ok === false && alumni.response.status).toBe(404);
     m.getUserRoles.mockResolvedValue({ isLabMember: false, hasAlumniView: false });
     const outsider = await requireMobileExpenses(req());
-    expect(outsider.ok === false && outsider.response.status).toBe(404);
-    m.getUserRoles.mockResolvedValue({ isLabMember: true, hasAlumniView: false });
-    m.isFeatureEnabled.mockResolvedValue(false);
-    const off = await requireMobileExpenses(req());
-    expect(off.ok === false && (await body(off.response))).toEqual({ error: "Not found" });
+    expect(outsider.ok === false && (await body(outsider.response))).toEqual({ error: "Not found" });
   });
 
   it("blocks writes while impersonating but allows reads", async () => {

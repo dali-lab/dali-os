@@ -164,7 +164,11 @@ export function JourneyRow({
             {journeyTitle(journey)}
           </Link>
         </h3>
-        {journey.description && <p className="mt-1 text-sm leading-6 text-os-grey">{journey.description}</p>}
+        {journey.description && (
+          <p title={journey.description} className="mt-1 line-clamp-2 text-sm leading-6 text-os-grey">
+            {journey.description}
+          </p>
+        )}
         <JourneyFacts journey={journey} creator={creator} className="mt-2 text-xs text-os-muted" />
       </div>
       <div className="flex items-center gap-3 md:shrink-0">

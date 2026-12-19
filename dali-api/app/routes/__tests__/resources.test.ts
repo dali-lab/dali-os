@@ -67,11 +67,11 @@ describe("loader draft visibility", () => {
 
   it("marks drafts in the cards it returns", async () => {
     db.resourcesPage.findMany.mockResolvedValue([
-      { id: "a", title: "A", coverUrl: null, publishedAt: new Date(0) },
-      { id: "b", title: "B", coverUrl: null, publishedAt: null },
+      { id: "a", title: "A", description: "About A", coverUrl: null, publishedAt: new Date(0) },
+      { id: "b", title: "B", description: null, coverUrl: null, publishedAt: null },
     ] as any);
     const data = (await run()) as any;
-    expect(data.cards.map((c: any) => [c.id, c.published])).toEqual([["a", true], ["b", false]]);
+    expect(data.cards.map((c: any) => [c.id, c.description, c.published])).toEqual([["a", "About A", true], ["b", null, false]]);
   });
 });
 
@@ -82,11 +82,25 @@ describe("create", () => {
       actorId: "u1",
       domainId: "d2",
       title: "Fullstack",
+      description: "",
       coverUrl: "",
       request: expect.any(Request),
     });
     expect(res.status).toBe(302);
     expect(res.headers.get("Location")).toBe("/resources/p9");
+  });
+
+  it("creates a lab-wide hub with no domain and its description for Core", async () => {
+    vi.mocked(hubDomainOptions).mockResolvedValue([{ id: "lab-wide", name: "Lab-wide", taken: false }, ...options]);
+    const res = await post({ intent: "create", domainId: "lab-wide", title: "New member guide", description: " Start  here ", cover: "" });
+    expect(createResourcesPage).toHaveBeenCalledWith(expect.objectContaining({ domainId: null, title: "New member guide", description: "Start here" }));
+    expect(res.headers.get("Location")).toBe("/resources/p9");
+  });
+
+  it("refuses a lab-wide hub to someone who isn't offered it", async () => {
+    const res = await post({ intent: "create", domainId: "lab-wide", title: "Guide" });
+    expect(res.status).toBe(403);
+    expect(createResourcesPage).not.toHaveBeenCalled();
   });
 
   it("does not guess a domain from the ones the user leads", async () => {

@@ -30,6 +30,7 @@ export type HomeApplication = {
   submittedBy: string;
   termCodes: string[];
   nextMeetingAt: string | null;
+  isApplicant: boolean;
   isSigner: boolean;
   signerName: string | null;
   hasContract: boolean;
@@ -74,6 +75,7 @@ export async function listVisibleApplications(viewer: Viewer, now = new Date()):
       submittedBy: r.applicantContact.name,
       termCodes: [...r.targetTerms].sort((a, b) => a.term.sortKey - b.term.sortKey).map((t) => t.term.code),
       nextMeetingAt: r.meetings[0]?.scheduledAt.toISOString() ?? null,
+      isApplicant: r.applicantContact.id === viewer.contactId,
       isSigner: signer?.contactId === viewer.contactId,
       signerName: signer?.name ?? null,
       hasContract: r.contractBindingId !== null,
@@ -92,11 +94,16 @@ export type HomeProjectCard = {
 
 export type HomeProjects = { cards: HomeProjectCard[]; waiting: WaitingItem[] };
 
-async function milestonesForTerm(cache: Map<string, Promise<Awaited<ReturnType<typeof listShowOnProjectsMilestones>>>>, termId: string) {
-  let p = cache.get(termId);
+async function milestonesForTerm(
+  cache: Map<string, Promise<Awaited<ReturnType<typeof listShowOnProjectsMilestones>>>>,
+  termId: string,
+  projectId: string,
+) {
+  const key = `${termId}:${projectId}`;
+  let p = cache.get(key);
   if (!p) {
-    p = listShowOnProjectsMilestones(termId);
-    cache.set(termId, p);
+    p = listShowOnProjectsMilestones(termId, projectId);
+    cache.set(key, p);
   }
   return p;
 }
@@ -167,7 +174,7 @@ export async function loadHomeProjects(orgIds: string[], now = new Date()): Prom
     const term = currentCardTerm(cardTerms, now);
     let nextLine: string | null = null;
     if (term) {
-      const milestones = await milestonesForTerm(cache, term.id);
+      const milestones = await milestonesForTerm(cache, term.id, p.id);
       nextLine = milestoneLine(nextMilestone(milestones.map((m) => ({ ...m, endsOn: m.endsOn.getTime(), startsOn: m.startsOn.getTime() })), now), now);
     }
     cards.push({
@@ -186,7 +193,7 @@ export async function loadHomeProjects(orgIds: string[], now = new Date()): Prom
 export async function waitingOnApplications(applications: HomeApplication[]): Promise<WaitingItem[]> {
   const items: WaitingItem[] = [];
   for (const a of applications) {
-    if (a.sowState === "Shared") {
+    if (a.isApplicant && a.sowState === "Shared") {
       items.push({
         key: `sow-${a.id}`,
         kind: "sow",
@@ -195,7 +202,7 @@ export async function waitingOnApplications(applications: HomeApplication[]): Pr
         href: `/partner/applications/${a.id}`,
         actionLabel: "Review",
       });
-    } else if (a.sowState === "Accepted") {
+    } else if (a.isApplicant && a.sowState === "Accepted") {
       const status = await sowApprovalStatus(a.id);
       if (status.editedSinceApproval) {
         items.push({
@@ -304,7 +311,11 @@ export async function listPartnerAgreements(applications: HomeApplication[]): Pr
   for (const a of applications) {
     if (a.sowState !== "Draft") {
       const edited = a.sowState === "Accepted" ? (await sowApprovalStatus(a.id)).editedSinceApproval : false;
-      const label = sowAgreementLabel(a.sowState, edited) ?? "";
+      const needsApproval = a.sowState === "Shared" || edited;
+      const label =
+        needsApproval && !a.isApplicant
+          ? `Waiting for ${a.submittedBy} to approve`
+          : (sowAgreementLabel(a.sowState, edited) ?? "");
       rows.push({
         key: `sow-${a.id}`,
         kind: "sow",

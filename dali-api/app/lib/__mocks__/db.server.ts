@@ -23,7 +23,31 @@ export const prisma = {
   pixelAvatar: {
     findUnique: vi.fn(),
     upsert: vi.fn(),
+    update: vi.fn(),
     updateMany: vi.fn(),
+  },
+  coinGrant: {
+    findUnique: vi.fn(),
+    findFirst: vi.fn().mockResolvedValue(null),
+    findMany: vi.fn().mockResolvedValue([]),
+    count: vi.fn().mockResolvedValue(0),
+    create: vi.fn(),
+    updateMany: vi.fn(),
+  },
+  coinEarningCursor: {
+    findUnique: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+  },
+  blogPost: { findUnique: vi.fn() },
+  galleryPost: { findUnique: vi.fn() },
+  coffeeChatInvite: { findUnique: vi.fn() },
+  opportunityPost: { findUnique: vi.fn() },
+  pixelBoardItem: {
+    findMany: vi.fn(),
+    count: vi.fn(),
+    create: vi.fn(),
+    deleteMany: vi.fn(),
   },
   alumniChatMessage: {
     createMany: vi.fn(),
@@ -188,6 +212,7 @@ export const prisma = {
     create: vi.fn(),
     createMany: vi.fn(),
     findMany: vi.fn().mockResolvedValue([]),
+    findFirst: vi.fn(),
     aggregate: vi.fn().mockResolvedValue({ _max: { position: null } }),
     deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
   },
@@ -744,6 +769,12 @@ export const prisma = {
     groupBy: vi.fn().mockResolvedValue([]),
     deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
     createMany: vi.fn().mockResolvedValue({ count: 0 }),
+    count: vi.fn().mockResolvedValue(0),
+  },
+  memberClassTermOptOut: {
+    findMany: vi.fn().mockResolvedValue([]),
+    upsert: vi.fn(),
+    deleteMany: vi.fn(),
   },
   memberClass: {
     findMany: vi.fn().mockResolvedValue([]),

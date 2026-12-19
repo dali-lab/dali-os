@@ -74,18 +74,16 @@ export const FEATURE_FLAGS = [
       "Reshapes Drive around spaces: a spaces column with Home, My Drive, Lab, Core, your projects and courses, Past and Trash, a Home page with your next meetings, recents and starred items, a Past page for ended projects and courses, a Who can see it column, and Copy to for read-only items. Access rules for ended projects and courses apply whether or not this is on. Ships off.",
   },
   {
+    key: "pixel-lab-members",
+    label: "Pixel lab for current members",
+    description:
+      "Opens the pixel lab game at /alumni/lab to current members, Core and Admin, with Pixel lab in the Community section of the sidebar. They build an avatar in the DALI store, walk the lab, talk to people, gesture and leave notes on boards. Tim's alumni profile quest stays alumni-only. Alumni always have the lab, whether or not this is on. Ships off.",
+  },
+  {
     key: "onboarding-journeys",
     label: "Onboarding journeys",
     description:
       "Self-paced onboarding at /journeys: per-domain journeys of modules on a prerequisite map, each with lesson pages, slides, an in-browser coding lab and a quiz, with progress saved per member. First-term members find Journeys pinned under Drive; everyone else finds it in the Lab area. Core, instructors and domain leads create journeys and share edit access per journey. Ships off.",
-  },
-  {
-    key: "refer-a-partner",
-    label: "Refer a partner",
-    description:
-      "The Refer a partner page at /refer, where members and alumni pass along leads for project partners after a short quiz, and its Lab sidebar item. Turning this off hides the page and the sidebar item; referrals already sent stay in Core > Partners > Referrals. Ships on.",
-    defaultEnabled: true,
-    defaultEveryone: true,
   },
   {
     key: "website-meeting-requests",
@@ -108,22 +106,10 @@ export const FEATURE_FLAGS = [
       "The project Overview tab shows About with link chips, the current term's people, a Partner card and, for Core, the payroll chart string. Off keeps Project details as it is. Ships off.",
   },
   {
-    key: "expenses",
-    label: "Expenses",
-    description:
-      "An Expenses page under Lab where members drop receipts and track what they spent on staff cards or their own, staff and card owners approve, and card statements match to receipts. Ships off.",
-  },
-  {
     key: "mcp-email",
     label: "Email over MCP",
     description:
       "AI assistants connected to DALI OS can search the project and shared inboxes a member can open in Email, read threads, apply labels, comment, and save drafts for the member to send. Personal inboxes are never included. Ships off.",
-  },
-  {
-    key: "paperwork",
-    label: "Paperwork",
-    description:
-      "A Paperwork page under Lab that gathers a member's occasional lab tasks: sent-back expenses and documents to sign, this term's staffing forms, classes and applications, expenses and partner referrals, and one-time setup. Replaces the separate Expenses and Refer a partner items in Lab. Ships off.",
   },
   {
     key: "core-term-forms",
@@ -136,6 +122,12 @@ export const FEATURE_FLAGS = [
     label: "Simple meeting note filing",
     description:
       "Creating a meeting asks one thing (a Meeting notes checkbox) and shows who can open the notes. Notes for meetings outside a project or Core go in General > Meetings and are private to the people invited unless the organizer picks Everyone in the lab. Moving a note of a repeating meeting offers to keep future notes in that notebook. Ships off.",
+  },
+  {
+    key: "blocknote-ai",
+    label: "New AI writing assistant",
+    description:
+      "In documents, Resources pages and stories, Ask AI and Edit with AI use BlockNote's assistant: the AI edits blocks in place, shows each change as a suggestion to accept or reject, and other editors don't see its changes until you accept. Off, the current assistant stays. Ships off.",
   },
 ] as const satisfies readonly FeatureFlagDef[];
 

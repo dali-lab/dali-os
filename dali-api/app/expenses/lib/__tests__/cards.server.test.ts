@@ -10,6 +10,11 @@ const m = vi.hoisted(() => ({
     expense: { count: vi.fn() },
     $transaction: vi.fn(),
   },
+  ledgerForSave: vi.fn(),
+}));
+vi.mock("~/lib/chart-string-ledger.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/chart-string-ledger.server")>()),
+  ledgerForSave: m.ledgerForSave,
 }));
 vi.mock("~/lib/db.server", () => ({ prisma: m.prisma }));
 vi.mock("~/lib/events/emit.server", async (orig) => ({
@@ -43,6 +48,7 @@ const code = async (p: Promise<unknown>) => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  m.ledgerForSave.mockResolvedValue(null);
   m.prisma.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(m.prisma));
   m.prisma.adminMembership.findFirst.mockResolvedValue({ id: "a" });
   m.prisma.expenseCategory.findUnique.mockResolvedValue({ id: "cat" });
@@ -193,6 +199,28 @@ describe("categories", () => {
     m.prisma.expenseCategory.create.mockResolvedValue({ id: "k" });
     await createCategory(core, { label: "Misc", chartString: "" });
     expect(m.prisma.expenseCategory.create.mock.calls[0][0].data).toMatchObject({ chartString: null, sortOrder: 0 });
+  });
+  it("stores what Dartmouth's ledger said about a category's string", async () => {
+    const summary = { kind: "GL", legal: true, description: "x", dartmouthSays: null, reason: null, suggestion: null };
+    m.ledgerForSave.mockResolvedValue({ status: "ok", summary, warnings: [] });
+    m.prisma.expenseCategory.findFirst.mockResolvedValue(null);
+    m.prisma.expenseCategory.create.mockResolvedValue({ id: "k" });
+    await createCategory(core, { label: "Technigala", chartString: "20.330.161028.128512.3200" });
+    expect(m.ledgerForSave).toHaveBeenCalledWith("20.330.161028.128512.3200");
+    expect(m.prisma.expenseCategory.create.mock.calls[0][0].data).toMatchObject({ ledgerStatus: "ok", ledgerSummary: summary });
+  });
+  it("rechecks on a new string and clears the status when the string is removed, without listing ledger fields as edits", async () => {
+    m.ledgerForSave.mockResolvedValue({ status: "warning", summary: null, warnings: [] });
+    m.prisma.expenseCategory.update.mockResolvedValue({ id: "k" });
+    await updateCategory(core, "k", { chartString: "18.722.161028.128512.3000" });
+    expect(m.prisma.expenseCategory.update.mock.calls[0][0].data).toMatchObject({ ledgerStatus: "warning" });
+    expect(vi.mocked(emit).mock.lastCall![1]).toMatchObject({ data: { fields: ["chartString"] } });
+    await updateCategory(core, "k", { chartString: "" });
+    expect(m.prisma.expenseCategory.update.mock.calls[1][0].data).toEqual({
+      chartString: null,
+      ledgerStatus: null,
+      ledgerCheckedAt: null,
+    });
   });
   it("archives by stamping archivedAt", async () => {
     m.prisma.expenseCategory.updateMany.mockResolvedValue({ count: 1 });

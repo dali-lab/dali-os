@@ -373,6 +373,22 @@ describe("BoardView grouping", () => {
     expect(cardsIn("rail:backlog").join(" ")).toContain("Task e");
   });
 
+  it("lets columns grow with the page on phones and caps them with their own scroll only from md up", async () => {
+    await mount();
+    const todo = captured.props!.columns.find((c) => c.id === "Todo")!;
+    const classes = todo.listClassName!.split(" ");
+    expect(classes).toEqual(expect.arrayContaining(["md:min-h-[240px]", "md:max-h-[calc(100vh-18rem)]", "md:overflow-y-auto"]));
+    expect(classes.filter((c) => /^(min-h|max-h|overflow)/.test(c))).toEqual([]);
+  });
+
+  it("hides the sideways expand arrow of a collapsed backlog on phones and makes the row itself the tap target", async () => {
+    await mount();
+    const rail = captured.props!.columns.find((c) => c.id === "rail:backlog")!;
+    expect(rail.headerClassName!.split(" ")).toEqual(expect.arrayContaining(["hidden", "md:flex"]));
+    const row = container.querySelector('[data-testid="backlog-count"]')!.closest("button")!;
+    expect(row.className.split(" ")).toEqual(expect.arrayContaining(["min-h-[40px]", "w-full", "md:min-h-0", "md:w-auto"]));
+  });
+
   it("opens the task from a card", async () => {
     const openTask = vi.fn();
     await mount({ openTask });
@@ -389,7 +405,8 @@ describe("BoardView banners", () => {
     await mount({ boardData: { labMilestones } });
     const banner = container.querySelector('[data-testid="milestone-banner"]')!;
     expect(banner.textContent).toContain("Bug hunt week");
-    expect(banner.textContent).toContain("Lab milestone · set by Core");
+    expect(banner.textContent).not.toContain("Lab milestone");
+    expect(banner.textContent).not.toContain("set by Core");
     act(() => root.unmount());
     container.remove();
     await mount({ kind: "CoreBoard", boardData: { labMilestones } });

@@ -88,6 +88,8 @@ describe("panel read routes", () => {
       statusOverride: "Done",
       epicId: "e1",
       epic: { title: "Accounts", projectId: "p1" },
+      dependencies: [{ dependsOnStoryId: "s0" }],
+      blocking: [{ storyId: "s2" }, { storyId: "s3" }],
     });
     const res = (await storyLoader({ request: new Request("http://x/api/stories/s1"), params: { id: "s1" } } as any)) as Response;
     expect(await res.json()).toEqual({
@@ -99,6 +101,8 @@ describe("panel read routes", () => {
       statusOverride: "Done",
       epicId: "e1",
       epicTitle: "Accounts",
+      dependsOn: ["s0"],
+      blocks: ["s2", "s3"],
     });
   });
 
@@ -109,10 +113,18 @@ describe("panel read routes", () => {
     expect(res.status).toBe(404);
   });
 
-  it("returns the epic description and override, and 404s when hidden", async () => {
-    m.epic.findUnique.mockResolvedValue({ id: "e1", title: "E", description: "Why", statusOverride: null, projectId: "p1" });
+  it("returns the epic description, override and dependencies, and 404s when hidden", async () => {
+    m.epic.findUnique.mockResolvedValue({
+      id: "e1",
+      title: "E",
+      description: "Why",
+      statusOverride: null,
+      projectId: "p1",
+      dependencies: [{ dependsOnEpicId: "e0" }],
+      blocking: [],
+    });
     const res = (await epicLoader({ request: new Request("http://x"), params: { id: "e1" } } as any)) as Response;
-    expect(await res.json()).toEqual({ id: "e1", title: "E", description: "Why", statusOverride: null });
+    expect(await res.json()).toEqual({ id: "e1", title: "E", description: "Why", statusOverride: null, dependsOn: ["e0"], blocks: [] });
     vi.mocked(canReadBoardProject).mockResolvedValue(false);
     expect(((await epicLoader({ request: new Request("http://x"), params: { id: "e1" } } as any)) as Response).status).toBe(404);
   });

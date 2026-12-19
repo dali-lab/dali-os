@@ -17,6 +17,7 @@ import {
   getAssignmentForStudent,
   submitAssignment,
   ensureDocSubmissionRow,
+  submissionDocRoom,
 } from "~/education/lib/assignments.server";
 import { sendsAway, type OfferingSurface } from "./offering-surface";
 
@@ -105,19 +106,16 @@ export async function loadAssignment({ request, params }: AssignmentArgs, surfac
   });
   if (!result) throw new Response("Not found", { status: 404 });
 
-  // For Doc-type assignments, ensure a submission row exists with contentDocId
-  // set so the collab editor has a room to bind to before the student submits.
   if (
     result.assignment.submissionType === "Doc" &&
     applicationId !== null &&
-    !result.submission?.contentDocId
+    (!result.submission || result.submission.contentDocId !== submissionDocRoom(result.submission.id))
   ) {
     await ensureDocSubmissionRow({
       assignmentId: params.assignmentId!,
       studentId: auth.user.sub,
       applicationId,
     });
-    // Re-fetch after upsert so contentDocId is present in the returned data.
     const refreshed = await getAssignmentForStudent({
       assignmentId: params.assignmentId!,
       offeringId: params.offeringId!,

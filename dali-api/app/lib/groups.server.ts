@@ -3,6 +3,7 @@ import { activeDomainLeadWhere, currentTerm, getCoreAccessTermIds, isLabMentor }
 import { elevatedRolesWithheld } from "~/lib/elevated-roles.server";
 import { ACTIVE_LAB_MEMBER_WHERE } from "~/lib/prisma-shapes";
 import { cachedGroupDefinitions, cachedTerms } from "~/lib/reference-cache.server";
+import { getNewMemberCohortIds, isNewMemberCohort } from "~/hiring/lib/new-member-cohort.server";
 
 // Single source of truth for resolving a GroupDefinition to its member userIds.
 // Notification fan-out and meeting participant resolution both go through this.
@@ -60,7 +61,7 @@ export async function resolveDynamicQueries(
     has("core") || has("hiring") || has("mentors") ? resolveCoreMembers(request) : undefined;
   const shared = { request, coreMembers };
 
-  const [term, project, domain, offering, core, hiring, mentors, alumni] = await Promise.all([
+  const [term, project, domain, offering, core, hiring, mentors, alumni, firstTerm] = await Promise.all([
     ids("term").length ? resolveTermMembers(ids("term")) : EMPTY_MEMBERS,
     ids("project").length ? resolveProjectMembers(ids("project"), request) : EMPTY_MEMBERS,
     ids("domain").length ? resolveDomainMembers(ids("domain")) : EMPTY_MEMBERS,
@@ -69,9 +70,10 @@ export async function resolveDynamicQueries(
     has("hiring") ? resolveHiringMembers(shared) : [],
     has("mentors") ? resolveMentorMembers(shared) : [],
     has("alumni") ? resolveAlumni() : [],
+    has("first_term") ? resolveFirstTermMembers(request) : [],
   ]);
   const byId = new Map(Object.entries({ term, project, domain, offering }));
-  const whole = new Map(Object.entries({ core, hiring, mentors, alumni }));
+  const whole = new Map(Object.entries({ core, hiring, mentors, alumni, first_term: firstTerm }));
 
   const result = new Map<string, string[]>();
   for (const query of queries) {
@@ -205,6 +207,19 @@ async function resolveAlumni(): Promise<string[]> {
   return rows.map((r) => r.id);
 }
 
+// Same cohort as the NewMembers signing audience.
+async function resolveFirstTermMembers(request?: Request): Promise<string[]> {
+  const term = await currentTerm(request);
+  if (!term) return [];
+  const [cohort, project, core] = await Promise.all([
+    getNewMemberCohortIds(term.id),
+    prisma.projectAssignment.findMany({ where: { termId: term.id }, select: { userId: true } }),
+    prisma.coreAssignment.findMany({ where: { termId: term.id }, select: { userId: true } }),
+  ]);
+  const staffed = new Set([...project, ...core].map((r) => r.userId));
+  return [...staffed].filter((id) => cohort.has(id));
+}
+
 async function resolveCoreMembers(request?: Request): Promise<string[]> {
   const cycleTermIds = await getCoreAccessTermIds(request);
   if (cycleTermIds.length === 0) return [];
@@ -332,6 +347,7 @@ export type VisibleGroup = {
   // "archived because its term ended" from "someone archived it".
   archivedAt: string | null;
   boundTermIds: string[];
+  createdById: string | null;
 };
 
 // The lookups isGroupArchived needs, resolved once per list so a whole page of
@@ -425,6 +441,7 @@ type GroupRow = {
   systemKey: string | null;
   archivedAt: Date | null;
   boundTermIds: string[];
+  createdById: string | null;
 };
 
 const GROUP_ROW_SELECT = {
@@ -436,6 +453,7 @@ const GROUP_ROW_SELECT = {
   systemKey: true,
   archivedAt: true,
   boundTermIds: true,
+  createdById: true,
 } as const;
 
 async function toVisibleGroups(
@@ -458,6 +476,7 @@ async function toVisibleGroups(
     archived: isGroupArchived(g, archiveContext),
     archivedAt: g.archivedAt ? g.archivedAt.toISOString() : null,
     boundTermIds: g.boundTermIds,
+    createdById: g.createdById,
   }));
 }
 
@@ -501,6 +520,7 @@ async function deriveUserGroups(userId: string, request?: Request) {
   let needsHiring = false;
   let needsMentors = false;
   let needsAlumni = false;
+  let needsFirstTerm = false;
 
   for (const g of groups) {
     if (g.type !== "Dynamic" || !g.dynamicQuery) continue;
@@ -514,6 +534,7 @@ async function deriveUserGroups(userId: string, request?: Request) {
       case "hiring":  needsHiring = true;  break;
       case "mentors": needsMentors = true; break;
       case "alumni":  needsAlumni = true;  break;
+      case "first_term": needsFirstTerm = true; break;
     }
   }
 
@@ -531,13 +552,13 @@ async function deriveUserGroups(userId: string, request?: Request) {
     userReviewers,
     userInterviewers,
   ] = await Promise.all([
-    termIds.size > 0 || projectIds.size > 0
+    termIds.size > 0 || projectIds.size > 0 || needsFirstTerm
       ? prisma.projectAssignment.findMany({
           where: { userId },
           select: { termId: true, projectId: true },
         })
       : Promise.resolve([] as { termId: string; projectId: string }[]),
-    termIds.size > 0 || needsCore || needsHiring || needsMentors
+    termIds.size > 0 || needsCore || needsHiring || needsMentors || needsFirstTerm
       ? prisma.coreAssignment.findMany({
           where: { userId },
           select: { termId: true },
@@ -640,6 +661,13 @@ async function deriveUserGroups(userId: string, request?: Request) {
   // Core plus the per-user lab-mentor predicate: the inverse of resolveMentorMembers.
   const isInMentors =
     needsMentors && (isInCore || (await isLabMentor(userId, currentTermRow?.id, request)));
+  const termId = currentTermRow?.id;
+  const isStaffedThisTerm =
+    termId !== undefined &&
+    (userProjectAssignments.some((r) => r.termId === termId) ||
+      userCoreAssignments.some((r) => r.termId === termId));
+  const isInFirstTerm =
+    needsFirstTerm && isStaffedThisTerm && (await isNewMemberCohort(userId, termId));
 
   // Collect the group definitions the user belongs to, using the in-memory
   // data — zero additional queries. memberIds are NOT resolved here; the two
@@ -663,6 +691,7 @@ async function deriveUserGroups(userId: string, request?: Request) {
           case "hiring":   isMember = isInHiring; break;
           case "mentors":  isMember = isInMentors; break;
           case "alumni":   isMember = isAlum; break;
+          case "first_term": isMember = isInFirstTerm; break;
           default:         isMember = false; break;
         }
       }
@@ -849,6 +878,19 @@ export async function ensureAlumniGroup() {
   });
 }
 
+export async function ensureFirstTermGroup() {
+  await prisma.groupDefinition.upsert({
+    where: { systemKey: "first_term" },
+    update: {},
+    create: {
+      name: "First-term members",
+      type: "Dynamic",
+      dynamicQuery: "first_term",
+      systemKey: "first_term",
+    },
+  });
+}
+
 // Idempotent backfill: ensures every existing Term/Project/Domain has its
 // default group, plus the Core singleton. Called after seed runs so a fresh
 // `prisma migrate reset && prisma db seed` ends with all default groups
@@ -864,6 +906,7 @@ export async function syncDefaultGroups() {
     ensureHiringGroup(),
     ensureMentorsGroup(),
     ensureAlumniGroup(),
+    ensureFirstTermGroup(),
     ...terms.map((t) => ensureTermGroup(t.id, t.code)),
     ...projects.map((p) => ensureProjectGroup(p.id, p.name)),
     ...domains.map((d) => ensureDomainGroup(d.id, d.displayName)),

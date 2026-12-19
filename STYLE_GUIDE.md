@@ -271,7 +271,8 @@ Elevation: cards are flat. Popovers wear `OS_SURFACE_CLASS`
 The one place cards are not flat. `.os-glass` (cards, panels, rows) and
 `.os-glass-well` (nested wells) are translucent surfaces that blur the soft
 neutral ground the journeys layout draws (`.os-glass-backdrop`, built from
-`os-container` tokens, never an area tone). Both live in `@layer components`, so
+`os-container` tokens, never an area tone). A journey route whose `handle` sets
+`plainGround: true` (the journeys list) skips that ground and sits on the plain page. Both live in `@layer components`, so
 a utility class still overrides them, and they turn solid under
 `prefers-reduced-transparency` or where `backdrop-filter` is unsupported. Code
 editors, lab panes and dialogs stay solid so text stays easy to read.
@@ -349,7 +350,10 @@ own bell.
   (`⌘K`, menu shortcuts) are hidden on touch.
 - **Wide controls scroll, not overflow:** `Segmented` scrolls sideways below
   `md`; grids that can't fit (the notification settings matrix) stack into
-  rows with small labels.
+  rows with small labels; the project timeline keeps its labels still and
+  scrolls its week grid, at least 30px a week.
+- The page bar's Help and Ask drop to their icons below `md`, so the
+  breadcrumb keeps room.
 - Use `dvh`, not `vh`, for heights that must clear the browser toolbar and
   keyboard (modal cards, the command palette).
 
@@ -630,7 +634,9 @@ that opens a panel is `FiltersPopover` from `ui/filter-panel.tsx`, filled with
   is 30px tall with a 15px (`h-4`) lucide icon and a 13px (`text-sm`) medium
   label; the open tab is `foreground`, the rest `os-grey`. `size="sm"` (the
   calendar rail) drops the fixed height and uses `text-xs`; `count` adds a
-  badge, `stretch` fills the width.
+  badge, `stretch` fills the width. On touch screens tabs are 40px tall. A strip
+  wider than its row scrolls sideways, fades the edge that has more tabs past
+  it, and scrolls the open tab into view.
   Tabs that are routes (Partner CRM) pass `href` and render real links with
   `aria-current`, so cmd-click opens a browser tab. Tabs that are a `?tab=`
   param are ARIA tabs with roving focus and arrow, Home and End keys. In-section
@@ -648,7 +654,8 @@ that opens a panel is `FiltersPopover` from `ui/filter-panel.tsx`, filled with
   and the controls at each density, then picks the first that fits: full
   labels, then icons, then a "⋯" `Menu`, and otherwise the controls take their
   own row under the island. There are no fixed breakpoints. The island never
-  folds and the gear never moves.
+  folds and the gear never moves: the island leaves room for it, so on a phone
+  the gear stays on the island's line and a long strip scrolls instead.
 - **Band header** (projects, behind `project-band-header`): an `os-band` band
   (navy) with the emoji, title, partner and terms, outlined role chips and team
   avatars on the left, and the cover on the right at 342px by 128px with 12px
@@ -773,7 +780,11 @@ The rail's pill and label morph at 220ms, the island's thumb slides in 200ms.
 Entrances are short and only where content appears in place: floating panels
 (`animate-panel-in`, 120ms), side and detail panels, and the meeting, recorder
 and notebook surfaces (`.os-enter-rise`, `.os-enter-slide`, `.os-pop`,
-220–280ms). No entrance on a page load. Every animation stops under
+220–280ms). No entrance on a page load, with one exception: opening a
+Resources hub. The clicked card presses and launches its arrow, morphs into
+the hub's band through a view transition (`hub-band`, `hub-title`,
+`hub-cover`, 480ms with a slight overshoot), and the hub's parts rise in
+60–220ms apart (`.hub-rise`, `--hub-delay`). Every animation stops under
 `prefers-reduced-motion`.
 
 ---
@@ -796,8 +807,8 @@ and notebook surfaces (`.os-enter-rise`, `.os-enter-slide`, `.os-pop`,
 - Icon-only controls need a label (`IconButton` requires one).
 - Clickable cards are real links or buttons.
 - Touch targets are 40px on touch screens. `IconButton`, `Button` `sm`/`xs`,
-  `PAGE_BAR_BUTTON`, `OVERFLOW_BUTTON`, `.os-icon-btn` and the mobile top bar
-  already grow; for a dense control of your own add
+  `PAGE_BAR_BUTTON`, `OVERFLOW_BUTTON`, `.os-icon-btn`, `Segmented`, the island,
+  `FilterBar` pills and the mobile top bar already grow; for a dense control of your own add
   `touch:min-h-[40px] touch:min-w-[40px]` (not `min-h-10`: the root is 15px,
   so `10` is 37.5px). Where a glyph can't grow without moving its row (a chip's
   remove "x"), add `TOUCH_HIT_AREA` (`ui/touch-target.ts`) for an invisible

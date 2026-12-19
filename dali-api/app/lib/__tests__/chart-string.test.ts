@@ -68,6 +68,7 @@ describe("GL strings", () => {
   it("knows the documented subactivity codes", () => {
     expect(Object.keys(GL_SUBACTIVITIES).sort()).toEqual([
       "0000",
+      "1000",
       "1500",
       "2000",
       "3000",

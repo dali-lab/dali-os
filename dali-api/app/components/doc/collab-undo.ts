@@ -1,7 +1,7 @@
 import type { EditorState } from "prosemirror-state";
 import type * as Y from "yjs";
 
-function findCollabUndoManager(state: EditorState): Y.UndoManager | null {
+export function findCollabUndoManager(state: EditorState): Y.UndoManager | null {
   for (const plugin of state.plugins) {
     const pluginState = plugin.getState(state) as { undoManager?: Y.UndoManager } | undefined;
     if (pluginState && typeof pluginState.undoManager?.undo === "function") {
@@ -16,7 +16,7 @@ function findCollabUndoManager(state: EditorState): Y.UndoManager | null {
 // EditorState keeps reusing that dead manager. The manager ends with the Y.Doc
 // instead (releaseCollabDoc). Duck-typed because the prod bundle can inline
 // y-prosemirror's plugin key twice.
-function neuterDestroy(state: EditorState): void {
+export function neuterDestroy(state: EditorState): void {
   const um = findCollabUndoManager(state);
   if (um) um.destroy = () => {};
 }

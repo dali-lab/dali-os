@@ -42,12 +42,6 @@ export function useBeside(item: DriveItem) {
   return { openBeside: target && open ? () => open(item) : null, active: !!target && activeId === target.id };
 }
 
-export function BesideMark({ item }: { item: DriveItem }) {
-  const { active } = useBeside(item);
-  if (!active) return null;
-  return <span className="shrink-0 rounded-full bg-os-container px-2 py-0.5 text-xs font-medium text-os-accent">Open beside</span>;
-}
-
 export const ROW_ACTION_BUTTON =
   "shrink-0 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted/60 hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100 touch:inline-flex touch:min-h-[40px] touch:min-w-[40px] touch:items-center touch:justify-center touch:opacity-100";
 

@@ -66,11 +66,78 @@ describe("POST /api/alumni-game/avatar", () => {
     const res = await post({ ...config, userId: "someone-else", extra: "ignored" });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true });
+    const saved = { ...config, outfit: "dali", bottom: "pants", shoes: "sneakers", face: "default", items: [], item: "none" };
     expect(db.pixelAvatar.upsert).toHaveBeenCalledWith({
       where: { userId: "u1" },
-      create: { userId: "u1", ...config },
-      update: config,
+      create: { userId: "u1", ...saved },
+      update: saved,
     });
+  });
+
+  it("saves a face the member owns and refuses one they don't", async () => {
+    db.pixelAvatar.findUnique.mockResolvedValue({ owned: ["face:wink"] } as never);
+    expect((await post({ ...config, face: "wink" })).status).toBe(200);
+    expect(db.pixelAvatar.upsert).toHaveBeenCalledWith(expect.objectContaining({ update: expect.objectContaining({ face: "wink" }) }));
+    const res = await post({ ...config, face: "money" });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe("Buy Money eyes in the store first.");
+    expect((await post({ ...config, face: "frown" })).status).toBe(400);
+  });
+
+  it("saves shoes the member owns, refuses ones they don't, and rejects shoes outside the catalog", async () => {
+    db.pixelAvatar.findUnique.mockResolvedValue({ owned: ["shoes:red"] } as never);
+    expect((await post({ ...config, shoes: "red" })).status).toBe(200);
+    expect(db.pixelAvatar.upsert).toHaveBeenCalledWith(expect.objectContaining({ update: expect.objectContaining({ shoes: "red" }) }));
+    const res = await post({ ...config, shoes: "rainbow" });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe("Buy Rainbow sneakers in the store first.");
+    expect((await post({ ...config, shoes: "clogs" })).status).toBe(400);
+  });
+
+  it("refuses store parts the member hasn't bought", async () => {
+    db.pixelAvatar.findUnique.mockResolvedValue({ owned: ["item:blush"] } as never);
+    const res = await post({ ...config, item: "glasses" });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe("Buy Glasses in the store first.");
+    expect(db.pixelAvatar.upsert).not.toHaveBeenCalled();
+  });
+
+  it("saves store parts the member owns", async () => {
+    db.pixelAvatar.findUnique.mockResolvedValue({ owned: ["item:glasses"] } as never);
+    const res = await post({ ...config, item: "glasses" });
+    expect(res.status).toBe(200);
+    expect(db.pixelAvatar.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ update: expect.objectContaining({ items: ["glasses"], item: "glasses" }) }),
+    );
+  });
+
+  it("saves several accessories at once when all are owned", async () => {
+    db.pixelAvatar.findUnique.mockResolvedValue({ owned: ["item:glasses", "item:wings"] } as never);
+    expect((await post({ ...config, items: ["wings", "glasses"] })).status).toBe(200);
+    expect(db.pixelAvatar.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ update: expect.objectContaining({ items: ["glasses", "wings"] }) }),
+    );
+    const res = await post({ ...config, items: ["glasses", "halo"] });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe("Buy Angel halo in the store first.");
+    expect((await post({ ...config, items: ["glasses", "sunglasses"] })).status).toBe(400);
+  });
+
+  it("adds coins earned before the avatar existed once it is saved", async () => {
+    db.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(db));
+    db.pixelAvatar.findUnique.mockResolvedValue(null);
+    db.coinGrant.findMany.mockResolvedValue([{ id: "g1", amount: 150 }] as never);
+    expect((await post(config)).status).toBe(200);
+    expect(db.pixelAvatar.update).toHaveBeenCalledWith({ where: { userId: "u1" }, data: { coins: { increment: 150 } } });
+    expect(vi.mocked(db.pixelAvatar.upsert).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(db.pixelAvatar.update).mock.invocationCallOrder[0],
+    );
+  });
+
+  it("rejects an outfit or item outside the catalogs", async () => {
+    for (const bad of [{ ...config, outfit: "cape" }, { ...config, outfit: "navy" }, { ...config, item: "tiara" }, { ...config, items: ["tiara"] }]) {
+      expect((await post(bad)).status).toBe(400);
+    }
   });
 
   it("saves the avatar but never sets the onboarding step for someone who is not an alum", async () => {

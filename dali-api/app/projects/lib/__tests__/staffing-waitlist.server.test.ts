@@ -2,11 +2,9 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/hiring/lib/waitlist.server", () => ({ listActiveWaitlistEntries: vi.fn() }));
-vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn() }));
 
 import { mockedPrisma } from "~/test-utils/prisma";
 import { listActiveWaitlistEntries } from "~/hiring/lib/waitlist.server";
-import { resolvePhotoUrl } from "~/lib/photo";
 import {
   listBoardWaitlist,
   nonMemberIds,
@@ -22,7 +20,7 @@ function entry(over: Record<string, unknown> = {}) {
     decisionId: "dec1",
     rank: 2,
     waitlistedAt: new Date(),
-    applicant: { userId: "u-ada", firstName: "Ada", lastName: "Lovelace", dartmouthEmail: "ada@example.edu", photoUrl: "ada.jpg" },
+    applicant: { userId: "u-ada", firstName: "Ada", lastName: "Lovelace", dartmouthEmail: "ada@example.edu", photoUrl: "https://cdn.test/ada.jpg" },
     domain: { id: "d1", name: "dev", displayName: "Development" },
     cycle: { id: "c1", name: "26F Students", applicants: "Students", status: "Completed" },
     startTermId: "t1",
@@ -32,7 +30,6 @@ function entry(over: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(resolvePhotoUrl).mockImplementation(async (key) => (key ? `https://cdn.test/${key}` : null));
   vi.mocked(listActiveWaitlistEntries).mockResolvedValue([entry()] as never);
   db.dALIMember.findMany.mockResolvedValue([]);
 });

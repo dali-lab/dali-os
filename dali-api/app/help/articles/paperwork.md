@@ -2,7 +2,6 @@
 title: Paperwork
 summary: See what the lab needs from you, this term's staffing forms and applications, expenses and referrals, and one-time setup, all on one page.
 audience: [member]
-flag: paperwork
 paths: [/paperwork]
 keywords: [paperwork, to do, agreements, sign, intent to work, project bids, classes, expenses, refer a partner, wallet pass, desktop app]
 questions: ["What is waiting on me on the Paperwork page?","Where do I see this term's staffing forms?","What does Set up once mean?"]

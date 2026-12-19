@@ -130,7 +130,6 @@ const CORE: RoleFlags = { ...NOBODY, isCore: true, canViewForms: true, canViewSt
 // ignores flags. An empty map documents that at the call sites.
 const REGROUP = {};
 const COMMUNITY = {};
-const REFER = { "refer-a-partner": true };
 
 describe("area sets", () => {
   it("collapses to six areas", () => {
@@ -435,6 +434,14 @@ describe("Community area", () => {
     expect(community().subtabs.find((t) => t.href === "/stories")?.label).toBe("Stories");
   });
 
+  it("adds Pixel lab for current members only while the pixel-lab-members flag is on", () => {
+    const on = areasFor({ ...COMMUNITY, "pixel-lab-members": true }).find((a) => a.key === "community")!;
+    expect(visibleSubtabs(on, NOBODY).map((t) => [t.label, t.href]).at(-1)).toEqual(["Pixel lab", "/alumni/lab"]);
+    expect(visibleSubtabs(on, { ...NOBODY, hasAlumniView: true }).map((t) => t.href)).not.toContain("/alumni/lab");
+    expect(areaForPath("/alumni/lab", { ...COMMUNITY, "pixel-lab-members": true })?.key).toBe("community");
+    expect(community().subtabs.map((t) => t.href)).not.toContain("/alumni/lab");
+  });
+
   it("keeps the alumni map out of Lab", () => {
     expect(lab(COMMUNITY).subtabs.map((t) => t.href)).not.toContain("/community");
     expect(areaForPath("/community", COMMUNITY)?.key).toBe("community");
@@ -461,45 +468,15 @@ describe("Community area", () => {
   });
 });
 
-describe("refer-a-partner flag", () => {
+describe("Refer a partner", () => {
   const ALUM: RoleFlags = { ...NOBODY, hasAlumniView: true };
-  const labHrefs = (r: RoleFlags, flags: object) =>
-    visibleSubtabs(visibleAreas(r, flags).find((a) => a.key === "projects")!, r).map((t) => t.href);
-
-  it("shows Refer a partner under Lab for members while the flag is on", () => {
-    for (const flags of [REFER, { ...COMMUNITY, ...REFER }]) {
-      expect(labHrefs(NOBODY, flags)).toContain("/refer");
-    }
-  });
+  const labHrefs = (r: RoleFlags) =>
+    visibleSubtabs(visibleAreas(r, {}).find((a) => a.key === "projects")!, r).map((t) => t.href);
 
   it("keeps Refer a partner out of the alumni sidebar and files it under Opportunities", () => {
-    for (const flags of [REFER, { ...COMMUNITY, ...REFER }]) {
-      expect(labHrefs(ALUM, flags)).not.toContain("/refer");
-      expect(areaForPath("/refer", flags, ALUM)?.key).toBe("projects");
-      expect(activeSubtabHref(areaForPath("/refer", flags, ALUM)!, "/refer")).toBe("/community/opportunities");
-    }
-  });
-
-  it("hides Refer a partner from members and alumni while the flag is off", () => {
-    for (const flags of [REGROUP, COMMUNITY]) {
-      expect(labHrefs(NOBODY, flags)).not.toContain("/refer");
-      expect(labHrefs(ALUM, flags)).not.toContain("/refer");
-      expect(areaForPath("/refer", flags, NOBODY)).toBeUndefined();
-      expect(areaForPath("/refer", flags, ALUM)).toBeUndefined();
-    }
-  });
-
-  it("keeps the alumni community pages filtered independently of the refer flag", () => {
-    expect(labHrefs(ALUM, COMMUNITY)).toEqual([
-      "/currently",
-      "/alumni/lab",
-      "/community",
-      "/community/opportunities",
-    ]);
-  });
-
-  it("still resolves the Refer a partner icon for favorites with no flag context", () => {
-    expect(isAreaSubtabPath("/refer")).toBe(true);
+    expect(labHrefs(ALUM)).not.toContain("/refer");
+    expect(areaForPath("/refer", {}, ALUM)?.key).toBe("projects");
+    expect(activeSubtabHref(areaForPath("/refer", {}, ALUM)!, "/refer")).toBe("/community/opportunities");
   });
 });
 
@@ -513,7 +490,7 @@ describe("alumni nav", () => {
   });
 
   it("gives alumni Currently at DALI, Community and Opportunities", () => {
-    const lab = visibleAreas(ALUM, { ...COMMUNITY, ...REFER })[0];
+    const lab = visibleAreas(ALUM, COMMUNITY)[0];
     expect(visibleSubtabs(lab, ALUM).map((t) => t.href)).toEqual([
       "/currently",
       "/alumni/lab",
@@ -523,7 +500,7 @@ describe("alumni nav", () => {
   });
 
   it("keeps Projects, Stories and the Gallery off the alumni sidebar; they open from the Currently page", () => {
-    const lab = visibleAreas(ALUM, { ...COMMUNITY, ...REFER })[0];
+    const lab = visibleAreas(ALUM, COMMUNITY)[0];
     const hrefs = visibleSubtabs(lab, ALUM).map((t) => t.href);
     for (const href of ["/projects", "/community/gallery", "/stories"]) {
       expect(hrefs).not.toContain(href);
@@ -550,7 +527,7 @@ describe("alumni nav", () => {
   });
 
   it("lights Currently at DALI on the projects, stories and gallery it links to", () => {
-    for (const flags of [REGROUP, { ...COMMUNITY, ...REFER }]) {
+    for (const flags of [REGROUP, COMMUNITY]) {
       for (const path of ["/projects", "/projects/p1", "/stories", "/stories/s1", "/stories/write/s1", "/community/gallery", "/community/gallery/g1", "/community/gallery/albums/a1"]) {
         const area = areaForPath(path, flags, ALUM);
         expect(area?.key).toBe("projects");
@@ -774,61 +751,32 @@ describe("LayoutOS nav flags", () => {
   });
 });
 
-describe("Expenses subtab", () => {
-  const labHrefs = (flags: Record<string, boolean>, r: RoleFlags) =>
-    visibleSubtabs(areasFor(flags).find((a) => a.key === "projects")!, r).map((t) => t.href);
-
-  it("is hidden while the expenses flag is off", () => {
-    expect(labHrefs({}, NOBODY)).not.toContain("/expenses");
-  });
-
-  it("shows for every lab member once the flag is on", () => {
-    expect(labHrefs({ expenses: true }, NOBODY)).toContain("/expenses");
-    expect(labHrefs({ expenses: true }, CORE)).toContain("/expenses");
-  });
-
-  it("stays hidden from alumni", () => {
-    expect(labHrefs({ expenses: true }, { ...NOBODY, hasAlumniView: true })).not.toContain("/expenses");
-  });
-
-  it("belongs to the Lab area", () => {
-    expect(areaForPath("/expenses", { expenses: true })?.key).toBe("projects");
-  });
-});
-
-describe("paperwork flag", () => {
+describe("Paperwork", () => {
   const ALUM: RoleFlags = { ...NOBODY, hasAlumniView: true };
-  const ON = { paperwork: true, expenses: true, ...REFER };
-  const OFF = { expenses: true, ...REFER };
-  const lab = (r: RoleFlags, flags: object) => visibleAreas(r, flags).find((a) => a.key === "projects")!;
-  const labHrefs = (r: RoleFlags, flags: object) => visibleSubtabs(lab(r, flags), r).map((t) => t.href);
+  const lab = (r: RoleFlags) => visibleAreas(r, {}).find((a) => a.key === "projects")!;
+  const labHrefs = (r: RoleFlags) => visibleSubtabs(lab(r), r).map((t) => t.href);
 
-  it("puts Paperwork in Lab and takes Expenses and Refer a partner out while it's on", () => {
-    const hrefs = labHrefs(NOBODY, ON);
-    expect(hrefs).toContain("/paperwork");
-    expect(hrefs).not.toContain("/expenses");
-    expect(hrefs).not.toContain("/refer");
-  });
-
-  it("keeps Expenses and Refer a partner and hides Paperwork while it's off", () => {
-    const hrefs = labHrefs(NOBODY, OFF);
-    expect(hrefs).not.toContain("/paperwork");
-    expect(hrefs).toContain("/expenses");
-    expect(hrefs).toContain("/refer");
-  });
-
-  it("lights Paperwork up on the expenses and referral pages", () => {
-    for (const path of ["/expenses", "/refer", "/refer/new"]) {
-      expect(areaForPath(path, ON, NOBODY)?.key).toBe("projects");
-      expect(activeSubtabHref(lab(NOBODY, ON), path)).toBe("/paperwork");
+  it("is in Lab for members and Core, with no separate Expenses or Refer a partner items", () => {
+    for (const r of [NOBODY, CORE]) {
+      const hrefs = labHrefs(r);
+      expect(hrefs).toContain("/paperwork");
+      expect(hrefs).not.toContain("/expenses");
+      expect(hrefs).not.toContain("/refer");
     }
-    expect(activeSubtabHref(lab(NOBODY, ON), "/paperwork")).toBe("/paperwork");
+  });
+
+  it("lights up on the expenses and referral pages", () => {
+    for (const path of ["/expenses", "/refer", "/refer/new"]) {
+      expect(areaForPath(path, {}, NOBODY)?.key).toBe("projects");
+      expect(activeSubtabHref(lab(NOBODY), path)).toBe("/paperwork");
+    }
+    expect(activeSubtabHref(lab(NOBODY), "/paperwork")).toBe("/paperwork");
   });
 
   it("gives alumni no Paperwork and files referrals under Opportunities", () => {
-    const hrefs = labHrefs(ALUM, ON);
+    const hrefs = labHrefs(ALUM);
     expect(hrefs).not.toContain("/refer");
-    expect(activeSubtabHref(lab(ALUM, ON), "/refer")).toBe("/community/opportunities");
+    expect(activeSubtabHref(lab(ALUM), "/refer")).toBe("/community/opportunities");
     expect(hrefs).not.toContain("/paperwork");
   });
 });
@@ -838,9 +786,9 @@ describe("alumni tab", () => {
   const hrefs = (flags: Parameters<typeof areasFor>[0], roles: RoleFlags) =>
     visibleSubtabs(coreArea(flags), roles).map((t) => t.href);
 
-  it("sits right after Partners for Core", () => {
+  it("sits right after Expense review for Core", () => {
     const all = hrefs({}, CORE);
-    expect(all[all.indexOf("/core/partners") + 1]).toBe("/core/alumni");
+    expect(all[all.indexOf("/core/expenses") + 1]).toBe("/core/alumni");
   });
 
   it("is labelled Alumni", () => {
@@ -890,19 +838,14 @@ describe("Expense review", () => {
   const coreHrefs = (flags: object) =>
     visibleSubtabs(visibleAreas(CORE, flags).find((a) => a.key === "core")!, CORE).map((t) => t.href);
 
-  it("sits after Partners in Core while expenses are on", () => {
-    const hrefs = coreHrefs({ expenses: true });
+  it("sits after Partners in Core", () => {
+    const hrefs = coreHrefs({});
     expect(hrefs.indexOf("/core/expenses")).toBe(hrefs.indexOf("/core/partners") + 1);
   });
 
-  it("is hidden while expenses are off", () => {
-    expect(coreHrefs({})).not.toContain("/core/expenses");
-  });
-
   it("lights up in Core, not under Paperwork", () => {
-    const flags = { expenses: true, paperwork: true };
-    expect(areaForPath("/core/expenses", flags, CORE)?.key).toBe("core");
-    expect(activeSubtabHref(visibleAreas(CORE, flags).find((a) => a.key === "core")!, "/core/expenses?tab=cards")).toBe("/core/expenses");
+    expect(areaForPath("/core/expenses", {}, CORE)?.key).toBe("core");
+    expect(activeSubtabHref(visibleAreas(CORE, {}).find((a) => a.key === "core")!, "/core/expenses?tab=cards")).toBe("/core/expenses");
   });
 });
 

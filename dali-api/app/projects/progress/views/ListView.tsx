@@ -127,7 +127,7 @@ function Cell({ task, column, lookups, todayMs, memberPhotos, statusLabels, alum
   }
 }
 
-export function ListView({ tasks, sprint, display, openTask }: ListViewProps) {
+export function ListView({ tasks, allTasks, sprint, display, openTask }: ListViewProps) {
   const { data, options, boardKind, projectId, canEdit } = useProgress();
   const toast = useToast();
   const revalidator = useRevalidator();
@@ -146,13 +146,14 @@ export function ListView({ tasks, sprint, display, openTask }: ListViewProps) {
   const memberPhotos = useMemo(() => new Map(data.members.map((m) => [m.id, m.photoUrl])), [data.members]);
   const columns = visibleListColumns(boardKind, display);
   const { scope: scopeByDue } = useDueFilter();
+  const sprintStart = sprint.all ? null : (sprint.selected?.startsOn ?? null);
   const rows = useMemo(
     () =>
       sortListTasks(
         scopeByDue(
           scopeListTasks(
             tasks,
-            sprint.all ? null : (sprint.selected?.startsOn ?? null),
+            sprintStart,
             display.showDone,
             boardPolicy(boardKind).display.hiddenWhenOff,
           ),
@@ -160,10 +161,12 @@ export function ListView({ tasks, sprint, display, openTask }: ListViewProps) {
         sort,
         lookups,
       ),
-    [tasks, sprint.all, sprint.selected, display.showDone, boardKind, sort, lookups, scopeByDue],
+    [tasks, sprintStart, display.showDone, boardKind, sort, lookups, scopeByDue],
   );
 
-  const filtered = tasks.length > 0;
+  const boardHasTasks = allTasks.length > 0;
+  const filtered = allTasks.some((t) => sprintStart === null || t.sprintStartsOn === sprintStart);
+  const emptySprint = boardHasTasks && !filtered;
   const rowIds = useMemo(() => rows.map((r) => r.id), [rows]);
   useRegisterTaskOrder(rowIds);
   const { selected, selectedIds, allSelected, clear, replace, toggleAll, onRowChange } = useRowSelection(rowIds, { enabled: canEdit });
@@ -192,7 +195,8 @@ export function ListView({ tasks, sprint, display, openTask }: ListViewProps) {
 
   return (
     <div data-view="list" className="min-w-0">
-      <div className="overflow-x-auto rounded-lg border border-border bg-card">
+      <div className="overflow-hidden rounded-lg border border-border bg-card">
+        <div className="overflow-x-auto">
         <table className="w-full min-w-[640px] text-sm">
           <thead>
             <tr className="border-b border-border">
@@ -214,21 +218,6 @@ export function ListView({ tasks, sprint, display, openTask }: ListViewProps) {
             </tr>
           </thead>
           <tbody>
-            {rows.length === 0 && (
-              <tr>
-                <td colSpan={columns.length + (canEdit ? 2 : 1)}>
-                  {filtered ? (
-                    <EmptyState art="search" title={isOutreach ? "No alumni match" : "No tasks match"}>
-                      Try different filters.
-                    </EmptyState>
-                  ) : (
-                    <EmptyState art="checkboxes" title={isOutreach ? "No alumni yet" : "No tasks yet"}>
-                      {isOutreach ? "Alumni will show up here." : "Tasks will show up here once they are added."}
-                    </EmptyState>
-                  )}
-                </td>
-              </tr>
-            )}
             {rows.map((t) => {
               const isSelected = selected.has(t.id);
               return (
@@ -274,6 +263,24 @@ export function ListView({ tasks, sprint, display, openTask }: ListViewProps) {
             })}
           </tbody>
         </table>
+        </div>
+        {rows.length === 0 && (
+          <div data-testid="list-empty">
+            {filtered ? (
+              <EmptyState art="search" title={isOutreach ? "No alumni match" : "No tasks match"}>
+                Try different filters.
+              </EmptyState>
+            ) : emptySprint ? (
+              <EmptyState art="checkboxes" title={isOutreach ? "No alumni here" : "No tasks here"}>
+                {isOutreach ? "Alumni for this view will show up here." : "Tasks for this sprint will show up here."}
+              </EmptyState>
+            ) : (
+              <EmptyState art="checkboxes" title={isOutreach ? "No alumni yet" : "No tasks yet"}>
+                {isOutreach ? "Alumni will show up here." : "Tasks will show up here once they are added."}
+              </EmptyState>
+            )}
+          </div>
+        )}
       </div>
       {canEdit && selectedIds.length > 0 && (
         isOutreach ? (
