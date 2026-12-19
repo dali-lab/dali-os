@@ -161,17 +161,16 @@ export function htmlToPlainText(html: string): string {
 
 const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
 
-export async function fetchCourseInfo(courseId: string, signal?: AbortSignal): Promise<CourseInfo | null> {
-  const res = await apiGet(`/api/academic/courses/${encodeURIComponent(courseId)}`, signal);
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`Dartmouth course ${courseId} returned ${res.status}`);
-  const c = (await res.json()) as {
-    orc_title?: string | null;
-    orc_description?: string | null;
-    prerequisites?: string | null;
-    distributives?: { id: string }[] | null;
-    culture_options?: { id: string }[] | null;
-  };
+type DartmouthCourse = {
+  id?: string | null;
+  orc_title?: string | null;
+  orc_description?: string | null;
+  prerequisites?: string | null;
+  distributives?: { id: string }[] | null;
+  culture_options?: { id: string }[] | null;
+};
+
+export function toCourseInfo(c: DartmouthCourse): CourseInfo {
   const description = text(c.orc_description);
   return {
     fullTitle: text(c.orc_title),
@@ -180,6 +179,20 @@ export async function fetchCourseInfo(courseId: string, signal?: AbortSignal): P
     distributives: (c.distributives ?? []).map((d) => d.id).filter(Boolean),
     worldCulture: (c.culture_options ?? []).map((d) => d.id).filter(Boolean).join(", ") || null,
   };
+}
+
+export const COURSE_BATCH = 100;
+
+// Undocumented but verified on prod (Dec 2026): a "|"-prefixed comma list is an IN filter.
+export async function fetchCourseBatch(courseIds: string[], signal?: AbortSignal): Promise<Map<string, CourseInfo>> {
+  const filter = encodeURIComponent(`|${courseIds.join(",")}`);
+  const res = await apiGet(`/api/academic/courses?id=${filter}&pagesize=${courseIds.length}`, signal);
+  if (!res.ok) throw new Error(`Dartmouth courses returned ${res.status}`);
+  const body: unknown = await res.json();
+  if (!Array.isArray(body)) throw new Error("Dartmouth courses returned an unexpected body");
+  const out = new Map<string, CourseInfo>();
+  for (const c of body as DartmouthCourse[]) if (c.id) out.set(c.id, toCourseInfo(c));
+  return out;
 }
 
 async function pool<T>(items: T[], run: (item: T) => Promise<void>): Promise<void> {
@@ -197,13 +210,18 @@ export async function fetchCourseInfos(
   const found = new Map<string, CourseInfo>();
   const attempted = new Set<string>();
   let failed = 0;
-  await pool(courseIds, async (id) => {
+  const batches: string[][] = [];
+  for (let i = 0; i < courseIds.length; i += COURSE_BATCH) batches.push(courseIds.slice(i, i + COURSE_BATCH));
+  await pool(batches, async (batch) => {
     try {
-      const info = await fetchCourseInfo(id, signal);
-      attempted.add(id);
-      if (info) found.set(id, info);
+      const infos = await fetchCourseBatch(batch, signal);
+      for (const id of batch) {
+        attempted.add(id);
+        const info = infos.get(id);
+        if (info) found.set(id, info);
+      }
     } catch {
-      failed += 1;
+      failed += batch.length;
     }
   });
   return { found, attempted, failed };

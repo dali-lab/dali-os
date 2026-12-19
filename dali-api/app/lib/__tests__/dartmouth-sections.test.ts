@@ -5,8 +5,9 @@ vi.mock("~/lib/dartmouth-jwt", () => ({ getDartmouthJwt: getJwt }));
 vi.mock("~/lib/dartmouth-people", () => ({ peopleByNetId }));
 
 import {
-  fetchCourseInfo,
+  toCourseInfo,
   fetchCourseInfos,
+  COURSE_BATCH,
   fetchSectionTypes,
   fetchTermSections,
   htmlToPlainText,
@@ -259,17 +260,16 @@ describe("course enrichment", () => {
     expect(htmlToPlainText("<p>Intro &amp; more<br/>Second&nbsp;line</p><ul><li>One</li></ul>")).toBe("Intro & more\nSecond line\nOne");
   });
 
-  it("parses a course", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      json({
+  it("parses a course", () => {
+    expect(
+      toCourseInfo({
         orc_title: " Full Title ",
         orc_description: "<p>About it.</p>",
         prerequisites: "COSC 1",
         distributives: [{ id: "TAS" }],
         culture_options: [{ id: "W" }, { id: "NW" }],
       }),
-    );
-    expect(await fetchCourseInfo("C.1-1")).toEqual({
+    ).toEqual({
       fullTitle: "Full Title",
       description: "About it.",
       prerequisites: "COSC 1",
@@ -278,9 +278,8 @@ describe("course enrichment", () => {
     });
   });
 
-  it("leaves missing course fields empty", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(json({ name: "Short" }));
-    expect(await fetchCourseInfo("C.1-1")).toEqual({
+  it("leaves missing course fields empty", () => {
+    expect(toCourseInfo({})).toEqual({
       fullTitle: null,
       description: null,
       prerequisites: null,
@@ -289,18 +288,37 @@ describe("course enrichment", () => {
     });
   });
 
-  it("counts failed course fetches without throwing", async () => {
-    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
-      const u = String(url);
-      if (u.endsWith("/A")) return json({ orc_title: "A title" });
-      if (u.endsWith("/B")) return json({}, {}, 404);
-      return json({}, {}, 500);
+  it("asks for courses in batches with the id IN filter", async () => {
+    const ids = Array.from({ length: COURSE_BATCH + 5 }, (_, i) => `C.${i}-202701`);
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const u = new URL(String(url));
+      const asked = (u.searchParams.get("id") ?? "").replace(/^\|/, "").split(",");
+      return json(asked.map((id) => ({ id, orc_title: `Title ${id}` })));
     });
-    const out = await fetchCourseInfos(["A", "B", "C"]);
-    expect(out.failed).toBe(1);
-    expect([...out.attempted].sort()).toEqual(["A", "B"]);
-    expect(out.found.get("A")?.fullTitle).toBe("A title");
-    expect(out.found.has("B")).toBe(false);
+    const out = await fetchCourseInfos(ids);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const first = new URL(String(fetchMock.mock.calls[0][0]));
+    expect(first.pathname).toBe("/api/academic/courses");
+    expect(first.searchParams.get("id")).toBe(`|${ids.slice(0, COURSE_BATCH).join(",")}`);
+    expect(first.searchParams.get("pagesize")).toBe(String(COURSE_BATCH));
+    expect(out.found.size).toBe(ids.length);
+    expect(out.found.get("C.3-202701")?.fullTitle).toBe("Title C.3-202701");
+    expect(out.failed).toBe(0);
+  });
+
+  it("counts a failed batch without throwing and marks missing courses as looked up", async () => {
+    const ids = Array.from({ length: COURSE_BATCH + 2 }, (_, i) => `C.${i}-202701`);
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const asked = (new URL(String(url)).searchParams.get("id") ?? "").replace(/^\|/, "").split(",");
+      if (asked.length === 2) return json({}, {}, 500);
+      return json([{ id: asked[0], orc_title: "Only one" }]);
+    });
+    const out = await fetchCourseInfos(ids);
+    expect(out.failed).toBe(2);
+    expect(out.attempted.size).toBe(COURSE_BATCH);
+    expect(out.found.size).toBe(1);
+    expect(out.attempted.has(ids[1])).toBe(true);
+    expect(out.found.has(ids[1])).toBe(false);
   });
 });
 
@@ -326,7 +344,7 @@ describe("loadTermOfferings", () => {
           section({ crn: "30000", term: { sis_term_code: "202609", sis_ptrm_code: "U" } }),
         ]),
       "/api/academic/section_types": () => json([{ id: "L", name: "Lecture" }]),
-      "/api/academic/courses/": () => json({ orc_title: "Full", distributives: [{ id: "QDS" }] }),
+      "/api/academic/courses?": () => json([{ id: "HSE.180-202506", orc_title: "Full", distributives: [{ id: "QDS" }] }]),
     });
     peopleByNetId.mockResolvedValue({ name: "Ada Lovelace" });
 
@@ -341,7 +359,7 @@ describe("loadTermOfferings", () => {
     route({
       "/api/academic/sections": () => json([section()]),
       "/api/academic/section_types": () => json({}, {}, 500),
-      "/api/academic/courses/": () => json({}, {}, 500),
+      "/api/academic/courses?": () => json({}, {}, 500),
     });
     peopleByNetId.mockRejectedValue(new Error("people down"));
 
@@ -383,7 +401,7 @@ describe("loadTermOfferings", () => {
     route({
       "/api/academic/sections": () => json([section()]),
       "/api/academic/section_types": () => json([]),
-      "/api/academic/courses/": () => json({}, {}, 500),
+      "/api/academic/courses?": () => json({}, {}, 500),
     });
     peopleByNetId.mockResolvedValue(null);
     const syncedAt = new Date("2026-11-01T12:00:00Z");
