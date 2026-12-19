@@ -15,13 +15,14 @@ const { memberClass } = vi.hoisted(() => {
 
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
+  isLabMemberSession: vi.fn(),
   forbidden: vi.fn(() => new Response(JSON.stringify({ error: "Forbidden" }), { status: 403 })),
 }));
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/notify-stream.server", () => ({ publishNotificationChange: vi.fn() }));
 vi.mock("~/lib/member-class.server", () => memberClass);
 
-import { requireAuth } from "~/lib/auth";
+import { isLabMemberSession, requireAuth } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { publishNotificationChange } from "~/lib/notify-stream.server";
 import { action } from "~/routes/api.notifications.$id.class-action";
@@ -43,6 +44,7 @@ const reminderNotif = { id: "n1", recipientUserId: "u1", eventType: "class.add_r
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1", email: "u@x.com", type: "user" } } as any);
+  vi.mocked(isLabMemberSession).mockResolvedValue(true);
   db.notification = { findUnique: vi.fn().mockResolvedValue(changeNotif), update: vi.fn() };
   db.memberClass = {
     findFirst: vi
@@ -62,6 +64,12 @@ describe("POST /api/notifications/:id/class-action", () => {
     db.notification.findUnique.mockResolvedValue({ ...changeNotif, recipientUserId: "other" });
     expect((await post("update")).status).toBe(403);
     expect(memberClass.refreshClass).not.toHaveBeenCalled();
+  });
+
+  it("refuses an account that isn't a lab member", async () => {
+    vi.mocked(isLabMemberSession).mockResolvedValue(false);
+    expect((await post("update")).status).toBe(403);
+    expect(db.notification.findUnique).not.toHaveBeenCalled();
   });
 
   it("rejects a signed-out caller and an unknown action", async () => {

@@ -6,6 +6,7 @@ vi.mock("~/lib/ai-quota.server", () => ({
   aiQuotaResponse: vi.fn(() => Response.json({ error: "quota" }, { status: 429 })),
 }));
 vi.mock("~/lib/ai-usage.server", () => ({ recordTokenUsage: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ isLabMember: vi.fn() }));
 const ai = vi.hoisted(() => ({ streamText: vi.fn() }));
 vi.mock("ai", async (orig) => ({ ...(await orig<typeof import("ai")>()), streamText: ai.streamText }));
 
@@ -14,6 +15,7 @@ import { requireAuth } from "~/lib/auth";
 import { claimAiQuota } from "~/lib/ai-quota.server";
 import { recordTokenUsage } from "~/lib/ai-usage.server";
 import { AI_MODELS } from "~/lib/ai.server";
+import { isLabMember } from "~/lib/roles";
 import { _resetForTests as resetRateLimits } from "~/lib/rate-limit";
 import { action, BODY_MAX_CHARS, MESSAGES_MAX, validToolDefinitions } from "../api.ai.doc.blocknote";
 
@@ -42,6 +44,7 @@ beforeEach(() => {
   resetRateLimits();
   process.env.ANTHROPIC_API_KEY = "sk-test";
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
+  vi.mocked(isLabMember).mockResolvedValue(true);
   vi.mocked(claimAiQuota).mockResolvedValue({ ok: true, day: "2026-12-18" } as never);
   ai.streamText.mockReturnValue({ toUIMessageStreamResponse: vi.fn(() => streamResponse) });
 });
@@ -55,6 +58,13 @@ describe("gates", () => {
   it("refuses a signed-out caller", async () => {
     vi.mocked(requireAuth).mockResolvedValue({ ok: false, response: new Response(null, { status: 401 }) } as never);
     expect((await post({})).status).toBe(401);
+    expect(ai.streamText).not.toHaveBeenCalled();
+  });
+
+  it("refuses an account that isn't a lab member, without claiming quota", async () => {
+    vi.mocked(isLabMember).mockResolvedValue(false);
+    expect((await post({ messages: [MESSAGE], toolDefinitions: TOOLS })).status).toBe(403);
+    expect(claimAiQuota).not.toHaveBeenCalled();
     expect(ai.streamText).not.toHaveBeenCalled();
   });
 
