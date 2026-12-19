@@ -5,6 +5,7 @@ import { aiSdkModel } from "~/lib/ai.server";
 import { gateAiDocRequest } from "~/lib/ai-doc-gate.server";
 import { aiQuotaResponse, claimAiQuota } from "~/lib/ai-quota.server";
 import { recordTokenUsage } from "~/lib/ai-usage.server";
+import { isLabMember } from "~/lib/roles";
 
 export const BODY_MAX_CHARS = 1_000_000;
 export const MESSAGES_MAX = 40;
@@ -28,6 +29,7 @@ export async function action({ request }: Route.ActionArgs) {
   const gate = await gateAiDocRequest(request);
   if (!gate.ok) return gate.response;
   const { provider, userId } = gate;
+  if (!(await isLabMember(userId, request))) return bad("Forbidden", 403);
 
   const raw = await request.text();
   if (raw.length > BODY_MAX_CHARS) return bad("This document is too long for AI.", 413);
