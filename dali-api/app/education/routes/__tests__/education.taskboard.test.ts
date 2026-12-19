@@ -5,13 +5,13 @@ vi.mock("~/lib/login-next", () => ({
   redirectToLogin: () => new Response(null, { status: 302, headers: { Location: "/login" } }),
 }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn() }));
-vi.mock("~/education/lib/access.server", () => ({ redirectDartmouthToPortal: vi.fn() }));
+vi.mock("~/education/lib/access.server", () => ({ redirectNonMemberToPortalEducation: vi.fn() }));
 vi.mock("~/projects/lib/education-board.server", () => ({ isCurrentTermInstructor: vi.fn() }));
 vi.mock("~/education/lib/taskboard/progress.server", () => ({ loadEducationProgress: vi.fn() }));
 
 import { requireAuth } from "~/lib/auth";
 import { getUserRoles } from "~/lib/roles";
-import { redirectDartmouthToPortal } from "~/education/lib/access.server";
+import { redirectNonMemberToPortalEducation } from "~/education/lib/access.server";
 import { isCurrentTermInstructor } from "~/projects/lib/education-board.server";
 import { loadEducationProgress } from "~/education/lib/taskboard/progress.server";
 import { loader } from "../education.taskboard";
@@ -26,7 +26,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "me", type: "member", email: "ada@example.edu" } } as never);
   vi.mocked(getUserRoles).mockResolvedValue({ isCore: true } as never);
-  vi.mocked(redirectDartmouthToPortal).mockReturnValue(null as never);
+  vi.mocked(redirectNonMemberToPortalEducation).mockResolvedValue(null as never);
   vi.mocked(isCurrentTermInstructor).mockResolvedValue(false);
   vi.mocked(loadEducationProgress).mockResolvedValue({ projectId: "edu", tasks: [] } as never);
 });
@@ -39,7 +39,7 @@ describe("loader", () => {
   });
 
   it("sends non-members to the portal", async () => {
-    vi.mocked(redirectDartmouthToPortal).mockReturnValue(new Response(null, { status: 302, headers: { Location: "/portal" } }) as never);
+    vi.mocked(redirectNonMemberToPortalEducation).mockResolvedValue(new Response(null, { status: 302, headers: { Location: "/portal" } }) as never);
     expect(location(await asLoader())).toBe("/portal");
     expect(loadEducationProgress).not.toHaveBeenCalled();
   });

@@ -6,7 +6,7 @@ import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { prisma } from "~/lib/db.server";
 import { resolveTermFilter } from "~/lib/terms";
-import { redirectDartmouthToPortal } from "~/education/lib/access.server";
+import { redirectNonMemberToPortalEducation } from "~/education/lib/access.server";
 import { CE_EARNED_ADMIN } from "~/education/lib/ce-status";
 import {
   myCeStatus,
@@ -29,7 +29,7 @@ export const meta: Route.MetaFunction = () => [{ title: "CE credit · DALI OS" }
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const portalRedirect = redirectDartmouthToPortal(auth);
+  const portalRedirect = await redirectNonMemberToPortalEducation(auth, request);
   if (portalRedirect) return portalRedirect;
   const { terms, selected, termId } = await resolveTermFilter(request);
   const term = termId

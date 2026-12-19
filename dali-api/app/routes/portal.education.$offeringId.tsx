@@ -1,6 +1,6 @@
 import { redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/portal.education.$offeringId";
-import { requireAuth } from "~/lib/auth";
+import { isLabMemberSession, requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { withdrawOfferingAction } from "~/education/lib/offering-surface.server";
 import { getOfferingDetail } from "~/education/lib/offerings.server";
@@ -15,7 +15,7 @@ export const meta: Route.MetaFunction = ({ data }) => [
 export async function loader({ request, params }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  if (auth.user.type === "member") return redirect(`/education/${params.offeringId}`);
+  if (await isLabMemberSession(auth, request)) return redirect(`/education/${params.offeringId}`);
 
   const offering = await getOfferingDetail(params.offeringId!);
   if (!offering) throw new Response("Not found", { status: 404 });

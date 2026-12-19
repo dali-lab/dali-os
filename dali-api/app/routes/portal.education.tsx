@@ -1,6 +1,6 @@
 import { redirect, useLoaderData, useSearchParams } from "react-router";
 import type { Route } from "./+types/portal.education";
-import { requireAuth } from "~/lib/auth";
+import { isLabMemberSession, requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { browseOfferings } from "~/education/lib/offerings-browse.server";
 import { getStudentDashboard } from "~/education/lib/lms.server";
@@ -18,7 +18,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
   // Lab members use the member-shell education surface instead.
-  if (auth.user.type === "member") return redirect("/education");
+  if (await isLabMemberSession(auth, request)) return redirect("/education");
 
   const [browse, dashboard] = await Promise.all([
     browseOfferings(request, { userId: auth.user.sub, isCore: false }),

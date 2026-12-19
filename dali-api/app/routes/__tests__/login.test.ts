@@ -35,6 +35,10 @@ import { action, loader } from "~/routes/login";
 const mockRequireAuth = vi.mocked(requireAuth);
 const mockMemberFind = vi.mocked(prisma.dALIMember.findUnique);
 const mockUserFindFirst = vi.mocked(prisma.user.findFirst);
+const mockBindingFind = vi.mocked(prisma.onboardingProfileFormBinding.findFirst);
+const publishedBinding = {
+  form: { id: "f1", name: "Onboarding", published: true, publicToken: "tok", _count: { versions: 1 } },
+};
 
 function loaderRequest() {
   return new Request("http://localhost/login");
@@ -64,6 +68,7 @@ beforeEach(() => {
   _resetForTests();
   vi.clearAllMocks();
   mockAlumniLandingFor.mockImplementation(async (_id: string, path: string) => path);
+  mockBindingFind.mockResolvedValue(publishedBinding as any);
   mockSendVerificationOTP.mockResolvedValue({ success: true });
   mockSignInEmailOTP.mockResolvedValue({ headers: new Headers(), response: { user: { id: "u1" } } });
 });
@@ -115,6 +120,36 @@ describe("GET /login loader routing", () => {
     const res = (await loader({ request: loaderRequest() } as any)) as Response;
     expect(res.status).toBe(302);
     expect(res.headers.get("Location")).toBe("/portal");
+  });
+
+  it("sends a signed-in non-member to a safe next path", async () => {
+    authedAs("applicant-1");
+    mockMemberFind.mockResolvedValue(null);
+    const request = new Request("http://localhost/login?next=%2Fportal%2Feducation%2Fo1");
+    const res = (await loader({ request } as any)) as Response;
+    expect(res.headers.get("Location")).toBe("/portal/education/o1");
+  });
+
+  it.each(["%2F%2Fevil.example", "%2Flogin%3Fnext%3D%2Fx"])(
+    "sends a signed-in non-member to the portal when next is %s",
+    async (next) => {
+      authedAs("applicant-1");
+      mockMemberFind.mockResolvedValue(null);
+      const request = new Request(`http://localhost/login?next=${next}`);
+      const res = (await loader({ request } as any)) as Response;
+      expect(res.headers.get("Location")).toBe("/portal");
+    },
+  );
+
+  it("lands an un-onboarded member in the app when no onboarding form is published", async () => {
+    authedAs("member-new");
+    mockMemberFind.mockResolvedValue({
+      onboardedAt: null,
+      user: { membershipStatus: "Active", adminMembership: null },
+    } as any);
+    mockBindingFind.mockResolvedValue({ form: { ...publishedBinding.form, published: false } } as any);
+    const res = (await loader({ request: loaderRequest() } as any)) as Response;
+    expect(res.headers.get("Location")).toBe("/");
   });
 
   it("sends an accepted member whose Workspace provisioning hasn't set daliEmail to onboarding, not the portal", async () => {

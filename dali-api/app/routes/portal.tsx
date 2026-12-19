@@ -1,7 +1,8 @@
 import { redirect, useLoaderData, Link } from "react-router";
 import type { Route } from "./+types/portal";
 import { prisma } from "~/lib/db.server";
-import { requireAuth } from "~/lib/auth";
+import { isLabMemberSession, requireAuth } from "~/lib/auth";
+import { memberLandingFor } from "~/lib/member-landing.server";
 import { redirectToLogin } from "~/lib/login-next";
 import { getActiveCycles } from "~/hiring/lib/cycles";
 import { applicantPortalPath } from "~/hiring/lib/applicant-groups";
@@ -13,23 +14,18 @@ import { Clock } from "lucide-react";
 import { buttonClasses } from "~/components/ui/Button";
 import { Meta } from "~/components/AttentionPanel";
 import { ApplicantErrorBoundary } from "~/components/ApplicantErrorBoundary";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 
-export const meta: Route.MetaFunction = () => [{ title: "DALI Portal" }];
-
-// The non-member home: a dashboard of everything a Dartmouth student can do
-// with DALI right now. Each surface is one card — add future offerings
-// (events, alumni programs, …) as new cards here rather than new nav tabs.
+export const meta: Route.MetaFunction = () => [{ title: "Home · DALI OS" }];
 
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  // Lab members have the full app; the portal is the non-member surface.
-  if (auth.user.type === "member") return redirect("/");
+  if (await isLabMemberSession(auth, request)) {
+    return redirect((await memberLandingFor(auth.user.sub, null, request)) ?? "/");
+  }
 
-  // Legacy→BetterAuth session upgrade runs in applicant-layout.tsx (this route's
-  // parent layout), which covers every /portal/* route, not just this index.
-
-  const [cycles, offerings, instructorAssignments] =
+  const [cycles, offerings, instructorAssignments, hiringApplicationCount, educationApplicationCount] =
     await Promise.all([
       getActiveCycles({ applicants: "Students" }),
       listCatalog(auth.user.sub),
@@ -39,6 +35,8 @@ export async function loader({ request }: Route.LoaderArgs) {
         where: { userId: auth.user.sub },
         select: { offering: { select: { id: true, title: true } } },
       }),
+      prisma.application.count({ where: { userId: auth.user.sub } }),
+      prisma.educationApplication.count({ where: { applicantUserId: auth.user.sub } }),
     ]);
   const teachingOfferings = Array.from(
     new Map(
@@ -126,8 +124,8 @@ export async function loader({ request }: Route.LoaderArgs) {
   );
   return {
     firstName: auth.user.firstName ?? null,
+    hasApplications: hiringApplicationCount + educationApplicationCount > 0,
     hiring: {
-      // Every active cycle, each with its own row and action.
       cycles: cycles.map((c) => ({
         id: c.id,
         name: c.name,
@@ -173,6 +171,10 @@ function CardShell({
   );
 }
 
+function plural(n: number, noun: string): string {
+  return `${n} ${noun}${n === 1 ? "" : "s"}`;
+}
+
 type PortalData = Exclude<Awaited<ReturnType<typeof loader>>, Response>;
 type HiringCycle = PortalData["hiring"]["cycles"][number];
 
@@ -199,7 +201,7 @@ function CycleAction({ cycle }: { cycle: HiringCycle }) {
 }
 
 export default function PortalHome() {
-  const { firstName, hiring, education, teaching } = useLoaderData<typeof loader>();
+  const { firstName, hasApplications, hiring, education, teaching } = useLoaderData<typeof loader>();
 
   return (
     <div className="px-6 py-10 flex flex-col gap-8">
@@ -210,20 +212,22 @@ export default function PortalHome() {
       </header>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <CardShell
-          title="Apply to DALI"
-          blurb={
-            hiring.cycles.length === 0
-              ? "No application cycle is open right now. Check back at the start of term."
-              : undefined
-          }
-        >
+        <CardShell title="Apply to DALI">
           {hiring.cycles.length === 0 ? (
-            <div>
-              <Link to="/portal/hiring" className={buttonClasses("secondary", "md")}>
-                View past applications
-              </Link>
-            </div>
+            <EmptyState
+              art="application-stack"
+              title="No application cycle is open right now"
+              actions={
+                <Link
+                  to={hasApplications ? "/portal/applications" : "/portal/education?tab=browse"}
+                  className={buttonClasses("secondary", "md")}
+                >
+                  {hasApplications ? "View my applications" : "Browse education"}
+                </Link>
+              }
+            >
+              Check back at the start of term.
+            </EmptyState>
           ) : hiring.cycles.length === 1 ? (
             <>
               <CycleInfo cycle={hiring.cycles[0]} />
@@ -252,43 +256,54 @@ export default function PortalHome() {
           title="Education"
           blurb={
             education.enrolledCount > 0
-              ? `You're enrolled in ${education.enrolledCount} course${education.enrolledCount === 1 ? "" : "s"}${
+              ? `You're enrolled in ${plural(education.enrolledCount, "course")}${
                   education.openAssignments > 0
-                    ? ` — ${education.openAssignments} assignment${education.openAssignments === 1 ? "" : "s"} waiting on you`
+                    ? `, with ${plural(education.openAssignments, "open assignment")}`
                     : ""
                 }.`
               : education.openOfferings > 0
                 ? `${education.openOfferings} workshop${education.openOfferings === 1 ? " or miniseries is" : "s and miniseries are"} open for registration.`
-                : "Workshops and miniseries are posted here each term."
+                : undefined
           }
         >
-          <div className="flex items-center gap-2 flex-wrap">
-            {education.enrolledCount > 0 && (
-              <Link
-                to="/portal/education?tab=courses"
-                className={buttonClasses("primary", "md")}
-              >
-                My courses
-              </Link>
-            )}
-            <Link
-              to="/portal/education?tab=browse"
-              className={buttonClasses(education.enrolledCount > 0 ? "secondary" : "primary", "md")}
+          {education.enrolledCount === 0 && education.openOfferings === 0 && education.pendingCount === 0 ? (
+            <EmptyState
+              art="grad-cap"
+              title="Nothing open for registration"
+              actions={
+                <Link to="/portal/education?tab=browse" className={buttonClasses("secondary", "md")}>
+                  Browse offerings
+                </Link>
+              }
             >
-              Browse offerings
-            </Link>
-            {education.openAssignments > 0 && (
-              <span className="inline-flex items-center rounded-full border border-os-container px-3 py-1 text-sm font-medium text-os-grey">
-                {education.openAssignments} assignment
-                {education.openAssignments === 1 ? "" : "s"} due
-              </span>
-            )}
-            {education.pendingCount > 0 && (
-              <span className="inline-flex items-center rounded-full border border-os-container px-3 py-1 text-sm font-medium text-os-grey">
-                {education.pendingCount} application{education.pendingCount === 1 ? "" : "s"} pending
-              </span>
-            )}
-          </div>
+              Workshops and miniseries are posted here each term.
+            </EmptyState>
+          ) : (
+            <div className="flex items-center gap-2 flex-wrap">
+              {education.enrolledCount > 0 && (
+                <Link
+                  to="/portal/education?tab=courses"
+                  className={buttonClasses("primary", "md")}
+                >
+                  My courses
+                </Link>
+              )}
+              <Link
+                to="/portal/education?tab=browse"
+                className={buttonClasses(education.enrolledCount > 0 ? "secondary" : "primary", "md")}
+              >
+                Browse offerings
+              </Link>
+              {education.pendingCount > 0 && (
+                <Link
+                  to="/portal/applications"
+                  className="inline-flex items-center rounded-full border border-os-container px-3 py-1 text-sm font-medium text-os-grey hover:text-foreground"
+                >
+                  {plural(education.pendingCount, "application")} pending
+                </Link>
+              )}
+            </div>
+          )}
         </CardShell>
 
         {teaching.offerings.length > 0 && (

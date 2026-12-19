@@ -14,7 +14,7 @@ import { resolveLoginIdentifier } from "~/lib/user-email.server";
 import { auth } from "~/lib/betterauth.server";
 import { redirectRestoringAdmin } from "~/lib/impersonation-restore.server";
 import { alumniLandingFor } from "~/alumni/lib/alumni-onboarding.server";
-import { needsMemberOnboarding } from "~/members/lib/member-onboarding";
+import { memberLandingFor } from "~/lib/member-landing.server";
 import { AuthButton } from "~/components/auth/AuthButton";
 import { CodeInput } from "~/components/ui/CodeInput";
 import { AuthInput, AuthNotice, AuthShellV2 } from "~/components/auth/v2";
@@ -28,30 +28,8 @@ export async function loader({ request }: Route.LoaderArgs) {
     const url = new URL(request.url);
     const next = pickSafeLoginNext(url.searchParams.get("next"));
 
-    // Route by membership, not by auth.user.type. type is derived from
-    // daliEmail alone (auth.ts deriveAuthType), but an accepted member's
-    // Workspace provisioning is best-effort — daliEmail can still be null
-    // (Workspace unconfigured or the Directory call failed) while they ARE a
-    // member. Routing on type in that window would send a member back to the
-    // applicant /portal. The DALIMember row is the authoritative signal, so
-    // key off it: un-onboarded members go to /onboarding, others to the
-    // member app; only genuine non-members fall through to /portal.
-    const member = await prisma.dALIMember.findUnique({
-      where: { userId: auth.user.sub },
-      select: {
-        onboardedAt: true,
-        user: { select: { membershipStatus: true, adminMembership: { select: { isStaff: true } } } },
-      },
-    });
-    if (member) {
-      const pending = needsMemberOnboarding({
-        onboardedAt: member.onboardedAt,
-        membershipStatus: member.user.membershipStatus,
-        isStaff: member.user.adminMembership?.isStaff === true,
-      });
-      if (pending) return redirect("/onboarding");
-      return redirect(await alumniLandingFor(auth.user.sub, next ?? "/", request));
-    }
+    const memberLanding = await memberLandingFor(auth.user.sub, next, request);
+    if (memberLanding) return redirect(memberLanding);
     // Signed-in partners land in their portal, not the applicant one.
     const partnerContact = await prisma.partnerContact.findUnique({
       where: { userId: auth.user.sub },
@@ -60,7 +38,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     if (partnerContact) {
       return redirect(next?.startsWith("/partner") ? next : "/partner");
     }
-    return redirect("/portal");
+    return redirect(next && !next.startsWith("/login") ? next : "/portal");
   }
 
   return redirectRestoringAdmin(request, pickSafeLoginNext(new URL(request.url).searchParams.get("next")) ?? "/");
