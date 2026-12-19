@@ -451,6 +451,7 @@ export function LayoutPortalOS({
         onClose={() => setPaletteOpen(false)}
         focusMode={false}
         portalNav={nav}
+        searchEndpoint="/api/portal/search"
         onOpen={openFromPalette}
       />
     </div>
