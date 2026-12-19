@@ -28,6 +28,7 @@ export type DomainQuestionsCardProps = {
   reusing: boolean;
   stopReusing: (domainId: string, domainName: string) => void;
   toggleDomain: (domainId: string) => void;
+  canRemove: boolean;
   handleChallengePick: (domainId: string, challengeVersionId: string) => void;
   setDomainAnswer: (domainId: string, key: string, value: string) => void;
   setContinuedAnswer: (domainId: string, key: string, value: string) => void;
@@ -50,6 +51,7 @@ export function DomainQuestionsCard({
   reusing,
   stopReusing,
   toggleDomain,
+  canRemove,
   handleChallengePick,
   setDomainAnswer,
   setContinuedAnswer,
@@ -72,7 +74,7 @@ export function DomainQuestionsCard({
       <div id={`section-domain-${domainId}`} className={`rounded-os-card ${color.cardBg} px-6 py-5 space-y-6 scroll-mt-24`}>
         <div className="flex items-center justify-between gap-3">
           <h3 className={`font-heading text-sm font-bold uppercase tracking-wider ${color.text}`}>
-            {domain.name} Questions
+            {domain.name} questions
           </h3>
           <Button
             type="button"
@@ -96,7 +98,7 @@ export function DomainQuestionsCard({
         )}
         <div className="border-t border-border pt-6 space-y-6">
           <h4 className="font-heading text-sm font-bold text-foreground uppercase tracking-wider">
-            Continued Interest
+            Continued interest
           </h4>
           {!isEmptyBlocks(continuedInterest?.description) && (
             <div className="text-foreground">
@@ -143,7 +145,7 @@ export function DomainQuestionsCard({
     return (
       <div id={`section-domain-${domainId}`} className={`rounded-os-card ${color.cardBg} px-6 py-5 space-y-6 scroll-mt-24`}>
         <h3 className={`font-heading text-sm font-bold uppercase tracking-wider ${color.text}`}>
-          {domain.name} Questions
+          {domain.name} questions
         </h3>
         <p className="text-xs text-muted-foreground">
           Closed {domain.closeDate ? formatShortDate(domain.closeDate) : ""}. This part is under
@@ -164,14 +166,16 @@ export function DomainQuestionsCard({
     <div id={`section-domain-${domainId}`} className={`rounded-os-card ${color.cardBg} px-6 py-5 space-y-6 scroll-mt-24`}>
       <div className="flex items-center justify-between">
         <h3 className={`font-heading text-sm font-bold uppercase tracking-wider ${color.text}`}>
-          {domain.name} Questions
+          {domain.name} questions
         </h3>
-        <IconButton
-          label={`Remove ${domain.name}`}
-          icon={X}
-          tone="destructive"
-          onClick={() => toggleDomain(domainId)}
-        />
+        {canRemove && (
+          <IconButton
+            label={`Remove ${domain.name}`}
+            icon={X}
+            tone="destructive"
+            onClick={() => toggleDomain(domainId)}
+          />
+        )}
       </div>
 
       {showPicker && (

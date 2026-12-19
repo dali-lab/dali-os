@@ -13,25 +13,41 @@ import { closedDomainIdSet, frozenSelection } from "~/hiring/lib/application-loc
 import type { Question } from "~/types";
 import { ensureBlocks } from "~/collab/legacy/pm-to-blocknote";
 import { normalizeQuestionBodies } from "~/lib/question-blocks.server";
+import { APPLICATION_TZ, formatInTimeZone } from "~/lib/timezone";
 
 
-// The Open Students cycle a request is about. An id names one; without one (or
-// with an id that isn't an Open Students cycle) the only open cycle is used, or
-// the caller offers a choice when several are open.
-async function resolveApplyCycle(
-  cycleId: string | undefined,
-): Promise<{ cycle: ActiveCycle } | { choices: ActiveCycle[] }> {
+type ResolvedApplyCycle =
+  | { cycle: ActiveCycle }
+  | { choices: ActiveCycle[]; requested: { name: string | null } | null };
+
+async function resolveApplyCycle(cycleId: string | undefined): Promise<ResolvedApplyCycle> {
+  let requested: { name: string | null } | null = null;
   if (cycleId) {
-    const cycle = await openStudentsCycle(cycleId);
-    if (cycle) return { cycle };
+    const cycle = await getActiveCycleById(cycleId);
+    if (cycle && isOpenStudentsCycle(cycle)) return { cycle };
+    requested = { name: cycle ? (cycle.applicants === "Students" ? cycle.name : null) : await pastStudentsCycleName(cycleId) };
   }
   const open = await getOpenCycles({ applicants: "Students" });
-  return open.length === 1 ? { cycle: open[0] } : { choices: open };
+  if (!requested && open.length === 1) return { cycle: open[0] };
+  return { choices: open, requested };
+}
+
+async function pastStudentsCycleName(cycleId: string): Promise<string | null> {
+  const cycle = await prisma.applicationCycle.findUnique({
+    where: { id: cycleId },
+    select: { name: true, applicants: true, statusUpdates: { orderBy: { createdAt: "desc" }, take: 1, select: { newStatus: true } } },
+  });
+  const status = cycle?.statusUpdates[0]?.newStatus;
+  return cycle?.applicants === "Students" && status && status !== "Draft" ? cycle.name : null;
+}
+
+function isOpenStudentsCycle(cycle: ActiveCycle): boolean {
+  return cycle.applicants === "Students" && cycle.currentStatus === "Open";
 }
 
 export async function openStudentsCycle(cycleId: string): Promise<ActiveCycle | null> {
   const cycle = await getActiveCycleById(cycleId);
-  return cycle?.applicants === "Students" && cycle.currentStatus === "Open" ? cycle : null;
+  return cycle && isOpenStudentsCycle(cycle) ? cycle : null;
 }
 
 
@@ -54,13 +70,13 @@ export async function loadPortalApply(request: Request, cycleId: string | undefi
 
   const resolved = await resolveApplyCycle(cycleId);
   if ("choices" in resolved) {
-    if (resolved.choices.length === 0) return redirect("/portal");
     return {
       kind: "choose" as const,
+      requested: resolved.requested,
       choose: resolved.choices.map((c) => ({
         id: c.id,
         name: c.name,
-        closeDate: c.closeDate ? c.closeDate.toISOString() : null,
+        closesOn: c.closeDate ? formatInTimeZone(c.closeDate, APPLICATION_TZ, { month: "short", day: "numeric" }) : null,
         href: applicantPortalPath("Students", c.id),
       })),
     };
@@ -94,9 +110,6 @@ export async function loadPortalApply(request: Request, cycleId: string | undefi
     ? await loadHiringForm(cycle.applicationFormId, auth.user.sub)
     : null;
   if (!form) return redirect("/portal");
-
-  // The FormVersion the applicant's Application pins for the general form.
-  const applicationFormVersionId = form.versionId;
 
   // Check for existing draft
   const draft = await prisma.application.findFirst({
@@ -210,7 +223,6 @@ export async function loadPortalApply(request: Request, cycleId: string | undefi
       cycleName: active.name,
       hasChallenges: cycle.hasChallenges,
       closeDate: active.closeDate ? active.closeDate.toISOString() : null,
-      applicationFormVersionId,
       formQuestions,
       generalDescription,
       domains,

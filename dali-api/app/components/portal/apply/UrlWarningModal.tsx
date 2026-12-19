@@ -1,5 +1,5 @@
 import { Modal } from "~/components/Modal";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
 import type { DomainShape } from "~/hiring/lib/apply-sections";
 import type { Question } from "~/types";
 
@@ -34,26 +34,19 @@ export function UrlWarningModal({ open, onFix, onSubmitAnyway, submitting, urlWa
           ];
           const q = allQuestions.find(q => q.key === key);
           return (
-            <li key={key} className="text-sm text-os-amber bg-os-amber/15 rounded-lg px-3 py-2">
+            <li key={key} className="text-sm text-os-amber bg-os-amber/15 rounded-os-item px-3 py-2">
               <span className="font-semibold">{q?.data.label ?? key}:</span> {message}
             </li>
           );
         })}
       </ul>
       <div className="flex gap-3 justify-end">
-        <button
-          onClick={onFix}
-          className={buttonClasses("secondary")}
-        >
-          Go Back and Fix
-        </button>
-        <button
-          onClick={onSubmitAnyway}
-          disabled={submitting}
-          className={buttonClasses("primary")}
-        >
-          Submit Anyway
-        </button>
+        <Button type="button" variant="secondary" onClick={onFix}>
+          Go back and fix
+        </Button>
+        <Button type="button" onClick={onSubmitAnyway} disabled={submitting}>
+          Submit anyway
+        </Button>
       </div>
     </Modal>
   );

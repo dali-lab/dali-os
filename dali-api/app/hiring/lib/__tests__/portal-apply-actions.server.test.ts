@@ -224,9 +224,9 @@ describe("loadPortalApply", () => {
     expect(data.choose.map((c: any) => c.id)).toEqual(["c1", "c2"]);
   });
 
-  it("redirects to the portal when no cycle is open", async () => {
+  it("shows an empty chooser rather than redirecting when no cycle is open", async () => {
     vi.mocked(getOpenCycles).mockResolvedValue([] as never);
-    const res = (await loadPortalApply(new Request("http://localhost/portal/apply"), undefined)) as Response;
-    expect(res.headers.get("Location")).toBe("/portal");
+    const data = (await loadPortalApply(new Request("http://localhost/portal/apply"), undefined)) as any;
+    expect(data).toMatchObject({ kind: "choose", requested: null, choose: [] });
   });
 });

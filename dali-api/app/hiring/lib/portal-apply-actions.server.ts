@@ -159,6 +159,16 @@ async function resolveChallengeSelections(
   return out;
 }
 
+async function boundApplicationFormVersionId(cycle: ActiveCycle): Promise<string | null> {
+  if (!cycle.applicationFormId) return null;
+  const version = await prisma.formVersion.findFirst({
+    where: { formId: cycle.applicationFormId },
+    orderBy: { versionNumber: "desc" },
+    select: { id: true },
+  });
+  return version?.id ?? null;
+}
+
 const reuseWaitlisted: NewApplicationHandler = async ({ userId, request, formData, cycle, offeredStartTermIds }) => {
   const failed = await reuseWaitlistedApplication({
     userId: userId,
@@ -184,7 +194,7 @@ const stopUsingWaitlisted: OwnedApplicationHandler = async ({ userId, request, f
 
 const createDraft: NewApplicationHandler = async ({ userId, request, formData, cycle, offeredStartTermIds }) => {
   const cycleId = cycle.id;
-  const applicationFormVersionId = (formData.get("applicationFormVersionId") as string) || null;
+  const applicationFormVersionId = await boundApplicationFormVersionId(cycle);
   const selectedDomains = JSON.parse(formData.get("selectedDomains") as string) as {
     domainId: string;
     challengeVersionId: string;
@@ -253,6 +263,7 @@ const createDraft: NewApplicationHandler = async ({ userId, request, formData, c
             domainId: da.domainId,
             challengeVersionId: pickerId(da),
             answers: da.answers,
+            submittedAt: da.submittedAt ? da.submittedAt.toISOString() : null,
           })),
         },
       };
@@ -333,6 +344,7 @@ const updateDomains: OwnedApplicationHandler = async ({ userId, request, formDat
             domainId: da.domainId,
             challengeVersionId: pickerId(da),
             answers: da.answers,
+            submittedAt: da.submittedAt ? da.submittedAt.toISOString() : null,
           })),
         } : null,
       };
@@ -534,29 +546,6 @@ const submit: OwnedApplicationHandler = async ({ userId, request, formData, cycl
     startTermId = effective;
   }
 
-  // Save final answers
-  await saveAnswers({ applicationId, answers, domainAnswers, startTermId, continued, generalFrozen, uploaderId: userId });
-
-  // Persist final domain selection state
-  const toSelect = allDas.filter(da => selectedDomainIds.includes(da.domainId) && !da.selected);
-  const toDeselect = allDas.filter(da => !selectedDomainIds.includes(da.domainId) && da.selected);
-  const by = { cycleId: cycle.id, actorId: userId, request };
-  await updateDomainApplications({ ids: toSelect.map(da => da.id), data: { selected: true }, change: "selected", ...by });
-  await updateDomainApplications({ ids: toDeselect.map(da => da.id), data: { selected: false }, change: "deselected", ...by });
-
-  // Stamp the submission time on every selected DA whose domain is open.
-  // A closed (frozen) one is left untouched, submitted or not.
-  const openSelectedDaIds = allDas
-    .filter(da => selectedDomainIds.includes(da.domainId) && !closedDomainIds.has(da.domainId))
-    .map(da => da.id);
-  if (openSelectedDaIds.length > 0) {
-    await prisma.domainApplication.updateMany({
-      where: { id: { in: openSelectedDaIds } },
-      data: { submittedAt: new Date() },
-    });
-  }
-
-  // Run server-side URL checks (non-blocking — warnings only)
   const urlWarnings: Record<string, SubmissionCheckResult> = {};
   const urlCheckResults = await Promise.all(
     urlQuestions
@@ -580,6 +569,26 @@ const submit: OwnedApplicationHandler = async ({ userId, request, formData, cycl
 
   if (Object.keys(urlWarnings).length > 0) {
     return { urlWarnings };
+  }
+
+  // Save final answers
+  await saveAnswers({ applicationId, answers, domainAnswers, startTermId, continued, generalFrozen, uploaderId: userId });
+
+  // Persist final domain selection state
+  const toSelect = allDas.filter(da => selectedDomainIds.includes(da.domainId) && !da.selected);
+  const toDeselect = allDas.filter(da => !selectedDomainIds.includes(da.domainId) && da.selected);
+  const by = { cycleId: cycle.id, actorId: userId, request };
+  await updateDomainApplications({ ids: toSelect.map(da => da.id), data: { selected: true }, change: "selected", ...by });
+  await updateDomainApplications({ ids: toDeselect.map(da => da.id), data: { selected: false }, change: "deselected", ...by });
+
+  const newlySubmittedDaIds = allDas
+    .filter(da => selectedDomainIds.includes(da.domainId) && !closedDomainIds.has(da.domainId) && !da.submittedAt)
+    .map(da => da.id);
+  if (newlySubmittedDaIds.length > 0) {
+    await prisma.domainApplication.updateMany({
+      where: { id: { in: newlySubmittedDaIds } },
+      data: { submittedAt: new Date() },
+    });
   }
 
   // Create Submitted status update only on first submission

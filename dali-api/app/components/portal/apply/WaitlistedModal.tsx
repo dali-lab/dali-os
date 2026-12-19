@@ -1,5 +1,6 @@
 import { Modal } from "~/components/Modal";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
+import { APPLICATION_TZ, formatInTimeZone } from "~/lib/timezone";
 import { Pill } from "~/components/ui/Pill";
 import type { WaitlistedApplicationOption } from "~/hiring/lib/continued-interest.server";
 
@@ -44,7 +45,7 @@ export function WaitlistedModal({ open, onClose, reusing, options, continuedFrom
                   </span>
                   <span className="block truncate text-xs text-muted-foreground">
                     {option.cycleName} · Waitlisted{" "}
-                    {new Date(option.waitlistedAt).toLocaleDateString("en-US", {
+                    {formatInTimeZone(option.waitlistedAt, APPLICATION_TZ, {
                       month: "short",
                       day: "numeric",
                       year: "numeric",
@@ -58,14 +59,9 @@ export function WaitlistedModal({ open, onClose, reusing, options, continuedFrom
         })}
       </ul>
       <div className="flex justify-end pt-5">
-        <button
-          type="button"
-          onClick={onClose}
-          disabled={reusing}
-          className={buttonClasses("secondary")}
-        >
+        <Button type="button" variant="secondary" onClick={onClose} disabled={reusing}>
           Cancel
-        </button>
+        </Button>
       </div>
     </Modal>
   );

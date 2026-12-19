@@ -1,6 +1,6 @@
 import { Modal } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
 import { QuestionList } from "~/hiring/components/ApplicationAnswers";
 import { getDomainColor, getPickedQuestions, visibleGeneralParts, type DomainShape } from "~/hiring/lib/apply-sections";
 import { termCodeLabel } from "~/lib/display";
@@ -63,9 +63,6 @@ export function ApplyReviewModal({
       </p>
 
       <div className="space-y-5">
-        {/* Start term is a first-class field, not an answer, so it is not
-            in any QuestionList below. validateForReview guarantees one is
-            picked whenever the cycle offers a choice. */}
         {startTermOptions.length > 0 && (
           <div className="rounded-os-card bg-os-card px-5 py-4">
             <h4 className="font-heading text-xs font-bold text-foreground uppercase tracking-wider mb-1">
@@ -80,8 +77,6 @@ export function ApplyReviewModal({
           </div>
         )}
 
-        {/* The per-domain cards below only appear for domains with
-            questions, so list the picks themselves here. */}
         <div className="rounded-os-card bg-os-card px-5 py-4">
           <h4 className="font-heading text-xs font-bold text-foreground uppercase tracking-wider mb-1">
             Domains
@@ -116,9 +111,8 @@ export function ApplyReviewModal({
           return beforeQuestions.length > 0 ? (
             <div className="rounded-os-card bg-os-card px-5 py-4">
               <h4 className="font-heading text-xs font-bold text-foreground uppercase tracking-wider mb-4">
-                General Questions
+                General questions
               </h4>
-              {/* Apply page only has S3 keys, not presigned URLs — show filenames only */}
               <QuestionList questions={beforeQuestions} answers={answers} presigned={false} />
             </div>
           ) : null;
@@ -152,7 +146,7 @@ export function ApplyReviewModal({
               {continuedQuestions.length > 0 && (
                 <div className={pickedQuestions.length > 0 ? "mt-5 border-t border-border pt-4" : undefined}>
                   <p className="text-xs font-bold text-foreground uppercase tracking-wider mb-3">
-                    Continued Interest
+                    Continued interest
                   </p>
                   <QuestionList
                     questions={continuedQuestions}
@@ -170,7 +164,7 @@ export function ApplyReviewModal({
           return afterQuestions.length > 0 ? (
             <div className="rounded-os-card bg-os-card px-5 py-4">
               <h4 className="font-heading text-xs font-bold text-foreground uppercase tracking-wider mb-4">
-                Anything Else
+                Anything else
               </h4>
               <QuestionList questions={afterQuestions} answers={answers} presigned={false} />
             </div>
@@ -179,22 +173,12 @@ export function ApplyReviewModal({
       </div>
 
       <div className="flex gap-3 justify-end pt-5 mt-5 border-t border-border">
-        <button
-          type="button"
-          onClick={onClose}
-          disabled={submitting}
-          className={buttonClasses("secondary")}
-        >
-          Go Back and Edit
-        </button>
-        <button
-          type="button"
-          onClick={onConfirm}
-          disabled={submitting}
-          className={buttonClasses("primary")}
-        >
-          {submitting ? "Submitting..." : "Confirm Submission"}
-        </button>
+        <Button type="button" variant="secondary" onClick={onClose} disabled={submitting}>
+          Go back and edit
+        </Button>
+        <Button type="button" onClick={onConfirm} disabled={submitting}>
+          {submitting ? "Submitting..." : "Confirm submission"}
+        </Button>
       </div>
     </Modal>
   );

@@ -22,7 +22,14 @@ describe("portalCycleCard", () => {
   it("sends a draft back into the form while the cycle is open", () => {
     expect(portalCycleCard({ ...base, open: true, closesOn: "Fri, Oct 17", applicationStatus: "Draft" })).toEqual({
       meta: "Draft · Due Fri, Oct 17",
-      action: { label: "Finish", href: "/portal/apply/c1" },
+      action: { label: "Continue", href: "/portal/apply/c1" },
+    });
+  });
+
+  it("says applications closed for a draft in a closed cycle instead of asking to finish it", () => {
+    expect(portalCycleCard({ ...base, closesOn: "Fri, Oct 17", applicationStatus: "Draft" })).toEqual({
+      meta: "Applications closed",
+      action: { label: "View", href: "/portal/hiring?cycle=c1" },
     });
   });
 
