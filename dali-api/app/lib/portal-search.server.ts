@@ -168,11 +168,15 @@ async function searchEnrolledCourseContent(userId: string, q: string): Promise<S
   });
 
   const entries: Rankable[] = [
-    ...pages.map((p) =>
-      entry(p.id, p.title, p.workspaceId, "Page", `/portal/education/${p.workspaceId}/page/${p.id}`, p.updatedAt, p.iconEmoji),
+    ...pages.flatMap((p) =>
+      p.workspaceId
+        ? [entry(p.id, p.title, p.workspaceId, "Page", `/portal/education/${p.workspaceId}/page/${p.id}`, p.updatedAt, p.iconEmoji)]
+        : [],
     ),
-    ...files.map((f) =>
-      entry(f.id, f.title, f.workspaceId, "File", `/portal/education/${f.workspaceId}/file/${f.id}`, f.updatedAt),
+    ...files.flatMap((f) =>
+      f.workspaceId
+        ? [entry(f.id, f.title, f.workspaceId, "File", `/portal/education/${f.workspaceId}/file/${f.id}`, f.updatedAt)]
+        : [],
     ),
     ...assignments.flatMap((a) => {
       const offeringId = a.offeringId ?? a.session?.offeringId;
