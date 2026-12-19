@@ -410,6 +410,13 @@ export const EVENT_TYPES = {
     lockedInApp: true,
     defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
   },
+  "hiring.feedback_requested": {
+    kind: "General",
+    area: "Hiring",
+    label: "Feedback requests",
+    description: "When an applicant who wasn't accepted asks for feedback on a role you lead or a cycle you run.",
+    defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
+  },
   "partner.inquiry_received": {
     kind: "General",
     area: "Partners",

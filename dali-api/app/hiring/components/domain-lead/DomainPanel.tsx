@@ -12,6 +12,7 @@ import { buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { useOsChrome } from "~/components/os-chrome";
 import { NavSection, SectionNavLayout } from "~/hiring/components/cycle-setup/SectionNav";
+import { FeedbackRequestsPanel } from "~/hiring/components/FeedbackRequestsPanel";
 import { Pill, type PillTone } from "~/components/ui/Pill";
 import { AlertIcon, SetupCard, pillTrigger } from "~/hiring/components/cycle-setup/SetupCard";
 import { DomainRosterCard, type RosterPerson } from "~/hiring/components/cycle-setup/DomainRosterCard";
@@ -619,6 +620,12 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
             </NavSection>
           );
         })()}
+
+        {currentStatus !== "Draft" && currentStatus !== "Open" && !confidentialityRequired && (
+          <NavSection id="feedback-requests" title="Feedback requests">
+            <FeedbackRequestsPanel cycleId={cycle.id} domainId={assignment.domainId} />
+          </NavSection>
+        )}
       </SectionNavLayout>
     </div>
   );

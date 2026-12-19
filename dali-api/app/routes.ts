@@ -942,6 +942,9 @@ export default [
   route("api/hiring/domain-applications/:id/schedule-interview", "hiring/routes/api.domain-applications.$id.schedule-interview.ts"),
   route("api/hiring/domain-applications/:id/resend-invite", "hiring/routes/api.domain-applications.$id.resend-invite.ts"),
   route("api/hiring/domain-applications/:id/reopen-scheduling", "hiring/routes/api.domain-applications.$id.reopen-scheduling.ts"),
+  route("api/hiring/domain-applications/:id/feedback-request", "hiring/routes/api.domain-applications.$id.feedback-request.ts"),
+  route("api/hiring/cycles/:cycleId/feedback-requests", "hiring/routes/api.cycles.$cycleId.feedback-requests.ts"),
+  route("api/hiring/feedback-requests/:id/answer", "hiring/routes/api.feedback-requests.$id.answer.ts"),
 
   route("api/hiring/reviews/:id", "hiring/routes/api.reviews.$id.ts"),
   route("api/hiring/reviews/:id/submit", "hiring/routes/api.reviews.$id.submit.ts"),
