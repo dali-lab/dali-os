@@ -596,7 +596,7 @@ export function LabSceneView({
       ) : null}
       {questEnabled && !accepted && !metTim && sprite ? (
         <div className="ag-find-tim" role="status">
-          Tim has questions about your alumni profile.
+          Tim has questions about your {alumni ? "alumni profile" : "profile"}.
         </div>
       ) : null}
       {questEnabled && accepted && percent < 100 ? (
