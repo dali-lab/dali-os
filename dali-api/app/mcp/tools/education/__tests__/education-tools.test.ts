@@ -1079,7 +1079,7 @@ describe("manage_education_assignment", () => {
   it("blocks delete when submitted (propagates error from lib)", async () => {
     vi.mocked(isOfferingManager).mockResolvedValue(true);
     vi.mocked(deleteAssignment).mockResolvedValue({
-      error: "Students have submitted — this assignment can't be deleted",
+      error: "Students have already submitted work, so this assignment can't be deleted.",
       status: 400,
     });
     await expect(

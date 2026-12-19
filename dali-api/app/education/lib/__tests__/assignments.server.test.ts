@@ -221,7 +221,7 @@ describe("deleteAssignment", () => {
   it("refuses once any student has submitted", async () => {
     owns();
     db.educationSubmission.count.mockResolvedValue(1);
-    expect(await deleteAssignment(args)).toMatchObject({ status: 400 });
+    expect(await deleteAssignment(args)).toEqual({ status: 400, error: "Students have already submitted work, so this assignment can't be deleted." });
     expect(db.educationSubmission.count).toHaveBeenCalledWith({ where: { assignmentId: "a1" } });
     expect(db.educationAssignment.delete).not.toHaveBeenCalled();
   });

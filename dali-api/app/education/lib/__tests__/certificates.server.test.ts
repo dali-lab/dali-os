@@ -333,14 +333,18 @@ describe("closeOutOffering", () => {
   });
 
   it("refuses to close out before the offering has finished", async () => {
-    const future = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    vi.useFakeTimers({ now: new Date("2026-12-01T12:00:00Z"), toFake: ["Date"] });
     mockPrisma.educationOffering.findUnique.mockResolvedValue(
-      offeringRow({ endsAt: future }),
+      offeringRow({ endsAt: new Date("2026-12-11T03:00:00Z") }),
     );
 
     const result = await closeOutOffering({ offeringId: "off-1", actorId: "core-1" });
+    vi.useRealTimers();
 
-    expect(result).toMatchObject({ status: 409 });
+    expect(result).toEqual({
+      status: 409,
+      error: "This course runs until Dec 10, 2026 and hasn't finished yet. Closing it out issues certificates and marks it complete, so confirm you want to close it out early.",
+    });
     expect(mockPrisma.educationCertificate.create).not.toHaveBeenCalled();
   });
 

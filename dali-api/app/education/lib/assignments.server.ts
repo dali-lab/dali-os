@@ -158,7 +158,7 @@ export async function deleteAssignment(args: {
     where: { assignmentId: args.assignmentId },
   });
   if (submissions > 0)
-    return { error: "Students have submitted — this assignment can't be deleted", status: 400 };
+    return { error: "Students have already submitted work, so this assignment can't be deleted.", status: 400 };
   await withEventsTx(tx, async (db) => {
     await db.educationAssignment.delete({ where: { id: args.assignmentId } });
     await emit(db, {
