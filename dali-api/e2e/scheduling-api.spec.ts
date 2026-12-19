@@ -206,15 +206,11 @@ test.describe.serial('scheduling API: reschedule atomicity', () => {
 test.describe('scheduling API: authorization', () => {
   test('booking someone else\'s application returns 403', async ({ page, loginAs }) => {
     await loginAs({ netId: 'f007fe6' }); // Felix
-    const slotsRes = await page.request.get(
-      `/api/hiring/cycles/${CYCLE}/available-slots?domainId=domain-eng`,
-    );
-    const slots = await slotsRes.json();
-    expect(slots.length).toBeGreaterThan(0);
-    // Felix tries to book Alice's domain application
+    // Ownership is checked before the slot, so any well-formed time will do.
+    const startTime = new Date(Date.now() + 7 * 86_400_000).toISOString();
     const bookRes = await page.request.post(
       `/api/hiring/domain-applications/da-alice-eng/schedule-interview`,
-      { data: { startTime: slots[0].startTime } },
+      { data: { startTime } },
     );
     expect(bookRes.status()).toBe(403);
   });
