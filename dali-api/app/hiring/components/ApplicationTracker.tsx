@@ -7,7 +7,7 @@ import { formatInterviewDate, formatInterviewTimeRangeDual } from "~/hiring/lib/
 import { APPLICATION_TZ, formatInTimeZone, formatInstantWithZoneLabel } from "~/lib/timezone";
 import { APPLICATIONS_FROM_EMAIL } from "~/lib/app-env";
 import { Button, buttonClasses } from "~/components/ui/Button";
-import { Checkbox } from "~/components/ui/Checkbox";
+import { HIRING_STATUS } from "~/hiring/lib/portal-cycle-card";
 import { useDialog } from "~/components/ui/dialog";
 import { useInterviewSlots } from "~/hiring/components/useInterviewSlots";
 import { InterviewSlotsNotice } from "~/hiring/components/InterviewSlotsNotice";
@@ -189,29 +189,13 @@ function PulsingDot({ color }: { color: string }) {
   return <span className={`w-2 h-2 rounded-full ${color} animate-pulse`} />;
 }
 
-export function StageIndicator({
-  stage,
-  hasInterviews,
-}: {
-  stage: DomainApplicationStatus | "ApplicationsClosed";
-  hasInterviews: boolean;
-}) {
-  const steps: { label: string; keys: (DomainApplicationStatus | "ApplicationsClosed")[] }[] = [
-    { label: "Applied", keys: ["ApplicationOpen"] },
-    { label: "Review", keys: ["Pending"] },
-    ...(hasInterviews
-      ? [{ label: "Interview", keys: ["InvitedToInterview", "InterviewScheduled", "PostInterviewPending", "Withdrawn"] as DomainApplicationStatus[] }]
-      : []),
-    { label: "Decision", keys: ["Accepted", "Rejected", "Waitlisted"] },
-  ];
-
-  const currentStep = steps.find(s => s.keys.includes(stage));
-  if (!currentStep) return null;
-
+export function StageIndicator({ stage }: { stage: DomainApplicationStatus }) {
+  const status = HIRING_STATUS[stage];
+  if (!status) return null;
   return (
-    <div className="px-2.5 py-1 rounded-full text-xs font-medium bg-os-accent text-white">
-      {currentStep.label}
-    </div>
+    <Pill outline size="sm" dot={status.dot}>
+      {status.label}
+    </Pill>
   );
 }
 
@@ -225,12 +209,12 @@ export function ApplicationOpenView({ cycleName, applyHref }: { cycleName: strin
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
         </svg>
       </div>
-      <h2 className="font-heading text-2xl font-bold text-foreground mb-3">Applications Are Open</h2>
+      <h2 className="font-heading text-2xl font-bold text-foreground mb-3">Applications are open</h2>
       <p className="text-muted-foreground mb-8 leading-relaxed">
-        The {cycleName} application cycle is now accepting applications. Start yours to join the DALI Lab!
+        The {cycleName} cycle is accepting applications.
       </p>
-      <Link to={applyHref} className="px-8 py-3 rounded-full bg-os-accent text-os-bg font-semibold font-heading tracking-wider hover:bg-os-accent-hover transition shadow-lg hover:shadow-xl">
-        Start Application
+      <Link to={applyHref} className={buttonClasses("primary", "md")}>
+        Start application
       </Link>
     </div>
   );
@@ -244,20 +228,17 @@ export function ApplicationDraftView({ cycleName, applyHref }: { cycleName: stri
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
         </svg>
       </div>
-      <h2 className="font-heading text-2xl font-bold text-foreground mb-3">Application In Progress</h2>
+      <h2 className="font-heading text-2xl font-bold text-foreground mb-3">Application in progress</h2>
       <p className="text-muted-foreground mb-8 leading-relaxed">
-        You have a draft application for {cycleName}. Complete and submit it to be considered!
+        You have a draft application for {cycleName}. Submit it before the deadline to be considered.
       </p>
-      <Link to={applyHref} className="px-8 py-3 rounded-full bg-os-accent text-os-bg font-semibold font-heading tracking-wider hover:bg-os-accent-hover transition shadow-lg hover:shadow-xl">
-        Continue Application
+      <Link to={applyHref} className={buttonClasses("primary", "md")}>
+        Continue application
       </Link>
     </div>
   );
 }
 
-// A domain the applicant selected but never submitted — either it's still
-// open (an Edit link back to the apply page) or its own window closed before
-// they submitted (no link; it's not coming back).
 export function NotSubmittedView({
   applyHref,
   closed,
@@ -271,7 +252,7 @@ export function NotSubmittedView({
   return (
     <div className="max-w-2xl mx-auto py-12 text-center">
       <h2 className="font-heading text-2xl font-bold text-foreground mb-3">
-        {closed ? "Not Submitted" : "Not Submitted Yet"}
+        {closed ? "Not submitted" : "Not submitted yet"}
       </h2>
       <p className="text-muted-foreground leading-relaxed mb-6">
         {closed
@@ -279,18 +260,25 @@ export function NotSubmittedView({
           : `You haven't submitted for this domain yet${closeLabel ? `. It closes ${closeLabel}` : ""}.`}
       </p>
       {!closed && (
-        <Link
-          to={applyHref}
-          className="px-8 py-3 rounded-full bg-os-accent text-os-bg font-semibold font-heading tracking-wider hover:bg-os-accent-hover transition shadow-lg hover:shadow-xl"
-        >
-          Edit Application
+        <Link to={applyHref} className={buttonClasses("primary", "md")}>
+          Edit application
         </Link>
       )}
     </div>
   );
 }
 
-export function WithdrawnView({ cycleName, submissionHref }: { cycleName: string; submissionHref?: string }) {
+export function WithdrawnView({
+  cycleName,
+  domainName,
+  submissionHref,
+  reopenHref,
+}: {
+  cycleName: string;
+  domainName?: string;
+  submissionHref?: string;
+  reopenHref?: string;
+}) {
   return (
     <div className="max-w-2xl mx-auto py-12">
       <div className="text-center mb-6">
@@ -299,10 +287,20 @@ export function WithdrawnView({ cycleName, submissionHref }: { cycleName: string
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
           </svg>
         </div>
-        <h2 className="font-heading text-2xl font-bold text-foreground mb-3">Application Withdrawn</h2>
+        <h2 className="font-heading text-2xl font-bold text-foreground mb-3">Application withdrawn</h2>
         <p className="text-muted-foreground leading-relaxed">
-          You withdrew your application for {cycleName}. If you change your mind, contact the DALI team.
+          {domainName
+            ? `You withdrew from ${domainName}.`
+            : `You withdrew your application for ${cycleName}.`}{" "}
+          If you change your mind, contact the DALI team.
         </p>
+        {reopenHref && (
+          <div className="mt-6">
+            <Link to={reopenHref} className={buttonClasses("primary", "md")}>
+              Reopen application
+            </Link>
+          </div>
+        )}
         {submissionHref && (
           <div className="mt-4">
             <Link to={submissionHref} className="text-sm text-os-accent hover:underline">
@@ -315,7 +313,7 @@ export function WithdrawnView({ cycleName, submissionHref }: { cycleName: string
   );
 }
 
-export function PendingView({ cycleName }: { cycleName: string }) {
+export function PendingView() {
   return (
     <div className="max-w-2xl mx-auto py-12">
       <div className="text-center mb-10">
@@ -324,7 +322,7 @@ export function PendingView({ cycleName }: { cycleName: string }) {
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
         </div>
-        <h2 className="font-heading text-2xl font-bold text-foreground mb-3">Application Pending Review</h2>
+        <h2 className="font-heading text-2xl font-bold text-foreground mb-3">Application pending review</h2>
         <p className="text-muted-foreground leading-relaxed">
           Your application is being reviewed by the DALI team. We'll update you here once a decision has been made.
         </p>
@@ -337,12 +335,25 @@ export function PendingView({ cycleName }: { cycleName: string }) {
   );
 }
 
+export function PlacedElsewhereView({ domainName }: { domainName: string }) {
+  return (
+    <div className="max-w-2xl mx-auto py-12 text-center">
+      <h2 className="font-heading text-2xl font-bold text-foreground mb-3">Placed in another domain</h2>
+      <p className="text-muted-foreground leading-relaxed">
+        You were accepted to another domain this cycle, so your {domainName} application is closed.
+      </p>
+    </div>
+  );
+}
+
 export function RejectedView({
+  domainName,
   cycleName,
   domainApplicationId,
   feedbackRequest,
   viewerTimeZone,
 }: {
+  domainName: string;
   cycleName: string;
   domainApplicationId: string;
   feedbackRequest?: DomainAppData["feedbackRequest"];
@@ -386,7 +397,7 @@ export function RejectedView({
         </div>
         <h2 className="font-heading text-2xl font-bold text-foreground mb-3">Thank you for applying</h2>
         <p className="text-muted-foreground leading-relaxed max-w-lg mx-auto">
-          Unfortunately, we are unable to move your application forward for {cycleName}. The applicant pool was extremely competitive this cycle.
+          We won't be moving your {domainName} application forward for {cycleName}.
         </p>
       </div>
 
@@ -771,9 +782,9 @@ export function PostInterviewPendingView() {
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
         </svg>
       </div>
-      <h2 className="font-heading text-2xl font-bold text-foreground mb-3">Interview Complete</h2>
+      <h2 className="font-heading text-2xl font-bold text-foreground mb-3">Interview complete</h2>
       <p className="text-muted-foreground leading-relaxed mb-4">
-        Thanks for interviewing with us! The team is reviewing all candidates and will share a final decision soon.
+        Thanks for interviewing with us. The team is reviewing all candidates and will share a final decision soon.
       </p>
       <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-os-container text-sm text-os-grey">
         <PulsingDot color="bg-os-accent" />
@@ -783,89 +794,32 @@ export function PostInterviewPendingView() {
   );
 }
 
-// `forMembers`: the applicant is already in the lab (Interns, Lab members), so
-// there's no new-member onboarding to walk through.
-export function AcceptedView({ cycleName, forMembers = false }: { cycleName: string; forMembers?: boolean }) {
-  const CHECKLIST = [
-    { id: "ob1", label: "Accept your offer", description: "Confirm your acceptance by clicking the button below." },
-    { id: "ob2", label: "Complete the new member form", description: "Fill out the onboarding form sent to your email." },
-    { id: "ob3", label: "Join the DALI Slack workspace", description: "Use the invite link in your acceptance email to join Slack." },
-    { id: "ob4", label: "Set up your development environment", description: "Follow the setup guide pinned in #onboarding on Slack." },
-    { id: "ob5", label: "Attend the kickoff meeting", description: "Check your email for date and location details." },
-    { id: "ob6", label: "Complete intro training modules", description: "Finish the assigned training modules before Week 2." },
-  ];
-
-  const [checked, setChecked] = useState<Record<string, boolean>>({});
-  const completedCount = Object.values(checked).filter(Boolean).length;
-
-  if (forMembers) {
-    return (
-      <div className="max-w-2xl mx-auto py-12 text-center">
-        <h2 className="font-heading text-3xl font-bold text-foreground mb-3">Congratulations!</h2>
-        <p className="text-muted-foreground leading-relaxed text-lg">
-          You've been accepted for {cycleName}.
-        </p>
-      </div>
-    );
-  }
-
+export function AcceptedView({
+  domainName,
+  cycleName,
+  forMembers = false,
+}: {
+  domainName: string;
+  cycleName: string;
+  forMembers?: boolean;
+}) {
   return (
-    <div className="max-w-2xl mx-auto py-12">
-      <div className="text-center mb-10">
-        <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-os-green/15 flex items-center justify-center">
-          <svg className="w-10 h-10 text-os-green" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-        </div>
-        <h2 className="font-heading text-3xl font-bold text-foreground mb-3">Congratulations!</h2>
-        <p className="text-muted-foreground leading-relaxed text-lg">
-          You've been accepted to DALI Lab for {cycleName}!
-        </p>
+    <div className="max-w-2xl mx-auto py-12 text-center">
+      <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-os-green/15 flex items-center justify-center">
+        <svg className="w-10 h-10 text-os-green" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
       </div>
-
-      <div className="mb-6">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-sm font-semibold text-foreground">Onboarding Progress</span>
-          <span className="text-sm text-muted-foreground">{completedCount}/{CHECKLIST.length}</span>
-        </div>
-        <div className="h-2 rounded-full bg-muted overflow-hidden">
-          <div
-            className="h-full rounded-full bg-os-accent transition-all duration-400"
-            style={{ width: `${(completedCount / CHECKLIST.length) * 100}%` }}
-          />
-        </div>
-      </div>
-
-      <div className="rounded-os-card border border-os-green/35 bg-os-card overflow-hidden">
-        <div className="px-6 py-4 border-b border-os-green/35">
-          <h3 className="font-heading text-base font-bold text-foreground">Onboarding Checklist</h3>
-        </div>
-        <div className="divide-y divide-os-green/20">
-          {CHECKLIST.map(item => (
-            <Checkbox
-              key={item.id}
-              checked={!!checked[item.id]}
-              onChange={e => setChecked(prev => ({ ...prev, [item.id]: e.target.checked }))}
-              label={
-                <span className={`text-sm font-semibold transition-colors ${checked[item.id] ? "text-muted-foreground/70 line-through" : "text-foreground"}`}>
-                  {item.label}
-                </span>
-              }
-              description={
-                <span className={`text-xs mt-0.5 transition-colors ${checked[item.id] ? "text-muted-foreground/50" : "text-muted-foreground"}`}>
-                  {item.description}
-                </span>
-              }
-              className="flex items-start gap-4 px-6 py-4 hover:bg-os-hover transition"
-            />
-          ))}
-        </div>
-      </div>
+      <h2 className="font-heading text-3xl font-bold text-foreground mb-3">Congratulations</h2>
+      <p className="text-muted-foreground leading-relaxed text-lg">
+        You're accepted to {domainName} for {cycleName}.
+        {!forMembers && " We'll email you about onboarding next."}
+      </p>
     </div>
   );
 }
 
-export function WaitlistedView({ cycleName }: { cycleName: string }) {
+export function WaitlistedView({ domainName, cycleName }: { domainName: string; cycleName: string }) {
   return (
     <div className="max-w-2xl mx-auto py-12">
       <div className="text-center mb-10">
@@ -874,24 +828,17 @@ export function WaitlistedView({ cycleName }: { cycleName: string }) {
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
         </div>
-        <h2 className="font-heading text-2xl font-bold text-foreground mb-3">You're on the Waitlist</h2>
+        <h2 className="font-heading text-2xl font-bold text-foreground mb-3">You're on the waitlist</h2>
         <p className="text-muted-foreground leading-relaxed max-w-lg mx-auto">
-          You performed well in the interview process and we'd love to have you at DALI. We've placed you on the waitlist for {cycleName} and will reach out if a spot becomes available.
+          Your {domainName} application is on the waitlist for {cycleName}.
         </p>
       </div>
 
       <div className={`px-6 py-5 rounded-os-card ${cardBg}`}>
         <h3 className="font-heading text-sm font-bold text-foreground uppercase tracking-wider mb-3">What this means</h3>
-        <ul className="space-y-2 text-sm text-muted-foreground">
-          <li className="flex items-start gap-2">
-            <span className="text-os-accent mt-0.5">-</span>
-            <span>If a spot opens, we'll contact you by email. No action needed on your part.</span>
-          </li>
-          <li className="flex items-start gap-2">
-            <span className="text-os-accent mt-0.5">-</span>
-            <span>Waitlisted candidates are often extended offers for the following cycle.</span>
-          </li>
-        </ul>
+        <p className="text-sm text-muted-foreground">
+          If a spot opens, we'll contact you by email. You don't need to do anything.
+        </p>
       </div>
     </div>
   );
@@ -903,31 +850,33 @@ export function DomainApplicationCard({
   da,
   cycleId,
   cycleName,
-  hasInterviews,
   slotDurationMinutes,
   viewerTimeZone,
   onRevalidate,
   submissionHref,
   applyHref,
   forMembers,
+  defaultExpanded = false,
+  onWithdraw,
+  withdrawing = false,
 }: {
   da: DomainAppData;
   cycleId: string;
   cycleName: string;
-  hasInterviews: boolean;
-  // Where "View your submission" goes; omitted where there's no such page.
   submissionHref?: string;
-  // Where the "not submitted yet" Edit link goes. Defaults to the Students
-  // apply page; member portals pass their own portalPath.
   applyHref?: string;
   forMembers?: boolean;
+  defaultExpanded?: boolean;
+  onWithdraw?: () => void;
+  withdrawing?: boolean;
   slotDurationMinutes: number;
   viewerTimeZone: string;
   onRevalidate: () => void;
 }) {
   const stage = da.inferredStatus;
-  const [isExpanded, setIsExpanded] = useState(false);
   const notSubmitted = stage === "ApplicationOpen";
+  const needsAction = stage === "InvitedToInterview" || (notSubmitted && !da.closed);
+  const [isExpanded, setIsExpanded] = useState(defaultExpanded || needsAction);
   const closeLabel = da.closeDate ? formatShortDate(da.closeDate) : null;
   const resolvedApplyHref = applyHref ?? `/portal/apply/${cycleId}`;
 
@@ -936,6 +885,7 @@ export function DomainApplicationCard({
       <button
         type="button"
         onClick={() => setIsExpanded(!isExpanded)}
+        aria-expanded={isExpanded}
         className="w-full bg-os-card px-6 py-4 flex items-center justify-between cursor-pointer"
       >
         <h3 className="font-heading text-base font-bold text-foreground">{da.domainName}</h3>
@@ -945,7 +895,7 @@ export function DomainApplicationCard({
               Not submitted{closeLabel ? ` · ${da.closed ? "closed" : "closes"} ${closeLabel}` : ""}
             </span>
           ) : (
-            <StageIndicator stage={stage} hasInterviews={hasInterviews} />
+            <StageIndicator stage={stage} />
           )}
           <svg
             className={`w-5 h-5 text-muted-foreground transition-transform duration-200 ${isExpanded ? "rotate-180" : ""}`}
@@ -962,9 +912,21 @@ export function DomainApplicationCard({
           {stage === "ApplicationOpen" && (
             <NotSubmittedView applyHref={resolvedApplyHref} closed={!!da.closed} closeDate={da.closeDate} />
           )}
-          {stage === "Pending" && <PendingView cycleName={cycleName} />}
+          {stage === "Pending" && (
+            <>
+              <PendingView />
+              {onWithdraw && (
+                <div className="flex justify-center pb-8">
+                  <Button variant="ghost" size="sm" tone="danger" onClick={onWithdraw} disabled={withdrawing}>
+                    {withdrawing ? "Withdrawing…" : `Withdraw from ${da.domainName}`}
+                  </Button>
+                </div>
+              )}
+            </>
+          )}
           {stage === "Rejected" && (
             <RejectedView
+              domainName={da.domainName}
               cycleName={cycleName}
               domainApplicationId={da.id}
               feedbackRequest={da.feedbackRequest}
@@ -985,10 +947,13 @@ export function DomainApplicationCard({
               onRescheduled={onRevalidate}
             />
           )}
-          {stage === "Withdrawn" && <WithdrawnView cycleName={cycleName} submissionHref={submissionHref} />}
+          {stage === "Withdrawn" && (
+            <WithdrawnView cycleName={cycleName} domainName={da.domainName} submissionHref={submissionHref} />
+          )}
           {stage === "PostInterviewPending" && <PostInterviewPendingView />}
-          {stage === "Accepted" && <AcceptedView cycleName={cycleName} forMembers={forMembers} />}
-          {stage === "Waitlisted" && <WaitlistedView cycleName={cycleName} />}
+          {stage === "Accepted" && <AcceptedView domainName={da.domainName} cycleName={cycleName} forMembers={forMembers} />}
+          {stage === "Waitlisted" && <WaitlistedView domainName={da.domainName} cycleName={cycleName} />}
+          {stage === "AcceptedElsewhere" && <PlacedElsewhereView domainName={da.domainName} />}
         </div>
       )}
     </div>

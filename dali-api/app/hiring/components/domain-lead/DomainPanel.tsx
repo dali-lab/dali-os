@@ -485,6 +485,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                       );
                     }
                     const prePill = synthesizePrePipelinePill({
+                      closureReason: da.closureReason,
                       application: { statusUpdates: app.statusUpdates ?? [] },
                       interviews: da.interviews ?? [],
                       decisions,

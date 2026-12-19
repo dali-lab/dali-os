@@ -23,6 +23,7 @@ async function mount(feedbackRequest?: { requestedAt: string; answeredAt: string
   await act(async () => {
     root.render(
       createElement(RejectedView, {
+        domainName: "Design",
         cycleName: "Fall 2026",
         domainApplicationId: "da1",
         feedbackRequest,

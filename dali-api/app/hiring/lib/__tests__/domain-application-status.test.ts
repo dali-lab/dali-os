@@ -5,7 +5,7 @@ function makeDa(overrides: {
   statusUpdates?: Array<{ newStatus: string }>;
   decisions?: Array<{ stage: string; type: string; createdAt: Date; interviewRoundId?: string | null }>;
   interviews?: Array<{ status: string; interviewRoundId?: string }>;
-  closureReason?: "AcceptedElsewhere" | null;
+  closureReason?: "AcceptedElsewhere" | "WithdrawnByApplicant" | null;
   submittedAt?: Date | null;
 } = {}): any {
   return {
@@ -84,6 +84,17 @@ describe("inferDomainApplicationStatus", () => {
         "UnderReview",
       ),
     ).toBe("Pending");
+  });
+
+  it("returns Withdrawn for a domain the applicant withdrew from on its own", () => {
+    const status = inferDomainApplicationStatus(
+      makeDa({
+        statusUpdates: [{ newStatus: "Submitted" }],
+        closureReason: "WithdrawnByApplicant",
+      }),
+      "UnderReview",
+    );
+    expect(status).toBe("Withdrawn");
   });
 
   it("returns AcceptedElsewhere for a closed DA instead of a stale Pending", () => {

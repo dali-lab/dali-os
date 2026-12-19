@@ -53,6 +53,7 @@ export const AUDIT_ACTIONS = [
   // targetId is the Application id and metadata carries cycleId.
   "application.submit",
   "application.withdraw",
+  "application.domain-withdraw",
   "application.start-term",
   "application.accept-after-cycle",
   "cycle.status",

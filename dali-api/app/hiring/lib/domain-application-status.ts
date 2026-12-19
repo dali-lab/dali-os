@@ -86,6 +86,7 @@ export function applicantCancelledInterview(
  * Decision tree (evaluated in order):
  *  1. Application has a Withdrawn status update              → Withdrawn
  *  2. closureReason == AcceptedElsewhere                      → AcceptedElsewhere
+ *  2b. closureReason == WithdrawnByApplicant                  → Withdrawn
  *  3. This DA's submittedAt is null                           → ApplicationOpen
  *  4. submittedAt set AND no Released decision                → Pending
  *  5. Latest Released decision type == Rejected                → Rejected
@@ -124,6 +125,9 @@ export function inferDomainApplicationStatus(
   // outcome — it replaces what would otherwise be a stale "Pending".
   if (domainApplication.closureReason === "AcceptedElsewhere") {
     return "AcceptedElsewhere";
+  }
+  if (domainApplication.closureReason === "WithdrawnByApplicant") {
+    return "Withdrawn";
   }
 
   // Step 3: this DA has never itself been submitted — whether because the

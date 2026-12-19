@@ -61,6 +61,7 @@ const STATUS_BADGE: Record<string, { tone: PillTone; label: string }> = {
   Accepted: { tone: "success", label: "Accepted" },
   AcceptedElsewhere: { tone: "neutral", label: "Accepted elsewhere" },
   Waitlisted: { tone: "warning", label: "Waitlisted" },
+  Withdrawn: { tone: "neutral", label: "Withdrawn" },
 };
 
 export const meta: Route.MetaFunction = ({ data }) => {
