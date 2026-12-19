@@ -18,7 +18,7 @@ Open either from the account menu at the bottom of the sidebar: click your name,
 On the **Profile** tab:
 
 - **About**: pronouns, handle, NetID, major, class year, hometown, where you are based, birthday and dietary restrictions.
-- **Contact**: email, phone, personal site, time zone, GitHub username and LinkedIn URL.
+- **Contact**: email, phone, personal site, time zone, GitHub username and LinkedIn URL. Enter just your GitHub username (a pasted github.com link works too); every project member gets access to their project's repos through it. Your personal email should be one you'll keep after Dartmouth, and your phone number needs its area code.
 - **Work experience**: past jobs. Use **Add** to add one, and the edit and remove buttons on a job to change it.
 - **Roles, domains & levels**, and **Groups** (Core, admins and instructors see groups).
 
