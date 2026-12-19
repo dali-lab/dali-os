@@ -15,6 +15,7 @@ import {
   listEducationEmails,
 } from "~/education/lib/education-emails.server";
 import { getAttendanceMatrix, getSessionRoster } from "~/education/lib/attendance.server";
+import { needsRegrade } from "~/education/lib/regrade";
 import { notesForOffering } from "~/education/lib/student-notes.server";
 import { listCertificateTemplates, getOfferingCertificateBinding } from "~/education/lib/certificate-templates.server";
 import { certificateEligibility } from "~/education/lib/certificates.server";
@@ -220,7 +221,7 @@ export async function loadManageOffering(request: Request, offeringId: string) {
             assignmentId: { in: assignments.map((a) => a.id) },
             studentId: { in: studentUserIds },
           },
-          select: { assignmentId: true, studentId: true, grade: true, score: true },
+          select: { assignmentId: true, studentId: true, grade: true, score: true, submittedAt: true, gradedAt: true },
         })
       : [];
 
@@ -229,12 +230,12 @@ export async function loadManageOffering(request: Request, offeringId: string) {
   const userIdToAppId = new Map(
     approvedApplications.map((a) => [a.applicantUserId, a.id]),
   );
-  const performanceByApp: Record<string, Record<string, { grade: string | null; score: number | null }>> = {};
+  const performanceByApp: Record<string, Record<string, { grade: string | null; score: number | null; needsRegrade: boolean }>> = {};
   for (const sub of submissionsForRoster) {
     const appId = userIdToAppId.get(sub.studentId);
     if (!appId) continue;
     if (!performanceByApp[appId]) performanceByApp[appId] = {};
-    performanceByApp[appId][sub.assignmentId] = { grade: sub.grade, score: sub.score };
+    performanceByApp[appId][sub.assignmentId] = { grade: sub.grade, score: sub.score, needsRegrade: needsRegrade(sub) };
   }
 
   const [journey, journeyActivity] = await Promise.all([

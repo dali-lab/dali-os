@@ -19,6 +19,7 @@ import { listThreads, offeringInstructorIds } from "./discussions.server";
 import { studentVisibleFeedback } from "./student-notes.server";
 import { isSessionCheckInOpen } from "./session-checkin.server";
 import { isSessionUpcoming, summarizeAttended } from "./session-time";
+import { needsRegrade } from "./regrade";
 import type { AttendanceStatus } from "~/generated/prisma/client";
 import { getJourneyProgress } from "~/journeys/lib/journey";
 import type { JourneyContent } from "~/journeys/lib/types";
@@ -791,6 +792,7 @@ export async function getHubData(args: {
         sessionSequence: a.sessionSequence,
         mySubmittedAt: sub?.submittedAt ?? null,
         graded: sub?.gradedAt != null,
+        needsRegrade: needsRegrade(sub),
         myGrade: sub?.gradedAt ? sub.grade : null,
         myScore: sub?.gradedAt ? sub.score : null,
       };

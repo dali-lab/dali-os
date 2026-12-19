@@ -24,6 +24,7 @@ import {
   submitAssignment,
   ensureDocSubmissionRow,
   gradeSubmission,
+  listSubmissions,
 } from "../assignments.server";
 
 type M = Record<string, Record<string, ReturnType<typeof vi.fn>>>;
@@ -262,10 +263,22 @@ describe("getAssignmentForStudent", () => {
     owns();
     db.educationAssignment.findUnique.mockResolvedValueOnce({ id: "a1", title: "HW" });
     db.educationSubmission.findUnique.mockResolvedValue({ id: "sub" });
-    expect(await getAssignmentForStudent(args)).toEqual({ assignment: { id: "a1", title: "HW" }, submission: { id: "sub" } });
+    expect(await getAssignmentForStudent(args)).toEqual({ assignment: { id: "a1", title: "HW" }, submission: { id: "sub", needsRegrade: false } });
     expect(db.educationSubmission.findUnique.mock.calls[0][0].where).toEqual({
       assignmentId_studentId: { assignmentId: "a1", studentId: "st-1" },
     });
+  });
+
+  it("flags a submission turned in again after it was graded, keeping the grade", async () => {
+    owns();
+    db.educationAssignment.findUnique.mockResolvedValueOnce({ id: "a1" });
+    db.educationSubmission.findUnique.mockResolvedValue({
+      id: "sub",
+      grade: "A",
+      gradedAt: new Date("2026-10-01T12:00:00Z"),
+      submittedAt: new Date("2026-10-02T12:00:00Z"),
+    });
+    expect((await getAssignmentForStudent(args))!.submission).toMatchObject({ grade: "A", needsRegrade: true });
   });
 
   it("returns a null submission before the student has started", async () => {
@@ -307,6 +320,16 @@ describe("submitAssignment", () => {
       status: 400,
     });
     expect(db.educationSubmission.upsert).not.toHaveBeenCalled();
+  });
+
+  it("keeps the grade on a resubmission so it reads as needing a regrade", async () => {
+    setup({ dueAt: null, submissionType: "Text" });
+    await submitAssignment({ ...base, textContent: "second try" });
+    const update = db.educationSubmission.upsert.mock.calls[0][0].update;
+    expect(update).not.toHaveProperty("grade");
+    expect(update).not.toHaveProperty("gradedAt");
+    expect(update).not.toHaveProperty("score");
+    expect(update.submittedAt).toBeInstanceOf(Date);
   });
 
   it("accepts a submission before the due date and with no due date", async () => {
@@ -562,5 +585,20 @@ describe("gradeSubmission", () => {
     vi.mocked(notifyGraded).mockRejectedValue(new Error("x"));
     expect(await gradeSubmission(args)).toEqual({ ok: true });
     spy.mockRestore();
+  });
+});
+
+describe("listSubmissions", () => {
+  it("marks submissions resubmitted after grading until they are graded again", async () => {
+    db.educationSubmission.findMany.mockResolvedValue([
+      { id: "s1", submittedAt: new Date("2026-10-02"), gradedAt: new Date("2026-10-01") },
+      { id: "s2", submittedAt: new Date("2026-10-01"), gradedAt: new Date("2026-10-02") },
+      { id: "s3", submittedAt: new Date("2026-10-01"), gradedAt: null },
+    ]);
+    expect((await listSubmissions("a1")).map((r) => [r.id, r.needsRegrade])).toEqual([
+      ["s1", true],
+      ["s2", false],
+      ["s3", false],
+    ]);
   });
 });

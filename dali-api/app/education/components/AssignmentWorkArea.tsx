@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSubmit, useActionData, useNavigation } from "react-router";
+import { RESUBMITTED_AFTER_GRADING, needsRegrade } from "~/education/lib/regrade";
 import { FileAttachment } from "~/components/FilePreview";
 import { DocEditor, countWords } from "~/components/doc";
 import { PresenceProvider } from "~/components/collab/PresenceProvider";
@@ -137,6 +138,9 @@ export function AssignmentWorkArea({
             : "Graded"}
         {` · ${formatDateTime(submission.gradedAt, tz)}`}
       </p>
+      {needsRegrade(submission) && (
+        <p className="mt-1 text-xs text-muted-foreground">{RESUBMITTED_AFTER_GRADING}</p>
+      )}
       {countWords(submission.feedbackContent) > 0 ? (
         <div className="mt-1">
           <DocEditor

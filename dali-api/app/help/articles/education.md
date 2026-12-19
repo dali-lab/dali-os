@@ -66,7 +66,7 @@ Open an assignment from its session in the hub. What you do depends on its type:
 - **Document (in-app)**: write in a shared doc that saves as you type, then click **Turn in**. Your doc is only recorded as turned in once you click it. Click **Re-turn in** to update it.
 - **Mark complete only**: click **Mark complete**.
 
-You cannot submit after the due date. When an instructor releases a grade, it shows on the assignment with any score and feedback.
+You cannot submit after the due date. When an instructor releases a grade, it shows on the assignment with any score and feedback. If you resubmit after that, your grade stays with a note that it may change, and your instructor sees the submission as needing a regrade.
 
 ## Certificates
 

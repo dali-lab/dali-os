@@ -598,6 +598,15 @@ describe("getHubData", () => {
     ]);
   });
 
+  it("flags an assignment resubmitted after grading", async () => {
+    db.educationSubmission.findMany.mockResolvedValue([
+      { assignmentId: "a1", submittedAt: new Date("2026-10-02"), grade: "B", score: null, gradedAt: new Date("2026-10-01") },
+    ]);
+    const out = (await getHubData(args))!;
+    expect(out.assignments[0]).toMatchObject({ myGrade: "B", needsRegrade: true });
+    expect(out.assignments[1]).toMatchObject({ needsRegrade: false });
+  });
+
   it("counts my attendance over held sessions, with excused counting toward completion", async () => {
     const DAY = 86_400_000;
     const session = (id: string, at: Date) => ({
