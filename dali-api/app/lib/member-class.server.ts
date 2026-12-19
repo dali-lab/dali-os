@@ -16,7 +16,7 @@ import {
 } from "~/calendar/lib/google-calendar.server";
 import { classRRule, DARTMOUTH_TZ, firstOccurrenceRange, resolveClassMeetings } from "~/calendar/lib/class-schedule";
 import { getPeriod, type PeriodMeeting } from "~/calendar/lib/dartmouth-periods";
-import { parseSessions, sessionsToMeetings } from "~/calendar/lib/offering";
+import { parseSessions, sessionsToMeetings, type OfferingLevel } from "~/calendar/lib/offering";
 import { computePendingChange, type ClassPendingChange } from "~/lib/class-pending-change.server";
 import {
   parseDestination as parseDestinationValue,
@@ -332,20 +332,55 @@ export async function keepClassVersion(userId: string, classId: string): Promise
   await markClassNotificationsRead(userId, { eventType: "class.schedule_changed", memberClassId: classId });
 }
 
+export type ClassOfferingState = ClassPendingChange & {
+  level: OfferingLevel | null;
+  sectionType: string | null;
+  sectionDates: { startDate: string; endDate: string } | null;
+};
+
+const nyDay = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: DARTMOUTH_TZ });
+const utcDay = (d: Date) => d.toISOString().slice(0, 10);
+
+export function sectionDatesIfDifferent(
+  offering: { startDate: Date | null; endDate: Date | null },
+  term: { startDate: Date; endDate: Date },
+): { startDate: string; endDate: string } | null {
+  if (!offering.startDate || !offering.endDate) return null;
+  const start = nyDay(offering.startDate);
+  const end = nyDay(offering.endDate);
+  if (start === utcDay(term.startDate) && end === utcDay(term.endDate)) return null;
+  return { startDate: start, endDate: end };
+}
+
 export async function loadPendingChanges(
   rows: { id: string; termId: string; offeringCrn: string | null; meetings: unknown; keptOfferingFingerprint: string | null }[],
-): Promise<Map<string, ClassPendingChange>> {
+): Promise<Map<string, ClassOfferingState>> {
   const withOffering = rows.filter((r) => r.offeringCrn);
-  const out = new Map<string, ClassPendingChange>();
+  const out = new Map<string, ClassOfferingState>();
   if (withOffering.length === 0) return out;
   const offerings = await prisma.courseOffering.findMany({
     where: { OR: withOffering.map((r) => ({ termId: r.termId, crn: r.offeringCrn as string })) },
-    select: { termId: true, crn: true, sessions: true },
+    select: {
+      termId: true,
+      crn: true,
+      sessions: true,
+      level: true,
+      sectionType: true,
+      startDate: true,
+      endDate: true,
+      term: { select: { startDate: true, endDate: true } },
+    },
   });
-  const byKey = new Map(offerings.map((o) => [`${o.termId}:${o.crn}`, parseSessions(o.sessions)]));
+  const byKey = new Map(offerings.map((o) => [`${o.termId}:${o.crn}`, o]));
   for (const r of withOffering) {
-    const sessions = byKey.get(`${r.termId}:${r.offeringCrn}`);
-    if (sessions) out.set(r.id, computePendingChange(r, sessions));
+    const o = byKey.get(`${r.termId}:${r.offeringCrn}`);
+    if (!o) continue;
+    out.set(r.id, {
+      ...computePendingChange(r, parseSessions(o.sessions)),
+      level: o.level === "Undergrad" || o.level === "Grad" ? o.level : null,
+      sectionType: o.sectionType,
+      sectionDates: o.term ? sectionDatesIfDifferent(o, o.term) : null,
+    });
   }
   return out;
 }
@@ -378,7 +413,7 @@ export function toMemberClassDTO(
     section: string | null;
   },
   links: CalendarLinkDTO[],
-  change?: ClassPendingChange,
+  change?: ClassOfferingState,
 ): MemberClassDTO {
   return {
     id: row.id,
@@ -397,6 +432,9 @@ export function toMemberClassDTO(
     section: row.section,
     pendingChange: change?.pendingChange ?? null,
     kept: change?.kept ?? false,
+    level: change?.level ?? null,
+    sectionType: change?.sectionType ?? null,
+    sectionDates: change?.sectionDates ?? null,
   };
 }
 

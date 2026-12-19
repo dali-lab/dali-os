@@ -164,7 +164,7 @@ describe("calendar rows while a write is in flight", () => {
 });
 
 describe("ClassesManagerBody", () => {
-  const cls = (id: string) => ({
+  const cls = (id: string, extra: Record<string, unknown> = {}) => ({
     id,
     title: `Class ${id}`,
     periodCode: null,
@@ -179,26 +179,113 @@ describe("ClassesManagerBody", () => {
     subject: null,
     courseNumber: null,
     section: null,
+    pendingChange: null,
+    kept: false,
+    level: null,
+    sectionType: null,
+    sectionDates: null,
+    ...extra,
   });
-  const data = {
-    classTerm: { id: "t1", code: "26F" },
-    classTerms: [{ id: "t1", code: "26F" }],
-    classDestinations: [],
-    memberClasses: [cls("a"), cls("b")],
-  } as unknown as LoaderData;
+  const dataWith = (classes: unknown[], extra: Record<string, unknown> = {}) =>
+    ({
+      classTerm: { id: "t1", code: "27W" },
+      classTerms: [{ id: "t1", code: "27W" }],
+      classDestinations: [{ kind: "local", label: "In DALI only" }],
+      memberClasses: classes,
+      notTakingClassTermIds: [],
+      ...extra,
+    }) as unknown as LoaderData;
+  const changed = cls("a", {
+    pendingChange: { kinds: ["room"], summary: "Room is now Kemeny 105 (was Kemeny 008).", offeringFingerprint: "f1" },
+  });
+  const byText = (text: string) =>
+    Array.from(container.querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent?.trim() === text);
 
-  it("disables only the refresh button of the class being refreshed", async () => {
+  it("shows Dartmouth's change on the class row with level and type", async () => {
+    await mount(() => createElement(ClassesManagerBody, { data: dataWith([{ ...changed, level: "Grad", sectionType: "Seminar" }]) }), () => null);
+    expect(container.textContent).toContain("Dartmouth changed this class.");
+    expect(container.textContent).toContain("Room is now Kemeny 105 (was Kemeny 008).");
+    expect(container.textContent).toContain("Grad");
+    expect(container.textContent).toContain("Seminar");
+    expect(byLabel("Update Class a from the timetable")).toBeNull();
+  });
+
+  it("updates the calendar, shows progress, then confirms the new room", async () => {
+    const seen: string[] = [];
     await mount(
-      () => createElement(ClassesManagerBody, { data }),
-      async () => {
-        await new Promise((r) => setTimeout(r, 200));
+      () => createElement(ClassesManagerBody, { data: dataWith([changed]) }),
+      async ({ request }) => {
+        seen.push(String((await request.formData()).get("intent")));
+        await new Promise<void>((r) => (release = r));
         return null;
       },
     );
-    await act(async () => byLabel("Update Class a from the timetable").click());
-    expect(byLabel("Update Class a from the timetable").disabled).toBe(true);
-    expect(byLabel("Update Class b from the timetable").disabled).toBe(false);
-    await sleep(300);
+    await act(async () => byText("Update calendar")!.click());
+    expect(seen).toEqual(["class-refresh"]);
+    expect(container.textContent).toContain("Updating your calendar.");
+    expect(byText("Updating…")!.disabled).toBe(true);
+    expect(byText("Keep mine")).toBeUndefined();
+    await act(async () => release());
+    await sleep(20);
+    expect(container.textContent).toContain("Updated. Room is now Kemeny 105.");
+    await act(async () => byText("Dismiss")!.click());
+    expect(container.textContent).not.toContain("Updated.");
+  });
+
+  it("keeps the member's version", async () => {
+    const seen: string[] = [];
+    await mount(
+      () => createElement(ClassesManagerBody, { data: dataWith([changed]) }),
+      async ({ request }) => {
+        seen.push(String((await request.formData()).get("intent")));
+        return null;
+      },
+    );
+    await act(async () => byText("Keep mine")!.click());
+    await sleep(20);
+    expect(seen).toEqual(["class-keep-mine"]);
+  });
+
+  it("notes a kept version and a section's own dates", async () => {
+    await mount(
+      () =>
+        createElement(ClassesManagerBody, {
+          data: dataWith([cls("a", { kept: true, sectionDates: { startDate: "2027-01-11", endDate: "2027-03-05" } })]),
+        }),
+      () => null,
+    );
+    expect(container.textContent).toContain("Jan 11 to Mar 5");
+    expect(container.textContent).toContain("Kept your version");
+  });
+
+  it("offers to stop reminders when the member has no classes this term", async () => {
+    const seen: Record<string, string>[] = [];
+    await mount(
+      () => createElement(ClassesManagerBody, { data: dataWith([]) }),
+      async ({ request }) => {
+        seen.push(Object.fromEntries(await request.formData()) as Record<string, string>);
+        return null;
+      },
+    );
+    await act(async () => byText("I'm not taking classes in 27W")!.click());
+    await sleep(20);
+    expect(seen).toEqual([{ intent: "class-term-optout", termId: "t1" }]);
+  });
+
+  it("shows the opted-out state and lets the member undo it", async () => {
+    const seen: Record<string, string>[] = [];
+    await mount(
+      () => createElement(ClassesManagerBody, { data: dataWith([], { notTakingClassTermIds: ["t1"] }) }),
+      async ({ request }) => {
+        seen.push(Object.fromEntries(await request.formData()) as Record<string, string>);
+        return null;
+      },
+    );
+    expect(container.textContent).toContain("You're not taking classes in 27W");
+    expect(container.querySelector("input[placeholder^='Search the timetable']")).toBeNull();
+    await act(async () => byText("I'm taking classes")!.click());
+    await sleep(20);
+    expect(seen).toEqual([{ intent: "class-term-optout", termId: "t1", undo: "1" }]);
   });
 });
 
@@ -218,10 +305,16 @@ describe("ClassesManagerBody while a write is in flight", () => {
     subject: null,
     courseNumber: null,
     section: null,
+    pendingChange: null,
+    kept: false,
+    level: null,
+    sectionType: null,
+    sectionDates: null,
   });
   const data = {
     classTerm: { id: "t1", code: "26F" },
     classTerms: [{ id: "t1", code: "26F" }],
+    notTakingClassTermIds: [],
     classDestinations: [{ kind: "local", label: "In DALI only" }],
     memberClasses: [cls("a"), cls("b")],
   } as unknown as LoaderData;
@@ -284,7 +377,89 @@ describe("ClassesManagerBody while a write is in flight", () => {
     expect(addButtons()).toHaveLength(1);
     await act(async () => addButtons()[0]!.click());
     expect(addButtons()).toHaveLength(0);
-    expect(container.textContent?.match(/Added/g)).toHaveLength(2);
+    expect(container.textContent?.match(/Added(?! by hand)/g)).toHaveLength(2);
     await act(async () => release());
+  });
+
+  const timed = {
+    ...hit("9"),
+    title: "Full-Stack Web Development",
+    sectionType: "Lecture",
+    description: "Build and deploy web apps.",
+    prerequisites: "COSC 10.",
+    instructors: [{ netid: "f001", name: "Ada Lovelace", isPrimary: true }],
+    startDate: "2027-01-05T05:00:00Z",
+    endDate: "2027-03-16T04:00:00Z",
+    sessions: [
+      { days: [4], startMin: 735, endMin: 785, isXHour: true, building: "Kemeny", room: "007", startDate: null, endDate: null },
+      { days: [1, 3, 5], startMin: 610, endMin: 675, isXHour: false, building: "Kemeny", room: "008", startDate: null, endDate: null },
+    ],
+  };
+  async function searchFor(hits: unknown[], action: (args: { request: Request }) => unknown) {
+    await mount(
+      () => createElement(ClassesManagerBody, { data }),
+      action,
+      [{ path: "/api/timetable/courses", loader: () => ({ courses: hits }) }],
+    );
+    const search = container.querySelector<HTMLInputElement>("input[placeholder^='Search the timetable']")!;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    await act(async () => {
+      setter.call(search, "cosc 52");
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await sleep(400);
+  }
+
+  it("shows a result's level, type and meeting, and its description when expanded", async () => {
+    await searchFor([timed], () => null);
+    expect(container.textContent).toContain("1 section in 26F");
+    expect(container.textContent).toContain("Undergrad");
+    expect(container.textContent).toContain("Mon, Wed, Fri 10:10 to 11:15 am · Kemeny 008 · Ada Lovelace");
+    expect(container.textContent).not.toContain("Build and deploy web apps.");
+    await act(async () => byLabel("Show details for COSC 052.01").click());
+    expect(container.textContent).toContain("Thu 12:15 to 1:05 pm · Kemeny 007");
+    expect(container.textContent).toContain("Build and deploy web apps.");
+    expect(container.textContent).toContain("PrerequisitesCOSC 10.".replace("Prerequisites", "Prerequisites "));
+  });
+
+  it("adds a picked section with Dartmouth's meetings and the x-hour choice", async () => {
+    const seen: Record<string, string>[] = [];
+    await searchFor([timed], async ({ request }) => {
+      seen.push(Object.fromEntries(await request.formData()) as Record<string, string>);
+      return null;
+    });
+    await act(async () =>
+      Array.from(container.querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent?.includes("Full-Stack"))!.click(),
+    );
+    expect(container.textContent).toContain("Repeats weekly from Jan 5 to Mar 16, three times a week plus the x-hour");
+    expect(container.textContent).not.toContain("When");
+    const xhour = container.querySelector<HTMLInputElement>("input[aria-label='Include the x-hour']")!;
+    await act(async () => xhour.click());
+    expect(container.textContent).toContain("Repeats weekly from Jan 5 to Mar 16, three times a week");
+    expect(container.textContent).not.toContain("plus the x-hour");
+    await submitForm("form");
+    await sleep(20);
+    expect(seen[0]).toMatchObject({
+      intent: "class-add",
+      title: "COSC 52 Full-Stack Web Development",
+      offeringCrn: "9",
+      periodCode: "10",
+      includeXHour: "",
+      customDays: "",
+      location: "Kemeny 008",
+    });
+  });
+
+  it("switches a picked section to custom times prefilled from Dartmouth", async () => {
+    await searchFor([timed], () => null);
+    await act(async () =>
+      Array.from(container.querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent?.includes("Full-Stack"))!.click(),
+    );
+    await act(async () =>
+      Array.from(container.querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent === "Set times yourself")!.click(),
+    );
+    expect(container.querySelector<HTMLInputElement>("input[name='customDays']")!.value).toBe("1,3,5");
+    expect(container.querySelector<HTMLInputElement>("input[name='customStart']")!.value).toBe("10:10");
+    expect(container.textContent).toContain("When");
   });
 });

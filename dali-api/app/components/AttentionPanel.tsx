@@ -10,9 +10,15 @@ import {
   Clock,
   ExternalLink,
   Eye,
+  GraduationCap,
   X,
   type LucideIcon,
 } from "lucide-react";
+import {
+  CLASS_REMINDER_EVENT,
+  ClassNotificationActions,
+  hasClassActions,
+} from "~/components/ClassNotificationActions";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { Truncated } from "~/components/ui/Truncated";
@@ -921,6 +927,24 @@ function NotificationCard({
         />
       ) : isCoffeeChatAnswer ? (
         <CoffeeChatAnswer action={notification.link!} />
+      ) : hasClassActions(notification) ? (
+        <>
+          {notification.eventType === CLASS_REMINDER_EVENT && notification.link && (
+            <CtaLink
+              href={notification.link}
+              label="Calendar settings"
+              onOpen={onOpen}
+              icon={GraduationCap}
+              primary
+            >
+              Add classes
+            </CtaLink>
+          )}
+          <ClassNotificationActions
+            notification={notification}
+            onDone={() => onCleared?.(notification.id, "notification")}
+          />
+        </>
       ) : (
         <>
           {notification.link && (

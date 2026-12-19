@@ -131,6 +131,10 @@ export type MemberClassDTO = {
   pendingChange: ClassPendingChangeDTO | null;
   /** True when the class differs from the current section and the member chose to keep theirs. */
   kept: boolean;
+  level: OfferingLevel | null;
+  sectionType: string | null;
+  /** The section's own dates (YYYY-MM-DD, Eastern) when they differ from the term's. */
+  sectionDates: { startDate: string; endDate: string } | null;
 };
 
 /** One course-section hit from the timetable-autofill typeahead

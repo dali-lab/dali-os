@@ -41,7 +41,9 @@ Your free time is your working hours minus your busy events. If working hours ar
 
 The **Classes** section lists your classes this term so nobody books over them. Search the Dartmouth timetable for undergraduate and graduate sections, and DALI OS fills in the title, meeting times, x-hour and rooms. The timetable does not show how full a class is.
 
-When Dartmouth changes the time or room of a class you added, you get a notice. Choose **Update calendar** to match Dartmouth, or **Keep mine** to leave your version alone. You hear about the next change after that. Before a term starts, DALI OS reminds you to add your classes until you do. If you are not taking classes that term, turn on **Not taking classes this term** to stop the reminders.
+When Dartmouth changes the time or room of a class you added, you get a notification and the class shows a notice in **Classes**. Choose **Update calendar** to match Dartmouth, or **Keep mine** to leave your version alone. You hear about the next change after that. Both buttons also work right on the notification.
+
+A week before a term starts, three days before, and on the first day of classes, DALI OS reminds you to add your classes until you do. If you're off that term, choose **Not taking classes this term** on the reminder, or **I'm not taking classes** in **Classes**, to stop the reminders. You can undo it from the same place.
 
 ## What DALI OS writes to Google
 

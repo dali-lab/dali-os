@@ -37,6 +37,7 @@ import {
   refreshClass,
   removeClass,
   toMemberClassDTO,
+  sectionDatesIfDifferent,
   updateClass,
 } from "~/lib/member-class.server";
 import type { CalendarLinkDTO } from "~/calendar/lib/types";
@@ -667,8 +668,51 @@ describe("toMemberClassDTO pending change", () => {
       linkId: null, calendarId: null, termId: "t1", offeringCrn: null, subject: null, courseNumber: null, section: null,
     };
     expect(toMemberClassDTO(row, [])).toMatchObject({ pendingChange: null, kept: false });
-    const change = { pendingChange: { kinds: ["room" as const], summary: "s", offeringFingerprint: "f" }, kept: false };
+    const meta = { level: null, sectionType: null, sectionDates: null };
+    const change = { pendingChange: { kinds: ["room" as const], summary: "s", offeringFingerprint: "f" }, kept: false, ...meta };
     expect(toMemberClassDTO(row, [], change).pendingChange).toEqual(change.pendingChange);
-    expect(toMemberClassDTO(row, [], { pendingChange: null, kept: true }).kept).toBe(true);
+    expect(toMemberClassDTO(row, [], { pendingChange: null, kept: true, ...meta }).kept).toBe(true);
+  });
+
+  it("carries the section's level, type and own dates", () => {
+    const row = {
+      id: "c1", title: "T", periodCode: null, meetings: [], location: null, storage: "Local",
+      linkId: null, calendarId: null, termId: "t1", offeringCrn: "1", subject: null, courseNumber: null, section: null,
+    };
+    expect(toMemberClassDTO(row, [])).toMatchObject({ level: null, sectionType: null, sectionDates: null });
+    const dto = toMemberClassDTO(row, [], {
+      pendingChange: null,
+      kept: false,
+      level: "Grad",
+      sectionType: "Seminar",
+      sectionDates: { startDate: "2027-01-11", endDate: "2027-03-05" },
+    });
+    expect(dto).toMatchObject({ level: "Grad", sectionType: "Seminar", sectionDates: { startDate: "2027-01-11", endDate: "2027-03-05" } });
+  });
+});
+
+describe("sectionDatesIfDifferent", () => {
+  const term = { startDate: new Date("2027-01-05T00:00:00.000Z"), endDate: new Date("2027-03-16T00:00:00.000Z") };
+
+  it("is null when the section runs the whole term (Dartmouth sends Eastern midnight)", () => {
+    expect(
+      sectionDatesIfDifferent(
+        { startDate: new Date("2027-01-05T05:00:00Z"), endDate: new Date("2027-03-16T04:00:00Z") },
+        term,
+      ),
+    ).toBeNull();
+  });
+
+  it("returns the section's Eastern dates when they differ", () => {
+    expect(
+      sectionDatesIfDifferent(
+        { startDate: new Date("2027-01-11T05:00:00Z"), endDate: new Date("2027-03-05T05:00:00Z") },
+        term,
+      ),
+    ).toEqual({ startDate: "2027-01-11", endDate: "2027-03-05" });
+  });
+
+  it("is null when the section has no dates", () => {
+    expect(sectionDatesIfDifferent({ startDate: null, endDate: null }, term)).toBeNull();
   });
 });
