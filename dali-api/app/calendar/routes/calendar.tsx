@@ -40,6 +40,7 @@ import { Select } from "~/components/ui/floating";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { ROOM_BOOKING_NAV_ITEM } from "~/lib/nav-areas";
+import { calendarAccess, calendarLinkErrorMessage, visibleLayers } from "~/calendar/lib/calendar-access";
 import type {
   WhDay,
   CalendarLinkDTO,
@@ -214,21 +215,6 @@ export default function CalendarPage() {
 // UIs); day-to-day browsing is the layered grid. Deep links from the old tabs
 // (?tab=schedule|timesheet) translate to the matching mode/layer.
 
-// The Google calendar-link callback redirects back to /calendar with a one-shot
-// result param. Nothing else surfaced these, so a partial-scope grant used to
-// fail silently — the account just showed a sync error later. Map each code to
-// a message and toast it once on mount.
-const CAL_LINK_ERROR_MESSAGES: Record<string, string> = {
-  calendar_scope_denied:
-    "Calendar access wasn't granted. Reconnect the account and allow the Calendar permission.",
-  no_refresh_token:
-    "Google didn't grant offline access. Reconnect the account and choose Allow when prompted.",
-  auth_failed: "Couldn't connect that Google account. Please try again.",
-  state_mismatch: "Couldn't connect that Google account. Please try again.",
-  token_exchange_failed: "Couldn't connect that Google account. Please try again.",
-  no_email: "Couldn't read that Google account's email. Please try again.",
-};
-
 function CalendarScreen({ data }: { data: LoaderData }) {
   const { panel } = useOsChrome();
   const revalidator = useRevalidator();
@@ -248,11 +234,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
     const errorCode = searchParams.get("calendar_link_error");
     if (!linked && !errorCode) return;
     if (errorCode) {
-      toast.error(
-        CAL_LINK_ERROR_MESSAGES[errorCode] ??
-          "Couldn't connect that Google account. Please try again.",
-        { duration: 8000 },
-      );
+      toast.error(calendarLinkErrorMessage(errorCode), { duration: 8000 });
     } else if (linked) {
       toast.success("Google account connected.");
     }
@@ -287,12 +269,14 @@ function CalendarScreen({ data }: { data: LoaderData }) {
     hoursScopeCodec,
   );
 
-  const [layers, setLayers] = usePersistedState<LayerVisibility>(
+  const access = calendarAccess(data);
+  const [storedLayers, setLayers] = usePersistedState<LayerVisibility>(
     CALENDAR_LAYERS_KEY,
     DEFAULT_LAYER_VISIBILITY,
     isLayerVisibility,
     layersCodec,
   );
+  const layers = visibleLayers(storedLayers, access);
   const setLayer = (key: keyof LayerVisibility, value: boolean) =>
     setLayers((p) => (p[key] === value ? p : { ...p, [key]: value }));
 
@@ -843,24 +827,26 @@ function CalendarScreen({ data }: { data: LoaderData }) {
               {/* What the grid *is*, where the view switcher used to sit. The
                   view (month/week/day/agenda) moved to the rail, above the
                   mini-month, since both answer "which dates am I looking at". */}
-              <SegmentedTabButtons
-                size="toolbar"
-                label="Grid mode"
-                items={[
-                  {
-                    label: "Calendar",
-                    icon: CalendarDays,
-                    active: !layers.logged,
-                    onClick: () => setLayer("logged", false),
-                  },
-                  {
-                    label: "Timesheet",
-                    icon: Clock3,
-                    active: layers.logged,
-                    onClick: () => setLayer("logged", true),
-                  },
-                ]}
-              />
+              {access.canLogTime && (
+                <SegmentedTabButtons
+                  size="toolbar"
+                  label="Grid mode"
+                  items={[
+                    {
+                      label: "Calendar",
+                      icon: CalendarDays,
+                      active: !layers.logged,
+                      onClick: () => setLayer("logged", false),
+                    },
+                    {
+                      label: "Timesheet",
+                      icon: Clock3,
+                      active: layers.logged,
+                      onClick: () => setLayer("logged", true),
+                    },
+                  ]}
+                />
+              )}
 
               <SearchEventsButton
                 open={Boolean(searchAnchor)}
@@ -868,15 +854,17 @@ function CalendarScreen({ data }: { data: LoaderData }) {
                 shortcutEnabled={!anyModalOpen && !settingsOpen && !editMeetingId}
                 className={iconPill}
               />
-              <Tooltip content={ROOM_BOOKING_NAV_ITEM.label}>
-                <Link
-                  to={ROOM_BOOKING_NAV_ITEM.href}
-                  className={iconPill}
-                  aria-label={ROOM_BOOKING_NAV_ITEM.label}
-                >
-                  <ROOM_BOOKING_NAV_ITEM.icon className="h-4 w-4" />
-                </Link>
-              </Tooltip>
+              {access.canBookRooms && (
+                <Tooltip content={ROOM_BOOKING_NAV_ITEM.label}>
+                  <Link
+                    to={ROOM_BOOKING_NAV_ITEM.href}
+                    className={iconPill}
+                    aria-label={ROOM_BOOKING_NAV_ITEM.label}
+                  >
+                    <ROOM_BOOKING_NAV_ITEM.icon className="h-4 w-4" />
+                  </Link>
+                </Tooltip>
+              )}
               <Tooltip content="Calendars, classes and working hours">
                 <button
                   type="button"
