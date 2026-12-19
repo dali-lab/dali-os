@@ -463,6 +463,15 @@ describe("alumni profile fields", () => {
     expect(db.user.update).not.toHaveBeenCalled();
   });
 
+  it("saves a lab greeting and rejects one over 140 characters", async () => {
+    await expect(updateProfileFields("u1", { labGreeting: "y".repeat(141) }, opts)).rejects.toMatchObject({
+      message: "Keep your lab greeting under 140 characters.",
+    });
+    expect(db.user.update).not.toHaveBeenCalled();
+    await updateProfileFields("u1", { labGreeting: "  Hey! Good to see you  " }, opts);
+    expect(written()).toEqual({ labGreeting: "Hey! Good to see you" });
+  });
+
   it("maps open-to keys onto their columns and ignores keys left out", async () => {
     await updateProfileFields(
       "u1",

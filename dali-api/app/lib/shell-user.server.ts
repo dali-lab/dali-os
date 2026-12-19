@@ -24,6 +24,7 @@ const SHELL_USER_SELECT = {
     take: 1,
   },
   daliMember: { select: { onboardedAt: true, tourCompletedAt: true } },
+  pixelAvatar: { select: { userId: true } },
 } as const;
 
 export type ShellUser = {
@@ -36,6 +37,7 @@ export type ShellUser = {
   alumniOnboardingStep: string | null;
   calendarLinks: { id: string }[];
   daliMember: { onboardedAt: Date | null; tourCompletedAt: Date | null } | null;
+  pixelAvatar: { userId: string } | null;
 };
 
 export function loadShellUser(

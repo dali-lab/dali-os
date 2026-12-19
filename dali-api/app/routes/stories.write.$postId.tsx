@@ -34,6 +34,7 @@ import { Toggle } from "~/components/ui/Toggle";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { TextArea } from "~/components/ui/TextArea";
+import { CoinBadge } from "~/components/alumni-game/CoinBadge";
 
 export const meta: Route.MetaFunction = () => [{ title: "Write · DALI OS" }];
 
@@ -270,6 +271,7 @@ export default function BlogWritePage() {
         {aiEnabled && <BlogAiMenu editor={editor} />}
         <IconButton label="Post details" icon={SlidersHorizontal} onClick={() => setDetailsOpen(true)} />
         <IconButton label="Delete" icon={Trash2} tone="destructive" onClick={remove} />
+        {post.status !== "published" && publishLabel !== "Withdraw" ? <CoinBadge reason="story" /> : null}
         <button
           type="button"
           disabled={fetcher.state !== "idle"}

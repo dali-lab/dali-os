@@ -356,6 +356,13 @@ const PAPERWORK_NAV_ITEM: SubTab = {
   claims: ["/expenses", REFER_HREF],
 };
 
+const ALUMNI_GAME_NAV_ITEM: SubTab = {
+  label: "Pixel lab",
+  href: "/alumni/lab",
+  icon: Gamepad2,
+  owns: "/alumni",
+};
+
 const REGROUPED_AREAS: NavArea[] = [
   {
     key: "projects",
@@ -405,6 +412,7 @@ const REGROUPED_AREAS: NavArea[] = [
       },
       { label: "Gallery", href: "/community/gallery", icon: Images },
       { label: "Stories", href: "/stories", icon: Newspaper },
+      { ...ALUMNI_GAME_NAV_ITEM, gate: (r) => !r.hasAlumniView },
     ],
   },
   {
@@ -587,7 +595,9 @@ export function areasFor(flags: Partial<FeatureFlagMap> = {}): NavArea[] {
   if (!flags["onboarding-journeys"]) hidden.add(ONBOARDING_NAV_ITEM.href);
   if (!flags["infra-dashboard"]) hidden.add("/admin/infrastructure");
   return REGROUPED_AREAS.map((a) =>
-    a.key === "projects" ||
+    a.key === "community" && !flags["pixel-lab-members"]
+      ? { ...a, subtabs: a.subtabs.filter((t) => t.href !== ALUMNI_GAME_NAV_ITEM.href) }
+      : a.key === "projects" ||
     a.key === "core" ||
     a.key === "education" ||
     a.key === "admin"
@@ -647,15 +657,6 @@ const ALUMNI_COMMUNITY_NAV_ITEM: SubTab = {
   icon: MapPinned,
   owns: "/members",
   claims: ["/coffee-chats"],
-};
-
-// The pixel lab game. Its route blocks play until an avatar exists (the lab
-// loader bounces avatar-less visitors to the creator at /alumni/welcome).
-const ALUMNI_GAME_NAV_ITEM: SubTab = {
-  label: "Pixel lab",
-  href: "/alumni/lab",
-  icon: Gamepad2,
-  owns: "/alumni",
 };
 
 // Alumni get one area, so the sidebar shows no section switcher for them.

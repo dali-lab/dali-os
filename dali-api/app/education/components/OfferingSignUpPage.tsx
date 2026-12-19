@@ -18,6 +18,7 @@ import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { isSessionPast } from "~/education/lib/session-time";
 import { DROP_AFTER_START_MESSAGE, enrolledDropLocked, firstSessionStart } from "~/education/lib/withdraw-rules";
 import { scheduleSummary, sessionDay } from "~/education/lib/offering-schedule";
+import { CoinBadge } from "~/components/alumni-game/CoinBadge";
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
@@ -319,13 +320,16 @@ export function OfferingSignUpPage({
               courseHref={hubHref}
             />
             {canApply && myStatus !== "Approved" && myStatus !== "Waitlisted" ? (
-              <Link
-                to={`${base}/${offering.id}/apply`}
-                className={buttonClasses(isManager || myStatus === "Submitted" ? "secondary" : "primary", "sm", "w-full justify-center")}
-              >
-                <CalendarDays className="h-4 w-4" aria-hidden />
-                {myStatus === "Submitted" ? (reviewed ? "Edit application" : "Edit sign-up") : signUpLabel}
-              </Link>
+              <div className="flex items-center gap-2">
+                <Link
+                  to={`${base}/${offering.id}/apply`}
+                  className={buttonClasses(isManager || myStatus === "Submitted" ? "secondary" : "primary", "sm", "w-full justify-center")}
+                >
+                  <CalendarDays className="h-4 w-4" aria-hidden />
+                  {myStatus === "Submitted" ? (reviewed ? "Edit application" : "Edit sign-up") : signUpLabel}
+                </Link>
+                {isManager ? null : <CoinBadge reason="workshop" />}
+              </div>
             ) : (
               !signedUp &&
               !isManager &&

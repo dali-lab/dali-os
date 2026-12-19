@@ -367,6 +367,7 @@ describe("alumni details", () => {
     intent: "update-alumni-details",
     funFact: "Biked every road",
     outsideOfWork: "Climbing",
+    labGreeting: "Hey! Good to see you",
     askMeAbout: '["Grad school"," Startups "]',
     coffeeChats: "on",
     resumeReviews: "on",
@@ -379,6 +380,7 @@ describe("alumni details", () => {
     expect(writes).toContainEqual({
       funFact: "Biked every road",
       outsideOfWork: "Climbing",
+      labGreeting: "Hey! Good to see you",
       askMeAbout: ["Grad school", "Startups"],
     });
     expect(writes).toContainEqual({

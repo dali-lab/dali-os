@@ -232,6 +232,7 @@ export function LayoutOS({
     'onboarding-journeys': useFeatureFlag('onboarding-journeys'),
     'core-term-forms': useFeatureFlag('core-term-forms'),
     'infra-dashboard': useFeatureFlag('infra-dashboard'),
+    'pixel-lab-members': useFeatureFlag('pixel-lab-members'),
   }
   const { openAsk } = useOpenAsk()
   const emailUnread = useEmailUnread(path)

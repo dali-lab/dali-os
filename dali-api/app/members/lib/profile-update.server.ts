@@ -12,6 +12,7 @@ import {
   MAX_ASK_ME_ABOUT,
   MAX_ASK_ME_ABOUT_LENGTH,
   MAX_LONG_TEXT,
+  MAX_LAB_GREETING,
   MAX_STUDY_ITEMS,
   MAX_STUDY_LENGTH,
 } from "~/members/lib/profile-limits";
@@ -73,6 +74,7 @@ const NULLABLE_TEXT = [
   "dietaryRestrictions",
   "funFact",
   "outsideOfWork",
+  "labGreeting",
   "photoUrl",
 ] as const;
 
@@ -267,6 +269,10 @@ export async function updateProfileFields(
       const val = trimmed(raw);
       data[field] = updated[field] = val === "" ? null : val;
     }
+  }
+
+  if (patch.labGreeting !== undefined && patch.labGreeting.trim().length > MAX_LAB_GREETING) {
+    throw new ProfileValidationError("textLength", `Keep your lab greeting under ${MAX_LAB_GREETING} characters.`);
   }
 
   for (const field of Object.keys(CHECKED_TEXT) as (keyof typeof CHECKED_TEXT)[]) {
