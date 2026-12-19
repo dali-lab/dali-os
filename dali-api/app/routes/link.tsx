@@ -8,7 +8,8 @@
 
 import { Form, Link, redirect } from "react-router";
 import type { Route } from "./+types/link";
-import { requireAuth } from "~/lib/auth";
+import { isLabMemberSession, requireAuth } from "~/lib/auth";
+import { isMobilePairingLabel } from "~/lib/mobile-auth.server";
 import { prisma } from "~/lib/db.server";
 import { formatUserCode, normalizeUserCode } from "~/lib/pairing.server";
 import { buttonClasses } from "~/components/ui/Button";
@@ -28,6 +29,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   if (result === "approved") return { view: "approved" as const };
   if (result === "cancelled") return { view: "cancelled" as const };
   if (result === "stale") return { view: "expired" as const };
+  if (result === "members-only") return { view: "members_only" as const };
 
   const auth = await requireAuth(request);
   const email = auth.ok ? auth.user.email : null;
@@ -50,6 +52,9 @@ export async function loader({ request }: Route.LoaderArgs) {
       view: "pending_unauthenticated" as const,
       userCode: formatUserCode(normalized),
     };
+  }
+  if (auth.ok && isMobilePairingLabel(row.deviceLabel) && !(await isLabMemberSession(auth, request))) {
+    return { view: "members_only" as const };
   }
   return {
     view: "pending_authenticated" as const,
@@ -124,6 +129,21 @@ export default function LinkPage({ loaderData }: Route.ComponentProps) {
         <p className="mt-3 text-sm text-muted-foreground">
           No device was linked to your account. You can close this tab.
         </p>
+      </Shell>
+    );
+  }
+
+  if (data.view === "members_only") {
+    return (
+      <Shell>
+        <h1 className="text-xl font-semibold text-foreground">The DALI app is for lab members</h1>
+        <p className="mt-3 text-sm text-muted-foreground">
+          Your account isn't a DALI lab member, so the mobile app can't sign in with it. You can
+          still use DALI OS in your browser.
+        </p>
+        <Link to="/portal" className={buttonClasses("primary", "md", "mt-5")}>
+          Go to DALI OS
+        </Link>
       </Shell>
     );
   }

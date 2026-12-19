@@ -35,6 +35,7 @@ export const AUDIT_ACTIONS = [
   "pairing.start",
   "pairing.approve",
   "pairing.cancel",
+  "pairing.refuse_non_member",
   "pairing.consume",
   "pairing.handoff",
   // Desktop shell self-update. The download/install is client↔S3 (off-server),
