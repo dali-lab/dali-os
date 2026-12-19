@@ -331,6 +331,18 @@ describe("updateClass", () => {
     });
   });
 
+  it("keeps the class's current X-hour choice when none is given", async () => {
+    const xhour = { kind: "xhour", days: [4], startMin: 735, endMin: 785 };
+    prismaMock.memberClass.findFirst.mockResolvedValue({ ...googleRow, storage: "Local", meetings: [xhour], googleEventIds: [] });
+    const { includeXHour: _x, ...noChoice } = base;
+    await updateClass("c1", noChoice);
+    expect(prismaMock.memberClass.update.mock.calls[0][0].data.meetings.map((m: { kind: string }) => m.kind)).toEqual(["main", "xhour"]);
+
+    prismaMock.memberClass.findFirst.mockResolvedValue({ ...googleRow, storage: "Local", meetings: [], googleEventIds: [] });
+    await updateClass("c1", noChoice);
+    expect(prismaMock.memberClass.update.mock.calls[1][0].data.meetings.map((m: { kind: string }) => m.kind)).toEqual(["main"]);
+  });
+
   it("does not delete anything for a Local row", async () => {
     prismaMock.memberClass.findFirst.mockResolvedValue({ ...googleRow, storage: "Local", linkId: null, googleEventIds: [] });
     await updateClass("c1", base);

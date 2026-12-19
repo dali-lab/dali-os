@@ -277,9 +277,17 @@ export async function createClass(input: ClassWrite): Promise<string> {
   return created.id;
 }
 
-export async function updateClass(classId: string, input: ClassWrite): Promise<void> {
-  const row = await prisma.memberClass.findFirst({ where: { id: classId, userId: input.userId } });
+/** Leaving `includeXHour` out keeps the class's current X-hour choice. */
+export async function updateClass(
+  classId: string,
+  write: Omit<ClassWrite, "includeXHour"> & { includeXHour?: boolean },
+): Promise<void> {
+  const row = await prisma.memberClass.findFirst({ where: { id: classId, userId: write.userId } });
   if (!row) throw new MemberClassError("Class not found");
+  const input: ClassWrite = {
+    ...write,
+    includeXHour: write.includeXHour ?? ((row.meetings as PeriodMeeting[] | null) ?? []).some((m) => m.kind === "xhour"),
+  };
   const meetings = await meetingsFor(input);
   const term = await loadTerm(input.termId);
   const mat = await writeToDestination(input, meetings, term, row);
