@@ -694,6 +694,9 @@ export default [
   // bound forms at /forms/fill/:token — there are no direct submit endpoints.
 
   // Staffing board (always open; one cycle per term, auto-created on view)
+  route("api/chart-strings/grants", "projects/routes/api.chart-strings.grants.ts"),
+  route("api/chart-strings/lab-lines", "projects/routes/api.chart-strings.lab-lines.ts"),
+  route("api/chart-strings/check", "projects/routes/api.chart-strings.check.ts"),
   route("api/staffing/assign", "projects/routes/api.staffing.assign.ts"),
   route("api/staffing/finalize", "projects/routes/api.staffing.finalize.ts"),
   route("api/staffing/finalize-all", "projects/routes/api.staffing.finalize-all.ts"),

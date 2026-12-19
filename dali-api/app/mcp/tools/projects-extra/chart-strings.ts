@@ -14,6 +14,7 @@
 // — hence the default, and hence `source` on every effective answer, because a
 // caller that can't tell inherited from explicit will eventually confuse them.
 
+import { toLedgerView, type LedgerView } from "~/lib/chart-string-ledger.server";
 import { prisma } from "~/lib/db.server";
 import { isCore, isAdmin } from "~/lib/roles";
 import { DALI_PROJECTS_GL, parseChartString, type ChartStringType } from "~/lib/chart-string";
@@ -86,6 +87,8 @@ export type ChartStringEntry = {
   note: string | null;
   createdAt: string;
   createdBy: string | null;
+  /** What Dartmouth's ledger said at the last check. Null status = never checked. */
+  ledger: LedgerView;
 };
 
 export type EffectiveChartString = {
@@ -122,6 +125,9 @@ type Row = {
   supersedeReason: string | null;
   note: string | null;
   createdAt: Date;
+  ledgerStatus: string | null;
+  ledgerCheckedAt: Date | null;
+  ledgerSummary: unknown;
   term: { code: string; sortKey: number };
   createdBy: { firstName: string; lastName: string } | null;
 };
@@ -151,6 +157,7 @@ function toEntry(r: Row): ChartStringEntry {
     createdBy: r.createdBy
       ? `${r.createdBy.firstName} ${r.createdBy.lastName}`.trim()
       : null,
+    ledger: toLedgerView(r),
   };
 }
 
@@ -198,6 +205,9 @@ export async function runListProjectChartStrings(
     awardEnd: true,
     fundingType: true,
     isCurrent: true,
+    ledgerStatus: true,
+    ledgerCheckedAt: true,
+    ledgerSummary: true,
     supersedesId: true,
     supersedeReason: true,
     note: true,
@@ -338,7 +348,11 @@ export type SetChartStringResult = {
   /** Format issues that didn't block the write — an unknown subactivity, a
    *  pre-migration org. Surfaced so the caller can repeat them to a human. */
   warnings: { code: string; message: string }[];
+  /** What Dartmouth's ledger said, when the check ran. */
+  ledger: SetChartStringLedger;
 };
+
+type SetChartStringLedger = Awaited<ReturnType<typeof recordProjectChartString>>["ledger"];
 
 export async function runSetProjectChartString(
   callerId: string,
@@ -398,6 +412,7 @@ export async function runSetProjectChartString(
       projectCode: result.projectCode,
       supersededId: result.supersededId,
       warnings: result.warnings,
+      ledger: result.ledger,
     };
   } catch (err) {
     if (err instanceof ChartStringValidationError) {

@@ -8278,6 +8278,10 @@ model ProjectChartString {
   supersedeReason String?
 
   note        String?
+  /// What Dartmouth's ledger said: ok | warning | not_found | unavailable. Null = never checked.
+  ledgerStatus    String?
+  ledgerCheckedAt DateTime?
+  ledgerSummary   Json?
   createdAt   DateTime @default(now())
   // Null only for rows a migration imported (the legacy Project.chartString
   // backfill) — no person wrote those, so none is named.
@@ -9078,6 +9082,9 @@ model ExpenseCategory {
   id          String        @id @default(cuid())
   label       String
   chartString String?
+  ledgerStatus    String?
+  ledgerCheckedAt DateTime?
+  ledgerSummary   Json?
   hints       String[]
   archivedAt  DateTime?
   sortOrder   Int

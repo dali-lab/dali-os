@@ -123,6 +123,12 @@ export const FEATURE_FLAGS = [
     description:
       "In documents, Resources pages and stories, Ask AI and Edit with AI use BlockNote's assistant: the AI edits blocks in place, shows each change as a suggestion to accept or reject, and other editors don't see its changes until you accept. Off, the current assistant stays. Ships off.",
   },
+  {
+    key: "chart-string-ledger",
+    label: "Chart strings checked against Dartmouth",
+    description:
+      "Payroll chart strings and expense category strings are checked against Dartmouth's ledger when saved and once a day. Core can search Dartmouth's grants and the lab's GL lines while adding one, sees each saved string's status, and Admin gets a notification when a string's status changes. A string Dartmouth rejects still saves, with a warning. Ships off.",
+  },
 ] as const satisfies readonly FeatureFlagDef[];
 
 export type FeatureFlagKey = (typeof FEATURE_FLAGS)[number]["key"];
