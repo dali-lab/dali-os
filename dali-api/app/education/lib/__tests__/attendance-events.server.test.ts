@@ -76,6 +76,27 @@ describe("saveAttendance", () => {
     expect(emit).not.toHaveBeenCalled();
   });
 
+  it("asks Present students for feedback once the session has ended", async () => {
+    m.educationSession.findUnique.mockResolvedValue({
+      offeringId: "off-1",
+      datetime: new Date(Date.now() - 2 * 3_600_000),
+      endsAt: new Date(Date.now() - 3_600_000),
+    });
+    await saveAttendance(args);
+    expect(requestSessionFeedback).toHaveBeenCalledWith({ offeringId: "off-1", sessionId: "s1", presentUserIds: ["st-1"] });
+  });
+
+  it("leaves feedback to the end-of-session sweep while the session is still running", async () => {
+    m.educationSession.findUnique.mockResolvedValue({
+      offeringId: "off-1",
+      datetime: new Date(Date.now() - 600_000),
+      endsAt: new Date(Date.now() + 3_600_000),
+    });
+    expect(await saveAttendance(args)).toEqual({ ok: true });
+    expect(m.educationAttendance.upsert).toHaveBeenCalled();
+    expect(requestSessionFeedback).not.toHaveBeenCalled();
+  });
+
   it("uses a passed tx instead of opening a transaction", async () => {
     const tx = { educationAttendance: { upsert: vi.fn(), deleteMany: vi.fn() } };
     await saveAttendance(args, tx as never);
@@ -124,11 +145,12 @@ describe("setSessionCheckInOpen", () => {
 
 describe("selfCheckInToSession", () => {
   it("marks the student present as themselves and carries the request through", async () => {
-    const open = { id: "s1", offeringId: "off-1", datetime: new Date(Date.now() - 60_000), endsAt: null, checkInOpenAt: new Date(Date.now() - 30_000) };
-    m.educationSession.findUnique.mockResolvedValueOnce(open).mockResolvedValueOnce({ offeringId: "off-1", datetime: open.datetime });
+    const open = { id: "s1", offeringId: "off-1", datetime: new Date(Date.now() - 60_000), endsAt: new Date(Date.now() + 3_600_000), checkInOpenAt: new Date(Date.now() - 30_000) };
+    m.educationSession.findUnique.mockResolvedValueOnce(open).mockResolvedValueOnce({ offeringId: "off-1", datetime: open.datetime, endsAt: open.endsAt });
     m.educationApplication.findFirst.mockResolvedValue({ id: "app-1" });
     m.educationAttendance.findUnique.mockResolvedValue(null);
     expect(await selfCheckInToSession({ sessionId: "s1", userId: "st-1", request })).toEqual({ ok: true, alreadyPresent: false });
+    expect(requestSessionFeedback).not.toHaveBeenCalled();
     expect(emit).toHaveBeenCalledWith(prisma, expect.objectContaining({
       type: "education.attendance.updated",
       actor: { kind: "member", userId: "st-1" },

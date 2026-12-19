@@ -115,7 +115,7 @@ export async function saveAttendance(args: {
 }, tx?: EventTx): Promise<{ ok: true } | { error: string; status: number }> {
   const session = await prisma.educationSession.findUnique({
     where: { id: args.sessionId },
-    select: { offeringId: true, datetime: true },
+    select: { offeringId: true, datetime: true, endsAt: true },
   });
   if (!session || session.offeringId !== args.offeringId)
     return { error: "Session not found", status: 404 };
@@ -179,8 +179,8 @@ export async function saveAttendance(args: {
     });
   });
 
-  // Ask everyone just marked Present for session feedback (deduped inside;
-  // no-op when the offering has no session-feedback form bound).
+  if (!isSessionPast(session)) return { ok: true };
+
   await requestSessionFeedback({
     offeringId: args.offeringId,
     sessionId: args.sessionId,
