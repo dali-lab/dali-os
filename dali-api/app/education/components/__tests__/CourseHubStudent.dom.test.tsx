@@ -103,7 +103,7 @@ describe("CourseHub for a student", () => {
             sequence: 1,
             title: "Kickoff",
             datetime: new Date("2026-01-13T23:30:00Z"),
-            endsAt: null,
+            endsAt: new Date("2026-01-14T00:30:00Z"),
             location: null,
             notes: null,
             recordingUrl: "https://rec",

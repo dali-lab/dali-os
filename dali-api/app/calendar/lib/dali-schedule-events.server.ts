@@ -1,5 +1,6 @@
 import { prisma } from "~/lib/db.server";
-import { inviteEvent, sessionEnd } from "~/education/lib/session-invites";
+import { inviteEvent } from "~/education/lib/session-invites";
+import { sessionEnd } from "~/education/lib/session-time";
 import { interviewJoinUrl, interviewPlace } from "~/hiring/lib/interview-location";
 import { interviewIcsUid } from "~/hiring/lib/interview-ics";
 import { hiringEventIcsUid } from "~/hiring/lib/hiring-event-ics";
