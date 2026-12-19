@@ -133,30 +133,6 @@ export async function loadPortalApply(request: Request, cycleId: string | undefi
     },
   });
 
-  // Domains reusing a waitlisted application. Their answers, and with them the
-  // general answers, are frozen copies pinned to the forms they were written
-  // against, so those are the questions shown, not this cycle's.
-  const continuedDas = (draft?.domainApplications ?? []).filter(da => da.continuedFromId);
-  const pinnedGeneral = continuedDas.length > 0 ? draft?.applicationFormVersion : null;
-  const formQuestions = normalizeQuestionBodies(
-    pinnedGeneral ? ((pinnedGeneral.questions as unknown) as Question[]) ?? [] : form.questions,
-  );
-  const generalDescription = ensureBlocks(
-    pinnedGeneral ? safeParseJsonString(pinnedGeneral.intro) : form.description,
-  );
-
-  // Reuse is offered only when the cycle binds a continued interest form.
-  const continuedInterestForm = cycle.continuedInterestFormId
-    ? await loadHiringForm(cycle.continuedInterestFormId, auth.user.sub)
-    : null;
-  const waitlistedApplications = continuedInterestForm
-    ? await listWaitlistedApplications(auth.user.sub, active.id)
-    : [];
-
-  // Per-domain application windows: a domain can close before or after the
-  // cycle's own close date (DomainApplicationCycle.closeDate overrides it).
-  // Read off the freshly-fetched `cycle` row above, not the 30s-cached
-  // `active`, so a domain right at its deadline gets an accurate answer.
   const closedDomainIds = closedDomainIdSet(cycle.domains, cycle);
   const selectedDas = (draft?.domainApplications ?? [])
     .filter(da => da.selected)
@@ -167,10 +143,28 @@ export async function loadPortalApply(request: Request, cycleId: string | undefi
     .map(da => da.domainId);
   const deadline = applicantDeadline(cycle.domains, cycle, selectedDas.map(da => da.domainId));
 
-  // Build domain info with each domain's challenge Forms (applicant picks one).
-  // Each option carries an opaque "form:<formId>" id. A cycle without
-  // challenges offers bare domains. A domain reusing a waitlisted application
-  // offers only that application's own challenge.
+  const continuedDas = (draft?.domainApplications ?? []).filter(da => da.continuedFromId);
+  const pinnedGeneral = generalFrozen ? draft?.applicationFormVersion : null;
+  const formQuestions = normalizeQuestionBodies(
+    pinnedGeneral ? ((pinnedGeneral.questions as unknown) as Question[]) ?? [] : form.questions,
+  );
+  const generalDescription = ensureBlocks(
+    pinnedGeneral ? safeParseJsonString(pinnedGeneral.intro) : form.description,
+  );
+  const frozenPinByDomain = new Map(
+    (draft?.domainApplications ?? [])
+      .filter(da => da.selected && closedDomainIds.has(da.domainId) && !da.continuedFromId && da.challengeFormVersion)
+      .map(da => [da.domainId, da.challengeFormVersion!]),
+  );
+
+  // Reuse is offered only when the cycle binds a continued interest form.
+  const continuedInterestForm = cycle.continuedInterestFormId
+    ? await loadHiringForm(cycle.continuedInterestFormId, auth.user.sub)
+    : null;
+  const waitlistedApplications = continuedInterestForm
+    ? await listWaitlistedApplications(auth.user.sub, active.id)
+    : [];
+
   const domains = cycle.domains.map(dac => {
     const closeDateIso = domainCloseDate(dac, cycle)?.toISOString() ?? null;
     const closed = closedDomainIds.has(dac.domainId);
@@ -194,14 +188,16 @@ export async function loadPortalApply(request: Request, cycleId: string | undefi
     }
     const formChallenges = (cycle.hasChallenges ? cycle.domainChallengeForms : [])
       .filter(cdf => cdf.domainId === dac.domainId && cdf.form.versions[0])
-      .map(cdf => ({
-        challengeVersionId: `form:${cdf.formId}`,
-        challengeName: cdf.form.name,
-        description: ensureBlocks(safeParseJsonString(cdf.form.versions[0]!.intro)),
-        questions: normalizeQuestionBodies(
-          ((cdf.form.versions[0]!.questions as unknown) as Question[]) ?? [],
-        ),
-      }));
+      .map(cdf => {
+        const pinned = frozenPinByDomain.get(dac.domainId);
+        const version = pinned?.formId === cdf.formId ? pinned : cdf.form.versions[0]!;
+        return {
+          challengeVersionId: `form:${cdf.formId}`,
+          challengeName: cdf.form.name,
+          description: ensureBlocks(safeParseJsonString(version.intro)),
+          questions: normalizeQuestionBodies(((version.questions as unknown) as Question[]) ?? []),
+        };
+      });
     return {
       id: dac.domainId,
       name: dac.domain.name,
@@ -248,6 +244,7 @@ export async function loadPortalApply(request: Request, cycleId: string | undefi
       // reuse changes what the form is made of.
       formKey: continuedDas.map(da => `${da.domainId}:${da.continuedFromId}`).join(","),
       isAlreadySubmitted: draftStatus === "Submitted",
+      isWithdrawn: draftStatus === "Withdrawn",
       draft: draft
         ? {
             id: draft.id,

@@ -183,7 +183,7 @@ describe("POST /portal/application (withdraw)", () => {
 
   it("does nothing and emits nothing when the application was already withdrawn", async () => {
     mockPrisma.application.findFirst.mockResolvedValue({ id: APP_ID, statusUpdates: [{ newStatus: "Submitted" }] });
-    mockTx.applicationStatusUpdate.findFirst.mockResolvedValue({ id: "w" });
+    mockTx.applicationStatusUpdate.findFirst.mockResolvedValue({ id: "w", newStatus: "Withdrawn" });
     await action({ request: makeRequest(), params: {}, context: {} } as any);
     expect(mockTx.applicationStatusUpdate.create).not.toHaveBeenCalled();
     expect(emit).not.toHaveBeenCalled();

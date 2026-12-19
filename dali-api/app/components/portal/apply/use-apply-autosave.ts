@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 export type AutosaveStatus = "idle" | "saving" | "saved" | "error";
 
-export const SAVE_CLOSED_MESSAGE = "This application round isn't open anymore, so changes can't be saved.";
+export const SAVE_CLOSED_MESSAGE = "This application can't be changed anymore. Reload the page to see why.";
 export const SAVE_SIGNED_OUT_MESSAGE = "You're signed out. Sign in again to keep saving.";
 export const SAVE_FAILED_MESSAGE = "Couldn't save your changes. Check your connection and try again.";
 

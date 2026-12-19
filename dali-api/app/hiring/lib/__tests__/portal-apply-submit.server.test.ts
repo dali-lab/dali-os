@@ -21,14 +21,16 @@ vi.mock("~/lib/submission-check", () => ({
 }));
 vi.mock("~/hiring/lib/application-status.server", () => ({ submitApplication: vi.fn() }));
 vi.mock("~/hiring/lib/domain-application-write.server", () => ({ updateDomainApplications: vi.fn() }));
+vi.mock("~/hiring/lib/latest-form-version.server", () => ({ syncApplicationToLatestForms: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { getActiveCycleById, getOpenCycles } from "~/hiring/lib/cycles";
-import { closedDomainIdsForCycle } from "~/hiring/lib/application-lock.server";
+import { applicationLock, closedDomainIdsForCycle } from "~/hiring/lib/application-lock.server";
 import { checkGitHubUrl } from "~/lib/submission-check";
 import { submitApplication } from "~/hiring/lib/application-status.server";
-import { runPortalApplyAction } from "../portal-apply-actions.server";
+import { syncApplicationToLatestForms } from "~/hiring/lib/latest-form-version.server";
+import { runPortalApplyAction, WITHDRAWN_MESSAGE } from "../portal-apply-actions.server";
 import { loadPortalApply } from "../portal-apply.server";
 
 const db = prisma as any;
@@ -81,9 +83,11 @@ beforeEach(() => {
   db.domainApplicationCycle = { findMany: vi.fn().mockResolvedValue([{ domainId: "dom-1" }]) };
   db.formVersion = { findFirst: vi.fn().mockResolvedValue({ id: "fv-latest" }) };
   db.user = { findUnique: vi.fn().mockResolvedValue(null) };
+  db.applicationStatusUpdate = { create: vi.fn().mockResolvedValue({}) };
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "user-1" } } as never);
   vi.mocked(getActiveCycleById).mockResolvedValue(OPEN as never);
   vi.mocked(closedDomainIdsForCycle).mockResolvedValue(new Set());
+  vi.mocked(applicationLock).mockResolvedValue({ closedDomainIds: new Set(), frozenDaIds: new Set(), generalFrozen: false } as never);
   vi.mocked(submitApplication).mockResolvedValue({ firstSubmission: false } as never);
 });
 
@@ -207,5 +211,83 @@ describe("loadPortalApply for a cycle that isn't open", () => {
     expect(((await loadPortalApply(req, "draft")) as any).requested).toEqual({ name: null });
     db.applicationCycle.findUnique.mockResolvedValue(null);
     expect(((await loadPortalApply(req, "gone")) as any).requested).toEqual({ name: null });
+  });
+});
+
+describe("withdrawn applications", () => {
+  const withdrawnApp = { id: "app-1", applicationCycleId: "cycle-1", statusUpdates: [{ newStatus: "Withdrawn" }] };
+
+  it.each([
+    ["save-draft", { answers: "{}", domainAnswers: "[]" }],
+    ["submit", {}],
+    ["update-domains", { selectedDomains: "[]" }],
+  ])("refuses %s until the applicant reopens", async (intent, extra) => {
+    db.application.findFirst.mockResolvedValue(withdrawnApp);
+    const res = (await runPortalApplyAction(post({ intent, applicationId: "app-1", ...extra }))) as Response;
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: WITHDRAWN_MESSAGE });
+    expect(db.application.update).not.toHaveBeenCalled();
+    expect(syncApplicationToLatestForms).not.toHaveBeenCalled();
+  });
+
+  it("refuses to start or reuse into a withdrawn application", async () => {
+    db.application.findFirst.mockResolvedValue({ statusUpdates: [{ newStatus: "Withdrawn" }] });
+    const res = (await runPortalApplyAction(
+      post({ intent: "create-draft", cycleId: "cycle-1", selectedDomains: "[]" }),
+    )) as Response;
+    expect(res.status).toBe(409);
+    expect(db.application.upsert).not.toHaveBeenCalled();
+  });
+
+  it("reopens a withdrawn application as a draft, keeping its history", async () => {
+    db.application.findFirst.mockResolvedValue(withdrawnApp);
+    expect(await runPortalApplyAction(post({ intent: "reopen", applicationId: "app-1" }))).toEqual({ reopened: true });
+    expect(db.applicationStatusUpdate.create).toHaveBeenCalledWith({
+      data: { applicationId: "app-1", newStatus: "Draft", userId: "user-1" },
+    });
+  });
+
+  it("does not reopen an application that isn't withdrawn", async () => {
+    db.application.findFirst.mockResolvedValue({ ...withdrawnApp, statusUpdates: [{ newStatus: "Submitted" }] });
+    const res = (await runPortalApplyAction(post({ intent: "reopen", applicationId: "app-1" }))) as Response;
+    expect(res.status).toBe(409);
+    expect(db.applicationStatusUpdate.create).not.toHaveBeenCalled();
+  });
+
+  it("does not reopen once the cycle has closed", async () => {
+    db.application.findFirst.mockResolvedValue(withdrawnApp);
+    vi.mocked(getActiveCycleById).mockResolvedValue({ ...OPEN, currentStatus: "UnderReview" } as never);
+    const res = (await runPortalApplyAction(post({ intent: "reopen", applicationId: "app-1" }))) as Response;
+    expect(res.status).toBe(409);
+    expect(db.applicationStatusUpdate.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("latest form versions", () => {
+  it.each(["save-draft", "update-domains"])("moves the application to the latest forms before %s", async (intent) => {
+    db.application.findUnique.mockResolvedValue({ id: "app-1", answers: {}, domainApplications: [] });
+    await runPortalApplyAction(
+      post({ intent, applicationId: "app-1", answers: "{}", domainAnswers: "[]", selectedDomains: "[]" }),
+    );
+    expect(syncApplicationToLatestForms).toHaveBeenCalledWith({
+      applicationId: "app-1",
+      cycle: OPEN,
+      actorId: "user-1",
+      request: expect.any(Request),
+    });
+  });
+
+  it("moves to the latest forms before submit validates against them", async () => {
+    db.domainApplication.findMany.mockResolvedValue([]);
+    await runPortalApplyAction(submitPost({ selectedDomainIds: "[]" }));
+    expect(vi.mocked(syncApplicationToLatestForms).mock.invocationCallOrder[0]).toBeLessThan(
+      db.application.findUnique.mock.invocationCallOrder[0],
+    );
+  });
+
+  it("does not touch versions to reopen or stop reusing", async () => {
+    db.application.findFirst.mockResolvedValue({ id: "app-1", applicationCycleId: "cycle-1", statusUpdates: [{ newStatus: "Withdrawn" }] });
+    await runPortalApplyAction(post({ intent: "reopen", applicationId: "app-1" }));
+    expect(syncApplicationToLatestForms).not.toHaveBeenCalled();
   });
 });

@@ -25,8 +25,8 @@ export function WaitlistedModal({ open, onClose, reusing, options, continuedFrom
         Use a waitlisted application
       </h3>
       <p className="text-sm text-muted-foreground mb-4">
-        Pick one to apply with it again. It replaces your general answers and that domain's answers
-        here, and you fill out a short continued interest form.
+        Pick one to apply with it again. It uses that domain's answers here, fills in any general
+        answers you haven't written yet, and you fill out a short continued interest form.
       </p>
       <ul className="flex flex-col gap-2">
         {options.map(option => {

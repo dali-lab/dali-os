@@ -9,6 +9,7 @@ import { WaitlistedModal } from "~/components/portal/apply/WaitlistedModal";
 import { DomainQuestionsCard } from "~/components/portal/apply/DomainQuestionsCard";
 import { useApplyUrlChecks } from "~/components/portal/apply/use-apply-url-checks";
 import { CycleChooser } from "~/components/portal/apply/CycleChooser";
+import { ReopenApplication } from "~/components/portal/apply/ReopenApplication";
 import { useApplyAutosave } from "~/components/portal/apply/use-apply-autosave";
 import { domainRemoval } from "~/components/portal/apply/domain-removal";
 import { SectionNavMobile, SectionNavDesktop, BackToTopButton } from "~/components/portal/apply/SectionNav";
@@ -48,6 +49,9 @@ export async function action({ request }: Route.ActionArgs) {
 export default function PortalApply() {
   const loaderData = useLoaderData<typeof loader>();
   if (loaderData.kind === "choose") return <CycleChooser cycles={loaderData.choose} requested={loaderData.requested} />;
+  if (loaderData.isWithdrawn && loaderData.draft) {
+    return <ReopenApplication cycleName={loaderData.cycleName} applicationId={loaderData.draft.id} />;
+  }
   return <ApplyForm key={loaderData.formKey} loaderData={loaderData} />;
 }
 
@@ -61,7 +65,6 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
     loaderData.continuedInterest;
   const waitlistedApplications: WaitlistedApplicationOption[] = loaderData.waitlistedApplications;
   const continuedFrom: Record<string, string> = loaderData.continuedFrom;
-  const generalLocked = Object.keys(continuedFrom).length > 0;
   const generalFrozen: boolean = !!loaderData.generalFrozen;
   const closedSelectedDomainIds: string[] = loaderData.closedSelectedDomainIds ?? [];
   const closedDomainIds = new Set((domains as DomainShape[]).filter(d => d.closed).map(d => d.id));
@@ -407,7 +410,7 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
   const { urlChecks, checkUrlField, collectUrlQuestions, runUrlChecksForReview } = useApplyUrlChecks({
     formQuestions: formQuestions as Question[],
     answers,
-    generalLocked,
+    generalLocked: generalFrozen,
     domains: domains as DomainShape[],
     selectedDomainIds,
     continuedFrom,
@@ -803,21 +806,16 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
                   />
                 </div>
               )}
-              {generalLocked && (
-                <p className="text-xs text-muted-foreground">
-                  From your waitlisted application. These answers can't be edited.
-                </p>
-              )}
-              {!generalLocked && generalFrozen && (
+              {generalFrozen && (
                 <p className="text-xs text-muted-foreground">
                   Your general application is under review and can't be changed. You can still finish
                   any domain that is open.
                 </p>
               )}
-              {(generalLocked || generalFrozen) && (
+              {generalFrozen && (
                 <QuestionList questions={beforeQuestions} answers={answers} presigned={false} />
               )}
-              {(generalLocked || generalFrozen ? [] : beforeQuestions).map(renderGeneralField)}
+              {(generalFrozen ? [] : beforeQuestions).map(renderGeneralField)}
             </div>
           ) : null;
         })()}
@@ -853,10 +851,10 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
           return afterQuestions.length > 0 ? (
             <div id="section-general-after" className="rounded-os-card bg-os-card px-6 py-5 space-y-6 scroll-mt-24">
               <h3 className="font-heading text-sm font-bold text-foreground uppercase tracking-wider">Anything else</h3>
-              {(generalLocked || generalFrozen) && (
+              {generalFrozen && (
                 <QuestionList questions={afterQuestions} answers={answers} presigned={false} />
               )}
-              {(generalLocked || generalFrozen ? [] : afterQuestions).map(renderGeneralField)}
+              {(generalFrozen ? [] : afterQuestions).map(renderGeneralField)}
             </div>
           ) : null;
         })()}
