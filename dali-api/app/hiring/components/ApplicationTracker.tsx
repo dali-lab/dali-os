@@ -9,6 +9,8 @@ import { APPLICATIONS_FROM_EMAIL } from "~/lib/app-env";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { useDialog } from "~/components/ui/dialog";
+import { useInterviewSlots } from "~/hiring/components/useInterviewSlots";
+import { InterviewSlotsNotice } from "~/hiring/components/InterviewSlotsNotice";
 
 // The applicant's per-domain tracker: a card per domain application with its
 // stage pill and the view for that stage (review, interview booking and
@@ -390,31 +392,12 @@ export function InvitedToInterviewView({
   viewerTimeZone: string;
   onBooked: () => void;
 }) {
-  const [slots, setSlots] = useState<TimeSlot[]>([]);
-  const [loadingSlots, setLoadingSlots] = useState(false);
-  const [slotsFailed, setSlotsFailed] = useState(false);
+  const available = useInterviewSlots(cycleId, domainApp.domainId);
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
   const [booking, setBooking] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!domainApp.domainId) return;
-    setLoadingSlots(true);
-    setSlotsFailed(false);
-    fetch(`/api/hiring/cycles/${cycleId}/available-slots?domainId=${domainApp.domainId}&mode=in-person`, {
-      credentials: "include",
-    })
-      .then(r => {
-        if (!r.ok) throw new Error(`available-slots ${r.status}`);
-        return r.json();
-      })
-      .then((apiSlots: { startTime: string; endTime: string }[]) => {
-        setSlots(apiSlots.map((s, i) => apiSlotToTimeSlot(s, i, viewerTimeZone)));
-      })
-      .catch(() => setSlotsFailed(true))
-      .finally(() => setLoadingSlots(false));
-  }, [cycleId, domainApp.domainId]);
-
+  const slots = available.slots.map((s, i) => apiSlotToTimeSlot(s, i, viewerTimeZone));
   const grouped = groupSlotsByDate(slots);
   const slot = slots.find(s => s.id === selectedSlot);
 
@@ -427,21 +410,18 @@ export function InvitedToInterviewView({
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ startTime: slot.isoStart, mode: "in-person" }),
+        body: JSON.stringify({ startTime: slot.isoStart }),
       });
       if (res.ok) {
         onBooked();
       } else {
         const body = await res.json().catch(() => ({}));
-        setError(body.error ?? "Failed to book this slot. It may have been taken.");
-        // Re-fetch slots since they may have changed
-        const slotsRes = await fetch(`/api/hiring/cycles/${cycleId}/available-slots?domainId=${domainApp.domainId}&mode=in-person`, { credentials: "include" });
-        if (slotsRes.ok) {
-          const freshSlots = await slotsRes.json();
-          setSlots(freshSlots.map((s: { startTime: string; endTime: string }, i: number) => apiSlotToTimeSlot(s, i, viewerTimeZone)));
-          setSelectedSlot(null);
-        }
+        setError(body.error ?? "That time couldn't be booked. Pick another time.");
+        setSelectedSlot(null);
+        await available.reload();
       }
+    } catch {
+      setError("That time couldn't be booked. Check your connection and try again.");
     } finally {
       setBooking(false);
     }
@@ -455,9 +435,9 @@ export function InvitedToInterviewView({
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
           </svg>
         </div>
-        <h2 className="font-heading text-2xl font-bold text-foreground mb-3">You're Invited to Interview!</h2>
+        <h2 className="font-heading text-2xl font-bold text-foreground mb-3">You're invited to interview</h2>
         <p className="text-muted-foreground leading-relaxed">
-          Congratulations! The DALI team would like to interview you for <span className="font-medium text-foreground">{domainApp.domainName}</span>. Please select a time slot below.
+          The DALI team would like to interview you for <span className="font-medium text-foreground">{domainApp.domainName}</span>. Pick a time below.
         </p>
       </div>
 
@@ -467,18 +447,12 @@ export function InvitedToInterviewView({
         </div>
       )}
 
-      {loadingSlots ? (
-        <div className={`px-6 py-8 rounded-os-card ${cardBg} text-center`}>
-          <p className="text-muted-foreground">Loading available times...</p>
-        </div>
-      ) : slotsFailed ? (
-        <div className={`px-6 py-8 rounded-os-card ${cardBg} text-center`}>
-          <p className="text-muted-foreground">Interview times could not be loaded. Refresh the page to try again.</p>
-        </div>
-      ) : slots.length === 0 ? (
-        <div className={`px-6 py-8 rounded-os-card ${cardBg} text-center`}>
-          <p className="text-muted-foreground">No interview slots are available yet. The DALI team is still setting up interview times. Check back soon.</p>
-        </div>
+      {available.status !== "ready" || slots.length === 0 ? (
+        <InterviewSlotsNotice
+          status={available.status === "ready" ? "empty" : available.status}
+          emptyMessage="No interview times are open yet. The DALI team is still setting them up, so check back soon."
+          onRetry={() => void available.reload()}
+        />
       ) : (
         <>
           <div className="mb-8">
@@ -496,18 +470,25 @@ export function InvitedToInterviewView({
             onClick={handleConfirm}
             disabled={!selectedSlot || booking}
           >
-            {booking ? "Booking..." : "Confirm Time"}
+            {booking ? "Booking…" : "Confirm time"}
           </Button>
         </>
       )}
 
-      <p className="text-sm text-muted-foreground mt-6">
-        Can't attend in-person?{" "}
-        <a href={`mailto:${APPLICATIONS_FROM_EMAIL}`} className="underline text-foreground hover:text-os-accent">
-          Email {APPLICATIONS_FROM_EMAIL}
-        </a>{" "}
-        to request an online interview.
-      </p>
+      {available.mode === "in-person" && (
+        <p className="text-sm text-muted-foreground mt-6">
+          Can't attend in person?{" "}
+          <a href={`mailto:${APPLICATIONS_FROM_EMAIL}`} className="underline text-foreground hover:text-os-accent">
+            Email {APPLICATIONS_FROM_EMAIL}
+          </a>{" "}
+          to ask for an online interview.
+        </p>
+      )}
+      {available.mode === "online" && (
+        <p className="text-sm text-muted-foreground mt-6">
+          This interview is online. You'll get a meeting link once you book.
+        </p>
+      )}
     </div>
   );
 }
@@ -516,7 +497,6 @@ export function InterviewScheduledView({
   domainApp,
   cycleId,
   cycleName,
-  slotDurationMinutes,
   viewerTimeZone,
   onCancelled,
   onRescheduled,
@@ -524,7 +504,7 @@ export function InterviewScheduledView({
   domainApp: DomainAppData;
   cycleId: string;
   cycleName: string;
-  slotDurationMinutes: number;
+  slotDurationMinutes?: number;
   viewerTimeZone: string;
   onCancelled: () => void;
   onRescheduled: () => void;
@@ -532,41 +512,29 @@ export function InterviewScheduledView({
   const interview = domainApp.interview!;
   const slot = apiSlotToTimeSlot(interview, 0, viewerTimeZone);
   const [rescheduling, setRescheduling] = useState(false);
-  const [rescheduleSlots, setRescheduleSlots] = useState<TimeSlot[]>([]);
-  const [loadingRescheduleSlots, setLoadingRescheduleSlots] = useState(false);
+  const rescheduleAvailable = useInterviewSlots(cycleId, domainApp.domainId, rescheduling);
+  const rescheduleSlots = rescheduleAvailable.slots
+    .map((s, i) => apiSlotToTimeSlot(s, i, viewerTimeZone))
+    .filter((s) => s.isoStart !== slot.isoStart);
   const [selectedRescheduleSlotId, setSelectedRescheduleSlotId] = useState<string | null>(null);
   const [confirmingReschedule, setConfirmingReschedule] = useState(false);
   const [rescheduleError, setRescheduleError] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const dialog = useDialog();
-  const now = new Date();
-  const started = new Date(interview.startTime) <= now;
-  const canReschedule = new Date(interview.rescheduleBy) > now;
-  const canCancel = new Date(interview.cancelBy) > now;
-
-  useEffect(() => {
-    if (!rescheduling) return;
-    setLoadingRescheduleSlots(true);
-    const mode = interview.room ? "in-person" : "online";
-    fetch(`/api/hiring/cycles/${cycleId}/available-slots?domainId=${domainApp.domainId}&mode=${mode}`, { credentials: "include" })
-      .then(r => r.ok ? r.json() : [])
-      .then((apiSlots: { startTime: string; endTime: string }[]) => {
-        setRescheduleSlots(
-          apiSlots.map((s: { startTime: string; endTime: string }, i: number) => apiSlotToTimeSlot(s, i, viewerTimeZone)).filter((s: TimeSlot) => s.isoStart !== slot.isoStart),
-        );
-      })
-      .catch(() => {})
-      .finally(() => setLoadingRescheduleSlots(false));
-  }, [rescheduling, cycleId, domainApp.domainId, slot.isoStart]);
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => setNow(new Date()), []);
+  const started = now !== null && new Date(interview.startTime) <= now;
+  const canReschedule = now !== null && new Date(interview.rescheduleBy) > now;
+  const canCancel = now !== null && new Date(interview.cancelBy) > now;
 
   async function handleCancel() {
     setCancelling(true);
     try {
       await dialog.confirm({
-        title: "Cancel your interview?",
+        title: `Cancel and withdraw from ${domainApp.domainName}?`,
         description:
-          "This withdraws you from the interview process for this domain. You won't be able to rebook.",
-        confirmLabel: "Yes, withdraw",
+          `Cancelling your interview withdraws you from ${domainApp.domainName}. You won't be considered for it and you can't book another interview. To keep your place, reschedule instead.`,
+        confirmLabel: "Cancel and withdraw",
         cancelLabel: "Go back",
         tone: "destructive",
         onConfirm: async () => {
@@ -578,7 +546,7 @@ export function InterviewScheduledView({
           });
           if (!res.ok) {
             const body = await res.json().catch(() => ({}));
-            return body.error ?? "Failed to cancel interview.";
+            return body.error ?? "Your interview couldn't be cancelled. Try again.";
           }
           onCancelled();
         },
@@ -599,14 +567,12 @@ export function InterviewScheduledView({
     if (!newSlot) return;
     setConfirmingReschedule(true);
     setRescheduleError(null);
-    const mode = interview.room ? "in-person" : "online";
     try {
-      const newEnd = new Date(new Date(newSlot.isoStart).getTime() + slotDurationMinutes * 60_000).toISOString();
       const res = await fetch("/api/hiring/my-interview/reschedule", {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ domainApplicationId: domainApp.id, newStart: newSlot.isoStart, newEnd, mode }),
+        body: JSON.stringify({ domainApplicationId: domainApp.id, newStart: newSlot.isoStart }),
       });
       if (res.ok) {
         setSelectedRescheduleSlotId(null);
@@ -614,16 +580,12 @@ export function InterviewScheduledView({
         onRescheduled();
       } else {
         const body = await res.json().catch(() => ({}));
-        setRescheduleError(body.error ?? "Failed to reschedule. The slot may have been taken.");
-        const slotsRes = await fetch(`/api/hiring/cycles/${cycleId}/available-slots?domainId=${domainApp.domainId}&mode=${mode}`, { credentials: "include" });
-        if (slotsRes.ok) {
-          const freshSlots = await slotsRes.json();
-          setRescheduleSlots(
-            freshSlots.map((s: { startTime: string; endTime: string }, i: number) => apiSlotToTimeSlot(s, i, viewerTimeZone)).filter((s: TimeSlot) => s.isoStart !== slot.isoStart),
-          );
-          setSelectedRescheduleSlotId(null);
-        }
+        setRescheduleError(body.error ?? "That time couldn't be booked. Pick another time.");
+        setSelectedRescheduleSlotId(null);
+        await rescheduleAvailable.reload();
       }
+    } catch {
+      setRescheduleError("Your interview couldn't be moved. Check your connection and try again.");
     } finally {
       setConfirmingReschedule(false);
     }
@@ -633,9 +595,9 @@ export function InterviewScheduledView({
     const grouped = groupSlotsByDate(rescheduleSlots);
     return (
       <div className="max-w-2xl mx-auto py-12">
-        <h2 className="font-heading text-xl font-bold text-foreground mb-2">Reschedule Interview</h2>
+        <h2 className="font-heading text-xl font-bold text-foreground mb-2">Reschedule interview</h2>
         <p className="text-sm text-muted-foreground mb-6">
-          Currently scheduled: <strong>{slot.date}, {slot.time}</strong> ({formatInterviewLocation(interview.room)}). Choose a format and new time.
+          Currently scheduled: <strong>{slot.date}, {slot.time}</strong> ({formatInterviewLocation(interview.room)}). Choose a new time.
         </p>
 
         {rescheduleError && (
@@ -644,14 +606,12 @@ export function InterviewScheduledView({
           </div>
         )}
 
-        {loadingRescheduleSlots ? (
-          <div className="px-6 py-8 rounded-os-card bg-muted/30 text-center mb-8">
-            <p className="text-muted-foreground">Loading available times...</p>
-          </div>
-        ) : rescheduleSlots.length === 0 ? (
-          <div className="px-6 py-8 rounded-os-card bg-muted/30 text-center mb-8">
-            <p className="text-muted-foreground">No slots available. Check back later.</p>
-          </div>
+        {rescheduleAvailable.status !== "ready" || rescheduleSlots.length === 0 ? (
+          <InterviewSlotsNotice
+            status={rescheduleAvailable.status === "ready" ? "empty" : rescheduleAvailable.status}
+            emptyMessage="No other interview times are open right now. Check back later."
+            onRetry={() => void rescheduleAvailable.reload()}
+          />
         ) : (
           <>
             <div className="mb-8">
@@ -670,13 +630,13 @@ export function InterviewScheduledView({
               disabled={!selectedRescheduleSlotId || confirmingReschedule}
               className="mr-3"
             >
-              {confirmingReschedule ? "Rescheduling..." : "Confirm Reschedule"}
+              {confirmingReschedule ? "Rescheduling…" : "Confirm new time"}
             </Button>
           </>
         )}
-        <button onClick={exitRescheduling} className="text-sm font-semibold text-muted-foreground hover:underline">
-          Cancel
-        </button>
+        <Button variant="ghost" size="md" onClick={exitRescheduling}>
+          Keep current time
+        </Button>
       </div>
     );
   }
@@ -689,16 +649,16 @@ export function InterviewScheduledView({
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
           </svg>
         </div>
-        <h2 className="font-heading text-2xl font-bold text-foreground mb-3">Interview Confirmed</h2>
+        <h2 className="font-heading text-2xl font-bold text-foreground mb-3">Interview confirmed</h2>
         <p className="text-muted-foreground leading-relaxed">
-          You're all set for your <span className="font-medium text-foreground">{domainApp.domainName}</span> interview!
+          You're all set for your <span className="font-medium text-foreground">{domainApp.domainName}</span> interview.
         </p>
       </div>
 
       <div className={`px-6 py-6 rounded-os-card ${cardBg} mb-6`}>
         <div className="flex items-start justify-between mb-4">
           <div>
-            <span className="text-xs text-muted-foreground uppercase tracking-wider font-medium">Date & Time</span>
+            <span className="text-xs text-muted-foreground uppercase tracking-wider font-medium">Date and time</span>
             <p className="text-lg font-bold text-foreground mt-1">{slot.date}</p>
             <p className="text-sm text-foreground">{slot.time}</p>
           </div>
@@ -710,13 +670,13 @@ export function InterviewScheduledView({
         </div>
         {!interview.room && (interview.videoUrl || interview.zoomJoinUrl) && (
           <div className="pt-4 border-t border-border/60">
-            <span className="text-xs text-muted-foreground uppercase tracking-wider font-medium">Meeting Link</span>
+            <span className="text-xs text-muted-foreground uppercase tracking-wider font-medium">Meeting link</span>
             <a href={interview.videoUrl ?? interview.zoomJoinUrl ?? undefined} target="_blank" rel="noopener noreferrer"
                className="flex items-center gap-1.5 text-sm text-os-accent hover:underline mt-1">
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
               </svg>
-              Join Meeting
+              Join meeting
             </a>
           </div>
         )}
@@ -724,9 +684,9 @@ export function InterviewScheduledView({
 
       <p className="text-sm text-muted-foreground mb-4">A calendar invite has been sent to your Dartmouth email.</p>
 
-      {!canReschedule && (
+      {started && (
         <p className="text-sm text-muted-foreground mb-4">
-          {started ? "Your interview time has passed. If you missed it, " : "It's too close to your interview to change the time here. If you need a new time, "}
+          Your interview time has passed. If you missed it,{" "}
           <a href={`mailto:${APPLICATIONS_FROM_EMAIL}`} className="underline text-foreground hover:text-os-accent">
             email {APPLICATIONS_FROM_EMAIL}
           </a>
@@ -734,22 +694,25 @@ export function InterviewScheduledView({
         </p>
       )}
 
-      {(canReschedule || canCancel) && (
+      {now !== null && !started && (
         <div className="flex flex-wrap items-center gap-3">
           {canReschedule && (
-            <button onClick={() => setRescheduling(true)} className="px-5 py-2.5 rounded-full border-2 border-border text-sm font-semibold text-muted-foreground hover:border-os-accent hover:text-os-accent transition">
+            <Button variant="secondary" size="md" onClick={() => setRescheduling(true)}>
               Reschedule
-            </button>
+            </Button>
           )}
           {canCancel && (
-            <button
-              type="button"
-              onClick={() => void handleCancel()}
-              disabled={cancelling}
-              className="text-sm font-semibold text-muted-foreground hover:text-destructive transition disabled:opacity-50"
-            >
-              {cancelling ? "Cancelling…" : "Cancel Interview"}
-            </button>
+            <Button variant="ghost" tone="danger" size="md" onClick={() => void handleCancel()} disabled={cancelling}>
+              {cancelling ? "Cancelling…" : `Cancel and withdraw from ${domainApp.domainName}`}
+            </Button>
+          )}
+          {!canReschedule && !started && (
+            <p className="text-sm text-muted-foreground">
+              Need a different time?{" "}
+              <a href={`mailto:${APPLICATIONS_FROM_EMAIL}`} className="underline text-foreground hover:text-os-accent">
+                Email {APPLICATIONS_FROM_EMAIL}
+              </a>
+            </p>
           )}
         </div>
       )}
