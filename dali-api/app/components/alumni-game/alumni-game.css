@@ -1196,9 +1196,9 @@
 }
 
 .ag-closet .ag-closet-colors fieldset {
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
   margin: 0;
   padding: 0 0 22px;
   border: 0;
@@ -1211,12 +1211,12 @@
 
 .ag-closet .ag-closet-colors legend {
   float: left;
+  width: 100%;
   padding: 0;
   font-size: 13px;
 }
 
 .ag-closet .ag-closet-colors .ag-choice-row {
-  grid-column: 1 / -1;
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 12px;
