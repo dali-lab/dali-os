@@ -7,7 +7,7 @@
 // Selection block ids are captured AT CLICK TIME before opening the session,
 // because the selection is cleared as soon as focus moves to the AiBar input.
 
-import React from "react";
+import React, { type ComponentType } from "react";
 import { ArrowDown, ArrowUp, Copy, Trash2 } from "lucide-react";
 import { AiSparkleIcon } from "./AiSparkleIcon";
 import { useMediaQuery } from "~/hooks/useIsMobile";
@@ -42,6 +42,7 @@ interface AiFormattingToolbarProps {
   aiEnabled?: boolean;
   editable?: boolean;
   openSession?: (config: AiBarConfig) => void;
+  BlockNoteAiButton?: ComponentType | null;
 }
 
 // ── AI sparkle button ─────────────────────────────────────────────────────────
@@ -184,6 +185,7 @@ export function AiFormattingToolbar(props: AiFormattingToolbarProps) {
       <CreateLinkButton key="createLinkButton" />
       <AddCommentButton key="addCommentButton" />
       <AddTiptapCommentButton key="addTiptapCommentButton" />
+      {props.BlockNoteAiButton && <props.BlockNoteAiButton key="blockNoteAiButton" />}
       {showAi && (
         <AiToolbarButton
           key="aiButton"
@@ -205,10 +207,12 @@ export function buildAiFormattingToolbar(
   aiEnabled: boolean,
   editable: boolean,
   openSession: (config: AiBarConfig) => void,
+  BlockNoteAiButton: ComponentType | null = null,
 ): () => React.JSX.Element {
   return function AiFormattingToolbarInstance() {
     return (
       <AiFormattingToolbar
+        BlockNoteAiButton={BlockNoteAiButton}
         aiEnabled={aiEnabled}
         editable={editable}
         openSession={openSession}
