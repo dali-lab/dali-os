@@ -1,9 +1,5 @@
-// Shared session-timing helpers: whether a session has actually happened yet,
-// and attendance ratios computed against sessions *held* rather than every
-// session scheduled on the offering. A course in progress should read
-// "Attended 2 of 3 so far", not "Attended 2 of 10" — the other 7 haven't
-// happened. Certificate eligibility stays on the full denominator elsewhere
-// (certificates.server.ts) and does not use summarizeAttendance.
+import { isMultiSession, type OfferingType } from "./offering-type";
+
 
 export type SessionTime = { datetime: string | Date; endsAt?: string | Date | null };
 
@@ -41,6 +37,20 @@ export function summarizeAttendance(
     else if (m.status === "Excused") excused += 1;
   }
   return { present, excused, held: heldIds.size, total: sessions.length };
+}
+
+export function attendedCount(a: AttendanceSummary, type?: OfferingType): number {
+  return type && !isMultiSession(type) ? a.present : a.present + a.excused;
+}
+
+export function summarizeAttended(
+  sessions: (SessionTime & { id: string })[],
+  marks: Iterable<SessionMark>,
+  type?: OfferingType,
+  now: Date = new Date(),
+): { attended: number; held: number; total: number } {
+  const summary = summarizeAttendance(sessions, marks, now);
+  return { attended: attendedCount(summary, type), held: summary.held, total: summary.total };
 }
 
 export function attendanceCopy(a: AttendanceSummary, style: "sentence" | "ratio"): string {

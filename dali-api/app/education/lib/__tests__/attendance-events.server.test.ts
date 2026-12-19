@@ -16,7 +16,7 @@ import { prisma } from "~/lib/db.server";
 import { emit } from "~/lib/events/emit.server";
 import { syncCreditForAttendance } from "../ce-credits.server";
 import { requestSessionFeedback } from "../feedback.server";
-import { saveAttendance } from "../attendance.server";
+import { getAttendanceMatrix, saveAttendance } from "../attendance.server";
 import { setSessionCheckInOpen, selfCheckInToSession } from "../session-checkin.server";
 import { isOfferingManager } from "../access.server";
 
@@ -156,5 +156,25 @@ describe("selfCheckInToSession", () => {
       actor: { kind: "member", userId: "st-1" },
       request,
     }));
+  });
+});
+
+describe("getAttendanceMatrix", () => {
+  it("counts held Present and Excused sessions toward attended, like the certificate rule", async () => {
+    const DAY = 86_400_000;
+    m.educationOffering.findUnique.mockResolvedValue({ type: "Miniseries" });
+    m.educationSession.findMany.mockResolvedValue([
+      { id: "s1", sequence: 1, datetime: new Date(Date.now() - 2 * DAY), endsAt: null },
+      { id: "s2", sequence: 2, datetime: new Date(Date.now() - DAY), endsAt: null },
+      { id: "s3", sequence: 3, datetime: new Date(Date.now() + DAY), endsAt: null },
+    ]);
+    m.educationApplication.findMany.mockResolvedValue([{ id: "app-1", applicant: { firstName: "Ada", lastName: "L" } }]);
+    m.educationAttendance.findMany.mockResolvedValue([
+      { applicationId: "app-1", sessionId: "s1", status: "Present" },
+      { applicationId: "app-1", sessionId: "s2", status: "Excused" },
+      { applicationId: "app-1", sessionId: "s3", status: "Present" },
+    ]);
+    const out = await getAttendanceMatrix("off-1");
+    expect(out.students[0]).toMatchObject({ applicationId: "app-1", attended: 2 });
   });
 });

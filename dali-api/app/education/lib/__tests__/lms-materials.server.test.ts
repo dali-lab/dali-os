@@ -389,8 +389,8 @@ describe("getStudentDashboard", () => {
   const mkOffering = (over: object = {}) => ({
     id: "o1",
     title: "Intro",
-    type: "Course",
-    status: "Active",
+    type: "Miniseries",
+    status: "Published",
     endsAt: null,
     closedOutAt: null,
     sessions: [
@@ -425,6 +425,39 @@ describe("getStudentDashboard", () => {
     db.educationAssignment.findMany.mockResolvedValue([]);
     const out = await getStudentDashboard("u1");
     expect(out.myCourses[0]).toMatchObject({ attended: 1, held: 1, total: 2, nextSessionAt: future, isPast: false });
+  });
+
+  it("counts excused sessions as attended like the certificate rule, except for a workshop", async () => {
+    const attendances = [{ sessionId: "s1", status: "Excused" }];
+    db.educationApplication.findMany.mockResolvedValue([
+      { offeringId: "o1", offering: mkOffering(), attendances },
+      { offeringId: "o2", offering: mkOffering({ id: "o2", type: "Workshop" }), attendances },
+    ]);
+    db.educationAssignment.findMany.mockResolvedValue([]);
+    const out = await getStudentDashboard("u1");
+    expect(out.myCourses.map((c) => [c.offeringId, c.attended])).toEqual([["o1", 1], ["o2", 0]]);
+  });
+
+  it("only asks for submittable assignments in courses still running", async () => {
+    db.educationApplication.findMany.mockResolvedValue([
+      { offeringId: "o1", offering: mkOffering(), attendances: [] },
+      { offeringId: "o2", offering: mkOffering({ id: "o2", status: "Archived", closedOutAt: past, sessions: [] }), attendances: [] },
+      { offeringId: "o3", offering: mkOffering({ id: "o3", endsAt: past, sessions: [] }), attendances: [] },
+    ]);
+    db.educationAssignment.findMany.mockResolvedValue([]);
+    await getStudentDashboard("u1");
+    const where = db.educationAssignment.findMany.mock.calls[0][0].where;
+    expect(where.OR).toEqual([{ offeringId: { in: ["o1"] } }, { sessionId: { in: ["s1", "s2"] } }]);
+    expect(where.AND).toEqual([{ OR: [{ dueAt: null }, { dueAt: { gte: expect.any(Date) } }] }]);
+  });
+
+  it("skips the assignment lookup when every course has ended", async () => {
+    db.educationApplication.findMany.mockResolvedValue([
+      { offeringId: "o1", offering: mkOffering({ closedOutAt: past }), attendances: [] },
+    ]);
+    const out = await getStudentDashboard("u1");
+    expect(out.dueSoon).toEqual([]);
+    expect(db.educationAssignment.findMany).not.toHaveBeenCalled();
   });
 
   it("marks a course past when its end date has passed", async () => {
@@ -551,6 +584,39 @@ describe("getHubData", () => {
     expect(out.assignments[0]).toMatchObject({ mySubmittedAt: submittedAt, myGrade: "A", myScore: 9, sessionSequence: 2 });
     expect(out.assignments[1]).toMatchObject({ mySubmittedAt: submittedAt, myGrade: null, myScore: null });
     expect(db.educationSubmission.findMany.mock.calls[0][0].where).toEqual({ studentId: "u1" });
+  });
+
+  it("marks a submission graded without a label or points", async () => {
+    db.educationSubmission.findMany.mockResolvedValue([
+      { assignmentId: "a1", submittedAt: new Date(), grade: null, score: null, gradedAt: new Date() },
+      { assignmentId: "a2", submittedAt: new Date(), grade: null, score: null, gradedAt: null },
+    ]);
+    const out = (await getHubData(args))!;
+    expect(out.assignments.map((a) => [a.id, a.graded, a.myGrade, a.myScore])).toEqual([
+      ["a1", true, null, null],
+      ["a2", false, null, null],
+    ]);
+  });
+
+  it("counts my attendance over held sessions, with excused counting toward completion", async () => {
+    const DAY = 86_400_000;
+    const session = (id: string, at: Date) => ({
+      id, sequence: 1, title: null, datetime: at, endsAt: null, location: null, notes: null,
+      recordingUrl: null, checkInOpenAt: null, journeyModuleIds: [],
+    });
+    db.educationOffering.findUnique.mockResolvedValue({ id: "off-1", title: "Intro", type: "Miniseries", descriptionDocId: null });
+    db.educationSession.findMany.mockResolvedValue([
+      session("s1", new Date(Date.now() - 2 * DAY)),
+      session("s2", new Date(Date.now() - DAY)),
+      session("s3", new Date(Date.now() + DAY)),
+    ]);
+    db.educationAttendance.findMany.mockResolvedValue([
+      { sessionId: "s1", status: "Present" },
+      { sessionId: "s2", status: "Excused" },
+      { sessionId: "s3", status: "Present" },
+    ]);
+    const out = (await getHubData(args))!;
+    expect(out.myAttendance).toEqual({ attended: 2, held: 2, total: 3 });
   });
 
   it("skips per-application lookups and falls back to a default name when unknown", async () => {
