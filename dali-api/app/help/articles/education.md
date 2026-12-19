@@ -28,27 +28,27 @@ If you are not in a course yet, the page offers a **Browse offerings** button.
 
 Open [Offerings](/education/offerings). It opens on **Current & upcoming**: this term's offerings and any that start later, including ones with no dates yet. Use **Term** to see what ran in an earlier term, or pick **All terms**. Search by course name, use **Filters** to show only workshops, miniseries or fellowships, and switch between cards and a list. **Clear all** resets the search, filters and term.
 
-Each offering shows **Sign-ups open** or **Sign-ups closed**, and open ones come first. The button on each one tells you where you stand: **Sign up**, **Signed up**, or **View** once sign-ups have closed.
+Each offering shows **Sign-ups open**, **Opens** with the date sign-ups open, or **Sign-ups closed**, and open ones come first. The button on each one tells you where you stand: **Sign up**, **Under review** while your application waits for a decision, **On the waitlist**, **Open course** once you are enrolled, or **View** once sign-ups have closed.
 
 Open an offering to see its cover, dates, location, description, posters and photos, its sessions and who teaches it. Past sessions fade so the next one stands out.
 
 ## Apply or RSVP
 
-1. Open the offering and click **Sign up** (for a miniseries it reads **Sign up for all N sessions**, since one sign-up covers every session).
+1. Open the offering and click **Sign up** (for a miniseries it reads **Sign up for all N sessions**, since one sign-up covers every session). Offerings that review applications say **Apply** instead.
 2. Answer the questions and click **Submit application** or **RSVP**.
 3. You come back to the offering page, where your status shows.
 
-While sign-ups are open, a strip at the top shows how many days are left. Once they close, the button reads **Sign-ups closed**. If you have already been approved, waitlisted or rejected, you cannot sign up again. While your sign-up is still **Submitted**, the button reads **Edit sign-up** and you can change your answers until sign-ups close. Once approved it reads **Signed up**, or **On the waitlist** if you are waitlisted.
+While sign-ups are open, a strip at the top shows how many days are left (or hours, on the last day) and when they close. Before they open, the button shows the date they open; once they close, it reads **Sign-ups closed**. The offering page shows where you stand: **Under review** while your application waits for a decision (click **Edit application** or **Edit sign-up** to change your answers until sign-ups close), **Enrolled** with an **Open course** link, **Waitlisted** with your place in line, **Not accepted**, or **Withdrawn**. If you have already been approved, waitlisted or not accepted, you cannot sign up again.
 
 To back out, click **Withdraw** on the offering page and confirm. If you were approved, your seat goes to the next person on the waitlist. You can re-apply after withdrawing while registration is still open. You get a notification when your application is decided, and an email if one is set up for that decision.
 
 ## Take the course
 
-Once you are approved, click **Open course hub** on the offering page (or open the course from your Education page). The hub has four tabs:
+Once you are approved, click **Open course** on the offering page (or open the course from your Education page). The hub has four tabs:
 
 - **Overview**: the course description, any feedback your instructor left you, and your certificate once you have it.
 - **Sessions**: every session with its materials, assignments and your attendance, and how many sessions you have attended so far. Switch between **List**, **Month** and **Week**, and click a session on the calendar to see everything for it. If the course has a journey, a session can list the journey modules that go with it: click **Start module** to open one, or **Review module** for one you have finished. A badge on this tab counts assignments you still need to turn in.
-- **Discussions**: post a question or reply to the class, and read announcements from your instructors. Announcements also notify everyone enrolled, by email depending on their notification settings.
+- **Discussions**: **Announcements** from your instructors, with any replies, and a **Discussion** board where you and your instructors post questions and reply to each other. Announcements also notify everyone enrolled, by email depending on their notification settings.
 - **People**: your instructors and classmates.
 
 ## Attendance

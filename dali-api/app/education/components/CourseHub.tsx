@@ -6,7 +6,6 @@ import { Pill, type PillTone } from "~/components/ui/Pill";
 import { PageTabRow } from "~/components/os-page";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { formatDateTime, formatSessionWhen } from "~/lib/display";
-// Aliased: this file already has a DiscussionPost for the assignment threads.
 import {
   OfferingDiscussion,
   type DiscussionPost as OfferingDiscussionPost,
@@ -142,6 +141,8 @@ export function CourseHub({
   const [searchParams, setSearchParams] = useSearchParams();
   const tz = useUserTimeZone();
   const tab = resolveHubTab(searchParams.get("tab"));
+  const announcements = data.announcements.filter((a) => a.kind === "Announcement");
+  const earlierPosts = data.announcements.filter((a) => a.kind !== "Announcement");
 
   const openAssignments = data.isManager
     ? 0
@@ -242,35 +243,27 @@ export function CourseHub({
       )}
 
       {tab === "discussions" && (
-        <div className="flex flex-col gap-5">
-          {data.announcements.length > 0 && (
-            <section>
-              <h2 className="mb-3 font-heading text-[19px] font-semibold text-foreground">
-                Announcements
-              </h2>
-              {/* Read-only here: announcements are a broadcast from the
-                  instructors. Replies and questions go in the board below. */}
-              <ul className="flex flex-col gap-2">
-                {data.announcements.map((a) => (
-                  <li
-                    key={a.id}
-                    className="rounded-os-card bg-os-accent/10 p-5"
-                  >
-                    <p className="text-xs text-os-grey">
-                      {a.author.firstName} {a.author.lastName} ·{" "}
-                      {formatDateTime(a.sentAt as never, tz)}
-                    </p>
-                    <p className="mt-1 whitespace-pre-wrap text-sm text-foreground">{a.body}</p>
-                  </li>
-                ))}
-              </ul>
+        <div className="flex flex-col gap-6">
+          {announcements.length > 0 && (
+            <section className="flex flex-col gap-3">
+              <h2 className="font-heading text-[19px] font-semibold text-foreground">Announcements</h2>
+              <OfferingDiscussion posts={announcements} currentUserId={data.currentUserId} readOnly />
             </section>
           )}
-          <DiscussionBoard
-            threads={data.threads}
-            currentUserId={data.currentUserId}
-            isManager={data.isManager}
-          />
+          <section className="flex flex-col gap-3">
+            <h2 className="font-heading text-[19px] font-semibold text-foreground">Discussion</h2>
+            <DiscussionBoard
+              threads={data.threads}
+              currentUserId={data.currentUserId}
+              isManager={data.isManager}
+            />
+          </section>
+          {earlierPosts.length > 0 && (
+            <section className="flex flex-col gap-3">
+              <h2 className="font-heading text-[19px] font-semibold text-foreground">Earlier posts</h2>
+              <OfferingDiscussion posts={earlierPosts} currentUserId={data.currentUserId} readOnly />
+            </section>
+          )}
         </div>
       )}
     </div>
@@ -450,7 +443,7 @@ function NewPostForm() {
   );
 }
 
-function DiscussionBoard({
+export function DiscussionBoard({
   threads,
   currentUserId,
   isManager,

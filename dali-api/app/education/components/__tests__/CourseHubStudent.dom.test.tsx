@@ -183,4 +183,40 @@ describe("CourseHub for a student", () => {
     await act(async () => {});
     expect(action).toHaveBeenCalledTimes(1);
   });
+
+  it("shows only real announcements under Announcements, with their replies, read-only", async () => {
+    const author = { firstName: "Grace", lastName: "Hopper" };
+    await mount(
+      hub({
+        announcements: [
+          {
+            id: "an1",
+            kind: "Announcement",
+            body: "Bring laptops",
+            sentAt: new Date(),
+            authorId: "ins",
+            author,
+            replies: [{ id: "r1", body: "Will do", sentAt: new Date(), authorId: "u2", author: { firstName: "Bo", lastName: "Li" } }],
+          },
+          { id: "m1", kind: "Message", body: "Old chat", sentAt: new Date(), authorId: "ins", author, replies: [] },
+        ] as HubData["announcements"],
+      }),
+      "/?tab=discussions",
+    );
+    const sections = Array.from(document.body.querySelectorAll("section"));
+    const announcements = sections.find((s) => s.querySelector("h2")?.textContent === "Announcements")!;
+    expect(announcements.textContent).toContain("Bring laptops");
+    expect(announcements.textContent).toContain("Will do");
+    expect(announcements.textContent).not.toContain("Old chat");
+    expect(announcements.querySelector("button")).toBeNull();
+    const earlier = sections.find((s) => s.querySelector("h2")?.textContent === "Earlier posts")!;
+    expect(earlier.textContent).toContain("Old chat");
+    expect(sections.some((s) => s.querySelector("h2")?.textContent === "Discussion")).toBe(true);
+  });
+
+  it("leaves the Announcements section out when there are none", async () => {
+    await mount(hub(), "/?tab=discussions");
+    expect(text()).not.toContain("Announcements");
+    expect(text()).toContain("No posts yet. Start the discussion above.");
+  });
 });

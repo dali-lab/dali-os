@@ -56,7 +56,7 @@ describe("portal education error boundaries", () => {
     ["assignment", portalAssignment],
     ["page", portalPage],
   ])("the %s route keeps errors inside the portal shell", (_name, mod) => {
-    const Boundary = (mod as { ErrorBoundary?: (p: { error: unknown }) => React.ReactElement }).ErrorBoundary;
+    const Boundary = (mod as unknown as { ErrorBoundary?: (p: { error: unknown }) => React.ReactElement }).ErrorBoundary;
     expect(Boundary).toBeTypeOf("function");
     expect(renderToStaticMarkup(createElement(Boundary!, { error: new Response("Not found", { status: 404 }) }))).toContain(
       "applicant-error",

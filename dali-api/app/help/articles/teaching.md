@@ -72,7 +72,7 @@ Open an assignment to see each student's submission. Enter a score if the assign
 
 ## Announcements and discussion
 
-The **Discussion** tab has **New post** for the class discussion and **New announcement**, which notifies every approved student in the app and by email, depending on their notification settings. Students can also post and reply here.
+The **Discussion** tab has two parts. Under **Announcements**, **New announcement** notifies every approved student in the app and by email, depending on their notification settings, and you can reply to an announcement. The **Discussion board** below is the same board students see in their course: read and answer their questions, start a conversation, and delete posts that don't belong.
 
 ## Feedback
 
