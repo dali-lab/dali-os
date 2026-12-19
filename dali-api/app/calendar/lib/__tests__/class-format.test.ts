@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  xHourEventTitle,
   normalizeCourseNumber,
   formatCourseTitle,
   formatCourseLocation,
@@ -82,11 +83,21 @@ describe("schedule copy", () => {
         { kind: "xhour", days: [4], startMin: 735, endMin: 785 },
         { kind: "main", days: [1, 3, 5], startMin: 610, endMin: 675 },
       ]),
-    ).toBe("Mon, Wed, Fri 10:10 to 11:15 am, x-hour Thu");
+    ).toBe("Mon, Wed, Fri 10:10 to 11:15 am, X-hour Thu");
   });
 
   it("formats dates from ISO day strings", () => {
     expect(shortDate("2027-01-05T05:00:00Z")).toBe("Jan 5");
     expect(dateRange("2027-01-11", "2027-03-05")).toBe("Jan 11 to Mar 5");
+  });
+});
+
+describe("xHourEventTitle", () => {
+  it("uses the short course code so the X-hour label isn't cut off", () => {
+    expect(xHourEventTitle({ title: "COSC 52 Full-Stack Web Development", subject: "COSC", courseNumber: "052" })).toBe("COSC 52 · X-hour");
+  });
+
+  it("falls back to the class name for a class added by hand", () => {
+    expect(xHourEventTitle({ title: "Independent Study", subject: null, courseNumber: null })).toBe("Independent Study · X-hour");
   });
 });

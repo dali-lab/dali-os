@@ -59,11 +59,17 @@ export function formatCourseLocation(c: { building?: string | null; room?: strin
   return [c.building, c.room].map((s) => (s ?? "").trim()).filter(Boolean).join(" ");
 }
 
-/** "MWF 10:10 AM–11:15 AM · Th x-hr" summary for a class in the manager list. */
+/** Google event title for a class's X-hour, e.g. "COSC 52 · X-hour". */
+export function xHourEventTitle(c: { title: string; subject?: string | null; courseNumber?: string | null }): string {
+  const code = c.subject && c.courseNumber ? `${c.subject.trim()} ${normalizeCourseNumber(c.courseNumber)}` : c.title;
+  return `${code} · X-hour`;
+}
+
+/** "MWF 10:10 AM–11:15 AM · Th X-hour" summary for a class. */
 export function classScheduleSummary(meetings: ClassMeetingDTO[]): string {
   return meetings
     .map((m) => {
-      if (m.kind === "xhour") return `${weekdayLabel(m.days)} x-hr`;
+      if (m.kind === "xhour") return `${weekdayLabel(m.days)} X-hour`;
       return `${weekdayLabel(m.days)} ${formatMinuteOfDay(m.startMin)}–${formatMinuteOfDay(m.endMin)}`;
     })
     .join(" · ");
@@ -95,7 +101,7 @@ export function meetingLine(m: { days: number[]; startMin: number; endMin: numbe
 export function classRowSummary(meetings: ClassMeetingDTO[]): string {
   const main = meetings.filter((m) => m.kind === "main").map((m) => meetingLine(m));
   const x = meetings.find((m) => m.kind === "xhour");
-  return [...main, ...(x ? [`x-hour ${dayNames(x.days)}`] : [])].join(", ");
+  return [...main, ...(x ? [`X-hour ${dayNames(x.days)}`] : [])].join(", ");
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

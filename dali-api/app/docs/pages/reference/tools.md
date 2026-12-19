@@ -2638,7 +2638,7 @@ Remove a connected calendar account link, or toggle a sub-calendar's visibility 
 
 ### `manage_class`
 
-Create, update, or delete a Dartmouth class for yourself. Classes appear in the DALI calendar. Use 'create' or 'update' with a periodCode (e.g. '2A') for scheduled classes, or omit it and provide customMeetings for irregular schedules. A class from search_timetable_courses can pass just offeringCrn: its meeting times and rooms (x-hour included when includeXHour is true) come from the section. The destination controls where events live — use 'local' for DALI-only.
+Create, update, or delete a Dartmouth class for yourself. Classes appear in the DALI calendar. Use 'create' or 'update' with a periodCode (e.g. '2A') for scheduled classes, or omit it and provide customMeetings for irregular schedules. A class from search_timetable_courses can pass just offeringCrn: its meeting times and rooms come from the section, X-hour included unless includeXHour is false. The destination controls where events live — use 'local' for DALI-only.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow
@@ -2655,7 +2655,7 @@ Create, update, or delete a Dartmouth class for yourself. Classes appear in the 
 | `customMeetings[].endMin` | integer | No | Minimum 0. Maximum 1439. |
 | `customMeetings[].startMin` | integer | No | Minimum 0. Maximum 1439. |
 | `destination` | string | No | Where to store the class events. 'local' = DALI-only layer; 'google-dedicated:&lt;linkId&gt;' = dedicated Classes calendar on a Google account; 'google-primary:&lt;linkId&gt;' = primary calendar; 'google-calendar:&lt;linkId&gt;:&lt;calendarId&gt;' = specific sub-calendar. Use list_my_calendar_links to find linkIds. |
-| `includeXHour` | boolean | No | Include the x-hour meeting for this period (default false). |
+| `includeXHour` | boolean | No | Put the X-hour on the calendar too. Defaults to true on create; on update, leaving it out keeps the class's current choice. |
 | `location` | string | No | Classroom or location string (optional). Maximum length 200. |
 | `offeringCrn` | string | No | CourseOffering CRN from the timetable (optional). |
 | `periodCode` | string | No | Dartmouth period code (e.g. '2A', '10'). Provide periodCode, customMeetings or offeringCrn for create/update. Maximum length 10. |

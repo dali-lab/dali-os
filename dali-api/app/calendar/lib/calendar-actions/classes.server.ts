@@ -1,5 +1,5 @@
 import { resolveTermFilter } from "~/lib/terms";
-import { MemberClassError, createClass, keepClassVersion, optOutOfClassTerm, parseDestination, refreshClass, removeClass, updateClass } from "~/lib/member-class.server";
+import { MemberClassError, createClass, keepClassVersion, optOutOfClassTerm, parseDestination, refreshClass, removeClass, setClassXHour, updateClass } from "~/lib/member-class.server";
 import type { PeriodMeeting } from "~/calendar/lib/dartmouth-periods";
 
 function hhmmToMinute(s: string): number | null {
@@ -40,6 +40,13 @@ export async function handleClassAction(
       const classId = get("classId");
       if (!classId) return Response.json({ error: "Missing class id" }, { status: 400 });
       await removeClass(userId, classId);
+      return null;
+    }
+
+    if (intent === "class-xhour") {
+      const classId = get("classId");
+      if (!classId) return Response.json({ error: "Missing class id" }, { status: 400 });
+      await setClassXHour(userId, classId, get("on") === "1");
       return null;
     }
 
@@ -115,7 +122,7 @@ export async function handleClassAction(
       section: courseSection,
     };
     if (intent === "class-add") {
-      await createClass(params);
+      return Response.json({ classId: await createClass(params) });
     } else if (intent === "class-update") {
       const classId = get("classId");
       if (!classId) return Response.json({ error: "Missing class id" }, { status: 400 });

@@ -131,6 +131,8 @@ export type MemberClassDTO = {
   pendingChange: ClassPendingChangeDTO | null;
   /** True when the class differs from the current section and the member chose to keep theirs. */
   kept: boolean;
+  /** The X-hour this class can have, whether or not it's on the calendar; null when it has none. */
+  xHour: ClassMeetingDTO | null;
   level: OfferingLevel | null;
   sectionType: string | null;
   /** The section's own dates (YYYY-MM-DD, Eastern) when they differ from the term's. */
