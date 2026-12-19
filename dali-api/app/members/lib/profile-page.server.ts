@@ -3,6 +3,7 @@
 // two routes stay byte-for-byte equivalent except for which user id they
 // resolve.
 
+import { canEnterPixelLab } from "~/lib/pixel-lab-access.server";
 import { myCeStatus } from "~/education/lib/ce-credits.server";
 import {
   createWorkExperience,
@@ -122,6 +123,7 @@ export type ProfileMember = {
   dietaryRestrictions: string | null;
   funFact: string | null;
   outsideOfWork: string | null;
+  labGreeting: string | null;
   askMeAbout: string[];
   domainEligibilities: Array<{
     id: string;
@@ -218,6 +220,8 @@ export type ProfilePageData = {
     }>;
     recentNoteCount: number;
   } | null;
+  /** Whether this member made a pixel self, so the lab has a board for notes. */
+  hasPixelBoard: boolean;
   /** Education engagement — attended offerings (note lanes excluded) and
    *  offerings taught. Loaded for self and Core viewers only; null hides the
    *  card entirely for peer viewers. */
@@ -542,6 +546,7 @@ export async function loadProfilePage({
       openToSpeaking: true,
       funFact: true,
       outsideOfWork: true,
+      labGreeting: true,
       askMeAbout: true,
       workExperiences: {
         // Current jobs first, then most recent.
@@ -558,6 +563,7 @@ export async function loadProfilePage({
         },
       },
       linkedinUrl: true,
+      pixelAvatar: { select: { userId: true } },
       resumeKey: true,
       resumeFileName: true,
       resumeSizeBytes: true,
@@ -696,6 +702,7 @@ export async function loadProfilePage({
     openToPortfolioReviews,
     openToMentoring,
     openToSpeaking,
+    pixelAvatar,
     ...memberFields
   } = member;
 
@@ -758,6 +765,8 @@ export async function loadProfilePage({
     canSeeGroups,
 
     mentorshipPanel,
+    hasPixelBoard:
+      pixelAvatar != null && (await canEnterPixelLab(viewerId, isSelf ? roles : await getUserRoles(viewerId, request), request)),
   };
 }
 
@@ -936,6 +945,7 @@ export async function runProfileAction({
         {
           funFact: String(form.get("funFact") ?? ""),
           outsideOfWork: String(form.get("outsideOfWork") ?? ""),
+          labGreeting: String(form.get("labGreeting") ?? ""),
           askMeAbout: parseJsonList(String(form.get("askMeAbout") ?? "")),
         },
         { allowNetId: false, actorId: auth.user.sub, request },

@@ -415,7 +415,7 @@ describe("QuestPhone reply UI", () => {
 
   it("labels progress as questions answered, not a percentage", () => {
     mount("funFact");
-    expect(container.textContent).toMatch(/Questions \d+ of 18/);
+    expect(container.textContent).toMatch(/Questions \d+ of 19/);
     expect(container.textContent).not.toContain("Profile ");
   });
 

@@ -1,32 +1,43 @@
-// The virtual lab's map data, in world pixels of the 2560x1440 scene art.
-// Overlay x/y are where each cropped open-state sheet draws back onto the
-// base layer. Collision is tested against the avatar's feet point only, so
-// the character can stand "in front of" furniture naturally.
+import type { AvatarConfig } from "./pixel-avatar";
+// The virtual lab's map data, in world pixels of the 2400x1792 scene art.
+// Collision is tested against the avatar's feet point only, so the character
+// can stand "in front of" furniture naturally.
 
-export const WORLD = { width: 2560, height: 1440 } as const;
+export const WORLD = { width: 2400, height: 1792 } as const;
 
 export const AVATAR_WORLD_HEIGHT = 200;
-export const SPAWN = { x: 1280, y: 980 } as const;
+export const SPAWN = { x: 1200, y: 1220 } as const;
 export const INTERACT_RADIUS = 150;
 
 export type Interactable = {
   id: string;
   label: string;
-  // Where the open-state art draws, its on-screen extent (the clickable art),
-  // the point the player walks to, and the line shown after opening it.
-  overlay: { x: number; y: number };
+  // Where the open-state art draws (none until the art has an open version),
+  // its on-screen extent (the clickable art), the point the player walks to,
+  // and the line shown after opening it.
+  overlay?: { x: number; y: number };
+  // "closed" art (a door) shows until the player opens it; "open" art shows once opened.
+  overlayShows?: "open" | "closed";
+  overlayBaseY?: number;
+  // A room the player steps into once the door is open, seated here.
+  inside?: { x: number; y: number; facing: "down" | "up" | "left" | "right" };
   rect: { x: number; y: number; w: number; h: number };
   at: { x: number; y: number };
   flavor: string;
+  // Opens a game screen instead of toggling open art.
+  opens?: "boards";
 };
 
 export const INTERACTABLES: Interactable[] = [
-  { id: "fridge", label: "the fridge", overlay: { x: 780, y: 128 }, rect: { x: 780, y: 128, w: 64, h: 172 }, at: { x: 860, y: 320 }, flavor: "For some reason, we have a lot of tangerines." },
-  { id: "cabinet-1", label: "the black fridge", overlay: { x: 936, y: 312 }, rect: { x: 936, y: 312, w: 112, h: 168 }, at: { x: 990, y: 490 }, flavor: "Something smells a bit funky in here." },
-  { id: "cabinet-2", label: "the cabinet", overlay: { x: 1380, y: 264 }, rect: { x: 1380, y: 264, w: 120, h: 144 }, at: { x: 1430, y: 430 }, flavor: "This cabinet is completely empty." },
-  { id: "pizza", label: "the pizza box", overlay: { x: 1920, y: 364 }, rect: { x: 1920, y: 364, w: 108, h: 132 }, at: { x: 1974, y: 650 }, flavor: "There are only a few vegetable pizzas left." },
-  { id: "pod-appa", label: "pod APPA", overlay: { x: 828, y: 1044 }, rect: { x: 828, y: 1044, w: 160, h: 216 }, at: { x: 904, y: 1040 }, flavor: "Someone left a blanket in here. Cozy." },
-  { id: "pod-momo", label: "pod MOMO", overlay: { x: 2160, y: 1044 }, rect: { x: 2160, y: 1044, w: 160, h: 216 }, at: { x: 2240, y: 1050 }, flavor: "The best nap spot in the lab, no contest." },
+  { id: "whiteboard", label: "the whiteboard", rect: { x: 470, y: 720, w: 180, h: 230 }, at: { x: 705, y: 930 }, flavor: "", opens: "boards" },
+  { id: "fridge", label: "the fridge", rect: { x: 800, y: 40, w: 95, h: 240 }, at: { x: 845, y: 320 }, flavor: "For some reason, we have a lot of tangerines." },
+  { id: "black-fridge", label: "the black fridge", overlay: { x: 776, y: 160 }, rect: { x: 685, y: 155, w: 115, h: 125 }, at: { x: 830, y: 300 }, flavor: "Something smells a bit funky in here." },
+  { id: "ottoman-1", label: "the ottoman", overlay: { x: 907, y: 398 }, overlayBaseY: 595, rect: { x: 935, y: 450, w: 90, h: 145 }, at: { x: 900, y: 520 }, flavor: "Someone is hiding tangerines in here." },
+  { id: "ottoman-2", label: "the ottoman", overlay: { x: 1324, y: 353 }, overlayBaseY: 510, rect: { x: 1335, y: 370, w: 110, h: 140 }, at: { x: 1390, y: 540 }, flavor: "This ottoman is completely empty." },
+  { id: "cabinet-2", label: "the cabinet", rect: { x: 1440, y: 30, w: 135, h: 160 }, at: { x: 1400, y: 320 }, flavor: "This cabinet is completely empty." },
+  { id: "pizza", label: "the pizza box", overlay: { x: 1825, y: 492 }, rect: { x: 1830, y: 525, w: 105, h: 95 }, at: { x: 1715, y: 580 }, flavor: "There are only a few vegetable pizzas left." },
+  { id: "pod-appa", label: "pod APPA", overlay: { x: 696, y: 1380 }, overlayShows: "closed", inside: { x: 987, y: 1700, facing: "up" }, rect: { x: 670, y: 1360, w: 410, h: 432 }, at: { x: 875, y: 1300 }, flavor: "Someone left a blanket in here. Cozy." },
+  { id: "pod-momo", label: "pod MOMO", overlay: { x: 1932, y: 1384 }, overlayShows: "closed", inside: { x: 2001, y: 1700, facing: "up" }, rect: { x: 1905, y: 1360, w: 415, h: 432 }, at: { x: 2110, y: 1300 }, flavor: "The best nap spot in the lab, no contest." },
 ];
 
 // Somewhere to sit: the clickable furniture, the floor point the player walks
@@ -40,73 +51,133 @@ export type Seat = {
   facing: "down" | "up" | "left" | "right";
 };
 
+const greenChair = (n: number, cx: number): Seat => ({
+  id: `chair-green-${n}`,
+  label: "the chair",
+  rect: { x: cx - 48, y: 840, w: 96, h: 180 },
+  at: { x: cx, y: 1090 },
+  sit: { x: cx, y: 948 },
+  facing: "up",
+});
+
 export const SEATS: Seat[] = [
-  { id: "couch-red-1", label: "the red couch", rect: { x: 45, y: 800, w: 190, h: 140 }, at: { x: 300, y: 890 }, sit: { x: 150, y: 925 }, facing: "right" },
-  { id: "couch-red-2", label: "the red couch", rect: { x: 45, y: 945, w: 190, h: 200 }, at: { x: 300, y: 1040 }, sit: { x: 150, y: 1075 }, facing: "right" },
-  { id: "armchair-red-1", label: "the armchair", rect: { x: 505, y: 775, w: 140, h: 170 }, at: { x: 420, y: 900 }, sit: { x: 565, y: 915 }, facing: "left" },
-  { id: "armchair-red-2", label: "the armchair", rect: { x: 500, y: 960, w: 150, h: 195 }, at: { x: 420, y: 1080 }, sit: { x: 560, y: 1110 }, facing: "left" },
-  { id: "beanbag", label: "the beanbag", rect: { x: 220, y: 1185, w: 260, h: 195 }, at: { x: 350, y: 1170 }, sit: { x: 350, y: 1300 }, facing: "up" },
-  { id: "chair-green-1", label: "the chair", rect: { x: 880, y: 668, w: 96, h: 148 }, at: { x: 928, y: 870 }, sit: { x: 928, y: 790 }, facing: "up" },
-  { id: "chair-green-2", label: "the chair", rect: { x: 1084, y: 668, w: 96, h: 148 }, at: { x: 1132, y: 870 }, sit: { x: 1132, y: 790 }, facing: "up" },
-  { id: "chair-green-3", label: "the chair", rect: { x: 1344, y: 668, w: 96, h: 148 }, at: { x: 1392, y: 870 }, sit: { x: 1392, y: 790 }, facing: "up" },
-  { id: "chair-green-4", label: "the chair", rect: { x: 1524, y: 668, w: 96, h: 148 }, at: { x: 1572, y: 870 }, sit: { x: 1572, y: 790 }, facing: "up" },
-  { id: "couch-teal-1", label: "the teal couch", rect: { x: 705, y: 285, w: 110, h: 190 }, at: { x: 940, y: 420 }, sit: { x: 765, y: 440 }, facing: "right" },
-  { id: "couch-teal-2", label: "the teal couch", rect: { x: 830, y: 500, w: 170, h: 90 }, at: { x: 990, y: 440 }, sit: { x: 915, y: 575 }, facing: "up" },
-  { id: "couch-teal-3", label: "the teal couch", rect: { x: 1040, y: 500, w: 160, h: 90 }, at: { x: 1270, y: 570 }, sit: { x: 1110, y: 575 }, facing: "up" },
-  { id: "armchair-green", label: "the green armchair", rect: { x: 1525, y: 165, w: 110, h: 200 }, at: { x: 1500, y: 420 }, sit: { x: 1575, y: 330 }, facing: "left" },
-  { id: "stool-1", label: "the white chair", rect: { x: 512, y: 168, w: 90, h: 115 }, at: { x: 450, y: 250 }, sit: { x: 558, y: 270 }, facing: "down" },
-  { id: "stool-2", label: "the white chair", rect: { x: 520, y: 298, w: 85, h: 115 }, at: { x: 450, y: 380 }, sit: { x: 562, y: 395 }, facing: "down" },
-  { id: "office-chair", label: "the desk chair", rect: { x: 100, y: 230, w: 100, h: 200 }, at: { x: 270, y: 420 }, sit: { x: 140, y: 390 }, facing: "left" },
-  { id: "booth-1", label: "the booth", rect: { x: 1160, y: 1230, w: 85, h: 200 }, at: { x: 1205, y: 1140 }, sit: { x: 1200, y: 1400 }, facing: "right" },
-  { id: "booth-2", label: "the booth", rect: { x: 1468, y: 1230, w: 78, h: 200 }, at: { x: 1500, y: 1140 }, sit: { x: 1515, y: 1400 }, facing: "left" },
-  { id: "booth-3", label: "the booth", rect: { x: 1608, y: 1230, w: 80, h: 200 }, at: { x: 1660, y: 1140 }, sit: { x: 1645, y: 1400 }, facing: "right" },
-  { id: "booth-4", label: "the booth", rect: { x: 1912, y: 1230, w: 75, h: 200 }, at: { x: 1940, y: 1140 }, sit: { x: 1950, y: 1400 }, facing: "left" },
+  { id: "couch-red-1", label: "the red couch", rect: { x: 45, y: 900, w: 190, h: 260 }, at: { x: 300, y: 1050 }, sit: { x: 150, y: 1080 }, facing: "right" },
+  { id: "couch-red-2", label: "the red couch", rect: { x: 45, y: 1160, w: 190, h: 270 }, at: { x: 300, y: 1300 }, sit: { x: 150, y: 1320 }, facing: "right" },
+  { id: "armchair-red-1", label: "the armchair", rect: { x: 495, y: 950, w: 140, h: 225 }, at: { x: 720, y: 1080 }, sit: { x: 545, y: 1090 }, facing: "left" },
+  { id: "armchair-red-2", label: "the armchair", rect: { x: 490, y: 1245, w: 145, h: 165 }, at: { x: 720, y: 1300 }, sit: { x: 540, y: 1320 }, facing: "left" },
+  { id: "beanbag", label: "the beanbag", rect: { x: 215, y: 1420, w: 260, h: 345 }, at: { x: 350, y: 1390 }, sit: { x: 345, y: 1600 }, facing: "down" },
+  greenChair(1, 902),
+  greenChair(2, 1092),
+  greenChair(3, 1332),
+  greenChair(4, 1512),
+  { id: "couch-teal-1", label: "the teal couch", rect: { x: 700, y: 300, w: 100, h: 290 }, at: { x: 880, y: 450 }, sit: { x: 750, y: 450 }, facing: "right" },
+  { id: "couch-teal-2", label: "the teal couch", rect: { x: 820, y: 610, w: 180, h: 110 }, at: { x: 905, y: 560 }, sit: { x: 905, y: 690 }, facing: "up" },
+  { id: "couch-teal-3", label: "the teal couch", rect: { x: 1010, y: 610, w: 150, h: 70 }, at: { x: 1045, y: 560 }, sit: { x: 1085, y: 690 }, facing: "up" },
+  // The ottomans open on click; C next to one sits on it.
+  { id: "ottoman-1", label: "the ottoman", rect: { x: 935, y: 450, w: 90, h: 145 }, at: { x: 900, y: 520 }, sit: { x: 978, y: 520 }, facing: "right" },
+  { id: "ottoman-2", label: "the ottoman", rect: { x: 1335, y: 370, w: 110, h: 140 }, at: { x: 1390, y: 540 }, sit: { x: 1378, y: 455 }, facing: "left" },
+  { id: "armchair-green", label: "the green armchair", rect: { x: 1465, y: 190, w: 110, h: 265 }, at: { x: 1500, y: 530 }, sit: { x: 1525, y: 400 }, facing: "left" },
+  { id: "stool-1", label: "the white chair", rect: { x: 500, y: 200, w: 95, h: 150 }, at: { x: 430, y: 330 }, sit: { x: 548, y: 265 }, facing: "down" },
+  { id: "stool-2", label: "the white chair", rect: { x: 500, y: 365, w: 95, h: 180 }, at: { x: 430, y: 500 }, sit: { x: 548, y: 440 }, facing: "down" },
+  { id: "office-chair", label: "the desk chair", rect: { x: 90, y: 280, w: 110, h: 270 }, at: { x: 280, y: 430 }, sit: { x: 135, y: 420 }, facing: "left" },
+  { id: "booth-1", label: "the booth", rect: { x: 1110, y: 1480, w: 90, h: 290 }, at: { x: 1155, y: 1390 }, sit: { x: 1170, y: 1650 }, facing: "right" },
+  { id: "booth-2", label: "the booth", rect: { x: 1395, y: 1480, w: 70, h: 290 }, at: { x: 1430, y: 1390 }, sit: { x: 1415, y: 1650 }, facing: "left" },
+  { id: "booth-3", label: "the booth", rect: { x: 1530, y: 1480, w: 70, h: 290 }, at: { x: 1565, y: 1390 }, sit: { x: 1580, y: 1650 }, facing: "right" },
+  { id: "booth-4", label: "the booth", rect: { x: 1810, y: 1480, w: 75, h: 290 }, at: { x: 1845, y: 1390 }, sit: { x: 1830, y: 1650 }, facing: "left" },
 ];
 
+export type NpcId = "tim" | "lorie" | "jules";
+
 export type Npc = {
-  id: "tim" | "lorie";
+  id: NpcId;
   name: string;
-  // Feet center: the shadow painted on the lab floor.
+  // Feet center on the lab floor.
   at: { x: number; y: number };
   height: number;
+  // Drawn from avatar parts like a player instead of a fixed image.
+  avatar?: AvatarConfig;
 };
 
 export const NPCS: Npc[] = [
-  { id: "lorie", name: "Lorie", at: { x: 201, y: 679 }, height: 200 },
-  { id: "tim", name: "Tim", at: { x: 2429, y: 859 }, height: 220 },
+  { id: "lorie", name: "Lorie", at: { x: 380, y: 700 }, height: 200 },
+  { id: "tim", name: "Tim", at: { x: 2140, y: 1100 }, height: 220 },
+  {
+    id: "jules",
+    name: "Jules",
+    at: { x: 1760, y: 1230 },
+    height: 200,
+    avatar: { skinTone: "olive", eyeColor: "brown", hairColor: "chestnut", hairstyle: "curls", outfit: "dali", item: "glasses" },
+  },
+];
+
+// Pieces of the lab art cut out to draw in front of anyone whose feet are
+// above baseY: things people walk behind, and the front edge of seats.
+export type Occluder = { id: string; x: number; y: number; baseY: number; pod?: string };
+
+export const OCCLUDERS: Occluder[] = [
+  { id: "whiteboard", x: 472, y: 720, baseY: 1005 },
+  { id: "tree", x: 2204, y: 752, baseY: 1120 },
+  { id: "plant", x: 148, y: 744, baseY: 880 },
+  { id: "armchair-1", x: 490, y: 946, baseY: 1170 },
+  { id: "armchair-2", x: 484, y: 1170, baseY: 1410 },
+  { id: "armchair-green-back", x: 1546, y: 186, baseY: 460 },
+  { id: "couch-teal-back", x: 682, y: 240, baseY: 600 },
+  { id: "office-chair-arm", x: 102, y: 394, baseY: 430 },
+  { id: "booth-1-back", x: 1080, y: 1400, baseY: 1790 },
+  { id: "booth-2-back", x: 1464, y: 1400, baseY: 1790 },
+  { id: "booth-3-back", x: 1500, y: 1400, baseY: 1790 },
+  { id: "booth-4-back", x: 1882, y: 1400, baseY: 1790 },
+  { id: "chair-green-1", x: 854, y: 830, baseY: 975 },
+  { id: "chair-green-2", x: 1044, y: 840, baseY: 975 },
+  { id: "chair-green-3", x: 1284, y: 840, baseY: 975 },
+  { id: "chair-green-4", x: 1464, y: 840, baseY: 975 },
+  { id: "pod-appa-chair", x: 924, y: 1606, baseY: 1705, pod: "pod-appa" },
+  { id: "pod-momo-chair", x: 1938, y: 1608, baseY: 1705, pod: "pod-momo" },
 ];
 
 // Rectangles the avatar's feet can't enter: walls, counters and furniture.
-// A thin corridor stays open along y 240-280 so the kitchen pocket behind the
-// teal couch (fridge, cabinets) is reachable from the left side of the room.
 export const BLOCKED: { x: number; y: number; w: number; h: number }[] = [
-  // Back wall, kitchen counters and TVs across the top.
-  { x: 0, y: 0, w: 2560, h: 240 },
+  // Back wall, kitchen and counters across the top.
+  { x: 0, y: 0, w: 2400, h: 280 },
   // Desk corner, top left.
-  { x: 0, y: 240, w: 230, h: 320 },
-  // Wall divider and the green armchair beside it.
-  { x: 1640, y: 240, w: 50, h: 260 },
-  { x: 1530, y: 240, w: 110, h: 160 },
-  // Teal couch: vertical arm, then the seat row along the bottom.
-  { x: 690, y: 280, w: 220, h: 400 },
-  { x: 910, y: 480, w: 300, h: 170 },
-  // Coffee table and rug ottomans.
-  { x: 1090, y: 300, w: 280, h: 230 },
-  // Long table with the green chairs.
-  { x: 790, y: 600, w: 900, h: 110 },
-  // Big work table, right side.
-  { x: 1890, y: 320, w: 500, h: 310 },
-  // Whiteboard.
-  { x: 460, y: 580, w: 210, h: 230 },
+  { x: 0, y: 250, w: 210, h: 350 },
+  // Plant by the whiteboard.
+  { x: 155, y: 800, w: 95, h: 85 },
+  // Tall shelf and the teal couch: arm, then the seat row.
+  { x: 600, y: 280, w: 90, h: 390 },
+  { x: 690, y: 280, w: 115, h: 520 },
+  { x: 805, y: 590, w: 365, h: 150 },
+  // Coffee table and the ottomans on the rug.
+  { x: 1065, y: 330, w: 240, h: 270 },
+  { x: 935, y: 450, w: 90, h: 145 },
+  { x: 1335, y: 370, w: 110, h: 140 },
+  // Long table, padded by half a body at its ends, down past the chairs tucked under it.
+  { x: 725, y: 740, w: 950, h: 285 },
+  // Green armchair, wall divider and the counter's end.
+  { x: 1465, y: 280, w: 110, h: 180 },
+  { x: 1570, y: 280, w: 60, h: 260 },
+  { x: 1625, y: 280, w: 95, h: 195 },
+  { x: 1745, y: 280, w: 475, h: 25 },
+  // Big work table, right side, padded so arms stay off its edges, less on the left to keep the walkway by the counter open.
+  { x: 1780, y: 390, w: 525, h: 460 },
+  // Potted tree, right side.
+  { x: 2235, y: 990, w: 135, h: 130 },
+  // Whiteboard on its stand.
+  { x: 470, y: 830, w: 175, h: 180 },
   // Red couch, side table and armchairs in the lounge.
-  { x: 0, y: 700, w: 250, h: 440 },
-  { x: 350, y: 750, w: 140, h: 180 },
-  { x: 470, y: 820, w: 170, h: 330 },
+  { x: 40, y: 900, w: 200, h: 530 },
+  { x: 355, y: 960, w: 120, h: 200 },
+  // Each armchair on its own: the gap between them is open floor behind the lower one's backrest.
+  // Padded by half a body on the right so nobody stands half inside the backrest.
+  { x: 490, y: 1000, w: 200, h: 170 },
+  { x: 490, y: 1250, w: 200, h: 160 },
+  // The sliver between the lower armchair and pod APPA is too narrow to stand in.
+  { x: 640, y: 1360, w: 25, h: 60 },
   // Pods and the booth seating along the bottom.
-  { x: 680, y: 1090, w: 470, h: 350 },
-  { x: 1150, y: 1180, w: 720, h: 260 },
-  { x: 2010, y: 1090, w: 470, h: 350 },
-  { x: 2480, y: 1090, w: 80, h: 350 },
+  { x: 665, y: 1360, w: 420, h: 432 },
+  { x: 1085, y: 1440, w: 820, h: 352 },
+  { x: 1905, y: 1360, w: 420, h: 432 },
+  { x: 2325, y: 1360, w: 75, h: 432 },
 ];
 
 export function isBlocked(x: number, y: number): boolean {

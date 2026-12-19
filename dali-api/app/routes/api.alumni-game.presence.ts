@@ -1,9 +1,12 @@
 import type { Route } from "./+types/api.alumni-game.presence";
 import { requireLabMemberSession } from "~/lib/auth";
-import { heartbeat, leave } from "~/alumni/lib/alumni-presence.server";
+import { heartbeat, kickFromPod, leave } from "~/alumni/lib/alumni-presence.server";
 import { isLabServerId } from "~/components/alumni-game/servers";
 import { isAvatarConfig, isHeading } from "~/components/alumni-game/pixel-avatar";
-import { WORLD } from "~/components/alumni-game/lab-data";
+import { INTERACTABLES, WORLD } from "~/components/alumni-game/lab-data";
+import { parseEmote } from "~/components/alumni-game/social";
+
+const isPodId = (v: unknown): v is string => INTERACTABLES.some((i) => i.inside && i.id === v);
 
 export async function action({ request }: Route.ActionArgs) {
   const session = await requireLabMemberSession(request);
@@ -20,11 +23,21 @@ export async function action({ request }: Route.ActionArgs) {
     x?: unknown;
     y?: unknown;
     sitting?: unknown;
+    pod?: unknown;
+    emote?: unknown;
   } | null;
 
   if (body?.intent === "leave") {
     await leave(userId);
     return Response.json({ ok: true });
+  }
+
+  if (body?.intent === "kick") {
+    if (!isLabServerId(body.server) || !isPodId(body.pod)) {
+      return Response.json({ error: "Invalid kick" }, { status: 400 });
+    }
+    const { kicked } = await kickFromPod(body.server, userId, body.pod);
+    return Response.json({ ok: true, kicked: kicked.length });
   }
 
   if (
@@ -39,6 +52,7 @@ export async function action({ request }: Route.ActionArgs) {
     return Response.json({ error: "Invalid heartbeat" }, { status: 400 });
   }
 
+  const emote = parseEmote(body.emote);
   const result = await heartbeat(body.server, {
     userId,
     name: session.auth.user.firstName ?? "",
@@ -46,6 +60,8 @@ export async function action({ request }: Route.ActionArgs) {
     x: Math.min(Math.max(body.x, 0), WORLD.width),
     y: Math.min(Math.max(body.y, 0), WORLD.height),
     ...(isHeading(body.sitting) ? { sitting: body.sitting } : {}),
+    ...(isPodId(body.pod) ? { pod: body.pod } : {}),
+    ...(emote ? { emote } : {}),
   });
   if (!result.ok) {
     return Response.json({ error: "full", counts: result.counts }, { status: 409 });
@@ -54,6 +70,7 @@ export async function action({ request }: Route.ActionArgs) {
     ok: true,
     server: result.server,
     counts: result.counts,
+    ...(result.kickedFrom ? { kickedFrom: result.kickedFrom } : {}),
     players: result.players.map((p) => ({
       id: p.userId,
       name: p.name,
@@ -61,6 +78,8 @@ export async function action({ request }: Route.ActionArgs) {
       x: p.x,
       y: p.y,
       sitting: p.sitting,
+      pod: p.pod,
+      emote: p.emote,
     })),
   });
 }

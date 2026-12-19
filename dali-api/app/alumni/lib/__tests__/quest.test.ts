@@ -279,6 +279,16 @@ describe("questRecord", () => {
   });
 });
 
+describe("lab greeting question", () => {
+  it("asks for a lab greeting just before the last question, and confirms one on record", () => {
+    const keys = QUEST_FIELDS.map((f) => f.key);
+    expect(keys.indexOf("labGreeting")).toBe(keys.indexOf("openTo") - 1);
+    expect(questRecord({ ...baseUser, labGreeting: " Hey there! " }, { current: null, past: null })).toEqual({ labGreeting: "Hey there!" });
+    expect(isRecordConfirmKey("labGreeting")).toBe(true);
+    expect(choiceLabel("labGreeting", { confirm: true }, undefined, "Hey there!")).toBe(choiceLabel("funFact", { confirm: true }, undefined, "Hey there!"));
+  });
+});
+
 describe("choice fields", () => {
   it("offers a reply UI to every question that can be answered by tapping", () => {
     expect([...CHOICE_FIELD_KEYS]).toEqual(

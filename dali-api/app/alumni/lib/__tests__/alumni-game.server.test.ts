@@ -15,6 +15,7 @@ import {
   loadDaliHistoryLines,
   loadQuestState,
   markAlumniOnboarded,
+  payQuestCoins,
   questProgress,
   setPreferredEmail,
 } from "../alumni-game.server";
@@ -229,7 +230,7 @@ describe("setPreferredEmail", () => {
 describe("questProgress", () => {
   const everyField = [
     "name", "email", "classYear", "currentLocation", "work", "pastWork", "history", "funFact", "askMeAbout",
-    "outsideOfWork", "majors", "minors", "hometown", "birthday", "dietaryRestrictions", "linkedinUrl", "personalSite", "openTo",
+    "outsideOfWork", "labGreeting", "majors", "minors", "hometown", "birthday", "dietaryRestrictions", "linkedinUrl", "personalSite", "openTo",
   ];
   const done = () =>
     vi.mocked(prisma.user.findUniqueOrThrow).mockResolvedValue({
@@ -264,5 +265,63 @@ describe("questProgress", () => {
     await questProgress("u1");
     expect(prisma.user.updateMany).not.toHaveBeenCalled();
     expect(emit).not.toHaveBeenCalled();
+  });
+});
+
+describe("payQuestCoins", () => {
+  const profile = { name: "Ada Lovelace", funFact: "Wrote the first program", hometown: "", openTo: "skipped" } as never;
+
+  it("pays for each answered step that hasn't paid yet, skipping skips", async () => {
+    vi.mocked(prisma.pixelAvatar.findUnique).mockResolvedValue({ rewardedFields: ["name"], skippedFields: ["openTo"] } as never);
+    vi.mocked(prisma.pixelAvatar.updateMany).mockResolvedValue({ count: 1 });
+    expect(await payQuestCoins("u1", profile)).toBe(5);
+    expect(prisma.pixelAvatar.updateMany).toHaveBeenCalledWith({
+      where: { userId: "u1", NOT: { rewardedFields: { hasSome: ["funFact"] } } },
+      data: { coins: { increment: 5 }, rewardedFields: { push: ["funFact"] } },
+    });
+  });
+
+  it("pays nothing when every answer already paid", async () => {
+    vi.mocked(prisma.pixelAvatar.findUnique).mockResolvedValue({ rewardedFields: ["name", "funFact"], skippedFields: ["openTo"] } as never);
+    expect(await payQuestCoins("u1", profile)).toBe(0);
+    expect(prisma.pixelAvatar.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("pays nothing before the alum has an avatar", async () => {
+    vi.mocked(prisma.pixelAvatar.findUnique).mockResolvedValue(null);
+    expect(await payQuestCoins("u1", profile)).toBe(0);
+    expect(prisma.pixelAvatar.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("reports nothing paid when a parallel request already paid those steps", async () => {
+    vi.mocked(prisma.pixelAvatar.findUnique).mockResolvedValue({ rewardedFields: [], skippedFields: [] } as never);
+    vi.mocked(prisma.pixelAvatar.updateMany).mockResolvedValue({ count: 0 });
+    expect(await payQuestCoins("u1", profile)).toBe(0);
+  });
+});
+
+describe("questProgress coins", () => {
+  it("pays the completion bonus with the first completion stamp", async () => {
+    (prisma as any).$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(prisma));
+    vi.mocked(prisma.user.updateMany).mockResolvedValue({ count: 1 });
+    vi.mocked(prisma.pixelAvatar.updateMany).mockResolvedValue({ count: 1 });
+    vi.mocked(prisma.user.findUniqueOrThrow).mockResolvedValue({
+      firstName: "Ada",
+      lastName: "Lovelace",
+      majors: [],
+      minors: [],
+      askMeAbout: [],
+      birthday: null,
+      alumniConfirmedFields: [
+        "name", "email", "classYear", "currentLocation", "work", "pastWork", "history", "funFact", "askMeAbout",
+        "outsideOfWork", "labGreeting", "majors", "minors", "hometown", "birthday", "dietaryRestrictions", "linkedinUrl", "personalSite", "openTo",
+      ],
+    } as never);
+    vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: true } as never);
+    await questProgress("u1");
+    expect(prisma.pixelAvatar.updateMany).toHaveBeenCalledWith({
+      where: { userId: "u1", questCompletedAt: null },
+      data: { questCompletedAt: expect.any(Date), coins: { increment: 25 } },
+    });
   });
 });

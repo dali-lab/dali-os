@@ -177,6 +177,16 @@ export const QUEST_FIELDS = [
     placeholder: "https://...",
   },
   {
+    key: "labGreeting",
+    kind: "text",
+    required: false,
+    label: "Lab greeting",
+    question: "ooh fun one!  when other alumni come say hi to you here in the lab, what should you say back?",
+    known: "when people say hi in the lab, you say: {value}.  still good?",
+    done: "haha perfect, everyone's gonna hear that!",
+    placeholder: "Hey! Good to see you",
+  },
+  {
     key: "openTo",
     kind: "openTo",
     required: false,
@@ -230,6 +240,7 @@ export const RECORD_CONFIRM_KEYS = [
   "askMeAbout",
   "funFact",
   "outsideOfWork",
+  "labGreeting",
   "linkedinUrl",
   "personalSite",
   "work",
@@ -306,6 +317,7 @@ type QuestUser = {
   askMeAbout: string[];
   funFact: string | null;
   outsideOfWork: string | null;
+  labGreeting?: string | null;
   dietaryRestrictions: string | null;
   linkedinUrl: string | null;
   personalSite: string | null;
@@ -331,6 +343,7 @@ export function questRecord(user: QuestUser, work: QuestWork): Partial<Record<Qu
   set("dietaryRestrictions", user.dietaryRestrictions);
   set("funFact", user.funFact);
   set("outsideOfWork", user.outsideOfWork);
+  set("labGreeting", user.labGreeting);
   set("linkedinUrl", user.linkedinUrl);
   set("personalSite", user.personalSite);
   set("work", work.current);
@@ -411,6 +424,7 @@ export const CHOICE_FIELD_KEYS = [
   "minors",
   "funFact",
   "outsideOfWork",
+  "labGreeting",
   "linkedinUrl",
   "personalSite",
   "work",
@@ -475,6 +489,7 @@ export function choiceLabel(
     case "minors":
     case "funFact":
     case "outsideOfWork":
+    case "labGreeting":
     case "linkedinUrl":
     case "personalSite":
     case "work":

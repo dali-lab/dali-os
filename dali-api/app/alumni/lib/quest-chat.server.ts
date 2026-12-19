@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { MAX_LAB_GREETING } from "~/members/lib/profile-limits";
 import { importWorkExperiences } from "~/members/lib/work-experience-writes.server";
 import { parseWorkExperience } from "~/members/lib/work-experience";
 import {
@@ -283,6 +284,7 @@ async function applyExtraction(
         if (!parsed) return null;
         value = parsed;
       }
+      if (ex.key === "labGreeting") value = value.slice(0, MAX_LAB_GREETING);
       if (ex.key === "linkedinUrl") {
         const normalized = normalizeLinkedinUrl(value);
         if (!normalized) return null;

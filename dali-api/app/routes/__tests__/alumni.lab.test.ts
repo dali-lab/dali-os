@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/read-only-roles.server", () => ({ readOnlyRoles: vi.fn() }));
+vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn(async () => true) }));
 vi.mock("~/alumni/lib/alumni-game.server", () => ({ loadQuestState: vi.fn() }));
 vi.mock("~/alumni/lib/alumni-onboarding.server", () => ({ loadWorthALook: vi.fn() }));
 vi.mock("~/members/lib/contact-email.server", () => ({ pendingContactCode: vi.fn(async () => null) }));
@@ -12,6 +13,7 @@ import { requireAuth } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { pendingContactCode } from "~/members/lib/contact-email.server";
 import { readOnlyRoles } from "~/lib/read-only-roles.server";
+import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { loadQuestState } from "~/alumni/lib/alumni-game.server";
 import { loadWorthALook } from "~/alumni/lib/alumni-onboarding.server";
 import { DEFAULT_AVATAR } from "~/components/alumni-game/pixel-avatar";
@@ -54,6 +56,14 @@ describe("alumni lab loader", () => {
     const data = await load();
     expect(data.questEnabled).toBe(false);
     expect(data.userId).toBe("u1");
+  });
+
+  it("sends a current member home while the pixel lab isn't open to members", async () => {
+    vi.mocked(readOnlyRoles).mockResolvedValue({ isLabMember: true, hasAlumniView: false } as never);
+    vi.mocked(isFeatureEnabled).mockResolvedValueOnce(false);
+    const res = (await load()) as Response;
+    expect(res.status).toBe(302);
+    expect(res.headers.get("Location")).toBe("/");
   });
 
   it("redirects someone who is neither a lab member nor an alum", async () => {

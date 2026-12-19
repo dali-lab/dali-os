@@ -521,8 +521,12 @@ export default [
   route("api/dino-scores", "routes/api.dino-scores.ts"),
   // Alumni onboarding game: pixel avatar save + Tim's profile quest chat.
   route("api/alumni-game/avatar", "routes/api.alumni-game.avatar.ts"),
+  route("api/alumni-game/store", "routes/api.alumni-game.store.ts"),
   route("api/alumni-game/quest", "routes/api.alumni-game.quest.ts"),
   route("api/alumni-game/presence", "routes/api.alumni-game.presence.ts"),
+  route("api/alumni-game/board", "routes/api.alumni-game.board.ts"),
+  route("api/alumni-game/boards", "routes/api.alumni-game.boards.ts"),
+  route("api/alumni-game/greeting", "routes/api.alumni-game.greeting.ts"),
 
   // Activities (specs/archive/activities.md): the time-boxed "mode" layer — the
   // onboarding scavenger hunt is mechanic #1. This endpoint feeds the shell's

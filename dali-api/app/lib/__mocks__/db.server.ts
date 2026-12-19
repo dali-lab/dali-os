@@ -25,6 +25,12 @@ export const prisma = {
     upsert: vi.fn(),
     updateMany: vi.fn(),
   },
+  pixelBoardItem: {
+    findMany: vi.fn(),
+    count: vi.fn(),
+    create: vi.fn(),
+    deleteMany: vi.fn(),
+  },
   alumniChatMessage: {
     createMany: vi.fn(),
     findMany: vi.fn(),

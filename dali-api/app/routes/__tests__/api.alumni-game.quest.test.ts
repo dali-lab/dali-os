@@ -125,7 +125,7 @@ function mockState(user: object, confirmed: string[], workCount = 0, skipped: st
   db.workExperience.findMany.mockResolvedValue(
     Array.from({ length: workCount }, () => ({ company: "Acme", position: "Dev", startDate: null, endDate: null })) as never,
   );
-  db.pixelAvatar.findUnique.mockResolvedValue({ userId: "u1", confirmedFields: confirmed, skippedFields: skipped } as never);
+  db.pixelAvatar.findUnique.mockResolvedValue({ userId: "u1", confirmedFields: confirmed, skippedFields: skipped, rewardedFields: [] } as never);
   db.workExperience.count.mockResolvedValue(workCount as never);
   db.projectAssignment.findMany.mockResolvedValue([] as never);
   db.coreAssignment.findMany.mockResolvedValue([] as never);
@@ -266,6 +266,14 @@ describe("POST /api/alumni-game/quest", () => {
       expect(Object.keys(body.profile).sort()).toEqual(
         QUEST_FIELDS.map((f) => f.key).sort(),
       );
+    });
+
+    it("saves a lab greeting, trimmed to fit", async () => {
+      const res = await post({ intent: "answer", field: "labGreeting", value: "hi ".repeat(60) });
+      expect(res.status).toBe(200);
+      const saved = vi.mocked(updateProfileFields).mock.calls[0][1] as { labGreeting: string };
+      expect(saved.labGreeting.length).toBeLessThanOrEqual(140);
+      expect((await res.json()).savedField).toBe("labGreeting");
     });
 
     it("surfaces a validation error as the chat reply", async () => {
@@ -610,7 +618,7 @@ describe("POST /api/alumni-game/quest", () => {
       expect(body.percent).toBe(100);
       expect(db.pixelAvatar.updateMany).toHaveBeenCalledWith({
         where: { userId: "u1", questCompletedAt: null },
-        data: { questCompletedAt: expect.any(Date) },
+        data: { questCompletedAt: expect.any(Date), coins: { increment: 25 } },
       });
       expect(db.user.updateMany).toHaveBeenCalledWith({
         where: { id: "u1", alumniOnboardedAt: null },
@@ -1169,7 +1177,7 @@ describe("POST /api/alumni-game/quest", () => {
       });
       expect(db.pixelAvatar.updateMany).toHaveBeenCalledWith({
         where: { userId: "u1", questCompletedAt: null },
-        data: { questCompletedAt: expect.any(Date) },
+        data: { questCompletedAt: expect.any(Date), coins: { increment: 25 } },
       });
     });
 

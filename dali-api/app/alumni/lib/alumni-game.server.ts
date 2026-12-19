@@ -4,7 +4,9 @@ import { chooseContactEmail } from "~/members/lib/contact-email.server";
 import { BadRequestError } from "~/lib/http-error";
 import { getUserRoles } from "~/lib/roles";
 import { normalizeEmailAddress } from "~/lib/user-email.server";
+import { COINS_PER_ANSWER, QUEST_COMPLETE_COINS } from "~/components/alumni-game/pixel-avatar";
 import {
+  QUEST_FIELDS,
   toQuestProfile,
   questRecord,
   questPercent,
@@ -45,6 +47,7 @@ export async function loadQuestState(userId: string): Promise<QuestState> {
         askMeAbout: true,
         funFact: true,
         outsideOfWork: true,
+        labGreeting: true,
         dietaryRestrictions: true,
         linkedinUrl: true,
         personalSite: true,
@@ -218,17 +221,37 @@ export async function markAlumniOnboarded(userId: string, at = new Date(), tx?: 
   });
 }
 
+// Pays COINS_PER_ANSWER once for each quest step the alum answered (skips earn nothing).
+export async function payQuestCoins(userId: string, profile: QuestProfile) {
+  const avatar = await prisma.pixelAvatar.findUnique({
+    where: { userId },
+    select: { rewardedFields: true, skippedFields: true },
+  });
+  if (!avatar) return 0;
+  const earned = QUEST_FIELDS.map((f) => f.key).filter((key) => {
+    const v = profile[key];
+    return typeof v === "string" && v.trim() !== "" && !avatar.skippedFields.includes(key) && !avatar.rewardedFields.includes(key);
+  });
+  if (earned.length === 0) return 0;
+  const { count } = await prisma.pixelAvatar.updateMany({
+    where: { userId, NOT: { rewardedFields: { hasSome: earned } } },
+    data: { coins: { increment: earned.length * COINS_PER_ANSWER }, rewardedFields: { push: earned } },
+  });
+  return count === 0 ? 0 : earned.length * COINS_PER_ANSWER;
+}
+
 // Stamps questCompletedAt the first time every question is answered or
-// skipped, and marks alumni onboarding done.
+// skipped, pays the completion bonus with it, and marks alumni onboarding done.
 export async function questProgress(userId: string) {
   const { profile, ctx } = await loadQuestState(userId);
   const percent = questPercent(profile);
+  await payQuestCoins(userId, profile);
   if (percent >= 100 && (await getUserRoles(userId)).hasAlumniView) {
     const now = new Date();
     await Promise.all([
       prisma.pixelAvatar.updateMany({
         where: { userId, questCompletedAt: null },
-        data: { questCompletedAt: now },
+        data: { questCompletedAt: now, coins: { increment: QUEST_COMPLETE_COINS } },
       }),
       markAlumniOnboarded(userId, now),
     ]);

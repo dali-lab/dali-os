@@ -74,6 +74,12 @@ export const FEATURE_FLAGS = [
       "Reshapes Drive around spaces: a spaces column with Home, My Drive, Lab, Core, your projects and courses, Past and Trash, a Home page with your next meetings, recents and starred items, a Past page for ended projects and courses, a Who can see it column, and Copy to for read-only items. Access rules for ended projects and courses apply whether or not this is on. Ships off.",
   },
   {
+    key: "pixel-lab-members",
+    label: "Pixel lab for current members",
+    description:
+      "Opens the pixel lab game at /alumni/lab to current members, Core and Admin, with Pixel lab in the Community section of the sidebar. They build an avatar in the DALI store, walk the lab, talk to people, gesture and leave notes on boards. Tim's alumni profile quest stays alumni-only. Alumni always have the lab, whether or not this is on. Ships off.",
+  },
+  {
     key: "onboarding-journeys",
     label: "Onboarding journeys",
     description:

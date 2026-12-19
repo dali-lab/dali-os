@@ -6,11 +6,14 @@ import { pickSafeLoginNext, redirectToLogin } from "~/lib/login-next";
 import { onboardingExitPath, withNext } from "~/alumni/lib/alumni-onboarding";
 import { prisma } from "~/lib/db.server";
 import { readOnlyRoles } from "~/lib/read-only-roles.server";
+import { canEnterPixelLab } from "~/lib/pixel-lab-access.server";
 import { usePixelNavigate } from "~/components/pixel-transition/PixelTransition";
+import closeArt from "~/assets/alumni-lab/ui/icon-close-light.png";
+import backArt from "~/assets/alumni-lab/ui/icon-back.png";
 import { AvatarCreator } from "~/components/alumni-game/AvatarCreator";
-import { DaliTiles } from "~/components/alumni-game/DaliTiles";
+import { GameAudio } from "~/components/alumni-game/GameAudio";
 import { AVATAR_ASSETS } from "~/components/alumni-game/assets";
-import { isAvatarConfig, type AvatarConfig } from "~/components/alumni-game/pixel-avatar";
+import { STARTING_COINS, storedAvatar, type AvatarConfig, type StoreEntry } from "~/components/alumni-game/pixel-avatar";
 import "~/components/alumni-game/alumni-game.css";
 
 export const meta: Route.MetaFunction = () => [{ title: "Welcome back · DALI OS" }];
@@ -20,22 +23,53 @@ export async function loader({ request }: Route.LoaderArgs) {
   if (!auth.ok) return redirectToLogin(request);
   const userId = auth.user.sub;
   const roles = await readOnlyRoles(userId, request);
-  if (!roles.isLabMember) return redirect("/");
+  if (!(await canEnterPixelLab(userId, roles, request))) return redirect("/");
 
   const avatar = await prisma.pixelAvatar.findUnique({
     where: { userId },
-    select: { skinTone: true, eyeColor: true, hairColor: true, hairstyle: true },
+    select: { skinTone: true, eyeColor: true, hairColor: true, hairstyle: true, outfit: true, item: true, coins: true, owned: true },
   });
   const next = pickSafeLoginNext(new URL(request.url).searchParams.get("next"));
-  return { avatar: avatar && isAvatarConfig(avatar) ? avatar : null, next };
+  const config = avatar
+    ? { skinTone: avatar.skinTone, eyeColor: avatar.eyeColor, hairColor: avatar.hairColor, hairstyle: avatar.hairstyle, outfit: avatar.outfit, item: avatar.item }
+    : null;
+  return {
+    avatar: storedAvatar(config),
+    coins: avatar?.coins ?? STARTING_COINS,
+    owned: avatar?.owned ?? [],
+    next,
+  };
 }
 
 export default function AlumniWelcome() {
-  const { avatar, next } = useLoaderData<typeof loader>();
+  const { avatar, next, coins: startCoins, owned: startOwned } = useLoaderData<typeof loader>();
   const navigate = useNavigate();
   const pixelNavigate = usePixelNavigate();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [wallet, setWallet] = useState({ coins: startCoins, owned: startOwned });
+  const [buying, setBuying] = useState<string | null>(null);
+
+  async function buy(entry: StoreEntry) {
+    setBuying(entry.id);
+    setError(null);
+    try {
+      const res = await fetch("/api/alumni-game/store", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ item: entry.id }),
+      });
+      const data = (await res.json().catch(() => null)) as
+        | { ok?: boolean; error?: string; coins?: number; owned?: string[] }
+        | null;
+      if (typeof data?.coins === "number" && Array.isArray(data.owned)) setWallet({ coins: data.coins, owned: data.owned });
+      if (!res.ok || !data?.ok) setError(data?.error ?? `Couldn't buy ${entry.label}. Try again?`);
+    } catch {
+      setError(`Couldn't buy ${entry.label}. Try again?`);
+    } finally {
+      setBuying(null);
+    }
+  }
 
   async function save(config: AvatarConfig) {
     setSaving(true);
@@ -60,21 +94,38 @@ export default function AlumniWelcome() {
   }
 
   return (
-    <main className="ag-page">
-      <DaliTiles corner="tr" />
-      <DaliTiles corner="bl" />
-      <Link
-        to={onboardingExitPath(next)}
-        className="ag-exit"
-        onClick={(e) => {
-          e.preventDefault();
-          pixelNavigate("leave", onboardingExitPath(next), e.currentTarget);
-        }}
-      >
-        Finish later <span aria-hidden>✕</span>
-      </Link>
-      <h1>Make your pixel self</h1>
-      <AvatarCreator initial={avatar} assets={AVATAR_ASSETS} saving={saving} error={error} onSave={save} />
+    <main className="ag-page ag-page-closet">
+      <GameAudio />
+      <AvatarCreator
+        exit={
+          avatar ? (
+            <Link to={withNext("/alumni/lab", next)} className="ag-hud ag-closet-exit">
+              <img className="ag-back-icon" src={backArt} alt="" /> Back to the lab
+            </Link>
+          ) : (
+            <Link
+              to={onboardingExitPath(next)}
+              className="ag-hud ag-closet-exit"
+              onClick={(e) => {
+                e.preventDefault();
+                pixelNavigate("leave", onboardingExitPath(next), e.currentTarget);
+              }}
+            >
+              Finish later <img className="ag-px-x" src={closeArt} alt="" />
+            </Link>
+          )
+        }
+        title="DALI store"
+        initial={avatar}
+        assets={AVATAR_ASSETS}
+        saving={saving}
+        error={error}
+        coins={wallet.coins}
+        owned={wallet.owned}
+        buying={buying}
+        onBuy={buy}
+        onSave={save}
+      />
     </main>
   );
 }

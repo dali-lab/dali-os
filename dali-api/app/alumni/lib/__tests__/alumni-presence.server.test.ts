@@ -17,6 +17,9 @@ class FakeRedis {
     redisData.get(key)!.set(field, value);
     return 1;
   }
+  async hget(key: string, field: string) {
+    return redisData.get(key)?.get(field) ?? null;
+  }
   async hdel(key: string, ...fields: string[]) {
     for (const f of fields) redisData.get(key)?.delete(f);
     return fields.length;
@@ -34,7 +37,7 @@ vi.mock("ioredis", () => ({
   },
 }));
 
-import { heartbeat, presenceCounts, leave, resetPresence } from "../alumni-presence.server";
+import { heartbeat, kickFromPod, presenceCounts, leave, resetPresence } from "../alumni-presence.server";
 
 const entry = (userId: string, x = 100, y = 100) => ({
   userId,
@@ -166,5 +169,62 @@ describe("with REDIS_URL", () => {
     expect([...redisData.get("alumni-lab:presence:lab-1")!.keys()]).toEqual(["junk", "a"]);
     await leave("a");
     expect(redisData.get("alumni-lab:presence:lab-1")!.has("a")).toBe(false);
+  });
+});
+
+describe("pods", () => {
+  const inPod = (userId: string, pod: string) => ({ ...entry(userId), pod });
+
+  it("shows others which pod a player is in", async () => {
+    await heartbeat("lab-1", inPod("a", "pod-appa"));
+    const res = await heartbeat("lab-1", entry("b"));
+    expect(res.ok && res.players.map((p) => [p.userId, p.pod])).toEqual([["a", "pod-appa"]]);
+  });
+
+  it("frees the pod at once and tells the kicked player on their next heartbeat", async () => {
+    await heartbeat("lab-1", inPod("a", "pod-appa"));
+    expect(await kickFromPod("lab-1", "b", "pod-appa")).toEqual({ kicked: ["a"] });
+    const seen = await heartbeat("lab-1", entry("b"));
+    expect(seen.ok && seen.players.find((p) => p.userId === "a")?.pod).toBeUndefined();
+    const kicked = await heartbeat("lab-1", inPod("a", "pod-appa"));
+    expect(kicked.ok && kicked.kickedFrom).toBe("pod-appa");
+    const after = await heartbeat("lab-1", entry("b"));
+    expect(after.ok && after.players.find((p) => p.userId === "a")?.pod).toBeUndefined();
+  });
+
+  it("only tells them once", async () => {
+    await heartbeat("lab-1", inPod("a", "pod-appa"));
+    await kickFromPod("lab-1", "b", "pod-appa");
+    await heartbeat("lab-1", inPod("a", "pod-appa"));
+    const again = await heartbeat("lab-1", inPod("a", "pod-appa"));
+    expect(again.ok && again.kickedFrom).toBeUndefined();
+  });
+
+  it("leaves players in other pods, other rooms and the kicker alone", async () => {
+    await heartbeat("lab-1", inPod("a", "pod-momo"));
+    await heartbeat("lab-2", inPod("c", "pod-appa"));
+    await heartbeat("lab-1", inPod("b", "pod-appa"));
+    expect(await kickFromPod("lab-1", "b", "pod-appa")).toEqual({ kicked: [] });
+    const a = await heartbeat("lab-1", inPod("a", "pod-momo"));
+    expect(a.ok && a.kickedFrom).toBeUndefined();
+    const c = await heartbeat("lab-2", inPod("c", "pod-appa"));
+    expect(c.ok && c.kickedFrom).toBeUndefined();
+  });
+
+  it("ignores a stale kick once the player has already left that pod", async () => {
+    await heartbeat("lab-1", inPod("a", "pod-appa"));
+    await kickFromPod("lab-1", "b", "pod-appa");
+    const res = await heartbeat("lab-1", entry("a"));
+    expect(res.ok && res.kickedFrom).toBeUndefined();
+  });
+
+  it("carries kicks across machines through Redis", async () => {
+    vi.stubEnv("REDIS_URL", "redis://fake:6379");
+    await heartbeat("lab-1", inPod("a", "pod-appa"));
+    await kickFromPod("lab-1", "b", "pod-appa");
+    expect(redisData.get("alumni-lab:kicks:lab-1")?.get("a")).toBe("pod-appa");
+    const kicked = await heartbeat("lab-1", inPod("a", "pod-appa"));
+    expect(kicked.ok && kicked.kickedFrom).toBe("pod-appa");
+    expect(redisData.get("alumni-lab:kicks:lab-1")?.has("a")).toBe(false);
   });
 });

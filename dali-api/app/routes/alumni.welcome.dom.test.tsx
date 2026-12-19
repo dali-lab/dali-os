@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, createElement } from "react";
+import { act, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import type { AvatarConfig } from "~/components/alumni-game/pixel-avatar";
@@ -9,16 +9,46 @@ import type { AvatarConfig } from "~/components/alumni-game/pixel-avatar";
 
 const config: AvatarConfig = { skinTone: "tan", eyeColor: "green", hairColor: "blonde", hairstyle: "wavy" } as AvatarConfig;
 
+vi.mock("~/components/alumni-game/GameAudio", () => ({ GameAudio: () => null }));
+
 vi.mock("~/components/alumni-game/AvatarCreator", () => ({
-  AvatarCreator: ({ onSave }: { onSave: (c: AvatarConfig) => void }) =>
-    createElement("button", { type: "button", onClick: () => onSave(config) }, "Save avatar"),
+  AvatarCreator: ({
+    onSave,
+    onBuy,
+    coins,
+    owned,
+    error,
+    title,
+    exit,
+  }: {
+    title?: string;
+    exit?: ReactNode;
+    onSave: (c: AvatarConfig) => void;
+    onBuy: (e: { id: string; label: string }) => void;
+    coins: number;
+    owned: string[];
+    error?: string | null;
+  }) =>
+    createElement(
+      "div",
+      null,
+      createElement("button", { type: "button", onClick: () => onSave(config) }, "Save avatar"),
+      createElement("h1", null, title),
+      exit,
+      createElement("button", { type: "button", onClick: () => onBuy({ id: "outfit:navy", label: "Navy" }) }, "Buy navy"),
+      createElement("output", null, `${coins} coins, owns ${owned.join(",")}`),
+      error ? createElement("p", null, error) : null,
+    ),
 }));
 vi.mock("~/components/alumni-game/DaliTiles", () => ({ DaliTiles: () => null }));
 vi.mock("~/lib/db.server", () => ({ prisma: {} }));
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/read-only-roles.server", () => ({ readOnlyRoles: vi.fn() }));
+vi.mock("~/lib/pixel-lab-access.server", () => ({ canEnterPixelLab: vi.fn(async () => false) }));
 
-import AlumniWelcome from "./alumni.welcome";
+import AlumniWelcome, { loader } from "./alumni.welcome";
+import { requireAuth } from "~/lib/auth";
+import { readOnlyRoles } from "~/lib/read-only-roles.server";
 
 let root: Root | null = null;
 afterEach(() => {
@@ -27,12 +57,22 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("alumni welcome loader", () => {
+  it("sends someone who can't get into the pixel lab home", async () => {
+    vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
+    vi.mocked(readOnlyRoles).mockResolvedValue({ isLabMember: true, hasAlumniView: false } as never);
+    const res = (await loader({ request: new Request("https://os.example/alumni/welcome") } as never)) as Response;
+    expect(res.status).toBe(302);
+    expect(res.headers.get("Location")).toBe("/");
+  });
+});
+
 describe("alumni welcome avatar page", () => {
   it("goes straight to the lab after a saved avatar, with no second choice screen", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 })));
     const router = createMemoryRouter(
       [
-        { path: "/alumni/welcome", Component: AlumniWelcome, loader: () => ({ avatar: null }) },
+        { path: "/alumni/welcome", Component: AlumniWelcome, loader: () => ({ avatar: null, coins: 20, owned: [] }) },
         { path: "/alumni/lab", Component: () => createElement("p", null, "In the lab") },
       ],
       { initialEntries: ["/alumni/welcome"] },
@@ -44,8 +84,11 @@ describe("alumni welcome avatar page", () => {
       root.render(createElement(RouterProvider, { router }));
     });
 
+    expect(host.querySelector("main")?.classList.contains("ag-page-closet")).toBe(true);
+    expect(host.querySelector("h1")?.textContent).toBe("DALI store");
+
     await act(async () => {
-      host.querySelector("button")!.click();
+      [...host.querySelectorAll("button")].find((b) => b.textContent === "Save avatar")!.click();
     });
 
     expect(router.state.location.pathname).toBe("/alumni/lab");
@@ -56,7 +99,7 @@ describe("alumni welcome avatar page", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 })));
     const router = createMemoryRouter(
       [
-        { path: "/alumni/welcome", Component: AlumniWelcome, loader: () => ({ avatar: null, next: "/projects" }) },
+        { path: "/alumni/welcome", Component: AlumniWelcome, loader: () => ({ avatar: null, next: "/projects", coins: 20, owned: [] }) },
         { path: "/alumni/lab", Component: () => createElement("p", null, "In the lab") },
       ],
       { initialEntries: ["/alumni/welcome?next=%2Fprojects"] },
@@ -67,9 +110,9 @@ describe("alumni welcome avatar page", () => {
       root = createRoot(host);
       root.render(createElement(RouterProvider, { router }));
     });
-    expect(host.querySelector("a.ag-exit")?.getAttribute("href")).toBe("/projects");
+    expect(host.querySelector("a.ag-closet-exit")?.getAttribute("href")).toBe("/projects");
     await act(async () => {
-      host.querySelector("button")!.click();
+      [...host.querySelectorAll("button")].find((b) => b.textContent === "Save avatar")!.click();
     });
     expect(router.state.location.pathname).toBe("/alumni/lab");
     expect(router.state.location.search).toBe("?next=%2Fprojects");
@@ -77,7 +120,7 @@ describe("alumni welcome avatar page", () => {
 
   it("falls back to the home page for Finish later without a next", async () => {
     const router = createMemoryRouter(
-      [{ path: "/alumni/welcome", Component: AlumniWelcome, loader: () => ({ avatar: null, next: null }) }],
+      [{ path: "/alumni/welcome", Component: AlumniWelcome, loader: () => ({ avatar: null, next: null, coins: 20, owned: [] }) }],
       { initialEntries: ["/alumni/welcome"] },
     );
     const host = document.createElement("div");
@@ -86,13 +129,31 @@ describe("alumni welcome avatar page", () => {
       root = createRoot(host);
       root.render(createElement(RouterProvider, { router }));
     });
-    expect(host.querySelector("a.ag-exit")?.getAttribute("href")).toBe("/");
+    expect(host.querySelector("a.ag-closet-exit")?.getAttribute("href")).toBe("/");
+  });
+
+  it("sends an alum who already made an avatar back to the lab instead of finishing later", async () => {
+    const avatar = { skinTone: "fair", eyeColor: "brown", hairColor: "black", hairstyle: "bob", outfit: "dali", item: "none" };
+    const router = createMemoryRouter(
+      [{ path: "/alumni/welcome", Component: AlumniWelcome, loader: () => ({ avatar, next: "/projects", coins: 20, owned: [] }) }],
+      { initialEntries: ["/alumni/welcome?next=%2Fprojects"] },
+    );
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    await act(async () => {
+      root = createRoot(host);
+      root.render(createElement(RouterProvider, { router }));
+    });
+    const exit = host.querySelector("a.ag-closet-exit")!;
+    expect(exit.getAttribute("href")).toBe("/alumni/lab?next=%2Fprojects");
+    expect(exit.textContent).toContain("Back to the lab");
+    expect(host.textContent).not.toContain("Finish later");
   });
 
   it("stays on the page and shows the error when the save fails", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "nope" }), { status: 400 })));
     const router = createMemoryRouter(
-      [{ path: "/alumni/welcome", Component: AlumniWelcome, loader: () => ({ avatar: null }) }],
+      [{ path: "/alumni/welcome", Component: AlumniWelcome, loader: () => ({ avatar: null, coins: 20, owned: [] }) }],
       { initialEntries: ["/alumni/welcome"] },
     );
     const host = document.createElement("div");
@@ -102,7 +163,7 @@ describe("alumni welcome avatar page", () => {
       root.render(createElement(RouterProvider, { router }));
     });
     await act(async () => {
-      host.querySelector("button")!.click();
+      [...host.querySelectorAll("button")].find((b) => b.textContent === "Save avatar")!.click();
     });
     expect(router.state.location.pathname).toBe("/alumni/welcome");
   });
@@ -115,7 +176,7 @@ describe("alumni welcome avatar page", () => {
     };
     window.addEventListener("dali:pixel-transition", take);
     const router = createMemoryRouter(
-      [{ path: "/alumni/welcome", Component: AlumniWelcome, loader: () => ({ avatar: null, next: "/projects" }) }],
+      [{ path: "/alumni/welcome", Component: AlumniWelcome, loader: () => ({ avatar: null, next: "/projects", coins: 20, owned: [] }) }],
       { initialEntries: ["/alumni/welcome"] },
     );
     const host = document.createElement("div");
@@ -125,9 +186,44 @@ describe("alumni welcome avatar page", () => {
       root.render(createElement(RouterProvider, { router }));
     });
     await act(async () => {
-      (host.querySelector("a.ag-exit") as HTMLAnchorElement).click();
+      (host.querySelector("a.ag-closet-exit") as HTMLAnchorElement).click();
     });
     window.removeEventListener("dali:pixel-transition", take);
     expect(seen).toEqual([expect.objectContaining({ kind: "leave", to: "/projects" })]);
+  });
+});
+
+describe("alumni welcome store", () => {
+  async function open() {
+    const router = createMemoryRouter(
+      [{ path: "/alumni/welcome", Component: AlumniWelcome, loader: () => ({ avatar: config, coins: 20, owned: [] }) }],
+      { initialEntries: ["/alumni/welcome"] },
+    );
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    await act(async () => {
+      root = createRoot(host);
+      root.render(createElement(RouterProvider, { router }));
+    });
+    return host;
+  }
+  const buyButton = (host: HTMLElement) => [...host.querySelectorAll("button")].find((b) => b.textContent === "Buy navy")!;
+
+  it("buys through the store route and shows the new balance", async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ ok: true, coins: 10, owned: ["outfit:navy"] }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const host = await open();
+    expect(host.querySelector("output")?.textContent).toBe("20 coins, owns ");
+    await act(async () => buyButton(host).click());
+    expect(fetchMock).toHaveBeenCalledWith("/api/alumni-game/store", expect.objectContaining({ body: JSON.stringify({ item: "outfit:navy" }) }));
+    expect(host.querySelector("output")?.textContent).toBe("10 coins, owns outfit:navy");
+  });
+
+  it("shows the store's reason when a purchase fails", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "Not enough coins yet.", coins: 4, owned: [] }), { status: 400 })));
+    const host = await open();
+    await act(async () => buyButton(host).click());
+    expect(host.textContent).toContain("Not enough coins yet.");
+    expect(host.querySelector("output")?.textContent).toBe("4 coins, owns ");
   });
 });

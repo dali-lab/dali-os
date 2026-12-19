@@ -1,4 +1,4 @@
-import { HAIRSTYLES, type AvatarAssets } from "./pixel-avatar";
+import { HAIRSTYLES, ITEMS, type AvatarAssets } from "./pixel-avatar";
 
 // Every lab + avatar sheet, keyed by file name. Vite rewrites these to
 // hashed URLs at build time.
@@ -26,7 +26,11 @@ export const AVATAR_ASSETS: AvatarAssets = {
     left: ART["sit-left.png"],
     right: ART["sit-right.png"],
   },
+  dance: ART["dance.png"],
   hair: hairSheets("hair-"),
   hairSide: hairSheets("hair-side-"),
   hairBack: hairSheets("hair-back-"),
+  items: Object.fromEntries(
+    ITEMS.filter((i) => i.key !== "none").map((i) => [i.key, { front: ART[`item-${i.key}-front.png`], side: ART[`item-${i.key}-side.png`] }]),
+  ),
 };

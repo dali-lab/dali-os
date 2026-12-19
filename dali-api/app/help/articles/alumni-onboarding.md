@@ -16,7 +16,7 @@ Alumni profile setup opens after you sign in, and it opens again at each sign-in
 The first screen offers two ways to finish the profile, and either one finishes it:
 
 - **Form** takes about 3 minutes. It asks for your email, your details, a few things about you and what you are open to.
-- **Pixel lab** takes about 10 minutes. It builds a pixel avatar, walks you around the lab and has Tim ask the same questions. Only alumni get Tim's questions. Once the lab is started, its card shows how many questions are answered. If you started the form first, its card says so, and the lab keeps your furthest form step. See [The alumni lab game](/help/articles/alumni-game).
+- **Pixel lab** takes about 10 minutes. It builds a pixel avatar, walks you around the lab and has Tim ask the same questions. Only alumni get Tim's questions. Once the lab is started, its card shows how many questions are answered. If you started the form first, its card says so, and the lab keeps your furthest form step. See [The pixel lab](/help/articles/alumni-game).
 
 ## Finish later
 
@@ -72,7 +72,7 @@ Finishing the form completes the tile wall on the left, shows a profile card wit
 
 Finishing in the pixel lab ends in the lab. Tim thanks you and sends the same places as message cards in the phone, without the pixel lab. A card opens its page. **keep exploring the lab** closes the phone, and **go to DALI OS** leaves the lab for Home. Opening or leaving the lab plays a short pixel animation, and a plain fade replaces it when the device is set to reduce motion.
 
-Alumni who have finished the profile open the pixel lab straight from the sidebar. **Edit avatar** inside the lab changes the avatar.
+Alumni who have finished the profile open the pixel lab straight from the sidebar. **DALI store** inside the lab changes the avatar.
 
 ## If your link has expired
 
@@ -80,6 +80,6 @@ A link works once and expires after 60 days. Open it and choose **Email me a new
 
 ## Change it later
 
-Everything from the flow lives on your [profile](/profile). Your roles on past projects are under **Activity**, above the project list, with the same pickers and **Report a correction**. **Alumni details** holds your topics, fun fact, outside of work and what you are open to, and you can edit them any time.
+Everything from the flow lives on your [profile](/profile). Your roles on past projects are under **Activity**, above the project list, with the same pickers and **Report a correction**. **Alumni details** holds your topics, fun fact, outside of work, lab greeting and what you are open to, and you can edit them any time.
 
 To change your sign-in and contact email, go to [Settings](/settings/security) and use **Sign-in and contact email**. Your old address still works on the sign-in page, and the code goes to your new one.

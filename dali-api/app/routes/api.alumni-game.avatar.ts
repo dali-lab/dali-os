@@ -3,7 +3,7 @@ import { prisma } from "~/lib/db.server";
 import { requireLabMemberSession } from "~/lib/auth";
 import { getUserRoles } from "~/lib/roles";
 import { markLabStepIfUnset } from "~/alumni/lib/alumni-onboarding.server";
-import { isAvatarConfig } from "~/components/alumni-game/pixel-avatar";
+import { isAvatarConfig, storeEntry, unownedParts } from "~/components/alumni-game/pixel-avatar";
 
 export async function action({ request }: Route.ActionArgs) {
   const session = await requireLabMemberSession(request);
@@ -18,11 +18,19 @@ export async function action({ request }: Route.ActionArgs) {
   }
 
   const userId = session.auth.user.sub;
+  const owned = (await prisma.pixelAvatar.findUnique({ where: { userId }, select: { owned: true } }))?.owned ?? [];
+  const missing = unownedParts(body, owned);
+  if (missing.length > 0) {
+    const names = missing.map((id) => storeEntry(id)?.label ?? id).join(", ");
+    return Response.json({ error: `Buy ${names} in the store first.` }, { status: 400 });
+  }
   const data = {
     skinTone: body.skinTone,
     eyeColor: body.eyeColor,
     hairColor: body.hairColor,
     hairstyle: body.hairstyle,
+    outfit: body.outfit ?? "dali",
+    item: body.item ?? "none",
   };
   await prisma.pixelAvatar.upsert({
     where: { userId },

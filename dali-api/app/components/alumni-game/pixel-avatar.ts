@@ -31,22 +31,68 @@ export const HAIR_COLORS = [
   { key: "silver", label: "Silver", base: "#a2a2a8" },
 ] as const;
 
-export const HAIRSTYLES = [
-  { key: "short", label: "Short", asset: "hair-1" },
-  { key: "bob", label: "Bob", asset: "hair-2" },
-  { key: "wavy", label: "Wavy", asset: "hair-3" },
-  { key: "bangs", label: "Bangs", asset: "hair-4" },
-  { key: "messy", label: "Messy", asset: "hair-5" },
-  { key: "longbob", label: "Long bob", asset: "hair-6" },
-  { key: "sideswept", label: "Side swept", asset: "hair-7" },
-  { key: "bun", label: "Bun", asset: "hair-8" },
-  { key: "curls", label: "Curls", asset: "hair-9" },
-] as const;
+// A price above 0 puts a style in the store; free styles are in everyone's closet.
+export const HAIRSTYLES: readonly { key: string; label: string; asset: string; price: number; group: string }[] = [
+  { key: "short", label: "Short", asset: "hair-1", price: 0, group: "short" },
+  { key: "bob", label: "Bob", asset: "hair-2", price: 0, group: "long" },
+  { key: "wavy", label: "Wavy", asset: "hair-3", price: 0, group: "long" },
+  { key: "bangs", label: "Bangs", asset: "hair-4", price: 0, group: "short" },
+  { key: "messy", label: "Messy", asset: "hair-5", price: 0, group: "short" },
+  { key: "longbob", label: "Long bob", asset: "hair-6", price: 0, group: "long" },
+  { key: "sideswept", label: "Side swept", asset: "hair-7", price: 0, group: "short" },
+  { key: "bun", label: "Bun", asset: "hair-8", price: 0, group: "updo" },
+  { key: "curls", label: "Curls", asset: "hair-9", price: 0, group: "updo" },
+];
+
+// Outfits recolor the sweater in every pose; null keeps the white DALI sweater.
+export const OUTFITS: readonly { key: string; label: string; color: string | null; price: number; group: string }[] = [
+  { key: "dali", label: "DALI white", color: null, price: 0, group: "sweatshirt" },
+];
+
+// Subcategory names for the store's filter row, keyed by each option's group.
+export const GROUP_LABELS: Record<string, string> = {
+  short: "Short",
+  long: "Long",
+  updo: "Updos",
+  sweatshirt: "Sweatshirts",
+  face: "Face",
+  glasses: "Glasses",
+};
+
+export const ITEMS: readonly { key: string; label: string; price: number; group?: string }[] = [
+  { key: "none", label: "Nothing", price: 0 },
+  { key: "blush", label: "Blush", price: 5, group: "face" },
+  { key: "glasses", label: "Glasses", price: 10, group: "glasses" },
+  { key: "sunglasses", label: "Sunglasses", price: 15, group: "glasses" },
+];
+
+export type StoreKind = "hair" | "outfit" | "item";
+export type StoreEntry = { id: string; kind: StoreKind; key: string; label: string; price: number };
+
+export const STORE: readonly StoreEntry[] = [
+  ...HAIRSTYLES.filter((h) => h.price > 0).map((h) => ({ id: `hair:${h.key}`, kind: "hair" as const, key: h.key, label: h.label, price: h.price })),
+  ...OUTFITS.filter((o) => o.price > 0).map((o) => ({ id: `outfit:${o.key}`, kind: "outfit" as const, key: o.key, label: o.label, price: o.price })),
+  ...ITEMS.filter((i) => i.price > 0).map((i) => ({ id: `item:${i.key}`, kind: "item" as const, key: i.key, label: i.label, price: i.price })),
+];
+
+export const STARTING_COINS = 20;
+export const COINS_PER_ANSWER = 5;
+export const QUEST_COMPLETE_COINS = 25;
+
+export function storeEntry(id: unknown): StoreEntry | null {
+  return STORE.find((e) => e.id === id) ?? null;
+}
+
+// Store ids the config wears without owning them. An empty list means it can be saved.
+export function unownedParts(config: AvatarConfig, owned: readonly string[]): string[] {
+  const worn = [`hair:${config.hairstyle}`, `outfit:${config.outfit ?? "dali"}`, `item:${config.item ?? "none"}`];
+  return worn.filter((id) => storeEntry(id) !== null && !owned.includes(id));
+}
 
 export type SkinToneKey = (typeof SKIN_TONES)[number]["key"];
 export type EyeColorKey = (typeof EYE_COLORS)[number]["key"];
 export type HairColorKey = (typeof HAIR_COLORS)[number]["key"];
-export type HairstyleKey = (typeof HAIRSTYLES)[number]["key"];
+export type HairstyleKey = string;
 
 // Each color is a catalog key or a custom "#rrggbb" the member picked.
 export type AvatarConfig = {
@@ -54,6 +100,8 @@ export type AvatarConfig = {
   eyeColor: string;
   hairColor: string;
   hairstyle: HairstyleKey;
+  outfit?: string;
+  item?: string;
 };
 
 export const DEFAULT_AVATAR: AvatarConfig = {
@@ -61,12 +109,23 @@ export const DEFAULT_AVATAR: AvatarConfig = {
   eyeColor: "brown",
   hairColor: "black",
   hairstyle: "bob",
+  outfit: "dali",
+  item: "none",
 };
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 
 function isColorValue(catalog: readonly { key: string }[], v: unknown): v is string {
   return typeof v === "string" && (catalog.some((c) => c.key === v) || HEX_COLOR.test(v));
+}
+
+// A saved avatar, with a top that's no longer sold swapped for the DALI sweatshirt.
+export function storedAvatar(value: unknown): AvatarConfig | null {
+  if (typeof value !== "object" || value === null) return null;
+  const v = value as Record<string, unknown>;
+  const outfit = v.outfit === undefined || v.outfit === null || OUTFITS.some((o) => o.key === v.outfit) ? v.outfit ?? undefined : "dali";
+  const config = { ...v, outfit };
+  return isAvatarConfig(config) ? config : null;
 }
 
 export function isAvatarConfig(value: unknown): value is AvatarConfig {
@@ -76,7 +135,9 @@ export function isAvatarConfig(value: unknown): value is AvatarConfig {
     isColorValue(SKIN_TONES, v.skinTone) &&
     isColorValue(EYE_COLORS, v.eyeColor) &&
     isColorValue(HAIR_COLORS, v.hairColor) &&
-    HAIRSTYLES.some((h) => h.key === v.hairstyle)
+    HAIRSTYLES.some((h) => h.key === v.hairstyle) &&
+    (v.outfit === undefined || OUTFITS.some((o) => o.key === v.outfit)) &&
+    (v.item === undefined || ITEMS.some((i) => i.key === v.item))
   );
 }
 
@@ -182,21 +243,68 @@ export function swapPalette(data: Uint8ClampedArray, map: Record<string, Rgb>) {
   }
 }
 
+const SHIRT_GRAYS = new Set([
+  "254,253,253", "254,251,251", "250,250,250", "237,237,237", "226,226,226",
+  "218,219,218", "208,208,208", "206,205,205", "201,200,199", "193,190,188",
+]);
+// Eye glints and knuckle highlights use the same grays in patches smaller than this.
+const MIN_SHIRT_PATCH = 20;
+
+// Dyes the sweater: every patch of sweater gray big enough to be cloth takes
+// the color, darkened where the gray is darker so the folds keep their shading.
+export function recolorShirt(data: Uint8ClampedArray, width: number, height: number, color: Rgb) {
+  const seen = new Uint8Array(width * height);
+  const isShirt = (i: number) =>
+    data[i * 4 + 3] !== 0 && SHIRT_GRAYS.has(`${data[i * 4]},${data[i * 4 + 1]},${data[i * 4 + 2]}`);
+  for (let start = 0; start < width * height; start++) {
+    if (seen[start] || !isShirt(start)) continue;
+    seen[start] = 1;
+    const patch = [start];
+    for (let k = 0; k < patch.length; k++) {
+      const i = patch[k];
+      const x = i % width;
+      const y = (i - x) / width;
+      for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+        if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+        const j = ny * width + nx;
+        if (!seen[j] && isShirt(j)) {
+          seen[j] = 1;
+          patch.push(j);
+        }
+      }
+    }
+    if (patch.length < MIN_SHIRT_PATCH) continue;
+    for (const i of patch) {
+      const f = Math.max(0.45, 1 - (1 - data[i * 4] / 254) * 2.2);
+      data[i * 4] = Math.round(color[0] * f);
+      data[i * 4 + 1] = Math.round(color[1] * f);
+      data[i * 4 + 2] = Math.round(color[2] * f);
+    }
+  }
+}
+
+export function outfitColor(key: string | undefined): Rgb | null {
+  const color = OUTFITS.find((o) => o.key === key)?.color;
+  return color ? hexToRgb(color) : null;
+}
+
 export type AvatarAssets = {
   base: string;
   walkDown: string;
   walkSide: string;
   walkUp: string;
   sit: Record<Heading, string>;
+  dance?: string;
   hair: Record<string, string>;
   hairSide: Record<string, string>;
   hairBack: Record<string, string>;
+  items?: Record<string, { front: string; side: string }>;
 };
 
 // The base sheet is a strip of idle frames at 1/5 of SPRITE size. Each entry
 // is how far the head sits below its resting spot, in strip pixels, so the
 // hair layer can follow it.
-export const IDLE_HEAD_DIPS = [0, 1, 2, 1, 0, 0] as const;
+export const IDLE_HEAD_DIPS = [0, 0, 1, 3, 3, 1, 0, 0, 0] as const;
 export const IDLE_FRAME_MS = 150;
 const STRIP_SCALE = 5;
 
@@ -230,6 +338,14 @@ export const SIT_HAIR: Record<Heading, readonly (readonly [number, number])[]> =
 export const WALK_FRAME_MS = 100;
 
 // Sitting down plays once and holds the last frame.
+// Hair shift per dance frame, [x, y] in strip pixels, measured from the head in each frame.
+export const DANCE_HAIR = [[0, 0], [-2, 3], [-4, 5], [-1, 3], [3, 5], [3, 4], [0, 3], [-4, 5], [-4, 4]] as const;
+export const DANCE_FRAME_MS = 110;
+
+export function danceFrameIndex(ms: number): number {
+  return Math.floor(Math.max(ms, 0) / DANCE_FRAME_MS) % DANCE_HAIR.length;
+}
+
 export function sitFrameIndex(ms: number): number {
   return Math.min(Math.max(Math.floor(ms / WALK_FRAME_MS), 0), SIT_HAIR.down.length - 1);
 }
@@ -245,6 +361,7 @@ export type AvatarSprites = {
   walkSide: HTMLCanvasElement[];
   walkUp: HTMLCanvasElement[];
   sit: Record<Heading, HTMLCanvasElement[]>;
+  dance?: HTMLCanvasElement[];
 };
 
 // Content geometry inside the 320x500 frame: the sheets carry wide transparent
@@ -265,12 +382,28 @@ function tintedLayer(
   img: HTMLImageElement,
   map: Record<string, Rgb>,
   sourceX?: number,
+  shirt?: Rgb | null,
 ): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } {
   const canvas = document.createElement("canvas");
   canvas.width = SPRITE.width;
   canvas.height = SPRITE.height;
   const ctx = canvas.getContext("2d")!;
   ctx.imageSmoothingEnabled = false;
+  if (sourceX !== undefined && shirt) {
+    const w = SPRITE.width / STRIP_SCALE;
+    const h = SPRITE.height / STRIP_SCALE;
+    const small = document.createElement("canvas");
+    small.width = w;
+    small.height = h;
+    const sctx = small.getContext("2d")!;
+    sctx.drawImage(img, sourceX, 0, w, h, 0, 0, w, h);
+    const frame = sctx.getImageData(0, 0, w, h);
+    swapPalette(frame.data, map);
+    recolorShirt(frame.data, w, h, shirt);
+    sctx.putImageData(frame, 0, 0);
+    ctx.drawImage(small, 0, 0, SPRITE.width, SPRITE.height);
+    return { canvas, ctx };
+  }
   if (sourceX === undefined) {
     ctx.drawImage(img, 0, 0, SPRITE.width, SPRITE.height);
   } else {
@@ -303,18 +436,28 @@ export async function buildAvatarSprite(
     loadImage(assets.sit.right),
     loadImage(assets.hair[style.asset]),
   ]);
+  const danceImg = assets.dance ? await loadImage(assets.dance).catch(() => null) : null;
   const map = avatarPaletteMap(config);
+  const shirt = outfitColor(config.outfit);
   const hair = tintedLayer(hairImg, map);
   const sideHair = tintedLayer(sideHairImg, map, 0);
   const backHair = tintedLayer(backHairImg, map, 0);
+  const itemArt = config.item && config.item !== "none" ? assets.items?.[config.item] : undefined;
+  const [itemFront, itemSide] = itemArt
+    ? await Promise.all([loadImage(itemArt.front), loadImage(itemArt.side)]).then((imgs) => imgs.map((img) => tintedLayer(img, {}, 0)))
+    : [null, null];
+  const worn = new Map([[hair, itemFront], [sideHair, itemSide], [backHair, null]]);
   const compose = (strip: HTMLImageElement, i: number, dx: number, dy: number, top = hair, mirror = false) => {
-    const frame = tintedLayer(strip, map, (i * SPRITE.width) / STRIP_SCALE);
+    const frame = tintedLayer(strip, map, (i * SPRITE.width) / STRIP_SCALE, shirt);
     if (mirror) {
       frame.ctx.save();
       frame.ctx.translate(SPRITE.width, 0);
       frame.ctx.scale(-1, 1);
     }
-    frame.ctx.drawImage(top.canvas, (mirror ? -dx : dx) * STRIP_SCALE, dy * STRIP_SCALE);
+    const x = (mirror ? -dx : dx) * STRIP_SCALE;
+    frame.ctx.drawImage(top.canvas, x, dy * STRIP_SCALE);
+    const item = worn.get(top);
+    if (item) frame.ctx.drawImage(item.canvas, x, dy * STRIP_SCALE);
     if (mirror) frame.ctx.restore();
     return frame.canvas;
   };
@@ -323,6 +466,7 @@ export async function buildAvatarSprite(
     walkDown: WALK_DOWN_HAIR.map(([dx, dy], i) => compose(walkImg, i, dx, dy)),
     walkSide: WALK_SIDE_DIPS.map((dip, i) => compose(sideImg, i, 0, dip, sideHair)),
     walkUp: WALK_UP_HAIR.map(([dx, dy], i) => compose(upImg, i, dx, dy, backHair)),
+    ...(danceImg ? { dance: DANCE_HAIR.map(([dx, dy], i) => compose(danceImg, i, dx, dy)) } : {}),
     sit: {
       down: SIT_HAIR.down.map(([dx, dy], i) => compose(sitDown, i, dx, dy)),
       up: SIT_HAIR.up.map(([dx, dy], i) => compose(sitUp, i, dx, dy, backHair)),
