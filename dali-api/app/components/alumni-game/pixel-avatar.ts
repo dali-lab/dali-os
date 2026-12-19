@@ -1887,6 +1887,8 @@ export type AvatarAssets = {
 export const IDLE_HEAD_DIPS = [0, 0, 1, 3, 3, 1, 0, 0, 0] as const;
 export const IDLE_FRAME_MS = 150;
 const STRIP_SCALE = 5;
+// Built frames stay at strip size; the scene and previews scale them up with smoothing off.
+export const FRAME = { width: SPRITE.width / STRIP_SCALE, height: SPRITE.height / STRIP_SCALE } as const;
 
 export function idleFrameIndex(now: number): number {
   return Math.floor(now / IDLE_FRAME_MS) % IDLE_HEAD_DIPS.length;
@@ -1948,6 +1950,12 @@ export type AvatarSprites = {
 // margins, so the scene crops to this box and scales by body height (hair can
 // poke above it). Standing feet sit at feetY; stepping and sitting feet reach below it.
 export const SPRITE_VIEW = { x: 0, y: 45, w: 320, h: 375, bodyTop: 80, feetY: 390 } as const;
+export const FRAME_VIEW = {
+  x: SPRITE_VIEW.x / STRIP_SCALE,
+  y: SPRITE_VIEW.y / STRIP_SCALE,
+  w: SPRITE_VIEW.w / STRIP_SCALE,
+  h: SPRITE_VIEW.h / STRIP_SCALE,
+} as const;
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -1965,35 +1973,19 @@ function tintedLayer(
   look?: Look | null,
   view: View = "front",
 ): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } {
+  const { width: w, height: h } = FRAME;
   const canvas = document.createElement("canvas");
-  canvas.width = SPRITE.width;
-  canvas.height = SPRITE.height;
+  canvas.width = w;
+  canvas.height = h;
   const ctx = canvas.getContext("2d")!;
   ctx.imageSmoothingEnabled = false;
-  if (sourceX !== undefined && look) {
-    const w = SPRITE.width / STRIP_SCALE;
-    const h = SPRITE.height / STRIP_SCALE;
-    const small = document.createElement("canvas");
-    small.width = w;
-    small.height = h;
-    const sctx = small.getContext("2d")!;
-    sctx.drawImage(img, sourceX, 0, w, h, 0, 0, w, h);
-    const frame = sctx.getImageData(0, 0, w, h);
-    swapPalette(frame.data, map);
-    dressBody(frame.data, w, h, look, map[SRC_SKIN] ?? [183, 181, 178], map[SRC_SKIN_SHADE] ?? [141, 136, 131], view);
-    sctx.putImageData(frame, 0, 0);
-    ctx.drawImage(small, 0, 0, SPRITE.width, SPRITE.height);
-    return { canvas, ctx };
-  }
-  if (sourceX === undefined) {
-    ctx.drawImage(img, 0, 0, SPRITE.width, SPRITE.height);
-  } else {
-    const w = SPRITE.width / STRIP_SCALE;
-    const h = SPRITE.height / STRIP_SCALE;
-    ctx.drawImage(img, sourceX, 0, w, h, 0, 0, SPRITE.width, SPRITE.height);
-  }
-  const image = ctx.getImageData(0, 0, SPRITE.width, SPRITE.height);
+  if (sourceX === undefined) ctx.drawImage(img, 0, 0, w, h);
+  else ctx.drawImage(img, sourceX, 0, w, h, 0, 0, w, h);
+  const image = ctx.getImageData(0, 0, w, h);
   swapPalette(image.data, map);
+  if (sourceX !== undefined && look) {
+    dressBody(image.data, w, h, look, map[SRC_SKIN] ?? [183, 181, 178], map[SRC_SKIN_SHADE] ?? [141, 136, 131], view);
+  }
   ctx.putImageData(image, 0, 0);
   return { canvas, ctx };
 }
@@ -2038,20 +2030,20 @@ export async function buildAvatarSprite(
   ]);
   const compose = (strip: HTMLImageElement, i: number, dx: number, dy: number, top = hair, mirror = false) => {
     const view: View = top === hair ? "front" : top === backHair ? "back" : mirror ? "left" : "right";
-    const frame = tintedLayer(strip, map, (i * SPRITE.width) / STRIP_SCALE, look, view);
+    const frame = tintedLayer(strip, map, i * FRAME.width, look, view);
     if (mirror) {
       frame.ctx.save();
-      frame.ctx.translate(SPRITE.width, 0);
+      frame.ctx.translate(FRAME.width, 0);
       frame.ctx.scale(-1, 1);
     }
-    const x = (mirror ? -dx : dx) * STRIP_SCALE;
-    if (face && top === hair) frame.ctx.drawImage(face.canvas, x, dy * STRIP_SCALE);
-    frame.ctx.drawImage(top.canvas, x, dy * STRIP_SCALE);
+    const x = mirror ? -dx : dx;
+    if (face && top === hair) frame.ctx.drawImage(face.canvas, x, dy);
+    frame.ctx.drawImage(top.canvas, x, dy);
     const items = worn.get(top);
-    for (const over of items?.over ?? []) frame.ctx.drawImage(over.canvas, x, dy * STRIP_SCALE);
+    for (const over of items?.over ?? []) frame.ctx.drawImage(over.canvas, x, dy);
     for (const under of items?.under ?? []) {
       frame.ctx.globalCompositeOperation = "destination-over";
-      frame.ctx.drawImage(under.canvas, x, dy * STRIP_SCALE);
+      frame.ctx.drawImage(under.canvas, x, dy);
       frame.ctx.globalCompositeOperation = "source-over";
     }
     if (mirror) frame.ctx.restore();
@@ -2070,4 +2062,14 @@ export async function buildAvatarSprite(
       right: SIT_HAIR.right.map(([dx, dy], i) => compose(sitRight, i, dx, dy, sideHair)),
     },
   };
+}
+
+export function framePortrait(frame: HTMLCanvasElement): string {
+  const canvas = document.createElement("canvas");
+  canvas.width = SPRITE.width;
+  canvas.height = SPRITE.height;
+  const ctx = canvas.getContext("2d")!;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(frame, 0, 0, SPRITE.width, SPRITE.height);
+  return canvas.toDataURL();
 }

@@ -189,10 +189,10 @@ describe("layout", () => {
     }
   });
 
-  it("matches the size of the lab art", async () => {
+  it("ships the lab art at half the world size, drawn back up at 2x", async () => {
     const { readFileSync } = await import("node:fs");
     const png = readFileSync(new URL("../../../assets/alumni-lab/lab-base.png", import.meta.url));
-    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([WORLD.width, WORLD.height]);
+    expect([png.readUInt32BE(16) * 2, png.readUInt32BE(20) * 2]).toEqual([WORLD.width, WORLD.height]);
   });
 });
 

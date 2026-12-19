@@ -1,5 +1,5 @@
 import type { Route } from "./+types/api.alumni-game.presence";
-import { requireLabMemberSession } from "~/lib/auth";
+import { requirePresenceSession } from "~/alumni/lib/presence-access.server";
 import { heartbeat, kickFromPod, leave } from "~/alumni/lib/alumni-presence.server";
 import { isLabServerId } from "~/components/alumni-game/servers";
 import { isAvatarConfig, isHeading } from "~/components/alumni-game/pixel-avatar";
@@ -9,7 +9,7 @@ import { parseEmote } from "~/components/alumni-game/social";
 const isPodId = (v: unknown): v is string => INTERACTABLES.some((i) => i.inside && i.id === v);
 
 export async function action({ request }: Route.ActionArgs) {
-  const session = await requireLabMemberSession(request);
+  const session = await requirePresenceSession(request);
   if (!session.ok) return session.response;
   if (request.method !== "POST") {
     return Response.json({ error: "Method not allowed" }, { status: 405 });

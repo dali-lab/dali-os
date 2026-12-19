@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
-vi.mock("~/lib/auth", () => ({ requireLabMemberSession: vi.fn() }));
+vi.mock("~/alumni/lib/presence-access.server", () => ({ requirePresenceSession: vi.fn() }));
 
-import { requireLabMemberSession } from "~/lib/auth";
+import { requirePresenceSession } from "~/alumni/lib/presence-access.server";
 import { resetPresence, heartbeat, presenceCounts } from "~/alumni/lib/alumni-presence.server";
 import { SERVER_CAPACITY } from "~/components/alumni-game/servers";
 import { DEFAULT_AVATAR } from "~/components/alumni-game/pixel-avatar";
@@ -29,7 +29,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv("REDIS_URL", "");
   resetPresence();
-  vi.mocked(requireLabMemberSession).mockResolvedValue({
+  vi.mocked(requirePresenceSession).mockResolvedValue({
     ok: true,
     auth: { user: { sub: "u1", firstName: "Ada" } },
   } as never);
@@ -39,7 +39,7 @@ afterEach(() => vi.unstubAllEnvs());
 
 describe("POST /api/alumni-game/presence", () => {
   it("rejects a caller without a member session", async () => {
-    vi.mocked(requireLabMemberSession).mockResolvedValue({
+    vi.mocked(requirePresenceSession).mockResolvedValue({
       ok: false,
       response: new Response("no", { status: 403 }),
     } as never);
@@ -86,12 +86,12 @@ describe("POST /api/alumni-game/presence", () => {
   });
 
   it("passes on which way another player is sitting", async () => {
-    vi.mocked(requireLabMemberSession).mockResolvedValue({
+    vi.mocked(requirePresenceSession).mockResolvedValue({
       ok: true,
       auth: { user: { sub: "u2", firstName: "Grace" } },
     } as never);
     await post({ ...beat, sitting: "left" });
-    vi.mocked(requireLabMemberSession).mockResolvedValue({
+    vi.mocked(requirePresenceSession).mockResolvedValue({
       ok: true,
       auth: { user: { sub: "u1", firstName: "Ada" } },
     } as never);
@@ -142,7 +142,7 @@ describe("pods over /api/alumni-game/presence", () => {
     await heartbeat("lab-1", { userId: "u2", name: "Bo", avatar: DEFAULT_AVATAR, x: 0, y: 0, pod: "pod-appa" });
     const res = await post({ intent: "kick", server: "lab-1", pod: "pod-appa" });
     expect(await res.json()).toEqual({ ok: true, kicked: 1 });
-    vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u2", firstName: "Bo" } } } as never);
+    vi.mocked(requirePresenceSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u2", firstName: "Bo" } } } as never);
     const next = await (await post({ ...beat, pod: "pod-appa" })).json();
     expect(next.kickedFrom).toBe("pod-appa");
   });

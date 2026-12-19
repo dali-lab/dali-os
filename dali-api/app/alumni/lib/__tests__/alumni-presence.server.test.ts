@@ -3,6 +3,7 @@ import { SERVER_CAPACITY } from "~/components/alumni-game/servers";
 import { DEFAULT_AVATAR } from "~/components/alumni-game/pixel-avatar";
 
 const redisData = new Map<string, Map<string, string>>();
+const roundTrips = { count: 0 };
 
 class FakeRedis {
   on() {
@@ -26,6 +27,27 @@ class FakeRedis {
   }
   async pexpire() {
     return 1;
+  }
+  pipeline() {
+    const queued: (() => Promise<unknown>)[] = [];
+    const pipe = new Proxy(
+      {},
+      {
+        get: (_t, op: string) =>
+          op === "exec"
+            ? async () => {
+                roundTrips.count++;
+                const out: [null, unknown][] = [];
+                for (const run of queued) out.push([null, await run()]);
+                return out;
+              }
+            : (...args: unknown[]) => {
+                queued.push(() => (this as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>)[op](...args));
+                return pipe;
+              },
+      },
+    );
+    return pipe;
   }
 }
 
@@ -54,6 +76,7 @@ async function fill(server: "lab-1" | "lab-2", prefix: string) {
 beforeEach(() => {
   resetPresence();
   redisData.clear();
+  roundTrips.count = 0;
   vi.stubEnv("REDIS_URL", "");
 });
 
@@ -169,6 +192,40 @@ describe("with REDIS_URL", () => {
     expect([...redisData.get("alumni-lab:presence:lab-1")!.keys()]).toEqual(["junk", "a"]);
     await leave("a");
     expect(redisData.get("alumni-lab:presence:lab-1")!.has("a")).toBe(false);
+  });
+});
+
+describe("Redis round trips", () => {
+  beforeEach(() => vi.stubEnv("REDIS_URL", "redis://fake:6379"));
+
+  it("reads and writes a heartbeat in two round trips, even when moving rooms past stale entries with a kick pending", async () => {
+    const t0 = 1_000_000;
+    redisData.set("alumni-lab:presence:lab-2", new Map([["old", JSON.stringify({ ...entry("old"), ts: t0 })]]));
+    await heartbeat("lab-2", { ...entry("a"), pod: "pod-appa" }, t0 + 20_000);
+    await kickFromPod("lab-2", "b", "pod-appa", t0 + 20_000);
+    roundTrips.count = 0;
+    const res = await heartbeat("lab-1", { ...entry("a"), pod: "pod-appa" }, t0 + 20_000);
+    expect(roundTrips.count).toBe(2);
+    expect(res.ok && res.server).toBe("lab-1");
+    expect([...redisData.get("alumni-lab:presence:lab-2")!.keys()]).toEqual([]);
+    expect(redisData.get("alumni-lab:kicks:lab-2")?.get("a")).toBe("pod-appa");
+  });
+
+  it("clears a pending kick in the same write", async () => {
+    await heartbeat("lab-1", { ...entry("a"), pod: "pod-appa" });
+    await kickFromPod("lab-1", "b", "pod-appa");
+    roundTrips.count = 0;
+    const res = await heartbeat("lab-1", { ...entry("a"), pod: "pod-appa" });
+    expect(roundTrips.count).toBe(2);
+    expect(res.ok && res.kickedFrom).toBe("pod-appa");
+    expect(redisData.get("alumni-lab:kicks:lab-1")?.has("a")).toBe(false);
+  });
+
+  it("leaves in one round trip", async () => {
+    await heartbeat("lab-1", entry("a"));
+    roundTrips.count = 0;
+    await leave("a");
+    expect(roundTrips.count).toBe(1);
   });
 });
 

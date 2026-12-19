@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { EMOTE_MS } from "../social";
-import { DOOR_MS, clampPanAxis, doorOpenAmount, introPanX, occluderShown, overlayVisible, seatWithinReach, withinReach, hitsPerson, emoteLift, personCenter, hintFor, danceFrame, bubbleBottom, BUBBLE_CLEARANCE } from "../scene";
+import { DOOR_MS, clampPanAxis, doorOpenAmount, introPanX, occluderShown, overlayVisible, seatWithinReach, withinReach, hitsPerson, emoteLift, personCenter, hintFor, danceFrame, bubbleBottom, BUBBLE_CLEARANCE, shouldDraw, PAUSED_FRAME_MS } from "../scene";
 import { INTERACTABLES, INTERACT_RADIUS, SEATS } from "../lab-data";
 
 describe("bubbleBottom", () => {
@@ -197,5 +197,17 @@ describe("emoteLift", () => {
 
   it("holds still with reduced motion", () => {
     expect(emoteLift(160, true)).toBe(0);
+  });
+});
+
+describe("shouldDraw", () => {
+  it("draws every frame while playing", () => {
+    expect(shouldDraw(false, 1000, 999)).toBe(true);
+  });
+
+  it("redraws every 100 ms while paused behind a dialogue or board", () => {
+    expect(shouldDraw(true, 1000, 1000 - PAUSED_FRAME_MS + 1)).toBe(false);
+    expect(shouldDraw(true, 1000, 1000 - PAUSED_FRAME_MS)).toBe(true);
+    expect(shouldDraw(true, 0, -Infinity)).toBe(true);
   });
 });

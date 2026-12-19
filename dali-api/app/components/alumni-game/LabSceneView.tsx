@@ -24,7 +24,15 @@ import {
 import { useHudScale } from "./hud";
 import { LabLoading, usePreload } from "./LabLoading";
 import { playSfx } from "./sound";
-import { buildAvatarSprite, type AvatarConfig, type AvatarSprites, type Heading } from "./pixel-avatar";
+import { buildAvatarSprite, framePortrait, type AvatarConfig, type AvatarSprites, type Heading } from "./pixel-avatar";
+import {
+  HEARTBEAT_CHECK_MS,
+  heartbeatDelay,
+  remotesChanged,
+  samePosition,
+  type PresenceSnapshot,
+  type RemoteSnapshot,
+} from "./presence-cadence";
 import { ART, AVATAR_ASSETS } from "./assets";
 import backIcon from "~/assets/alumni-lab/ui/icon-back.png";
 import coinArt from "~/assets/alumni-lab/ui/icon-coin.png";
@@ -63,6 +71,17 @@ const SCENE_ART = {
 };
 
 const NPC_NAMES: Record<NpcId, string> = { tim: "Tim", lorie: "Lorie" };
+
+type PresencePlayer = {
+  id: string;
+  name: string;
+  avatar: AvatarConfig;
+  x: number;
+  y: number;
+  sitting?: Heading;
+  pod?: string;
+  emote?: Emote;
+};
 
 const PRELOAD = [
   SCENE_ART.base,
@@ -112,13 +131,17 @@ export function LabSceneView({
   const [flavor, setFlavor] = useState<string | null>(null);
   const flavorTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const remoteSprites = useRef(new Map<string, AvatarSprites>());
+  const portraitOf = (id: string) => {
+    const frame = remoteSprites.current.get(id)?.frames[0];
+    return frame ? framePortrait(frame) : ART["npc-lorie.png"];
+  };
   const [menu, setMenu] = useState<{ target: SocialTarget; at: { x: number; y: number } } | null>(null);
   const [boardFor, setBoardFor] = useState<string | null>(openBoard);
   const [directory, setDirectory] = useState(false);
   const [toast, setToast] = useState<{ text: string; icon: string } | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const outgoing = useRef<(Emote & { until: number }) | null>(null);
-  const seenEmotes = useRef(new Set<string>());
+  const seenEmotes = useRef(new Map<string, number>());
   const showToast = (text: string, kind: GestureKey) => {
     setToast({ text, icon: ART[`emote-${kind}.png`] });
     clearTimeout(toastTimer.current);
@@ -131,7 +154,7 @@ export function LabSceneView({
   };
   const podTakenDialogue = (pod: string, occupant: { id: string; name: string }): DialogueSpec => ({
     name: occupant.name,
-    portrait: remoteSprites.current.get(occupant.id)?.frames[0]?.toDataURL() ?? ART["npc-lorie.png"],
+    portrait: portraitOf(occupant.id),
     lines: [`${occupant.name} is already in ${podLabel(pod)}. Kick them out and go in?`],
     choices: [
       {
@@ -172,6 +195,8 @@ export function LabSceneView({
   serverRef.current = server;
   const [counts, setCounts] = useState<Record<string, number>>({});
   const spriteCache = useRef(new Map<string, AvatarSprites>());
+  const spriteBuilds = useRef(new Map<string, Promise<void>>());
+  const applyLatest = useRef<(() => void) | null>(null);
   const acceptedRef = useRef(accepted);
   acceptedRef.current = accepted;
   const profileRef = useRef(profile);
@@ -384,7 +409,7 @@ export function LabSceneView({
     playSfx("message");
     setDialogue({
       name,
-      portrait: remoteSprites.current.get(id)?.frames?.[0]?.toDataURL() ?? ART["npc-lorie.png"],
+      portrait: portraitOf(id),
       lines: [data?.greeting || DEFAULT_GREETING],
     });
   }
@@ -392,6 +417,7 @@ export function LabSceneView({
   function broadcast(kind: GestureKey, target?: string) {
     const id = `${userId}:${Date.now().toString(36)}`;
     outgoing.current = { id, kind, ...(target ? { target } : {}), until: Date.now() + EMOTE_BROADCAST_MS };
+    lastActivityAt.current = Date.now();
   }
 
   function act(target: SocialTarget, action: SocialAction) {
@@ -438,14 +464,76 @@ export function LabSceneView({
     sceneRef.current?.setMarker("lorie", !guided);
   }, [accepted, sprite, questEnabled, percent, guided]);
 
+  const lastActivityAt = useRef(0);
+
   // Presence heartbeat: reports our position, learns everyone else's on this
-  // server, and keeps the per-server head counts fresh.
+  // server, and keeps the per-server head counts fresh. One request at a time,
+  // every 600 ms while anyone is moving and slower when the room is still.
   useEffect(() => {
     if (!sprite) return;
     let cancelled = false;
-    const tick = async () => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let lastSentAt = 0;
+    let lastSent: PresenceSnapshot | null = null;
+    let lastRemotes: RemoteSnapshot[] | null = null;
+    let latest: PresencePlayer[] = [];
+
+    const applyPlayers = (list: PresencePlayer[]): Set<string> => {
+      const players: RemotePlayerState[] = [];
+      const liveKeys = new Set<string>();
+      for (const p of list) {
+        const key = JSON.stringify(p.avatar);
+        liveKeys.add(key);
+        const sprites = spriteCache.current.get(key) ?? remoteSprites.current.get(p.id);
+        if (!spriteCache.current.has(key)) buildSprite(key, p.avatar);
+        if (!sprites) continue;
+        players.push({ id: p.id, name: p.name, sprites, x: p.x, y: p.y, sitting: p.sitting, pod: p.pod });
+        remoteSprites.current.set(p.id, sprites);
+      }
+      const ids = new Set(list.map((p) => p.id));
+      for (const id of remoteSprites.current.keys()) if (!ids.has(id)) remoteSprites.current.delete(id);
+      for (const key of spriteCache.current.keys()) if (!liveKeys.has(key)) spriteCache.current.delete(key);
+      sceneRef.current?.setRemotePlayers(players);
+      return new Set(players.map((p) => p.id));
+    };
+
+    const showPlayers = (list: PresencePlayer[]) => {
+      const shown = applyPlayers(list);
+      const now = Date.now();
+      for (const [id, seenAt] of seenEmotes.current) {
+        if (now - seenAt > EMOTE_BROADCAST_MS * 2) seenEmotes.current.delete(id);
+      }
+      for (const p of list) {
+        if (!p.emote || !shown.has(p.id) || seenEmotes.current.has(p.emote.id)) continue;
+        seenEmotes.current.set(p.emote.id, now);
+        const forMe = p.emote.target === userId;
+        sceneRef.current?.playEmote(p.id, p.emote.kind, forMe ? "me" : p.emote.target);
+        const g = gesture(p.emote.kind);
+        if (forMe && g) {
+          showToast(receivedLine(g, p.name), g.key);
+          playSfx("message");
+        }
+      }
+    };
+
+    const buildSprite = (key: string, config: AvatarConfig) => {
+      if (spriteBuilds.current.has(key)) return;
+      const build = buildAvatarSprite(config, AVATAR_ASSETS)
+        .then((built) => {
+          spriteCache.current.set(key, built);
+          applyLatest.current?.();
+        })
+        .catch(() => undefined)
+        .finally(() => spriteBuilds.current.delete(key));
+      spriteBuilds.current.set(key, build);
+    };
+
+    const send = async () => {
       const scene = sceneRef.current;
       if (!scene) return;
+      const position = scene.getPosition();
+      lastSent = position;
+      lastSentAt = Date.now();
       try {
         const res = await fetch("/api/alumni-game/presence", {
           method: "POST",
@@ -453,7 +541,7 @@ export function LabSceneView({
           body: JSON.stringify({
             server,
             avatar,
-            ...scene.getPosition(),
+            ...position,
             ...(outgoing.current && outgoing.current.until > Date.now()
               ? { emote: { id: outgoing.current.id, kind: outgoing.current.kind, target: outgoing.current.target } }
               : {}),
@@ -463,16 +551,7 @@ export function LabSceneView({
           ok?: boolean;
           server?: LabServerId;
           counts?: Record<string, number>;
-          players?: {
-            id: string;
-            name: string;
-            avatar: AvatarConfig;
-            x: number;
-            y: number;
-            sitting?: Heading;
-            pod?: string;
-            emote?: Emote;
-          }[];
+          players?: PresencePlayer[];
           kickedFrom?: string;
         } | null;
         if (cancelled || !data) return;
@@ -486,39 +565,31 @@ export function LabSceneView({
           setServer(data.server);
           return;
         }
-        const players: RemotePlayerState[] = [];
-        for (const p of data.players) {
-          const key = JSON.stringify(p.avatar);
-          let sprites = spriteCache.current.get(key);
-          if (!sprites) {
-            sprites = await buildAvatarSprite(p.avatar, AVATAR_ASSETS);
-            spriteCache.current.set(key, sprites);
-          }
-          players.push({ id: p.id, name: p.name, sprites, x: p.x, y: p.y, sitting: p.sitting, pod: p.pod });
-          remoteSprites.current.set(p.id, sprites);
-        }
-        if (cancelled) return;
-        sceneRef.current?.setRemotePlayers(players);
-        for (const p of data.players) {
-          if (!p.emote || seenEmotes.current.has(p.emote.id)) continue;
-          seenEmotes.current.add(p.emote.id);
-          const forMe = p.emote.target === userId;
-          sceneRef.current?.playEmote(p.id, p.emote.kind, forMe ? "me" : p.emote.target);
-          const g = gesture(p.emote.kind);
-          if (forMe && g) {
-            showToast(receivedLine(g, p.name), g.key);
-            playSfx("message");
-          }
-        }
+        if (remotesChanged(lastRemotes, data.players)) lastActivityAt.current = Date.now();
+        lastRemotes = data.players;
+        latest = data.players;
+        showPlayers(data.players);
       } catch {
         // Offline heartbeat: try again next tick.
       }
     };
-    tick();
-    const timer = setInterval(tick, 600);
+
+    const check = async () => {
+      if (cancelled) return;
+      const now = Date.now();
+      const position = sceneRef.current?.getPosition();
+      if (position && !samePosition(lastSent, position)) lastActivityAt.current = now;
+      const hidden = typeof document !== "undefined" && document.visibilityState === "hidden";
+      if (now - lastSentAt >= heartbeatDelay({ now, lastActivityAt: lastActivityAt.current, hidden })) await send();
+      if (!cancelled) timer = setTimeout(check, HEARTBEAT_CHECK_MS);
+    };
+    applyLatest.current = () => showPlayers(latest);
+    lastActivityAt.current = Date.now();
+    void check();
     return () => {
       cancelled = true;
-      clearInterval(timer);
+      applyLatest.current = null;
+      clearTimeout(timer);
     };
     // avatar identity is stable for the visit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
