@@ -10,7 +10,7 @@ import { OfferingSignUpPage } from "~/education/components/OfferingSignUpPage";
 import { ApplicantErrorBoundary } from "~/components/ApplicantErrorBoundary";
 
 export const meta: Route.MetaFunction = ({ data }) => [
-  { title: `${data?.offering.title ?? "Offering"} · DALI` },
+  { title: `${data?.offering.title ?? "Offering"} · DALI OS` },
 ];
 
 export async function loader({ request, params }: Route.LoaderArgs) {

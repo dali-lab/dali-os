@@ -19,7 +19,7 @@ import { ApplicantErrorBoundary } from "~/components/ApplicantErrorBoundary";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { buttonClasses } from "~/components/ui/Button";
 
-export const meta: Route.MetaFunction = () => [{ title: "My applications · DALI" }];
+export const meta: Route.MetaFunction = () => [{ title: "My applications · DALI OS" }];
 
 // Compact hiring summary, one per application across every cycle the student
 // applied to (newest first): the cycle name, the applicant's overall status,

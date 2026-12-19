@@ -14,7 +14,7 @@ import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { ApplicantErrorBoundary } from "~/components/ApplicantErrorBoundary";
 
 export const meta: Route.MetaFunction = () => [
-  { title: "Education · DALI" },
+  { title: "Education · DALI OS" },
 ];
 
 export async function loader({ request }: Route.LoaderArgs) {
