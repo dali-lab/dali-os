@@ -15,6 +15,15 @@ import {
   MAX_STUDY_ITEMS,
   MAX_STUDY_LENGTH,
 } from "~/members/lib/profile-limits";
+import {
+  checkGithubUsername,
+  checkLinkedinUrl,
+  checkNetId,
+  checkPersonalEmail,
+  checkPersonalSite,
+  checkPhoneNumber,
+  type Checked,
+} from "~/members/lib/profile-validation";
 
 export type ProfileField =
   | "name"
@@ -24,12 +33,18 @@ export type ProfileField =
   | "birthday"
   | "handle"
   | "netId"
+  | "netIdFormat"
+  | "githubUsername"
+  | "linkedinUrl"
+  | "phoneNumber"
+  | "personalSite"
   | "classYearLocked"
   | "netIdLocked"
   | "askMeAbout"
   | "study"
   | "textLength"
-  | "unique";
+  | "unique"
+  | "personalEmailTaken";
 
 export class ProfileValidationError extends BadRequestError {
   constructor(
@@ -43,7 +58,7 @@ export class ProfileValidationError extends BadRequestError {
 
 export class ProfileConflictError extends ConflictError {
   constructor(
-    public field: "handle" | "netId" | "unique",
+    public field: "handle" | "netId" | "unique" | "personalEmailTaken",
     message: string,
   ) {
     super(message);
@@ -55,15 +70,18 @@ const NULLABLE_TEXT = [
   "pronouns",
   "hometown",
   "currentLocation",
-  "linkedinUrl",
-  "githubUsername",
-  "personalSite",
   "dietaryRestrictions",
   "funFact",
   "outsideOfWork",
-  "phoneNumber",
   "photoUrl",
 ] as const;
+
+const CHECKED_TEXT = {
+  githubUsername: checkGithubUsername,
+  linkedinUrl: checkLinkedinUrl,
+  phoneNumber: checkPhoneNumber,
+  personalSite: checkPersonalSite,
+} satisfies Record<string, (raw: string) => Checked>;
 
 export const OPEN_TO_COLUMNS = {
   coffeeChats: "openToCoffeeChats",
@@ -99,7 +117,8 @@ export type ProfilePatch = Partial<
     | "preferredEmail"
     | "birthday"
     | "currentLocationGeonameId"
-    | (typeof NULLABLE_TEXT)[number],
+    | (typeof NULLABLE_TEXT)[number]
+    | keyof typeof CHECKED_TEXT,
     string
   >
 > & {
@@ -250,6 +269,14 @@ export async function updateProfileFields(
     }
   }
 
+  for (const field of Object.keys(CHECKED_TEXT) as (keyof typeof CHECKED_TEXT)[]) {
+    const raw = patch[field];
+    if (raw === undefined) continue;
+    const result = CHECKED_TEXT[field](raw);
+    if (!result.ok) throw new ProfileValidationError(field, result.error);
+    data[field] = updated[field] = result.value === "" ? null : result.value;
+  }
+
   for (const field of ["funFact", "outsideOfWork"] as const) {
     const val = patch[field];
     if (val !== undefined && val.trim().length > MAX_LONG_TEXT) {
@@ -295,16 +322,15 @@ export async function updateProfileFields(
   }
 
   if (allowNetId && patch.netId !== undefined) {
-    const raw = trimmed(patch.netId);
-    data.netId = updated.netId = raw === "" ? null : raw.toLowerCase();
+    const result = checkNetId(patch.netId);
+    if (!result.ok) throw new ProfileValidationError("netIdFormat", result.error);
+    data.netId = updated.netId = result.value === "" ? null : result.value;
   }
 
   if (patch.personalEmail !== undefined) {
-    const val = trimmed(patch.personalEmail);
-    if (val !== "" && !val.includes("@")) {
-      throw new ProfileValidationError("personalEmail", "Personal email looks malformed.");
-    }
-    data.personalEmail = updated.personalEmail = val === "" ? null : val;
+    const result = checkPersonalEmail(patch.personalEmail);
+    if (!result.ok) throw new ProfileValidationError("personalEmail", result.error);
+    data.personalEmail = updated.personalEmail = result.value === "" ? null : result.value;
   }
 
   if (patch.preferredEmail !== undefined) {
@@ -383,6 +409,9 @@ export async function updateProfileFields(
     }
     if (fields.some((f) => f.includes("netId"))) {
       throw new ProfileConflictError("netId", "That NetID is already on another account.");
+    }
+    if (fields.some((f) => f.includes("personalEmail"))) {
+      throw new ProfileConflictError("personalEmailTaken", "That personal email is already on another account.");
     }
     if (typeof e === "object" && e !== null && (e as { code?: unknown }).code === "P2002") {
       throw new ProfileConflictError("unique", "A unique constraint was violated.");

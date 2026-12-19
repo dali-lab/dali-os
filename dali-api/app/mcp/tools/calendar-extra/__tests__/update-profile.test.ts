@@ -148,7 +148,7 @@ describe("update_profile", () => {
     });
     expect(out.ok).toBe(true);
     expect(out.updated).toMatchObject({
-      linkedinUrl: "https://linkedin.com/in/alice",
+      linkedinUrl: "https://www.linkedin.com/in/alice/",
       githubUsername: "alice-gh",
       majors: ["CS"],
     });
