@@ -11,6 +11,7 @@ import QRCode from "qrcode";
 import { isSessionCheckInOpen } from "~/education/lib/session-checkin.server";
 import { listAssignments } from "~/education/lib/assignments.server";
 import { listDiscussion } from "~/education/lib/announcements.server";
+import { listThreads, offeringInstructorIds } from "~/education/lib/discussions.server";
 import {
   listEducationEmails,
 } from "~/education/lib/education-emails.server";
@@ -76,6 +77,7 @@ export async function loadManageOffering(request: Request, offeringId: string) {
     workspaceDocs,
     assignments,
     announcements,
+    threads,
     favoriteIds,
     emsBookings,
   ] = await Promise.all([
@@ -95,6 +97,7 @@ export async function loadManageOffering(request: Request, offeringId: string) {
     listWorkspaceDocs(offeringId),
     listAssignments(offeringId),
     listDiscussion(offeringId),
+    offeringInstructorIds(offeringId).then((ids) => listThreads(offeringId, ids)),
     favoritePageIds(gate.auth.user.sub),
     listOfferingEmsBookings(offeringId),
   ]);
@@ -301,9 +304,8 @@ export async function loadManageOffering(request: Request, offeringId: string) {
     workspaceDocs,
     favoriteIds: [...favoriteIds],
     assignments,
-    // Discussion posts pass through whole — the component renders authors,
-    // replies and the announcement/message distinction.
     announcements,
+    threads,
     // One email per slot, shared by every course. Keyed by slot so the editor
     // can tell "not written yet" (nothing sends) from an empty string.
     educationEmails: Object.fromEntries(

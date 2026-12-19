@@ -36,7 +36,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     where: {
       applicantUserId_offeringId: { applicantUserId: auth.user.sub, offeringId: offering.id },
     },
-    select: { id: true, status: true },
+    select: { id: true, status: true, waitlistRank: true },
   });
 
   if (offering.status === "Draft" && !isManager && !myApplication) {
@@ -44,7 +44,12 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   }
 
   recordRouteVisit(auth.user.sub, `/education/${offering.id}`, offering.title, request);
-  return offeringPageData(offering, myApplication?.status ?? null, isManager);
+  return offeringPageData(
+    offering,
+    myApplication?.status ?? null,
+    isManager,
+    myApplication?.waitlistRank ?? null,
+  );
 }
 
 export const action = withdrawOfferingAction;

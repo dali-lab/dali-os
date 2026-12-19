@@ -9,6 +9,9 @@ import { StudentDashboard } from "~/education/components/StudentDashboard";
 import { BookOpen, Compass } from "lucide-react";
 import { PageTabRow } from "~/components/os-page";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { Button } from "~/components/ui/Button";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { ApplicantErrorBoundary } from "~/components/ApplicantErrorBoundary";
 
 export const meta: Route.MetaFunction = () => [
   { title: "Education · DALI" },
@@ -79,13 +82,18 @@ export default function PortalEducation() {
             }}
           />
         ) : (
-          <div className="bg-os-card rounded-os-card p-8 text-center">
-            <p className="font-heading font-semibold text-foreground">
-              You are not in a course yet
-            </p>
-            <p className="text-sm text-muted-foreground mt-1">
-              Browse offerings to apply or RSVP.
-            </p>
+          <div className="bg-os-card rounded-os-card">
+            <EmptyState
+              art="grad-cap"
+              title="You're not in a course yet"
+              actions={
+                <Button variant="primary" size="sm" onClick={() => setSearchParams({ tab: "browse" }, { replace: true })}>
+                  Browse offerings
+                </Button>
+              }
+            >
+              Courses you sign up for show up here.
+            </EmptyState>
           </div>
         ))}
 
@@ -94,4 +102,8 @@ export default function PortalEducation() {
       )}
     </div>
   );
+}
+
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  return <ApplicantErrorBoundary error={error} />;
 }

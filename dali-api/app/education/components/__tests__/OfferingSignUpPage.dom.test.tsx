@@ -35,7 +35,7 @@ const base: SignUpPageOffering = {
 };
 
 type Props = Parameters<typeof OfferingSignUpPage>[0];
-function mount(over: Partial<Props> = {}) {
+function mount(over: Partial<Props> = {}, action?: () => Promise<Response>) {
   const props: Props = {
     offering: base,
     descriptionHtml: "",
@@ -47,7 +47,11 @@ function mount(over: Partial<Props> = {}) {
     ...over,
   };
   const Stub = createRoutesStub([
-    { path: "/", Component: () => createElement(DialogProvider, null, createElement(OfferingSignUpPage, props)) },
+    {
+      path: "/",
+      Component: () => createElement(DialogProvider, null, createElement(OfferingSignUpPage, props)),
+      action,
+    },
   ]);
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -72,16 +76,74 @@ describe("OfferingSignUpPage", () => {
     expect(container.textContent).toContain("3 sessions, one sign-up");
   });
 
-  it("shows Signed up and Withdraw once approved, with the course hub", () => {
+  it("shows enrolled and Withdraw once approved, with an Open course link", () => {
     mount({ myStatus: "Approved", canApply: false });
-    expect(text()).toContain("Signed up");
+    expect(text()).toContain("You're enrolled");
     expect(text()).toContain("Withdraw");
-    expect(aside().querySelector('a[href="/education/o1/hub"]')).not.toBeNull();
+    expect(aside().querySelector('a[href="/education/o1/hub"]')?.textContent).toBe("Open course");
   });
 
-  it("says the person is on the waitlist", () => {
-    mount({ myStatus: "Waitlisted", canApply: false });
-    expect(text()).toContain("On the waitlist");
+  it("says the person is on the waitlist, with their place in line", () => {
+    mount({ myStatus: "Waitlisted", myWaitlistRank: 3, canApply: false });
+    expect(text()).toContain("You're number 3 on the waitlist");
+  });
+
+  it("tells a rejected applicant their sign-up wasn't accepted while sign-ups are still open", () => {
+    mount({ myStatus: "Rejected", canApply: false, signUpsOpen: true });
+    expect(text()).toContain("Your sign-up wasn't accepted");
+    expect(text()).not.toContain("Sign-ups closed");
+    expect(text()).not.toContain("Withdraw");
+  });
+
+  it("shows a pending application as under review with an edit link", () => {
+    mount({ myStatus: "Submitted", offering: { ...base, requiresReview: true } });
+    expect(text()).toContain("Under review");
+    expect(aside().querySelector('a[href="/education/o1/apply"]')?.textContent).toContain("Edit application");
+  });
+
+  it("says a withdrawn person can sign up again while open", () => {
+    mount({ myStatus: "Withdrawn" });
+    expect(text()).toContain("You withdrew");
+    expect(aside().querySelector('a[href="/education/o1/apply"]')).not.toBeNull();
+  });
+
+  it("says Apply for offerings that need review", () => {
+    mount({ offering: { ...base, requiresReview: true } });
+    expect(aside().querySelector('a[href="/education/o1/apply"]')?.textContent).toBe("Apply");
+    expect(container.textContent).toMatch(/left to apply/);
+  });
+
+  it("says when sign-ups open for a course that isn't open yet", () => {
+    mount({ canApply: false, signUpsOpen: false, opensAt: "2027-03-03T15:00:00Z" });
+    expect(text()).toContain("Opens Mar 3, 2027");
+    expect(text()).not.toContain("Sign-ups closed");
+  });
+
+  it("shows the last day with hours left and the closing time", () => {
+    const now = "2026-12-19T10:00:00Z";
+    mount({ now, offering: { ...base, registrationClosesAt: "2026-12-19T17:30:00Z" } });
+    expect(container.textContent).toContain("Last day to sign up, 7 hours left");
+    expect(container.textContent).toContain("Closes Sat, Dec 19, 5:30 PM");
+  });
+
+  it("links back to all offerings", () => {
+    mount();
+    expect(container.querySelector('a[href="/education/offerings"]')?.textContent).toBe("All offerings");
+  });
+
+  it("confirms before withdrawing, then shows the server's error", async () => {
+    const action = vi.fn(async () => Response.json({ error: "Too late to withdraw" }, { status: 400 }));
+    mount({ myStatus: "Approved", canApply: false }, action);
+    const withdraw = [...aside().querySelectorAll("button")].find((b) => b.textContent === "Withdraw")!;
+    await act(async () => withdraw.click());
+    expect(action).not.toHaveBeenCalled();
+    const confirmBtn = [...document.body.querySelectorAll("button")].find(
+      (b) => b.textContent === "Withdraw" && !aside().contains(b),
+    )!;
+    await act(async () => confirmBtn.click());
+    await act(async () => {});
+    expect(action).toHaveBeenCalledTimes(1);
+    expect(text()).toContain("Too late to withdraw");
   });
 
   it("shows a closed sign-up button to people who don't teach it", () => {
