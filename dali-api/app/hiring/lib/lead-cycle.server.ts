@@ -24,7 +24,6 @@ import { CONTINUED_INTEREST_SLOT } from "~/hiring/lib/email-variables";
 import { pendingForHiringLead } from "~/hiring/lib/decision-pills";
 import { type HiringEventRow, type EventCheckIn } from "~/hiring/components/cycle-setup/ApplicationEventsCard";
 import { confidentialityBlock, getCycleConfidentialityState } from "~/hiring/lib/confidentiality";
-import { sendExtensionNoticeIfDue } from "~/hiring/lib/extension-notice";
 
 export async function loadLeadCycle({ request, params }: { request: Request; params: { id: string } }) {
   const auth = await requireAuth(request);
@@ -39,12 +38,6 @@ export async function loadLeadCycle({ request, params }: { request: Request; par
   // panels would be.
   const confState = await getCycleConfidentialityState(auth.user.sub, params.id);
   const confidentialityRequired = confidentialityBlock(confState);
-
-  // Lazy trigger for the deadline-extension notice blast (idempotent,
-  // best-effort). Mirrors how autoCloseIfExpired runs from the cycle status
-  // loader: leads loading their cycle page will wake up the blast if the
-  // original close has just passed.
-  await sendExtensionNoticeIfDue(params.id);
 
   // The reads below only need params.id / confidentialityRequired (already
   // known) — none of them depend on another's result — so they run as one
