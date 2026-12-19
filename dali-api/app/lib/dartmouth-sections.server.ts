@@ -58,7 +58,7 @@ export type CourseInfo = {
 
 export type OfferingRow = {
   termId: string;
-  oracleTerm: string;
+  sisTerm: string;
   crn: string;
   subject: string;
   number: string;
@@ -322,7 +322,7 @@ export function sectionToOffering(s: DartmouthSection, ctx: MapContext): Offerin
 
   return {
     termId: ctx.termId,
-    oracleTerm: ctx.sisTerm,
+    sisTerm: ctx.sisTerm,
     crn: s.crn,
     subject,
     number,

@@ -114,8 +114,8 @@ export function dateToTermCode(date: Date): string {
 }
 
 // "202609" -> "26F". Returns "" if the code isn't a 20YY Dartmouth term month.
-export function daliTermCodeFromDartmouth(oracle: string): string {
-  const match = /^20(\d{2})(\d{2})$/.exec(oracle.trim());
+export function daliTermCodeFromDartmouth(code: string): string {
+  const match = /^20(\d{2})(\d{2})$/.exec(code.trim());
   if (!match) return "";
   const [, yy, month] = match;
   const season = DARTMOUTH_MONTH_SEASON[month];

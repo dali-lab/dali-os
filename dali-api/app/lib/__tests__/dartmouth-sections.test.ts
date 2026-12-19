@@ -68,7 +68,7 @@ describe("sectionToOffering", () => {
     const row = sectionToOffering(section(), ctx())!;
     expect(row).toMatchObject({
       termId: "t1",
-      oracleTerm: "202701",
+      sisTerm: "202701",
       crn: "10102",
       subject: "HSE",
       number: "180",

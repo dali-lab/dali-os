@@ -3753,16 +3753,13 @@ model MemberClassTermOptOut {
   @@unique([userId, termId])
 }
 
-// Pre-synced Dartmouth timetable sections — one row per (term, CRN) — backing
-// the course-autofill typeahead in the class composer. Populated by the
-// `timetable-sync` job from the public Oracle registrar timetable; NOT tied to
-// MemberClass (autofill only — a saved class stores its own resolved values).
-// Rows are a disposable cache: the sync replaces a term's set on each run, so a
-// wiped table self-heals. Only current + upcoming terms are ever synced.
+// Dartmouth's Undergrad and Grad sections, one row per (term, CRN), synced by
+// `timetable-sync` from the Academic Sections and Courses APIs. A disposable cache:
+// each run replaces a term's rows, and a saved class stores its own values.
 model CourseOffering {
   id            String   @id @default(cuid())
   termId        String
-  oracleTerm    String // "202609" as fetched, for debugging
+  sisTerm       String   @map("oracleTerm") // Dartmouth's term code, e.g. "202701"
   crn           String
   subject       String // "COSC"
   number        String // "52" (Dartmouth's zero-padding stripped)
@@ -3776,7 +3773,6 @@ model CourseOffering {
   crosslist     String?
   distributive  String? // "TAS", "QDS"… (distributive/world-culture code)
   enrollLimit   Int? // seat cap, null when unlimited/unknown
-  enrollCurrent Int? // unused: the sections API has no enrollment count
   shortTitle    String? // the section's own short name; title holds the full catalog title when known
   level         String? // "Undergrad" | "Grad"
   sectionType   String? // "Lecture", "Lab", "Seminar"…

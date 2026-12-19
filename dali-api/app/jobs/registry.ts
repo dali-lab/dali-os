@@ -549,7 +549,7 @@ export const JOBS: JobDefinition[] = [
   {
     name: "timetable-sync",
     description:
-      "Pre-syncs Dartmouth's Undergrad and Grad sections (Academic Sections and Courses APIs) into CourseOffering so the class composer can autofill title, times and rooms. Each current/upcoming term is replaced atomically (adds, drops cancelled sections). Fails when every term fails. Off by default — turn on with the classes feature.",
+      "Pre-syncs Dartmouth's Undergrad and Grad sections (Academic Sections and Courses APIs) into CourseOffering so the class composer can autofill title, times and rooms. Each current and upcoming term is replaced at once (adds, drops cancelled sections). Fails when every term fails. Off by default; turn it on so members can find their courses.",
     intervalMinutes: 360,
     enabledByDefault: false,
     settings: [
