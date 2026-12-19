@@ -253,6 +253,7 @@ model User {
   applicationCycleStatusUpdates ApplicationCycleStatusUpdate[]
   applications                  Application[]
   applicationsAdded             Application[]                 @relation("ApplicationAddedBy")
+  hiringFeedbackAnswered        HiringFeedbackRequest[]       @relation("HiringFeedbackRequestAnsweredBy")
   applicationStatusUpdates      ApplicationStatusUpdate[]
   oauthSessions                 OAuthSession[]
   sessions                      Session[]
@@ -869,11 +870,27 @@ model DomainApplication {
   reviews    ApplicationReview[]
   decisions  Decision[]
 
+  feedbackRequest HiringFeedbackRequest?
+
   @@index([applicationId])
   @@index([domainId])
   @@index([challengeFormVersionId])
   @@index([continuedFromId])
   @@index([continuedInterestFormVersionId])
+}
+
+// An applicant's request for feedback on a rejected role. Leads answer by
+// email and mark it answered here.
+model HiringFeedbackRequest {
+  id                  String            @id @default(cuid())
+  domainApplicationId String            @unique
+  domainApplication   DomainApplication @relation(fields: [domainApplicationId], references: [id], onDelete: Cascade)
+  requestedAt         DateTime          @default(now())
+  answeredAt          DateTime?
+  answeredById        String?
+  answeredBy          User?             @relation("HiringFeedbackRequestAnsweredBy", fields: [answeredById], references: [id], onDelete: SetNull)
+
+  @@index([answeredById])
 }
 
 // Drive-Form equivalent of ChallengeVersionApplicationCycle for per-domain

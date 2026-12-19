@@ -465,6 +465,16 @@ export const NOTIFICATION_COPY = {
     subject: "Core application update",
     body: "A decision on your Core application has been released.",
   },
+  "hiring.feedback_requested": {
+    purpose: "Hiring",
+    eventType: "hiring.feedback_requested",
+    label: "Feedback requested",
+    description: "Sent to the role's domain leads and the cycle's leads when a rejected applicant asks for feedback.",
+    variables: ["personName", "itemTitle"],
+    subject: "{{personName}} asked for feedback on {{itemTitle}}",
+    body: "Reply to them by email, then mark the request answered.",
+    linkLabel: "Open feedback requests",
+  },
   "member.promotion": {
     eventType: "member.promotion",
     label: "Member promoted",

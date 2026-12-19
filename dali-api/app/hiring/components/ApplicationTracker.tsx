@@ -9,6 +9,7 @@ import { APPLICATIONS_FROM_EMAIL } from "~/lib/app-env";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { useDialog } from "~/components/ui/dialog";
+import { useToast } from "~/components/ui/toast";
 
 // The applicant's per-domain tracker: a card per domain application with its
 // stage pill and the view for that stage (review, interview booking and
@@ -28,6 +29,7 @@ export interface DomainAppData {
   /** Effective close (own override or the cycle's), ISO. */
   closeDate?: string | null;
   submittedAt?: string | null;
+  feedbackRequest?: { requestedAt: string; answeredAt: string | null } | null;
   interview: { id: string; startTime: string; endTime: string; status: string; rescheduleBy: string; cancelBy: string; room?: { name: string } | null; zoomJoinUrl?: string | null; videoUrl?: string | null } | null;
 }
 
@@ -333,8 +335,44 @@ export function PendingView({ cycleName }: { cycleName: string }) {
   );
 }
 
-export function RejectedView({ cycleName }: { cycleName: string }) {
-  const [feedbackRequested, setFeedbackRequested] = useState(false);
+export function RejectedView({
+  cycleName,
+  domainApplicationId,
+  feedbackRequest,
+  viewerTimeZone,
+}: {
+  cycleName: string;
+  domainApplicationId: string;
+  feedbackRequest?: DomainAppData["feedbackRequest"];
+  viewerTimeZone: string;
+}) {
+  const toast = useToast();
+  const [requestedAt, setRequestedAt] = useState<string | null>(feedbackRequest?.requestedAt ?? null);
+  const [submitting, setSubmitting] = useState(false);
+  const answeredAt = feedbackRequest?.answeredAt ?? null;
+  const formatDay = (iso: string) =>
+    formatInTimeZone(iso, viewerTimeZone, { month: "short", day: "numeric", year: "numeric" });
+
+  async function requestFeedback() {
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/hiring/domain-applications/${domainApplicationId}/feedback-request`, {
+        method: "POST",
+        credentials: "include",
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(body.error ?? "Couldn't request feedback. Try again.");
+        return;
+      }
+      setRequestedAt(body.requestedAt);
+      toast.success("Feedback requested");
+    } catch {
+      toast.error("Couldn't request feedback. Try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
     <div className="max-w-2xl mx-auto py-12">
@@ -344,7 +382,7 @@ export function RejectedView({ cycleName }: { cycleName: string }) {
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 12H4" />
           </svg>
         </div>
-        <h2 className="font-heading text-2xl font-bold text-foreground mb-3">Thank You for Applying</h2>
+        <h2 className="font-heading text-2xl font-bold text-foreground mb-3">Thank you for applying</h2>
         <p className="text-muted-foreground leading-relaxed max-w-lg mx-auto">
           Unfortunately, we are unable to move your application forward for {cycleName}. The applicant pool was extremely competitive this cycle.
         </p>
@@ -355,22 +393,26 @@ export function RejectedView({ cycleName }: { cycleName: string }) {
           Want to know more?
         </h3>
         <p className="text-sm text-muted-foreground mb-4">
-          You can request feedback on your application. A member of the DALI team will follow up with you via email.
+          You can request feedback on your application for this role. A member of the DALI team will reply by email.
         </p>
-        {feedbackRequested ? (
-          <div className="flex items-center gap-2 text-sm text-os-green font-medium">
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        {answeredAt ? (
+          <p className="flex items-center gap-2 text-sm text-os-green font-medium">
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
             </svg>
-            Feedback requested — we'll be in touch soon.
-          </div>
+            Answered on {formatDay(answeredAt)}. Check your email for the reply.
+          </p>
+        ) : requestedAt ? (
+          <p className="flex items-center gap-2 text-sm text-os-green font-medium">
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+            </svg>
+            Feedback requested on {formatDay(requestedAt)}
+          </p>
         ) : (
-          <button
-            onClick={() => setFeedbackRequested(true)}
-            className="px-5 py-2 rounded-full border-2 border-os-accent text-os-accent text-sm font-semibold hover:bg-os-accent hover:text-white transition"
-          >
-            Request Feedback
-          </button>
+          <Button variant="secondary" onClick={requestFeedback} disabled={submitting}>
+            {submitting ? "Requesting…" : "Request feedback"}
+          </Button>
         )}
       </div>
     </div>
@@ -958,7 +1000,14 @@ export function DomainApplicationCard({
             <NotSubmittedView applyHref={resolvedApplyHref} closed={!!da.closed} closeDate={da.closeDate} />
           )}
           {stage === "Pending" && <PendingView cycleName={cycleName} />}
-          {stage === "Rejected" && <RejectedView cycleName={cycleName} />}
+          {stage === "Rejected" && (
+            <RejectedView
+              cycleName={cycleName}
+              domainApplicationId={da.id}
+              feedbackRequest={da.feedbackRequest}
+              viewerTimeZone={viewerTimeZone}
+            />
+          )}
           {stage === "InvitedToInterview" && (
             <InvitedToInterviewView domainApp={da} cycleId={cycleId} cycleName={cycleName} viewerTimeZone={viewerTimeZone} onBooked={onRevalidate} />
           )}
