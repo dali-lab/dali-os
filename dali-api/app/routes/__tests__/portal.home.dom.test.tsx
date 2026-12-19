@@ -14,6 +14,8 @@ vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isLabMemberSession: vi.fn() }));
 vi.mock("~/lib/member-landing.server", () => ({ memberLandingFor: vi.fn() }));
 vi.mock("~/hiring/lib/cycles", () => ({ getActiveCycles: vi.fn() }));
+vi.mock("~/hiring/lib/public-hiring-events.server", () => ({ upcomingPublicHiringEvents: vi.fn() }));
+vi.mock("~/hooks/useUserTimeZone", () => ({ useUserTimeZone: () => "America/New_York" }));
 vi.mock("~/education/lib/offerings.server", () => ({ listCatalog: vi.fn(), registrationOpen: vi.fn() }));
 
 import PortalHome from "../portal";
@@ -26,7 +28,7 @@ let root: Root;
 const education = { openOfferings: 0, enrolledCount: 0, pendingCount: 0, openAssignments: 0 };
 
 function mount(data: Record<string, unknown>) {
-  state.data = { firstName: "Ada", hasApplications: false, hiring: { cycles: [] }, education, teaching: { offerings: [] }, ...data };
+  state.data = { firstName: "Ada", hasApplications: false, hiringEvents: [], hiring: { cycles: [] }, education, teaching: { offerings: [] }, ...data };
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -64,5 +66,28 @@ describe("portal home", () => {
   it("links the pending chip to my applications", () => {
     mount({ education: { ...education, openOfferings: 1, pendingCount: 2 } });
     expect(link("2 applications pending")?.getAttribute("href")).toBe("/portal/applications");
+  });
+
+  it("hides the events section when there are none", () => {
+    mount({});
+    expect(container.textContent).not.toContain("Upcoming events");
+  });
+
+  it("lists upcoming events in the student's zone", () => {
+    mount({
+      hiringEvents: [
+        {
+          id: "e1",
+          kind: "InfoSession",
+          title: "Info night",
+          startsAt: "2026-12-20T23:00:00.000Z",
+          endsAt: "2026-12-21T00:00:00.000Z",
+          location: "Sudikoff",
+        },
+      ],
+    });
+    expect(container.textContent).toContain("Upcoming events");
+    expect(container.textContent).toContain("Info night");
+    expect(container.textContent).toContain("Info session · Dec 20, 2026 at 6:00 PM · Sudikoff");
   });
 });

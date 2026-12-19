@@ -4,7 +4,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createMemoryRouter, RouterProvider } from "react-router";
 
-const palette = vi.hoisted(() => ({ props: null as null | { portalNav?: { label: string; href: string }[]; searchEndpoint?: string | null } }));
+const palette = vi.hoisted(() => ({ props: null as null | { portalNav?: { label: string; href: string }[] } }));
 
 vi.mock("~/components/NotificationBell", () => ({
   useAttentionFeed: () => ({ tasks: [], items: [], projectTasks: [], totals: undefined }),
@@ -48,11 +48,6 @@ describe("LayoutPortalOS", () => {
     const rows = palette.props?.portalNav?.map((r) => [r.label, r.href]);
     expect(rows).toContainEqual(["Settings", "/portal/settings"]);
     expect(rows).toContainEqual(["My applications", "/portal/applications"]);
-  });
-
-  it("turns palette search off, since member search returns nothing here", () => {
-    mount();
-    expect(palette.props?.searchEndpoint).toBeNull();
   });
 
   it("names the account menu without an em dash", () => {

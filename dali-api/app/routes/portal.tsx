@@ -3,6 +3,9 @@ import type { Route } from "./+types/portal";
 import { prisma } from "~/lib/db.server";
 import { isLabMemberSession, requireAuth } from "~/lib/auth";
 import { memberLandingFor } from "~/lib/member-landing.server";
+import { upcomingPublicHiringEvents } from "~/hiring/lib/public-hiring-events.server";
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { formatDateTimeInZone } from "~/lib/timezone";
 import { redirectToLogin } from "~/lib/login-next";
 import { getActiveCycles } from "~/hiring/lib/cycles";
 import { applicantPortalPath } from "~/hiring/lib/applicant-groups";
@@ -45,7 +48,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   );
   // The latest status on my application in each active cycle
   // (Draft → Submitted → Withdrawn). Several cycles can be active at once.
-  const [myActiveApps, readyDomainRows] = await Promise.all([
+  const [myActiveApps, readyDomainRows, hiringEvents] = await Promise.all([
     prisma.application.findMany({
       where: { userId: auth.user.sub, applicationCycleId: { in: cycles.map((c) => c.id) } },
       select: {
@@ -65,6 +68,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       where: { applicationCycleId: { in: cycles.map((c) => c.id) }, isReady: true },
       select: { applicationCycleId: true, domainId: true, closeDate: true },
     }),
+    upcomingPublicHiringEvents(cycles.map((c) => c.id)),
   ]);
   const statusByCycle = new Map(
     myActiveApps.map((a) => [a.applicationCycleId, a.statusUpdates[0]?.newStatus ?? null]),
@@ -124,6 +128,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   );
   return {
     firstName: auth.user.firstName ?? null,
+    hiringEvents,
     hasApplications: hiringApplicationCount + educationApplicationCount > 0,
     hiring: {
       cycles: cycles.map((c) => ({
@@ -200,8 +205,36 @@ function CycleAction({ cycle }: { cycle: HiringCycle }) {
   );
 }
 
+const EVENT_KIND_LABEL: Record<string, string> = {
+  HelpHour: "Help hour",
+  Social: "Social",
+  InfoSession: "Info session",
+  Other: "Event",
+};
+
+function HiringEventsCard({ events }: { events: PortalData["hiringEvents"] }) {
+  const timeZone = useUserTimeZone();
+  return (
+    <CardShell title="Upcoming events">
+      <ul className="flex flex-col divide-y divide-border">
+        {events.map((e) => (
+          <li key={e.id} className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0">
+            <h3 className="text-lg font-bold leading-7 text-foreground">{e.title}</h3>
+            <Meta
+              icon={Clock}
+              text={[EVENT_KIND_LABEL[e.kind] ?? "Event", formatDateTimeInZone(e.startsAt, timeZone), e.location]
+                .filter(Boolean)
+                .join(" · ")}
+            />
+          </li>
+        ))}
+      </ul>
+    </CardShell>
+  );
+}
+
 export default function PortalHome() {
-  const { firstName, hasApplications, hiring, education, teaching } = useLoaderData<typeof loader>();
+  const { firstName, hasApplications, hiring, hiringEvents, education, teaching } = useLoaderData<typeof loader>();
 
   return (
     <div className="px-6 py-10 flex flex-col gap-8">
@@ -305,6 +338,8 @@ export default function PortalHome() {
             </div>
           )}
         </CardShell>
+
+        {hiringEvents.length > 0 && <HiringEventsCard events={hiringEvents} />}
 
         {teaching.offerings.length > 0 && (
           <CardShell
