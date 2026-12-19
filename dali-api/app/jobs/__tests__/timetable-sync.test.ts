@@ -123,7 +123,7 @@ describe("runTimetableSync", () => {
   it("throws, keeping existing rows, when the only term returns nothing", async () => {
     mockLoad.mockResolvedValue(loaded([]));
 
-    await expect(runTimetableSync(ctx())).rejects.toThrow("Timetable sync failed for every term: term 26F: 202609 returned no rows");
+    await expect(runTimetableSync(ctx())).rejects.toThrow("Timetable sync failed: term 26F: 202609 returned no rows");
     expect(mockTx).not.toHaveBeenCalled();
   });
 
@@ -134,7 +134,7 @@ describe("runTimetableSync", () => {
     ]);
     mockLoad.mockRejectedValue(new Error("api down"));
 
-    await expect(runTimetableSync(ctx())).rejects.toThrow(/every term.*term 26F: api down.*term 27W: api down/);
+    await expect(runTimetableSync(ctx())).rejects.toThrow(/sync failed: term 26F: api down.*term 27W: api down/);
     expect(mockTx).not.toHaveBeenCalled();
   });
 
@@ -169,6 +169,76 @@ describe("runTimetableSync", () => {
     expect(mockTx).toHaveBeenCalledTimes(1);
     expect(result).toMatchObject({ items: 1, failed: 1, errors: ["term 26F change alerts: db blip"] });
     expect(result.note).toContain("1/1 term synced");
+  });
+
+  it("syncs the current term first even when upcoming terms have never synced", async () => {
+    mockPrisma.term.findMany.mockResolvedValue([
+      { id: "t-fall", code: "26F" },
+      { id: "t-winter", code: "27W" },
+      { id: "t-spring", code: "27S" },
+      { id: "t-summer", code: "27X" },
+    ]);
+    mockPrisma.courseOffering.groupBy.mockResolvedValue([{ termId: "t-fall", _max: { syncedAt: new Date("2026-09-05T00:00:00Z") } }]);
+    mockLoad.mockResolvedValue(loaded([row()]));
+
+    const result = await runTimetableSync(ctx({ maxTermsPerRun: 2 }));
+
+    expect(mockLoad.mock.calls.map((c) => c[0])).toEqual(["t-fall", "t-winter"]);
+    expect(result.note).toContain("2 deferred");
+  });
+
+  it("orders upcoming terms stalest first after the current term", async () => {
+    mockPrisma.term.findMany.mockResolvedValue([
+      { id: "t-fall", code: "26F" },
+      { id: "t-winter", code: "27W" },
+      { id: "t-spring", code: "27S" },
+    ]);
+    mockPrisma.courseOffering.groupBy.mockResolvedValue([
+      { termId: "t-winter", _max: { syncedAt: new Date("2026-09-04T00:00:00Z") } },
+      { termId: "t-spring", _max: { syncedAt: new Date("2026-09-01T00:00:00Z") } },
+    ]);
+    mockLoad.mockResolvedValue(loaded([row()]));
+
+    await runTimetableSync(ctx());
+
+    expect(mockLoad.mock.calls.map((c) => c[0])).toEqual(["t-fall", "t-spring", "t-winter"]);
+  });
+
+  it("notes upcoming terms with no sections as not published, without failing", async () => {
+    mockPrisma.term.findMany.mockResolvedValue([
+      { id: "t-fall", code: "26F" },
+      { id: "t-winter", code: "27W" },
+      { id: "t-spring", code: "27S" },
+    ]);
+    mockLoad.mockResolvedValueOnce(loaded([row()])).mockResolvedValue(loaded([]));
+
+    const result = await runTimetableSync(ctx());
+
+    expect(mockTx).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({ items: 1, failed: 0 });
+    expect(result.note).toContain("1/3 terms synced, not published yet: 27W, 27S");
+  });
+
+  it("succeeds with a note when only unpublished upcoming terms are in the term list", async () => {
+    mockCurrentTerm.mockResolvedValue({ id: "t-fall", code: "26F", sortKey: 20264 });
+    mockPrisma.term.findMany.mockResolvedValue([{ id: "t-winter", code: "27W" }]);
+    mockLoad.mockResolvedValue(loaded([]));
+
+    const result = await runTimetableSync(ctx());
+
+    expect(result).toMatchObject({ items: 0, failed: 0 });
+    expect(result.note).toContain("not published yet: 27W");
+  });
+
+  it("still fails when the current term is empty, even if upcoming terms are unpublished", async () => {
+    mockPrisma.term.findMany.mockResolvedValue([
+      { id: "t-fall", code: "26F" },
+      { id: "t-winter", code: "27W" },
+    ]);
+    mockLoad.mockResolvedValue(loaded([]));
+
+    await expect(runTimetableSync(ctx())).rejects.toThrow("Timetable sync failed: term 26F: 202609 returned no rows");
+    expect(mockTx).not.toHaveBeenCalled();
   });
 
   it("no-ops without a current term", async () => {

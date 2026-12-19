@@ -99,21 +99,24 @@ export async function runTimetableSync(ctx: JobContext): Promise<JobResult> {
     _max: { syncedAt: true },
   });
   const lastSync = new Map(freshness.map((f) => [f.termId, f._max.syncedAt?.getTime() ?? 0]));
-  const ordered = [...terms].sort((a, b) => (lastSync.get(a.id) ?? 0) - (lastSync.get(b.id) ?? 0));
+  const stalestFirst = (a: { id: string }, b: { id: string }) => (lastSync.get(a.id) ?? 0) - (lastSync.get(b.id) ?? 0);
+  const ordered = [
+    ...terms.filter((t) => t.id === current.id),
+    ...terms.filter((t) => t.id !== current.id).sort(stalestFirst),
+  ];
   const batch = ordered.slice(0, maxTerms);
 
   const failures = jobFailures("timetable-sync");
   let upserted = 0;
   let synced = 0;
   let changed = 0;
-  let attempted = 0;
   let courseLookupsFailed = 0;
+  const unpublished: string[] = [];
 
   for (let i = 0; i < batch.length; i += 1) {
     const term = batch[i];
     const sisTerm = dartmouthTermCode(term.code);
     if (!sisTerm) continue;
-    attempted += 1;
 
     try {
       if (i > 0 && spacingMs > 0) await sleep(spacingMs);
@@ -135,7 +138,8 @@ export async function runTimetableSync(ctx: JobContext): Promise<JobResult> {
       const loaded = await loadTermOfferings(term.id, sisTerm, ctx.now, knownFromRows(old));
       const rows = loaded.rows;
       if (rows.length === 0) {
-        failures.record(`term ${term.code}`, new Error(`${sisTerm} returned no rows`));
+        if (term.id === current.id) failures.record(`term ${term.code}`, new Error(`${sisTerm} returned no rows`));
+        else unpublished.push(term.code);
         continue;
       }
       courseLookupsFailed += loaded.courseLookupsFailed;
@@ -156,8 +160,8 @@ export async function runTimetableSync(ctx: JobContext): Promise<JobResult> {
     }
   }
 
-  if (attempted > 0 && synced === 0) {
-    throw new Error(`Timetable sync failed for every term: ${failures.result().errors.join("; ")}`);
+  if (synced === 0 && failures.result().failed > 0) {
+    throw new Error(`Timetable sync failed: ${failures.result().errors.join("; ")}`);
   }
 
   const deferred = ordered.length - batch.length;
@@ -168,6 +172,7 @@ export async function runTimetableSync(ctx: JobContext): Promise<JobResult> {
       `${synced}/${batch.length} term${batch.length === 1 ? "" : "s"} synced` +
       (courseLookupsFailed > 0 ? `, ${courseLookupsFailed} course lookup${courseLookupsFailed === 1 ? "" : "s"} failed` : "") +
       (changed > 0 ? `, ${changed} change alert${changed === 1 ? "" : "s"}` : "") +
+      (unpublished.length > 0 ? `, not published yet: ${unpublished.join(", ")}` : "") +
       (deferred > 0 ? `, ${deferred} deferred` : ""),
   };
 }

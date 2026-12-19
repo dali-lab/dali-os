@@ -246,6 +246,18 @@ describe("fetchTermSections", () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(json({}, {}, 500));
     await expect(fetchTermSections("202701")).rejects.toThrow("returned 500");
   });
+
+  it("returns no sections when Dartmouth has not published the term", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(json({}, {}, 404));
+    await expect(fetchTermSections("202706")).resolves.toEqual([]);
+  });
+
+  it("throws on a 404 after the first page", async () => {
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(json([{ id: "a" }], { "X-Next-Page": "/api/academic/sections?page=2" }))
+      .mockResolvedValueOnce(json({}, {}, 404));
+    await expect(fetchTermSections("202701")).rejects.toThrow("returned 404");
+  });
 });
 
 describe("fetchSectionTypes", () => {
