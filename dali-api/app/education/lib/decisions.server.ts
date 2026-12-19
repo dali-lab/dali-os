@@ -65,7 +65,7 @@ export async function decideApplication(args: {
         const approved = await approvedCount(db, application.offeringId);
         if (approved >= application.offering.capacity) {
           throw new DecisionError(
-            "This offering is at capacity — raise the capacity or waitlist instead.",
+            "This offering is full. Raise the capacity or waitlist this application instead.",
           );
         }
       } else if (args.status === "Waitlisted") {
@@ -77,8 +77,7 @@ export async function decideApplication(args: {
         data: {
           status: args.status,
           waitlistRank,
-          reviewedAt: new Date(),
-          reviewedBy: args.actorId,
+          ...(args.selfWithdraw ? {} : { reviewedAt: new Date(), reviewedBy: args.actorId }),
         },
       });
       if (args.selfWithdraw && args.status === "Withdrawn") {

@@ -415,6 +415,21 @@ describe("withdrawApplication", () => {
 
     expect(res).toMatchObject({ status: 400 });
   });
+
+  it("keeps the original reviewer when the applicant withdraws", async () => {
+    mockPrisma.educationApplication.findUnique
+      .mockResolvedValueOnce({ id: "app-1", status: "Approved" })
+      .mockResolvedValueOnce(appRow({ status: "Approved" }));
+    await withdrawApplication({ userId: "user-1", offeringId: "off-1" });
+    const data = mockPrisma.educationApplication.update.mock.calls[0][0].data;
+    expect(data).toEqual({ status: "Withdrawn", waitlistRank: null });
+  });
+
+  it("stamps the reviewer when a manager withdraws an application", async () => {
+    mockPrisma.educationApplication.findUnique.mockResolvedValue(appRow());
+    await decideApplication({ applicationId: "app-1", offeringId: "off-1", status: "Withdrawn", actorId: "core-1" });
+    expect(mockPrisma.educationApplication.update.mock.calls[0][0].data).toMatchObject({ reviewedBy: "core-1" });
+  });
 });
 
 describe("withdrawApplication events", () => {
