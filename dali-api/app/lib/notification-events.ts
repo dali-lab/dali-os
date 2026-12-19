@@ -202,8 +202,16 @@ export const EVENT_TYPES = {
     kind: "General",
     area: "Meetings",
     label: "Class schedule changes",
-    description: "When a class you added has a new time or room on the Dartmouth timetable.",
+    description: "When Dartmouth changes the time or room of a class you added.",
     defaults: { inApp: true, desktop: true, slackDm: false, email: "Off" },
+    timeSensitive: true,
+  },
+  "class.add_reminder": {
+    kind: "General",
+    area: "Meetings",
+    label: "Add your classes",
+    description: "Reminders before a term starts to add your classes, until you do.",
+    defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
   },
   "mentorship.note_reminder": {
     kind: "General",

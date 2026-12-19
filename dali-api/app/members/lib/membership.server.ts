@@ -1,5 +1,13 @@
 import { prisma } from "~/lib/db.server";
 import { splitList } from "~/members/lib/list-input";
+import {
+  checkGithubUsername,
+  checkLinkedinUrl,
+  checkNetId,
+  checkPersonalEmail,
+  checkPersonalSite,
+  checkPhoneNumber,
+} from "~/members/lib/profile-validation";
 import { addOrUpdateEligibility } from "~/admin/lib/eligibility.server";
 import type { Level } from "~/admin/lib/eligibility";
 import { assignHandleIfMissing } from "~/lib/handle.server";
@@ -90,6 +98,12 @@ const IDENTITY_LABELS: Record<IdentityColumn, string> = {
   netId: "NetID",
 };
 const FREE_TEXT_COLUMNS = ["githubUsername", "phoneNumber", "dietaryRestrictions"] as const;
+const CHECKED_COLUMNS = {
+  githubUsername: checkGithubUsername,
+  phoneNumber: checkPhoneNumber,
+  linkedinUrl: checkLinkedinUrl,
+  personalSite: checkPersonalSite,
+};
 
 function parseBirthday(raw: string): Date {
   const date = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? new Date(`${raw}T00:00:00.000Z`) : null;
@@ -144,6 +158,13 @@ export async function createOrPromoteMember(
   if (identity.dartmouthEmail && !identity.dartmouthEmail.endsWith("@dartmouth.edu")) {
     throw new MemberInputError("The Dartmouth email must be an @dartmouth.edu address.");
   }
+  for (const [column, check] of [
+    ["personalEmail", checkPersonalEmail],
+    ["netId", checkNetId],
+  ] as const) {
+    const result = check(identity[column] ?? "");
+    if (!result.ok) throw new MemberInputError(result.error);
+  }
 
   const birthdayRaw = input.birthday?.trim() ?? "";
   const birthday = birthdayRaw ? parseBirthday(birthdayRaw) : undefined;
@@ -151,7 +172,11 @@ export async function createOrPromoteMember(
   const profile: Record<string, string> = {};
   for (const field of [...PROFILE_TEXT_FIELDS, ...FREE_TEXT_COLUMNS]) {
     const raw = input[field]?.trim() ?? "";
-    if (raw !== "") profile[field] = raw;
+    if (raw === "") continue;
+    const check = CHECKED_COLUMNS[field as keyof typeof CHECKED_COLUMNS];
+    const result = check ? check(raw) : { ok: true as const, value: raw };
+    if (!result.ok) throw new MemberInputError(result.error);
+    profile[field] = result.value;
   }
   const majors = profile.major ? splitList(profile.major) : null;
   const identityEntries = IDENTITY_COLUMNS.flatMap((c) =>

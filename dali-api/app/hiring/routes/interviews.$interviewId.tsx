@@ -7,7 +7,7 @@ import { prisma } from '~/lib/db.server'
 import { HIRING_APPLICANT_USER_SELECT, HIRING_STAFF_USER_SELECT } from "~/hiring/lib/user-shapes";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from '~/lib/login-next'
-import { resolvePhotoUrl } from '~/lib/photo'
+import { withReviewerPhotos } from '~/hiring/lib/reviewer-photos.server'
 import { getCollabToken } from "~/lib/collab-token.server";
 import { getPresenceUser } from '~/lib/presence-user.server'
 import { requirePageSignedOrRedirect } from '~/hiring/lib/confidentiality'
@@ -110,7 +110,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
             where: { submittedAt: { not: null } },
             orderBy: { submittedAt: 'asc' },
             include: {
-              cycleReviewer: { include: { user: { select: HIRING_STAFF_USER_SELECT } } },
+              cycleReviewer: { include: { user: { select: { ...HIRING_STAFF_USER_SELECT, photoUrl: true } } } },
             },
           },
         },
@@ -174,13 +174,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     challengeQuestions,
     interview.domainApplication.answers as Record<string, string>,
   )
-  // Resolve each reviewer's avatar to a ready src (raw photoUrl is an S3 key).
-  const reviewsWithPhotos = await Promise.all(
-    interview.domainApplication.reviews.map(async (r: any) => ({
-      ...r,
-      reviewerPhotoUrl: await resolvePhotoUrl(r.cycleReviewer?.user?.photoUrl),
-    })),
-  )
+  const reviewsWithPhotos = await withReviewerPhotos(interview.domainApplication.reviews)
   // FormVersion.intro is stored as a JSON string; ensureBlocks converts it to
   // block JSON for ApplicationViewer. Descriptions come from intro now that
   // ChallengeVersion is gone.

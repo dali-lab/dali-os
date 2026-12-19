@@ -133,6 +133,59 @@ describe("validation", () => {
     });
   });
 
+  it("rejects a Dartmouth address as the personal email and lowercases a good one", async () => {
+    await expect(updateProfileFields("u1", { personalEmail: "ada@dartmouth.edu" }, opts)).rejects.toMatchObject({
+      field: "personalEmail",
+    });
+    await updateProfileFields("u1", { personalEmail: " Ada@Gmail.com " }, opts);
+    expect(written()).toEqual({ personalEmail: "ada@gmail.com" });
+  });
+
+  it("names a personal email already on another account", async () => {
+    db.user.update.mockRejectedValue({ code: "P2002", meta: { target: ["personalEmail"] } });
+    await expect(updateProfileFields("u1", { personalEmail: "ada@gmail.com" }, opts)).rejects.toMatchObject({
+      field: "personalEmailTaken",
+      status: 409,
+    });
+  });
+
+  it("stores the bare GitHub username from a link and rejects an invalid one", async () => {
+    await updateProfileFields("u1", { githubUsername: "https://github.com/ada-l" }, opts);
+    expect(written()).toEqual({ githubUsername: "ada-l" });
+    await expect(updateProfileFields("u1", { githubUsername: "Ada Lovelace" }, opts)).rejects.toMatchObject({
+      field: "githubUsername",
+      status: 400,
+    });
+  });
+
+  it("normalizes LinkedIn and personal site links and rejects bad ones", async () => {
+    await updateProfileFields("u1", { linkedinUrl: "linkedin.com/in/ada-l", personalSite: "ada.dev" }, opts);
+    expect(written()).toEqual({ linkedinUrl: "https://www.linkedin.com/in/ada-l/", personalSite: "https://ada.dev" });
+    await expect(updateProfileFields("u1", { linkedinUrl: "ada" + "/x" }, opts)).rejects.toMatchObject({
+      field: "linkedinUrl",
+    });
+    await expect(updateProfileFields("u1", { personalSite: "not a site" }, opts)).rejects.toMatchObject({
+      field: "personalSite",
+    });
+  });
+
+  it("rejects a phone number without an area code", async () => {
+    await expect(updateProfileFields("u1", { phoneNumber: "555-1234" }, opts)).rejects.toMatchObject({
+      field: "phoneNumber",
+    });
+  });
+
+  it("rejects a NetID that isn't shaped like one", async () => {
+    await expect(updateProfileFields("u1", { netId: "100123456" }, opts)).rejects.toMatchObject({
+      field: "netIdFormat",
+    });
+  });
+
+  it("clears the checked fields on empty", async () => {
+    await updateProfileFields("u1", { githubUsername: " ", phoneNumber: "", linkedinUrl: "", personalSite: "" }, opts);
+    expect(written()).toEqual({ githubUsername: null, phoneNumber: null, linkedinUrl: null, personalSite: null });
+  });
+
   it("lowercases the preferred email, rejects malformed, clears on empty", async () => {
     await updateProfileFields("u1", { preferredEmail: " Ada@Example.EDU " }, opts);
     expect(written()).toEqual({ preferredEmail: "ada@example.edu" });

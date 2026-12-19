@@ -1,11 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/api-key-usage.server", () => ({ recordApiKeyUsage: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { _resetForTests } from "~/lib/rate-limit";
 import { authenticateApiKey, FAILED_KEY_CHECK_LIMIT, LAST_USED_INTERVAL_MS } from "~/lib/api-key-auth.server";
 import { generateApiKey } from "~/lib/api-keys.server";
+import { recordApiKeyUsage } from "~/lib/api-key-usage.server";
+
+const recordUsage = recordApiKeyUsage as unknown as ReturnType<typeof vi.fn>;
 
 const db = prisma as unknown as {
   apiKey: { findUnique: ReturnType<typeof vi.fn>; updateMany: ReturnType<typeof vi.fn> };
@@ -61,6 +65,7 @@ beforeEach(() => {
   _resetForTests();
   db.apiKey.updateMany.mockResolvedValue({ count: 1 });
   db.dALIMember.findUnique.mockResolvedValue({ id: "m1" });
+  recordUsage.mockResolvedValue(undefined);
 });
 
 describe("authenticateApiKey", () => {
@@ -209,6 +214,35 @@ describe("authenticateApiKey", () => {
     it("does not fail the request when the bump fails", async () => {
       db.apiKey.findUnique.mockResolvedValue(keyRow());
       db.apiKey.updateMany.mockRejectedValue(new Error("db down"));
+      expect(await status(await authenticateApiKey(req(personal.raw)))).toBe(200);
+    });
+  });
+
+  describe("usage counting", () => {
+    it("counts every accepted request against the key, on both surfaces", async () => {
+      db.apiKey.findUnique.mockResolvedValue(keyRow({ lastUsedAt: new Date() }));
+      await authenticateApiKey(req(personal.raw));
+      expect(recordUsage).toHaveBeenCalledWith("k1", "http://x/api/v1/tools", expect.any(Date));
+
+      db.apiKey.findUnique.mockResolvedValue(serviceRow("public_site"));
+      const site = new Request("http://x/api/v1/public/projects", { headers: { Authorization: `Bearer ${service.raw}` } });
+      await authenticateApiKey(site, { surface: "public" });
+      expect(recordUsage).toHaveBeenLastCalledWith("k1", "http://x/api/v1/public/projects", expect.any(Date));
+    });
+
+    it("counts nothing for a refused key", async () => {
+      db.apiKey.findUnique.mockResolvedValue(keyRow({ revokedAt: new Date() }));
+      await authenticateApiKey(req(personal.raw));
+      db.apiKey.findUnique.mockResolvedValue(serviceRow("public_site"));
+      await authenticateApiKey(req(service.raw));
+      db.apiKey.findUnique.mockResolvedValue(null);
+      await authenticateApiKey(req(personal.raw));
+      expect(recordUsage).not.toHaveBeenCalled();
+    });
+
+    it("does not fail the request when counting fails", async () => {
+      db.apiKey.findUnique.mockResolvedValue(keyRow());
+      recordUsage.mockRejectedValue(new Error("db down"));
       expect(await status(await authenticateApiKey(req(personal.raw)))).toBe(200);
     });
   });

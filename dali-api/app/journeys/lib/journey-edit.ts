@@ -70,6 +70,68 @@ export function removeDependency<J extends Pick<Journey, "modules">>(journey: J,
   return updateModule(journey, moduleId, (m) => ({ ...m, dependsOn: m.dependsOn.filter((d) => d !== prereqId) }));
 }
 
+export function reorderModule<J extends Pick<Journey, "modules">>(journey: J, moduleId: string, toIndex: number): J {
+  const from = journey.modules.findIndex((m) => m.id === moduleId);
+  if (from < 0) return journey;
+  const to = Math.max(0, Math.min(toIndex, journey.modules.length - 1));
+  if (from === to) return journey;
+  const modules = [...journey.modules];
+  const [moved] = modules.splice(from, 1);
+  modules.splice(to, 0, moved);
+  return { ...journey, modules };
+}
+
+export function movePage<J extends Pick<Journey, "modules">>(journey: J, pageId: string, toModuleId: string, toIndex: number): J {
+  const source = journey.modules.find((m) => m.pages.some((p) => p.id === pageId));
+  if (!source || !journey.modules.some((m) => m.id === toModuleId)) return journey;
+  const page = source.pages.find((p) => p.id === pageId)!;
+  const fromIndex = source.pages.indexOf(page);
+  if (source.id === toModuleId && fromIndex === toIndex) return journey;
+  const without = updateModule(journey, source.id, (m) => ({ ...m, pages: m.pages.filter((p) => p.id !== pageId) }));
+  return updateModule(without, toModuleId, (m) => {
+    const pages = [...m.pages];
+    pages.splice(Math.max(0, Math.min(toIndex, pages.length)), 0, page);
+    return { ...m, pages };
+  });
+}
+
+export type ModuleSlot = "slides" | "lab" | "quiz";
+
+type SlotValue = Pick<JourneyModule, "slides" | "deck" | "lab" | "studio" | "quiz">;
+
+function takeSlot(m: JourneyModule, slot: ModuleSlot): SlotValue {
+  if (slot === "slides") return { slides: m.slides?.length ? m.slides : undefined, deck: m.deck };
+  if (slot === "quiz") return { quiz: m.quiz };
+  return { lab: m.lab, studio: m.studio };
+}
+
+function withSlot(m: JourneyModule, slot: ModuleSlot, value: SlotValue): JourneyModule {
+  const next: JourneyModule = { ...m };
+  const keys: (keyof SlotValue)[] = slot === "lab" ? ["lab", "studio"] : slot === "slides" ? ["slides", "deck"] : [slot];
+  for (const k of keys) {
+    if (value[k] === undefined) delete next[k];
+    else (next as unknown as Record<string, unknown>)[k] = value[k];
+  }
+  return next;
+}
+
+/** Moves a module's slides, lab or quiz to another module; whatever the target had in that slot goes back to the source. */
+export function moveSlot<J extends Pick<Journey, "modules">>(journey: J, slot: ModuleSlot, fromModuleId: string, toModuleId: string): J {
+  if (fromModuleId === toModuleId) return journey;
+  const from = journey.modules.find((m) => m.id === fromModuleId);
+  const to = journey.modules.find((m) => m.id === toModuleId);
+  if (!from || !to) return journey;
+  const moving = takeSlot(from, slot);
+  if (Object.values(moving).every((v) => v === undefined)) return journey;
+  const displaced = takeSlot(to, slot);
+  return {
+    ...journey,
+    modules: journey.modules.map((m) =>
+      m.id === fromModuleId ? withSlot(m, slot, displaced) : m.id === toModuleId ? withSlot(m, slot, moving) : m,
+    ),
+  };
+}
+
 export function emptyDoc(): RichDoc {
   return [];
 }

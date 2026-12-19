@@ -75,7 +75,7 @@ Finalizing locks in a project's roster. Each project column has a finalize check
 2. Check the project's **PI** for the term. Picking someone else saves right away, the same as on the project page.
 3. Pick the steps to run:
    - **Propagate assignments** confirms proposed placements. Members are notified, and any promotions are noted for Admins.
-   - **Post roster to Slack**, with a channel name. The welcome post names the PI above the team.
+   - **Post roster to Slack**, with a channel name. The welcome post names the PI above the team. If a welcome was already posted for this project, pick **Edit that post** to fix it in place with the current team, or **Post a new one**. A welcome posted before this choice existed can't be edited, so a new one is posted.
    - **Set up GitHub teams**, with a team name.
    - **Create team email group**.
 4. Choose **Finalize** and confirm. It is safe to run again, for example if a placement changes later.

@@ -95,6 +95,31 @@ describe("submitMemberForm onboarding profile", () => {
     expect(clearOnboardingTask).not.toHaveBeenCalled();
   });
 
+  it("returns a 409 naming the field when the personal email is already on another account", async () => {
+    mockPrisma.onboardingProfileFormBinding.findFirst.mockResolvedValue({ id: "b1" });
+    mockPrisma.user.update.mockRejectedValue({ code: "P2002", meta: { target: ["personalEmail"] } });
+    expect(await submit()).toEqual({ error: expect.stringMatching(/personal email is already/), status: 409 });
+    expect(clearOnboardingTask).not.toHaveBeenCalled();
+  });
+
+  it("still throws other write failures", async () => {
+    mockPrisma.onboardingProfileFormBinding.findFirst.mockResolvedValue({ id: "b1" });
+    mockPrisma.user.update.mockRejectedValue(new Error("db down"));
+    await expect(submit()).rejects.toThrow("db down");
+  });
+
+  it("rejects an invalid answer before writing anything", async () => {
+    mockPrisma.onboardingProfileFormBinding.findFirst.mockResolvedValue({ id: "b1" });
+    const res = await submitMemberForm({
+      token: "tok",
+      versionId: "ver-1",
+      userId: "user-1",
+      answers: { "profile.pronouns": "she/her", "profile.githubUsername": "Ada Lovelace" },
+    });
+    expect(res).toEqual({ error: expect.stringMatching(/GitHub username/), status: 400 });
+    expect(mockPrisma.formSubmission.create).not.toHaveBeenCalled();
+  });
+
   it("leaves a non-member's profile alone on the bound form", async () => {
     mockPrisma.onboardingProfileFormBinding.findFirst.mockResolvedValue({ id: "b1" });
     mockPrisma.dALIMember.findUnique.mockResolvedValue(null);

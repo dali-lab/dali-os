@@ -53,3 +53,29 @@ describe("describeChanges", () => {
     expect(describeChanges(edit(base, "a", { quiz }), base)).toEqual(["Removed the quiz from “Module a”"]);
   });
 });
+
+describe("Drive deck changes", () => {
+  const deck = (pageId: string, title: string) => ({ pageId, title });
+  const copy = { themeId: "dali-dark", slides: [{ id: "s1", pos: 0, layoutId: "title", elements: [] }] };
+
+  it("describes linking, swapping and unlinking a deck", () => {
+    const base = content();
+    const linked = edit(base, "a", { deck: deck("p1", "Intro") });
+    const swapped = edit(base, "a", { deck: deck("p2", "Setup") });
+    const name = base.modules.find((m) => m.id === "a")!.title;
+    expect(describeChanges(base, linked)).toEqual([`Linked the Drive deck “Intro” to “${name}”`]);
+    expect(describeChanges(linked, swapped)).toEqual([`Linked the Drive deck “Setup” to “${name}” in place of “Intro”`]);
+    expect(describeChanges(linked, base)).toEqual([`Unlinked the Drive deck from “${name}”`]);
+  });
+
+  it("notes a fresh copy at publish, but not a copy dropped by a later edit", () => {
+    const base = content();
+    const plain = edit(base, "a", { deck: deck("p1", "Intro") });
+    const copied = edit(base, "a", { deck: { ...deck("p1", "Intro"), copy } });
+    const recopied = edit(base, "a", { deck: { ...deck("p1", "Intro"), copy: { ...copy, themeId: "light" } } });
+    expect(describeChanges(copied, recopied)).toHaveLength(1);
+    expect(describeChanges(copied, recopied)[0]).toMatch(/^Updated the copy of the Drive deck in/);
+    expect(describeChanges(copied, plain)).toEqual([]);
+    expect(describeChanges(plain, copied)).toEqual([]);
+  });
+});

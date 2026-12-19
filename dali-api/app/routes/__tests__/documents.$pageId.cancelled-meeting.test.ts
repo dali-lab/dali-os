@@ -13,6 +13,10 @@ vi.mock("~/lib/db.server", () => ({
   },
 }));
 vi.mock("~/calendar/lib/note-meeting-info.server", () => ({ noteMeetingInfo: vi.fn(async () => null) }));
+vi.mock("~/lib/s3.server", () => ({
+  isS3Configured: () => true,
+  getDownloadUrl: vi.fn(async (key: string) => `https://signed.example/${key}`),
+}));
 vi.mock("~/wallet/lib/wallet-token.server", () => ({ walletTokensConfigured: () => false }));
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
@@ -170,6 +174,16 @@ describe("documents.$pageId loader for a cancelled meeting", () => {
     expect(data.cancelledMeeting).toBeNull();
     expect(data.attendance).toMatchObject({ meetingId: "m1" });
     expect(ensureOccurrenceRoster).toHaveBeenCalled();
+  });
+
+  it("signs attendees' uploaded photos instead of sending the stored key", async () => {
+    db.meetingAttendance.findMany.mockResolvedValue([
+      { userId: "u2", present: true, user: { firstName: "Ada", lastName: "Lovelace", daliEmail: null, photoUrl: "uploads/ada.png" } },
+    ]);
+    const data = await call();
+    expect(data.attendance.rows).toEqual([
+      { userId: "u2", name: "Ada Lovelace", present: true, photoUrl: "https://signed.example/uploads/ada.png" },
+    ]);
   });
 
   it("replaces attendance with the cancelled banner when the whole meeting is cancelled", async () => {

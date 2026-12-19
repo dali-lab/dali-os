@@ -384,7 +384,7 @@ export async function loadPartnerProjectView(
     const term = currentCardTerm(cardTerms, now);
     const upcoming = term ?? cardTerms.find((t) => t.endMs >= now.getTime()) ?? cardTerms[cardTerms.length - 1];
     const termId = cardTerms.find((t) => t.code === term?.code)?.id;
-    const milestones = termId ? await listShowOnProjectsMilestones(termId) : [];
+    const milestones = termId ? await listShowOnProjectsMilestones(termId, project.id) : [];
     contextLine = projectContextLine({
       kind: "live",
       now,

@@ -528,7 +528,7 @@
       </div>
       <p class="note">Three visible planes: the nav is recessed below the page, the card sits above it. The shadow color is a token and tints with the mode.</p>
       <div class="eyebrow">Glass</div>
-      <p class="note">Journey pages only: <code>.os-glass</code> (cards) and <code>.os-glass-well</code> (nested wells) are translucent surfaces that blur a soft neutral ground (<code>.os-glass-backdrop</code>, supplied by the journeys layout). They sit in <code>@layer components</code>, so any utility overrides them, and they go solid under reduced transparency.</p>
+      <p class="note">Journey pages only: <code>.os-glass</code> (cards) and <code>.os-glass-well</code> (nested wells) are translucent surfaces that blur a soft neutral ground (<code>.os-glass-backdrop</code>, supplied by the journeys layout; a route whose <code>handle</code> sets <code>plainGround: true</code>, like the journeys list, skips it). They sit in <code>@layer components</code>, so any utility overrides them, and they go solid under reduced transparency.</p>
       <div class="eyebrow">Layers</div>
       <p class="note">Stacking classes live in <code>Z</code> (<code>ui/z.ts</code>): sticky 10, chrome 30 and 40, takeover 45 and 46, modal 50, popover 60, tooltip 70, top 100. Use them instead of a raw <code>z-[NN]</code>.</p>
     </section>
@@ -750,7 +750,7 @@
       </div>
       <p class="note">Monochrome line icons in the secondary grey, going to the primary ink on hover. Sized by class: h-4 renders 15px in controls, 17px in detail rows, h-3.5 (13px) in eyebrows, a literal 18px on page bar icon buttons. The rail runs 18px at stroke 1.5. Never a colored icon alone to mean a state; pair it with a label or a Pill.</p>
       <div class="eyebrow">Motion</div>
-      <p class="note" style="margin-top:0">Hover responses run at 75ms (the default); the .os-* buttons and fields keep 0.15s color and border transitions. The Add button and rail rows press to 0.97, page bar buttons to 0.94. The rail's pill and label morph at 220ms and the island's thumb slides in 200ms. Entrances are short and only where content appears in place: floating panels (120ms), side and detail panels, and the meeting, recorder and notebook surfaces (220 to 280ms). No entrance on a page load. Every animation stops under prefers-reduced-motion.</p>
+      <p class="note" style="margin-top:0">Hover responses run at 75ms (the default); the .os-* buttons and fields keep 0.15s color and border transitions. The Add button and rail rows press to 0.97, page bar buttons to 0.94. The rail's pill and label morph at 220ms and the island's thumb slides in 200ms. Entrances are short and only where content appears in place: floating panels (120ms), side and detail panels, and the meeting, recorder and notebook surfaces (220 to 280ms). No entrance on a page load, except opening a Resources hub: the clicked card presses and launches its arrow, morphs into the hub's band through a view transition (480ms, slight overshoot), and the hub's parts rise in 60 to 220ms apart. Every animation stops under prefers-reduced-motion.</p>
     </section>
 
     <section class="c6 l4">

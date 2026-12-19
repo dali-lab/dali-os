@@ -10,9 +10,15 @@ import {
   Clock,
   ExternalLink,
   Eye,
+  GraduationCap,
   X,
   type LucideIcon,
 } from "lucide-react";
+import {
+  CLASS_REMINDER_EVENT,
+  ClassNotificationActions,
+  hasClassActions,
+} from "~/components/ClassNotificationActions";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { Truncated } from "~/components/ui/Truncated";
@@ -25,7 +31,7 @@ import { buttonClasses } from "~/components/ui/Button";
 import { LoadMore, type LoadMoreProps } from "~/components/ui/Pager";
 import { cn } from "~/lib/cn";
 import { projectWorkMeta, type ProjectWorkItem } from "~/lib/project-work";
-import { isProjectWorkEvent } from "~/lib/notification-events";
+import { EVENT_TYPES, isEventType, isProjectWorkEvent } from "~/lib/notification-events";
 // The client mirror of ~/lib/tasks.server' `Task`, so the shell's panel pulls in no
 // server code (see NotificationBell).
 import type { OpenTask } from "~/components/NotificationBell";
@@ -58,6 +64,8 @@ export type AttentionNotification = {
   readAt: string | null;
   createdAt: string;
   scheduledMeetingId: string | null;
+  memberClassId?: string | null;
+  termId?: string | null;
   rsvp: "Accepted" | "Declined" | "Tentative" | null;
 };
 
@@ -280,6 +288,40 @@ export function mergedFeed(feed: Record<FeedTab, FeedCard[]>): FeedCard[] {
   return [...feed.work, ...feed.admin];
 }
 
+export type FeedEntry =
+  | { type: "card"; card: FeedCard }
+  | { type: "stack"; key: string; eventType: string; label: string; cards: FeedCard[] };
+
+function stackType(card: FeedCard): string | null {
+  if (card.type === "task") return card.task.eventType ?? null;
+  if (card.type === "notification") return card.notification.eventType ?? null;
+  return null;
+}
+
+/** Cards of the same kind fold into one stack where the first of them sits, like a phone's notifications. */
+export function stackFeed(cards: FeedCard[]): FeedEntry[] {
+  const groups = new Map<string, FeedCard[]>();
+  for (const card of cards) {
+    const type = stackType(card);
+    if (type) groups.set(type, [...(groups.get(type) ?? []), card]);
+  }
+  const placed = new Set<string>();
+  const out: FeedEntry[] = [];
+  for (const card of cards) {
+    const type = stackType(card);
+    const group = type ? groups.get(type)! : null;
+    if (!type || !group || group.length < 2) {
+      out.push({ type: "card", card });
+      continue;
+    }
+    if (placed.has(type)) continue;
+    placed.add(type);
+    const label = isEventType(type) ? EVENT_TYPES[type].label : "Similar updates";
+    out.push({ type: "stack", key: `s:${type}`, eventType: type, label, cards: group });
+  }
+  return out;
+}
+
 function cardKey(card: FeedCard): string {
   if (card.type === "task") return `t:${card.task.id}`;
   if (card.type === "notification") return `n:${card.notification.id}`;
@@ -405,6 +447,14 @@ export function TaskFeed({
   onCleared?: OnCleared;
   emptyText?: string;
 }) {
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const toggle = (key: string) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
   if (cards.length === 0 && !pager?.hasMore) {
     return (
       <EmptyState art="all-ticked" title="You're all caught up" className="m-auto py-10">
@@ -424,12 +474,86 @@ export function TaskFeed({
           grid ? "grid grid-cols-1 gap-3.5 lg:grid-cols-2 xl:grid-cols-3" : "flex flex-col gap-3",
         )}
       >
-        {cards.map((card) => (
-          <FeedCardView key={cardKey(card)} card={card} onOpen={onOpen} filled={grid} onCleared={onCleared} />
-        ))}
+        {stackFeed(cards).map((entry) =>
+          entry.type === "card" ? (
+            <FeedCardView key={cardKey(entry.card)} card={entry.card} onOpen={onOpen} filled={grid} onCleared={onCleared} />
+          ) : (
+            <FeedStack
+              key={entry.key}
+              stack={entry}
+              open={expanded.has(entry.key)}
+              onToggle={() => toggle(entry.key)}
+              grid={grid}
+              renderCard={(card) => (
+                <FeedCardView key={cardKey(card)} card={card} onOpen={onOpen} filled={grid} onCleared={onCleared} />
+              )}
+            />
+          ),
+        )}
       </div>
       {pager && <LoadMore {...pager} />}
     </>
+  );
+}
+
+function FeedStack({
+  stack,
+  open,
+  onToggle,
+  grid,
+  renderCard,
+}: {
+  stack: Extract<FeedEntry, { type: "stack" }>;
+  open: boolean;
+  onToggle: () => void;
+  grid: boolean;
+  renderCard: (card: FeedCard) => ReactNode;
+}) {
+  const [front, ...rest] = stack.cards;
+  if (open) {
+    return (
+      <section data-feed-stack={stack.eventType} data-open="1" className={cn("flex flex-col gap-3", grid && "col-span-full")}>
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-os-grey">
+            {stack.label} · {stack.cards.length}
+          </h3>
+          <button
+            type="button"
+            aria-expanded
+            onClick={onToggle}
+            className="rounded-full px-2.5 py-1 text-xs font-medium text-os-grey transition-colors hover:bg-os-hover hover:text-foreground"
+          >
+            Show less
+          </button>
+        </div>
+        <div className={cn(grid ? "grid grid-cols-1 gap-3.5 lg:grid-cols-2 xl:grid-cols-3" : "flex flex-col gap-3")}>
+          {stack.cards.map((card) => (
+            <div key={cardKey(card)} className="os-enter-rise">
+              {renderCard(card)}
+            </div>
+          ))}
+        </div>
+      </section>
+    );
+  }
+  const layer = "pointer-events-none absolute h-4 rounded-b-os-card border border-t-0 border-os-container bg-os-card";
+  return (
+    <section data-feed-stack={stack.eventType} data-open="0" className="relative flex flex-col">
+      <div className="relative pb-3">
+        <div className="relative z-10 rounded-os-card bg-os-card">{renderCard(front!)}</div>
+        <span aria-hidden className={cn(layer, "inset-x-2.5 bottom-1.5 z-[5]")} />
+        {rest.length > 1 && <span aria-hidden className={cn(layer, "inset-x-5 bottom-0 z-0 opacity-70")} />}
+      </div>
+      <button
+        type="button"
+        aria-expanded={false}
+        aria-label={`Show ${rest.length} more: ${stack.label}`}
+        onClick={onToggle}
+        className="mt-1.5 self-center rounded-full px-2.5 py-0.5 text-xs font-medium text-os-grey transition-colors hover:bg-os-hover hover:text-foreground"
+      >
+        {rest.length} more
+      </button>
+    </section>
   );
 }
 
@@ -803,6 +927,24 @@ function NotificationCard({
         />
       ) : isCoffeeChatAnswer ? (
         <CoffeeChatAnswer action={notification.link!} />
+      ) : hasClassActions(notification) ? (
+        <>
+          {notification.eventType === CLASS_REMINDER_EVENT && notification.link && (
+            <CtaLink
+              href={notification.link}
+              label="Calendar settings"
+              onOpen={onOpen}
+              icon={GraduationCap}
+              primary
+            >
+              Add classes
+            </CtaLink>
+          )}
+          <ClassNotificationActions
+            notification={notification}
+            onDone={() => onCleared?.(notification.id, "notification")}
+          />
+        </>
       ) : (
         <>
           {notification.link && (

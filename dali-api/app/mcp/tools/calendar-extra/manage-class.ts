@@ -14,7 +14,7 @@ import { McpInvalidError, McpNotFoundError } from "../../registry";
 export const MANAGE_CLASS_DEF = {
   name: "manage_class",
   description:
-    "Create, update, or delete a Dartmouth class for yourself. Classes appear in the DALI calendar. Use 'create' or 'update' with a periodCode (e.g. '2A') for scheduled classes, or omit it and provide customMeetings for irregular schedules. The destination controls where events live — use 'local' for DALI-only.",
+    "Create, update, or delete a Dartmouth class for yourself. Classes appear in the DALI calendar. Use 'create' or 'update' with a periodCode (e.g. '2A') for scheduled classes, or omit it and provide customMeetings for irregular schedules. A class from search_timetable_courses can pass just offeringCrn: its meeting times and rooms (x-hour included when includeXHour is true) come from the section. The destination controls where events live — use 'local' for DALI-only.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -48,7 +48,7 @@ export const MANAGE_CLASS_DEF = {
         type: "string",
         maxLength: 10,
         description:
-          "Dartmouth period code (e.g. '2A', '10'). Either periodCode OR customMeetings must be provided for create/update.",
+          "Dartmouth period code (e.g. '2A', '10'). Provide periodCode, customMeetings or offeringCrn for create/update.",
       },
       includeXHour: {
         type: "boolean",
@@ -135,8 +135,8 @@ export async function runManageClass(userId: string, input: Input) {
     if (!input.termId) throw new McpInvalidError("termId is required");
     if (!input.title) throw new McpInvalidError("title is required");
     if (!input.destination) throw new McpInvalidError("destination is required");
-    if (!input.periodCode && (!input.customMeetings || input.customMeetings.length === 0)) {
-      throw new McpInvalidError("Either periodCode or customMeetings must be provided");
+    if (!input.periodCode && !input.offeringCrn && (!input.customMeetings || input.customMeetings.length === 0)) {
+      throw new McpInvalidError("Either periodCode, customMeetings or offeringCrn must be provided");
     }
 
     const destination = parseDestination(input.destination);

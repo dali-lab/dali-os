@@ -83,6 +83,14 @@ import {
 import { BadRequestError } from "~/lib/http-error";
 import { reportHistoryCorrection } from "~/members/lib/alumni-history.server";
 import { parseJsonList as parseRoleIds } from "~/members/lib/open-to";
+import {
+  GITHUB_USERNAME_HINT,
+  LINKEDIN_SHAPE_HINT,
+  NETID_HINT,
+  PERSONAL_EMAIL_HINT,
+  PERSONAL_SITE_HINT,
+  PHONE_HINT,
+} from "~/members/lib/profile-validation";
 
 export type ProfileMember = {
   id: string;
@@ -259,7 +267,13 @@ export type ProfilePageData = {
 
 const PROFILE_ERRORS: Record<ProfileField, string> = {
   name: "First and last name are required.",
-  personalEmail: "Personal email looks malformed.",
+  personalEmail: PERSONAL_EMAIL_HINT,
+  personalEmailTaken: "That personal email is already on another account.",
+  netIdFormat: NETID_HINT,
+  githubUsername: GITHUB_USERNAME_HINT,
+  linkedinUrl: LINKEDIN_SHAPE_HINT,
+  phoneNumber: PHONE_HINT,
+  personalSite: PERSONAL_SITE_HINT,
   timeZone: "That timezone isn't a recognized IANA zone.",
   classYear: "Class year must be a 4-digit year.",
   birthday: "Birthday must be a valid date.",

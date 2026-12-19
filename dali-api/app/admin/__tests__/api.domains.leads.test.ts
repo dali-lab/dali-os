@@ -69,9 +69,18 @@ describe("loader", () => {
     const res = await call(loader, req("GET"));
     expect(h.findMany).toHaveBeenCalledWith({
       where: { domainId: "d1" },
-      include: { user: true, domain: true, term: true },
+      include: { user: { select: { id: true, firstName: true, lastName: true, daliEmail: true } }, domain: true, term: true },
     });
     expect(await res.json()).toEqual([{ id: "a1" }]);
+  });
+
+  it("never selects private user fields for a lead", async () => {
+    h.findMany.mockResolvedValue([]);
+    await call(loader, req("GET"));
+    const userSelect = h.findMany.mock.calls[0][0].include.user.select;
+    for (const field of ["walletPassSecret", "phoneNumber", "birthday", "personalEmail", "photoUrl"]) {
+      expect(field in userSelect).toBe(false);
+    }
   });
 });
 

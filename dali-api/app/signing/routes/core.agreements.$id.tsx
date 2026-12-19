@@ -66,7 +66,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     where: { id: params.id },
     include: {
       versions: {
-        include: { createdBy: true },
+        include: { createdBy: { select: { firstName: true, lastName: true } } },
         orderBy: { versionNumber: "desc" },
       },
       bindings: {

@@ -26,9 +26,33 @@ export const LABEL_COLUMN_PX = 240;
 export const LABEL_COLUMN_COMPACT_PX = 140;
 export const MIN_BAR_LABEL_PX = 96;
 export const MIN_COLUMN_PX = 30;
+export const WEEK_COLUMN_PX = 160;
 
-export function gridMinWidth(columns: readonly TimelineColumn[]): number {
-  return columns.length * MIN_COLUMN_PX;
+/** Week columns get room for their milestone titles; term columns and compact layouts squeeze to fit. */
+export function gridMinWidth(columns: readonly TimelineColumn[], compact = true): number {
+  const weeks = columns.length > 0 && columns.every((c) => c.week !== null);
+  return columns.length * (weeks && !compact ? WEEK_COLUMN_PX : MIN_COLUMN_PX);
+}
+
+/** The scroll offset that puts the current column (or today) in the middle of the view. */
+export function centerScrollLeft(
+  columns: readonly TimelineColumn[],
+  gridPx: number,
+  viewPx: number,
+  todayFrac: number | null,
+): number | null {
+  const total = totalWeight(columns);
+  if (total === 0 || gridPx <= viewPx) return null;
+  const idx = columns.findIndex((c) => c.current);
+  let frac = todayFrac;
+  if (idx >= 0) {
+    const start = columns.slice(0, idx).reduce((sum, c) => sum + c.weight, 0);
+    frac = (start + columns[idx]!.weight / 2) / total;
+  }
+  if (frac === null) return null;
+  const left = Math.min(Math.max(frac * gridPx - viewPx / 2, 0), gridPx - viewPx);
+  const colPx = gridPx / total;
+  return left === gridPx - viewPx ? left : Math.round(left / colPx) * colPx;
 }
 
 export function isCompact(containerWidth: number, panelOpen: boolean): boolean {

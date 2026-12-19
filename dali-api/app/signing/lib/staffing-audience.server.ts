@@ -1,18 +1,11 @@
 // Staffing-derived signing audiences. The new-member and returning-member
 // agreements partition the term's *staffed roster* — everyone with a
-// ProjectAssignment or CoreAssignment in the term. "New" = in the incoming hire
-// cohort (accepted in the latest General/Fellowship cycle — see
-// getNewMemberCohortIds); everyone else staffed is "returning". Their union is
+// ProjectAssignment or CoreAssignment in the term. "New" = in the term's new
+// member cohort (see getNewMemberCohortIds); everyone else staffed is "returning". Their union is
 // the whole roster and the two never overlap (returning = staffed minus new).
 // The mentor agreement's audience is the people actually mentoring the term: P3
 // project mentors plus external mentors. All of these exclude full-time staff,
 // who are exempt from signing (see getSignerCohorts).
-//
-// Keying "new" off the hire cohort — not off "never staffed before" — is
-// deliberate: Fellowship hires were staffed as interns (so a prior-staffing test
-// wrongly calls them returning), and pre-DALIOS members have no assignment
-// history at all (so a prior-staffing test wrongly calls them new). The accept
-// cohort is the correct signal for both.
 //
 // The bulk fns feed the admin roster, proactive notifications, and the issuance
 // job; the single-user gates feed the live app-gate. Keep the two paths in sync.
@@ -42,7 +35,7 @@ export async function partitionStaffedMembers(
   const staffed = await staffedUserIds(termId);
   if (staffed.size === 0) return { newMembers: [], returning: [] };
 
-  const cohort = await getNewMemberCohortIds();
+  const cohort = await getNewMemberCohortIds(termId);
   const newIds = new Set<string>();
   const returningIds = new Set<string>();
   for (const id of staffed) (cohort.has(id) ? newIds : returningIds).add(id);

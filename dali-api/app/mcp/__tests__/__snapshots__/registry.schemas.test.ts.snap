@@ -5851,7 +5851,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "manage_class",
-  "description": "Create, update, or delete a Dartmouth class for yourself. Classes appear in the DALI calendar. Use 'create' or 'update' with a periodCode (e.g. '2A') for scheduled classes, or omit it and provide customMeetings for irregular schedules. The destination controls where events live — use 'local' for DALI-only.",
+  "description": "Create, update, or delete a Dartmouth class for yourself. Classes appear in the DALI calendar. Use 'create' or 'update' with a periodCode (e.g. '2A') for scheduled classes, or omit it and provide customMeetings for irregular schedules. A class from search_timetable_courses can pass just offeringCrn: its meeting times and rooms (x-hour included when includeXHour is true) come from the section. The destination controls where events live — use 'local' for DALI-only.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -5888,7 +5888,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       "periodCode": {
         "type": "string",
         "maxLength": 10,
-        "description": "Dartmouth period code (e.g. '2A', '10'). Either periodCode OR customMeetings must be provided for create/update."
+        "description": "Dartmouth period code (e.g. '2A', '10'). Provide periodCode, customMeetings or offeringCrn for create/update."
       },
       "includeXHour": {
         "type": "boolean",
@@ -5957,7 +5957,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "search_timetable_courses",
-  "description": "Search the Dartmouth timetable course cache for a given term. Returns matching course sections with period, location, and enrollment info, 20 per page by default. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Use the returned CRN, subject, courseNumber, and section when calling manage_class.",
+  "description": "Search the Dartmouth timetable course cache for a given term. Returns matching Dartmouth Undergrad and Grad course sections with full title, description, prerequisites, distributives, instructors, meeting sessions (times and rooms, x-hours included), section dates, and the seat cap (null when unlimited; current enrollment is not available), 20 per page by default. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Use the returned CRN, subject, courseNumber, and section when calling manage_class.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -7687,6 +7687,31 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
   "requiredScope": "mcp:admin"
 }
 {
+  "name": "list_api_key_usage",
+  "description": "Daily request counts for every API key on /api/v1, over the last 7, 30, or 90 days. Routes read public/projects, public/projects/:id, tools, tools/<tool name>, tools/:unknown and events. For each key: its owner (service account or member), totals by route and by day, and when and from which IP it was last used. Pass apiKeyId for one key, even with no traffic. Admins only.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "rangeDays": {
+        "type": "number",
+        "enum": [
+          7,
+          30,
+          90
+        ],
+        "description": "Look-back window in days (default: 30)."
+      },
+      "apiKeyId": {
+        "type": "string",
+        "description": "Only this key."
+      }
+    },
+    "required": [],
+    "additionalProperties": false
+  },
+  "requiredScope": "mcp:admin"
+}
+{
   "name": "get_attendance_overview",
   "description": "Admin view of self check-in attendance across all meetings, with optional term filter. Returns meetings newest first (undated meetings last) with per-meeting invited/checkedIn counts and, by default, attendee lists. Pass includeAttendees false for counts only. Pass page.nextCursor as cursor to read the next page until page.hasMore is false; page.total is the number of matching meetings. Core leads only.",
   "inputSchema": {
@@ -8385,6 +8410,14 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       "promoteMentors": {
         "type": "boolean",
         "description": "When true, promote override-mentors below P3 to P3 during assignments step."
+      },
+      "slackWelcome": {
+        "type": "string",
+        "enum": [
+          "edit",
+          "new"
+        ],
+        "description": "Slack step, when a welcome was already posted for this project and cycle: 'edit' updates the last post in place, 'new' posts another. Omit to leave the earlier post as is."
       }
     },
     "required": [
@@ -9319,7 +9352,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "get_journey",
-  "description": "Read one onboarding journey. \`version\` draft (editors only, the default for them) or published. \`detail\` outline (module graph, page titles, counts) or full (page bodies and slide bodies as Markdown, lab files and steps, whiteboard and document labs with their checks, quiz questions with answers; full is editors only). With full, pass \`moduleId\` to expand only that module and keep the others as outline, which keeps a large journey readable one module at a time. Also returns what still blocks publishing.",
+  "description": "Read one onboarding journey. \`version\` draft (editors only, the default for them) or published. \`detail\` outline (module graph, page titles, counts) or full (page bodies and slide bodies as Markdown, lab files and steps, whiteboard and document labs with their checks, quiz questions with answers; full is editors only). A module can show a Drive slide deck instead of its own slides: \`driveDeck\` names it, with \`publishedSlides\` counting the copy made when the journey was last published (null before that); read the deck itself with get_slide_deck. With full, pass \`moduleId\` to expand only that module and keep the others as outline, which keeps a large journey readable one module at a time. Also returns what still blocks publishing.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -10361,7 +10394,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "list_core_milestones",
-  "description": "List Core's term plan: for each week 0 to 10 of a term, its milestones (lab-wide goals) and plan items (things to do), in order, with owners and notes. Core only. termCode like '26F' defaults to the current term. kind filters to Milestone or Plan.",
+  "description": "List Core's term plan: for each week 0 to 10 of a term, its milestones (lab-wide goals) and plan items (things to do), in order, with owners, groups, projects (showOnProjects means every project), notes and deadlines (dueOn, YYYY-MM-DD or null). Core only. termCode like '26F' defaults to the current term. kind filters to Milestone or Plan.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -10383,7 +10416,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "manage_core_milestone",
-  "description": "Create and manage Core milestones and plan items. Core only. Actions: create (termId, week 0-10, title; optional kind, notes, ownerIds), update (id; optional title, notes, ownerIds, kind; an empty title deletes), move (id, toWeek; optional toPosition), delete (id), fill_from_last_year (termId; copies last year's same-season term into weeks that have no items). Owners must be Core members for that term; no owners means the whole lab.",
+  "description": "Create and manage Core milestones and plan items. Core only. Actions: create (termId, week 0-10, title; optional kind, notes, dueOn, ownerIds, groupIds, projectIds, showOnProjects), update (id; optional title, notes, dueOn, ownerIds, groupIds, projectIds, showOnProjects, kind; an empty title deletes; dueOn null or empty clears the deadline), move (id, toWeek; optional toPosition), delete (id), fill_from_last_year (termId; copies last year's same-season term into weeks that have no items). Owners must be Core members for that term and projects must run that term. An item shows on a project's timeline when showOnProjects is true or the project is in projectIds; showOnProjects true drops projectIds. No owners, groups or projects means the whole lab.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -10430,11 +10463,34 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       "notes": {
         "type": "string"
       },
+      "dueOn": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Deadline as YYYY-MM-DD. Null or empty clears it."
+      },
       "ownerIds": {
         "type": "array",
         "items": {
           "type": "string"
         }
+      },
+      "groupIds": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "projectIds": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "showOnProjects": {
+        "type": "boolean",
+        "description": "Show on every project's timeline."
       }
     },
     "required": [

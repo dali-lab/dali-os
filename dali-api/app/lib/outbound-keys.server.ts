@@ -55,12 +55,30 @@ export function outboxSearchWhere(q: string, viewerIsAdmin: boolean) {
 }
 
 // notify() appends the recipient id, so one key per event is one alert per person.
+export function classAddReminderKey(termId: string, step: "7d" | "3d" | "start"): string {
+  return `class-add-reminder:${termId}:${step}`;
+}
+
+export function classChangeKey(classId: string, offeringFingerprint: string): string {
+  return `class-change:${classId}:${offeringFingerprint}`;
+}
+
 export function communityEventNearbyKey(eventId: string): string {
   return `community.event_nearby:${eventId}`;
 }
 
 export function staffingFinalizeWelcomeKey(cycleId: string, projectId: string): string {
   return `staffing.finalize_welcome:${cycleId}:${projectId}`;
+}
+
+// A later welcome for the same project: a repost or an edit of the last post.
+export function staffingFinalizeWelcomeFollowUpKey(
+  cycleId: string,
+  projectId: string,
+  kind: "repost" | "edit",
+  nonce: string,
+): string {
+  return `${staffingFinalizeWelcomeKey(cycleId, projectId)}:${kind}:${nonce}`;
 }
 
 // notify() appends the recipient id, so one key per offer is one intro per person.

@@ -284,6 +284,7 @@ model User {
   meetingAttendances   MeetingAttendance[]
   timeEntries          TimeEntry[]
   memberClasses        MemberClass[]
+  classTermOptOuts     MemberClassTermOptOut[]
 
   // ─── Phase 1: foundational role-model back-relations ──────────────────────
   domainEligibilities      DomainEligibility[]
@@ -3508,6 +3509,15 @@ model Notification {
   // record must not touch anyone's inbox.
   announcementId String?
 
+  // class.schedule_changed rows point at the member's class, class.add_reminder
+  // rows at the term, so the card can offer inline actions. SetNull keeps history.
+  memberClassId String?
+  memberClass   MemberClass? @relation(fields: [memberClassId], references: [id], onDelete: SetNull)
+  termId        String?
+  term          Term?        @relation(fields: [termId], references: [id], onDelete: SetNull)
+
+  @@index([memberClassId])
+  @@index([termId])
   @@unique([recipientUserId, dedupKey])
   @@index([recipientUserId, readAt])
   @@index([recipientUserId, createdAt])
@@ -3545,6 +3555,7 @@ model GroupDefinition {
   dynamicQuery    String?
   // For static groups: explicit member list.
   staticMemberIds String[]
+  coreMilestones  CoreMilestoneGroup[]
   // Marks a group as system-managed (auto-created and kept in sync with an
   // underlying entity). Matches the canonical dynamicQuery form for default
   // groups, or null for user-created groups. Used to prevent duplicate
@@ -3751,6 +3762,8 @@ model MemberClass {
   subject        String?
   courseNumber   String?
   section        String?
+  keptOfferingFingerprint String?
+  notifications  Notification[]
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -3760,16 +3773,25 @@ model MemberClass {
   @@index([userId, termId])
 }
 
-// Pre-synced Dartmouth timetable sections — one row per (term, CRN) — backing
-// the course-autofill typeahead in the class composer. Populated by the
-// `timetable-sync` job from the public Oracle registrar timetable; NOT tied to
-// MemberClass (autofill only — a saved class stores its own resolved values).
-// Rows are a disposable cache: the sync replaces a term's set on each run, so a
-// wiped table self-heals. Only current + upcoming terms are ever synced.
+model MemberClassTermOptOut {
+  id        String   @id @default(cuid())
+  userId    String
+  termId    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  term Term @relation(fields: [termId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, termId])
+}
+
+// Dartmouth's Undergrad and Grad sections, one row per (term, CRN), synced by
+// `timetable-sync` from the Academic Sections and Courses APIs. A disposable cache:
+// each run replaces a term's rows, and a saved class stores its own values.
 model CourseOffering {
   id            String   @id @default(cuid())
   termId        String
-  oracleTerm    String // "202609" as fetched, for debugging
+  sisTerm       String   @map("oracleTerm") // Dartmouth's term code, e.g. "202701"
   crn           String
   subject       String // "COSC"
   number        String // "52" (Dartmouth's zero-padding stripped)
@@ -3783,7 +3805,20 @@ model CourseOffering {
   crosslist     String?
   distributive  String? // "TAS", "QDS"… (distributive/world-culture code)
   enrollLimit   Int? // seat cap, null when unlimited/unknown
-  enrollCurrent Int? // current enrollment, for an open/closed badge
+  shortTitle    String? // the section's own short name; title holds the full catalog title when known
+  level         String? // "Undergrad" | "Grad"
+  sectionType   String? // "Lecture", "Lab", "Seminar"…
+  sessions      Json? // timed meetings: [{days, startMin, endMin, isXHour, building, room, startDate, endDate}]
+  startDate     DateTime?
+  endDate       DateTime?
+  courseId      String?
+  description   String?
+  prerequisites String?
+  distributives String[] @default([])
+  worldCulture  String?
+  instructors   Json? // [{netid, name, isPrimary}]
+  crosslistIds  String[] @default([])
+  courseSyncedAt DateTime?
   // Lowercased "subject number title" for one case-insensitive contains match.
   searchText    String
   syncedAt      DateTime @default(now())
@@ -3849,6 +3884,8 @@ model Term {
   timelineDomains       TimelineDomain[]
   memberClasses         MemberClass[]
   courseOfferings       CourseOffering[]
+  notifications         Notification[]
+  classTermOptOuts      MemberClassTermOptOut[]
   projectChartStrings   ProjectChartString[]
   mentorshipForms       MentorshipTermForm[]
   mentorshipSubmissions FormSubmission[]
@@ -4133,23 +4170,80 @@ enum CoreMilestoneKind {
 // Core's term plan: milestones (lab-wide goals) and plan items (things to do)
 // per week of one term. Week 0 is the lead-up before the term starts.
 model CoreMilestone {
-  id             String            @id @default(cuid())
-  termId         String
-  week           Int
-  kind           CoreMilestoneKind @default(Milestone)
-  title          String
-  notes          String?
+  id        String            @id @default(cuid())
+  termId    String
+  week      Int
+  kind      CoreMilestoneKind @default(Milestone)
+  title     String
+  notes     String?
+  // Rich notes (BlockNote blocks); `notes` keeps their plain text for text-only readers.
+  notesDoc  Json?
+  dueOn     DateTime?         @db.Date
   // Order within its week and kind; ties fall back to createdAt.
   position       Int               @default(0)
   showOnProjects Boolean           @default(false)
   createdAt      DateTime          @default(now())
   updatedAt      DateTime          @updatedAt
 
-  term   Term                 @relation(fields: [termId], references: [id], onDelete: Cascade)
-  // No owners means the item is for the whole lab.
-  owners CoreMilestoneOwner[]
+  term Term @relation(fields: [termId], references: [id], onDelete: Cascade)
+  // No owners, groups or projects (and showOnProjects off) means the whole lab.
+  owners   CoreMilestoneOwner[]
+  groups   CoreMilestoneGroup[]
+  projects CoreMilestoneProject[]
+  checklist CoreMilestoneChecklistItem[]
 
   @@index([termId, week, kind])
+}
+
+model CoreMilestoneChecklistItem {
+  id          String   @id @default(cuid())
+  milestoneId String
+  title       String
+  position    Int      @default(0)
+  // Ticked on the Core page, for milestones that don't go to projects.
+  doneAt      DateTime?
+  createdAt   DateTime @default(now())
+
+  milestone CoreMilestone        @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+  // Each project team ticks its own copy of the list.
+  checks    CoreMilestoneCheck[]
+
+  @@index([milestoneId, position])
+}
+
+model CoreMilestoneCheck {
+  itemId    String
+  projectId String
+  checkedAt DateTime @default(now())
+
+  item    CoreMilestoneChecklistItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  project Project                    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@id([itemId, projectId])
+  @@index([projectId])
+}
+
+model CoreMilestoneGroup {
+  milestoneId String
+  groupId     String
+
+  milestone CoreMilestone   @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+  group     GroupDefinition @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@id([milestoneId, groupId])
+  @@index([groupId])
+}
+
+// Shows the item on this project's timeline, alongside showOnProjects items.
+model CoreMilestoneProject {
+  milestoneId String
+  projectId   String
+
+  milestone CoreMilestone @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+  project   Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@id([milestoneId, projectId])
+  @@index([projectId])
 }
 
 model CoreMilestoneOwner {
@@ -4420,6 +4514,8 @@ model Project {
   showcase           ProjectShowcase?
 
   createdAt DateTime @default(now())
+  coreMilestones CoreMilestoneProject[]
+  coreMilestoneChecks CoreMilestoneCheck[]
 }
 
 // The public, curated view of a project — what dali.website shows to the
@@ -7450,6 +7546,9 @@ model OutboundMessage {
   slackBlocks  Json?
   slackFileKey String?
   slackTs      String?
+  // slack_channel only: when set, the drain edits this earlier post in place
+  // (chat.update) instead of posting a new message.
+  slackEditTs  String?
 
   // Lifecycle. status: Pending | Sending | Sent | Dead | Canceled.
   // nextAttemptAt doubles as the claim-lock stamp while Sending (a stale
@@ -9254,9 +9353,23 @@ model ApiKey {
 
   user           User?           @relation(fields: [userId], references: [id], onDelete: Cascade)
   serviceAccount ServiceAccount? @relation(fields: [serviceAccountId], references: [id], onDelete: Cascade)
+  usage          ApiKeyUsage[]
 
   @@index([userId])
   @@index([serviceAccountId])
+}
+
+model ApiKeyUsage {
+  id       String @id @default(cuid())
+  apiKeyId String
+  day      String // UTC date "YYYY-MM-DD"
+  route    String
+  count    Int    @default(0)
+
+  apiKey ApiKey @relation(fields: [apiKeyId], references: [id], onDelete: Cascade)
+
+  @@unique([apiKeyId, day, route])
+  @@index([day])
 }
 
 // Exactly one of userId / serviceAccountId is set (check constraint in the migration).

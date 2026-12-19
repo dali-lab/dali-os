@@ -246,6 +246,7 @@ export default [
       route("journeys/access", "journeys/routes/journeys.access.tsx"),
       route("journeys/reviews", "journeys/routes/journeys.reviews.tsx"),
       route("journeys/reviews/more", "journeys/routes/journeys.reviews.more.ts"),
+      route("journeys/decks", "journeys/routes/journeys.decks.ts"),
       route("journeys/:domain", "journeys/routes/journeys.$domain.tsx"),
       route("journeys/:domain/:journeyId", "journeys/routes/journeys.$domain.$journeyId.tsx"),
       route("journeys/:domain/:journeyId/edit", "journeys/routes/journeys.$domain.$journeyId.edit.tsx"),
@@ -565,6 +566,7 @@ export default [
   route("api/notifications/send", "admin/routes/api.notifications.send.ts"),
   route("api/notifications/:id/read", "routes/api.notifications.$id.read.ts"),
   route("api/notifications/:id/rsvp", "routes/api.notifications.$id.rsvp.ts"),
+  route("api/notifications/:id/class-action", "routes/api.notifications.$id.class-action.ts"),
 
   // Background jobs: admin controls + the manual tick trigger (secret header
   // or admin session; the in-process 60s interval is the primary driver).
@@ -736,6 +738,7 @@ export default [
   // Project epics & stories
   route("api/projects/:id/epics", "projects/routes/api.projects.$id.epics.ts"),
   route("api/projects/:id/epics/reorder", "projects/routes/api.projects.$id.epics.reorder.ts"),
+  route("api/projects/:id/milestone-checks", "projects/routes/api.projects.$id.milestone-checks.ts"),
   route("api/epics/:id", "projects/routes/api.epics.$id.ts"),
   route(
     "api/epics/:id/description-doc",
@@ -883,6 +886,7 @@ export default [
   route("api/partner-applications/:id/domains", "partners/routes/api.partner-applications.$id.domains.ts"),
   // PartnerApplicationModal's data load (GET).
   route("api/partner-applications/:id", "partners/routes/api.partner-applications.$id.ts"),
+  route("api/partner-applications/:id/contract.pdf", "partners/routes/api.partner-applications.$id.contract-pdf.ts"),
   route("api/partner-application-domains/:id", "partners/routes/api.partner-application-domains.$id.ts"),
   route(
     "api/partner-contacts/:id/email-thread/:indexId",
@@ -1014,6 +1018,7 @@ export default [
   // AI document-writing assistant — requires an AI provider key to be active
   // (ANTHROPIC_API_KEY, or DARTMOUTH_CHAT_API_KEY for the Dartmouth Chat gateway).
   route("api/ai/doc", "routes/api.ai.doc.ts"),
+  route("api/ai/doc/blocknote", "routes/api.ai.doc.blocknote.ts"),
   route("api/ask", "routes/api.ask.ts"),
   route("api/ask/starters", "routes/api.ask.starters.ts"),
   route("api/help/pages", "routes/api.help.pages.ts"),

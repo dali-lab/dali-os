@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { ChevronDown, FileText, Folder, ListChecks, Lock, PlayCircle, Presentation } from "lucide-react";
 import { Pill } from "~/components/ui/Pill";
 import { cn } from "~/lib/cn";
-import { activityKey, getLabInfo, getModuleStatus, moduleItemCount, moduleTitle, richDocHas } from "~/journeys/lib/journey";
+import { activityKey, getLabInfo, getModuleStatus, hasSlides, moduleItemCount, moduleTitle, richDocHas, slidesLabel } from "~/journeys/lib/journey";
 import type { Journey, JourneyModule } from "~/journeys/lib/types";
 import { StatusChip } from "./StatusChip";
 
@@ -73,7 +73,7 @@ function ModuleSections({
 }) {
   const lab = getLabInfo(mod);
   const at = (query: string) => (locked ? null : `${basePath}/${mod.id}?${query}`);
-  const hasContent = mod.pages.length > 0 || Boolean(mod.slides?.length);
+  const hasContent = mod.pages.length > 0 || hasSlides(mod);
   const hasAssignments = Boolean(lab || mod.quiz);
   const icon = "h-4 w-4";
   return (
@@ -91,12 +91,12 @@ function ModuleSections({
               locked={locked}
             />
           ))}
-          {mod.slides && mod.slides.length > 0 && (
+          {hasSlides(mod) && (
             <ItemRow
               href={at("view=slides")}
               icon={<Presentation className={icon} aria-hidden />}
               kind="Slides"
-              title={`${mod.slides.length} ${mod.slides.length === 1 ? "slide" : "slides"}`}
+              title={slidesLabel(mod)}
               locked={locked}
             />
           )}

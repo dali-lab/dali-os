@@ -120,3 +120,24 @@ describe("mergeJourney", () => {
     expect(conflicts.map((c) => c.id)).toEqual(["module:a:quiz"]);
   });
 });
+
+describe("merging Drive decks", () => {
+  it("keeps a deck one side linked while the other edited something else", () => {
+    const base = content();
+    const deck = { pageId: "p", title: "Deck" };
+    const { merged, conflicts } = mergeJourney(base, edit(base, "a", { deck }), edit(base, "a", { summary: "Theirs" }));
+    expect(conflicts).toEqual([]);
+    expect(find(merged, "a")).toMatchObject({ deck, summary: "Theirs" });
+  });
+
+  it("reports two different decks as a conflict and can keep mine", () => {
+    const base = content();
+    const mine = edit(base, "a", { deck: { pageId: "p1", title: "Mine" } });
+    const theirs = edit(base, "a", { deck: { pageId: "p2", title: "Theirs" } });
+    const { merged, conflicts } = mergeJourney(base, mine, theirs);
+    expect(conflicts.map((c) => c.label)).toEqual([expect.stringContaining("Drive deck")]);
+    expect(find(merged, "a").deck?.pageId).toBe("p2");
+    const kept = resolveConflicts(merged, conflicts, new Set([conflicts[0].id]));
+    expect(find(kept, "a").deck?.pageId).toBe("p1");
+  });
+});

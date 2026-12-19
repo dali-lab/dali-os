@@ -5,6 +5,7 @@ import { ScopeContents } from "~/components/drive/ScopeContents";
 import { SearchResults } from "~/components/drive/SearchResults";
 import { searchAll } from "~/components/drive/browser-items";
 import { BesideContext } from "~/components/drive/beside";
+import { SpacesLayoutContext } from "~/components/drive/spaces/spaces-layout";
 import type { DriveTreeScope } from "~/drive/lib/drive-scopes.server";
 import type { DriveItem } from "~/drive/lib/drive.server";
 
@@ -20,8 +21,9 @@ const scope: DriveTreeScope = { id: "lab", label: "Lab-wide", iconEmoji: null, i
 const actions = { onRename: vi.fn(), onRequestMove: vi.fn(), onDelete: vi.fn() };
 const handlers = { onClick: vi.fn(), onDoubleClick: vi.fn(), onContext: vi.fn(), onOpen: vi.fn() };
 
-function render(listing: DriveItem[], opts: { atScopeTop: boolean; viewMode?: "list" | "grid" }) {
+function render(listing: DriveItem[], opts: { atScopeTop: boolean; viewMode?: "list" | "grid"; spaces?: boolean }) {
   return renderToStaticMarkup(
+    <SpacesLayoutContext.Provider value={opts.spaces ?? false}>
     <DndContext>
       <ScopeContents
         scope={scope}
@@ -36,7 +38,8 @@ function render(listing: DriveItem[], opts: { atScopeTop: boolean; viewMode?: "l
         actions={actions}
         dragging={false}
       />
-    </DndContext>,
+    </DndContext>
+    </SpacesLayoutContext.Provider>,
   );
 }
 
@@ -219,17 +222,29 @@ describe("ScopeContents on touch and narrow screens", () => {
     expect(cls).toContain("max-md:touch:hidden");
   });
 
-  it("collapses the list to name and actions below md, keeping every desktop column at md", () => {
+  it("sizes its columns to the listing's own width, so a narrow pane keeps the name column", () => {
     const out = render([doc("d1")], { atScopeTop: false });
+    expect(classOf(out, "drive-listing").split(" ")).toContain("@container");
     const header = classOf(out, "drive-list-header");
     const rowCls = classOf(out, "drive-item-doc-d1");
     for (const cls of [header, rowCls]) {
       expect(cls).toContain("grid-cols-[minmax(0,1fr)_2.75rem]");
-      expect(cls).toContain("md:grid-cols-[minmax(0,1fr)_9rem_5rem_3.75rem]");
+      expect(cls).toContain("@lg:grid-cols-[minmax(0,1fr)_9rem_5rem_3.75rem]");
+      expect(cls).not.toMatch(/(^|\s)md:grid-cols/);
     }
-    expect(classOf(out, "drive-sort-modified")).toContain("hidden md:inline-flex");
-    expect(classOf(out, "drive-sort-size")).toContain("hidden md:inline-flex");
+    expect(classOf(out, "drive-sort-modified")).toContain("hidden @lg:inline-flex");
+    expect(classOf(out, "drive-sort-size")).toContain("hidden @lg:inline-flex");
     expect(classOf(out, "drive-sort-name")).not.toContain("hidden");
     expect(out).not.toContain("grid-template-columns");
+  });
+
+  it("waits for a wider listing before showing the spaces layout's Owner and Who can see it columns", () => {
+    const out = render([doc("d1")], { atScopeTop: false, spaces: true });
+    for (const cls of [classOf(out, "drive-list-header"), classOf(out, "drive-item-doc-d1")]) {
+      expect(cls).toContain("@2xl:grid-cols-[minmax(0,1fr)_8rem_11rem_5.5rem_3.75rem]");
+      expect(cls).not.toContain("@lg:grid-cols");
+    }
+    expect(classOf(out, "drive-sort-modified")).toContain("hidden @2xl:inline-flex");
+    expect(classOf(out, "drive-item-owner")).toContain("hidden @2xl:block");
   });
 });

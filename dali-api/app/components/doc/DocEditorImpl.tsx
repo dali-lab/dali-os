@@ -83,6 +83,7 @@ import { usePresence, useRegisterCollabEditor } from "../collab/PresenceProvider
 import type { DocCollabConfig, DocCommentsConfig, DocEditorProps } from "./types";
 import { uploadEditorImage, withUploadErrorToast } from "./upload";
 import { useAiSlashMenuItems } from "./ai/AiSlashMenuItems";
+import { useBlockNoteAi, type BlockNoteAiKit } from "./ai/use-blocknote-ai";
 import { isAiEnvEnabled } from "./ai/env";
 import { Modal } from "~/components/Modal";
 import { useToast } from "~/components/ui/toast";
@@ -94,20 +95,23 @@ import { useTabAcceptsSuggestion } from "./schema/suggestion-tab";
 
 export default function DocEditorImpl(props: DocEditorProps) {
   const features = resolveFeatures(props.features);
+  const blockNoteAi = useBlockNoteAi(props.aiEnabled);
+  if (blockNoteAi === "loading") return <DocEditorFallback className={props.className} />;
   if (props.collab) {
-    return <CollabDoc {...props} features={features} collab={props.collab} />;
+    return <CollabDoc {...props} features={features} blockNoteAi={blockNoteAi} collab={props.collab} />;
   }
-  return <LocalDoc {...props} features={features} />;
+  return <LocalDoc {...props} features={features} blockNoteAi={blockNoteAi} />;
 }
 
 // Resolved-features variants of the props (presets already applied).
-type ResolvedProps = Omit<DocEditorProps, "features"> & { features: Features };
+type ResolvedProps = Omit<DocEditorProps, "features"> & { features: Features; blockNoteAi: BlockNoteAiKit | null };
 
 // ─── Local (non-collab) mode ────────────────────────────────────────────────
 
 function LocalDoc(props: ResolvedProps) {
   const schema = useDocSchema(props.features);
-  const dictionary = useDocDictionary(props.placeholder);
+  const { blockNoteAi } = props;
+  const dictionary = useDocDictionary(props.placeholder, blockNoteAi);
   const toast = useToast();
   const uploadFile = useMemo(() => withUploadErrorToast((file) => uploadEditorImage(file, toast.info), toast.error), [toast]);
   // Normalized once per (schema, content) pair; the editor is recreated on
@@ -128,10 +132,10 @@ function LocalDoc(props: ResolvedProps) {
       uploadFile: (props.features.images || props.features.files) ? uploadFile : undefined,
       tables: { splitCells: true, cellBackgroundColor: true, cellTextColor: true, headers: true },
       pasteHandler: docPasteHandler as never,
-      extensions: [MediaDropExtension()],
+      extensions: [MediaDropExtension(), ...(blockNoteAi ? [blockNoteAi.blockNoteAiExtension()] : [])],
       ...(props.features.columns ? { dropCursor: multiColumnDropCursor } : {}),
     },
-    [schema, dictionary],
+    [schema, dictionary, blockNoteAi],
   );
 
   return <DocView {...props} editor={editor} />;
@@ -163,14 +167,16 @@ function CollabDocInner(
 ) {
   const { entry } = props;
   const { userName, userId, seedContent } = props.collab;
+  const { blockNoteAi } = props;
   const schema = useDocSchema(props.features);
-  const dictionary = useDocDictionary(props.placeholder);
+  const dictionary = useDocDictionary(props.placeholder, blockNoteAi);
   const toast = useToast();
   const uploadFile = useMemo(() => withUploadErrorToast((file) => uploadEditorImage(file, toast.info), toast.error), [toast]);
   const threadStore = useThreadStore(props.comments);
   const hostUndo = undoOptions(props);
   const extensions = [
     MediaDropExtension(),
+    ...(blockNoteAi ? [blockNoteAi.blockNoteAiExtension()] : []),
     ...(threadStore
       ? [CommentsExtension({ schema: commentEditorSchema, threadStore, resolveUsers: makeResolveDocUsers(threadStore) })]
       : []),
@@ -215,10 +221,11 @@ function CollabDocInner(
     // threadStore is stable per (pageId, userId) via useThreadStore; adding it
     // here is safe and ensures the editor is re-created if comments config
     // changes (e.g. canEdit toggle).
-    [schema, dictionary, entry, threadStore, props.fragment, props.undoExtension],
+    [schema, dictionary, entry, threadStore, props.fragment, props.undoExtension, blockNoteAi],
   );
 
   useMemo(() => (props.undoExtension ? undefined : keepCollabUndoAlive(editor)), [editor, props.undoExtension]);
+  useMemo(() => blockNoteAi?.fitAiForkToCollab(editor as never), [editor, blockNoteAi]);
 
   useEffect(() => {
     const awareness = entry.provider.awareness;
@@ -322,7 +329,8 @@ function DocView(
   const toast = useToast();
   const dialog = useDialog();
   // Per-mount opt-in AND the server-published env flag (see ai/env.ts).
-  const aiEnabled = (props.aiEnabled ?? false) && isAiEnvEnabled();
+  const { blockNoteAi } = props;
+  const aiEnabled = (props.aiEnabled ?? false) && isAiEnvEnabled() && !blockNoteAi;
   const editable = props.editable ?? true;
 
   // AI session — set when a slash or toolbar AI item is clicked; cleared when
@@ -356,14 +364,15 @@ function DocView(
     [],
   );
 
-  const aiItems = useAiSlashMenuItems(editor, aiEnabled, openSession);
+  const legacyAiItems = useAiSlashMenuItems(editor, aiEnabled, openSession);
+  const aiItems = blockNoteAi && editable ? blockNoteAi.blockNoteAiSlashItems(editor) : legacyAiItems;
 
   // Build a stable FormattingToolbar component reference so the controller
   // doesn't remount on every render when aiEnabled/editable change.
   // openSession is stable (useCallback with no deps), so it's safe in useMemo deps.
   const aiFormattingToolbar = useMemo(
-    () => buildAiFormattingToolbar(aiEnabled, editable, openSession),
-    [aiEnabled, editable, openSession],
+    () => buildAiFormattingToolbar(aiEnabled, editable, openSession, blockNoteAi?.BlockNoteAiToolbarButton ?? null),
+    [aiEnabled, editable, openSession, blockNoteAi],
   );
 
   // Hand hosts the live instance (ref-routed so a new callback identity per
@@ -717,6 +726,7 @@ function DocView(
           enabled. The component is memoized in DocView so its identity is stable
           and FormattingToolbarController doesn't remount on every state tick. */}
       <FormattingToolbarController formattingToolbar={aiFormattingToolbar} />
+      {blockNoteAi && <blockNoteAi.AIMenuController />}
       {/* Every comment surface below writes and shows comments in our own
           editor (member @mentions), not BlockNote's paragraph-only one. */}
       <CommentEditorProvider>
@@ -927,16 +937,17 @@ function useDocSchema(features: Features) {
 // degrading, and the dictionary is inert data on surfaces without columns.
 const docDictionaryBase = { ...en, multi_column: multiColumnLocales.en };
 
-function useDocDictionary(placeholder: string | undefined) {
+function useDocDictionary(placeholder: string | undefined, blockNoteAi: BlockNoteAiKit | null) {
   return useMemo(() => {
-    if (!placeholder) return docDictionaryBase;
+    const base = blockNoteAi ? { ...docDictionaryBase, ai: blockNoteAi.blockNoteAiDictionary } : docDictionaryBase;
+    if (!placeholder) return base;
     // Only the empty-document placeholder is overridden; per-block "type /"
     // hints keep BlockNote's defaults.
     return {
-      ...docDictionaryBase,
-      placeholders: { ...docDictionaryBase.placeholders, emptyDocument: placeholder },
+      ...base,
+      placeholders: { ...base.placeholders, emptyDocument: placeholder },
     };
-  }, [placeholder]);
+  }, [placeholder, blockNoteAi]);
 }
 
 /** Tracks the app's html.dark class (set by ~/lib/theme applyTheme — covers

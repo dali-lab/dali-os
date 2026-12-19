@@ -2,6 +2,7 @@
 // types, safe to import from client and server code alike.
 
 import type { RichDoc, Slide } from "~/components/slides/types";
+import type { RenderSlide } from "~/components/slides/deck/snapshot";
 import type { StudioLab } from "./studio-types";
 
 export type { RichDoc, Slide, SlideImage, SlideLayout } from "~/components/slides/types";
@@ -74,6 +75,19 @@ export interface Point {
   y: number;
 }
 
+/** A Drive deck's slides as they were when the journey was published. */
+export interface JourneyDeckCopy {
+  themeId: string;
+  slides: RenderSlide[];
+}
+
+/** A Drive deck shown in place of `slides`. Publishing copies it into `copy`, so later Drive edits wait for the next publish. */
+export interface JourneyDeck {
+  pageId: string;
+  title: string;
+  copy?: JourneyDeckCopy;
+}
+
 export interface JourneyModule {
   id: string;
   title: string;
@@ -83,6 +97,7 @@ export interface JourneyModule {
   position: Point;
   pages: LessonPage[];
   slides?: Slide[];
+  deck?: JourneyDeck;
   /** A code lab. A module has this or `studio`, not both. */
   lab?: Lab;
   /** A whiteboard or document lab. */

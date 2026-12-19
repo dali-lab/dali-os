@@ -254,17 +254,21 @@ export async function authorizeCollabDoc(
     return (await isOfferingInstructor(userSub, offeringId)) ? allow : deny;
   }
 
-  // partnersow:{applicationId}:body — co-drafted SOW, intentionally editable
-  // by both Core and the owning partner. Authorized by ACCOUNT (the applicant
-  // contact) so the SOW can be co-drafted during courtship, before any org
-  // exists; once promoted, an org member also qualifies.
+  // partnersow:{applicationId}:body — Core edits; the applicant edits once it
+  // is shared; teammates who can see the application read it.
   if (entity === "partnersow") {
     const application = await prisma.partnerApplication.findUnique({
       where: { id },
-      select: { applicantContactId: true, partnerOrgId: true },
+      select: {
+        applicantContactId: true,
+        partnerOrgId: true,
+        sowState: true,
+        applicantContact: { select: { memberships: { where: { endedAt: null }, select: { orgId: true } } } },
+      },
     });
     if (!application) return deny;
     if (await isCore(userSub)) return allow;
+    if (application.sowState === "Draft") return deny;
     const contact = await prisma.partnerContact.findUnique({
       where: { userId: userSub },
       select: {
@@ -274,13 +278,11 @@ export async function authorizeCollabDoc(
     });
     if (!contact) return deny;
     if (application.applicantContactId === contact.id) return allow;
-    if (
-      application.partnerOrgId &&
-      contact.memberships.some((m) => m.orgId === application.partnerOrgId)
-    ) {
-      return allow;
-    }
-    return deny;
+    const myOrgs = new Set(contact.memberships.map((m) => m.orgId));
+    const sharesOrg =
+      (application.partnerOrgId !== null && myOrgs.has(application.partnerOrgId)) ||
+      (application.applicantContact?.memberships ?? []).some((m) => myOrgs.has(m.orgId));
+    return sharesOrg ? { allowed: true, readOnly: true } : deny;
   }
 
   // task:{taskId}:description — same gate as the task's project.

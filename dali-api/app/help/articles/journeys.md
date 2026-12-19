@@ -15,6 +15,10 @@ Open [Journeys](/journeys). If you are in your first term, it is pinned in the s
 
 On a domain page, journeys are grouped as **Continue where you left off**, a recommended one at the top, **Not started yet**, and **Completed**.
 
+Use the search bar under the domain tabs to find a journey in that domain by title or description.
+
+If you own or can edit any journeys, **My journeys** on the right lists them all, from every domain. Click a published one to open it, or a draft to open its editor.
+
 ## Work through a journey
 
 Open a journey to see its map. Each module is one of three states:
@@ -38,6 +42,7 @@ In the editor:
 - Click **Add module** to add a module. Drag from one module's right dot onto another to make a prerequisite. Click a connection and press Delete to remove it.
 - Click a module to edit its details, pages, slides, lab and quiz.
 - On a module's **Slides** tab, click **Add slides** to start from scratch, upload a PDF or images (each page or image becomes a slide), or paste a Google Slides link. The deck has to be shared so anyone with the link can view. Slides are copied into DALI, so they still show if the original moves or is unshared.
+- To build slides in the full Drive slide editor, click **Add slides**, then **Use a Drive deck** to pick a deck you can open, or **New deck in Drive** to start one in your Drive. A module uses either its own slides or a Drive deck, not both. Learners see the deck as it was when you published, so after you edit it in Drive, publish the journey again to show the changes. **Preview** always shows the deck as it is now. Publishing stops if the deck was deleted, you can't open it, or it has no slides.
 - Changes save as a draft. Learners see them only after you click **Publish**. If something needs fixing first, Publish stays disabled and the issues are listed.
 - **Preview** shows the draft as a learner would see it, with every module open.
 - **Discard** drops unpublished changes. **Delete journey** removes it for learners along with their progress.

@@ -8,7 +8,7 @@ import { redirectToLogin } from "~/lib/login-next";
 import { readOnlyRoles } from "~/lib/read-only-roles.server";
 import { canViewForms, currentTerm, getUserRoleInstances, isCore, isLabMember } from "~/lib/roles";
 import { resolveTermFilter } from "~/lib/terms";
-import { buildClassDestinations, toMemberClassDTO } from "~/lib/member-class.server";
+import { buildClassDestinations, loadPendingChanges, toMemberClassDTO } from "~/lib/member-class.server";
 import { type CalendarEvent, fetchCalendarEvents, getValidAccessTokenForLink } from "~/calendar/lib/google-calendar.server";
 import { generalCalendarName, generalCalendarState, isGeneralCalendarEvent } from "~/calendar/lib/general-calendar";
 import { noteForOccurrence } from "~/calendar/lib/meeting-occurrences";
@@ -342,14 +342,22 @@ export async function loadCalendarData(
   // Classes: load all current+upcoming terms for the modal picker.
   let memberClasses: MemberClassDTO[] = [];
   let classDestinations: ClassDestinationDTO[] = [];
+  let notTakingClassTermIds: string[] = [];
   const selectableTermIds = termFilter.termIds;
   const classTerms = termFilter.terms
     .filter((t) => selectableTermIds.includes(t.id))
     .map((t) => ({ id: t.id, code: t.code }));
 
   if (selectableTermIds.length > 0) {
-    memberClasses = termFilter.classRows.map((r) => toMemberClassDTO(r, calendarLinks));
+    const changes = await loadPendingChanges(termFilter.classRows);
+    memberClasses = termFilter.classRows.map((r) => toMemberClassDTO(r, calendarLinks, changes.get(r.id)));
     classDestinations = buildClassDestinations(calendarLinks);
+    notTakingClassTermIds = (
+      await prisma.memberClassTermOptOut.findMany({
+        where: { userId, termId: { in: selectableTermIds } },
+        select: { termId: true },
+      })
+    ).map((o) => o.termId);
   }
 
   const data: LoaderData = {
@@ -399,6 +407,8 @@ export async function loadCalendarData(
     classTerm: term ? { id: term.id, code: term.code } : null,
     classTerms,
     memberClasses,
+    notTakingClassTermIds,
+    notTakingClasses: term ? notTakingClassTermIds.includes(term.id) : false,
     classDestinations,
     timesheetGoogleSync: settings?.timesheetGoogleSync ?? false,
     defaultEventDest: readCookie(request, "dali_event_dest"),

@@ -17,7 +17,6 @@ import { ItemTitle } from "./inline-rename";
 import { LocationLink } from "~/components/drive/LocationLink";
 import { RowTags } from "./ColumnView";
 import { itemMenuItems, RowActionsMenu } from "./RowActionsMenu";
-import { BesideMark } from "./beside";
 import { modifiedLabel, type SearchHit } from "./browser-items";
 import { useDriveText } from "./drive-text";
 import { FLAT_LIST_GRID } from "./drop-zone";
@@ -44,13 +43,13 @@ export function SearchResults({
   const t = useDriveText();
   if (hits.length === 0) return <EmptyLine>No matches.</EmptyLine>;
   return (
-    <div className="p-1" data-testid="drive-search-results">
+    <div className="@container p-1" data-testid="drive-search-results">
       <div
         className={`grid items-center gap-2 border-b border-border px-2.5 py-1.5 ${FLAT_LIST_GRID} ${t.label} font-medium uppercase tracking-wide text-muted-foreground`}
       >
         <span>Name</span>
-        <span className="hidden md:inline">Location</span>
-        <span className="hidden md:inline">Modified</span>
+        <span className="hidden @2xl:inline">Location</span>
+        <span className="hidden @2xl:inline">Modified</span>
         <span aria-hidden="true" />
       </div>
       <div className="flex flex-col divide-y divide-border/50">
@@ -84,7 +83,6 @@ export function SearchResults({
               <span className="flex min-w-0 items-center gap-2">
                 <ItemGlyphTip item={hit.item} />
                 <ItemTitle item={hit.item} className="text-foreground" />
-                <BesideMark item={hit.item} />
 <RowTags item={hit.item} actions={getScopeActions(hit.scope.id)} />
                 {/* Signal ②: process linkage pill in search results. */}
                 {hit.item.linkedProcess && (
@@ -97,10 +95,10 @@ export function SearchResults({
                 </span>
               )}
               </span>
-              <span className="hidden md:contents">
+              <span className="hidden @2xl:contents">
                 <LocationLink location={hit.location} onNavigate={onOpenLocation} />
               </span>
-              <span className={`hidden md:block ${t.meta} text-muted-foreground tabular-nums truncate`}>
+              <span className={`hidden @2xl:block ${t.meta} text-muted-foreground tabular-nums truncate`}>
                 {modifiedLabel(hit.item.updatedAt)}
               </span>
               <span className="flex items-center justify-end">

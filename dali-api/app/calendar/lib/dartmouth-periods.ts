@@ -19,6 +19,9 @@ export type PeriodMeeting = {
   /** Minutes from local midnight. */
   startMin: number;
   endMin: number;
+  location?: string | null;
+  startDate?: string;
+  endDate?: string;
 };
 
 export type DartmouthPeriod = {

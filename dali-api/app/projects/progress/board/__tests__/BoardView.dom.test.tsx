@@ -405,7 +405,8 @@ describe("BoardView banners", () => {
     await mount({ boardData: { labMilestones } });
     const banner = container.querySelector('[data-testid="milestone-banner"]')!;
     expect(banner.textContent).toContain("Bug hunt week");
-    expect(banner.textContent).toContain("Lab milestone · set by Core");
+    expect(banner.textContent).not.toContain("Lab milestone");
+    expect(banner.textContent).not.toContain("set by Core");
     act(() => root.unmount());
     container.remove();
     await mount({ kind: "CoreBoard", boardData: { labMilestones } });

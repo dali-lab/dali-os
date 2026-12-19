@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { getModuleStatus } from "~/journeys/lib/journey";
+import { getModuleStatus, nextAvailableModule } from "~/journeys/lib/journey";
 import type { Journey } from "~/journeys/lib/types";
 import { GraphCanvas, useNodeHeights } from "./GraphCanvas";
 import { edgePath, nodeBox } from "./graph-geometry";
@@ -38,6 +38,7 @@ export function JourneyGraph({
     [journey.modules, heights],
   );
   const byId = useMemo(() => new Map(boxes.map((b) => [b.id, b])), [boxes]);
+  const focusId = nextAvailableModule(journey, completed, openAll)?.id ?? null;
 
   const edges = journey.modules.flatMap((m) =>
     m.dependsOn.flatMap((dep) => {
@@ -62,7 +63,7 @@ export function JourneyGraph({
   );
 
   return (
-    <GraphCanvas key={journey.id} boxes={boxes} edges={edges} onPaneClick={() => onSelect(null)} refitOnResize label={`${journey.title} map`}>
+    <GraphCanvas key={journey.id} boxes={boxes} edges={edges} onPaneClick={() => onSelect(null)} refitOnResize focusId={focusId} label={`${journey.title} map`}>
       {journey.modules.map((m) => (
         <ModuleNode
           key={m.id}

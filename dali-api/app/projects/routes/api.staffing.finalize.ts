@@ -6,8 +6,10 @@ import {
   finalizeStaffing,
   FinalizeInputError,
   FinalizeNotFoundError,
+  SLACK_WELCOME_MODES,
   type FinalizeStaffingBody,
 } from "../lib/finalize-staffing.server";
+import { findLatestStaffingWelcome } from "../lib/staffing-welcome.server";
 
 function isBody(x: unknown): x is FinalizeStaffingBody {
   if (!x || typeof x !== "object") return false;
@@ -21,7 +23,32 @@ function isBody(x: unknown): x is FinalizeStaffingBody {
     (o.githubTeamSlug === undefined || typeof o.githubTeamSlug === "string") &&
     (o.saveFieldsOnly === undefined || typeof o.saveFieldsOnly === "boolean") &&
     (o.promoteMentors === undefined || typeof o.promoteMentors === "boolean") &&
-    (o.piUserId === undefined || o.piUserId === null || typeof o.piUserId === "string")
+    (o.piUserId === undefined || o.piUserId === null || typeof o.piUserId === "string") &&
+    (o.slackWelcome === undefined ||
+      (SLACK_WELCOME_MODES as readonly unknown[]).includes(o.slackWelcome))
+  );
+}
+
+export async function loader({ request }: Route.LoaderArgs) {
+  const auth = await requireAuth(request);
+  if (!auth.ok) return withCors(request, auth.response);
+  if (!(await canManageStaffing(auth.user.sub))) {
+    return forbidden(request);
+  }
+  const url = new URL(request.url);
+  const cycleId = url.searchParams.get("cycleId");
+  const projectId = url.searchParams.get("projectId");
+  if (!cycleId || !projectId) {
+    return withCors(request, Response.json({ error: "cycleId and projectId are required" }, { status: 400 }));
+  }
+  const previous = await findLatestStaffingWelcome(cycleId, projectId);
+  return withCors(
+    request,
+    Response.json({
+      slackWelcome: previous
+        ? { postedAt: previous.sentAt?.toISOString() ?? null, editable: previous.slackTs !== null }
+        : null,
+    }),
   );
 }
 

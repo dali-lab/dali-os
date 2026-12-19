@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { cn } from "~/lib/cn";
-import { getLabInfo, getModuleStatus, moduleTitle, richDocHas } from "~/journeys/lib/journey";
+import { getLabInfo, getModuleStatus, hasSlides, moduleTitle, richDocHas, slideCount, slidesLabel } from "~/journeys/lib/journey";
 import type { Journey, JourneyModule } from "~/journeys/lib/types";
 import { StatusChip } from "./StatusChip";
 
@@ -61,10 +61,10 @@ export function ModuleContents({
           </OutlineItem>
         </li>
       ))}
-      {mod.slides && mod.slides.length > 0 && (
+      {hasSlides(mod) && (
         <li>
           <OutlineItem href={at("view=slides")} icon={<Presentation className={iconClass(false)} aria-hidden />}>
-            Slides<span className="text-os-muted"> · {mod.slides.length}</span>
+            Slides<span className="text-os-muted"> · {slideCount(mod) ?? slidesLabel(mod)}</span>
           </OutlineItem>
         </li>
       )}
