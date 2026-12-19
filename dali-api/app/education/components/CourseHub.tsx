@@ -21,6 +21,8 @@ import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { toDatetimeLocal } from "~/education/components/OfferingFields";
 import { SessionCalendar, type CalendarSession } from "~/education/components/manage/SessionCalendar";
+import { useFeatureFlag } from "~/components/FeatureFlags";
+import { portalJourneyPath, withJourneyBase } from "~/journeys/lib/paths";
 import {
   addDays,
   formatDayLabel,
@@ -140,6 +142,12 @@ export function CourseHub({
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const tz = useUserTimeZone();
+  const journeysOn = useFeatureFlag("onboarding-journeys");
+  const journey = !basePath.startsWith("/portal")
+    ? data.journey
+    : journeysOn && data.journey
+      ? withJourneyBase(data.journey, portalJourneyPath(data.offering.id))
+      : null;
   // `timeline` was this tab's key before it was renamed; a bookmark or an old
   // link still lands on the sessions it always did rather than on nothing.
   const rawTab = searchParams.get("tab") ?? "overview";
@@ -188,7 +196,7 @@ export function CourseHub({
           assignments={data.assignments}
           sharedDocs={data.workspaceDocs}
           files={data.files}
-          journeyModules={basePath.startsWith("/portal") ? [] : (data.journey?.modules ?? [])}
+          journeyModules={journey?.modules ?? []}
           basePath={basePath}
           tz={tz}
           isManager={data.isManager}
@@ -201,19 +209,19 @@ export function CourseHub({
 
       {tab === "overview" && (
         <div className="flex flex-col gap-5">
-          {data.journey && !basePath.startsWith("/portal") && (
+          {journey && (
             <section className="flex flex-wrap items-center justify-between gap-4 rounded-os-card bg-os-card px-5 py-4">
               <div className="min-w-0">
                 <p className="text-xs font-semibold uppercase tracking-widest text-os-grey">Course journey</p>
-                <p className="mt-1 truncate font-heading text-[17px] font-semibold text-foreground">{data.journey.title}</p>
-                {data.journey.total > 0 && (
+                <p className="mt-1 truncate font-heading text-[17px] font-semibold text-foreground">{journey.title}</p>
+                {journey.total > 0 && (
                   <p className="mt-1 text-xs text-os-grey">
-                    {data.journey.done} of {data.journey.total} modules complete
+                    {journey.done} of {journey.total} modules complete
                   </p>
                 )}
               </div>
-              <Link to={data.journey.href} className={cn(buttonClasses("primary", "sm"), "shrink-0")}>
-                {data.journey.started ? "Continue journey" : "Start journey"}
+              <Link to={journey.href} className={cn(buttonClasses("primary", "sm"), "shrink-0")}>
+                {journey.started ? "Continue journey" : "Start journey"}
               </Link>
             </section>
           )}

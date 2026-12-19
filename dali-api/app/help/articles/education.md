@@ -46,7 +46,7 @@ To back out, click **Withdraw** on the offering page and confirm. If you were ap
 
 Once you are approved, click **Open course hub** on the offering page (or open the course from your Education page). The hub has four tabs:
 
-- **Overview**: the course description, any feedback your instructor left you, and your certificate once you have it.
+- **Overview**: the course description, any feedback your instructor left you, and your certificate once you have it. If the course has a journey, a card shows your progress through it: click **Start journey** or **Continue journey** to open it.
 - **Sessions**: every session with its materials, assignments and your attendance, and how many sessions you have attended so far. Switch between **List**, **Month** and **Week**, and click a session on the calendar to see everything for it. If the course has a journey, a session can list the journey modules that go with it: click **Start module** to open one, or **Review module** for one you have finished. A badge on this tab counts assignments you still need to turn in.
 - **Discussions**: post a question or reply to the class, and read announcements from your instructors. Announcements also notify everyone enrolled, by email depending on their notification settings.
 - **People**: your instructors and classmates.
@@ -74,4 +74,4 @@ When an instructor closes out a course, everyone who met the attendance requirem
 
 ## Dartmouth students
 
-Students who are not lab members use the same flow at a separate address under `/portal/education`. Signing in takes you there automatically. They browse current and past offerings by term on the **Browse offerings** tab, and each offering page looks the same as it does for lab members.
+Students who are not lab members use the same flow at a separate address under `/portal/education`. Signing in takes you there automatically. They browse current and past offerings by term on the **Browse offerings** tab, and each offering page looks the same as it does for lab members. Once approved, they can open the course journey from the hub too. It opens inside the portal and saves their progress the same way.
