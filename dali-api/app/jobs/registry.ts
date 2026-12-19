@@ -95,6 +95,7 @@ import { runTimesheetDueReminders } from "~/jobs/timesheet-due-reminders.server"
 import { runTaskAutoArchive } from "~/jobs/task-auto-archive.server";
 import { runTaskSprints } from "~/jobs/task-sprints.server";
 import { runMembershipStatusSync } from "~/jobs/membership-status-sync.server";
+import { runChartStringLedgerCheck } from "~/jobs/chart-string-ledger-check.server";
 import { runSigningIssuance } from "~/jobs/signing-issuance.server";
 import { runSlackIdentitySync } from "~/jobs/slack-identity-sync.server";
 import { runOutboundDrain } from "~/lib/outbound.server";
@@ -571,6 +572,14 @@ export const JOBS: JobDefinition[] = [
       },
     ],
     handler: runTimetableSync,
+  },
+  {
+    name: "chart-string-ledger-check",
+    description:
+      "Checks payroll chart strings for the current and next term, and expense category strings, against Dartmouth's ledger, and records what it says. Admins get a notification when a string's status changes, and two weeks before a term when a sponsored project has no string for it. Fails when the Dartmouth API key is missing.",
+    intervalMinutes: 1440,
+    settings: [{ key: "maxPerRun", label: "Max project strings checked per run", unit: "", min: 10, max: 1000, default: 150 }],
+    handler: runChartStringLedgerCheck,
   },
   {
     name: "class-reminders",

@@ -269,6 +269,22 @@ export const NOTIFICATION_COPY = {
     subject: "The webhook {{itemTitle}} was turned off",
     body: "It failed 20 deliveries in a row. Fix the receiving URL and turn it back on in Settings.",
   },
+  "chart_string.ledger_changed": {
+    eventType: "chart_string.ledger",
+    label: "Chart string status changed",
+    description: "Sent to admins when Dartmouth's ledger changes what it says about a chart string in use.",
+    variables: ["itemTitle", "itemDetail"],
+    subject: "Chart string for {{itemTitle}}",
+    body: "{{itemDetail}}",
+  },
+  "chart_string.missing_next_term": {
+    eventType: "chart_string.ledger",
+    label: "No chart string for next term",
+    description: "Sent to admins two weeks before a term when a sponsored project has no chart string for it.",
+    variables: ["itemTitle", "itemDetail"],
+    subject: "No chart string for {{itemTitle}}",
+    body: "{{itemDetail}}",
+  },
   "service-account.disabled": {
     eventType: "service-account.disabled",
     label: "Service account turned off",

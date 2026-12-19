@@ -854,6 +854,15 @@ export const EVENT_TYPES = {
     description: "When a partner you referred becomes a DALI project.",
     defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
   },
+  "chart_string.ledger": {
+    kind: "General",
+    area: "Staffing",
+    label: "Chart strings and Dartmouth's ledger",
+    description:
+      "When Dartmouth's ledger changes what it says about a chart string in use, or a sponsored project has no chart string for the next term.",
+    adminOnly: true,
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Daily" },
+  },
   "expense.submitted": {
     kind: "General",
     area: "Expenses",
