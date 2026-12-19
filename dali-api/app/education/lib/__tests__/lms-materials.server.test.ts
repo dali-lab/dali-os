@@ -610,7 +610,7 @@ describe("getHubData", () => {
   it("counts my attendance over held sessions, with excused counting toward completion", async () => {
     const DAY = 86_400_000;
     const session = (id: string, at: Date) => ({
-      id, sequence: 1, title: null, datetime: at, endsAt: null, location: null, notes: null,
+      id, sequence: 1, title: null, datetime: at, endsAt: at, location: null, notes: null,
       recordingUrl: null, checkInOpenAt: null, journeyModuleIds: [],
     });
     db.educationOffering.findUnique.mockResolvedValue({ id: "off-1", title: "Intro", type: "Miniseries", descriptionDocId: null });

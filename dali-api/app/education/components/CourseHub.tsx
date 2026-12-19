@@ -59,7 +59,7 @@ export type HubData = {
     sequence: number;
     title: string | null;
     datetime: string | Date;
-    endsAt: string | Date | null;
+    endsAt: string | Date;
     location: string | null;
     notes: string | null;
     recordingUrl: string | null;

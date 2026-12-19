@@ -28,7 +28,7 @@ const base: SignUpPageOffering = {
     sequence: n,
     title: `Session ${n}`,
     datetime: `2027-01-${10 + n}T23:00:00Z`,
-    endsAt: null,
+    endsAt: `2027-01-${11 + n}T00:30:00Z`,
     location: "DALI Lab",
   })),
   instructors: [{ userId: "i1", name: "Ada Lovelace", photoUrl: null }],
@@ -80,14 +80,14 @@ describe("OfferingSignUpPage", () => {
   });
 
   it("tells an enrolled student to contact the instructor once the course has started", () => {
-    const started = { ...base, sessions: [{ ...base.sessions[0]!, datetime: "2026-01-05T15:00:00Z" }, ...base.sessions.slice(1)] };
+    const started = { ...base, sessions: [{ ...base.sessions[0]!, datetime: "2026-01-05T15:00:00Z", endsAt: "2026-01-05T16:00:00Z" }, ...base.sessions.slice(1)] };
     mount({ offering: started, myStatus: "Approved", canApply: false });
     expect(text()).toContain("Contact the instructor to drop this course.");
     expect(aside().querySelector("button[type=submit]")).toBeNull();
   });
 
   it("still lets a waitlisted student withdraw after the course has started", () => {
-    const started = { ...base, sessions: [{ ...base.sessions[0]!, datetime: "2026-01-05T15:00:00Z" }] };
+    const started = { ...base, sessions: [{ ...base.sessions[0]!, datetime: "2026-01-05T15:00:00Z", endsAt: "2026-01-05T16:00:00Z" }] };
     mount({ offering: started, myStatus: "Waitlisted", canApply: false });
     expect(text()).toContain("Withdraw");
   });

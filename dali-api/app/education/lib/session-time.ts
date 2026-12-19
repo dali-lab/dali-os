@@ -1,10 +1,10 @@
 import { isMultiSession, type OfferingType } from "./offering-type";
 
 
-export type SessionTime = { datetime: string | Date; endsAt?: string | Date | null };
+export type SessionTime = { endsAt: string | Date };
 
 export function sessionEnd(s: SessionTime): Date {
-  return new Date(s.endsAt ?? s.datetime);
+  return new Date(s.endsAt);
 }
 
 export function isSessionPast(s: SessionTime, now: Date = new Date()): boolean {

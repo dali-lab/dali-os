@@ -164,9 +164,9 @@ describe("getAttendanceMatrix", () => {
     const DAY = 86_400_000;
     m.educationOffering.findUnique.mockResolvedValue({ type: "Miniseries" });
     m.educationSession.findMany.mockResolvedValue([
-      { id: "s1", sequence: 1, datetime: new Date(Date.now() - 2 * DAY), endsAt: null },
-      { id: "s2", sequence: 2, datetime: new Date(Date.now() - DAY), endsAt: null },
-      { id: "s3", sequence: 3, datetime: new Date(Date.now() + DAY), endsAt: null },
+      { id: "s1", sequence: 1, datetime: new Date(Date.now() - 2 * DAY), endsAt: new Date(Date.now() - 2 * DAY) },
+      { id: "s2", sequence: 2, datetime: new Date(Date.now() - DAY), endsAt: new Date(Date.now() - DAY) },
+      { id: "s3", sequence: 3, datetime: new Date(Date.now() + DAY), endsAt: new Date(Date.now() + DAY) },
     ]);
     m.educationApplication.findMany.mockResolvedValue([{ id: "app-1", applicant: { firstName: "Ada", lastName: "L" } }]);
     m.educationAttendance.findMany.mockResolvedValue([

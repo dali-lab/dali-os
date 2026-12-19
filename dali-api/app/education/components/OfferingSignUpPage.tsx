@@ -90,7 +90,7 @@ export type SignUpPageOffering = {
     sequence: number;
     title: string | null;
     datetime: string | Date;
-    endsAt: string | Date | null;
+    endsAt: string | Date;
     location: string | null;
   }[];
   instructors: { userId: string; name: string; photoUrl: string | null }[];

@@ -35,7 +35,7 @@ export const MANAGE_EDUCATION_SESSION_TOOL = {
       },
       endsAt: {
         type: "string",
-        description: "Optional ISO datetime end (create and update). Must be after datetime. On update, moving datetime without endsAt keeps the session's length.",
+        description: "ISO datetime end. Required for create; must be after datetime. On update, moving datetime without endsAt keeps the session's length.",
       },
       title: { type: "string", description: "Optional session title." },
       location: { type: "string", description: "Optional location." },
@@ -60,7 +60,7 @@ export const MANAGE_EDUCATION_SESSION_TOOL = {
       },
       endTime: {
         type: "string",
-        description: "generate_series weekday mode: optional HH:MM end time for each session.",
+        description: "generate_series weekday mode: HH:MM end time for each session. Required; must be after startTime.",
       },
       weeks: {
         type: "number",
@@ -77,6 +77,10 @@ export const MANAGE_EDUCATION_SESSION_TOOL = {
       intervalDays: {
         type: "number",
         description: "generate_series interval mode: days between sessions (max 30, default 7).",
+      },
+      durationMinutes: {
+        type: "number",
+        description: "generate_series interval mode: length of each session in minutes. Required in interval mode.",
       },
       open: {
         type: "boolean",
@@ -108,11 +112,12 @@ type Args = {
   startDatetime?: string;
   count?: number;
   intervalDays?: number;
+  durationMinutes?: number;
   open?: boolean;
 };
 
-function shiftedEnd(stored: { datetime: Date; endsAt: Date | null }, newStart: string | undefined): Date | null {
-  if (!stored.endsAt || !newStart) return stored.endsAt;
+function shiftedEnd(stored: { datetime: Date; endsAt: Date }, newStart: string | undefined): Date {
+  if (!newStart) return stored.endsAt;
   const start = zonedDateTimeLocalToUtc(newStart, APPLICATION_TZ);
   if (!start) return stored.endsAt;
   return new Date(start.getTime() + (stored.endsAt.getTime() - stored.datetime.getTime()));
@@ -120,7 +125,7 @@ function shiftedEnd(stored: { datetime: Date; endsAt: Date | null }, newStart: s
 
 export async function runManageEducationSession(ctx: McpCtx, args: Args) {
   requireForAction(args.action, args, {
-    create: ["datetime"],
+    create: ["datetime", "endsAt"],
     update: ["sessionId"],
     delete: ["sessionId"],
     generate_series: [],
@@ -197,6 +202,7 @@ export async function runManageEducationSession(ctx: McpCtx, args: Args) {
   if (args.startDatetime) fd.set("startDatetime", args.startDatetime);
   if (args.count !== undefined) fd.set("count", String(args.count));
   if (args.intervalDays !== undefined) fd.set("intervalDays", String(args.intervalDays));
+  if (args.durationMinutes !== undefined) fd.set("durationMinutes", String(args.durationMinutes));
 
   const result = await runOfferingAction(fd, ctx.user.id, ctx.request);
 

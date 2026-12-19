@@ -23,7 +23,7 @@ export type MatrixSession = {
   id: string;
   sequence: number;
   datetime: string | Date;
-  endsAt?: string | Date | null;
+  endsAt: string | Date;
 };
 export type MatrixStudent = {
   applicationId: string;

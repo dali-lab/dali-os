@@ -843,6 +843,7 @@ describe("manage_education_session", () => {
         action: "create",
         offeringId: "o1",
         datetime: "2026-03-01T18:00:00Z",
+        endsAt: "2026-03-01T19:00:00Z",
       }),
     ).rejects.toMatchObject({ name: "McpForbiddenError" });
   });
@@ -854,9 +855,31 @@ describe("manage_education_session", () => {
       action: "create",
       offeringId: "o1",
       datetime: "2026-03-01T18:00:00Z",
+      endsAt: "2026-03-01T19:00:00Z",
       location: "Sudikoff 115",
     });
     expect(result.id).toBe("s-new");
+  });
+
+  it("requires an end time to create a session", async () => {
+    vi.mocked(isOfferingManager).mockResolvedValue(true);
+    await expect(
+      runManageEducationSession(ctx(), { action: "create", offeringId: "o1", datetime: "2026-03-01T18:00:00Z" }),
+    ).rejects.toMatchObject({ name: "McpInvalidError" });
+    expect(runOfferingAction).not.toHaveBeenCalled();
+  });
+
+  it("passes the session length through for interval-mode series", async () => {
+    vi.mocked(isOfferingManager).mockResolvedValue(true);
+    vi.mocked(runOfferingAction).mockResolvedValue({ ok: true });
+    await runManageEducationSession(ctx(), {
+      action: "generate_series",
+      offeringId: "o1",
+      startDatetime: "2026-03-01T18:00",
+      count: 3,
+      durationMinutes: 90,
+    });
+    expect(vi.mocked(runOfferingAction).mock.calls[0][0].get("durationMinutes")).toBe("90");
   });
 
   it("update with only a title keeps the stored time, place, notes and recording", async () => {

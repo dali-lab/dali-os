@@ -6,15 +6,10 @@ import { isManualCheckInOpen } from "~/lib/check-in-window";
 import { isOfferingManager } from "./access.server";
 import { saveAttendance } from "./attendance.server";
 
-const DEFAULT_SESSION_MS = 3 * 60 * 60 * 1000;
-
-type SessionWindow = { datetime: Date; endsAt: Date | null; checkInOpenAt: Date | null };
+type SessionWindow = { endsAt: Date; checkInOpenAt: Date | null };
 
 export function isSessionCheckInOpen(s: SessionWindow, now: Date = new Date()): boolean {
-  return isManualCheckInOpen(
-    { checkInOpenAt: s.checkInOpenAt, endsAt: s.endsAt ?? new Date(s.datetime.getTime() + DEFAULT_SESSION_MS) },
-    now,
-  );
+  return isManualCheckInOpen({ checkInOpenAt: s.checkInOpenAt, endsAt: s.endsAt }, now);
 }
 
 export async function setSessionCheckInOpen(args: {
