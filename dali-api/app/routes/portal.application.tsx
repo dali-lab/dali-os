@@ -42,6 +42,7 @@ export async function loader({ request }: Route.LoaderArgs) {
         include: {
           challengeFormVersion: { select: { questions: true } },
           domain: true,
+          decisions: { where: { stage: "Released" }, select: { id: true }, take: 1 },
         },
       },
     },
@@ -56,7 +57,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const isWithdrawn = latestUpdate?.newStatus === "Withdrawn";
   const withdrawnUpdate = isWithdrawn ? latestUpdate : null;
   const active = await getActiveCycleById(application.applicationCycleId);
-  const canWithdraw = !!active && !isWithdrawn;
+  const canWithdraw = !!active && !isWithdrawn && hasUndecidedDomain(application.domainApplications);
 
   const generalQuestions =
     (application.applicationFormVersion?.questions as unknown as Question[]) ?? [];
@@ -100,6 +101,12 @@ export async function loader({ request }: Route.LoaderArgs) {
     };
 }
 
+export function hasUndecidedDomain(
+  domainApplications: { closureReason: string | null; decisions: unknown[] }[],
+): boolean {
+  return domainApplications.some((da) => !da.closureReason && da.decisions.length === 0);
+}
+
 // ─── Action ──────────────────────────────────────────────────────────────────
 
 export async function action({ request }: Route.ActionArgs) {
@@ -124,7 +131,16 @@ export async function action({ request }: Route.ActionArgs) {
 
   const application = await prisma.application.findFirst({
     where: { userId: auth.user.sub, applicationCycleId: active.id },
-    include: { statusUpdates: { orderBy: { createdAt: "desc" }, take: 1 } },
+    include: {
+      statusUpdates: { orderBy: { createdAt: "desc" }, take: 1 },
+      domainApplications: {
+        where: { selected: true },
+        select: {
+          closureReason: true,
+          decisions: { where: { stage: "Released" }, select: { id: true }, take: 1 },
+        },
+      },
+    },
   });
 
   if (!application) {
@@ -140,6 +156,13 @@ export async function action({ request }: Route.ActionArgs) {
             ? "This application is already withdrawn."
             : "Only a submitted application can be withdrawn.",
       },
+      { status: 400 },
+    );
+  }
+
+  if (!hasUndecidedDomain(application.domainApplications)) {
+    return Response.json(
+      { error: "Every domain on this application has a decision, so there's nothing left to withdraw." },
       { status: 400 },
     );
   }
