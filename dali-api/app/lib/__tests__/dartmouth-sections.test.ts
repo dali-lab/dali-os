@@ -15,8 +15,7 @@ import {
   sectionToOffering,
   type DartmouthSection,
   type MapContext,
-  type SectionSession,
-} from "~/lib/dartmouth-sections.server";
+  type SectionSession, crosslistLabel } from "~/lib/dartmouth-sections.server";
 
 const NOW = new Date("2026-12-18T12:00:00Z");
 const TERM_START = "2027-01-05T05:00:00Z";
@@ -119,7 +118,7 @@ describe("sectionToOffering", () => {
       section({ crosslist: { sections: [{ id: "HSE.180.01-202701-HE-10102" }, { id: "QBS.180.01-202701-G-11873" }] } }),
       ctx(),
     )!;
-    expect(row.crosslist).toBe("QBS 180");
+    expect(row.crosslist).toBe("QBS 180.01");
     expect(row.crosslistIds).toEqual(["QBS.180.01-202701-G-11873"]);
   });
 
@@ -398,5 +397,19 @@ describe("loadTermOfferings", () => {
 
     expect(out.courseLookupsFailed).toBe(1);
     expect(out.rows[0]).toMatchObject({ title: "Old title", courseSyncedAt: syncedAt });
+  });
+});
+
+describe("crosslistLabel", () => {
+  it("reads subject, number and section from a section id", () => {
+    expect(crosslistLabel("AAAS.014.01-202001-U-10745")).toBe("AAAS 14.01");
+  });
+
+  it("keeps a course number that has its own dot", () => {
+    expect(crosslistLabel("HIST.05.01.01-202001-U-10743")).toBe("HIST 5.01.01");
+  });
+
+  it("returns null for an id it can't read", () => {
+    expect(crosslistLabel("nonsense")).toBeNull();
   });
 });

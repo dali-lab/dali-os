@@ -12,7 +12,7 @@ import type { LoaderData } from "~/calendar/lib/types";
 vi.mock("~/calendar/components/scheduling", () => ({ ParticipantPicker: () => null }));
 
 const { AccountSection } = await import("~/calendar/components/CalendarsPanel");
-const { ClassesManagerBody } = await import("~/calendar/components/ClassesManager");
+const { ClassesManagerBody, hitSummary } = await import("~/calendar/components/ClassesManager");
 
 let container: HTMLDivElement;
 let root: Root;
@@ -461,5 +461,31 @@ describe("ClassesManagerBody while a write is in flight", () => {
     expect(container.querySelector<HTMLInputElement>("input[name='customDays']")!.value).toBe("1,3,5");
     expect(container.querySelector<HTMLInputElement>("input[name='customStart']")!.value).toBe("10:10");
     expect(container.textContent).toContain("When");
+  });
+});
+
+describe("hitSummary", () => {
+  const base = {
+    crn: "10745", subject: "AAAS", number: "014", section: "01", title: "PreColonial African History",
+    shortTitle: null, level: "Undergrad" as const, sectionType: "Lecture", periodCode: "2A", periodText: null,
+    building: null, room: null, instructor: null, crosslist: null, description: null, prerequisites: null,
+    distributive: null, distributives: [], worldCulture: null, startDate: null, endDate: null, enrollLimit: null,
+  };
+
+  it("lists every main meeting when a section has more than one, longest first", () => {
+    expect(
+      hitSummary({
+        ...base,
+        instructors: [{ netid: "d001", name: "Grace Hopper", isPrimary: true }],
+        sessions: [
+          { days: [3], startMin: 995, endMin: 1045, isXHour: false, building: "Carson", room: "060", startDate: null, endDate: null },
+          { days: [2, 4], startMin: 865, endMin: 975, isXHour: false, building: "Carson", room: "060", startDate: null, endDate: null },
+        ],
+      }),
+    ).toBe("Tue, Thu 2:25 to 4:15 pm · Carson 060, Wed 4:35 to 5:25 pm · Carson 060 · Grace Hopper");
+  });
+
+  it("says when a section has no set time", () => {
+    expect(hitSummary({ ...base, instructors: [], sessions: [] })).toBe("Arranged with the instructor, no set time");
   });
 });

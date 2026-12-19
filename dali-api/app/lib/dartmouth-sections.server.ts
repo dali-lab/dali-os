@@ -259,9 +259,13 @@ export function normalizeSessions(raw: SectionSession[] | null | undefined): Off
   return out.sort((a, b) => Number(a.isXHour) - Number(b.isXHour));
 }
 
-function crosslistLabel(sectionId: string): string | null {
-  const m = /^([^.]+)\.([^.]+)\./.exec(sectionId);
-  return m ? `${m[1]} ${normalizeCourseNumber(m[2])}` : null;
+export function crosslistLabel(sectionId: string): string | null {
+  const parts = sectionId.split("-")[0].split(".");
+  if (parts.length < 3) return null;
+  const subject = parts[0];
+  const number = parts.slice(1, -1).join(".");
+  const section = parts[parts.length - 1];
+  return `${subject} ${normalizeCourseNumber(number)}.${section}`;
 }
 
 const toDate = (v: string | null | undefined) => {

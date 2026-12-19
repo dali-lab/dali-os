@@ -240,8 +240,13 @@ export function hitLocation(hit: CourseHitDTO): string {
 }
 
 export function hitSummary(hit: CourseHitDTO): string {
-  const main = hit.sessions.find((s) => !s.isXHour);
-  const when = main ? meetingLine(main, sessionLocation(main)) : "Arranged with the instructor, no set time";
+  const mains = hit.sessions
+    .filter((s) => !s.isXHour)
+    .sort((a, b) => b.days.length - a.days.length || Math.min(...a.days) - Math.min(...b.days));
+  const when =
+    mains.length > 0
+      ? mains.map((m) => meetingLine(m, sessionLocation(m))).join(", ")
+      : "Arranged with the instructor, no set time";
   const who = hit.instructors.find((p) => p.isPrimary) ?? hit.instructors[0];
   return [when, who ? who.name ?? who.netid : null].filter(Boolean).join(" · ");
 }
