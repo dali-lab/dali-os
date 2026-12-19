@@ -7,6 +7,7 @@ import { resolvePhotoUrl } from "~/lib/photo";
 import { COLLAB_SOURCES } from "~/collab/sources";
 import { canBuildForm } from "~/forms/lib/form-access.server";
 import { PAGE_ACCESS_SELECT, getPageAccess } from "~/lib/pageAccess.server";
+import { isSharedDocLive } from "~/education/lib/shared-doc";
 
 /** Hydrate author IDs into `{ id, name, photoUrl }` objects in a single IN
  * query. `photoUrl` is resolved to a ready avatar src (null → initials). */
@@ -55,6 +56,25 @@ export interface CollabAuthResult {
  * Returns { allowed: false, readOnly: false } on malformed names, missing
  * parents, etc.
  */
+async function studentSharedPageAccess(
+  userSub: string,
+  page: { workspaceType: string | null; workspaceId: string | null; studentEditable: boolean },
+): Promise<CollabAuthResult | null> {
+  if (page.workspaceType !== "EducationOffering" || !page.workspaceId || !page.studentEditable) {
+    return null;
+  }
+  const enrolled = await prisma.educationApplication.findFirst({
+    where: { applicantUserId: userSub, offeringId: page.workspaceId, status: "Approved" },
+    select: { id: true },
+  });
+  if (enrolled === null) return null;
+  const offering = await prisma.educationOffering.findUnique({
+    where: { id: page.workspaceId },
+    select: { status: true, closedOutAt: true },
+  });
+  return { allowed: true, readOnly: !isSharedDocLive(offering) };
+}
+
 export async function authorizeCollabDoc(
   userSub: string,
   name: string,
@@ -168,39 +188,13 @@ export async function authorizeCollabDoc(
     const access = await getPageAccess(userSub, page);
     if (access.canView) return { allowed: true, readOnly: !access.canEdit };
 
-    // Enrolled students co-edit a page explicitly marked studentEditable (a
-    // shared "workspace" doc), but only while the offering is live. Enrollment
-    // is the gate, not auth type, so this covers members and Dartmouth-portal
-    // students alike — and getPageAccess doesn't model it.
-    if (
-      page.workspaceType === "EducationOffering" &&
-      page.workspaceId &&
-      page.studentEditable
-    ) {
-      const offering = await prisma.educationOffering.findUnique({
-        where: { id: page.workspaceId },
-        select: { status: true, closedOutAt: true },
-      });
-      if (offering?.status === "Published" && offering.closedOutAt === null) {
-        const enrolled = await prisma.educationApplication.findFirst({
-          where: {
-            applicantUserId: userSub,
-            offeringId: page.workspaceId,
-            status: "Approved",
-          },
-          select: { id: true },
-        });
-        if (enrolled !== null) return { allowed: true, readOnly: false };
-      }
-    }
-    return deny;
+    return (await studentSharedPageAccess(userSub, page)) ?? deny;
   }
 
   // whiteboard:{pageId}:canvas — a Page (kind=Whiteboard) whose body is an
   // Excalidraw scene. Same access model as doc:{pageId}:body: delegate to
   // getPageAccess so viewer-only users connect read-only (live view) rather
-  // than being denied. Enrolled students co-edit a studentEditable offering
-  // whiteboard while the offering is live, mirroring the doc: branch.
+  // than being denied.
   // slides:{pageId}:deck — same access model, for Slides pages only.
   if (entity === "whiteboard" || (entity === "slides" && field === "deck")) {
     const page = await prisma.page.findUnique({
@@ -217,28 +211,7 @@ export async function authorizeCollabDoc(
     const access = await getPageAccess(userSub, page);
     if (access.canView) return { allowed: true, readOnly: !access.canEdit };
 
-    if (
-      page.workspaceType === "EducationOffering" &&
-      page.workspaceId &&
-      page.studentEditable
-    ) {
-      const offering = await prisma.educationOffering.findUnique({
-        where: { id: page.workspaceId },
-        select: { status: true, closedOutAt: true },
-      });
-      if (offering?.status === "Published" && offering.closedOutAt === null) {
-        const enrolled = await prisma.educationApplication.findFirst({
-          where: {
-            applicantUserId: userSub,
-            offeringId: page.workspaceId,
-            status: "Approved",
-          },
-          select: { id: true },
-        });
-        if (enrolled !== null) return { allowed: true, readOnly: false };
-      }
-    }
-    return deny;
+    return (await studentSharedPageAccess(userSub, page)) ?? deny;
   }
 
   // eduassignment:{assignmentId}:instructions — edit gate = offering manager.
