@@ -22,7 +22,6 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 
 ### Changed
 
-- `manage_domain_lead` `add` returns the lead's `user` as `id`, `firstName`, `lastName` and `daliEmail` only. `list_waitlist` returns each applicant's `photoUrl` as a link that works for an hour, not the stored file key.
 - `update_profile` and `create_member` check profile fields: `githubUsername` must be a valid GitHub username (a `github.com/` link or a leading `@` is reduced to the username), `personalEmail` must be a real address outside dartmouth.edu and is stored lowercased, `phoneNumber` needs 10 to 15 digits, `linkedinUrl` must be a LinkedIn profile link and is stored as `https://www.linkedin.com/in/<name>/`, `personalSite` must be a web address, and `netId` must look like a NetID.
 - `get_journey` returns each module's `driveDeck` (`pageId`, `title` and `publishedSlides`) when the module shows a Drive slide deck instead of its own slides.
 - `finalize_staffing` takes an optional `slackWelcome`: `edit` updates the project's last Slack welcome post in place, `new` posts another. Without it a re-run leaves the earlier post as is.
