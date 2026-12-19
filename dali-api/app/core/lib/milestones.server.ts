@@ -1,4 +1,5 @@
 import { Prisma, prisma } from "~/lib/db.server";
+import { resolvePhotoUrl } from "~/lib/photo";
 import { blocksToPlainText } from "~/components/doc/schema/configs";
 import { emit, memberActor, withEvents, type EventTx } from "~/lib/events/emit.server";
 import { personName } from "~/lib/core-members.server";
@@ -205,9 +206,10 @@ export async function listCoreMembersForTerm(termId: string) {
     select: { userId: true, user: { select: { firstName: true, lastName: true, daliEmail: true, photoUrl: true } } },
     distinct: ["userId"],
   });
-  return rows
-    .map((r) => ({ id: r.userId, name: personName(r.user), photoUrl: r.user.photoUrl ?? null }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const members = await Promise.all(
+    rows.map(async (r) => ({ id: r.userId, name: personName(r.user), photoUrl: await resolvePhotoUrl(r.user.photoUrl) })),
+  );
+  return members.sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export async function listAudienceOptions(termId: string) {

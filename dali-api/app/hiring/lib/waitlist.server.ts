@@ -23,6 +23,7 @@
 
 import { renderSlotMail } from "~/hiring/lib/slot-mail.server";
 import { prisma } from "~/lib/db.server";
+import { resolvePhotoUrl } from "~/lib/photo";
 import type { CycleApplicants } from "~/generated/prisma/enums";
 import { decisionSlot, CONTINUED_INTEREST_SLOT } from "~/hiring/lib/email-variables";
 import { logAuditEvent } from "~/lib/audit";
@@ -151,7 +152,7 @@ export async function listActiveWaitlistEntries(opts?: {
         firstName: da.application.user.firstName,
         lastName: da.application.user.lastName,
         dartmouthEmail: da.application.user.dartmouthEmail,
-        photoUrl: da.application.user.photoUrl,
+        photoUrl: await resolvePhotoUrl(da.application.user.photoUrl),
       },
       domain: {
         id: da.domain.id,

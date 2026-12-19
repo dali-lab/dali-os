@@ -6,8 +6,8 @@ describe("hiring user shapes", () => {
     expect(Object.keys(HIRING_APPLICANT_USER_SELECT).sort()).toEqual(["firstName", "id", "lastName"]);
   });
 
-  it("send a reviewer or interviewer as a name card", () => {
-    expect(Object.keys(HIRING_STAFF_USER_SELECT).sort()).toEqual(["daliEmail", "firstName", "id", "lastName", "photoUrl"]);
+  it("send a reviewer or interviewer as a name card, without the stored photo key", () => {
+    expect(Object.keys(HIRING_STAFF_USER_SELECT).sort()).toEqual(["daliEmail", "firstName", "id", "lastName"]);
   });
 
   it.each(["walletPassSecret", "phoneNumber", "birthday", "ethnicity", "personalEmail", "email", "netId", "nameOnFile"])(

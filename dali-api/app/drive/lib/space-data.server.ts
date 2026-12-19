@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { resolvePhotoUrl } from "~/lib/photo";
 import { currentTerm } from "~/lib/roles";
 import { cachedTerms } from "~/lib/reference-cache.server";
 import { ALL_PROJECTS_SPACE_KEY } from "~/drive/lib/drive-spaces";
@@ -177,7 +178,13 @@ async function peopleByIds(ids: string[]) {
     orderBy: { firstName: "asc" },
     select: { id: true, firstName: true, lastName: true, photoUrl: true },
   });
-  return users.map((u) => ({ id: u.id, name: `${u.firstName} ${u.lastName}`.trim() || "Member", photoUrl: u.photoUrl ?? null }));
+  return Promise.all(
+    users.map(async (u) => ({
+      id: u.id,
+      name: `${u.firstName} ${u.lastName}`.trim() || "Member",
+      photoUrl: await resolvePhotoUrl(u.photoUrl),
+    })),
+  );
 }
 
 /** What a space page header shows: kind, start term, partner, and the people with access. */

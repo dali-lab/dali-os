@@ -328,17 +328,19 @@ async function loadThread(
     threadId,
     error: false as const,
     messages,
-    comments: comments.map((c) => ({
-      id: c.id,
-      body: c.body,
-      createdAt: c.createdAt.toISOString(),
-      author: {
-        id: c.author.id,
-        name: `${c.author.firstName} ${c.author.lastName}`.trim(),
-        photoUrl: c.author.photoUrl,
-      },
-      mine: c.authorId === userId,
-    })),
+    comments: await Promise.all(
+      comments.map(async (c) => ({
+        id: c.id,
+        body: c.body,
+        createdAt: c.createdAt.toISOString(),
+        author: {
+          id: c.author.id,
+          name: `${c.author.firstName} ${c.author.lastName}`.trim(),
+          photoUrl: await resolvePhotoUrl(c.author.photoUrl),
+        },
+        mine: c.authorId === userId,
+      })),
+    ),
     applicantLink,
     applicantLinksEnabled: linkEnabled,
   };

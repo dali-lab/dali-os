@@ -1,6 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/s3.server", () => ({
+  isS3Configured: () => true,
+  getDownloadUrl: vi.fn(async (key: string) => `https://signed.example/${key}`),
+}));
 vi.mock("~/lib/roles", () => ({
   currentTerm: vi.fn(),
   currentTermMemberWhere: vi.fn(),
@@ -379,6 +383,12 @@ describe("myCeStatus", () => {
     mockPrisma.cECredit.findMany.mockResolvedValue([sessionCredit("u-attend", "s1", "Workshop")]);
     const row = await myCeStatus("u-attend", "term-26F");
     expect(row).toMatchObject({ userId: "u-attend", state: "reflection_due" });
+  });
+
+  it("signs an uploaded photo instead of returning the stored key", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({ ...users[1], photoUrl: "uploads/ben.png", adminMembership: null });
+    const row = await myCeStatus("u-attend", "term-26F");
+    expect(row?.photoUrl).toBe("https://signed.example/uploads/ben.png");
   });
 });
 

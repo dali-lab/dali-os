@@ -7,6 +7,10 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 }));
 
 vi.mock("~/lib/db.server", () => ({ prisma: {} }));
+vi.mock("~/lib/s3.server", () => ({
+  isS3Configured: () => true,
+  getDownloadUrl: vi.fn(async (key: string) => `https://signed.example/${key}`),
+}));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn(async () => undefined) }));
 vi.mock("~/lib/notify.server", () => ({ notify: vi.fn(async () => undefined) }));
 vi.mock("~/lib/outbound.server", () => ({
@@ -125,6 +129,16 @@ describe("listActiveWaitlistEntries", () => {
 
     expect(entries.map((e) => e.domainApplicationId)).toEqual(["design-1", "dev-1", "dev-2", "dev-unranked"]);
     expect(entries[3].rank).toBe(Number.MAX_SAFE_INTEGER);
+  });
+
+  it("signs an uploaded applicant photo instead of passing the stored key", async () => {
+    const withPhoto = candidate("p");
+    withPhoto.application.user = { ...withPhoto.application.user, photoUrl: "uploads/ada.png" } as typeof withPhoto.application.user;
+    db.domainApplication.findMany.mockResolvedValue([withPhoto]);
+
+    const [entry] = await listActiveWaitlistEntries();
+
+    expect(entry.applicant.photoUrl).toBe("https://signed.example/uploads/ada.png");
   });
 
   it("defaults the cycle status to Draft when it has no status updates", async () => {

@@ -14,7 +14,7 @@ import { ensureBlocks } from "~/collab/legacy/pm-to-blocknote";
 import { safeParseJsonString } from "~/forms/lib/forms-data";
 import { ChevronDown } from "lucide-react";
 import { Tooltip, InfoTip } from "~/components/ui/floating";
-import { resolvePhotoUrl } from "~/lib/photo";
+import { withReviewerPhotos } from "~/hiring/lib/reviewer-photos.server";
 import { Avatar } from "~/components/ui/Avatar";
 import { ApplicationViewer } from "~/hiring/components/ApplicationViewer";
 import { loadContinuedInterestView } from "~/hiring/lib/continued-interest.server";
@@ -301,13 +301,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     da.answers as Record<string, string>,
   );
 
-  // Resolve reviewer avatars (raw photoUrl is an S3 key) for the review cards.
-  const reviewsWithPhotos = await Promise.all(
-    (da.reviews ?? []).map(async (r: any) => ({
-      ...r,
-      reviewerPhotoUrl: await resolvePhotoUrl(r.cycleReviewer?.user?.photoUrl),
-    })),
-  );
+  const reviewsWithPhotos = await withReviewerPhotos(da.reviews ?? []);
 
   const priorApplications = await listPriorApplications({
     userId: applicantUserId,
