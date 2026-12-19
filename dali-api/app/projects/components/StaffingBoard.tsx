@@ -23,7 +23,7 @@ import {
   type Assignment,
   type Preference,
 } from "../lib/staffing-board";
-import { AlertCircle, CheckCircle2, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, ChevronDown, ChevronRight, X } from "lucide-react";
 import { Button } from "~/components/ui/Button";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { TextInput } from "~/components/ui/TextInput";
@@ -130,6 +130,8 @@ export function StaffingBoard({
   const [finalizeProjectId, setFinalizeProjectId] = useState<string | null>(null);
   // Whether the "Finalize all" (whole-cycle) modal is open.
   const [finalizeAllOpen, setFinalizeAllOpen] = useState(false);
+  // The user's own open/closed choice for Unassigned; null follows the member count.
+  const [unassignedOverride, setUnassignedOverride] = useState<boolean | null>(null);
 
   // Per-card mentor/mentee role overrides for this cycle (userId → isMentor).
   // A member's role defaults to their level (P3 → mentor); an override flips it.
@@ -713,6 +715,7 @@ export function StaffingBoard({
     }
   }
 
+  const toggleUnassigned = () => setUnassignedOverride(!unassignedCollapsed);
   const termCode = terms.find((t) => t.id === termId)?.code ?? "";
 
   // Columns share one card fill; states separate by weight: the staging column
@@ -720,13 +723,14 @@ export function StaffingBoard({
   const toneClasses: Record<"muted" | "active" | "dim", string> = {
     muted: "border-transparent bg-os-well",
     active: "border-transparent bg-os-card",
-    dim: "border-transparent bg-os-card opacity-60",
+    dim: "border-transparent bg-os-card",
   };
   // pt-1/px on the row (the primitive's default row layout) keeps each column's
   // top + side borders off the scroll-clip edge so they stay visible.
-  const shell = (tone: "muted" | "active" | "dim") =>
+  const shell = (tone: "muted" | "active" | "dim", rail = false) =>
     cn(
-      "flex-shrink-0 w-full md:w-64 border flex flex-col max-h-[calc(100vh-12rem)]",
+      "flex-shrink-0 w-full border flex flex-col",
+      rail ? "md:w-12 md:min-h-48" : "md:w-64 max-h-[calc(100vh-12rem)]",
       // A column is a tall container, not a card: the design's 24px card
       // corner curves away from its own contents at this height, so it takes
       // the 12px item radius instead.
@@ -736,6 +740,8 @@ export function StaffingBoard({
   // Only the card list scrolls; the header stays pinned. flex-1 + min-h-0 lets
   // it shrink within the column's max-height so overflow-y kicks in.
   const listClass = "flex flex-col gap-2 p-2 flex-1 min-h-0 overflow-y-auto";
+  // A paused or archived column fades its cards; the header keeps its label at full strength.
+  const dimListClass = cn(listClass, "opacity-60");
   // An empty column keeps a tall drop target so a card can be dropped into it.
   const emptyDropTarget = () => (
     <div className="text-xs text-muted-foreground italic text-center py-4 min-h-[12rem]">
@@ -744,35 +750,73 @@ export function StaffingBoard({
   );
 
   const unassignedCards = board[UNASSIGNED] ?? [];
+  const unassignedEmpty = unassignedCards.length === 0;
+  const unassignedCollapsed = unassignedOverride ?? unassignedEmpty;
+  useEffect(() => setUnassignedOverride(null), [unassignedEmpty]);
   const waitlistCardCount = unassignedCards.filter((c) => c.possibleHire).length;
 
   const columns: KanbanColumn<MemberCardModel>[] = [
-    {
-      id: UNASSIGNED,
-      title: "Unassigned",
-      subtitle: `${unassignedCards.length - waitlistCardCount} bidding`,
-      cards: unassignedCards,
-      className: shell("muted"),
-      listClassName: listClass,
-      headerExtra: <span />,
-      renderEmpty: emptyDropTarget,
-      listHeader:
-        waitlistCardCount > 0 ? (
-          <div className="flex flex-col gap-0.5 px-0.5 pt-0.5">
-            <div className="flex items-baseline justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--os-role-violet-ink)]">
-                Waitlist
-              </span>
-              <span className="text-xs text-muted-foreground">
-                {waitlistCardCount} start {termCode}
-              </span>
+    unassignedCollapsed
+      ? {
+          id: UNASSIGNED,
+          title: null,
+          cards: unassignedCards,
+          className: shell("muted", true),
+          headerClassName: "flex-1 rounded-os-item",
+          listClassName: "hidden",
+          headerExtra: (
+            <button
+              type="button"
+              onClick={toggleUnassigned}
+              aria-expanded={false}
+              aria-label={`Expand Unassigned, ${unassignedCards.length} members`}
+              className="flex h-full w-full flex-row items-center gap-2 rounded-os-item px-3 py-3 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus md:flex-col md:px-0"
+            >
+              <ChevronRight className="h-4 w-4 flex-shrink-0 text-muted-foreground" aria-hidden />
+              <span className="tabular-nums text-muted-foreground">{unassignedCards.length}</span>
+              <span className="md:[writing-mode:vertical-rl]">Unassigned</span>
+            </button>
+          ),
+        }
+      : {
+          id: UNASSIGNED,
+          title: "Unassigned",
+          subtitle: `${unassignedCards.length - waitlistCardCount} bidding`,
+          cards: unassignedCards,
+          className: shell("muted"),
+          listClassName: listClass,
+          headerExtra: (
+            <div className="flex flex-shrink-0 items-center gap-1 text-xs text-muted-foreground">
+              <span className="tabular-nums">{unassignedCards.length}</span>
+              <button
+                type="button"
+                onClick={toggleUnassigned}
+                aria-expanded
+                aria-label="Collapse Unassigned"
+                className="rounded p-1 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
+              >
+                <ChevronDown className="h-4 w-4" aria-hidden />
+              </button>
             </div>
-            <p className="text-xs text-muted-foreground">
-              {canManage ? "Not hired yet. Drag onto a project to try them out." : "Not hired yet."}
-            </p>
-          </div>
-        ) : undefined,
-    },
+          ),
+          renderEmpty: emptyDropTarget,
+          listHeader:
+            waitlistCardCount > 0 ? (
+              <div className="flex flex-col gap-0.5 px-0.5 pt-0.5">
+                <div className="flex items-baseline justify-between">
+                  <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--os-role-violet-ink)]">
+                    Waitlist
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {waitlistCardCount} start {termCode}
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {canManage ? "Not hired yet. Drag onto a project to try them out." : "Not hired yet."}
+                </p>
+              </div>
+            ) : undefined,
+        },
     ...shownProjects.map<KanbanColumn<MemberCardModel>>((p) => {
       const tone = p.status === "Active" ? "active" : "dim";
       // Roster cards first, then external-mentor cards pinned at the end.
@@ -811,6 +855,7 @@ export function StaffingBoard({
         id: p.id,
         title: (
           <div className="flex min-h-12 items-start justify-between gap-3 whitespace-normal">
+          <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
           <Link
             to={`/projects/${p.id}`}
             prefetch="intent"
@@ -819,10 +864,22 @@ export function StaffingBoard({
             onClick={(e) => e.stopPropagation()}
             aria-label={`Open ${p.name}`}
             title={p.name}
-            className="min-w-0 flex-1 break-words rounded font-medium leading-6 text-os-on-band transition-colors line-clamp-2 hover:text-os-on-band-meta focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-on-band"
+            className="max-w-full break-words rounded font-medium leading-6 text-os-on-band transition-colors line-clamp-2 hover:text-os-on-band-meta focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-on-band"
           >
             {p.name}
           </Link>
+          {p.status !== "Active" && (
+            <span
+              data-testid="project-status-tag"
+              className={cn(
+                "rounded-full px-2 py-0.5 text-[11px] font-medium leading-4 text-os-on-band",
+                p.status === "Paused" ? "bg-os-red/30" : "bg-os-on-band/15",
+              )}
+            >
+              {p.status}
+            </span>
+          )}
+          </div>
           <div className="flex min-h-6 max-w-[55%] flex-shrink-0 items-center">
             <StaffingPlanPill
               assignedCount={assignedCount}
@@ -834,9 +891,12 @@ export function StaffingBoard({
         ),
         subtitle,
         cards,
-        headerClassName: "flex items-center justify-between gap-2 rounded-t-os-item bg-os-band px-3 py-3 text-os-on-band",
+        headerClassName: cn(
+          "flex items-center justify-between gap-2 rounded-t-os-item px-3 py-3 text-os-on-band",
+          tone === "dim" ? "bg-os-band/75" : "bg-os-band",
+        ),
         className: shell(tone),
-        listClassName: listClass,
+        listClassName: tone === "dim" ? dimListClass : listClass,
         renderEmpty: emptyDropTarget,
         headerExtra: false,
       };

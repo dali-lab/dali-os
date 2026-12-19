@@ -197,6 +197,18 @@ describe("FinalizeAction celebration", () => {
     expect(btn.querySelector("svg")).toBeNull();
   });
 
+  it("finalized is compact and right-aligned with no highlight line, ring or border", async () => {
+    mountEmpty();
+    await renderFinalize("finalized");
+    const cls = container.querySelector("button")!.className;
+    expect(cls).toMatch(/\bself-end\b/);
+    expect(cls).not.toMatch(/\bw-full\b/);
+    expect(cls).not.toMatch(/shadow|ring-1|ring-inset|border/);
+    await renderFinalize("unfinalized");
+    expect(container.querySelector("button")!.className).toMatch(/\bw-full\b/);
+    expect(container.querySelector("button")!.className).not.toMatch(/self-end/);
+  });
+
   it("unfinalized is text only, and drifted says Finalize again with the amber count", async () => {
     mountEmpty();
     await renderFinalize("unfinalized");
@@ -286,6 +298,12 @@ describe("staffing band contrast", () => {
     expect(ratio(white, amberChip)).toBeGreaterThanOrEqual(4.5);
     const button = mix(white, band, 0.15);
     expect(ratio(white, button)).toBeGreaterThanOrEqual(4.5);
-    expect(ratio(rgb(hex("os-success-ink", theme)), rgb(hex("os-success-fill", theme)))).toBeGreaterThanOrEqual(4.5);
+    const mixMatch = new RegExp(`--color-os-success-fill:\\s*color-mix\\(in srgb, var\\(--color-os-green\\) (\\d+)%, var\\(--color-os-band\\)\\)`, "g");
+    const fills = [...css.matchAll(mixMatch)];
+    expect(fills).toHaveLength(2);
+    const pct = Number(fills[theme === "dark" ? 0 : 1][1]) / 100;
+    const fill = mix(rgb(hex("os-green", theme)), band, pct);
+    const ink = theme === "dark" ? rgb(hex("os-success-ink", theme)) : white;
+    expect(ratio(ink, fill)).toBeGreaterThanOrEqual(4.5);
   });
 });

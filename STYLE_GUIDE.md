@@ -89,8 +89,8 @@ and a card is a quiet cool step **darker** than it.
 | `os-grey`         | `#4d5c69` | `#bababa` | Secondary text, labels, icons       |
 | `os-muted`        | `#78899a` | `#6a6a73` | Tertiary text, placeholders         |
 | `os-green`        | `#0f7a4d` | `#9fe0a8` | Success, active                     |
-| `os-success-fill` | `#5fdc8a` | `#5fdc8a` | Bright success fill, the Finalized button |
-| `os-success-ink`  | `#0a3320` | `#0a3320` | Text on `os-success-fill` (8:1)     |
+| `os-success-fill` | `#116a4c` | `#7db49b` | `os-green` mixed into `os-band` (80% light, 70% dark): the Finalized button |
+| `os-success-ink`  | `#ffffff` | `#0a3320` | Text on `os-success-fill` (6:1 or better) |
 | `os-amber`        | `#8f5400` | `#f2b84b` | Warning, in progress                |
 | `os-red`          | `#c0362f` | `#ff6b6b` | Status red: the danger `Pill` dot, `tone="danger"` buttons |
 | `--os-danger-ink` | `#c0362f` | `#ff6b6b` | Errors, required marks, destructive (same values as `os-red`) |

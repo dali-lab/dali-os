@@ -118,7 +118,7 @@ describe("MemberCard layout", () => {
     const name = [...container.querySelectorAll("span")].find((el) => el.textContent === "Ada Lovelace")!;
     expect(name.className).not.toContain("underline");
     expect(name.className).toContain("cursor-pointer");
-    expect(name.className).toContain("group-hover:text-os-accent");
+    expect(name.className).not.toMatch(/hover:text-|text-os-red|text-destructive|transition-colors/);
     click(container.querySelector("[role=button]")!);
     expect(onOpenBid).toHaveBeenCalledTimes(1);
   });
@@ -199,7 +199,7 @@ describe("MemberCard layout", () => {
     expect((noRemove.container.querySelector("[role=button]")!.firstElementChild as HTMLElement).className).not.toMatch(/pr-1\.5/);
   });
 
-  it("keeps a hidden Add domain at zero width so it never wraps onto a row of its own", () => {
+  it("Add domain is an always-visible outline ghost button matching the chip radius", () => {
     const { container } = mount({
       card: placed,
       canEditDomains: true,
@@ -207,11 +207,12 @@ describe("MemberCard layout", () => {
       onAddDomain: vi.fn(),
     });
     const add = container.querySelector<HTMLElement>("button[aria-label='Add domain']")!;
-    expect(add.className).toMatch(/\bw-0\b/);
-    expect(add.className).toMatch(/group-hover:w-auto/);
-    expect(add.className).toMatch(/group-focus-within:w-auto/);
-    expect(add.className).toMatch(/touch:w-auto/);
+    expect(add.className).toMatch(/\bborder\b/);
+    expect(add.className).toMatch(/border-os-container/);
+    expect(add.className).toMatch(/rounded-os-item/);
     expect(add.className).toMatch(/whitespace-nowrap/);
+    expect(add.className).not.toMatch(/\bw-0\b|opacity-0|group-hover|overflow-hidden/);
+    expect(add.querySelector("svg")).not.toBeNull();
   });
 
   it("pads the card evenly on every side and never clips its content", () => {

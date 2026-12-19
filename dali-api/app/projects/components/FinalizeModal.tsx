@@ -7,6 +7,7 @@ import { Button } from "~/components/ui/Button";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { TextInput } from "~/components/ui/TextInput";
 import { useDialog } from "~/components/ui/dialog";
+import { useToast } from "~/components/ui/toast";
 import { PairingReviewPanel } from "~/mentorship/components/PairingReviewPanel";
 import { buttonClasses } from "~/components/ui/Button";
 import { PromoteMentorsNotice, useNonP3Mentors } from "./PromoteMentorsNotice";
@@ -82,6 +83,7 @@ export function FinalizeModal({
 }) {
   const dialog = useDialog();
   const revalidator = useRevalidator();
+  const toast = useToast();
   const [selected, setSelected] = useState<Set<Automation>>(
     () => new Set(AUTOMATIONS.filter((a) => a.configured).map((a) => a.id)),
   );
@@ -244,9 +246,15 @@ export function FinalizeModal({
         setError(json.error ?? `Request failed: ${res.status}`);
         return;
       }
-      setResults(json.results ?? {});
+      const stepResults = json.results ?? {};
+      setResults(stepResults);
       // Assignments may have changed the board's confirmed state.
       revalidator.revalidate();
+      // A clean run hands the board straight back; a failed step keeps the modal open to show why.
+      if (!Object.values(stepResults).some((r) => r?.status === "error")) {
+        toast.success(`${projectName} finalized. Review pairings on its Mentorship tab.`);
+        onClose();
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Network error");
     } finally {

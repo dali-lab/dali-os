@@ -280,7 +280,7 @@ function MemberCardBody({
           <div className="flex items-baseline gap-x-1.5 gap-y-1 flex-wrap">
             <span
               title={fullName}
-              className="min-w-0 break-words text-sm font-medium text-foreground text-left cursor-pointer transition-colors group-hover:text-os-accent"
+              className="min-w-0 break-words text-sm font-medium text-foreground text-left cursor-pointer"
             >
               {fullName}
             </span>
@@ -451,13 +451,7 @@ function DomainLevelStrip({
           type="button"
           onClick={() => setAdding(true)}
           aria-label="Add domain"
-          className={cn(
-            "inline-flex items-center gap-1 whitespace-nowrap rounded px-1 py-0.5 text-[11px] text-muted-foreground transition-opacity hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus group-hover:opacity-100 group-focus-within:opacity-100 touch:opacity-100",
-            // Beside chips it stays zero-width until the card is hovered or focused, so the
-            // hidden button can never wrap onto a row of its own and pad the card's bottom.
-            card.domainLevels.length > 0 &&
-              "w-0 overflow-hidden px-0! opacity-0 group-hover:w-auto group-hover:px-1! group-focus-within:w-auto group-focus-within:px-1! touch:w-auto touch:px-1!",
-          )}
+          className="inline-flex items-center gap-1 whitespace-nowrap rounded-os-item border border-os-container px-2.5 py-[5px] text-[11px] font-medium leading-4 text-muted-foreground transition-colors hover:border-os-container-hi hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
         >
           <Plus className="h-3 w-3" aria-hidden />
           Add domain

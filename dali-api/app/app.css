@@ -208,7 +208,7 @@
   --color-os-grey:         #bababa;  /* secondary text */
   --color-os-muted:        #6a6a73;  /* tertiary text / placeholders */
   --color-os-green:        #9fe0a8;  /* "Active" status */
-  --color-os-success-fill: #5fdc8a;  /* bright success fill (Finalized) */
+  --color-os-success-fill: color-mix(in srgb, var(--color-os-green) 70%, var(--color-os-band));  /* Finalized: os-green settled into the band */
   --color-os-success-ink:  #0a3320;  /* text on the success fill */
   --color-os-amber:        #f2b84b;
   --color-os-red:          #ff6b6b;  /* status red — same read as --os-danger-ink */
@@ -1472,8 +1472,8 @@ html.light .os-shell,
   --color-os-grey:         #4d5c69;  /* secondary text */
   --color-os-muted:        #78899a;  /* tertiary text / placeholders */
   --color-os-green:        #0f7a4d;  /* "Active" status */
-  --color-os-success-fill: #5fdc8a;  /* bright success fill (Finalized) */
-  --color-os-success-ink:  #0a3320;  /* text on the success fill */
+  --color-os-success-fill: color-mix(in srgb, var(--color-os-green) 80%, var(--color-os-band));  /* Finalized: os-green settled into the band */
+  --color-os-success-ink:  var(--color-os-on-band);  /* text on the success fill */
   --color-os-amber:        #8f5400;
   --color-os-red:          #c0362f;  /* status red — same read as --os-danger-ink */
   --color-os-fg:           #13293a;  /* primary ink = the brand's deep navy */

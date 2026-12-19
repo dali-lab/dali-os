@@ -4,7 +4,9 @@ import { act } from "react";
 
 const revalidate = vi.fn();
 vi.mock("react-router", () => ({ useRevalidator: () => ({ revalidate, state: "idle" }) }));
-vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm: vi.fn() }) }));
+const toastSuccess = vi.fn();
+vi.mock("~/components/ui/toast", () => ({ useToast: () => ({ success: toastSuccess }) }));
+vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm: vi.fn().mockResolvedValue(true) }) }));
 vi.mock("~/components/Modal", () => ({
   Modal: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   ModalHeader: () => null,
@@ -23,11 +25,11 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-function mount(pi: { userId: string; name: string } | null = null) {
+function mount(pi: { userId: string; name: string } | null = null, onClose: () => void = () => {}) {
   return renderDom(
     <FinalizeModal
       open
-      onClose={() => {}}
+      onClose={onClose}
       cycleId="cyc-1"
       termId="term-1"
       projectId="proj-1"
@@ -101,5 +103,35 @@ describe("FinalizeModal PI", () => {
     expect(piValue(container)).toBe("Grace Hopper");
     expect(container.textContent).toContain("A PI must be a Core member.");
     expect(revalidate).not.toHaveBeenCalled();
+  });
+});
+
+describe("FinalizeModal after a run", () => {
+  const run = async (c: HTMLElement) =>
+    act(async () => {
+      getButton(c, "Finalize").click();
+    });
+
+  it("closes and stays on the board after a clean run, revalidating in place", async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ results: { assignments: { status: "ok", message: "done" } } }), { status: 200 }),
+    );
+    const onClose = vi.fn();
+    const { container } = mount(null, onClose);
+    await run(container);
+    expect(revalidate).toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(toastSuccess).toHaveBeenCalled();
+  });
+
+  it("stays open to show a failed step", async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ results: { slack: { status: "error", message: "nope" } } }), { status: 200 }),
+    );
+    const onClose = vi.fn();
+    const { container } = mount(null, onClose);
+    await run(container);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(container.textContent).toContain("nope");
   });
 });

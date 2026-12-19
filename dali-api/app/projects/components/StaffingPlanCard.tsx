@@ -94,10 +94,11 @@ export function StaffingPlanSubtitle({ possibleHires = 0, action }: { possibleHi
 }
 
 const FINALIZE_BUTTON =
-  "relative inline-flex min-h-8 w-full items-center justify-center gap-2 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium leading-4 text-os-on-band transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-on-band";
+  "relative inline-flex min-h-8 items-center justify-center gap-2 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium leading-4 text-os-on-band transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-on-band";
+const FINALIZE_FULL = "w-full";
 const FINALIZE_IDLE = "bg-os-on-band/15 hover:bg-os-on-band/25";
 const FINALIZE_DONE =
-  "bg-os-success-fill font-semibold tracking-wide text-os-success-ink shadow-[inset_0_1px_0_0_var(--color-os-on-band)] ring-1 ring-inset ring-os-success-ink/20 hover:brightness-95";
+  "self-end bg-os-success-fill font-semibold tracking-wide text-os-success-ink hover:brightness-95";
 
 type FinalizeState = "none" | "unfinalized" | "drifted" | "finalized";
 
@@ -144,7 +145,7 @@ export function FinalizeAction({
           type="button"
           aria-disabled="true"
           aria-label={label}
-          className={cn(FINALIZE_BUTTON, "cursor-not-allowed bg-os-on-band/5 text-os-on-band-meta opacity-60")}
+          className={cn(FINALIZE_BUTTON, FINALIZE_FULL, "cursor-not-allowed bg-os-on-band/5 text-os-on-band-meta opacity-60")}
         >
           Finalize
         </button>
@@ -172,7 +173,7 @@ export function FinalizeAction({
         <Tooltip variant="rich" content={tooltip}>
           <span
             aria-label={label}
-            className={cn(FINALIZE_BUTTON, "cursor-default", done ? FINALIZE_DONE : "bg-os-on-band/10")}
+            className={cn(FINALIZE_BUTTON, "cursor-default", done ? FINALIZE_DONE : cn(FINALIZE_FULL, "bg-os-on-band/10"))}
           >
             {content}
           </span>
@@ -186,7 +187,7 @@ export function FinalizeAction({
           onClick={onFinalize}
           aria-label={label}
           data-celebrating={celebrating || undefined}
-          className={cn(FINALIZE_BUTTON, done ? FINALIZE_DONE : FINALIZE_IDLE)}
+          className={cn(FINALIZE_BUTTON, done ? FINALIZE_DONE : cn(FINALIZE_FULL, FINALIZE_IDLE))}
         >
           {content}
         </button>
@@ -195,7 +196,7 @@ export function FinalizeAction({
   }
   if (!canManage) return null;
   return (
-    <button type="button" aria-label={label} onClick={onFinalize} className={cn(FINALIZE_BUTTON, FINALIZE_IDLE)}>
+    <button type="button" aria-label={label} onClick={onFinalize} className={cn(FINALIZE_BUTTON, FINALIZE_FULL, FINALIZE_IDLE)}>
       Finalize
     </button>
   );

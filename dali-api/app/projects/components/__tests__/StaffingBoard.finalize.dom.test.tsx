@@ -21,7 +21,7 @@ vi.mock("~/components/board/KanbanBoard", async () => {
         props.columns.map((c) =>
           React.createElement(
             "section",
-            { key: c.id, "data-column": c.id, "data-header-class": c.headerClassName },
+            { key: c.id, "data-column": c.id, "data-header-class": c.headerClassName, "data-class": c.className, "data-list-class": c.listClassName },
             React.createElement("div", { "data-title": true }, c.title),
             React.createElement("div", { "data-subtitle": true }, c.subtitle),
             React.createElement("div", { "data-extra": true }, c.headerExtra),
@@ -67,13 +67,13 @@ const asg = (userId: string, projectId: string, status: Assignment["status"]): A
   status,
 });
 
-const project = (id: string) => ({ id, name: `Proj ${id}`, status: "Active" as const });
+const project = (id: string, status: "Active" | "Paused" | "Archived" = "Active") => ({ id, name: `Proj ${id}`, status });
 const hire = { entries: [], staleDomainIds: [] };
 
 let root: Root;
 let container: HTMLDivElement;
 
-async function mount(opts: { canManage?: boolean; members: MemberInput[]; assignments: Assignment[]; withPlan?: boolean }) {
+async function mount(opts: { canManage?: boolean; members: MemberInput[]; assignments: Assignment[]; withPlan?: boolean; extraProjects?: ReturnType<typeof project>[] }) {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -83,7 +83,7 @@ async function mount(opts: { canManage?: boolean; members: MemberInput[]; assign
     terms: [],
     domains: [{ id: "d1", name: "PM" }],
     selectedDomainId: "",
-    projects: ["a", "b", "c", "d"].map(project),
+    projects: ["a", "b", "c", "d"].map((id) => project(id)).concat(opts.extraProjects ?? []),
     plans: opts.withPlan
       ? { a: { spots: [{ domainId: "d1", name: "PM", slots: 2 }], total: 4, pi: null, funding: null, note: null } }
       : undefined,
@@ -205,6 +205,25 @@ describe("StaffingBoard column finalize control", () => {
     expect(extra("a").querySelector("button")).toBeNull();
   });
 
+  it("a paused or archived column carries a full-strength status tag; its header is not dimmed", async () => {
+    await mount({ ...base, extraProjects: [project("p", "Paused"), project("z", "Archived")] });
+    expect(title("p").querySelector('[data-testid="project-status-tag"]')!.textContent).toBe("Paused");
+    expect(title("z").querySelector('[data-testid="project-status-tag"]')!.textContent).toBe("Archived");
+    expect(title("a").querySelector('[data-testid="project-status-tag"]')).toBeNull();
+    const col = container.querySelector('[data-column="p"]')!;
+    expect(col.getAttribute("data-class")).not.toMatch(/opacity-/);
+    expect(col.getAttribute("data-header-class")).not.toMatch(/opacity-/);
+    expect(col.getAttribute("data-list-class")).toMatch(/opacity-60/);
+    expect(container.querySelector('[data-column="a"]')!.getAttribute("data-list-class")).not.toMatch(/opacity-/);
+  });
+
+  it("clamps the title to two lines and keeps the full name in the tooltip", async () => {
+    await mount(base);
+    const link = title("a").querySelector("a")!;
+    expect(link.className).toMatch(/line-clamp-2/);
+    expect(link.getAttribute("title")).toBe("Proj a");
+  });
+
   it("the column title is a link to the project with no folder or project icon", async () => {
     await mount(base);
     const link = title("a").querySelector("a")!;
@@ -228,6 +247,39 @@ describe("StaffingBoard column finalize control", () => {
   });
 });
 
+describe("Unassigned column", () => {
+  const withBidders = { members: [member("u1")], assignments: [] as Assignment[] };
+
+  it("is expanded with a count and a collapse chevron when it has members", async () => {
+    await mount(withBidders);
+    const col = container.querySelector('[data-column]')!;
+    expect(col.querySelector("[data-title]")!.textContent).toBe("Unassigned");
+    const btn = col.querySelector<HTMLElement>("button[aria-expanded]")!;
+    expect(btn.getAttribute("aria-label")).toBe("Collapse Unassigned");
+    expect(col.querySelector("[data-extra]")!.textContent).toBe("1");
+  });
+
+  it("collapses automatically to a narrow rail when empty, and stays a column that can take a drop", async () => {
+    await mount({ members: [], assignments: [] });
+    const col = container.querySelector('[data-column]')!;
+    expect(col.getAttribute("data-class")).toMatch(/md:w-12/);
+    expect(col.getAttribute("data-list-class")).toBe("hidden");
+    const btn = col.querySelector<HTMLElement>("button[aria-expanded]")!;
+    expect(btn.getAttribute("aria-expanded")).toBe("false");
+    expect(btn.textContent).toContain("Unassigned");
+    expect(btn.textContent).toContain("0");
+  });
+
+  it("toggles by hand either way", async () => {
+    await mount(withBidders);
+    const col = () => container.querySelector('[data-column]')!;
+    await act(async () => col().querySelector<HTMLElement>("button[aria-expanded]")!.click());
+    expect(col().getAttribute("data-list-class")).toBe("hidden");
+    await act(async () => col().querySelector<HTMLElement>("button[aria-expanded]")!.click());
+    expect(col().getAttribute("data-list-class")).not.toBe("hidden");
+  });
+});
+
 describe("column header layout", () => {
   it("puts the name and the status pill on one row, and Finalize full width below", async () => {
     await mount(base);
@@ -236,6 +288,7 @@ describe("column header layout", () => {
     expect(row.querySelector("a")!.textContent).toBe("Proj a");
     expect(row.textContent).toContain("1 assigned");
     expect(subtitle("a").querySelector("button")!.className).toMatch(/\bw-full\b/);
+    expect(subtitle("b").querySelector("button")!.className).toMatch(/\bself-end\b/);
     expect(subtitle("a").innerHTML).not.toMatch(/absolute/);
     expect(title("a").innerHTML).not.toMatch(/absolute/);
     const cls = container.querySelector('[data-column="a"]')!.getAttribute("data-header-class")!;
@@ -264,6 +317,6 @@ describe("column header layout", () => {
     // `block` would override the clamp's display:-webkit-box and let a long name run to 10 lines.
     expect(link.className.split(" ")).not.toContain("block");
     expect(link.getAttribute("title")).toBe("Proj a");
-    expect((title("a").querySelector("a")!.nextElementSibling as HTMLElement).className).toMatch(/flex-shrink-0/);
+    expect((title("a").querySelector("a")!.parentElement!.nextElementSibling as HTMLElement).className).toMatch(/flex-shrink-0/);
   });
 });
