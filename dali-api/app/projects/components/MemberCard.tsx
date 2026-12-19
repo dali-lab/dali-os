@@ -174,6 +174,11 @@ export function MemberCard({
   );
 }
 
+// The Remove circle overhangs the card by 6px and reaches 14px in, 2px past the card's 12px
+// padding. The top row keeps this much extra on the right so a name or the mentor marker
+// never runs under it.
+const REMOVE_CLEARANCE = "pr-1.5";
+
 function RemoveButton({ label, onRemove }: { label: string; onRemove: () => void }) {
   return (
     <Tooltip content="Remove">
@@ -208,11 +213,11 @@ function ExternalMentorCard({
 }) {
   return (
     <div className="group relative p-3 flex flex-col gap-2.5 select-none rounded-os-item bg-background ring-1 ring-os-accent/40">
-      <div className="flex items-center gap-2">
+      <div className={cn("flex items-center gap-2", onRemove && REMOVE_CLEARANCE)}>
         <Avatar photoUrl={card.photoUrl} name={fullName} size="sm" userId={card.userId} />
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline gap-1.5 flex-wrap">
-            <span className="text-sm font-semibold text-foreground truncate text-left">
+            <span className="min-w-0 text-sm font-semibold text-foreground truncate text-left" title={fullName}>
               {fullName}
             </span>
             <span
@@ -269,7 +274,7 @@ function MemberCardBody({
 }) {
   return (
     <>
-      <div className="flex items-center gap-2">
+      <div className={cn("flex items-center gap-2", onRemove && REMOVE_CLEARANCE)}>
         <Avatar photoUrl={card.photoUrl} name={fullName} size="sm" userId={card.userId} />
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline gap-x-1.5 gap-y-1 flex-wrap">
@@ -311,25 +316,26 @@ function MemberCardBody({
             )}
           </div>
         </div>
-        {onMove && moveTargets && moveTargets.length > 0 && (
-          <span
-            className="hidden touch:inline-flex"
-            onClick={(e) => e.stopPropagation()}
-            onPointerDown={(e) => e.stopPropagation()}
-            onKeyDown={(e) => e.stopPropagation()}
-          >
-            <Menu align="right" ariaLabel={`Move ${fullName} to`} trigger={<IconButton label="Move to" icon={ArrowRightLeft} className="-my-1.5" />}>
-              {moveTargets.map((t) => (
-                <Menu.Item key={t.key} onSelect={() => onMove(t.key)}>
-                  {t.label}
-                </Menu.Item>
-              ))}
-            </Menu>
-          </span>
-        )}
-        {mentorSlot && (
-          <div className="relative -my-1 mr-1 flex min-w-0 flex-shrink-0 items-start self-start">
-            {mentorSlot}
+        {((onMove && moveTargets && moveTargets.length > 0) || mentorSlot) && (
+          // Marker above, touch-only Move below: stacked so the name keeps the row's width.
+          <div className="flex flex-shrink-0 flex-col items-end gap-0.5 self-start">
+            {mentorSlot && <div className="relative -my-1 mr-1 flex min-w-0 items-start">{mentorSlot}</div>}
+            {onMove && moveTargets && moveTargets.length > 0 && (
+              <span // style-fit-ignore: only stops the click reaching the card, it is not a control
+                className="hidden touch:inline-flex"
+                onClick={(e) => e.stopPropagation()}
+                onPointerDown={(e) => e.stopPropagation()}
+                onKeyDown={(e) => e.stopPropagation()}
+              >
+                <Menu align="right" ariaLabel={`Move ${fullName} to`} trigger={<IconButton label="Move to" icon={ArrowRightLeft} className={mentorSlot ? "-my-1" : "-my-1.5"} />}>
+                  {moveTargets.map((t) => (
+                    <Menu.Item key={t.key} onSelect={() => onMove(t.key)}>
+                      {t.label}
+                    </Menu.Item>
+                  ))}
+                </Menu>
+              </span>
+            )}
           </div>
         )}
       </div>
@@ -446,8 +452,11 @@ function DomainLevelStrip({
           onClick={() => setAdding(true)}
           aria-label="Add domain"
           className={cn(
-            "inline-flex items-center gap-1 rounded px-1 py-0.5 text-[11px] text-muted-foreground transition-opacity hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus group-hover:opacity-100 group-focus-within:opacity-100 touch:opacity-100",
-            card.domainLevels.length > 0 && "opacity-0",
+            "inline-flex items-center gap-1 whitespace-nowrap rounded px-1 py-0.5 text-[11px] text-muted-foreground transition-opacity hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus group-hover:opacity-100 group-focus-within:opacity-100 touch:opacity-100",
+            // Beside chips it stays zero-width until the card is hovered or focused, so the
+            // hidden button can never wrap onto a row of its own and pad the card's bottom.
+            card.domainLevels.length > 0 &&
+              "w-0 overflow-hidden px-0! opacity-0 group-hover:w-auto group-hover:px-1! group-focus-within:w-auto group-focus-within:px-1! touch:w-auto touch:px-1!",
           )}
         >
           <Plus className="h-3 w-3" aria-hidden />

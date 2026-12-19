@@ -47,4 +47,9 @@ describe("Not yet pill", () => {
       expect(ratio, `${surface} ${theme}: ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5);
     }
   });
+
+  it("stays inside a narrow cell and truncates rather than overflowing", () => {
+    expect(html).toContain("max-w-full");
+    expect(html).toContain("truncate");
+  });
 });

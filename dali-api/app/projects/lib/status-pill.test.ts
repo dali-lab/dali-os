@@ -39,4 +39,17 @@ describe("project status pill", () => {
     for (const c of Object.values(PROJECT_STATUS_PILL)) expect(c).toContain("py-0.5");
     expect(PROJECT_STATUS_PILL.Archived).toContain("text-os-grey");
   });
+  it("Archived has a visible fill of its own (not the page background) and its text clears 4.5:1", () => {
+    const cls = PROJECT_STATUS_PILL.Archived;
+    expect(cls).not.toMatch(/bg-os-bg\b/);
+    const pct = Number(cls.match(/os-grey\)_(\d+)%/)![1]);
+    for (const theme of ["light", "dark"] as const) {
+      const bg = mix(token("os-grey", theme), pct, token("os-bg", theme));
+      expect(ratio(token("os-bg", theme), bg)).toBeGreaterThan(1.05);
+      expect(ratio(token("os-grey", theme), bg)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+  it("never wraps its label", () => {
+    for (const c of Object.values(PROJECT_STATUS_PILL)) expect(c).toContain("whitespace-nowrap");
+  });
 });

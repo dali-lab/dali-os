@@ -166,7 +166,7 @@ describe("MembersTable selection", () => {
     for (const name of ["Select all", "Select Ada0 Tester"]) {
       const cls = wrapOf(name).className;
       expect(cls).toContain("absolute");
-      expect(cls).toContain("right-full");
+      expect(cls).toContain("end-full");
     }
     expect(container.querySelectorAll("colgroup col")).toHaveLength(3);
     const cells = [container.querySelector("thead th"), container.querySelector("tbody td")] as HTMLElement[];
@@ -205,5 +205,31 @@ describe("MembersTable selection", () => {
     });
     await act(async () => container.querySelector<HTMLInputElement>('input[aria-label="Select Ada0 Tester"]')!.click());
     expect(container.querySelector("#profile")).toBeNull();
+  });
+
+  it("puts the gutter checkboxes on the logical start side so RTL keeps them in the margin", async () => {
+    await mountSel(["m1"]);
+    const wraps = container.querySelectorAll('[data-testid="select-all-wrap"], [data-row-control]:not(td)');
+    expect(wraps.length).toBeGreaterThan(0);
+    for (const w of wraps) {
+      expect(w.className).toContain("end-full");
+      expect(w.className).not.toContain("right-full");
+    }
+  });
+
+  it("hides select-all when there are no rows", async () => {
+    await mount(() => createElement(MembersTable, { rows: [], status: "active", resetKey: "k", selection: sel([]) }));
+    expect(container.querySelector('input[aria-label="Select all"]')).toBeNull();
+  });
+
+  it("survives a null last name, a one-letter name and no email, and exposes the full name as a title", async () => {
+    const rows: MemberRow[] = [
+      { ...member(1), firstName: "Cher", lastName: null as unknown as string, email: null },
+      { ...member(2), firstName: "J", lastName: "O" },
+      { ...member(3), firstName: "\u{1F338}Mika", lastName: "Tanaka" },
+    ];
+    await mount(() => createElement(MembersTable, { rows, status: "active", resetKey: "k", selection: sel([]) }));
+    expect(container.querySelectorAll("tbody tr")).toHaveLength(3);
+    expect(container.querySelector('a[title="J O"]')).not.toBeNull();
   });
 });

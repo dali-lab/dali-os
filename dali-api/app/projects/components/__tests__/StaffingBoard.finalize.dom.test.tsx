@@ -261,6 +261,8 @@ describe("column header layout", () => {
     await mount(base);
     const link = title("a").querySelector("a")!;
     expect(link.className).toMatch(/line-clamp-2/);
+    // `block` would override the clamp's display:-webkit-box and let a long name run to 10 lines.
+    expect(link.className.split(" ")).not.toContain("block");
     expect(link.getAttribute("title")).toBe("Proj a");
     expect((title("a").querySelector("a")!.nextElementSibling as HTMLElement).className).toMatch(/flex-shrink-0/);
   });

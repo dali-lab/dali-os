@@ -32,4 +32,7 @@ describe("New task keycap", () => {
     expect(src).toContain('aria-keyshortcuts="C"');
     expect(src).toContain("<kbd className={KEYCAP_CLASS}>");
   });
+  it("hides the keycap on touch devices, which have no keyboard to press C on", () => {
+    expect(KEYCAP_CLASS.split(/\s+/)).toContain("touch:hidden");
+  });
 });

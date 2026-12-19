@@ -285,7 +285,7 @@ export function ComplianceStatusPill({ compliant }: { compliant: boolean }) {
       Met
     </Pill>
   ) : (
-    <span className="inline-flex items-center whitespace-nowrap rounded-full bg-os-red/15 px-2.5 py-0.5 text-xs font-medium text-[color-mix(in_srgb,var(--color-os-red)_65%,var(--color-os-fg))]">
+    <span className="inline-block max-w-full truncate rounded-full bg-os-red/15 px-2.5 py-0.5 text-xs font-medium text-[color-mix(in_srgb,var(--color-os-red)_65%,var(--color-os-fg))]">
       Not yet
     </span>
   );

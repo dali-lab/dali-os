@@ -4,8 +4,8 @@ import { useOutreachOptional } from "~/alumni/components/outreach/outreach-conte
 import { useProgress } from "./context";
 import { useNewTask } from "./new-task";
 
-/** Borderless keycap: a translucent wash of the on-accent ink with that same ink as the letter, so it reads on the accent fill in both themes. */
-export const KEYCAP_CLASS = "rounded-[4px] bg-[color-mix(in_srgb,var(--color-os-on-accent)_18%,transparent)] px-1 font-mono text-[10px] leading-4 text-os-on-accent";
+/** Borderless keycap: a translucent wash of the on-accent ink with that same ink as the letter, so it reads on the accent fill in both themes. Hidden on touch devices, which have no keyboard to press C on. */
+export const KEYCAP_CLASS = "rounded-[4px] bg-[color-mix(in_srgb,var(--color-os-on-accent)_18%,transparent)] px-1 font-mono text-[10px] leading-4 text-os-on-accent touch:hidden";
 
 export function NewTaskButton() {
   const { canEdit, boardKind } = useProgress();

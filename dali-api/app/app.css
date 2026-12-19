@@ -1938,8 +1938,11 @@ html.os-shell > body::-webkit-scrollbar-track {
   padding: 0 12px;
   transition: border-color 0.15s ease;
 }
-.os-shell .os-form [data-combobox]:hover {
+.os-shell .os-form [data-combobox]:hover:not([data-disabled]):not(:has(input[aria-invalid="true"])) {
   border-color: var(--color-os-container-hi);
+}
+.os-shell .os-form [data-combobox]:has(input[aria-invalid="true"]) {
+  border-color: var(--color-destructive);
 }
 .os-shell .os-form [data-combobox]:focus-within {
   border-color: var(--color-os-accent);

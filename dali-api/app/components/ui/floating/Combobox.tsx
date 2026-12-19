@@ -60,6 +60,7 @@ export function Combobox<T extends string = string>({
   autoFocus,
   displayValue,
   renderLabel,
+  invalid = false,
 }: {
   value: T;
   options: SelectOption<T>[];
@@ -80,6 +81,8 @@ export function Combobox<T extends string = string>({
   displayValue?: string;
   /** Replaces the plain label in each row, given what is currently typed. */
   renderLabel?: (option: SelectOption<T>, query: string) => ReactNode;
+  /** Marks the field as failing validation: red border, aria-invalid on the input. */
+  invalid?: boolean;
 }) {
   const panelClass = usePanelClass();
   const [open, setOpen] = useState(false);
@@ -163,8 +166,11 @@ export function Combobox<T extends string = string>({
       <div
         ref={refs.setReference}
         data-combobox
+        data-disabled={disabled || undefined}
         className={cn(
           "relative inline-flex items-center gap-2 focus-within:border-os-accent",
+          invalid && "border-destructive",
+          disabled && "opacity-60",
           className,
         )}
       >
@@ -180,13 +186,15 @@ export function Combobox<T extends string = string>({
           }
           aria-autocomplete="list"
           aria-label={ariaLabel}
+          aria-invalid={invalid || undefined}
+          title={open ? undefined : selectedLabel || undefined}
           disabled={disabled}
           autoFocus={autoFocus}
           placeholder={placeholder}
           // Closed, the field reads as the current value; open, it holds
           // whatever is being typed (empty = "everything", not "nothing").
           value={open ? query : selectedLabel}
-          className="min-w-0 flex-1 bg-transparent text-inherit placeholder:text-muted-foreground focus:outline-none disabled:cursor-not-allowed"
+          className="min-w-0 flex-1 text-ellipsis bg-transparent text-inherit placeholder:text-muted-foreground focus:outline-none disabled:cursor-not-allowed"
           {...getReferenceProps({
             onFocus: () => setOpen(true),
             onClick: () => setOpen(true),

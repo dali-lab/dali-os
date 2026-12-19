@@ -159,8 +159,9 @@ describe("MemberCard layout", () => {
     const { container } = mount({ card: placed, mentorSlot: <button>Mentee</button> });
     expect(container.querySelector("[data-testid=member-domain-strip]")!.textContent).not.toContain("Mentee");
     const marker = [...container.querySelectorAll("button")].find((b) => b.textContent === "Mentee")!;
-    expect(marker.parentElement!.className).toMatch(/flex-shrink-0/);
-    expect(marker.parentElement!.previousElementSibling!.className).toMatch(/flex-1/);
+    const cluster = marker.parentElement!.parentElement!;
+    expect(cluster.className).toMatch(/flex-shrink-0/);
+    expect(cluster.previousElementSibling!.className).toMatch(/flex-1/);
   });
 
   it("shows Remove as a small red circle in the top right corner, revealed on hover, focus and touch", () => {
@@ -179,6 +180,38 @@ describe("MemberCard layout", () => {
     const mentee = [...container.querySelectorAll("button")].find((b) => b.textContent === "Mentee")!;
     expect(mentee.contains(remove)).toBe(false);
     expect(mentee.parentElement!.className).toMatch(/\bmr-1\b/);
+  });
+
+  it("keeps the top row clear of the Remove circle, and stacks touch Move under the marker so the name keeps its width", () => {
+    const { container } = mount({
+      card: placed,
+      onRemove: vi.fn(),
+      mentorSlot: <button>Mentee</button>,
+      moveTargets: [{ key: "x", label: "X" }],
+      onMove: vi.fn(),
+    });
+    const row = container.querySelector("[role=button]")!.firstElementChild as HTMLElement;
+    expect(row.className).toMatch(/\bpr-1\.5\b/);
+    const cluster = [...container.querySelectorAll("button")].find((b) => b.textContent === "Mentee")!.parentElement!.parentElement!;
+    expect(cluster.className).toMatch(/flex-col/);
+    expect(cluster.querySelector("button[aria-label='Move to']")).not.toBeNull();
+    const noRemove = mount({ card: placed });
+    expect((noRemove.container.querySelector("[role=button]")!.firstElementChild as HTMLElement).className).not.toMatch(/pr-1\.5/);
+  });
+
+  it("keeps a hidden Add domain at zero width so it never wraps onto a row of its own", () => {
+    const { container } = mount({
+      card: placed,
+      canEditDomains: true,
+      allDomains: [{ id: "des", name: "Design" }],
+      onAddDomain: vi.fn(),
+    });
+    const add = container.querySelector<HTMLElement>("button[aria-label='Add domain']")!;
+    expect(add.className).toMatch(/\bw-0\b/);
+    expect(add.className).toMatch(/group-hover:w-auto/);
+    expect(add.className).toMatch(/group-focus-within:w-auto/);
+    expect(add.className).toMatch(/touch:w-auto/);
+    expect(add.className).toMatch(/whitespace-nowrap/);
   });
 
   it("pads the card evenly on every side and never clips its content", () => {

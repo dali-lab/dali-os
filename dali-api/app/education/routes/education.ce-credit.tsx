@@ -88,13 +88,13 @@ const WHY = [
   },
 ];
 
-type TrackStep = { title: string; done: boolean };
+export type TrackStep = { title: string; done: boolean };
 
-function ProgressTracker({ steps }: { steps: TrackStep[] }) {
+export function ProgressTracker({ steps }: { steps: TrackStep[] }) {
   return (
     <ol className="grid grid-cols-3" aria-label="CE credit progress">
       {steps.map((step, i) => (
-        <li key={step.title} className="flex flex-col items-start gap-2">
+        <li key={step.title} className="flex min-w-0 flex-col items-start gap-2 pr-3 [overflow-wrap:anywhere] last:pr-0">
           <div className="flex w-full items-center">
             <span
               className={cn(

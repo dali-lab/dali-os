@@ -55,7 +55,7 @@ function RoleTag({ children, title }: { children: React.ReactNode; title?: strin
 }
 
 const GUTTER =
-  "absolute right-full top-1/2 mr-3 flex h-5 -translate-y-1/2 items-center max-md:static max-md:mr-2 max-md:inline-flex max-md:translate-y-0";
+  "absolute end-full top-1/2 me-3 flex h-5 -translate-y-1/2 items-center max-md:static max-md:me-2 max-md:inline-flex max-md:translate-y-0 max-md:align-middle";
 
 export function MembersTable({
   rows,
@@ -94,7 +94,7 @@ export function MembersTable({
         <thead>
           <tr className="border-b border-border/40 text-[11px] font-medium text-muted-foreground/80">
             <th className="group/head relative py-2 pl-0 pr-3 text-left font-medium">
-              {selection && (
+              {selection && rows.length > 0 && (
                 <span
                   data-testid="select-all-wrap"
                   className={cn(
@@ -114,7 +114,7 @@ export function MembersTable({
                     <span
                       data-testid="select-all-partial"
                       aria-hidden
-                      className="pointer-events-none absolute left-0 top-1/2 flex h-4 w-4 -translate-y-1/2 items-center justify-center rounded-[4px] bg-os-accent text-os-on-accent"
+                      className="pointer-events-none absolute start-0 top-1/2 flex h-4 w-4 -translate-y-1/2 items-center justify-center rounded-[4px] bg-os-accent text-os-on-accent"
                     >
                       <Minus className="h-3 w-3" strokeWidth={3} />
                     </span>
@@ -180,6 +180,7 @@ export function MembersTable({
                       <span className="flex items-center gap-1.5">
                         <Link
                           to={`/members/${m.id}`}
+                          title={name}
                           onClick={(e) => e.stopPropagation()}
                           className="truncate text-sm font-medium text-foreground hover:underline"
                         >
@@ -189,7 +190,11 @@ export function MembersTable({
                         {m.birthday && isBirthdayToday(new Date(m.birthday), new Date()) && <BirthdayBadge />}
                         {m.isStaff && <RoleTag>Staff</RoleTag>}
                       </span>
-                      {m.email && <span className="truncate text-xs text-muted-foreground">{m.email}</span>}
+                      {m.email && (
+                        <span title={m.email} className="truncate text-xs text-muted-foreground">
+                          {m.email}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </td>

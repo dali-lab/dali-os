@@ -819,7 +819,7 @@ export function StaffingBoard({
             onClick={(e) => e.stopPropagation()}
             aria-label={`Open ${p.name}`}
             title={p.name}
-            className="block min-w-0 flex-1 break-words rounded font-medium leading-6 text-os-on-band transition-colors line-clamp-2 hover:text-os-on-band-meta focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-on-band"
+            className="min-w-0 flex-1 break-words rounded font-medium leading-6 text-os-on-band transition-colors line-clamp-2 hover:text-os-on-band-meta focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-on-band"
           >
             {p.name}
           </Link>

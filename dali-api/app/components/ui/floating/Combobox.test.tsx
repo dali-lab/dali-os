@@ -196,3 +196,39 @@ describe("Combobox field box", () => {
     expect(css).toMatch(/\.os-form \[data-combobox\] input\[type="text"\] \{[^}]*border: 0/);
   });
 });
+
+describe("Combobox worst-case states", () => {
+  const LONG = "Accessible Design Systems for Dartmouth Student-Run Organizations, Spring Miniseries Part 3 of 5";
+  const longOpts: SelectOption<string>[] = [{ value: "a", label: LONG }];
+
+  it("keeps the full selected label reachable (title) when the input truncates it", () => {
+    mount(createElement(Combobox, { value: "a", options: longOpts, onChange: () => {}, ariaLabel: "W" }));
+    expect(input().title).toBe(LONG);
+    expect(input().className).toContain("text-ellipsis");
+  });
+
+  it("dims the whole box when disabled, not just the input", () => {
+    mount(createElement(Combobox, { value: "a", options: longOpts, onChange: () => {}, ariaLabel: "W", disabled: true }));
+    const box = container.querySelector("[data-combobox]") as HTMLElement;
+    expect(box.className).toContain("opacity-60");
+    expect(box.hasAttribute("data-disabled")).toBe(true);
+  });
+
+  it("invalid marks the input aria-invalid and the box red", () => {
+    mount(createElement(Combobox, { value: "", options: [], onChange: () => {}, ariaLabel: "W", invalid: true }));
+    expect(input().getAttribute("aria-invalid")).toBe("true");
+    expect((container.querySelector("[data-combobox]") as HTMLElement).className).toContain("border-destructive");
+  });
+
+  it("renders with no options and shows the empty label on open", () => {
+    mount(createElement(Combobox, { value: "", options: [], onChange: () => {}, ariaLabel: "W", emptyLabel: "None yet" }));
+    open();
+    expect(document.body.textContent).toContain("None yet");
+  });
+
+  it("os-form css greys out hover on disabled and paints invalid red", () => {
+    const css = readFileSync(join(process.cwd(), "app/app.css"), "utf8");
+    expect(css).toContain('[data-combobox]:hover:not([data-disabled])');
+    expect(css).toContain('[data-combobox]:has(input[aria-invalid="true"])');
+  });
+});

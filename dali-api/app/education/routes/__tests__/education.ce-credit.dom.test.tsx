@@ -12,7 +12,7 @@ vi.mock("~/education/lib/ce-credits.server", () => ({ myCeStatus: vi.fn(), submi
 vi.mock("~/hooks/useUserTimeZone", () => ({ useUserTimeZone: () => "UTC" }));
 vi.mock("~/components/TermFilter", () => ({ TermFilter: () => null }));
 
-import CeCreditPage from "../education.ce-credit";
+import CeCreditPage, { ProgressTracker } from "../education.ce-credit";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -165,5 +165,34 @@ describe("member CE credit page", () => {
     await mount(data({ reflection: submitted, state: "marked_incomplete" }));
     const steps = container.querySelectorAll("[aria-label='CE credit progress'] li");
     expect(steps[2].textContent).toContain("to do");
+  });
+});
+
+describe("ProgressTracker worst cases", () => {
+  it("lets long or unbreakable step labels wrap inside their column, with a gap between columns", async () => {
+    const steps = [
+      { title: "Veranstaltungsteilnahmebestätigung", done: true },
+      { title: "Eine Reflexion schreiben und einreichen", done: false },
+      { title: "Credit earned", done: false },
+    ];
+    const Stub = createRoutesStub([{ path: "/", Component: () => createElement(ProgressTracker, { steps }) }]);
+    const c = document.createElement("div");
+    document.body.appendChild(c);
+    const r = createRoot(c);
+    await act(async () => {
+      r.render(createElement(Stub, { initialEntries: ["/"] }));
+    });
+    const lis = c.querySelectorAll("[aria-label='CE credit progress'] li");
+    expect(lis).toHaveLength(3);
+    for (const li of lis) {
+      expect(li.className).toContain("min-w-0");
+      expect(li.className).toContain("[overflow-wrap:anywhere]");
+    }
+    // Neighbouring labels never touch: every column but the last reserves a gap.
+    expect(lis[0].className).toContain("pr-3");
+    // One connector between each pair of circles, none after the last.
+    expect(c.querySelectorAll("[data-step-line]")).toHaveLength(2);
+    act(() => r.unmount());
+    c.remove();
   });
 });
