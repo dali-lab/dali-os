@@ -936,6 +936,7 @@ describe("reads", () => {
       expect(p.educationAssignment.findMany.mock.calls[0][0].where.OR[0]).toEqual({
         offeringId: { in: ["o1"] },
       });
+      expect(p.educationSubmission.findMany.mock.calls[0][0].where.submittedAt).toEqual({ not: null });
     });
   });
 
@@ -1070,6 +1071,7 @@ describe("reads", () => {
       expect(out.enrolledCount).toBe(2);
       expect(out.openAssignments).toBe(2);
       expect(p.educationAssignment.findMany.mock.calls[0][0].where.dueAt).toHaveProperty("gt");
+      expect(p.educationSubmission.findMany.mock.calls[0][0].where.submittedAt).toEqual({ not: null });
     });
   });
 });

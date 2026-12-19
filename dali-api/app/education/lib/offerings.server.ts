@@ -86,6 +86,7 @@ export async function listCatalog(userId?: string, opts: { includeArchived?: boo
           where: {
             studentId: userId,
             assignmentId: { in: assignments.map((a) => a.id) },
+            submittedAt: { not: null },
           },
           select: { assignmentId: true },
         })
@@ -386,6 +387,7 @@ export async function getHomeEducationSummary(userId: string): Promise<{
       prisma.educationSubmission.findMany({
         where: {
           studentId: userId,
+          submittedAt: { not: null },
           assignment: {
             OR: [
               { offeringId: { in: enrolledIds } },
