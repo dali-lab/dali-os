@@ -5,7 +5,9 @@ import { redirectToLogin } from "~/lib/login-next";
 import { prisma } from "~/lib/db.server";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { getUserRoles } from "~/lib/roles";
-import { resolveUserTimeZone } from "~/lib/timezone";
+import { isValidTimezone, resolveUserTimeZone } from "~/lib/timezone";
+import { readDismissedTimeZone } from "~/lib/tz-prompt";
+import { TimeZonePrompt } from "~/components/TimeZonePrompt";
 import { resolveFeatureFlags } from "~/lib/feature-flags.server";
 import { FeatureFlagsProvider } from "~/components/FeatureFlags";
 import { ApplicantErrorBoundary } from "~/components/ApplicantErrorBoundary";
@@ -32,13 +34,24 @@ export async function loader({ request }: Route.LoaderArgs) {
     avatarUrl,
     flags,
     userTimeZone: resolveUserTimeZone(me),
+    userTimeZoneIsExplicit: isValidTimezone(me?.timeZone),
+    tzDismissedZone: readDismissedTimeZone(request),
     impersonating: isImpersonating(auth),
     impersonationWrites: impersonationAllowsWrites(),
   };
 }
 
 export default function ApplicantLayout() {
-  const { user, avatarUrl, flags, impersonating, impersonationWrites } = useLoaderData<typeof loader>();
+  const {
+    user,
+    avatarUrl,
+    flags,
+    impersonating,
+    impersonationWrites,
+    userTimeZone,
+    userTimeZoneIsExplicit,
+    tzDismissedZone,
+  } = useLoaderData<typeof loader>();
 
   const matches = useMatches();
   const fitViewport = matches.some(
@@ -50,6 +63,11 @@ export default function ApplicantLayout() {
       <FeatureFlagsProvider flags={flags}>
         <Outlet />
       </FeatureFlagsProvider>
+      <TimeZonePrompt
+        userTimeZone={userTimeZone}
+        userTimeZoneIsExplicit={userTimeZoneIsExplicit}
+        dismissedZone={tzDismissedZone}
+      />
     </LayoutPortalOS>
   );
 }

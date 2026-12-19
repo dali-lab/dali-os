@@ -11,8 +11,15 @@ vi.mock("~/components/NotificationBell", () => ({
 }));
 vi.mock("~/components/AttentionPanel", () => ({ TasksDrawer: () => null, attentionTotal: () => 0 }));
 vi.mock("~/components/CommandPalette", () => ({ CommandPalette: () => null }));
+const prompt = vi.hoisted(() => ({ props: null as null | Record<string, unknown> }));
+vi.mock("~/components/TimeZonePrompt", () => ({
+  TimeZonePrompt: (props: Record<string, unknown>) => {
+    prompt.props = props;
+    return null;
+  },
+}));
 
-import { ErrorBoundary } from "../applicant-layout";
+import ApplicantLayout, { ErrorBoundary } from "../applicant-layout";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -24,6 +31,8 @@ const shellData = {
   avatarUrl: null,
   flags: {},
   userTimeZone: "America/New_York",
+  userTimeZoneIsExplicit: true,
+  tzDismissedZone: "Europe/London",
   impersonating: false,
   impersonationWrites: false,
 };
@@ -73,5 +82,23 @@ describe("applicant layout error boundary", () => {
     await render(true);
     expect(container.textContent).toContain("Something went wrong");
     expect(container.textContent).not.toContain("My applications");
+  });
+});
+
+describe("applicant layout", () => {
+  it("offers the time zone prompt with the stored zone", async () => {
+    const router = createMemoryRouter(
+      [{ id: "routes/applicant-layout", path: "/", loader: () => shellData, Component: ApplicantLayout as never }],
+      { hydrationData: { loaderData: { "routes/applicant-layout": shellData } } },
+    );
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => root.render(createElement(RouterProvider, { router })));
+    expect(prompt.props).toEqual({
+      userTimeZone: "America/New_York",
+      userTimeZoneIsExplicit: true,
+      dismissedZone: "Europe/London",
+    });
   });
 });
