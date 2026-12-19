@@ -90,8 +90,8 @@ test.describe.serial('scheduling API: book → view → cancel flow', () => {
     expect(bookRes.status()).toBe(201);
     const interview = await bookRes.json();
     expect(interview.status).toBe('Scheduled');
-    // Should have exactly 2 assignments (in-domain + cross-domain)
-    expect(interview.assignments).toHaveLength(2);
+    expect(interview.assignments).toBeUndefined();
+    expect(interview.recommendation).toBeUndefined();
   });
 
   test('Eve can view her scheduled interview', async ({ page, loginAs }) => {
@@ -141,7 +141,7 @@ test.describe.serial('scheduling API: book → view → cancel flow', () => {
     expect(res.status()).toBe(404);
   });
 
-  test('after cancel, Eve can book again', async ({ page, loginAs }) => {
+  test('after cancel, Eve cannot rebook on her own', async ({ page, loginAs }) => {
     await loginAs({ netId: 'f007ev5' });
     const slotsRes = await page.request.get(
       `/api/hiring/cycles/${CYCLE}/available-slots?domainId=domain-design`,
@@ -153,7 +153,7 @@ test.describe.serial('scheduling API: book → view → cancel flow', () => {
       `/api/hiring/domain-applications/da-eve-design/schedule-interview`,
       { data: { startTime: slots[0].startTime } },
     );
-    expect(bookRes.status()).toBe(201);
+    expect(bookRes.status()).toBe(403);
   });
 });
 
@@ -185,7 +185,7 @@ test.describe.serial('scheduling API: reschedule atomicity', () => {
     ) ?? slots[0];
 
     const res = await page.request.post('/api/hiring/my-interview/reschedule', {
-      data: { newStart: newSlot.startTime, newEnd: newSlot.endTime, domainApplicationId: 'da-alice-eng' },
+      data: { newStart: newSlot.startTime, domainApplicationId: 'da-alice-eng' },
     });
     expect(res.status()).toBe(201);
     const newInterview = await res.json();
