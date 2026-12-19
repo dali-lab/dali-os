@@ -1,7 +1,10 @@
-import { Link, Form, useSearchParams } from "react-router";
+import { Link, useFetcher, useSearchParams } from "react-router";
 import { useEffect, useId, useMemo, useState } from "react";
 import { Button, buttonClasses } from "~/components/ui/Button";
-import { useConfirmSubmit } from "~/components/ui/dialog";
+import { useDialog } from "~/components/ui/dialog";
+import { Pill, type PillTone } from "~/components/ui/Pill";
+import { PageTabRow } from "~/components/os-page";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { formatDateTime, formatSessionWhen } from "~/lib/display";
 // Aliased: this file already has a DiscussionPost for the assignment threads.
 import {
@@ -14,7 +17,7 @@ import { isSessionPast, isSessionUpcoming } from "~/education/lib/session-time";
 import { DocEditor } from "~/components/doc";
 import { PresenceProvider } from "~/components/collab/PresenceProvider";
 import { Avatar } from "~/components/ui/Avatar";
-import { Check, ChevronLeft, ChevronRight, FileText, Paperclip, Users } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, FileText, GraduationCap, Paperclip, PlayCircle, Users } from "lucide-react";
 import { IconButton } from "~/components/ui/IconButton";
 import { Segmented } from "~/components/ui/Segmented";
 import { Modal, ModalHeader } from "~/components/Modal";
@@ -85,6 +88,7 @@ export type HubData = {
     mySubmittedAt: string | Date | null;
     myGrade: string | null;
     myScore: number | null;
+    graded?: boolean;
   }[];
   threads: DiscussionPost[];
   myFeedback: {
@@ -108,14 +112,6 @@ type DiscussionPost = {
   replies?: DiscussionPost[];
 };
 
-// The student course view is a session timeline (each session shows its
-// materials, attendance, and assignment inline), with Grades / Discussion /
-// Overview as secondary destinations. Sequenced-content home beats a tab-per-
-// concept split — see specs/education-student-ui.md.
-// Overview leads: it's the course at a glance (where it meets, how you're
-// doing, your certificate), which is what a student opens the hub for. The
-// session list is named for what it holds — "Timeline" described the shape of
-// the page rather than the sessions, materials and work on it.
 const TABS = [
   { key: "overview", label: "Overview" },
   { key: "sessions", label: "Sessions" },
@@ -123,11 +119,16 @@ const TABS = [
   { key: "people", label: "People" },
 ] as const;
 
-const ATTENDANCE_STYLE: Record<string, string> = {
-  Present: "bg-os-green/15 text-os-green",
-  Absent: "bg-destructive/10 text-destructive",
-  Excused: "bg-os-amber/15 text-os-amber",
+const ATTENDANCE_TONE: Record<string, PillTone> = {
+  Present: "success",
+  Absent: "danger",
+  Excused: "warning",
 };
+
+export function resolveHubTab(raw: string | null): (typeof TABS)[number]["key"] {
+  if (raw === "timeline") return "sessions";
+  return TABS.find((t) => t.key === raw)?.key ?? "overview";
+}
 
 export function CourseHub({
   data,
@@ -140,14 +141,8 @@ export function CourseHub({
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const tz = useUserTimeZone();
-  // `timeline` was this tab's key before it was renamed; a bookmark or an old
-  // link still lands on the sessions it always did rather than on nothing.
-  const rawTab = searchParams.get("tab") ?? "overview";
-  const tab = rawTab === "timeline" ? "sessions" : rawTab;
+  const tab = resolveHubTab(searchParams.get("tab"));
 
-  // Assignments awaiting this student's submission (past-due ones can't be
-  // submitted anymore, so they don't count) — surfaced as a tab badge on
-  // Sessions (where the work lives) so new work is visible from anywhere.
   const openAssignments = data.isManager
     ? 0
     : data.assignments.filter(
@@ -156,30 +151,15 @@ export function CourseHub({
 
   return (
     <div className="flex flex-col gap-5">
-      <nav className="flex overflow-x-auto">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            onClick={() => setSearchParams({ tab: t.key }, { replace: true, preventScrollReset: true })}
-            style={
-              tab === t.key ? { borderBottomColor: "var(--color-os-accent)" } : undefined
-            }
-            className={cn(
-              "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-4 py-3 text-sm font-semibold transition",
-              tab === t.key ? "text-os-accent" : "text-os-grey hover:text-foreground",
-            )}
-          >
-            {t.label}
-            {t.key === "sessions" && openAssignments > 0 && (
-              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-os-accent px-1.5 text-[11px] font-bold text-os-card">
-                {openAssignments}
-              </span>
-            )}
-          </button>
-        ))}
-        <span aria-hidden className="flex-1 border-b-2" />
-      </nav>
+      <PageTabRow
+        label="Course sections"
+        tabs={TABS.map((t) => ({
+          label: t.label,
+          active: tab === t.key,
+          count: t.key === "sessions" && openAssignments > 0 ? openAssignments : undefined,
+          onClick: () => setSearchParams({ tab: t.key }, { replace: true, preventScrollReset: true }),
+        }))}
+      />
 
       {tab === "sessions" && (
         <SessionTimeline
@@ -219,8 +199,9 @@ export function CourseHub({
           )}
           {data.myCertificateId && (
             <section className="flex items-center justify-between gap-4 rounded-os-card bg-os-accent/10 px-5 py-4">
-              <p className="text-sm text-foreground">
-                🎓 You completed this course — your certificate is ready.
+              <p className="flex items-center gap-2 text-sm text-foreground">
+                <GraduationCap className="h-4 w-4 shrink-0 text-os-accent" aria-hidden />
+                You completed this course. Your certificate is ready.
               </p>
               <a
                 href={`/education/certificates/${data.myCertificateId}`}
@@ -241,9 +222,6 @@ export function CourseHub({
               </p>
             </section>
           )}
-          {/* About the course: what it is, who teaches it, who else is in it.
-              None of this was reachable from inside the hub before — a student
-              had to go back out to the listing page to read the description. */}
           <section className="rounded-os-card bg-os-card p-5">
             <h2 className="font-heading text-[19px] font-semibold text-foreground">
               About this course
@@ -427,6 +405,51 @@ function PeopleTab({
   );
 }
 
+type DiscussionResult = { ok?: boolean; error?: string };
+
+function useDiscussionFetcher() {
+  const fetcher = useFetcher<DiscussionResult>();
+  const pending = fetcher.state !== "idle";
+  const error = !pending ? fetcher.data?.error : undefined;
+  return { fetcher, pending, error };
+}
+
+function FormError({ error }: { error?: string }) {
+  if (!error) return null;
+  return (
+    <p role="alert" className="mt-2 text-xs text-os-red">
+      {error}
+    </p>
+  );
+}
+
+function NewPostForm() {
+  const { fetcher, pending, error } = useDiscussionFetcher();
+  const [body, setBody] = useState("");
+  useEffect(() => {
+    if (fetcher.state === "idle" && fetcher.data?.ok) setBody("");
+  }, [fetcher.state, fetcher.data]);
+  return (
+    <fetcher.Form method="post" className="os-form rounded-os-card bg-os-card p-5">
+      <input type="hidden" name="intent" value="post-discussion" />
+      <TextArea
+        name="body"
+        required
+        rows={3}
+        value={body}
+        onChange={(e) => setBody(e.target.value)}
+        placeholder="Ask a question or share something with the class…"
+      />
+      <FormError error={error} />
+      <div className="mt-2">
+        <Button type="submit" size="sm" disabled={pending}>
+          {pending ? "Posting…" : "Post"}
+        </Button>
+      </div>
+    </fetcher.Form>
+  );
+}
+
 function DiscussionBoard({
   threads,
   currentUserId,
@@ -438,20 +461,7 @@ function DiscussionBoard({
 }) {
   return (
     <div className="flex flex-col gap-4">
-      <Form method="post" className="os-form rounded-os-card bg-os-card p-5">
-        <input type="hidden" name="intent" value="post-discussion" />
-        <TextArea
-          name="body"
-          required
-          rows={3}
-          placeholder="Ask a question or share something with the class…"
-        />
-        <div className="mt-2">
-          <Button type="submit" size="sm">
-            Post
-          </Button>
-        </div>
-      </Form>
+      <NewPostForm />
 
       {threads.map((t) => (
         <div key={t.id} className="rounded-os-card bg-os-card p-5">
@@ -475,7 +485,7 @@ function DiscussionBoard({
       ))}
       {threads.length === 0 && (
         <p className="text-sm text-os-grey italic">
-          No posts yet — start the discussion above.
+          No posts yet. Start the discussion above.
         </p>
       )}
     </div>
@@ -492,45 +502,49 @@ function PostBody({
   isManager: boolean;
 }) {
   const tz = useUserTimeZone();
-  const confirmSubmit = useConfirmSubmit();
+  const { confirm } = useDialog();
+  const { fetcher, pending, error } = useDiscussionFetcher();
   return (
     <div>
-      <p className="text-xs text-os-grey flex items-center gap-2">
+      <div className="text-xs text-os-grey flex items-center gap-2">
         <span className="font-semibold text-foreground">{post.authorName}</span>
         {post.isInstructor && (
-          <span className="inline-flex items-center rounded-full bg-os-accent/15 text-os-accent px-2 py-0.5 text-[10px] font-semibold">
+          <Pill size="xs" tone="accent">
             Instructor
-          </span>
+          </Pill>
         )}
         {formatDateTime(post.createdAt, tz)}
         {(post.authorId === currentUserId || isManager) && (
-          <Form
-            method="post"
-            onSubmit={confirmSubmit({
-              title: "Delete this post?",
-              description: "Its replies go with it. This can't be undone.",
-              confirmLabel: "Delete",
-              tone: "destructive",
-            })}
+          <button
+            type="button"
+            disabled={pending}
+            onClick={async () => {
+              const ok = await confirm({
+                title: "Delete this post?",
+                description: "Its replies go with it. This can't be undone.",
+                confirmLabel: "Delete",
+                tone: "destructive",
+              });
+              if (ok) fetcher.submit({ intent: "delete-discussion", postId: post.id }, { method: "post" });
+            }}
+            className="text-[11px] text-os-grey hover:text-destructive underline disabled:opacity-60"
           >
-            <input type="hidden" name="intent" value="delete-discussion" />
-            <input type="hidden" name="postId" value={post.id} />
-            <button
-              type="submit"
-              className="text-[11px] text-os-grey hover:text-destructive underline"
-            >
-              Delete
-            </button>
-          </Form>
+            {pending ? "Deleting…" : "Delete"}
+          </button>
         )}
-      </p>
+      </div>
       <p className="text-sm text-foreground whitespace-pre-wrap mt-1">{post.body}</p>
+      <FormError error={error} />
     </div>
   );
 }
 
 function ReplyForm({ parentId }: { parentId: string }) {
   const [open, setOpen] = useState(false);
+  const { fetcher, pending, error } = useDiscussionFetcher();
+  useEffect(() => {
+    if (fetcher.state === "idle" && fetcher.data?.ok) setOpen(false);
+  }, [fetcher.state, fetcher.data]);
   if (!open) {
     return (
       <button
@@ -543,7 +557,7 @@ function ReplyForm({ parentId }: { parentId: string }) {
     );
   }
   return (
-    <Form method="post" className="flex flex-col gap-2">
+    <fetcher.Form method="post" className="flex flex-col gap-2">
       <input type="hidden" name="intent" value="post-discussion" />
       <input type="hidden" name="parentId" value={parentId} />
       <TextArea
@@ -553,20 +567,20 @@ function ReplyForm({ parentId }: { parentId: string }) {
         autoFocus
         placeholder="Write a reply…"
       />
+      <FormError error={error} />
       <div className="flex gap-2">
-        <Button type="submit" size="sm" variant="secondary">
-          Reply
+        <Button type="submit" size="sm" variant="secondary" disabled={pending}>
+          {pending ? "Replying…" : "Reply"}
         </Button>
         <Button type="button" size="sm" variant="ghost" onClick={() => setOpen(false)}>
           Cancel
         </Button>
       </div>
-    </Form>
+    </fetcher.Form>
   );
 }
 
-/** One-tap self-check-in for the student, used on the Overview "up next" card and
- *  each open session row. Posts to the same endpoint the projected QR opens. */
+/** One-tap self-check-in on an open session row. Posts to the same endpoint the projected QR opens. */
 function SessionCheckInButton({
   sessionId,
   initialPresent,
@@ -612,13 +626,6 @@ function SessionCheckInButton({
   );
 }
 
-/**
- * The student course home: sessions in chronological order, each showing its
- * attendance (or a check-in button when open), materials, recording, and
- * assignment inline — plus a "Whole course" group for anything not tied to a
- * session. Sequenced-content home over a tab-per-concept split; see
- * specs/education-student-ui.md.
- */
 function SessionTimeline({
   sessions,
   materials,
@@ -718,14 +725,9 @@ function SessionTimeline({
               {s.title ? `${s.sequence}. ${s.title}` : `Session ${s.sequence}`}
             </p>
             {s.myAttendance ? (
-              <span
-                className={cn(
-                  "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold",
-                  ATTENDANCE_STYLE[s.myAttendance],
-                )}
-              >
+              <Pill size="sm" tone={ATTENDANCE_TONE[s.myAttendance] ?? "neutral"}>
                 {s.myAttendance}
-              </span>
+              </Pill>
             ) : !isManager && s.checkInOpen ? (
               <SessionCheckInButton sessionId={s.id} initialPresent={false} />
             ) : null}
@@ -749,9 +751,10 @@ function SessionTimeline({
                   href={s.recordingUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-os-accent hover:underline"
+                  className="inline-flex items-center gap-1 text-os-accent hover:underline"
                 >
-                  ▶ Recording
+                  <PlayCircle className="h-3 w-3" aria-hidden />
+                  Recording
                 </a>
               )}
             </div>
@@ -779,7 +782,13 @@ function SessionTimeline({
   const openSession = sessions.find((s) => s.id === openId) ?? null;
 
   if (sessions.length === 0 && allResources.length === 0 && assignments.length === 0) {
-    return <p className="text-sm text-os-grey italic">Nothing scheduled yet.</p>;
+    return (
+      <div className="rounded-os-card bg-os-card">
+        <EmptyState art="term-calendar" title="Nothing scheduled yet">
+          Sessions, materials and assignments show up here once your instructor adds them.
+        </EmptyState>
+      </div>
+    );
   }
 
   return (
@@ -916,8 +925,6 @@ function SessionDot({
   );
 }
 
-/** An assignment inline under its session (or in "Whole course"): title + this
- *  student's status for it — graded score, submitted, or due date + Open. */
 function AssignmentRow({
   a,
   basePath,
@@ -927,7 +934,7 @@ function AssignmentRow({
   basePath: string;
   tz: string;
 }) {
-  const graded = a.myGrade != null || a.myScore != null;
+  const graded = a.graded ?? (a.myGrade != null || a.myScore != null);
   const overdue = !a.mySubmittedAt && a.dueAt != null && new Date(a.dueAt) < new Date();
   return (
     <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
@@ -939,15 +946,15 @@ function AssignmentRow({
         {a.title}
       </Link>
       {graded ? (
-        <span className="rounded-full bg-os-green/15 px-2 py-0.5 font-semibold text-os-green">
+        <Pill size="sm" tone="success">
           {a.myScore != null && a.points != null
             ? `${a.myScore}/${a.points}`
-            : (a.myGrade ?? String(a.myScore))}
-        </span>
+            : (a.myGrade ?? (a.myScore != null ? String(a.myScore) : "Graded"))}
+        </Pill>
       ) : a.mySubmittedAt ? (
-        <span className="rounded-full bg-os-accent/15 px-2 py-0.5 font-semibold text-os-accent">
+        <Pill size="sm" tone="accent">
           Submitted
-        </span>
+        </Pill>
       ) : (
         <>
           <span className={overdue ? "font-medium text-destructive" : "text-os-grey"}>

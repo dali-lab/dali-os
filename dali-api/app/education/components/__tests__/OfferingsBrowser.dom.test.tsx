@@ -80,6 +80,39 @@ describe("OfferingsBrowser", () => {
     expect(actionFor("c")?.textContent).toBe("View");
   });
 
+  it("shows a pending application as under review and links it to the offering", () => {
+    mount([offering("p", { signedUp: true, myStatus: "Submitted" })]);
+    expect(actionFor("p")?.textContent).toContain("Under review");
+    expect(actionFor("p")?.getAttribute("href")).toBe("/education/p");
+  });
+
+  it("gives an enrolled student an Open course link to the hub", () => {
+    mount([offering("e", { signedUp: true, myStatus: "Approved" })], "/portal/education");
+    expect(actionFor("e")?.textContent).toBe("Open course");
+    expect(actionFor("e")?.getAttribute("href")).toBe("/portal/education/e/hub");
+  });
+
+  it("says when sign-ups open for a course that isn't open yet", () => {
+    mount([offering("l", { signUpsOpen: false, opensAt: "2027-03-03T15:00:00Z" })]);
+    expect(container.textContent).toContain("Opens Mar 3, 2027");
+    expect(container.textContent).not.toContain("Sign-ups closed");
+  });
+
+  it("shows a search empty state with a way to clear filters when nothing matches", () => {
+    mount([offering("react", { title: "Intro to React" })]);
+    const input = container.querySelector("input") as HTMLInputElement;
+    act(() => {
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+      set.call(input, "zzz");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(container.textContent).toContain("No offerings match");
+    expect(container.querySelector('[data-empty-state-art="search"]')).not.toBeNull();
+    const clear = [...container.querySelectorAll("button")].find((b) => b.textContent === "Clear filters")!;
+    act(() => clear.click());
+    expect(container.textContent).toContain("Intro to React");
+  });
+
   it("tags each card with its term, and none without one", () => {
     mount([offering("f", { termCode: "25F" }), offering("n")]);
     const card = (id: string) => [...container.querySelectorAll("article")].find((a) => a.textContent?.includes(`Course ${id}`))!;

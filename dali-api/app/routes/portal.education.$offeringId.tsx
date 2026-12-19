@@ -7,6 +7,7 @@ import { getOfferingDetail } from "~/education/lib/offerings.server";
 import { getMyApplication } from "~/education/lib/apply.server";
 import { offeringPageData } from "~/education/lib/offering-page.server";
 import { OfferingSignUpPage } from "~/education/components/OfferingSignUpPage";
+import { ApplicantErrorBoundary } from "~/components/ApplicantErrorBoundary";
 
 export const meta: Route.MetaFunction = ({ data }) => [
   { title: `${data?.offering.title ?? "Offering"} · DALI` },
@@ -23,7 +24,12 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (offering.status === "Draft" && !myApplication) {
     throw new Response("Not found", { status: 404 });
   }
-  return offeringPageData(offering, myApplication?.status ?? null, false);
+  return offeringPageData(
+    offering,
+    myApplication?.status ?? null,
+    false,
+    myApplication?.waitlistRank ?? null,
+  );
 }
 
 export const action = withdrawOfferingAction;
@@ -34,4 +40,8 @@ export default function PortalOfferingDetail() {
       <OfferingSignUpPage {...useLoaderData<typeof loader>()} base="/portal/education" />
     </div>
   );
+}
+
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  return <ApplicantErrorBoundary error={error} />;
 }

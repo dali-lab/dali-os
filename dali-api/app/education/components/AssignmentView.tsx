@@ -1,4 +1,4 @@
-import { Link } from "react-router";
+import { BackLink } from "~/journeys/components/BackLink";
 import { AssignmentWorkArea } from "~/education/components/AssignmentWorkArea";
 import { formatDateTime } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
@@ -29,11 +29,7 @@ export function AssignmentView({
     <div className={portal ? "w-full px-4 sm:px-6 py-8 flex flex-col gap-4" : "flex flex-col gap-4"}>
       <header>
         {portal && (
-          <p className="text-xs text-muted-foreground">
-            <Link to={`${surface.base}/${offeringId}/hub?tab=assignments`} className="hover:underline">
-              ← Assignments
-            </Link>
-          </p>
+          <BackLink to={`${surface.base}/${offeringId}/hub?tab=sessions`}>Sessions</BackLink>
         )}
         <h1
           className={

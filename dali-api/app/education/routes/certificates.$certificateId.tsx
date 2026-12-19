@@ -1,4 +1,5 @@
 import { useLoaderData } from "react-router";
+import { BackLink } from "~/journeys/components/BackLink";
 import type { Route } from "./+types/certificates.$certificateId";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
@@ -39,15 +40,25 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       ? templateFieldSizes(webTemplate.fields, templateValues, webTemplate.bgWidth)
       : [];
 
-  return { certificate, isOwner, webTemplate, templateValues, fieldSizes };
+  const back = isOwner
+    ? {
+        to: `${auth.user.type === "member" ? "/education" : "/portal/education"}/${certificate.offeringId}/hub`,
+        label: "Back to course",
+      }
+    : { to: `/education/manage/${certificate.offeringId}`, label: "Back to offering" };
+
+  return { certificate, isOwner, back, webTemplate, templateValues, fieldSizes };
 }
 
 export default function CertificatePage() {
-  const { certificate, webTemplate, templateValues, fieldSizes } = useLoaderData<typeof loader>();
+  const { certificate, back, webTemplate, templateValues, fieldSizes } = useLoaderData<typeof loader>();
 
   return (
     <div className="min-h-screen bg-section-bg p-4 sm:p-10 print:bg-white print:p-0">
       <div className="mx-auto max-w-3xl flex flex-col gap-4">
+        <div className="print:hidden">
+          <BackLink to={back.to}>{back.label}</BackLink>
+        </div>
         {webTemplate && templateValues ? (
           <CertificateTemplateView template={webTemplate} values={templateValues} sizes={fieldSizes} />
         ) : (

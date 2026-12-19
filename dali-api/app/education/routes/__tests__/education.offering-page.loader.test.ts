@@ -80,6 +80,18 @@ describe("offering page access", () => {
   });
 });
 
+describe("member offering page status", () => {
+  it("passes a waitlisted member's place in line through", async () => {
+    vi.mocked(getOfferingDetail).mockResolvedValue(offering("Published") as never);
+    vi.mocked(prisma.educationApplication.findUnique).mockResolvedValue({
+      id: "a1",
+      status: "Waitlisted",
+      waitlistRank: 4,
+    } as never);
+    expect((await run()).myWaitlistRank).toBe(4);
+  });
+});
+
 describe("offering page for Dartmouth sign-ins", () => {
   it("sends someone who doesn't manage it to the portal copy of the same course", async () => {
     vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1", type: "dartmouth" } } as never);
@@ -114,6 +126,27 @@ describe("portal offering page", () => {
     vi.mocked(getOfferingDetail).mockResolvedValue(offering("Published") as never);
     vi.mocked(registrationOpen).mockReturnValue(true);
     expect((await runPortal()).canApply).toBe(true);
+  });
+
+  it("passes a waitlisted applicant's place in line through", async () => {
+    vi.mocked(getOfferingDetail).mockResolvedValue(offering("Published") as never);
+    vi.mocked(getMyApplication).mockResolvedValue({ status: "Waitlisted", waitlistRank: 2 } as never);
+    const out = await runPortal();
+    expect(out.myStatus).toBe("Waitlisted");
+    expect(out.myWaitlistRank).toBe(2);
+  });
+
+  it("says when a published course opens for sign-ups, if not yet", async () => {
+    const opens = new Date(Date.now() + 3 * 86_400_000);
+    vi.mocked(getOfferingDetail).mockResolvedValue({
+      ...offering("Published"),
+      registrationOpensAt: opens,
+      requiresReview: true,
+    } as never);
+    const out = await runPortal();
+    expect(out.opensAt).toEqual(opens);
+    expect(out.offering.requiresReview).toBe(true);
+    expect(typeof out.now).toBe("string");
   });
 
   it("sends lab members to the member page", async () => {
