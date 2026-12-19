@@ -39,9 +39,12 @@ export function portalCycleCard(cycle: PortalCycleCardInput): PortalCycleCard {
   const statuses = cycle.domains.map((d) => d.status);
 
   if (cycle.applicationStatus === "Draft") {
+    if (!cycle.open) {
+      return { meta: "Applications closed", action: { label: "View", href: cycle.trackHref } };
+    }
     return {
       meta: due ? `Draft · ${due}` : "Draft",
-      action: { label: "Finish", href: cycle.open ? cycle.applyHref : cycle.trackHref },
+      action: { label: "Continue", href: cycle.applyHref },
     };
   }
   if (cycle.applicationStatus === "Withdrawn") {

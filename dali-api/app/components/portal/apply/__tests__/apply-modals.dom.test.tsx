@@ -67,7 +67,7 @@ describe("ApplyReviewModal", () => {
   it("words the title and buttons for a first submission and for an update", () => {
     const first = renderDom(createElement(ApplyReviewModal, reviewProps()));
     expect(text()).toContain("Review your application");
-    expect(getButton(document.body, "Confirm Submission")).toBeTruthy();
+    expect(getButton(document.body, "Confirm submission")).toBeTruthy();
     first.unmount();
     renderDom(createElement(ApplyReviewModal, reviewProps({ isAlreadySubmitted: true })));
     expect(text()).toContain("Review your changes");
@@ -76,14 +76,14 @@ describe("ApplyReviewModal", () => {
   it("confirms and goes back through its callbacks, and disables both while submitting", () => {
     const props = reviewProps();
     const view = renderDom(createElement(ApplyReviewModal, props));
-    click(getButton(document.body, "Confirm Submission"));
-    click(getButton(document.body, "Go Back and Edit"));
+    click(getButton(document.body, "Confirm submission"));
+    click(getButton(document.body, "Go back and edit"));
     expect(props.onConfirm).toHaveBeenCalledTimes(1);
     expect(props.onClose).toHaveBeenCalledTimes(1);
     view.unmount();
     renderDom(createElement(ApplyReviewModal, reviewProps({ submitting: true })));
     expect(getButton(document.body, "Submitting...").disabled).toBe(true);
-    expect(getButton(document.body, "Go Back and Edit").disabled).toBe(true);
+    expect(getButton(document.body, "Go back and edit").disabled).toBe(true);
   });
 
   it("renders nothing when closed", () => {
@@ -105,8 +105,8 @@ describe("UrlWarningModal", () => {
   it("goes back to fix or submits anyway through its callbacks", () => {
     const props = { ...base, onFix: vi.fn(), onSubmitAnyway: vi.fn(), urlWarnings: { repo: "x" } };
     renderDom(createElement(UrlWarningModal, props));
-    click(getButton(document.body, "Go Back and Fix"));
-    click(getButton(document.body, "Submit Anyway"));
+    click(getButton(document.body, "Go back and fix"));
+    click(getButton(document.body, "Submit anyway"));
     expect(props.onFix).toHaveBeenCalledTimes(1);
     expect(props.onSubmitAnyway).toHaveBeenCalledTimes(1);
   });

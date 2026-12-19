@@ -96,11 +96,11 @@ test.describe('portal: pre-submit review modal', () => {
     await expect(page).toHaveURL(/\/portal\/apply/);
 
     // Wait for the form to hydrate (button label uses "Application", not the
-    // pre-draft "Start Application").
-    const reviewButton = page.getByRole('button', { name: /^Review Application$/ });
+    // pre-draft "Start application").
+    const reviewButton = page.getByRole('button', { name: /^Review application$/ });
     await expect(reviewButton).toBeVisible();
 
-    // Click "Review Application" — this should open the review modal, NOT submit.
+    // Click "Review application" — this should open the review modal, NOT submit.
     await reviewButton.click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
@@ -110,7 +110,7 @@ test.describe('portal: pre-submit review modal', () => {
     await expect(dialog.getByText('Carol Patel')).toBeVisible();
     await expect(dialog.getByText(/i want to ship things/i)).toBeVisible();
 
-    // "Go Back and Edit" closes the modal without contacting the server.
+    // "Go back and edit" closes the modal without contacting the server.
     await dialog.getByRole('button', { name: /go back and edit/i }).click();
     await expect(dialog).toBeHidden();
     // Still on the apply page — no submission happened.
@@ -138,7 +138,7 @@ test.describe('portal: pre-submit review modal', () => {
     expect(result).toBeGreaterThan(0);
   });
 
-  test('flags inaccessible links before opening the review modal; Submit Anyway advances to preview', async ({
+  test('flags inaccessible links before opening the review modal; Submit anyway advances to preview', async ({
     page,
     loginAs,
   }) => {
@@ -173,7 +173,7 @@ test.describe('portal: pre-submit review modal', () => {
     // and openReviewIfValid never runs.
     await page.waitForLoadState('networkidle');
 
-    const reviewButton = page.getByRole('button', { name: /^Review Application$/ });
+    const reviewButton = page.getByRole('button', { name: /^Review application$/ });
     await expect(reviewButton).toBeVisible();
 
     // Click and wait for the URL-check fetch to confirm openReviewIfValid
@@ -190,7 +190,7 @@ test.describe('portal: pre-submit review modal', () => {
     // Review modal should NOT be visible yet.
     await expect(page.getByRole('heading', { name: /review your application/i })).toBeHidden();
 
-    // Submit Anyway closes the warning modal and opens the review/preview modal.
+    // Submit anyway closes the warning modal and opens the review/preview modal.
     await page.getByRole('button', { name: /submit anyway/i }).click();
     await expect(warningHeading).toBeHidden();
     await expect(page.getByRole('heading', { name: /review your application/i })).toBeVisible();
