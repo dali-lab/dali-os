@@ -382,6 +382,24 @@ Quirks in what the EMS page itself sent:
 3. One `AddToCartCheck` per slot and room, after the person confirms the plan.
 4. One `SaveReservation` with every `cartBookings` entry from all the checks.
 
+**`recurrences` without Recurrence.** Captured Dec 18 from a cart of two one-date groups (same room, Dec 19 and Dec 24, 8 to 9am), which EMS saved as one reservation. `cartBookings` listed both bookings, and `recurrences` was the form's default, not a description of the cart:
+
+```json
+{
+  "RecurrenceType": "daily", "Recurrences": [], "RandomDates": [],
+  "EndDate": "2026-12-19T05:00:00.000Z", "DateType": "enddate",
+  "DailyCount": 1, "DailyType": "everydays", "DateCount": 1,
+  "WeeklyCount": 1, "WeeklyDays": [],
+  "MonthlyType": "everymonths", "MonthlyDay": 18, "MonthlyCount": 1,
+  "MonthlyWeek": "1", "MonthlyWeekDay": "0", "MonthlyWeekDayCount": 1,
+  "IsoStartOfWeek": 7
+}
+```
+
+- `EndDate` is local midnight of the first date, in GMT. `MonthlyDay` was the day of the month the request was made.
+- `SetupCount` was a number here (`1`), where the earlier capture sent a string. EMS takes both.
+- The extension sends this default for any cart that isn't one room at one time on several dates, and the captured Random recurrence for that case.
+
 ## GetContactsForGroupTemplate
 
 Loads the contact options for a group once Group is picked on the details form. The extension can use it to fill `FirstContactName`, phone and email instead of asking the user.
@@ -402,7 +420,7 @@ Fires when a setup type is picked for a room (`{"roomId": 5200, "setupTypeId": "
 - [ ] `GetAvailabilityList` response, trimmed to one or two rooms
 - [ ] `AddToCartCheck` response for a taken room (free room done)
 - [x] Mixed times in one reservation: works with one search and cart check per time slot, then one save
-- [ ] What `recurrences` looks like when Recurrence isn't used (a one-date booking), and for a cart with two rooms or two times. Until then the extension only does a dry run for these carts
+- [x] What `recurrences` looks like when Recurrence isn't used: EMS's form default, with every booking in `cartBookings` (see SaveReservation)
 - [ ] Done: the CSRF token is the hidden input #deaCSRFToken
 - [ ] Full name of the GetBrowseLocationsRooms method
 - [ ] Where the page keeps `GroupId`, `EventTypeId` and the contact info, so the extension can read them

@@ -2,19 +2,28 @@
 title: Booking EMS rooms with the extension
 summary: Install the DALI OS EMS Room Booking extension for Chrome and use it to book Dartmouth EMS rooms for every session of a course.
 audience: [core]
-keywords: [ems, room, booking, reservation, extension, chrome, install, dartmouth rooms]
-questions: ["How do I install the EMS booking extension?","How do I book EMS rooms for a course?","What is dry run?"]
+keywords: [ems, room, booking, reservation, extension, chrome, install, download, update, dartmouth rooms]
+questions: ["How do I install the EMS booking extension?","How do I update the EMS booking extension?","How do I book EMS rooms for a course?"]
 ---
 
 The DALI OS EMS Room Booking extension books Dartmouth EMS rooms for every session of a course at once, then saves the rooms to DALI OS. Only Core can use it.
 
 ## Install the extension
 
-1. Open the extension's Chrome Web Store page from the link the Edu lead shares. It's unlisted, so it doesn't show up in Web Store search.
-2. Click **Add to Chrome**.
-3. Sign in to DALI OS in the same Chrome profile.
+1. On any course's Manage page, open **Sessions**, click **Room bookings**, then **Download the extension** at the bottom. You can also [download it here](/api/ems/extension.zip).
+2. Unzip it into a folder you'll keep, such as Documents/dali-ems-extension. Chrome loads the extension from that folder, so don't delete it.
+3. In Chrome, go to `chrome://extensions` and turn on **Developer mode** at the top right.
+4. Click **Load unpacked** and pick the folder.
+5. Sign in to DALI OS in the same Chrome profile.
 
-Chrome keeps the extension up to date on its own.
+## Update the extension
+
+The extension doesn't update on its own. When the Edu lead says there's a new version:
+
+1. Download the extension again and unzip it over the same folder, replacing the old files.
+2. In `chrome://extensions`, click the reload button on **DALI OS → EMS Room Booking**.
+
+Your settings stay as they were.
 
 ## Book rooms for a course
 

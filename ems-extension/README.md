@@ -30,7 +30,7 @@ Click the extension's toolbar icon to choose **Production**, **Staging** or **Lo
 - The panel follows the "3a · Room cards pick, then fill the rest" design: the mini-series picker, headcount (the course's capacity) and building filters, "N to book" with the weekly pattern, **Your rooms** cards with how many sessions each covers, and cards for the rooms that fill what's left, with **Add N sessions to cart** in the footer. EMS is searched once, with no capacity or building filter, when the panel opens or the series changes; headcount and building then filter those results without new EMS requests. Picked rooms stay picked through filter changes when they still fit.
 - **Booking** (`lib/booking.js`): **Add N sessions to cart** sends one `AddToCartCheck` per cart step, the same check EMS's page runs when you click Add to cart; it doesn't book anything. The review screen shows each step and the Reservation Details, filled in from DALI OS (your phone is saved in `chrome.storage.local` once you type it). **Create reservation** sends one `SaveReservation` and saves the reservation ID and rooms to DALI OS. If the DALI save fails, it's kept and retried the next time the panel opens.
 - **From DALI OS:** **Book rooms in EMS** on a course's Sessions tab links to EMS's reservation page. Pick a template, then open the panel and choose the course.
-- **Dry run** is on by default (toolbar popup). It runs the cart checks, then shows the exact `SaveReservation` request instead of sending it. Real booking is only allowed for one room at one time across several dates, the only shape captured from EMS so far.
+- **Dry run** is on by default (toolbar popup). It runs the cart checks, then shows the exact `SaveReservation` request instead of sending it. With dry run off, the whole cart goes into one EMS reservation, whatever mix of rooms, times and dates it has.
 - The content script and worker talk through `chrome.runtime.sendMessage({ type: "ems:dali", op, ... })`, where `op` is `list`, `get` or `save`.
 - Stored: the server choice and dry-run switch (`chrome.storage.sync`), and your contact phone plus any DALI save waiting to retry (`chrome.storage.local`). No passwords or cookies.
 
@@ -66,4 +66,5 @@ Do this only against **Local** or **Staging**. On Production it writes a real bo
 npm test          # node:test, no dependencies
 npm run package   # dist/ems-extension-<version>.zip
 npm run package:store   # dist/ems-extension-<version>-store.zip, production DALI OS only, for the Chrome Web Store (see STORE_LISTING.md)
+npm run package:dali    # the store zip, copied to dali-api/app/ems/extension/ for the download in Room bookings. Run after every change to the extension and commit the zip; a DALI test fails while it is out of date.
 ```
