@@ -4,6 +4,7 @@
 // on edit/remove. The schedule math lives in the client-safe class-schedule.ts;
 // this module owns the prisma writes and the Google CRUD.
 
+import { publishNotificationChange } from "~/lib/notify-stream.server";
 import { markCalendarChanged } from "~/calendar/lib/external-cache.server";
 import { prisma } from "~/lib/db.server";
 import {
@@ -15,6 +16,8 @@ import {
 } from "~/calendar/lib/google-calendar.server";
 import { classRRule, DARTMOUTH_TZ, firstOccurrenceRange, resolveClassMeetings } from "~/calendar/lib/class-schedule";
 import { getPeriod, type PeriodMeeting } from "~/calendar/lib/dartmouth-periods";
+import { parseSessions, sessionsToMeetings, type OfferingLevel } from "~/calendar/lib/offering";
+import { computePendingChange, type ClassPendingChange } from "~/lib/class-pending-change.server";
 import {
   parseDestination as parseDestinationValue,
   formatCourseLocation,
@@ -63,10 +66,25 @@ function sectionRef(input: ClassWrite) {
   };
 }
 
-function meetingsFor(input: ClassWrite): PeriodMeeting[] {
-  const meetings = input.periodCode
-    ? resolveClassMeetings({ periodCode: input.periodCode, includeXHour: input.includeXHour })
-    : resolveClassMeetings({ custom: input.customMeetings ?? [] });
+async function offeringMeetings(input: ClassWrite): Promise<PeriodMeeting[]> {
+  if (!input.offeringCrn || input.customMeetings?.length) return [];
+  const offering = await prisma.courseOffering.findUnique({
+    where: { termId_crn: { termId: input.termId, crn: input.offeringCrn } },
+    select: { periodCode: true, sessions: true },
+  });
+  if (!offering) return [];
+  if (input.periodCode && input.periodCode !== offering.periodCode) return [];
+  return sessionsToMeetings(parseSessions(offering.sessions), input.includeXHour);
+}
+
+async function meetingsFor(input: ClassWrite): Promise<PeriodMeeting[]> {
+  const fromSections = await offeringMeetings(input);
+  const meetings =
+    fromSections.length > 0
+      ? fromSections
+      : input.periodCode
+        ? resolveClassMeetings({ periodCode: input.periodCode, includeXHour: input.includeXHour })
+        : resolveClassMeetings({ custom: input.customMeetings ?? [] });
   if (meetings.length === 0) throw new MemberClassError("This class has no meeting times.");
   return meetings;
 }
@@ -143,15 +161,15 @@ async function materialize(
 
   const googleEventIds: string[] = [];
   for (const m of meetings) {
-    const { startIso, endIso } = firstOccurrenceRange(m, term.startDate);
+    const { startIso, endIso } = firstOccurrenceRange(m, m.startDate ? new Date(m.startDate) : term.startDate);
     const { eventId } = await createGoogleCalendarEvent({
       linkId: dest.linkId,
       calendarId,
       summary: m.kind === "xhour" ? `${input.title} (x-hour)` : input.title,
-      location: input.location ?? undefined,
+      location: m.location ?? input.location ?? undefined,
       startIso,
       endIso,
-      recurrenceRule: classRRule(m, term.endDate),
+      recurrenceRule: classRRule(m, m.endDate ? new Date(m.endDate) : term.endDate),
       timeZone: DARTMOUTH_TZ,
       attendees: [],
     });
@@ -173,8 +191,35 @@ async function tearDownGoogle(row: { storage: string; linkId: string | null; cal
   }
 }
 
+async function markClassNotificationsRead(
+  userId: string,
+  where: { eventType: "class.schedule_changed"; memberClassId: string } | { eventType: "class.add_reminder"; termId: string },
+): Promise<void> {
+  const { count } = await prisma.notification.updateMany({
+    where: { recipientUserId: userId, readAt: null, ...where },
+    data: { readAt: new Date() },
+  });
+  if (count > 0) publishNotificationChange([userId]);
+}
+
+export async function optOutOfClassTerm(userId: string, termId: string, optedOut: boolean): Promise<{ code: string }> {
+  const term = await prisma.term.findUnique({ where: { id: termId }, select: { code: true } });
+  if (!term) throw new MemberClassError("Term not found");
+  if (optedOut) {
+    await prisma.memberClassTermOptOut.upsert({
+      where: { userId_termId: { userId, termId } },
+      create: { userId, termId },
+      update: {},
+    });
+    await markClassNotificationsRead(userId, { eventType: "class.add_reminder", termId });
+  } else {
+    await prisma.memberClassTermOptOut.deleteMany({ where: { userId, termId } });
+  }
+  return term;
+}
+
 export async function createClass(input: ClassWrite): Promise<void> {
-  const meetings = meetingsFor(input);
+  const meetings = await meetingsFor(input);
   const term = await loadTerm(input.termId);
   const mat = await materialize(input, meetings, term);
   await prisma.memberClass.create({
@@ -189,13 +234,14 @@ export async function createClass(input: ClassWrite): Promise<void> {
       ...mat,
     },
   });
+  await markClassNotificationsRead(input.userId, { eventType: "class.add_reminder", termId: input.termId });
   await markCalendarChanged(input.userId);
 }
 
 export async function updateClass(classId: string, input: ClassWrite): Promise<void> {
   const row = await prisma.memberClass.findFirst({ where: { id: classId, userId: input.userId } });
   if (!row) throw new MemberClassError("Class not found");
-  const meetings = meetingsFor(input);
+  const meetings = await meetingsFor(input);
   const term = await loadTerm(input.termId);
   // Full replace: tear the old Google events down, then re-create at the new
   // destination/schedule. Simpler and always-correct vs. patching an RRULE.
@@ -245,17 +291,16 @@ export async function refreshClass(userId: string, classId: string): Promise<voi
       ? { kind: "google-calendar", linkId: row.linkId, calendarId: row.calendarId ?? "primary" }
       : { kind: "local" };
 
-  // Use the fresh period only if it's a code we can expand; otherwise keep the
-  // class's current schedule and just refresh the location.
+  const hasSessions = parseSessions(offering.sessions).length > 0;
   const freshPeriod = offering.periodCode && getPeriod(offering.periodCode) ? offering.periodCode : null;
-  const keepCustom = !freshPeriod && !row.periodCode ? meetings : undefined;
+  const keepCustom = !hasSessions && !freshPeriod && !row.periodCode ? meetings : undefined;
 
   await updateClass(classId, {
     userId,
     termId: row.termId,
     title: row.title,
     location: formatCourseLocation({ building: offering.building, room: offering.room }) || null,
-    periodCode: freshPeriod ?? row.periodCode,
+    periodCode: hasSessions ? freshPeriod : (freshPeriod ?? row.periodCode),
     includeXHour,
     customMeetings: keepCustom,
     destination,
@@ -264,6 +309,80 @@ export async function refreshClass(userId: string, classId: string): Promise<voi
     courseNumber: offering.number,
     section: offering.section,
   });
+  await prisma.memberClass.update({ where: { id: classId }, data: { keptOfferingFingerprint: null } });
+  await markClassNotificationsRead(userId, { eventType: "class.schedule_changed", memberClassId: classId });
+}
+
+export async function keepClassVersion(userId: string, classId: string): Promise<void> {
+  const row = await prisma.memberClass.findFirst({ where: { id: classId, userId } });
+  if (!row) throw new MemberClassError("Class not found");
+  if (!row.offeringCrn) throw new MemberClassError("This class wasn't added from the timetable.");
+  const offering = await prisma.courseOffering.findUnique({
+    where: { termId_crn: { termId: row.termId, crn: row.offeringCrn } },
+    select: { sessions: true },
+  });
+  if (!offering) throw new MemberClassError("This section is no longer in the timetable.");
+  const { pendingChange, kept } = computePendingChange(row, parseSessions(offering.sessions));
+  if (!pendingChange && !kept) throw new MemberClassError("This class already matches the timetable.");
+  if (!pendingChange) return;
+  await prisma.memberClass.update({
+    where: { id: classId },
+    data: { keptOfferingFingerprint: pendingChange.offeringFingerprint },
+  });
+  await markClassNotificationsRead(userId, { eventType: "class.schedule_changed", memberClassId: classId });
+}
+
+export type ClassOfferingState = ClassPendingChange & {
+  level: OfferingLevel | null;
+  sectionType: string | null;
+  sectionDates: { startDate: string; endDate: string } | null;
+};
+
+const nyDay = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: DARTMOUTH_TZ });
+const utcDay = (d: Date) => d.toISOString().slice(0, 10);
+
+export function sectionDatesIfDifferent(
+  offering: { startDate: Date | null; endDate: Date | null },
+  term: { startDate: Date; endDate: Date },
+): { startDate: string; endDate: string } | null {
+  if (!offering.startDate || !offering.endDate) return null;
+  const start = nyDay(offering.startDate);
+  const end = nyDay(offering.endDate);
+  if (start === utcDay(term.startDate) && end === utcDay(term.endDate)) return null;
+  return { startDate: start, endDate: end };
+}
+
+export async function loadPendingChanges(
+  rows: { id: string; termId: string; offeringCrn: string | null; meetings: unknown; keptOfferingFingerprint: string | null }[],
+): Promise<Map<string, ClassOfferingState>> {
+  const withOffering = rows.filter((r) => r.offeringCrn);
+  const out = new Map<string, ClassOfferingState>();
+  if (withOffering.length === 0) return out;
+  const offerings = await prisma.courseOffering.findMany({
+    where: { OR: withOffering.map((r) => ({ termId: r.termId, crn: r.offeringCrn as string })) },
+    select: {
+      termId: true,
+      crn: true,
+      sessions: true,
+      level: true,
+      sectionType: true,
+      startDate: true,
+      endDate: true,
+      term: { select: { startDate: true, endDate: true } },
+    },
+  });
+  const byKey = new Map(offerings.map((o) => [`${o.termId}:${o.crn}`, o]));
+  for (const r of withOffering) {
+    const o = byKey.get(`${r.termId}:${r.offeringCrn}`);
+    if (!o) continue;
+    out.set(r.id, {
+      ...computePendingChange(r, parseSessions(o.sessions)),
+      level: o.level === "Undergrad" || o.level === "Grad" ? o.level : null,
+      sectionType: o.sectionType,
+      sectionDates: o.term ? sectionDatesIfDifferent(o, o.term) : null,
+    });
+  }
+  return out;
 }
 
 // ── DTO + destination builders (used by the calendar loader) ─────────────────
@@ -294,6 +413,7 @@ export function toMemberClassDTO(
     section: string | null;
   },
   links: CalendarLinkDTO[],
+  change?: ClassOfferingState,
 ): MemberClassDTO {
   return {
     id: row.id,
@@ -310,6 +430,11 @@ export function toMemberClassDTO(
     subject: row.subject,
     courseNumber: row.courseNumber,
     section: row.section,
+    pendingChange: change?.pendingChange ?? null,
+    kept: change?.kept ?? false,
+    level: change?.level ?? null,
+    sectionType: change?.sectionType ?? null,
+    sectionDates: change?.sectionDates ?? null,
   };
 }
 

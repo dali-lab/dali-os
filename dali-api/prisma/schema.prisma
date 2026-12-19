@@ -282,6 +282,7 @@ model User {
   meetingAttendances   MeetingAttendance[]
   timeEntries          TimeEntry[]
   memberClasses        MemberClass[]
+  classTermOptOuts     MemberClassTermOptOut[]
 
   // ─── Phase 1: foundational role-model back-relations ──────────────────────
   domainEligibilities      DomainEligibility[]
@@ -3476,6 +3477,15 @@ model Notification {
   // record must not touch anyone's inbox.
   announcementId String?
 
+  // class.schedule_changed rows point at the member's class, class.add_reminder
+  // rows at the term, so the card can offer inline actions. SetNull keeps history.
+  memberClassId String?
+  memberClass   MemberClass? @relation(fields: [memberClassId], references: [id], onDelete: SetNull)
+  termId        String?
+  term          Term?        @relation(fields: [termId], references: [id], onDelete: SetNull)
+
+  @@index([memberClassId])
+  @@index([termId])
   @@unique([recipientUserId, dedupKey])
   @@index([recipientUserId, readAt])
   @@index([recipientUserId, createdAt])
@@ -3720,6 +3730,8 @@ model MemberClass {
   subject        String?
   courseNumber   String?
   section        String?
+  keptOfferingFingerprint String?
+  notifications  Notification[]
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -3729,16 +3741,25 @@ model MemberClass {
   @@index([userId, termId])
 }
 
-// Pre-synced Dartmouth timetable sections — one row per (term, CRN) — backing
-// the course-autofill typeahead in the class composer. Populated by the
-// `timetable-sync` job from the public Oracle registrar timetable; NOT tied to
-// MemberClass (autofill only — a saved class stores its own resolved values).
-// Rows are a disposable cache: the sync replaces a term's set on each run, so a
-// wiped table self-heals. Only current + upcoming terms are ever synced.
+model MemberClassTermOptOut {
+  id        String   @id @default(cuid())
+  userId    String
+  termId    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  term Term @relation(fields: [termId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, termId])
+}
+
+// Dartmouth's Undergrad and Grad sections, one row per (term, CRN), synced by
+// `timetable-sync` from the Academic Sections and Courses APIs. A disposable cache:
+// each run replaces a term's rows, and a saved class stores its own values.
 model CourseOffering {
   id            String   @id @default(cuid())
   termId        String
-  oracleTerm    String // "202609" as fetched, for debugging
+  sisTerm       String   @map("oracleTerm") // Dartmouth's term code, e.g. "202701"
   crn           String
   subject       String // "COSC"
   number        String // "52" (Dartmouth's zero-padding stripped)
@@ -3752,7 +3773,20 @@ model CourseOffering {
   crosslist     String?
   distributive  String? // "TAS", "QDS"… (distributive/world-culture code)
   enrollLimit   Int? // seat cap, null when unlimited/unknown
-  enrollCurrent Int? // current enrollment, for an open/closed badge
+  shortTitle    String? // the section's own short name; title holds the full catalog title when known
+  level         String? // "Undergrad" | "Grad"
+  sectionType   String? // "Lecture", "Lab", "Seminar"…
+  sessions      Json? // timed meetings: [{days, startMin, endMin, isXHour, building, room, startDate, endDate}]
+  startDate     DateTime?
+  endDate       DateTime?
+  courseId      String?
+  description   String?
+  prerequisites String?
+  distributives String[] @default([])
+  worldCulture  String?
+  instructors   Json? // [{netid, name, isPrimary}]
+  crosslistIds  String[] @default([])
+  courseSyncedAt DateTime?
   // Lowercased "subject number title" for one case-insensitive contains match.
   searchText    String
   syncedAt      DateTime @default(now())
@@ -3818,6 +3852,8 @@ model Term {
   timelineDomains       TimelineDomain[]
   memberClasses         MemberClass[]
   courseOfferings       CourseOffering[]
+  notifications         Notification[]
+  classTermOptOuts      MemberClassTermOptOut[]
   projectChartStrings   ProjectChartString[]
   mentorshipForms       MentorshipTermForm[]
   mentorshipSubmissions FormSubmission[]

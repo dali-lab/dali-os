@@ -1,5 +1,5 @@
 import { resolveTermFilter } from "~/lib/terms";
-import { MemberClassError, createClass, parseDestination, refreshClass, removeClass, updateClass } from "~/lib/member-class.server";
+import { MemberClassError, createClass, keepClassVersion, optOutOfClassTerm, parseDestination, refreshClass, removeClass, updateClass } from "~/lib/member-class.server";
 import type { PeriodMeeting } from "~/calendar/lib/dartmouth-periods";
 
 function hhmmToMinute(s: string): number | null {
@@ -43,6 +43,20 @@ export async function handleClassAction(
       return null;
     }
 
+    if (intent === "class-term-optout") {
+      const termId = get("termId");
+      if (!termId) return Response.json({ error: "Missing term id" }, { status: 400 });
+      await optOutOfClassTerm(userId, termId, get("undo") !== "1");
+      return null;
+    }
+
+    if (intent === "class-keep-mine") {
+      const classId = get("classId");
+      if (!classId) return Response.json({ error: "Missing class id" }, { status: 400 });
+      await keepClassVersion(userId, classId);
+      return null;
+    }
+
     if (intent === "class-refresh") {
       const classId = get("classId");
       if (!classId) return Response.json({ error: "Missing class id" }, { status: 400 });
@@ -72,16 +86,16 @@ export async function handleClassAction(
     const destination = parseDestination(get("destination") || "local");
     const periodCode = get("periodCode").trim() || null;
     const includeXHour = get("includeXHour") === "1" || get("includeXHour") === "on";
+    const offeringCrn = get("offeringCrn").trim() || null;
     let customMeetings: PeriodMeeting[] | undefined;
     if (!periodCode) {
       customMeetings = parseCustomMeetings(raw);
-      if (!customMeetings) {
+      if (!customMeetings && !offeringCrn) {
         return Response.json({ error: "Pick a class period, or set a custom day and time." }, { status: 400 });
       }
     }
 
     // Timetable-autofill provenance (all blank for a manually-entered class).
-    const offeringCrn = get("offeringCrn").trim() || null;
     const courseSubject = get("courseSubject").trim() || null;
     const courseNumber = get("courseNumber").trim() || null;
     const courseSection = get("courseSection").trim() || null;

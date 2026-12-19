@@ -55,6 +55,14 @@ export function outboxSearchWhere(q: string, viewerIsAdmin: boolean) {
 }
 
 // notify() appends the recipient id, so one key per event is one alert per person.
+export function classAddReminderKey(termId: string, step: "7d" | "3d" | "start"): string {
+  return `class-add-reminder:${termId}:${step}`;
+}
+
+export function classChangeKey(classId: string, offeringFingerprint: string): string {
+  return `class-change:${classId}:${offeringFingerprint}`;
+}
+
 export function communityEventNearbyKey(eventId: string): string {
   return `community.event_nearby:${eventId}`;
 }

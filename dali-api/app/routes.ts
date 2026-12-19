@@ -562,6 +562,7 @@ export default [
   route("api/notifications/send", "admin/routes/api.notifications.send.ts"),
   route("api/notifications/:id/read", "routes/api.notifications.$id.read.ts"),
   route("api/notifications/:id/rsvp", "routes/api.notifications.$id.rsvp.ts"),
+  route("api/notifications/:id/class-action", "routes/api.notifications.$id.class-action.ts"),
 
   // Background jobs: admin controls + the manual tick trigger (secret header
   // or admin session; the in-process 60s interval is the primary driver).

@@ -1,12 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { prismaMock, gcal, markCalendarChanged } = vi.hoisted(() => ({
+const { prismaMock, gcal, markCalendarChanged, publishNotificationChange } = vi.hoisted(() => ({
   prismaMock: {
     memberClass: { create: vi.fn(), update: vi.fn(), delete: vi.fn(), findFirst: vi.fn() },
     term: { findUnique: vi.fn() },
     userCalendarLink: { findFirst: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
-    courseOffering: { findUnique: vi.fn() },
+    courseOffering: { findUnique: vi.fn(), findMany: vi.fn() },
+    notification: { updateMany: vi.fn() },
+    memberClassTermOptOut: { upsert: vi.fn(), deleteMany: vi.fn() },
   },
+  publishNotificationChange: vi.fn(),
   gcal: {
     createGoogleCalendarEvent: vi.fn(),
     deleteGoogleCalendarEvent: vi.fn(),
@@ -20,15 +23,21 @@ const { prismaMock, gcal, markCalendarChanged } = vi.hoisted(() => ({
 vi.mock("~/lib/db.server", () => ({ prisma: prismaMock }));
 vi.mock("~/calendar/lib/google-calendar.server", () => gcal);
 vi.mock("~/calendar/lib/external-cache.server", () => ({ markCalendarChanged }));
+vi.mock("~/lib/notify-stream.server", () => ({ publishNotificationChange }));
+vi.mock("~/lib/notify-stream.server", () => ({ publishNotificationChange }));
 
 import {
   buildClassDestinations,
   createClass,
+  keepClassVersion,
+  loadPendingChanges,
+  optOutOfClassTerm,
   MemberClassError,
   parseDestination,
   refreshClass,
   removeClass,
   toMemberClassDTO,
+  sectionDatesIfDifferent,
   updateClass,
 } from "~/lib/member-class.server";
 import type { CalendarLinkDTO } from "~/calendar/lib/types";
@@ -47,6 +56,7 @@ const base = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  prismaMock.notification.updateMany.mockResolvedValue({ count: 0 });
   prismaMock.term.findUnique.mockResolvedValue(term);
   prismaMock.userCalendarLink.findFirst.mockResolvedValue({ id: "L1" });
   prismaMock.userCalendarLink.findUnique.mockResolvedValue({ subCalendarIds: ["already"] });
@@ -460,5 +470,249 @@ describe("buildClassDestinations", () => {
       { kind: "google-primary", linkId: "L1", label: "ada@example.edu · Primary" },
     ]);
     expect(buildClassDestinations([])).toEqual([]);
+  });
+});
+
+const sess = (over: Record<string, unknown> = {}) => ({
+  days: [1, 3, 5],
+  startMin: 610,
+  endMin: 675,
+  isXHour: false,
+  building: "Kemeny",
+  room: "008",
+  startDate: "2026-09-21T04:00:00Z",
+  endDate: "2026-11-13T05:00:00Z",
+  ...over,
+});
+const xsess = sess({ days: [4], startMin: 735, endMin: 785, isXHour: true, room: "009" });
+
+describe("classes from timetable sessions", () => {
+  const withOffering = { ...base, periodCode: null, offeringCrn: "12345" };
+
+  it("builds meetings from the sessions, with each room and the section dates", async () => {
+    prismaMock.courseOffering.findUnique.mockResolvedValue({ periodCode: "10", sessions: [sess(), xsess] });
+    await createClass({ ...withOffering, includeXHour: true });
+    expect(prismaMock.memberClass.create.mock.calls[0][0].data.meetings).toEqual([
+      { kind: "main", days: [1, 3, 5], startMin: 610, endMin: 675, location: "Kemeny 008", startDate: "2026-09-21T04:00:00Z", endDate: "2026-11-13T05:00:00Z" },
+      { kind: "xhour", days: [4], startMin: 735, endMin: 785, location: "Kemeny 009", startDate: "2026-09-21T04:00:00Z", endDate: "2026-11-13T05:00:00Z" },
+    ]);
+  });
+
+  it("leaves the x-hour out unless asked", async () => {
+    prismaMock.courseOffering.findUnique.mockResolvedValue({ periodCode: "10", sessions: [sess(), xsess] });
+    await createClass({ ...withOffering, includeXHour: false });
+    expect(prismaMock.memberClass.create.mock.calls[0][0].data.meetings).toHaveLength(1);
+  });
+
+  it("creates Google events with each meeting's room and section dates", async () => {
+    prismaMock.courseOffering.findUnique.mockResolvedValue({ periodCode: "10", sessions: [sess(), xsess] });
+    await createClass({ ...withOffering, includeXHour: true, destination: { kind: "google-dedicated", linkId: "L1" } });
+    const calls = gcal.createGoogleCalendarEvent.mock.calls.map((c) => c[0]);
+    expect(calls.map((c) => c.location)).toEqual(["Kemeny 008", "Kemeny 009"]);
+    expect(calls[0].recurrenceRule).toBe("FREQ=WEEKLY;BYDAY=MO,WE,FR;UNTIL=20261113T235959Z");
+    expect(calls[0].startIso).toBe("2026-09-21T14:10:00.000Z");
+  });
+
+  it("uses the period table when the picked period differs from the section's", async () => {
+    prismaMock.courseOffering.findUnique.mockResolvedValue({ periodCode: "11", sessions: [sess()] });
+    await createClass({ ...withOffering, periodCode: "10" });
+    expect(prismaMock.memberClass.create.mock.calls[0][0].data.meetings[0]).toMatchObject({ startMin: 610 });
+    expect(prismaMock.memberClass.create.mock.calls[0][0].data.meetings[0].location).toBeUndefined();
+  });
+
+  it("rejects an arranged section with no meeting times", async () => {
+    prismaMock.courseOffering.findUnique.mockResolvedValue({ periodCode: "AR", sessions: [] });
+    await expect(createClass(withOffering)).rejects.toThrow("This class has no meeting times.");
+  });
+
+  it("refresh rebuilds meetings from sessions even for a period outside the table", async () => {
+    prismaMock.memberClass.findFirst.mockResolvedValue({
+      id: "c1", userId: "ada", termId: "t1", title: "T", periodCode: "10",
+      meetings: [{ kind: "main", days: [1], startMin: 1, endMin: 2 }], storage: "Local", linkId: null,
+      calendarId: null, googleEventIds: [], offeringCrn: "12345",
+    });
+    prismaMock.courseOffering.findUnique.mockResolvedValue({
+      periodCode: "AR", building: "Kemeny", room: "008", subject: "COSC", number: "52", section: "01", sessions: [sess()],
+    });
+    await refreshClass("ada", "c1");
+    const data = prismaMock.memberClass.update.mock.calls[0][0].data;
+    expect(data.periodCode).toBeNull();
+    expect(data.meetings[0]).toMatchObject({ startMin: 610, location: "Kemeny 008" });
+  });
+
+  it("refresh clears the kept fingerprint and marks the change notice read", async () => {
+    prismaMock.memberClass.findFirst.mockResolvedValue({
+      id: "c1", userId: "ada", termId: "t1", title: "T", periodCode: "10",
+      meetings: [{ kind: "main", days: [1], startMin: 1, endMin: 2 }], storage: "Local", linkId: null,
+      calendarId: null, googleEventIds: [], offeringCrn: "12345", keptOfferingFingerprint: "abc",
+    });
+    prismaMock.courseOffering.findUnique.mockResolvedValue({
+      periodCode: "10", building: null, room: null, subject: "COSC", number: "52", section: "01", sessions: [sess()],
+    });
+    prismaMock.notification.updateMany.mockResolvedValue({ count: 1 });
+    await refreshClass("ada", "c1");
+    expect(prismaMock.memberClass.update).toHaveBeenLastCalledWith({ where: { id: "c1" }, data: { keptOfferingFingerprint: null } });
+    expect(prismaMock.notification.updateMany).toHaveBeenCalledWith({
+      where: { recipientUserId: "ada", readAt: null, eventType: "class.schedule_changed", memberClassId: "c1" },
+      data: { readAt: expect.any(Date) },
+    });
+    expect(publishNotificationChange).toHaveBeenCalledWith(["ada"]);
+  });
+});
+
+describe("keepClassVersion", () => {
+  const stored = [{ kind: "main", days: [1, 3, 5], startMin: 610, endMin: 675, location: "Kemeny 007" }];
+  const row = { id: "c1", userId: "ada", termId: "t1", offeringCrn: "12345", meetings: stored, keptOfferingFingerprint: null };
+
+  it("stores the fingerprint of the version being dismissed and marks its notice read", async () => {
+    prismaMock.memberClass.findFirst.mockResolvedValue(row);
+    prismaMock.courseOffering.findUnique.mockResolvedValue({ sessions: [sess()] });
+    await keepClassVersion("ada", "c1");
+    expect(prismaMock.memberClass.update).toHaveBeenCalledWith({
+      where: { id: "c1" },
+      data: { keptOfferingFingerprint: expect.stringMatching(/^[0-9a-f]{12}$/) },
+    });
+    expect(prismaMock.notification.updateMany).toHaveBeenCalled();
+  });
+
+  it("is a no-op when this exact version was already kept", async () => {
+    prismaMock.memberClass.findFirst.mockResolvedValueOnce(row);
+    prismaMock.courseOffering.findUnique.mockResolvedValue({ sessions: [sess()] });
+    await keepClassVersion("ada", "c1");
+    const kept = prismaMock.memberClass.update.mock.calls[0][0].data.keptOfferingFingerprint;
+    prismaMock.memberClass.update.mockClear();
+    prismaMock.memberClass.findFirst.mockResolvedValueOnce({ ...row, keptOfferingFingerprint: kept });
+    await keepClassVersion("ada", "c1");
+    expect(prismaMock.memberClass.update).not.toHaveBeenCalled();
+  });
+
+  it("only touches the member's own class", async () => {
+    prismaMock.memberClass.findFirst.mockResolvedValue(null);
+    await expect(keepClassVersion("grace", "c1")).rejects.toThrow("Class not found");
+    expect(prismaMock.memberClass.findFirst).toHaveBeenCalledWith({ where: { id: "c1", userId: "grace" } });
+  });
+
+  it("rejects a class that was not added from the timetable or left it", async () => {
+    prismaMock.memberClass.findFirst.mockResolvedValue({ ...row, offeringCrn: null });
+    await expect(keepClassVersion("ada", "c1")).rejects.toThrow("wasn't added from the timetable");
+    prismaMock.memberClass.findFirst.mockResolvedValue(row);
+    prismaMock.courseOffering.findUnique.mockResolvedValue(null);
+    await expect(keepClassVersion("ada", "c1")).rejects.toThrow("no longer in the timetable");
+  });
+
+  it("rejects when the class already matches the timetable", async () => {
+    prismaMock.memberClass.findFirst.mockResolvedValue({ ...row, meetings: [{ ...stored[0], location: "Kemeny 008" }] });
+    prismaMock.courseOffering.findUnique.mockResolvedValue({ sessions: [sess()] });
+    await expect(keepClassVersion("ada", "c1")).rejects.toThrow("already matches");
+    expect(prismaMock.memberClass.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("loadPendingChanges", () => {
+  it("compares each class with its own term's section and skips manual classes", async () => {
+    prismaMock.courseOffering.findMany.mockResolvedValue([
+      { termId: "t1", crn: "1", sessions: [sess({ room: "105" })] },
+    ]);
+    const out = await loadPendingChanges([
+      { id: "a", termId: "t1", offeringCrn: "1", meetings: [{ kind: "main", days: [1, 3, 5], startMin: 610, endMin: 675, location: "Kemeny 008" }], keptOfferingFingerprint: null },
+      { id: "b", termId: "t1", offeringCrn: null, meetings: [], keptOfferingFingerprint: null },
+      { id: "c", termId: "t1", offeringCrn: "gone", meetings: [], keptOfferingFingerprint: null },
+    ]);
+    expect(out.get("a")?.pendingChange?.kinds).toEqual(["room"]);
+    expect(out.has("b")).toBe(false);
+    expect(out.has("c")).toBe(false);
+  });
+
+  it("does not query when no class came from the timetable", async () => {
+    expect((await loadPendingChanges([])).size).toBe(0);
+    expect(prismaMock.courseOffering.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("term opt-out and reminders", () => {
+  it("opting out records it and clears the reminder card; undo removes it", async () => {
+    prismaMock.term.findUnique.mockResolvedValue({ code: "27W" });
+    expect(await optOutOfClassTerm("ada", "t1", true)).toEqual({ code: "27W" });
+    expect(prismaMock.memberClassTermOptOut.upsert).toHaveBeenCalledWith({
+      where: { userId_termId: { userId: "ada", termId: "t1" } },
+      create: { userId: "ada", termId: "t1" },
+      update: {},
+    });
+    expect(prismaMock.notification.updateMany).toHaveBeenCalledWith({
+      where: { recipientUserId: "ada", readAt: null, eventType: "class.add_reminder", termId: "t1" },
+      data: { readAt: expect.any(Date) },
+    });
+
+    await optOutOfClassTerm("ada", "t1", false);
+    expect(prismaMock.memberClassTermOptOut.deleteMany).toHaveBeenCalledWith({ where: { userId: "ada", termId: "t1" } });
+  });
+
+  it("rejects an unknown term", async () => {
+    prismaMock.term.findUnique.mockResolvedValue(null);
+    await expect(optOutOfClassTerm("ada", "nope", true)).rejects.toThrow("Term not found");
+  });
+
+  it("adding a class clears that term's add-classes reminder", async () => {
+    await createClass(base);
+    expect(prismaMock.notification.updateMany).toHaveBeenCalledWith({
+      where: { recipientUserId: "ada", readAt: null, eventType: "class.add_reminder", termId: "t1" },
+      data: { readAt: expect.any(Date) },
+    });
+  });
+});
+
+describe("toMemberClassDTO pending change", () => {
+  it("carries the pending change and kept flag", () => {
+    const row = {
+      id: "c1", title: "T", periodCode: "10", meetings: null, location: null, storage: "Local",
+      linkId: null, calendarId: null, termId: "t1", offeringCrn: null, subject: null, courseNumber: null, section: null,
+    };
+    expect(toMemberClassDTO(row, [])).toMatchObject({ pendingChange: null, kept: false });
+    const meta = { level: null, sectionType: null, sectionDates: null };
+    const change = { pendingChange: { kinds: ["room" as const], summary: "s", offeringFingerprint: "f" }, kept: false, ...meta };
+    expect(toMemberClassDTO(row, [], change).pendingChange).toEqual(change.pendingChange);
+    expect(toMemberClassDTO(row, [], { pendingChange: null, kept: true, ...meta }).kept).toBe(true);
+  });
+
+  it("carries the section's level, type and own dates", () => {
+    const row = {
+      id: "c1", title: "T", periodCode: null, meetings: [], location: null, storage: "Local",
+      linkId: null, calendarId: null, termId: "t1", offeringCrn: "1", subject: null, courseNumber: null, section: null,
+    };
+    expect(toMemberClassDTO(row, [])).toMatchObject({ level: null, sectionType: null, sectionDates: null });
+    const dto = toMemberClassDTO(row, [], {
+      pendingChange: null,
+      kept: false,
+      level: "Grad",
+      sectionType: "Seminar",
+      sectionDates: { startDate: "2027-01-11", endDate: "2027-03-05" },
+    });
+    expect(dto).toMatchObject({ level: "Grad", sectionType: "Seminar", sectionDates: { startDate: "2027-01-11", endDate: "2027-03-05" } });
+  });
+});
+
+describe("sectionDatesIfDifferent", () => {
+  const term = { startDate: new Date("2027-01-05T00:00:00.000Z"), endDate: new Date("2027-03-16T00:00:00.000Z") };
+
+  it("is null when the section runs the whole term (Dartmouth sends Eastern midnight)", () => {
+    expect(
+      sectionDatesIfDifferent(
+        { startDate: new Date("2027-01-05T05:00:00Z"), endDate: new Date("2027-03-16T04:00:00Z") },
+        term,
+      ),
+    ).toBeNull();
+  });
+
+  it("returns the section's Eastern dates when they differ", () => {
+    expect(
+      sectionDatesIfDifferent(
+        { startDate: new Date("2027-01-11T05:00:00Z"), endDate: new Date("2027-03-05T05:00:00Z") },
+        term,
+      ),
+    ).toEqual({ startDate: "2027-01-11", endDate: "2027-03-05" });
+  });
+
+  it("is null when the section has no dates", () => {
+    expect(sectionDatesIfDifferent({ startDate: null, endDate: null }, term)).toBeNull();
   });
 });

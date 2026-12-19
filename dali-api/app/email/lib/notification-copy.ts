@@ -179,13 +179,21 @@ export const NOTIFICATION_COPY = {
     subject: "Your room was released for interviews: {{itemTitle}}",
     body: "{{itemDetail}}",
   },
+  "class.add_reminder": {
+    eventType: "class.add_reminder",
+    label: "Add your classes",
+    description: "Sent before a term starts to members who have not added their classes.",
+    variables: [],
+    subject: "Add your classes",
+    body: "Add your classes so nobody books over them.",
+  },
   "class.schedule_changed": {
     eventType: "class.schedule_changed",
     label: "Class schedule changed",
     description: "Sent when the Dartmouth timetable moves a class a member is enrolled in.",
     variables: ["itemTitle", "itemDetail"],
-    subject: "{{itemTitle}} schedule changed",
-    body: "{{itemDetail}}. Open your calendar to update it.",
+    subject: "{{itemTitle}} changed",
+    body: "{{itemDetail}} Update your calendar or keep your version in Calendar settings.",
   },
 
   // ── Tasks and projects ───────────────────────────────────────────────────
