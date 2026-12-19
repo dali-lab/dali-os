@@ -9,24 +9,18 @@ import {
 } from "~/hiring/lib/interviews.server";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { parseJson, idSchema } from "~/lib/validate";
-// import { provisionZoomMeeting, deprovisionZoomMeeting } from "~/lib/zoom.server"; // S2S Zoom not configured yet
 import { provisionInterviewMeet, deprovisionInterviewMeet } from "~/hiring/lib/interview-meet";
 import { sendInterviewCancelEmails, sendInterviewInviteEmails } from "~/hiring/lib/interview-emails";
 import {
   notifyInterviewAssigned,
   notifyInterviewCancelled,
 } from "~/hiring/lib/interview-notifications";
+import { BOOKING_FAILED, loadApplicantInterview } from "~/hiring/lib/applicant-interview.server";
 
-const RescheduleSchema = z
-  .object({
-    newStart: z.string().datetime({ offset: true }),
-    newEnd: z.string().datetime({ offset: true }),
-    domainApplicationId: idSchema,
-    mode: z.enum(["in-person", "online"]).optional(),
-  })
-  .refine((v) => new Date(v.newEnd) > new Date(v.newStart), {
-    message: "newEnd must be after newStart",
-  });
+const RescheduleSchema = z.object({
+  newStart: z.string().datetime({ offset: true }),
+  domainApplicationId: idSchema,
+});
 
 export async function action({ request }: Route.ActionArgs) {
   const preflight = handlePreflight(request);
@@ -41,53 +35,45 @@ export async function action({ request }: Route.ActionArgs) {
 
   const body = await parseJson(request, RescheduleSchema);
   if (body instanceof Response) return withCors(request, body);
-  const { newStart, newEnd, domainApplicationId, mode } = body;
-  const interviewMode = mode === "in-person" ? "in-person" as const : "online" as const;
+  const { newStart, domainApplicationId } = body;
 
-  // Cancel old + book new atomically inside a single serializable transaction.
-  // If assignInterviewers throws (no free interviewers at the new slot), the
-  // whole transaction rolls back and the old interview stays Scheduled.
+  let rescheduled: Awaited<ReturnType<typeof rescheduleInterview>>;
   try {
-    const { newInterview, oldInterviewId, oldCalendarEventId, oldInterviewers, oldInterviewerUserIds } =
-      await rescheduleInterview({
-        domainApplicationId,
-        applicantUserId: auth.user.sub,
-        newStart: new Date(newStart),
-        newEnd: new Date(newEnd),
-        mode: interviewMode,
-        request,
-      });
-
-    // Move the Google Meet link with the interview: tear down the old slot's
-    // event and mint a fresh one for the new slot before the invite email below
-    // re-reads the row. Best-effort. Zoom S2S (app/lib/zoom.ts) stays dormant.
-    await deprovisionInterviewMeet({ id: oldInterviewId, calendarEventId: oldCalendarEventId });
-    await provisionInterviewMeet(newInterview.id);
-
-    // Best-effort: cancel old calendar event + send new invite
-    sendInterviewCancelEmails(oldInterviewId, domainApplicationId, oldInterviewers).catch(() => {});
-    sendInterviewInviteEmails(newInterview.id, domainApplicationId).catch(() => {});
-    notifyInterviewCancelled({
-      interviewId: oldInterviewId,
-      interviewerUserIds: oldInterviewerUserIds,
-      reason: "moved",
-      createdByUserId: auth.user.sub,
-    }).catch(() => {});
-    notifyInterviewAssigned({
-      assignmentIds: (newInterview.assignments ?? []).map((a) => a.id),
-    }).catch(() => {});
-
-    return withCors(request, Response.json(newInterview, { status: 201 }));
+    rescheduled = await rescheduleInterview({
+      domainApplicationId,
+      applicantUserId: auth.user.sub,
+      newStart: new Date(newStart),
+      request,
+    });
   } catch (err: any) {
     if (err?.message === NO_ACTIVE_INTERVIEW) {
       return withCors(request, Response.json({ error: "No active interview found" }, { status: 404 }));
     }
     if (err?.message === TOO_LATE_TO_RESCHEDULE) {
-      return withCors(request, Response.json({ error: "Too late to reschedule — please contact the DALI team" }, { status: 403 }));
+      return withCors(request, Response.json({ error: "It's too late to reschedule. Email the DALI team for a new time." }, { status: 403 }));
     }
     if (err?.message === TOO_SOON_TO_BOOK) {
-      return withCors(request, Response.json({ error: "That slot is too soon — pick a time further out" }, { status: 409 }));
+      return withCors(request, Response.json({ error: "That time is too soon. Pick a later time." }, { status: 409 }));
     }
-    return withCors(request, Response.json({ error: err?.message ?? "Failed to reschedule" }, { status: 409 }));
+    console.error("reschedule failed", err?.message);
+    return withCors(request, Response.json({ error: BOOKING_FAILED }, { status: 409 }));
   }
+  const { newInterview, oldInterviewId, oldCalendarEventId, oldInterviewers, oldInterviewerUserIds } = rescheduled;
+
+  await deprovisionInterviewMeet({ id: oldInterviewId, calendarEventId: oldCalendarEventId });
+  await provisionInterviewMeet(newInterview.id);
+
+  sendInterviewCancelEmails(oldInterviewId, domainApplicationId, oldInterviewers).catch(() => {});
+  sendInterviewInviteEmails(newInterview.id, domainApplicationId).catch(() => {});
+  notifyInterviewCancelled({
+    interviewId: oldInterviewId,
+    interviewerUserIds: oldInterviewerUserIds,
+    reason: "moved",
+    createdByUserId: auth.user.sub,
+  }).catch(() => {});
+  notifyInterviewAssigned({
+    assignmentIds: (newInterview.assignments ?? []).map((a) => a.id),
+  }).catch(() => {});
+
+  return withCors(request, Response.json(await loadApplicantInterview(newInterview.id), { status: 201 }));
 }

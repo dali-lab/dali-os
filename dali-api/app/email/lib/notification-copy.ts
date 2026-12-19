@@ -465,6 +465,16 @@ export const NOTIFICATION_COPY = {
     subject: "Core application update",
     body: "A decision on your Core application has been released.",
   },
+  "hiring.feedback_requested": {
+    purpose: "Hiring",
+    eventType: "hiring.feedback_requested",
+    label: "Feedback requested",
+    description: "Sent to the role's domain leads and the cycle's leads when a rejected applicant asks for feedback.",
+    variables: ["personName", "itemTitle"],
+    subject: "{{personName}} asked for feedback on {{itemTitle}}",
+    body: "Reply to them by email, then mark the request answered.",
+    linkLabel: "Open feedback requests",
+  },
   "member.promotion": {
     eventType: "member.promotion",
     label: "Member promoted",
@@ -989,7 +999,7 @@ export const NOTIFICATION_COPY = {
     description:
       "Sent by an instructor to a course's enrollees. The body is written per announcement.",
     variables: ["itemTitle"],
-    subject: "Announcement — {{itemTitle}}",
+    subject: "Announcement: {{itemTitle}}",
   },
   "listserv.submitted": {
     eventType: "listserv",
@@ -1050,7 +1060,7 @@ export const NOTIFICATION_COPY = {
     description: "Sent when a course is full and the applicant joins the waitlist.",
     variables: ["itemTitle"],
     subject: "Waitlisted for {{itemTitle}}",
-    body: "{{itemTitle}} is currently full. You're on the waitlist — if a seat opens you'll be enrolled automatically.",
+    body: "{{itemTitle}} is full right now. You're on the waitlist, and if a seat opens you'll be enrolled automatically.",
   },
   "education.decision.rejected": {
     eventType: "education.decision",
@@ -1067,6 +1077,14 @@ export const NOTIFICATION_COPY = {
     variables: ["itemTitle"],
     subject: "Withdrawn from {{itemTitle}}",
     body: "You've been withdrawn from {{itemTitle}}.",
+  },
+  "education.application_received": {
+    eventType: "education.application_received",
+    label: "Application received",
+    description: "Sent when an application is waiting on instructor review.",
+    variables: ["itemTitle"],
+    subject: "Application received: {{itemTitle}}",
+    body: "Your application to {{itemTitle}} is in. You'll hear back once an instructor reviews it.",
   },
   "education.assignment": {
     eventType: "education.assignment",
@@ -1092,7 +1110,7 @@ export const NOTIFICATION_COPY = {
     description: "Sent when an instructor grades a submission.",
     variables: ["itemTitle"],
     subject: "Feedback on {{itemTitle}}",
-    body: "Your instructor graded your submission — open the assignment to see it.",
+    body: "Your instructor graded your submission. Open the assignment to see it.",
   },
   "education.discussion.post": {
     eventType: "education.discussion",
@@ -1115,7 +1133,7 @@ export const NOTIFICATION_COPY = {
     label: "Session feedback request",
     description: "Sent after a session to the people who attended.",
     variables: ["contextName", "count"],
-    subject: "Session feedback — {{contextName}}, session {{count}}",
+    subject: "Session feedback: {{contextName}}, session {{count}}",
     body: "Two minutes of feedback helps the instructors improve the next session.",
   },
   "education.feedback_request.instructor_exit": {
@@ -1123,8 +1141,8 @@ export const NOTIFICATION_COPY = {
     label: "Instructor exit survey",
     description: "Sent to instructors when a course closes out.",
     variables: ["itemTitle"],
-    subject: "Instructor exit survey — {{itemTitle}}",
-    body: "The course is closed out — tell the education team how it went.",
+    subject: "Instructor exit survey: {{itemTitle}}",
+    body: "The course is closed out. Tell the education team how it went.",
   },
   "education.certificate": {
     eventType: "education.certificate",
@@ -1132,7 +1150,7 @@ export const NOTIFICATION_COPY = {
     description: "Sent when a certificate is issued for a completed course.",
     variables: ["itemTitle"],
     subject: "Certificate: {{itemTitle}}",
-    body: "Congratulations on completing the course — your certificate is ready.",
+    body: "You completed the course, and your certificate is ready.",
   },
   "education.ce_reminder": {
     eventType: "education.ce_reminder",

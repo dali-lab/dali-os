@@ -36,7 +36,7 @@ import { addDependency, createModule, removeDependency, updateModule } from "~/j
 import { validateJourney } from "~/journeys/lib/journey-validation";
 import { domainPath, journeyPath, JOURNEYS_HOME, previewPath } from "~/journeys/lib/paths";
 import { AccessButton } from "~/journeys/components/AccessDialog";
-import { BackLink } from "~/journeys/components/BackLink";
+import { BackLink } from "~/components/ui/BackLink";
 import type { Journey } from "~/journeys/lib/types";
 
 export const meta: Route.MetaFunction = () => [{ title: "Edit journey · DALI OS" }];

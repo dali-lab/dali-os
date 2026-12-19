@@ -30,6 +30,7 @@ export async function loadApplicationTracker(
           include: {
             ...domainApplicationStatusInclude,
             domain: true,
+            feedbackRequest: { select: { requestedAt: true, answeredAt: true } },
           },
         },
       },
@@ -107,6 +108,12 @@ export async function loadApplicationTracker(
       closed: isClosed(da.domainId),
       closeDate: closeDateOf(da.domainId)?.toISOString() ?? null,
       submittedAt: da.submittedAt ? da.submittedAt.toISOString() : null,
+      feedbackRequest: da.feedbackRequest
+        ? {
+            requestedAt: da.feedbackRequest.requestedAt.toISOString(),
+            answeredAt: da.feedbackRequest.answeredAt?.toISOString() ?? null,
+          }
+        : null,
       interview: activeInterview
         ? {
             id: activeInterview.id,

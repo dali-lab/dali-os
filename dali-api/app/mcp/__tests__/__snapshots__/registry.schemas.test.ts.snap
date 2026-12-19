@@ -1642,7 +1642,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       },
       "endsAt": {
         "type": "string",
-        "description": "Optional ISO datetime end (create and update). Must be after datetime. On update, moving datetime without endsAt keeps the session's length."
+        "description": "ISO datetime end. Required for create; must be after datetime. On update, moving datetime without endsAt keeps the session's length."
       },
       "title": {
         "type": "string",
@@ -1679,7 +1679,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       },
       "endTime": {
         "type": "string",
-        "description": "generate_series weekday mode: optional HH:MM end time for each session."
+        "description": "generate_series weekday mode: HH:MM end time for each session. Required; must be after startTime."
       },
       "weeks": {
         "type": "number",
@@ -1696,6 +1696,10 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       "intervalDays": {
         "type": "number",
         "description": "generate_series interval mode: days between sessions (max 30, default 7)."
+      },
+      "durationMinutes": {
+        "type": "number",
+        "description": "generate_series interval mode: length of each session in minutes. Required in interval mode."
       },
       "open": {
         "type": "boolean",

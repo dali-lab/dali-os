@@ -26,6 +26,8 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 - `outline_content`, `get_content_blocks`, `edit_content` and `point_at_content` accept a Resources hub as `target`: `{ type: 'resourcesPage', id: hubId }`.
 - The Resources, booking link, alumni outreach and expense tools no longer need a feature flag.
 - `manage_class` puts the X-hour on the calendar unless `includeXHour` is `false`, keeps a class's X-hour choice on update when it's left out, and returns the new `classId` on create.
+- `manage_education_session` needs `endsAt` to create a session, `endTime` for a weekday-mode `generate_series`, and the new `durationMinutes` for an interval-mode `generate_series`. Every education session now has an end time.
+- `get_education_assignment` returns `needsRegrade` on the submission, true when it was turned in again after being graded.
 
 ## November 2026
 

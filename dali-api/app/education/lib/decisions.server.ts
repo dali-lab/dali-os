@@ -3,6 +3,7 @@ import type { Prisma, EduApplicationStatus } from "~/generated/prisma/client";
 import { afterCommit, emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { lockOffering, approvedCount, nextWaitlistRank } from "./apply.server";
 import { notifyApplicationStatus } from "./notifications.server";
+import { DROP_AFTER_START_MESSAGE, enrolledDropLocked, waitlistAutoPromotes } from "./withdraw-rules";
 
 export type DecisionResult =
   | { ok: true; status: EduApplicationStatus; promotedApplicationId: string | null }
@@ -42,7 +43,7 @@ export async function decideApplication(args: {
       status: true,
       waitlistRank: true,
       offeringId: true,
-      offering: { select: { capacity: true } },
+      offering: { select: { capacity: true, registrationClosesAt: true } },
     },
   });
   if (!application || application.offeringId !== args.offeringId) {
@@ -65,7 +66,7 @@ export async function decideApplication(args: {
         const approved = await approvedCount(db, application.offeringId);
         if (approved >= application.offering.capacity) {
           throw new DecisionError(
-            "This offering is at capacity — raise the capacity or waitlist instead.",
+            "This offering is full. Raise the capacity or waitlist this application instead.",
           );
         }
       } else if (args.status === "Waitlisted") {
@@ -77,8 +78,7 @@ export async function decideApplication(args: {
         data: {
           status: args.status,
           waitlistRank,
-          reviewedAt: new Date(),
-          reviewedBy: args.actorId,
+          ...(args.selfWithdraw ? {} : { reviewedAt: new Date(), reviewedBy: args.actorId }),
         },
       });
       if (args.selfWithdraw && args.status === "Withdrawn") {
@@ -111,12 +111,14 @@ export async function decideApplication(args: {
       // seat they were moved out of; the person who's been waiting longest
       // takes it instead. If they're the only one waiting, nobody is promoted.
       if (previous === "Approved" && args.status !== "Approved") {
-        const promoted = await promoteFromWaitlist(
-          db,
-          application.offeringId,
-          application.offering.capacity,
-          application.id,
-        );
+        const promoted = waitlistAutoPromotes(application.offering.registrationClosesAt)
+          ? await promoteFromWaitlist(
+              db,
+              application.offeringId,
+              application.offering.capacity,
+              application.id,
+            )
+          : null;
         if (promoted) {
           await emit(db, {
             type: "education.waitlist.promoted",
@@ -309,11 +311,17 @@ export async function withdrawApplication(args: {
         offeringId: args.offeringId,
       },
     },
-    select: { id: true, status: true },
+    select: { id: true, status: true, offering: { select: { startsAt: true, closedOutAt: true } } },
   });
   if (!application) return { error: "No application to withdraw.", status: 404 };
   if (application.status === "Withdrawn" || application.status === "Rejected") {
     return { error: "This application is already closed.", status: 400 };
+  }
+  if (application.offering.closedOutAt !== null) {
+    return { error: "This course is closed.", status: 400 };
+  }
+  if (application.status === "Approved" && enrolledDropLocked(application.offering.startsAt)) {
+    return { error: DROP_AFTER_START_MESSAGE, status: 400 };
   }
   const result = await decideApplication({
     applicationId: application.id,

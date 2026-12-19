@@ -208,7 +208,7 @@ export function SessionDialog({
           <Button type="button" variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" form={formId} disabled={!draft.date || !draft.start}>
+          <Button type="submit" form={formId} disabled={!draft.date || !draft.start || !draft.end || draft.end <= draft.start}>
             {isNew ? (rule ? "Add sessions" : "Add session") : "Save"}
           </Button>
         </div>

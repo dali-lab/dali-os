@@ -9,12 +9,14 @@ import { ColumnFilters, type FilterColumn } from "~/projects/components/ColumnFi
 import type { ColumnFilter } from "~/projects/lib/submission-filters";
 import { pickedValue } from "~/projects/components/StaffingFilters";
 import { ViewToggle, useViewPreference } from "~/components/ViewToggle";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
 import { useOsChrome } from "~/components/os-chrome";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { UPCOMING, termFilterOrder, type TermOption } from "~/lib/terms.shared";
 import { cn } from "~/lib/cn";
+import { formatDateShort } from "~/lib/display";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 
 export type BrowseOffering = {
   id: string;
@@ -28,6 +30,8 @@ export type BrowseOffering = {
   locations: string[];
   signUpsOpen: boolean;
   signedUp: boolean;
+  myStatus?: string | null;
+  opensAt?: string | Date | null;
   canManage: boolean;
 };
 
@@ -99,14 +103,21 @@ function OfferingFilters({
   );
 }
 
-function SignUpChip({ open }: { open: boolean }) {
+export function signUpStateLabel(o: Pick<BrowseOffering, "signUpsOpen" | "opensAt">, tz: string) {
+  if (o.signUpsOpen) return "Sign-ups open";
+  if (o.opensAt) return `Opens ${formatDateShort(o.opensAt, tz)}`;
+  return "Sign-ups closed";
+}
+
+function SignUpChip({ offering }: { offering: BrowseOffering }) {
+  const tz = useUserTimeZone();
   return (
     <span className={CHIP}>
       <span
         aria-hidden
-        className={cn("h-1.5 w-1.5 rounded-full", open ? "bg-os-green" : "bg-os-grey")}
+        className={cn("h-1.5 w-1.5 rounded-full", offering.signUpsOpen ? "bg-os-green" : "bg-os-grey")}
       />
-      {open ? "Sign-ups open" : "Sign-ups closed"}
+      {signUpStateLabel(offering, tz)}
     </span>
   );
 }
@@ -122,12 +133,23 @@ function OfferingAction({ offering, base, block = false }: { offering: BrowseOff
       </Link>
     );
   }
+  if (offering.myStatus === "Approved") {
+    return (
+      <Link to={`${base}/${offering.id}/hub`} className={buttonClasses("primary", "sm", width)}>
+        Open course
+      </Link>
+    );
+  }
   if (offering.signedUp) {
     return (
-      <span className={cn(buttonClasses("secondary", "sm", width), "pointer-events-none")} aria-disabled>
+      <Link to={`${base}/${offering.id}`} className={buttonClasses("secondary", "sm", width)}>
         <Check className="h-3.5 w-3.5" aria-hidden />
-        Signed up
-      </span>
+        {offering.myStatus === "Submitted"
+          ? "Under review"
+          : offering.myStatus === "Waitlisted"
+            ? "On the waitlist"
+            : "Signed up"}
+      </Link>
     );
   }
   if (offering.signUpsOpen) {
@@ -159,7 +181,7 @@ function OfferingCard({ offering, base }: { offering: BrowseOffering; base: Base
           </div>
         )}
         <div className="absolute left-3 top-3">
-          <SignUpChip open={offering.signUpsOpen} />
+          <SignUpChip offering={offering} />
         </div>
         <span className={cn(CHIP, "absolute right-3 top-3")}>{offering.type}</span>
       </OfferingCoverArt>
@@ -228,7 +250,7 @@ function OfferingsTable({ offerings, base }: { offerings: BrowseOffering[]; base
               <td className="px-5 py-3 text-os-grey">{whenLabel(o, tz)}</td>
               <td className="px-5 py-3">
                 <Pill size="sm" dot={o.signUpsOpen ? "success" : "neutral"}>
-                  {o.signUpsOpen ? "Sign-ups open" : "Sign-ups closed"}
+                  {signUpStateLabel(o, tz)}
                 </Pill>
               </td>
               <td className="px-5 py-3 text-right" onClick={(e) => e.stopPropagation()}>
@@ -320,19 +342,27 @@ export function OfferingsBrowser({
       </div>
 
       {shown.length === 0 ? (
-        <div className={cn(chrome.panel, "p-8 text-center")}>
-          <p className="font-semibold text-foreground">
-            {offerings.length === 0
-              ? selectedTerm === UPCOMING
-                ? "No upcoming offerings"
-                : "No offerings this term"
-              : "No offerings match"}
-          </p>
-          <p className="mt-1 text-sm text-os-grey">
-            {offerings.length === 0
-              ? "Pick another term to see what ran then."
-              : "Try a different search or filter."}
-          </p>
+        <div className={chrome.panel}>
+          {offerings.length === 0 ? (
+            <EmptyState
+              art="term-calendar"
+              title={selectedTerm === UPCOMING ? "No upcoming offerings" : "No offerings this term"}
+            >
+              Pick another term to see what ran then.
+            </EmptyState>
+          ) : (
+            <EmptyState
+              art="search"
+              title="No offerings match"
+              actions={
+                <Button variant="secondary" size="sm" onClick={clearAll}>
+                  Clear filters
+                </Button>
+              }
+            >
+              Try a different search or filter.
+            </EmptyState>
+          )}
         </div>
       ) : view === "list" ? (
         <OfferingsTable offerings={shown} base={base} />

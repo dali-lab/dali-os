@@ -317,7 +317,7 @@ describe("removeFromWaitlist", () => {
   const remove = () => removeFromWaitlist({ domainApplicationId: "da1", actorId: "lead", request });
   const da = (over: Record<string, unknown> = {}, applicants = "Students", user: Record<string, unknown> = {}) => ({
     id: "da1",
-    domain: { id: "dom1", name: "design", displayName: "Design" },
+    domain: { id: "dom1", name: "UI/UX Design", displayName: "Design" },
     application: {
       applicationCycleId: "c1",
       userId: "applicant",
@@ -372,7 +372,7 @@ describe("removeFromWaitlist", () => {
       subject: "Still interested, Ada?",
       eventType: "hiring.waitlist.remove",
     });
-    expect((vi.mocked(enqueueOutbound).mock.calls[0][0] as any).bodyHtml).toContain("Reapply to Design.");
+    expect((vi.mocked(enqueueOutbound).mock.calls[0][0] as any).bodyHtml).toContain("Reapply to UI/UX Design.");
     expect((vi.mocked(enqueueOutbound).mock.calls[0][0] as any).bodyHtml).toContain('class="mf-card"');
     expect((vi.mocked(enqueueOutbound).mock.calls[0][0] as any).bodyHtml).not.toContain("Notification settings");
     expect((vi.mocked(enqueueOutbound).mock.calls[0][0] as any).bodyText).toMatch(/DALI Lab · Dartmouth College$/);

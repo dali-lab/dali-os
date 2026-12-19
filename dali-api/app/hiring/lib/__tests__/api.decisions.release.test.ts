@@ -109,6 +109,7 @@ function setupFinalDecision(type: "Rejected" | "InvitedToInterview" | "Accepted"
 function setupApplicantContext(
   opts: {
     domainName?: string | null;
+    domainDisplayName?: string;
     startTermCode?: string | null;
     cycleTermCode?: string | null;
     offerRespondBy?: Date | null;
@@ -119,7 +120,7 @@ function setupApplicantContext(
   const domainName = opts.domainName === undefined ? "Engineering" : opts.domainName;
   mockPrisma.domainApplication.findUnique.mockResolvedValue({
     id: "da-1",
-    domain: domainName ? { id: "dom-1", name: domainName, displayName: domainName } : null,
+    domain: domainName ? { id: "dom-1", name: domainName, displayName: opts.domainDisplayName ?? domainName } : null,
     application: {
       userId: "applicant-user-id",
       applicationCycleId: CYCLE_ID,
@@ -252,6 +253,17 @@ describe("POST /api/hiring/decisions/:id/release", () => {
     expect(emailCall.bodyHtml).toContain("Hi Ada, regarding Design.");
   });
 
+  it("names the domain by its full name, not the short display name", async () => {
+    setupAuth();
+    setupFinalDecision("Rejected");
+    setupApplicantContext({ domainName: "Fullstack Development", domainDisplayName: "Fullstack Dev" });
+    mockPrisma.emailTemplate.findUnique.mockResolvedValue({ subject: "Your {{domain}} application", body: "Hi {{firstName}}" });
+
+    await action({ request: makeRequest(), params: { id: DECISION_ID }, context: {} } as any);
+    const emailCall = mockEnqueue.mock.calls.map((c: any[]) => c[0]).find((a: any) => a.channel === "email");
+    expect(emailCall.subject).toBe("Your Fullstack Development application");
+  });
+
   it("refuses to release when the domain application has no linked domain at all", async () => {
     // A DomainApplication must have either a challengeVersion → domain (Standard)
     // or a direct `domain` (InternToFull). If both are missing the data is
@@ -279,6 +291,19 @@ describe("POST /api/hiring/decisions/:id/release", () => {
     const body = await res.json();
     expect(body.error).toMatch(/Rejected/);
     expect(body.error).toMatch(/Setup tab/);
+    expect(mockPrisma.decision.create).not.toHaveBeenCalled();
+    expect(mockEnqueue).not.toHaveBeenCalled();
+  });
+
+  it("refuses to release for a domain the applicant withdrew from", async () => {
+    setupAuth();
+    setupFinalDecision("Rejected");
+    setupApplicantContext();
+    const da = await (mockPrisma.domainApplication.findUnique as unknown as () => Promise<object>)();
+    mockPrisma.domainApplication.findUnique.mockResolvedValue({ ...da, closureReason: "WithdrawnByApplicant" });
+
+    const res = await action({ request: makeRequest(), params: { id: DECISION_ID }, context: {} } as any);
+    expect(res.status).toBe(409);
     expect(mockPrisma.decision.create).not.toHaveBeenCalled();
     expect(mockEnqueue).not.toHaveBeenCalled();
   });

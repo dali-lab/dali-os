@@ -1,5 +1,6 @@
 import { redirect, useLoaderData, Form } from "react-router";
 import { redirectToLogin } from "~/lib/login-next";
+import { Pill } from "~/components/ui/Pill";
 import type { Route } from "./+types/education.manage.assignments.$assignmentId";
 import { requireAuth } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
@@ -144,8 +145,13 @@ export default function GradeAssignment() {
         submissions.map((s) => (
           <div key={s.id} className="bg-card border border-border rounded-lg p-4">
             <div className="flex items-center justify-between gap-4">
-              <p className="text-sm font-semibold text-foreground">
+              <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
                 {`${s.student.firstName} ${s.student.lastName}`.trim()}
+                {s.needsRegrade && (
+                  <Pill tone="warning" size="xs">
+                    Needs regrade
+                  </Pill>
+                )}
               </p>
               <p className="text-xs text-muted-foreground">
                 {s.submittedAt ? `Submitted ${formatDateTime(s.submittedAt, tz)}` : "Not submitted"}

@@ -410,6 +410,13 @@ export const EVENT_TYPES = {
     lockedInApp: true,
     defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
   },
+  "hiring.feedback_requested": {
+    kind: "General",
+    area: "Hiring",
+    label: "Feedback requests",
+    description: "When an applicant who wasn't accepted asks for feedback on a role you lead or a cycle you run.",
+    defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
+  },
   "partner.inquiry_received": {
     kind: "General",
     area: "Partners",
@@ -633,6 +640,14 @@ export const EVENT_TYPES = {
     description: "Decisions on your education applications.",
     externalEmail: true,
     defaults: { inApp: true, desktop: true, slackDm: false, email: "Off" },
+    audiences: STUDENTS,
+  },
+  "education.application_received": {
+    kind: "Education",
+    area: "Education",
+    label: "Application receipts",
+    description: "A confirmation when your application is waiting on review.",
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Instant" },
     audiences: STUDENTS,
   },
   "education.assignment": {

@@ -86,6 +86,7 @@ export async function listCatalog(userId?: string, opts: { includeArchived?: boo
           where: {
             studentId: userId,
             assignmentId: { in: assignments.map((a) => a.id) },
+            submittedAt: { not: null },
           },
           select: { assignmentId: true },
         })
@@ -386,6 +387,7 @@ export async function getHomeEducationSummary(userId: string): Promise<{
       prisma.educationSubmission.findMany({
         where: {
           studentId: userId,
+          submittedAt: { not: null },
           assignment: {
             OR: [
               { offeringId: { in: enrolledIds } },
@@ -596,7 +598,7 @@ export async function runOfferingAction(
           registrationClosesAt: true,
           sessions: {
             orderBy: { sequence: "asc" },
-            select: { sequence: true, title: true, datetime: true, location: true },
+            select: { sequence: true, title: true, datetime: true, endsAt: true, location: true },
           },
           instructors: { select: { userId: true } },
         },
@@ -643,6 +645,7 @@ export async function runOfferingAction(
               sequence: s.sequence,
               title: s.title,
               datetime: shiftDate(s.datetime),
+              endsAt: shiftDate(s.endsAt),
               location: s.location,
             })),
           },
@@ -792,7 +795,8 @@ export async function runOfferingAction(
       const datetime = parseDate(formData.get("datetime"));
       if (!datetime) return bad("Session date/time is required");
       const endsAt = parseDate(formData.get("endsAt"));
-      if (endsAt && endsAt <= datetime) return bad("Session end must be after its start");
+      if (!endsAt) return bad("Session end time is required");
+      if (endsAt <= datetime) return bad("Session end must be after its start");
       const recurrence = String(formData.get("recurrence") ?? "").trim();
       const slots = recurrence ? expandSessionRepeat(datetime, endsAt, recurrence) : null;
       if (slots?.length === 0) return bad("That repeat doesn't produce any sessions");
@@ -868,13 +872,14 @@ export async function runOfferingAction(
         .map((d) => Number.parseInt(String(d), 10))
         .filter((n) => Number.isInteger(n) && n >= 0 && n <= 6);
 
-      const draft: { datetime: Date; endsAt: Date | null }[] = [];
+      const draft: { datetime: Date; endsAt: Date }[] = [];
       if (weekdays.length > 0) {
         const startDate = String(formData.get("startDate") ?? "").trim();
         const startTime = String(formData.get("startTime") ?? "").trim();
         const endTime = String(formData.get("endTime") ?? "").trim();
         if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) return bad("Start date is required");
         if (!/^\d{2}:\d{2}$/.test(startTime)) return bad("Start time is required");
+        if (!/^\d{2}:\d{2}$/.test(endTime) || endTime <= startTime) return bad("End time is required and must be after the start time");
         const weeks = Math.min(
           26,
           Math.max(1, Number.parseInt(String(formData.get("weeks") ?? "1"), 10) || 1),
@@ -893,16 +898,17 @@ export async function runOfferingAction(
               .toISOString()
               .slice(0, 10);
             const datetime = parseDate(`${dateStr}T${startTime}`);
-            const endsAt = /^\d{2}:\d{2}$/.test(endTime)
-              ? parseDate(`${dateStr}T${endTime}`)
-              : null;
-            if (!datetime) continue;
+            const endsAt = parseDate(`${dateStr}T${endTime}`);
+            if (!datetime || !endsAt) continue;
             draft.push({ datetime, endsAt });
           }
         }
       } else {
         const start = parseDate(formData.get("startDatetime"));
         if (!start) return bad("Start date/time is required");
+        const durationMinutes = Number.parseInt(String(formData.get("durationMinutes") ?? ""), 10);
+        if (!Number.isInteger(durationMinutes) || durationMinutes <= 0 || durationMinutes > 24 * 60)
+          return bad("Session length in minutes is required");
         const count = Math.min(
           30,
           Math.max(1, Number.parseInt(String(formData.get("count") ?? "1"), 10) || 1),
@@ -912,10 +918,8 @@ export async function runOfferingAction(
           Math.max(1, Number.parseInt(String(formData.get("intervalDays") ?? "7"), 10) || 7),
         );
         for (let i = 0; i < count; i += 1) {
-          draft.push({
-            datetime: shiftWallClock(start, i * intervalDays * 86_400_000, APPLICATION_TZ),
-            endsAt: null,
-          });
+          const datetime = shiftWallClock(start, i * intervalDays * 86_400_000, APPLICATION_TZ);
+          draft.push({ datetime, endsAt: new Date(datetime.getTime() + durationMinutes * 60_000) });
         }
       }
 
@@ -965,7 +969,8 @@ export async function runOfferingAction(
       const datetime = parseDate(formData.get("datetime"));
       if (!datetime) return bad("Session date/time is required");
       const endsAt = parseDate(formData.get("endsAt"));
-      if (endsAt && endsAt <= datetime) return bad("Session end must be after its start");
+      if (!endsAt) return bad("Session end time is required");
+      if (endsAt <= datetime) return bad("Session end must be after its start");
       const modules = formData.has("journeyModulesField")
         ? await checkSessionJourneyModules(offeringId, formData.getAll("journeyModuleId").map(String).filter(Boolean))
         : null;

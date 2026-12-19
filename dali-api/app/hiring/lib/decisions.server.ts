@@ -338,7 +338,7 @@ export async function releaseDecision(input: ReleaseInput): Promise<Decision> {
       binding,
       user: domainApp.application.user,
       userId: applicantId,
-      domainName: targetDomain.displayName ?? targetDomain.name ?? "",
+      domainName: targetDomain.name ?? targetDomain.displayName ?? "",
       dateVars: input.dateVars,
       provision,
       accepted: decision.type === "Accepted",

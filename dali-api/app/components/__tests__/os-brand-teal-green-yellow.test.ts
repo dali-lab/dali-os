@@ -8,7 +8,7 @@ describe("status meanings use the os status tokens", () => {
   it.each([
     ["education/components/RosterMatrix.tsx", "text-os-green"],
     ["components/ui/Pill.tsx", 'success: "bg-os-green/15 text-os-green"'],
-    ["education/routes/education.tsx", 'Approved: "success"'],
+    ["education/components/ApplicationStatusNotice.tsx", 'dot: "success"'],
     ["members/components/ComplianceBlock.tsx", "bg-os-green/10"],
     ["members/components/MemberProfileView.tsx", '"bg-os-green"'],
     ["admin/components/PayrollUploadModal.tsx", "text-os-green"],
