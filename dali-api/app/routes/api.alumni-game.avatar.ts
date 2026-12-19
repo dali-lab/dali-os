@@ -3,7 +3,8 @@ import { prisma } from "~/lib/db.server";
 import { requireLabMemberSession } from "~/lib/auth";
 import { getUserRoles } from "~/lib/roles";
 import { markLabStepIfUnset } from "~/alumni/lib/alumni-onboarding.server";
-import { isAvatarConfig, storeEntry, unownedParts } from "~/components/alumni-game/pixel-avatar";
+import { claimCoinGrants } from "~/lib/coin-earnings.server";
+import { isAvatarConfig, storeEntry, unownedParts, wornItems } from "~/components/alumni-game/pixel-avatar";
 
 export async function action({ request }: Route.ActionArgs) {
   const session = await requireLabMemberSession(request);
@@ -30,13 +31,18 @@ export async function action({ request }: Route.ActionArgs) {
     hairColor: body.hairColor,
     hairstyle: body.hairstyle,
     outfit: body.outfit ?? "dali",
-    item: body.item ?? "none",
+    bottom: body.bottom ?? "pants",
+    shoes: body.shoes ?? "sneakers",
+    face: body.face ?? "default",
+    items: wornItems(body),
+    item: wornItems(body)[0] ?? "none",
   };
   await prisma.pixelAvatar.upsert({
     where: { userId },
     create: { userId, ...data },
     update: data,
   });
+  await claimCoinGrants(userId, new Date());
   if ((await getUserRoles(userId, request)).hasAlumniView) await markLabStepIfUnset(userId);
   return Response.json({ ok: true });
 }

@@ -2,7 +2,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { QUEST_FIELDS, type QuestFieldKey, type QuestProfile, type QuestionContext } from "~/alumni/lib/quest";
+import { questFieldsFor, type QuestFieldKey, type QuestProfile, type QuestionContext } from "~/alumni/lib/quest";
+const ALUMNI = questFieldsFor(false);
+
 import { QuestPhone, type ChatMessage } from "../QuestPhone";
 import { QUEST_CHOICE_ARM_MS } from "../QuestChoices";
 
@@ -19,7 +21,7 @@ const ctx = {
 };
 
 function profileAsking(key: QuestFieldKey): QuestProfile {
-  return Object.fromEntries(QUEST_FIELDS.map((f) => [f.key, f.key === key ? null : "x"])) as QuestProfile;
+  return Object.fromEntries(ALUMNI.map((f) => [f.key, f.key === key ? null : "x"])) as QuestProfile;
 }
 
 let container: HTMLDivElement;
@@ -415,7 +417,7 @@ describe("QuestPhone reply UI", () => {
 
   it("labels progress as questions answered, not a percentage", () => {
     mount("funFact");
-    expect(container.textContent).toMatch(/Questions \d+ of 19/);
+    expect(container.textContent).toMatch(new RegExp(`Questions \\d+ of ${ALUMNI.length}`));
     expect(container.textContent).not.toContain("Profile ");
   });
 
@@ -681,7 +683,7 @@ describe("Tim's wrap-up", () => {
     { tileId: "t8", title: "Opportunities", detail: "Jobs and internships", to: "/community/opportunities" },
     { tileId: "t14", title: "Alumni in Boston", detail: "3 nearby on Map", to: "/community" },
   ];
-  const allAnswered = Object.fromEntries(QUEST_FIELDS.map((f) => [f.key, "x"])) as QuestProfile;
+  const allAnswered = Object.fromEntries(ALUMNI.map((f) => [f.key, "x"])) as QuestProfile;
   const leaves: { to: string }[] = [];
   let closed = 0;
 

@@ -35,10 +35,10 @@ describe("GET /api/alumni-game/boards", () => {
 
   it("lists the lab characters first, then alumni with a pixel self, with how much is pinned", async () => {
     const { body } = await get();
-    expect(body.boards.map((b: { key: string }) => b.key)).toEqual(["npc:lorie", "npc:tim", "npc:jules", "u1", "me"]);
+    expect(body.boards.map((b: { key: string }) => b.key)).toEqual(["npc:lorie", "npc:tim", "u1", "me"]);
     expect(body.boards[0]).toEqual({ key: "npc:lorie", name: "Lorie", kind: "npc", notes: 2, isYou: false });
-    expect(body.boards[3]).toEqual({ key: "u1", name: "Ada Lovelace", kind: "alum", notes: 3, isYou: false });
-    expect(body.boards[4].isYou).toBe(true);
+    expect(body.boards[2]).toEqual({ key: "u1", name: "Ada Lovelace", kind: "alum", notes: 3, isYou: false });
+    expect(body.boards[3].isYou).toBe(true);
     expect(db.user.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { pixelAvatar: { isNot: null } }, take: DIRECTORY_MAX }),
     );

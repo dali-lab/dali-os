@@ -11,7 +11,6 @@ import {
   nearestHotspot,
   hotspotAtPoint,
 } from "../lab-data";
-import { isAvatarConfig } from "../pixel-avatar";
 
 describe("map data", () => {
   it("keeps every hotspot inside the world", () => {
@@ -122,17 +121,13 @@ describe("hotspotAtPoint", () => {
     expect(hotspotAtPoint(1400, 1150)).toBeNull();
   });
 
-  it("finds Jules where they stand", () => {
-    const jules = NPCS.find((n) => n.id === "jules")!;
-    expect(hotspotAtPoint(jules.at.x, jules.at.y - 80)).toMatchObject({ kind: "npc", target: { id: "jules" } });
+  it("keeps Tim and Lorie as the only characters in the lab, and nobody standing where Jules was", () => {
+    expect(NPCS.map((n) => n.id)).toEqual(["lorie", "tim"]);
+    expect(hotspotAtPoint(1760, 1150)).not.toMatchObject({ kind: "npc" });
   });
 
   it("makes the whiteboard open everyone's boards", () => {
     expect(hotspotAtPoint(560, 800)).toMatchObject({ kind: "interactable", target: { id: "whiteboard", opens: "boards" } });
-  });
-
-  it("builds Jules from avatar parts", () => {
-    expect(isAvatarConfig(NPCS.find((n) => n.id === "jules")!.avatar)).toBe(true);
   });
 
   it("treats every seat as a hotspot", () => {

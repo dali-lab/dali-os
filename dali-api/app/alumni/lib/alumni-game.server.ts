@@ -6,7 +6,7 @@ import { getUserRoles } from "~/lib/roles";
 import { normalizeEmailAddress } from "~/lib/user-email.server";
 import { COINS_PER_ANSWER, QUEST_COMPLETE_COINS } from "~/components/alumni-game/pixel-avatar";
 import {
-  QUEST_FIELDS,
+  profileFields,
   toQuestProfile,
   questRecord,
   questPercent,
@@ -19,13 +19,14 @@ import { loadRolesRound } from "~/members/lib/legacy-roles.server";
 import { titleCase } from "~/alumni/lib/alumni-onboarding";
 import { onboardingOpenTo } from "~/members/lib/open-to";
 
-export type QuestState = { profile: QuestProfile; ctx: QuestionContext };
+export type QuestState = { profile: QuestProfile; ctx: QuestionContext; answered: string[]; member: boolean };
 
 function isoDay(date: Date | null): string | null {
   return date ? date.toISOString().slice(0, 10) : null;
 }
 
 export async function loadQuestState(userId: string): Promise<QuestState> {
+  const member = !(await getUserRoles(userId)).hasAlumniView;
   const [user, avatar, jobs, historyLines] = await Promise.all([
     prisma.user.findUniqueOrThrow({
       where: { id: userId },
@@ -51,6 +52,9 @@ export async function loadQuestState(userId: string): Promise<QuestState> {
         dietaryRestrictions: true,
         linkedinUrl: true,
         personalSite: true,
+        pronouns: true,
+        githubUsername: true,
+        phoneNumber: true,
         alumniConfirmedFields: true,
         openToCoffeeChats: true,
         openToResumeReviews: true,
@@ -68,7 +72,7 @@ export async function loadQuestState(userId: string): Promise<QuestState> {
       orderBy: [{ endDate: { sort: "desc", nulls: "first" } }, { startDate: { sort: "desc", nulls: "last" } }],
       select: { company: true, position: true, startDate: true, endDate: true },
     }),
-    loadDaliHistoryLines(userId),
+    member ? Promise.resolve([]) : loadDaliHistoryLines(userId),
   ]);
   const confirmed = [...new Set([...user.alumniConfirmedFields, ...(avatar?.confirmedFields ?? [])])];
   const skipped = avatar?.skippedFields ?? [];
@@ -81,7 +85,7 @@ export async function loadQuestState(userId: string): Promise<QuestState> {
     past: line(past, past?.endDate ? `, until ${past.endDate.getUTCFullYear()}` : ""),
   };
   const questUser = { ...user, birthday: isoDay(user.birthday) };
-  const profile = toQuestProfile({ user: questUser, confirmed, skipped, work });
+  const profile = toQuestProfile({ user: questUser, confirmed, skipped, work, member });
   const emails = [user.personalEmail, user.daliEmail].filter(
     (e): e is string => typeof e === "string" && e !== "" && !isStudentAddress(e),
   );
@@ -92,7 +96,7 @@ export async function loadQuestState(userId: string): Promise<QuestState> {
       current: currentEmail !== null && normalizeEmailAddress(address) === currentEmail,
     }))
     .sort((a, b) => Number(b.current) - Number(a.current));
-  const rolesRound = await loadRolesRound(userId, { tokens: confirmed, skipped });
+  const rolesRound = member ? null : await loadRolesRound(userId, { tokens: confirmed, skipped });
   const ctx: QuestionContext = {
     fullName: `${user.firstName} ${user.lastName}`.trim(),
     emails,
@@ -106,8 +110,9 @@ export async function loadQuestState(userId: string): Promise<QuestState> {
       company: j.company,
       startMonth: j.startDate ? j.startDate.toISOString().slice(0, 7) : "",
     })),
+    ...(member ? { member: true } : {}),
   };
-  return { profile, ctx };
+  return { profile, ctx, answered: confirmed, member };
 }
 
 export async function loadDaliHistoryLines(userId: string): Promise<string[]> {
@@ -221,17 +226,24 @@ export async function markAlumniOnboarded(userId: string, at = new Date(), tx?: 
   });
 }
 
-// Pays COINS_PER_ANSWER once for each quest step the alum answered (skips earn nothing).
-export async function payQuestCoins(userId: string, profile: QuestProfile) {
+export async function payQuestCoins(userId: string, profile: QuestProfile, answered: readonly string[]) {
   const avatar = await prisma.pixelAvatar.findUnique({
     where: { userId },
     select: { rewardedFields: true, skippedFields: true },
   });
   if (!avatar) return 0;
-  const earned = QUEST_FIELDS.map((f) => f.key).filter((key) => {
-    const v = profile[key];
-    return typeof v === "string" && v.trim() !== "" && !avatar.skippedFields.includes(key) && !avatar.rewardedFields.includes(key);
-  });
+  const earned = profileFields(profile)
+    .map((f) => f.key)
+    .filter((key) => {
+      const v = profile[key];
+      return (
+        typeof v === "string" &&
+        v.trim() !== "" &&
+        answered.includes(key) &&
+        !avatar.skippedFields.includes(key) &&
+        !avatar.rewardedFields.includes(key)
+      );
+    });
   if (earned.length === 0) return 0;
   const { count } = await prisma.pixelAvatar.updateMany({
     where: { userId, NOT: { rewardedFields: { hasSome: earned } } },
@@ -240,20 +252,18 @@ export async function payQuestCoins(userId: string, profile: QuestProfile) {
   return count === 0 ? 0 : earned.length * COINS_PER_ANSWER;
 }
 
-// Stamps questCompletedAt the first time every question is answered or
-// skipped, pays the completion bonus with it, and marks alumni onboarding done.
 export async function questProgress(userId: string) {
-  const { profile, ctx } = await loadQuestState(userId);
+  const { profile, ctx, answered, member } = await loadQuestState(userId);
   const percent = questPercent(profile);
-  await payQuestCoins(userId, profile);
-  if (percent >= 100 && (await getUserRoles(userId)).hasAlumniView) {
+  await payQuestCoins(userId, profile, answered);
+  if (percent >= 100) {
     const now = new Date();
     await Promise.all([
       prisma.pixelAvatar.updateMany({
         where: { userId, questCompletedAt: null },
         data: { questCompletedAt: now, coins: { increment: QUEST_COMPLETE_COINS } },
       }),
-      markAlumniOnboarded(userId, now),
+      member ? null : markAlumniOnboarded(userId, now),
     ]);
   }
   return { profile, ctx, percent };

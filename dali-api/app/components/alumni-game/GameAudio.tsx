@@ -12,12 +12,13 @@ import {
   stopMusic,
   subscribeAudioSettings,
   type SfxName,
+  type TrackName,
 } from "./sound";
 
 const SOUNDING = "button, a[href], [role='button'], [role='radio']";
 const OFF = { sfx: false, music: false };
 
-export function GameAudio({ music = false }: { music?: boolean }) {
+export function GameAudio({ music }: { music?: TrackName }) {
   const ref = useRef<HTMLDivElement>(null);
   const hud = useHudScale();
   const settings = useSyncExternalStore(subscribeAudioSettings, getAudioSettings, () => OFF);
@@ -40,8 +41,9 @@ export function GameAudio({ music = false }: { music?: boolean }) {
     const begin = () => {
       if (started) return;
       started = true;
-      startMusic();
+      startMusic(music);
     };
+    if (navigator.userActivation?.hasBeenActive) begin();
     window.addEventListener("pointerdown", begin);
     window.addEventListener("keydown", begin);
     return () => {
@@ -77,7 +79,7 @@ export function GameAudio({ music = false }: { music?: boolean }) {
           onClick={() => {
             const next = !settings.music;
             setAudioSettings({ music: next });
-            if (next) startMusic();
+            if (next) startMusic(music);
           }}
         >
           <img src={settings.music ? musicOn : musicOff} alt="" />

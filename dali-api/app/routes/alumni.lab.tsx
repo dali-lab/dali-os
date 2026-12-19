@@ -9,7 +9,7 @@ import { canEnterPixelLab } from "~/lib/pixel-lab-access.server";
 import { loadQuestState } from "~/alumni/lib/alumni-game.server";
 import { pendingContactCode } from "~/members/lib/contact-email.server";
 import { loadWorthALook } from "~/alumni/lib/alumni-onboarding.server";
-import { DEFAULT_AVATAR, storedAvatar, type AvatarConfig } from "~/components/alumni-game/pixel-avatar";
+import { DEFAULT_AVATAR, storedAvatar, wornItems, type AvatarConfig } from "~/components/alumni-game/pixel-avatar";
 import { LabSceneView } from "~/components/alumni-game/LabSceneView";
 
 export const meta: Route.MetaFunction = () => [{ title: "The Lab · DALI OS" }];
@@ -33,12 +33,17 @@ export async function loader({ request }: Route.LoaderArgs) {
       hairColor: true,
       hairstyle: true,
       outfit: true,
+      bottom: true,
+      shoes: true,
+      face: true,
       item: true,
+      items: true,
       questAcceptedAt: true,
+      guideDoneAt: true,
     },
   });
   const stored = row
-    ? { skinTone: row.skinTone, eyeColor: row.eyeColor, hairColor: row.hairColor, hairstyle: row.hairstyle, outfit: row.outfit, item: row.item }
+    ? { skinTone: row.skinTone, eyeColor: row.eyeColor, hairColor: row.hairColor, hairstyle: row.hairstyle, outfit: row.outfit, bottom: row.bottom, shoes: row.shoes, face: row.face, items: wornItems(row) }
     : null;
   let avatar: AvatarConfig | null = storedAvatar(stored);
   if (!avatar) {
@@ -65,7 +70,8 @@ export async function loader({ request }: Route.LoaderArgs) {
     playerName: auth.user.firstName ?? "",
     profile,
     questCtx: { ...ctx, pendingEmailCode },
-    questEnabled: roles.hasAlumniView,
+    alumni: roles.hasAlumniView,
+    guideDone: row?.guideDoneAt != null,
     userId,
     questAccepted: row?.questAcceptedAt != null,
     worthALook,
@@ -76,7 +82,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 
 export default function AlumniLab() {
-  const { avatar, playerName, profile, questCtx, questAccepted, questEnabled, userId, chatLog, next, worthALook, openBoard } =
+  const { avatar, playerName, profile, questCtx, questAccepted, alumni, guideDone, userId, chatLog, next, worthALook, openBoard } =
     useLoaderData<typeof loader>();
   return (
     <LabSceneView
@@ -86,7 +92,8 @@ export default function AlumniLab() {
       profile={profile}
       questCtx={questCtx}
       questAccepted={questAccepted}
-      questEnabled={questEnabled}
+      alumni={alumni}
+      guideDone={guideDone}
       userId={userId}
       chatLog={chatLog}
       next={next}

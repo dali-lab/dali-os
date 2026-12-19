@@ -20,9 +20,13 @@ vi.mock("~/components/alumni-game/AvatarCreator", () => ({
     error,
     title,
     exit,
+    view,
+    closetLink,
   }: {
     title?: string;
     exit?: ReactNode;
+    view?: string;
+    closetLink?: ReactNode;
     onSave: (c: AvatarConfig) => void;
     onBuy: (e: { id: string; label: string }) => void;
     coins: number;
@@ -35,6 +39,8 @@ vi.mock("~/components/alumni-game/AvatarCreator", () => ({
       createElement("button", { type: "button", onClick: () => onSave(config) }, "Save avatar"),
       createElement("h1", null, title),
       exit,
+      closetLink,
+      createElement("p", { "data-view": view ?? "" }),
       createElement("button", { type: "button", onClick: () => onBuy({ id: "outfit:navy", label: "Navy" }) }, "Buy navy"),
       createElement("output", null, `${coins} coins, owns ${owned.join(",")}`),
       error ? createElement("p", null, error) : null,
@@ -45,10 +51,15 @@ vi.mock("~/lib/db.server", () => ({ prisma: {} }));
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/read-only-roles.server", () => ({ readOnlyRoles: vi.fn() }));
 vi.mock("~/lib/pixel-lab-access.server", () => ({ canEnterPixelLab: vi.fn(async () => false) }));
+vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn(async () => false) }));
 
 import AlumniWelcome, { loader } from "./alumni.welcome";
+import AlumniCloset, { loader as closetLoader } from "./alumni.closet";
 import { requireAuth } from "~/lib/auth";
+import { prisma } from "~/lib/db.server";
+import { canEnterPixelLab } from "~/lib/pixel-lab-access.server";
 import { readOnlyRoles } from "~/lib/read-only-roles.server";
+import { isFeatureEnabled } from "~/lib/feature-flags.server";
 
 let root: Root | null = null;
 afterEach(() => {
@@ -225,5 +236,69 @@ describe("alumni welcome store", () => {
     await act(async () => buyButton(host).click());
     expect(host.textContent).toContain("Not enough coins yet.");
     expect(host.querySelector("output")?.textContent).toBe("4 coins, owns ");
+  });
+});
+
+describe("closet", () => {
+  const avatar = { skinTone: "fair", eyeColor: "brown", hairColor: "black", hairstyle: "bob", outfit: "dali", items: [] };
+
+  async function show(path: string, Component: () => ReactNode, data: object) {
+    const router = createMemoryRouter([{ path: path.split("?")[0], Component, loader: () => data }], { initialEntries: [path] });
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    await act(async () => {
+      root = createRoot(host);
+      root.render(createElement(RouterProvider, { router }));
+    });
+    return host;
+  }
+
+  it("links the store to the closet once there's an avatar", async () => {
+    const host = await show("/alumni/welcome?next=%2Fprojects", AlumniWelcome, { avatar, next: "/projects", coins: 20, owned: [] });
+    const link = host.querySelector("a.ag-closet-switch")!;
+    expect(link.textContent).toBe("Go to my closet");
+    expect(link.getAttribute("href")).toBe("/alumni/closet?next=%2Fprojects");
+    expect(host.querySelector("[data-view]")?.getAttribute("data-view")).toBe("store");
+    expect(host.querySelector("main")?.className).toContain("ag-page-store");
+  });
+
+  it("has no closet link before an avatar exists", async () => {
+    const host = await show("/alumni/welcome", AlumniWelcome, { avatar: null, coins: 20, owned: [] });
+    expect(host.querySelector("a.ag-closet-switch")).toBeNull();
+  });
+
+  it("opens the closet view with a way back to the store", async () => {
+    const host = await show("/alumni/closet", AlumniCloset, { avatar, coins: 20, owned: [] });
+    expect(host.querySelector("h1")?.textContent).toBe("My closet");
+    expect(host.querySelector("[data-view]")?.getAttribute("data-view")).toBe("closet");
+    expect(host.querySelector("main")?.className).toContain("ag-page-closet");
+    const link = host.querySelector("a.ag-closet-switch")!;
+    expect(link.textContent).toBe("Go to the store");
+    expect(link.getAttribute("href")).toBe("/alumni/welcome");
+  });
+
+  it("sends someone with no avatar yet to the store to make one", async () => {
+    vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
+    vi.mocked(readOnlyRoles).mockResolvedValue({ isLabMember: true, hasAlumniView: true } as never);
+    vi.mocked(canEnterPixelLab).mockResolvedValue(true);
+    Object.assign(prisma, { pixelAvatar: { findUnique: vi.fn(async () => null) } });
+    const res = (await closetLoader({ request: new Request("https://os.example/alumni/closet?next=%2Fprojects") } as never)) as Response;
+    expect(res.status).toBe(302);
+    expect(res.headers.get("Location")).toBe("/alumni/welcome?next=%2Fprojects");
+  });
+
+  it("loads the saved look with its accessories for someone who has one", async () => {
+    vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
+    vi.mocked(readOnlyRoles).mockResolvedValue({ isLabMember: true, hasAlumniView: true } as never);
+    vi.mocked(canEnterPixelLab).mockResolvedValue(true);
+    const row = { ...avatar, face: "default", item: "none", items: ["halo", "glasses"], coins: 50, owned: ["item:halo", "item:glasses"] };
+    Object.assign(prisma, { pixelAvatar: { findUnique: vi.fn(async () => row) } });
+    const data = await closetLoader({ request: new Request("https://os.example/alumni/closet") } as never);
+    expect(data).toEqual(expect.objectContaining({ coins: 50, journeys: false, avatar: expect.objectContaining({ items: ["glasses", "halo"] }) }));
+    vi.mocked(isFeatureEnabled).mockResolvedValueOnce(true);
+    expect(await closetLoader({ request: new Request("https://os.example/alumni/closet") } as never)).toEqual(
+      expect.objectContaining({ journeys: true }),
+    );
+    expect(isFeatureEnabled).toHaveBeenLastCalledWith("onboarding-journeys", "u1", expect.anything(), expect.any(Request));
   });
 });

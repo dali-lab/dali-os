@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/events/emit.server", async (orig) => ({
@@ -65,7 +65,9 @@ import {
   updateProfileFields,
   ProfileValidationError,
 } from "~/members/lib/profile-update.server";
-import { QUEST_FIELDS, TIM_WRAP_UP } from "~/alumni/lib/quest";
+import { MEMBER_WRAP_UP, TIM_WRAP_UP, questFieldsFor } from "~/alumni/lib/quest";
+const ALUMNI = questFieldsFor(false);
+
 import { action } from "../api.alumni-game.quest";
 
 const db = mockedPrisma();
@@ -117,7 +119,7 @@ const fullUser = {
   personalSite: "https://x.dev",
 };
 
-const ALL_CONFIRMED = QUEST_FIELDS.map((f) => f.key) as string[];
+const ALL_CONFIRMED = ALUMNI.map((f) => f.key) as string[];
 
 function mockState(user: object, confirmed: string[], workCount = 0, skipped: string[] = []) {
   db.user.findUniqueOrThrow.mockResolvedValue({ ...user, alumniConfirmedFields: confirmed } as never);
@@ -177,12 +179,15 @@ describe("POST /api/alumni-game/quest", () => {
     expect(res.status).toBe(403);
   });
 
-  it("gives a Core member, admin or student no quest at all", async () => {
-    vi.mocked(getUserRoles).mockResolvedValueOnce({ hasAlumniView: false } as never);
-    const res = await post({ intent: "accept" });
-    expect(res.status).toBe(403);
+  it("keeps the alumni email and resume steps away from a Core member, admin or student", async () => {
+    vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: false } as never);
+    for (const body of [{ intent: "confirm-email", address: "a@b.com", code: "123456" }, { intent: "import-jobs", jobs: [{}] }]) {
+      const res = await post(body);
+      expect(res.status).toBe(403);
+    }
     expect(db.pixelAvatar.updateMany).not.toHaveBeenCalled();
     expect(db.user.updateMany).not.toHaveBeenCalled();
+    vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: true } as never);
   });
 
   it("adds the jobs Tim read from a resume without a start date and counts both work questions answered", async () => {
@@ -240,6 +245,51 @@ describe("POST /api/alumni-game/quest", () => {
     });
   });
 
+  describe("a current member", () => {
+    beforeEach(() => vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: false } as never));
+    afterEach(() => vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: true } as never));
+
+    it("starts with a member greeting and asks the first blank, skipping the name already on file", async () => {
+      mockState(emptyUser, []);
+      const body = await (await post({ intent: "accept" })).json();
+      expect(body.messages[0].text).not.toContain("catching up");
+      expect(body.messages[1].text).toBe("what are your pronouns?");
+      expect(body.profile.name).toBe("Ada Lovelace");
+      expect("email" in body.profile).toBe(false);
+    });
+
+    it("refuses an answer to an alumni-only question", async () => {
+      mockState(emptyUser, []);
+      const res = await post({ intent: "answer", field: "openTo", value: "coffee chats" });
+      expect(res.status).toBe(400);
+      expect(updateProfileFields).not.toHaveBeenCalled();
+    });
+
+    it("saves a member field like pronouns to the profile", async () => {
+      mockState(emptyUser, []);
+      const res = await post({ intent: "answer", field: "pronouns", value: "she/her" });
+      expect(res.status).toBe(200);
+      expect(updateProfileFields).toHaveBeenCalledWith("u1", { pronouns: "she/her" }, { allowNetId: false });
+      expect((await res.json()).savedField).toBe("pronouns");
+    });
+
+    it("says they're good to go once the last blank is filled", async () => {
+      const full = {
+        ...emptyUser, pronouns: "she/her", classYear: 2027, currentLocation: "Hanover", hometown: "Austin", birthday: new Date("2004-06-05"),
+        majors: ["CS"], minors: ["Art"], dietaryRestrictions: "none", linkedinUrl: "https://linkedin.com/in/ada",
+        githubUsername: "ada", phoneNumber: "6035550100", labGreeting: "hi!",
+      };
+      mockState(full, []);
+      vi.mocked(updateProfileFields).mockImplementation(async () => {
+        mockState({ ...full, personalSite: "https://ada.dev" }, []);
+        return undefined as never;
+      });
+      const body = await (await post({ intent: "answer", field: "personalSite", value: "https://ada.dev" })).json();
+      expect(body.percent).toBe(100);
+      expect(body.say).toBe(MEMBER_WRAP_UP);
+    });
+  });
+
   describe("answer", () => {
     it("rejects a field that is not part of the quest", async () => {
       const res = await post({ intent: "answer", field: "walletPassSecret", value: "x" });
@@ -264,7 +314,7 @@ describe("POST /api/alumni-game/quest", () => {
       const body = await res.json();
       expect(body.savedField).toBe("majors");
       expect(Object.keys(body.profile).sort()).toEqual(
-        QUEST_FIELDS.map((f) => f.key).sort(),
+        ALUMNI.map((f) => f.key).sort(),
       );
     });
 
@@ -589,7 +639,7 @@ describe("POST /api/alumni-game/quest", () => {
     });
 
     it("marks onboarding done when the last answer leaves nothing to ask", async () => {
-      const skipped = QUEST_FIELDS.map((f) => f.key).filter((k) => k !== "hometown" && k !== "name" && k !== "email");
+      const skipped = ALUMNI.map((f) => f.key).filter((k) => k !== "hometown" && k !== "name" && k !== "email");
       mockState(emptyUser, ["name", "email"], 0, skipped);
       await post({ intent: "answer", field: "hometown", value: "Austin" });
       expect(db.user.updateMany).not.toHaveBeenCalled();
@@ -607,7 +657,7 @@ describe("POST /api/alumni-game/quest", () => {
 
     it("ignores a skipped list sent by the client", async () => {
       mockState(emptyUser, ["name", "email"]);
-      await post({ intent: "answer", field: "hometown", value: "Austin", skipped: QUEST_FIELDS.map((f) => f.key) });
+      await post({ intent: "answer", field: "hometown", value: "Austin", skipped: ALUMNI.map((f) => f.key) });
       expect(db.user.updateMany).not.toHaveBeenCalled();
     });
 
@@ -1163,11 +1213,11 @@ describe("POST /api/alumni-game/quest", () => {
       expect(body.profile.classYear).toBe("skipped");
       expect(body.profile.currentLocation).toBe("skipped");
       expect(body.say).not.toContain("class year");
-      expect(body.percent).toBe(Math.round((4 / QUEST_FIELDS.length) * 100));
+      expect(body.percent).toBe(Math.round((4 / ALUMNI.length) * 100));
     });
 
     it("marks onboarding finished and the quest complete when the skip leaves nothing to ask", async () => {
-      const rest = QUEST_FIELDS.map((f) => f.key).filter((k) => !["name", "email", "hometown"].includes(k));
+      const rest = ALUMNI.map((f) => f.key).filter((k) => !["name", "email", "hometown"].includes(k));
       mockState(emptyUser, ["name", "email"], 0, [...rest, "hometown"]);
       const res = await post({ intent: "skip", field: "hometown" });
       expect((await res.json()).percent).toBe(100);
@@ -1190,8 +1240,8 @@ describe("POST /api/alumni-game/quest", () => {
 
   describe("finish", () => {
     it("is no longer an intent", async () => {
-      mockState(emptyUser, ["name", "email"], 0, QUEST_FIELDS.map((f) => f.key));
-      const res = await post({ intent: "finish", skipped: QUEST_FIELDS.map((f) => f.key) });
+      mockState(emptyUser, ["name", "email"], 0, ALUMNI.map((f) => f.key));
+      const res = await post({ intent: "finish", skipped: ALUMNI.map((f) => f.key) });
       expect(res.status).toBe(400);
       expect(db.user.updateMany).not.toHaveBeenCalled();
     });

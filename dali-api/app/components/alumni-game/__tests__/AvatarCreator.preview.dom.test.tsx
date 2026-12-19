@@ -63,6 +63,7 @@ async function render() {
         coins: 0,
         owned: [],
         onBuy: vi.fn(),
+        onDraw: vi.fn(),
         onSave: vi.fn(),
       }),
     );

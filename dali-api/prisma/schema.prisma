@@ -439,6 +439,7 @@ model User {
   tunnelScore        TunnelScore?
   tunnelRuns         TunnelRun[]
   pixelAvatar        PixelAvatar?
+  coinGrants         CoinGrant[]
   pixelBoardItems    PixelBoardItem[]    @relation("PixelBoardOwner")
   pixelBoardWritten  PixelBoardItem[]    @relation("PixelBoardAuthor")
   alumniChatMessages AlumniChatMessage[]
@@ -2449,6 +2450,33 @@ model TunnelRun {
 // the option catalogs in app/components/alumni-game/pixel-avatar.ts, stored as
 // strings so new art drops in without a migration.
 // A note or sticker left on an alum's board in the pixel lab.
+// Coins earned for an activity elsewhere in DALI OS. sourceKey names the
+// activity ("story:<id>"), so each pays once. claimedAt is when the coins
+// reached the member's pixel avatar; until they make one, they wait here.
+model CoinGrant {
+  id        String    @id @default(cuid())
+  userId    String
+  reason    String
+  amount    Int
+  sourceKey String
+  // Term code ("26W") the grant was paid in; each reason pays once per term.
+  term      String?
+  claimedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, sourceKey])
+  @@index([userId, reason, term])
+  @@index([userId, claimedAt])
+}
+
+// How far the coin job has read the event log.
+model CoinEarningCursor {
+  id       String @id
+  position BigInt
+}
+
 model PixelBoardItem {
   id        String   @id @default(cuid())
   // An alum's board, or one of the lab characters' boards (npcId), never both.
@@ -2478,12 +2506,17 @@ model PixelAvatar {
   hairstyle        String
   questAcceptedAt  DateTime?
   questCompletedAt DateTime?
+  guideDoneAt      DateTime?
   // Quest steps that confirm existing data (name, email, DALI history, the
   // open-to toggles) rather than filling a column; the step keys land here.
   confirmedFields  String[]  @default([])
   skippedFields    String[]  @default([])
   outfit           String    @default("dali")
+  bottom           String    @default("pants")
+  shoes            String    @default("sneakers")
   item             String    @default("none")
+  items            String[]  @default([])
+  face             String    @default("default")
   coins            Int       @default(20)
   // Store keys ("hair:buzz", "outfit:navy", "item:glasses") bought with coins.
   owned            String[]  @default([])

@@ -39,9 +39,34 @@ beforeEach(() => {
 const load = () => loader({ request: new Request("https://os.example/alumni/lab") } as never) as Promise<any>;
 
 describe("alumni lab loader", () => {
-  it("gives an alum the quest", async () => {
+  it("loads the saved face, and the default face for one no longer sold", async () => {
     vi.mocked(readOnlyRoles).mockResolvedValue({ isLabMember: true, hasAlumniView: true } as never);
-    expect((await load()).questEnabled).toBe(true);
+    const row = { skinTone: "tan", eyeColor: "green", hairColor: "blonde", hairstyle: "wavy", outfit: "dali", item: "none", questAcceptedAt: null };
+    db.pixelAvatar.findUnique.mockResolvedValueOnce({ ...row, face: "money" } as never);
+    expect((await load()).avatar.face).toBe("money");
+    db.pixelAvatar.findUnique.mockResolvedValueOnce({ ...row, face: "retired" } as never);
+    expect((await load()).avatar.face).toBe("default");
+  });
+
+  it("loads the saved shoes, and navy sneakers for shoes no longer sold", async () => {
+    vi.mocked(readOnlyRoles).mockResolvedValue({ isLabMember: true, hasAlumniView: true } as never);
+    const row = { skinTone: "tan", eyeColor: "green", hairColor: "blonde", hairstyle: "wavy", outfit: "dali", item: "none", questAcceptedAt: null };
+    db.pixelAvatar.findUnique.mockResolvedValueOnce({ ...row, shoes: "brownboots" } as never);
+    expect((await load()).avatar.shoes).toBe("brownboots");
+    expect(db.pixelAvatar.findUnique).toHaveBeenLastCalledWith(expect.objectContaining({ select: expect.objectContaining({ shoes: true }) }));
+    db.pixelAvatar.findUnique.mockResolvedValueOnce({ ...row, shoes: "clogs" } as never);
+    expect((await load()).avatar.shoes).toBe("sneakers");
+  });
+
+  it("gives an alum the alumni quest", async () => {
+    vi.mocked(readOnlyRoles).mockResolvedValue({ isLabMember: true, hasAlumniView: true } as never);
+    expect((await load()).alumni).toBe(true);
+  });
+
+  it("tells the lab whether Lorie's store guide is done", async () => {
+    vi.mocked(readOnlyRoles).mockResolvedValue({ isLabMember: true, hasAlumniView: true } as never);
+    expect((await load()).guideDone).toBe(false);
+    expect(db.pixelAvatar.findUnique).toHaveBeenLastCalledWith(expect.objectContaining({ select: expect.objectContaining({ guideDoneAt: true }) }));
   });
 
   it("passes a code that is still waiting to be entered to the phone", async () => {
@@ -51,10 +76,10 @@ describe("alumni lab loader", () => {
     expect(pendingContactCode).toHaveBeenCalledWith("u1");
   });
 
-  it("lets a Core member, admin or student walk the lab with no quest", async () => {
+  it("gives a Core member, admin or student the member quest", async () => {
     vi.mocked(readOnlyRoles).mockResolvedValue({ isLabMember: true, hasAlumniView: false } as never);
     const data = await load();
-    expect(data.questEnabled).toBe(false);
+    expect(data.alumni).toBe(false);
     expect(data.userId).toBe("u1");
   });
 

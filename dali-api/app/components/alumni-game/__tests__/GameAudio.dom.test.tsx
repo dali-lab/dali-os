@@ -7,14 +7,14 @@ const audio = vi.hoisted(() => ({ playSfx: vi.fn(), startMusic: vi.fn(), stopMus
 vi.mock("../sound", async (importActual) => ({ ...(await importActual<typeof import("../sound")>()), ...audio }));
 
 import { GameAudio } from "../GameAudio";
-import { getAudioSettings, resetAudioForTests } from "../sound";
+import { getAudioSettings, resetAudioForTests, type TrackName } from "../sound";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 let host: HTMLDivElement;
 let root: Root;
 
-function render(music = false, extra: string = "") {
+function render(music?: TrackName, extra: string = "") {
   host.innerHTML = "";
   const page = document.createElement("main");
   page.className = "ag-page";
@@ -43,7 +43,7 @@ afterEach(() => {
 
 describe("GameAudio", () => {
   it("clicks for any button in the game page, or the sound the button names", () => {
-    render(false, '<button id="a">Go</button><button id="b" data-sfx="coin">Buy</button><a id="c" href="#x">x</a>');
+    render(undefined, '<button id="a">Go</button><button id="b" data-sfx="coin">Buy</button><a id="c" href="#x">x</a>');
     act(() => host.querySelector<HTMLButtonElement>("#a")!.click());
     act(() => host.querySelector<HTMLButtonElement>("#b")!.click());
     act(() => host.querySelector<HTMLAnchorElement>("#c")!.click());
@@ -51,7 +51,7 @@ describe("GameAudio", () => {
   });
 
   it("stays quiet for buttons that opt out, for aria-disabled ones and for plain text", () => {
-    render(false, '<button id="a" data-sfx="none">a</button><button id="b" aria-disabled="true">b</button><p id="c">c</p>');
+    render(undefined, '<button id="a" data-sfx="none">a</button><button id="b" aria-disabled="true">b</button><p id="c">c</p>');
     for (const id of ["a", "b", "c"]) act(() => host.querySelector<HTMLElement>(`#${id}`)!.click());
     expect(audio.playSfx).not.toHaveBeenCalled();
   });
@@ -72,15 +72,53 @@ describe("GameAudio", () => {
   });
 
   it("starts the music on the first click or key press, once", () => {
-    render(true);
+    render("lab");
     expect(audio.startMusic).not.toHaveBeenCalled();
     act(() => window.dispatchEvent(new Event("pointerdown")));
     act(() => window.dispatchEvent(new Event("keydown")));
     expect(audio.startMusic).toHaveBeenCalledTimes(1);
+    expect(audio.startMusic).toHaveBeenCalledWith("lab");
+  });
+
+  it("starts right away on a page opened after the member has already clicked", () => {
+    vi.stubGlobal("navigator", { ...navigator, userActivation: { hasBeenActive: true } });
+    render("store");
+    vi.unstubAllGlobals();
+    expect(audio.startMusic).toHaveBeenCalledTimes(1);
+    expect(audio.startMusic).toHaveBeenCalledWith("store");
+    act(() => window.dispatchEvent(new Event("pointerdown")));
+    expect(audio.startMusic).toHaveBeenCalledTimes(1);
+  });
+
+  it("switches to the new track right away when the page changes it", () => {
+    vi.stubGlobal("navigator", { ...navigator, userActivation: { hasBeenActive: true } });
+    render("store");
+    act(() => root.render(createElement(GameAudio, { music: "home" })));
+    vi.unstubAllGlobals();
+    expect(audio.stopMusic).toHaveBeenCalled();
+    expect(audio.startMusic).toHaveBeenLastCalledWith("home");
+  });
+
+  it("waits for a click when the music is turned off", () => {
+    vi.stubGlobal("navigator", { ...navigator, userActivation: { hasBeenActive: true } });
+    window.localStorage.setItem("dali-lab-audio", JSON.stringify({ music: false }));
+    resetAudioForTests();
+    render("store");
+    vi.unstubAllGlobals();
+    expect(audio.startMusic).not.toHaveBeenCalled();
+  });
+
+  it("plays the page's own track, on start and when turned back on", () => {
+    render("store");
+    act(() => window.dispatchEvent(new Event("pointerdown")));
+    expect(audio.startMusic).toHaveBeenLastCalledWith("store");
+    act(() => toggle("Music").click());
+    act(() => toggle("Music").click());
+    expect(audio.startMusic).toHaveBeenLastCalledWith("store");
   });
 
   it("stops the music when leaving the page", () => {
-    render(true);
+    render("lab");
     act(() => root.unmount());
     expect(audio.stopMusic).toHaveBeenCalled();
     root = createRoot(document.createElement("div"));
@@ -98,7 +136,7 @@ describe("GameAudio", () => {
   });
 
   it("turns music off and on, starting it right away", () => {
-    render(true);
+    render("lab");
     act(() => toggle("Music").click());
     expect(toggle("Music").getAttribute("aria-pressed")).toBe("false");
     act(() => window.dispatchEvent(new Event("pointerdown")));

@@ -51,8 +51,8 @@ describe("POST /api/alumni-game/store", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true, coins: 10, owned: ["item:glasses"] });
     expect(db.pixelAvatar.updateMany).toHaveBeenCalledWith({
-      where: { userId: "u1", coins: { gte: 10 }, NOT: { owned: { has: "item:glasses" } } },
-      data: { coins: { decrement: 10 }, owned: { push: "item:glasses" } },
+      where: { userId: "u1", coins: { gte: 80 }, NOT: { owned: { has: "item:glasses" } } },
+      data: { coins: { decrement: 80 }, owned: { push: "item:glasses" } },
     });
   });
 

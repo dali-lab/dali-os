@@ -8,7 +8,7 @@ import { RouterProvider, createMemoryRouter } from "react-router";
 
 const sceneMock = vi.hoisted(() => ({
   callbacks: null as null | {
-    onNpc: (id: "tim" | "lorie" | "jules") => void;
+    onNpc: (id: "tim" | "lorie") => void;
     onPod?: (id: string | null) => void;
     onPodTaken?: (pod: string, occupant: { id: string; name: string }) => void;
     onSelect?: (target: { kind: string; id?: string; name?: string }, at: { x: number; y: number }) => void;
@@ -22,6 +22,7 @@ const sceneMock = vi.hoisted(() => ({
   leavePod: vi.fn(),
   enterPod: vi.fn(),
   assets: null as null | { reactions?: Record<string, string[]> },
+  markers: {} as Record<string, boolean>,
 }));
 vi.mock("../scene", () => ({
   createLabScene: (_canvas: unknown, assets: never, _sprite: unknown, _name: unknown, callbacks: never) => {
@@ -34,7 +35,9 @@ vi.mock("../scene", () => ({
       playEmote: sceneMock.playEmote,
       follow: sceneMock.follow,
       say: sceneMock.say,
-      setMarker() {},
+      setMarker: (npc: string, on: boolean) => {
+        sceneMock.markers[npc] = on;
+      },
       setRemotePlayers() {},
       getPosition: () => ({ x: 0, y: 0 }),
       clearHighlight() {},
@@ -50,7 +53,9 @@ vi.mock("../pixel-avatar", async (orig) => ({
 
 import { LabSceneView } from "../LabSceneView";
 import { DEFAULT_AVATAR } from "../pixel-avatar";
-import { QUEST_FIELDS, type QuestProfile } from "~/alumni/lib/quest";
+import { questFieldsFor, type QuestProfile } from "~/alumni/lib/quest";
+const ALUMNI = questFieldsFor(false);
+
 
 let root: Root;
 let container: HTMLDivElement;
@@ -63,7 +68,7 @@ afterEach(() => {
 
 async function mount(next: string | null, extra: Record<string, unknown> = {}) {
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: false })));
-  const profile = Object.fromEntries(QUEST_FIELDS.map((f) => [f.key, "x"])) as QuestProfile;
+  const profile = Object.fromEntries(ALUMNI.map((f) => [f.key, "x"])) as QuestProfile;
   const router = createMemoryRouter(
     [
       {
@@ -145,11 +150,95 @@ describe("NPC reactions", () => {
     const portrait = container.querySelector('[aria-label="Lorie says"] img');
     expect(portrait?.getAttribute("src")).toMatch(/lorie_reaction_0001\.png/);
   });
+});
 
-  it("talks with Jules, an alum visiting the lab", async () => {
-    await mount(null);
-    await act(async () => sceneMock.callbacks!.onNpc("jules"));
-    expect(container.querySelector('[aria-label="Jules says"]')?.textContent).toContain("I was a designer here");
+describe("talking to Tim and Lorie as a current member or an alum", () => {
+  const says = (who: string) => container.querySelector(`[aria-label="${who} says"] .ag-dialogue-text`)?.textContent ?? "";
+  const next = (who: string) =>
+    act(async () => (container.querySelector(`[aria-label="${who} says"] .ag-dialogue-text`) as HTMLButtonElement).click());
+  const readAll = async (who: string) => {
+    const lines: string[] = [];
+    for (let i = 0; i < 12; i++) {
+      lines.push(says(who));
+      if (container.querySelector(`[aria-label="${who} says"] .ag-dialogue-more`) === null) break;
+      await next(who);
+    }
+    return lines;
+  };
+  const pick = async (label: string) => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 60_000);
+    await act(async () => [...container.querySelectorAll<HTMLButtonElement>(".ag-dialogue-choices button")].find((b) => b.textContent === `▸ ${label}`)!.click());
+    now.mockRestore();
+  };
+  const memberFields = (filled: boolean) =>
+    Object.fromEntries(questFieldsFor(true).map((f) => [f.key, filled || f.key === "name" ? "x" : null])) as QuestProfile;
+
+  it("has Tim tell a member with a full profile they're good to go, with no quest marker", async () => {
+    await mount(null, { alumni: false, questAccepted: false, profile: memberFields(true) });
+    expect(sceneMock.markers.tim).toBe(false);
+    await act(async () => sceneMock.callbacks!.onNpc("tim"));
+    const lines = await readAll("Tim");
+    expect(lines.join(" ")).toContain("good to go");
+    expect(lines.join(" ")).not.toMatch(/back|over the years/);
+  });
+
+  it("has Tim ask a member with blanks to fill in their profile, never welcoming them back", async () => {
+    await mount(null, { alumni: false, questAccepted: false, profile: memberFields(false), chatLog: [] });
+    expect(sceneMock.markers.tim).toBe(true);
+    await act(async () => sceneMock.callbacks!.onNpc("tim"));
+    const lines = await readAll("Tim");
+    expect(lines.join(" ")).toContain("fill them in");
+    expect(lines.join(" ")).not.toMatch(/welcome you back|over the years/);
+    expect([...container.querySelectorAll(".ag-dialogue-choices button")].map((b) => b.textContent)).toContain("▸ sure, let's do it!");
+  });
+
+  it("keeps Tim's welcome back for an alum", async () => {
+    const blank = Object.fromEntries(ALUMNI.map((f) => [f.key, null])) as QuestProfile;
+    await mount(null, { alumni: true, questAccepted: false, profile: blank, chatLog: [] });
+    await act(async () => sceneMock.callbacks!.onNpc("tim"));
+    expect(says("Tim")).toContain("welcome you back");
+  });
+
+  it("has Lorie greet a member without 'welcome back' once her guide is done", async () => {
+    await mount(null, { alumni: false, guideDone: true });
+    expect(sceneMock.markers.lorie).toBe(false);
+    await act(async () => sceneMock.callbacks!.onNpc("lorie"));
+    const lines = await readAll("Lorie");
+    expect(lines.join(" ")).not.toContain("Welcome back");
+    expect(lines.join(" ")).toContain("Earn coins");
+  });
+
+  it("walks a new player through the store and coins, then pays the guide reward once", async () => {
+    await mount(null, { alumni: false, guideDone: false });
+    expect(sceneMock.markers.lorie).toBe(true);
+    const fetchMock = vi.fn(async (url: string) =>
+      url === "/api/alumni-game/guide" ? Response.json({ ok: true, rewarded: 25, coins: 45 }) : Response.json({ ok: false }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    await act(async () => sceneMock.callbacks!.onNpc("lorie"));
+    const lines = (await readAll("Lorie")).join(" ");
+    expect(lines).toContain("Hi Ada! I'm Lorie");
+    for (const topic of ["DALI store", "lucky draw", "closet", "earn coins", "coin badge"]) expect(lines).toContain(topic);
+    await pick("got it, thanks!");
+    expect(fetchMock).toHaveBeenCalledWith("/api/alumni-game/guide", { method: "POST" });
+    expect(container.textContent).toContain("+25 coins");
+    expect(sceneMock.markers.lorie).toBe(false);
+    await act(async () => sceneMock.callbacks!.onNpc("lorie"));
+    expect(says("Lorie")).toContain("Hey! Good to see you in the lab.");
+  });
+
+  it("welcomes an alum back in the guide", async () => {
+    await mount(null, { alumni: true, guideDone: false });
+    await act(async () => sceneMock.callbacks!.onNpc("lorie"));
+    expect(says("Lorie")).toContain("Welcome back");
+  });
+
+  it("can send the player straight to the store's earn coins list", async () => {
+    const router = await mount(null, { alumni: false, guideDone: false });
+    await act(async () => sceneMock.callbacks!.onNpc("lorie"));
+    await readAll("Lorie");
+    await pick("show me how to earn coins");
+    await vi.waitFor(() => expect(router.state.location.pathname + router.state.location.search).toBe("/alumni/welcome?tab=earn"));
   });
 });
 
@@ -166,17 +255,17 @@ describe("quest tracker", () => {
   const tracker = () => container.querySelector(".ag-quest-tracker");
 
   it("shows 0% before any profile answers", async () => {
-    const empty = Object.fromEntries(QUEST_FIELDS.map((f) => [f.key, ""])) as QuestProfile;
+    const empty = Object.fromEntries(ALUMNI.map((f) => [f.key, ""])) as QuestProfile;
     await mount(null, { profile: empty });
     expect(tracker()?.querySelector(".ag-quest-tracker-percent")?.textContent).toBe("0%");
   });
 
   it("shows the rounded share of answered fields", async () => {
     const half = Object.fromEntries(
-      QUEST_FIELDS.map((f, i) => [f.key, i < QUEST_FIELDS.length / 2 ? "x" : ""]),
+      ALUMNI.map((f, i) => [f.key, i < ALUMNI.length / 2 ? "x" : ""]),
     ) as QuestProfile;
     await mount(null, { profile: half });
-    const expected = `${Math.round((Math.ceil(QUEST_FIELDS.length / 2) / QUEST_FIELDS.length) * 100)}%`;
+    const expected = `${Math.round((Math.ceil(ALUMNI.length / 2) / ALUMNI.length) * 100)}%`;
     expect(tracker()?.querySelector(".ag-quest-tracker-percent")?.textContent).toBe(expected);
   });
 

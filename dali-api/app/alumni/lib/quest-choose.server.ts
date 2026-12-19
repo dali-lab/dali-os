@@ -13,7 +13,7 @@ import {
   type QuestProfile,
   type QuestionContext,
   type RolesRound,
-  TIM_WRAP_UP,
+  questWrapUp,
 } from "~/alumni/lib/quest";
 import { DIETARY_OPTIONS } from "~/alumni/lib/alumni-onboarding";
 import { prisma } from "~/lib/db.server";
@@ -60,12 +60,10 @@ const asRecord = (value: unknown): Record<string, unknown> => {
   return value as Record<string, unknown>;
 };
 
-const COMPLETE_LINE = TIM_WRAP_UP;
-
 function scriptedLine(asked: QuestField, profile: QuestProfile, ctx: QuestionContext, doneLine?: string): string {
   const next = nextQuestField(profile);
   if (next) return `${doneLine ?? asked.done}  ${renderQuestion(next, ctx, profile)}`;
-  return COMPLETE_LINE;
+  return questWrapUp(ctx);
 }
 
 async function saveTimLine(userId: string, you: string, tim: string) {
@@ -272,6 +270,7 @@ export async function chooseQuest(opts: {
   value: unknown;
 }): Promise<ChooseOutcome> {
   try {
+    if (!(opts.field in (await loadQuestState(opts.userId)).profile)) throw new BadRequestError("Tim doesn't need that one from you");
     const step = await runChoice(opts.userId, opts.field, asRecord(opts.value), opts.request);
     return await finish(opts.userId, opts.field, step);
   } catch (e) {

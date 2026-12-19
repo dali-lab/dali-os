@@ -164,7 +164,7 @@ describe("step tracking", () => {
   it("returns the saved step and quest progress, dropping unknown steps", async () => {
     mockQuestState.mockResolvedValue({ profile: { name: "Ada", email: null } });
     db.user.findUnique.mockResolvedValue({ alumniOnboardingStep: "about" } as never);
-    expect(await loadOnboardingProgress("u1")).toEqual({ step: "about", labAnswered: 1, labTotal: 19 });
+    expect(await loadOnboardingProgress("u1")).toEqual({ step: "about", labAnswered: 1, labTotal: 2 });
     db.user.findUnique.mockResolvedValue({ alumniOnboardingStep: "bogus" } as never);
     expect((await loadOnboardingProgress("u1")).step).toBeNull();
   });

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { createLabScene, type LabScene, type RemotePlayerState } from "./scene";
-import { INTERACTABLES, NPCS, OCCLUDERS, type NpcId } from "./lab-data";
+import { INTERACTABLES, OCCLUDERS, type NpcId } from "./lab-data";
 import { QuestPhone } from "./QuestPhone";
 import { DialogueBox, type DialogueSpec } from "./DialogueBox";
 import { brandTitle } from "./AvatarCreator";
@@ -27,6 +27,8 @@ import { playSfx } from "./sound";
 import { buildAvatarSprite, type AvatarConfig, type AvatarSprites, type Heading } from "./pixel-avatar";
 import { ART, AVATAR_ASSETS } from "./assets";
 import backIcon from "~/assets/alumni-lab/ui/icon-back.png";
+import coinArt from "~/assets/alumni-lab/ui/icon-coin.png";
+import { lorieGuideLines, lorieLines } from "./lorie";
 import { onboardingExitPath, withNext, worthALookItems, type WorthALookItem } from "~/alumni/lib/alumni-onboarding";
 import { usePixelNavigate } from "~/components/pixel-transition/PixelTransition";
 import { questPercent, type QuestionContext, type QuestProfile } from "~/alumni/lib/quest";
@@ -60,8 +62,7 @@ const SCENE_ART = {
   emotes: Object.fromEntries(GESTURES.map((g) => [g.key, ART[`emote-${g.key}.png`]])),
 };
 
-const NPC_NAMES: Record<NpcId, string> = { tim: "Tim", lorie: "Lorie", jules: "Jules" };
-const JULES = NPCS.find((n) => n.id === "jules")!;
+const NPC_NAMES: Record<NpcId, string> = { tim: "Tim", lorie: "Lorie" };
 
 const PRELOAD = [
   SCENE_ART.base,
@@ -73,20 +74,6 @@ const PRELOAD = [
   ...Object.values(SCENE_ART.emotes),
 ].filter(Boolean);
 
-const LORIE_LINES = [
-  "Welcome back! The lab hasn't been the same without you.",
-  "Tim's got a quest for you. Look for the yellow question mark.",
-  "The fridge is fair game. The pizza... you should check.",
-  "Try the pods! APPA and MOMO are the best focus spots.",
-];
-
-const JULES_LINES = [
-  "Oh hey! I was a designer here a few years back. Just visiting.",
-  "I still come by when I'm in town. The couch hasn't changed.",
-  "Leave a note on someone's board. People love finding those.",
-  "If you see Tim, tell him I said hi. He'll know.",
-];
-
 export function LabSceneView({
   avatar,
   playerName,
@@ -94,6 +81,8 @@ export function LabSceneView({
   questCtx,
   questAccepted: initiallyAccepted,
   questEnabled = true,
+  alumni = true,
+  guideDone: initiallyGuided = true,
   userId,
   chatLog,
   next = null,
@@ -106,6 +95,8 @@ export function LabSceneView({
   questCtx: QuestionContext;
   questAccepted: boolean;
   questEnabled?: boolean;
+  alumni?: boolean;
+  guideDone?: boolean;
   userId: string;
   chatLog: { from: "tim" | "you"; text: string }[];
   next?: string | null;
@@ -116,7 +107,6 @@ export function LabSceneView({
   const worthItems: WorthALookItem[] = worthALook ? worthALookItems(worthALook) : [];
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<LabScene | null>(null);
-  const npcSprites = useRef<Partial<Record<NpcId, AvatarSprites>>>({});
   const [hint, setHint] = useState<string | null>(null);
   const [inPod, setInPod] = useState<string | null>(null);
   const [flavor, setFlavor] = useState<string | null>(null);
@@ -170,6 +160,10 @@ export function LabSceneView({
   const art = usePreload(PRELOAD);
   const [dialogue, setDialogue] = useState<DialogueSpec | null>(null);
   const [metTim, setMetTim] = useState(false);
+  const [guided, setGuided] = useState(initiallyGuided);
+  const guidedRef = useRef(guided);
+  guidedRef.current = guided;
+  const navigate = useNavigate();
   const [log, setLog] = useState(chatLog);
   const appendMessages = (ms: { from: "tim" | "you"; text: string }[]) =>
     setLog((prev) => [...prev, ...ms]);
@@ -220,6 +214,14 @@ export function LabSceneView({
     if (!questEnabled) {
       return { name: "Tim", portrait, portraitFrames, lines: [`hi ${first}!  good to see you around the lab`] };
     }
+    if (!alumni && questPercent(profileRef.current) >= 100) {
+      return {
+        name: "Tim",
+        portrait,
+        portraitFrames,
+        lines: [`hi ${first}!  your profile is all filled in, so you're good to go!!`, "have fun in the lab!"],
+      };
+    }
     if (questPercent(profileRef.current) >= 100) {
       return {
         name: "Tim",
@@ -243,6 +245,21 @@ export function LabSceneView({
         ],
       };
     }
+    if (!alumni) {
+      return {
+        name: "Tim",
+        portrait,
+        portraitFrames,
+        lines: [
+          `hi ${first}!  so glad you made it to the lab!`,
+          "your profile has a few blanks.  can you help me fill them in so everyone knows who you are?",
+        ],
+        choices: [
+          { label: "sure, let's do it!", onPick: acceptQuest },
+          { label: "maybe later", onPick: () => setDialogue(null) },
+        ],
+      };
+    }
     return {
       name: "Tim",
       portrait,
@@ -261,11 +278,9 @@ export function LabSceneView({
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([buildAvatarSprite(avatar, AVATAR_ASSETS), buildAvatarSprite(JULES.avatar!, AVATAR_ASSETS).catch(() => null)])
-      .then(([built, jules]) => {
-        if (cancelled) return;
-        if (jules) npcSprites.current = { jules };
-        setSprite(built);
+    buildAvatarSprite(avatar, AVATAR_ASSETS)
+      .then((built) => {
+        if (!cancelled) setSprite(built);
       })
       .catch(() => {});
     return () => {
@@ -280,7 +295,7 @@ export function LabSceneView({
     if (!canvas || !sprite) return;
     const scene = createLabScene(
       canvas,
-      { ...SCENE_ART, npcSprites: npcSprites.current },
+      SCENE_ART,
       sprite,
       playerName,
       {
@@ -328,20 +343,39 @@ export function LabSceneView({
     if (id === "tim") {
       setMetTim(true);
       setDialogue(timDialogue());
-    } else if (id === "jules") {
-      setDialogue({
-        name: "Jules",
-        portrait: npcSprites.current.jules?.frames?.[0]?.toDataURL() ?? ART["npc-lorie.png"],
-        lines: JULES_LINES,
-      });
     } else {
-      setDialogue({
-        name: "Lorie",
-        portrait: ART["npc-lorie.png"],
-        portraitFrames: LORIE_REACTION,
-        lines: LORIE_LINES,
-      });
+      setDialogue(lorieDialogue());
     }
+  }
+
+  function lorieDialogue(): DialogueSpec {
+    const base = { name: "Lorie", portrait: ART["npc-lorie.png"], portraitFrames: LORIE_REACTION };
+    if (guidedRef.current) {
+      const timWaiting = questEnabled && !acceptedRef.current && questPercent(profileRef.current) < 100;
+      return { ...base, lines: lorieLines(alumni, timWaiting) };
+    }
+    return {
+      ...base,
+      lines: lorieGuideLines(playerName, alumni),
+      choices: [
+        { label: "show me how to earn coins", onPick: () => void finishGuide("/alumni/welcome?tab=earn") },
+        { label: "got it, thanks!", onPick: () => void finishGuide(null) },
+      ],
+    };
+  }
+
+  async function finishGuide(to: string | null) {
+    setDialogue(null);
+    setGuided(true);
+    const res = await fetch("/api/alumni-game/guide", { method: "POST" }).catch(() => null);
+    const data = (await res?.json().catch(() => null)) as { rewarded?: number } | null;
+    if (data?.rewarded) {
+      playSfx("coin");
+      setToast({ text: `+${data.rewarded} coins`, icon: coinArt });
+      clearTimeout(toastTimer.current);
+      toastTimer.current = setTimeout(() => setToast(null), 3200);
+    }
+    if (to) navigate(to);
   }
 
   async function hearGreeting(id: string, name: string) {
@@ -400,8 +434,9 @@ export function LabSceneView({
 
   // Tim carries the quest "?" until the player accepts.
   useEffect(() => {
-    sceneRef.current?.setMarker("tim", questEnabled && !accepted);
-  }, [accepted, sprite, questEnabled]);
+    sceneRef.current?.setMarker("tim", questEnabled && !accepted && percent < 100);
+    sceneRef.current?.setMarker("lorie", !guided);
+  }, [accepted, sprite, questEnabled, percent, guided]);
 
   // Presence heartbeat: reports our position, learns everyone else's on this
   // server, and keeps the per-server head counts fresh.
@@ -501,7 +536,7 @@ export function LabSceneView({
 
   return (
     <div className="ag-lab" style={{ "--ag-hud": hud } as CSSProperties}>
-      <GameAudio music />
+      <GameAudio music="lab" />
       <canvas ref={canvasRef} className="ag-lab-canvas" />
       <LabLoading progress={(art.loaded + (sprite ? 1 : 0)) / (art.total + 1)} />
       <div className="ag-lab-topbar">

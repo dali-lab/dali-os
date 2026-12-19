@@ -46,6 +46,7 @@ beforeEach(() => {
   vi.mocked(prisma.projectAssignment.findMany).mockResolvedValue([]);
   vi.mocked(prisma.coreAssignment.findMany).mockResolvedValue([]);
   vi.mocked(prisma.domainLeadAssignment.findMany).mockResolvedValue([]);
+  vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: true } as never);
 });
 
 describe("loadQuestState", () => {
@@ -73,6 +74,36 @@ describe("loadQuestState", () => {
       { address: "ada.lovelace@dali.dartmouth.edu", current: true },
       { address: "ada@example.com", current: false },
     ]);
+  });
+});
+
+describe("loadQuestState for a current member", () => {
+  beforeEach(() => {
+    vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: false } as never);
+    vi.mocked(prisma.user.findUniqueOrThrow).mockResolvedValue({
+      firstName: "Ada",
+      lastName: "Lovelace",
+      classYear: 2027,
+      pronouns: "she/her",
+      birthday: null,
+      majors: ["Computer Science"],
+      minors: [],
+      askMeAbout: [],
+      alumniConfirmedFields: [],
+    } as never);
+  });
+
+  it("asks only member fields, counts what's on file, and skips the DALI history lookups", async () => {
+    const { profile, ctx, member, answered } = await loadQuestState("u1");
+    expect(member).toBe(true);
+    expect(ctx.member).toBe(true);
+    expect(ctx.rolesRound).toBeNull();
+    expect(ctx.historyLines).toEqual([]);
+    expect(prisma.projectAssignment.findMany).not.toHaveBeenCalled();
+    expect(profile).toMatchObject({ name: "Ada Lovelace", pronouns: "she/her", classYear: "2027", majors: "Computer Science" });
+    expect("email" in profile).toBe(false);
+    expect("openTo" in profile).toBe(false);
+    expect(answered).toEqual([]);
   });
 });
 
@@ -230,7 +261,7 @@ describe("setPreferredEmail", () => {
 describe("questProgress", () => {
   const everyField = [
     "name", "email", "classYear", "currentLocation", "work", "pastWork", "history", "funFact", "askMeAbout",
-    "outsideOfWork", "labGreeting", "majors", "minors", "hometown", "birthday", "dietaryRestrictions", "linkedinUrl", "personalSite", "openTo",
+    "outsideOfWork", "labGreeting", "majors", "minors", "hometown", "birthday", "dietaryRestrictions", "linkedinUrl", "personalSite", "openTo", "pronouns", "githubUsername", "phoneNumber",
   ];
   const done = () =>
     vi.mocked(prisma.user.findUniqueOrThrow).mockResolvedValue({
@@ -259,44 +290,59 @@ describe("questProgress", () => {
     });
   });
 
-  it("never marks a Core member, admin or student onboarded at 100%", async () => {
+  it("never marks a Core member, admin or student onboarded at 100%, but still pays their completion bonus", async () => {
     done();
     vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: false } as never);
-    await questProgress("u1");
+    expect((await questProgress("u1")).percent).toBe(100);
     expect(prisma.user.updateMany).not.toHaveBeenCalled();
     expect(emit).not.toHaveBeenCalled();
+    expect(prisma.pixelAvatar.updateMany).toHaveBeenCalledWith({
+      where: { userId: "u1", questCompletedAt: null },
+      data: { questCompletedAt: expect.any(Date), coins: { increment: 25 } },
+    });
   });
 });
 
 describe("payQuestCoins", () => {
   const profile = { name: "Ada Lovelace", funFact: "Wrote the first program", hometown: "", openTo: "skipped" } as never;
+  const answered = ["name", "funFact", "openTo"];
 
   it("pays for each answered step that hasn't paid yet, skipping skips", async () => {
     vi.mocked(prisma.pixelAvatar.findUnique).mockResolvedValue({ rewardedFields: ["name"], skippedFields: ["openTo"] } as never);
     vi.mocked(prisma.pixelAvatar.updateMany).mockResolvedValue({ count: 1 });
-    expect(await payQuestCoins("u1", profile)).toBe(5);
+    expect(await payQuestCoins("u1", profile, answered)).toBe(5);
     expect(prisma.pixelAvatar.updateMany).toHaveBeenCalledWith({
       where: { userId: "u1", NOT: { rewardedFields: { hasSome: ["funFact"] } } },
       data: { coins: { increment: 5 }, rewardedFields: { push: ["funFact"] } },
     });
   });
 
+  it("pays nothing for a member's fields that were already on their profile before the quest", async () => {
+    const member = { name: "Ada Lovelace", pronouns: "she/her", hometown: "London" } as never;
+    vi.mocked(prisma.pixelAvatar.findUnique).mockResolvedValue({ rewardedFields: [], skippedFields: [] } as never);
+    vi.mocked(prisma.pixelAvatar.updateMany).mockResolvedValue({ count: 1 });
+    expect(await payQuestCoins("u1", member, ["pronouns"])).toBe(5);
+    expect(prisma.pixelAvatar.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { coins: { increment: 5 }, rewardedFields: { push: ["pronouns"] } } }),
+    );
+  });
+
   it("pays nothing when every answer already paid", async () => {
     vi.mocked(prisma.pixelAvatar.findUnique).mockResolvedValue({ rewardedFields: ["name", "funFact"], skippedFields: ["openTo"] } as never);
-    expect(await payQuestCoins("u1", profile)).toBe(0);
+    expect(await payQuestCoins("u1", profile, answered)).toBe(0);
     expect(prisma.pixelAvatar.updateMany).not.toHaveBeenCalled();
   });
 
   it("pays nothing before the alum has an avatar", async () => {
     vi.mocked(prisma.pixelAvatar.findUnique).mockResolvedValue(null);
-    expect(await payQuestCoins("u1", profile)).toBe(0);
+    expect(await payQuestCoins("u1", profile, answered)).toBe(0);
     expect(prisma.pixelAvatar.updateMany).not.toHaveBeenCalled();
   });
 
   it("reports nothing paid when a parallel request already paid those steps", async () => {
     vi.mocked(prisma.pixelAvatar.findUnique).mockResolvedValue({ rewardedFields: [], skippedFields: [] } as never);
     vi.mocked(prisma.pixelAvatar.updateMany).mockResolvedValue({ count: 0 });
-    expect(await payQuestCoins("u1", profile)).toBe(0);
+    expect(await payQuestCoins("u1", profile, answered)).toBe(0);
   });
 });
 

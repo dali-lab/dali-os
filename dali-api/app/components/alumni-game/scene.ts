@@ -33,7 +33,6 @@ export type LabAssets = {
   overlays: Record<string, string>;
   occluders?: Record<string, string>;
   npcs: Partial<Record<NpcId, string>>;
-  npcSprites?: Partial<Record<NpcId, AvatarSprites>>;
   reactions?: Partial<Record<NpcId, string[]>>;
   emotes?: Partial<Record<GestureKey, string>>;
 };
@@ -686,23 +685,6 @@ export function createLabScene(
   }
 
   function drawNpc(npc: Npc, now: number) {
-    const sprites = assets.npcSprites?.[npc.id];
-    if (sprites) {
-      drawShadow(npc.at.x, npc.at.y);
-      const pose = { img: standingFrame(sprites, npc.id, now), mirrored: false };
-      const s = AVATAR_WORLD_HEIGHT / (SPRITE_VIEW.feetY - SPRITE_VIEW.bodyTop);
-      const w = SPRITE_VIEW.w * s;
-      const h = SPRITE_VIEW.h * s;
-      const x0 = npc.at.x - w / 2;
-      const y0 = npc.at.y - (SPRITE_VIEW.feetY - SPRITE_VIEW.y) * s;
-      if (highlighted?.kind === "npc" && highlighted.id === npc.id) {
-        drawWithOutline(x0, y0, w, h, (c) => drawPlayerSpriteTo(c, pose, npc.at.x, npc.at.y));
-      } else {
-        drawPlayerSprite(pose, npc.at.x, npc.at.y);
-      }
-      if (markers.has(npc.id)) drawQuestMark(npc, now);
-      return;
-    }
     const snap = npcSnapshot(npc.id, now);
     if (!snap) return;
     drawShadow(npc.at.x, npc.at.y);

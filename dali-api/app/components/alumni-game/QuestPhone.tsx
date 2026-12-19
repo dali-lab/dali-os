@@ -6,7 +6,8 @@ import {
   questPercent,
   renderQuestion,
   choiceLabel,
-  TIM_WRAP_UP,
+  questWrapUp,
+  profileFields,
   type ChoiceFieldKey,
   type QuestFieldKey,
   type QuestionContext,
@@ -153,7 +154,7 @@ export function QuestPhone({
   const progressLabel =
     round?.phase === "project"
       ? `Roles ${round.total - round.projects.length + 1} of ${round.total}`
-      : `Questions ${filledCount(profile)} of ${QUEST_FIELDS.length}`;
+      : `Questions ${filledCount(profile)} of ${profileFields(profile).length}`;
   const tim = (text: string) => appendMessages([{ from: "tim", text }]);
 
   const askNext = (p: QuestProfile, silent = false) => {
@@ -163,7 +164,7 @@ export function QuestPhone({
     if (next) {
       tim(renderQuestion(next, ctx, p));
     } else {
-      tim(TIM_WRAP_UP);
+      tim(questWrapUp(ctx));
     }
   };
 
@@ -177,10 +178,10 @@ export function QuestPhone({
     }
     // Accepted before transcripts existed: greet locally.
     if (questPercent(initialProfile) >= 100) {
-      tim("your profile is all set!  thanks again, enjoy the lab!");
+      tim(ctx?.member ? "your profile is all set, so you're good to go!" : "your profile is all set!  thanks again, enjoy the lab!");
       return;
     }
-    tim("so glad we're catching up!  let's get your profile filled in");
+    tim(ctx?.member ? "let's get your profile filled in!" : "so glad we're catching up!  let's get your profile filled in");
     askNext(initialProfile);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accepted]);

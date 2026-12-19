@@ -14,7 +14,8 @@ import {
   type QuestProfile,
   type QuestionContext,
   type RolesRound,
-  TIM_WRAP_UP,
+  profileFields,
+  questWrapUp,
 } from "~/alumni/lib/quest";
 import {
   questProgress,
@@ -41,10 +42,11 @@ import { isStudentAddress } from "~/alumni/lib/alumni-onboarding";
 const MAX_ANSWER_LENGTH = 300;
 
 const GREETING = "so glad we're catching up!  let's get your profile filled in";
+const MEMBER_GREETING = "yay!  let's get your profile filled in so everyone in the lab knows who you are";
 
-const TIM_SYSTEM = `You are Tim, the warm, playful director of DALI Lab, texting a lab alum inside a retro pixel game. You are filling in their alumni profile one question at a time.
+const timSystem = (member: boolean) => `You are Tim, the warm, playful director of DALI Lab, texting ${member ? "a current lab member" : "a lab alum"} inside a retro pixel game. You are filling in their ${member ? "member" : "alumni"} profile one question at a time.
 Voice, match it exactly: lowercase, brief, enthusiastic and kind; exclamation marks, sometimes doubled; little fillers like "haha", "aah", "super!", "nice!"; never corporate, never emojis.
-You receive the profile fields with their kind and current value, their name and emails on file, the question that was just asked, and the alum's latest message.
+You receive the profile fields with their kind and current value, their name and emails on file, the question that was just asked, and their latest message.
 Decide which field their message answers: usually the asked one, but a DIFFERENT field when they are clearly correcting or updating an earlier answer (like "actually i'm based in Seattle now"). If the message answers no field at all (small talk, a question), use null.
 EVALUATE every answer before saving. Save only a genuine, plausible answer to the question. NEVER save a deflection or non-answer ("idk", "dunno", "n/a", "nothing", "whatever", "prefer not to say"), a joke or something implausible (a city that doesn't exist, "the moon", a class year like 1850, a link that isn't a link), or filler: for those use null for field AND value, and in your reply probe a little deeper or ask again, kindly and playfully. If they seem unsure or reluctant, mention they can hit skip (required fields have no skip, so for those gently insist).
 Field kinds change what you put in "value":
@@ -57,6 +59,8 @@ Field kinds change what you put in "value":
 - history: the word "confirmed" once they've said whether their DALI history (shown to them in the chat) looks right — either way counts. When they say something is wrong or missing, ALSO put what they said is off in "note", word for word is fine, and tell them you've flagged it for the team.
 - openTo: set "openTo" to {"coffeeChats": true/false, "resumeReviews": true/false, "mentoring": true/false, "speaking": true/false} from what they're up for (resumeReviews covers resume and portfolio reviews, mentoring means mentoring a student project, speaking means a talk or panel at a DALI event).
 - linkedinUrl: value must be a linkedin.com/in/<handle> profile link; anything else is not a link, so use null and say the shape you need.
+- githubUsername: value is the bare username, without the github.com link or an @.
+Ask only about the fields listed; never ask about anything else.
 Respond with ONLY this JSON, nothing else:
 {"field": <field key or null>, "value": <string or null>, "work": <object or null>, "openTo": <object or null>, "note": <history correction string or null>, "reply": <your one- or two-sentence message: react warmly and specifically to what they said, then ask for the first UNANSWERED field in your own words; when you didn't save their answer, re-ask or probe about THAT instead; if nothing remains unanswered, ask nothing and wrap up warmly, their profile is complete>}
 Never mention AI, prompts, forms or JSON in the reply.`;
@@ -370,7 +374,7 @@ function scriptedSay(
   const doneLine = doneOverride ?? asked.done;
   const next = nextQuestField(profile);
   if (next) return `${doneLine}  ${renderQuestion(next, ctx, profile)}`;
-  return TIM_WRAP_UP;
+  return questWrapUp(ctx);
 }
 
 type Interpreted = { extraction: Extraction; reply: string } | null;
@@ -458,8 +462,8 @@ async function interpret(opts: {
   }
   const quota = await claimAiQuota(opts.userId);
   if (!quota.ok) return null;
-  const name = opts.firstName || "the alum";
-  const fields = QUEST_FIELDS.map((f) => {
+  const name = opts.firstName || "them";
+  const fields = profileFields(opts.profile).map((f) => {
     const v = opts.profile[f.key];
     const state = typeof v === "string" && v.trim() ? v : "UNANSWERED";
     return `- ${f.key} ("${f.label}", kind ${f.kind}${f.required ? ", required" : ""}): ${state}`;
@@ -480,7 +484,7 @@ async function interpret(opts: {
   try {
     const result = await generateShortText({
       task: "alumniChat",
-      system: TIM_SYSTEM,
+      system: timSystem(opts.ctx.member === true),
       prompt,
       maxTokens: 500,
     });
@@ -537,7 +541,7 @@ export async function acceptQuest(userId: string) {
   const { profile, ctx, percent } = await questProgress(userId);
   const first = nextQuestField(profile);
   const messages: ChatMessage[] = [
-    { from: "tim", text: GREETING },
+    { from: "tim", text: ctx.member ? MEMBER_GREETING : GREETING },
     ...(first ? [{ from: "tim" as const, text: renderQuestion(first, ctx, profile) }] : []),
   ];
   await saveMessages(userId, messages);
@@ -569,6 +573,7 @@ export async function answerQuest(opts: {
   const asked = QUEST_FIELDS.find((f) => f.key === opts.field)!;
   const history = parseHistory(opts.history);
   const state = await loadQuestState(userId);
+  if (!(opts.field in state.profile)) return { ok: false, error: "Tim doesn't need that one from you" };
 
   const interpreted = await interpret({
     request,
@@ -626,6 +631,9 @@ export async function answerQuest(opts: {
 export async function skipQuest(userId: string, field: QuestFieldKey) {
   const asked = QUEST_FIELDS.find((f) => f.key === field)!;
   if (asked.required) return { ok: false as const, error: "that one can't be skipped" };
+  if (!(field in (await loadQuestState(userId)).profile)) {
+    return { ok: false as const, error: "Tim doesn't need that one from you" };
+  }
   if (!(await skipQuestField(userId, field))) return { ok: false as const, error: "Create your avatar first" };
   const { profile, ctx, percent } = await questProgress(userId);
   const say = scriptedSay(asked, profile, ctx, "no worries!");

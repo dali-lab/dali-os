@@ -1,7 +1,12 @@
 import { describe, it, expect } from "vitest";
 import {
   QUEST_FIELDS,
+  MEMBER_WRAP_UP,
+  TIM_WRAP_UP,
   SKIPPED_ANSWER,
+  profileFields,
+  questFieldsFor,
+  questWrapUp,
   questPercent,
   filledCount,
   nextQuestField,
@@ -20,8 +25,8 @@ import {
   type QuestProfile,
 } from "../quest";
 
-const empty = (): QuestProfile =>
-  Object.fromEntries(QUEST_FIELDS.map((f) => [f.key, null])) as QuestProfile;
+const ALUMNI = questFieldsFor(false);
+const empty = (): QuestProfile => Object.fromEntries(ALUMNI.map((f) => [f.key, null])) as QuestProfile;
 
 const baseUser = {
   firstName: "Ada",
@@ -51,10 +56,10 @@ describe("quest fields", () => {
     }
   });
 
-  it("asks the required fields (name, email) first", () => {
-    expect(QUEST_FIELDS[0]).toMatchObject({ key: "name", required: true });
-    expect(QUEST_FIELDS[1]).toMatchObject({ key: "email", required: true });
-    expect(QUEST_FIELDS.filter((f) => f.required).map((f) => f.key)).toEqual(["name", "email"]);
+  it("asks alumni the required fields (name, email) first", () => {
+    expect(ALUMNI[0]).toMatchObject({ key: "name", required: true });
+    expect(ALUMNI[1]).toMatchObject({ key: "email", required: true });
+    expect(ALUMNI.filter((f) => f.required).map((f) => f.key)).toEqual(["name", "email"]);
   });
 
   it("covers the real onboarding checklist", () => {
@@ -85,7 +90,7 @@ describe("quest fields", () => {
 
   it("recognizes its own keys and rejects others", () => {
     expect(isQuestFieldKey("hometown")).toBe(true);
-    expect(isQuestFieldKey("pronouns")).toBe(false);
+    expect(isQuestFieldKey("ethnicity")).toBe(false);
     expect(isQuestFieldKey("walletPassSecret")).toBe(false);
     expect(isQuestFieldKey(undefined)).toBe(false);
   });
@@ -175,7 +180,7 @@ describe("questPercent", () => {
     expect(filledCount(p)).toBe(0);
     p.majors = "CS";
     expect(filledCount(p)).toBe(1);
-    expect(questPercent(p)).toBe(Math.round(100 / QUEST_FIELDS.length));
+    expect(questPercent(p)).toBe(Math.round(100 / ALUMNI.length));
   });
 });
 
@@ -189,7 +194,7 @@ describe("nextQuestField", () => {
 
   it("runs out once every optional field is filled or stored as skipped", () => {
     const p = empty();
-    for (const f of QUEST_FIELDS) p[f.key] = f.required ? "x" : SKIPPED_ANSWER;
+    for (const f of ALUMNI) p[f.key] = f.required ? "x" : SKIPPED_ANSWER;
     expect(nextQuestField(p)).toBeNull();
   });
 });
@@ -236,7 +241,7 @@ describe("toQuestProfile", () => {
     expect(profile.name).toBeNull();
     expect(profile.email).toBeNull();
     expect(nextQuestField(profile)?.key).toBe("name");
-    expect(filledCount(profile)).toBe(QUEST_FIELDS.filter((f) => !f.required).length);
+    expect(filledCount(profile)).toBe(ALUMNI.filter((f) => !f.required).length);
   });
 
   it("keeps a confirmed answer over a stored skip", () => {
@@ -351,5 +356,74 @@ describe("choice fields", () => {
 
   it("no longer offers Partner referrals in Tim's open to labels", () => {
     expect(OPEN_TO_LABELS.map(([key]) => key)).not.toContain("partnerReferrals");
+  });
+});
+
+describe("the quest for current members", () => {
+  const MEMBER_KEYS = [
+    "name", "pronouns", "classYear", "currentLocation", "majors", "minors", "hometown", "birthday",
+    "dietaryRestrictions", "linkedinUrl", "githubUsername", "phoneNumber", "personalSite", "labGreeting",
+  ];
+
+  it("asks a member about their whole member profile and nothing alumni only", () => {
+    expect(questFieldsFor(true).map((f) => f.key)).toEqual(MEMBER_KEYS);
+    for (const key of ["email", "work", "pastWork", "history", "funFact", "askMeAbout", "outsideOfWork", "openTo"]) {
+      expect(questFieldsFor(true).map((f) => f.key)).not.toContain(key);
+      expect(ALUMNI.map((f) => f.key)).toContain(key);
+    }
+    for (const key of ["pronouns", "githubUsername", "phoneNumber"]) expect(ALUMNI.map((f) => f.key)).not.toContain(key);
+  });
+
+  it("counts what's already on a member's profile as done, so Tim only asks the blanks", () => {
+    const profile = toQuestProfile({
+      user: { ...baseUser, classYear: 2027, hometown: "Austin", majors: ["Computer Science"], pronouns: "she/her" },
+      confirmed: [],
+      member: true,
+    });
+    expect(profileFields(profile).map((f) => f.key)).toEqual(MEMBER_KEYS);
+    expect(profile).toMatchObject({ name: "Ada Lovelace", pronouns: "she/her", classYear: "2027", hometown: "Austin", majors: "Computer Science" });
+    expect(profile.minors).toBeNull();
+    expect(nextQuestField(profile)?.key).toBe("currentLocation");
+    expect(filledCount(profile)).toBe(5);
+    expect(questPercent(profile)).toBe(Math.round((5 / MEMBER_KEYS.length) * 100));
+  });
+
+  it("asks a member with no last name on file for their name", () => {
+    const profile = toQuestProfile({ user: { ...baseUser, lastName: "" }, confirmed: [], member: true });
+    expect(nextQuestField(profile)?.key).toBe("name");
+  });
+
+  it("reaches 100% when every member field is on file, with nothing left to ask", () => {
+    const full = {
+      ...baseUser, pronouns: "she/her", classYear: 2027, currentLocation: "Hanover", hometown: "Austin", birthday: "2004-06-05",
+      majors: ["CS"], minors: ["Art"], dietaryRestrictions: "none", linkedinUrl: "https://linkedin.com/in/ada",
+      githubUsername: "ada", phoneNumber: "6035550100", personalSite: "https://ada.dev", labGreeting: "hi!",
+    };
+    const profile = toQuestProfile({ user: full, confirmed: [], member: true });
+    expect(questPercent(profile)).toBe(100);
+    expect(nextQuestField(profile)).toBeNull();
+  });
+
+  it("keeps the alumni quest asking to confirm what's on record", () => {
+    const profile = toQuestProfile({ user: { ...baseUser, hometown: "Austin" }, confirmed: [] });
+    expect(profile.hometown).toBeNull();
+    expect(profile.name).toBeNull();
+    expect("pronouns" in profile).toBe(false);
+  });
+
+  it("words member questions for someone still at Dartmouth", () => {
+    const majors = QUEST_FIELDS.find((f) => f.key === "majors")!;
+    const dietary = QUEST_FIELDS.find((f) => f.key === "dietaryRestrictions")!;
+    const greeting = QUEST_FIELDS.find((f) => f.key === "labGreeting")!;
+    expect(renderQuestion(majors, { member: true })).toContain("what are you majoring in");
+    expect(renderQuestion(majors)).toContain("what did you major in");
+    expect(renderQuestion(dietary, { member: true })).toContain("lab events");
+    expect(renderQuestion(greeting, { member: true })).not.toContain("alumni");
+  });
+
+  it("wraps up a member by saying they're good to go", () => {
+    expect(questWrapUp({ member: true })).toBe(MEMBER_WRAP_UP);
+    expect(MEMBER_WRAP_UP).toContain("good to go");
+    expect(questWrapUp({})).toBe(TIM_WRAP_UP);
   });
 });

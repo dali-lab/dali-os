@@ -1,4 +1,3 @@
-import type { AvatarConfig } from "./pixel-avatar";
 // The virtual lab's map data, in world pixels of the 2400x1792 scene art.
 // Collision is tested against the avatar's feet point only, so the character
 // can stand "in front of" furniture naturally.
@@ -86,7 +85,7 @@ export const SEATS: Seat[] = [
   { id: "booth-4", label: "the booth", rect: { x: 1810, y: 1480, w: 75, h: 290 }, at: { x: 1845, y: 1390 }, sit: { x: 1830, y: 1650 }, facing: "left" },
 ];
 
-export type NpcId = "tim" | "lorie" | "jules";
+export type NpcId = "tim" | "lorie";
 
 export type Npc = {
   id: NpcId;
@@ -94,20 +93,11 @@ export type Npc = {
   // Feet center on the lab floor.
   at: { x: number; y: number };
   height: number;
-  // Drawn from avatar parts like a player instead of a fixed image.
-  avatar?: AvatarConfig;
 };
 
 export const NPCS: Npc[] = [
   { id: "lorie", name: "Lorie", at: { x: 380, y: 700 }, height: 200 },
   { id: "tim", name: "Tim", at: { x: 2140, y: 1100 }, height: 220 },
-  {
-    id: "jules",
-    name: "Jules",
-    at: { x: 1760, y: 1230 },
-    height: 200,
-    avatar: { skinTone: "olive", eyeColor: "brown", hairColor: "chestnut", hairstyle: "curls", outfit: "dali", item: "glasses" },
-  },
 ];
 
 // Pieces of the lab art cut out to draw in front of anyone whose feet are
