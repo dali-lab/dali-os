@@ -3,7 +3,7 @@ import { useFetcher } from "react-router";
 import { pendingForm, useFetcherErrorToast } from "~/calendar/lib/fetcher-pending";
 import { Pencil, Trash2, Plus, Check, ChevronDown, ChevronUp, RefreshCw } from "lucide-react";
 import { TimeField as TimeComboField } from "~/components/ui/TimeField";
-import { Select } from "~/components/ui/floating";
+import { Select, Tooltip } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { Checkbox } from "~/components/ui/Checkbox";
@@ -21,6 +21,7 @@ import {
 } from "~/calendar/lib/class-format";
 import { sessionLocation, sessionsToMeetings, type OfferingLevel, type OfferingSession } from "~/calendar/lib/offering";
 import type { LoaderData, MemberClassDTO, CourseHitDTO } from "~/calendar/lib/types";
+import { requirementName } from "~/calendar/lib/distributives";
 import { minToHHMM, CUSTOM_WEEKDAYS, currentDestinationValue } from "~/calendar/lib/composer-fields";
 import { TextInput } from "~/components/ui/TextInput";
 
@@ -41,12 +42,18 @@ export function LevelBadge({ level }: { level: OfferingLevel | null }) {
   );
 }
 
-function Tag({ children }: { children: string }) {
-  return (
+function Tag({ children, title }: { children: string; title?: string | null }) {
+  const tag = (
     <span className="shrink-0 rounded-md bg-os-well px-1.5 py-px text-[11px] font-semibold text-os-grey">
       {children}
     </span>
   );
+  return title ? <Tooltip content={title}>{tag}</Tooltip> : tag;
+}
+
+export function requirementTags(hit: Pick<CourseHitDTO, "distributives" | "worldCulture">): string[] {
+  const culture = (hit.worldCulture ?? "").split(",").map((c) => c.trim()).filter(Boolean);
+  return [...hit.distributives, ...culture];
 }
 
 export function updatedCopy(summary: string): string {
@@ -280,8 +287,10 @@ function CourseResultRow({
         <span className="flex min-w-0 flex-wrap items-center gap-1.5">
           <LevelBadge level={hit.level} />
           {hit.sectionType && <Tag>{hit.sectionType}</Tag>}
-          {[...hit.distributives, ...(hit.worldCulture ? [hit.worldCulture] : [])].map((d) => (
-            <Tag key={d}>{d}</Tag>
+          {requirementTags(hit).map((d) => (
+            <Tag key={d} title={requirementName(d)}>
+              {d}
+            </Tag>
           ))}
           {expanded ? (
             extras.length > 0 && <span className="text-xs text-os-muted">{extras.join(" · ")}</span>

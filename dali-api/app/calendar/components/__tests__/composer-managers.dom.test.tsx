@@ -385,6 +385,8 @@ describe("ClassesManagerBody while a write is in flight", () => {
     ...hit("9"),
     title: "Full-Stack Web Development",
     sectionType: "Lecture",
+    distributives: ["INT or TMV"],
+    worldCulture: "NW, CI",
     description: "Build and deploy web apps.",
     prerequisites: "COSC 10.",
     instructors: [{ netid: "f001", name: "Ada Lovelace", isPrimary: true }],
@@ -414,6 +416,8 @@ describe("ClassesManagerBody while a write is in flight", () => {
     await searchFor([timed], () => null);
     expect(container.textContent).toContain("1 section in 26F");
     expect(container.textContent).toContain("Undergrad");
+    const tags = Array.from(container.querySelectorAll("span")).map((e) => e.textContent);
+    expect(tags).toEqual(expect.arrayContaining(["INT or TMV", "NW", "CI"]));
     expect(container.textContent).toContain("Mon, Wed, Fri 10:10 to 11:15 am · Kemeny 008 · Ada Lovelace");
     expect(container.textContent).not.toContain("Build and deploy web apps.");
     await act(async () => byLabel("Show details for COSC 052.01").click());

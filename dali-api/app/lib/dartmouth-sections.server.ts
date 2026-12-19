@@ -1,4 +1,5 @@
 import { normalizeCourseNumber } from "~/calendar/lib/class-format";
+import { normalizeCulture, normalizeDistributive } from "~/calendar/lib/distributives";
 import {
   sessionLocation,
   sessionsPeriodText,
@@ -176,8 +177,12 @@ export function toCourseInfo(c: DartmouthCourse): CourseInfo {
     fullTitle: text(c.orc_title),
     description: description ? htmlToPlainText(description) || null : null,
     prerequisites: text(c.prerequisites),
-    distributives: (c.distributives ?? []).map((d) => d.id).filter(Boolean),
-    worldCulture: (c.culture_options ?? []).map((d) => d.id).filter(Boolean).join(", ") || null,
+    distributives: [
+      ...new Set((c.distributives ?? []).map((d) => normalizeDistributive(d.id ?? "")).filter((d): d is string => !!d)),
+    ],
+    worldCulture:
+      [...new Set((c.culture_options ?? []).map((d) => normalizeCulture(d.id ?? "")).filter((d): d is string => !!d))].join(", ") ||
+      null,
   };
 }
 

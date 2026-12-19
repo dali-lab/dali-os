@@ -266,8 +266,8 @@ describe("course enrichment", () => {
         orc_title: " Full Title ",
         orc_description: "<p>About it.</p>",
         prerequisites: "COSC 1",
-        distributives: [{ id: "TAS" }],
-        culture_options: [{ id: "W" }, { id: "NW" }],
+        distributives: [{ id: "VTAS" }, { id: "WHCA" }, { id: "WII" }],
+        culture_options: [{ id: "VW" }, { id: "VNW" }],
       }),
     ).toEqual({
       fullTitle: "Full Title",
