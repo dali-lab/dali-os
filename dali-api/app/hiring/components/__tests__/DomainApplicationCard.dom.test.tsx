@@ -68,6 +68,18 @@ describe("DomainApplicationCard", () => {
     expect(text).not.toMatch(/following cycle/i);
   });
 
+  it("tells an accepted applicant their domain and what comes next, with no checklist", () => {
+    const { text } = render("Accepted");
+    expect(text).toContain("You're accepted to Developer for Winter 2027. We'll email you about onboarding next.");
+    expect(text).not.toMatch(/checklist/i);
+  });
+
+  it("skips the onboarding line for people already in the lab", () => {
+    const { text } = render("Accepted", { forMembers: true });
+    expect(text).toContain("You're accepted to Developer for Winter 2027.");
+    expect(text).not.toMatch(/onboarding/i);
+  });
+
   it("starts collapsed when nothing needs doing and it is not the only card", () => {
     const { expanded, text } = render("Pending", { defaultExpanded: false });
     expect(expanded).toBe(false);

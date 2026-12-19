@@ -8,7 +8,6 @@ import { APPLICATION_TZ, formatInTimeZone, formatInstantWithZoneLabel } from "~/
 import { APPLICATIONS_FROM_EMAIL } from "~/lib/app-env";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { HIRING_STATUS } from "~/hiring/lib/portal-cycle-card";
-import { Checkbox } from "~/components/ui/Checkbox";
 import { useDialog } from "~/components/ui/dialog";
 
 // The applicant's per-domain tracker: a card per domain application with its
@@ -779,84 +778,27 @@ export function PostInterviewPendingView() {
   );
 }
 
-// `forMembers`: the applicant is already in the lab (Interns, Lab members), so
-// there's no new-member onboarding to walk through.
-export function AcceptedView({ cycleName, forMembers = false }: { cycleName: string; forMembers?: boolean }) {
-  const CHECKLIST = [
-    { id: "ob1", label: "Accept your offer", description: "Confirm your acceptance by clicking the button below." },
-    { id: "ob2", label: "Complete the new member form", description: "Fill out the onboarding form sent to your email." },
-    { id: "ob3", label: "Join the DALI Slack workspace", description: "Use the invite link in your acceptance email to join Slack." },
-    { id: "ob4", label: "Set up your development environment", description: "Follow the setup guide pinned in #onboarding on Slack." },
-    { id: "ob5", label: "Attend the kickoff meeting", description: "Check your email for date and location details." },
-    { id: "ob6", label: "Complete intro training modules", description: "Finish the assigned training modules before Week 2." },
-  ];
-
-  const [checked, setChecked] = useState<Record<string, boolean>>({});
-  const completedCount = Object.values(checked).filter(Boolean).length;
-
-  if (forMembers) {
-    return (
-      <div className="max-w-2xl mx-auto py-12 text-center">
-        <h2 className="font-heading text-3xl font-bold text-foreground mb-3">Congratulations!</h2>
-        <p className="text-muted-foreground leading-relaxed text-lg">
-          You've been accepted for {cycleName}.
-        </p>
-      </div>
-    );
-  }
-
+export function AcceptedView({
+  domainName,
+  cycleName,
+  forMembers = false,
+}: {
+  domainName: string;
+  cycleName: string;
+  forMembers?: boolean;
+}) {
   return (
-    <div className="max-w-2xl mx-auto py-12">
-      <div className="text-center mb-10">
-        <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-os-green/15 flex items-center justify-center">
-          <svg className="w-10 h-10 text-os-green" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-        </div>
-        <h2 className="font-heading text-3xl font-bold text-foreground mb-3">Congratulations!</h2>
-        <p className="text-muted-foreground leading-relaxed text-lg">
-          You've been accepted to DALI Lab for {cycleName}!
-        </p>
+    <div className="max-w-2xl mx-auto py-12 text-center">
+      <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-os-green/15 flex items-center justify-center">
+        <svg className="w-10 h-10 text-os-green" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
       </div>
-
-      <div className="mb-6">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-sm font-semibold text-foreground">Onboarding Progress</span>
-          <span className="text-sm text-muted-foreground">{completedCount}/{CHECKLIST.length}</span>
-        </div>
-        <div className="h-2 rounded-full bg-muted overflow-hidden">
-          <div
-            className="h-full rounded-full bg-os-accent transition-all duration-400"
-            style={{ width: `${(completedCount / CHECKLIST.length) * 100}%` }}
-          />
-        </div>
-      </div>
-
-      <div className="rounded-os-card border border-os-green/35 bg-os-card overflow-hidden">
-        <div className="px-6 py-4 border-b border-os-green/35">
-          <h3 className="font-heading text-base font-bold text-foreground">Onboarding Checklist</h3>
-        </div>
-        <div className="divide-y divide-os-green/20">
-          {CHECKLIST.map(item => (
-            <Checkbox
-              key={item.id}
-              checked={!!checked[item.id]}
-              onChange={e => setChecked(prev => ({ ...prev, [item.id]: e.target.checked }))}
-              label={
-                <span className={`text-sm font-semibold transition-colors ${checked[item.id] ? "text-muted-foreground/70 line-through" : "text-foreground"}`}>
-                  {item.label}
-                </span>
-              }
-              description={
-                <span className={`text-xs mt-0.5 transition-colors ${checked[item.id] ? "text-muted-foreground/50" : "text-muted-foreground"}`}>
-                  {item.description}
-                </span>
-              }
-              className="flex items-start gap-4 px-6 py-4 hover:bg-os-hover transition"
-            />
-          ))}
-        </div>
-      </div>
+      <h2 className="font-heading text-3xl font-bold text-foreground mb-3">Congratulations</h2>
+      <p className="text-muted-foreground leading-relaxed text-lg">
+        You're accepted to {domainName} for {cycleName}.
+        {!forMembers && " We'll email you about onboarding next."}
+      </p>
     </div>
   );
 }
@@ -970,7 +912,7 @@ export function DomainApplicationCard({
             <WithdrawnView cycleName={cycleName} domainName={da.domainName} submissionHref={submissionHref} />
           )}
           {stage === "PostInterviewPending" && <PostInterviewPendingView />}
-          {stage === "Accepted" && <AcceptedView cycleName={cycleName} forMembers={forMembers} />}
+          {stage === "Accepted" && <AcceptedView domainName={da.domainName} cycleName={cycleName} forMembers={forMembers} />}
           {stage === "Waitlisted" && <WaitlistedView domainName={da.domainName} cycleName={cycleName} />}
           {stage === "AcceptedElsewhere" && <PlacedElsewhereView domainName={da.domainName} />}
         </div>
