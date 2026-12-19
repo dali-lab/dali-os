@@ -1,13 +1,13 @@
 import { redirect } from "react-router";
 import { prisma } from "~/lib/db.server";
-import { requireEnrollment } from "~/education/lib/access.server";
+import { requireEnrollment } from "./access.server";
 import { getUserRoles } from "~/lib/roles";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
-import { getModule } from "./journey";
-import { loadLearnerJourney, type JourneyViewer } from "./journeys.server";
-import { loadMySubmission } from "./studio.server";
-import { progressAction } from "./progress-action.server";
-import { portalJourneyPath } from "./paths";
+import { getModule } from "~/journeys/lib/journey";
+import { loadLearnerJourney, type JourneyViewer } from "~/journeys/lib/journeys.server";
+import { loadMySubmission } from "~/journeys/lib/studio.server";
+import { progressAction } from "~/journeys/lib/progress-action.server";
+import { portalJourneyPath } from "~/journeys/lib/paths";
 
 const hubPath = (offeringId: string) => `/portal/education/${offeringId}/hub`;
 

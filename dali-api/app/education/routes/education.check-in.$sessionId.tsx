@@ -1,5 +1,5 @@
 import { useLoaderData } from "react-router";
-import { BackLink } from "~/journeys/components/BackLink";
+import { BackLink } from "~/components/ui/BackLink";
 import type { Route } from "./+types/education.check-in.$sessionId";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";

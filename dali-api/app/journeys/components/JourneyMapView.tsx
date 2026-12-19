@@ -14,7 +14,7 @@ import { ProgressBar } from "~/journeys/components/JourneyCards";
 import { ModuleListView } from "~/journeys/components/ModuleListView";
 import { ModulePreviewPanel } from "~/journeys/components/ModulePreviewPanel";
 import { AccessButton } from "~/journeys/components/AccessDialog";
-import { BackLink } from "~/journeys/components/BackLink";
+import { BackLink } from "~/components/ui/BackLink";
 import { PreviewBanner } from "~/journeys/components/PreviewBanner";
 import { getJourneyProgress, journeyTitle, nextAvailableModule } from "~/journeys/lib/journey";
 import type { JourneyCreator } from "~/journeys/lib/journeys.server";

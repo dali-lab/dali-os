@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { mod } from "./fixtures";
+import { mod } from "~/journeys/lib/__tests__/fixtures";
 
 const db = vi.hoisted(() => ({
   onboardingJourney: { findFirst: vi.fn(), findUnique: vi.fn() },
@@ -34,8 +34,8 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
   ...(await orig<typeof import("~/lib/events/emit.server")>()),
   emit: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock("../journey-decks.server", () => ({ copyJourneyDecks: vi.fn(), withLiveDecks: vi.fn() }));
-vi.mock("../studio.server", () => studio);
+vi.mock("~/journeys/lib/journey-decks.server", () => ({ copyJourneyDecks: vi.fn(), withLiveDecks: vi.fn() }));
+vi.mock("~/journeys/lib/studio.server", () => studio);
 vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn(async () => null) }));
 
 import { loadPortalJourney, loadPortalJourneyModule, portalProgressAction } from "../portal-journey.server";

@@ -1,7 +1,7 @@
 import { Link, useFetcher } from "react-router";
 import { useEffect, useRef, useState } from "react";
 import { CalendarDays, ChevronDown, Clock, MapPin } from "lucide-react";
-import { BackLink } from "~/journeys/components/BackLink";
+import { BackLink } from "~/components/ui/BackLink";
 import type { OfferingStatus, OfferingType } from "~/generated/prisma/enums";
 import { StatusBadge } from "~/education/components/OfferingCard";
 import { OfferingCoverArt } from "~/education/components/OfferingCover";

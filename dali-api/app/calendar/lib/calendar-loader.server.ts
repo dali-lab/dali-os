@@ -21,7 +21,7 @@ import { eventPeopleEmails, loadAttendeePeople, organizerDisplayName } from "~/c
 import { GOOGLE_RSVP_LABEL, externalAttendees, externalLinks, fetchCachedCalendarList, meetingsForExternalEvents, viewerOnEvent } from "~/calendar/lib/calendar-external.server";
 import { buildCalendarLinkDTO } from "~/calendar/lib/calendar-participants.server";
 import { loadSidebarBookingLinks } from "~/calendar/lib/booking-links-sidebar.server";
-import { loadDaliScheduleEvents, withoutInvitedCopies } from "~/calendar/lib/dali-schedule-events.server";
+import { loadDaliScheduleEvents, withoutInvitedCopies } from "~/lib/dali-schedule-events.server";
 
 /** Read a single cookie value from the request's Cookie header. */
 function readCookie(request: Request, name: string): string | null {

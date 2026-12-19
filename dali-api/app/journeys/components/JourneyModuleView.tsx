@@ -8,7 +8,7 @@ import { CompletionDialog } from "~/journeys/components/CompletionDialog";
 import { LessonView } from "~/journeys/components/LessonView";
 import { ModuleOutline, type ModuleView } from "~/journeys/components/ModuleOutline";
 import { StatusChip } from "~/journeys/components/StatusChip";
-import { BackLink } from "~/journeys/components/BackLink";
+import { BackLink } from "~/components/ui/BackLink";
 import { PreviewBanner } from "~/journeys/components/PreviewBanner";
 import { LabIDE } from "~/journeys/components/lab/LabIDE";
 import { LearnerStudioLab } from "~/journeys/components/studio/LearnerStudioLab";

@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 import { MaterialPageBody } from "~/education/components/MaterialPageBody";
 import { buttonClasses } from "~/components/ui/Button";
-import { BackLink } from "~/journeys/components/BackLink";
+import { BackLink } from "~/components/ui/BackLink";
 import type { OfferingSurface } from "~/education/lib/offering-surface";
 
 type OfferingPageViewProps = {

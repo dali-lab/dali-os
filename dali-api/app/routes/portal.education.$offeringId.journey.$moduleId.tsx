@@ -2,7 +2,7 @@ import type { Route } from "./+types/portal.education.$offeringId.journey.$modul
 import { JourneyModuleView } from "~/journeys/components/JourneyModuleView";
 import { moduleTitle } from "~/journeys/lib/journey";
 import { portalJourneyPath } from "~/journeys/lib/paths";
-import { loadPortalJourneyModule, portalProgressAction } from "~/journeys/lib/portal-journey.server";
+import { loadPortalJourneyModule, portalProgressAction } from "~/education/lib/portal-journey.server";
 import { PORTAL_SURFACE, surfaceTitle } from "~/education/lib/offering-surface";
 
 export const meta: Route.MetaFunction = ({ data }) => [

@@ -9,7 +9,7 @@ vi.mock("~/hiring/lib/public-hiring-events.server", () => ({ listPublicHiringEve
 
 import { listPublicHiringEvents } from "~/hiring/lib/public-hiring-events.server";
 
-import { loadDaliScheduleEvents, withoutInvitedCopies } from "~/calendar/lib/dali-schedule-events.server";
+import { loadDaliScheduleEvents, withoutInvitedCopies } from "~/lib/dali-schedule-events.server";
 
 const WINDOW = { start: new Date("2026-11-01T00:00:00Z"), end: new Date("2026-11-08T00:00:00Z") };
 
