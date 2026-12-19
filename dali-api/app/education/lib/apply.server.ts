@@ -6,7 +6,7 @@ import { validateAnswers } from "~/forms/lib/public-form";
 import { notifyFormSubmission } from "~/forms/lib/submission-notify.server";
 import { loadOfferingApplicationForm } from "./application-form.server";
 import { registrationOpen } from "./offerings.server";
-import { notifyApplicationStatus } from "./notifications.server";
+import { notifyApplicationReceived, notifyApplicationStatus } from "./notifications.server";
 import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 
 export type SubmitApplicationResult =
@@ -210,10 +210,10 @@ export async function submitApplication(args: {
     formId: form.formId,
     submitterUserId: args.userId,
   });
-  // RSVP-style submits decide immediately — tell the applicant which way it
-  // went. Review-required submits stay silent until an instructor decides.
   if (outcome.status === "Approved" || outcome.status === "Waitlisted") {
     await notifyApplicationStatus(outcome.applicationId);
+  } else if (existing?.status !== "Submitted") {
+    await notifyApplicationReceived(outcome.applicationId);
   }
   return { ok: true, status: outcome.status };
 }

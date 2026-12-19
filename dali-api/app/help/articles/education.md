@@ -40,7 +40,7 @@ Open an offering to see its cover, dates, location, description, posters and pho
 
 While sign-ups are open, a strip at the top shows how many days are left. Once they close, the button reads **Sign-ups closed**. If you have already been approved, waitlisted or rejected, you cannot sign up again. While your sign-up is still **Submitted**, the button reads **Edit sign-up** and you can change your answers until sign-ups close. Once approved it reads **Signed up**, or **On the waitlist** if you are waitlisted.
 
-To back out, click **Withdraw** on the offering page and confirm. If you were approved, your seat goes to the next person on the waitlist. You can re-apply after withdrawing while registration is still open. You get a notification when your application is decided, and an email if one is set up for that decision.
+To back out, click **Withdraw** on the offering page and confirm. If you were approved, your seat goes to the next person on the waitlist. You can re-apply after withdrawing while registration is still open. On a reviewed offering you get a notification and an email confirming your application is in, then another notification when it is decided, and an email if one is set up for that decision.
 
 ## Take the course
 

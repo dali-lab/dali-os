@@ -635,6 +635,14 @@ export const EVENT_TYPES = {
     defaults: { inApp: true, desktop: true, slackDm: false, email: "Off" },
     audiences: STUDENTS,
   },
+  "education.application_received": {
+    kind: "Education",
+    area: "Education",
+    label: "Application receipts",
+    description: "A confirmation when your application is waiting on review.",
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Instant" },
+    audiences: STUDENTS,
+  },
   "education.assignment": {
     kind: "Education",
     area: "Education",
