@@ -314,6 +314,7 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
             const currentId = currentDecisionId(decisions);
             const prePill = da && pills.length === 0
               ? synthesizePrePipelinePill({
+                  closureReason: da.closureReason,
                   application: { statusUpdates: app.statusUpdates ?? [] },
                   interviews: da.interviews ?? [],
                   decisions,
@@ -402,6 +403,7 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
           const currentId = currentDecisionId(decisions);
           const prePill = da && pills.length === 0
             ? synthesizePrePipelinePill({
+                closureReason: da.closureReason,
                 application: { statusUpdates: app.statusUpdates ?? [] },
                 interviews: da.interviews ?? [],
                 decisions,

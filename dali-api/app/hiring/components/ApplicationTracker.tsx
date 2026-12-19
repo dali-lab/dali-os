@@ -268,10 +268,12 @@ export function WithdrawnView({
   cycleName,
   domainName,
   submissionHref,
+  reopenHref,
 }: {
   cycleName: string;
   domainName?: string;
   submissionHref?: string;
+  reopenHref?: string;
 }) {
   return (
     <div className="max-w-2xl mx-auto py-12">
@@ -288,6 +290,13 @@ export function WithdrawnView({
             : `You withdrew your application for ${cycleName}.`}{" "}
           If you change your mind, contact the DALI team.
         </p>
+        {reopenHref && (
+          <div className="mt-6">
+            <Link to={reopenHref} className={buttonClasses("primary", "md")}>
+              Reopen application
+            </Link>
+          </div>
+        )}
         {submissionHref && (
           <div className="mt-4">
             <Link to={submissionHref} className="text-sm text-os-accent hover:underline">
@@ -841,6 +850,8 @@ export function DomainApplicationCard({
   applyHref,
   forMembers,
   defaultExpanded = false,
+  onWithdraw,
+  withdrawing = false,
 }: {
   da: DomainAppData;
   cycleId: string;
@@ -849,6 +860,8 @@ export function DomainApplicationCard({
   applyHref?: string;
   forMembers?: boolean;
   defaultExpanded?: boolean;
+  onWithdraw?: () => void;
+  withdrawing?: boolean;
   slotDurationMinutes: number;
   viewerTimeZone: string;
   onRevalidate: () => void;
@@ -892,7 +905,18 @@ export function DomainApplicationCard({
           {stage === "ApplicationOpen" && (
             <NotSubmittedView applyHref={resolvedApplyHref} closed={!!da.closed} closeDate={da.closeDate} />
           )}
-          {stage === "Pending" && <PendingView />}
+          {stage === "Pending" && (
+            <>
+              <PendingView />
+              {onWithdraw && (
+                <div className="flex justify-center pb-8">
+                  <Button variant="ghost" size="sm" tone="danger" onClick={onWithdraw} disabled={withdrawing}>
+                    {withdrawing ? "Withdrawing…" : `Withdraw from ${da.domainName}`}
+                  </Button>
+                </div>
+              )}
+            </>
+          )}
           {stage === "Rejected" && <RejectedView domainName={da.domainName} cycleName={cycleName} />}
           {stage === "InvitedToInterview" && (
             <InvitedToInterviewView domainApp={da} cycleId={cycleId} cycleName={cycleName} viewerTimeZone={viewerTimeZone} onBooked={onRevalidate} />

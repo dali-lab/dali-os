@@ -1,9 +1,16 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createElement } from "react";
+import { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 
-const h = vi.hoisted(() => ({ data: {} as Record<string, unknown> }));
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const h = vi.hoisted(() => ({
+  data: {} as Record<string, unknown>,
+  confirm: vi.fn(),
+  submit: vi.fn(),
+}));
 
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
@@ -11,13 +18,16 @@ vi.mock("~/hiring/lib/cycles", () => ({ getActiveCycles: vi.fn() }));
 vi.mock("~/hiring/lib/extension-notice", () => ({ sendExtensionNoticeIfDue: vi.fn() }));
 vi.mock("~/hiring/lib/application-tracker.server", () => ({ loadApplicationTracker: vi.fn() }));
 vi.mock("~/components/Confetti", () => ({ Confetti: () => null }));
-vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm: vi.fn() }) }));
+vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm: h.confirm }) }));
+vi.mock("~/components/ui/toast", () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }));
+vi.mock("~/hiring/lib/domain-withdraw.server", () => ({ withdrawDomainApplication: vi.fn() }));
 vi.mock("react-router", () => ({
   Link: ({ to, children, ...rest }: { to: string; children: unknown }) =>
     createElement("a", { href: to, ...rest }, children as never),
   useLoaderData: () => h.data,
   useRevalidator: () => ({ revalidate: vi.fn() }),
   useSearchParams: () => [new URLSearchParams(), vi.fn()],
+  useFetcher: () => ({ state: "idle", data: undefined, formData: undefined, submit: h.submit }),
 }));
 
 import { prisma } from "~/lib/db.server";
@@ -25,7 +35,8 @@ import { requireAuth } from "~/lib/auth";
 import { getActiveCycles } from "~/hiring/lib/cycles";
 import { sendExtensionNoticeIfDue } from "~/hiring/lib/extension-notice";
 import { loadApplicationTracker } from "~/hiring/lib/application-tracker.server";
-import Portal, { loader } from "~/routes/portal.hiring";
+import { withdrawDomainApplication } from "~/hiring/lib/domain-withdraw.server";
+import Portal, { action, loader } from "~/routes/portal.hiring";
 
 const base = {
   cycleName: "Winter 2027",
@@ -95,6 +106,17 @@ describe("portal.hiring page", () => {
     expect(hrefs(doc)).toContain("/portal/application?cycle=c1");
   });
 
+  it("offers to reopen a withdrawn application while the cycle is open", () => {
+    const doc = render({ applicationStatus: "Withdrawn", cycleStatus: "Open" });
+    const reopen = [...doc.querySelectorAll("a")].find((l) => l.textContent === "Reopen application");
+    expect(reopen?.getAttribute("href")).toBe("/portal/apply/c1");
+  });
+
+  it("hides reopen once the cycle has closed", () => {
+    const doc = render({ applicationStatus: "Withdrawn", cycleStatus: "UnderReview" });
+    expect(doc.body.textContent).not.toContain("Reopen application");
+  });
+
   it("opens the only domain card", () => {
     const doc = render({ domainApplications: [da("Developer", "Pending")] });
     expect(doc.querySelector("button[aria-expanded]")?.getAttribute("aria-expanded")).toBe("true");
@@ -130,5 +152,88 @@ describe("portal.hiring page", () => {
     });
     const cta = [...doc.querySelectorAll("a")].find((a) => a.textContent === "Edit application")!;
     expect(cta.className).toContain("dali-btn");
+  });
+});
+
+describe("portal.hiring per-domain withdraw", () => {
+  async function clickWithdraw(domainApplications: unknown[], label: string) {
+    h.data = { ...base, domainApplications };
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    await act(async () => root.render(createElement(Portal)));
+    const header = [...host.querySelectorAll("button[aria-expanded]")].find((b) => b.textContent?.startsWith("Developer"))!;
+    if (header.getAttribute("aria-expanded") === "false") await act(async () => (header as HTMLButtonElement).click());
+    const button = [...host.querySelectorAll("button")].find((b) => b.textContent === label)!;
+    await act(async () => button.click());
+    await act(async () => root.unmount());
+    host.remove();
+  }
+
+  beforeEach(() => {
+    h.confirm.mockReset().mockResolvedValue(true);
+    h.submit.mockReset();
+  });
+
+  it("confirms and posts a withdraw for one domain while others stay in review", async () => {
+    await clickWithdraw([da("Developer", "Pending"), da("Design", "Pending")], "Withdraw from Developer");
+
+    expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: "Withdraw from Developer?", tone: "destructive" }));
+    expect(h.submit).toHaveBeenCalledWith(
+      { intent: "withdraw-domain", domainApplicationId: "Developer", domainName: "Developer" },
+      { method: "post" },
+    );
+  });
+
+  it("warns that withdrawing the last domain withdraws the whole application", async () => {
+    await clickWithdraw([da("Developer", "Pending"), da("Design", "Withdrawn")], "Withdraw from Developer");
+
+    expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: "Withdraw your application?" }));
+  });
+
+  it("does nothing when the applicant backs out", async () => {
+    h.confirm.mockResolvedValue(false);
+    await clickWithdraw([da("Developer", "Pending")], "Withdraw from Developer");
+
+    expect(h.submit).not.toHaveBeenCalled();
+  });
+
+  it("offers no withdraw once a decision is out", () => {
+    const doc = render({ domainApplications: [da("Developer", "Rejected")] });
+    expect(doc.body.textContent).not.toContain("Withdraw from");
+  });
+});
+
+describe("portal.hiring action", () => {
+  const post = (fields: Record<string, string>) => {
+    const form = new FormData();
+    for (const [k, v] of Object.entries(fields)) form.set(k, v);
+    return action({ request: new Request("http://localhost/portal/hiring", { method: "POST", body: form }) } as never) as Promise<Response>;
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
+  });
+
+  it("withdraws the posted domain as the signed-in applicant", async () => {
+    vi.mocked(withdrawDomainApplication).mockResolvedValue({ ok: true, scope: "domain" });
+    const res = await post({ intent: "withdraw-domain", domainApplicationId: "da1", domainName: "Design" });
+
+    expect(withdrawDomainApplication).toHaveBeenCalledWith(expect.objectContaining({ domainApplicationId: "da1", userId: "u1" }));
+    expect(await res.json()).toEqual({ ok: true, scope: "domain", domainName: "Design" });
+  });
+
+  it("passes refusals through with their status", async () => {
+    vi.mocked(withdrawDomainApplication).mockResolvedValue({ ok: false, status: 409, error: "A decision has already been shared for this domain." });
+    const res = await post({ intent: "withdraw-domain", domainApplicationId: "da1" });
+
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "A decision has already been shared for this domain." });
+  });
+
+  it("rejects unknown intents", async () => {
+    expect((await post({ intent: "nope" })).status).toBe(400);
+    expect(withdrawDomainApplication).not.toHaveBeenCalled();
   });
 });

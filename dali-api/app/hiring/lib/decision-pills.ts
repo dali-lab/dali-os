@@ -148,6 +148,7 @@ export function pendingForHiringLead<
 export type PrePipelinePill = "Reviewing" | "InterviewScheduled" | "PostInterview";
 
 type PrePipelineInput = {
+  closureReason?: string | null;
   application: { statusUpdates: Array<{ newStatus: string }> };
   interviews: Array<{ status: string }>;
   decisions: unknown[];
@@ -160,6 +161,7 @@ export function synthesizePrePipelinePill(
   da: PrePipelineInput,
 ): PrePipelinePill | null {
   if (da.decisions.length > 0) return null;
+  if (da.closureReason) return null;
 
   // Withdrawn applications drop out of the active review pipeline, so the
   // pre-pipeline pill ("Reviewing"/"PostInterview"/etc.) should not surface.

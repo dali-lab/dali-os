@@ -295,6 +295,19 @@ describe("POST /api/hiring/decisions/:id/release", () => {
     expect(mockEnqueue).not.toHaveBeenCalled();
   });
 
+  it("refuses to release for a domain the applicant withdrew from", async () => {
+    setupAuth();
+    setupFinalDecision("Rejected");
+    setupApplicantContext();
+    const da = await (mockPrisma.domainApplication.findUnique as unknown as () => Promise<object>)();
+    mockPrisma.domainApplication.findUnique.mockResolvedValue({ ...da, closureReason: "WithdrawnByApplicant" });
+
+    const res = await action({ request: makeRequest(), params: { id: DECISION_ID }, context: {} } as any);
+    expect(res.status).toBe(409);
+    expect(mockPrisma.decision.create).not.toHaveBeenCalled();
+    expect(mockEnqueue).not.toHaveBeenCalled();
+  });
+
   it("returns 409 when the decision is not Final", async () => {
     setupAuth();
     mockPrisma.decision.findUnique.mockResolvedValue({

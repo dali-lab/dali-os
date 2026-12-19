@@ -80,6 +80,14 @@ describe("DomainApplicationCard", () => {
     expect(text).not.toMatch(/onboarding/i);
   });
 
+  it("offers a per-domain withdraw only while the domain is under review", () => {
+    const onWithdraw = () => {};
+    expect(render("Pending", { onWithdraw }).text).toContain("Withdraw from Developer");
+    expect(render("Pending").text).not.toContain("Withdraw from");
+    expect(render("InvitedToInterview", { onWithdraw }).text).not.toContain("Withdraw from");
+    expect(render("Accepted", { onWithdraw }).text).not.toContain("Withdraw from");
+  });
+
   it("starts collapsed when nothing needs doing and it is not the only card", () => {
     const { expanded, text } = render("Pending", { defaultExpanded: false });
     expect(expanded).toBe(false);

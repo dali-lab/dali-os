@@ -1,5 +1,5 @@
-import { useCallback } from "react";
-import { useLoaderData, useRevalidator, useSearchParams, Link } from "react-router";
+import { useCallback, useEffect, useRef } from "react";
+import { useFetcher, useLoaderData, useRevalidator, useSearchParams, Link } from "react-router";
 import type { ReactNode } from "react";
 import type { Route } from "./+types/portal.hiring";
 import { prisma } from "~/lib/db.server";
@@ -12,6 +12,9 @@ import { Confetti } from "~/components/Confetti";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { buttonClasses } from "~/components/ui/Button";
 import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
+import { useDialog } from "~/components/ui/dialog";
+import { useToast } from "~/components/ui/toast";
+import { withdrawDomainApplication } from "~/hiring/lib/domain-withdraw.server";
 import { resolveUserTimeZone } from "~/lib/timezone";
 import { loadApplicationTracker } from "~/hiring/lib/application-tracker.server";
 import { submittedEditBanner, trackerTopLevelStage } from "~/hiring/lib/tracker-stage";
@@ -116,6 +119,24 @@ export async function loader({ request }: Route.LoaderArgs) {
     };
 }
 
+export async function action({ request }: Route.ActionArgs) {
+  const auth = await requireAuth(request);
+  if (!auth.ok) return auth.response;
+  const form = await request.formData();
+  if (form.get("intent") !== "withdraw-domain") {
+    return Response.json({ error: "Unknown intent" }, { status: 400 });
+  }
+  const result = await withdrawDomainApplication({
+    domainApplicationId: String(form.get("domainApplicationId") ?? ""),
+    userId: auth.user.sub,
+    request,
+  });
+  if (!result.ok) return Response.json({ error: result.error }, { status: result.status });
+  return Response.json({ ok: true, scope: result.scope, domainName: String(form.get("domainName") ?? "") });
+}
+
+type WithdrawResponse = { ok?: boolean; scope?: "domain" | "application"; domainName?: string; error?: string };
+
 // ─── Main Component ──────────────────────────────────────────────────────────
 
 export default function Portal() {
@@ -150,6 +171,21 @@ export default function Portal() {
     revalidator.revalidate();
   }, [revalidator]);
 
+  const dialog = useDialog();
+  const toast = useToast();
+  const withdrawFetcher = useFetcher<WithdrawResponse>();
+  const withdrawingId =
+    withdrawFetcher.state !== "idle" ? String(withdrawFetcher.formData?.get("domainApplicationId") ?? "") : null;
+  const handledWithdraw = useRef<unknown>(null);
+  useEffect(() => {
+    const result = withdrawFetcher.data;
+    if (withdrawFetcher.state !== "idle" || !result || handledWithdraw.current === result) return;
+    handledWithdraw.current = result;
+    if (!result.ok) toast.error(result.error ?? "Couldn't withdraw. Try again.");
+    else if (result.scope === "application") toast.success("Application withdrawn.");
+    else toast.success(`You withdrew from ${result.domainName}.`);
+  }, [withdrawFetcher.state, withdrawFetcher.data, toast]);
+
   const [searchParams, setSearchParams] = useSearchParams();
   const justSubmitted = searchParams.get("just-submitted") === "1";
   const handleConfettiFire = useCallback(() => {
@@ -174,6 +210,24 @@ export default function Portal() {
   }
 
   const das = domainApplications as DomainAppData[];
+
+  async function withdrawDomain(da: DomainAppData) {
+    const last = das.every((other) => other.id === da.id || other.inferredStatus === "Withdrawn");
+    const ok = await dialog.confirm({
+      title: last ? "Withdraw your application?" : `Withdraw from ${da.domainName}?`,
+      description: last
+        ? `${da.domainName} is the only domain left on your application, so this withdraws your whole application. To undo this, contact the DALI team.`
+        : `Your ${da.domainName} application comes out of review. Your other domains stay in review. To undo this, contact the DALI team.`,
+      confirmLabel: last ? "Withdraw application" : "Withdraw",
+      cancelLabel: "Keep it in review",
+      tone: "destructive",
+    });
+    if (!ok) return;
+    withdrawFetcher.submit(
+      { intent: "withdraw-domain", domainApplicationId: da.id, domainName: da.domainName },
+      { method: "post" },
+    );
+  }
 
   const editBanner = submittedEditBanner({
     cycleStatus,
@@ -240,7 +294,11 @@ export default function Portal() {
           </>
         )}
         {topLevelStage === "Draft" && <ApplicationDraftView cycleName={cycleName} applyHref={applyHref} />}
-        {topLevelStage === "Withdrawn" && <WithdrawnView cycleName={cycleName} submissionHref={submissionHref} />}
+        {topLevelStage === "Withdrawn" && <WithdrawnView
+            cycleName={cycleName}
+            submissionHref={submissionHref}
+            reopenHref={cycleStatus === "Open" ? applyHref : undefined}
+          />}
 
         {das.length > 0 && applicationStatus !== "Draft" && applicationStatus !== "Withdrawn" && (
           <div className="space-y-8">
@@ -263,6 +321,8 @@ export default function Portal() {
                 slotDurationMinutes={slotDurationMinutes}
                 submissionHref={submissionHref}
                 defaultExpanded={das.length === 1}
+                onWithdraw={cycleStatus === "Open" || cycleStatus === "UnderReview" ? () => void withdrawDomain(da) : undefined}
+                withdrawing={withdrawingId === da.id}
                 viewerTimeZone={viewerTimeZone}
                 onRevalidate={handleRevalidate}
               />
