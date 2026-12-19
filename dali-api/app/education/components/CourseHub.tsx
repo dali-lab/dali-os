@@ -58,6 +58,7 @@ export type HubData = {
   instructors: { id: string; name: string; photoUrl: string | null }[];
   classmates: { id: string; name: string; photoUrl: string | null; isMe: boolean }[];
   announcements: OfferingDiscussionPost[];
+  myAttendance?: { attended: number; held: number; total: number };
   sessions: {
     id: string;
     sequence: number;
@@ -90,6 +91,7 @@ export type HubData = {
     myGrade: string | null;
     myScore: number | null;
     graded?: boolean;
+    needsRegrade?: boolean;
   }[];
   threads: DiscussionPost[];
   myFeedback: {
@@ -173,6 +175,7 @@ export function CourseHub({
       {tab === "sessions" && (
         <SessionTimeline
           sessions={data.sessions}
+          myAttendance={data.myAttendance}
           materials={data.materials}
           assignments={data.assignments}
           sharedDocs={data.workspaceDocs}
@@ -629,6 +632,7 @@ function SessionCheckInButton({
 
 function SessionTimeline({
   sessions,
+  myAttendance,
   materials,
   assignments,
   sharedDocs,
@@ -639,6 +643,7 @@ function SessionTimeline({
   isManager,
 }: {
   sessions: HubData["sessions"];
+  myAttendance?: HubData["myAttendance"];
   materials: HubData["materials"];
   assignments: HubData["assignments"];
   /** Co-edited docs + uploaded files placed on the timeline. */
@@ -650,12 +655,12 @@ function SessionTimeline({
   isManager: boolean;
 }) {
   const now = new Date();
-  const today = toDatetimeLocal(now).slice(0, 10);
+  const today = toDatetimeLocal(now, tz).slice(0, 10);
   const calendarSessions = useMemo<CalendarSession[]>(
     () =>
       sessions.map((s) => {
-        const start = splitLocal(toDatetimeLocal(s.datetime));
-        const end = s.endsAt ? splitLocal(toDatetimeLocal(s.endsAt)) : null;
+        const start = splitLocal(toDatetimeLocal(s.datetime, tz));
+        const end = s.endsAt ? splitLocal(toDatetimeLocal(s.endsAt, tz)) : null;
         return {
           id: s.id,
           day: start.day,
@@ -701,8 +706,8 @@ function SessionTimeline({
     assignments.filter((a) => a.sessionSequence === seq);
   const generalAssignments = assignments.filter((a) => a.sessionSequence == null);
 
-  const present = sessions.filter((s) => s.myAttendance === "Present").length;
-  const held = sessions.filter((s) => isSessionPast(s, now)).length;
+  const present = myAttendance?.attended ?? sessions.filter((s) => s.myAttendance === "Present").length;
+  const held = myAttendance?.held ?? sessions.filter((s) => isSessionPast(s, now)).length;
   const submitted = assignments.filter((a) => a.mySubmittedAt).length;
   const nextId =
     sessions
@@ -873,7 +878,7 @@ function SessionTimeline({
           <ModalHeader
             titleId={titleId}
             title={calendarSessions.find((c) => c.id === openSession.id)?.label ?? "Session"}
-            subtitle={formatDayLabel(splitLocal(toDatetimeLocal(openSession.datetime)).day)}
+            subtitle={formatDayLabel(splitLocal(toDatetimeLocal(openSession.datetime, tz)).day)}
             onClose={() => setOpenId(null)}
           />
           {sessionCard(openSession)}
@@ -952,7 +957,12 @@ function AssignmentRow({
             ? `${a.myScore}/${a.points}`
             : (a.myGrade ?? (a.myScore != null ? String(a.myScore) : "Graded"))}
         </Pill>
-      ) : a.mySubmittedAt ? (
+      ) : null}
+      {a.needsRegrade ? (
+        <Pill size="sm" tone="warning">
+          Resubmitted, awaiting regrade
+        </Pill>
+      ) : graded ? null : a.mySubmittedAt ? (
         <Pill size="sm" tone="accent">
           Submitted
         </Pill>

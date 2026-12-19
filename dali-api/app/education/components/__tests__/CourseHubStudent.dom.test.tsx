@@ -133,6 +133,67 @@ describe("CourseHub for a student", () => {
     expect(document.body.querySelector('a[href="https://rec"]')?.textContent).toBe("Recording");
   });
 
+  it("counts attendance the way the server does, so excused sessions count", async () => {
+    const session = (id: string, myAttendance: "Present" | "Excused") => ({
+      id,
+      sequence: id === "s1" ? 1 : 2,
+      title: null,
+      datetime: new Date("2026-01-13T23:30:00Z"),
+      endsAt: new Date("2026-01-14T00:30:00Z"),
+      location: null,
+      notes: null,
+      recordingUrl: null,
+      checkInOpen: false,
+      myAttendance,
+    });
+    await mount(
+      hub({
+        sessions: [session("s1", "Present"), session("s2", "Excused")],
+        myAttendance: { attended: 2, held: 2, total: 2 },
+      }),
+      "/?tab=sessions",
+    );
+    expect(text()).toContain("2/2 attended");
+  });
+
+  it("flags a graded assignment that was resubmitted as awaiting regrade", async () => {
+    await mount(
+      hub({
+        assignments: [
+          {
+            id: "a1",
+            title: "Reflection",
+            dueAt: null,
+            points: 10,
+            sessionSequence: null,
+            mySubmittedAt: new Date("2026-01-15T00:00:00Z"),
+            myGrade: null,
+            myScore: 8,
+            graded: true,
+            needsRegrade: true,
+          },
+        ],
+        sessions: [
+          {
+            id: "s1",
+            sequence: 1,
+            title: null,
+            datetime: new Date("2026-01-13T23:30:00Z"),
+            endsAt: new Date("2026-01-14T00:30:00Z"),
+            location: null,
+            notes: null,
+            recordingUrl: null,
+            checkInOpen: false,
+            myAttendance: null,
+          },
+        ],
+      }),
+      "/?tab=sessions",
+    );
+    expect(text()).toContain("8/10");
+    expect(text()).toContain("Resubmitted, awaiting regrade");
+  });
+
   it("shows the certificate line without an emoji or an em dash", async () => {
     await mount(hub({ myCertificateId: "c1" }), "/");
     expect(text()).toContain("You completed this course. Your certificate is ready.");

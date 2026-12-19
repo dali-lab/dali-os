@@ -42,7 +42,7 @@ export function AssignmentView({
         </h1>
         <p className="text-sm text-muted-foreground mt-1">
           {assignment.dueAt
-            ? `Due ${formatDateTime(assignment.dueAt, portal ? undefined : tz)}`
+            ? `Due ${formatDateTime(assignment.dueAt, tz)}`
             : "No due date"}
         </p>
       </header>
