@@ -123,6 +123,7 @@ import { EVENTS_DISPATCH_SETTINGS, registerFanOut, runEventsDispatch } from "~/l
 import { webhookFanOut } from "~/lib/webhooks/fan-out.server";
 import { WEBHOOK_DELIVER_SETTINGS, runWebhookDeliver } from "~/jobs/webhook-deliver.server";
 import { runDeveloperAccessSweep } from "~/jobs/developer-access.server";
+import { runCoinEarnings } from "~/lib/coin-earnings.server";
 import {
   DRIVE_TRASH_PURGE_JOB,
   TRASH_RETENTION_DEFAULT_DAYS,
@@ -825,6 +826,13 @@ export const JOBS: JobDefinition[] = [
       "Reminds owners a week before an API key expires, records keys that expired, and turns off service accounts and webhooks whose owner left the lab.",
     intervalMinutes: 15,
     handler: runDeveloperAccessSweep,
+  },
+  {
+    name: "coin-earnings",
+    description:
+      "Pays pixel lab coins for stories, gallery photos, accepted coffee chats and resume reviews, workshops, journey steps and job posts. Each activity pays once.",
+    intervalMinutes: 5,
+    handler: runCoinEarnings,
   },
 ];
 

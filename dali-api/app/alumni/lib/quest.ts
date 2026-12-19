@@ -17,7 +17,18 @@ export const QUEST_FIELDS = [
     placeholder: "Yep! / First Last",
   },
   {
+    key: "pronouns",
+    audience: "member",
+    kind: "text",
+    required: false,
+    label: "Pronouns",
+    question: "what are your pronouns?",
+    done: "thanks!",
+    placeholder: "she/her, they/them",
+  },
+  {
     key: "email",
+    audience: "alumni",
     kind: "email",
     required: true,
     label: "Preferred email",
@@ -32,6 +43,7 @@ export const QUEST_FIELDS = [
     required: false,
     label: "Class year",
     question: "what class year are you?  four digits, like 2019",
+    memberQuestion: "what class year are you?  four digits, like 2028",
     known: "I have you down as class of {value}.  still right?",
     done: "a fine vintage haha.",
     placeholder: "2019",
@@ -42,12 +54,14 @@ export const QUEST_FIELDS = [
     required: false,
     label: "Based in",
     question: "where in the world are you based these days?",
+    memberQuestion: "where are you based this term?",
     known: "last I heard you were in {value}.  still there?",
     done: "super!  pinned you on the community map.",
     placeholder: "City, state or country",
   },
   {
     key: "work",
+    audience: "alumni",
     kind: "work",
     required: false,
     label: "Work",
@@ -59,6 +73,7 @@ export const QUEST_FIELDS = [
   },
   {
     key: "pastWork",
+    audience: "alumni",
     kind: "pastWork",
     required: false,
     label: "Before that",
@@ -70,6 +85,7 @@ export const QUEST_FIELDS = [
   },
   {
     key: "history",
+    audience: "alumni",
     kind: "history",
     required: false,
     label: "DALI history",
@@ -80,6 +96,7 @@ export const QUEST_FIELDS = [
   },
   {
     key: "funFact",
+    audience: "alumni",
     kind: "text",
     required: false,
     label: "Fun fact",
@@ -90,6 +107,7 @@ export const QUEST_FIELDS = [
   },
   {
     key: "askMeAbout",
+    audience: "alumni",
     kind: "list",
     required: false,
     label: "Ask me about",
@@ -100,6 +118,7 @@ export const QUEST_FIELDS = [
   },
   {
     key: "outsideOfWork",
+    audience: "alumni",
     kind: "text",
     required: false,
     label: "Outside of work",
@@ -114,6 +133,7 @@ export const QUEST_FIELDS = [
     required: false,
     label: "Majors",
     question: "what did you major in?  if you double majored, tell me both!",
+    memberQuestion: "what are you majoring in?  if you're not sure yet, tell me what you're thinking!",
     known: "I have your major down as {value}.  still right?",
     done: "aah interesting!",
     placeholder: "Major",
@@ -153,6 +173,7 @@ export const QUEST_FIELDS = [
     required: false,
     label: "Dietary restrictions",
     question: "any dietary restrictions?  for when we feed you at alumni events haha",
+    memberQuestion: "any dietary restrictions?  for when we feed you at lab events haha",
     done: "noted, thanks!",
     placeholder: "e.g. vegetarian",
   },
@@ -167,6 +188,26 @@ export const QUEST_FIELDS = [
     placeholder: "linkedin.com/in/your-name",
   },
   {
+    key: "githubUsername",
+    audience: "member",
+    kind: "text",
+    required: false,
+    label: "GitHub",
+    question: "what's your github username?  so your teammates can add you to repos",
+    done: "super!",
+    placeholder: "your-username",
+  },
+  {
+    key: "phoneNumber",
+    audience: "member",
+    kind: "text",
+    required: false,
+    label: "Phone",
+    question: "what's a good phone number for you?  only the lab team sees it",
+    done: "got it!",
+    placeholder: "(603) 555-0100",
+  },
+  {
     key: "personalSite",
     kind: "text",
     required: false,
@@ -177,7 +218,19 @@ export const QUEST_FIELDS = [
     placeholder: "https://...",
   },
   {
+    key: "labGreeting",
+    kind: "text",
+    required: false,
+    label: "Lab greeting",
+    question: "ooh fun one!  when other alumni come say hi to you here in the lab, what should you say back?",
+    memberQuestion: "ooh fun one!  when people come say hi to you here in the lab, what should you say back?",
+    known: "when people say hi in the lab, you say: {value}.  still good?",
+    done: "haha perfect, everyone's gonna hear that!",
+    placeholder: "Hey! Good to see you",
+  },
+  {
     key: "openTo",
+    audience: "alumni",
     kind: "openTo",
     required: false,
     label: "Open to",
@@ -192,7 +245,15 @@ export type QuestField = (typeof QUEST_FIELDS)[number];
 export type QuestFieldKey = QuestField["key"];
 export type QuestFieldKind = QuestField["kind"];
 
-export type QuestProfile = Record<QuestFieldKey, string | null>;
+export type QuestProfile = Partial<Record<QuestFieldKey, string | null>>;
+
+export function questFieldsFor(member: boolean): QuestField[] {
+  return QUEST_FIELDS.filter((f) => !("audience" in f) || f.audience === (member ? "member" : "alumni"));
+}
+
+export function profileFields(profile: QuestProfile): QuestField[] {
+  return QUEST_FIELDS.filter((f) => f.key in profile);
+}
 
 export type RolesRound =
   | { phase: "overall"; options: RoleOption[]; selected: string[]; fixed: string[]; core: boolean; projects: LegacyProject[] }
@@ -217,6 +278,7 @@ export type QuestionContext = {
   rolesRound?: RolesRound | null;
   openTo?: Partial<Record<string, boolean>>;
   jobs?: { company: string; startMonth: string }[];
+  member?: boolean;
 };
 
 export const RECORD_CONFIRM_KEYS = [
@@ -230,6 +292,7 @@ export const RECORD_CONFIRM_KEYS = [
   "askMeAbout",
   "funFact",
   "outsideOfWork",
+  "labGreeting",
   "linkedinUrl",
   "personalSite",
   "work",
@@ -260,8 +323,8 @@ function knownQuestion(field: QuestField, ctx: QuestionContext): string | null {
 
 export function renderQuestion(field: QuestField, ctx: QuestionContext = {}, profile?: QuestProfile): string {
   const skippedWork = field.key === "pastWork" && profile?.work === SKIPPED_ANSWER;
-  const template =
-    knownQuestion(field, ctx) ?? (skippedWork && "questionAfterSkip" in field ? field.questionAfterSkip : field.question);
+  const base = ctx.member && "memberQuestion" in field ? field.memberQuestion : field.question;
+  const template = knownQuestion(field, ctx) ?? (skippedWork && "questionAfterSkip" in field ? field.questionAfterSkip : base);
   return template
     .replace("{name}", ctx.fullName?.trim() || "what we have on file")
     .replace(
@@ -306,6 +369,10 @@ type QuestUser = {
   askMeAbout: string[];
   funFact: string | null;
   outsideOfWork: string | null;
+  labGreeting?: string | null;
+  pronouns?: string | null;
+  githubUsername?: string | null;
+  phoneNumber?: string | null;
   dietaryRestrictions: string | null;
   linkedinUrl: string | null;
   personalSite: string | null;
@@ -331,8 +398,12 @@ export function questRecord(user: QuestUser, work: QuestWork): Partial<Record<Qu
   set("dietaryRestrictions", user.dietaryRestrictions);
   set("funFact", user.funFact);
   set("outsideOfWork", user.outsideOfWork);
+  set("labGreeting", user.labGreeting);
   set("linkedinUrl", user.linkedinUrl);
   set("personalSite", user.personalSite);
+  set("pronouns", user.pronouns);
+  set("githubUsername", user.githubUsername);
+  set("phoneNumber", user.phoneNumber);
   set("work", work.current);
   set("pastWork", work.past);
   return record;
@@ -345,12 +416,14 @@ export function toQuestProfile(input: {
   confirmed: readonly string[];
   skipped?: readonly string[];
   work?: QuestWork;
+  member?: boolean;
 }): QuestProfile {
-  const { user, confirmed, skipped = [] } = input;
+  const { user, confirmed, skipped = [], member = false } = input;
   const record = questRecord(user, input.work ?? { current: null, past: null });
-  const profile = {} as QuestProfile;
-  for (const f of QUEST_FIELDS) {
-    const done = confirmed.includes(f.key);
+  const profile: QuestProfile = {};
+  for (const f of questFieldsFor(member)) {
+    const onFile = f.key === "name" ? user.firstName.trim() !== "" && user.lastName.trim() !== "" : f.key in record;
+    const done = confirmed.includes(f.key) || (member && onFile);
     switch (f.key) {
       case "name":
         profile.name = done ? `${user.firstName} ${user.lastName}`.trim() : null;
@@ -375,21 +448,22 @@ export function toQuestProfile(input: {
 }
 
 export function filledCount(profile: QuestProfile): number {
-  return QUEST_FIELDS.filter((f) => {
+  return profileFields(profile).filter((f) => {
     const v = profile[f.key];
     return typeof v === "string" && v.trim() !== "";
   }).length;
 }
 
 export function questPercent(profile: QuestProfile): number {
-  return Math.round((filledCount(profile) / QUEST_FIELDS.length) * 100);
+  const total = profileFields(profile).length;
+  return total === 0 ? 100 : Math.round((filledCount(profile) / total) * 100);
 }
 
 // The next question Tim should ask: the first unfilled field. Stored skips
 // already read as filled.
 export function nextQuestField(profile: QuestProfile): QuestField | null {
   return (
-    QUEST_FIELDS.find((f) => {
+    profileFields(profile).find((f) => {
       const v = profile[f.key];
       return !(typeof v === "string" && v.trim() !== "");
     }) ?? null
@@ -411,6 +485,7 @@ export const CHOICE_FIELD_KEYS = [
   "minors",
   "funFact",
   "outsideOfWork",
+  "labGreeting",
   "linkedinUrl",
   "personalSite",
   "work",
@@ -475,6 +550,7 @@ export function choiceLabel(
     case "minors":
     case "funFact":
     case "outsideOfWork":
+    case "labGreeting":
     case "linkedinUrl":
     case "personalSite":
     case "work":
@@ -492,3 +568,9 @@ export const OPEN_TO_LABELS = [
 
 export const TIM_WRAP_UP =
   "thanks for catching up! it was really good to hear what you're up to. here are a few things worth a look, based on your answers:";
+
+export const MEMBER_WRAP_UP = "that's everything!  your profile is all set, so you're good to go!!";
+
+export function questWrapUp(ctx: QuestionContext = {}): string {
+  return ctx.member ? MEMBER_WRAP_UP : TIM_WRAP_UP;
+}

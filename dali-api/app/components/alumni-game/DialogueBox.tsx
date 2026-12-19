@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { playSfx } from "./sound";
+import { REACTION_FRAME_MS, reactionFrameIndex } from "./reaction";
 
 export const CHOICE_ARM_MS = 300;
 
@@ -7,16 +9,16 @@ export type DialogueChoice = { label: string; onPick: () => void };
 export type DialogueSpec = {
   name: string;
   portrait: string;
+  portraitFrames?: string[];
   lines: string[];
   // Shown on the last line; picking one closes the dialogue via its handler.
   choices?: DialogueChoice[];
 };
 
-// Classic RPG bottom box: portrait, name, one line at a time with back and
-// forth, selectable answers at the end.
 export function DialogueBox({ spec, onClose }: { spec: DialogueSpec; onClose: () => void }) {
   const [index, setIndex] = useState(0);
   useEffect(() => setIndex(0), [spec]);
+  useEffect(() => playSfx("blip"), [index, spec]);
   const last = index >= spec.lines.length - 1;
   const shownAt = useRef(0);
   const choicesShown = last && Boolean(spec.choices?.length);
@@ -41,16 +43,20 @@ export function DialogueBox({ spec, onClose }: { spec: DialogueSpec; onClose: ()
     return () => window.removeEventListener("keydown", onKey);
   }, [last, spec, onClose]);
 
+  const portrait = useAnimatedPortrait(spec.portrait, spec.portraitFrames);
+
   return (
     <section className="ag-dialogue" aria-label={`${spec.name} says`}>
       <div className="ag-dialogue-portrait">
-        <img src={spec.portrait} alt="" />
+        <img src={portrait} alt="" />
         <span>{spec.name}</span>
       </div>
-      <div className="ag-dialogue-body">
+      <div className="ag-dialogue-body ag-dialogue-bubble">
+        <span className="ag-dialogue-tail" aria-hidden />
         <button
           type="button"
           className="ag-dialogue-text"
+          data-sfx="none"
           onClick={() => {
             if (!last) setIndex(index + 1);
             else if (!spec.choices?.length) onClose();
@@ -85,4 +91,21 @@ export function DialogueBox({ spec, onClose }: { spec: DialogueSpec; onClose: ()
       </div>
     </section>
   );
+}
+
+function useAnimatedPortrait(still: string, frames: string[] | undefined): string {
+  const [frame, setFrame] = useState(0);
+  const count = frames?.length ?? 0;
+  useEffect(() => {
+    setFrame(0);
+    if (count < 2) return;
+    if (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setFrame(count - 1);
+      return;
+    }
+    const start = Date.now();
+    const id = setInterval(() => setFrame(reactionFrameIndex(Date.now() - start, count)), REACTION_FRAME_MS);
+    return () => clearInterval(id);
+  }, [count, frames]);
+  return frames?.[frame] ?? still;
 }

@@ -85,6 +85,25 @@ describe("POST /api/alumni-game/presence", () => {
     expect((await res.json()).error).toBe("full");
   });
 
+  it("passes on which way another player is sitting", async () => {
+    vi.mocked(requireLabMemberSession).mockResolvedValue({
+      ok: true,
+      auth: { user: { sub: "u2", firstName: "Grace" } },
+    } as never);
+    await post({ ...beat, sitting: "left" });
+    vi.mocked(requireLabMemberSession).mockResolvedValue({
+      ok: true,
+      auth: { user: { sub: "u1", firstName: "Ada" } },
+    } as never);
+    expect((await (await post(beat)).json()).players[0].sitting).toBe("left");
+  });
+
+  it("ignores a sitting value that is not a direction", async () => {
+    await post({ ...beat, sitting: "sideways" });
+    const seen = await heartbeat("lab-1", { userId: "u2", name: "Grace", avatar: DEFAULT_AVATAR, x: 0, y: 0 });
+    expect(seen.ok && seen.players[0].sitting).toBeUndefined();
+  });
+
   it("clamps coordinates into the world", async () => {
     const res = await post({ ...beat, x: 99999, y: -50 });
     expect(res.status).toBe(200);
@@ -97,5 +116,65 @@ describe("POST /api/alumni-game/presence", () => {
     const res = await post({ intent: "leave" });
     expect((await res.json()).ok).toBe(true);
     expect((await presenceCounts())["lab-1"]).toBe(0);
+  });
+});
+
+describe("pods over /api/alumni-game/presence", () => {
+  it("passes a known pod through and drops anything else", async () => {
+    await heartbeat("lab-1", { userId: "u2", name: "Bo", avatar: DEFAULT_AVATAR, x: 0, y: 0, pod: "pod-appa" });
+    const res = await (await post({ ...beat, pod: "fridge" })).json();
+    expect(res.players).toEqual([expect.objectContaining({ id: "u2", pod: "pod-appa" })]);
+    const other = await heartbeat("lab-1", { userId: "u3", name: "Cy", avatar: DEFAULT_AVATAR, x: 0, y: 0 });
+    expect(other.ok && other.players.find((p) => p.userId === "u1")?.pod).toBeUndefined();
+  });
+
+  it("rejects a kick for an unknown server or something that isn't a pod", async () => {
+    for (const bad of [
+      { intent: "kick", server: "lab-9", pod: "pod-appa" },
+      { intent: "kick", server: "lab-1", pod: "fridge" },
+      { intent: "kick", server: "lab-1" },
+    ]) {
+      expect((await post(bad)).status).toBe(400);
+    }
+  });
+
+  it("kicks whoever is in the pod and tells them on their next heartbeat", async () => {
+    await heartbeat("lab-1", { userId: "u2", name: "Bo", avatar: DEFAULT_AVATAR, x: 0, y: 0, pod: "pod-appa" });
+    const res = await post({ intent: "kick", server: "lab-1", pod: "pod-appa" });
+    expect(await res.json()).toEqual({ ok: true, kicked: 1 });
+    vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u2", firstName: "Bo" } } } as never);
+    const next = await (await post({ ...beat, pod: "pod-appa" })).json();
+    expect(next.kickedFrom).toBe("pod-appa");
+  });
+});
+
+describe("gestures over /api/alumni-game/presence", () => {
+  it("passes a gesture on to the other players in the room", async () => {
+    await post({ ...beat, emote: { id: "e1", kind: "hug", target: "u2" } });
+    const seen = await heartbeat("lab-1", { userId: "u2", name: "Grace", avatar: DEFAULT_AVATAR, x: 0, y: 0 });
+    expect(seen.ok && seen.players[0].emote).toEqual({ id: "e1", kind: "hug", target: "u2" });
+  });
+
+  it("drops a gesture that isn't one of the lab's, or is malformed", async () => {
+    for (const emote of [
+      { id: "e1", kind: "punch" },
+      { id: "e1", kind: "wave" },
+      { kind: "dance" },
+      { id: "", kind: "dance" },
+      { id: "x".repeat(41), kind: "dance" },
+      { id: "e1", kind: "dance", target: 5 },
+      "dance",
+    ]) {
+      expect((await post({ ...beat, emote })).status).toBe(200);
+      const seen = await heartbeat("lab-1", { userId: "u2", name: "Grace", avatar: DEFAULT_AVATAR, x: 0, y: 0 });
+      expect(seen.ok && seen.players[0].emote).toBeUndefined();
+    }
+  });
+
+  it("stops showing a gesture once the player stops sending it", async () => {
+    await post({ ...beat, emote: { id: "e1", kind: "dance" } });
+    await post(beat);
+    const seen = await heartbeat("lab-1", { userId: "u2", name: "Grace", avatar: DEFAULT_AVATAR, x: 0, y: 0 });
+    expect(seen.ok && seen.players[0].emote).toBeUndefined();
   });
 });

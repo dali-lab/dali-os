@@ -12,9 +12,6 @@ export async function action({ request }: Route.ActionArgs) {
     return Response.json({ error: "Method not allowed" }, { status: 405 });
   }
   const userId = session.auth.user.sub;
-  if (!(await getUserRoles(userId, request)).hasAlumniView) {
-    return Response.json({ error: "Tim only has questions for alumni." }, { status: 403 });
-  }
 
   const body = (await request.json().catch(() => null)) as {
     intent?: unknown;
@@ -57,12 +54,18 @@ export async function action({ request }: Route.ActionArgs) {
   }
 
   if (body?.intent === "confirm-email") {
+    if (!(await getUserRoles(userId, request)).hasAlumniView) {
+      return Response.json({ error: "Tim only asks alumni about that." }, { status: 403 });
+    }
     const result = await confirmQuestEmail({ request, userId, address: body.address, code: body.code });
     if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
     return Response.json(result);
   }
 
   if (body?.intent === "import-jobs") {
+    if (!(await getUserRoles(userId, request)).hasAlumniView) {
+      return Response.json({ error: "Tim only asks alumni about that." }, { status: 403 });
+    }
     const result = await importQuestJobs(userId, body.jobs);
     if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
     return Response.json(result);

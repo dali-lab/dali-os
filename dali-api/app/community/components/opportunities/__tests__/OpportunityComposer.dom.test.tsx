@@ -7,6 +7,7 @@ const submit = vi.fn();
 vi.mock("react-router", () => ({
   useFetcher: () => ({ submit, state: "idle", data: undefined }),
 }));
+vi.mock("~/components/alumni-game/CoinBadge", () => ({ CoinBadge: ({ reason }: { reason: string }) => <span data-coin={reason} /> }));
 vi.mock("~/components/Modal", () => ({
   Modal: ({ children }: { children: React.ReactNode }) => <div role="dialog">{children}</div>,
 }));
@@ -57,12 +58,14 @@ describe("composer", () => {
     expect(host.textContent).not.toContain("Job");
     expect(host.textContent).toContain("Ask for a coffee chat");
     expect(host.querySelector("[aria-label='Suggested topics']")).not.toBeNull();
+    expect(host.querySelector("[data-coin]")).toBeNull();
   });
 
   it("shows the Job tab to alumni", () => {
     render(true, "Job");
     expect([...host.querySelectorAll("button")].map((b) => b.textContent)).toContain("Job");
     expect(host.textContent).toContain("Company");
+    expect(host.querySelector("[data-coin='job_post']")).not.toBeNull();
   });
 
   it("keeps Post disabled until a job has company, role and message, then submits", () => {

@@ -14,6 +14,7 @@ import {
   type CoffeeChatKind,
 } from "~/members/lib/coffee-chat";
 import { DeclineStep, declineTitle } from "./CoffeeChatDecline";
+import { CoinBadge } from "~/components/alumni-game/CoinBadge";
 
 export type PopupRequest = {
   id: string;
@@ -160,6 +161,7 @@ export function CoffeeChatRequestPopup() {
           <p className="mt-4 text-sm text-foreground">{popupLine(current.kind, sender.firstName)}</p>
           {answerer.data?.error && <p className="mt-3 text-xs text-destructive">{answerer.data.error}</p>}
           <div className="mt-6 flex items-center justify-end gap-2 max-md:flex-wrap">
+            <CoinBadge reason={current.kind === "ResumeReview" ? "resume_review" : "coffee_chat"} />
             <Button variant="ghost" onClick={() => setOpen(false)} disabled={busy}>
               Not now
             </Button>

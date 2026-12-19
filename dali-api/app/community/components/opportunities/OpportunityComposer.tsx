@@ -17,6 +17,7 @@ import { Segmented } from "~/components/ui/Segmented";
 import { Toggle } from "~/components/ui/Toggle";
 import { ToggleChip } from "~/components/ui/ToggleChip";
 import { useToast } from "~/components/ui/toast";
+import { CoinBadge } from "~/components/alumni-game/CoinBadge";
 
 export type ComposerKind = "Job" | "ChatAsk";
 
@@ -224,7 +225,8 @@ export function OpportunityComposer({
           />
         )}
         {kind === "Job" && canPostJob ? <JobFields onFields={setFields} /> : <ChatFields onFields={setFields} />}
-        <div className="flex justify-end gap-2">
+        <div className="flex items-center justify-end gap-2">
+          {kind === "Job" && canPostJob ? <CoinBadge reason="job_post" /> : null}
           <Button variant="ghost" onClick={onClose} disabled={posting}>
             Cancel
           </Button>

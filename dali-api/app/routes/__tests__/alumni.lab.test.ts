@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/read-only-roles.server", () => ({ readOnlyRoles: vi.fn() }));
+vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn(async () => true) }));
 vi.mock("~/alumni/lib/alumni-game.server", () => ({ loadQuestState: vi.fn() }));
 vi.mock("~/alumni/lib/alumni-onboarding.server", () => ({ loadWorthALook: vi.fn() }));
 vi.mock("~/members/lib/contact-email.server", () => ({ pendingContactCode: vi.fn(async () => null) }));
@@ -12,6 +13,7 @@ import { requireAuth } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { pendingContactCode } from "~/members/lib/contact-email.server";
 import { readOnlyRoles } from "~/lib/read-only-roles.server";
+import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { loadQuestState } from "~/alumni/lib/alumni-game.server";
 import { loadWorthALook } from "~/alumni/lib/alumni-onboarding.server";
 import { DEFAULT_AVATAR } from "~/components/alumni-game/pixel-avatar";
@@ -37,9 +39,34 @@ beforeEach(() => {
 const load = () => loader({ request: new Request("https://os.example/alumni/lab") } as never) as Promise<any>;
 
 describe("alumni lab loader", () => {
-  it("gives an alum the quest", async () => {
+  it("loads the saved face, and the default face for one no longer sold", async () => {
     vi.mocked(readOnlyRoles).mockResolvedValue({ isLabMember: true, hasAlumniView: true } as never);
-    expect((await load()).questEnabled).toBe(true);
+    const row = { skinTone: "tan", eyeColor: "green", hairColor: "blonde", hairstyle: "wavy", outfit: "dali", item: "none", questAcceptedAt: null };
+    db.pixelAvatar.findUnique.mockResolvedValueOnce({ ...row, face: "money" } as never);
+    expect((await load()).avatar.face).toBe("money");
+    db.pixelAvatar.findUnique.mockResolvedValueOnce({ ...row, face: "retired" } as never);
+    expect((await load()).avatar.face).toBe("default");
+  });
+
+  it("loads the saved shoes, and navy sneakers for shoes no longer sold", async () => {
+    vi.mocked(readOnlyRoles).mockResolvedValue({ isLabMember: true, hasAlumniView: true } as never);
+    const row = { skinTone: "tan", eyeColor: "green", hairColor: "blonde", hairstyle: "wavy", outfit: "dali", item: "none", questAcceptedAt: null };
+    db.pixelAvatar.findUnique.mockResolvedValueOnce({ ...row, shoes: "brownboots" } as never);
+    expect((await load()).avatar.shoes).toBe("brownboots");
+    expect(db.pixelAvatar.findUnique).toHaveBeenLastCalledWith(expect.objectContaining({ select: expect.objectContaining({ shoes: true }) }));
+    db.pixelAvatar.findUnique.mockResolvedValueOnce({ ...row, shoes: "clogs" } as never);
+    expect((await load()).avatar.shoes).toBe("sneakers");
+  });
+
+  it("gives an alum the alumni quest", async () => {
+    vi.mocked(readOnlyRoles).mockResolvedValue({ isLabMember: true, hasAlumniView: true } as never);
+    expect((await load()).alumni).toBe(true);
+  });
+
+  it("tells the lab whether Lorie's store guide is done", async () => {
+    vi.mocked(readOnlyRoles).mockResolvedValue({ isLabMember: true, hasAlumniView: true } as never);
+    expect((await load()).guideDone).toBe(false);
+    expect(db.pixelAvatar.findUnique).toHaveBeenLastCalledWith(expect.objectContaining({ select: expect.objectContaining({ guideDoneAt: true }) }));
   });
 
   it("passes a code that is still waiting to be entered to the phone", async () => {
@@ -49,11 +76,19 @@ describe("alumni lab loader", () => {
     expect(pendingContactCode).toHaveBeenCalledWith("u1");
   });
 
-  it("lets a Core member, admin or student walk the lab with no quest", async () => {
+  it("gives a Core member, admin or student the member quest", async () => {
     vi.mocked(readOnlyRoles).mockResolvedValue({ isLabMember: true, hasAlumniView: false } as never);
     const data = await load();
-    expect(data.questEnabled).toBe(false);
+    expect(data.alumni).toBe(false);
     expect(data.userId).toBe("u1");
+  });
+
+  it("sends a current member home while the pixel lab isn't open to members", async () => {
+    vi.mocked(readOnlyRoles).mockResolvedValue({ isLabMember: true, hasAlumniView: false } as never);
+    vi.mocked(isFeatureEnabled).mockResolvedValueOnce(false);
+    const res = (await load()) as Response;
+    expect(res.status).toBe(302);
+    expect(res.headers.get("Location")).toBe("/");
   });
 
   it("redirects someone who is neither a lab member nor an alum", async () => {

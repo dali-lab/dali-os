@@ -54,6 +54,7 @@ export const AUTHORIZATION_HELPERS: Record<string, Tier> = {
   hasLabMemberRecord: "labMember",
   isLabMember: "labMember",
   isLabMemberSession: "labMember",
+  canEnterPixelLab: "labMember",
   redirectToPortalUnlessLabMember: "labMember",
   requireLabMemberSession: "labMember",
 

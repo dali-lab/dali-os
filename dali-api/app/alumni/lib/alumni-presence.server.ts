@@ -4,7 +4,8 @@ import {
   SERVER_CAPACITY,
   type LabServerId,
 } from "~/components/alumni-game/servers";
-import type { AvatarConfig } from "~/components/alumni-game/pixel-avatar";
+import type { AvatarConfig, Heading } from "~/components/alumni-game/pixel-avatar";
+import type { Emote } from "~/components/alumni-game/social";
 import { getEnv } from "~/lib/env.server";
 
 export type PresenceEntry = {
@@ -13,6 +14,12 @@ export type PresenceEntry = {
   avatar: AvatarConfig;
   x: number;
   y: number;
+  // The way the player is facing while sitting; absent when on their feet.
+  sitting?: Heading;
+  // The pod the player is inside, if any.
+  pod?: string;
+  // A gesture the player just made, sent for a few seconds so everyone sees it.
+  emote?: Emote;
   ts: number;
 };
 
@@ -20,14 +27,19 @@ type Rooms = Record<LabServerId, PresenceEntry[]>;
 
 const TTL_MS = 10_000;
 const KEY_PREFIX = "alumni-lab:presence:";
+const KICK_PREFIX = "alumni-lab:kicks:";
 
 type Store = {
   load(): Promise<Rooms>;
   put(server: LabServerId, entry: PresenceEntry): Promise<void>;
   remove(server: LabServerId, userIds: string[]): Promise<void>;
+  kick(server: LabServerId, userId: string, pod: string): Promise<void>;
+  // Reads and clears a pending kick for this player.
+  takeKick(server: LabServerId, userId: string): Promise<string | null>;
 };
 
 const memoryRooms = new Map<LabServerId, Map<string, PresenceEntry>>();
+const memoryKicks = new Map<string, string>();
 
 const memoryStore: Store = {
   async load() {
@@ -46,6 +58,15 @@ const memoryStore: Store = {
   async remove(server, userIds) {
     const room = memoryRooms.get(server);
     for (const id of userIds) room?.delete(id);
+  },
+  async kick(server, userId, pod) {
+    memoryKicks.set(`${server}:${userId}`, pod);
+  },
+  async takeKick(server, userId) {
+    const key = `${server}:${userId}`;
+    const pod = memoryKicks.get(key) ?? null;
+    memoryKicks.delete(key);
+    return pod;
   },
 };
 
@@ -75,6 +96,17 @@ function redisStore(url: string): Store {
     },
     async remove(server, userIds) {
       if (userIds.length > 0) await redis.hdel(KEY_PREFIX + server, ...userIds);
+    },
+    async kick(server, userId, pod) {
+      const key = KICK_PREFIX + server;
+      await redis.hset(key, userId, pod);
+      await redis.pexpire(key, TTL_MS * 6);
+    },
+    async takeKick(server, userId) {
+      const key = KICK_PREFIX + server;
+      const pod = await redis.hget(key, userId);
+      if (pod) await redis.hdel(key, userId);
+      return pod ?? null;
     },
   };
 }
@@ -116,7 +148,14 @@ export async function presenceCounts(now = Date.now()): Promise<Record<string, n
 }
 
 export type HeartbeatResult =
-  | { ok: true; server: LabServerId; players: PresenceEntry[]; counts: Record<string, number> }
+  | {
+      ok: true;
+      server: LabServerId;
+      players: PresenceEntry[];
+      counts: Record<string, number>;
+      // Set when someone else asked this player to leave the pod they're in.
+      kickedFrom?: string;
+    }
   | { ok: false; error: "full"; counts: Record<string, number> };
 
 export async function heartbeat(
@@ -140,7 +179,10 @@ export async function heartbeat(
       rooms[id] = rooms[id].filter((e) => e.userId !== entry.userId);
     }),
   );
-  const saved = { ...entry, ts: now };
+  const kick = await s.takeKick(server, entry.userId);
+  const kickedFrom = kick !== null && kick === entry.pod ? kick : undefined;
+  const { pod: _pod, ...rest } = entry;
+  const saved: PresenceEntry = { ...(kickedFrom ? rest : entry), ts: now };
   await s.put(server, saved);
   rooms[server] = [...rooms[server].filter((e) => e.userId !== entry.userId), saved];
 
@@ -149,7 +191,28 @@ export async function heartbeat(
     server,
     players: rooms[server].filter((p) => p.userId !== entry.userId),
     counts: countsOf(rooms),
+    ...(kickedFrom ? { kickedFrom } : {}),
   };
+}
+
+// Asks whoever is in a pod to step out, and marks the pod free right away.
+export async function kickFromPod(
+  server: LabServerId,
+  kickerId: string,
+  pod: string,
+  now = Date.now(),
+): Promise<{ kicked: string[] }> {
+  const s = store();
+  const rooms = await loadLive(s, now);
+  const inside = rooms[server].filter((e) => e.pod === pod && e.userId !== kickerId);
+  await Promise.all(
+    inside.map(async (e) => {
+      await s.kick(server, e.userId, pod);
+      const { pod: _pod, ...rest } = e;
+      await s.put(server, rest);
+    }),
+  );
+  return { kicked: inside.map((e) => e.userId) };
 }
 
 export async function leave(userId: string): Promise<void> {
@@ -159,6 +222,7 @@ export async function leave(userId: string): Promise<void> {
 
 export function resetPresence() {
   memoryRooms.clear();
+  memoryKicks.clear();
   g.__alumniPresenceRedis?.client.disconnect();
   g.__alumniPresenceRedis = undefined;
 }
