@@ -13,9 +13,9 @@ vi.mock("~/lib/cors", () => ({
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { isAdmin } from "~/lib/roles";
+import { isAdmin, isCore, isDomainLead } from "~/lib/roles";
 import { createDomain } from "~/admin/lib/domains.server";
-import { action } from "~/admin/routes/api.domains";
+import { action, loader } from "~/admin/routes/api.domains";
 
 const ADMIN_ID = "admin-1";
 
@@ -72,5 +72,18 @@ describe("POST /api/domains — name validation", () => {
     } as any);
     expect(res.status).toBe(400);
     expect(createDomain).not.toHaveBeenCalled();
+  });
+});
+
+describe("GET /api/domains", () => {
+  it("names each domain lead without sending their private user fields", async () => {
+    vi.mocked(isCore).mockResolvedValue(false);
+    vi.mocked(isDomainLead).mockResolvedValue(false);
+    vi.mocked(prisma.domain.findMany).mockResolvedValue([] as never);
+    await loader({ request: new Request("http://localhost/api/domains"), params: {}, context: {} } as any);
+    const include = vi.mocked(prisma.domain.findMany).mock.calls[0][0]!.include as any;
+    expect(include.domainLeadAssignments.include.user).toEqual({
+      select: { id: true, firstName: true, lastName: true, daliEmail: true },
+    });
   });
 });

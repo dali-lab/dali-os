@@ -3,6 +3,7 @@ import type { Route } from "./+types/mentorship.notes.$id";
 import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { prisma } from "~/lib/db.server";
+import { resolvePhotoUrl } from "~/lib/photo";
 import { recordRouteVisit } from "~/lib/user-pages.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { getCollabToken } from "~/lib/collab-token.server";
@@ -92,7 +93,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     contentJson: await readMentorNoteBlocks({ pageId }),
     vibe: note.vibe,
     mentor: note.mentor,
-    mentee: note.mentee,
+    mentee: { ...note.mentee, photoUrl: await resolvePhotoUrl(note.mentee.photoUrl) },
     projectName: project?.name ?? "Unknown",
     termCode: term?.code ?? "?",
     domainDisplay: domain?.displayName ?? "Unknown",

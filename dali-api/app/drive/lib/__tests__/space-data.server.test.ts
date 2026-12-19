@@ -10,6 +10,10 @@ vi.mock("~/lib/db.server", () => ({
     user: { findMany: vi.fn() },
   },
 }));
+vi.mock("~/lib/s3.server", () => ({
+  isS3Configured: () => true,
+  getDownloadUrl: vi.fn(async (key: string) => `https://signed.example/${key}`),
+}));
 vi.mock("~/lib/roles", () => ({ currentTerm: vi.fn() }));
 vi.mock("~/lib/reference-cache.server", () => ({ cachedTerms: vi.fn() }));
 vi.mock("~/drive/lib/drive-hub.server", () => ({ loadEducationWorkspaces: vi.fn() }));
@@ -192,6 +196,19 @@ describe("loadSpaceFacts", () => {
       memberCount: 1,
     });
     expect(db.project.findUnique.mock.calls[0][0].select.partners.where).toEqual({ endedAt: null });
+  });
+
+  it("signs uploaded member photos instead of passing the stored key", async () => {
+    db.project.findUnique.mockResolvedValue({
+      name: "Bike Share",
+      iconEmoji: null,
+      projectTerms: [{ term: { code: "26S", sortKey: 262 } }],
+      assignments: [{ userId: "u1", term: { sortKey: 262 } }],
+      partners: [],
+    });
+    db.user.findMany.mockResolvedValue([{ id: "u1", firstName: "Ada", lastName: "Lovelace", photoUrl: "uploads/ada.png" }]);
+    const facts = await loadSpaceFacts("project", "p1");
+    expect(facts?.members).toEqual([{ id: "u1", name: "Ada Lovelace", photoUrl: "https://signed.example/uploads/ada.png" }]);
   });
 
   it("states no partner when there is none", async () => {
