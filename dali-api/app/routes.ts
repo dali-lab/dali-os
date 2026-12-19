@@ -358,6 +358,8 @@ export default [
     route("portal/education/:offeringId/page/:pageId", "routes/portal.education.$offeringId.page.$pageId.tsx"),
     route("portal/education/:offeringId/file/:fileId", "routes/portal.education.$offeringId.file.$fileId.tsx"),
     route("portal/education/:offeringId/assignments/:assignmentId", "routes/portal.education.$offeringId.assignments.$assignmentId.tsx"),
+    route("portal/education/:offeringId/journey", "routes/portal.education.$offeringId.journey.tsx"),
+    route("portal/education/:offeringId/journey/:moduleId", "routes/portal.education.$offeringId.journey.$moduleId.tsx"),
   ]),
 
   // Partner portal (external partner shell). Singular /partner =
