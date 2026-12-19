@@ -202,6 +202,7 @@ export function AssignmentWorkArea({
                     <DocEditor
                       key={submission.contentDocId}
                       features="notes"
+                      editable={!pastDue}
                       collab={{
                         documentName: submission.contentDocId,
                         token: collabToken,
@@ -223,9 +224,9 @@ export function AssignmentWorkArea({
               {actionData?.error && (
                 <p className="text-sm text-destructive mt-2">{actionData.error}</p>
               )}
-              {pastDue && !submission?.submittedAt && (
+              {pastDue && (
                 <p className="text-xs text-muted-foreground italic mt-2">
-                  This assignment is past due.
+                  This assignment closed on {formatDateTime(assignment.dueAt!, tz)}.
                 </p>
               )}
               {!pastDue && (

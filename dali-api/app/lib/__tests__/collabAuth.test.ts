@@ -600,6 +600,35 @@ describe("authorizeCollabDoc", () => {
       expect(mockPrisma.educationSubmission.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "s1" } }));
     });
 
+    it("makes the student's content doc read-only once the assignment is past due", async () => {
+      mockPrisma.educationSubmission.findUnique.mockResolvedValue({
+        studentId: "user1",
+        assignment: { offeringId: "off1", dueAt: new Date(Date.now() - 60_000), session: null },
+      });
+      mockPrisma.instructorAssignment.findFirst.mockResolvedValue(null);
+      expect(await authorizeCollabDoc("user1", "edusubmission:s1:content")).toEqual({ allowed: true, readOnly: true });
+    });
+
+    it("keeps the content doc writable before the due date and with no due date", async () => {
+      mockPrisma.instructorAssignment.findFirst.mockResolvedValue(null);
+      for (const dueAt of [new Date(Date.now() + 60_000), null]) {
+        mockPrisma.educationSubmission.findUnique.mockResolvedValue({
+          studentId: "user1",
+          assignment: { offeringId: "off1", dueAt, session: null },
+        });
+        expect(await authorizeCollabDoc("user1", "edusubmission:s1:content")).toEqual({ allowed: true, readOnly: false });
+      }
+    });
+
+    it("keeps an instructor's access to a past-due content doc", async () => {
+      mockPrisma.educationSubmission.findUnique.mockResolvedValue({
+        studentId: "student1",
+        assignment: { offeringId: "off1", dueAt: new Date(Date.now() - 60_000), session: null },
+      });
+      mockPrisma.instructorAssignment.findFirst.mockResolvedValue({ id: "ia1" });
+      expect(await authorizeCollabDoc("instr1", "edusubmission:s1:content")).toMatchObject({ allowed: true });
+    });
+
     it("rejects a different student on someone else's content doc", async () => {
       mockPrisma.educationSubmission.findUnique.mockResolvedValue(submission("other"));
       mockPrisma.instructorAssignment.findFirst.mockResolvedValue(null);

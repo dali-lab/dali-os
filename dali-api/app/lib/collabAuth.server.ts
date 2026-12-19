@@ -301,7 +301,7 @@ export async function authorizeCollabDoc(
       select: {
         studentId: true,
         assignment: {
-          select: { offeringId: true, session: { select: { offeringId: true } } },
+          select: { offeringId: true, dueAt: true, session: { select: { offeringId: true } } },
         },
       },
     });
@@ -312,8 +312,10 @@ export async function authorizeCollabDoc(
     if (await isCore(userSub)) return allow;
     const isInstructor = await isOfferingInstructor(userSub, offeringId);
     if (field === "feedback") return isInstructor ? allow : deny;
-    // content doc: the owning student, or an instructor reviewing it.
-    return submission.studentId === userSub || isInstructor ? allow : deny;
+    if (isInstructor) return allow;
+    if (submission.studentId !== userSub) return deny;
+    const closed = submission.assignment.dueAt !== null && submission.assignment.dueAt < new Date();
+    return { allowed: true, readOnly: closed };
   }
 
   // signing:{documentId}:draft — prose draft for a SigningDocument body.
