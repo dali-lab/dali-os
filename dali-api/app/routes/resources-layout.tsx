@@ -5,9 +5,10 @@ import { uploadEditorImage } from "~/components/doc";
 import { PageRowControlsScope, PageTabRow } from "~/components/os-page";
 import { isPatternCover } from "~/components/cover/CoverPattern";
 import { HubHeader } from "~/components/resources/HubHeader";
-import { HUB_EXISTS, HubCoverStudio, hubDescription, hubDomainSelectOptions } from "~/components/resources/HubCoverStudio";
+import { HubCoverStudio, hubDescription, hubDomainSelectOptions } from "~/components/resources/HubCoverStudio";
 import { updateResourcesPageBanner } from "~/resources/lib/resources-page.server";
-import { LAB_WIDE_HUB, LAB_WIDE_LABEL, hubDomainOptions, loadHubShell } from "~/resources/lib/resources.server";
+import { LAB_WIDE_HUB, LAB_WIDE_LABEL, checkHubMove, hubDomainOptions, loadHubShell } from "~/resources/lib/resources.server";
+import { HUB_EXISTS } from "~/resources/lib/hubs";
 
 async function domainChoices(userId: string, core: boolean, current: string) {
   const options = (await hubDomainOptions(userId, core)).map((d) => (d.id === current ? { ...d, taken: false } : d));
@@ -47,10 +48,11 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
   const current = page.domainId ?? LAB_WIDE_HUB;
   const target = String(form.get("domainId") ?? "") || current;
+  let move: { domainId: string | null } | null = null;
   if (target !== current) {
-    const option = (await hubDomainOptions(viewer.user.sub, viewer.core)).find((d) => d.id === target);
-    if (!option) return Response.json({ error: "You can't move this hub to that domain." }, { status: 403 });
-    if (option.taken) return Response.json({ error: HUB_EXISTS }, { status: 409 });
+    const checked = await checkHubMove(viewer.user.sub, viewer.core, target);
+    if ("error" in checked) return Response.json({ error: checked.error }, { status: checked.status });
+    move = checked;
   }
   try {
     await updateResourcesPageBanner({
@@ -59,7 +61,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       title,
       description: hubDescription(form.get("description")) || null,
       coverUrl: url || null,
-      ...(target !== current ? { domainId: target === LAB_WIDE_HUB ? null : target } : null),
+      ...move,
       request,
     });
   } catch (e) {

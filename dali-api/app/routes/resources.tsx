@@ -1,13 +1,13 @@
 import { isPatternCover } from "~/components/cover/CoverPattern";
 import { HubCard } from "~/components/resources/HubCard";
-import { HUB_EXISTS, HubCoverStudio, hubDescription, hubDomainSelectOptions } from "~/components/resources/HubCoverStudio";
+import { HubCoverStudio, hubDescription, hubDomainSelectOptions } from "~/components/resources/HubCoverStudio";
 import { useState } from "react";
 import { redirect, useFetcher, useLoaderData } from "react-router";
 import { Plus } from "lucide-react";
 import type { Route } from "./+types/resources";
 import { prisma } from "~/lib/db.server";
 import { createResourcesPage } from "~/resources/lib/resources-page.server";
-import { LAB_WIDE_HUB } from "~/resources/lib/hubs";
+import { HUB_EXISTS, LAB_WIDE_HUB } from "~/resources/lib/hubs";
 import { hubDomainOptions, ledDomainIds, requireResourcesViewer } from "~/resources/lib/resources.server";
 
 export const meta: Route.MetaFunction = () => [{ title: "Resources · DALI OS" }];

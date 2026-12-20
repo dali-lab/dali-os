@@ -4,7 +4,7 @@ import { requireAuth, redirectPartnerToPortal, isLabMemberSession } from "~/lib/
 import { elevatedRolesWithheld } from "~/lib/elevated-roles.server";
 import { redirectToLogin } from "~/lib/login-next";
 import { currentTerm, isCore, isCurrentMember } from "~/lib/roles";
-import { LAB_WIDE_HUB, LAB_WIDE_LABEL } from "./hubs";
+import { HUB_EXISTS, HUB_MOVE_FORBIDDEN, LAB_WIDE_HUB, LAB_WIDE_LABEL } from "./hubs";
 
 // Core, the page's creator, or a lead of its domain this term lays it out.
 export async function canEditResourcesPage(
@@ -53,6 +53,17 @@ export async function hubDomainOptions(userId: string, core: boolean): Promise<H
   });
   const domains = rows.map((d) => ({ id: d.id, name: d.displayName, taken: d.resourcesPage !== null }));
   return core ? [{ id: LAB_WIDE_HUB, name: LAB_WIDE_LABEL, taken: false }, ...domains] : domains;
+}
+
+export async function checkHubMove(
+  userId: string,
+  core: boolean,
+  target: string,
+): Promise<{ domainId: string | null } | { error: string; status: 403 | 409 }> {
+  const option = (await hubDomainOptions(userId, core)).find((d) => d.id === target);
+  if (!option) return { error: HUB_MOVE_FORBIDDEN, status: 403 };
+  if (option.taken) return { error: HUB_EXISTS, status: 409 };
+  return { domainId: target === LAB_WIDE_HUB ? null : target };
 }
 
 /** A current member (or Core): who may open Resources at all. Null otherwise. */

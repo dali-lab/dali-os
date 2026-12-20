@@ -15,8 +15,6 @@ export const hubDescription = (value: FormDataEntryValue | null) =>
 
 export type HubStudioValues = { title: string; description: string; cover: string; domainId?: string };
 
-export const HUB_EXISTS = "That domain already has a hub.";
-
 export const hubDomainSelectOptions = (domains: { id: string; name: string; taken: boolean }[]): SelectOption[] =>
   domains.map((d) => ({
     value: d.id,

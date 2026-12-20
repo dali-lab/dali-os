@@ -2,10 +2,11 @@ import { prisma } from "~/lib/db.server";
 import { readDocAsBlocks } from "~/collab/read";
 import { blocksToMarkdown } from "~/collab/blocknote-server";
 import { resourcesRoomName } from "~/collab/roomName";
-import { loadHubAccess, ledDomainIds, resourcesViewer, type HubAccess } from "~/resources/lib/resources.server";
+import { checkHubMove, loadHubAccess, ledDomainIds, resourcesViewer, type HubAccess } from "~/resources/lib/resources.server";
+import { HUB_EXISTS, LAB_WIDE_HUB } from "~/resources/lib/hubs";
 import type { McpCtx } from "../../registry";
 import { setResourcesPagePublished, updateResourcesPageBanner } from "~/resources/lib/resources-page.server";
-import { McpForbiddenError, McpInvalidError, McpNotFoundError, requireForAction } from "../../errors";
+import { McpError, McpForbiddenError, McpInvalidError, McpNotFoundError, requireForAction } from "../../errors";
 import { TEXT_PAGE_LIMITS, pageProps, pageText, type PageArgs } from "../../pagination";
 
 const hubUrl = (id: string) => `/resources/${id}`;
@@ -108,13 +109,14 @@ const MAX_TITLE = 120;
 export const MANAGE_RESOURCES_PAGE_TOOL = {
   name: "manage_resources_page",
   description:
-    "Change a Resources hub's details. Actions: rename (title, up to 120 characters), publish (all members see it), unpublish (back to a draft only its editors see). Only Core, the hub's creator and the leads of its domain this term can change a hub. To edit the page itself, use edit_content with target { type: 'resourcesPage', id: hubId }.",
+    "Change a Resources hub's details. Actions: rename (title, up to 120 characters), publish (all members see it), unpublish (back to a draft only its editors see), move (to toDomainId, a domain id from list_domains, or 'lab-wide'; Core can pick any domain without a hub or lab-wide, a lead only domains they lead; the new domain's leads can then edit it). Only Core, the hub's creator and the leads of its domain this term can change a hub. To edit the page itself, use edit_content with target { type: 'resourcesPage', id: hubId }.",
   inputSchema: {
     type: "object" as const,
     properties: {
-      action: { type: "string", enum: ["rename", "publish", "unpublish"] },
+      action: { type: "string", enum: ["rename", "publish", "unpublish", "move"] },
       ...hubRef,
       title: { type: "string", minLength: 1, maxLength: MAX_TITLE, description: "For rename." },
+      toDomainId: { type: "string", minLength: 1, description: "For move: a domain id from list_domains, or 'lab-wide'." },
     },
     required: ["action"],
     additionalProperties: false,
@@ -122,21 +124,23 @@ export const MANAGE_RESOURCES_PAGE_TOOL = {
   requiredScope: "mcp:write" as const,
 };
 
-type ManageInput = HubRef & { action: "rename" | "publish" | "unpublish"; title?: string };
+type ManageInput = HubRef & { action: "rename" | "publish" | "unpublish" | "move"; title?: string; toDomainId?: string };
 
 const ACTION_REQUIRED: Record<ManageInput["action"], string[]> = {
   rename: ["title"],
   publish: [],
   unpublish: [],
+  move: ["toDomainId"],
 };
 
 export async function runManageResourcesPage(ctx: McpCtx, input: ManageInput) {
   requireForAction(input.action, input as Record<string, unknown>, ACTION_REQUIRED);
   const title = input.action === "rename" ? input.title!.replace(/\s+/g, " ").trim().slice(0, MAX_TITLE) : null;
   if (input.action === "rename" && !title) throw new McpInvalidError("Title is required");
-  const { hub, canEdit } = await requireHub(ctx, input);
+  const { hub, canEdit, core } = await requireHub(ctx, input);
   if (!canEdit) throw new McpForbiddenError();
   const args = { actorId: ctx.user.id, pageId: hub.id, request: ctx.request };
+  if (input.action === "move") return moveHub(hub, core, args, input.toDomainId!);
   if (title) {
     await updateResourcesPageBanner({ ...args, title, description: hub.description, coverUrl: hub.coverUrl });
   } else {
@@ -145,7 +149,27 @@ export async function runManageResourcesPage(ctx: McpCtx, input: ManageInput) {
   return {
     id: hub.id,
     title: title ?? hub.title,
+    domainId: hub.domainId,
     published: title ? hub.publishedAt !== null : input.action === "publish",
     url: hubUrl(hub.id),
   };
+}
+
+async function moveHub(
+  hub: HubAccess["hub"],
+  core: boolean,
+  args: { actorId: string; pageId: string; request: Request },
+  target: string,
+) {
+  const done = (domainId: string | null) => ({ id: hub.id, title: hub.title, domainId, published: hub.publishedAt !== null, url: hubUrl(hub.id) });
+  if (target === (hub.domainId ?? LAB_WIDE_HUB)) return done(hub.domainId);
+  const checked = await checkHubMove(args.actorId, core, target);
+  if ("error" in checked) throw new McpError(checked.error, checked.status);
+  try {
+    await updateResourcesPageBanner({ ...args, title: hub.title, description: hub.description, coverUrl: hub.coverUrl, domainId: checked.domainId });
+  } catch (e) {
+    if ((e as { code?: string }).code === "P2002") throw new McpError(HUB_EXISTS, 409);
+    throw e;
+  }
+  return done(checked.domainId);
 }

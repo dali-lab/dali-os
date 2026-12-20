@@ -7,6 +7,7 @@ const hub = vi.hoisted(() => ({
   resourcesViewer: vi.fn(),
   loadHubAccess: vi.fn(),
   ledDomainIds: vi.fn(),
+  checkHubMove: vi.fn(),
 }));
 const read = vi.hoisted(() => ({ readDocAsBlocks: vi.fn() }));
 const writes = vi.hoisted(() => ({ setResourcesPagePublished: vi.fn(), updateResourcesPageBanner: vi.fn() }));
@@ -197,7 +198,7 @@ describe("manage_resources_page", () => {
       request: expect.any(Request),
       published: true,
     });
-    expect(out).toEqual({ id: "hub1", title: "Design", published: true, url: "/resources/hub1" });
+    expect(out).toEqual({ id: "hub1", title: "Design", domainId: "d1", published: true, url: "/resources/hub1" });
   });
 
   it("unpublishes a hub back to a draft", async () => {
@@ -219,12 +220,74 @@ describe("manage_resources_page", () => {
       coverUrl: "/cover.png",
     });
     expect(writes.setResourcesPagePublished).not.toHaveBeenCalled();
-    expect(out).toEqual({ id: "hub1", title: "Design guides", published: false, url: "/resources/hub1" });
+    expect(out).toEqual({ id: "hub1", title: "Design guides", domainId: "d1", published: false, url: "/resources/hub1" });
   });
 
   it("cuts a long title to 120 characters", async () => {
     hub.loadHubAccess.mockResolvedValue(access({ canEdit: true }));
     await runManageResourcesPage(ctx(), { action: "rename", hubId: "hub1", title: "x".repeat(130) });
     expect(writes.updateResourcesPageBanner.mock.calls[0][0].title).toHaveLength(120);
+  });
+
+  describe("move", () => {
+    it("needs toDomainId", async () => {
+      hub.loadHubAccess.mockResolvedValue(access({ canEdit: true }));
+      await expect(runManageResourcesPage(ctx(), { action: "move", hubId: "hub1" })).rejects.toMatchObject({ status: 400 });
+      expect(hub.checkHubMove).not.toHaveBeenCalled();
+    });
+
+    it("refuses a member who can't edit the hub", async () => {
+      await expect(runManageResourcesPage(ctx(), { action: "move", hubId: "hub1", toDomainId: "d2" })).rejects.toMatchObject({ status: 403 });
+      expect(hub.checkHubMove).not.toHaveBeenCalled();
+    });
+
+    it("moves the hub, keeping its title, description and cover", async () => {
+      hub.loadHubAccess.mockResolvedValue(access({ canEdit: true, core: true, hub: DRAFT }));
+      hub.checkHubMove.mockResolvedValue({ domainId: "d2" });
+      const out = await runManageResourcesPage(ctx(), { action: "move", hubId: "hub1", toDomainId: "d2" });
+      expect(hub.checkHubMove).toHaveBeenCalledWith("me", true, "d2");
+      expect(writes.updateResourcesPageBanner).toHaveBeenCalledWith({
+        actorId: "me",
+        pageId: "hub1",
+        request: expect.any(Request),
+        title: "Design",
+        description: "Where to start",
+        coverUrl: "/cover.png",
+        domainId: "d2",
+      });
+      expect(out).toEqual({ id: "hub1", title: "Design", domainId: "d2", published: false, url: "/resources/hub1" });
+    });
+
+    it("makes a hub lab-wide", async () => {
+      hub.loadHubAccess.mockResolvedValue(access({ canEdit: true, core: true }));
+      hub.checkHubMove.mockResolvedValue({ domainId: null });
+      const out = await runManageResourcesPage(ctx(), { action: "move", hubId: "hub1", toDomainId: "lab-wide" });
+      expect(writes.updateResourcesPageBanner).toHaveBeenCalledWith(expect.objectContaining({ domainId: null }));
+      expect(out.domainId).toBeNull();
+    });
+
+    it("does nothing when the hub is already in that domain", async () => {
+      hub.loadHubAccess.mockResolvedValue(access({ canEdit: true }));
+      const out = await runManageResourcesPage(ctx(), { action: "move", hubId: "hub1", toDomainId: "d1" });
+      expect(hub.checkHubMove).not.toHaveBeenCalled();
+      expect(writes.updateResourcesPageBanner).not.toHaveBeenCalled();
+      expect(out.domainId).toBe("d1");
+    });
+
+    it("passes on a refused or taken domain", async () => {
+      hub.loadHubAccess.mockResolvedValue(access({ canEdit: true }));
+      hub.checkHubMove.mockResolvedValue({ error: "You can't move this hub to that domain.", status: 403 });
+      await expect(runManageResourcesPage(ctx(), { action: "move", hubId: "hub1", toDomainId: "d9" })).rejects.toMatchObject({ status: 403 });
+      hub.checkHubMove.mockResolvedValue({ error: "That domain already has a hub.", status: 409 });
+      await expect(runManageResourcesPage(ctx(), { action: "move", hubId: "hub1", toDomainId: "d2" })).rejects.toMatchObject({ status: 409 });
+      expect(writes.updateResourcesPageBanner).not.toHaveBeenCalled();
+    });
+
+    it("answers 409 when another hub takes the domain first", async () => {
+      hub.loadHubAccess.mockResolvedValue(access({ canEdit: true, core: true }));
+      hub.checkHubMove.mockResolvedValue({ domainId: "d2" });
+      writes.updateResourcesPageBanner.mockRejectedValue(Object.assign(new Error("unique"), { code: "P2002" }));
+      await expect(runManageResourcesPage(ctx(), { action: "move", hubId: "hub1", toDomainId: "d2" })).rejects.toMatchObject({ status: 409 });
+    });
   });
 });

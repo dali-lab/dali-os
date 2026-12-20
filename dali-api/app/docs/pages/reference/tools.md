@@ -3630,7 +3630,7 @@ Manage project templates (Core only). Pass `action`:
 
 ### `manage_resources_page`
 
-Change a Resources hub's details. Actions: rename (title, up to 120 characters), publish (all members see it), unpublish (back to a draft only its editors see). Only Core, the hub's creator and the leads of its domain this term can change a hub. To edit the page itself, use edit_content with target { type: 'resourcesPage', id: hubId }.
+Change a Resources hub's details. Actions: rename (title, up to 120 characters), publish (all members see it), unpublish (back to a draft only its editors see), move (to toDomainId, a domain id from list_domains, or 'lab-wide'; Core can pick any domain without a hub or lab-wide, a lead only domains they lead; the new domain's leads can then edit it). Only Core, the hub's creator and the leads of its domain this term can change a hub. To edit the page itself, use edit_content with target { type: 'resourcesPage', id: hubId }.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow
@@ -3639,10 +3639,11 @@ Change a Resources hub's details. Actions: rename (title, up to 120 characters),
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `action` | enum | Yes | One of `"rename"`, `"publish"`, `"unpublish"`. |
+| `action` | enum | Yes | One of `"rename"`, `"publish"`, `"unpublish"`, `"move"`. |
 | `domainId` | string | No | A domain id from list_domains. Used when hubId is not given. Minimum length 1. |
 | `hubId` | string | No | A hub id from list_resources_pages. Minimum length 1. |
 | `title` | string | No | For rename. Minimum length 1. Maximum length 120. |
+| `toDomainId` | string | No | For move: a domain id from list_domains, or 'lab-wide'. Minimum length 1. |
 
 ### `manage_slide_deck`
 
