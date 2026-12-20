@@ -3,18 +3,20 @@ import { appendAcceptanceCriteria, readStoryChecklist, splitAcceptanceCriteria }
 import { CHECKLIST_MAX_ITEMS, CHECKLIST_MAX_TEXT } from "../task-checklist";
 
 describe("splitAcceptanceCriteria", () => {
+  const texts = (text: string) => splitAcceptanceCriteria(text).map((item) => item.text);
+
   it("splits on every kind of line break, trims and drops blank lines", () => {
-    expect(splitAcceptanceCriteria("  One \n\nTwo\r\nThree\rFour\n   \n")).toEqual(["One", "Two", "Three", "Four"]);
+    expect(texts("  One \n\nTwo\r\nThree\rFour\n   \n")).toEqual(["One", "Two", "Three", "Four"]);
   });
 
   it("strips bullet, number and checkbox markers", () => {
     expect(
-      splitAcceptanceCriteria("- dash\n* star\n• dot\n+ plus\n1. one\n12) twelve\n[ ] box\n- [ ] dash box\n[x] ticked\n- [X] ticked dash"),
+      texts("- dash\n* star\n• dot\n+ plus\n1. one\n12) twelve\n[ ] box\n- [ ] dash box\n[x] ticked\n- [X] ticked dash"),
     ).toEqual(["dash", "star", "dot", "plus", "one", "twelve", "box", "dash box", "ticked", "ticked dash"]);
   });
 
   it("leaves text that only looks like a marker alone", () => {
-    expect(splitAcceptanceCriteria("-no space\n1.5 seconds max\n2026 roadmap")).toEqual([
+    expect(texts("-no space\n1.5 seconds max\n2026 roadmap")).toEqual([
       "-no space",
       "1.5 seconds max",
       "2026 roadmap",
@@ -22,7 +24,7 @@ describe("splitAcceptanceCriteria", () => {
   });
 
   it("drops a line that is only a marker", () => {
-    expect(splitAcceptanceCriteria("- \n[ ]\nReal")).toEqual(["Real"]);
+    expect(texts("- \n[ ]\nReal")).toEqual(["Real"]);
   });
 
   it("returns nothing for empty input", () => {
@@ -31,8 +33,18 @@ describe("splitAcceptanceCriteria", () => {
     expect(splitAcceptanceCriteria(undefined)).toEqual([]);
   });
 
+  it("brings ticked checkbox lines in checked and everything else unchecked", () => {
+    expect(splitAcceptanceCriteria("[x] ticked\n- [X] ticked dash\n[ ] open\n[] empty\nplain")).toEqual([
+      { text: "ticked", done: true },
+      { text: "ticked dash", done: true },
+      { text: "open", done: false },
+      { text: "empty", done: false },
+      { text: "plain", done: false },
+    ]);
+  });
+
   it("caps each line at the checklist text limit", () => {
-    expect(splitAcceptanceCriteria("x".repeat(CHECKLIST_MAX_TEXT + 10))[0]).toHaveLength(CHECKLIST_MAX_TEXT);
+    expect(texts("x".repeat(CHECKLIST_MAX_TEXT + 10))[0]).toHaveLength(CHECKLIST_MAX_TEXT);
   });
 });
 
@@ -55,6 +67,13 @@ describe("readStoryChecklist", () => {
 });
 
 describe("appendAcceptanceCriteria", () => {
+  it("appends ticked criteria as done", () => {
+    expect(appendAcceptanceCriteria(null, "- [x] Shipped\n- [ ] Next")).toEqual([
+      { text: "Shipped", done: true },
+      { text: "Next", done: false },
+    ]);
+  });
+
   it("appends each line as an unchecked item after the existing ones", () => {
     expect(appendAcceptanceCriteria([{ text: "Existing", done: true }], "First\nSecond")).toEqual([
       { text: "Existing", done: true },

@@ -96,7 +96,7 @@ export function pickTerm(terms: readonly TermInput[], todayMs: number, requested
 type EpicSpanInput = {
   startsAt: string | null;
   endsAt: string | null;
-  stories: readonly { startsAt: string; endsAt: string }[];
+  stories: readonly { startsAt: string | null; endsAt: string | null }[];
 };
 
 /**
@@ -283,8 +283,8 @@ export function buildEpicRows(input: EpicRowsInput): TimelineRow[] {
 
       const children = e.stories.map((s): TimelineRow => {
         const sStatus = rollups.stories[s.id]?.effective ?? "Backlog";
-        const sStart = Date.parse(s.startsAt);
-        const sEnd = Date.parse(s.endsAt);
+        const sStart = s.startsAt ? Date.parse(s.startsAt) : null;
+        const sEnd = s.endsAt ? Date.parse(s.endsAt) : null;
         const sCount = counts.stories[s.id] ?? { done: 0, total: 0 };
         const sprintsLabel = sprintRangeLabel(sStart, sEnd, sprints);
         const priority = input.priorities[s.id];

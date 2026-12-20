@@ -67,8 +67,8 @@ function NewSplitButton({ onTask }: { onTask: () => void }) {
         }
       >
         <MenuItem onSelect={onTask}>Task</MenuItem>
-        <MenuItem shortcut="⇧S" onSelect={() => create("story")}>Story</MenuItem>
-        <MenuItem shortcut="⇧E" onSelect={() => create("epic")}>Epic</MenuItem>
+        <MenuItem shortcut="⇧S" onSelect={() => setTimeout(() => create("story"))}>Story</MenuItem>
+        <MenuItem shortcut="⇧E" onSelect={() => setTimeout(() => create("epic"))}>Epic</MenuItem>
       </Menu>
     </div>
   );

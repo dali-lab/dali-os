@@ -51,9 +51,11 @@ export async function loadEducationProgress(args: { userId: string; request: Req
     )
   )
     .sort((a, b) => a.name.localeCompare(b.name));
+  const owners = members.map((m) => ({ id: m.id, name: m.name, image: m.photoUrl }));
 
   const options: TaskBoardOptions = {
     members,
+    owners,
     domains: [],
     repoUrls: [],
     termSpans: [],

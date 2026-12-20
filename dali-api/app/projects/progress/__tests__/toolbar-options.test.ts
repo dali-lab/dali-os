@@ -62,10 +62,13 @@ describe("display controls", () => {
     }
   });
 
-  it("drops task columns and Show done while Plan is on", () => {
+  it("drops task columns and Show done while Plan is on and offers Show archived", () => {
     const c = displayControls("Standard", "list", { epicFlag: true, mode: "plan" })!;
     expect(c.columns).toEqual([]);
-    expect(c.toggles).toEqual([]);
+    expect(c.toggles).toEqual(["showArchived"]);
+    expect(toggleLabel("Standard", "showArchived")).toBe("Show archived");
+    expect(displayControls("Standard", "list", { epicFlag: true, mode: "tasks" })!.toggles).not.toContain("showArchived");
+    expect(displayControls("Standard", "board", { epicFlag: true, mode: "plan" })!.toggles).not.toContain("showArchived");
     expect(displayControls("Standard", "list", { epicFlag: false, mode: "plan" })!.columns.length).toBeGreaterThan(0);
   });
 

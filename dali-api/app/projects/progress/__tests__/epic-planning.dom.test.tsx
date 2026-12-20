@@ -10,6 +10,7 @@ import { NewTaskButton } from "../NewTaskButton";
 import { NewTaskProvider } from "../new-task";
 import { boardData, byLabel, cleanup, click, defaultOptions, flush, mockFetch, q, render, setValue } from "./harness";
 import { clearCreateRequest } from "../timeline/planning";
+import type { TaskBoardOptions } from "~/projects/lib/task-board";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -43,9 +44,39 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function mount(opts: { url?: string; flags?: Record<string, boolean>; kind?: BoardKind; canEdit?: boolean; timeline?: ProgressTimelineData } = {}) {
-  const calls = mockFetch();
-  const result = await render({ url: opts.url ?? "/", flags: opts.flags ?? ON, kind: opts.kind, canEdit: opts.canEdit, timeline: opts.timeline ?? TIMELINE });
+const OPTIONS: TaskBoardOptions = {
+  ...defaultOptions,
+  epics: [
+    { id: "e1", title: "Accounts", termIds: [] },
+    { id: "e2", title: "Search", termIds: [] },
+  ],
+  stories: [
+    { id: "s1", title: "Login story", epicId: "e1" },
+    { id: "s9", title: "Old story", epicId: "e1", archived: true },
+    { id: "s3", title: "Hidden story", epicId: "e1" },
+    { id: "s2", title: "Logout story", epicId: "e1" },
+  ],
+};
+
+async function mount(
+  opts: {
+    url?: string;
+    flags?: Record<string, boolean>;
+    kind?: BoardKind;
+    canEdit?: boolean;
+    timeline?: ProgressTimelineData;
+    responses?: Record<string, unknown>;
+  } = {},
+) {
+  const calls = mockFetch(opts.responses);
+  const result = await render({
+    url: opts.url ?? "/",
+    flags: opts.flags ?? ON,
+    kind: opts.kind,
+    canEdit: opts.canEdit,
+    timeline: opts.timeline ?? TIMELINE,
+    options: OPTIONS,
+  });
   return { calls, ...result };
 }
 
@@ -195,12 +226,20 @@ describe("Timeline planning writes", () => {
     expect(posts(calls)).toEqual([{ url: "/api/projects/p1/epics/reorder", method: "POST", body: { epicIds: ["e2", "e1"] } }]);
   });
 
-  it("reorders stories inside their epic", async () => {
+  it("reorders stories inside their epic, sending every unarchived story including ones not on the timeline", async () => {
     const { calls } = await mount({ url: "/?view=timeline" });
     await click(byLabel("Expand Accounts"));
     await openRowMenu("s1");
     await click(menuItem("Move down"));
-    expect(posts(calls)).toEqual([{ url: "/api/epics/e1/stories/reorder", method: "POST", body: { ids: ["s2", "s1"] } }]);
+    expect(posts(calls)).toEqual([{ url: "/api/epics/e1/stories/reorder", method: "POST", body: { ids: ["s3", "s2", "s1"] } }]);
+  });
+
+  it("moves a story up past a story hidden from the timeline", async () => {
+    const { calls } = await mount({ url: "/?view=timeline" });
+    await click(byLabel("Expand Accounts"));
+    await openRowMenu("s2");
+    await click(menuItem("Move up"));
+    expect(posts(calls)).toEqual([{ url: "/api/epics/e1/stories/reorder", method: "POST", body: { ids: ["s2", "s1", "s3"] } }]);
   });
 
   it("moves a story to another epic", async () => {
@@ -232,7 +271,7 @@ describe("Timeline planning writes", () => {
     await click(menuItem("Delete epic"));
     const dialog = q("[role=dialog]")!;
     expect(dialog.textContent).toContain('Delete "Accounts"?');
-    expect(dialog.textContent).toContain("Deletes its 2 stories.");
+    expect(dialog.textContent).toContain("Deletes its 4 stories. 2 tasks stay.");
     expect(posts(calls)).toEqual([]);
     await click([...dialog.querySelectorAll("button")].find((b) => b.textContent === "Delete")!);
     expect(posts(calls)).toEqual([{ url: "/api/epics/e1", method: "DELETE", body: undefined }]);
@@ -249,25 +288,61 @@ describe("Timeline planning writes", () => {
 
 describe("Timeline empty state", () => {
   const empty = { ...TIMELINE, epics: [] };
+  const CARRYOVER = "GET /api/projects/p1/epics/carryover";
+  const carryoverGets = (calls: { url: string; method: string }[]) =>
+    calls.filter((c) => c.method === "GET" && c.url === "/api/projects/p1/epics/carryover");
+  const leftover = { sourceTerm: "26S", targetTerm: "26F", epics: [{ id: "e9", title: "Old", startWeek: 1, endWeek: 2, openStories: 1, openTasks: 1 }] };
 
-  it("offers New epic and Bring over, naming the previous term", async () => {
-    await mount({ url: "/?view=timeline", timeline: empty });
+  it("offers New epic and Bring over on today's term, naming the term the epics come from", async () => {
+    await mount({ url: "/?view=timeline", timeline: empty, responses: { [CARRYOVER]: leftover } });
     expect(document.body.textContent).toContain("No epics this term");
     expect(document.body.textContent).toContain("Plan this term's epics, or bring over the ones 26S didn't finish.");
+    expect(button("New epic")).not.toBeNull();
     await click(button("Bring over unfinished epics"));
     expect(q("[role=dialog]")).not.toBeNull();
   });
 
-  it("shows no buttons without edit access", async () => {
-    await mount({ url: "/?view=timeline", timeline: empty, canEdit: false });
+  it("leaves the term name out when the server sends none", async () => {
+    await mount({ url: "/?view=timeline", timeline: empty, responses: { [CARRYOVER]: { ...leftover, sourceTerm: null } } });
+    expect(document.body.textContent).toContain("Plan this term's epics, or bring over unfinished ones from an earlier term.");
+    expect(button("Bring over unfinished epics")).not.toBeNull();
+  });
+
+  it("hides Bring over when there is nothing to bring over", async () => {
+    await mount({ url: "/?view=timeline", timeline: empty, responses: { [CARRYOVER]: { ...leftover, epics: [] } } });
+    expect(document.body.textContent).toContain("Plan this term's epics.");
+    expect(document.body.textContent).not.toContain("bring over");
+    expect(button("Bring over unfinished epics")).toBeNull();
+    expect(button("New epic")).not.toBeNull();
+  });
+
+  it("hides Bring over on a term other than today's and never asks the server", async () => {
+    const { calls } = await mount({ url: "/?view=timeline&term=26S", timeline: empty, responses: { [CARRYOVER]: leftover } });
     expect(document.body.textContent).toContain("No epics this term");
+    expect(button("Bring over unfinished epics")).toBeNull();
+    expect(button("New epic")).not.toBeNull();
+    expect(carryoverGets(calls)).toEqual([]);
+  });
+
+  it("only asks the server once the empty state shows", async () => {
+    const { calls } = await mount({ url: "/?view=timeline", responses: { [CARRYOVER]: leftover } });
+    expect(carryoverGets(calls)).toEqual([]);
+  });
+
+  it("shows viewers the plain text and no buttons, without asking the server", async () => {
+    const { calls } = await mount({ url: "/?view=timeline", timeline: empty, canEdit: false, responses: { [CARRYOVER]: leftover } });
+    expect(document.body.textContent).toContain("No epics this term");
+    expect(document.body.textContent).toContain("Epics and their stories appear here once the team plans them.");
+    expect(document.body.textContent).not.toContain("Plan this term's epics");
     expect(button("New epic")).toBeNull();
     expect(button("Bring over unfinished epics")).toBeNull();
+    expect(carryoverGets(calls)).toEqual([]);
   });
 
   it("keeps today's empty state with the flag off", async () => {
-    await mount({ url: "/?view=timeline", timeline: empty, flags: {} });
+    const { calls } = await mount({ url: "/?view=timeline", timeline: empty, flags: {}, responses: { [CARRYOVER]: leftover } });
     expect(document.body.textContent).toContain("No epics yet");
     expect(button("New epic")).toBeNull();
+    expect(carryoverGets(calls)).toEqual([]);
   });
 });

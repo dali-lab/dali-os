@@ -345,9 +345,7 @@ export function OwnerField({
   disabled: boolean;
   onChange: (next: BoardStoryOwner | null) => void;
 }) {
-  const { options, data } = useProgress();
-  const photos = new Map(data.members.map((m) => [m.id, m.photoUrl]));
-  const team: BoardStoryOwner[] = options.members.map((m) => ({ id: m.id, name: m.name, image: m.photoUrl ?? photos.get(m.id) ?? null }));
+  const team = useProgress().options.owners;
   const people = owner && !team.some((m) => m.id === owner.id) ? [...team, owner] : team;
   if (disabled) {
     return (

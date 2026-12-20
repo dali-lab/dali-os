@@ -13,7 +13,7 @@ vi.mock("../project-team.server", async (orig) => ({
 import { prisma } from "~/lib/db.server";
 import { emit, SYSTEM } from "~/lib/events/emit.server";
 import { applyTaskAssignees, changeTaskAssignees } from "../task-assignees.server";
-import { OffTeamAssigneeError, offTeamUserIds } from "../project-team.server";
+import { OffTeamError, offTeamUserIds } from "../project-team.server";
 
 const db = prisma as unknown as {
   $transaction: ReturnType<typeof vi.fn>;
@@ -79,7 +79,7 @@ describe("applyTaskAssignees team check", () => {
   });
 
   it("rejects an added off-team person and writes nothing", async () => {
-    await expect(applyTaskAssignees(tx(), { ...base, set: ["b", "off1"] })).rejects.toBeInstanceOf(OffTeamAssigneeError);
+    await expect(applyTaskAssignees(tx(), { ...base, set: ["b", "off1"] })).rejects.toBeInstanceOf(OffTeamError);
     await expect(applyTaskAssignees(tx(), { ...base, add: ["off1"] })).rejects.toThrow(
       "Assignees must be on the project team.",
     );

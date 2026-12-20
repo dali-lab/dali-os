@@ -3,9 +3,9 @@ import { prisma } from "~/lib/db.server";
 import { requireLabMemberSession, requireProjectEditAccess } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { isTaskStatus } from "../lib/task-board";
-import { InvalidDependencyTargetError, OffTeamOwnerError } from "../lib/epics.server";
+import { archiveOwnerFields, InvalidDependencyTargetError } from "../lib/epics.server";
+import { OffTeamError, personSummary } from "../lib/project-team.server";
 import { fullName } from "~/lib/display";
-import { resolvePhotoUrl } from "~/lib/photo";
 import { USER_NAME_PHOTO_SELECT, USER_NAME_SELECT } from "~/lib/prisma-shapes";
 import {
   deleteStory,
@@ -18,20 +18,11 @@ import {
 } from "../lib/stories.server";
 import { canReadBoardProject } from "../lib/board-access.server";
 
-// POST   /api/stories/:id  — edit. Body: { title?, notes?, startsAt?,
-//                            endsAt?, dependsOn?, epicId?, ownerId?, archived?, ... }
-// DELETE /api/stories/:id  — delete the story.
-//
-// Same permission model as epic edit (isCore === Admin || Core).
-
 type EditBody = {
   title?: string;
   notes?: string | null;
-  // Date-only strings (YYYY-MM-DD) or null to clear. Stored as UTC midnight so
-  // the timeline's UTC day math lands on the column the user picked.
   startsAt?: string | null;
   endsAt?: string | null;
-  // Full replacement set of story ids this story depends on (waits for).
   dependsOn?: string[];
   successMetric?: string | null;
   acceptanceCriteria?: string | null;
@@ -114,9 +105,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       epicTitle: story.epic.title,
       successMetric: story.successMetric,
       ownerId: story.ownerId,
-      owner: story.owner
-        ? { id: story.owner.id, name: fullName(story.owner), image: await resolvePhotoUrl(story.owner.photoUrl) }
-        : null,
+      owner: await personSummary(story.owner),
       archivedAt: story.archivedAt ? story.archivedAt.toISOString() : null,
       archivedBy: story.archivedBy ? { id: story.archivedBy.id, name: fullName(story.archivedBy) } : null,
     }),
@@ -161,7 +150,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     return withCors(request, Response.json({ error: "Invalid body" }, { status: 400 }));
   }
 
-  const data: StoryFields = {};
+  const data: StoryFields = archiveOwnerFields(body, story.archivedAt);
 
   if (body.title !== undefined) {
     const title = body.title.trim();
@@ -199,10 +188,6 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   if (body.epicId !== undefined) data.epicId = body.epicId;
-  if (body.ownerId !== undefined) data.ownerId = body.ownerId || null;
-  if (body.archived !== undefined && body.archived !== Boolean(story.archivedAt)) {
-    data.archivedAt = body.archived ? new Date() : null;
-  }
 
   for (const key of ["startsAt", "endsAt"] as const) {
     const raw = body[key];
@@ -231,7 +216,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     if (err instanceof InvalidDependencyTargetError) {
       return withCors(request, Response.json({ error: "Invalid dependency target" }, { status: 400 }));
     }
-    if (err instanceof OffTeamOwnerError || err instanceof StoryMoveError) {
+    if (err instanceof OffTeamError || err instanceof StoryMoveError) {
       return withCors(request, Response.json({ error: err.message }, { status: 400 }));
     }
     throw err;

@@ -4,14 +4,6 @@ import { requireProjectEditAccess } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { reorderEpics } from "../lib/epics.server";
 
-// POST /api/projects/:id/epics/reorder
-//
-// Body: { epicIds: string[] } — the project's epics in the new display order.
-// Writes each epic's index as its position. `epicIds` must be exactly the
-// project's non-archived epic id set, in some order.
-// Same permission model as project edit (isCore === Admin || Core, or a
-// project member).
-
 type Body = { epicIds: string[] };
 
 function isBody(x: unknown): x is Body {
@@ -47,6 +39,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   const existingIds = new Set(existing.map((e) => e.id));
   const submittedIds = new Set(body.epicIds);
   const sameSet =
+    submittedIds.size === body.epicIds.length &&
     existingIds.size === submittedIds.size &&
     [...existingIds].every((id) => submittedIds.has(id));
   if (!sameSet) {

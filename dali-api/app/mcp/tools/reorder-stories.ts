@@ -1,7 +1,6 @@
-import { prisma } from "~/lib/db.server";
-import { McpForbiddenError, McpInvalidError, McpNotFoundError } from "../errors";
+import { McpInvalidError } from "../errors";
 import { ReorderMismatchError, reorderStories } from "~/projects/lib/stories.server";
-import { canEditProject } from "./access";
+import { requireEditableEpic } from "./access";
 
 export const REORDER_STORIES_PROPERTIES = {
   storyIds: {
@@ -12,9 +11,7 @@ export const REORDER_STORIES_PROPERTIES = {
 };
 
 export async function runReorderStories(callerId: string, input: { epicId: string; storyIds: string[] }) {
-  const epic = await prisma.epic.findUnique({ where: { id: input.epicId }, select: { projectId: true } });
-  if (!epic) throw new McpNotFoundError("Epic not found");
-  if (!(await canEditProject(callerId, epic.projectId))) throw new McpForbiddenError();
+  const epic = await requireEditableEpic(callerId, input.epicId);
 
   try {
     await reorderStories({ epicId: input.epicId, projectId: epic.projectId, storyIds: input.storyIds, actorId: callerId });

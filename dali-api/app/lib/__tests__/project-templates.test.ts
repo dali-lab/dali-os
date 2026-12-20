@@ -110,7 +110,10 @@ describe("instantiateProjectTemplate", () => {
     const created: { epic: any[]; story: any[]; task: any[] } = { epic: [], story: [], task: [] };
     const tx = {
       project: { create: vi.fn(async () => ({ id: "newProj", name: "New", kind: "Standard", status: "Active" })) },
-      epic: { create: vi.fn(async ({ data }: any) => { created.epic.push(data); return { id: `epic_${created.epic.length}` }; }) },
+      epic: {
+        create: vi.fn(async ({ data }: any) => { created.epic.push(data); return { id: `epic_${created.epic.length}` }; }),
+        findUnique: vi.fn(async () => ({ archivedAt: null })),
+      },
       userStory: { create: vi.fn(async ({ data }: any) => { created.story.push(data); return { id: `story_${created.story.length}` }; }) },
       task: { create: vi.fn(async ({ data }: any) => { created.task.push(data); return { id: `task_${created.task.length}` }; }) },
     };

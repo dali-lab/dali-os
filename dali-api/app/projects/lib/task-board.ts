@@ -237,6 +237,9 @@ export type BoardEpic = {
   // epic pills whose termIds miss the selected term.
   termIds: string[];
   archived?: boolean;
+  owner?: BoardStoryOwner | null;
+  startsAt?: string | null;
+  endsAt?: string | null;
 };
 
 export type BoardStoryOwner = { id: string; name: string; image: string | null };
@@ -258,6 +261,7 @@ export type TaskBoardOptions = {
   // assigned. Null when they hold no staffing row (e.g. a folded-in carryover
   // assignee).
   members: { id: string; name: string; photoUrl: string | null; domainId: string | null }[];
+  owners: BoardStoryOwner[];
   domains: { id: string; name: string }[];
   // Project.repoUrls — surfaced in the TaskModal's "Create GitHub issue"
   // picker. Empty array hides the picker entirely.

@@ -3,7 +3,7 @@ import { fullName } from "~/lib/display";
 import { outreachTitle } from "~/alumni/lib/outreach-model";
 import { afterCommit, emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { applyTaskAssignees } from "./task-assignees.server";
-import { OffTeamAssigneeError } from "./project-team.server";
+import { OffTeamError } from "./project-team.server";
 import { isLinkableOffering } from "./education-board.server";
 import { syncIssueForTask } from "./github-task-sync";
 import { notifyTaskAssigned } from "./task-notifications.server";
@@ -265,7 +265,7 @@ export async function updateTask(a: {
       });
     }
   }).catch((err: unknown) => {
-    if (err instanceof OffTeamAssigneeError) throw new TaskUpdateError(err.message, 400);
+    if (err instanceof OffTeamError) throw new TaskUpdateError(err.message, 400);
     throw err;
   });
 

@@ -220,9 +220,11 @@ function subscribeDisplay(cb: () => void) {
   };
 }
 
+type PrefsPatch = Partial<DisplayPrefs> | ((current: DisplayPrefs) => Partial<DisplayPrefs>);
+
 export function useDisplayPrefs(boardKind?: BoardKind): {
   prefs: DisplayPrefs;
-  setPrefs: (patch: Partial<DisplayPrefs>) => void;
+  setPrefs: (patch: PrefsPatch) => void;
   setGroup: (group: GroupBy) => void;
   reset: () => void;
 } {
@@ -251,7 +253,10 @@ export function useDisplayPrefs(boardKind?: BoardKind): {
     [boardId],
   );
   const setPrefs = useCallback(
-    (patch: Partial<DisplayPrefs>) => commit({ ...displaySnapshot(boardId, kind), ...patch }),
+    (patch: PrefsPatch) => {
+      const current = displaySnapshot(boardId, kind);
+      commit({ ...current, ...(typeof patch === "function" ? patch(current) : patch) });
+    },
     [commit, boardId, kind],
   );
   const setGroup = useCallback(
@@ -278,6 +283,7 @@ export function useListMode(): {
   setMode: (mode: ListMode) => void;
   collapsedEpics: Record<string, boolean>;
   setEpicCollapsed: (epicId: string, collapsed: boolean) => void;
+  showArchived: boolean;
 } {
   const { boardKind } = useProgress();
   const epicFlag = useFeatureFlag("epic-story-management");
@@ -285,8 +291,8 @@ export function useListMode(): {
   const setMode = useCallback((listMode: ListMode) => setPrefs({ listMode }), [setPrefs]);
   const setEpicCollapsed = useCallback(
     (epicId: string, collapsed: boolean) =>
-      setPrefs({ collapsedEpics: { ...prefs.collapsedEpics, [epicId]: collapsed } }),
-    [setPrefs, prefs.collapsedEpics],
+      setPrefs((current) => ({ collapsedEpics: { ...current.collapsedEpics, [epicId]: collapsed } })),
+    [setPrefs],
   );
   return {
     mode: effectiveListMode(prefs.listMode, boardKind, epicFlag),
@@ -294,23 +300,24 @@ export function useListMode(): {
     setMode,
     collapsedEpics: prefs.collapsedEpics,
     setEpicCollapsed,
+    showArchived: prefs.showArchived,
   };
 }
 
 export function useShowLooseTasks(): (epicId: string) => void {
   const { boardKind } = useProgress();
-  const { setMode } = useListMode();
+  const { setPrefs } = useDisplayPrefs();
   const write = useParamWriter();
   return useCallback(
     (epicId: string) => {
-      setMode("tasks");
+      setPrefs({ listMode: "tasks", showDone: true });
       write((p) => {
         applyFiltersToParams(p, { ...parseFilters(p, boardKind), epic: epicId, story: NO_STORY });
         p.set(PARAMS.view, "list");
         p.set(PARAMS.sprint, SPRINT_ALL);
       });
     },
-    [boardKind, setMode, write],
+    [boardKind, setPrefs, write],
   );
 }
 

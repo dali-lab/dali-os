@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { NEW_EPIC_HINT, PlanTimeline, type PlanTimelineProps, type TimelinePlanning } from "../PlanTimeline";
-import { deleteNote } from "../PlanRowMenu";
+import { deleteCounts, deleteNote } from "../PlanRowMenu";
 import { columnsForTerm, type TimelineRow } from "../sources";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -56,6 +56,17 @@ function planning(over: Partial<TimelinePlanning> = {}): TimelinePlanning {
       { id: "e1", title: "Onboarding" },
       { id: "e2", title: "Search" },
       { id: "e3", title: "Billing" },
+    ],
+    stories: [
+      { id: "s1", epicId: "e1" },
+      { id: "s2", epicId: "e1" },
+    ],
+    tasks: [
+      { epicId: "e1", storyId: "s1" },
+      { epicId: "e1", storyId: "s1" },
+      { epicId: "e1", storyId: "s1" },
+      { epicId: "e1", storyId: null },
+      { epicId: "e1", storyId: null },
     ],
     emptyTitle: "No epics this term",
     emptyBody: "Plan this term's epics, or bring over the ones 26W didn't finish.",
@@ -290,6 +301,40 @@ describe("PlanTimeline story menu", () => {
     expect(plan.onAddTask).toHaveBeenCalledWith("s2", "e1");
   });
 
+  it("reorders against the epic's full unarchived story list, skipping archived ones", () => {
+    const plan = planning({
+      stories: [
+        { id: "s1", epicId: "e1" },
+        { id: "gone", epicId: "e1", archived: true },
+        { id: "hidden", epicId: "e1" },
+        { id: "s2", epicId: "e1" },
+        { id: "other", epicId: "e2" },
+      ],
+    });
+    setup({ planning: plan });
+    expandFirst();
+    openMore("s2");
+    click(item("Move up"));
+    expect(plan.onReorderStories).toHaveBeenCalledWith("e1", ["s2", "s1", "hidden"]);
+    openMore("s1");
+    click(item("Move down"));
+    expect(plan.onReorderStories).toHaveBeenLastCalledWith("e1", ["hidden", "s2", "s1"]);
+  });
+
+  it("counts archived stories and every task of the epic in the delete line", () => {
+    const plan = planning({
+      stories: [
+        { id: "s1", epicId: "e1" },
+        { id: "s2", epicId: "e1" },
+        { id: "gone", epicId: "e1", archived: true },
+      ],
+      tasks: [{ epicId: "e1", storyId: "gone" }, { epicId: null, storyId: "gone" }],
+    });
+    setup({ planning: plan });
+    openMore("e1");
+    expect(menuItems()).toContain("Delete epicDeletes its 3 stories. 2 tasks stay.");
+  });
+
   it("moves a story to another epic, with a search over the other epics", async () => {
     const plan = planning();
     setup({ planning: plan });
@@ -307,6 +352,17 @@ describe("PlanTimeline story menu", () => {
     type(sub.querySelector<HTMLInputElement>('[aria-label="Find an epic"]')!, "");
     click([...sub.querySelectorAll("[role=menuitem]")].find((m) => m.textContent === "Billing")!);
     expect(plan.onMoveToEpic).toHaveBeenCalledWith("s1", "e3");
+  });
+});
+
+describe("PlanTimeline undated stories", () => {
+  it("shows a story with no dates as Not scheduled, with no bar", () => {
+    const undated = { ...story("s3", "Draft"), startMs: null, endMs: null };
+    setup({ rows: [epic("e1", "Onboarding", [story("s1", "Sign up"), undated])], planning: planning() });
+    click(label("Expand Onboarding"));
+    expect(q('[data-row="s3"]')!.textContent).toBe("Not scheduled");
+    expect(q('[data-bar="s3"]')).toBeNull();
+    expect(q('[data-bar="s1"]')).not.toBeNull();
   });
 });
 
@@ -363,9 +419,18 @@ describe("PlanTimeline empty state", () => {
     expect(document.body.textContent).toContain(NEW_EPIC_HINT);
   });
 
-  it("shows the text without buttons when the viewer can't edit", () => {
-    setup({ rows: [], planning: planning(), editable: false });
+  it("hides Bring over when there is nothing to bring over", () => {
+    setup({ rows: [], planning: planning({ onBringOver: undefined, emptyBody: "Plan this term's epics." }) });
+    expect(byText("Bring over unfinished epics", "button")).toBeNull();
+    expect(byText("New epic", "button")).not.toBeNull();
+    expect(document.body.textContent).toContain("Plan this term's epics.");
+  });
+
+  it("shows viewers the viewer text without buttons", () => {
+    setup({ rows: [], planning: planning(), editable: false, emptyText: "Epics and their stories appear here once the team plans them." });
     expect(document.body.textContent).toContain("No epics this term");
+    expect(document.body.textContent).toContain("Epics and their stories appear here once the team plans them.");
+    expect(document.body.textContent).not.toContain("Plan this term's epics");
     expect(byText("New epic", "button")).toBeNull();
     expect(byText("Bring over unfinished epics", "button")).toBeNull();
   });
@@ -384,8 +449,36 @@ describe("PlanTimeline empty state", () => {
 
 describe("deleteNote", () => {
   it("counts in the singular and says when there is nothing", () => {
-    expect(deleteNote(epic("e", "E", [story("s", "S")], 1))).toBe("Deletes its 1 story. 1 task stays.");
-    expect(deleteNote(epic("e", "E"))).toBe("It has no stories.");
-    expect(deleteNote(story("s", "S"))).toBe("It has no tasks.");
+    expect(deleteNote("epic", { stories: 1, tasks: 1 })).toBe("Deletes its 1 story. 1 task stays.");
+    expect(deleteNote("epic", { stories: 0, tasks: 0 })).toBe("It has no stories.");
+    expect(deleteNote("epic", { stories: 0, tasks: 2 })).toBe("It has no stories. 2 tasks stay.");
+    expect(deleteNote("story", { stories: 0, tasks: 0 })).toBe("It has no tasks.");
+    expect(deleteNote("story", { stories: 0, tasks: 2 }, "Search")).toBe("2 tasks stay in Search.");
+    expect(deleteNote("story", { stories: 0, tasks: 1 })).toBe("1 task stays.");
+  });
+});
+
+describe("deleteCounts", () => {
+  const stories = [
+    { id: "s1", epicId: "e1" },
+    { id: "s2", epicId: "e1", archived: true },
+    { id: "s3", epicId: "e2" },
+  ];
+  const tasks = [
+    { epicId: "e1", storyId: "s1" },
+    { epicId: null, storyId: "s2" },
+    { epicId: "e1", storyId: null },
+    { epicId: "e2", storyId: "s3" },
+    { epicId: null, storyId: null },
+  ];
+
+  it("counts an epic's stories including archived ones, and tasks linked to it or its stories", () => {
+    expect(deleteCounts("epic", "e1", stories, tasks)).toEqual({ stories: 2, tasks: 3 });
+    expect(deleteCounts("epic", "e3", stories, tasks)).toEqual({ stories: 0, tasks: 0 });
+  });
+
+  it("counts a story's tasks", () => {
+    expect(deleteCounts("story", "s2", stories, tasks)).toEqual({ stories: 0, tasks: 1 });
+    expect(deleteCounts("story", "s3", stories, tasks)).toEqual({ stories: 0, tasks: 1 });
   });
 });

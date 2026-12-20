@@ -26,8 +26,10 @@ CREATE INDEX "Epic_projectId_archivedAt_idx" ON "Epic"("projectId", "archivedAt"
 -- CreateIndex
 CREATE INDEX "UserStory_ownerId_idx" ON "UserStory"("ownerId");
 
--- AddForeignKey
-ALTER TABLE "UserStory" ADD CONSTRAINT "UserStory_ownerId_fkey" FOREIGN KEY ("ownerId") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+-- AddForeignKey (NOT VALID so the populated table isn't scanned under lock)
+ALTER TABLE "UserStory" ADD CONSTRAINT "UserStory_ownerId_fkey" FOREIGN KEY ("ownerId") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE NOT VALID;
+
+ALTER TABLE "UserStory" VALIDATE CONSTRAINT "UserStory_ownerId_fkey";
 
 -- AddForeignKey
 ALTER TABLE "EpicComment" ADD CONSTRAINT "EpicComment_epicId_fkey" FOREIGN KEY ("epicId") REFERENCES "Epic"("id") ON DELETE CASCADE ON UPDATE CASCADE;

@@ -71,12 +71,17 @@ vi.mock("~/lib/core-members.server", () => ({
   personName: vi.fn(),
 }));
 vi.mock("~/projects/lib/project-calendar.server", () => ({ buildProjectCalendar: vi.fn() }));
+vi.mock("~/projects/lib/project-team.server", () => ({
+  resolveProjectTeam: vi.fn().mockResolvedValue({ kind: "Standard", memberIds: new Set(), source: "none" }),
+  teamPeople: vi.fn().mockResolvedValue([]),
+}));
 
 import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import * as roles from "~/lib/roles";
 import { recordRouteVisit } from "~/lib/user-pages.server";
 import { loadInfraCard } from "~/lib/infra/infra-page.server";
+import { resolveProjectTeam, teamPeople } from "~/projects/lib/project-team.server";
 import { loadProjectDetail } from "../project-detail.server";
 
 const prisma = prismaMock as unknown as Record<string, Record<string, ReturnType<typeof vi.fn>>>;
@@ -245,6 +250,73 @@ describe("loadProjectDetail", () => {
       }),
       expect.objectContaining({ id: "open", priority: null, owner: null }),
     ]);
+  });
+
+  it("gives each board epic its owner and stored dates", async () => {
+    const { resolvePhotoUrl } = await import("~/lib/photo");
+    vi.mocked(resolvePhotoUrl).mockImplementation(async (url) => (url ? `https://cdn.test/${url}` : null));
+    prisma.project.findUnique.mockResolvedValue({
+      ...projectRow,
+      epics: [
+        {
+          id: "e1",
+          title: "e1",
+          description: null,
+          startsAt: new Date("2026-04-06T00:00:00Z"),
+          endsAt: new Date("2026-05-01T00:00:00Z"),
+          archivedAt: null,
+          owner: { id: "u2", firstName: "Grace", lastName: "Hopper", photoUrl: "grace.png" },
+          stories: [],
+        },
+        { id: "e2", title: "e2", description: null, startsAt: null, endsAt: null, archivedAt: null, owner: null, stories: [] },
+      ],
+    });
+    const data = (await load()) as { boardOptions: { epics: unknown[] } };
+    expect(data.boardOptions.epics).toEqual([
+      expect.objectContaining({
+        id: "e1",
+        owner: { id: "u2", name: "Grace Hopper", image: "https://cdn.test/grace.png" },
+        startsAt: "2026-04-06T00:00:00.000Z",
+        endsAt: "2026-05-01T00:00:00.000Z",
+      }),
+      expect.objectContaining({ id: "e2", owner: null, startsAt: null, endsAt: null }),
+    ]);
+  });
+
+  it("offers the resolved project team as owners", async () => {
+    const people = [{ id: "m1", name: "Mentor Person", image: null }];
+    vi.mocked(resolveProjectTeam).mockResolvedValueOnce({
+      kind: "Standard",
+      memberIds: new Set(["m1"]),
+      source: "term",
+    });
+    vi.mocked(teamPeople).mockResolvedValueOnce(people);
+    const data = (await load()) as { boardOptions: { owners: unknown[] } };
+    expect(resolveProjectTeam).toHaveBeenCalledWith("p1", { request: expect.any(Request) });
+    expect(teamPeople).toHaveBeenCalledWith(new Set(["m1"]));
+    expect(data.boardOptions.owners).toEqual(people);
+  });
+
+  it("falls back to the member list for owners when the project has no team", async () => {
+    vi.mocked(roles.currentTerm).mockResolvedValue({ id: "t1", code: "26S", sortKey: 1 } as never);
+    prisma.project.findUnique.mockResolvedValue({
+      ...projectRow,
+      assignments: [
+        {
+          id: "a1",
+          level: "Developer",
+          userId: "u3",
+          termId: "t1",
+          domainId: "d1",
+          user: { id: "u3", firstName: "Alan", lastName: "Turing", photoUrl: null },
+          term: { code: "26S", sortKey: 1 },
+          domain: { id: "d1", name: "Dev" },
+        },
+      ],
+    });
+    const data = (await load()) as { boardOptions: { owners: unknown[] } };
+    expect(teamPeople).not.toHaveBeenCalled();
+    expect(data.boardOptions.owners).toEqual([{ id: "u3", name: "Alan Turing", image: null }]);
   });
 
   it("has no card for a project with no infrastructure", async () => {

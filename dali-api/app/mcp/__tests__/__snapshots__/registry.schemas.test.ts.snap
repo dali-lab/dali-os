@@ -8791,7 +8791,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "manage_story",
-  "description": "Manage user stories under epics. Pass \`action\` to select the operation:\\n- \`create\`: create a user story. Requires: epicId, title. Optional statusOverride.\\n- \`update\`: edit a story's title, notes, dates, priority, PRD fields, dependencies, owner or statusOverride, move it to another epic, or archive and restore it. Requires: storyId. epicId moves the story and its tasks to another epic in the same project that is not archived. ownerId must be on the project team; archived true hides the story and false restores it. acceptanceCriteria adds each line to the checklist as an unchecked item. A story's status is computed from its tasks (returned as status, with computedStatus and statusOverride); set statusOverride to pin it, null to follow the tasks again.\\n- \`set_checklist\`: replace the story's checklist. Requires: storyId, items (empty array clears).\\n- \`comment\`: add a comment to the story. Requires: storyId, body. Read comments with list_comments (targetType story).\\n- \`delete\`: delete a user story; its tasks stay and lose the story link. Requires: storyId.\\n- \`reorder\`: set the order of an epic's stories. Requires: epicId, storyIds (every story in the epic that is not archived, in order).",
+  "description": "Manage user stories under epics. Pass \`action\` to select the operation:\\n- \`create\`: create a user story. Requires: epicId, title. Optional statusOverride.\\n- \`update\`: edit a story's title, notes, dates, priority, PRD fields, dependencies, owner or statusOverride, move it to another epic, or archive and restore it. Requires: storyId. epicId moves the story and its tasks to another epic in the same project that is not archived. ownerId must be on the project team; archived true hides the story and false restores it. acceptanceCriteria adds each line to the checklist, checked when it starts with [x]. dependsOn takes stories in the same epic only. A story's status is computed from its tasks (returned as status, with computedStatus and statusOverride); set statusOverride to pin it, null to follow the tasks again.\\n- \`set_checklist\`: replace the story's checklist. Requires: storyId, items (empty array clears).\\n- \`comment\`: add a comment to the story. Requires: storyId, body. Read comments with list_comments (targetType story).\\n- \`delete\`: delete a user story; its tasks stay and lose the story link. Requires: storyId.\\n- \`reorder\`: set the order of an epic's stories. Requires: epicId, storyIds (every story in the epic that is not archived, in order).",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -8866,7 +8866,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       },
       "acceptanceCriteria": {
         "type": "string",
-        "description": "Acceptance criteria, one per line. Each line is added to the story's checklist as an unchecked item, skipping lines already on it. Never removes items; use set_checklist to edit or clear the checklist."
+        "description": "Acceptance criteria, one per line. Each line is added to the story's checklist, skipping lines already on it; a line starting [x] comes in checked. Never removes items; use set_checklist to edit or clear the checklist."
       },
       "category": {
         "type": "string",
@@ -8877,7 +8877,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
         "items": {
           "type": "string"
         },
-        "description": "Full replacement set of story ids this story depends on (waits for). Omit to leave unchanged; empty array clears all dependencies."
+        "description": "Full replacement set of story ids this story depends on (waits for), all in the same epic as the story. Omit to leave unchanged; empty array clears all dependencies."
       },
       "ownerId": {
         "type": [

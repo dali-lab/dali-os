@@ -1,25 +1,13 @@
 import { prisma } from "~/lib/db.server";
 import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import type { TaskStatus } from "./task-board";
-import { offTeamUserIds } from "./project-team.server";
+import { assertOwnerOnTeam } from "./project-team.server";
 
 export class InvalidDependencyTargetError extends Error {
   constructor() {
     super("Invalid dependency target");
     this.name = "InvalidDependencyTargetError";
   }
-}
-
-export class OffTeamOwnerError extends Error {
-  constructor() {
-    super("Owner must be on the project team.");
-    this.name = "OffTeamOwnerError";
-  }
-}
-
-export async function assertOwnerOnTeam(projectId: string, ownerId: string | null | undefined, request?: Request) {
-  if (!ownerId) return;
-  if ((await offTeamUserIds(projectId, [ownerId], { request })).length > 0) throw new OffTeamOwnerError();
 }
 
 export type EpicFields = {
@@ -34,6 +22,18 @@ export type EpicFields = {
 };
 
 type Ctx = { actorId: string; request?: Request };
+
+export function archiveOwnerFields(
+  input: { ownerId?: string | null; archived?: boolean },
+  currentArchivedAt: Date | null,
+): { ownerId?: string | null; archivedAt?: Date | null } {
+  const out: { ownerId?: string | null; archivedAt?: Date | null } = {};
+  if (input.ownerId !== undefined) out.ownerId = input.ownerId || null;
+  if (input.archived !== undefined && input.archived !== Boolean(currentArchivedAt)) {
+    out.archivedAt = input.archived ? new Date() : null;
+  }
+  return out;
+}
 
 export function archivedByData(fields: { archivedAt?: Date | null }, actorId: string): { archivedById?: string | null } {
   if (fields.archivedAt === undefined) return {};
@@ -82,7 +82,10 @@ export async function updateEpic(
   tx?: EventTx,
 ): Promise<{ changed: boolean }> {
   const fieldNames: string[] = Object.keys(a.fields);
-  await assertOwnerOnTeam(a.projectId, a.fields.ownerId, a.request);
+  if (a.fields.ownerId) {
+    const current = await prisma.epic.findUnique({ where: { id: a.epicId }, select: { ownerId: true } });
+    await assertOwnerOnTeam(a.projectId, a.fields.ownerId, { request: a.request, currentOwnerId: current?.ownerId });
+  }
   let depIds: string[] | undefined;
   if (a.dependsOn !== undefined) {
     depIds = [...new Set(a.dependsOn)].filter((x) => x && x !== a.epicId);

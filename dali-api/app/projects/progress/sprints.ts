@@ -1,4 +1,5 @@
 import type { BoardSprint } from "~/lib/board-sprints.shared";
+import { DAY_MS, utcDayMs } from "~/lib/lab-weeks.shared";
 import type { ProgressBoardData } from "./types";
 
 export type FlatSprint = BoardSprint & { termId: string; termCode: string };
@@ -59,4 +60,49 @@ export const WEEKDAY_OPTIONS = WEEKDAYS.map((_, value) => ({ value: String(value
 
 function fullWeekday(i: number): string {
   return ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][i]!;
+}
+
+type LabelSprint = Pick<FlatSprint, "number" | "startsOn" | "endsOn" | "termCode">;
+
+function sprintAt(dayMs: number, sprints: readonly LabelSprint[]): LabelSprint | undefined {
+  return sprints.find((s) => dayMs >= s.startsOn && dayMs <= s.endsOn);
+}
+
+export function sprintSpanLabel(
+  startMs: number | null,
+  endMs: number | null,
+  sprints: readonly LabelSprint[],
+): string {
+  if (startMs === null && endMs === null) return "Not scheduled";
+  const from = utcDayMs(startMs ?? endMs!);
+  const to = Math.max(from, utcDayMs(endMs ?? startMs!));
+  const first = sprintAt(from, sprints) ?? sprints.find((s) => s.startsOn > from && s.startsOn <= to);
+  const last = sprintAt(to, sprints) ?? [...sprints].reverse().find((s) => s.endsOn < to && s.endsOn >= from);
+  if (!first || !last) return from === to ? formatDay(from) : formatRange(from, to);
+  if (first.termCode !== last.termCode) {
+    return `Sprints ${first.termCode} ${first.number} – ${last.termCode} ${last.number}`;
+  }
+  if (first.number === last.number) return `Sprint ${first.number}`;
+  return `Sprints ${first.number} – ${last.number}`;
+}
+
+export type SprintSpan = { startMs: number; endMs: number };
+
+export function sprintAround(dayMs: number, sprints: readonly LabelSprint[]): SprintSpan {
+  const day = utcDayMs(dayMs);
+  const hit = sprintAt(day, sprints);
+  if (hit) return { startMs: hit.startsOn, endMs: hit.endsOn };
+  const startMs = day - ((new Date(day).getUTCDay() + 6) % 7) * DAY_MS;
+  return { startMs, endMs: startMs + 6 * DAY_MS };
+}
+
+export function snapSpanToSprints(
+  edge: "start" | "end",
+  dayMs: number,
+  current: SprintSpan | null,
+  sprints: readonly LabelSprint[],
+): SprintSpan {
+  const s = sprintAround(dayMs, sprints);
+  if (edge === "start") return { startMs: s.startMs, endMs: current && current.endMs >= s.startMs ? current.endMs : s.endMs };
+  return { startMs: current && current.startMs <= s.endMs ? current.startMs : s.startMs, endMs: s.endMs };
 }

@@ -18,8 +18,15 @@ export async function loadCoreTaskboard(userId: string, request: Request) {
   ]);
   const photos = new Map(await Promise.all(photoRows.map(async (u) => [u.id, await resolvePhotoUrl(u.photoUrl)] as const)));
 
+  const boardMembers = members.map((m) => ({
+    id: m.userId,
+    name: m.name,
+    photoUrl: photos.get(m.userId) ?? null,
+    domainId: null,
+  }));
   const options: TaskBoardOptions = {
-    members: members.map((m) => ({ id: m.userId, name: m.name, photoUrl: photos.get(m.userId) ?? null, domainId: null })),
+    members: boardMembers,
+    owners: boardMembers.map((m) => ({ id: m.id, name: m.name, image: m.photoUrl })),
     domains: domains.map((d) => ({ id: d.id, name: d.displayName })),
     repoUrls: [],
     termSpans: [],

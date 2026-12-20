@@ -26,6 +26,7 @@ import { listActiveCoreMembers, personName } from "~/lib/core-members.server";
 import { getPresenceUser } from "~/lib/presence-user.server";
 import { type TimelineEpic } from "~/projects/lib/timeline-types";
 import { buildTimelineEpics } from "~/projects/lib/timeline-epics";
+import { resolveProjectTeam, teamPeople } from "~/projects/lib/project-team.server";
 import {
   assignableAssignments,
   taskTermIds,
@@ -174,6 +175,7 @@ export async function loadProjectDetail({
           startsAt: true,
           endsAt: true,
           archivedAt: true,
+          owner: { select: USER_NAME_PHOTO_SELECT },
           stories: {
             orderBy: { position: "asc" },
             select: {
@@ -591,7 +593,14 @@ export async function loadProjectDetail({
     const start = span?.startsAt ? new Date(span.startsAt) : null;
     const end = span?.endsAt ? new Date(span.endsAt) : null;
     for (const tid of termIdsInRange(allTerms, start, end)) ids.add(tid);
-    return { id: e.id, title: e.title, termIds: [...ids], archived: e.archivedAt != null };
+    return {
+      id: e.id,
+      title: e.title,
+      termIds: [...ids],
+      archived: e.archivedAt != null,
+      startsAt: e.startsAt?.toISOString() ?? null,
+      endsAt: e.endsAt?.toISOString() ?? null,
+    };
   });
   // Term filter options: the project's planned terms (settings) always appear.
   // Work *derived* into an unplanned term earns that term a filter option too —
@@ -655,26 +664,37 @@ export async function loadProjectDetail({
       endsAt: t.endDate.toISOString(),
     }));
   const ownerPhotos = new Map<string, string | null>();
-  const storyOwners = new Map(
-    project.epics.flatMap((e) => e.stories.flatMap((st) => (st.owner ? [[st.owner.id, st.owner.photoUrl] as const] : []))),
+  const ownerRows = new Map(
+    project.epics.flatMap((e) =>
+      [e.owner, ...e.stories.map((st) => st.owner)].flatMap((o) => (o ? [[o.id, o.photoUrl] as const] : [])),
+    ),
   );
   await Promise.all(
-    [...storyOwners].map(async ([id, photoUrl]) => {
+    [...ownerRows].map(async ([id, photoUrl]) => {
       ownerPhotos.set(id, await resolvePhotoUrl(photoUrl));
     }),
   );
+  const ownerOf = (o: { id: string; firstName: string | null; lastName: string | null } | null) =>
+    o ? { id: o.id, name: fullName(o), image: ownerPhotos.get(o.id) ?? null } : null;
+  const members = [...memberMap.entries()]
+    .map(([id, name]) => ({
+      id,
+      name,
+      photoUrl: photoByUserId.get(id) ?? null,
+      domainId: domainByUserId.get(id) ?? null,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const team = await resolveProjectTeam(project.id, { request });
+  const owners =
+    team.source === "none"
+      ? members.map((m) => ({ id: m.id, name: m.name, image: m.photoUrl }))
+      : await teamPeople(team.memberIds);
   const boardOptions: TaskBoardOptions = {
-    members: [...memberMap.entries()]
-      .map(([id, name]) => ({
-        id,
-        name,
-        photoUrl: photoByUserId.get(id) ?? null,
-        domainId: domainByUserId.get(id) ?? null,
-      }))
-      .sort((a, b) => a.name.localeCompare(b.name)),
+    members,
+    owners,
     domains: allDomains.map((d) => ({ id: d.id, name: d.displayName })),
     repoUrls: project.repoUrls,
-    epics: boardEpics,
+    epics: boardEpics.map((be, i) => ({ ...be, owner: ownerOf(project.epics[i].owner) })),
     stories: project.epics.flatMap((e) =>
       e.stories.map((st) => ({
         id: st.id,
@@ -682,9 +702,7 @@ export async function loadProjectDetail({
         epicId: e.id,
         archived: st.archivedAt != null || e.archivedAt != null,
         priority: st.priority,
-        owner: st.owner
-          ? { id: st.owner.id, name: fullName(st.owner), image: ownerPhotos.get(st.owner.id) ?? null }
-          : null,
+        owner: ownerOf(st.owner),
       })),
     ),
     projectFiles: fileRows.map((f) => ({ id: f.id, title: f.title })),

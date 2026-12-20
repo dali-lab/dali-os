@@ -76,14 +76,22 @@ describe("listCarryover", () => {
           title: "Search",
           startsAt: "2025-09-22T00:00:00.000Z",
           endsAt: "2025-10-31T00:00:00.000Z",
-          startWeek: 2,
-          endWeek: 7,
+          startSprint: 2,
+          endSprint: 7,
           openStories: 1,
           openTasks: 2,
         },
       ],
     });
     expect(list.epics.map((e) => e.id)).not.toContain(done.id);
+  });
+
+  it("numbers the span by the project's board sprints", async () => {
+    const { project, epic } = await seed();
+    await prisma.project.update({ where: { id: project.id }, data: { sprintAnchor: "Weekday", sprintWeekday: 4 } });
+    await epic("Search", "2025-09-22", "2025-10-31");
+    const [row] = (await listCarryover(project.id, NOW)).epics;
+    expect(row).toMatchObject({ startSprint: 2, endSprint: 8 });
   });
 
   it("returns nothing when no earlier term has epics", async () => {
@@ -198,4 +206,81 @@ describe("carryover route", () => {
     const res = (await loader({ request, params: { id: project.id } } as never)) as Response;
     expect(res.status).toBe(404);
   });
+});
+
+describe("carryover windows and dates", () => {
+  const moveOne = async (projectId: string, epicId: string, actorId: string, now = NOW) =>
+    applyCarryover({ projectId, epicIds: [epicId], archiveRest: false, actorId }, now);
+  const iso = (d: Date | null) => d?.toISOString() ?? null;
+
+  it("puts an end-only epic's end at the close of the first sprint", async () => {
+    const { project, epic, ada } = await seed();
+    const e = await epic("End only", null, "2025-10-31");
+    await moveOne(project.id, e.id, ada.id);
+    const after = await prisma.epic.findUniqueOrThrow({ where: { id: e.id } });
+    expect([iso(after.startsAt), iso(after.endsAt)]).toEqual([null, "2026-04-05T00:00:00.000Z"]);
+  });
+
+  it("anchors on the earliest story date so no story lands before the first sprint", async () => {
+    const { project, epic, ada } = await seed();
+    const e = await epic("Search", "2025-09-29", "2025-10-31");
+    const early = await prisma.userStory.create({
+      data: { epicId: e.id, title: "Early", position: 0, startsAt: day("2025-09-22"), endsAt: day("2025-10-03") },
+    });
+    await moveOne(project.id, e.id, ada.id);
+    const after = await prisma.epic.findUniqueOrThrow({ where: { id: e.id } });
+    expect([iso(after.startsAt), iso(after.endsAt)]).toEqual(["2026-04-06T00:00:00.000Z", "2026-05-08T00:00:00.000Z"]);
+    const story = await prisma.userStory.findUniqueOrThrow({ where: { id: early.id } });
+    expect(iso(story.startsAt)).toBe("2026-03-30T00:00:00.000Z");
+  });
+
+  it("keeps an end-only epic's length from its earliest story", async () => {
+    const { project, epic, ada } = await seed();
+    const e = await epic("End only with stories", null, "2025-10-31");
+    await prisma.userStory.create({
+      data: { epicId: e.id, title: "S", position: 0, startsAt: day("2025-10-06"), endsAt: day("2025-10-17") },
+    });
+    await moveOne(project.id, e.id, ada.id);
+    const after = await prisma.epic.findUniqueOrThrow({ where: { id: e.id } });
+    expect([iso(after.startsAt), iso(after.endsAt)]).toEqual([null, "2026-04-24T00:00:00.000Z"]);
+  });
+
+  it("counts an epic that ended in the break as part of the term before it", async () => {
+    const { project, epic } = await seed();
+    const gap = await epic("Wrapped in the break", "2026-02-02", "2026-03-20");
+    const list = await listCarryover(project.id, NOW);
+    expect(list.sourceTerm).toBe("26W");
+    expect(list.epics.map((e) => e.id)).toEqual([gap.id]);
+  });
+
+  it("targets the next term when today falls between terms", async () => {
+    const { project, epic, ada } = await seed();
+    const e = await epic("Winter work", "2026-01-12", "2026-03-06");
+    const between = new Date("2026-03-20T16:00:00.000Z");
+    const list = await listCarryover(project.id, between);
+    expect([list.sourceTerm, list.targetTerm]).toEqual(["26W", "26S"]);
+    expect(list.epics.map((x) => x.id)).toEqual([e.id]);
+    await moveOne(project.id, e.id, ada.id, between);
+    expect(iso((await prisma.epic.findUniqueOrThrow({ where: { id: e.id } })).startsAt)).toBe("2026-03-30T00:00:00.000Z");
+  });
+
+  it.each(["Monday", "None"] as const)(
+    "starts at the term's first day when the term opens mid-week (%s sprints)",
+    async (anchor) => {
+      const { project, epic, ada } = await seed();
+      await prisma.term.updateMany({ where: { code: "26S" }, data: { startDate: day("2026-04-01") } });
+      await prisma.project.update({ where: { id: project.id }, data: { sprintAnchor: anchor } });
+      const dated = await epic("Dated", "2025-09-22", "2025-10-31");
+      const endOnly = await epic("End only", null, "2025-10-24");
+      await applyCarryover(
+        { projectId: project.id, epicIds: [dated.id, endOnly.id], archiveRest: false, actorId: ada.id },
+        NOW,
+      );
+      const rows = new Map(
+        (await prisma.epic.findMany({ where: { id: { in: [dated.id, endOnly.id] } } })).map((r) => [r.id, r]),
+      );
+      expect(iso(rows.get(dated.id)!.startsAt)).toBe("2026-04-01T00:00:00.000Z");
+      expect(iso(rows.get(endOnly.id)!.endsAt)).toBe("2026-04-05T00:00:00.000Z");
+    },
+  );
 });

@@ -1,5 +1,5 @@
 import { emit, withEventsTx, type ActorInput, type EventTx } from "~/lib/events/emit.server";
-import { OffTeamAssigneeError, offTeamUserIds } from "./project-team.server";
+import { OffTeamError, offTeamUserIds } from "./project-team.server";
 
 export async function applyTaskAssignees(
   db: EventTx,
@@ -26,7 +26,7 @@ export async function applyTaskAssignees(
     wanted.filter((id) => !prior.includes(id)),
     { request: args.request },
   );
-  if (offTeam.length > 0 && args.offTeam !== "skip") throw new OffTeamAssigneeError();
+  if (offTeam.length > 0 && args.offTeam !== "skip") throw new OffTeamError("assignee");
   const next = wanted.filter((id) => !offTeam.includes(id));
   const added = next.filter((id) => !prior.includes(id));
   const removed = prior.filter((id) => !next.includes(id));

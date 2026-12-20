@@ -1,6 +1,5 @@
 import type { Route } from "./+types/api.epics.$id.stories.reorder";
-import { prisma } from "~/lib/db.server";
-import { requireProjectEditAccess } from "~/lib/auth";
+import { requireEpicEditAccess } from "../lib/epic-access.server";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { ReorderMismatchError, reorderStories } from "../lib/stories.server";
 
@@ -17,11 +16,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (request.method !== "POST") {
     return withCors(request, Response.json({ error: "Method not allowed" }, { status: 405 }));
   }
-  const epic = await prisma.epic.findUnique({ where: { id: params.id }, select: { projectId: true } });
-  if (!epic) {
-    return withCors(request, Response.json({ error: "Epic not found" }, { status: 404 }));
-  }
-  const gate = await requireProjectEditAccess(request, epic.projectId);
+  const gate = await requireEpicEditAccess(request, params.id);
   if (!gate.ok) return gate.response;
 
   let body: unknown;
@@ -36,10 +31,10 @@ export async function action({ request, params }: Route.ActionArgs) {
 
   try {
     await reorderStories({
-      epicId: params.id!,
-      projectId: epic.projectId,
+      epicId: gate.epicId,
+      projectId: gate.projectId,
       storyIds: body.ids,
-      actorId: gate.auth.user.sub,
+      actorId: gate.userId,
       request,
     });
   } catch (err) {

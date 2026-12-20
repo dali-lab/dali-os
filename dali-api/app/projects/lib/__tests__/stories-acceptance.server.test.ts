@@ -70,7 +70,6 @@ describe("updateStory acceptance criteria", () => {
       fields: { title: "T", acceptanceCriteria: "ships\nTested" },
       actorId: "u1",
     });
-    expect(db.userStory.findUnique).toHaveBeenCalledWith({ where: { id: "s1" }, select: { checklist: true } });
     expect(db.userStory.update).toHaveBeenCalledExactlyOnceWith({
       where: { id: "s1" },
       data: {
@@ -92,7 +91,6 @@ describe("updateStory acceptance criteria", () => {
       checklist: [{ text: "Fresh", done: false }],
       actorId: "u1",
     });
-    expect(db.userStory.findUnique).not.toHaveBeenCalled();
     expect(db.userStory.update.mock.calls[0][0].data.checklist).toEqual([
       { text: "Fresh", done: false },
       { text: "Tested", done: false },
@@ -114,6 +112,20 @@ describe("updateStory acceptance criteria", () => {
     });
     expect(db.userStory.update).not.toHaveBeenCalled();
     expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("does nothing when every criterion is already on the checklist", async () => {
+    expect(
+      await updateStory({ storyId: "s1", projectId: "p1", fields: { acceptanceCriteria: "- ships\n[x] SHIPS" }, actorId: "u1" }),
+    ).toEqual({ changed: false });
+    expect(db.userStory.update).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("writes only the other fields when every criterion is a duplicate", async () => {
+    await updateStory({ storyId: "s1", projectId: "p1", fields: { title: "T", acceptanceCriteria: "Ships" }, actorId: "u1" });
+    expect(db.userStory.update).toHaveBeenCalledWith({ where: { id: "s1" }, data: { title: "T" } });
+    expect(vi.mocked(emit).mock.calls[0][1].data).toEqual({ projectId: "p1", fields: ["title"] });
   });
 
   it("ignores empty criteria next to other fields", async () => {

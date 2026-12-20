@@ -105,3 +105,47 @@ describe("auto-assign on the outreach board", () => {
     expect(await assigneesOf(other.id)).toEqual([]);
   });
 });
+
+describe("who counts as the team", () => {
+  it("lets an admin be assigned on the Core board", async () => {
+    const core = await makeUser("Core");
+    const admin = await makeUser("Admin");
+    coreIds.value = [core.id];
+    await prisma.adminMembership.create({ data: { userId: admin.id } });
+    const project = await prisma.project.create({ data: { name: "Core", kind: "CoreBoard" } });
+    const { id } = await createTask({
+      projectId: project.id,
+      actorId: core.id,
+      title: "Plan retreat",
+      status: "Todo",
+      assigneeUserIds: [admin.id],
+    });
+    expect(await assigneesOf(id)).toEqual([admin.id]);
+  });
+
+  it("accepts anyone on a project nobody is staffed on", async () => {
+    const project = await makeProject();
+    const anyone = await makeUser("Any");
+    const { id } = await createTask({
+      projectId: project.id,
+      actorId: anyone.id,
+      title: "Kickoff",
+      status: "Todo",
+      assigneeUserIds: [anyone.id],
+    });
+    expect(await assigneesOf(id)).toEqual([anyone.id]);
+  });
+
+  it("drops off-team assignees for system flows that ask to skip them", async () => {
+    const { project, lead, outsider } = await standardBoard();
+    const { id } = await createTask({
+      projectId: project.id,
+      actorId: lead.user.id,
+      title: "From the meeting",
+      status: "Todo",
+      assigneeUserIds: [lead.user.id, outsider.id],
+      offTeam: "skip",
+    });
+    expect(await assigneesOf(id)).toEqual([lead.user.id]);
+  });
+});

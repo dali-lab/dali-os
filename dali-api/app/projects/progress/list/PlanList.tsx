@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, Plus } from "lucide-react";
 import { useRevalidator } from "react-router";
-import { FormField } from "~/components/ui/FormField";
+import { Button } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { Pill } from "~/components/ui/Pill";
 import { ProgressBar } from "~/components/ui/ProgressBar";
@@ -11,12 +11,14 @@ import { cn } from "~/lib/cn";
 import { boardPolicy } from "~/projects/lib/board-policy";
 import type { TaskStatus } from "~/projects/lib/task-board";
 import { useProgress } from "../context";
-import { useListMode, useShowLooseTasks, useSidePanel } from "../hooks";
+import { ArchivedTag } from "../ArchivedTag";
+import { useBoardFilters, useDueFilter, useListMode, useShowLooseTasks, useSidePanel } from "../hooks";
 import { PRIORITY_LABELS } from "../panels/model";
 import { flattenSprints } from "../sprints";
-import { createEpic, createStory } from "../timeline/actions";
+import { NameField } from "../timeline/NameField";
+import { createEpic, createStory, setArchived, type PlanKind } from "../timeline/actions";
 import type { ProgressTask } from "../types";
-import { NO_OWNER, buildPlanRows, type PlanCounts, type PlanOwner } from "./plan-model";
+import { NO_OWNER, buildPlanRows, type PlanCounts, type PlanEpicRow, type PlanOwner } from "./plan-model";
 import { STATUS_TONES, TD, TH } from "./table-styles";
 
 const COLUMNS = ["Epic or story", "Priority", "Status", "Sprints", "Tasks done", "Owner"] as const;
@@ -60,57 +62,79 @@ function OwnerCell({ owner }: { owner: PlanOwner }) {
   );
 }
 
-function InlineName({ label, cta, onSubmit, indent }: { label: string; cta: string; onSubmit: (name: string) => Promise<boolean>; indent?: boolean }) {
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  async function submit() {
-    const value = name.trim();
-    if (!value || busy) return;
-    setBusy(true);
-    const ok = await onSubmit(value);
-    setBusy(false);
-    if (ok) {
-      setName("");
-      setOpen(false);
-    }
-  }
-
+function AddRow({
+  label,
+  cta,
+  open,
+  onOpenChange,
+  onSubmit,
+  indent,
+}: {
+  label: string;
+  cta: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSubmit: (name: string) => Promise<boolean>;
+  indent?: boolean;
+}) {
   return (
     <tr className={ROW}>
       <td colSpan={COLUMNS.length} className={cn(TD, "py-1.5", indent && "pl-10 first:pl-10")}>
         {open ? (
-          <div className="os-form max-w-sm">
-            <FormField
+          <div className="flex max-w-sm">
+            <NameField
               label={label}
-              labelHidden
-              value={name}
-              onChange={setName}
-              autoFocus
-              disabled={busy}
-              onBlur={() => {
-                if (!name.trim()) setOpen(false);
+              placeholder={label}
+              onSubmit={async (name) => {
+                const ok = await onSubmit(name);
+                if (ok) onOpenChange(false);
+                return ok;
               }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  void submit();
-                } else if (e.key === "Escape") {
-                  setOpen(false);
-                  setName("");
-                }
-              }}
+              onClose={() => onOpenChange(false)}
             />
           </div>
         ) : (
-          <button type="button" className={ADD} onClick={() => setOpen(true)}>
+          <button type="button" className={ADD} onClick={() => onOpenChange(true)}>
             <Plus className="h-3.5 w-3.5" aria-hidden />
             {cta}
           </button>
         )}
       </td>
     </tr>
+  );
+}
+
+function TitleCell({
+  title,
+  archived,
+  canEdit,
+  onOpen,
+  onRestore,
+  className,
+}: {
+  title: string;
+  archived: boolean;
+  canEdit: boolean;
+  onOpen: () => void;
+  onRestore: () => void;
+  className?: string;
+}) {
+  return (
+    <span className="flex min-w-0 items-center gap-1.5">
+      <button
+        type="button"
+        onClick={onOpen}
+        className={cn(LINK, className, archived && "text-muted-foreground")}
+      >
+        {title}
+      </button>
+      {archived && <ArchivedTag />}
+      {archived && canEdit && (
+        <Button variant="ghost" size="xs" onClick={onRestore} aria-label={`Restore ${title}`}>
+          Restore
+        </Button>
+      )}
+    </span>
   );
 }
 
@@ -129,24 +153,29 @@ function Cells({ children }: { children: ReactNode[] }) {
 export function PlanList({ tasks, filtered }: { tasks: ProgressTask[]; filtered: boolean }) {
   const { data, options, boardKind, projectId, canEdit } = useProgress();
   const { openEpic, openStory } = useSidePanel();
-  const { collapsedEpics, setEpicCollapsed } = useListMode();
+  const { collapsedEpics, setEpicCollapsed, showArchived } = useListMode();
+  const { clear: clearFilters } = useBoardFilters();
+  const { scope: scopeByDue } = useDueFilter();
   const showLoose = useShowLooseTasks();
   const revalidator = useRevalidator();
   const toast = useToast();
+  const [addingEpic, setAddingEpic] = useState(false);
   const statusLabels = boardPolicy(boardKind).statusLabels;
   const sprints = useMemo(() => flattenSprints(data.terms), [data.terms]);
+  const scoped = useMemo(() => scopeByDue(tasks), [scopeByDue, tasks]);
   const rows = useMemo(
     () =>
       buildPlanRows({
         epics: options.epics,
         stories: options.stories,
-        tasks,
+        tasks: scoped,
         rollups: data.rollups,
         sprints,
         collapsed: collapsedEpics,
         filtered,
+        showArchived,
       }),
-    [options.epics, options.stories, tasks, data.rollups, sprints, collapsedEpics, filtered],
+    [options.epics, options.stories, scoped, data.rollups, sprints, collapsedEpics, filtered, showArchived],
   );
 
   async function save(action: Promise<void>): Promise<boolean> {
@@ -186,19 +215,51 @@ export function PlanList({ tasks, filtered }: { tasks: ProgressTask[]; filtered:
                   onOpenStory={openStory}
                   onShowLoose={() => showLoose(epic.id)}
                   onAddStory={(title) => save(createStory(epic.id, title))}
+                  onRestore={(kind, id) => void save(setArchived(kind, id, false))}
                 />
               ))}
               {canEdit && (
-                <InlineName label="Epic name" cta="New epic" onSubmit={(title) => save(createEpic(projectId, title))} />
+                <AddRow
+                  label="Epic name"
+                  cta="New epic"
+                  open={addingEpic}
+                  onOpenChange={setAddingEpic}
+                  onSubmit={(title) => save(createEpic(projectId, title))}
+                />
               )}
             </tbody>
           </table>
         </div>
         {rows.length === 0 && (
           <div data-testid="plan-empty">
-            <EmptyState art="columns" title="No epics yet">
-              Epics and their stories show up here.
-            </EmptyState>
+            {filtered ? (
+              <EmptyState
+                art="search"
+                title="No epics match"
+                actions={
+                  <Button variant="secondary" size="sm" onClick={clearFilters}>
+                    Clear filters
+                  </Button>
+                }
+              >
+                Epics show up here when their stories or tasks match the filters.
+              </EmptyState>
+            ) : (
+              <EmptyState
+                art="columns"
+                title="No epics yet"
+                actions={
+                  canEdit && !addingEpic ? (
+                    <Button variant="secondary" size="sm" onClick={() => setAddingEpic(true)}>
+                      <Plus className="h-3.5 w-3.5" aria-hidden />
+                      New epic
+                    </Button>
+                  ) : undefined
+                }
+              >
+                Epics and their stories show up here.
+              </EmptyState>
+            )}
           </div>
         )}
       </div>
@@ -215,8 +276,9 @@ function PlanEpicRows({
   onOpenStory,
   onShowLoose,
   onAddStory,
+  onRestore,
 }: {
-  epic: ReturnType<typeof buildPlanRows>[number];
+  epic: PlanEpicRow;
   canEdit: boolean;
   statusLabels: Record<TaskStatus, string>;
   onToggle: () => void;
@@ -224,10 +286,12 @@ function PlanEpicRows({
   onOpenStory: (id: string) => void;
   onShowLoose: () => void;
   onAddStory: (title: string) => Promise<boolean>;
+  onRestore: (kind: PlanKind, id: string) => void;
 }) {
+  const [addingStory, setAddingStory] = useState(false);
   return (
     <>
-      <tr data-row="epic" data-epic-id={epic.id} className={cn(ROW, "bg-os-well/40")}>
+      <tr data-row="epic" data-epic-id={epic.id} data-archived={epic.archived || undefined} className={cn(ROW, "bg-os-well/40")}>
         <td className={cn(TD, "min-w-[16rem]")}>
           <span className="flex items-center gap-1">
             <IconButton
@@ -237,9 +301,14 @@ function PlanEpicRows({
               onClick={onToggle}
               className="p-0.5"
             />
-            <button type="button" onClick={onOpenEpic} className={cn(LINK, "font-semibold")}>
-              {epic.title}
-            </button>
+            <TitleCell
+              title={epic.title}
+              archived={epic.archived}
+              canEdit={canEdit}
+              onOpen={onOpenEpic}
+              onRestore={() => onRestore("epic", epic.id)}
+              className="font-semibold"
+            />
           </span>
         </td>
         <Cells>
@@ -248,18 +317,28 @@ function PlanEpicRows({
             <StatusCell key="s" status={epic.status} labels={statusLabels} />,
             <span key="sp" className="whitespace-nowrap tabular-nums">{epic.sprints ?? DASH}</span>,
             <DoneCell key="d" counts={epic.tasks} />,
-            null,
+            <OwnerCell key="o" owner={epic.owner} />,
           ]}
         </Cells>
       </tr>
       {!epic.collapsed && (
         <>
           {epic.stories.map((s) => (
-            <tr key={s.id} data-row="story" data-story-id={s.id} className={cn(ROW, "hover:bg-muted/40")}>
+            <tr
+              key={s.id}
+              data-row="story"
+              data-story-id={s.id}
+              data-archived={s.archived || undefined}
+              className={cn(ROW, "hover:bg-muted/40")}
+            >
               <td className={cn(TD, "pl-10 first:pl-10")}>
-                <button type="button" onClick={() => onOpenStory(s.id)} className={LINK}>
-                  {s.title}
-                </button>
+                <TitleCell
+                  title={s.title}
+                  archived={s.archived}
+                  canEdit={canEdit}
+                  onOpen={() => onOpenStory(s.id)}
+                  onRestore={() => onRestore("story", s.id)}
+                />
               </td>
               <Cells>
                 {[
@@ -272,17 +351,26 @@ function PlanEpicRows({
               </Cells>
             </tr>
           ))}
-          {epic.loose.total > 0 && (
+          {epic.loose.listed > 0 && (
             <tr data-row="loose" className={ROW}>
               <td className={cn(TD, "pl-10 first:pl-10")}>
                 <button type="button" onClick={onShowLoose} className={cn(LINK, "text-muted-foreground")}>
-                  Not in a story · {epic.loose.total} {epic.loose.total === 1 ? "task" : "tasks"}
+                  Not in a story · {epic.loose.listed} {epic.loose.listed === 1 ? "task" : "tasks"}
                 </button>
               </td>
               <Cells>{[null, null, null, <DoneCell key="d" counts={epic.loose} />, null]}</Cells>
             </tr>
           )}
-          {canEdit && <InlineName label={`Story name in ${epic.title}`} cta="Add story" indent onSubmit={onAddStory} />}
+          {canEdit && !epic.archived && (
+            <AddRow
+              label={`Story name in ${epic.title}`}
+              cta="Add story"
+              indent
+              open={addingStory}
+              onOpenChange={setAddingStory}
+              onSubmit={onAddStory}
+            />
+          )}
         </>
       )}
     </>

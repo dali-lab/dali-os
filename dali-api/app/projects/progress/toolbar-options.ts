@@ -34,10 +34,12 @@ export function cardFieldOptions(kind: BoardKind): { key: CardFieldKey; label: s
   return fields;
 }
 
+export type DisplayToggle = "showEmptyGroups" | "showDone" | "showArchived";
+
 export type DisplayControls = {
   groupBy: { value: GroupBy; label: string }[];
   cardFields: { key: CardFieldKey; label: string }[];
-  toggles: ("showEmptyGroups" | "showDone")[];
+  toggles: DisplayToggle[];
   columns: { key: ListColumn; label: string }[];
   listModes: { value: ListMode; label: string }[];
 };
@@ -60,7 +62,7 @@ export function displayControls(
   const modes = listModes(kind, list.epicFlag);
   const modeOptions = modes.length > 1 ? modes.map((value) => ({ value, label: LIST_MODE_LABELS[value] })) : [];
   if (list.mode === "plan" && modes.includes("plan")) {
-    return { groupBy: [], cardFields: [], toggles: [], columns: [], listModes: modeOptions };
+    return { groupBy: [], cardFields: [], toggles: ["showArchived"], columns: [], listModes: modeOptions };
   }
   return {
     groupBy: [],
@@ -71,6 +73,7 @@ export function displayControls(
   };
 }
 
-export function toggleLabel(kind: BoardKind, toggle: "showEmptyGroups" | "showDone"): string {
+export function toggleLabel(kind: BoardKind, toggle: DisplayToggle): string {
+  if (toggle === "showArchived") return "Show archived";
   return toggle === "showDone" ? boardPolicy(kind).display.showDoneLabel : "Show empty groups";
 }

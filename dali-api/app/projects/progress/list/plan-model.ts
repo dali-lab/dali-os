@@ -1,6 +1,6 @@
 import { shortName } from "~/components/meeting/attendance/attendance-copy";
 import type { BoardEpic, BoardStory, TaskStatus } from "~/projects/lib/task-board";
-import type { FlatSprint } from "../sprints";
+import { sprintSpanLabel, type FlatSprint } from "../sprints";
 import type { ProgressRollup, ProgressTask } from "../types";
 
 export type PlanTask = Pick<ProgressTask, "id" | "status" | "epicId" | "storyId" | "sprintStartsOn" | "assignees">;
@@ -17,6 +17,7 @@ export type PlanStoryRow = {
   sprints: string | null;
   tasks: PlanCounts;
   owner: PlanOwner;
+  archived: boolean;
 };
 
 export type PlanEpicRow = {
@@ -25,9 +26,11 @@ export type PlanEpicRow = {
   status: TaskStatus | null;
   sprints: string | null;
   tasks: PlanCounts;
+  owner: PlanOwner;
+  archived: boolean;
   collapsed: boolean;
   stories: PlanStoryRow[];
-  loose: PlanCounts;
+  loose: PlanCounts & { listed: number };
 };
 
 export const NO_OWNER = "No owner";
@@ -40,10 +43,31 @@ export function countTasks(tasks: readonly Pick<PlanTask, "status">[]): PlanCoun
 export function sprintRange(tasks: readonly Pick<PlanTask, "sprintStartsOn">[], sprints: readonly FlatSprint[]): string | null {
   const starts = tasks.flatMap((t) => (t.sprintStartsOn === null ? [] : [t.sprintStartsOn]));
   if (starts.length === 0) return null;
-  const first = sprints.find((s) => s.startsOn === Math.min(...starts));
-  const last = sprints.find((s) => s.startsOn === Math.max(...starts));
-  if (!first || !last) return null;
-  return first.startsOn === last.startsOn ? String(first.number) : `${first.number} – ${last.number}`;
+  const first = Math.min(...starts);
+  const lastStart = Math.max(...starts);
+  const last = sprints.find((s) => s.startsOn === lastStart);
+  return sprintSpanLabel(first, last?.endsOn ?? lastStart, sprints);
+}
+
+function dateMs(value: string | null | undefined): number | null {
+  if (!value) return null;
+  const ms = Date.parse(value);
+  return Number.isNaN(ms) ? null : ms;
+}
+
+export function epicSprints(
+  epic: Pick<BoardEpic, "startsAt" | "endsAt">,
+  tasks: readonly Pick<PlanTask, "sprintStartsOn">[],
+  sprints: readonly FlatSprint[],
+): string | null {
+  const startMs = dateMs(epic.startsAt);
+  const endMs = dateMs(epic.endsAt);
+  if (startMs === null && endMs === null) return sprintRange(tasks, sprints);
+  return sprintSpanLabel(startMs, endMs, sprints);
+}
+
+export function epicOwner(epic: Pick<BoardEpic, "owner">): PlanOwner {
+  return epic.owner ? { label: shortName(epic.owner.name), derived: false } : null;
 }
 
 export function storyOwner(story: Pick<BoardStory, "owner">, tasks: readonly Pick<PlanTask, "assignees">[]): PlanOwner {
@@ -65,8 +89,9 @@ export function buildPlanRows(input: {
   sprints: readonly FlatSprint[];
   collapsed: Record<string, boolean>;
   filtered?: boolean;
+  showArchived?: boolean;
 }): PlanEpicRow[] {
-  const { epics, stories, tasks, rollups, sprints, collapsed, filtered = false } = input;
+  const { epics, stories, tasks, rollups, sprints, collapsed, filtered = false, showArchived = false } = input;
   const tasksByStory = new Map<string, PlanTask[]>();
   for (const t of tasks) {
     if (!t.storyId) continue;
@@ -75,23 +100,27 @@ export function buildPlanRows(input: {
     tasksByStory.set(t.storyId, list);
   }
   return epics
-    .filter((e) => !e.archived)
+    .filter((e) => showArchived || !e.archived)
     .flatMap((e) => {
-      const own = stories.filter(
-        (s) => s.epicId === e.id && !s.archived && (!filtered || tasksByStory.has(s.id)),
+      const mine = stories.filter((s) => s.epicId === e.id);
+      const liveIds = new Set(mine.filter((s) => !s.archived).map((s) => s.id));
+      const epicTasks = tasks.filter((t) => (t.storyId ? liveIds.has(t.storyId) : t.epicId === e.id));
+      const shown = mine.filter(
+        (s) => (showArchived || !s.archived) && (!filtered || tasksByStory.has(s.id)),
       );
-      const storyIds = new Set(stories.filter((s) => s.epicId === e.id).map((s) => s.id));
-      const epicTasks = tasks.filter((t) => t.epicId === e.id || (t.storyId !== null && storyIds.has(t.storyId)));
-      if (filtered && epicTasks.length === 0) return [];
+      if (filtered && epicTasks.length === 0 && shown.length === 0) return [];
       const status = rollups.epics[e.id]?.effective ?? null;
+      const loose = epicTasks.filter((t) => t.storyId === null);
       const row: PlanEpicRow = {
         id: e.id,
         title: e.title,
         status,
-        sprints: sprintRange(epicTasks, sprints),
+        sprints: epicSprints(e, epicTasks, sprints),
         tasks: countTasks(epicTasks),
+        owner: epicOwner(e),
+        archived: !!e.archived,
         collapsed: collapsed[e.id] ?? collapsedByDefault(status),
-        stories: own.map((s) => {
+        stories: shown.map((s) => {
           const st = tasksByStory.get(s.id) ?? [];
           return {
             id: s.id,
@@ -101,9 +130,10 @@ export function buildPlanRows(input: {
             sprints: sprintRange(st, sprints),
             tasks: countTasks(st),
             owner: storyOwner(s, st),
+            archived: !!s.archived,
           };
         }),
-        loose: countTasks(epicTasks.filter((t) => t.storyId === null)),
+        loose: { ...countTasks(loose), listed: loose.length },
       };
       return [row];
     });

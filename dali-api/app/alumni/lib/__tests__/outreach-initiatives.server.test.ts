@@ -162,6 +162,7 @@ describe("addAlumsToRole", () => {
       storyId: "r1",
       alumId: "a1",
       assigneeUserIds: ["u1"],
+      offTeam: "skip",
     });
   });
 

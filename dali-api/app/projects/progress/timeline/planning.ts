@@ -40,13 +40,3 @@ export function isPlanShortcut(e: KeyboardEvent): "story" | "epic" | null {
   if (key === "e") return "epic";
   return null;
 }
-
-export function previousTermCode(
-  terms: readonly { code: string; startsAt: string }[],
-  term: { code: string } | null,
-): string | null {
-  if (!term) return null;
-  const sorted = [...terms].sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
-  const at = sorted.findIndex((t) => t.code === term.code);
-  return at > 0 ? sorted[at - 1]!.code : null;
-}

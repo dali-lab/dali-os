@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { boardSprints } from "~/lib/board-sprints.shared";
 import {
   blur,
   boardData,
@@ -34,6 +35,11 @@ const options = {
   members: [
     { id: "u1", name: "Ada Lovelace", photoUrl: null, domainId: "d1" },
     { id: "u2", name: "Grace Hopper", photoUrl: null, domainId: "d1" },
+  ],
+  owners: [
+    { id: "u1", name: "Ada Lovelace", image: null },
+    { id: "u2", name: "Grace Hopper", image: null },
+    { id: "m1", name: "Mo Mentor", image: null },
   ],
   epics: [
     { id: "e1", title: "Accounts", termIds: [] },
@@ -98,6 +104,30 @@ async function pickPerson(trigger: Element | null, name: string) {
   await click([...document.querySelectorAll<HTMLElement>("[role=option]")].find((o) => o.textContent?.trim().endsWith(name))!);
 }
 
+function failWrites(responses: Record<string, unknown>) {
+  const log: FetchCall[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? "GET";
+      log.push({ url, method, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+      if (method === "GET") {
+        const data = `GET ${url}` in responses ? responses[`GET ${url}`] : { comments: [] };
+        return { ok: true, status: 200, json: async () => data } as Response;
+      }
+      return { ok: false, status: 400, json: async () => ({ error: "Could not save." }) } as Response;
+    }),
+  );
+  return log;
+}
+
+function thursdayTermData() {
+  const term = { startMs: Date.UTC(2026, 8, 10), endMs: Date.UTC(2026, 11, 6) };
+  const data = boardData();
+  data.terms = [{ id: "t26f", code: "26F", ...term, runs: true, sprints: boardSprints(term, { anchor: "Monday" }) }];
+  return data;
+}
+
 async function pickDay(label: string, day: string) {
   await click(byLabel(label));
   const popover = q("[data-datefield-popover]")!;
@@ -141,24 +171,37 @@ describe("panels with the flag off", () => {
 });
 
 describe("EpicPanel with epic management", () => {
-  it("shows the weeks as sprints and saves picked dates snapped to whole weeks", async () => {
-    await render({ url: "/?side=epic:e1", options, timeline, flags });
+  it("labels the span by the board's sprints in a Thursday-start term and snaps picked dates to them", async () => {
+    await render({ url: "/?side=epic:e1", options, timeline, flags, data: thursdayTermData() });
     const panel = q("[data-panel-body=epic]")!;
-    expect(panel.textContent).toContain("Sprints 3 – 4");
+    expect(panel.textContent).toContain("Sprints 4 – 5");
     expect(panel.textContent).toContain("Pick dates, or drag its bar on the timeline.");
     await pickDay("Starts", "16");
     expect(writes()).toEqual([
       { url: "/api/epics/e1", method: "POST", body: { startsAt: "2026-09-14T00:00:00.000Z", endsAt: "2026-10-11T00:00:00.000Z" } },
     ]);
-    expect(panel.textContent).toContain("Sprints 1 – 4");
+    expect(panel.textContent).toContain("Sprints 2 – 5");
+    calls.length = 0;
+    await pickDay("Starts", "11");
+    expect(writes()).toEqual([
+      { url: "/api/epics/e1", method: "POST", body: { startsAt: "2026-09-10T00:00:00.000Z", endsAt: "2026-10-11T00:00:00.000Z" } },
+    ]);
+    expect(panel.textContent).toContain("Sprints 1 – 5");
     calls.length = 0;
     await pickDay("Ends", "21");
     expect(writes()).toEqual([
-      { url: "/api/epics/e1", method: "POST", body: { startsAt: "2026-09-14T00:00:00.000Z", endsAt: "2026-10-25T00:00:00.000Z" } },
+      { url: "/api/epics/e1", method: "POST", body: { startsAt: "2026-09-10T00:00:00.000Z", endsAt: "2026-10-25T00:00:00.000Z" } },
     ]);
+    expect(panel.textContent).toContain("Sprints 1 – 7");
   });
 
-  it("offers the project team as owners and saves or clears the owner", async () => {
+  it("says Not scheduled for an epic without dates", async () => {
+    calls = mockFetch({ "GET /api/epics/e1": { ...epicDetail, startsAt: null, endsAt: null } });
+    await render({ url: "/?side=epic:e1", options, timeline, flags, data: thursdayTermData() });
+    expect(q("[data-panel-body=epic]")!.textContent).toContain("Not scheduled");
+  });
+
+  it("offers the project team, mentors included, as owners and saves or clears the owner", async () => {
     calls = mockFetch({
       "GET /api/epics/e1": epicDetail,
       "GET /api/stories/s1": storyDetail,
@@ -167,7 +210,7 @@ describe("EpicPanel with epic management", () => {
     data.members = [...data.members, { id: "u9", name: "Not On Team", photoUrl: null }];
     await render({ url: "/?side=epic:e1", options, timeline, flags, data });
     await click(byLabel("Owner"));
-    expect(optionLabels()).toEqual(["No owner", "ALAda Lovelace", "GHGrace Hopper"]);
+    expect(optionLabels()).toEqual(["No owner", "ALAda Lovelace", "GHGrace Hopper", "MMMo Mentor"]);
     await click(byLabel("Owner"));
     await pickPerson(byLabel("Owner"), "Grace Hopper");
     expect(writes()).toEqual([{ url: "/api/epics/e1", method: "POST", body: { ownerId: "u2" } }]);
@@ -210,7 +253,8 @@ describe("EpicPanel with epic management", () => {
 
   it("adds a story from the inline row", async () => {
     await render({ url: "/?side=epic:e1", options, timeline, flags });
-    const input = byLabel<HTMLInputElement>("Add story")!;
+    await click(buttonNamed(q("[data-panel-body=epic]")!, "Add story")!);
+    const input = byLabel<HTMLInputElement>("New story")!;
     await type(input, "  Two factor  ");
     await act(async () => {
       input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
@@ -218,6 +262,11 @@ describe("EpicPanel with epic management", () => {
     await flush();
     expect(writes()).toEqual([{ url: "/api/epics/e1/stories", method: "POST", body: { title: "Two factor" } }]);
     expect(input.value).toBe("");
+    await act(async () => {
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(byLabel("New story")).toBeNull();
+    expect(buttonNamed(q("[data-panel-body=epic]")!, "Add story")).toBeDefined();
   });
 
   it("shows the progress bar and the epic's comments under Activity", async () => {
@@ -256,7 +305,36 @@ describe("EpicPanel with epic management", () => {
     expect(panel.textContent).toContain("This epic is archived");
     expect(panel.textContent).toContain("It was archived Dec 1. It's hidden from views until restored.");
     expect(panel.textContent).toContain("Old flow");
-    expect(byLabel("Add story")).toBeNull();
+    expect(buttonNamed(panel, "Add story")).toBeUndefined();
+    expect(buttonNamed(panel, "Add task")).toBeUndefined();
+  });
+
+  it("hides Add task once the epic is archived", async () => {
+    await render({ url: "/?side=epic:e1", options, timeline, flags });
+    const panel = q("[data-panel-body=epic]")!;
+    expect(buttonNamed(panel, "Add task")).toBeDefined();
+    await pick(menu("epic"), "Archive");
+    expect(buttonNamed(panel, "Add task")).toBeUndefined();
+  });
+
+  it("puts the epic back as it was when archiving fails", async () => {
+    await render({ url: "/?side=epic:e1", options, timeline, flags });
+    failWrites({ "GET /api/epics/e1": epicDetail });
+    await pick(menu("epic"), "Archive");
+    await flush();
+    const panel = q("[data-panel-body=epic]")!;
+    expect(panel.textContent).not.toContain("This epic is archived");
+    expect(buttonNamed(panel, "Add task")).toBeDefined();
+  });
+
+  it("puts the previous owner back when the owner change fails", async () => {
+    calls = mockFetch({ "GET /api/epics/e1": { ...epicDetail, owner: { id: "u1", name: "Ada Lovelace", image: null } } });
+    await render({ url: "/?side=epic:e1", options, timeline, flags });
+    const log = failWrites({});
+    await pickPerson(byLabel("Owner"), "Grace Hopper");
+    await flush();
+    expect(log.filter((c) => c.method === "POST")).toEqual([{ url: "/api/epics/e1", method: "POST", body: { ownerId: "u2" } }]);
+    expect(byLabel<HTMLInputElement>("Owner")!.value).toBe("Ada Lovelace");
   });
 
   it("names who archived the epic by first name", async () => {
@@ -323,6 +401,37 @@ describe("StoryPanel with epic management", () => {
     expect(writes()).toEqual([{ url: "/api/stories/s1", method: "POST", body: { archived: false } }]);
     expect(panel.textContent).not.toContain("This story is archived");
   });
+  it("puts the story back as it was when archiving or an owner change fails", async () => {
+    calls = mockFetch({ "GET /api/stories/s1": { ...storyDetail, owner: { id: "u2", name: "Grace Hopper", image: null } } });
+    await render({ url: "/?side=story:s1", options, timeline, flags });
+    failWrites({});
+    await pick(menu("story"), "Archive");
+    await flush();
+    const panel = q("[data-panel-body=story]")!;
+    expect(panel.textContent).not.toContain("This story is archived");
+    await pickPerson(byLabel("Owner"), "Ada Lovelace");
+    await flush();
+    expect(byLabel<HTMLInputElement>("Owner")!.value).toBe("Grace Hopper");
+  });
+
+  it("hides Add task on an archived story and on a story in an archived epic", async () => {
+    calls = mockFetch({ "GET /api/stories/s1": { ...storyDetail, archivedAt: "2026-12-01T15:00:00.000Z" } });
+    await render({ url: "/?side=story:s1", options, timeline, flags });
+    expect(buttonNamed(q("[data-panel-body=story]")!, "Add task")).toBeUndefined();
+    cleanup();
+    calls = mockFetch({ "GET /api/stories/s7": { ...storyDetail, id: "s7", epicId: "e3", epicTitle: "Legacy" } });
+    const inArchived = {
+      ...options,
+      stories: [...options.stories, { id: "s7", title: "Old flow", epicId: "e3" }],
+    } as unknown as typeof defaultOptions;
+    await render({ url: "/?side=story:s7", options: inArchived, timeline, flags });
+    expect(buttonNamed(q("[data-panel-body=story]")!, "Add task")).toBeUndefined();
+    cleanup();
+    calls = mockFetch({ "GET /api/stories/s1": storyDetail });
+    await render({ url: "/?side=story:s1", options, timeline, flags });
+    expect(buttonNamed(q("[data-panel-body=story]")!, "Add task")).toBeDefined();
+  });
+
   it("names who archived the story, or says when it was archived when nobody is recorded", async () => {
     calls = mockFetch({
       "GET /api/stories/s1": { ...storyDetail, archivedAt: "2026-11-30T15:00:00.000Z", archivedBy: { id: "u9", name: "Grace Hopper" } },

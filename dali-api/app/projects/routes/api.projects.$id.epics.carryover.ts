@@ -27,6 +27,8 @@ async function usesEpics(projectId: string): Promise<boolean> {
 }
 
 export async function loader({ request, params }: Route.LoaderArgs) {
+  const preflight = handlePreflight(request);
+  if (preflight) return preflight;
   const gate = await requireProjectEditAccess(request, params.id!);
   if (!gate.ok) return gate.response;
   if (!(await usesEpics(params.id!))) return json(request, { error: "Project not found" }, 404);

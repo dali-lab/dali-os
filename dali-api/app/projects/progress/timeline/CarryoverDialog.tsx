@@ -11,8 +11,8 @@ import { sendOrThrow } from "../task-client";
 export type CarryoverRow = {
   id: string;
   title: string;
-  startWeek: number | null;
-  endWeek: number | null;
+  startSprint: number | null;
+  endSprint: number | null;
   openStories: number;
   openTasks: number;
 };
@@ -25,19 +25,24 @@ function openCount(n: number, one: string, many: string): string {
   return `${n} open ${n === 1 ? one : many}`;
 }
 
-export function weeksLabel(row: Pick<CarryoverRow, "startWeek" | "endWeek">): string | null {
-  const { startWeek: from, endWeek: to } = row;
+export function sprintsLabel(row: Pick<CarryoverRow, "startSprint" | "endSprint">): string | null {
+  const { startSprint: from, endSprint: to } = row;
   if (from === null && to === null) return null;
-  if (from === null || to === null || from === to) return `Week ${from ?? to}`;
-  return `Weeks ${from} to ${to}`;
+  if (from === null || to === null || from === to) return `Sprint ${from ?? to}`;
+  return `Sprints ${from} – ${to}`;
 }
 
 export function rowDetail(row: CarryoverRow, sourceTerm: string | null): string {
-  const weeks = weeksLabel(row);
-  const where = [sourceTerm, weeks].filter(Boolean).join(" ");
+  const where = [sourceTerm, sprintsLabel(row)].filter(Boolean).join(" ");
   return [where, openCount(row.openStories, "story", "stories"), openCount(row.openTasks, "task", "tasks")]
     .filter(Boolean)
     .join(" · ");
+}
+
+export function carryoverToast(moved: number, archived: number): string {
+  const epics = (n: number) => `${n} ${n === 1 ? "epic" : "epics"}`;
+  if (moved === 0) return `Archived ${epics(archived)}.`;
+  return archived > 0 ? `Brought over ${epics(moved)} and archived ${archived}.` : `Brought over ${epics(moved)}.`;
 }
 
 export function CarryoverDialog(props: { projectId: string; open: boolean; onClose: () => void }) {
@@ -93,8 +98,7 @@ function CarryoverDialogBody({ projectId, open, onClose }: { projectId: string; 
       const epicIds = epics.filter((e) => chosen.has(e.id)).map((e) => e.id);
       await sendOrThrow(url, "POST", { epicIds, archiveRest });
       const archived = archiveRest ? epics.length - epicIds.length : 0;
-      const moved = `Brought over ${epicIds.length} ${epicIds.length === 1 ? "epic" : "epics"}`;
-      toast.success(archived > 0 ? `${moved} and archived ${archived}.` : `${moved}.`);
+      toast.success(carryoverToast(epicIds.length, archived));
       void revalidator.revalidate();
       onClose();
     } catch (err) {

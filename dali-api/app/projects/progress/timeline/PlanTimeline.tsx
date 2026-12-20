@@ -37,10 +37,19 @@ import { TONE_EDGE, TONE_FILL, TONE_INK } from "./tones";
 import { EmptyState, type EmptyStateArt } from "~/components/ui/empty-state/EmptyState";
 import { movedOrder, type PlanKind } from "./actions";
 import { NameField } from "./NameField";
-import { PlanRowMenuItems, deleteNote, type PlanEpicChoice } from "./PlanRowMenu";
+import {
+  PlanRowMenuItems,
+  deleteCounts,
+  deleteNote,
+  type PlanEpicChoice,
+  type PlanStoryRef,
+  type PlanTaskRef,
+} from "./PlanRowMenu";
 
 export type TimelinePlanning = {
   epics: PlanEpicChoice[];
+  stories: PlanStoryRef[];
+  tasks: PlanTaskRef[];
   emptyTitle: string;
   emptyBody: string;
   request: { kind: "epic" | "story"; nonce: number } | null;
@@ -54,7 +63,7 @@ export type TimelinePlanning = {
   onArchive: (row: TimelineRow) => void;
   onDelete: (row: TimelineRow, note: string) => void;
   onAddTask: (storyId: string, epicId: string) => void;
-  onBringOver: () => void;
+  onBringOver?: () => void;
 };
 
 export const NEW_EPIC_HINT = "Press Enter to add it. It shows as Not scheduled until you open it and set its weeks.";
@@ -173,23 +182,28 @@ export function PlanTimeline(props: PlanTimelineProps) {
       : selected?.type === "story"
         ? (rows.find((r) => r.children.some((c) => c.id === selected.id))?.id ?? null)
         : null;
-  const requestNonce = plan?.request?.nonce;
-  useEffect(() => {
-    if (!plan?.request) return;
-    const kind = plan.request.kind;
-    plan.onRequestHandled();
+  const answerRequest = useRef<(kind: "epic" | "story") => void>(() => {});
+  answerRequest.current = (kind) => {
+    plan?.onRequestHandled();
     if (!planEdit) return;
     const target = selectedEpicId && rows.some((r) => r.id === selectedEpicId) ? selectedEpicId : rows[0]?.id;
     if (kind === "story" && target) startStory(target);
     else startEpic();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [requestNonce]);
+  };
+  const requestNonce = plan?.request?.nonce;
+  const requestKind = plan?.request?.kind;
+  useEffect(() => {
+    if (requestNonce === undefined || !requestKind) return;
+    answerRequest.current(requestKind);
+  }, [requestNonce, requestKind]);
 
   function menuFor(row: TimelineRow, epic: TimelineRow | null): ReactNode {
     if (!plan) return null;
     const isEpic = row.kind === "epic";
     const siblings = isEpic ? rows.map((r) => r.id) : (epic?.children.map((c) => c.id) ?? []);
-    const order = isEpic ? plan.epics.map((e) => e.id) : siblings;
+    const order = isEpic
+      ? plan.epics.map((e) => e.id)
+      : plan.stories.filter((s) => s.epicId === epic?.id && !s.archived).map((s) => s.id);
     const up = movedOrder(order, siblings, row.id, -1);
     const down = movedOrder(order, siblings, row.id, 1);
     const reorder = (next: string[] | null) => {
@@ -197,7 +211,8 @@ export function PlanTimeline(props: PlanTimelineProps) {
       if (isEpic) plan.onReorderEpics(next);
       else if (epic) plan.onReorderStories(epic.id, next);
     };
-    const note = deleteNote(row, epic?.title);
+    const kind: PlanKind = isEpic ? "epic" : "story";
+    const note = deleteNote(kind, deleteCounts(kind, row.id, plan.stories, plan.tasks), epic?.title);
     return (
       <PlanRowMenuItems
         row={row}
@@ -207,7 +222,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
         deleteNote={note}
         onOpen={() => props.onOpen?.(row.kind, row.id)}
         onRename={() => setRenaming(row.id)}
-        onAdd={() => (isEpic ? startStory(row.id) : epic && plan.onAddTask(row.id, epic.id))}
+        onAdd={() => (isEpic ? setTimeout(() => startStory(row.id)) : epic && plan.onAddTask(row.id, epic.id))}
         onMoveUp={() => reorder(up)}
         onMoveDown={() => reorder(down)}
         onMoveTo={(epicId) => plan.onMoveToEpic(row.id, epicId)}
@@ -278,14 +293,16 @@ export function PlanTimeline(props: PlanTimelineProps) {
                 <Button size="sm" onClick={startEpic}>
                   New epic
                 </Button>
-                <Button size="sm" variant="secondary" onClick={plan.onBringOver}>
-                  Bring over unfinished epics
-                </Button>
+                {plan.onBringOver && (
+                  <Button size="sm" variant="secondary" onClick={plan.onBringOver}>
+                    Bring over unfinished epics
+                  </Button>
+                )}
               </>
             ) : undefined
           }
         >
-          {plan.emptyBody}
+          {planEdit ? plan.emptyBody : props.emptyText}
         </EmptyState>
         {newEpicField && (
           <div data-new-epic className="flex w-full max-w-md flex-col gap-1">

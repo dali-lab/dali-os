@@ -21,7 +21,8 @@ vi.mock("~/projects/lib/epics.server", async (orig) => ({
 import { requireLabMemberSession, requireProjectEditAccess } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { canReadBoardProject } from "~/projects/lib/board-access.server";
-import { OffTeamOwnerError, reorderEpics } from "~/projects/lib/epics.server";
+import { reorderEpics } from "~/projects/lib/epics.server";
+import { OffTeamError } from "~/projects/lib/project-team.server";
 import { ReorderMismatchError, reorderStories, StoryMoveError, updateStory } from "~/projects/lib/stories.server";
 import { loader as epicLoader } from "~/projects/routes/api.epics.$id";
 import { action as storyAction, loader as storyLoader } from "~/projects/routes/api.stories.$id";
@@ -46,7 +47,7 @@ beforeEach(() => {
   vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as any);
   vi.mocked(canReadBoardProject).mockResolvedValue(true);
   db.userStory.findUnique.mockResolvedValue({ id: "s1", archivedAt: null, epic: { projectId: "p1" } });
-  db.epic.findUnique.mockResolvedValue({ projectId: "p1" });
+  db.epic.findUnique.mockResolvedValue({ id: "e1", projectId: "p1" });
   db.epic.findMany.mockResolvedValue([{ id: "e1" }, { id: "e2" }]);
 });
 
@@ -154,7 +155,7 @@ describe("POST /api/stories/:id epicId, ownerId and archived", () => {
   });
 
   it.each([
-    ["an off-team owner", new OffTeamOwnerError(), "Owner must be on the project team."],
+    ["an off-team owner", new OffTeamError("owner"), "Owner must be on the project team."],
     ["an archived or cross-project epic", new StoryMoveError(), "Choose an epic in this project that is not archived."],
   ])("400s %s", async (_label, err, message) => {
     vi.mocked(updateStory).mockRejectedValue(err);
@@ -228,6 +229,11 @@ describe("POST /api/projects/:id/epics/reorder", () => {
 
   it("400s when an epic is missing", async () => {
     expect((await post({ epicIds: ["e1"] })).status).toBe(400);
+    expect(reorderEpics).not.toHaveBeenCalled();
+  });
+
+  it("400s a list that repeats an epic", async () => {
+    expect((await post({ epicIds: ["e1", "e2", "e1"] })).status).toBe(400);
     expect(reorderEpics).not.toHaveBeenCalled();
   });
 });

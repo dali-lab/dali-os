@@ -20,7 +20,8 @@ import {
   setArchived,
   setMilestoneCheck,
 } from "../timeline/actions";
-import { previousTermCode, useCreateRequest } from "../timeline/planning";
+import { planEmptyBody, useCarryoverPreview } from "../timeline/carryover-preview";
+import { useCreateRequest } from "../timeline/planning";
 import { applyWeekToBoardParams } from "../timeline/params";
 import { useTimelineParams } from "../timeline/TimelineControls";
 import {
@@ -44,14 +45,16 @@ export function TimelineView(props: TimelineViewProps) {
   return boardKind === "EducationBoard" ? <EducationTimelineView /> : <PlanTimelineView {...props} />;
 }
 
-function usePlanning({ zoom, previousCode }: { zoom: string; previousCode: string | null }): {
+function usePlanning({ zoom, bringOverHere }: { zoom: string; bringOverHere: boolean }): {
   value: TimelinePlanning | undefined;
   dialog: ReactNode;
 } {
-  const { timeline, projectId } = useProgress();
+  const { timeline, projectId, options, tasks } = useProgress();
   const enabled = useEpicManagement();
   const [request, clearRequest] = useCreateRequest(projectId);
   const [bringOver, setBringOver] = useState(false);
+  const [reloadPreview, setReloadPreview] = useState(0);
+  const preview = useCarryoverPreview(projectId, enabled && bringOverHere, reloadPreview);
   const revalidator = useRevalidator();
   const dialog = useDialog();
   const toast = useToast();
@@ -75,10 +78,10 @@ function usePlanning({ zoom, previousCode }: { zoom: string; previousCode: strin
 
   const value: TimelinePlanning = {
     epics: (timeline?.epics ?? []).map((e) => ({ id: e.id, title: e.title })),
+    stories: options.stories,
+    tasks,
     emptyTitle: zoom === "term" ? "No epics this term" : "No epics yet",
-    emptyBody: previousCode
-      ? `Plan this term's epics, or bring over the ones ${previousCode} didn't finish.`
-      : "Plan this term's epics.",
+    emptyBody: planEmptyBody(preview),
     request,
     onRequestHandled: clearRequest,
     onCreateEpic: (title) => create(createEpic(projectId, title), "The epic could not be added."),
@@ -88,7 +91,7 @@ function usePlanning({ zoom, previousCode }: { zoom: string; previousCode: strin
     onReorderStories: (epicId, ids) => run(reorderStories(epicId, ids), "The stories could not be reordered."),
     onMoveToEpic: (storyId, epicId) => run(moveStoryToEpic(storyId, epicId), "The story could not be moved."),
     onAddTask: (storyId, epicId) => newTask.open({ storyId, epicId }),
-    onBringOver: () => setBringOver(true),
+    onBringOver: preview && preview.count > 0 ? () => setBringOver(true) : undefined,
     onArchive: (row) => {
       const kind = row.kind === "epic" ? "epic" : "story";
       const noun = kind === "epic" ? "Epic" : "Story";
@@ -119,7 +122,16 @@ function usePlanning({ zoom, previousCode }: { zoom: string; previousCode: strin
   };
   return {
     value,
-    dialog: <CarryoverDialog projectId={projectId} open={bringOver} onClose={() => setBringOver(false)} />,
+    dialog: (
+      <CarryoverDialog
+        projectId={projectId}
+        open={bringOver}
+        onClose={() => {
+          setBringOver(false);
+          setReloadPreview((n) => n + 1);
+        }}
+      />
+    ),
   };
 }
 
@@ -188,7 +200,11 @@ function PlanTimelineView(_props: TimelineViewProps) {
       });
   }
 
-  const planning = usePlanning({ zoom, previousCode: previousTermCode(terms, term) });
+  const todayTerm = pickTerm(terms, data.todayMs, null);
+  const planning = usePlanning({
+    zoom,
+    bringOverHere: canEdit && rows.length === 0 && !!term && term.code === todayTerm?.code,
+  });
 
   if (!timeline) {
     return (

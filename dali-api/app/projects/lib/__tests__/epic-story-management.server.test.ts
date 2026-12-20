@@ -5,22 +5,33 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
   ...(await orig<typeof import("~/lib/events/emit.server")>()),
   emit: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock("../project-team.server", () => ({ offTeamUserIds: vi.fn() }));
+vi.mock("../project-team.server", async (orig) => ({
+  OffTeamError: (await orig<typeof import("../project-team.server")>()).OffTeamError,
+  assertOwnerOnTeam: vi.fn(),
+}));
 
 import { prisma } from "~/lib/db.server";
 import { emit } from "~/lib/events/emit.server";
-import { offTeamUserIds } from "../project-team.server";
-import { OffTeamOwnerError, updateEpic } from "../epics.server";
-import { ReorderMismatchError, reorderStories, StoryMoveError, updateStory } from "../stories.server";
+import { assertOwnerOnTeam, OffTeamError } from "../project-team.server";
+import { updateEpic } from "../epics.server";
+import { InvalidDependencyTargetError } from "../epics.server";
+import {
+  createStory,
+  EpicArchivedError,
+  ReorderMismatchError,
+  reorderStories,
+  StoryMoveError,
+  updateStory,
+} from "../stories.server";
 
 const db = prisma as any;
-const offTeam = vi.mocked(offTeamUserIds);
+const assertOwner = vi.mocked(assertOwnerOnTeam);
 const request = new Request("http://x");
 
 beforeEach(() => {
   vi.clearAllMocks();
   db.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(db));
-  offTeam.mockResolvedValue([]);
+  assertOwner.mockResolvedValue(undefined);
   db.epic.update.mockResolvedValue({});
   db.epic.findUnique.mockResolvedValue({ projectId: "p1", archivedAt: null });
   db.userStory.findUnique.mockResolvedValue({ epicId: "e1" });
@@ -35,6 +46,7 @@ beforeEach(() => {
 
 describe("updateEpic owner, success metric and archive", () => {
   it("writes the new fields and emits them as changed keys", async () => {
+    db.epic.findUnique.mockResolvedValue({ ownerId: "u9" });
     const archivedAt = new Date("2026-12-01T00:00:00Z");
     await updateEpic({
       epicId: "e1",
@@ -43,7 +55,7 @@ describe("updateEpic owner, success metric and archive", () => {
       actorId: "u1",
       request,
     });
-    expect(offTeam).toHaveBeenCalledWith("p1", ["u2"], { request });
+    expect(assertOwner).toHaveBeenCalledWith("p1", "u2", { request, currentOwnerId: "u9" });
     expect(db.epic.update).toHaveBeenCalledWith({
       where: { id: "e1" },
       data: { ownerId: "u2", successMetric: "Ten users", archivedAt, archivedById: "u1" },
@@ -60,28 +72,34 @@ describe("updateEpic owner, success metric and archive", () => {
   });
 
   it("rejects an owner off the project team before writing", async () => {
-    offTeam.mockResolvedValue(["stranger"]);
+    assertOwner.mockRejectedValue(new OffTeamError("owner"));
     await expect(
       updateEpic({ epicId: "e1", projectId: "p1", fields: { ownerId: "stranger" }, actorId: "u1" }),
-    ).rejects.toBeInstanceOf(OffTeamOwnerError);
+    ).rejects.toBeInstanceOf(OffTeamError);
     expect(db.epic.update).not.toHaveBeenCalled();
     expect(emit).not.toHaveBeenCalled();
   });
 
   it("clears the owner without a team check", async () => {
     await updateEpic({ epicId: "e1", projectId: "p1", fields: { ownerId: null }, actorId: "u1" });
-    expect(offTeam).not.toHaveBeenCalled();
+    expect(assertOwner).not.toHaveBeenCalled();
     expect(db.epic.update).toHaveBeenCalledWith({ where: { id: "e1" }, data: { ownerId: null } });
   });
 });
 
 describe("updateStory owner and archive", () => {
   it("rejects an owner off the project team before writing", async () => {
-    offTeam.mockResolvedValue(["stranger"]);
+    assertOwner.mockRejectedValue(new OffTeamError("owner"));
     await expect(
       updateStory({ storyId: "s1", projectId: "p1", fields: { ownerId: "stranger" }, actorId: "u1" }),
-    ).rejects.toBeInstanceOf(OffTeamOwnerError);
+    ).rejects.toBeInstanceOf(OffTeamError);
     expect(db.userStory.update).not.toHaveBeenCalled();
+  });
+
+  it("checks the new owner against the stored one", async () => {
+    db.userStory.findUnique.mockResolvedValue({ epicId: "e1", ownerId: "u2" });
+    await updateStory({ storyId: "s1", projectId: "p1", fields: { ownerId: "u2" }, actorId: "u1", request });
+    expect(assertOwner).toHaveBeenCalledWith("p1", "u2", { request, currentOwnerId: "u2" });
   });
 
   it("writes an owner on the team and archivedAt, emitting both keys", async () => {
@@ -144,6 +162,51 @@ describe("updateStory move to another epic", () => {
     ).rejects.toBeInstanceOf(StoryMoveError);
     expect(db.userStory.update).not.toHaveBeenCalled();
     expect(db.task.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("updateStory dependencies stay inside the epic", () => {
+  it("validates dependsOn targets against the story's own epic", async () => {
+    db.userStory.count.mockResolvedValue(1);
+    await updateStory({ storyId: "s1", projectId: "p1", fields: {}, dependsOn: ["s2"], actorId: "u1" });
+    expect(db.userStory.count).toHaveBeenCalledWith({ where: { id: { in: ["s2"] }, epicId: "e1" } });
+  });
+
+  it("validates against the destination epic when the story moves in the same call", async () => {
+    db.userStory.count.mockResolvedValue(1);
+    await updateStory({ storyId: "s1", projectId: "p1", fields: { epicId: "e2" }, dependsOn: ["s9"], actorId: "u1" });
+    expect(db.userStory.count).toHaveBeenCalledWith({ where: { id: { in: ["s9"] }, epicId: "e2" } });
+  });
+
+  it("rejects a dependency on a story in another epic without writing", async () => {
+    db.userStory.count.mockResolvedValue(0);
+    await expect(
+      updateStory({ storyId: "s1", projectId: "p1", fields: {}, dependsOn: ["other-epic-story"], actorId: "u1" }),
+    ).rejects.toBeInstanceOf(InvalidDependencyTargetError);
+    expect(db.userStoryDependency.deleteMany).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+  });
+});
+
+describe("createStory under an archived epic", () => {
+  it("refuses without writing or emitting", async () => {
+    db.epic.findUnique.mockResolvedValue({ archivedAt: new Date() });
+    db.userStory.create = vi.fn();
+    await expect(
+      createStory({ epicId: "e1", projectId: "p1", fields: { title: "New" }, actorId: "u1" }),
+    ).rejects.toBeInstanceOf(EpicArchivedError);
+    expect(db.userStory.create).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("checks the epic inside the caller's transaction", async () => {
+    const tx = {
+      epic: { findUnique: vi.fn().mockResolvedValue({ archivedAt: null }) },
+      userStory: { create: vi.fn().mockResolvedValue({ id: "s-new" }) },
+    };
+    await createStory({ epicId: "e1", projectId: "p1", fields: { title: "New" }, actorId: "u1", position: 0 }, tx as never);
+    expect(tx.epic.findUnique).toHaveBeenCalledWith({ where: { id: "e1" }, select: { archivedAt: true } });
+    expect(tx.userStory.create).toHaveBeenCalled();
   });
 });
 

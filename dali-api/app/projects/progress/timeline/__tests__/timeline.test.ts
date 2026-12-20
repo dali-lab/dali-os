@@ -15,6 +15,9 @@ import {
   weekHover,
 } from "../sources";
 import { summarizeThisWeek } from "../this-week";
+import { movedOrder } from "../actions";
+import { isPlanShortcut } from "../planning";
+import { planEmptyBody } from "../carryover-preview";
 import { epicHintFor, sprintRangeLabel } from "../hover";
 import type { TimelineEpic } from "~/projects/lib/timeline-types";
 
@@ -192,6 +195,15 @@ describe("counts and rows", () => {
     ],
     mutedBeforeMs: null,
   };
+
+  it("builds an undated story as a row with no span", () => {
+    const undated = { ...epic, stories: [...epic.stories, { id: "s2", title: "Invite", startsAt: null, endsAt: null, tasks: [] }] };
+    const [row] = buildEpicRows({ ...base, epics: [undated], audience: "team", canEdit: true });
+    const s2 = row!.children.find((c) => c.id === "s2")!;
+    expect(s2.startMs).toBeNull();
+    expect(s2.endMs).toBeNull();
+    expect(s2.hover.kind === "story" && s2.hover.meta).not.toContain("Sprint");
+  });
 
   it("uses the rollup status and builds the epic and story rows with labels", () => {
     const [row] = buildEpicRows({ ...base, audience: "team", canEdit: true });
@@ -402,7 +414,7 @@ describe("params and this week", () => {
 
 describe("epicsInTerm", () => {
   const term = { code: "26F", startsAt: "2026-09-14", endsAt: "2026-11-24" };
-  const epic = (startsAt: string | null, endsAt: string | null, stories: { startsAt: string; endsAt: string }[] = []) =>
+  const epic = (startsAt: string | null, endsAt: string | null, stories: { startsAt: string | null; endsAt: string | null }[] = []) =>
     ({ startsAt, endsAt, stories }) as never;
 
   it("keeps epics whose span touches the term and drops the rest", () => {
@@ -416,6 +428,12 @@ describe("epicsInTerm", () => {
     const viaStories = epic(null, null, [{ startsAt: "2026-10-01", endsAt: "2026-10-20" }]);
     const outside = epic(null, null, [{ startsAt: "2027-01-01", endsAt: "2027-01-20" }]);
     expect(epicsInTerm([viaStories, outside], term)).toEqual([viaStories]);
+  });
+
+  it("ignores undated stories when placing an epic", () => {
+    const mixed = epic(null, null, [{ startsAt: null, endsAt: null }, { startsAt: "2027-01-01", endsAt: "2027-01-20" }]);
+    const onlyUndated = epic(null, null, [{ startsAt: null, endsAt: null }]);
+    expect(epicsInTerm([mixed, onlyUndated], term)).toEqual([onlyUndated]);
   });
 
   it("keeps fully unscheduled epics and everything when no term is picked", () => {
@@ -493,5 +511,52 @@ describe("withChecks", () => {
     expect(withChecks([m], {})[0]).toBe(m);
     const plain = { ...m, checklist: undefined };
     expect(withChecks([plain], { a: true })[0]).toBe(plain);
+  });
+});
+
+describe("movedOrder", () => {
+  const order = ["a", "hidden", "b", "c"];
+  const visible = ["a", "b", "c"];
+
+  it("moves past the next visible row and keeps a hidden row in the full order", () => {
+    expect(movedOrder(order, visible, "b", -1)).toEqual(["b", "a", "hidden", "c"]);
+    expect(movedOrder(order, visible, "a", 1)).toEqual(["hidden", "b", "a", "c"]);
+    expect(movedOrder(order, visible, "b", 1)).toEqual(["a", "hidden", "c", "b"]);
+  });
+
+  it("returns null at either end, for an id not shown, or a neighbor missing from the order", () => {
+    expect(movedOrder(order, visible, "a", -1)).toBeNull();
+    expect(movedOrder(order, visible, "c", 1)).toBeNull();
+    expect(movedOrder(order, visible, "hidden", 1)).toBeNull();
+    expect(movedOrder(["a", "c"], visible, "a", 1)).toBeNull();
+  });
+});
+
+describe("isPlanShortcut", () => {
+  const ev = (key: string, init: KeyboardEventInit = {}) =>
+    ({ key, shiftKey: true, metaKey: false, ctrlKey: false, altKey: false, repeat: false, defaultPrevented: false, ...init }) as KeyboardEvent;
+
+  it("maps Shift+S to a story and Shift+E to an epic, in either case", () => {
+    expect(isPlanShortcut(ev("S"))).toBe("story");
+    expect(isPlanShortcut(ev("e"))).toBe("epic");
+  });
+
+  it("ignores other keys, missing Shift, extra modifiers, repeats and handled events", () => {
+    expect(isPlanShortcut(ev("T"))).toBeNull();
+    expect(isPlanShortcut(ev("S", { shiftKey: false }))).toBeNull();
+    expect(isPlanShortcut(ev("S", { metaKey: true }))).toBeNull();
+    expect(isPlanShortcut(ev("S", { ctrlKey: true }))).toBeNull();
+    expect(isPlanShortcut(ev("E", { altKey: true }))).toBeNull();
+    expect(isPlanShortcut(ev("E", { repeat: true }))).toBeNull();
+    expect(isPlanShortcut({ ...ev("E"), defaultPrevented: true } as KeyboardEvent)).toBeNull();
+  });
+});
+
+describe("planEmptyBody", () => {
+  it("names the source term only when there is something to bring over", () => {
+    expect(planEmptyBody(null)).toBe("Plan this term's epics.");
+    expect(planEmptyBody({ sourceTerm: "26S", count: 0 })).toBe("Plan this term's epics.");
+    expect(planEmptyBody({ sourceTerm: "26S", count: 2 })).toBe("Plan this term's epics, or bring over the ones 26S didn't finish.");
+    expect(planEmptyBody({ sourceTerm: null, count: 1 })).toBe("Plan this term's epics, or bring over unfinished ones from an earlier term.");
   });
 });

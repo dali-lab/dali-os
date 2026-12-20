@@ -280,6 +280,7 @@ export type DisplayPrefs = {
   columns: Partial<Record<ListColumn, boolean>>;
   listMode: ListMode;
   collapsedEpics: Record<string, boolean>;
+  showArchived: boolean;
 };
 
 export function defaultDisplayPrefs(kind: BoardKind): DisplayPrefs {
@@ -293,6 +294,7 @@ export function defaultDisplayPrefs(kind: BoardKind): DisplayPrefs {
     columns,
     listMode: "tasks",
     collapsedEpics: {},
+    showArchived: false,
   };
 }
 
@@ -327,6 +329,7 @@ export function sanitizeDisplayPrefs(raw: unknown, kind: BoardKind): DisplayPref
     columns,
     listMode: r.listMode === "plan" ? "plan" : "tasks",
     collapsedEpics: sanitizeCollapsed(r.collapsedEpics),
+    showArchived: bool(r.showArchived, base.showArchived),
   };
 }
 

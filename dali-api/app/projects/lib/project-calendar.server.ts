@@ -128,6 +128,7 @@ export async function buildProjectCalendar(opts: {
     if (epicEnd) events.push(epicEnd);
 
     for (const story of epic.stories) {
+      if (!story.endsAt) continue;
       const storyEnd = toMonthEvent(
         {
           id: `story:${story.id}`,

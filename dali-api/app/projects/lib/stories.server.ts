@@ -1,8 +1,9 @@
 import { prisma, Prisma } from "~/lib/db.server";
 import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
-import { archivedByData, assertOwnerOnTeam, InvalidDependencyTargetError } from "./epics.server";
+import { archivedByData, InvalidDependencyTargetError } from "./epics.server";
+import { assertOwnerOnTeam } from "./project-team.server";
 import type { ChecklistItem } from "./task-checklist";
-import { appendAcceptanceCriteria, splitAcceptanceCriteria } from "./story-acceptance";
+import { appendAcceptanceCriteria, readStoryChecklist } from "./story-acceptance";
 import type { TaskStatus } from "./task-board";
 
 export const STORY_PRIORITIES = ["Must", "Should", "Could", "Wont"] as const;
@@ -46,6 +47,13 @@ export class StoryMoveError extends Error {
   }
 }
 
+export class EpicArchivedError extends Error {
+  constructor() {
+    super("Epic is archived");
+    this.name = "EpicArchivedError";
+  }
+}
+
 export class ReorderMismatchError extends Error {
   constructor() {
     super("ids must match the epic's current stories");
@@ -62,12 +70,9 @@ async function lastStoryPosition(epicId: string): Promise<number> {
   return last ? last.position + 1 : 0;
 }
 
-async function planStoryMove(a: { storyId: string; projectId: string; epicId: string }) {
-  const [story, target] = await Promise.all([
-    prisma.userStory.findUnique({ where: { id: a.storyId }, select: { epicId: true } }),
-    prisma.epic.findUnique({ where: { id: a.epicId }, select: { projectId: true, archivedAt: true } }),
-  ]);
-  if (story?.epicId === a.epicId) return null;
+async function planStoryMove(a: { currentEpicId: string | undefined; projectId: string; epicId: string }) {
+  if (a.currentEpicId === a.epicId) return null;
+  const target = await prisma.epic.findUnique({ where: { id: a.epicId }, select: { projectId: true, archivedAt: true } });
   if (!target || target.projectId !== a.projectId || target.archivedAt) throw new StoryMoveError();
   return { epicId: a.epicId, position: await lastStoryPosition(a.epicId) };
 }
@@ -86,6 +91,8 @@ export async function createStory(
   const { statusOverride, acceptanceCriteria, epicId: _epicId, ...rest } = a.fields;
   const checklist = appendAcceptanceCriteria(a.checklist, acceptanceCriteria);
   return withEventsTx(tx, async (db) => {
+    const epic = await db.epic.findUnique({ where: { id: a.epicId }, select: { archivedAt: true } });
+    if (epic?.archivedAt) throw new EpicArchivedError();
     const created = await db.userStory.create({
       data: {
         epicId: a.epicId,
@@ -118,19 +125,30 @@ export async function updateStory(
   tx?: EventTx,
 ): Promise<{ changed: boolean }> {
   const { acceptanceCriteria, epicId: moveTo, ...fields } = a.fields;
-  await assertOwnerOnTeam(a.projectId, fields.ownerId, a.request);
+  const current = await prisma.userStory.findUnique({
+    where: { id: a.storyId },
+    select: { epicId: true, ownerId: true, checklist: true },
+  });
+  await assertOwnerOnTeam(a.projectId, fields.ownerId, { request: a.request, currentOwnerId: current?.ownerId });
   const move =
-    moveTo === undefined ? null : await planStoryMove({ storyId: a.storyId, projectId: a.projectId, epicId: moveTo });
-  const appendsCriteria = splitAcceptanceCriteria(acceptanceCriteria).length > 0;
+    moveTo === undefined
+      ? null
+      : await planStoryMove({ currentEpicId: current?.epicId, projectId: a.projectId, epicId: moveTo });
+  let checklist: ChecklistItem[] | undefined = a.checklist;
+  if (acceptanceCriteria) {
+    const base = a.checklist ?? current?.checklist;
+    const merged = appendAcceptanceCriteria(base, acceptanceCriteria);
+    if (merged.length > readStoryChecklist(base).length) checklist = merged;
+  }
   const fieldNames: string[] = Object.keys(fields);
   if (move) fieldNames.push("epicId");
-  if (a.checklist !== undefined || appendsCriteria) fieldNames.push("checklist");
+  if (checklist !== undefined) fieldNames.push("checklist");
   let depIds: string[] | undefined;
   if (a.dependsOn !== undefined) {
     depIds = [...new Set(a.dependsOn)].filter((x) => x && x !== a.storyId);
     if (depIds.length > 0) {
       const valid = await prisma.userStory.count({
-        where: { id: { in: depIds }, epic: { projectId: a.projectId } },
+        where: { id: { in: depIds }, epicId: move?.epicId ?? current?.epicId ?? "" },
       });
       if (valid !== depIds.length) throw new InvalidDependencyTargetError();
     }
@@ -144,13 +162,6 @@ export async function updateStory(
       ...archivedByData(fields, a.actorId),
       ...(move ?? {}),
     };
-    let checklist: ChecklistItem[] | undefined = a.checklist;
-    if (appendsCriteria) {
-      const base =
-        checklist ??
-        (await db.userStory.findUnique({ where: { id: a.storyId }, select: { checklist: true } }))?.checklist;
-      checklist = appendAcceptanceCriteria(base, acceptanceCriteria);
-    }
     if (checklist !== undefined) {
       data.checklist = checklist.length > 0 ? checklist : Prisma.JsonNull;
     }

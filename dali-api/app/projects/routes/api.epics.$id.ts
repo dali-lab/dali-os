@@ -3,29 +3,18 @@ import { prisma } from "~/lib/db.server";
 import { requireLabMemberSession, requireProjectEditAccess } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import {
+  archiveOwnerFields,
   deleteEpic,
   updateEpic,
   InvalidDependencyTargetError,
-  OffTeamOwnerError,
   type EpicFields,
 } from "../lib/epics.server";
 import { normStoryText } from "../lib/stories.server";
+import { OffTeamError, personSummary } from "../lib/project-team.server";
 import { fullName } from "~/lib/display";
-import { resolvePhotoUrl } from "~/lib/photo";
 import { USER_NAME_PHOTO_SELECT, USER_NAME_SELECT } from "~/lib/prisma-shapes";
 import { isTaskStatus } from "../lib/task-board";
 import { canReadBoardProject } from "../lib/board-access.server";
-
-// POST   /api/epics/:id  — edit. Body: { title?, description?, startsAt?,
-//                          endsAt?, dependsOn?, statusOverride?, ownerId?,
-//                          successMetric?, archived? }
-// DELETE /api/epics/:id  — delete. Tasks pointing at this epic have
-//                          their epicId nulled (both are nullable links) so
-//                          nothing is orphaned or cascade-deleted. User
-//                          stories are deleted with the epic (RESTRICT FK,
-//                          they have no life outside it).
-//
-// Same permission model as project edit (isCore === Admin || Core).
 
 type EditBody = {
   title?: string;
@@ -102,9 +91,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       dependsOn: epic.dependencies.map((d) => d.dependsOnEpicId),
       blocks: epic.blocking.map((d) => d.epicId),
       ownerId: epic.ownerId,
-      owner: epic.owner
-        ? { id: epic.owner.id, name: fullName(epic.owner), image: await resolvePhotoUrl(epic.owner.photoUrl) }
-        : null,
+      owner: await personSummary(epic.owner),
       successMetric: epic.successMetric,
       archivedAt: epic.archivedAt ? epic.archivedAt.toISOString() : null,
       archivedBy: epic.archivedBy ? { id: epic.archivedBy.id, name: fullName(epic.archivedBy) } : null,
@@ -151,7 +138,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     return withCors(request, Response.json({ error: "Invalid body" }, { status: 400 }));
   }
 
-  const data: EpicFields = {};
+  const data: EpicFields = archiveOwnerFields(body, epic.archivedAt);
 
   if (body.title !== undefined) {
     const title = body.title.trim();
@@ -161,7 +148,6 @@ export async function action({ request, params }: Route.ActionArgs) {
     data.title = title;
   }
   if (body.description !== undefined) {
-    // Empty string clears the description back to null.
     const desc = body.description?.trim() ?? "";
     data.description = desc === "" ? null : desc;
   }
@@ -174,11 +160,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       return withCors(request, Response.json({ error: "Invalid statusOverride" }, { status: 400 }));
     }
   }
-  if (body.ownerId !== undefined) data.ownerId = body.ownerId || null;
   if (body.successMetric !== undefined) data.successMetric = normStoryText(body.successMetric);
-  if (body.archived !== undefined && body.archived !== Boolean(epic.archivedAt)) {
-    data.archivedAt = body.archived ? new Date() : null;
-  }
   if (body.startsAt !== undefined) {
     if (body.startsAt === null) {
       data.startsAt = null;
@@ -202,9 +184,6 @@ export async function action({ request, params }: Route.ActionArgs) {
     }
   }
 
-  // Validate the resulting range: use the incoming value where provided,
-  // otherwise the stored value. Only enforce when both ends resolve to a
-  // date (either side may legitimately be null).
   const effStart = data.startsAt !== undefined ? data.startsAt : epic.startsAt;
   const effEnd = data.endsAt !== undefined ? data.endsAt : epic.endsAt;
   if (effStart && effEnd && effEnd <= effStart) {
@@ -227,7 +206,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     if (err instanceof InvalidDependencyTargetError) {
       return withCors(request, Response.json({ error: "Invalid dependency target" }, { status: 400 }));
     }
-    if (err instanceof OffTeamOwnerError) {
+    if (err instanceof OffTeamError) {
       return withCors(request, Response.json({ error: err.message }, { status: 400 }));
     }
     throw err;

@@ -25,10 +25,30 @@ function count(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
-export function deleteNote(row: TimelineRow, epicTitle?: string): string {
-  const tasks = row.total;
-  if (row.kind === "epic") {
-    const stories = row.children.length;
+export type PlanStoryRef = { id: string; epicId: string; archived?: boolean };
+export type PlanTaskRef = { epicId: string | null; storyId: string | null };
+
+export function deleteCounts(
+  kind: "epic" | "story",
+  id: string,
+  stories: readonly PlanStoryRef[],
+  tasks: readonly PlanTaskRef[],
+): { stories: number; tasks: number } {
+  if (kind === "story") return { stories: 0, tasks: tasks.filter((t) => t.storyId === id).length };
+  const own = new Set(stories.filter((s) => s.epicId === id).map((s) => s.id));
+  return {
+    stories: own.size,
+    tasks: tasks.filter((t) => t.epicId === id || (t.storyId !== null && own.has(t.storyId))).length,
+  };
+}
+
+export function deleteNote(
+  kind: "epic" | "story",
+  counts: { stories: number; tasks: number },
+  epicTitle?: string,
+): string {
+  const { stories, tasks } = counts;
+  if (kind === "epic") {
     const first = stories === 0 ? "It has no stories." : `Deletes its ${count(stories, "story", "stories")}.`;
     const second = tasks === 0 ? "" : ` ${count(tasks, "task stays", "tasks stay")}.`;
     return first + second;
@@ -84,7 +104,6 @@ function MoveToEpicList({ targets, onPick }: { targets: PlanEpicChoice[]; onPick
       >
         <SearchInput
           size="xs"
-          autoFocus
           aria-label="Find an epic"
           placeholder="Find an epic"
           value={query}

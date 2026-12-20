@@ -125,6 +125,7 @@ export async function loadOutreachProgress(args: { userId: string; request: Requ
 
   const options: TaskBoardOptions = {
     members,
+    owners: members.map((m) => ({ id: m.id, name: m.name, image: m.photoUrl })),
     domains: [],
     repoUrls: [],
     termSpans: [],

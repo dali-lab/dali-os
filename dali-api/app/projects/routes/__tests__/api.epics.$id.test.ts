@@ -16,7 +16,8 @@ vi.mock("~/lib/cors", () => ({
 
 import { requireLabMemberSession, requireProjectEditAccess } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
-import { deleteEpic, updateEpic, InvalidDependencyTargetError, OffTeamOwnerError } from "~/projects/lib/epics.server";
+import { deleteEpic, updateEpic, InvalidDependencyTargetError } from "~/projects/lib/epics.server";
+import { OffTeamError } from "~/projects/lib/project-team.server";
 import { action, loader } from "~/projects/routes/api.epics.$id";
 
 const EPIC_ID = "epic-1";
@@ -226,7 +227,7 @@ describe("POST /api/epics/:id owner, success metric and archive", () => {
   });
 
   it("400s an owner off the project team", async () => {
-    vi.mocked(updateEpic).mockRejectedValue(new OffTeamOwnerError());
+    vi.mocked(updateEpic).mockRejectedValue(new OffTeamError("owner"));
     const res = await call("POST", { ownerId: "stranger" });
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: "Owner must be on the project team." });

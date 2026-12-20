@@ -4,14 +4,14 @@ import { Button } from "~/components/ui/Button";
 import { DateField } from "~/components/ui/DateField";
 import { Pill } from "~/components/ui/Pill";
 import { ProgressBar } from "~/components/ui/ProgressBar";
-import { TextInput } from "~/components/ui/TextInput";
 import { TASK_STATUS_LABELS } from "~/projects/lib/task-board";
 import type { BoardStoryOwner, TaskStatus } from "~/projects/lib/task-board";
 import { useEpicManagement, useProgress } from "../context";
 import { useSidePanel } from "../hooks";
 import { useNewTask } from "../new-task";
-import { flattenSprints } from "../sprints";
+import { flattenSprints, snapSpanToSprints, sprintSpanLabel, type FlatSprint } from "../sprints";
 import { epicDatesBody } from "../timeline/actions";
+import { NameField } from "../timeline/NameField";
 import type { ProgressTask } from "../types";
 import { dayOf, useSave } from "./autosave";
 import {
@@ -28,7 +28,7 @@ import {
   TextAreaField,
   TitleField,
 } from "./fields";
-import { PRIORITY_CHIPS, dayToMs, epicSprintLabel, snapEpicSpan, sprintSpan, taskProgress, type WeekTerm, type ArchivedBy } from "./model";
+import { PRIORITY_CHIPS, dayToMs, previousFields, sprintSpan, taskProgress, type ArchivedBy } from "./model";
 import type { EpicPanelProps } from "./props";
 import { DependencyRows } from "./DependencyRows";
 import { StatusOverride } from "./StatusOverride";
@@ -49,7 +49,7 @@ type EpicDetail = {
 const isOpen = (s: TaskStatus | undefined) => s !== "Done" && s !== "Cancelled";
 
 export function EpicPanel({ id }: EpicPanelProps) {
-  const { options, data, tasks, canEdit, timeline, currentUserId, currentUserName } = useProgress();
+  const { options, data, tasks, canEdit, currentUserId, currentUserName } = useProgress();
   const managed = useEpicManagement();
   const epic = options.epics.find((e) => e.id === id);
   const { openEpic, openStory, openTask } = useSidePanel();
@@ -91,8 +91,9 @@ export function EpicPanel({ id }: EpicPanelProps) {
   if (missing) return <p className="text-sm text-muted-foreground">This epic could not be loaded.</p>;
 
   const patch = async (body: Record<string, unknown>, local: Partial<EpicDetail>) => {
+    const previous = detail ? previousFields(detail, local) : {};
     setDetail((d) => (d ? { ...d, ...local } : d));
-    await save(`/api/epics/${id}`, "POST", body);
+    if (!(await save(`/api/epics/${id}`, "POST", body))) setDetail((d) => (d ? { ...d, ...previous } : d));
   };
   const span = sprintSpan(own, sprints);
   const editable = canEdit && managed;
@@ -165,7 +166,7 @@ export function EpicPanel({ id }: EpicPanelProps) {
                 <EpicWeeks
                   startsAt={detail.startsAt ?? null}
                   endsAt={detail.endsAt ?? null}
-                  terms={timeline?.terms.length ? timeline.terms : options.termSpans}
+                  sprints={sprints}
                   disabled={!editable}
                   onChange={(dates) => void patch(dates, dates)}
                 />
@@ -266,7 +267,7 @@ export function EpicPanel({ id }: EpicPanelProps) {
             </li>
           ))}
         </ul>
-        {canEdit && (
+        {canEdit && !epic.archived && !detail?.archivedAt && (
           <Button variant="secondary" size="sm" className="self-start" onClick={() => newTask.open({ epicId: id })}>
             <Plus className="h-3.5 w-3.5" aria-hidden />
             Add task
@@ -286,20 +287,20 @@ export function EpicPanel({ id }: EpicPanelProps) {
 function EpicWeeks({
   startsAt,
   endsAt,
-  terms,
+  sprints,
   disabled,
   onChange,
 }: {
   startsAt: string | null;
   endsAt: string | null;
-  terms: readonly WeekTerm[];
+  sprints: readonly FlatSprint[];
   disabled: boolean;
   onChange: (dates: { startsAt: string; endsAt: string }) => void;
 }) {
-  const label = epicSprintLabel(startsAt, endsAt, terms) ?? "Not scheduled";
+  const label = sprintSpanLabel(startsAt ? Date.parse(startsAt) : null, endsAt ? Date.parse(endsAt) : null, sprints);
   const current = startsAt && endsAt ? { startMs: Date.parse(startsAt), endMs: Date.parse(endsAt) } : null;
   const pick = (edge: "start" | "end", day: string) => {
-    if (day) onChange(epicDatesBody(snapEpicSpan(edge, dayToMs(day), current, terms)));
+    if (day) onChange(epicDatesBody(snapSpanToSprints(edge, dayToMs(day), current, sprints)));
   };
   return (
     <div className="flex min-w-0 flex-col gap-1">
@@ -357,37 +358,18 @@ function StoryRow({
 }
 
 function AddStoryRow({ onAdd }: { onAdd: (title: string) => Promise<boolean> }) {
-  const [draft, setDraft] = useState("");
-  const [busy, setBusy] = useState(false);
-  const submit = async () => {
-    const title = draft.trim();
-    if (!title || busy) return;
-    setBusy(true);
-    const ok = await onAdd(title);
-    setBusy(false);
-    if (ok) setDraft("");
-  };
+  const [adding, setAdding] = useState(false);
+  if (!adding) {
+    return (
+      <Button variant="ghost" size="sm" className="self-start" onClick={() => setAdding(true)}>
+        <Plus className="h-3.5 w-3.5" aria-hidden />
+        Add story
+      </Button>
+    );
+  }
   return (
     <div className="flex items-center gap-2 px-2">
-      <Plus className="h-3.5 w-4 shrink-0 text-muted-foreground" aria-hidden />
-      <TextInput
-        variant="bare"
-        aria-label="Add story"
-        value={draft}
-        disabled={busy}
-        maxLength={200}
-        onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            void submit();
-          } else if (e.key === "Escape") {
-            setDraft("");
-          }
-        }}
-        placeholder="Add story"
-        className="h-7 flex-1 text-sm"
-      />
+      <NameField label="New story" placeholder="Story name" onSubmit={onAdd} onClose={() => setAdding(false)} />
     </div>
   );
 }

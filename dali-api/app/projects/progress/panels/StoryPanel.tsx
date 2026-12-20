@@ -23,7 +23,7 @@ import {
   TextAreaField,
   TitleField,
 } from "./fields";
-import { PRIORITY_LABELS, STORY_PRIORITIES, STORY_TEMPLATE, notesToSave, sprintSpan, taskProgress, type StoryPriority, type ArchivedBy } from "./model";
+import { PRIORITY_LABELS, STORY_PRIORITIES, STORY_TEMPLATE, notesToSave, previousFields, sprintSpan, taskProgress, type StoryPriority, type ArchivedBy } from "./model";
 import type { StoryPanelProps } from "./props";
 import { DependencyRows } from "./DependencyRows";
 import { StatusOverride } from "./StatusOverride";
@@ -88,13 +88,16 @@ export function StoryPanel({ id }: StoryPanelProps) {
   if (missing) return <p className="text-sm text-muted-foreground">This story could not be loaded.</p>;
 
   const patch = async (body: Record<string, unknown>, local: Partial<StoryDetail>) => {
+    const previous = detail ? previousFields(detail, local) : {};
     setDetail((d) => (d ? { ...d, ...local } : d));
-    await save(`/api/stories/${id}`, "POST", body);
+    if (!(await save(`/api/stories/${id}`, "POST", body))) setDetail((d) => (d ? { ...d, ...previous } : d));
   };
   const progress = taskProgress(own);
   const span = sprintSpan(own, sprints);
   const editable = canEdit && managed;
   const epicId = detail?.epicId ?? story.epicId;
+  const archivedParent =
+    !!story.archived || !!detail?.archivedAt || !!options.epics.find((e) => e.id === epicId)?.archived;
   const setArchived = (archived: boolean) =>
     void patch(
       { archived },
@@ -248,7 +251,7 @@ export function StoryPanel({ id }: StoryPanelProps) {
           ))}
           {own.length === 0 && <li className="text-xs text-muted-foreground">No tasks yet.</li>}
         </ul>
-        {canEdit && (
+        {canEdit && !archivedParent && (
           <Button variant="secondary" size="sm" className="self-start" onClick={() => newTask.open({ storyId: id })}>
             <Plus className="h-3.5 w-3.5" aria-hidden />
             Add task

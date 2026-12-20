@@ -1,7 +1,6 @@
 import type { TaskStatus } from "~/projects/lib/task-board";
 import { TASK_STATUS_LABELS } from "~/projects/lib/task-board";
-import { DAY_MS, utcDayMs } from "~/lib/lab-weeks.shared";
-import { termLabWeeks } from "~/projects/lib/timeline-days";
+import { easternToday } from "~/lib/lab-weeks.shared";
 import { formatDay, formatRange, type FlatSprint } from "../sprints";
 import type { ProgressRollup, ProgressTask } from "../types";
 
@@ -56,42 +55,8 @@ export const PRIORITY_CHIPS: Record<StoryPriority, string> = {
   Wont: "Won't have",
 };
 
-export type WeekTerm = { code: string; startsAt: string; endsAt: string };
-type Week = { week: number | null; termCode: string | null; startMs: number; endMs: number };
-
-export function weekAround(dayMs: number, terms: readonly WeekTerm[]): Week {
-  const day = utcDayMs(dayMs);
-  for (const t of terms) {
-    const w = termLabWeeks(t).find((x) => day >= x.startMs && day <= x.endMs);
-    if (w) return { week: w.week, termCode: t.code, startMs: w.startMs, endMs: w.endMs };
-  }
-  const startMs = day - ((new Date(day).getUTCDay() + 6) % 7) * DAY_MS;
-  return { week: null, termCode: null, startMs, endMs: startMs + 6 * DAY_MS };
-}
-
-export type WeekSpan = { startMs: number; endMs: number };
-
-export function snapEpicSpan(
-  edge: "start" | "end",
-  dayMs: number,
-  current: WeekSpan | null,
-  terms: readonly WeekTerm[],
-): WeekSpan {
-  const w = weekAround(dayMs, terms);
-  if (edge === "start") return { startMs: w.startMs, endMs: current && current.endMs >= w.startMs ? current.endMs : w.endMs };
-  return { startMs: current && current.startMs <= w.endMs ? current.startMs : w.startMs, endMs: w.endMs };
-}
-
-export function epicSprintLabel(startsAt: string | null, endsAt: string | null, terms: readonly WeekTerm[]): string | null {
-  if (!startsAt || !endsAt) return null;
-  const startMs = Date.parse(startsAt);
-  const endMs = Date.parse(endsAt);
-  const a = weekAround(startMs, terms);
-  const b = weekAround(endMs, terms);
-  if (a.week === null || b.week === null) return formatRange(utcDayMs(startMs), utcDayMs(endMs));
-  if (a.termCode !== b.termCode) return `${a.termCode} sprint ${a.week} – ${b.termCode} sprint ${b.week}`;
-  if (a.week === b.week) return `Sprint ${a.week}`;
-  return `Sprints ${a.week} – ${b.week}`;
+export function previousFields<T extends object>(detail: T, local: Partial<T>): Partial<T> {
+  return Object.fromEntries(Object.keys(local).map((k) => [k, detail[k as keyof T]])) as Partial<T>;
 }
 
 export function dayToMs(day: string): number {
@@ -101,7 +66,7 @@ export function dayToMs(day: string): number {
 export type ArchivedBy = { id: string; name: string } | null;
 
 export function archivedNote(archivedAt: string, archivedBy?: ArchivedBy): string {
-  const day = formatDay(Date.parse(archivedAt));
+  const day = formatDay(easternToday(new Date(archivedAt)));
   const first = archivedBy?.name.trim().split(/\s+/)[0];
   const lead = first ? `${first} archived it ${day}.` : `It was archived ${day}.`;
   return `${lead} It's hidden from views until restored.`;

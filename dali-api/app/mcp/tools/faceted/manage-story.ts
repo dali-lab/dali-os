@@ -1,6 +1,3 @@
-// MCP `manage_story` — faceted router over create/update/delete, checklist, comments and reorder.
-// Thin router only: all business logic lives in the underlying run* functions.
-
 import type { McpTool, McpCtx } from "../../registry";
 import { McpInvalidError, requireForAction } from "../../errors";
 import { CREATE_STORY_PROPERTIES, CREATE_STORY_REQUIRED, runCreateStory } from "../create-story";
@@ -14,7 +11,7 @@ const MANAGE_STORY_DEF = {
   name: "manage_story",
   description: `Manage user stories under epics. Pass \`action\` to select the operation:
 - \`create\`: create a user story. Requires: epicId, title. Optional statusOverride.
-- \`update\`: edit a story's title, notes, dates, priority, PRD fields, dependencies, owner or statusOverride, move it to another epic, or archive and restore it. Requires: storyId. epicId moves the story and its tasks to another epic in the same project that is not archived. ownerId must be on the project team; archived true hides the story and false restores it. acceptanceCriteria adds each line to the checklist as an unchecked item. A story's status is computed from its tasks (returned as status, with computedStatus and statusOverride); set statusOverride to pin it, null to follow the tasks again.
+- \`update\`: edit a story's title, notes, dates, priority, PRD fields, dependencies, owner or statusOverride, move it to another epic, or archive and restore it. Requires: storyId. epicId moves the story and its tasks to another epic in the same project that is not archived. ownerId must be on the project team; archived true hides the story and false restores it. acceptanceCriteria adds each line to the checklist, checked when it starts with [x]. dependsOn takes stories in the same epic only. A story's status is computed from its tasks (returned as status, with computedStatus and statusOverride); set statusOverride to pin it, null to follow the tasks again.
 - \`set_checklist\`: replace the story's checklist. Requires: storyId, items (empty array clears).
 - \`comment\`: add a comment to the story. Requires: storyId, body. Read comments with list_comments (targetType story).
 - \`delete\`: delete a user story; its tasks stay and lose the story link. Requires: storyId.

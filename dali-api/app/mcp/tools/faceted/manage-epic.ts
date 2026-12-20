@@ -1,6 +1,3 @@
-// MCP `manage_epic` — faceted router over create/update/delete.
-// Thin router only: all business logic lives in the underlying run* functions.
-
 import type { McpTool, McpCtx } from "../../registry";
 import { McpInvalidError, requireForAction } from "../../errors";
 import { CREATE_EPIC_PROPERTIES, CREATE_EPIC_REQUIRED, runCreateEpic } from "../create-epic";

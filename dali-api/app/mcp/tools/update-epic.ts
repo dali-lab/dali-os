@@ -1,10 +1,9 @@
-// MCP `update_epic` — Core or project member. Mirrors api.epics.$id POST.
-
 import { prisma } from "~/lib/db.server";
 import { canEditProject } from "./access";
 import { loadProjectRollups } from "~/projects/lib/rollup-status.server";
 import { STATUS_OVERRIDE_PROPERTY, parseStatusOverride, rollupFields } from "./_status-override";
-import { OffTeamOwnerError, updateEpic, type EpicFields } from "~/projects/lib/epics.server";
+import { archiveOwnerFields, updateEpic, type EpicFields } from "~/projects/lib/epics.server";
+import { OffTeamError } from "~/projects/lib/project-team.server";
 import { normStoryText } from "~/projects/lib/stories.server";
 
 export const UPDATE_EPIC_PROPERTIES = {
@@ -61,7 +60,7 @@ export async function runUpdateEpic(callerId: string, input: Input) {
     throw new UpdateEpicError("Forbidden", 403);
   }
 
-  const data: EpicFields = {};
+  const data: EpicFields = archiveOwnerFields(input, epic.archivedAt);
 
   if (input.title !== undefined) {
     const trimmed = input.title.trim();
@@ -74,11 +73,7 @@ export async function runUpdateEpic(callerId: string, input: Input) {
   }
   const statusOverride = parseStatusOverride(input.statusOverride);
   if (statusOverride !== undefined) data.statusOverride = statusOverride;
-  if (input.ownerId !== undefined) data.ownerId = input.ownerId || null;
   if (input.successMetric !== undefined) data.successMetric = normStoryText(input.successMetric);
-  if (input.archived !== undefined && input.archived !== Boolean(epic.archivedAt)) {
-    data.archivedAt = input.archived ? new Date() : null;
-  }
   if (input.startsAt !== undefined) {
     if (input.startsAt === "") data.startsAt = null;
     else {
@@ -113,7 +108,7 @@ export async function runUpdateEpic(callerId: string, input: Input) {
   try {
     await updateEpic({ epicId: input.epicId, projectId: epic.projectId, fields: data, actorId: callerId });
   } catch (err) {
-    if (err instanceof OffTeamOwnerError) throw new UpdateEpicError(err.message, 400);
+    if (err instanceof OffTeamError) throw new UpdateEpicError(err.message, 400);
     throw err;
   }
   const rollups = await loadProjectRollups(epic.projectId);

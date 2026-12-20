@@ -118,6 +118,12 @@ describe("createTask fields", () => {
     expect(notifyTaskAssigned).not.toHaveBeenCalled();
   });
 
+  it("drops off-team assignees instead of failing when the caller asks to skip them", async () => {
+    await createTask({ ...base, assigneeUserIds: ["u2", "off1"], offTeam: "skip" });
+    expect(createMany).toHaveBeenCalledWith({ data: [{ taskId: "t1", userId: "u2" }], skipDuplicates: true });
+    expect(notifyTaskAssigned).toHaveBeenCalledWith({ taskId: "t1", addedUserIds: ["u2"], actorUserId: "u1" });
+  });
+
   it("does not notify when nobody is assigned", async () => {
     await createTask(base);
     expect(createMany).not.toHaveBeenCalled();

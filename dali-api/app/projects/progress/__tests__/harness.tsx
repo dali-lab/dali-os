@@ -82,6 +82,7 @@ export const defaultTasks = [
 
 export const defaultOptions = {
   members: [{ id: "u1", name: "Ada Lovelace", photoUrl: null, domainId: "d1" }],
+  owners: [{ id: "u1", name: "Ada Lovelace", image: null }],
   domains: [{ id: "d1", name: "Design" }],
   repoUrls: [],
   termSpans: [],

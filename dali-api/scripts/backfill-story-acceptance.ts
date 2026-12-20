@@ -1,7 +1,6 @@
 /**
- * Adds each story's acceptance criteria to its "Done when" checklist, one
- * unchecked item per line, skipping lines already on the checklist. Safe to
- * re-run. Dry run by default.
+ * Adds each story's acceptance criteria to its "Done when" checklist.
+ * Safe to re-run. Dry run by default.
  *
  * Usage:
  *   npx tsx --env-file .env scripts/backfill-story-acceptance.ts                # dry run (local)

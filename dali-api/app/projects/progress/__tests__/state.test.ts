@@ -250,6 +250,12 @@ describe("list modes", () => {
     });
   });
 
+  it("hides archived epics and stories by default and keeps the stored choice", () => {
+    expect(defaultDisplayPrefs("Standard").showArchived).toBe(false);
+    expect(sanitizeDisplayPrefs({ showArchived: true }, "Standard").showArchived).toBe(true);
+    expect(sanitizeDisplayPrefs({ showArchived: "yes" }, "Standard").showArchived).toBe(false);
+  });
+
   it("keeps collapsed epics per board in storage", () => {
     const data = new Map<string, string>();
     const storage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };

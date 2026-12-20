@@ -6,7 +6,10 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
   emit: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("~/projects/lib/rollup-status.server", () => ({ loadProjectRollups: vi.fn() }));
-vi.mock("~/projects/lib/project-team.server", () => ({ offTeamUserIds: vi.fn() }));
+vi.mock("~/projects/lib/project-team.server", async (orig) => ({
+  OffTeamError: (await orig<typeof import("~/projects/lib/project-team.server")>()).OffTeamError,
+  assertOwnerOnTeam: vi.fn(),
+}));
 vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
   return { ...real, isCore: vi.fn(), isProjectMember: vi.fn() };
@@ -16,10 +19,12 @@ import { prisma } from "~/lib/db.server";
 import { emit } from "~/lib/events/emit.server";
 import { isCore, isProjectMember } from "~/lib/roles";
 import { loadProjectRollups } from "~/projects/lib/rollup-status.server";
-import { offTeamUserIds } from "~/projects/lib/project-team.server";
+import { assertOwnerOnTeam, OffTeamError } from "~/projects/lib/project-team.server";
 import { runUpdateEpic, UPDATE_EPIC_PROPERTIES } from "~/mcp/tools/update-epic";
 import { runUpdateStory, UPDATE_STORY_PROPERTIES } from "~/mcp/tools/update-story";
 import { runReorderStories } from "~/mcp/tools/reorder-stories";
+import { runCreateStory } from "~/mcp/tools/create-story";
+import { requireEditableEpic } from "~/mcp/tools/access";
 import { MANAGE_EPIC_TOOL } from "~/mcp/tools/faceted/manage-epic";
 import { MANAGE_STORY_TOOL } from "~/mcp/tools/faceted/manage-story";
 import { keyAllowsTool, SERVICE_POLICY_TOOLS, toolAnnotations } from "~/mcp/tool-policy";
@@ -33,7 +38,7 @@ beforeEach(() => {
   db.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(prisma));
   db.userStory.findMany ??= vi.fn();
   vi.mocked(loadProjectRollups).mockResolvedValue({ epics: new Map(), stories: new Map() });
-  vi.mocked(offTeamUserIds).mockResolvedValue([]);
+  vi.mocked(assertOwnerOnTeam).mockResolvedValue(undefined);
   vi.mocked(isCore).mockResolvedValue(false);
   vi.mocked(isProjectMember).mockResolvedValue(true);
 });
@@ -64,7 +69,7 @@ describe("manage_epic update: owner, success metric, archive", () => {
   it("sets an owner on the team and checks the team", async () => {
     db.epic.findUnique.mockResolvedValue(epicRow());
     await MANAGE_EPIC_TOOL.run(ctx, { action: "update", epicId: "e1", ownerId: "u2" });
-    expect(offTeamUserIds).toHaveBeenCalledWith("p1", ["u2"], { request: undefined });
+    expect(assertOwnerOnTeam).toHaveBeenCalledWith("p1", "u2", { request: undefined, currentOwnerId: undefined });
     expect(db.epic.update).toHaveBeenCalledWith({ where: { id: "e1" }, data: { ownerId: "u2" } });
   });
 
@@ -74,12 +79,12 @@ describe("manage_epic update: owner, success metric, archive", () => {
     expect(db.epic.update).toHaveBeenLastCalledWith({ where: { id: "e1" }, data: { ownerId: null } });
     await runUpdateEpic("u1", { epicId: "e1", ownerId: "" });
     expect(db.epic.update).toHaveBeenLastCalledWith({ where: { id: "e1" }, data: { ownerId: null } });
-    expect(offTeamUserIds).not.toHaveBeenCalled();
+    expect(assertOwnerOnTeam).not.toHaveBeenCalled();
   });
 
   it("rejects an owner who is off the project team with a 400 and writes nothing", async () => {
     db.epic.findUnique.mockResolvedValue(epicRow());
-    vi.mocked(offTeamUserIds).mockResolvedValue(["outsider"]);
+    vi.mocked(assertOwnerOnTeam).mockRejectedValue(new OffTeamError("owner"));
     await expect(runUpdateEpic("u1", { epicId: "e1", ownerId: "outsider" })).rejects.toMatchObject({
       status: 400,
       message: "Owner must be on the project team.",
@@ -163,13 +168,13 @@ describe("manage_story update: move, owner, archive", () => {
   it("sets and clears an owner, and rejects one off the team", async () => {
     db.userStory.findUnique.mockResolvedValue(storyRow());
     await runUpdateStory("u1", { storyId: "s1", ownerId: "u2" });
-    expect(offTeamUserIds).toHaveBeenCalledWith("p1", ["u2"], { request: undefined });
+    expect(assertOwnerOnTeam).toHaveBeenCalledWith("p1", "u2", { request: undefined, currentOwnerId: undefined });
     expect(db.userStory.update).toHaveBeenLastCalledWith({ where: { id: "s1" }, data: { ownerId: "u2" } });
     await runUpdateStory("u1", { storyId: "s1", ownerId: null });
     expect(db.userStory.update).toHaveBeenLastCalledWith({ where: { id: "s1" }, data: { ownerId: null } });
 
     db.userStory.update.mockClear();
-    vi.mocked(offTeamUserIds).mockResolvedValue(["outsider"]);
+    vi.mocked(assertOwnerOnTeam).mockRejectedValue(new OffTeamError("owner"));
     await expect(runUpdateStory("u1", { storyId: "s1", ownerId: "outsider" })).rejects.toMatchObject({
       status: 400,
       message: "Owner must be on the project team.",
@@ -252,6 +257,46 @@ describe("manage_story reorder", () => {
     await expect(runReorderStories("u1", { epicId: "e1", storyIds: ["a"] })).rejects.toMatchObject({ status: 403 });
     expect(db.userStory.findMany).not.toHaveBeenCalled();
     expect(db.userStory.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("manage_story create under an archived epic", () => {
+  it("400s and writes nothing", async () => {
+    db.epic.findUnique.mockResolvedValue({ id: "e1", projectId: "p1", archivedAt: new Date() });
+    db.userStory.findFirst.mockResolvedValue(null);
+    await expect(runCreateStory("u1", { epicId: "e1", title: "New" })).rejects.toMatchObject({
+      status: 400,
+      message: "Epic is archived",
+    });
+    expect(db.userStory.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("manage_story update dependencies", () => {
+  it("400s a dependency on a story in another epic", async () => {
+    db.userStory.findUnique.mockResolvedValueOnce(storyRow()).mockResolvedValueOnce({ epicId: "e1" });
+    db.userStory.count.mockResolvedValue(0);
+    await expect(runUpdateStory("u1", { storyId: "s1", dependsOn: ["elsewhere"] })).rejects.toMatchObject({
+      status: 400,
+      message: "Invalid dependency target",
+    });
+    expect(db.userStory.count).toHaveBeenCalledWith({ where: { id: { in: ["elsewhere"] }, epicId: "e1" } });
+  });
+});
+
+describe("requireEditableEpic", () => {
+  it("returns the epic for an editor", async () => {
+    db.epic.findUnique.mockResolvedValue({ id: "e1", projectId: "p1" });
+    expect(await requireEditableEpic("u1", "e1")).toEqual({ id: "e1", projectId: "p1" });
+  });
+
+  it("404s a missing epic and 403s a caller who cannot edit the project", async () => {
+    db.epic.findUnique.mockResolvedValue(null);
+    await expect(requireEditableEpic("u1", "nope")).rejects.toMatchObject({ name: "McpNotFoundError" });
+    db.epic.findUnique.mockResolvedValue({ id: "e1", projectId: "p1" });
+    vi.mocked(isProjectMember).mockResolvedValue(false);
+    db.project.findUnique.mockResolvedValue({ kind: "Standard" });
+    await expect(requireEditableEpic("u1", "e1")).rejects.toMatchObject({ name: "McpForbiddenError" });
   });
 });
 

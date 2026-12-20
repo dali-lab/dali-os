@@ -192,6 +192,7 @@ export async function addAlumsToRole(args: {
         storyId: story.id,
         alumId,
         assigneeUserIds: owner ? [owner] : [],
+        offTeam: "skip",
         request: args.request,
       });
       taskIds.push(task.id);

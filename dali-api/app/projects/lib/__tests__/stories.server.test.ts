@@ -61,7 +61,10 @@ describe("createStory", () => {
   });
 
   it("uses a passed tx and emits nothing when the insert throws", async () => {
-    const tx = { userStory: { create: vi.fn().mockResolvedValue({ id: "s2" }) } } as any;
+    const tx = {
+      epic: { findUnique: vi.fn().mockResolvedValue(null) },
+      userStory: { create: vi.fn().mockResolvedValue({ id: "s2" }) },
+    } as any;
     await createStory({ epicId: "e1", projectId: "p1", fields: { title: "S" }, position: 0, actorId: "u1" }, tx);
     expect(db.$transaction).not.toHaveBeenCalled();
     expect(emit).toHaveBeenCalledWith(tx, expect.objectContaining({ entityId: "s2" }));
@@ -107,10 +110,11 @@ describe("updateStory", () => {
     expect(emit).not.toHaveBeenCalled();
   });
 
-  it("replaces dependencies once and validates targets against the project", async () => {
+  it("replaces dependencies once and validates targets against the story's epic", async () => {
+    db.userStory.findUnique.mockResolvedValue({ epicId: "e1", ownerId: null, checklist: null });
     db.userStory.count.mockResolvedValue(2);
     await updateStory({ storyId: "s1", projectId: "p1", fields: {}, dependsOn: ["a", "b", "a", "s1"], actorId: "u1" });
-    expect(db.userStory.count).toHaveBeenCalledWith({ where: { id: { in: ["a", "b"] }, epic: { projectId: "p1" } } });
+    expect(db.userStory.count).toHaveBeenCalledWith({ where: { id: { in: ["a", "b"] }, epicId: "e1" } });
     expect(db.userStoryDependency.createMany).toHaveBeenCalledWith({
       data: [
         { storyId: "s1", dependsOnStoryId: "a" },

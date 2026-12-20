@@ -6,7 +6,15 @@ vi.mock("~/lib/auth", () => ({
 
 import { prisma } from "~/lib/db.server";
 import { makeProject, makeUser } from "~/lib/__tests__/integration-fixtures.docs";
-import { reorderStories, ReorderMismatchError, StoryMoveError, updateStory } from "../stories.server";
+import {
+  createStory,
+  EpicArchivedError,
+  reorderStories,
+  ReorderMismatchError,
+  StoryMoveError,
+  updateStory,
+} from "../stories.server";
+import { InvalidDependencyTargetError } from "../epics.server";
 import { createTask, TaskCreateError } from "../task-create.server";
 import { action as reorderEpicsAction } from "../../routes/api.projects.$id.epics.reorder";
 
@@ -154,5 +162,79 @@ describe("archived parents on task create", () => {
 
     const created = await createTask({ ...base, epicId: live.id });
     expect((await prisma.task.findUniqueOrThrow({ where: { id: created.id } })).epicId).toBe(live.id);
+  });
+});
+
+describe("story dependencies stay inside one epic", () => {
+  it("rejects a dependency on a story in another epic and keeps the existing ones", async () => {
+    const { ada, project, epic, story } = await seed();
+    const a = await epic("A", 0);
+    const b = await epic("B", 1);
+    const s1 = await story(a.id, "One", 0);
+    const s2 = await story(a.id, "Two", 1);
+    const other = await story(b.id, "Other", 0);
+    await updateStory({ storyId: s1.id, projectId: project.id, fields: {}, dependsOn: [s2.id], actorId: ada.id });
+    await expect(
+      updateStory({ storyId: s1.id, projectId: project.id, fields: {}, dependsOn: [s2.id, other.id], actorId: ada.id }),
+    ).rejects.toBeInstanceOf(InvalidDependencyTargetError);
+    const deps = await prisma.userStoryDependency.findMany({ where: { storyId: s1.id } });
+    expect(deps.map((d) => d.dependsOnStoryId)).toEqual([s2.id]);
+  });
+
+  it("accepts dependencies in the destination epic when the story moves in the same call", async () => {
+    const { ada, project, epic, story } = await seed();
+    const a = await epic("A", 0);
+    const b = await epic("B", 1);
+    const moving = await story(a.id, "Moving", 0);
+    const there = await story(b.id, "There", 0);
+    await updateStory({
+      storyId: moving.id,
+      projectId: project.id,
+      fields: { epicId: b.id },
+      dependsOn: [there.id],
+      actorId: ada.id,
+    });
+    const deps = await prisma.userStoryDependency.findMany({ where: { storyId: moving.id } });
+    expect(deps.map((d) => d.dependsOnStoryId)).toEqual([there.id]);
+  });
+});
+
+describe("stories under an archived epic", () => {
+  it("refuses a new story and writes no row or event", async () => {
+    const { ada, project, epic } = await seed();
+    const old = await epic("Old", 0, { archivedAt: new Date() });
+    await expect(
+      createStory({ epicId: old.id, projectId: project.id, fields: { title: "New" }, actorId: ada.id }),
+    ).rejects.toBeInstanceOf(EpicArchivedError);
+    expect(await prisma.userStory.count({ where: { epicId: old.id } })).toBe(0);
+    expect(await prisma.event.count({ where: { type: "story.created" } })).toBe(0);
+  });
+});
+
+describe("owners who left the team", () => {
+  it("keeps a stored owner who is no longer staffed when the same owner is sent again", async () => {
+    const { ada, project, epic, story } = await seed();
+    const term = await prisma.term.create({
+      data: {
+        code: "20F",
+        year: 2020,
+        season: "F",
+        sortKey: 20204,
+        startDate: new Date("2020-09-01T00:00:00Z"),
+        endDate: new Date("2020-12-01T00:00:00Z"),
+      },
+    });
+    const domain = await prisma.domain.create({ data: { name: "Engineering", code: "eng", displayName: "Engineering" } });
+    await prisma.projectAssignment.create({
+      data: { userId: ada.id, projectId: project.id, termId: term.id, domainId: domain.id, level: "P2" },
+    });
+    const gone = await makeUser("Gone");
+    const e = await epic("E", 0, { ownerId: gone.id });
+    const s = await story(e.id, "S", 0, { ownerId: gone.id });
+    await updateStory({ storyId: s.id, projectId: project.id, fields: { ownerId: gone.id, title: "Renamed" }, actorId: ada.id });
+    expect((await prisma.userStory.findUniqueOrThrow({ where: { id: s.id } })).title).toBe("Renamed");
+    await expect(
+      updateStory({ storyId: s.id, projectId: project.id, fields: { ownerId: (await makeUser("New")).id }, actorId: ada.id }),
+    ).rejects.toMatchObject({ message: "Owner must be on the project team." });
   });
 });

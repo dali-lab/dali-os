@@ -200,12 +200,11 @@ describe("POST update data", () => {
 
 describe("POST dependsOn", () => {
   it("replaces dependencies wholesale, deduping and dropping self-references", async () => {
+    m.userStory.findUnique.mockResolvedValue({ id: STORY_ID, epicId: "e1", epic: { projectId: PROJECT_ID } });
     m.userStory.count.mockResolvedValue(2);
     const res = await call("POST", { dependsOn: ["a", "b", "a", STORY_ID, ""] });
     expect(res.status).toBe(200);
-    expect(m.userStory.count).toHaveBeenCalledWith({
-      where: { id: { in: ["a", "b"] }, epic: { projectId: PROJECT_ID } },
-    });
+    expect(m.userStory.count).toHaveBeenCalledWith({ where: { id: { in: ["a", "b"] }, epicId: "e1" } });
     expect(m.userStoryDependency.deleteMany).toHaveBeenCalledWith({ where: { storyId: STORY_ID } });
     expect(m.userStoryDependency.createMany).toHaveBeenCalledWith({
       data: [
@@ -215,7 +214,7 @@ describe("POST dependsOn", () => {
     });
   });
 
-  it("rejects targets outside the project and writes nothing", async () => {
+  it("rejects targets outside the story's epic and writes nothing", async () => {
     m.userStory.count.mockResolvedValue(1);
     const res = await call("POST", { dependsOn: ["a", "other-project"] });
     expect(res.status).toBe(400);

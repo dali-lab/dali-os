@@ -23,7 +23,7 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 
 ### Changed
 
-- `create_task`, `manage_task` (`create` and `update`) and `manage_outreach_alum` (`set_owner`) refuse to add an assignee who is not on the project team, with "Assignees must be on the project team." People already assigned can stay after they leave the team, and removing an assignee always works.
+- `create_task`, `manage_task` (`create` and `update`) and `manage_outreach_alum` (`set_owner`) refuse to add an assignee who is not on the project team, with "Assignees must be on the project team." People already assigned can stay after they leave the team, and removing an assignee always works. The team is the project's staffed members and external mentors for the current or latest staffed term; on the Core, alumni outreach and Education boards it is Core and Admins (plus this term's instructors on Education). A project nobody has been staffed on accepts anyone.
 - The `meeting.attendance_marked` event carries `status`: `Here`, `Absent`, `Excused`, or null when someone is no longer marked. `mark_meeting_attendance` can change a sitting's attendance until 7 days after it ends; after that only Core and Admin can.
 - `meeting.attendance_marked` events, in `list_events` and webhooks, reach the person marked, the organizer, P3 mentors on the meeting's project this term, and Core. Other project members no longer get them.
 - `mark_meeting_attendance` takes `status` (`Here`, `Absent`, `Excused`, or null to clear), `late`, `arrivedAt`, `note` and `reason`; `present` still works. It returns `changed` and the `attendance` row, with times only if you can see them.
@@ -44,7 +44,11 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 - `list_comments` accepts `targetType` `epic` and lists an epic's comments oldest first, with the same board read access as story comments.
 - `list_epics` takes `includeArchived` (default false). Archived epics and stories are left out unless it is set. Each epic returns its `owner`, `successMetric` and `archivedAt`, and each story its `archivedAt`.
 - `get_task` returns `story` (id, title, archived) and an `archived` flag on `epic`. `list_my_tasks` returns `epicArchived` on each task.
-- `manage_story` (update): `acceptanceCriteria` adds each line to the story's checklist as an unchecked item, skipping lines already there. An empty string no longer clears anything; use `set_checklist` to edit or clear the checklist.
+- `manage_story` (update): `acceptanceCriteria` adds each line to the story's checklist, skipping lines already there. A line starting `[x]` comes in checked, any other line unchecked. When every line is already on the checklist the call changes nothing. An empty string no longer clears anything; use `set_checklist` to edit or clear the checklist.
+- `manage_story` (update) `dependsOn` only takes stories in the same epic as the story (the destination epic when `epicId` moves it in the same call). Any other id fails with "Invalid dependency target".
+- `manage_story` (create) refuses an archived epic with "Epic is archived".
+- `get_project_overview` skips archived epics when it picks the current epic.
+- `manage_alumni_initiative` (`list`) leaves out archived initiatives and archived roles.
 
 ## November 2026
 

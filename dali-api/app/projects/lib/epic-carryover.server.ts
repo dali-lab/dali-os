@@ -1,7 +1,7 @@
 import { prisma } from "~/lib/db.server";
 import { withEvents } from "~/lib/events/emit.server";
-import { boardSprints, type SprintAnchorKind } from "~/lib/board-sprints.shared";
-import { easternToday, labWeekOf, labWeeks, utcDayMs } from "~/lib/lab-weeks.shared";
+import { boardSprints, sprintContaining, type BoardSprint, type SprintAnchorKind } from "~/lib/board-sprints.shared";
+import { DAY_MS, easternToday, utcDayMs } from "~/lib/lab-weeks.shared";
 import { loadMeetingDates } from "./sprint-boundaries.server";
 import { loadProjectRollups } from "./rollup-status.server";
 import { updateEpic } from "./epics.server";
@@ -15,8 +15,8 @@ export type CarryoverEpic = {
   title: string;
   startsAt: string | null;
   endsAt: string;
-  startWeek: number | null;
-  endWeek: number | null;
+  startSprint: number | null;
+  endSprint: number | null;
   openStories: number;
   openTasks: number;
 };
@@ -42,18 +42,24 @@ function currentTermOf(terms: readonly TermRow[], todayMs: number): TermRow | nu
   return terms.find((t) => utcDayMs(t.startDate.getTime()) > todayMs) ?? null;
 }
 
-function inTerm(day: Date, term: TermRow): boolean {
+function endsInWindow(day: Date, term: TermRow, terms: readonly TermRow[]): boolean {
   const d = utcDayMs(day.getTime());
-  return d >= utcDayMs(term.startDate.getTime()) && d <= utcDayMs(term.endDate.getTime());
+  const next = terms.find((t) => t.sortKey > term.sortKey);
+  const termEnd = utcDayMs(term.endDate.getTime());
+  const windowEnd = next ? Math.max(termEnd, utcDayMs(next.startDate.getTime()) - DAY_MS) : termEnd;
+  return d >= utcDayMs(term.startDate.getTime()) && d <= windowEnd;
 }
 
-function weekOf(day: Date | null, term: TermRow): number | null {
-  if (!day) return null;
-  return labWeekOf(utcDayMs(day.getTime()), { startMs: utcDayMs(term.startDate.getTime()), endMs: utcDayMs(term.endDate.getTime()) })?.week ?? null;
+function sprintOf(day: Date | null, sprints: readonly BoardSprint[]): number | null {
+  return day ? (sprintContaining(day.getTime(), sprints)?.number ?? null) : null;
 }
 
-async function firstSprintStart(projectId: string, term: TermRow): Promise<number> {
-  const span = { startMs: utcDayMs(term.startDate.getTime()), endMs: utcDayMs(term.endDate.getTime()) };
+function termSpan(term: TermRow) {
+  return { startMs: utcDayMs(term.startDate.getTime()), endMs: utcDayMs(term.endDate.getTime()) };
+}
+
+async function termBoardSprints(projectId: string, term: TermRow): Promise<BoardSprint[]> {
+  const span = termSpan(term);
   const project = await prisma.project.findUnique({
     where: { id: projectId },
     select: { sprintAnchor: true, sprintWeekday: true, sprintMeetingId: true },
@@ -63,9 +69,13 @@ async function firstSprintStart(projectId: string, term: TermRow): Promise<numbe
     anchor === "Meeting" && project?.sprintMeetingId
       ? await loadMeetingDates(project.sprintMeetingId, span.startMs, span.endMs)
       : [];
-  const sprints = boardSprints(span, { anchor, weekday: project?.sprintWeekday ?? null, meetingDates });
-  if (sprints[0]) return sprints[0].startsOn;
-  return labWeeks(span).find((w) => w.week >= 1)?.startMs ?? span.startMs;
+  return boardSprints(span, { anchor, weekday: project?.sprintWeekday ?? null, meetingDates });
+}
+
+async function firstSprint(projectId: string, term: TermRow): Promise<{ startsOn: number; endsOn: number }> {
+  const sprints = await termBoardSprints(projectId, term);
+  const span = termSpan(term);
+  return sprints[0] ?? boardSprints(span, { anchor: "Monday" })[0] ?? { startsOn: span.startMs, endsOn: span.endMs };
 }
 
 type Plan = { source: TermRow | null; target: TermRow | null; epics: CarryoverEpic[] };
@@ -84,17 +94,18 @@ async function plan(projectId: string, now: Date): Promise<Plan> {
     select: { id: true, title: true, startsAt: true, endsAt: true },
   });
   const earlier = terms.filter((t) => t.sortKey < target.sortKey).reverse();
-  const source = earlier.find((t) => dated.some((e) => inTerm(e.endsAt!, t))) ?? null;
+  const source = earlier.find((t) => dated.some((e) => endsInWindow(e.endsAt!, t, terms))) ?? null;
   if (!source) return { source: null, target, epics: [] };
 
   const rollups = await loadProjectRollups(projectId);
   const candidates = dated.filter(
-    (e) => inTerm(e.endsAt!, source) && !CLOSED.includes(rollups.epics.get(e.id)?.effective ?? "Backlog"),
+    (e) => endsInWindow(e.endsAt!, source, terms) && !CLOSED.includes(rollups.epics.get(e.id)?.effective ?? "Backlog"),
   );
   if (candidates.length === 0) return { source, target, epics: [] };
 
   const ids = candidates.map((e) => e.id);
-  const [stories, taskCounts] = await Promise.all([
+  const [sprints, stories, taskCounts] = await Promise.all([
+    termBoardSprints(projectId, source),
     prisma.userStory.findMany({ where: { epicId: { in: ids }, archivedAt: null }, select: { id: true, epicId: true } }),
     prisma.task.groupBy({
       by: ["epicId"],
@@ -117,8 +128,8 @@ async function plan(projectId: string, now: Date): Promise<Plan> {
       title: e.title,
       startsAt: e.startsAt?.toISOString() ?? null,
       endsAt: e.endsAt!.toISOString(),
-      startWeek: weekOf(e.startsAt, source),
-      endWeek: weekOf(e.endsAt, source),
+      startSprint: sprintOf(e.startsAt, sprints),
+      endSprint: sprintOf(e.endsAt, sprints),
       openStories: openStories.get(e.id) ?? 0,
       openTasks: openTasks.get(e.id) ?? 0,
     })),
@@ -145,7 +156,7 @@ export async function applyCarryover(
   const rest = a.archiveRest ? epics.filter((e) => !chosen.has(e.id)).map((e) => e.id) : [];
   if (chosen.size === 0 && rest.length === 0) return { moved: 0, archived: 0 };
 
-  const startMs = chosen.size > 0 && target ? await firstSprintStart(a.projectId, target) : 0;
+  const first = chosen.size > 0 && target ? await firstSprint(a.projectId, target) : { startsOn: 0, endsOn: 0 };
   const moving = await prisma.epic.findMany({
     where: { id: { in: [...chosen] } },
     select: {
@@ -159,12 +170,14 @@ export async function applyCarryover(
 
   await withEvents(async (tx) => {
     for (const epic of moving) {
-      const base = epic.startsAt ?? epic.endsAt!;
-      const offset = startMs - utcDayMs(base.getTime());
-      await updateEpic(
-        { ...ctx, epicId: epic.id, fields: { startsAt: shift(epic.startsAt, offset), endsAt: shift(epic.endsAt, offset) } },
-        tx,
-      );
+      const dates = [epic.startsAt, epic.endsAt, ...epic.stories.flatMap((st) => [st.startsAt, st.endsAt])];
+      const base = Math.min(...dates.flatMap((d) => (d ? [utcDayMs(d.getTime())] : [])));
+      const offset = first.startsOn - base;
+      const endsAt = shift(epic.endsAt, offset)!;
+      const fields = epic.startsAt
+        ? { startsAt: shift(epic.startsAt, offset), endsAt }
+        : { startsAt: null, endsAt: new Date(Math.max(endsAt.getTime(), first.endsOn)) };
+      await updateEpic({ ...ctx, epicId: epic.id, fields }, tx);
       for (const story of epic.stories) {
         if (!story.startsAt && !story.endsAt) continue;
         await updateStory(

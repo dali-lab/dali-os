@@ -1,8 +1,7 @@
-// MCP `update_story` — Core or project member. Mirrors api.stories.$id POST.
-
 import { prisma } from "~/lib/db.server";
 import { canEditProject } from "./access";
-import { InvalidDependencyTargetError, OffTeamOwnerError } from "~/projects/lib/epics.server";
+import { archiveOwnerFields, InvalidDependencyTargetError } from "~/projects/lib/epics.server";
+import { OffTeamError } from "~/projects/lib/project-team.server";
 import { loadProjectRollups } from "~/projects/lib/rollup-status.server";
 import {
   STORY_PRIORITIES,
@@ -42,7 +41,7 @@ export const UPDATE_STORY_PROPERTIES = {
   acceptanceCriteria: {
     type: "string",
     description:
-      "Acceptance criteria, one per line. Each line is added to the story's checklist as an unchecked item, skipping lines already on it. Never removes items; use set_checklist to edit or clear the checklist.",
+      "Acceptance criteria, one per line. Each line is added to the story's checklist, skipping lines already on it; a line starting [x] comes in checked. Never removes items; use set_checklist to edit or clear the checklist.",
   },
   category: {
     type: "string",
@@ -52,7 +51,7 @@ export const UPDATE_STORY_PROPERTIES = {
     type: "array",
     items: { type: "string" },
     description:
-      "Full replacement set of story ids this story depends on (waits for). Omit to leave unchanged; empty array clears all dependencies.",
+      "Full replacement set of story ids this story depends on (waits for), all in the same epic as the story. Omit to leave unchanged; empty array clears all dependencies.",
   },
   ownerId: {
     type: ["string", "null"],
@@ -101,7 +100,7 @@ export async function runUpdateStory(callerId: string, input: Input) {
     throw new UpdateStoryError("Forbidden", 403);
   }
 
-  const data: StoryFields = {};
+  const data: StoryFields = archiveOwnerFields(input, story.archivedAt);
 
   if (input.title !== undefined) {
     const trimmed = input.title.trim();
@@ -119,10 +118,6 @@ export async function runUpdateStory(callerId: string, input: Input) {
   if (acceptanceCriteria) data.acceptanceCriteria = acceptanceCriteria;
   if (input.category !== undefined) data.category = normStoryText(input.category);
   if (input.epicId !== undefined) data.epicId = input.epicId;
-  if (input.ownerId !== undefined) data.ownerId = input.ownerId || null;
-  if (input.archived !== undefined && input.archived !== Boolean(story.archivedAt)) {
-    data.archivedAt = input.archived ? new Date() : null;
-  }
   if (input.priority !== undefined) {
     if (input.priority === "" || input.priority === null) {
       data.priority = null;
@@ -163,7 +158,7 @@ export async function runUpdateStory(callerId: string, input: Input) {
     if (err instanceof InvalidDependencyTargetError) {
       throw new UpdateStoryError("Invalid dependency target", 400);
     }
-    if (err instanceof OffTeamOwnerError || err instanceof StoryMoveError) {
+    if (err instanceof OffTeamError || err instanceof StoryMoveError) {
       throw new UpdateStoryError(err.message, 400);
     }
     throw err;

@@ -3845,7 +3845,7 @@ Manage staffing. Actions: assign (propose a member's placement on a project; Pro
 
 Manage user stories under epics. Pass `action` to select the operation:
 - `create`: create a user story. Requires: epicId, title. Optional statusOverride.
-- `update`: edit a story's title, notes, dates, priority, PRD fields, dependencies, owner or statusOverride, move it to another epic, or archive and restore it. Requires: storyId. epicId moves the story and its tasks to another epic in the same project that is not archived. ownerId must be on the project team; archived true hides the story and false restores it. acceptanceCriteria adds each line to the checklist as an unchecked item. A story's status is computed from its tasks (returned as status, with computedStatus and statusOverride); set statusOverride to pin it, null to follow the tasks again.
+- `update`: edit a story's title, notes, dates, priority, PRD fields, dependencies, owner or statusOverride, move it to another epic, or archive and restore it. Requires: storyId. epicId moves the story and its tasks to another epic in the same project that is not archived. ownerId must be on the project team; archived true hides the story and false restores it. acceptanceCriteria adds each line to the checklist, checked when it starts with [x]. dependsOn takes stories in the same epic only. A story's status is computed from its tasks (returned as status, with computedStatus and statusOverride); set statusOverride to pin it, null to follow the tasks again.
 - `set_checklist`: replace the story's checklist. Requires: storyId, items (empty array clears).
 - `comment`: add a comment to the story. Requires: storyId, body. Read comments with list_comments (targetType story).
 - `delete`: delete a user story; its tasks stay and lose the story link. Requires: storyId.
@@ -3858,12 +3858,12 @@ Manage user stories under epics. Pass `action` to select the operation:
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `acceptanceCriteria` | string | No | Acceptance criteria, one per line. Each line is added to the story's checklist as an unchecked item, skipping lines already on it. Never removes items; use set_checklist to edit or clear the checklist. |
+| `acceptanceCriteria` | string | No | Acceptance criteria, one per line. Each line is added to the story's checklist, skipping lines already on it; a line starting [x] comes in checked. Never removes items; use set_checklist to edit or clear the checklist. |
 | `action` | enum | Yes | Operation to perform. One of `"create"`, `"update"`, `"delete"`, `"set_checklist"`, `"comment"`, `"reorder"`. |
 | `archived` | boolean | No | True archives the story (hidden from lists and the board by default), false restores it. |
 | `body` | string | No | comment: the comment text. Minimum length 1. Maximum length 10000. |
 | `category` | string | No | Category label. Empty string clears. |
-| `dependsOn` | string[] | No | Full replacement set of story ids this story depends on (waits for). Omit to leave unchanged; empty array clears all dependencies. |
+| `dependsOn` | string[] | No | Full replacement set of story ids this story depends on (waits for), all in the same epic as the story. Omit to leave unchanged; empty array clears all dependencies. |
 | `endsAt` | string | No | Date-only string (YYYY-MM-DD) or empty string to clear. |
 | `epicId` | string | No | create, reorder: the epic. update: move the story to this epic. Minimum length 1. |
 | `items[]` | object[] | No | set_checklist: the whole checklist. Maximum 100 items. |

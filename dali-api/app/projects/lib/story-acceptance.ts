@@ -1,13 +1,17 @@
 import { CHECKLIST_MAX_ITEMS, CHECKLIST_MAX_TEXT, type ChecklistItem } from "./task-checklist";
 
-const LIST_MARKER = /^(?:[-*•+](?:\s+|$)|\d+[.)](?:\s+|$))?(?:\[[ xX]?\](?:\s+|$))?/;
+const LIST_MARKER = /^(?:[-*•+](?:\s+|$)|\d+[.)](?:\s+|$))?(?:\[([ xX]?)\](?:\s+|$))?/;
 
-export function splitAcceptanceCriteria(text: string | null | undefined): string[] {
+export function splitAcceptanceCriteria(text: string | null | undefined): ChecklistItem[] {
   if (!text) return [];
-  return text
-    .split(/\r\n|\r|\n/)
-    .map((line) => line.trim().replace(LIST_MARKER, "").trim().slice(0, CHECKLIST_MAX_TEXT))
-    .filter((line) => line.length > 0);
+  const out: ChecklistItem[] = [];
+  for (const raw of text.split(/\r\n|\r|\n/)) {
+    const line = raw.trim();
+    const marker = LIST_MARKER.exec(line)!;
+    const body = line.slice(marker[0].length).trim().slice(0, CHECKLIST_MAX_TEXT);
+    if (body) out.push({ text: body, done: /x/i.test(marker[1] ?? "") });
+  }
+  return out;
 }
 
 export function readStoryChecklist(value: unknown): ChecklistItem[] {
@@ -28,12 +32,12 @@ export function appendAcceptanceCriteria(
 ): ChecklistItem[] {
   const items = readStoryChecklist(existing);
   const seen = new Set(items.map((it) => it.text.trim().toLowerCase()));
-  for (const text of splitAcceptanceCriteria(criteria)) {
+  for (const item of splitAcceptanceCriteria(criteria)) {
     if (items.length >= CHECKLIST_MAX_ITEMS) break;
-    const key = text.toLowerCase();
+    const key = item.text.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
-    items.push({ text, done: false });
+    items.push(item);
   }
   return items;
 }
