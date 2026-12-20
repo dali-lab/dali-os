@@ -80,6 +80,22 @@
   .dali-doc:not(.dali-doc--compact) .bn-editor {
     padding-inline: 0.75rem;
   }
+  /* BlockNote sets display:flex inline on the column list, so the stack needs !important. */
+  .dali-doc .bn-block-column-list {
+    flex-direction: column !important;
+  }
+  .dali-doc .bn-block-column {
+    padding-inline: 0;
+  }
+  .dali-doc [data-content-type="heading"] {
+    --level: 2em;
+  }
+  .dali-doc [data-content-type="heading"][data-level="2"] {
+    --level: 1.5em;
+  }
+  .dali-doc [data-content-type="heading"][data-level="3"] {
+    --level: 1.2em;
+  }
 }
 
 /* Side panel: the column is narrow, and the panel's own padding gives the side

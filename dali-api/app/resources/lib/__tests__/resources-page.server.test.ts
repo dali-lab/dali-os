@@ -84,6 +84,12 @@ describe("updateResourcesPageBanner", () => {
       request: undefined,
     });
   });
+
+  it("moves the hub when given a domain, and says so in the event", async () => {
+    await updateResourcesPageBanner({ actorId: "u1", pageId: "h1", title: "T", description: null, coverUrl: null, domainId: null });
+    expect(db.resourcesPage.update).toHaveBeenCalledWith({ where: { id: "h1" }, data: { title: "T", description: null, coverUrl: null, domainId: null } });
+    expect(vi.mocked(emit).mock.calls[0][1]).toMatchObject({ data: { fields: ["title", "description", "coverUrl", "domainId"] } });
+  });
 });
 
 describe("setResourcesPagePublished", () => {

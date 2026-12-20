@@ -25,6 +25,8 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 - An API key, a webhook and `GET /api/v1/events` act as an ordinary lab member: domain lead, instructor, lab mentor, reviewer and interviewer roles and the Core, Hiring and Mentors groups no longer apply, as Core, Admin and Staff already did not. See [API keys](/building/api-keys#what-keys-cannot-reach).
 - `outline_content`, `get_content_blocks`, `edit_content` and `point_at_content` accept a Resources hub as `target`: `{ type: 'resourcesPage', id: hubId }`.
 - The Resources, booking link, alumni outreach and expense tools no longer need a feature flag.
+- `resources_page.updated` lists `domainId` in `fields` when a hub moves to another domain or becomes lab-wide.
+- `manage_resources_page` has a `move` action: pass `toDomainId` (a domain id or `lab-wide`) to move a hub to another domain.
 - `manage_class` puts the X-hour on the calendar unless `includeXHour` is `false`, keeps a class's X-hour choice on update when it's left out, and returns the new `classId` on create.
 - `manage_education_session` needs `endsAt` to create a session, `endTime` for a weekday-mode `generate_series`, and the new `durationMinutes` for an interval-mode `generate_series`. Every education session now has an end time.
 - `get_education_assignment` returns `needsRegrade` on the submission, true when it was turned in again after being graded.

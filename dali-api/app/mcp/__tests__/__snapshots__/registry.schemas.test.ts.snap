@@ -10547,7 +10547,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "manage_resources_page",
-  "description": "Change a Resources hub's details. Actions: rename (title, up to 120 characters), publish (all members see it), unpublish (back to a draft only its editors see). Only Core, the hub's creator and the leads of its domain this term can change a hub. To edit the page itself, use edit_content with target { type: 'resourcesPage', id: hubId }.",
+  "description": "Change a Resources hub's details. Actions: rename (title, up to 120 characters), publish (all members see it), unpublish (back to a draft only its editors see), move (to toDomainId, a domain id from list_domains, or 'lab-wide'; Core can pick any domain without a hub or lab-wide, a lead only domains they lead; the new domain's leads can then edit it). Only Core, the hub's creator and the leads of its domain this term can change a hub. To edit the page itself, use edit_content with target { type: 'resourcesPage', id: hubId }.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -10556,7 +10556,8 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
         "enum": [
           "rename",
           "publish",
-          "unpublish"
+          "unpublish",
+          "move"
         ]
       },
       "hubId": {
@@ -10574,6 +10575,11 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
         "minLength": 1,
         "maxLength": 120,
         "description": "For rename."
+      },
+      "toDomainId": {
+        "type": "string",
+        "minLength": 1,
+        "description": "For move: a domain id from list_domains, or 'lab-wide'."
       }
     },
     "required": [
