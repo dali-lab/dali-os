@@ -386,6 +386,7 @@ export async function listOpenTasksPage(
         readAt: true,
         formId: true,
         scheduledMeetingId: true,
+        occurrenceStart: true,
         scheduledMeeting: { select: { selectedAt: true, status: true } },
         interviewAssignment: {
           select: { status: true, interview: { select: { status: true } } },
@@ -412,7 +413,7 @@ export async function listOpenTasksPage(
             ? "announcement"
             : "general";
 
-    const meetingDue = n.scheduledMeeting?.selectedAt?.toISOString() ?? null;
+    const meetingDue = (n.occurrenceStart ?? n.scheduledMeeting?.selectedAt)?.toISOString() ?? null;
     const notifDue = n.dueAt ? n.dueAt.toISOString() : null;
     // Reminders stamp dueAt to the specific occurrence; prefer that over the
     // series selectedAt so recurring meetings show the right chip.

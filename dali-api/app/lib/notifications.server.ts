@@ -190,6 +190,24 @@ export function annotateDesktopFeed<T extends { eventType: string }>(
   });
 }
 
+export const FEED_OMITS_MEETING_ID_EVENTS: ReadonlySet<string> = new Set([
+  "meeting.check_in_closed",
+  "meeting.attendance_wrap_up",
+  "meeting.attendance_not_taken",
+  "meeting.marked_absent",
+  "meeting.excuse_requested",
+  "meeting.excuse_decided",
+]);
+
+// Installed desktop builds show RSVP buttons on any item carrying a meeting id.
+export function omitMeetingIdForFeed<T extends { eventType: string; scheduledMeetingId: string | null }>(
+  items: T[],
+): T[] {
+  return items.map((item) =>
+    FEED_OMITS_MEETING_ID_EVENTS.has(item.eventType) ? { ...item, scheduledMeetingId: null } : item,
+  );
+}
+
 export type RecordPromptFeedFields = {
   recordPrompt: {
     scheduledMeetingId: string;

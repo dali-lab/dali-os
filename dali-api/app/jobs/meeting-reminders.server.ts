@@ -5,6 +5,7 @@ import { reconcileBeforeSend } from "~/calendar/lib/google-reconcile.server";
 import { listMeetingsWithOccurrenceIn } from "~/calendar/lib/due-meetings.server";
 import { APPLICATION_TZ, formatInstantWithZoneLabel, resolveUserTimeZone } from "~/lib/timezone";
 import { jobFailures } from "~/lib/job-failures.server";
+import { meetingOccurrenceHref } from "~/calendar/lib/meeting-href";
 import { claimLabel, sendClaimed, type MeetingReminderClaim } from "~/jobs/meeting-reminder-log.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
 
@@ -30,6 +31,7 @@ export async function runMeetingReminders({ now, settings }: JobContext): Promis
       title: true,
       organizerId: true,
       participantUserIds: true,
+      optionalUserIds: true,
       selectedAt: true,
       durationMinutes: true,
       recurrenceRule: true,
@@ -92,10 +94,11 @@ export async function runMeetingReminders({ now, settings }: JobContext): Promis
     });
     const tzByUser = new Map(tzRows.map((r) => [r.id, resolveUserTimeZone(r)]));
 
+    const optional = new Set(meeting.optionalUserIds);
     for (const occ of occurrences) {
       const recipients = new Set([meeting.organizerId, ...meeting.participantUserIds]);
       for (const userId of recipients) {
-        if (declined.has(userId)) continue;
+        if (declined.has(userId) || (optional.has(userId) && userId !== meeting.organizerId)) continue;
         if (attempted >= CAP) {
           capped = true;
           break;
@@ -117,6 +120,14 @@ export async function runMeetingReminders({ now, settings }: JobContext): Promis
                   when: formatInstantWithZoneLabel(occ.start, tzByUser.get(userId) ?? APPLICATION_TZ),
                 },
                 link: `/calendar?meeting=${meeting.id}`,
+                ...(userId === meeting.organizerId
+                  ? {}
+                  : {
+                      secondaryLink: {
+                        label: "Can’t make it",
+                        href: meetingOccurrenceHref(meeting.id, occ.originalStart.toISOString()),
+                      },
+                    }),
                 scheduledMeetingId: meeting.id,
                 dueAt: occ.start,
                 dedupKey,

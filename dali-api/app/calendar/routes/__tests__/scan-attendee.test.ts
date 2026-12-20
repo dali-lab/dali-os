@@ -18,9 +18,7 @@ vi.mock("~/lib/cors", () => ({
 }));
 vi.mock("~/lib/validate", () => ({ parseJson: vi.fn() }));
 vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn() }));
-vi.mock("~/calendar/lib/meeting-roster.server", () => ({
-  markMeetingAttendance: vi.fn(),
-}));
+vi.mock("~/calendar/lib/attendance-write.server", () => ({ setAttendanceStatus: vi.fn() }));
 vi.mock("~/wallet/lib/wallet-token.server", () => ({
   memberIdFromToken: vi.fn(),
   verifyWalletToken: vi.fn(),
@@ -33,7 +31,7 @@ import { prisma } from "~/lib/db.server";
 import { isCore, isProjectMember } from "~/lib/roles";
 import { parseJson } from "~/lib/validate";
 import { resolvePhotoUrl } from "~/lib/photo";
-import { markMeetingAttendance } from "~/calendar/lib/meeting-roster.server";
+import { setAttendanceStatus } from "~/calendar/lib/attendance-write.server";
 import { memberIdFromToken, verifyWalletToken, walletTokensConfigured } from "~/wallet/lib/wallet-token.server";
 import { action } from "~/calendar/routes/api.scheduled-meetings.$id.scan-attendee";
 
@@ -73,7 +71,7 @@ beforeEach(() => {
     walletPassSecret: "sec",
   });
   vi.mocked(verifyWalletToken).mockReturnValue({ ok: true, memberId: "u2" });
-  vi.mocked(markMeetingAttendance).mockResolvedValue({ ok: true });
+  vi.mocked(setAttendanceStatus).mockResolvedValue({ kind: "ok", changed: true } as never);
   vi.mocked(resolvePhotoUrl).mockResolvedValue("https://cdn/ada.jpg");
 });
 
@@ -81,20 +79,20 @@ describe("scan-attendee action", () => {
   it("counts the scan for the occurrence on screen, not for now", async () => {
     vi.mocked(parseJson).mockResolvedValue({ memberToken: "tok", occurrence: "2026-09-17T15:00:00.000Z" } as never);
     await callAction();
-    expect(markMeetingAttendance).toHaveBeenCalledWith(
-      "m1", "u2", true, "op1", new Date("2026-09-17T15:00:00.000Z"), expect.objectContaining({ refuseCancelled: true }),
+    expect(setAttendanceStatus).toHaveBeenCalledWith(
+      expect.objectContaining({ occurrenceStart: new Date("2026-09-17T15:00:00.000Z"), refuseCancelled: true }),
     );
   });
 
   it("falls back to now when the occurrence isn't a date", async () => {
     vi.mocked(parseJson).mockResolvedValue({ memberToken: "tok", occurrence: "next week" } as never);
     await callAction();
-    expect(markMeetingAttendance).toHaveBeenCalledWith("m1", "u2", true, "op1", expect.any(Date), expect.anything());
-    expect(vi.mocked(markMeetingAttendance).mock.calls[0]![4]!.getTime()).toBeGreaterThan(Date.now() - 5000);
+    const at = vi.mocked(setAttendanceStatus).mock.calls[0]![0].occurrenceStart!;
+    expect(at.getTime()).toBeGreaterThan(Date.now() - 5000);
   });
 
   it("passes a cancelled meeting's refusal back to the scanner", async () => {
-    vi.mocked(markMeetingAttendance).mockResolvedValue({ ok: false, error: "This meeting is cancelled", status: 400 });
+    vi.mocked(setAttendanceStatus).mockResolvedValue({ kind: "invalid", error: "This meeting is cancelled" });
     const res = await callAction();
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: "This meeting is cancelled" });
@@ -108,7 +106,16 @@ describe("scan-attendee action", () => {
       member: { id: "u2", firstName: "Ada", lastName: "Lovelace", photoUrl: "https://cdn/ada.jpg" },
     });
     // The operator (op1) is the markedBy; the member comes from the token.
-    expect(markMeetingAttendance).toHaveBeenCalledWith("m1", "u2", true, "op1", expect.any(Date), { addIfMissing: false, refuseCancelled: true });
+    expect(setAttendanceStatus).toHaveBeenCalledWith({
+      meetingId: "m1",
+      occurrenceStart: expect.any(Date),
+      userId: "u2",
+      status: "Here",
+      actorId: "op1",
+      source: "Scan",
+      addIfMissing: false,
+      refuseCancelled: true,
+    });
   });
 
   it("scans a SelfCheckIn all-lab event that has no meetingType", async () => {
@@ -127,7 +134,16 @@ describe("scan-attendee action", () => {
     const res = await callAction();
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ ok: true });
-    expect(markMeetingAttendance).toHaveBeenCalledWith("m1", "u2", true, "op1", expect.any(Date), { addIfMissing: false, refuseCancelled: true });
+    expect(setAttendanceStatus).toHaveBeenCalledWith({
+      meetingId: "m1",
+      occurrenceStart: expect.any(Date),
+      userId: "u2",
+      status: "Here",
+      actorId: "op1",
+      source: "Scan",
+      addIfMissing: false,
+      refuseCancelled: true,
+    });
   });
 
   it("admits an uninvited DALI member at a SelfCheckIn event", async () => {
@@ -147,7 +163,16 @@ describe("scan-attendee action", () => {
     });
     const res = await callAction();
     expect(res.status).toBe(200);
-    expect(markMeetingAttendance).toHaveBeenCalledWith("m1", "u2", true, "op1", expect.any(Date), { addIfMissing: true, refuseCancelled: true });
+    expect(setAttendanceStatus).toHaveBeenCalledWith({
+      meetingId: "m1",
+      occurrenceStart: expect.any(Date),
+      userId: "u2",
+      status: "Here",
+      actorId: "op1",
+      source: "Scan",
+      addIfMissing: true,
+      refuseCancelled: true,
+    });
   });
 
   it("keeps a Roster meeting invite-only even for DALI members", async () => {
@@ -166,7 +191,16 @@ describe("scan-attendee action", () => {
       walletPassSecret: "sec",
     });
     await callAction();
-    expect(markMeetingAttendance).toHaveBeenCalledWith("m1", "u2", true, "op1", expect.any(Date), { addIfMissing: false, refuseCancelled: true });
+    expect(setAttendanceStatus).toHaveBeenCalledWith({
+      meetingId: "m1",
+      occurrenceStart: expect.any(Date),
+      userId: "u2",
+      status: "Here",
+      actorId: "op1",
+      source: "Scan",
+      addIfMissing: false,
+      refuseCancelled: true,
+    });
   });
 
   it("403s an operator who isn't organizer, Core, or a project member", async () => {
@@ -182,7 +216,7 @@ describe("scan-attendee action", () => {
     vi.mocked(isProjectMember).mockResolvedValue(false);
     const res = await callAction();
     expect(res.status).toBe(403);
-    expect(markMeetingAttendance).not.toHaveBeenCalled();
+    expect(setAttendanceStatus).not.toHaveBeenCalled();
   });
 
   // An operator scanning is the same authority as ticking the box by hand, and
@@ -200,7 +234,16 @@ describe("scan-attendee action", () => {
     });
     const res = await callAction();
     expect(res.status).toBe(200);
-    expect(markMeetingAttendance).toHaveBeenCalledWith("m1", "u2", true, "op1", expect.any(Date), { addIfMissing: false, refuseCancelled: true });
+    expect(setAttendanceStatus).toHaveBeenCalledWith({
+      meetingId: "m1",
+      occurrenceStart: expect.any(Date),
+      userId: "u2",
+      status: "Here",
+      actorId: "op1",
+      source: "Scan",
+      addIfMissing: false,
+      refuseCancelled: true,
+    });
   });
 
   it("400s a structurally invalid token without touching the DB", async () => {
@@ -208,22 +251,18 @@ describe("scan-attendee action", () => {
     const res = await callAction();
     expect(res.status).toBe(400);
     expect(m.user).not.toHaveBeenCalled();
-    expect(markMeetingAttendance).not.toHaveBeenCalled();
+    expect(setAttendanceStatus).not.toHaveBeenCalled();
   });
 
   it("400s a revoked pass (signature no longer verifies)", async () => {
     vi.mocked(verifyWalletToken).mockReturnValue({ ok: false });
     const res = await callAction();
     expect(res.status).toBe(400);
-    expect(markMeetingAttendance).not.toHaveBeenCalled();
+    expect(setAttendanceStatus).not.toHaveBeenCalled();
   });
 
-  it("propagates the not-invited error from markMeetingAttendance", async () => {
-    vi.mocked(markMeetingAttendance).mockResolvedValue({
-      ok: false,
-      error: "User was not invited to this meeting",
-      status: 400,
-    });
+  it("propagates the not-invited error from the write", async () => {
+    vi.mocked(setAttendanceStatus).mockResolvedValue({ kind: "invalid", error: "User was not invited to this meeting" });
     const res = await callAction();
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: "User was not invited to this meeting" });
@@ -233,7 +272,7 @@ describe("scan-attendee action", () => {
     vi.mocked(walletTokensConfigured).mockReturnValue(false);
     const res = await callAction();
     expect(res.status).toBe(503);
-    expect(markMeetingAttendance).not.toHaveBeenCalled();
+    expect(setAttendanceStatus).not.toHaveBeenCalled();
   });
 
   it("forbids non-members", async () => {

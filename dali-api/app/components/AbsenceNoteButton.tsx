@@ -53,7 +53,7 @@ export function AbsenceNoteButton({
     inFlight.current = null;
     if (fetcher.data?.error) {
       onSaved?.(flight.previous);
-      toast.error("Couldn't save the absence note.");
+      toast.error("Couldn’t save the absence note.");
     }
   }, [fetcher.state, fetcher.data, onSaved, toast]);
 
@@ -62,9 +62,9 @@ export function AbsenceNoteButton({
   async function edit() {
     const next = await dialog.prompt({
       title: note ? "Edit absence note" : "Add absence note",
-      description: `Why ${name} wasn't there — visible to whoever can mark attendance on this event, not to the rest of the invite list.`,
+      description: `Why ${name} wasn’t there. Everyone invited to this meeting can see it.`,
       label: "Note",
-      placeholder: "Excused — class conflict",
+      placeholder: "Class conflict",
       defaultValue: note ?? "",
       confirmLabel: "Save note",
       validate: (v) =>

@@ -797,7 +797,7 @@ Get the full context for a domain application: answers, reviews, decisions, ever
 
 ### `get_attendance_overview`
 
-Admin view of self check-in attendance across all meetings, with optional term filter. Returns meetings newest first (undated meetings last) with per-meeting invited/checkedIn counts and, by default, attendee lists. Pass includeAttendees false for counts only. Pass page.nextCursor as cursor to read the next page until page.hasMore is false; page.total is the number of matching meetings. Core leads only.
+Admin view of self check-in attendance across all meetings, with optional term filter. Returns meetings newest first (undated meetings last) with per-meeting invited/checkedIn counts and, by default, attendee lists. summary counts every recorded sitting the way the app does: attendanceRate is here divided by invited minus excused and optional people, with optional people who came counted on both sides. Attendees carry status (Here, Absent, Excused, or null when not marked), late, optional and reason. Pass includeAttendees false for counts only. Pass page.nextCursor as cursor to read the next page until page.hasMore is false; page.total is the number of matching meetings. Core leads only.
 
 - **Scope:** `mcp:admin`
 - **Who can use it:** Core members
@@ -1065,7 +1065,7 @@ Fetch full detail for a scheduled meeting: time, duration, URL, meeting type, Co
 
 ### `get_meeting_attendance`
 
-Get the attendance roster for a scheduled meeting. A recurring meeting keeps a roster per occurrence; pass occurrenceStart to pick one (default: the first). Caller must be the organizer, Core, or a project member for project-scoped meetings.
+Get the attendance roster for a scheduled meeting. A recurring meeting keeps a roster per occurrence; pass occurrenceStart to pick one (default: the first). Each attendee has a status (Here, Absent, Excused, or null when not marked), late, optional and the reason everyone invited sees. summary counts the sitting the way the app does: attendanceRate is here divided by invited minus excused and optional people, with optional people who came counted on both sides. Times (checkedInAt, arrivedAt, markedAt) are returned only to the organizer, P3 mentors on the meeting's project this term, and Core, plus your own. Caller must be the organizer, Core, or a project member for project-scoped meetings.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -3943,7 +3943,7 @@ Manage the authenticated member's time entries (Manual and Meeting). Pass `actio
 
 ### `mark_meeting_attendance`
 
-Mark a participant present or absent for a meeting, by userId or by scanning their wallet-pass barcode (memberToken, which marks present and returns the member). Allowed for the meeting organizer, Core members, or project members of the meeting's project. Without a token, only meetings with an attendance roster (a type, a notebook, self check-in or invited people) can be marked.
+Mark a participant's attendance for a meeting, by userId or by scanning their wallet-pass barcode (memberToken, which marks them Here and returns the member). With userId, set status (Here, Absent, Excused, or null for not marked), late, arrivedAt and a note (the reason everyone invited sees); the older present flag still works. Allowed for the meeting organizer, Core members, or project members of the meeting's project, until 7 days after the sitting ends; after that only Core and Admin. Returns the row, with times only if you can see attendance times (organizer, P3 mentors on the project this term, Core) or it's your own. Without a token, only meetings with an attendance roster (a type, a notebook, self check-in or invited people) can be marked.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow
@@ -3952,10 +3952,15 @@ Mark a participant present or absent for a meeting, by userId or by scanning the
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
+| `arrivedAt` | string or null | No | When a late person arrived (ISO 8601). Defaults to now during the meeting. |
+| `late` | boolean | No | Whether the person arrived late. Only applies to Here. |
 | `meetingId` | string | Yes | ScheduledMeeting.id. Minimum length 1. |
 | `memberToken` | string | No | Signed wallet-pass member token from the scanned barcode. Use this or userId. Minimum length 1. |
+| `note` | string or null | No | Reason shown to everyone invited, e.g. why someone is excused. Empty or null clears it. Maximum length 280. |
 | `occurrenceStart` | string | No | For a recurring meeting, when the occurrence to mark starts (ISO 8601). Omit for a one-off meeting or its first occurrence; with memberToken, omitting it scans into the occurrence happening now. |
-| `present` | boolean | No | true = present, false = absent. Required with userId; with memberToken it is always present. |
+| `present` | boolean | No | Older form of status: true = Here, false = not marked. Ignored when status is given. |
+| `reason` | string | No | Why you're changing an earlier mark. Kept in the attendance history. Maximum length 280. |
+| `status` | enum | No | Here, Absent or Excused; null clears the mark (not marked). Use with userId. One of `"Here"`, `"Absent"`, `"Excused"`, `null`. |
 | `userId` | string | No | User.id of the participant to mark. Use this or memberToken. Minimum length 1. |
 
 ### `mark_notification_read`

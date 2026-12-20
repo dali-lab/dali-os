@@ -837,6 +837,7 @@ export async function searchCalendarEvents(
 export type GoogleAttendee = {
   email: string;
   displayName?: string;
+  optional?: boolean;
 };
 
 // The shared hiring account authenticates through its Gmail sender token, not

@@ -16,6 +16,7 @@ import {
   annotateDesktopFeed,
   annotateRecordPromptFeed,
   listRetiredMeetingPingIds,
+  omitMeetingIdForFeed,
 } from "~/lib/notifications.server";
 import { publishNotificationChange } from "~/lib/notify-stream.server";
 import { ONBOARDING_EVENT_TYPE } from "~/members/lib/welcome.server";
@@ -101,7 +102,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   return withCors(
     request,
     Response.json({
-      items: annotateDesktopFeed(withRecordPrompt, desktopPrefs),
+      items: omitMeetingIdForFeed(annotateDesktopFeed(withRecordPrompt, desktopPrefs)),
       unreadCount,
       taskCount,
       generalTaskCount,

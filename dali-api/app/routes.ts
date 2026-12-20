@@ -633,6 +633,13 @@ export default [
   route("api/scheduled-meetings/:id/notes", "calendar/routes/api.scheduled-meetings.$id.notes.ts"),
   route("api/scheduled-meetings/:id/end-series", "calendar/routes/api.scheduled-meetings.$id.end-series.ts"),
   route("api/scheduled-meetings/:id/attendance", "calendar/routes/api.scheduled-meetings.$id.attendance.ts"),
+  route("api/scheduled-meetings/:id/attendance-prompt", "calendar/routes/api.scheduled-meetings.$id.attendance-prompt.ts"),
+  route("api/scheduled-meetings/:id/attendance-stream", "calendar/routes/api.scheduled-meetings.$id.attendance-stream.ts"),
+  route("api/scheduled-meetings/:id/requests", "calendar/routes/api.scheduled-meetings.$id.requests.ts"),
+  route(
+    "api/scheduled-meetings/:id/requests/:requestId/decision",
+    "calendar/routes/api.scheduled-meetings.$id.requests.$requestId.decision.ts",
+  ),
   route("api/scheduled-meetings/:id/notebook", "calendar/routes/api.scheduled-meetings.$id.notebook.ts"),
   route("api/scheduled-meetings/:id/check-in", "calendar/routes/api.scheduled-meetings.$id.check-in.ts"),
   route("api/scheduled-meetings/:id/propose-time", "calendar/routes/api.scheduled-meetings.$id.propose-time.ts"),

@@ -308,6 +308,40 @@ describe("EditMeetingModal guest changes with notes", () => {
   });
 });
 
+describe("EditMeetingModal optional guests", () => {
+  const people = [
+    { id: "u1", firstName: "Lin", lastName: "Wu", daliEmail: null },
+    { id: "u2", firstName: "Mei", lastName: "Chen", daliEmail: null },
+  ];
+  const open = () =>
+    openWith({
+      meeting: { ...editContext.meeting, scopeType: "UserList", groupId: null, participantUserIds: ["u1", "u2", "me"], optionalUserIds: ["u2"] },
+      options: { ...editContext.options, users: people },
+    });
+  const sent = () => JSON.parse(updateCall()![1].body);
+
+  it("lists each guest but the organizer with Optional on for optional ones, and saves the set", async () => {
+    await open();
+    expect(document.body.querySelector<HTMLInputElement>('[aria-label="Mei Chen is optional"]')!.checked).toBe(true);
+    expect(document.body.querySelector('[aria-label="me is optional"]')).toBeNull();
+    await click(document.body.querySelector('[aria-label="Lin Wu is optional"]')!);
+    await click(button("Save changes"));
+    expect(sent().optionalUserIds).toEqual(["u2", "u1"]);
+  });
+
+  it("drops a removed guest from the optional set it sends", async () => {
+    await open();
+    await act(async () => participantProps!.onChangeUsers(["u1", "me"]));
+    await click(button("Save changes"));
+    expect(sent().optionalUserIds).toEqual([]);
+  });
+
+  it("sends no optional set when the meeting doesn't report one", async () => {
+    await click(button("Save changes"));
+    expect(sent()).not.toHaveProperty("optionalUserIds");
+  });
+});
+
 describe("EditMeetingModal on a Google-owned meeting", () => {
   const REASON = "This event belongs to another Google Calendar. Change it there.";
 

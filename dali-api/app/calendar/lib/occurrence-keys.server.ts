@@ -2,6 +2,8 @@ import type { EventTx } from "~/lib/events/emit.server";
 
 export const OCCURRENCE_KEYED = [
   { model: "MeetingAttendance", keyColumn: "occurrenceStart", meetingColumn: "scheduledMeetingId" },
+  { model: "MeetingAttendanceChange", keyColumn: "occurrenceStart", meetingColumn: "scheduledMeetingId" },
+  { model: "MeetingExcuseRequest", keyColumn: "occurrenceStart", meetingColumn: "scheduledMeetingId" },
   { model: "TimeEntry", keyColumn: "occurrenceStart", meetingColumn: "scheduledMeetingId" },
   { model: "MeetingRecording", keyColumn: "occurrenceStart", meetingColumn: "scheduledMeetingId" },
   { model: "MeetingReminderLog", keyColumn: "occurrenceStart", meetingColumn: "scheduledMeetingId" },

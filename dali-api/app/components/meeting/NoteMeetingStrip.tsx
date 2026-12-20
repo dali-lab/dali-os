@@ -7,7 +7,7 @@ import { PAGE_BAR_BUTTON } from "~/components/shell/PageBar";
 import { cn } from "~/lib/cn";
 import { formatClock } from "~/components/meeting-recorder/transcript";
 import type { StripRecorder } from "./MeetingStrip";
-import { attendanceLabel } from "./meeting-strip-model";
+import type { HereCount } from "./attendance/panel-rows";
 
 export type NoteStripAttendance = {
   meetingId: string;
@@ -86,11 +86,11 @@ export function NoteRecordButton({
 /** Attendance as a page-bar button: the icon, the live count, pressed while
  *  the roster panel is open. */
 export function NoteAttendanceButton({
-  rows,
+  count,
   rosterOpen,
   onToggleRoster,
 }: {
-  rows: AttendanceRow[];
+  count: HereCount;
   rosterOpen: boolean;
   onToggleRoster: () => void;
 }) {
@@ -109,7 +109,7 @@ export function NoteAttendanceButton({
         )}
       >
         <UserCheck className="h-[18px] w-[18px]" aria-hidden />
-        <span className="tabular-nums">{attendanceLabel(rows)}</span>
+        <span className="tabular-nums">{count.here} of {count.of}</span>
       </button>
     </Tooltip>
   );

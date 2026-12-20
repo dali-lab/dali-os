@@ -14,6 +14,7 @@ import {
   type SlotSuggestions,
 } from "~/calendar/components/scheduling";
 import { RoomLocationField } from "~/rooms/components/RoomLocationField";
+import { OptionalGuestsField } from "~/calendar/components/OptionalGuestsField";
 import { getZonedYMD, zonedDayStartUtc } from "~/lib/timezone";
 import { weekStartIsoForDay, weekWindow } from "~/calendar/lib/view-window";
 import { eventTitleOrDefault } from "~/calendar/lib/event-title";
@@ -56,6 +57,7 @@ export type EditContext = {
     scopeType: "None" | "Group" | "UserList" | "Project";
     groupId: string | null;
     participantUserIds: string[];
+    optionalUserIds?: string[];
     guestEmails: string[];
     googleSynced: boolean;
     organizerId: string;
@@ -154,6 +156,7 @@ export function EditMeetingModal({
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
   const [guestEmails, setGuestEmails] = useState<string[]>([]);
+  const [optionalUserIds, setOptionalUserIds] = useState<string[]>([]);
   const [recurrenceRule, setRecurrenceRule] = useState<string | null>(null);
 
   const [saving, setSaving] = useState(false);
@@ -202,6 +205,7 @@ export function EditMeetingModal({
         setRoomIds(data.meeting.roomIds ?? []);
         setDescription(data.meeting.description ?? "");
         setGuestEmails(data.meeting.guestEmails);
+        setOptionalUserIds(data.meeting.optionalUserIds ?? []);
         if (data.meeting.scopeType === "Group" && data.meeting.groupId) {
           // Anyone on the meeting who isn't in the group was invited on top of
           // it; select them too so saving doesn't drop them.
@@ -382,6 +386,10 @@ export function EditMeetingModal({
         guestEmails,
       };
       payload.roomIds = roomIds;
+      if (ctx?.meeting.optionalUserIds) {
+        const invited = new Set(resolvedParticipantIds);
+        payload.optionalUserIds = optionalUserIds.filter((id) => invited.has(id));
+      }
       const local = new Date(`${date}T${startTime}`);
       if (!isNaN(local.getTime())) payload.startTime = local.toISOString();
       if (recurrenceRule) payload.recurrenceRule = recurrenceRule;
@@ -502,6 +510,18 @@ export function EditMeetingModal({
               onChangeGuestEmails={ctx.meeting.googleSynced ? setGuestEmails : undefined}
             />
           </FieldRow>
+          {ctx.meeting.optionalUserIds && (
+            <OptionalGuestsField
+              guests={resolvedParticipantIds
+                .filter((id) => id !== ctx.meeting.organizerId)
+                .map((id) => {
+                  const u = usersById.get(id);
+                  return { id, name: (u && fullName(u)) || u?.daliEmail || "Unnamed member", photoUrl: u?.photoUrl };
+                })}
+              optionalIds={optionalUserIds}
+              onChange={setOptionalUserIds}
+            />
+          )}
 
           {/* Date & Time */}
           <div>

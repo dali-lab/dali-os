@@ -84,6 +84,7 @@ function view(over: Partial<GoogleEventView> = {}): GoogleEventView {
     guestsCanModify: false,
     continuation: null,
     attendeeEmails: [],
+    optionalAttendeeEmails: [],
     ...over,
   };
 }
@@ -398,6 +399,12 @@ describe("toGoogleEventView and classifyGoogleFailure", () => {
     expect(v.attendeeEmails).toBeNull();
     expect(v.status).toBe("cancelled");
     expect(v.originalStart?.toISOString()).toBe("2026-10-20T14:00:00.000Z");
+  });
+
+  it("reads which guests Google marks optional", () => {
+    const v = toGoogleEventView({ id: "x", attendees: [{ email: "A@b.c", optional: true }, { email: "d@e.f" }] });
+    expect(v.optionalAttendeeEmails).toEqual(["a@b.c"]);
+    expect(toGoogleEventView({ id: "x", attendeesOmitted: true }).optionalAttendeeEmails).toBeNull();
   });
 
   it("lower-cases guests and flags all-day events", () => {
