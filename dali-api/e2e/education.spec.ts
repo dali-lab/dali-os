@@ -64,7 +64,7 @@ test.describe('portal home dashboard', () => {
     await expect(page.locator('a[href="/portal/education?tab=browse"]')).toBeVisible();
     // The portal wears the dali.os rail: the student's four surfaces as direct
     // rows (no area switcher), and none of the member-only ones.
-    for (const row of ['Home', 'Calendar', 'Application', 'Education']) {
+    for (const row of ['Home', 'Calendar', 'My applications', 'Education']) {
       await expect(page.getByRole('button', { name: row, exact: true })).toBeVisible();
     }
     await expect(page.getByRole('button', { name: 'Drive', exact: true })).toHaveCount(0);
@@ -90,17 +90,17 @@ test.describe('portal RSVP, waitlist, and auto-promotion', () => {
     // Seat 1: Alice.
     await loginAs({ netId: 'f007al1' });
     await rsvp(page);
-    await expect(page.getByText('Signed up', { exact: true })).toBeVisible();
+    await expect(page.getByText("You're enrolled", { exact: true })).toBeVisible();
 
     // Seat 2: Bob.
     await loginAs({ netId: 'f007bo2' });
     await rsvp(page);
-    await expect(page.getByText('Signed up', { exact: true })).toBeVisible();
+    await expect(page.getByText("You're enrolled", { exact: true })).toBeVisible();
 
     // Carol lands on the waitlist (capacity 2).
     await loginAs({ netId: 'f007ca3' });
     await rsvp(page);
-    await expect(page.getByText('On the waitlist', { exact: true })).toBeVisible();
+    await expect(page.getByText(/^You're (number \d+ )?on the waitlist$/)).toBeVisible();
 
     // Alice withdraws — Carol should be promoted automatically.
     await loginAs({ netId: 'f007al1' });
@@ -112,12 +112,12 @@ test.describe('portal RSVP, waitlist, and auto-promotion', () => {
 
     await loginAs({ netId: 'f007ca3' });
     await page.goto(`/portal/education/${WORKSHOP_ID}`);
-    await expect(page.getByText('Signed up', { exact: true })).toBeVisible();
+    await expect(page.getByText("You're enrolled", { exact: true })).toBeVisible();
 
     // The enrolled student can open the course hub. Overview is the default
     // tab; Sessions (once "Timeline") holds the session-by-session content.
-    await page.getByRole('link', { name: 'Open course hub' }).click();
-    await expect(page.getByRole('button', { name: 'Overview' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Sessions' })).toBeVisible();
+    await page.getByRole('link', { name: 'Open course', exact: true }).click();
+    await expect(page.getByRole('tab', { name: 'Overview' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Sessions' })).toBeVisible();
   });
 });

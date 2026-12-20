@@ -9,6 +9,7 @@ import {
   uploadedFileName,
   uploadKeyOwnerTag,
   uploadPurposeFor,
+  submissionAssignmentIdForKey,
 } from "../upload-keys";
 
 const UUID = "0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11";
@@ -178,6 +179,10 @@ describe("uploadPurposeFor", () => {
     expect(uploadPurposeFor("project-images/p1/thumbs")).toMatchObject({ owner: "derived", baseDir: "project-images/p1" });
   });
 
+  it("limits submission uploads to students enrolled for that assignment", () => {
+    expect(uploadPurposeFor("education/submissions/a1")).toEqual({ audience: "enrolledStudent", owner: "tag", assignmentId: "a1" });
+  });
+
   it("never lets a page-capable type into the whiteboard folder", () => {
     const accept = uploadPurposeFor("whiteboard-images")!.accept!.split(",");
     expect(accept).not.toContain("text/html");
@@ -207,4 +212,24 @@ describe("isFileStoreKey", () => {
   ])("does not own %s", (key) => {
     expect(isFileStoreKey(key)).toBe(false);
   });
+});
+
+describe("submissionAssignmentIdForKey", () => {
+  it.each([
+    ["uploads/education/submissions/a1/f.pdf", "a1"],
+    ["education/submissions/a1/f.pdf", "a1"],
+    ["uploads//education/submissions/a1/f.pdf", "a1"],
+    ["uploads/doc-images/../education/submissions/a1/f.pdf", "a1"],
+    ["uploads/education/submissions/a1", "a1"],
+    ["uploads/education/submissions//f.pdf", "f.pdf"],
+  ])("finds the assignment in %s", (key, id) => {
+    expect(submissionAssignmentIdForKey(key)).toBe(id);
+  });
+
+  it.each(["uploads/doc-images/a.png", "uploads/education/other/a1/f.pdf", "uploads/education/submissions"])(
+    "has none for %s",
+    (key) => {
+      expect(submissionAssignmentIdForKey(key)).toBeNull();
+    },
+  );
 });

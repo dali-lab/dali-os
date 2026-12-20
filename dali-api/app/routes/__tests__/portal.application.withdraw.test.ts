@@ -156,7 +156,7 @@ describe("POST /portal/application (withdraw)", () => {
   it("creates exactly one Withdrawn status update with the caller's userId on success", async () => {
     mockPrisma.application.findFirst.mockResolvedValue({
       id: APP_ID,
-      statusUpdates: [{ newStatus: "Submitted" }],
+      statusUpdates: [{ newStatus: "Submitted" }], domainApplications: [{ closureReason: null, decisions: [] }],
     });
 
     const res = await action({ request: makeRequest(), params: {}, context: {} } as any);
@@ -182,8 +182,8 @@ describe("POST /portal/application (withdraw)", () => {
   });
 
   it("does nothing and emits nothing when the application was already withdrawn", async () => {
-    mockPrisma.application.findFirst.mockResolvedValue({ id: APP_ID, statusUpdates: [{ newStatus: "Submitted" }] });
-    mockTx.applicationStatusUpdate.findFirst.mockResolvedValue({ id: "w" });
+    mockPrisma.application.findFirst.mockResolvedValue({ id: APP_ID, statusUpdates: [{ newStatus: "Submitted" }], domainApplications: [{ closureReason: null, decisions: [] }] });
+    mockTx.applicationStatusUpdate.findFirst.mockResolvedValue({ id: "w", newStatus: "Withdrawn" });
     await action({ request: makeRequest(), params: {}, context: {} } as any);
     expect(mockTx.applicationStatusUpdate.create).not.toHaveBeenCalled();
     expect(emit).not.toHaveBeenCalled();
@@ -192,7 +192,7 @@ describe("POST /portal/application (withdraw)", () => {
   it("cancels scheduled interviews and flips Active assignments to Declined", async () => {
     mockPrisma.application.findFirst.mockResolvedValue({
       id: APP_ID,
-      statusUpdates: [{ newStatus: "Submitted" }],
+      statusUpdates: [{ newStatus: "Submitted" }], domainApplications: [{ closureReason: null, decisions: [] }],
     });
     mockTx.interview.findMany.mockResolvedValue([
       { id: "int-1", applicationCycleId: CYCLE_ID, domainApplicationId: "da-1", calendarEventId: "evt-1", startTime: new Date("2026-11-02T15:00:00Z") },
@@ -271,7 +271,7 @@ describe("POST /portal/application (withdraw)", () => {
   it("skips interview cancellation work when no scheduled interviews exist", async () => {
     mockPrisma.application.findFirst.mockResolvedValue({
       id: APP_ID,
-      statusUpdates: [{ newStatus: "Submitted" }],
+      statusUpdates: [{ newStatus: "Submitted" }], domainApplications: [{ closureReason: null, decisions: [] }],
     });
     mockTx.interview.findMany.mockResolvedValue([]);
 

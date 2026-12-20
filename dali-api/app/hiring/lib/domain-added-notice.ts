@@ -116,7 +116,7 @@ export async function sendDomainAddedNotice(
     return { sent: 0, alreadySent: 0, skipped: recipients.length };
   }
 
-  const domainName = dac.domain.displayName ?? dac.domain.name;
+  const domainName = dac.domain.name ?? dac.domain.displayName;
   const closeDate = domainCloseDate(dac, cycle);
   const closeDateLabel = closeDate ? formatCloseInstant(closeDate) : "at the cycle's close";
   const applyUrl = `${getFrontendUrl().replace(/\/+$/, "")}/portal/apply/${cycleId}`;

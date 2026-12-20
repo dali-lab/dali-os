@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { Bell, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, Settings, X } from 'lucide-react'
 import { Tooltip } from '~/components/ui/floating'
@@ -120,6 +120,11 @@ export function LayoutPortalOS({
   }
 
   const initials = userInitials(user)
+  const accountMenuLabel = `Account menu for ${user.firstName ?? user.email}`
+  const paletteNav = useMemo(
+    () => [...nav, { label: 'Settings', href: settingsHref, icon: Settings }],
+    [nav, settingsHref],
+  )
   const { tasks: openTasks, items: feedItems, projectTasks, totals: feedTotals } = useAttentionFeed()
   const handleTrail = useHandleTrail()
   const taskCount = attentionTotal(openTasks, feedItems, projectTasks, feedTotals)
@@ -248,15 +253,13 @@ export function LayoutPortalOS({
             </form>
           </div>
         )}
-        <Tooltip content={collapsed ? `${user.firstName ?? user.email} — account menu` : ''} placement="right">
+        <Tooltip content={collapsed ? accountMenuLabel : ''} placement="right">
           <button
             type="button"
             onClick={() => setUserMenuOpen((v) => !v)}
             aria-haspopup="menu"
             aria-expanded={userMenuOpen}
-            // Named explicitly: collapsed, the row is just an avatar, and the
-            // menu behind it is the only route to settings and logging out.
-            aria-label={`${user.firstName ?? user.email} — account menu`}
+            aria-label={accountMenuLabel}
             className={cn(
               'flex w-full items-center gap-3 rounded-os-item py-2 transition-colors hover:bg-os-hover',
               collapsed ? 'justify-center px-0' : 'px-3',
@@ -450,7 +453,8 @@ export function LayoutPortalOS({
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
         focusMode={false}
-        portalNav={nav}
+        portalNav={paletteNav}
+        searchEndpoint="/api/portal/search"
         onOpen={openFromPalette}
       />
     </div>

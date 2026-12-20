@@ -84,7 +84,7 @@ function setupWaitlisted(
   db.domainApplication = {
     findUnique: vi.fn(async () => ({
       id: "da-1",
-      domain: { id: "dom-1", name: "Engineering", displayName: "Engineering" },
+      domain: { id: "dom-1", name: "Fullstack Development", displayName: "Fullstack Dev" },
       application: {
         id: "app-1",
         applicationCycleId: "cycle-1",
@@ -151,6 +151,14 @@ describe("acceptFromWaitlist — acceptance email", () => {
     expect(sentEmail().bodyHtml).toContain('class="mf-card"');
     expect(sentEmail().bodyHtml).not.toContain("Notification settings");
     expect(sentEmail().bodyText).toMatch(/DALI Lab · Dartmouth College$/);
+  });
+
+  it("names the domain by its full name in the letter", async () => {
+    setupWaitlisted({ startTermCode: "27W", offerRespondBy: OFFER_BY });
+    templates({ subject: "Welcome to {{domain}}", body: "You're in." });
+
+    await accept();
+    expect(sentEmail().subject).toBe("Welcome to Fullstack Development");
   });
 
   it("refuses before any write when the cycle offers a choice the applicant never made", async () => {

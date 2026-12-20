@@ -17,6 +17,7 @@ import {
   uploadPurposeFor,
 } from '~/lib/upload-keys'
 import { isLabMember } from '~/lib/roles'
+import { canUploadSubmissionFile } from '~/education/lib/submission-files.server'
 import { checkRateLimit } from '~/lib/rate-limit'
 
 // A full gallery batch is 10 photos × 3 uploads (original, display copy, tile).
@@ -56,6 +57,9 @@ export async function action({ request }: { request: Request }) {
     let labMember: boolean | undefined
     const checkLabMember = async () => (labMember ??= await isLabMember(userId, request))
     if (purpose.audience === 'labMember' && !(await checkLabMember())) {
+      return Response.json({ error: 'Forbidden' }, { status: 403 })
+    }
+    if (purpose.audience === 'enrolledStudent' && !(await canUploadSubmissionFile(userId, purpose.assignmentId!))) {
       return Response.json({ error: 'Forbidden' }, { status: 403 })
     }
     if (purpose.owner === 'dir' && purpose.ownerId !== userId) {

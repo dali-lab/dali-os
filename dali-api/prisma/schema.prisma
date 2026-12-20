@@ -255,6 +255,7 @@ model User {
   applicationCycleStatusUpdates ApplicationCycleStatusUpdate[]
   applications                  Application[]
   applicationsAdded             Application[]                  @relation("ApplicationAddedBy")
+  hiringFeedbackAnswered        HiringFeedbackRequest[]        @relation("HiringFeedbackRequestAnsweredBy")
   applicationStatusUpdates      ApplicationStatusUpdate[]
   oauthSessions                 OAuthSession[]
   sessions                      Session[]
@@ -831,12 +832,9 @@ model DomainApplication {
   // preserved so answers survive re-selection.
   selected Boolean @default(true)
 
-  // Administrative closure of an otherwise-undecided DA. Set when the applicant
-  // is accepted into a *different* domain in the same cycle (single placement:
-  // an Accept is final, so the sibling domains are moot). Distinct from a lab
-  // deliberation outcome (Decision) and from applicant Withdrawal — the record
-  // is preserved and status inference reads it as "Accepted elsewhere" instead
-  // of a stale "Pending". Only ever set on DAs with no Released decision.
+  // Closure of an otherwise-undecided DA: the applicant was accepted into
+  // another domain this cycle, or withdrew from just this domain. Only ever
+  // set on DAs with no Released decision.
   closedAt      DateTime?
   closureReason DomainApplicationClosureReason?
 
@@ -874,11 +872,27 @@ model DomainApplication {
   reviews    ApplicationReview[]
   decisions  Decision[]
 
+  feedbackRequest HiringFeedbackRequest?
+
   @@index([applicationId])
   @@index([domainId])
   @@index([challengeFormVersionId])
   @@index([continuedFromId])
   @@index([continuedInterestFormVersionId])
+}
+
+// An applicant's request for feedback on a rejected role. Leads answer by
+// email and mark it answered here.
+model HiringFeedbackRequest {
+  id                  String            @id @default(cuid())
+  domainApplicationId String            @unique
+  domainApplication   DomainApplication @relation(fields: [domainApplicationId], references: [id], onDelete: Cascade)
+  requestedAt         DateTime          @default(now())
+  answeredAt          DateTime?
+  answeredById        String?
+  answeredBy          User?             @relation("HiringFeedbackRequestAnsweredBy", fields: [answeredById], references: [id], onDelete: SetNull)
+
+  @@index([answeredById])
 }
 
 // Drive-Form equivalent of ChallengeVersionApplicationCycle for per-domain
@@ -1235,6 +1249,7 @@ enum DecisionStage {
 // DomainApplication.closureReason). Not a deliberation outcome.
 enum DomainApplicationClosureReason {
   AcceptedElsewhere // applicant accepted into another domain this cycle
+  WithdrawnByApplicant // applicant withdrew from this domain before a decision was released
 }
 
 // Append-only, immutable decision records. Never updated — only created.
@@ -5268,10 +5283,7 @@ model EducationSession {
   // back to "Session N" in the UI.
   title            String?
   datetime         DateTime
-  // Optional end of the session. Null falls back to a default duration in the
-  // UI (and the self-check-in window). Nullable for back-compat with sessions
-  // created before end times existed.
-  endsAt           DateTime?
+  endsAt           DateTime
   location         String?
   // Free text the instructor wants students to read alongside the session —
   // prep work, what to bring, a reading link. Shown on the course hub; distinct

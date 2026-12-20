@@ -20,6 +20,7 @@ vi.mock("~/forms/components/MemberFormFillView", () => ({
   MemberFormFillView: () => createElement("div", null, "fill-view"),
 }));
 
+import { MemoryRouter } from "react-router";
 import OnboardingPage from "../onboarding";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -31,7 +32,7 @@ function mount() {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
-  act(() => root.render(createElement(OnboardingPage as never)));
+  act(() => root.render(createElement(MemoryRouter, null, createElement(OnboardingPage as never))));
 }
 
 afterEach(() => {
@@ -54,5 +55,12 @@ describe("onboarding page", () => {
     expect(container.textContent).toContain("Your onboarding form isn't ready");
     expect(container.textContent).not.toContain("Welcome to DALI!");
     expect(container.textContent).not.toContain("Please check back");
+  });
+
+  it("offers a way into the app when the form isn't published", () => {
+    state.data = { form: null, userId: "u1" };
+    mount();
+    const link = [...container.querySelectorAll("a")].find((a) => a.textContent === "Continue to DALI OS");
+    expect(link?.getAttribute("href")).toBe("/");
   });
 });

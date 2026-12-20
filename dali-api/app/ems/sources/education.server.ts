@@ -1,7 +1,7 @@
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
 import { APPLICATION_TZ, getZonedParts } from "~/lib/timezone";
-import { sessionEnd } from "~/education/lib/session-invites";
+import { sessionEnd } from "~/education/lib/session-time";
 import { toApiStatus, type BookingRequest } from "~/ems/booking-request";
 import type { EmsBookingSource } from "./types";
 
@@ -17,7 +17,7 @@ type SessionRow = {
   sequence: number;
   title: string | null;
   datetime: Date;
-  endsAt: Date | null;
+  endsAt: Date;
   emsBooking: {
     emsReservationId: number;
     emsSummaryLink: string | null;
@@ -58,7 +58,7 @@ export const educationSource: EmsBookingSource = {
     const offerings = await prisma.educationOffering.findMany({
       where: {
         status: { in: [...BOOKABLE_STATUSES] },
-        sessions: { some: { OR: [{ endsAt: { gte: now } }, { endsAt: null, datetime: { gte: now } }] } },
+        sessions: { some: { endsAt: { gte: now } } },
       },
       select: {
         id: true,

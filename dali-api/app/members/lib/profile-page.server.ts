@@ -265,7 +265,7 @@ export type ProfilePageData = {
   canSeeGroups: boolean;
 };
 
-const PROFILE_ERRORS: Record<ProfileField, string> = {
+export const PROFILE_ERRORS: Record<ProfileField, string> = {
   name: "First and last name are required.",
   personalEmail: PERSONAL_EMAIL_HINT,
   personalEmailTaken: "That personal email is already on another account.",

@@ -1,7 +1,7 @@
 import { redirect, useLoaderData } from "react-router";
 import { redirectToLogin } from "~/lib/login-next";
 import type { Route } from "./+types/education.$offeringId";
-import { requireAuth } from "~/lib/auth";
+import { isLabMemberSession, requireAuth } from "~/lib/auth";
 import { withdrawOfferingAction } from "~/education/lib/offering-surface.server";
 import { isOfferingManager } from "~/education/lib/access.server";
 import { getOfferingDetail } from "~/education/lib/offerings.server";
@@ -28,7 +28,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (!offering) throw new Response("Not found", { status: 404 });
 
   const isManager = await isOfferingManager(auth.user.sub, offering.id);
-  if (auth.user.type === "dartmouth" && !isManager) {
+  if (!isManager && !(await isLabMemberSession(auth, request))) {
     return redirect(`/portal/education/${offering.id}`);
   }
 
@@ -36,7 +36,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     where: {
       applicantUserId_offeringId: { applicantUserId: auth.user.sub, offeringId: offering.id },
     },
-    select: { id: true, status: true },
+    select: { id: true, status: true, waitlistRank: true },
   });
 
   if (offering.status === "Draft" && !isManager && !myApplication) {
@@ -44,7 +44,12 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   }
 
   recordRouteVisit(auth.user.sub, `/education/${offering.id}`, offering.title, request);
-  return offeringPageData(offering, myApplication?.status ?? null, isManager);
+  return offeringPageData(
+    offering,
+    myApplication?.status ?? null,
+    isManager,
+    myApplication?.waitlistRank ?? null,
+  );
 }
 
 export const action = withdrawOfferingAction;

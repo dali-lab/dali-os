@@ -9,6 +9,8 @@ const prisma = vi.hoisted(() => ({
   memberClass: { findMany: vi.fn() },
   timeEntry: { findMany: vi.fn() },
   scheduledMeeting: { findMany: vi.fn() },
+  educationSession: { findMany: vi.fn() },
+  interview: { findMany: vi.fn() },
 }));
 vi.mock("~/lib/db.server", () => ({ prisma }));
 vi.mock("~/lib/auth", () => ({
@@ -27,6 +29,7 @@ vi.mock("~/lib/roles", () => ({
 }));
 vi.mock("~/lib/terms", () => ({ resolveTermFilter: vi.fn() }));
 vi.mock("~/calendar/lib/repeat-terms.server", () => ({ repeatTermOptions: vi.fn(async () => [{ code: "26F", startDate: "2026-09-23T00:00:00.000Z", endDate: "2026-11-25T00:00:00.000Z" }]) }));
+vi.mock("~/hiring/lib/public-hiring-events.server", () => ({ listPublicHiringEvents: vi.fn(async () => []) }));
 vi.mock("~/lib/read-only-roles.server", () => ({ readOnlyRoles: vi.fn() }));
 vi.mock("~/calendar/lib/booking-links-sidebar.server", () => ({ loadSidebarBookingLinks: vi.fn(async () => undefined) }));
 vi.mock("~/calendar/lib/meeting-link.server", () => ({ meetingLinkRedirect: vi.fn(async () => null) }));
@@ -51,6 +54,7 @@ import { reconcileAfterResponse } from "~/calendar/lib/google-reconcile.server";
 import { meetingsForExternalEvents } from "~/calendar/lib/calendar-external.server";
 import { loadCalendarData } from "~/calendar/lib/calendar-loader.server";
 import { loadSidebarBookingLinks } from "~/calendar/lib/booking-links-sidebar.server";
+import { listPublicHiringEvents } from "~/hiring/lib/public-hiring-events.server";
 
 const USER = "u1";
 const LINK = {
@@ -107,6 +111,9 @@ beforeEach(() => {
   prisma.memberClass.findMany.mockResolvedValue([]);
   prisma.timeEntry.findMany.mockResolvedValue([]);
   prisma.scheduledMeeting.findMany.mockResolvedValue([]);
+  prisma.educationSession.findMany.mockResolvedValue([]);
+  prisma.interview.findMany.mockResolvedValue([]);
+  vi.mocked(listPublicHiringEvents).mockResolvedValue([]);
 });
 
 describe("loadCalendarData", () => {
@@ -131,6 +138,68 @@ describe("loadCalendarData", () => {
     vi.mocked(isLabMember).mockResolvedValue(false);
     const data = await run({ portal: true });
     expect(data.hasDirectory).toBe(false);
+  });
+
+  it("never offers a non-member the lab's general calendar, which only members can subscribe to", async () => {
+    vi.stubEnv("DALI_GENERAL_CALENDAR_ID", "general@group.calendar.google.com");
+    expect((await run()).generalCalendar).toBe("missing");
+    vi.mocked(isLabMember).mockResolvedValue(false);
+    invalidateExternalCache(USER);
+    expect((await run({ portal: true })).generalCalendar).toBe("not-configured");
+    vi.unstubAllEnvs();
+  });
+
+  it("adds a portal viewer's course sessions and interviews to the events", async () => {
+    vi.mocked(isLabMember).mockResolvedValue(false);
+    vi.mocked(fetchCalendarEvents).mockResolvedValue([]);
+    prisma.educationSession.findMany.mockResolvedValue([
+      {
+        id: "s1",
+        sequence: 1,
+        title: null,
+        datetime: new Date(Date.now() + 3_600_000),
+        endsAt: new Date(+new Date(Date.now() + 3_600_000) + 3_600_000),
+        location: null,
+        notes: null,
+        inviteEventId: null,
+        offering: { id: "off1", title: "Intro to Design" },
+      },
+    ]);
+    prisma.interview.findMany.mockResolvedValue([
+      {
+        id: "iv1",
+        startTime: new Date(Date.now() + 7_200_000),
+        endTime: new Date(Date.now() + 9_000_000),
+        videoUrl: null,
+        zoomJoinUrl: null,
+        room: { name: "Pod Momo" },
+        domainApplication: { domain: { displayName: "Design" } },
+      },
+    ]);
+    const data = await run({ portal: true });
+    expect(data.externalEvents.map((e: { title: string }) => e.title)).toEqual([
+      "Intro to Design: Session 1",
+      "DALI interview: Design",
+    ]);
+    expect(data.externalEvents[0].links[0].href).toBe("/portal/education/off1/hub");
+  });
+
+  it("shows a session once when its Google invite is already on the member's calendar", async () => {
+    prisma.educationSession.findMany.mockResolvedValue([
+      {
+        id: "s1",
+        sequence: 1,
+        title: null,
+        datetime: new Date(Date.now() + 3_600_000),
+        endsAt: new Date(+new Date(Date.now() + 3_600_000) + 3_600_000),
+        location: null,
+        notes: null,
+        inviteEventId: "ev1",
+        offering: { id: "off1", title: "Intro to Design" },
+      },
+    ]);
+    const data = await run();
+    expect(data.externalEvents.map((e: { eventId?: string }) => e.eventId)).toEqual(["ev1"]);
   });
 
   it("assembles events, linked calendars and the database layers together", async () => {

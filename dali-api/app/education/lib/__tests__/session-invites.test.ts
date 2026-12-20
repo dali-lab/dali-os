@@ -31,10 +31,9 @@ describe("inviteEvent", () => {
     });
   });
 
-  it("falls back to Session N and a one hour length", () => {
-    const e = inviteEvent(offering, session({ title: null, endsAt: null, notes: null, location: null }), []);
+  it("falls back to Session N", () => {
+    const e = inviteEvent(offering, session({ title: null, notes: null, location: null }), []);
     expect(e.summary).toBe("UI/UX: Session 3");
-    expect(e.endIso).toBe("2027-01-14T00:30:00.000Z");
     expect(e.description).toBe("Course page: https://os.example/education/o1");
     expect(e.location).toBe("");
   });

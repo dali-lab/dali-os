@@ -16,7 +16,7 @@ import { prisma } from "~/lib/db.server";
 import { emit } from "~/lib/events/emit.server";
 import { syncCreditForAttendance } from "../ce-credits.server";
 import { requestSessionFeedback } from "../feedback.server";
-import { saveAttendance } from "../attendance.server";
+import { getAttendanceMatrix, saveAttendance } from "../attendance.server";
 import { setSessionCheckInOpen, selfCheckInToSession } from "../session-checkin.server";
 import { isOfferingManager } from "../access.server";
 
@@ -76,6 +76,27 @@ describe("saveAttendance", () => {
     expect(emit).not.toHaveBeenCalled();
   });
 
+  it("asks Present students for feedback once the session has ended", async () => {
+    m.educationSession.findUnique.mockResolvedValue({
+      offeringId: "off-1",
+      datetime: new Date(Date.now() - 2 * 3_600_000),
+      endsAt: new Date(Date.now() - 3_600_000),
+    });
+    await saveAttendance(args);
+    expect(requestSessionFeedback).toHaveBeenCalledWith({ offeringId: "off-1", sessionId: "s1", presentUserIds: ["st-1"] });
+  });
+
+  it("leaves feedback to the end-of-session sweep while the session is still running", async () => {
+    m.educationSession.findUnique.mockResolvedValue({
+      offeringId: "off-1",
+      datetime: new Date(Date.now() - 600_000),
+      endsAt: new Date(Date.now() + 3_600_000),
+    });
+    expect(await saveAttendance(args)).toEqual({ ok: true });
+    expect(m.educationAttendance.upsert).toHaveBeenCalled();
+    expect(requestSessionFeedback).not.toHaveBeenCalled();
+  });
+
   it("uses a passed tx instead of opening a transaction", async () => {
     const tx = { educationAttendance: { upsert: vi.fn(), deleteMany: vi.fn() } };
     await saveAttendance(args, tx as never);
@@ -124,15 +145,36 @@ describe("setSessionCheckInOpen", () => {
 
 describe("selfCheckInToSession", () => {
   it("marks the student present as themselves and carries the request through", async () => {
-    const open = { id: "s1", offeringId: "off-1", datetime: new Date(Date.now() - 60_000), endsAt: null, checkInOpenAt: new Date(Date.now() - 30_000) };
-    m.educationSession.findUnique.mockResolvedValueOnce(open).mockResolvedValueOnce({ offeringId: "off-1", datetime: open.datetime });
+    const open = { id: "s1", offeringId: "off-1", datetime: new Date(Date.now() - 60_000), endsAt: new Date(Date.now() + 3_600_000), checkInOpenAt: new Date(Date.now() - 30_000) };
+    m.educationSession.findUnique.mockResolvedValueOnce(open).mockResolvedValueOnce({ offeringId: "off-1", datetime: open.datetime, endsAt: open.endsAt });
     m.educationApplication.findFirst.mockResolvedValue({ id: "app-1" });
     m.educationAttendance.findUnique.mockResolvedValue(null);
     expect(await selfCheckInToSession({ sessionId: "s1", userId: "st-1", request })).toEqual({ ok: true, alreadyPresent: false });
+    expect(requestSessionFeedback).not.toHaveBeenCalled();
     expect(emit).toHaveBeenCalledWith(prisma, expect.objectContaining({
       type: "education.attendance.updated",
       actor: { kind: "member", userId: "st-1" },
       request,
     }));
+  });
+});
+
+describe("getAttendanceMatrix", () => {
+  it("counts held Present and Excused sessions toward attended, like the certificate rule", async () => {
+    const DAY = 86_400_000;
+    m.educationOffering.findUnique.mockResolvedValue({ type: "Miniseries" });
+    m.educationSession.findMany.mockResolvedValue([
+      { id: "s1", sequence: 1, datetime: new Date(Date.now() - 2 * DAY), endsAt: new Date(Date.now() - 2 * DAY) },
+      { id: "s2", sequence: 2, datetime: new Date(Date.now() - DAY), endsAt: new Date(Date.now() - DAY) },
+      { id: "s3", sequence: 3, datetime: new Date(Date.now() + DAY), endsAt: new Date(Date.now() + DAY) },
+    ]);
+    m.educationApplication.findMany.mockResolvedValue([{ id: "app-1", applicant: { firstName: "Ada", lastName: "L" } }]);
+    m.educationAttendance.findMany.mockResolvedValue([
+      { applicationId: "app-1", sessionId: "s1", status: "Present" },
+      { applicationId: "app-1", sessionId: "s2", status: "Excused" },
+      { applicationId: "app-1", sessionId: "s3", status: "Present" },
+    ]);
+    const out = await getAttendanceMatrix("off-1");
+    expect(out.students[0]).toMatchObject({ applicationId: "app-1", attended: 2 });
   });
 });

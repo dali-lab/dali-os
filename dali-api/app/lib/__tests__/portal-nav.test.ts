@@ -21,11 +21,11 @@ describe("isPortalNavActive", () => {
     expect(isPortalNavActive("/portal/calendar?view=week", row("Calendar"))).toBe(true);
   });
 
-  it("gives the Application row the surfaces that belong to it", () => {
+  it("gives the My applications row the surfaces that belong to it", () => {
     for (const path of ["/portal/applications", "/portal/apply", "/portal/hiring", "/portal/application"]) {
-      expect(isPortalNavActive(path, row("Application"))).toBe(true);
+      expect(isPortalNavActive(path, row("My applications"))).toBe(true);
     }
-    expect(isPortalNavActive("/portal/education", row("Application"))).toBe(false);
+    expect(isPortalNavActive("/portal/education", row("My applications"))).toBe(false);
   });
 
   it("does not match a path that merely shares a prefix", () => {

@@ -301,9 +301,9 @@ describe("layout loader gate order", () => {
       expect(location(await run("/education/o1").result)).toBe("/partner");
     });
 
-    it("doesn't send a member-type account with no member row to the twin, which would loop", async () => {
+    it("sends a DALI-email account with no member row to the twin, since the portal keys on the member row too", async () => {
       vi.mocked(requireAuth).mockResolvedValue({ ...student, user: { ...student.user, type: "member" } } as never);
-      expect(location(await run("/education/o1").result)).toBe("/portal");
+      expect(location(await run("/education/o1").result)).toBe("/portal/education/o1");
     });
   });
 

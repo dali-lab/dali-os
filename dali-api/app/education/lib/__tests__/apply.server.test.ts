@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("~/lib/db.server");
 vi.mock("~/education/lib/notifications.server", () => ({
   notifyApplicationStatus: vi.fn(),
+  notifyApplicationReceived: vi.fn(),
 }));
 vi.mock("~/lib/events/emit.server", async (orig) => ({
   ...(await orig<typeof import("~/lib/events/emit.server")>()),
@@ -12,6 +13,7 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 import { prisma } from "~/lib/db.server";
 import { emit } from "~/lib/events/emit.server";
 import { submitApplication } from "~/education/lib/apply.server";
+import { notifyApplicationReceived, notifyApplicationStatus } from "~/education/lib/notifications.server";
 
 const mockPrisma = prisma as unknown as Record<
   string,
@@ -134,6 +136,15 @@ describe("submitApplication", () => {
     expect(res).toEqual({ ok: true, status: "Submitted" });
     // The seat count must not even be consulted for review-required offerings.
     expect(mockPrisma.educationApplication.count).not.toHaveBeenCalled();
+    expect(notifyApplicationReceived).toHaveBeenCalledExactlyOnceWith("app-1");
+    expect(notifyApplicationStatus).not.toHaveBeenCalled();
+  });
+
+  it("sends no receipt for a decided RSVP", async () => {
+    primeOfferingAndForm(offeringRow());
+    await submitApplication({ offeringId: "off-1", userId: "user-1", answers: { q1: "hi" } });
+    expect(notifyApplicationStatus).toHaveBeenCalledWith("app-1");
+    expect(notifyApplicationReceived).not.toHaveBeenCalled();
   });
 
   it("rejects when the registration window is closed", async () => {
@@ -287,6 +298,7 @@ describe("submitApplication events", () => {
       entityId: "app-7",
       data: { offeringId: "off-1", status: "Submitted" },
     }));
+    expect(notifyApplicationReceived).not.toHaveBeenCalled();
   });
 
   it("emits nothing when validation, the window or a prior decision stops the submit", async () => {

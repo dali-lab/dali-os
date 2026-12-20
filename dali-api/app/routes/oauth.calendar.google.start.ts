@@ -4,7 +4,7 @@
 // separately with the Google OAuth client and handles the calendar-link flow
 // in isolation from login.
 
-import { requireAuth, isLabMemberSession } from "~/lib/auth";
+import { requireAuth, isLabMemberSession, redirectPartnerToPortal } from "~/lib/auth";
 import { getApiBaseUrl } from "~/lib/app-env";
 import { buildGoogleAuthUrl, GOOGLE_CALENDAR_SCOPE } from "~/lib/google-oauth";
 import { randomBytes } from "node:crypto";
@@ -19,14 +19,17 @@ export async function loader({ request }: { request: Request }) {
   if (!auth.ok) {
     return new Response(null, { status: 302, headers: { Location: "/login" } });
   }
-  if (!(await isLabMemberSession(auth, request))) {
-    return new Response(null, { status: 302, headers: { Location: "/portal" } });
-  }
+  const partnerRedirect = await redirectPartnerToPortal(auth);
+  if (partnerRedirect) return partnerRedirect;
 
   const apiBase = getApiBaseUrl();
   const clientId = getEnv().GOOGLE_CLIENT_ID;
   if (!clientId) {
-    return new Response("GOOGLE_CLIENT_ID not configured", { status: 500 });
+    const calendarPath = (await isLabMemberSession(auth, request)) ? "/calendar" : "/portal/calendar";
+    return new Response(null, {
+      status: 302,
+      headers: { Location: `${calendarPath}?calendar_link_error=not_configured` },
+    });
   }
 
   const state = randomBytes(16).toString("hex");

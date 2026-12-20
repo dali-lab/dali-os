@@ -5006,6 +5006,7 @@ async function main() {
           offeringId: "offering-react-miniseries",
           sequence: 1,
           datetime: new Date("2027-05-04T18:00:00Z"),
+          endsAt: new Date("2027-05-04T19:30:00Z"),
           location: "DALI Space",
         },
       });
@@ -5049,6 +5050,7 @@ async function main() {
           offeringId: workshop.id,
           sequence: 1,
           datetime: new Date("2027-06-02T18:00:00Z"),
+          endsAt: new Date("2027-06-02T19:30:00Z"),
           location: "Sudikoff 007",
         },
       });

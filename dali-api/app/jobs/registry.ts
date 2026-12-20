@@ -90,6 +90,7 @@ import { runRetentionJanitor } from "~/jobs/retention-janitor.server";
 import { runFormWindows } from "~/jobs/form-windows.server";
 import { runFormReminders } from "~/jobs/form-reminders.server";
 import { runInterviewReminders } from "~/jobs/interview-reminders.server";
+import { runExtensionNotices } from "~/jobs/extension-notices.server";
 import { runStandupPrompts } from "~/jobs/standup-prompts.server";
 import { runTimesheetDueReminders } from "~/jobs/timesheet-due-reminders.server";
 import { runTaskAutoArchive } from "~/jobs/task-auto-archive.server";
@@ -279,6 +280,13 @@ export const JOBS: JobDefinition[] = [
       "Emails applicant and interviewers 1 hour before a scheduled interview.",
     intervalMinutes: 5,
     handler: runInterviewReminders,
+  },
+  {
+    name: "extension-notices",
+    description:
+      "Emails applicants with an unsubmitted draft once a cycle's original deadline passes and an extension is in effect.",
+    intervalMinutes: 15,
+    handler: runExtensionNotices,
   },
   {
     name: "form-windows",

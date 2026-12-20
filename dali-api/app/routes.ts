@@ -358,6 +358,8 @@ export default [
     route("portal/education/:offeringId/page/:pageId", "routes/portal.education.$offeringId.page.$pageId.tsx"),
     route("portal/education/:offeringId/file/:fileId", "routes/portal.education.$offeringId.file.$fileId.tsx"),
     route("portal/education/:offeringId/assignments/:assignmentId", "routes/portal.education.$offeringId.assignments.$assignmentId.tsx"),
+    route("portal/education/:offeringId/journey", "routes/portal.education.$offeringId.journey.tsx"),
+    route("portal/education/:offeringId/journey/:moduleId", "routes/portal.education.$offeringId.journey.$moduleId.tsx"),
   ]),
 
   // Partner portal (external partner shell). Singular /partner =
@@ -514,6 +516,7 @@ export default [
 
   // Global command-palette search (⌘K) — permission-scoped in the loader.
   route("api/search", "routes/api.search.ts"),
+  route("api/portal/search", "routes/api.portal.search.ts"),
 
   // High scores for the tetris game on the week 5 home landing scene.
   route("api/landing/tetris-scores", "routes/api.landing.tetris-scores.ts"),
@@ -949,6 +952,9 @@ export default [
   route("api/hiring/domain-applications/:id/schedule-interview", "hiring/routes/api.domain-applications.$id.schedule-interview.ts"),
   route("api/hiring/domain-applications/:id/resend-invite", "hiring/routes/api.domain-applications.$id.resend-invite.ts"),
   route("api/hiring/domain-applications/:id/reopen-scheduling", "hiring/routes/api.domain-applications.$id.reopen-scheduling.ts"),
+  route("api/hiring/domain-applications/:id/feedback-request", "hiring/routes/api.domain-applications.$id.feedback-request.ts"),
+  route("api/hiring/cycles/:cycleId/feedback-requests", "hiring/routes/api.cycles.$cycleId.feedback-requests.ts"),
+  route("api/hiring/feedback-requests/:id/answer", "hiring/routes/api.feedback-requests.$id.answer.ts"),
 
   route("api/hiring/reviews/:id", "hiring/routes/api.reviews.$id.ts"),
   route("api/hiring/reviews/:id/submit", "hiring/routes/api.reviews.$id.submit.ts"),

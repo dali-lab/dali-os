@@ -2,6 +2,7 @@ import { Link } from "react-router";
 import { Avatar } from "~/components/ui/Avatar";
 import { cn } from "~/lib/cn";
 import { Pill, type PillTone } from "~/components/ui/Pill";
+import { applicationNotice } from "~/education/components/ApplicationStatusNotice";
 import { formatDateShort } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { APPLICATION_TZ } from "~/lib/timezone";
@@ -83,14 +84,6 @@ export function StatusBadge({ status }: { status: OfferingCardData["status"] }) 
   );
 }
 
-const MY_STATUS_STYLES: Record<string, { label: string; dot: PillTone }> = {
-  Submitted: { label: "Applied", dot: "accent" },
-  Approved: { label: "Enrolled", dot: "success" },
-  Waitlisted: { label: "Waitlisted", dot: "warning" },
-  Rejected: { label: "Not accepted", dot: "danger" },
-  Withdrawn: { label: "Withdrawn", dot: "neutral" },
-};
-
 const MY_STATUS_TIPS: Record<string, string | null> = {
   Waitlisted:
     "You're on the waitlist. If a seat opens before registration closes, you'll be automatically moved to Enrolled (you'll get a notification).",
@@ -102,7 +95,7 @@ const MY_STATUS_TIPS: Record<string, string | null> = {
 
 export function MyStatusChip({ status }: { status: string | null }) {
   if (!status) return null;
-  const style = MY_STATUS_STYLES[status];
+  const style = applicationNotice(status);
   if (!style) return null;
   const tip = MY_STATUS_TIPS[status] ?? null;
   return (

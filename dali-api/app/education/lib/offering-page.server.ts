@@ -8,8 +8,11 @@ export async function offeringPageData(
   offering: Detail,
   myStatus: EduApplicationStatus | null,
   isManager: boolean,
+  waitlistRank: number | null = null,
+  now = new Date(),
 ) {
-  const open = registrationOpen(offering);
+  const open = registrationOpen(offering, now);
+  const opensLater = offering.status === "Published" && offering.registrationOpensAt > now;
   return {
     offering: {
       id: offering.id,
@@ -18,7 +21,9 @@ export async function offeringPageData(
       status: offering.status,
       coverSrc: offering.coverSrc,
       photos: offering.photos,
+      registrationOpensAt: offering.registrationOpensAt,
       registrationClosesAt: offering.registrationClosesAt,
+      requiresReview: offering.requiresReview,
       sessions: offering.sessions.map((s) => ({
         id: s.id,
         sequence: s.sequence,
@@ -31,8 +36,11 @@ export async function offeringPageData(
     },
     descriptionHtml: offering.descriptionDocId ? await collabDocToHtml(offering.descriptionDocId) : "",
     myStatus,
+    myWaitlistRank: myStatus === "Waitlisted" ? waitlistRank : null,
     isManager,
     signUpsOpen: open,
+    opensAt: opensLater ? offering.registrationOpensAt : null,
+    now: now.toISOString(),
     canApply: open && (myStatus === null || myStatus === "Withdrawn" || myStatus === "Submitted"),
   };
 }

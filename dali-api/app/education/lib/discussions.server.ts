@@ -3,13 +3,7 @@ import type { Prisma } from "~/generated/prisma/client";
 import { notify } from "~/lib/notify.server";
 import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { educationLink } from "./notifications.server";
-
-// Course discussion board: top-level posts + one reply level, plain text.
-// Notification policy (in-app only):
-//   - student top-level post → instructors
-//   - instructor top-level post → every Approved enrollee
-//   - reply → the parent post's author
-// The author never notifies themself.
+import { canPostInDiscussion } from "./announcements.server";
 
 const POST_SELECT = {
   id: true,
@@ -116,6 +110,9 @@ export async function createPost(args: {
   const body = args.body.trim();
   if (!body) return { error: "Your post can't be empty.", status: 400 };
 
+  const gate = await canPostInDiscussion(args.offeringId, args.authorId);
+  if (!gate.allowed) return { error: "Forbidden", status: 403 };
+
   if (args.parentId) {
     const parent = await prisma.educationDiscussionPost.findUnique({
       where: { id: args.parentId },
@@ -123,8 +120,6 @@ export async function createPost(args: {
     });
     if (!parent || parent.offeringId !== args.offeringId)
       return { error: "Post not found", status: 404 };
-    // One reply level: replying to a reply is rejected here so the data
-    // shape stays predictable.
     if (parent.parentId !== null)
       return { error: "Replies can't be nested further", status: 400 };
   }
@@ -152,6 +147,7 @@ export async function createPost(args: {
   await notifyDiscussionPost({
     offeringId: args.offeringId,
     authorId: args.authorId,
+    authorIsManager: gate.isManager,
     parentId: args.parentId ?? null,
     body,
   }).catch((err) => {
@@ -200,10 +196,6 @@ export async function runDiscussionAction(
   ctx: { offeringId: string; userId: string; isManager: boolean; request?: Request },
 ): Promise<Response | { ok: true }> {
   const intent = formData.get("intent");
-  // The offering-wide discussion (announcements + messages + replies). Distinct
-  // from the assignment threads below, which hang off a single assignment.
-  // postAnnouncement re-checks membership itself, so a student can't broadcast
-  // by posting kind=Announcement from the hub.
   if (intent === "post-announcement") {
     const { postAnnouncement } = await import("./announcements.server");
     const result = await postAnnouncement({
@@ -261,6 +253,7 @@ export async function runDiscussionAction(
 async function notifyDiscussionPost(args: {
   offeringId: string;
   authorId: string;
+  authorIsManager: boolean;
   parentId: string | null;
   body: string;
 }): Promise<void> {
@@ -279,7 +272,7 @@ async function notifyDiscussionPost(args: {
     recipientIds = parent ? [parent.authorId] : [];
   } else {
     const instructorIds = await offeringInstructorIds(args.offeringId);
-    if (instructorIds.has(args.authorId)) {
+    if (args.authorIsManager || instructorIds.has(args.authorId)) {
       const enrollees = await prisma.educationApplication.findMany({
         where: { offeringId: args.offeringId, status: "Approved" },
         select: { applicantUserId: true },

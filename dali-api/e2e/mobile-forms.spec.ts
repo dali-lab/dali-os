@@ -130,15 +130,19 @@ test.describe('apply form on phones @mobile', () => {
   test('header stacks without overflow and remove-domain is a full touch target', async ({ page, loginAs }) => {
     await loginAs({ netId: 'f007ca3' });
     await page.goto('/portal/apply', { waitUntil: 'domcontentloaded' });
-    const title = page.getByRole('heading', { level: 2, name: /Application$/ });
+    const title = page.getByRole('heading', { level: 2, name: /application$/i });
     await expect(title).toBeVisible({ timeout: 60_000 });
     const status = title.locator('xpath=following-sibling::div[1]');
     const [titleBox, statusBox] = [await title.boundingBox(), await status.boundingBox()];
     expect(statusBox!.y).toBeGreaterThanOrEqual(titleBox!.y + titleBox!.height - 1);
     await assertNoHorizontalOverflow(page, { label: '/portal/apply' });
 
-    const remove = page.locator('button[aria-label^="Remove "]').first();
-    await expect(remove).toBeVisible();
+    // The last selected domain can't be removed, so add a second one first.
+    await page.getByRole('button', { name: 'Design', exact: true }).click();
+    const remove = page.locator('button[aria-label="Remove Design"]');
+    await expect(remove).toBeVisible({ timeout: 30_000 });
     await expectTouchTarget(remove, 40, 'Remove domain');
+    await remove.click();
+    await expect(remove).toHaveCount(0, { timeout: 30_000 });
   });
 });

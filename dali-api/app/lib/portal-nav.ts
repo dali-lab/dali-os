@@ -7,7 +7,7 @@ import type { LucideIcon } from "lucide-react";
 // Unlike the member shell there is no area switcher: a student has four
 // surfaces, and they are all reachable as direct rows. `matches` lists the
 // other paths a row owns — /portal/apply and /portal/hiring are steps inside
-// the Application row's surface, not rows of their own.
+// the My applications row's surface, not rows of their own.
 
 export interface PortalNavItem {
   label: string;
@@ -23,7 +23,7 @@ export const PORTAL_NAV: PortalNavItem[] = [
   { label: "Home", href: "/portal", icon: Home },
   { label: "Calendar", href: "/portal/calendar", icon: Calendar },
   {
-    label: "Application",
+    label: "My applications",
     href: "/portal/applications",
     icon: ScrollText,
     matches: ["/portal/apply", "/portal/application", "/portal/hiring"],

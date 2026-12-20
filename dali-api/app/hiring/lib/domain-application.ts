@@ -4,24 +4,9 @@ import {
   updateDomainApplication,
   updateDomainApplications,
 } from "~/hiring/lib/domain-application-write.server";
+import { answersForQuestions } from "~/hiring/lib/form-version-answers";
+import type { Question } from "~/types";
 
-/**
- * Reconcile DomainApplication rows for an Application against a desired set of
- * domains.
- *
- * - Internal (Fellowship/Core) cycles call with just `domainIds` — DAs hold a
- *   direct domainId FK and no per-domain challenge.
- * - Standard cycles call with `challengeFormVersionByDomain` populated — DAs are
- *   pinned to the picked per-domain challenge Form's FormVersion; switching the
- *   pick wipes that domain's answers (the question set is different).
- *
- * Semantics in both modes:
- *   - Missing DA: create with selected=true (default).
- *   - Existing DA not in desired set: mark selected=false (answers preserved so
- *     the applicant can reselect without losing work).
- *   - Existing DA in desired set: ensure selected=true. For Standard, also swap
- *     the pinned challenge Form version + clear answers if the pick changed.
- */
 export async function reconcileDomainApplications({
   applicationId,
   domainIds,
@@ -30,16 +15,39 @@ export async function reconcileDomainApplications({
 }: {
   applicationId: string;
   domainIds: string[];
-  // Standard cycles: domain → picked challenge FormVersion id.
   challengeFormVersionByDomain?: Map<string, string>;
   by: { cycleId: string; actorId?: string | null; request?: Request };
 }): Promise<void> {
   const existing = await prisma.domainApplication.findMany({
     where: { applicationId },
-    select: { id: true, domainId: true, selected: true, challengeFormVersionId: true },
+    select: {
+      id: true,
+      domainId: true,
+      selected: true,
+      challengeFormVersionId: true,
+      answers: true,
+      challengeFormVersion: { select: { formId: true } },
+    },
   });
   const byDomain = new Map(
     existing.filter((da) => da.domainId).map((da) => [da.domainId!, da]),
+  );
+
+  const repinnedVersionIds = existing
+    .filter((da) => {
+      const desired = da.domainId ? challengeFormVersionByDomain?.get(da.domainId) : undefined;
+      return desired && domainIds.includes(da.domainId!) && desired !== da.challengeFormVersionId;
+    })
+    .map((da) => challengeFormVersionByDomain!.get(da.domainId!)!);
+  const repinnedVersions = new Map(
+    repinnedVersionIds.length === 0
+      ? []
+      : (
+          await prisma.formVersion.findMany({
+            where: { id: { in: repinnedVersionIds } },
+            select: { id: true, formId: true, questions: true },
+          })
+        ).map((v) => [v.id, v]),
   );
 
   for (const domainId of domainIds) {
@@ -61,8 +69,12 @@ export async function reconcileDomainApplications({
     const updates: { selected?: boolean; challengeFormVersionId?: string; answers?: object } = {};
     if (!ex.selected) updates.selected = true;
     if (desiredForm && ex.challengeFormVersionId !== desiredForm) {
+      const next = repinnedVersions.get(desiredForm);
       updates.challengeFormVersionId = desiredForm;
-      updates.answers = {};
+      updates.answers =
+        next && next.formId === ex.challengeFormVersion?.formId
+          ? answersForQuestions(ex.answers, next.questions as unknown as Question[])
+          : {};
     }
     if (Object.keys(updates).length > 0) {
       await updateDomainApplication({

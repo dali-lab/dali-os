@@ -30,7 +30,7 @@ import {
   CE_STATE_LABEL,
   automaticOutcome,
 } from "~/education/lib/ce-status";
-import { redirectDartmouthToPortal } from "~/education/lib/access.server";
+import { redirectNonMemberToPortalEducation } from "~/education/lib/access.server";
 import { TermFilter } from "~/components/TermFilter";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { Avatar } from "~/components/ui/Avatar";
@@ -56,7 +56,7 @@ export const meta: Route.MetaFunction = () => [{ title: "CE compliance · DALI O
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const portalRedirect = redirectDartmouthToPortal(auth);
+  const portalRedirect = await redirectNonMemberToPortalEducation(auth, request);
   if (portalRedirect) return portalRedirect;
   if (!(await isCore(auth.user.sub))) return redirect("/education");
 

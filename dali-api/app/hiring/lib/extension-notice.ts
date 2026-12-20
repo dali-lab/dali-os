@@ -1,20 +1,3 @@
-// Sends the deadline-extension nudge to applicants who started but did not
-// submit before a cycle's original close. Modeled on autoCloseIfExpired in
-// cycles.ts: lazy, idempotent, request-time. There is no scheduler — the
-// trigger fires the first time something hits a request path after the
-// original close has passed.
-//
-// Idempotency has two layers:
-//   1) ApplicationCycle.extensionNoticeSentAt — cycle-level marker. Set the
-//      first time a blast is initiated. Prevents thundering-herd: 50
-//      concurrent loaders all hitting the trigger at once result in exactly
-//      one running the loop (the rest see the marker and bail).
-//   2) The outbox dedupKey `hiring.extension:{cycleId}:{applicationId}` — the
-//      per-recipient guard. A re-send (the manual resend bypasses the marker)
-//      no-ops for anyone already sent: enqueueOutbound returns { deduped: true }
-//      and we count them as alreadySent. (Replaced the CycleNotificationSend
-//      ledger.)
-
 import { renderSlotMail } from "~/hiring/lib/slot-mail.server";
 import { prisma } from "~/lib/db.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
@@ -90,11 +73,9 @@ interface BlastContext {
   binding: { subject: string; body: string };
   originalCloseDate: Date;
   closeDate: Date;
+  drain: boolean;
 }
 
-// Core sender. Caller is responsible for having validated preflight
-// (gmail token + binding) — those are passed in so we don't double-fetch
-// and to keep the preflight-then-blast contract clear.
 async function blastExtensionNotice(ctx: BlastContext): Promise<SendResult> {
   const recipients = await getDraftRecipients(ctx.cycleId);
 
@@ -112,9 +93,6 @@ async function blastExtensionNotice(ctx: BlastContext): Promise<SendResult> {
         ctx.binding,
         { firstName: r.firstName, originalCloseDate, newCloseDate },
       );
-      // The outbox dedupKey is the per-recipient guard: a recipient already
-      // sent for this cycle no-ops (deduped) instead of getting a duplicate,
-      // so the manual resend (which bypasses the cycle marker) is safe.
       const enq = await enqueueOutbound({
         channel: "email",
         purpose: "Hiring",
@@ -136,13 +114,10 @@ async function blastExtensionNotice(ctx: BlastContext): Promise<SendResult> {
       console.error(`Failed to send extension notice to ${r.email}:`, err);
     }
   }
-  await drainNow(ids);
+  if (ctx.drain) await drainNow(ids);
   return { attempted: recipients.length, succeeded, failed, alreadySent };
 }
 
-// Returns the cycle's send-relevant fields if an extension is currently
-// configured (originalCloseDate set, closeDate after it). Returns null
-// otherwise. Used by both lazy and manual paths to check before claiming.
 async function loadExtensionContext(cycleId: string): Promise<{
   originalCloseDate: Date;
   closeDate: Date;
@@ -166,63 +141,33 @@ async function loadExtensionContext(cycleId: string): Promise<{
   };
 }
 
-// Validates gmail token + cycle template binding without writing anything.
-// Returns the validated values for the caller to pass into blast, or null
-// if either is missing — in which case the caller MUST NOT claim the
-// cycle marker (otherwise the auto-fire is permanently disabled until
-// someone manually clears it).
-async function preflight(cycleId: string): Promise<{
-  refreshToken: string;
-  binding: { subject: string; body: string };
-} | null> {
+async function preflight(cycleId: string): Promise<
+  | { ok: true; refreshToken: string; binding: { subject: string; body: string } }
+  | { ok: false; missing: "gmail" | "template" }
+> {
   const refreshToken = await getApplicationsGmailRefreshToken();
-  if (!refreshToken) return null;
+  if (!refreshToken) return { ok: false, missing: "gmail" };
   const binding = await getHiringEmail(notificationSlot("ApplicationExtensionNotice"));
-  if (!binding) return null;
-  return { refreshToken, binding };
+  if (!binding) return { ok: false, missing: "template" };
+  return { ok: true, refreshToken, binding };
 }
 
-/**
- * Lazy trigger: send the extension-notice blast if the original close has
- * passed and we haven't already sent. Idempotent — preflight runs first
- * (so a missing template/token doesn't poison the marker), then a single
- * atomic `updateMany` claims the right to run the blast.
- *
- * Conditions for firing:
- *   - originalCloseDate is set (i.e. an extension was applied)
- *   - now > originalCloseDate
- *   - now < closeDate (extension is still in effect — past it, the regular
- *     "applications closed" view takes over)
- *   - extensionNoticeSentAt is null (no prior blast attempt)
- *   - gmail refresh token is configured AND a template is bound to the slot
- *
- * Best-effort: errors are swallowed so loaders never fail because of email.
- */
-export async function sendExtensionNoticeIfDue(cycleId: string): Promise<void> {
+export type ExtensionNoticeOutcome =
+  | { outcome: "not_due" }
+  | { outcome: "preflight_skipped"; missing: "gmail" | "template" }
+  | ({ outcome: "sent" } & SendResult);
+
+export async function sendExtensionNoticeIfDue(cycleId: string): Promise<ExtensionNoticeOutcome> {
   try {
     const ctx = await loadExtensionContext(cycleId);
-    if (!ctx) return;
-    if (ctx.extensionNoticeSentAt) return;
+    if (!ctx || ctx.extensionNoticeSentAt) return { outcome: "not_due" };
     const now = Date.now();
-    if (now <= ctx.originalCloseDate.getTime()) return;
-    if (now >= ctx.closeDate.getTime()) return;
+    if (now <= ctx.originalCloseDate.getTime() || now >= ctx.closeDate.getTime()) {
+      return { outcome: "not_due" };
+    }
 
-    // Preflight BEFORE claim. If gmail token / binding is missing, skip
-    // without setting the marker — the next request can retry once the
-    // lead bound a template (or the gmail user's refresh token was set).
-    // No audit log here: the auto path runs on every loader request, and
-    // a misconfigured cycle would otherwise spam the audit table once per
-    // page load. The manual resend path does log preflight failures.
     const pf = await preflight(cycleId);
-    if (!pf) return;
-
-    // Atomic claim — only the request that flips the marker from null to
-    // now() proceeds. Concurrent loaders see count === 0 and bail.
-    const claimed = await prisma.applicationCycle.updateMany({
-      where: { id: cycleId, extensionNoticeSentAt: null },
-      data: { extensionNoticeSentAt: new Date() },
-    });
-    if (claimed.count === 0) return;
+    if (!pf.ok) return { outcome: "preflight_skipped", missing: pf.missing };
 
     const result = await blastExtensionNotice({
       cycleId,
@@ -230,14 +175,21 @@ export async function sendExtensionNoticeIfDue(cycleId: string): Promise<void> {
       binding: pf.binding,
       originalCloseDate: ctx.originalCloseDate,
       closeDate: ctx.closeDate,
+      drain: false,
     });
+    if (result.failed === 0) {
+      await prisma.applicationCycle.updateMany({
+        where: { id: cycleId, extensionNoticeSentAt: null },
+        data: { extensionNoticeSentAt: new Date() },
+      });
+    }
     await logAuditEvent({
       action: "email.extension_notice",
       targetId: cycleId,
       metadata: { mode: "auto", ...result },
     });
+    return { outcome: "sent", ...result };
   } catch (err) {
-    console.error("sendExtensionNoticeIfDue failed:", err);
     await logAuditEvent({
       action: "email.extension_notice",
       targetId: cycleId,
@@ -247,16 +199,10 @@ export async function sendExtensionNoticeIfDue(cycleId: string): Promise<void> {
         error: err instanceof Error ? err.message : String(err),
       },
     });
+    throw err;
   }
 }
 
-/**
- * Manual resend triggered from the lead cycle page. Bypasses the marker
- * idempotency check (so leads can re-send after a partial failure) but
- * relies on the per-recipient outbox dedupKey to skip recipients who already
- * received the email. Still requires preflight — caller gets an
- * `outcome: "preflight_skipped"` result if gmail/template isn't ready.
- */
 export async function resendExtensionNotice(cycleId: string): Promise<SendResult & { outcome: "ok" | "no_extension" | "preflight_skipped" }> {
   const ctx = await loadExtensionContext(cycleId);
   if (!ctx) {
@@ -268,7 +214,7 @@ export async function resendExtensionNotice(cycleId: string): Promise<SendResult
     return { attempted: 0, succeeded: 0, failed: 0, alreadySent: 0, outcome: "no_extension" };
   }
   const pf = await preflight(cycleId);
-  if (!pf) {
+  if (!pf.ok) {
     await logAuditEvent({
       action: "email.extension_notice",
       targetId: cycleId,
@@ -276,9 +222,6 @@ export async function resendExtensionNotice(cycleId: string): Promise<SendResult
     });
     return { attempted: 0, succeeded: 0, failed: 0, alreadySent: 0, outcome: "preflight_skipped" };
   }
-  // Set the marker so any in-flight or future auto-fire loaders see "already
-  // started" and bail. Doesn't gate the manual path itself — leads can
-  // resend repeatedly to retry failures.
   await prisma.applicationCycle.update({
     where: { id: cycleId },
     data: { extensionNoticeSentAt: new Date() },
@@ -289,6 +232,7 @@ export async function resendExtensionNotice(cycleId: string): Promise<SendResult
     binding: pf.binding,
     originalCloseDate: ctx.originalCloseDate,
     closeDate: ctx.closeDate,
+    drain: true,
   });
   await logAuditEvent({
     action: "email.extension_notice",

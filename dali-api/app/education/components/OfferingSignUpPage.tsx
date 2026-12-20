@@ -1,22 +1,27 @@
-import { Form, Link } from "react-router";
+import { Link, useFetcher } from "react-router";
 import { useEffect, useRef, useState } from "react";
-import { CalendarDays, ChevronDown, ChevronLeft, Clock, MapPin } from "lucide-react";
+import { CalendarDays, ChevronDown, Clock, MapPin } from "lucide-react";
+import { BackLink } from "~/components/ui/BackLink";
 import type { OfferingStatus, OfferingType } from "~/generated/prisma/enums";
 import { StatusBadge } from "~/education/components/OfferingCard";
 import { OfferingCoverArt } from "~/education/components/OfferingCover";
 import { OfferingPhotoGallery, type OfferingPhoto } from "~/education/components/OfferingPhotos";
 import { Avatar } from "~/components/ui/Avatar";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
-import { useConfirmSubmit } from "~/components/ui/dialog";
+import { useDialog } from "~/components/ui/dialog";
+import { ApplicationStatusNotice } from "~/education/components/ApplicationStatusNotice";
+import { formatDateShort } from "~/lib/display";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { isSessionPast } from "~/education/lib/session-time";
+import { DROP_AFTER_START_MESSAGE, enrolledDropLocked, firstSessionStart } from "~/education/lib/withdraw-rules";
 import { scheduleSummary, sessionDay } from "~/education/lib/offering-schedule";
 import { CoinBadge } from "~/components/alumni-game/CoinBadge";
 
-const DAY_MS = 86_400_000;
+const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
 
 function FactCard({
   icon: Icon,
@@ -85,59 +90,115 @@ export type SignUpPageOffering = {
   coverSrc: string | null;
   photos: OfferingPhoto[];
   registrationClosesAt: string | Date;
+  requiresReview?: boolean;
   sessions: {
     id: string;
     sequence: number;
     title: string | null;
     datetime: string | Date;
-    endsAt: string | Date | null;
+    endsAt: string | Date;
     location: string | null;
   }[];
   instructors: { userId: string; name: string; photoUrl: string | null }[];
 };
 
+export function deadlineLabel(msLeft: number, verb: string): string {
+  if (msLeft < HOUR_MS) return `Last hour to ${verb}`;
+  if (msLeft < DAY_MS) {
+    const hours = Math.floor(msLeft / HOUR_MS);
+    return `Last day to ${verb}, ${hours} hour${hours === 1 ? "" : "s"} left`;
+  }
+  const days = Math.ceil(msLeft / DAY_MS);
+  return `${days} day${days === 1 ? "" : "s"} left to ${verb}`;
+}
+
+function WithdrawButton({ approved }: { approved: boolean }) {
+  const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
+  const { confirm } = useDialog();
+  const pending = fetcher.state !== "idle";
+  const error = fetcher.state === "idle" ? fetcher.data?.error : undefined;
+  return (
+    <div className="flex flex-col gap-1">
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="w-full justify-center"
+        disabled={pending}
+        onClick={async () => {
+          const ok = await confirm({
+            title: "Withdraw from this offering?",
+            description: approved
+              ? "You give up your seat in this course."
+              : "This removes your sign-up. You can sign up again while sign-ups are open.",
+            confirmLabel: "Withdraw",
+            tone: "destructive",
+          });
+          if (ok) fetcher.submit({ intent: "withdraw" }, { method: "post" });
+        }}
+      >
+        {pending ? "Withdrawing…" : "Withdraw"}
+      </Button>
+      {error && (
+        <p role="alert" className="text-xs text-os-red">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function OfferingSignUpPage({
   offering,
   descriptionHtml,
   myStatus,
+  myWaitlistRank = null,
   isManager,
   canApply,
   signUpsOpen,
+  opensAt = null,
+  now: loadedAt,
   base,
 }: {
   offering: SignUpPageOffering;
   descriptionHtml: string;
   myStatus: string | null;
+  myWaitlistRank?: number | null;
   isManager: boolean;
   canApply: boolean;
   signUpsOpen: boolean;
+  opensAt?: string | Date | null;
+  now?: string;
   base: "/education" | "/portal/education";
 }) {
   const tz = useUserTimeZone();
-  const confirmSubmit = useConfirmSubmit();
   const chrome = useOsChrome();
-  const now = new Date();
+  const now = loadedAt ? new Date(loadedAt) : new Date();
   const sessions = offering.sessions;
   const n = sessions.length;
   const multiSession = n > 1;
   const schedule = scheduleSummary(sessions, tz);
   const location = sessions.find((s) => s.location)?.location ?? null;
   const closes = new Date(offering.registrationClosesAt);
-  const daysLeft = Math.max(0, Math.ceil((closes.getTime() - now.getTime()) / DAY_MS));
   const closesLabel = new Intl.DateTimeFormat("en-US", {
     weekday: "short",
     month: "short",
     day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
     timeZone: tz,
   }).format(closes);
   const signedUp = myStatus === "Submitted" || myStatus === "Approved" || myStatus === "Waitlisted";
-  const signUpLabel = multiSession ? `Sign up for all ${n} sessions` : "Sign up";
+  const reviewed = offering.requiresReview === true;
+  const verb = reviewed ? "apply" : "sign up";
+  const signUpLabel = reviewed ? "Apply" : multiSession ? `Sign up for all ${n} sessions` : "Sign up";
+  const hubHref = `${base}/${offering.id}/hub`;
 
   const deadline = signUpsOpen && (
-    <div className="flex items-center justify-between gap-3 bg-[color:var(--os-accent-ink)] px-5 py-2.5 text-sm font-semibold text-background">
+    <div className="flex flex-wrap items-center justify-between gap-3 bg-[color:var(--os-accent-ink)] px-5 py-2.5 text-sm font-semibold text-background">
       <span className="flex items-center gap-2">
         <Clock className="h-4 w-4" aria-hidden />
-        {daysLeft === 0 ? "Last day to sign up" : `${daysLeft} day${daysLeft === 1 ? "" : "s"} left to sign up`}
+        {deadlineLabel(closes.getTime() - now.getTime(), verb)}
       </span>
       <span>Closes {closesLabel}</span>
     </div>
@@ -145,13 +206,11 @@ export function OfferingSignUpPage({
 
   return (
     <div className="flex flex-col gap-5">
-      <Link
-        to={base === "/education" ? "/education/offerings" : "/portal/education?tab=browse"}
-        className="flex w-fit items-center gap-1 text-sm text-os-grey hover:text-foreground"
-      >
-        <ChevronLeft className="h-4 w-4" aria-hidden />
-        All workshops and miniseries
-      </Link>
+      <div>
+        <BackLink to={base === "/education" ? "/education/offerings" : "/portal/education?tab=browse"}>
+          All offerings
+        </BackLink>
+      </div>
 
       {offering.coverSrc ? (
         <div className="overflow-hidden rounded-os-card">
@@ -254,55 +313,39 @@ export function OfferingSignUpPage({
                 Manage
               </Link>
             )}
-            {myStatus === "Approved" && (
-              <Link to={`${base}/${offering.id}/hub`} className={buttonClasses("primary", "sm", "w-full justify-center")}>
-                Open course hub
-              </Link>
-            )}
-            {signedUp && myStatus !== "Submitted" ? (
-              <span className={cn(buttonClasses("secondary", "sm", "w-full justify-center"), "pointer-events-none")} aria-disabled>
-                {myStatus === "Waitlisted" ? "On the waitlist" : "Signed up"}
-              </span>
-            ) : canApply ? (
+            <ApplicationStatusNotice
+              status={myStatus}
+              waitlistRank={myWaitlistRank}
+              canApply={canApply}
+              courseHref={hubHref}
+            />
+            {canApply && myStatus !== "Approved" && myStatus !== "Waitlisted" ? (
               <div className="flex items-center gap-2">
                 <Link
                   to={`${base}/${offering.id}/apply`}
-                  className={buttonClasses(isManager ? "secondary" : "primary", "sm", "w-full justify-center")}
+                  className={buttonClasses(isManager || myStatus === "Submitted" ? "secondary" : "primary", "sm", "w-full justify-center")}
                 >
                   <CalendarDays className="h-4 w-4" aria-hidden />
-                  {myStatus === "Submitted" ? "Edit sign-up" : signUpLabel}
+                  {myStatus === "Submitted" ? (reviewed ? "Edit application" : "Edit sign-up") : signUpLabel}
                 </Link>
                 {isManager ? null : <CoinBadge reason="workshop" />}
               </div>
             ) : (
               !signedUp &&
-              !isManager && (
+              !isManager &&
+              myStatus !== "Rejected" && (
                 <span
                   className={cn(buttonClasses("secondary", "sm", "w-full justify-center"), "pointer-events-none opacity-60")}
                   aria-disabled
                 >
-                  Sign-ups closed
+                  {opensAt ? `Opens ${formatDateShort(opensAt, tz)}` : "Sign-ups closed"}
                 </span>
               )
             )}
-            {signedUp && (
-              <Form
-                method="post"
-                onSubmit={confirmSubmit({
-                  title: "Withdraw from this offering?",
-                  description:
-                    myStatus === "Approved"
-                      ? "Your seat opens up for the next person on the waitlist."
-                      : "This removes your sign-up. You can sign up again while sign-ups are open.",
-                  confirmLabel: "Withdraw",
-                  tone: "destructive",
-                })}
-              >
-                <input type="hidden" name="intent" value="withdraw" />
-                <button type="submit" className={buttonClasses("ghost", "sm", "w-full justify-center")}>
-                  Withdraw
-                </button>
-              </Form>
+            {signedUp && myStatus === "Approved" && enrolledDropLocked(firstSessionStart(sessions), now) ? (
+              <p className="text-center text-sm text-muted-foreground">{DROP_AFTER_START_MESSAGE}</p>
+            ) : (
+              signedUp && <WithdrawButton approved={myStatus === "Approved"} />
             )}
           </div>
         </aside>

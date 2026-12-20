@@ -14,6 +14,7 @@ vi.mock("~/lib/submission-check", () => ({
   checkFigmaUrl: vi.fn(),
 }));
 vi.mock("~/lib/gmail", () => ({ sendEmail: vi.fn() }));
+vi.mock("~/hiring/lib/latest-form-version.server", () => ({ syncApplicationToLatestForms: vi.fn() }));
 vi.mock("~/lib/outbound.server", () => ({
   enqueueOutbound: vi.fn(),
   drainNow: vi.fn(),
@@ -1249,8 +1250,6 @@ describe("POST /portal/apply — reused waitlisted application", () => {
   const continuedInterestQuestions = [
     { key: "still_interested", type: "textarea", required: true, data: { label: "Why still?" } },
   ];
-  // A DA reusing a waitlisted application: its challenge answers are a frozen
-  // copy, and the continued interest form is what the applicant fills in.
   const continuedDa = {
     id: DA_ID,
     domainId: DOMAIN_A,
@@ -1269,9 +1268,10 @@ describe("POST /portal/apply — reused waitlisted application", () => {
     mockPrisma.domainApplication.findMany.mockResolvedValue([continuedDa]);
   });
 
-  it("requires the continued interest form, not the frozen application", async () => {
+  it("requires the continued interest form, not the frozen challenge", async () => {
     const res = await action({
       request: makeSubmitRequest({
+        answers: { story: "my story", name: "Ada" },
         domainAnswers: [{ domainApplicationId: DA_ID, answers: {} }],
         selectedDomainIds: [DOMAIN_A],
       }),
@@ -1282,12 +1282,12 @@ describe("POST /portal/apply — reused waitlisted application", () => {
     expect((res as any).error).toMatch(/\(1 unanswered\)/);
   });
 
-  it("saves continued interest answers and never overwrites the frozen ones", async () => {
+  it("saves continued interest and general answers and never overwrites the frozen challenge answers", async () => {
     mockPrisma.applicationStatusUpdate.findFirst.mockResolvedValue({ id: "already-submitted" });
 
     await action({
       request: makeSubmitRequest({
-        answers: { story: "tampered" },
+        answers: { story: "my own", name: "Ada" },
         domainAnswers: [
           {
             domainApplicationId: DA_ID,
@@ -1301,7 +1301,7 @@ describe("POST /portal/apply — reused waitlisted application", () => {
       context: {},
     } as any);
 
-    expect(mockPrisma.application.update.mock.calls[0][0].data).not.toHaveProperty("answers");
+    expect(mockPrisma.application.update.mock.calls[0][0].data.answers).toEqual({ story: "my own", name: "Ada" });
     expect(mockPrisma.domainApplication.updateMany).toHaveBeenCalledWith({
       where: { id: DA_ID, applicationId: APP_ID },
       data: { continuedInterestAnswers: { still_interested: "Yes" } },
@@ -1459,6 +1459,7 @@ describe("POST /portal/apply — form logic", () => {
     ]);
     const res = await action({
       request: makeSubmitRequest({
+        answers: { returning: "Yes" },
         domainAnswers: [
           { domainApplicationId: DA_ID, answers: {}, continuedInterestAnswers: { still: "Yes", why_not: "stale" } } as any,
         ],
