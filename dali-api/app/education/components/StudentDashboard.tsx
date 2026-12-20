@@ -1,4 +1,6 @@
 import { Link } from "react-router";
+import { cn } from "~/lib/cn";
+import { useOsChrome } from "~/components/os-chrome";
 import { buttonClasses } from "~/components/ui/Button";
 import { formatDateTime, formatSessionWhen } from "~/lib/display";
 import { attendanceCopy } from "~/education/lib/session-time";
@@ -45,6 +47,7 @@ export function StudentDashboard({
   paths: StudentDashboardPaths;
   tz: string;
 }) {
+  const chrome = useOsChrome();
   const { openCheckIns, dueSoon, myCourses } = dashboard;
   const active = myCourses.filter((c) => !c.isPast);
   const hasNext = openCheckIns.length > 0 || dueSoon.length > 0;
@@ -53,7 +56,7 @@ export function StudentDashboard({
     <div className="flex flex-col gap-8">
       {hasNext && (
         <section className="rounded-os-card bg-os-card p-5">
-          <h2 className="mb-3 font-heading text-[19px] font-semibold text-foreground">
+          <h2 className={cn(chrome.sectionTitle, "mb-3")}>
             What&apos;s next
           </h2>
           <ul className="flex flex-col divide-y divide-border">
@@ -108,7 +111,7 @@ export function StudentDashboard({
 
       {active.length > 0 && (
         <section className="flex flex-col gap-3">
-          <h2 className="font-heading text-[19px] font-semibold text-foreground">
+          <h2 className={chrome.sectionTitle}>
             My courses
           </h2>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">

@@ -27,6 +27,8 @@ import {
   saveNotificationSettings,
 } from "~/lib/notification-settings.server";
 import { TextInput } from "~/components/ui/TextInput";
+import { useOsChrome } from "~/components/os-chrome";
+import { cn } from "~/lib/cn";
 
 export const meta: Route.MetaFunction = () => [{ title: "Settings · DALI OS" }];
 
@@ -114,6 +116,7 @@ export async function action({ request }: Route.ActionArgs) {
 const INLINE_ERROR_FIELDS: string[] = ["name", "phoneNumber", "classYear", "classYearLocked", "study", "timeZone"];
 
 export default function PortalSettings({ actionData }: Route.ComponentProps) {
+  const chrome = useOsChrome();
   const { me, userId, photoPreviewUrl, notifications } = useLoaderData<typeof loader>();
   const navigation = useNavigation();
   const savingProfile =
@@ -139,14 +142,14 @@ export default function PortalSettings({ actionData }: Route.ComponentProps) {
 
   return (
     <div className="max-w-3xl px-6 py-10 flex flex-col gap-8">
-      <h1 className="font-heading text-4xl font-medium text-foreground">Settings</h1>
+      <h1 className={chrome.pageTitle}>Settings</h1>
 
       {error && !(errorField && INLINE_ERROR_FIELDS.includes(errorField)) && (
         <p role="alert" className="text-sm text-destructive bg-destructive/10 rounded-lg px-4 py-3">{error}</p>
       )}
 
       <section className="rounded-os-card bg-os-card p-5">
-        <h2 className="font-heading text-[19px] font-semibold text-foreground mb-4">Profile</h2>
+        <h2 className={cn(chrome.sectionTitle, "mb-4")}>Profile</h2>
         <Form method="post" className="os-form flex flex-col gap-4">
           <PhotoUploadField
             userId={userId}
@@ -248,19 +251,19 @@ export default function PortalSettings({ actionData }: Route.ComponentProps) {
       </section>
 
       <section className="rounded-os-card bg-os-card p-5">
-        <h2 className="font-heading text-[19px] font-semibold text-foreground mb-4">Appearance</h2>
+        <h2 className={cn(chrome.sectionTitle, "mb-4")}>Appearance</h2>
         <AppearanceSettingsBlock />
       </section>
 
       {notifications && (
         <section id="notifications" className="flex scroll-mt-6 flex-col gap-4">
-          <h2 className="font-heading text-[19px] font-semibold text-foreground">Notifications</h2>
+          <h2 className={chrome.sectionTitle}>Notifications</h2>
           <NotificationsSettingsBlock {...notifications} />
         </section>
       )}
 
       <section className="rounded-os-card bg-os-card p-5">
-        <h2 className="font-heading text-[19px] font-semibold text-foreground mb-4">Passkeys</h2>
+        <h2 className={cn(chrome.sectionTitle, "mb-4")}>Passkeys</h2>
         <PasskeysSettingsBlock />
       </section>
     </div>

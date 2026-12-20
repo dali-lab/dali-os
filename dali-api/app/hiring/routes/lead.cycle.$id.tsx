@@ -170,7 +170,7 @@ export default function HiringLeadCycleDetails() {
       !(await dialog.confirm({
         title: 'Close applications?',
         description:
-          "This stops accepting new applications and moves the cycle to Under Review. Applicants who haven't submitted won't be able to submit.",
+          "This stops accepting new applications and moves the cycle to under review. Applicants who haven't submitted won't be able to submit.",
         confirmLabel: 'Close applications',
         tone: 'destructive',
       }))

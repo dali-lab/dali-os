@@ -14,6 +14,8 @@ import { EventDetailBody } from "~/calendar/components/WeekGrid";
 import { roleOptionKey, parseRoleOptionKey } from "~/calendar/components/role-fields";
 import { useSubmitBackground } from "~/calendar/lib/background-submissions";
 import { TextArea } from "~/components/ui/TextArea";
+import { Button } from "~/components/ui/Button";
+import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
 
 // Shown wherever time can be logged but the user holds no paid role. Every
 // entry must attribute to one, so there's nothing valid to submit.
@@ -166,13 +168,12 @@ function TimesheetEntryForm({
         >
           Cancel
         </button>
-        <button
+        <Button variant="primary" size="md"
           type="submit"
           disabled={!canSubmit}
-          className="rounded-full bg-os-accent px-5 py-2 text-sm font-medium text-os-bg transition-colors hover:bg-os-accent-hover disabled:opacity-50"
         >
           Add entry
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -199,12 +200,12 @@ export function TimesheetDragPopover({
 
   return (
     <div
-      className="cal-surface w-80 max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-lg"
+      className={cn(OS_SURFACE_CLASS, "isolate w-80 max-h-[calc(100dvh-2rem)] overflow-y-auto")}
       role="dialog"
       aria-modal="false"
       aria-label="New timesheet entry"
     >
-      <div className="flex items-center justify-between px-3 py-2 border-b border-border sticky top-0 bg-card z-10">
+      <div className="flex items-center justify-between px-3 py-2 border-b border-border sticky top-0 bg-card z-[1]">
         <h2 className="font-heading font-semibold text-sm text-foreground">New timesheet entry</h2>
         <button
           type="button"
@@ -369,7 +370,8 @@ export function TimesheetEditPopover({
   return (
     <div
       className={cn(
-        "cal-surface max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-lg sm:flex sm:overflow-hidden",
+        OS_SURFACE_CLASS,
+        "isolate max-h-[calc(100dvh-2rem)] overflow-y-auto sm:flex sm:overflow-hidden",
         confirming && "invisible",
       )}
       role="dialog"
@@ -377,7 +379,7 @@ export function TimesheetEditPopover({
       aria-label="Edit timesheet entry"
     >
       <div className="w-80 shrink-0 sm:overflow-y-auto">
-        <div className="flex items-center justify-between px-3 py-2 border-b border-border sticky top-0 bg-card z-10">
+        <div className="flex items-center justify-between px-3 py-2 border-b border-border sticky top-0 bg-card z-[1]">
           <h2 className="font-heading font-semibold text-sm text-foreground">Edit timesheet entry</h2>
           <button
             type="button"
@@ -476,13 +478,12 @@ export function TimesheetEditPopover({
               >
                 Cancel
               </button>
-              <button
+              <Button variant="primary" size="md"
                 type="submit"
                 disabled={!canSubmit}
-                className="px-4 py-2 rounded-md bg-os-accent text-os-bg text-sm font-medium hover:bg-os-accent/90 transition-colors disabled:opacity-50"
               >
                 Save
-              </button>
+              </Button>
             </div>
           </div>
         </form>

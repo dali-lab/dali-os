@@ -1,4 +1,5 @@
 import { loadPartnerOrgDetail } from "../lib/org-detail.server";
+import { cn } from "~/lib/cn";
 import { SettingsTab } from "../components/org/SettingsTab";
 import { ContactsTab } from "../components/org/ContactsTab";
 import { ProjectsTab } from "../components/org/ProjectsTab";
@@ -87,6 +88,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 export type PartnerOrgLoaderData = ReturnType<typeof useLoaderData<typeof loader>>;
 
 export default function PartnerOrgDetail() {
+  const chrome = useOsChrome();
   const {
     org,
     status,
@@ -127,7 +129,7 @@ export default function PartnerOrgDetail() {
         <div className="min-w-0 flex flex-1 flex-col gap-3">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex flex-col gap-1">
-              <h1 className="font-heading text-[32px] font-medium leading-none text-foreground truncate">
+              <h1 className={cn(chrome.pageTitle, "leading-none truncate")}>
                 {org.name}
               </h1>
               <span className="text-[13px] text-os-grey">

@@ -6,6 +6,7 @@ import { Link } from "react-router";
 import { decisionEmailVars, type DecisionEmailDates } from "~/hiring/lib/decision-email-vars";
 import { CONTINUED_INTEREST_SLOT, LATER_INTERVIEW_INVITE_SLOT, type TemplateSlot, type DecisionSlotType, type NotificationSlotType } from "~/hiring/lib/email-variables";
 import { Modal } from "~/components/Modal";
+import { modalCardClass } from "~/components/os-chrome";
 import { X } from "lucide-react";
 import { SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
 
@@ -18,7 +19,7 @@ export function RubricPreviewModal({ rv, onClose }: {
   const headingId = `rubric-preview-heading-${rv.id}`;
   const criteria = (Array.isArray(rv.criteria) ? rv.criteria : []) as PreviewCriterion[];
   return (
-    <Modal open onClose={onClose} labelledBy={headingId} containerClassName="bg-card rounded-os-card shadow-xl max-w-lg w-full mx-4 p-5 max-h-[80vh] overflow-y-auto">
+    <Modal open onClose={onClose} labelledBy={headingId} containerClassName={modalCardClass("max-w-lg")}>
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 id={headingId} className="text-lg font-bold text-foreground">

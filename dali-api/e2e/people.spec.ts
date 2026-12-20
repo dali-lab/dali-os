@@ -139,11 +139,11 @@ test.describe('groups', () => {
     await expect(card.getByText('1 member')).toBeVisible();
     await card.getByRole('button', { name: 'Expand group' }).click();
     await card.getByRole('button', { name: 'Add member' }).click();
-    await card.getByPlaceholder('Search…').fill('Theo');
+    await card.getByPlaceholder('Search members').fill('Theo');
     const added = page.waitForResponse(
       (r) => r.request().method() === 'POST' && r.url().includes('/members/groups'),
     );
-    await card.getByRole('button', { name: /Theo Abernathy/ }).click();
+    await page.getByRole('option', { name: /Theo Abernathy/ }).click();
     expect((await added).ok()).toBe(true);
 
     await page.reload();

@@ -1,4 +1,6 @@
 import { Link, useLoaderData } from "react-router";
+import { cn } from "~/lib/cn";
+import { useOsChrome } from "~/components/os-chrome";
 import { ArrowUpRight, Home } from "lucide-react";
 import type { Route } from "./+types/partner.home";
 import { requirePartnerAccount } from "~/partners/lib/partner-auth.server";
@@ -48,9 +50,10 @@ const STEPS = [
 ];
 
 function HowItWorks() {
+  const chrome = useOsChrome();
   return (
     <section>
-      <h2 className="font-heading text-[19px] font-semibold text-foreground mb-4">
+      <h2 className={cn(chrome.sectionTitle, "mb-4")}>
         How it works
       </h2>
       <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -89,6 +92,7 @@ function LearnMoreLink({ muted }: { muted?: boolean }) {
 }
 
 export default function PartnerHome() {
+  const chrome = useOsChrome();
   const { firstName, applications, projects, waiting } = useLoaderData<typeof loader>();
   const hasProjects = projects.length > 0;
   const hasApplications = applications.length > 0;
@@ -96,7 +100,7 @@ export default function PartnerHome() {
 
   return (
     <div className="flex max-w-5xl flex-col gap-8">
-      <h1 className="font-heading text-4xl font-medium text-foreground">
+      <h1 className={chrome.pageTitle}>
         Welcome{firstName ? `, ${firstName}` : ""}
       </h1>
 

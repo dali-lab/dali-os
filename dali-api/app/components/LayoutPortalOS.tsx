@@ -302,7 +302,7 @@ export function LayoutPortalOS({
           <span
             className={cn(
               'flex h-6 w-6 items-center justify-center rounded-full text-sm font-black',
-              taskCount > 0 ? 'bg-os-accent text-os-bg' : 'bg-os-container text-os-grey',
+              taskCount > 0 ? 'bg-os-accent text-os-on-accent' : 'bg-os-container text-os-grey',
             )}
           >
             {taskCount > 99 ? '99+' : taskCount}
@@ -393,7 +393,7 @@ export function LayoutPortalOS({
           >
             <Bell className="h-5 w-5" />
             {taskCount > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-os-accent px-1 text-[10px] font-black text-os-bg">
+              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-os-accent px-1 text-[10px] font-black text-os-on-accent">
                 {taskCount > 9 ? '9+' : taskCount}
               </span>
             )}

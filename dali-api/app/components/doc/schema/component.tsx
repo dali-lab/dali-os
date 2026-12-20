@@ -7,6 +7,7 @@ import { createReactBlockSpec } from "@blocknote/react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { IconButton } from "~/components/ui/IconButton";
+import { buttonClasses } from "~/components/ui/Button";
 import { kindDef, parseComponentData, type ComponentData, type KindDef } from "../components/kinds";
 import { ComponentView } from "../components/views";
 import { CardsEditor } from "../components/editors/CardsEditor";
@@ -137,7 +138,7 @@ function ComponentForm({
           <button type="button" className="dali-cmp-mini dali-cmp-cancel" onClick={onClose}>
             Cancel
           </button>
-          <button type="submit" className="os-btn-primary os-btn-primary--sm dali-cmp-done">
+          <button type="submit" className={buttonClasses("primary", "sm", "dali-cmp-done")}>
             Done
           </button>
         </div>

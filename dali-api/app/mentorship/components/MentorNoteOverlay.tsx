@@ -38,12 +38,12 @@ export function MentorNoteOverlay({
       labelledBy={TITLE_ID}
       containerClassName={modalCardClass("max-w-3xl !p-6 sm:!p-8")}
     >
-      <div className="relative">
+      <div className="relative isolate">
         <IconButton
           label="Close notes"
           icon={X}
           onClick={onClose}
-          className="absolute right-0 top-0 z-10 p-1.5 rounded-full"
+          className="absolute right-0 top-0 z-[1] p-1.5 rounded-full"
         />
         {data ? (
           <MentorNoteView data={data} variant="overlay" titleId={TITLE_ID} />

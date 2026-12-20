@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import { Menu } from "~/components/ui/floating";
 import { IconButton } from "~/components/ui/IconButton";
 import { cn } from "~/lib/cn";
+import { Z } from "~/components/ui/z";
 
 export const BAR_TRIGGER =
   "inline-flex h-8 items-center rounded-md px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-os-hover";
@@ -45,8 +46,8 @@ export function BulkBarShell({
       aria-label={ariaLabel}
       data-testid={testId}
       className={cn(
-        "fixed bottom-6 left-1/2 z-30 flex max-w-[calc(100%-2rem)] -translate-x-1/2 flex-wrap items-center gap-1 rounded-full border border-os-container bg-os-card px-3 py-1.5 text-foreground shadow-[0_16px_40px_var(--color-os-shadow)] motion-safe:animate-bar-pop",
-        busy && "pointer-events-none opacity-70",
+        "fixed bottom-6 left-1/2 flex max-w-[calc(100%-2rem)] -translate-x-1/2 flex-wrap items-center gap-1 rounded-full border border-os-container bg-os-card px-3 py-1.5 text-foreground shadow-[0_16px_40px_var(--color-os-shadow)] motion-safe:animate-bar-pop",
+        Z.chrome,        busy && "pointer-events-none opacity-70",
       )}
     >
       <span className="whitespace-nowrap px-2 text-sm font-medium">{count} selected</span>

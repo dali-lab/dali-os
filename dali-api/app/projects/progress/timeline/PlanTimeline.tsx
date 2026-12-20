@@ -182,7 +182,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
         data-timeline-scroll={scrolls ? "1" : undefined}
         className={cn("min-w-0 flex-1", scrolls && "overflow-x-auto overflow-y-hidden", scrolls && !compact && "snap-x snap-mandatory")}
       >
-        <div ref={gridRef} data-timeline-grid className="relative" style={scrolls ? { minWidth: minGridPx } : undefined}>
+        <div ref={gridRef} data-timeline-grid className="relative isolate" style={scrolls ? { minWidth: minGridPx } : undefined}>
           <div style={{ height: headerH }} className="flex">
             {columns.map((c) => {
               const cell = (
@@ -257,7 +257,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
                       data-bar={row.id}
                       style={{ left: `${placement.left * 100}%`, width: `${placement.width * 100}%`, height: nested ? 18 : 24 }}
                       className={cn(
-                        "group/bar absolute top-1/2 z-10 -translate-y-1/2 overflow-hidden rounded-md border text-xs",
+                        "group/bar absolute top-1/2 z-[1] -translate-y-1/2 overflow-hidden rounded-md border text-xs",
                         TONE_EDGE[row.tone],
                         dashed ? "border-dashed bg-transparent" : row.tone === "done" ? TONE_FILL.done : "bg-muted/40",
                         row.muted && "opacity-50",
@@ -292,7 +292,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
                             onPointerMove={moveDrag}
                             onPointerUp={() => endDrag(row)}
                             onPointerCancel={cancelDrag}
-                            className="absolute inset-y-0 left-0 z-10 w-1.5 cursor-ew-resize touch-none hover:bg-foreground/20 touch:w-4"
+                            className="absolute inset-y-0 left-0 z-[1] w-1.5 cursor-ew-resize touch-none hover:bg-foreground/20 touch:w-4"
                           />
                           <span
                             data-handle="end"
@@ -300,7 +300,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
                             onPointerMove={moveDrag}
                             onPointerUp={() => endDrag(row)}
                             onPointerCancel={cancelDrag}
-                            className="absolute inset-y-0 right-0 z-10 w-1.5 cursor-ew-resize touch-none hover:bg-foreground/20 touch:w-4"
+                            className="absolute inset-y-0 right-0 z-[1] w-1.5 cursor-ew-resize touch-none hover:bg-foreground/20 touch:w-4"
                           />
                         </>
                       )}
@@ -327,7 +327,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
             {todayFrac !== null && (
               <span
                 data-today
-                className="pointer-events-none absolute bottom-0 z-10 w-[2px] -translate-x-1/2 bg-[var(--area,var(--color-os-accent))]"
+                className="pointer-events-none absolute bottom-0 z-[1] w-[2px] -translate-x-1/2 bg-[var(--area,var(--color-os-accent))]"
                 style={{ left: `${todayFrac * 100}%`, top: laneH }}
               >
                 <span className="absolute left-1/2 top-0 h-2 w-2 -translate-x-1/2 rounded-full bg-[var(--area,var(--color-os-accent))]" />

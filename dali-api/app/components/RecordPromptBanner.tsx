@@ -5,6 +5,7 @@ import { Menu } from "~/components/ui/floating";
 import { flagCodec, usePersistedState } from "~/hooks/usePersistedState";
 import { desktopVersion } from "~/lib/desktop";
 import { isRecordPromptWindow } from "./meeting-recorder/record-prompt-window";
+import { Button, buttonClasses } from "~/components/ui/Button";
 
 const isBoolean = (v: unknown): v is boolean => typeof v === "boolean";
 const dismissKey = (meetingId: string, occurrenceStart: string) =>
@@ -89,13 +90,13 @@ export function RecordPromptBanner({
       </p>
       <div className="flex items-center gap-1.5">
         {recordHref ? (
-          <Link to={recordHref} className="os-btn-primary text-sm">
+          <Link to={recordHref} className={buttonClasses("primary", "md", "text-sm")}>
             Record
           </Link>
         ) : (
-          <button type="button" onClick={onRecord} className="os-btn-primary text-sm">
+          <Button variant="primary" size="md" type="button" onClick={onRecord} className="text-sm">
             Record
-          </button>
+          </Button>
         )}
         <button
           type="button"

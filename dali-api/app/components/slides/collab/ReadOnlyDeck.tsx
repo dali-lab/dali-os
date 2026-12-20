@@ -66,7 +66,7 @@ export function ReadOnlyDeck({
                     aria-label={`Slide ${i + 1}`}
                     className={cn(
                       "block min-w-0 flex-1 overflow-hidden rounded-lg ring-2 transition-shadow",
-                      slide.id === current.id ? "ring-os-accent" : "ring-transparent hover:ring-os-container",
+                      slide.id === current.id ? "ring-os-accent-ink" : "ring-transparent hover:ring-os-container",
                     )}
                   >
                     <ScaledSlide slide={slide} theme={themeId} className="pointer-events-none" />

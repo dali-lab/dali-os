@@ -545,7 +545,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                                   {(row.videoUrl ?? row.zoomJoinUrl) && (
                                     <a href={row.videoUrl ?? row.zoomJoinUrl ?? ''} target="_blank" rel="noopener noreferrer"
                                        onClick={(e) => e.stopPropagation()}
-                                       className="block text-xs text-os-accent hover:text-os-accent-hover mt-0.5">Join Google Meet</a>
+                                       className="block text-xs text-os-accent hover:text-os-accent-hover mt-0.5">Join Google meet</a>
                                   )}
                                 </td>
                                 <td className="px-6 py-4">
@@ -590,7 +590,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                                   {(row.videoUrl ?? row.zoomJoinUrl) && (
                                     <a href={row.videoUrl ?? row.zoomJoinUrl ?? ''} target="_blank" rel="noopener noreferrer"
                                        onClick={(e) => e.stopPropagation()}
-                                       className="ml-2 text-os-accent hover:text-os-accent-hover">Join Google Meet</a>
+                                       className="ml-2 text-os-accent hover:text-os-accent-hover">Join Google meet</a>
                                   )}
                                 </div>
                                 <div className="text-xs text-muted-foreground"><span className="font-medium">In-Domain:</span> {row.inDomain}</div>

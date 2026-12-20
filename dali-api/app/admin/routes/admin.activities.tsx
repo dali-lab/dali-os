@@ -28,6 +28,7 @@ import {
   createActivity,
   listActivitiesForAdmin,
 } from "~/lib/activities.server";
+import { Button } from "~/components/ui/Button";
 
 export const handle = adminHandle("onboarding");
 
@@ -103,7 +104,7 @@ function NewActivityModal({
   onClose: () => void;
   terms: { id: string; code: string }[];
 }) {
-  const { formClass, formTrigger, fieldLabel, actionBtn, actionBtnPrimary, sectionTitle } = useOsChrome();
+  const { formClass, formTrigger, fieldLabel, actionBtn, sectionTitle } = useOsChrome();
   const actionData = useActionData<typeof action>() as { error?: string } | undefined;
   const navigation = useNavigation();
   const submitting = navigation.state === "submitting" && navigation.formData?.get("intent") === "create";
@@ -144,9 +145,9 @@ function NewActivityModal({
           <button type="button" onClick={onClose} className={actionBtn()}>
             Cancel
           </button>
-          <button type="submit" disabled={submitting} className={cn(actionBtnPrimary, "disabled:opacity-50")}>
+          <Button variant="primary" size="sm" type="submit" disabled={submitting}>
             {submitting ? "Creating…" : "Create"}
-          </button>
+          </Button>
         </div>
       </Form>
     </Modal>

@@ -1,4 +1,6 @@
 import { Link } from "react-router";
+import { cn } from "~/lib/cn";
+import { useOsChrome } from "~/components/os-chrome";
 import { OfferingApplyForm } from "~/education/components/OfferingApplyForm";
 import { MyStatusChip, TypeBadge } from "~/education/components/OfferingCard";
 import { buttonClasses } from "~/components/ui/Button";
@@ -20,12 +22,12 @@ type ApplyViewProps = {
 const FRAME = {
   member: {
     wrapper: "flex flex-col gap-4 max-w-2xl",
-    h1: "mt-1 font-heading text-2xl font-bold text-foreground",
+    h1: "mt-1",
     card: "bg-card border border-border rounded-lg",
   },
   portal: {
     wrapper: "max-w-2xl mx-auto px-4 sm:px-6 py-8 flex flex-col gap-4",
-    h1: "mt-1 font-heading text-4xl font-medium text-foreground",
+    h1: "mt-1",
     card: "bg-os-card rounded-os-card",
   },
 } as const;
@@ -40,6 +42,7 @@ export function ApplyView({
   defaultAnswers,
   versionUpdatedAt,
 }: ApplyViewProps) {
+  const chrome = useOsChrome();
   const frame = FRAME[surface.kind];
   const notice = myStatus ? applicationNotice(myStatus) : null;
   return (
@@ -49,7 +52,7 @@ export function ApplyView({
           <TypeBadge type={offering.type} />
           <MyStatusChip status={myStatus} />
         </div>
-        <h1 className={frame.h1}>
+        <h1 className={cn(chrome.pageTitle, frame.h1)}>
           {offering.requiresReview ? "Apply to" : "RSVP for"} {offering.title}
         </h1>
       </header>

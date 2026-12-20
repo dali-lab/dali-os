@@ -77,7 +77,7 @@ export function ScopeTile({ scope, focused, dragging, onOpen }: ScopeEntryProps)
       className={`${GRID_TILE} ${drop.isOver ? DROP_RING : focused ? "bg-os-container/40" : "hover:bg-os-hover"}`}
     >
       {scopeIcon(scope, "xl")}
-      <span className={`${GRID_LABEL} ${focused ? "bg-os-accent text-os-bg" : "text-foreground"}`}>
+      <span className={`${GRID_LABEL} ${focused ? "bg-os-accent text-os-on-accent" : "text-foreground"}`}>
         {scopeLabel(scope)}
       </span>
     </div>

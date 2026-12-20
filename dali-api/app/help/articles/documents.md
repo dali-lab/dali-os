@@ -41,8 +41,8 @@ Choose **Version history** from the menu, or press Cmd-Option-Shift-H. The panel
 
 When the lab's AI is switched on, the slash menu has **Ask AI**, and selecting text shows an **Edit with AI** button. The AI bar offers:
 
-- With text selected: **Improve Writing**, **Fix Spelling & Grammar**, **Translate…** and **Simplify**.
-- With nothing selected: **Continue Writing**, **Summarize**, **Add Action Items** and **Write Anything…**.
+- With text selected: **Improve writing**, **Fix spelling and grammar**, **Translate…** and **Simplify**.
+- With nothing selected: **Continue writing**, **Summarize**, **Add action items** and **Write anything…**.
 
 The result appears in the document first. Click **Accept** to keep it or **Revert** to undo it. Each person has a daily limit on AI requests.
 

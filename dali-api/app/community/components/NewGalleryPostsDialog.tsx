@@ -334,14 +334,9 @@ export function NewGalleryPostsDialog({
             Cancel
           </button>
           <CoinBadge reason="photo" />
-          <button
-            type="button"
-            onClick={post}
-            disabled={!canPost}
-            className="os-btn-primary disabled:opacity-50"
-          >
+          <Button variant="primary" size="md" onClick={post} disabled={!canPost}>
             {posting ? "Posting…" : ready.length > 1 ? `Post ${ready.length}` : "Post"}
-          </button>
+          </Button>
         </div>
       </div>
     </Modal>

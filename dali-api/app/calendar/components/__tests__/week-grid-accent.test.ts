@@ -10,7 +10,7 @@ describe("WeekGrid today, current-time and drag states", () => {
     expect(src).toContain("bg-os-accent");
   });
 
-  it("draw today's date on the page colour so it reads on the pale dark accent", () => {
-    expect(src).toContain("bg-os-accent text-sm font-bold text-os-bg");
+  it("draw today's date in the on-accent ink", () => {
+    expect(src).toContain("bg-os-accent text-sm font-bold text-os-on-accent");
   });
 });

@@ -112,7 +112,7 @@ describe("WeekGrid stacking", () => {
   it("keeps the hour axis's z-index inside the grid so page chrome stays on top of the scroller", () => {
     const view = renderDom(createElement(WeekGrid, { days, eventsByDay: {}, fillAndScroll: true }));
     const axis = view.container.querySelector<HTMLElement>(".sticky.left-0.w-14.flex-col")!;
-    expect(axis.className).toContain("z-[45]");
+    expect(axis.className).toContain("z-[5]");
     expect(axis.parentElement!.classList.contains("isolate")).toBe(true);
   });
 });

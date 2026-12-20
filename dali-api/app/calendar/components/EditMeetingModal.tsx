@@ -31,6 +31,7 @@ import { TextArea } from "~/components/ui/TextArea";
 import { confirmGuestChange } from "~/calendar/components/NotesConfirmBody";
 import { guestChanges, RESCHEDULE_NOTES_LINE } from "~/calendar/lib/notes-audience";
 import { fullName } from "~/lib/display";
+import { Button } from "~/components/ui/Button";
 
 // Shape of GET /api/scheduled-meetings/:id/edit-context.
 export type EditContext = {
@@ -100,7 +101,7 @@ function timeToMinutes(t: string): number {
 }
 
 const fieldClass =
-  "w-full px-3.5 py-2.5 text-sm border border-border rounded-[10px] bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-os-accent/40";
+  "w-full px-3.5 py-2.5 text-sm border border-border rounded-[10px] bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-os-focus";
 const labelClass =
   "block text-[11px] font-bold text-muted-foreground uppercase tracking-[0.08em] mb-2";
 
@@ -625,14 +626,13 @@ export function EditMeetingModal({
 
       {ctx && !loadError && !ctx.meeting.editLockedReason && (
         <ModalFooter onCancel={onClose} cancelLabel="Cancel">
-          <button
+          <Button variant="primary" size="md"
             type="button"
             onClick={save}
             disabled={!canSave}
-            className="os-btn-primary disabled:opacity-50"
           >
             {saving ? "Saving…" : "Save changes"}
-          </button>
+          </Button>
         </ModalFooter>
       )}
     </Modal>,

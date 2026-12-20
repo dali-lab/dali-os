@@ -19,6 +19,7 @@ import {
 } from "~/hiring/lib/continued-interest.server";
 import { withdrawApplication } from "~/hiring/lib/application-status.server";
 import { applicationReferenceLabels } from "~/hiring/lib/application-reference-labels.server";
+import { useOsChrome } from "~/components/os-chrome";
 
 export const meta: Route.MetaFunction = () => [{ title: "My application · DALI OS" }];
 
@@ -229,6 +230,7 @@ function DomainSection({
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function PortalApplication() {
+  const chrome = useOsChrome();
   const { cycleId, submittedAt, withdrawnAt, canWithdraw, generalQuestions, generalAnswers, domains, referenceLabels } =
     useLoaderData<typeof loader>();
 
@@ -279,7 +281,7 @@ export default function PortalApplication() {
             </svg>
             Back to portal
           </Link>
-          <h1 className="font-heading text-4xl font-medium text-foreground">Your application</h1>
+          <h1 className={chrome.pageTitle}>Your application</h1>
           <p className="text-sm text-muted-foreground mt-1">
             Submitted {submittedDate}. This shows your most recently saved answers.
           </p>

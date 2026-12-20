@@ -3,7 +3,7 @@ import { Link, redirect, useLoaderData, useSearchParams } from "react-router";
 import QRCode from "qrcode";
 import { pageOpenHref } from "~/drive/lib/page-href";
 import { Shapes, Trash2 } from "lucide-react";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { useToast } from "~/components/ui/toast";
 import { useOsChrome } from "~/components/os-chrome";
 import { PageBarMenuItems, usePageBarSlot } from "~/components/shell/page-bar-slot";
@@ -637,7 +637,7 @@ function TrashedNoteBanner({ pageId, canRestore }: { pageId: string; canRestore:
 }
 
 function WhiteboardLink({ pageId }: { pageId: string }) {
-  const { actionBtnPrimary, actionIcon } = useOsChrome();
+  const { actionIcon } = useOsChrome();
   const to = `/whiteboard/${pageId}`;
   if (usePageBarSlot()) {
     return (
@@ -649,7 +649,7 @@ function WhiteboardLink({ pageId }: { pageId: string }) {
     );
   }
   return (
-    <Link to={to} aria-label="Whiteboard" className={actionBtnPrimary}>
+    <Link to={to} aria-label="Whiteboard" className={buttonClasses("primary", "sm", "gap-1.5")}>
       <Shapes className={actionIcon} />
       <span className="hidden sm:inline">Whiteboard</span>
     </Link>

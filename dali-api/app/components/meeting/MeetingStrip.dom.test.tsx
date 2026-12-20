@@ -71,7 +71,7 @@ describe("MeetingStrip", () => {
     await mount({ recorder: { phase: "before", onRecord } });
     expect(labels()).toEqual(["Attendance 12 of 15", "Record"]);
     const record = [...container.querySelectorAll("button")].find((b) => b.textContent === "Record")!;
-    expect(record.className).toContain("bg-os-accent");
+    expect(record.className).toContain("dali-btn--primary");
     expect(record.className).toContain("h-[38px]");
     await act(async () => record.click());
     expect(onRecord).toHaveBeenCalledTimes(1);
@@ -126,7 +126,7 @@ describe("MeetingStrip", () => {
     await mount({ recorder: { phase: "after", onTranscript, onEnhance } });
     expect(labels()).toEqual(["Attendance 12 of 15", "Transcript", "Enhance notes"]);
     const enhance = [...container.querySelectorAll("button")].find((b) => b.textContent === "Enhance notes")!;
-    expect(enhance.className).toContain("bg-os-accent");
+    expect(enhance.className).toContain("dali-btn--primary");
     await act(async () => enhance.click());
     expect(onEnhance).toHaveBeenCalledTimes(1);
   });

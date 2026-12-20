@@ -6,7 +6,7 @@ import { type Timeline } from "~/hiring/lib/cycle-timeline";
 import { Modal } from "~/components/Modal";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { CheckCircle, X } from "lucide-react";
-import { useOsChrome } from "~/components/os-chrome";
+import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { buttonClasses } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
 import { SetupCard, rowTrigger } from "~/hiring/components/cycle-setup/SetupCard";
@@ -143,7 +143,7 @@ export function CloseDateCard({ cycle, cycleStatus }: { cycle: CloseDateCycle; c
         <span className="text-sm text-os-grey">Effective close</span>
         <span className="text-base font-semibold text-foreground">{formatCloseInstant(closeDate)}</span>
         <span className="text-xs text-os-grey">
-          Applications stop and the cycle moves to Under Review.
+          Applications stop and the cycle moves to under review.
           {extensionActive && originalCloseDate && <> Extended from {formatCloseInstant(originalCloseDate)}.</>}
         </span>
       </div>
@@ -269,7 +269,7 @@ export function ExtensionSection({
           open
           onClose={() => setShowConfirm(false)}
           labelledBy={headingId}
-          containerClassName="bg-card rounded-os-card shadow-xl max-w-md w-full mx-4 p-5"
+          containerClassName={modalCardClass("max-w-md")}
         >
           <div className="space-y-4">
             <h2 id={headingId} className="text-lg font-bold text-foreground">
@@ -288,7 +288,7 @@ export function ExtensionSection({
               </div>
               {willReopen && (
                 <div className="bg-os-amber/10 border border-os-amber/40 rounded-lg p-3 text-xs text-os-amber">
-                  This cycle is currently <span className="font-semibold">closed</span> (Under Review). Confirming
+                  This cycle is currently <span className="font-semibold">closed</span> (under review). Confirming
                   will <span className="font-semibold">reopen applications</span> to applicants until the new
                   close time.
                 </div>

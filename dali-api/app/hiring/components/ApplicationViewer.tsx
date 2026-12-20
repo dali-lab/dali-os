@@ -1,4 +1,6 @@
 import { Fragment, useState, useRef, useCallback, useEffect, useMemo } from 'react'
+import { Z } from '~/components/ui/z'
+import { Button } from '~/components/ui/Button'
 import { autoUpdate, flip, FloatingPortal, offset, shift, useFloating } from '@floating-ui/react'
 import { cn } from '~/lib/cn'
 import { X } from 'lucide-react'
@@ -124,7 +126,7 @@ function AnnotationMark({
       {tooltip && (
         <FloatingPortal>
         <span
-          className="fixed z-50 pointer-events-none -translate-x-1/2"
+          className={cn('fixed pointer-events-none -translate-x-1/2', Z.modal)}
           style={{ left: tooltip.left, top: tooltip.top, bottom: tooltip.bottom, maxWidth: TOOLTIP_MAX_WIDTH }}
         >
           {tooltip.below && <span className="block w-2 h-2 bg-os-fg rotate-45 mx-auto -mb-1" />}
@@ -319,12 +321,12 @@ function AnnotatableField({
 
       {popover && (
         <FloatingPortal>
-          <div className="fixed inset-0 z-40" onClick={() => setPopover(null)} />
+          <div className={cn('fixed inset-0', Z.chromeTop)} onClick={() => setPopover(null)} />
           <div
             ref={refs.setFloating}
             role="dialog"
             aria-label={readOnly ? 'Annotation' : popover.annotationId ? 'Edit annotation' : 'Add annotation'}
-            className="z-50 bg-card rounded-xl shadow-xl border border-border p-3 w-64 max-w-[calc(100vw-2rem)]"
+            className={cn(Z.modal, 'bg-card rounded-xl shadow-xl border border-border p-3 w-64 max-w-[calc(100vw-2rem)]')}
             style={floatingStyles}
             onClick={(e) => e.stopPropagation()}
           >
@@ -356,9 +358,9 @@ function AnnotatableField({
                   onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) handleSave(); if (e.key === 'Escape') setPopover(null) }}
                 />
                 <div className="flex gap-2 mt-2">
-                  <button onClick={handleSave} className="flex-1 text-xs font-medium bg-os-accent text-os-bg rounded-lg py-1.5 hover:bg-os-accent/90">
+                  <Button size="sm" variant="primary" className="flex-1" onClick={handleSave}>
                     {popover.annotationId ? 'Update' : 'Highlight'}
-                  </button>
+                  </Button>
                   {popover.annotationId && (
                     <button onClick={() => void handleDelete()} className="text-xs font-medium text-destructive hover:text-destructive/80 px-2">Remove</button>
                   )}

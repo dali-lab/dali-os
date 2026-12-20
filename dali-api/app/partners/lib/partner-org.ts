@@ -51,9 +51,9 @@ export const PARTNER_RELATIONSHIP_STATUS_LABELS: Record<PartnerRelationshipStatu
 };
 
 export const PARTNER_RELATIONSHIP_STATUS_PILL: Record<PartnerRelationshipStatus, string> = {
-  Active: "bg-accent-teal/15 text-accent-teal",
+  Active: "bg-os-green/15 text-os-green",
   Past: "bg-muted text-muted-foreground",
-  Prospect: "bg-accent-coral/15 text-accent-coral",
+  Prospect: "bg-os-accent-ink/15 text-os-accent-ink",
   Dormant: "bg-destructive/10 text-destructive",
 };
 

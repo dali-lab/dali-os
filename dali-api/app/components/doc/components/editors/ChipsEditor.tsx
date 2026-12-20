@@ -4,6 +4,7 @@ import { FormField } from "~/components/ui/FormField";
 import { safeHref, type ComponentData } from "../kinds";
 import { startItemDrag } from "./reorder";
 import { EditPopover, PopoverActions, PopoverError, ToneSwatches, useTriggerAnchor } from "./EditPopover";
+import { buttonClasses } from "~/components/ui/Button";
 
 const NAME_ERROR = "Add a name.";
 const HREF_ERROR = "Enter a valid link, like https://… or mailto:…";
@@ -227,7 +228,7 @@ export function ChipsEditor({
         <button type="button" className="dali-cmp-mini dali-cmp-cancel" onClick={onClose}>
           Cancel
         </button>
-        <button type="button" className="os-btn-primary os-btn-primary--sm dali-cmp-done" onClick={() => onSave({ ...draft, items: draft.items.filter((it) => (it.label ?? "").trim()) })}>
+        <button type="button" className={buttonClasses("primary", "sm", "dali-cmp-done")} onClick={() => onSave({ ...draft, items: draft.items.filter((it) => (it.label ?? "").trim()) })}>
           Done
         </button>
       </div>

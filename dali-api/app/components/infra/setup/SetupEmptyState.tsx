@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Code2, Database, Lock, Server } from "lucide-react";
 import { Button } from "~/components/ui/Button";
-import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import type { SetupRunView } from "~/lib/infra/setup/types";
 import { SetupDialog } from "./SetupDialog";
@@ -27,7 +26,6 @@ export function SetupEmptyState({
   onStarted?: (run: SetupRunView) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const { actionBtnPrimary } = useOsChrome();
 
   return (
     <section aria-label="Nothing set up" className="grid gap-8 rounded-os-card bg-os-hover p-10 md:grid-cols-2">
@@ -35,9 +33,9 @@ export function SetupEmptyState({
         <h2 className="font-heading text-2xl font-medium text-foreground">Nothing is set up for this project yet</h2>
         {canSetUp && (
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" className={cn(actionBtnPrimary)} onClick={() => setOpen(true)}>
+            <Button variant="primary" size="sm" onClick={() => setOpen(true)}>
               Set up infrastructure
-            </button>
+            </Button>
             {onLinkExisting && (
               <Button variant="secondary" onClick={onLinkExisting}>
                 Link existing

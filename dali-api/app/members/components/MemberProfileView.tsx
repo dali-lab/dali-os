@@ -59,14 +59,13 @@ import { BasedInField, structuredPlace } from "./BasedInField";
 import { ProfileRequestButtons } from "./ProfileRequestButtons";
 import { AchievementsBlock } from "./AchievementsBlock";
 import { ComplianceBlock } from "./ComplianceBlock";
-import { buttonClasses } from "~/components/ui/Button";
 import { BirthdayField } from "~/components/ui/BirthdayField";
 import { birthdayInputValue, formatBirthday } from "~/lib/birthday";
 import { levelChangeBlock } from "~/projects/lib/level-rules";
 import { Radio } from "~/components/ui/Radio";
 import { useConfirmSubmit, useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { PixelBoardLink } from "./PixelBoardLink";
 import { MAX_LAB_GREETING } from "~/members/lib/profile-limits";
@@ -487,14 +486,9 @@ function CardEditControls({
         >
           Cancel
         </button>
-        <button
-          type="button"
-          onClick={onSave}
-          disabled={busy}
-          className="text-[12px] font-semibold bg-os-accent text-os-bg px-3 py-1 rounded-full hover:bg-os-accent-hover transition-colors disabled:opacity-50"
-        >
+        <Button variant="primary" size="sm" onClick={onSave} disabled={busy}>
           Save
-        </button>
+        </Button>
       </div>
     );
   }
@@ -1557,7 +1551,7 @@ function ActivitySection({
           panel,
           "p-5 flex flex-col gap-3 transition-shadow",
           highlight &&
-            "ring-2 ring-os-accent ring-offset-2 ring-offset-background",
+            "ring-2 ring-os-accent-ink ring-offset-2 ring-offset-background",
         )}
       >
         {rolesView ? (

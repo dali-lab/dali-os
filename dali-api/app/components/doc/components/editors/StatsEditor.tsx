@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useOutsideDismiss } from "~/components/ui/floating";
 import { TONES, type ComponentData } from "../kinds";
 import { startItemDrag, reorderDirection, focusGrip } from "./reorder";
+import { buttonClasses } from "~/components/ui/Button";
 
 export function StatsEditor({
   draft,
@@ -174,7 +175,7 @@ export function StatsEditor({
         <button type="button" className="dali-cmp-mini dali-cmp-cancel" onClick={onClose}>
           Cancel
         </button>
-        <button type="button" className="os-btn-primary os-btn-primary--sm dali-cmp-done" onClick={() => onSave(draft)}>
+        <button type="button" className={buttonClasses("primary", "sm", "dali-cmp-done")} onClick={() => onSave(draft)}>
           Done
         </button>
       </div>

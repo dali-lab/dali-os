@@ -161,11 +161,10 @@ export async function action({ request }: Route.ActionArgs) {
 
 // ── Door picker ───────────────────────────────────────────────────────────────
 
-// dali.os door badges: tinted icon squares, matching the prototype's pairs.
 const DOOR_ICONS: Record<Door, { icon: LucideIcon; className: string }> = {
-  member: { icon: UsersRound, className: "bg-[#2f6f7a] text-[#d3f3f7]" },
-  dartmouth: { icon: GraduationCap, className: "bg-[#5d4a7d] text-[#ece0ff]" },
-  partner: { icon: Briefcase, className: "bg-[#7a5a2f] text-[#fbe6c5]" },
+  member: { icon: UsersRound, className: "bg-[var(--os-role-teal-fill)] text-[var(--os-role-teal-ink)]" },
+  dartmouth: { icon: GraduationCap, className: "bg-[var(--os-role-violet-fill)] text-[var(--os-role-violet-ink)]" },
+  partner: { icon: Briefcase, className: "bg-[var(--os-role-sand-fill)] text-[var(--os-role-sand-ink)]" },
 };
 
 const LINK = "font-semibold text-os-accent transition-colors duration-150 hover:text-os-accent-hover";
@@ -181,7 +180,7 @@ function DoorPicker({ next }: { next: string | null }) {
               key={door}
               to={`/signup?door=${door}${next ? `&next=${encodeURIComponent(next)}` : ""}`}
               style={{ animationDelay: `${60 * i}ms` }}
-              className="group flex w-full items-center gap-3 rounded-xl border border-os-container bg-os-card p-3.5 text-left transition-colors duration-150 hover:border-os-container-hi hover:bg-os-card-hover active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40 motion-safe:animate-auth-rise"
+              className="group flex w-full items-center gap-3 rounded-xl border border-os-container bg-os-card p-3.5 text-left transition-colors duration-150 hover:border-os-container-hi hover:bg-os-card-hover active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus motion-safe:animate-auth-rise"
             >
               <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", className)}>
                 <Icon className="h-[18px] w-[18px]" aria-hidden />

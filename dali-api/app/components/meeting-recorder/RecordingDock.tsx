@@ -89,7 +89,7 @@ export function RecordingDock({ rec, onDismiss }: { rec: UseMeetingRecording; on
     <div
       role="toolbar"
       aria-label="Recording"
-      className="os-enter-rise pointer-events-auto flex max-w-full items-center gap-1 rounded-full border border-os-container bg-os-card p-1 shadow-[0_12px_32px_rgba(0,0,0,0.16)]"
+      className="os-enter-rise pointer-events-auto flex max-w-full items-center gap-1 rounded-full border border-os-container bg-os-card p-1 shadow-[0_12px_32px_var(--color-os-shadow)]"
     >
       {state === null && rec.canEdit && (
         <button
@@ -176,7 +176,7 @@ export function RecordingDock({ rec, onDismiss }: { rec: UseMeetingRecording; on
             disabled={rec.busy || rec.enhanceBusy}
             className={cn(
               PILL,
-              "gap-1.5 whitespace-nowrap bg-os-accent px-3.5 text-[13px] font-semibold text-os-bg hover:bg-os-accent-hover disabled:opacity-60",
+              "gap-1.5 whitespace-nowrap bg-os-accent px-3.5 text-[13px] font-semibold text-os-on-accent hover:bg-os-accent-hover disabled:opacity-60",
             )}
           >
             {rec.enhanceBusy ? <Spinner label="Enhancing" className="text-current" /> : <Sparkles className="h-3.5 w-3.5" aria-hidden />}

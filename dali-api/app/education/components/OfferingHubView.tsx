@@ -1,4 +1,7 @@
 import { Link } from "react-router";
+import { useOsChrome } from "~/components/os-chrome";
+import { cn } from "~/lib/cn";
+import { Z } from "~/components/ui/z";
 import { CourseHub } from "~/education/components/CourseHub";
 import { buttonClasses } from "~/components/ui/Button";
 import { BackLink } from "~/components/ui/BackLink";
@@ -12,6 +15,7 @@ type OfferingHubViewProps = {
 };
 
 export function OfferingHubView({ surface, hub, collabToken, previewAsStudent }: OfferingHubViewProps) {
+  const chrome = useOsChrome();
   const basePath = `${surface.base}/${hub.offering.id}`;
 
   if (surface.kind === "portal") {
@@ -19,7 +23,7 @@ export function OfferingHubView({ surface, hub, collabToken, previewAsStudent }:
       <div className="w-full px-4 sm:px-6 py-8 flex flex-col gap-4">
         <header>
           <BackLink to={basePath}>Offering details</BackLink>
-          <h1 className="mt-1 font-heading text-4xl font-medium text-foreground">{hub.offering.title}</h1>
+          <h1 className={cn(chrome.pageTitle, "mt-1")}>{hub.offering.title}</h1>
         </header>
         <CourseHub data={hub} basePath={basePath} collabToken={collabToken} />
       </div>
@@ -45,7 +49,7 @@ export function OfferingHubView({ surface, hub, collabToken, previewAsStudent }:
       </header>
       <CourseHub data={hub} basePath={basePath} collabToken={collabToken} />
       {previewAsStudent && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-4 z-40 flex justify-center px-4">
+        <div className={cn("pointer-events-none fixed inset-x-0 bottom-4 flex justify-center px-4", Z.chromeTop)}>
           <div className="pointer-events-auto flex items-center gap-3 rounded-full border border-os-accent/40 bg-card/95 px-4 py-2 shadow-[0_16px_40px_var(--color-os-shadow)] backdrop-blur">
             <span className="text-sm font-medium text-foreground">👁 Viewing as a student</span>
             <Link to={`${basePath}/hub`} className={buttonClasses("secondary", "sm")}>

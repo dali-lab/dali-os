@@ -51,7 +51,7 @@ function HubCardLink({
       data-launching={launching || undefined}
       style={{ backgroundColor: cardColorHex(parseCover(cover)?.card), ...name(HUB_TRANSITION.band) }}
       className={cn(
-        "group flex h-full min-h-[13rem] gap-4 overflow-hidden rounded-os-card p-4 text-[var(--os-on-art-ink)] outline-none transition-[filter,transform] duration-150 ease-out hover:brightness-110 active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-os-accent/70 focus-visible:ring-offset-2 focus-visible:ring-offset-os-card",
+        "group flex h-full min-h-[13rem] gap-4 overflow-hidden rounded-os-card p-4 text-[var(--os-on-art-ink)] outline-none transition-[filter,transform] duration-150 ease-out hover:brightness-110 active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-os-focus focus-visible:ring-offset-2 focus-visible:ring-offset-os-card",
         launching && "hub-card-launching",
       )}
     >

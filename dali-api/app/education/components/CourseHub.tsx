@@ -20,7 +20,7 @@ import { Check, ChevronLeft, ChevronRight, FileText, GraduationCap, Paperclip, P
 import { IconButton } from "~/components/ui/IconButton";
 import { Segmented } from "~/components/ui/Segmented";
 import { Modal, ModalHeader } from "~/components/Modal";
-import { modalCardClass } from "~/components/os-chrome";
+import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { toDatetimeLocal } from "~/education/components/OfferingFields";
 import { SessionCalendar, type CalendarSession } from "~/education/components/manage/SessionCalendar";
 import { useFeatureFlag } from "~/components/FeatureFlags";
@@ -142,6 +142,7 @@ export function CourseHub({
   basePath: string;
   collabToken?: string | null;
 }) {
+  const chrome = useOsChrome();
   const [searchParams, setSearchParams] = useSearchParams();
   const tz = useUserTimeZone();
   const journeysOn = useFeatureFlag("onboarding-journeys");
@@ -235,7 +236,7 @@ export function CourseHub({
             </section>
           )}
           <section className="rounded-os-card bg-os-card p-5">
-            <h2 className="font-heading text-[19px] font-semibold text-foreground">
+            <h2 className={chrome.sectionTitle}>
               About this course
             </h2>
             {data.offering.descriptionHtml ? (
@@ -257,12 +258,12 @@ export function CourseHub({
         <div className="flex flex-col gap-6">
           {announcements.length > 0 && (
             <section className="flex flex-col gap-3">
-              <h2 className="font-heading text-[19px] font-semibold text-foreground">Announcements</h2>
+              <h2 className={chrome.sectionTitle}>Announcements</h2>
               <OfferingDiscussion posts={announcements} currentUserId={data.currentUserId} readOnly />
             </section>
           )}
           <section className="flex flex-col gap-3">
-            <h2 className="font-heading text-[19px] font-semibold text-foreground">Discussion</h2>
+            <h2 className={chrome.sectionTitle}>Discussion</h2>
             <DiscussionBoard
               threads={data.threads}
               currentUserId={data.currentUserId}
@@ -271,7 +272,7 @@ export function CourseHub({
           </section>
           {earlierPosts.length > 0 && (
             <section className="flex flex-col gap-3">
-              <h2 className="font-heading text-[19px] font-semibold text-foreground">Earlier posts</h2>
+              <h2 className={chrome.sectionTitle}>Earlier posts</h2>
               <OfferingDiscussion posts={earlierPosts} currentUserId={data.currentUserId} readOnly />
             </section>
           )}
@@ -368,6 +369,7 @@ function PeopleTab({
   instructors: HubData["instructors"];
   classmates: HubData["classmates"];
 }) {
+  const chrome = useOsChrome();
   const Group = ({
     label,
     people,
@@ -376,7 +378,7 @@ function PeopleTab({
     people: { id: string; name: string; photoUrl: string | null; isMe?: boolean; role?: string }[];
   }) => (
     <section>
-      <h2 className="mb-3 font-heading text-[19px] font-semibold text-foreground">
+      <h2 className={cn(chrome.sectionTitle, "mb-3")}>
         {label} · {people.length}
       </h2>
       <ul className="divide-y divide-os-container rounded-os-card bg-os-card">
@@ -915,7 +917,7 @@ function SessionDot({
 }) {
   if (present) {
     return (
-      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-os-accent text-os-card">
+      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-os-accent text-os-on-accent">
         <Check className="h-3 w-3" aria-hidden />
       </span>
     );

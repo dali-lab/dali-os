@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Z } from "~/components/ui/z";
 import { useNavigate } from "react-router";
 import { CalendarPlus, Copy, Download, Mail, MoreHorizontal, UsersRound, X } from "lucide-react";
 import { Button } from "~/components/ui/Button";
@@ -74,7 +75,8 @@ export function MembersBulkBar({
       <div
         className={cn(
           card,
-          "sticky bottom-4 z-20 mx-auto flex max-w-full flex-wrap items-center gap-1.5 border border-os-container bg-background px-3 py-2.5 md:gap-2",
+          Z.sticky,
+          "sticky bottom-4 mx-auto flex max-w-full flex-wrap items-center gap-1.5 border border-os-container bg-background px-3 py-2.5 md:gap-2",
           "shadow-[0_1px_0_rgba(255,255,255,0.6)_inset,0_2px_4px_var(--color-os-shadow),0_20px_48px_-8px_var(--color-os-shadow)]",
         )}
         data-testid="members-bulk-bar"

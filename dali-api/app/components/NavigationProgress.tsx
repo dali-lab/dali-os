@@ -28,7 +28,7 @@ export function NavigationProgress() {
 // past the rail, so the bar spans only the page area, just under the
 // breadcrumb bar.
 export function DockedNavigationProgress() {
-  return <ProgressBar className="absolute inset-x-0 bottom-0 z-10" />;
+  return <ProgressBar className={cn("absolute inset-x-0 bottom-0", Z.sticky)} />;
 }
 
 function ProgressBar({ className }: { className: string }) {

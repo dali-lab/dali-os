@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useOsChrome } from "~/components/os-chrome";
 import {
   Form,
   Link,
@@ -1034,6 +1035,7 @@ function Header({
   application: LoaderData["application"];
   canEdit: boolean;
 }) {
+  const chrome = useOsChrome();
   const revalidator = useRevalidator();
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
@@ -1080,7 +1082,7 @@ function Header({
             ) : (
               application.iconEmoji && <ProjectIcon iconEmoji={application.iconEmoji} size="lg" />
             )}
-            <h1 className="font-heading text-4xl text-foreground">{application.title}</h1>
+            <h1 className={chrome.pageTitle}>{application.title}</h1>
             {canEdit && (
               <IconButton label="Edit title" icon={Pencil} onClick={() => setEditing(true)} />
             )}

@@ -11,6 +11,7 @@ import { Checkbox } from "~/components/ui/Checkbox";
 import { IconButton } from "~/components/ui/IconButton";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { TextInput } from "~/components/ui/TextInput";
+import { Z } from "~/components/ui/z";
 import { cn } from "~/lib/cn";
 import { DARTMOUTH_PERIODS, getPeriod, periodSummary, periodMeetings } from "~/calendar/lib/dartmouth-periods";
 import {
@@ -644,7 +645,7 @@ function ClassForm({
                   onClick={() => setCustomDays((prev) => (on ? prev.filter((x) => x !== d.n) : [...prev, d.n]))}
                   className={cn(
                     "rounded-full border px-2.5 py-1 text-xs",
-                    on ? "border-transparent bg-os-accent text-os-bg" : "border-border text-muted-foreground",
+                    on ? "border-transparent bg-os-accent text-os-on-accent" : "border-border text-muted-foreground",
                   )}
                 >
                   {d.label}
@@ -844,7 +845,7 @@ export function ClassesManagerBody({ data }: { data: LoaderData }) {
           />
           {termPicker}
           {showResults && trimmedQuery.length >= 2 && (
-            <div className="absolute left-0 right-0 top-full z-20 mt-1 flex max-h-[28rem] flex-col overflow-y-auto rounded-[10px] border border-os-container bg-os-bg p-1 shadow-lg">
+            <div className={`absolute left-0 right-0 top-full ${Z.popover} mt-1 flex max-h-[28rem] flex-col overflow-y-auto rounded-[10px] border border-os-container bg-os-bg p-1 shadow-lg`}>
               {courseHits.length > 0 ? (
                 <>
                   <div className="flex items-center justify-between px-2.5 pb-2 pt-1.5 text-xs text-os-muted">

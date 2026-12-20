@@ -64,7 +64,7 @@ export function OfferingTimeline({ columns, rows, todayMs, onSelect, emptyText }
         })}
       </div>
 
-      <div className="relative min-w-[480px] flex-1">
+      <div className="relative isolate min-w-[480px] flex-1">
         <div style={{ height: HEADER_H }} className="flex">
           {columns.map((c) => (
             <div
@@ -100,7 +100,7 @@ export function OfferingTimeline({ columns, rows, todayMs, onSelect, emptyText }
                     onClick={() => onSelect(row.id)}
                     style={{ left: `${placement.left * 100}%`, width: `${placement.width * 100}%` }}
                     className={cn(
-                      "absolute top-1/2 z-10 flex h-3 -translate-y-1/2 items-center rounded-full border border-[var(--area,var(--color-os-accent))]",
+                      "absolute top-1/2 z-[1] flex h-3 -translate-y-1/2 items-center rounded-full border border-[var(--area,var(--color-os-accent))]",
                       row.draft ? "border-dashed bg-transparent" : "bg-[var(--area,var(--color-os-accent))]/20",
                       row.muted && "opacity-50",
                     )}
@@ -119,7 +119,7 @@ export function OfferingTimeline({ columns, rows, todayMs, onSelect, emptyText }
                   aria-label={`${d.held ? "Held" : "Upcoming"}: ${d.label}`}
                   style={{ left: `${d.at * 100}%`, ...(d.held ? { background: ACCENT } : {}), borderColor: ACCENT }}
                   className={cn(
-                    "absolute top-1/2 z-20 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2",
+                    "absolute top-1/2 z-[2] h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2",
                     !d.held && "bg-os-card",
                     row.muted && "opacity-50",
                   )}

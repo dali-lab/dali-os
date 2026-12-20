@@ -22,7 +22,7 @@ export function FilterButton() {
           <ListFilter className="h-3.5 w-3.5" aria-hidden />
           Filter
           {count > 0 && (
-            <span className="rounded-full bg-os-accent px-1.5 text-[10px] font-semibold tabular-nums text-os-bg">
+            <span className="rounded-full bg-os-accent px-1.5 text-[10px] font-semibold tabular-nums text-os-on-accent">
               {count}
             </span>
           )}

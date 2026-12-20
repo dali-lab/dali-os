@@ -86,7 +86,7 @@ function pinElement(cluster: MapPlace[], selected: boolean, dim: boolean): HTMLE
       : people.length > 1
         ? `${cluster[0].label} · ${people.length}`
         : people[0].name;
-  label.style.cssText = `padding:2px 8px;border-radius:9999px;background:var(--color-os-card);color:var(--color-foreground);font-size:12px;font-weight:600;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.35)${selected ? ",0 0 0 2px var(--color-os-accent)" : ""}`;
+  label.style.cssText = `padding:2px 8px;border-radius:9999px;background:var(--color-os-card);color:var(--color-foreground);font-size:12px;font-weight:600;white-space:nowrap;box-shadow:0 1px 4px var(--color-os-shadow)${selected ? ",0 0 0 2px var(--color-os-accent)" : ""}`;
 
   root.append(faces, label);
   return root;

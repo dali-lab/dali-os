@@ -30,6 +30,7 @@ import { SyncErrorNotice } from "~/calendar/components/SyncErrorNotice";
 import type { LoaderData, CalendarLinkDTO, SubCalendarDTO } from "~/calendar/lib/types";
 import { perCalendarLegend, type CalendarLegendGroup } from "~/calendar/lib/layers";
 import { TextInput } from "~/components/ui/TextInput";
+import { buttonClasses } from "~/components/ui/Button";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -76,7 +77,7 @@ export function CalendarsPanel({
   const card = cn(panel, cardPad);
   // The design's rounded action pill, one size down — these sit beside a section
   // heading and inside a card, not on a page header.
-  const action = "os-btn-primary os-btn-primary--sm shrink-0";
+  const action = buttonClasses("primary", "sm", "shrink-0");
 
   return (
     <div className="flex w-full flex-col gap-7">
@@ -284,7 +285,7 @@ const CALENDAR_SWATCHES = [
 function CalendarColorSwatch({ linkId, cal }: { linkId: string; cal: SubCalendarDTO }) {
   const colorFetcher = useFetcher<{ error?: string } | null>();
   useFetcherErrorToast(colorFetcher);
-  const color = (pendingForm(colorFetcher)?.get("color") as string | undefined) ?? cal.color ?? "#9ca3af";
+  const color = (pendingForm(colorFetcher)?.get("color") as string | undefined) ?? cal.color ?? "var(--color-muted-foreground)";
   return (
     <Popover
       ariaLabel={`Change the color of ${cal.summary}`}
@@ -293,7 +294,7 @@ function CalendarColorSwatch({ linkId, cal }: { linkId: string; cal: SubCalendar
           type="button"
           aria-label={`Change the color of ${cal.summary}`}
           title="Change color"
-          className="flex shrink-0 items-center gap-0.5 rounded-[5px] p-1 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
+          className="flex shrink-0 items-center gap-0.5 rounded-[5px] p-1 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
         >
           <span
             className="block h-3 w-3 rounded-[3px] ring-1 ring-inset ring-black/10"
@@ -435,7 +436,7 @@ function SubCalendarPanelRow({
             }
             onClick={() => setMain(`${linkId}:${cal.id}`)}
             className={cn(
-              "rounded-md p-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40",
+              "rounded-md p-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus",
               isMain ? "text-os-accent" : "text-muted-foreground/40 hover:text-muted-foreground",
             )}
           >
@@ -455,7 +456,7 @@ function SubCalendarPanelRow({
           aria-label={`${gridVisible ? "Hide" : "Show"} ${cal.summary} on grid`}
           onClick={() => toggleHiddenCal(cal.id)}
           className={cn(
-            "relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40",
+            "relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus",
             gridVisible ? "bg-os-accent" : "bg-muted-foreground/30 ring-1 ring-inset ring-black/10",
           )}
         >
@@ -488,7 +489,7 @@ function SubCalendarPanelRow({
               )
             }
             className={cn(
-              "relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40",
+              "relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus",
               availEnabled ? "bg-os-accent" : "bg-muted-foreground/30 ring-1 ring-inset ring-black/10",
             )}
           >

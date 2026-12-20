@@ -37,6 +37,7 @@ import { TextArea } from "~/components/ui/TextArea";
 import { confirmGuestChange, NotesConfirmBody } from "~/calendar/components/NotesConfirmBody";
 import { guestChanges, notesStayLine, RESCHEDULE_NOTES_LINE } from "~/calendar/lib/notes-audience";
 import { fullName } from "~/lib/display";
+import { Button } from "~/components/ui/Button";
 
 export type ComposerState =
   // anchor is the on-screen rect of the clicked event / dragged slot / New
@@ -374,7 +375,7 @@ export function EventComposer({
       placement={editing ? "over" : "right-start"}
       ariaLabel={editing ? "Edit event" : "New event"}
       className={cn(
-        "w-[23rem] max-h-[85vh] overflow-y-auto rounded-xl cal-surface",
+        "isolate w-[23rem] max-h-[85vh] overflow-y-auto rounded-xl cal-surface",
         // Steps aside (keeping its state) while the delete confirm is up.
         steppedAside && "invisible",
       )}
@@ -383,7 +384,7 @@ export function EventComposer({
             Sticky + opaque so it stays grabbable if the form scrolls. */}
         <div
           data-drag-handle
-          className="sticky top-0 z-10 flex cursor-move select-none items-center justify-between rounded-t-xl border-b border-os-container bg-os-well px-4 py-2.5"
+          className="sticky top-0 z-[1] flex cursor-move select-none items-center justify-between rounded-t-xl border-b border-os-container bg-os-well px-4 py-2.5"
         >
           <div className="flex items-center gap-1.5">
             <GripVertical className="h-4 w-4 text-os-muted" />
@@ -695,13 +696,12 @@ export function EventComposer({
             {editing && tracked && !trackedLocked && <p className="text-xs text-muted-foreground">{TRACKED_SAVES_TO_GOOGLE}</p>}
 
             <div className="mt-1 flex items-center gap-2 border-t border-os-container pt-3">
-              <button
+              <Button variant="primary" size="sm"
                 type="submit"
                 disabled={!canSubmit || submitting || (editing && !canEdit)}
-                className="inline-flex items-center gap-1.5 rounded-os-item bg-os-accent px-3 py-1.5 text-sm font-semibold text-os-bg hover:bg-os-accent-hover disabled:opacity-50"
               >
                 {editing ? "Save changes" : "Create event"}
-              </button>
+              </Button>
               {editing && (ev?.writable || canManageMeeting) && ev?.eventId && (
                 <div className="ml-auto">
                   <button

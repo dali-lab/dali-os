@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
+import { Button } from "~/components/ui/Button";
 import { useFetcher } from "react-router";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { FormField } from "~/components/ui/FormField";
 import { Combobox, Select } from "~/components/ui/floating";
-import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import {
   BADGE_LABELS,
@@ -58,7 +58,6 @@ export function SetupDialog({
   const tokenFetcher = useFetcher<CheckReply>();
   const nameFetcher = useFetcher<CheckReply>();
   const startFetcher = useFetcher<StartReply>();
-  const { actionBtnPrimary } = useOsChrome();
   const form = optionsFetcher.data?.options ?? null;
 
   const [wantDb, setWantDb] = useState(true);
@@ -361,9 +360,9 @@ export function SetupDialog({
 
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <ModalFooter onCancel={onClose} cancelDisabled={busy}>
-            <button type="submit" disabled={!ready || busy} className={cn(actionBtnPrimary, "disabled:opacity-50")}>
+            <Button type="submit" variant="primary" size="sm" disabled={!ready || busy}>
               {busy ? "Setting up…" : "Set up"}
-            </button>
+            </Button>
           </ModalFooter>
         </form>
       )}

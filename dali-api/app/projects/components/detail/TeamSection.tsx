@@ -26,7 +26,7 @@ function TeamTermGroup({
         {/* "Current" only when this group's term IS the current term —
             the newest group may be a past term on a wrapped project. */}
         {currentTermCode !== null && team.code === currentTermCode && (
-          <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded border border-accent-teal/40 bg-accent-teal/15 text-accent-teal">
+          <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded border border-os-green/40 bg-os-green/15 text-os-green">
             Current
           </span>
         )}
@@ -112,7 +112,7 @@ export function PrincipalInvestigatorsSection({
               <div className="text-xs font-medium text-muted-foreground">
                 {t.code}
                 {isCurrent && (
-                  <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded border border-accent-teal/40 bg-accent-teal/15 text-accent-teal">
+                  <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded border border-os-green/40 bg-os-green/15 text-os-green">
                     Current
                   </span>
                 )}

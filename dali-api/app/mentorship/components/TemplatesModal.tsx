@@ -14,6 +14,7 @@ import { Tooltip } from "~/components/ui/floating";
 import { DocEditor } from "~/components/doc";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
+import { Button } from "~/components/ui/Button";
 import { TextInput } from "~/components/ui/TextInput";
 
 // Template management, moved out of the (removed) Templates subtab into a modal
@@ -164,18 +165,10 @@ export function TemplatesModal({
           }`}
         >
           <div className="p-3 border-b border-border">
-            <button
-              type="button"
-              onClick={createTemplate}
-              disabled={busy}
-              className={cn(
-                "w-full justify-center disabled:opacity-50",
-                "os-btn-primary",
-              )}
-            >
+            <Button variant="primary" size="md" type="button" onClick={createTemplate} disabled={busy} className="w-full">
               <Plus className="w-4 h-4" aria-hidden />
               New template
-            </button>
+            </Button>
           </div>
           <div className="flex-1 min-h-0 overflow-y-auto p-2">
             {templates === null ? (

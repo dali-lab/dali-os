@@ -55,7 +55,7 @@ describe("ApplyView", () => {
 
   it("keeps the portal frame and links back under the portal base", () => {
     const out = html(createElement(ApplyView, { ...base, surface: PORTAL_SURFACE }));
-    expect(out).toContain("text-4xl font-medium");
+    expect(out).toContain("font-os text-2xl font-bold");
     expect(out).toContain("bg-os-card rounded-os-card");
     expect(out).toContain('href="/portal/education/o1"');
   });

@@ -26,6 +26,7 @@ import { useRecordPanel } from "~/components/side-panel/use-side-panel";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { Segmented } from "~/components/ui/Segmented";
 import { Tooltip, InfoTip } from "~/components/ui/floating";
+import { Button, buttonClasses } from "~/components/ui/Button";
 
 export const handle = adminHandle("jobs");
 
@@ -233,13 +234,13 @@ function nextRunLabel(job: JobView, controls: JobControls, timeZone: string): st
 }
 
 function RunButton({ job, controls }: { job: JobView; controls: JobControls }) {
-  const { actionBtn, actionBtnPrimary } = useOsChrome();
+  const { actionBtn } = useOsChrome();
   return (
     <button
       type="button"
       disabled={controls.busy || Boolean(job.lockedUntil)}
       onClick={controls.runNow}
-      className={cn(controls.failing ? actionBtnPrimary : actionBtn(), "disabled:opacity-50")}
+      className={cn(controls.failing ? buttonClasses("primary", "sm") : actionBtn(), "disabled:opacity-50")}
     >
       {controls.running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
       {controls.running ? "Running…" : controls.failing ? "Retry now" : "Run now"}
@@ -260,7 +261,6 @@ function JobPanel({
 }) {
   const controls = useJobControls(job);
   const timeZone = useUserTimeZone();
-  const { actionBtnPrimary } = useOsChrome();
   const { saveFetcher } = controls;
   const [interval, setInterval] = useState(String(job.intervalMinutes));
   const [settings, setSettings] = useState<Record<string, string>>(
@@ -304,9 +304,9 @@ function JobPanel({
       footer={
         <div className="flex items-center justify-end gap-3">
           {dirty && (
-            <button type="button" disabled={controls.busy} onClick={save} className={actionBtnPrimary}>
+            <Button variant="primary" size="sm" type="button" disabled={controls.busy} onClick={save}>
               {saveFetcher.state !== "idle" ? "Saving…" : "Save"}
-            </button>
+            </Button>
           )}
           <RunButton job={job} controls={controls} />
         </div>

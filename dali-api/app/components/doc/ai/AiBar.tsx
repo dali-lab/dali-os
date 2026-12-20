@@ -598,8 +598,8 @@ export const AiBar = forwardRef<AiBarHandle, AiBarProps>(function AiBar(
 
   const suggestions: SuggestionEntry[] = isSelection
     ? [
-        { label: "Improve Writing", action: () => void runTemplate("improve"), Icon: WandSparkles },
-        { label: "Fix Spelling & Grammar", action: () => void runTemplate("fix-spelling"), Icon: Check },
+        { label: "Improve writing", action: () => void runTemplate("improve"), Icon: WandSparkles },
+        { label: "Fix spelling and grammar", action: () => void runTemplate("fix-spelling"), Icon: Check },
         {
           label: "Translate…",
           action: () => {
@@ -617,11 +617,11 @@ export const AiBar = forwardRef<AiBarHandle, AiBarProps>(function AiBar(
         { label: "Simplify", action: () => void runTemplate("simplify"), Icon: Minimize2 },
       ]
     : [
-        { label: "Continue Writing", action: () => void runTemplate("continue"), Icon: PenLine },
+        { label: "Continue writing", action: () => void runTemplate("continue"), Icon: PenLine },
         { label: "Summarize", action: () => void runTemplate("summarize"), Icon: AlignLeft },
-        { label: "Add Action Items", action: () => void runTemplate("action-items"), Icon: ListChecks },
+        { label: "Add action items", action: () => void runTemplate("action-items"), Icon: ListChecks },
         {
-          label: "Write Anything…",
+          label: "Write anything…",
           action: () => {
             setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 0);
           },
@@ -684,7 +684,7 @@ export const AiBar = forwardRef<AiBarHandle, AiBarProps>(function AiBar(
   return (
     <div className="flex flex-col gap-1.5">
       {/* Card 1: Input */}
-      <div className="flex items-center gap-2 bg-card border border-border rounded-xl shadow-sm px-4 py-3 text-sm text-foreground">
+      <div className="flex items-center gap-2 bg-card border border-border rounded-xl px-4 py-3 text-sm text-foreground">
         <AiSparkleIcon size={16} className="text-muted-foreground shrink-0" />
         <TextInput
           ref={inputRef}
@@ -717,7 +717,7 @@ export const AiBar = forwardRef<AiBarHandle, AiBarProps>(function AiBar(
 
       {/* Card 2: suggestions (idle) or accept/revert (result) */}
       {(isIdle || isResult) && (
-        <div className="self-start min-w-[200px] bg-card border border-border rounded-lg shadow-sm overflow-hidden">
+        <div className="self-start min-w-[200px] bg-card border border-border rounded-lg overflow-hidden">
           {isResult ? (
             <>
               <button

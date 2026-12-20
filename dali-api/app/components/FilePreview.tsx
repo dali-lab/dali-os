@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Z } from "~/components/ui/z";
 import { Download, FileText, ExternalLink, Maximize2, Minimize2 } from "lucide-react";
 import { categorize, type FileCategory } from "~/lib/file-type";
 import { cn } from "~/lib/cn";
@@ -116,7 +117,7 @@ export function FilePreview({
     return (
       <div
         className={cn(
-          fullscreen && "fixed inset-0 z-40 flex flex-col gap-3 bg-background p-4 sm:p-6",
+          fullscreen && `fixed inset-0 ${Z.chromeTop} flex flex-col gap-3 bg-background p-4 sm:p-6`,
         )}
       >
         {canFullscreen && (

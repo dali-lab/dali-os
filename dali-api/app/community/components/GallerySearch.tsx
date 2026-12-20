@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Z } from "~/components/ui/z";
 import { useLocation, useNavigate } from "react-router";
 import { Loader2 } from "lucide-react";
 import { cn } from "~/lib/cn";
@@ -139,7 +140,7 @@ export function GallerySearch({
           aria-label="Search suggestions"
           // Keep focus in the field so a click still lands.
           onMouseDown={(e) => e.preventDefault()}
-          className={cn("absolute inset-x-0 top-full z-30 mt-1 overflow-hidden p-1.5", OS_SURFACE_CLASS)}
+          className={cn("absolute inset-x-0 top-full mt-1 overflow-hidden p-1.5", Z.popover, OS_SURFACE_CLASS)}
         >
           {searching ? (
             <div role="status" aria-live="polite" className="flex items-center gap-2 px-2.5 py-2 text-sm text-os-muted">

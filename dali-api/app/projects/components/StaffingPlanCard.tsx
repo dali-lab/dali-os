@@ -35,7 +35,7 @@ export function StaffingPlanSubtitle({
             onMouseDown={stop}
             onPointerDown={stop}
             onClick={stop}
-            className="rounded underline decoration-dotted underline-offset-2 transition-colors hover:text-os-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
+            className="rounded underline decoration-dotted underline-offset-2 transition-colors hover:text-os-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
           >
             {plan.total > 0 ? `${plan.total} planned` : "Planning"}
           </button>

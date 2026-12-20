@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useOsChrome } from "~/components/os-chrome";
 import { useSearchParams } from "react-router";
 import { CalendarCheck, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { Pill } from "~/components/ui/Pill";
@@ -34,6 +35,7 @@ type Session = ManageOfferingLoaderData["offering"]["sessions"][number];
 const sessionLabel = (s: Session) => (s.title ? `${s.sequence}. ${s.title}` : `Session ${s.sequence}`);
 
 export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
+  const chrome = useOsChrome();
   const { offering, materials, offeringFiles, assignments, attendanceMatrix, journey, journeyActivity, repeatTerms, emsBookings, isCore } = data;
   const tz = useUserTimeZone();
   const [, setSearchParams] = useSearchParams();
@@ -130,7 +132,7 @@ export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
             </Button>
           </div>
         )}
-        <h2 className="font-heading text-[19px] font-semibold text-foreground">
+        <h2 className={chrome.sectionTitle}>
           {view === "month"
             ? formatMonthLabel(monthOf(focusDay))
             : view === "week"

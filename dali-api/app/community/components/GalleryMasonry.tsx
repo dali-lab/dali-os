@@ -95,7 +95,7 @@ function GalleryTile({
           <Link
             to={href}
             className={cn(
-              "block overflow-hidden rounded-os-item focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent",
+              "block overflow-hidden rounded-os-item focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus",
               post.hidden && "opacity-50",
             )}
             style={{ aspectRatio: `${post.width} / ${post.height}`, backgroundColor: post.color }}
@@ -133,7 +133,7 @@ function GalleryTile({
               <Link
                 to={href}
                 aria-label="Comment"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent focus-visible:ring-offset-1"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus focus-visible:ring-offset-1"
               >
                 <MessageCircle className="h-4 w-4" aria-hidden />
               </Link>

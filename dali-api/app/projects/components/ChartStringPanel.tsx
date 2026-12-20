@@ -384,7 +384,7 @@ export function ChartStringPanel({
             <button
               type="submit"
               disabled={busy}
-              className="rounded-os-input bg-os-accent px-3 py-2 text-sm text-os-bg disabled:opacity-50"
+              className="rounded-os-input bg-os-accent px-3 py-2 text-sm text-os-on-accent disabled:opacity-50"
             >
               {busy ? "Saving…" : "Save"}
             </button>

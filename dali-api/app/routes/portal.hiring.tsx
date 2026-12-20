@@ -27,6 +27,7 @@ import {
   WithdrawnView,
   type DomainAppData,
 } from "~/hiring/components/ApplicationTracker";
+import { useOsChrome } from "~/components/os-chrome";
 
 export const meta: Route.MetaFunction = () => [{ title: "Apply to DALI · DALI OS" }];
 
@@ -140,6 +141,7 @@ type WithdrawResponse = { ok?: boolean; scope?: "domain" | "application"; domain
 // ─── Main Component ──────────────────────────────────────────────────────────
 
 export default function Portal() {
+  const chrome = useOsChrome();
   const data = useLoaderData<typeof loader>();
   const {
     cycleName,
@@ -250,7 +252,7 @@ export default function Portal() {
       {/* Header */}
       <div className="bg-os-card px-6 py-10">
         <div>
-          <h1 className="font-heading text-4xl font-medium text-foreground">
+          <h1 className={chrome.pageTitle}>
             {cycleName} application portal
           </h1>
           {cycleStatus === "Open" && deadline && <DeadlineLine closeDate={deadline} originalCloseDate={deadlineOriginal} timeZone={viewerTimeZone} />}

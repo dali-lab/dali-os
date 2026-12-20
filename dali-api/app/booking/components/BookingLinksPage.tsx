@@ -49,7 +49,7 @@ export function BookingPageBar({ url, onCopy }: { url: string; onCopy: () => voi
           Copy
         </Button>
       </div>
-      <Link to={NEW_LINK_PATH} className={chrome.actionBtnPrimary}>
+      <Link to={NEW_LINK_PATH} className={buttonClasses("primary", "sm")}>
         <Plus className={chrome.actionIcon} /> New link
       </Link>
     </div>

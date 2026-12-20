@@ -9,10 +9,11 @@
 // Also here: type filter, search, drag-and-drop internal move, drag-to-upload,
 //   favorites, rename, move, delete, bulk actions, context menu, breadcrumb, sort.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { X, FolderOpen } from "lucide-react";
 import type { DriveItem } from "~/drive/lib/drive.server";
 import { buttonClasses } from "~/components/ui/Button";
+import { Modal } from "~/components/Modal";
 import { Z } from "~/components/ui/z";
 import { isPreviewable, kindLabel } from "./browser-items";
 import { itemIcon } from "./item-icons";
@@ -43,47 +44,21 @@ function useSignedPreview(item: DriveItem): Signed {
 }
 
 export function DriveQuickPreview({ item, onClose }: { item: DriveItem; onClose: () => void }) {
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        onClose();
-      }
-    }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
-  const cardRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    cardRef.current?.focus({ preventScroll: true });
-    return () => {
-      if (opener && document.contains(opener)) opener.focus({ preventScroll: true });
-    };
-  }, []);
-
   const signed = useSignedPreview(item);
 
   return (
-    <div
-      className={`fixed inset-0 ${Z.top} flex items-center justify-center bg-black/70 p-6`}
-      data-testid="drive-quick-preview"
-      onClick={onClose}
+    <Modal
+      open
+      onClose={onClose}
+      labelledBy="drive-quick-preview-title"
+      layer={Z.top}
+      containerClassName="relative flex max-h-full w-full max-w-4xl flex-col overflow-hidden rounded-os-card border border-os-container bg-os-card shadow-xl outline-none"
     >
-      <div
-        ref={cardRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label={`Preview of ${item.title || "Untitled"}`}
-        tabIndex={-1}
-        className="relative flex max-h-full w-full max-w-4xl flex-col overflow-hidden rounded-xl bg-card shadow-2xl outline-none"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div data-testid="drive-quick-preview" className="flex min-h-0 flex-1 flex-col">
         <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
           <span className="flex min-w-0 items-center gap-2">
             {itemIcon(item)}
-            <span className="truncate font-medium text-foreground">{item.title || "Untitled"}</span>
+            <span id="drive-quick-preview-title" className="truncate font-medium text-foreground">{item.title || "Untitled"}</span>
           </span>
           <div className="flex items-center gap-2">
             {item.href && (
@@ -129,7 +104,7 @@ export function DriveQuickPreview({ item, onClose }: { item: DriveItem; onClose:
           )}
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 

@@ -153,14 +153,14 @@ function ChangeCoverDialog({
               aria-pressed={picked === p.id}
               onClick={() => setPicked(p.id)}
               className={cn(
-                "relative block aspect-[4/3] w-full overflow-hidden rounded-os-item focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent",
-                picked === p.id && "ring-2 ring-os-accent",
+                "relative block aspect-[4/3] w-full overflow-hidden rounded-os-item focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus",
+                picked === p.id && "ring-2 ring-os-accent-ink",
               )}
               style={{ backgroundColor: p.color }}
             >
               <img src={p.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
               {picked === p.id && (
-                <span className="absolute right-1.5 top-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-os-accent text-os-bg">
+                <span className="absolute right-1.5 top-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-os-accent text-os-on-accent">
                   <Check className="h-3 w-3" aria-hidden />
                 </span>
               )}
@@ -172,14 +172,14 @@ function ChangeCoverDialog({
         <button type="button" onClick={onClose} className="os-btn-ghost">
           Cancel
         </button>
-        <button
-          type="button"
+        <Button
+          variant="primary"
+          size="md"
           disabled={!picked || picked === album.coverPostId}
           onClick={() => picked && onPick(picked)}
-          className="os-btn-primary disabled:opacity-50"
         >
           Set as cover
-        </button>
+        </Button>
       </div>
     </Modal>
   );

@@ -1,4 +1,5 @@
 import { LAYOUTS, STAGE_H, STAGE_W, type LayoutDef } from "~/components/slides/deck/layouts";
+import { modalCardClass } from "~/components/os-chrome";
 import { ScaledSlide } from "~/components/slides/deck/SlideRender";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { cn } from "~/lib/cn";
@@ -56,7 +57,7 @@ export function LayoutGrid({ value, onPick, themeId, columns = 2 }: { value?: st
 
 export function LayoutGalleryModal({ title, themeId, value, onPick, onClose }: { title: string; themeId: string; value?: string; onPick: (layoutId: string) => void; onClose: () => void }) {
   return (
-    <Modal open onClose={onClose} labelledBy="slide-layouts-title" containerClassName="w-full max-w-3xl rounded-os-card bg-os-card p-5 shadow-xl">
+    <Modal open onClose={onClose} labelledBy="slide-layouts-title" containerClassName={modalCardClass("max-w-3xl")}>
       <ModalHeader titleId="slide-layouts-title" title={title} onClose={onClose} className="mb-3" />
       <div className="max-h-[70vh] overflow-y-auto">
         <LayoutGrid value={value} themeId={themeId} columns={3} onPick={onPick} />

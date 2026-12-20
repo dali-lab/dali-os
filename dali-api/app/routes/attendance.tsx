@@ -378,7 +378,7 @@ function EventCard({ event: loaded, sort }: { event: AttendanceEvent; sort: Atte
           type="button"
           onClick={() => setOpen(!open)}
           aria-expanded={open}
-          className="min-w-0 flex-1 text-left px-4 py-3.5 flex items-start gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-os-accent/40"
+          className="min-w-0 flex-1 text-left px-4 py-3.5 flex items-start gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-os-focus"
         >
           <span className="mt-1 text-muted-foreground flex-shrink-0" aria-hidden>
             {open ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
@@ -417,7 +417,7 @@ function EventCard({ event: loaded, sort }: { event: AttendanceEvent; sort: Atte
           ) : (
             <Link
               to={meetingOccurrenceHref(event.meetingId, event.occurrenceStart)}
-              className="p-1.5 rounded-md text-muted-foreground hover:text-[var(--area)] hover:bg-[color-mix(in_srgb,var(--area)_12%,transparent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
+              className="p-1.5 rounded-md text-muted-foreground hover:text-[var(--area)] hover:bg-[color-mix(in_srgb,var(--area)_12%,transparent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
               aria-label="Open meeting"
               title="Open meeting"
             >
@@ -432,7 +432,7 @@ function EventCard({ event: loaded, sort }: { event: AttendanceEvent; sort: Atte
                   type="button"
                   aria-label="Event options"
                   disabled={cancelFetcher.state !== "idle"}
-                  className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40 disabled:opacity-50"
+                  className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus disabled:opacity-50"
                 >
                   <MoreHorizontal className="w-4 h-4" />
                 </button>
@@ -636,7 +636,7 @@ function RosterRow({
         <AttendanceHoverCard row={row} startIso={startIso}>
           <span
             tabIndex={0}
-            className="inline-block max-w-full truncate align-top text-foreground rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
+            className="inline-block max-w-full truncate align-top text-foreground rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
           >
             {row.name}
           </span>

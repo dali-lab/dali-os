@@ -1,4 +1,6 @@
 import { Link } from "react-router";
+import { cn } from "~/lib/cn";
+import { useOsChrome } from "~/components/os-chrome";
 import { buttonClasses } from "~/components/ui/Button";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 
@@ -11,10 +13,11 @@ export function CycleChooser({
   cycles: CycleChoice[];
   requested: { name: string | null } | null;
 }) {
+  const chrome = useOsChrome();
   const title = requested ? "That application round is closed" : "Pick a cycle";
   return (
     <div className="py-10 px-6">
-      <h1 className="font-heading text-4xl font-medium text-foreground mb-2">{title}</h1>
+      <h1 className={cn(chrome.pageTitle, "mb-2")}>{title}</h1>
       {requested && (
         <p className="text-sm text-muted-foreground mb-6">
           {requested.name ? `${requested.name} isn't taking applications anymore.` : "That link isn't taking applications."}

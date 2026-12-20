@@ -4,6 +4,7 @@ import { useToast } from "~/components/ui/toast";
 import { safeHref, collectionCategories, type ComponentData } from "../kinds";
 import { COLLECTION_ICONS, CollectionTileBody } from "../CollectionView";
 import { applyForm, focusGrip, reorderDirection, startItemDrag, type FormCommit, type FormCommitRef } from "./reorder";
+import { buttonClasses } from "~/components/ui/Button";
 
 type CollectionFields = { title: string; description: string; category: string; icon: string; href: string };
 const EMPTY_TILE: CollectionFields = { title: "", description: "", category: "", icon: "link", href: "" };
@@ -131,7 +132,7 @@ function CollectionForm({
         <button type="button" className="dali-cmp-mini dali-cmp-cancel" onClick={onCancel}>
           Cancel
         </button>
-        <button type="button" className="os-btn-primary os-btn-primary--sm" disabled={!canSubmit} onClick={submit}>
+        <button type="button" className={buttonClasses("primary", "sm")} disabled={!canSubmit} onClick={submit}>
           {submitLabel}
         </button>
       </div>
@@ -209,7 +210,7 @@ export function CollectionEditor({
         <button type="button" className="dali-cmp-mini dali-cmp-cancel" onClick={onClose}>
           Cancel
         </button>
-        <button type="button" className="os-btn-primary os-btn-primary--sm dali-cmp-done" onClick={done}>
+        <button type="button" className={buttonClasses("primary", "sm", "dali-cmp-done")} onClick={done}>
           Done
         </button>
       </div>

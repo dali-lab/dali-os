@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router";
 import { ArrowRight, Loader2, Mic } from "lucide-react";
 import { Tooltip } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
+import { buttonClasses } from "~/components/ui/Button";
 import { stopLiveSession, useLiveSession, useLiveSessionBoot, type LiveSession } from "./live-session";
 import { formatClock } from "./transcript";
 
@@ -89,7 +90,7 @@ export function RecordingPill() {
         {session.href ? (
           <Link
             to={session.href}
-            className="flex h-6 items-center gap-1 rounded-full bg-os-accent px-3 font-semibold text-white transition-opacity hover:opacity-90"
+            className={buttonClasses("primary", "sm")}
           >
             Finish in note
             <ArrowRight aria-hidden className="h-3 w-3" />

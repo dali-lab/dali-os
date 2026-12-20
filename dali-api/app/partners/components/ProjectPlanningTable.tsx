@@ -57,7 +57,7 @@ function Group({
     <>
       <div className="flex items-center gap-2 border-t border-os-container px-4 py-2 text-xs font-medium text-muted-foreground">
         {label}
-        <span className="rounded-full bg-accent-pink px-2 py-0.5 font-bold tabular-nums text-os-bg">
+        <span className="rounded-full bg-os-accent px-2 py-0.5 font-bold tabular-nums text-os-on-accent">
           {rows.length}
         </span>
       </div>

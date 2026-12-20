@@ -39,7 +39,7 @@ function openSwitcher() {
 describe("CrumbSwitcher", () => {
   it("marks focus and the current sibling with the os accent, never coral", () => {
     const trigger = openSwitcher();
-    expect(trigger.className).toContain("ring-os-accent");
+    expect(trigger.className).toContain("ring-os-focus");
     expect(document.body.innerHTML).not.toContain("accent-coral");
     expect(document.body.querySelector("svg.text-os-accent")).not.toBeNull();
   });

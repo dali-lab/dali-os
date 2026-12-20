@@ -1,3 +1,4 @@
+import { modalCardClass } from "~/components/os-chrome";
 import { useEffect, useState } from "react";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { MailBody } from "~/email/components/MailBody";
@@ -49,7 +50,7 @@ export function SharedInboxThreadModal({ url, onClose }: { url: string; onClose:
   const titleId = "shared-inbox-thread-title";
 
   return (
-    <Modal open onClose={onClose} labelledBy={titleId} containerClassName="w-full max-w-3xl rounded-lg bg-card p-6 shadow-xl">
+    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("max-w-3xl")}>
       <ModalHeader
         titleId={titleId}
         title={state.status === "ready" ? state.messages[0]?.subject || "(no subject)" : "Email thread"}

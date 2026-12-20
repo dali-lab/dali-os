@@ -194,8 +194,7 @@ export function ComplianceBlock({
       <article className="rounded-os-card bg-os-card overflow-hidden h-full">
         <div className="flex items-center gap-3 px-5 pt-4 pb-3">
           <span
-            className="w-[34px] h-[34px] rounded-[10px] flex items-center justify-center shrink-0"
-            style={{ background: "rgba(232,181,101,0.14)", color: "#e8b565" }}
+            className="w-[34px] h-[34px] rounded-[10px] flex items-center justify-center shrink-0 bg-os-amber/15 text-os-amber"
           >
             <Shield className="w-[17px] h-[17px]" />
           </span>

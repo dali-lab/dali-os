@@ -1,4 +1,5 @@
 import { redirect, useLoaderData, useSearchParams } from "react-router";
+import { useOsChrome } from "~/components/os-chrome";
 import type { Route } from "./+types/portal.education";
 import { isLabMemberSession, requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
@@ -37,6 +38,7 @@ const TABS = [
 ] as const;
 
 export default function PortalEducation() {
+  const chrome = useOsChrome();
   const { browse, dashboard } = useLoaderData<typeof loader>();
   const tz = useUserTimeZone();
   const hasCourses = dashboard.myCourses.some((c) => !c.isPast);
@@ -54,7 +56,7 @@ export default function PortalEducation() {
   return (
     <div className="px-6 py-10 flex flex-col gap-8">
       <header>
-        <h1 className="font-heading text-4xl font-medium text-foreground">
+        <h1 className={chrome.pageTitle}>
           Education at DALI
         </h1>
       </header>

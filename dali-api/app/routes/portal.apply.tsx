@@ -35,6 +35,9 @@ import { ToggleChip } from "~/components/ui/ToggleChip";
 import { Pill } from "~/components/ui/Pill";
 import { Check } from "lucide-react";
 import { Spinner } from "~/components/ui/Spinner";
+import { useOsChrome } from "~/components/os-chrome";
+import { cn } from "~/lib/cn";
+import { Z } from "~/components/ui/z";
 
 export const meta: Route.MetaFunction = () => [{ title: "Apply · DALI OS" }];
 
@@ -59,6 +62,7 @@ type ApplyLoaderData = Extract<ReturnType<typeof useLoaderData<typeof loader>>, 
 
 function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
   const toast = useToast();
+  const chrome = useOsChrome();
   const { cycleId, cycleName, formQuestions, generalDescription, domains, isAlreadySubmitted, hasChallenges } = loaderData;
   const startTermOptions: { id: string; code: string }[] = loaderData.startTermOptions ?? [];
   const continuedInterest: { description: any; questions: Question[] } | null =
@@ -729,7 +733,7 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
     return (
       <div className="px-6 py-10">
         <div className="flex items-center justify-between gap-3 mb-2">
-          <h2 className="font-heading text-4xl font-medium text-foreground">{cycleName} application</h2>
+          <h2 className={chrome.pageTitle}>{cycleName} application</h2>
           {waitlistedButton}
         </div>
         {renderDeadlineLine()}
@@ -756,14 +760,14 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
 
   return (
     <div className="px-6 py-10 touch:pb-24">
-      <div className="lg:hidden sticky top-0 z-30 -mx-6 px-6 pt-1 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 mb-2">
+      <div className={cn("lg:hidden sticky top-0 -mx-6 px-6 pt-1 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 mb-2", Z.chrome)}>
         <SectionNavMobile sections={sections} activeSection={activeSection} />
       </div>
 
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_220px] lg:gap-10">
         <div className="min-w-0">
           <div className="flex flex-col items-start gap-3 mb-2 sm:flex-row sm:items-center sm:justify-between">
-            <h2 className="font-heading text-4xl font-medium text-foreground max-sm:break-words max-sm:max-w-full">{cycleName} application</h2>
+            <h2 className={cn(chrome.pageTitle, "max-sm:break-words max-sm:max-w-full")}>{cycleName} application</h2>
             <div className="flex shrink-0 flex-wrap items-center gap-3 sm:flex-nowrap">
               {submitting ? (
                 <Pill outline>Submitting...</Pill>

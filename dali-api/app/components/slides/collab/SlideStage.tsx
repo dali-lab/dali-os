@@ -91,7 +91,7 @@ function BuildBadge({ rect, label }: { rect: LayoutSlot["rect"]; label: string }
   return (
     <span
       data-build-badge
-      className="pointer-events-none absolute rounded-full bg-os-accent font-semibold text-os-bg"
+      className="pointer-events-none absolute rounded-full bg-os-accent font-semibold text-os-on-accent"
       style={{ left: u(rect.x + 8), top: u(rect.y + 8), fontSize: u(26), padding: `${u(4)} ${u(16)}`, zIndex: 5 }}
     >
       {label}
@@ -296,7 +296,7 @@ export function SlideStage({
         aria-label={`Comment on ${elementId}`}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => comments.onStart({ slideId: slide.id, elementId })}
-        className="absolute flex items-center justify-center rounded-full bg-os-accent text-os-bg"
+        className="absolute flex items-center justify-center rounded-full bg-os-accent text-os-on-accent"
         style={{ left: u(placed.x + placed.w - 28), top: u(placed.y - 28), width: u(56), height: u(56), zIndex: 6 }}
       >
         <MessageSquarePlus style={{ width: u(32), height: u(32) }} aria-hidden />

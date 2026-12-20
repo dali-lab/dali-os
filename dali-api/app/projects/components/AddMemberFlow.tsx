@@ -6,7 +6,9 @@ import { OS_SURFACE_CLASS, filterPillClass } from "~/components/ui/floating/styl
 import { Select } from "~/components/ui/floating";
 import { ProjectIcon } from "~/components/ProjectIcon";
 import { cn } from "~/lib/cn";
+import { Z } from "~/components/ui/z";
 import type { Assignment, MemberInput } from "../lib/staffing-board";
+import { Button } from "~/components/ui/Button";
 
 type ProjectOption = { id: string; name: string; iconEmoji?: string | null };
 
@@ -218,7 +220,7 @@ export function AddMemberFlow({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className={cn(filterPillClass(), "focus:outline-none focus:ring-2 focus:ring-os-accent/40")}
+        className={cn(filterPillClass(), "focus:outline-none focus:ring-2 focus:ring-os-focus")}
       >
         <UserPlus className="w-4 h-4" />
         Add member
@@ -226,7 +228,7 @@ export function AddMemberFlow({
 
       {open && (
         <div
-          className={cn("absolute right-0 mt-1 w-96 max-w-[calc(100vw-1rem)] z-50 p-3", OS_SURFACE_CLASS)}
+          className={cn("absolute right-0 mt-1 w-96 max-w-[calc(100vw-1rem)] p-3", Z.popover, OS_SURFACE_CLASS)}
         >
           {!selected ? (
             // ── Step 1: pick a person ──────────────────────────────────────
@@ -317,14 +319,12 @@ export function AddMemberFlow({
                         {selected.name} hasn&apos;t bid this cycle. Add them to the board — they land
                         in Unassigned, ready to staff onto a project.
                       </p>
-                      <button
-                        type="button"
+                      <Button variant="primary" size="md" type="button"
                         disabled={busy}
                         onClick={addToBoard}
-                        className="os-btn-primary self-start disabled:opacity-50"
-                      >
+                        className="self-start disabled:opacity-50">
                         {busy ? "Adding…" : "Add to board"}
-                      </button>
+                      </Button>
                     </section>
                   )}
 
@@ -376,14 +376,12 @@ export function AddMemberFlow({
                       buttonClassName={selectClass}
                     />
                   </label>
-                  <button
-                    type="button"
+                  <Button variant="primary" size="md" type="button"
                     disabled={!mentorProjectId || !mentorDomainId || busy}
                     onClick={addExternalMentor}
-                    className="os-btn-primary self-end disabled:opacity-50"
-                  >
+                    className="self-end disabled:opacity-50">
                     {busy ? "Adding…" : "Add mentor"}
-                  </button>
+                  </Button>
                 </section>
               )}
 
