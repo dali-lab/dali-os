@@ -12,12 +12,13 @@ vi.mock("../notifications.server", () => ({
 vi.mock("../announcements.server", () => ({
   postAnnouncement: vi.fn(),
   deleteAnnouncement: vi.fn(),
+  canPostInDiscussion: vi.fn(),
 }));
 
 import { prisma } from "~/lib/db.server";
 import { emit } from "~/lib/events/emit.server";
 import { notify } from "~/lib/notify.server";
-import { postAnnouncement, deleteAnnouncement } from "../announcements.server";
+import { postAnnouncement, deleteAnnouncement, canPostInDiscussion } from "../announcements.server";
 import {
   listThreads,
   listThreadPage,
@@ -107,6 +108,22 @@ describe("createPost", () => {
       where.id.in.map((id: string) => ({ id, daliEmail: `${id}@example.edu` })),
     );
     vi.mocked(notify).mockResolvedValue(undefined as never);
+    vi.mocked(canPostInDiscussion).mockResolvedValue({ allowed: true, isManager: false });
+  });
+
+  it("rejects someone who is neither enrolled nor managing the offering", async () => {
+    vi.mocked(canPostInDiscussion).mockResolvedValue({ allowed: false, isManager: false });
+    expect(await createPost(base)).toEqual({ error: "Forbidden", status: 403 });
+    expect(canPostInDiscussion).toHaveBeenCalledWith("off-1", "st-1");
+    expect(db.educationDiscussionPost.create).not.toHaveBeenCalled();
+  });
+
+  it("a manager who isn't an assigned instructor notifies enrollees, not instructors", async () => {
+    vi.mocked(canPostInDiscussion).mockResolvedValue({ allowed: true, isManager: true });
+    db.educationApplication.findMany.mockResolvedValue([{ applicantUserId: "st-1" }]);
+    await createPost({ ...base, authorId: "core-1" });
+    const ids = (vi.mocked(notify).mock.calls[0][0] as any).recipients.map((r: any) => r.userId);
+    expect(ids).toEqual(["st-1"]);
   });
 
   it("rejects an empty post", async () => {

@@ -8,7 +8,7 @@ vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/terms", () => ({ resolveTermFilter: vi.fn() }));
 vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn() }));
-vi.mock("~/education/lib/access.server", () => ({ redirectDartmouthToPortal: vi.fn() }));
+vi.mock("~/education/lib/access.server", () => ({ redirectNonMemberToPortalEducation: vi.fn() }));
 vi.mock("~/education/lib/ce-credits.server", () => ({
   ceOfferingsForTerm: vi.fn(),
   complianceForTerm: vi.fn(),
@@ -23,7 +23,7 @@ import { isCore } from "~/lib/roles";
 import { prisma } from "~/lib/db.server";
 import { resolveTermFilter } from "~/lib/terms";
 import { resolvePhotoUrl } from "~/lib/photo";
-import { redirectDartmouthToPortal } from "~/education/lib/access.server";
+import { redirectNonMemberToPortalEducation } from "~/education/lib/access.server";
 import {
   ceOfferingsForTerm,
   complianceForTerm,
@@ -62,7 +62,7 @@ const row = (userId: string, name: string, state: string) => ({
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "me" } } as never);
-  vi.mocked(redirectDartmouthToPortal).mockReturnValue(null as never);
+  vi.mocked(redirectNonMemberToPortalEducation).mockResolvedValue(null as never);
 });
 
 describe("CE compliance page", () => {

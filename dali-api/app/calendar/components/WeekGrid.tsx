@@ -1740,7 +1740,7 @@ export function WeekGrid({
     Object.values(allDayByDay).some((blocks) => blocks.length > 0);
 
   return (
-    <div ref={gridRootRef} className={`relative ${fitWidth ? "min-w-0" : "min-w-[640px]"} ${fillAndScroll ? "md:flex md:flex-col md:flex-1 md:min-h-0" : ""}`}>
+    <div ref={gridRootRef} data-week-grid className={`relative isolate ${fitWidth ? "min-w-0" : "min-w-[640px]"} ${fillAndScroll ? "md:flex md:flex-col md:flex-1 md:min-h-0" : ""}`}>
     {/* Weekday header. Its own row above the grid (and above the all-day band,
         which is what puts the band under the dates the way Google's week view
         reads). Sitting outside the scroll container is also what keeps it in

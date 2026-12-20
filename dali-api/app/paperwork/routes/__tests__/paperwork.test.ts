@@ -11,6 +11,7 @@ const m = vi.hoisted(() => ({
 vi.mock("~/lib/auth", () => ({ requireAuth: m.requireAuth, isLabMemberSession: m.isLabMemberSession }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn(() => new Response(null, { status: 302, headers: { Location: "/login" } })) }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: m.getUserRoles }));
+vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
 vi.mock("../../lib/paperwork.server", () => ({ loadPaperwork: m.loadPaperwork, loadPaperworkCount: m.loadPaperworkCount }));
 vi.mock("../../components/PaperworkPage", () => ({ PaperworkPage: () => null }));
 

@@ -1,6 +1,6 @@
 import { redirect } from "react-router";
 import { prisma } from "~/lib/db.server";
-import { requireAuth, forbidden, type AuthSuccess } from "~/lib/auth";
+import { requireAuth, forbidden, isLabMemberSession, type AuthSuccess } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { redirectToLogin } from "~/lib/login-next";
 import { isOfferingManager } from "~/lib/offering-manager.server";
@@ -45,15 +45,11 @@ export async function requireEducationCore(
   return { ok: true, auth };
 }
 
-/**
- * Member-shell education routes send non-member Dartmouth students to the
- * portal mirror. Keys on the "dartmouth" auth type rather than the lab-wide
- * redirectToPortalUnlessLabMember helper because the destination differs: a
- * Dartmouth student belongs on /portal/education, not the generic /portal.
- */
-export function redirectDartmouthToPortal(auth: AuthSuccess): Response | null {
-  if (auth.user.type === "dartmouth") return redirect("/portal/education");
-  return null;
+export async function redirectNonMemberToPortalEducation(
+  auth: AuthSuccess,
+  request: Request,
+): Promise<Response | null> {
+  return (await isLabMemberSession(auth, request)) ? null : redirect("/portal/education");
 }
 
 /**
@@ -75,17 +71,14 @@ export async function requireEnrollment(
   const auth = await requireAuth(request);
   if (!auth.ok) throw redirectToLogin(request);
 
-  // A Dartmouth-auth user who manages this offering (an external instructor, or
-  // Core signed in with a Dartmouth address) works from the member shell — including the "view as
-  // student" preview — so resolve manager status before the portal bounce
-  // instead of redirecting every Dartmouth user unconditionally.
+  const labMember = await isLabMemberSession(auth, request);
   const isManager =
     surface === "member" && (await isOfferingManager(auth.user.sub, offeringId));
 
-  if (surface === "member" && auth.user.type === "dartmouth" && !isManager) {
+  if (surface === "member" && !labMember && !isManager) {
     throw redirect(`/portal/education/${offeringId}/hub`);
   }
-  if (surface === "portal" && auth.user.type === "member") {
+  if (surface === "portal" && labMember) {
     throw redirect(`/education/${offeringId}/hub`);
   }
 

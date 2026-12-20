@@ -10,7 +10,7 @@ import { LoadMore } from "~/components/ui/Pager";
 import { fetchCursorPage, useLoadMore } from "~/hooks/useLoadMore";
 import type { ReviewEntry } from "~/journeys/lib/studio.server";
 import type { loader } from "~/journeys/routes/journeys.reviews";
-import { BackLink } from "~/journeys/components/BackLink";
+import { BackLink } from "~/components/ui/BackLink";
 import { JOURNEYS_HOME } from "~/journeys/lib/paths";
 import { NoReviewsWaitingState } from "~/journeys/components/JourneyEmptyStates";
 import { ReviewDetail } from "./ReviewDetail";

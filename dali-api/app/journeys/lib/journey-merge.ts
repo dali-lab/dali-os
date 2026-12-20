@@ -30,13 +30,14 @@ function pick3(base: unknown, mine: unknown, theirs: unknown): Pick {
   return { value: theirs, conflict: true };
 }
 
-const MODULE_FIELDS = ["title", "summary", "duration", "position", "slides", "lab", "studio", "quiz"] as const;
+const MODULE_FIELDS = ["title", "summary", "duration", "position", "slides", "deck", "lab", "studio", "quiz"] as const;
 const FIELD_LABELS: Record<string, string> = {
   title: "title",
   summary: "summary",
   duration: "estimated time",
   position: "position on the map",
   slides: "slides",
+  deck: "Drive deck",
   lab: "lab",
   studio: "lab",
   quiz: "quiz",

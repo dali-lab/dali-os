@@ -32,3 +32,23 @@ describe("parseJourneyContent", () => {
     expect(parseJourneyContent({ title: "J", description: "", modules: [mod("a", [], { lab })] })).toBeNull();
   });
 });
+
+describe("Drive decks in saved content", () => {
+  it("keeps a linked deck's page and title", () => {
+    const content = createJourneyContent();
+    content.modules[0] = { ...content.modules[0], deck: { pageId: "p1", title: "Intro" } };
+    expect(parseJourneyContent(content)?.modules[0].deck).toEqual({ pageId: "p1", title: "Intro" });
+  });
+
+  it("drops a copy sent with an edit, since only publishing makes one", () => {
+    const content = createJourneyContent();
+    content.modules[0] = { ...content.modules[0], deck: { pageId: "p1", title: "Intro", copy: { themeId: "dali-dark", slides: [{ id: "s1", pos: 0, layoutId: "title", elements: [] }] } } };
+    expect(parseJourneyContent(content)?.modules[0].deck).toEqual({ pageId: "p1", title: "Intro" });
+  });
+
+  it("rejects a deck with no page", () => {
+    const content = createJourneyContent();
+    content.modules[0] = { ...content.modules[0], deck: { pageId: "", title: "Intro" } };
+    expect(parseJourneyContent(content)).toBeNull();
+  });
+});

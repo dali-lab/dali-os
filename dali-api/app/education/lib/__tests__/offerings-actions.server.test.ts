@@ -11,6 +11,7 @@ vi.mock("~/lib/db.server", () => {
       educationAssignment: model("findMany"),
       educationSubmission: model("findMany"),
       instructorAssignment: model("deleteMany", "createMany", "findMany", "findFirst", "create"),
+      term: model("findFirst"),
       user: model("upsert"),
       $transaction: vi.fn(),
     },
@@ -510,8 +511,9 @@ describe("runOfferingAction: sessions", () => {
     runOfferingAction(fd({ offeringId: "o1", ...fields }), "U-Ada");
 
   describe("add-session", () => {
-    it("requires a start and rejects an end that is not after it", async () => {
+    it("requires a start and an end, and rejects an end that is not after the start", async () => {
       expect(await run({ intent: "add-session" })).toEqual({ error: "Session date/time is required", status: 400 });
+      expect(await run({ intent: "add-session", datetime: "2026-09-01T10:00" })).toEqual({ error: "Session end time is required", status: 400 });
       expect(
         await run({ intent: "add-session", datetime: "2026-09-01T10:00", endsAt: "2026-09-01T10:00" }),
       ).toEqual({ error: "Session end must be after its start", status: 400 });
@@ -547,7 +549,7 @@ describe("runOfferingAction: sessions", () => {
     it("starts at sequence 1 for an empty offering", async () => {
       sessionDb.findFirst.mockResolvedValue(null);
       sessionDb.create.mockResolvedValue({ id: "s1" });
-      await run({ intent: "add-session", datetime: "2026-09-01T10:00" });
+      await run({ intent: "add-session", datetime: "2026-09-01T10:00", endsAt: "2026-09-01T11:00" });
       expect(sessionDb.create.mock.calls[0][0].data.sequence).toBe(1);
     });
 
@@ -582,7 +584,7 @@ describe("runOfferingAction: sessions", () => {
 
     it("rejects a repeat that produces no sessions", async () => {
       expect(
-        await run({ intent: "add-session", datetime: "2026-09-01T10:00", recurrence: "FREQ=HOURLY" }),
+        await run({ intent: "add-session", datetime: "2026-09-01T10:00", endsAt: "2026-09-01T11:00", recurrence: "FREQ=HOURLY" }),
       ).toEqual({ error: "That repeat doesn't produce any sessions", status: 400 });
       expect(sessionDb.createManyAndReturn).not.toHaveBeenCalled();
       expect(sessionDb.create).not.toHaveBeenCalled();
@@ -629,10 +631,16 @@ describe("runOfferingAction: sessions", () => {
       );
     });
 
-    it("ignores out-of-range weekdays, de-dupes repeats, and leaves endsAt null without an end time", async () => {
-      await gen({ weekdays: ["3", "3", "9", "x"], weeks: "1", endTime: "" });
+    it("ignores out-of-range weekdays and de-dupes repeats", async () => {
+      await gen({ weekdays: ["3", "3", "9", "x"], weeks: "1" });
       expect(rows()).toHaveLength(1);
-      expect(rows()[0].endsAt).toBeNull();
+    });
+
+    it("requires an end time after the start time", async () => {
+      const error = { error: "End time is required and must be after the start time", status: 400 };
+      expect(await gen({ endTime: "" })).toEqual(error);
+      expect(await gen({ endTime: "13:00" })).toEqual(error);
+      expect(sessionDb.createManyAndReturn).not.toHaveBeenCalled();
     });
 
     it("clamps weeks to 26", async () => {
@@ -658,7 +666,7 @@ describe("runOfferingAction: sessions", () => {
         status: 400,
       });
       sessionDb.findFirst.mockResolvedValue(null);
-      await run({ intent: "generate-sessions", startDatetime: "2026-09-01T10:00", count: "99", intervalDays: "99" });
+      await run({ intent: "generate-sessions", startDatetime: "2026-09-01T10:00", count: "99", intervalDays: "99", durationMinutes: "60" });
       const data = sessionDb.createManyAndReturn.mock.calls[0][0].data as any[];
       expect(data).toHaveLength(30);
       const gap = data[1].datetime.getTime() - data[0].datetime.getTime();
@@ -671,7 +679,7 @@ describe("runOfferingAction: sessions", () => {
       vi.mocked(checkSessionJourneyModules).mockResolvedValue({ ids: ["m1", "m2"] });
       sessionDb.findFirst.mockResolvedValue(null);
       sessionDb.create.mockResolvedValue({ id: "s1" });
-      await run({ intent: "add-session", datetime: "2026-09-01T10:00", journeyModulesField: "1", journeyModuleId: ["m1", "m2"] });
+      await run({ intent: "add-session", datetime: "2026-09-01T10:00", endsAt: "2026-09-01T11:00", journeyModulesField: "1", journeyModuleId: ["m1", "m2"] });
       expect(checkSessionJourneyModules).toHaveBeenCalledWith("o1", ["m1", "m2"]);
       expect(sessionDb.create.mock.calls[0][0].data.journeyModuleIds).toEqual(["m1", "m2"]);
     });
@@ -683,6 +691,7 @@ describe("runOfferingAction: sessions", () => {
       await run({
         intent: "add-session",
         datetime: "2026-10-28T18:30",
+        endsAt: "2026-10-28T20:00",
         recurrence: "RRULE:FREQ=WEEKLY;COUNT=2",
         journeyModulesField: "1",
         journeyModuleId: "m1",
@@ -694,7 +703,7 @@ describe("runOfferingAction: sessions", () => {
     it("refuses modules that fail the journey check and creates nothing", async () => {
       vi.mocked(checkSessionJourneyModules).mockResolvedValue({ error: "That module isn't in this offering's journey.", status: 400 });
       expect(
-        await run({ intent: "add-session", datetime: "2026-09-01T10:00", journeyModulesField: "1", journeyModuleId: "nope" }),
+        await run({ intent: "add-session", datetime: "2026-09-01T10:00", endsAt: "2026-09-01T11:00", journeyModulesField: "1", journeyModuleId: "nope" }),
       ).toEqual({ error: "That module isn't in this offering's journey.", status: 400 });
       expect(sessionDb.create).not.toHaveBeenCalled();
     });
@@ -702,7 +711,7 @@ describe("runOfferingAction: sessions", () => {
     it("leaves modules alone when the form has no module field", async () => {
       sessionDb.findFirst.mockResolvedValue(null);
       sessionDb.create.mockResolvedValue({ id: "s1" });
-      await run({ intent: "add-session", datetime: "2026-09-01T10:00" });
+      await run({ intent: "add-session", datetime: "2026-09-01T10:00", endsAt: "2026-09-01T11:00" });
       expect(checkSessionJourneyModules).not.toHaveBeenCalled();
       expect(sessionDb.create.mock.calls[0][0].data).not.toHaveProperty("journeyModuleIds");
     });
@@ -710,7 +719,7 @@ describe("runOfferingAction: sessions", () => {
 
   describe("update-session", () => {
     const upd = (over: Record<string, string> = {}) =>
-      run({ intent: "update-session", sessionId: "s1", datetime: "2026-09-01T10:00", ...over });
+      run({ intent: "update-session", sessionId: "s1", datetime: "2026-09-01T10:00", endsAt: "2026-09-01T11:00", ...over });
 
     it("404s when the session belongs to a different offering", async () => {
       sessionDb.findUnique.mockResolvedValue({ offeringId: "other" });
@@ -723,6 +732,7 @@ describe("runOfferingAction: sessions", () => {
     it("validates start and end", async () => {
       sessionDb.findUnique.mockResolvedValue({ offeringId: "o1" });
       expect(await upd({ datetime: "" })).toEqual({ error: "Session date/time is required", status: 400 });
+      expect(await upd({ endsAt: "" })).toEqual({ error: "Session end time is required", status: 400 });
       expect(await upd({ endsAt: "2026-09-01T09:00" })).toEqual({
         error: "Session end must be after its start",
         status: 400,
@@ -738,7 +748,6 @@ describe("runOfferingAction: sessions", () => {
         title: null,
         location: null,
         notes: null,
-        endsAt: null,
         recordingUrl: "https://zoom.example/rec",
       });
       expect(sessionDb.findMany).toHaveBeenCalled();
@@ -827,10 +836,11 @@ describe("set-instructors / invite validation not covered elsewhere", () => {
     offeringDb.findUnique.mockResolvedValue({ id: "o1", type: "Workshop", status: "Draft", title: "T", sessions: [] });
   });
 
-  it("set-instructors fails when no term is configured", async () => {
-    vi.mocked((await import("~/lib/roles")).currentTerm).mockResolvedValue(null as never);
+  it("set-instructors fails when no term covers the offering's dates", async () => {
+    offeringDb.findUnique.mockResolvedValue({ id: "o1", type: "Workshop", status: "Draft", title: "T", sessions: [], startsAt: null, registrationOpensAt: new Date("2099-01-01T00:00:00Z") });
+    p.term.findFirst.mockResolvedValue(null);
     expect(await runOfferingAction(fd({ intent: "set-instructors", offeringId: "o1", userIds: "u1" }), "U")).toEqual({
-      error: "No current term configured",
+      error: "No term covers this offering's dates",
       status: 500,
     });
     expect(p.instructorAssignment.deleteMany).not.toHaveBeenCalled();
@@ -934,6 +944,7 @@ describe("reads", () => {
       expect(p.educationAssignment.findMany.mock.calls[0][0].where.OR[0]).toEqual({
         offeringId: { in: ["o1"] },
       });
+      expect(p.educationSubmission.findMany.mock.calls[0][0].where.submittedAt).toEqual({ not: null });
     });
   });
 
@@ -1068,6 +1079,7 @@ describe("reads", () => {
       expect(out.enrolledCount).toBe(2);
       expect(out.openAssignments).toBe(2);
       expect(p.educationAssignment.findMany.mock.calls[0][0].where.dueAt).toHaveProperty("gt");
+      expect(p.educationSubmission.findMany.mock.calls[0][0].where.submittedAt).toEqual({ not: null });
     });
   });
 });

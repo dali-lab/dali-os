@@ -2,12 +2,6 @@ import { type ComponentProps, useEffect, useState } from "react";
 import { DocEditor, countWords } from "~/components/doc";
 import { PresenceProvider } from "~/components/collab/PresenceProvider";
 
-// The body of a course material page, shared by the member and portal viewers.
-// A read-only material renders its content statically (SSR-safe). A shared doc
-// (studentEditable) renders the same live collaborative editor the instructor
-// uses — enrolled students co-edit it in place, which is what lets shared docs
-// live with their session instead of a separate Workspace tab.
-
 type DocContent = ComponentProps<typeof DocEditor>["initialContent"];
 
 export function MaterialPageBody({
@@ -38,7 +32,7 @@ export function MaterialPageBody({
     return (
       <div className="rounded-os-card bg-os-card p-2">
         <p className="px-2 pb-1 pt-1 text-xs text-muted-foreground">
-          Shared doc — everyone enrolled can edit. Changes save automatically.
+          Shared doc. Everyone enrolled can edit, and changes save automatically.
         </p>
         {/* The collab editor can't render on the server, so gate on mount. */}
         {mounted ? (

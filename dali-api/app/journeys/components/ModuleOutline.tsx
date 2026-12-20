@@ -1,6 +1,6 @@
 import { CheckCircle2, FlaskConical, ListChecks, Presentation, type LucideIcon } from "lucide-react";
 import { cn } from "~/lib/cn";
-import { getLabInfo } from "~/journeys/lib/journey";
+import { getLabInfo, hasSlides, slidesLabel } from "~/journeys/lib/journey";
 import type { JourneyModule } from "~/journeys/lib/types";
 
 export type ModuleView = "lesson" | "slides" | "lab" | "quiz";
@@ -28,7 +28,6 @@ export function ModuleOutline({
   onSelectPage: (index: number) => void;
   onOpen: (view: Exclude<ModuleView, "lesson">) => void;
 }) {
-  const slideCount = mod.slides?.length ?? 0;
   const activities: { id: "lab" | "quiz"; icon: LucideIcon; title: string; meta: string; done: boolean }[] = [];
   const lab = getLabInfo(mod);
   if (lab) activities.push({ id: "lab", icon: FlaskConical, title: `Lab: ${lab.title}`, meta: lab.meta, done: labDone });
@@ -56,7 +55,7 @@ export function ModuleOutline({
         })}
       </ol>
 
-      {slideCount > 0 && (
+      {hasSlides(mod) && (
         <button
           type="button"
           onClick={() => onOpen("slides")}
@@ -66,9 +65,7 @@ export function ModuleOutline({
           <Presentation className="mt-0.5 h-4 w-4 shrink-0 text-os-muted" aria-hidden />
           <span>
             Slides
-            <span className="mt-0.5 block text-xs text-os-muted">
-              {slideCount} {slideCount === 1 ? "slide" : "slides"}
-            </span>
+            <span className="mt-0.5 block text-xs text-os-muted">{slidesLabel(mod)}</span>
           </span>
         </button>
       )}

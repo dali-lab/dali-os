@@ -135,7 +135,7 @@ describe("sendDomainAddedNotice — sending (default copy)", () => {
     mockPrisma.application.findMany.mockResolvedValue([applicationRow("a1", { firstName: "Alex" })]);
     mockPrisma.domainApplicationCycle.findUnique.mockResolvedValue({
       closeDate: new Date("2026-07-15T18:00:00Z"),
-      domain: { name: "product-design", displayName: "Product Design" },
+      domain: { name: "Product Design", displayName: "PD" },
     });
     const result = await sendDomainAddedNotice(CYCLE_ID, DOMAIN_ID, ACTOR_ID);
     expect(result).toEqual({ sent: 1, alreadySent: 0, skipped: 0 });
@@ -162,14 +162,15 @@ describe("sendDomainAddedNotice — sending (default copy)", () => {
     expect(call.bodyHtml).toContain("June 30, 2026");
   });
 
-  it("uses the domain's bare name when it has no displayName", async () => {
+  it("names the domain by its full name, not the short display name", async () => {
     mockPrisma.application.findMany.mockResolvedValue([applicationRow("a1")]);
     mockPrisma.domainApplicationCycle.findUnique.mockResolvedValue({
       closeDate: new Date("2026-07-15T18:00:00Z"),
-      domain: { name: "product-design", displayName: null },
+      domain: { name: "Fullstack Development", displayName: "Fullstack Dev" },
     });
     await sendDomainAddedNotice(CYCLE_ID, DOMAIN_ID, ACTOR_ID);
-    expect(mockEnqueue.mock.calls[0][0].bodyHtml).toContain("product-design");
+    expect(mockEnqueue.mock.calls[0][0].bodyHtml).toContain("Fullstack Development");
+    expect(mockEnqueue.mock.calls[0][0].bodyHtml).not.toContain("Fullstack Dev ");
   });
 
   it("dedupes per (cycle, domain, application)", async () => {

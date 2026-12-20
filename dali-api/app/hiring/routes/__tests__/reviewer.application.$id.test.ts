@@ -541,7 +541,6 @@ describe("reviewer.application.$id loader — prior applications", () => {
       firstName: true,
       lastName: true,
       daliEmail: true,
-      photoUrl: true,
     });
   });
 

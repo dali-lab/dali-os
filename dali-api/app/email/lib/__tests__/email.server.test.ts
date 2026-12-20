@@ -76,6 +76,7 @@ import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { deleteObject, getObjectBytes } from "~/lib/s3.server";
 import { logAuditEvent } from "~/lib/audit";
 import { recordUserEmail } from "~/lib/user-email.server";
+import { resolvePhotoUrl } from "~/lib/photo";
 import { PERSONAL_MAIL_NOTICE_VERSION } from "~/email/lib/personal-notice";
 import { demoEmailAction, demoEmailPage, isEmailDemo } from "~/email/lib/demo-data.server";
 import { notifyMailCommentMentions } from "~/email/lib/comment-mentions.server";
@@ -365,6 +366,25 @@ describe("loadEmailPage (live)", () => {
     expect((data.selected as { comments: unknown[] }).comments).toEqual([
       expect.objectContaining({ id: "c1", mine: true, author: expect.objectContaining({ name: "Ada Lovelace" }) }),
     ]);
+  });
+
+  it("signs comment authors' uploaded photos instead of sending the stored key", async () => {
+    m(getThread).mockResolvedValue([]);
+    m(getThreadLink).mockResolvedValue(null);
+    m(resolvePhotoUrl).mockImplementation(async (key: string | null) => (key ? `https://signed.example/${key}` : null));
+    db.mailComment.findMany.mockResolvedValue([
+      {
+        id: "c1",
+        body: "hi",
+        createdAt: new Date("2026-01-02T00:00:00Z"),
+        authorId: "u1",
+        author: { id: "u1", firstName: "Ada", lastName: "Lovelace", photoUrl: "uploads/ada.png" },
+      },
+    ]);
+    const data = await page("t=a1~t1");
+    expect((data.selected as { comments: { author: { photoUrl: string | null } }[] }).comments[0].author.photoUrl).toBe(
+      "https://signed.example/uploads/ada.png",
+    );
   });
 
   it("reports an unreadable thread as an error instead of throwing", async () => {

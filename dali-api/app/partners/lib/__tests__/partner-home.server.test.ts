@@ -41,6 +41,7 @@ function app(over: Partial<HomeApplication> = {}): HomeApplication {
     submittedBy: "Ada Lovelace",
     termCodes: [],
     nextMeetingAt: null,
+    isApplicant: true,
     isSigner: true,
     signerName: "Ada Lovelace",
     hasContract: false,
@@ -97,6 +98,7 @@ describe("listVisibleApplications", () => {
         submittedBy: "Sam Second",
         termCodes: ["27W", "27S"],
         nextMeetingAt: "2026-10-25T18:00:00.000Z",
+        isApplicant: false,
         isSigner: true,
         signerName: "Ada Lovelace",
         hasContract: true,
@@ -251,6 +253,15 @@ describe("waitingOnApplications", () => {
     expect(await waitingOnApplications([app({ sowState: "Accepted" })])).toEqual([]);
   });
 
+  it("leaves statement of work approval off a teammate's list", async () => {
+    vi.mocked(sowApprovalStatus).mockResolvedValue({ approvedAt: new Date(), approvedByName: "Ada", editedSinceApproval: true });
+    const items = await waitingOnApplications([
+      app({ id: "s", sowState: "Shared", isApplicant: false }),
+      app({ id: "ch", sowState: "Accepted", isApplicant: false }),
+    ]);
+    expect(items).toEqual([]);
+  });
+
   it("does not list a draft statement of work", async () => {
     expect(await waitingOnApplications([app({ sowState: "Draft" })])).toEqual([]);
   });
@@ -325,6 +336,21 @@ describe("listPartnerAgreements", () => {
     ]);
   });
 
+  it("names the submitter on a statement of work a teammate is waiting on", async () => {
+    vi.mocked(sowApprovalStatus).mockResolvedValueOnce({ approvedAt: new Date(), approvedByName: null, editedSinceApproval: false });
+    vi.mocked(sowApprovalStatus).mockResolvedValueOnce({ approvedAt: new Date(), approvedByName: null, editedSinceApproval: true });
+    const rows = await listPartnerAgreements([
+      app({ id: "s", sowState: "Shared", isApplicant: false, submittedBy: "Sam Second" }),
+      app({ id: "ok", sowState: "Accepted", isApplicant: false, submittedBy: "Sam Second" }),
+      app({ id: "ch", sowState: "Accepted", isApplicant: false, submittedBy: "Sam Second" }),
+    ]);
+    expect(rows.map((r) => [r.key, r.statusLabel, r.tone])).toEqual([
+      ["sow-s", "Waiting for Sam Second to approve", "action"],
+      ["sow-ok", "Approved", "done"],
+      ["sow-ch", "Waiting for Sam Second to approve", "action"],
+    ]);
+  });
+
   it("links a sent contract to the signing page for its signer only", async () => {
     vi.mocked(partnerContractStatus).mockResolvedValue({ state: "Sent", bindingId: "b1", signedAt: null });
     const rows = await listPartnerAgreements([
@@ -338,11 +364,11 @@ describe("listPartnerAgreements", () => {
   });
 
   it("names who signed and when, with the PDF link", async () => {
-    vi.mocked(partnerContractStatus).mockResolvedValue({ state: "Signed", bindingId: "b1", signedAt: "2026-10-05T15:00:00.000Z", pdfUrl: "/sign/b1/pdf" });
+    vi.mocked(partnerContractStatus).mockResolvedValue({ state: "Signed", bindingId: "b1", signedAt: "2026-10-05T15:00:00.000Z", pdfUrl: "/api/partner-applications/a1/contract.pdf" });
     db.signingSignature.findMany.mockResolvedValue([{ bindingId: "b1", typedName: "Ada Lovelace", signedAt: new Date("2026-10-05T15:00:00Z") }]);
     const rows = await listPartnerAgreements([app({ hasContract: true })]);
     expect(rows).toEqual([
-      expect.objectContaining({ kind: "contract", statusLabel: "Signed by Ada Lovelace on Oct 5, 2026", pdfUrl: "/sign/b1/pdf", href: null, tone: "done" }),
+      expect.objectContaining({ kind: "contract", statusLabel: "Signed by Ada Lovelace on Oct 5, 2026", pdfUrl: "/api/partner-applications/a1/contract.pdf", href: null, tone: "done" }),
     ]);
   });
 });

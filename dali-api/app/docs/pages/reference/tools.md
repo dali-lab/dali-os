@@ -1005,7 +1005,7 @@ Get a hiring cycle's current status, timeline (phases and delib rounds with thei
 
 ### `get_journey`
 
-Read one onboarding journey. `version` draft (editors only, the default for them) or published. `detail` outline (module graph, page titles, counts) or full (page bodies and slide bodies as Markdown, lab files and steps, whiteboard and document labs with their checks, quiz questions with answers; full is editors only). With full, pass `moduleId` to expand only that module and keep the others as outline, which keeps a large journey readable one module at a time. Also returns what still blocks publishing.
+Read one onboarding journey. `version` draft (editors only, the default for them) or published. `detail` outline (module graph, page titles, counts) or full (page bodies and slide bodies as Markdown, lab files and steps, whiteboard and document labs with their checks, quiz questions with answers; full is editors only). A module can show a Drive slide deck instead of its own slides: `driveDeck` names it, with `publishedSlides` counting the copy made when the journey was last published (null before that); read the deck itself with get_slide_deck. With full, pass `moduleId` to expand only that module and keep the others as outline, which keeps a large journey readable one module at a time. Also returns what still blocks publishing.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -2638,7 +2638,7 @@ Remove a connected calendar account link, or toggle a sub-calendar's visibility 
 
 ### `manage_class`
 
-Create, update, or delete a Dartmouth class for yourself. Classes appear in the DALI calendar. Use 'create' or 'update' with a periodCode (e.g. '2A') for scheduled classes, or omit it and provide customMeetings for irregular schedules. The destination controls where events live — use 'local' for DALI-only.
+Create, update, or delete a Dartmouth class for yourself. Classes appear in the DALI calendar. Use 'create' or 'update' with a periodCode (e.g. '2A') for scheduled classes, or omit it and provide customMeetings for irregular schedules. A class from search_timetable_courses can pass just offeringCrn: its meeting times and rooms come from the section, X-hour included unless includeXHour is false. The destination controls where events live — use 'local' for DALI-only.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow
@@ -2655,10 +2655,10 @@ Create, update, or delete a Dartmouth class for yourself. Classes appear in the 
 | `customMeetings[].endMin` | integer | No | Minimum 0. Maximum 1439. |
 | `customMeetings[].startMin` | integer | No | Minimum 0. Maximum 1439. |
 | `destination` | string | No | Where to store the class events. 'local' = DALI-only layer; 'google-dedicated:&lt;linkId&gt;' = dedicated Classes calendar on a Google account; 'google-primary:&lt;linkId&gt;' = primary calendar; 'google-calendar:&lt;linkId&gt;:&lt;calendarId&gt;' = specific sub-calendar. Use list_my_calendar_links to find linkIds. |
-| `includeXHour` | boolean | No | Include the x-hour meeting for this period (default false). |
+| `includeXHour` | boolean | No | Put the X-hour on the calendar too. Defaults to true on create; on update, leaving it out keeps the class's current choice. |
 | `location` | string | No | Classroom or location string (optional). Maximum length 200. |
 | `offeringCrn` | string | No | CourseOffering CRN from the timetable (optional). |
-| `periodCode` | string | No | Dartmouth period code (e.g. '2A', '10'). Either periodCode OR customMeetings must be provided for create/update. Maximum length 10. |
+| `periodCode` | string | No | Dartmouth period code (e.g. '2A', '10'). Provide periodCode, customMeetings or offeringCrn for create/update. Maximum length 10. |
 | `section` | string | No | Section identifier, e.g. '01' (optional). |
 | `subject` | string | No | Subject code, e.g. 'COSC' (optional). |
 | `termId` | string | No | Term.id for the class — required for 'create' and 'update'. Minimum length 1. |
@@ -2827,8 +2827,9 @@ Create, update, delete or bulk-generate sessions for an education offering, or o
 | `action` | enum | Yes | One of `"create"`, `"update"`, `"delete"`, `"generate_series"`, `"set_check_in_open"`. |
 | `count` | number | No | generate_series interval mode: number of sessions (max 30). |
 | `datetime` | string | No | ISO datetime start. Required for create. |
-| `endTime` | string | No | generate_series weekday mode: optional HH:MM end time for each session. |
-| `endsAt` | string | No | Optional ISO datetime end (create and update). Must be after datetime. On update, moving datetime without endsAt keeps the session's length. |
+| `durationMinutes` | number | No | generate_series interval mode: length of each session in minutes. Required in interval mode. |
+| `endTime` | string | No | generate_series weekday mode: HH:MM end time for each session. Required; must be after startTime. |
+| `endsAt` | string | No | ISO datetime end. Required for create; must be after datetime. On update, moving datetime without endsAt keeps the session's length. |
 | `intervalDays` | number | No | generate_series interval mode: days between sessions (max 30, default 7). |
 | `location` | string | No | Optional location. |
 | `notes` | string | No | Optional notes. |
@@ -4405,7 +4406,7 @@ Search mail threads across your connected project and shared inboxes, or in one 
 
 ### `search_timetable_courses`
 
-Search the Dartmouth timetable course cache for a given term. Returns matching course sections with period, location, and enrollment info, 20 per page by default. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Use the returned CRN, subject, courseNumber, and section when calling manage_class.
+Search the Dartmouth timetable course cache for a given term. Returns matching Dartmouth Undergrad and Grad course sections with full title, description, prerequisites, distributives, instructors, meeting sessions (times and rooms, x-hours included), section dates, and the seat cap (null when unlimited; current enrollment is not available), 20 per page by default. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Use the returned CRN, subject, courseNumber, and section when calling manage_class.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow

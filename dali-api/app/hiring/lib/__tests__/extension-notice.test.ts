@@ -79,7 +79,12 @@ describe("sendExtensionNoticeIfDue", () => {
     expect(sent[0].bodyHtml).toContain('class="mf-card"');
     expect(sent[0].bodyHtml).not.toContain("Notification settings");
     expect(sent[0].bodyText).toMatch(/DALI Lab · Dartmouth College$/);
-    expect(drainNow).toHaveBeenCalledWith(["out-ada@example.edu", "out-f00grace@dartmouth.edu"]);
+  });
+
+  it("leaves delivery to the outbox drain instead of sending inline", async () => {
+    await sendExtensionNoticeIfDue("c1");
+
+    expect(drainNow).not.toHaveBeenCalled();
   });
 
   it("finds drafts as applicants who picked a domain and never submitted or withdrew", async () => {
@@ -100,13 +105,17 @@ describe("sendExtensionNoticeIfDue", () => {
     expect(enqueueOutbound).not.toHaveBeenCalled();
   });
 
-  it("claims the cycle marker atomically before sending and audits the result", async () => {
-    await sendExtensionNoticeIfDue("c1");
+  it("sets the cycle marker after queueing every notice and audits the result", async () => {
+    const res = await sendExtensionNoticeIfDue("c1");
 
+    expect(res).toEqual({ outcome: "sent", attempted: 2, succeeded: 2, failed: 0, alreadySent: 0 });
     expect(db.applicationCycle.updateMany).toHaveBeenCalledWith({
       where: { id: "c1", extensionNoticeSentAt: null },
       data: { extensionNoticeSentAt: expect.any(Date) },
     });
+    expect(vi.mocked(enqueueOutbound).mock.invocationCallOrder[1]).toBeLessThan(
+      db.applicationCycle.updateMany.mock.invocationCallOrder[0],
+    );
     expect(audits()).toEqual([
       expect.objectContaining({
         action: "email.extension_notice",
@@ -116,13 +125,12 @@ describe("sendExtensionNoticeIfDue", () => {
     ]);
   });
 
-  it("does nothing when another request already claimed the marker", async () => {
-    db.applicationCycle.updateMany.mockResolvedValue({ count: 0 });
+  it("counts recipients already sent on a rerun instead of sending again", async () => {
+    vi.mocked(enqueueOutbound).mockResolvedValue({ id: "x", deduped: true } as any);
 
-    await sendExtensionNoticeIfDue("c1");
+    const res = await sendExtensionNoticeIfDue("c1");
 
-    expect(enqueueOutbound).not.toHaveBeenCalled();
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(res).toMatchObject({ outcome: "sent", succeeded: 0, alreadySent: 2 });
   });
 
   it("does nothing when a notice was already sent", async () => {
@@ -172,23 +180,22 @@ describe("sendExtensionNoticeIfDue", () => {
   });
 
   it.each([
-    ["no Gmail refresh token", () => vi.mocked(getApplicationsGmailRefreshToken).mockResolvedValue(null as any)],
-    ["no bound template", () => vi.mocked(getHiringEmail).mockResolvedValue(null as any)],
-  ])("leaves the marker unclaimed with %s so a later request can retry, without auditing", async (_l, setup) => {
+    ["no Gmail refresh token", () => vi.mocked(getApplicationsGmailRefreshToken).mockResolvedValue(null as any), "gmail"],
+    ["no bound template", () => vi.mocked(getHiringEmail).mockResolvedValue(null as any), "template"],
+  ])("reports %s and leaves the marker unclaimed so a later run can retry, without auditing", async (_l, setup, missing) => {
     setup();
 
-    await sendExtensionNoticeIfDue("c1");
+    expect(await sendExtensionNoticeIfDue("c1")).toEqual({ outcome: "preflight_skipped", missing });
 
     expect(db.applicationCycle.updateMany).not.toHaveBeenCalled();
     expect(enqueueOutbound).not.toHaveBeenCalled();
     expect(logAuditEvent).not.toHaveBeenCalled();
   });
 
-  it("swallows errors so loaders never fail, and audits the error", async () => {
+  it("audits and rethrows errors so the job records them", async () => {
     db.applicationCycle.findUnique.mockRejectedValue(new Error("db down"));
-    vi.spyOn(console, "error").mockImplementation(() => {});
 
-    await expect(sendExtensionNoticeIfDue("c1")).resolves.toBeUndefined();
+    await expect(sendExtensionNoticeIfDue("c1")).rejects.toThrow("db down");
 
     expect(audits()[0].metadata).toEqual({ mode: "auto", outcome: "error", error: "db down" });
   });
@@ -202,7 +209,7 @@ describe("sendExtensionNoticeIfDue", () => {
     await sendExtensionNoticeIfDue("c1");
 
     expect(audits()[0].metadata).toMatchObject({ attempted: 2, succeeded: 1, failed: 1 });
-    expect(drainNow).toHaveBeenCalledWith(["out-f00grace@dartmouth.edu"]);
+    expect(db.applicationCycle.updateMany).not.toHaveBeenCalled();
   });
 });
 

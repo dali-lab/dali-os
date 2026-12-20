@@ -14,7 +14,7 @@ import { McpInvalidError, McpNotFoundError } from "../../registry";
 export const MANAGE_CLASS_DEF = {
   name: "manage_class",
   description:
-    "Create, update, or delete a Dartmouth class for yourself. Classes appear in the DALI calendar. Use 'create' or 'update' with a periodCode (e.g. '2A') for scheduled classes, or omit it and provide customMeetings for irregular schedules. The destination controls where events live — use 'local' for DALI-only.",
+    "Create, update, or delete a Dartmouth class for yourself. Classes appear in the DALI calendar. Use 'create' or 'update' with a periodCode (e.g. '2A') for scheduled classes, or omit it and provide customMeetings for irregular schedules. A class from search_timetable_courses can pass just offeringCrn: its meeting times and rooms come from the section, X-hour included unless includeXHour is false. The destination controls where events live — use 'local' for DALI-only.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -48,11 +48,11 @@ export const MANAGE_CLASS_DEF = {
         type: "string",
         maxLength: 10,
         description:
-          "Dartmouth period code (e.g. '2A', '10'). Either periodCode OR customMeetings must be provided for create/update.",
+          "Dartmouth period code (e.g. '2A', '10'). Provide periodCode, customMeetings or offeringCrn for create/update.",
       },
       includeXHour: {
         type: "boolean",
-        description: "Include the x-hour meeting for this period (default false).",
+        description: "Put the X-hour on the calendar too. Defaults to true on create; on update, leaving it out keeps the class's current choice.",
       },
       customMeetings: {
         type: "array",
@@ -135,8 +135,8 @@ export async function runManageClass(userId: string, input: Input) {
     if (!input.termId) throw new McpInvalidError("termId is required");
     if (!input.title) throw new McpInvalidError("title is required");
     if (!input.destination) throw new McpInvalidError("destination is required");
-    if (!input.periodCode && (!input.customMeetings || input.customMeetings.length === 0)) {
-      throw new McpInvalidError("Either periodCode or customMeetings must be provided");
+    if (!input.periodCode && !input.offeringCrn && (!input.customMeetings || input.customMeetings.length === 0)) {
+      throw new McpInvalidError("Either periodCode, customMeetings or offeringCrn must be provided");
     }
 
     const destination = parseDestination(input.destination);
@@ -147,7 +147,7 @@ export async function runManageClass(userId: string, input: Input) {
       title: input.title,
       location: input.location ?? null,
       periodCode: input.periodCode ?? null,
-      includeXHour: input.includeXHour ?? false,
+      includeXHour: input.includeXHour,
       customMeetings: input.customMeetings?.map((m) => ({
         kind: "main" as const,
         days: m.days,
@@ -162,8 +162,8 @@ export async function runManageClass(userId: string, input: Input) {
     };
 
     if (input.action === "create") {
-      await createClass(classInput);
-      return { ok: true };
+      const classId = await createClass({ ...classInput, includeXHour: input.includeXHour ?? true });
+      return { ok: true, classId };
     } else {
       // update
       if (!input.classId) throw new McpInvalidError("classId is required for update");

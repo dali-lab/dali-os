@@ -161,6 +161,8 @@ describe("closeOutOffering", () => {
       title: "Test Workshop",
       type: "Workshop",
       closedOutAt: null,
+      startsAt: null,
+      registrationOpensAt: new Date("2026-09-01T00:00:00Z"),
       completionThreshold: 0.8,
       _count: { sessions: 1 },
       applications: [
@@ -312,15 +314,37 @@ describe("closeOutOffering", () => {
     );
   });
 
-  it("refuses to close out before the offering has finished", async () => {
-    const future = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  it("credits instructors in the term the offering ran in, even when closed out after it ends", async () => {
+    const ranAt = new Date("2026-11-04T23:30:00Z");
     mockPrisma.educationOffering.findUnique.mockResolvedValue(
-      offeringRow({ endsAt: future }),
+      offeringRow({ startsAt: ranAt, registrationOpensAt: new Date("2026-10-20T00:00:00Z") }),
+    );
+    mockPrisma.term.findFirst.mockImplementation(async (args: { where: { startDate?: { lte?: Date } } }) =>
+      args.where.startDate?.lte?.getTime() === ranAt.getTime() ? { id: "term-26F" } : { id: "term-27W" },
+    );
+
+    await closeOutOffering({ offeringId: "off-1", actorId: "core-1" });
+
+    expect(mockPrisma.cECredit.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ userId: "instr-1", termId: "term-26F" }),
+      }),
+    );
+  });
+
+  it("refuses to close out before the offering has finished", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-01T12:00:00Z"), toFake: ["Date"] });
+    mockPrisma.educationOffering.findUnique.mockResolvedValue(
+      offeringRow({ endsAt: new Date("2026-12-11T03:00:00Z") }),
     );
 
     const result = await closeOutOffering({ offeringId: "off-1", actorId: "core-1" });
+    vi.useRealTimers();
 
-    expect(result).toMatchObject({ status: 409 });
+    expect(result).toEqual({
+      status: 409,
+      error: "This course runs until Dec 10, 2026 and hasn't finished yet. Closing it out issues certificates and marks it complete, so confirm you want to close it out early.",
+    });
     expect(mockPrisma.educationCertificate.create).not.toHaveBeenCalled();
   });
 

@@ -1,5 +1,6 @@
 import { countRequired, visibleKeys, visibleQuestions } from "~/forms/lib/form-logic";
 import type { Question } from "~/types";
+import { APPLICATION_TZ, formatInTimeZone } from "~/lib/timezone";
 
 
 export const DOMAIN_COLORS = [
@@ -16,7 +17,7 @@ export function getDomainColor(index: number) {
 
 // "Nov 13" — for the domain pill's secondary close-date label and its tooltip.
 export function formatShortDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return formatInTimeZone(iso, APPLICATION_TZ, { month: "short", day: "numeric" });
 }
 
 export type DomainColor = ReturnType<typeof getDomainColor>;
@@ -158,7 +159,7 @@ export function buildSections(
       : countRequired(afterQuestions, answers);
     sections.push({
       id: "general-after",
-      label: "Anything Else",
+      label: "Anything else",
       requiredCount: counted.required,
       answeredRequiredCount: counted.answered,
     });

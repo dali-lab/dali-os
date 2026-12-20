@@ -23,6 +23,7 @@
 
 import { renderSlotMail } from "~/hiring/lib/slot-mail.server";
 import { prisma } from "~/lib/db.server";
+import { resolvePhotoUrl } from "~/lib/photo";
 import type { CycleApplicants } from "~/generated/prisma/enums";
 import { decisionSlot, CONTINUED_INTEREST_SLOT } from "~/hiring/lib/email-variables";
 import { logAuditEvent } from "~/lib/audit";
@@ -151,7 +152,7 @@ export async function listActiveWaitlistEntries(opts?: {
         firstName: da.application.user.firstName,
         lastName: da.application.user.lastName,
         dartmouthEmail: da.application.user.dartmouthEmail,
-        photoUrl: da.application.user.photoUrl,
+        photoUrl: await resolvePhotoUrl(da.application.user.photoUrl),
       },
       domain: {
         id: da.domain.id,
@@ -444,7 +445,7 @@ export async function acceptFromWaitlist(args: {
     binding,
     user: u,
     userId: da.application.userId,
-    domainName: da.domain.displayName ?? da.domain.name ?? "",
+    domainName: da.domain.name ?? da.domain.displayName ?? "",
     dateVars,
     provision: provisionResult,
     accepted: true,
@@ -585,7 +586,7 @@ export async function removeFromWaitlist(args: {
       if (to && template) {
         const rendered = renderSlotMail(CONTINUED_INTEREST_SLOT, template, {
           firstName: user.firstName,
-          domain: da.domain.displayName ?? da.domain.name ?? "",
+          domain: da.domain.name ?? da.domain.displayName ?? "",
         });
         const { id, deduped } = await enqueueOutbound({
           channel: "email",

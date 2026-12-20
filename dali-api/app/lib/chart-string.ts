@@ -29,10 +29,11 @@ export type ChartStringType = "GL" | "PTAEO";
  *  rather than failing. */
 export const GL_SUBACTIVITIES: Record<string, string> = {
   "0000": "Default",
+  "1000": "DCAL DALI Scholars",
   "1500": "Student Meetings",
   "2000": "Full Stack",
   "3000": "Programs",
-  "3100": "Immersion",
+  "3100": "Immersion Trips",
   "3200": "Technigala",
   "3300": "Miniseries",
   "3400": "Workshops",

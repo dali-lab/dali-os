@@ -108,7 +108,8 @@
         "accept-after-cycle",
         "domain-leads",
         "staffing",
-        "running-staffing"
+        "running-staffing",
+        "payroll-chart-strings"
       ]
     },
     {

@@ -7,6 +7,10 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 }));
 
 vi.mock("~/lib/db.server", () => ({ prisma: {} }));
+vi.mock("~/lib/s3.server", () => ({
+  isS3Configured: () => true,
+  getDownloadUrl: vi.fn(async (key: string) => `https://signed.example/${key}`),
+}));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn(async () => undefined) }));
 vi.mock("~/lib/notify.server", () => ({ notify: vi.fn(async () => undefined) }));
 vi.mock("~/lib/outbound.server", () => ({
@@ -125,6 +129,16 @@ describe("listActiveWaitlistEntries", () => {
 
     expect(entries.map((e) => e.domainApplicationId)).toEqual(["design-1", "dev-1", "dev-2", "dev-unranked"]);
     expect(entries[3].rank).toBe(Number.MAX_SAFE_INTEGER);
+  });
+
+  it("signs an uploaded applicant photo instead of passing the stored key", async () => {
+    const withPhoto = candidate("p");
+    withPhoto.application.user = { ...withPhoto.application.user, photoUrl: "uploads/ada.png" } as typeof withPhoto.application.user;
+    db.domainApplication.findMany.mockResolvedValue([withPhoto]);
+
+    const [entry] = await listActiveWaitlistEntries();
+
+    expect(entry.applicant.photoUrl).toBe("https://signed.example/uploads/ada.png");
   });
 
   it("defaults the cycle status to Draft when it has no status updates", async () => {
@@ -303,7 +317,7 @@ describe("removeFromWaitlist", () => {
   const remove = () => removeFromWaitlist({ domainApplicationId: "da1", actorId: "lead", request });
   const da = (over: Record<string, unknown> = {}, applicants = "Students", user: Record<string, unknown> = {}) => ({
     id: "da1",
-    domain: { id: "dom1", name: "design", displayName: "Design" },
+    domain: { id: "dom1", name: "UI/UX Design", displayName: "Design" },
     application: {
       applicationCycleId: "c1",
       userId: "applicant",
@@ -358,7 +372,7 @@ describe("removeFromWaitlist", () => {
       subject: "Still interested, Ada?",
       eventType: "hiring.waitlist.remove",
     });
-    expect((vi.mocked(enqueueOutbound).mock.calls[0][0] as any).bodyHtml).toContain("Reapply to Design.");
+    expect((vi.mocked(enqueueOutbound).mock.calls[0][0] as any).bodyHtml).toContain("Reapply to UI/UX Design.");
     expect((vi.mocked(enqueueOutbound).mock.calls[0][0] as any).bodyHtml).toContain('class="mf-card"');
     expect((vi.mocked(enqueueOutbound).mock.calls[0][0] as any).bodyHtml).not.toContain("Notification settings");
     expect((vi.mocked(enqueueOutbound).mock.calls[0][0] as any).bodyText).toMatch(/DALI Lab · Dartmouth College$/);

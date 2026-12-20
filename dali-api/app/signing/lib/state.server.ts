@@ -19,9 +19,8 @@ export interface SignerCohorts {
   // Staffed this term = a ProjectAssignment or CoreAssignment in the current
   // term. Gates the new/returning member agreements, which partition this set.
   isStaffedThisTerm: boolean;
-  // Staffed this term and in the incoming hire cohort (accepted in the latest
-  // General/Fellowship cycle) → owes the *new* member agreement rather than the
-  // returning one.
+  // Staffed this term and in the term's new member cohort → owes the *new*
+  // member agreement rather than the returning one.
   isNewStaffed: boolean;
   // Mentoring this term (P3 project ∪ external mentor). Gates the mentor agreement.
   isMentor: boolean;
@@ -61,11 +60,10 @@ async function cohortsForTerm(
   userId: string,
   isMember: boolean,
   term: { id: string; sortKey: number },
-  isNewHire: Promise<boolean> = isNewMemberCohort(userId),
 ): Promise<SignerCohorts> {
   const [isStaffedThisTerm, newHire, isMentor, isActiveThisTerm] = await Promise.all([
     isStaffedInTerm(userId, term.id),
-    isNewHire,
+    isNewMemberCohort(userId, term.id),
     isStaffedMentorInTerm(userId, term.id),
     isUserActiveInTerm(userId, term.id),
   ]);
@@ -202,15 +200,14 @@ export async function listOutstandingBindings(
 
   // Cohorts computed per relevant term: current-term cohorts for app-scoped
   // bindings, and one snapshot per distinct current-or-upcoming binding term.
-  const isNewHire = isNewMemberCohort(userId);
   const terms = new Map<string, { id: string; sortKey: number }>();
   if (current) {
     for (const b of bindings) if (b.term && b.term.sortKey >= current.sortKey) terms.set(b.term.id, b.term);
   }
   const [currentCohorts, termCohorts] = await Promise.all([
-    current ? cohortsForTerm(userId, isMember, current, isNewHire) : { ...NO_COHORTS, isMember },
+    current ? cohortsForTerm(userId, isMember, current) : { ...NO_COHORTS, isMember },
     Promise.all(
-      [...terms.values()].map(async (t) => [t.id, await cohortsForTerm(userId, isMember, t, isNewHire)] as const),
+      [...terms.values()].map(async (t) => [t.id, await cohortsForTerm(userId, isMember, t)] as const),
     ),
   ]);
   const cohortsByTerm = new Map<string, SignerCohorts>(termCohorts);

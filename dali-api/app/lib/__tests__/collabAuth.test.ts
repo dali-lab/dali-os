@@ -419,64 +419,71 @@ describe("authorizeCollabDoc", () => {
   });
 
   describe("partner SOW docs (partnersow:{applicationId}:body)", () => {
+    const sow = (over: Record<string, unknown> = {}) => ({
+      applicantContactId: "cX",
+      partnerOrgId: null,
+      sowState: "Shared",
+      applicantContact: { memberships: [{ orgId: "org1" }] },
+      ...over,
+    });
+    const asContact = (id: string, orgIds: string[]) =>
+      mockPrisma.partnerContact.findUnique.mockResolvedValue({
+        id,
+        memberships: orgIds.map((orgId) => ({ orgId })),
+      });
+    const readOnly = { allowed: true, readOnly: true };
+
     it("rejects when the application is missing", async () => {
       mockPrisma.partnerApplication.findUnique.mockResolvedValue(null);
       expect(await authorizeCollabDoc("user1", "partnersow:app1:body")).toMatchObject(denied());
     });
 
-    it("allows Core", async () => {
-      mockPrisma.partnerApplication.findUnique.mockResolvedValue({
-        applicantContactId: "cX",
-        partnerOrgId: "org1",
-      });
+    it("allows Core, even on a draft", async () => {
+      mockPrisma.partnerApplication.findUnique.mockResolvedValue(sow({ sowState: "Draft" }));
       (isCore as any).mockResolvedValue(true);
       expect(await authorizeCollabDoc("user1", "partnersow:app1:body")).toEqual(allowed());
     });
 
-    it("allows a partner in the owning org", async () => {
-      mockPrisma.partnerApplication.findUnique.mockResolvedValue({
-        applicantContactId: "cX",
-        partnerOrgId: "org1",
-      });
-      // contact cY is not the applicant but belongs to the owning org
-      mockPrisma.partnerContact.findUnique.mockResolvedValue({
-        id: "cY",
-        memberships: [{ orgId: "org1" }],
-      });
+    it("lets the applicant edit once the SOW is shared, with no org", async () => {
+      mockPrisma.partnerApplication.findUnique.mockResolvedValue(sow({ applicantContact: { memberships: [] } }));
+      asContact("cX", []);
       expect(await authorizeCollabDoc("user1", "partnersow:app1:body")).toEqual(allowed());
     });
 
-    it("allows the owning applicant contact even with no org membership", async () => {
-      mockPrisma.partnerApplication.findUnique.mockResolvedValue({
-        applicantContactId: "cX",
-        partnerOrgId: null,
-      });
-      // contact IS the applicant
-      mockPrisma.partnerContact.findUnique.mockResolvedValue({
-        id: "cX",
-        memberships: [],
-      });
+    it("keeps an accepted SOW editable by the applicant", async () => {
+      mockPrisma.partnerApplication.findUnique.mockResolvedValue(sow({ sowState: "Accepted" }));
+      asContact("cX", []);
       expect(await authorizeCollabDoc("user1", "partnersow:app1:body")).toEqual(allowed());
+    });
+
+    it("denies every partner while the SOW is a draft, the applicant included", async () => {
+      mockPrisma.partnerApplication.findUnique.mockResolvedValue(sow({ sowState: "Draft" }));
+      asContact("cX", ["org1"]);
+      expect(await authorizeCollabDoc("user1", "partnersow:app1:body")).toMatchObject(denied());
+    });
+
+    it("gives a teammate of the applicant read-only access on an unattached application", async () => {
+      mockPrisma.partnerApplication.findUnique.mockResolvedValue(sow());
+      asContact("cY", ["org1"]);
+      expect(await authorizeCollabDoc("user1", "partnersow:app1:body")).toEqual(readOnly);
+    });
+
+    it("gives a member of the owning org read-only access", async () => {
+      mockPrisma.partnerApplication.findUnique.mockResolvedValue(
+        sow({ partnerOrgId: "org2", applicantContact: { memberships: [] } }),
+      );
+      asContact("cY", ["org2"]);
+      expect(await authorizeCollabDoc("user1", "partnersow:app1:body")).toEqual(readOnly);
     });
 
     it("rejects a partner from another org", async () => {
-      mockPrisma.partnerApplication.findUnique.mockResolvedValue({
-        applicantContactId: "cX",
-        partnerOrgId: "org1",
-      });
-      // different contact, wrong org
-      mockPrisma.partnerContact.findUnique.mockResolvedValue({
-        id: "cY",
-        memberships: [{ orgId: "org2" }],
-      });
+      mockPrisma.partnerApplication.findUnique.mockResolvedValue(sow({ partnerOrgId: "org1" }));
+      asContact("cY", ["org3"]);
       expect(await authorizeCollabDoc("user1", "partnersow:app1:body")).toMatchObject(denied());
     });
 
     it("rejects non-partner non-Core users", async () => {
-      mockPrisma.partnerApplication.findUnique.mockResolvedValue({
-        applicantContactId: "cX",
-        partnerOrgId: "org1",
-      });
+      mockPrisma.partnerApplication.findUnique.mockResolvedValue(sow());
       mockPrisma.partnerContact.findUnique.mockResolvedValue(null);
       expect(await authorizeCollabDoc("user1", "partnersow:app1:body")).toMatchObject(denied());
     });
@@ -533,14 +540,44 @@ describe("authorizeCollabDoc", () => {
       expect(await authorizeCollabDoc("user1", "doc:p1:body")).toMatchObject(denied());
     });
 
-    it("rejects an enrolled student once the offering is closed out", async () => {
+    it("gives an enrolled student read-only access once the offering is closed out", async () => {
       mockPrisma.page.findUnique.mockResolvedValue(eduPage({ studentEditable: true }));
       mockPrisma.educationOffering.findUnique.mockResolvedValue({
         status: "Published",
         closedOutAt: new Date(),
       });
       mockPrisma.educationApplication.findFirst.mockResolvedValue({ id: "app1" });
+      expect(await authorizeCollabDoc("user1", "doc:p1:body")).toEqual({ allowed: true, readOnly: true });
+    });
+
+    it("gives an enrolled student read-only access once the offering is archived", async () => {
+      mockPrisma.page.findUnique.mockResolvedValue(eduPage({ studentEditable: true }));
+      mockPrisma.educationOffering.findUnique.mockResolvedValue({
+        status: "Archived",
+        closedOutAt: null,
+      });
+      mockPrisma.educationApplication.findFirst.mockResolvedValue({ id: "app1" });
+      expect(await authorizeCollabDoc("user1", "doc:p1:body")).toEqual({ allowed: true, readOnly: true });
+    });
+
+    it("still rejects a non-enrolled user after close-out", async () => {
+      mockPrisma.page.findUnique.mockResolvedValue(eduPage({ studentEditable: true }));
+      mockPrisma.educationOffering.findUnique.mockResolvedValue({
+        status: "Published",
+        closedOutAt: new Date(),
+      });
+      mockPrisma.educationApplication.findFirst.mockResolvedValue(null);
       expect(await authorizeCollabDoc("user1", "doc:p1:body")).toMatchObject(denied());
+    });
+
+    it("gives an enrolled student a read-only shared whiteboard once the offering is closed out", async () => {
+      mockPrisma.page.findUnique.mockResolvedValue({ ...eduPage({ studentEditable: true }), kind: "Whiteboard" });
+      mockPrisma.educationOffering.findUnique.mockResolvedValue({
+        status: "Published",
+        closedOutAt: new Date(),
+      });
+      mockPrisma.educationApplication.findFirst.mockResolvedValue({ id: "app1" });
+      expect(await authorizeCollabDoc("user1", "whiteboard:p1:canvas")).toEqual({ allowed: true, readOnly: true });
     });
   });
 
@@ -561,6 +598,35 @@ describe("authorizeCollabDoc", () => {
       mockPrisma.instructorAssignment.findFirst.mockResolvedValue(null);
       expect(await authorizeCollabDoc("user1", submissionDocRoom("s1"))).toMatchObject(allowed());
       expect(mockPrisma.educationSubmission.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "s1" } }));
+    });
+
+    it("makes the student's content doc read-only once the assignment is past due", async () => {
+      mockPrisma.educationSubmission.findUnique.mockResolvedValue({
+        studentId: "user1",
+        assignment: { offeringId: "off1", dueAt: new Date(Date.now() - 60_000), session: null },
+      });
+      mockPrisma.instructorAssignment.findFirst.mockResolvedValue(null);
+      expect(await authorizeCollabDoc("user1", "edusubmission:s1:content")).toEqual({ allowed: true, readOnly: true });
+    });
+
+    it("keeps the content doc writable before the due date and with no due date", async () => {
+      mockPrisma.instructorAssignment.findFirst.mockResolvedValue(null);
+      for (const dueAt of [new Date(Date.now() + 60_000), null]) {
+        mockPrisma.educationSubmission.findUnique.mockResolvedValue({
+          studentId: "user1",
+          assignment: { offeringId: "off1", dueAt, session: null },
+        });
+        expect(await authorizeCollabDoc("user1", "edusubmission:s1:content")).toEqual({ allowed: true, readOnly: false });
+      }
+    });
+
+    it("keeps an instructor's access to a past-due content doc", async () => {
+      mockPrisma.educationSubmission.findUnique.mockResolvedValue({
+        studentId: "student1",
+        assignment: { offeringId: "off1", dueAt: new Date(Date.now() - 60_000), session: null },
+      });
+      mockPrisma.instructorAssignment.findFirst.mockResolvedValue({ id: "ia1" });
+      expect(await authorizeCollabDoc("instr1", "edusubmission:s1:content")).toMatchObject({ allowed: true });
     });
 
     it("rejects a different student on someone else's content doc", async () => {

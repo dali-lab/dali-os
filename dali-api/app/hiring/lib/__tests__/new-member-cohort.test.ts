@@ -1,96 +1,132 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
-vi.mock("~/hiring/lib/cycles", () => ({ getActiveCycles: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ currentTerm: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { getActiveCycles } from "~/hiring/lib/cycles";
-import {
-  getNewMemberCohortIds,
-  isNewMemberCohort,
-} from "~/hiring/lib/new-member-cohort.server";
+import { currentTerm } from "~/lib/roles";
+import { getNewMemberCohortIds, isNewMemberCohort } from "~/hiring/lib/new-member-cohort.server";
 
-const mockPrisma = prisma as unknown as Record<
-  string,
-  Record<string, ReturnType<typeof vi.fn>>
->;
+const mockPrisma = prisma as unknown as Record<string, Record<string, ReturnType<typeof vi.fn>>>;
+
+const ACCEPTED = {
+  applicationCycle: { applicants: { in: ["Students", "Interns"] } },
+  domainApplications: {
+    some: { selected: true, decisions: { some: { stage: "Released", type: "Accepted" } } },
+  },
+};
+
+const earlierThan = (sortKey: number) => ({
+  OR: [
+    {
+      projectAssignments: {
+        some: { term: { sortKey: { lt: sortKey } }, domain: { isInternProgram: false } },
+      },
+    },
+    { coreAssignments: { some: { term: { sortKey: { lt: sortKey } } } } },
+  ],
+});
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(getActiveCycles).mockResolvedValue([]);
+  mockPrisma.term!.findUnique.mockResolvedValue({ sortKey: 20264 });
+  vi.mocked(currentTerm).mockResolvedValue({ id: "t-now", sortKey: 20271 } as never);
 });
 
 describe("getNewMemberCohortIds", () => {
-  it("returns the userIds accepted in the latest Students + Interns cycles", async () => {
-    // Standard, then Fellowship (Promise.all preserves call order).
-    mockPrisma.applicationCycle.findFirst
-      .mockResolvedValueOnce({ id: "cycle-standard" })
-      .mockResolvedValueOnce({ id: "cycle-fellowship" });
-    mockPrisma.application.findMany.mockResolvedValue([
-      { userId: "u1" },
-      { userId: "u2" },
-      { userId: "u1" },
-    ]);
+  it("counts every Students or Interns hire, from any cycle, with a released acceptance", async () => {
+    mockPrisma.application!.findMany.mockResolvedValue([]);
 
-    const ids = await getNewMemberCohortIds();
-    expect(ids).toEqual(new Set(["u1", "u2"]));
-    expect(mockPrisma.application.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          applicationCycleId: { in: ["cycle-standard", "cycle-fellowship"] },
-        }),
-      }),
-    );
+    await getNewMemberCohortIds("t-26F");
+
+    expect(mockPrisma.application!.findMany).toHaveBeenCalledWith({
+      where: ACCEPTED,
+      select: { userId: true },
+      distinct: ["userId"],
+    });
   });
 
-  it("returns an empty set and skips the applicant query when no cycle has accepts", async () => {
-    mockPrisma.applicationCycle.findFirst.mockResolvedValue(null);
-    const ids = await getNewMemberCohortIds();
-    expect(ids).toEqual(new Set());
-    expect(mockPrisma.application.findMany).not.toHaveBeenCalled();
+  it("drops hires with Core or non-intern project staffing before the term", async () => {
+    mockPrisma.application!.findMany.mockResolvedValue([
+      { userId: "started-this-term" },
+      { userId: "earlier-cycle-starting-now" },
+      { userId: "staffed-last-term" },
+    ]);
+    mockPrisma.user!.findMany.mockResolvedValue([{ id: "staffed-last-term" }]);
+
+    const ids = await getNewMemberCohortIds("t-26F");
+
+    expect(ids).toEqual(new Set(["started-this-term", "earlier-cycle-starting-now"]));
+    expect(mockPrisma.term!.findUnique).toHaveBeenCalledWith({
+      where: { id: "t-26F" },
+      select: { sortKey: true },
+    });
+    expect(mockPrisma.user!.findMany).toHaveBeenCalledWith({
+      where: {
+        id: { in: ["started-this-term", "earlier-cycle-starting-now", "staffed-last-term"] },
+        ...earlierThan(20264),
+      },
+      select: { id: true },
+    });
+  });
+
+  it("uses the current term when none is given", async () => {
+    mockPrisma.application!.findMany.mockResolvedValue([{ userId: "u1" }]);
+    mockPrisma.user!.findMany.mockResolvedValue([]);
+
+    await getNewMemberCohortIds();
+
+    expect(mockPrisma.user!.findMany.mock.calls[0]![0].where).toMatchObject(earlierThan(20271));
+  });
+
+  it("counts any earlier staffing when there are no terms", async () => {
+    vi.mocked(currentTerm).mockResolvedValue(null as never);
+    mockPrisma.application!.findMany.mockResolvedValue([{ userId: "u1" }]);
+    mockPrisma.user!.findMany.mockResolvedValue([]);
+
+    await getNewMemberCohortIds();
+
+    expect(mockPrisma.user!.findMany.mock.calls[0]![0].where.OR).toEqual([
+      { projectAssignments: { some: { domain: { isInternProgram: false } } } },
+      { coreAssignments: { some: {} } },
+    ]);
+  });
+
+  it("is empty, without the staffing read, when nobody has been accepted", async () => {
+    mockPrisma.application!.findMany.mockResolvedValue([]);
+
+    expect(await getNewMemberCohortIds("t-26F")).toEqual(new Set());
+    expect(mockPrisma.user!.findMany).not.toHaveBeenCalled();
   });
 });
 
 describe("isNewMemberCohort", () => {
-  it("is true when the user has an accepted application in a latest cohort cycle", async () => {
-    mockPrisma.applicationCycle.findFirst.mockResolvedValue({ id: "cycle-standard" });
-    mockPrisma.application.findFirst.mockResolvedValue({ id: "app-1" });
-    expect(await isNewMemberCohort("u1")).toBe(true);
-  });
+  it("is true for a hire with no earlier non-intern staffing", async () => {
+    mockPrisma.application!.findFirst.mockResolvedValue({ id: "app" });
+    mockPrisma.user!.findFirst.mockResolvedValue(null);
 
-  it("is false when no cohort cycle exists", async () => {
-    mockPrisma.applicationCycle.findFirst.mockResolvedValue(null);
-    expect(await isNewMemberCohort("u1")).toBe(false);
-    expect(mockPrisma.application.findFirst).not.toHaveBeenCalled();
-  });
-
-  it("is false when the user has no accepted application in the cohort cycles", async () => {
-    mockPrisma.applicationCycle.findFirst.mockResolvedValue({ id: "cycle-standard" });
-    mockPrisma.application.findFirst.mockResolvedValue(null);
-    expect(await isNewMemberCohort("u1")).toBe(false);
-  });
-});
-
-describe("getNewMemberCohortIds with overlapping cycles", () => {
-  it("also counts a still-active cycle of the same group that has hires", async () => {
-    mockPrisma.applicationCycle.findFirst
-      .mockResolvedValueOnce({ id: "cycle-newer" })
-      .mockResolvedValueOnce(null);
-    vi.mocked(getActiveCycles).mockResolvedValue([
-      { id: "cycle-older-active", applicants: "Students" },
-      { id: "cycle-core", applicants: "LabMembers" },
-    ] as any);
-    mockPrisma.applicationCycle.findMany = vi.fn().mockResolvedValue([{ id: "cycle-older-active" }]);
-    mockPrisma.application.findMany.mockResolvedValue([{ userId: "u1" }, { userId: "u2" }]);
-
-    await getNewMemberCohortIds();
-
-    // Lab members cycles never count: only the Students cycle is probed.
-    expect(mockPrisma.applicationCycle.findMany.mock.calls[0][0].where.id).toEqual({
-      in: ["cycle-older-active"],
+    expect(await isNewMemberCohort("u1", "t-26F")).toBe(true);
+    expect(mockPrisma.application!.findFirst).toHaveBeenCalledWith({
+      where: { userId: "u1", ...ACCEPTED },
+      select: { id: true },
     });
-    expect(mockPrisma.application.findMany.mock.calls[0][0].where.applicationCycleId).toEqual({
-      in: ["cycle-newer", "cycle-older-active"],
+    expect(mockPrisma.user!.findFirst).toHaveBeenCalledWith({
+      where: { id: "u1", ...earlierThan(20264) },
+      select: { id: true },
     });
+  });
+
+  it("is false for a hire staffed in an earlier term", async () => {
+    mockPrisma.application!.findFirst.mockResolvedValue({ id: "app" });
+    mockPrisma.user!.findFirst.mockResolvedValue({ id: "u1" });
+
+    expect(await isNewMemberCohort("u1", "t-26F")).toBe(false);
+  });
+
+  it("is false, without the staffing read, for someone never accepted", async () => {
+    mockPrisma.application!.findFirst.mockResolvedValue(null);
+
+    expect(await isNewMemberCohort("u1", "t-26F")).toBe(false);
+    expect(mockPrisma.user!.findFirst).not.toHaveBeenCalled();
   });
 });

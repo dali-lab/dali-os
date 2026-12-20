@@ -221,18 +221,7 @@ export function joinRoles(roles: readonly string[]): string {
   return roles.map(titleCase).join(", then ");
 }
 
-const LINKEDIN_HANDLE_RE = /^[A-Za-z0-9\-_%\u00C0-\u024F]{3,100}$/;
-
-export function normalizeLinkedinUrl(raw: string): string | null {
-  const text = raw.trim();
-  if (text === "") return "";
-  const match = /^(?:(?:https?:\/\/)?(?:[a-z]{2,3}\.|www\.)?linkedin\.com\/in\/)([^/?#\s]+)\/?(?:[?#].*)?$/i.exec(text);
-  const handle = match ? match[1] : text.includes("/") || text.includes(".") || text.includes(" ") ? null : text.replace(/^@/, "");
-  if (!handle || !LINKEDIN_HANDLE_RE.test(handle)) return null;
-  return `https://www.linkedin.com/in/${handle}/`;
-}
-
-export const LINKEDIN_SHAPE_HINT = "Use a LinkedIn profile link like linkedin.com/in/your-name.";
+export { normalizeLinkedinUrl, LINKEDIN_SHAPE_HINT } from "~/members/lib/profile-validation";
 
 export const BIRTHDAY_INVALID_HINT = "That date doesn't exist. Birthdays use MM/DD/YYYY.";
 

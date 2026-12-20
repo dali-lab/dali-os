@@ -211,6 +211,10 @@ const prisma = {
 };
 
 vi.mock("~/lib/db.server", () => ({ get prisma() { return prisma; }, Prisma: { DbNull: s.DbNull } }));
+vi.mock("~/lib/s3.server", () => ({
+  isS3Configured: () => true,
+  getDownloadUrl: vi.fn(async (key: string) => `https://signed.example/${key}`),
+}));
 vi.mock("~/lib/events/emit.server", async (orig) => ({
   ...(await orig<typeof import("~/lib/events/emit.server")>()),
   emit: s.audit,
@@ -554,6 +558,15 @@ describe("listShowOnProjectsMilestones", () => {
 });
 
 describe("listCoreMembersForTerm", () => {
+  it("signs an uploaded photo instead of returning the stored key", async () => {
+    prisma.coreAssignment.findMany.mockResolvedValueOnce([
+      { userId: "u1", user: { firstName: "Ada", lastName: null, daliEmail: null, photoUrl: "uploads/ada.png" } },
+    ] as never);
+    await expect(listCoreMembersForTerm("t1")).resolves.toEqual([
+      { id: "u1", name: "Ada", photoUrl: "https://signed.example/uploads/ada.png" },
+    ]);
+  });
+
   it("returns each Core member's photo, sorted by name", async () => {
     prisma.coreAssignment.findMany.mockResolvedValueOnce([
       { userId: "u2", user: { firstName: "Zoe", lastName: null, daliEmail: null, photoUrl: "https://img/zoe.png" } },

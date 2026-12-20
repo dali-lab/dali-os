@@ -7,63 +7,69 @@ type SecondaryAction =
   | { kind: "reload" }
   | { kind: "none" };
 
+const UNEXPECTED = {
+  heading: "Something went wrong",
+  description: "We hit an unexpected error loading this page. Try again, or head back home.",
+};
+
+export function applicantErrorCopy(error: unknown): { heading: string; description: string; retry: boolean } {
+  if (isRouteErrorResponse(error)) {
+    if (error.status === 404) {
+      return {
+        heading: "Page not found",
+        description: "We couldn't find that page. The link may be out of date, or the page may have moved.",
+        retry: false,
+      };
+    }
+    if (error.status === 403) {
+      return {
+        heading: "You don't have access to this page",
+        description: "Your account can't open this page. If you think it should, ask whoever sent you the link.",
+        retry: false,
+      };
+    }
+  }
+  return { ...UNEXPECTED, retry: true };
+}
+
 export function ApplicantErrorBoundary({
   error,
   secondaryAction = { kind: "back-to-portal" },
+  homeHref = "/portal",
 }: {
   error: unknown;
   secondaryAction?: SecondaryAction;
+  homeHref?: string;
 }) {
   const revalidator = useRevalidator();
-
-  let heading = "Something went wrong";
-  let description =
-    "We hit an unexpected error loading this page. Try again, or head back to the portal.";
-  let stack: string | undefined;
-
-  if (isRouteErrorResponse(error)) {
-    if (error.status === 404) {
-      heading = "Page not found";
-      description = "We couldn't find the page you were looking for.";
-    } else {
-      heading = `Error ${error.status}`;
-      description = error.statusText || description;
-    }
-  } else if (import.meta.env.DEV && error instanceof Error) {
-    description = error.message;
-    stack = error.stack;
-  }
-
+  const { heading, description: copy, retry } = applicantErrorCopy(error);
+  const devError = !isRouteErrorResponse(error) && import.meta.env.DEV && error instanceof Error;
+  const description = devError ? error.message : copy;
+  const stack = devError ? error.stack : undefined;
   const trying = revalidator.state !== "idle";
+  const showHome = secondaryAction.kind === "back-to-portal" || !retry;
 
   return (
     <ErrorScreen heading={heading} description={description} stack={stack}>
-      <Button
-        variant="primary"
-        size="md"
-        onClick={() => revalidator.revalidate()}
-        disabled={trying}
-      >
-        {trying ? "Trying..." : "Try again"}
-      </Button>
-      {secondaryAction.kind === "back-to-portal" && (
-        <Link
-          to="/portal"
-          className={buttonClasses("secondary", "md")}
+      {retry && (
+        <Button
+          variant="primary"
+          size="md"
+          onClick={() => revalidator.revalidate()}
+          disabled={trying}
         >
-          Back to portal
+          {trying ? "Trying..." : "Try again"}
+        </Button>
+      )}
+      {showHome && (
+        <Link to={homeHref} className={buttonClasses(retry ? "secondary" : "primary", "md")}>
+          Back to home
         </Link>
       )}
-      {secondaryAction.kind === "reload" && (
-        <button
-          type="button"
-          onClick={() => {
-            if (typeof window !== "undefined") window.location.reload();
-          }}
-          className={buttonClasses("secondary", "md")}
-        >
+      {retry && secondaryAction.kind === "reload" && (
+        <Button variant="secondary" size="md" onClick={() => window.location.reload()}>
           Reload page
-        </button>
+        </Button>
       )}
     </ErrorScreen>
   );

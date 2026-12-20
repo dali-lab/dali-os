@@ -37,6 +37,7 @@ vi.mock("~/education/lib/announcements.server", () => ({
   postAnnouncement: vi.fn(),
   deleteAnnouncement: vi.fn(),
 }));
+vi.mock("~/education/lib/discussions.server", () => ({ createPost: vi.fn(), deletePost: vi.fn() }));
 vi.mock("~/education/lib/attendance.server", () => ({ saveAttendance: vi.fn() }));
 vi.mock("~/education/lib/student-notes.server", () => ({ upsertStudentNote: vi.fn() }));
 vi.mock("~/education/lib/certificate-templates.server", () => ({
@@ -64,6 +65,7 @@ import { isOfferingManager } from "~/education/lib/access.server";
 import { runOfferingAction } from "~/education/lib/offerings.server";
 import { decideApplication } from "~/education/lib/decisions.server";
 import { saveAttendance } from "~/education/lib/attendance.server";
+import { createPost, deletePost } from "~/education/lib/discussions.server";
 import { bindOfferingCertificateTemplate } from "~/education/lib/certificate-templates.server";
 import { setSessionJourneyModules } from "~/education/lib/journey-link.server";
 import { removeEducationEmsBooking, setEducationEmsApproval } from "~/education/lib/ems-booking.server";
@@ -91,10 +93,38 @@ beforeEach(() => {
 });
 
 describe("content intents", () => {
-  it("registers the 31 content intents", () => {
-    expect(Object.keys(MANAGE_CONTENT_ACTIONS)).toHaveLength(31);
+  it("registers the 33 content intents", () => {
+    expect(Object.keys(MANAGE_CONTENT_ACTIONS)).toHaveLength(33);
     expect(Object.keys(MANAGE_CONTENT_ACTIONS).every(isManageContentIntent)).toBe(true);
     expect(["toString", "update-offering"].some(isManageContentIntent)).toBe(false);
+  });
+
+  it("lets an instructor post to and moderate the shared discussion board", async () => {
+    vi.mocked(createPost).mockResolvedValue({ ok: true, id: "p1" });
+    expect(await run({ intent: "post-discussion", body: "Office hours moved", parentId: "" })).toEqual({ ok: true });
+    expect(createPost).toHaveBeenCalledWith({
+      request: expect.any(Request),
+      offeringId: "off1",
+      authorId: "u1",
+      body: "Office hours moved",
+      parentId: null,
+    });
+    vi.mocked(deletePost).mockResolvedValue({ ok: true });
+    expect(await run({ intent: "delete-discussion", postId: "p9" })).toEqual({ ok: true });
+    expect(deletePost).toHaveBeenCalledWith({
+      request: expect.any(Request),
+      postId: "p9",
+      offeringId: "off1",
+      actorId: "u1",
+      isManager: true,
+    });
+  });
+
+  it("doesn't let a non-manager post to the board from the manage page", async () => {
+    vi.mocked(isOfferingManager).mockResolvedValue(false);
+    const res = (await run({ intent: "post-discussion", body: "hi" })) as Response;
+    expect(res.status).toBe(403);
+    expect(createPost).not.toHaveBeenCalled();
   });
 
   it("returns 403 for a non-manager and runs nothing", async () => {

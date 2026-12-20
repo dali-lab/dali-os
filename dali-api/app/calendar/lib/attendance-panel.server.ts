@@ -1,5 +1,6 @@
 import { prisma } from "~/lib/db.server";
 import { fullName } from "~/lib/display";
+import { resolvePhotoUrl } from "~/lib/photo";
 import type { AttendanceCaps } from "~/calendar/lib/attendance-access.server";
 import { canChange, changeWindowEndsAt, visibleTime } from "~/calendar/lib/attendance-summary";
 import type { AttendanceSource, AttendanceStatus } from "~/calendar/lib/attendance-summary";
@@ -95,7 +96,7 @@ export async function loadAttendancePanel({
 
   const optional = new Set(meeting.optionalUserIds ?? []);
   const end = occurrence.end;
-  const panelRows: PanelRow[] = rows.map((r) => {
+  const panelRows: PanelRow[] = await Promise.all(rows.map(async (r) => {
     const time = (t: Date | null) =>
       visibleTime({ viewerId, rowUserId: r.userId, canSeeTimes: caps.canSeeTimes, time: t })?.toISOString() ?? null;
     const toChange = (c: (typeof changes)[number] | undefined): PanelChange | null =>
@@ -116,7 +117,7 @@ export async function loadAttendancePanel({
     return {
       userId: r.userId,
       name: names[r.userId]!,
-      photoUrl: r.user.photoUrl,
+      photoUrl: await resolvePhotoUrl(r.user.photoUrl),
       optional: optional.has(r.userId),
       status: r.status as AttendanceStatus | null,
       late: r.late,
@@ -135,7 +136,7 @@ export async function loadAttendancePanel({
       lastChange: toChange(last),
       before: toChange(prev),
     };
-  });
+  }));
 
   return {
     meetingId: meeting.id,

@@ -105,7 +105,7 @@ beforeEach(() => {
   vi.mocked(loadOnboarding).mockResolvedValue({ firstName: "Ada" } as never);
   vi.mocked(listContactEmailOptions).mockResolvedValue({ options: [], preselected: null, pending: null });
   vi.mocked(runContactEmailIntent).mockResolvedValue(null);
-  vi.mocked(loadOnboardingProgress).mockResolvedValue({ step: null, labAnswered: 0, labTotal: 18 });
+  vi.mocked(loadOnboardingProgress).mockResolvedValue({ step: null, labAnswered: 0, labTotal: 19 });
 });
 
 describe("loader", () => {
@@ -126,7 +126,7 @@ describe("loader", () => {
   it("returns the profile data with the contact email options", async () => {
     const contactEmail = { options: [{ address: "ada@example.com", proven: true, current: true }], preselected: "ada@example.com", pending: null };
     vi.mocked(listContactEmailOptions).mockResolvedValue(contactEmail);
-    expect(await runLoader()).toEqual({ firstName: "Ada", contactEmail, step: null, labAnswered: 0, labTotal: 18, hasAvatar: false, next: null });
+    expect(await runLoader()).toEqual({ firstName: "Ada", contactEmail, step: null, labAnswered: 0, labTotal: 19, hasAvatar: false, next: null });
     expect(listContactEmailOptions).toHaveBeenCalledWith("u1");
   });
 
@@ -159,8 +159,8 @@ describe("loader", () => {
   });
 
   it("returns the saved step and lab progress so the screens can seed from them", async () => {
-    vi.mocked(loadOnboardingProgress).mockResolvedValue({ step: "about", labAnswered: 7, labTotal: 18 });
-    expect(await runLoader()).toMatchObject({ step: "about", labAnswered: 7, labTotal: 18 });
+    vi.mocked(loadOnboardingProgress).mockResolvedValue({ step: "about", labAnswered: 7, labTotal: 19 });
+    expect(await runLoader()).toMatchObject({ step: "about", labAnswered: 7, labTotal: 19 });
   });
 
   it("says whether an avatar exists so the lab card can skip the avatar maker", async () => {

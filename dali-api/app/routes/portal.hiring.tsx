@@ -1,14 +1,20 @@
-import { useCallback } from "react";
-import { useLoaderData, useRevalidator, useSearchParams, Link } from "react-router";
+import { useCallback, useEffect, useRef } from "react";
+import { useFetcher, useLoaderData, useRevalidator, useSearchParams, Link } from "react-router";
+import type { ReactNode } from "react";
 import type { Route } from "./+types/portal.hiring";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { getActiveCycles } from "~/hiring/lib/cycles";
-import { sendExtensionNoticeIfDue } from "~/hiring/lib/extension-notice";
 import type { ApplicationCycleStatus } from "~/generated/prisma/enums";
 import { ApplicantErrorBoundary } from "~/components/ApplicantErrorBoundary";
 import { Confetti } from "~/components/Confetti";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { buttonClasses } from "~/components/ui/Button";
+import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
+import { useDialog } from "~/components/ui/dialog";
+import { useToast } from "~/components/ui/toast";
+import { withdrawDomainApplication } from "~/hiring/lib/domain-withdraw.server";
 import { resolveUserTimeZone } from "~/lib/timezone";
 import { loadApplicationTracker } from "~/hiring/lib/application-tracker.server";
 import { submittedEditBanner, trackerTopLevelStage } from "~/hiring/lib/tracker-stage";
@@ -44,7 +50,6 @@ export async function loader({ request }: Route.LoaderArgs) {
     cycleId: null as string | null,
     cycleStatus: null as string | null,
     cycleChoices: [] as { id: string; name: string }[],
-    hasInterviews: true,
     closeDate: null as string | null,
     originalCloseDate: null as string | null,
     deadline: null as string | null,
@@ -100,14 +105,6 @@ export async function loader({ request }: Route.LoaderArgs) {
     "Draft") as ApplicationCycleStatus;
   const closeDate = selected.closeDate ? selected.closeDate.toISOString() : null;
   const originalCloseDate = selected.originalCloseDate ? selected.originalCloseDate.toISOString() : null;
-  if (active) {
-    // Lazy trigger for the extension-notice blast — fires the first time a
-    // request hits this loader after the original close has passed (and an
-    // extension is in effect). Idempotent and best-effort (errors swallowed
-    // inside the function so loader latency is the only cost).
-    await sendExtensionNoticeIfDue(cycleId);
-  }
-
   const tracker = await loadApplicationTracker(auth.user.sub, cycleId, cycleStatus);
 
   return {
@@ -115,13 +112,30 @@ export async function loader({ request }: Route.LoaderArgs) {
       cycleId,
       cycleStatus,
       cycleChoices,
-      hasInterviews: selected.hasInterviews,
       closeDate,
       originalCloseDate,
       ...tracker,
       viewerTimeZone,
     };
 }
+
+export async function action({ request }: Route.ActionArgs) {
+  const auth = await requireAuth(request);
+  if (!auth.ok) return auth.response;
+  const form = await request.formData();
+  if (form.get("intent") !== "withdraw-domain") {
+    return Response.json({ error: "Unknown intent" }, { status: 400 });
+  }
+  const result = await withdrawDomainApplication({
+    domainApplicationId: String(form.get("domainApplicationId") ?? ""),
+    userId: auth.user.sub,
+    request,
+  });
+  if (!result.ok) return Response.json({ error: result.error }, { status: result.status });
+  return Response.json({ ok: true, scope: result.scope, domainName: String(form.get("domainName") ?? "") });
+}
+
+type WithdrawResponse = { ok?: boolean; scope?: "domain" | "application"; domainName?: string; error?: string };
 
 // ─── Main Component ──────────────────────────────────────────────────────────
 
@@ -132,7 +146,6 @@ export default function Portal() {
     cycleId,
     cycleStatus,
     cycleChoices,
-    hasInterviews,
     closeDate,
     originalCloseDate,
     deadline,
@@ -151,11 +164,27 @@ export default function Portal() {
   // closeDate was never extended by the cycle-level Extend control.
   const deadlineOriginal = deadline && deadline === closeDate ? originalCloseDate : null;
   const applyHref = `/portal/apply/${cycleId}`;
+  const submissionHref = `/portal/application?cycle=${cycleId}`;
 
   const revalidator = useRevalidator();
   const handleRevalidate = useCallback(() => {
     revalidator.revalidate();
   }, [revalidator]);
+
+  const dialog = useDialog();
+  const toast = useToast();
+  const withdrawFetcher = useFetcher<WithdrawResponse>();
+  const withdrawingId =
+    withdrawFetcher.state !== "idle" ? String(withdrawFetcher.formData?.get("domainApplicationId") ?? "") : null;
+  const handledWithdraw = useRef<unknown>(null);
+  useEffect(() => {
+    const result = withdrawFetcher.data;
+    if (withdrawFetcher.state !== "idle" || !result || handledWithdraw.current === result) return;
+    handledWithdraw.current = result;
+    if (!result.ok) toast.error(result.error ?? "Couldn't withdraw. Try again.");
+    else if (result.scope === "application") toast.success("Application withdrawn.");
+    else toast.success(`You withdrew from ${result.domainName}.`);
+  }, [withdrawFetcher.state, withdrawFetcher.data, toast]);
 
   const [searchParams, setSearchParams] = useSearchParams();
   const justSubmitted = searchParams.get("just-submitted") === "1";
@@ -169,14 +198,36 @@ export default function Portal() {
 
   if (!cycleId || !cycleName) {
     return (
-      <div className="max-w-2xl mx-auto py-16 text-center px-6">
-        <h2 className="font-heading text-2xl font-bold text-foreground mb-3">No Active Cycle</h2>
-        <p className="text-muted-foreground">There is no active application cycle right now. Check back later!</p>
-      </div>
+      <EmptyState
+        art="application-stack"
+        title="No application cycle is open"
+        className="py-16"
+        actions={<ElsewhereActions />}
+      >
+        DALI Lab applications open at the start of a term. In the meantime, you can browse workshops and miniseries.
+      </EmptyState>
     );
   }
 
   const das = domainApplications as DomainAppData[];
+
+  async function withdrawDomain(da: DomainAppData) {
+    const last = das.every((other) => other.id === da.id || other.inferredStatus === "Withdrawn");
+    const ok = await dialog.confirm({
+      title: last ? "Withdraw your application?" : `Withdraw from ${da.domainName}?`,
+      description: last
+        ? `${da.domainName} is the only domain left on your application, so this withdraws your whole application. To undo this, contact the DALI team.`
+        : `Your ${da.domainName} application comes out of review. Your other domains stay in review. To undo this, contact the DALI team.`,
+      confirmLabel: last ? "Withdraw application" : "Withdraw",
+      cancelLabel: "Keep it in review",
+      tone: "destructive",
+    });
+    if (!ok) return;
+    withdrawFetcher.submit(
+      { intent: "withdraw-domain", domainApplicationId: da.id, domainName: da.domainName },
+      { method: "post" },
+    );
+  }
 
   const editBanner = submittedEditBanner({
     cycleStatus,
@@ -200,26 +251,19 @@ export default function Portal() {
       <div className="bg-os-card px-6 py-10">
         <div>
           <h1 className="font-heading text-4xl font-medium text-foreground">
-            {cycleName} Application Portal
+            {cycleName} application portal
           </h1>
           {cycleStatus === "Open" && deadline && <DeadlineLine closeDate={deadline} originalCloseDate={deadlineOriginal} timeZone={viewerTimeZone} />}
           {cycleChoices.length > 1 && (
-            <nav aria-label="Cycles" className="mt-4 flex flex-wrap gap-2">
-              {(cycleChoices as { id: string; name: string }[]).map((c) => (
-                <Link
-                  key={c.id}
-                  to={`?cycle=${c.id}`}
-                  aria-current={c.id === cycleId ? "page" : undefined}
-                  className={`px-3 py-1 rounded-full text-xs font-medium transition ${
-                    c.id === cycleId
-                      ? "bg-os-accent text-os-bg"
-                      : "bg-card text-foreground border border-border hover:border-os-container-hi"
-                  }`}
-                >
-                  {c.name}
-                </Link>
-              ))}
-            </nav>
+            <SegmentedTabButtons
+              label="Cycles"
+              className="mt-4"
+              items={cycleChoices.map((c) => ({
+                label: c.name,
+                href: `?cycle=${c.id}`,
+                active: c.id === cycleId,
+              }))}
+            />
           )}
         </div>
       </div>
@@ -227,17 +271,9 @@ export default function Portal() {
       {/* Content */}
       <div className="px-6 py-10">
         {topLevelStage === "ApplicationsClosed" && (
-          <div className="max-w-2xl mx-auto text-center py-16">
-            <div className="w-16 h-16 mx-auto mb-6 rounded-full bg-muted flex items-center justify-center">
-              <svg className="w-8 h-8 text-muted-foreground/70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            </div>
-            <h2 className="font-heading text-2xl font-bold text-foreground mb-3">Applications Closed</h2>
-            <p className="text-muted-foreground leading-relaxed">
-              The application window for {cycleName} has closed. Check back for future application cycles!
-            </p>
-          </div>
+          <EmptyState art="door" title="Applications are closed" className="py-16" actions={<ElsewhereActions />}>
+            The {cycleName} application window has closed. The next cycle opens at the start of a term.
+          </EmptyState>
         )}
         {topLevelStage === "ApplicationOpen" && (
           <>
@@ -249,38 +285,30 @@ export default function Portal() {
         )}
         {topLevelStage === "Pending" && (
           <>
-            <PendingView cycleName={cycleName} />
+            <PendingView />
             {editBanner && (
-              <div className="max-w-2xl mx-auto mt-4 rounded-os-item border border-os-accent/35 bg-os-accent/15 px-5 py-4 flex items-center justify-between gap-4">
-                <p className="text-sm text-os-accent">{editBanner.message}</p>
-                <Link
-                  to={applyHref}
-                  className="shrink-0 px-4 py-2 rounded-full bg-os-accent text-os-bg text-sm font-semibold hover:bg-os-accent-hover transition"
-                >
-                  {editBanner.cta}
-                </Link>
-              </div>
+              <EditBanner className="max-w-2xl mx-auto mt-4" href={applyHref} cta={editBanner.cta}>
+                {editBanner.message}
+              </EditBanner>
             )}
           </>
         )}
         {topLevelStage === "Draft" && <ApplicationDraftView cycleName={cycleName} applyHref={applyHref} />}
-        {topLevelStage === "Withdrawn" && <WithdrawnView cycleName={cycleName} submissionHref="/portal/application" />}
+        {topLevelStage === "Withdrawn" && <WithdrawnView
+            cycleName={cycleName}
+            submissionHref={submissionHref}
+            reopenHref={cycleStatus === "Open" ? applyHref : undefined}
+          />}
 
         {das.length > 0 && applicationStatus !== "Draft" && applicationStatus !== "Withdrawn" && (
           <div className="space-y-8">
             {editBanner && (
-              <div className="rounded-os-item border border-os-accent/35 bg-os-accent/15 px-5 py-4 flex items-center justify-between gap-4">
-                <p className="text-sm text-os-accent">{editBanner.message}</p>
-                <Link
-                  to={applyHref}
-                  className="shrink-0 px-4 py-2 rounded-full bg-os-accent text-os-bg text-sm font-semibold hover:bg-os-accent-hover transition"
-                >
-                  {editBanner.cta}
-                </Link>
-              </div>
+              <EditBanner href={applyHref} cta={editBanner.cta}>
+                {editBanner.message}
+              </EditBanner>
             )}
             <div className="flex justify-end">
-              <Link to={`/portal/application?cycle=${cycleId}`} className="text-sm text-os-accent hover:underline">
+              <Link to={submissionHref} className="text-sm text-os-accent hover:underline">
                 View your submission →
               </Link>
             </div>
@@ -290,9 +318,11 @@ export default function Portal() {
                 da={da}
                 cycleId={cycleId}
                 cycleName={cycleName}
-                hasInterviews={hasInterviews}
                 slotDurationMinutes={slotDurationMinutes}
-                submissionHref="/portal/application"
+                submissionHref={submissionHref}
+                defaultExpanded={das.length === 1}
+                onWithdraw={cycleStatus === "Open" || cycleStatus === "UnderReview" ? () => void withdrawDomain(da) : undefined}
+                withdrawing={withdrawingId === da.id}
                 viewerTimeZone={viewerTimeZone}
                 onRevalidate={handleRevalidate}
               />
@@ -300,6 +330,42 @@ export default function Portal() {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+function ElsewhereActions() {
+  return (
+    <>
+      <Link to="/portal/education?tab=browse" className={buttonClasses("primary", "md")}>
+        Browse courses
+      </Link>
+      <Link to="/portal/applications" className={buttonClasses("secondary", "md")}>
+        My applications
+      </Link>
+    </>
+  );
+}
+
+function EditBanner({
+  href,
+  cta,
+  className,
+  children,
+}: {
+  href: string;
+  cta: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className={`rounded-os-item border border-os-accent/35 bg-os-accent/15 px-5 py-4 flex items-center justify-between gap-4 ${className ?? ""}`}
+    >
+      <p className="text-sm text-os-accent">{children}</p>
+      <Link to={href} className={buttonClasses("primary", "sm", "shrink-0")}>
+        {cta}
+      </Link>
     </div>
   );
 }

@@ -21,6 +21,10 @@ vi.mock("~/hiring/lib/interview-notifications", () => ({
   notifyInterviewAssigned: vi.fn().mockResolvedValue(undefined),
   notifyInterviewCancelled: vi.fn().mockResolvedValue(undefined),
 }));
+vi.mock("~/hiring/lib/applicant-interview.server", async (orig) => ({
+  ...(await orig<typeof import("~/hiring/lib/applicant-interview.server")>()),
+  loadApplicantInterview: vi.fn(),
+}));
 vi.mock("~/lib/cors", () => ({
   handlePreflight: () => null,
   withCors: (_req: Request, res: Response) => res,
@@ -32,6 +36,7 @@ import { requireAuth } from "~/lib/auth";
 import { assignInterviewers } from "~/hiring/lib/scheduling";
 import { getInterviewerRecipients, sendInterviewCancelEmails } from "~/hiring/lib/interview-emails";
 import { getActiveInterviewerUserIds, notifyInterviewCancelled } from "~/hiring/lib/interview-notifications";
+import { loadApplicantInterview } from "~/hiring/lib/applicant-interview.server";
 import { action } from "~/hiring/routes/api.my-interview.reschedule";
 
 const USER_ID = "user-1";
@@ -63,7 +68,7 @@ beforeEach(() => {
   mockTx.interview.findFirst = vi.fn();
   mockTx.interview.update = vi.fn();
   mockTx.interviewAssignment.updateMany = vi.fn();
-  mockTx.interviewConfig.findUnique = vi.fn().mockResolvedValue({ rescheduleNoticeHours: 12, bookingNoticeHours: 0 });
+  mockTx.interviewConfig.findUnique = vi.fn().mockResolvedValue({ rescheduleNoticeHours: 12, bookingNoticeHours: 0, slotDurationMinutes: 45 });
 
   // $transaction receives (callback, options); invoke the callback with mockTx
   (mockPrisma as any).$transaction = vi.fn(async (cb: any) => cb(mockTx));
@@ -74,6 +79,100 @@ beforeEach(() => {
   } as any);
 
   vi.mocked(assignInterviewers).mockResolvedValue({ id: "new-int" } as any);
+  vi.mocked(loadApplicantInterview).mockResolvedValue({ id: "new-int", status: "Scheduled", mode: "online" } as any);
+});
+
+const scheduled = (over: Record<string, unknown> = {}) => ({
+  id: "int-design",
+  applicationCycleId: CYCLE_ID,
+  interviewRoundId: "interviews",
+  domainApplicationId: DA_ID_A,
+  startTime: new Date(Date.now() + 48 * 60 * 60_000),
+  endTime: new Date(Date.now() + 48 * 60 * 60_000 + 30 * 60_000),
+  roomId: null,
+  domainApplication: { domainId: "domain-design" },
+  ...over,
+});
+
+const reschedule = (body: Record<string, unknown>) =>
+  action({ request: makeRequest({ domainApplicationId: DA_ID_A, ...body }), params: {}, context: {} } as any);
+
+describe("reschedule derives the slot server-side", () => {
+  it("ends the new slot after the round's slot duration, ignoring a client end time", async () => {
+    mockTx.interview.findFirst.mockResolvedValue(scheduled());
+
+    await reschedule({ newStart: "2027-01-01T10:00:00Z", newEnd: "2027-01-01T13:00:00Z" });
+
+    const call = vi.mocked(assignInterviewers).mock.calls[0];
+    expect(call[4]).toEqual(new Date("2027-01-01T10:00:00Z"));
+    expect(call[5]).toEqual(new Date("2027-01-01T10:45:00Z"));
+  });
+
+  it("keeps the existing interview's length when the round has no config", async () => {
+    mockTx.interview.findFirst.mockResolvedValue(scheduled());
+    mockTx.interviewConfig.findUnique.mockResolvedValue(null);
+
+    await reschedule({ newStart: "2027-01-01T10:00:00Z" });
+
+    expect(vi.mocked(assignInterviewers).mock.calls[0][5]).toEqual(new Date("2027-01-01T10:30:00Z"));
+  });
+
+  it("keeps an in-person interview in person, whatever mode the client sends", async () => {
+    mockTx.interview.findFirst.mockResolvedValue(scheduled({ roomId: "room-1" }));
+
+    await reschedule({ newStart: "2027-01-01T10:00:00Z", mode: "online" });
+
+    expect(vi.mocked(assignInterviewers).mock.calls[0][7]).toBe("in-person");
+  });
+
+  it("keeps an online interview online, whatever mode the client sends", async () => {
+    mockTx.interview.findFirst.mockResolvedValue(scheduled());
+
+    await reschedule({ newStart: "2027-01-01T10:00:00Z", mode: "in-person" });
+
+    expect(vi.mocked(assignInterviewers).mock.calls[0][7]).toBe("online");
+  });
+
+  it("returns only the applicant view of the new interview", async () => {
+    mockTx.interview.findFirst.mockResolvedValue(scheduled());
+    vi.mocked(assignInterviewers).mockResolvedValue({ id: "new-int", recommendation: "Hire", assignments: [{ id: "a1" }] } as any);
+
+    const res = await reschedule({ newStart: "2027-01-01T10:00:00Z" });
+
+    expect(res.status).toBe(201);
+    expect(loadApplicantInterview).toHaveBeenCalledWith("new-int");
+    expect(await res.json()).toEqual({ id: "new-int", status: "Scheduled", mode: "online" });
+  });
+
+  it("says plainly when it's too late to reschedule", async () => {
+    mockTx.interview.findFirst.mockResolvedValue(scheduled({ startTime: new Date(Date.now() + 60 * 60_000) }));
+
+    const res = await reschedule({ newStart: "2027-01-01T10:00:00Z" });
+
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "It's too late to reschedule. Email the DALI team for a new time." });
+  });
+
+  it("says plainly when the new time is too soon", async () => {
+    mockTx.interview.findFirst.mockResolvedValue(scheduled());
+    mockTx.interviewConfig.findUnique.mockResolvedValue({ rescheduleNoticeHours: 12, bookingNoticeHours: 12, slotDurationMinutes: 30 });
+
+    const res = await reschedule({ newStart: new Date(Date.now() + 60 * 60_000).toISOString() });
+
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "That time is too soon. Pick a later time." });
+  });
+
+  it("hides internal booking errors behind a friendly message", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mockTx.interview.findFirst.mockResolvedValue(scheduled());
+    vi.mocked(assignInterviewers).mockRejectedValue(new Error("No in-domain interviewer available for this slot"));
+
+    const res = await reschedule({ newStart: "2027-01-01T10:00:00Z" });
+
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "That time is no longer available. Pick another time." });
+  });
 });
 
 function makeRequest(body: Record<string, unknown>) {

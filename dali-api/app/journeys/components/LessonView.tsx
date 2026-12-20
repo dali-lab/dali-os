@@ -6,6 +6,7 @@ import { buttonClasses } from "~/components/ui/Button";
 import { LESSON_FEATURES } from "~/journeys/lib/doc-features";
 import { hasLab, richDocIsEmpty } from "~/journeys/lib/journey";
 import type { JourneyModule } from "~/journeys/lib/types";
+import { CoinBadge } from "~/components/alumni-game/CoinBadge";
 
 export function LessonView({
   module: mod,
@@ -53,10 +54,13 @@ export function LessonView({
     );
   } else if (!isCompleted) {
     finalAction = (
-      <button type="button" onClick={onComplete} disabled={completing} className={buttonClasses("primary", "md")}>
-        <Check className="h-4 w-4" aria-hidden />
-        Mark module complete
-      </button>
+      <span className="inline-flex items-center gap-2">
+        <CoinBadge reason="journey_step" />
+        <button type="button" onClick={onComplete} disabled={completing} className={buttonClasses("primary", "md")}>
+          <Check className="h-4 w-4" aria-hidden />
+          Mark module complete
+        </button>
+      </span>
     );
   } else {
     finalAction = (

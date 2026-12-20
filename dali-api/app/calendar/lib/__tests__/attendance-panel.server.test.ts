@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/s3.server", () => ({
+  isS3Configured: () => true,
+  getDownloadUrl: vi.fn(async (key: string) => `https://signed.example/${key}`),
+}));
 
 import { prisma } from "~/lib/db.server";
 import { loadAttendancePanel } from "~/calendar/lib/attendance-panel.server";
@@ -115,6 +119,12 @@ beforeEach(() => {
 });
 
 describe("loadAttendancePanel", () => {
+  it("signs uploaded photos instead of sending the stored key", async () => {
+    db.meetingAttendance.findMany.mockResolvedValue([{ ...ROWS[0], user: { ...user("Ava", "Brooks"), photoUrl: "uploads/ava.png" } }]);
+    const panel = await load("riley", caps());
+    expect(panel.rows[0]!.photoUrl).toBe("https://signed.example/uploads/ava.png");
+  });
+
   it("reads only this sitting's rows, history and pending requests", async () => {
     await load("riley", caps({ canMark: true, canSeeTimes: true, isOrganizer: true }));
     const key = { scheduledMeetingId: "m1", occurrenceStart: START };

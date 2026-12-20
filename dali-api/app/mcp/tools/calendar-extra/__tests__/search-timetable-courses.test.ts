@@ -63,7 +63,6 @@ describe("search_timetable_courses", () => {
         crosslist: null,
         distributive: "TAS",
         enrollLimit: 20,
-        enrollCurrent: 15,
       },
     ]);
 
@@ -75,6 +74,43 @@ describe("search_timetable_courses", () => {
       number: "89",
       periodCode: "2A",
     });
+  });
+
+  it("returns the catalog detail, sessions and ISO dates", async () => {
+    mockPrisma.courseOffering.findMany.mockResolvedValue([
+      {
+        crn: "1",
+        subject: "HSE",
+        number: "180",
+        section: "01",
+        title: "Data Visualization",
+        shortTitle: "Data Visual",
+        level: "Undergrad",
+        sectionType: "Lecture",
+        instructors: [{ netid: "a1", name: "Ada Lovelace", isPrimary: true }],
+        description: "About it.",
+        prerequisites: null,
+        distributive: "QDS",
+        distributives: ["QDS"],
+        worldCulture: null,
+        sessions: [{ days: [1], startMin: 610, endMin: 675, isXHour: false, building: "Kemeny", room: "8", startDate: null, endDate: null }],
+        startDate: new Date("2027-01-05T05:00:00Z"),
+        endDate: null,
+        enrollLimit: null,
+      },
+    ]);
+    const out = await runSearchTimetableCourses("u1", { termId: "t1", q: "hse" });
+    expect(out.courses[0]).toMatchObject({
+      level: "Undergrad",
+      sectionType: "Lecture",
+      shortTitle: "Data Visual",
+      instructors: [{ netid: "a1", name: "Ada Lovelace", isPrimary: true }],
+      sessions: [{ days: [1], room: "8" }],
+      startDate: "2027-01-05T05:00:00.000Z",
+      endDate: null,
+      enrollLimit: null,
+    });
+    expect(out.courses[0]).not.toHaveProperty("enrollCurrent");
   });
 
   it("passes lowercased query to Prisma", async () => {

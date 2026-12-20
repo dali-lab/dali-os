@@ -94,7 +94,7 @@ describe("create_member", () => {
       daliEmail: "ada@dali.dartmouth.edu",
       netId: "F001",
       githubUsername: "ada",
-      phoneNumber: "555",
+      phoneNumber: "603-555-0100",
       birthday: "2001-02-03",
       dietaryRestrictions: "vegan",
     });
@@ -102,7 +102,7 @@ describe("create_member", () => {
       daliEmail: "ada@dali.dartmouth.edu",
       netId: "f001",
       githubUsername: "ada",
-      phoneNumber: "555",
+      phoneNumber: "603-555-0100",
       birthday: new Date("2001-02-03T00:00:00.000Z"),
       dietaryRestrictions: "vegan",
     });

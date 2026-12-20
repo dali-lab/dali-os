@@ -106,6 +106,32 @@ describe("get_journey", () => {
     expect(modules(out).map((m) => [m.id, Array.isArray(m.slides)])).toEqual([["a", false], ["b", true]]);
   });
 
+  it("names a linked Drive deck and how many slides its published copy has, without the copy itself", async () => {
+    const copy = { themeId: "dali-dark", slides: [{ id: "s1", pos: 0, layoutId: "title", elements: [] }] };
+    state.draft = {
+      ...state.draft,
+      modules: [
+        { ...state.draft.modules[0], slides: undefined, deck: { pageId: "p1", title: "Intro deck", copy } },
+        { ...state.draft.modules[1], slides: undefined, deck: { pageId: "p2", title: "Setup deck" } },
+      ],
+    };
+    server.loadJourneyById.mockResolvedValue(editorJourney());
+    for (const detail of ["outline", "full"]) {
+      const out = (await call("get_journey", { journeyId: "j", detail })) as { modules: { driveDeck: unknown }[] };
+      expect(out.modules.map((m) => m.driveDeck)).toEqual([
+        { pageId: "p1", title: "Intro deck", publishedSlides: 1 },
+        { pageId: "p2", title: "Setup deck", publishedSlides: null },
+      ]);
+      expect(JSON.stringify(out)).not.toContain("dali-dark");
+    }
+  });
+
+  it("reports no deck for a module without one", async () => {
+    server.loadJourneyById.mockResolvedValue(editorJourney());
+    const out = (await call("get_journey", { journeyId: "j" })) as { modules: { driveDeck: unknown }[] };
+    expect(out.modules.map((m) => m.driveDeck)).toEqual([null, null]);
+  });
+
   it("rejects an unknown module and moduleId without full detail", async () => {
     server.loadJourneyById.mockResolvedValue(editorJourney());
     await expect(call("get_journey", { journeyId: "j", detail: "full", moduleId: "nope" })).rejects.toMatchObject({ status: 404 });

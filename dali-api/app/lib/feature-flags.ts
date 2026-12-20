@@ -74,6 +74,12 @@ export const FEATURE_FLAGS = [
       "Reshapes Drive around spaces: a spaces column with Home, My Drive, Lab, Core, your projects and courses, Past and Trash, a Home page with your next meetings, recents and starred items, a Past page for ended projects and courses, a Who can see it column, and Copy to for read-only items. Access rules for ended projects and courses apply whether or not this is on. Ships off.",
   },
   {
+    key: "pixel-lab-members",
+    label: "Pixel lab for current members",
+    description:
+      "Opens the pixel lab game at /alumni/lab to current members, Core and Admin, with Pixel lab in the Community section of the sidebar. They build an avatar in the DALI store, walk the lab, talk to people, gesture and leave notes on boards. Tim's alumni profile quest stays alumni-only. Alumni always have the lab, whether or not this is on. Ships off.",
+  },
+  {
     key: "onboarding-journeys",
     label: "Onboarding journeys",
     description:
@@ -116,6 +122,12 @@ export const FEATURE_FLAGS = [
     label: "Simple meeting note filing",
     description:
       "Creating a meeting asks one thing (a Meeting notes checkbox) and shows who can open the notes. Notes for meetings outside a project or Core go in General > Meetings and are private to the people invited unless the organizer picks Everyone in the lab. Moving a note of a repeating meeting offers to keep future notes in that notebook. Ships off.",
+  },
+  {
+    key: "blocknote-ai",
+    label: "New AI writing assistant",
+    description:
+      "In documents, Resources pages and stories, Ask AI and Edit with AI use BlockNote's assistant: the AI edits blocks in place, shows each change as a suggestion to accept or reject, and other editors don't see its changes until you accept. Off, the current assistant stays. Ships off.",
   },
 ] as const satisfies readonly FeatureFlagDef[];
 

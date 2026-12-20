@@ -90,11 +90,13 @@ import { runRetentionJanitor } from "~/jobs/retention-janitor.server";
 import { runFormWindows } from "~/jobs/form-windows.server";
 import { runFormReminders } from "~/jobs/form-reminders.server";
 import { runInterviewReminders } from "~/jobs/interview-reminders.server";
+import { runExtensionNotices } from "~/jobs/extension-notices.server";
 import { runStandupPrompts } from "~/jobs/standup-prompts.server";
 import { runTimesheetDueReminders } from "~/jobs/timesheet-due-reminders.server";
 import { runTaskAutoArchive } from "~/jobs/task-auto-archive.server";
 import { runTaskSprints } from "~/jobs/task-sprints.server";
 import { runMembershipStatusSync } from "~/jobs/membership-status-sync.server";
+import { runChartStringLedgerCheck } from "~/jobs/chart-string-ledger-check.server";
 import { runSigningIssuance } from "~/jobs/signing-issuance.server";
 import { runSlackIdentitySync } from "~/jobs/slack-identity-sync.server";
 import { runOutboundDrain } from "~/lib/outbound.server";
@@ -103,6 +105,7 @@ import { runDocSearchIndex } from "~/jobs/doc-search-index.server";
 import { runInfraSnapshot } from "~/jobs/infra-snapshot.server";
 import { runInfraSetupResume } from "~/jobs/infra-setup-resume.server";
 import { runTimetableSync } from "~/jobs/timetable-sync.server";
+import { runClassReminders } from "~/jobs/class-reminders.server";
 import { runWalletRestyleBroadcastJob } from "~/jobs/wallet-restyle-broadcast.server";
 import { runApplicantEmailIndex } from "~/jobs/applicant-email-index.server";
 import { runPartnerStaleSweep } from "~/jobs/partner-stale-sweep.server";
@@ -123,6 +126,7 @@ import { EVENTS_DISPATCH_SETTINGS, registerFanOut, runEventsDispatch } from "~/l
 import { webhookFanOut } from "~/lib/webhooks/fan-out.server";
 import { WEBHOOK_DELIVER_SETTINGS, runWebhookDeliver } from "~/jobs/webhook-deliver.server";
 import { runDeveloperAccessSweep } from "~/jobs/developer-access.server";
+import { runCoinEarnings } from "~/lib/coin-earnings.server";
 import {
   DRIVE_TRASH_PURGE_JOB,
   TRASH_RETENTION_DEFAULT_DAYS,
@@ -278,6 +282,13 @@ export const JOBS: JobDefinition[] = [
       "Emails applicant and interviewers 1 hour before a scheduled interview.",
     intervalMinutes: 5,
     handler: runInterviewReminders,
+  },
+  {
+    name: "extension-notices",
+    description:
+      "Emails applicants with an unsubmitted draft once a cycle's original deadline passes and an extension is in effect.",
+    intervalMinutes: 15,
+    handler: runExtensionNotices,
   },
   {
     name: "form-windows",
@@ -550,7 +561,7 @@ export const JOBS: JobDefinition[] = [
   {
     name: "timetable-sync",
     description:
-      "Pre-syncs the Dartmouth public timetable into CourseOffering so the class composer can autofill title / period / location. One request per term fetches that term's whole catalog; each current/upcoming term is replaced atomically (adds, drops cancelled sections). Off by default — turn on with the classes feature.",
+      "Pre-syncs Dartmouth's Undergrad and Grad sections (Academic Sections and Courses APIs) into CourseOffering so the class composer can autofill title, times and rooms. Each current and upcoming term is replaced at once (adds, drops cancelled sections). The current term syncs first on every run. Upcoming terms Dartmouth hasn't published yet are noted, not failed. Fails when no term syncs and one has an error. Off by default; turn it on so members can find their courses.",
     intervalMinutes: 360,
     enabledByDefault: false,
     settings: [
@@ -572,6 +583,21 @@ export const JOBS: JobDefinition[] = [
       },
     ],
     handler: runTimetableSync,
+  },
+  {
+    name: "chart-string-ledger-check",
+    description:
+      "Checks payroll chart strings for the current and next term, and expense category strings, against Dartmouth's ledger, and records what it says. Admins get a notification when a string's status changes, and two weeks before a term when a sponsored project has no string for it. Fails when the Dartmouth API key is missing.",
+    intervalMinutes: 1440,
+    settings: [{ key: "maxPerRun", label: "Max project strings checked per run", unit: "", min: 10, max: 1000, default: 150 }],
+    handler: runChartStringLedgerCheck,
+  },
+  {
+    name: "class-reminders",
+    description:
+      "Reminds current members to add their classes 7 days, 3 days and the day a term starts, until they add a class or mark the term as not taking classes. Only sends for terms with a synced timetable.",
+    intervalMinutes: 1440,
+    handler: runClassReminders,
   },
   {
     name: "applicant-email-index",
@@ -830,6 +856,13 @@ export const JOBS: JobDefinition[] = [
       "Reminds owners a week before an API key expires, records keys that expired, and turns off service accounts and webhooks whose owner left the lab.",
     intervalMinutes: 15,
     handler: runDeveloperAccessSweep,
+  },
+  {
+    name: "coin-earnings",
+    description:
+      "Pays pixel lab coins for stories, gallery photos, accepted coffee chats and resume reviews, workshops, journey steps and job posts. Each activity pays once.",
+    intervalMinutes: 5,
+    handler: runCoinEarnings,
   },
 ];
 

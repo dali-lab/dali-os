@@ -119,7 +119,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     );
   }
 
-  const domainName = targetDomain.displayName ?? targetDomain.name ?? "";
+  const domainName = targetDomain.name ?? targetDomain.displayName ?? "";
 
   const { subject, html, text } = renderSlotMail(
     notificationSlot("InterviewInviteReminder"),

@@ -184,6 +184,11 @@ test.describe.serial('discussion', () => {
     await page.goto(`${hub}?tab=discussions`);
     await expect(page.getByText(QUESTION)).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText(REPLY)).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText('Instructor', { exact: true })).toBeVisible();
+    const reply = page
+      .locator('div')
+      .filter({ hasText: REPLY })
+      .filter({ has: page.getByText('Instructor', { exact: true }) })
+      .last();
+    await expect(reply).toBeVisible();
   });
 });

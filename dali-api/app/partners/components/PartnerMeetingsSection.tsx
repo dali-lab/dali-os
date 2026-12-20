@@ -57,12 +57,14 @@ export function PartnerMeetingsSection({
   declinedRequests,
   onRequest,
   onRequestAnother,
+  hint,
 }: {
   meetings: PartnerMeetingGroups;
   pendingRequests: PartnerMeetingRequestSummary[];
   declinedRequests: PartnerMeetingRequestSummary[];
   onRequest?: () => void;
   onRequestAnother?: () => void;
+  hint?: string;
 }) {
   const [showAllPast, setShowAllPast] = useState(false);
   const { upcoming, past } = meetings;
@@ -80,6 +82,7 @@ export function PartnerMeetingsSection({
           </Button>
         )}
       </div>
+      {hint && <p className="mb-2 text-xs text-os-grey">{hint}</p>}
       {empty ? (
         <p className="text-sm text-os-grey">No meetings yet.</p>
       ) : (
