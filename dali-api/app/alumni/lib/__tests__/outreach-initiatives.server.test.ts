@@ -117,6 +117,20 @@ describe("saveInitiative", () => {
     expect(db.userStory.deleteMany).toHaveBeenCalledWith({ where: { id: { in: ["r2"] } } });
   });
 
+  it("keeps an archived role that the form leaves out", async () => {
+    db.epic.findUnique.mockResolvedValue({
+      id: "e1",
+      projectId: "p1",
+      stories: [
+        { id: "r1", title: "Panelist", archivedAt: null, _count: { tasks: 0 } },
+        { id: "r2", title: "Shelved", archivedAt: new Date("2026-12-01"), _count: { tasks: 0 } },
+        { id: "r3", title: "Gone", archivedAt: null, _count: { tasks: 0 } },
+      ],
+    });
+    await saveInitiative(parsed({ id: "e1", roles: [{ id: "r1", title: "Panelist", slots: 1 }] }));
+    expect(db.userStory.deleteMany).toHaveBeenCalledWith({ where: { id: { in: ["r3"] } } });
+  });
+
   it("does not retitle cards when the role name is unchanged", async () => {
     db.epic.findUnique.mockResolvedValue({ id: "e1", projectId: "p1", stories: [{ id: "r1", title: "Panelist", _count: { tasks: 1 } }] });
     await saveInitiative(parsed({ id: "e1", roles: [{ id: "r1", title: "Panelist", slots: 1 }] }));
@@ -170,6 +184,17 @@ describe("addAlumsToRole", () => {
   it("leaves the card unassigned when the owner is cleared", async () => {
     await addAlumsToRole({ alumIds: ["a1"], storyId: "r1", actorId: "u1", ownerId: null });
     expect(vi.mocked(createTask).mock.calls[0]![0].assigneeUserIds).toEqual([]);
+  });
+
+  it("rejects an archived role, or a role under an archived initiative, without creating cards", async () => {
+    db.userStory.findUnique.mockResolvedValue({ id: "r1", archivedAt: new Date(), epic: { projectId: "p1", archivedAt: null } });
+    await expect(addAlumsToRole({ alumIds: ["a1"], storyId: "r1", actorId: "u1" })).rejects.toMatchObject({
+      status: 400,
+      message: "This role is archived",
+    });
+    db.userStory.findUnique.mockResolvedValue({ id: "r1", archivedAt: null, epic: { projectId: "p1", archivedAt: new Date() } });
+    await expect(addAlumsToRole({ alumIds: ["a1"], storyId: "r1", actorId: "u1" })).rejects.toMatchObject({ status: 400 });
+    expect(createTask).not.toHaveBeenCalled();
   });
 
   it("rejects an empty list and a role from another board", async () => {

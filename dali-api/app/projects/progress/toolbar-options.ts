@@ -1,6 +1,16 @@
 import { boardPolicy } from "~/projects/lib/board-policy";
 import type { BoardKind } from "./types";
-import { GROUP_LABELS, LIST_COLUMN_LABELS, groupOptions, listColumns, type GroupBy, type ListColumn } from "./state";
+import {
+  GROUP_LABELS,
+  LIST_COLUMN_LABELS,
+  LIST_MODE_LABELS,
+  groupOptions,
+  listColumns,
+  listModes,
+  type GroupBy,
+  type ListColumn,
+  type ListMode,
+} from "./state";
 import type { ProgressView } from "./state";
 
 export const VIEW_LABELS: Record<ProgressView, string> = { board: "Board", list: "List", timeline: "Timeline" };
@@ -29,9 +39,14 @@ export type DisplayControls = {
   cardFields: { key: CardFieldKey; label: string }[];
   toggles: ("showEmptyGroups" | "showDone")[];
   columns: { key: ListColumn; label: string }[];
+  listModes: { value: ListMode; label: string }[];
 };
 
-export function displayControls(kind: BoardKind, view: ProgressView): DisplayControls | null {
+export function displayControls(
+  kind: BoardKind,
+  view: ProgressView,
+  list: { epicFlag: boolean; mode: ListMode } = { epicFlag: false, mode: "tasks" },
+): DisplayControls | null {
   if (view === "timeline") return null;
   if (view === "board") {
     return {
@@ -39,13 +54,20 @@ export function displayControls(kind: BoardKind, view: ProgressView): DisplayCon
       cardFields: cardFieldOptions(kind),
       toggles: ["showEmptyGroups", "showDone"],
       columns: [],
+      listModes: [],
     };
+  }
+  const modes = listModes(kind, list.epicFlag);
+  const modeOptions = modes.length > 1 ? modes.map((value) => ({ value, label: LIST_MODE_LABELS[value] })) : [];
+  if (list.mode === "plan" && modes.includes("plan")) {
+    return { groupBy: [], cardFields: [], toggles: [], columns: [], listModes: modeOptions };
   }
   return {
     groupBy: [],
     cardFields: [],
     toggles: ["showDone"],
     columns: listColumns(kind).map((key) => ({ key, label: LIST_COLUMN_LABELS[key] })),
+    listModes: modeOptions,
   };
 }
 

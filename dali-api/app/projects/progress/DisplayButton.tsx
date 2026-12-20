@@ -1,18 +1,21 @@
 import { SlidersHorizontal } from "lucide-react";
 import { Popover, Select } from "~/components/ui/floating";
 import { Button } from "~/components/ui/Button";
+import { Segmented } from "~/components/ui/Segmented";
 import { Toggle } from "~/components/ui/Toggle";
 import { useProgress } from "./context";
-import { useDisplayPrefs, useProgressView } from "./hooks";
+import { useDisplayPrefs, useListMode, useProgressView } from "./hooks";
 import { displayControls, toggleLabel } from "./toolbar-options";
-import type { GroupBy } from "./state";
+import { LIST_MODE_LABELS, type GroupBy, type ListMode } from "./state";
 
 export function DisplayButton() {
   const { boardKind } = useProgress();
   const { view } = useProgressView();
   const { prefs, setPrefs, setGroup } = useDisplayPrefs();
-  const controls = displayControls(boardKind, view);
+  const { mode, modes, setMode } = useListMode();
+  const controls = displayControls(boardKind, view, { epicFlag: modes.includes("plan"), mode });
   if (!controls) return null;
+  const planActive = view === "list" && mode === "plan";
 
   return (
     <Popover
@@ -20,11 +23,23 @@ export function DisplayButton() {
       trigger={
         <Button variant="secondary" size="sm">
           <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />
-          Display
+          {planActive ? `Display · ${LIST_MODE_LABELS.plan}` : "Display"}
         </Button>
       }
     >
       <div className="flex w-64 flex-col gap-3 p-1">
+        {controls.listModes.length > 0 && (
+          <div className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
+            List
+            <Segmented<ListMode>
+              ariaLabel="List mode"
+              value={mode}
+              options={controls.listModes}
+              onChange={setMode}
+              fullWidth
+            />
+          </div>
+        )}
         {controls.groupBy.length > 0 && (
           <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
             Group by

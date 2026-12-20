@@ -7,10 +7,12 @@ import { overrideOptions, statusCaption } from "./model";
 export function StatusOverride({
   rollup,
   disabled,
+  hint,
   onSet,
 }: {
   rollup: ProgressRollup | undefined;
   disabled: boolean;
+  hint?: string;
   onSet: (next: TaskStatus | null) => void;
 }) {
   const effective = rollup?.effective ?? "Backlog";
@@ -44,7 +46,11 @@ export function StatusOverride({
           ))}
         </Menu>
       )}
-      {rollup?.override && <p className="text-xs text-muted-foreground">{statusCaption(rollup)}</p>}
+      {rollup?.override ? (
+        <p className="text-xs text-muted-foreground">{statusCaption(rollup)}</p>
+      ) : (
+        hint && <p className="text-xs text-muted-foreground">{hint}</p>
+      )}
     </div>
   );
 }

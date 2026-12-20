@@ -9,6 +9,7 @@ import type { CardFields } from "../state";
 import type { FlatSprint } from "../sprints";
 import type { ProgressMember, ProgressTask } from "../types";
 import { carryLabel, deadlineChip, type BoardGroupKind } from "./model";
+import { ArchivedTag } from "../ArchivedTag";
 
 const TOKENS: Record<TaskStatus, OsStatusToken> = {
   Backlog: "backlog",
@@ -71,6 +72,7 @@ export function BoardTaskCard({
   fields,
   todayMs,
   parentTitle,
+  parentArchived = false,
   parentIsOffering = false,
   emptyParentLabel = null,
   selected = false,
@@ -88,6 +90,7 @@ export function BoardTaskCard({
   fields: CardFields;
   todayMs: number;
   parentTitle: string | null;
+  parentArchived?: boolean;
   parentIsOffering?: boolean;
   emptyParentLabel?: string | null;
   selected?: boolean;
@@ -137,6 +140,7 @@ export function BoardTaskCard({
             {parent}
           </span>
         )}
+        {parent && !statusInParent && !parentEmpty && parentArchived && <ArchivedTag />}
         {showStatusChip && !statusInParent && chip}
         {carry && (
           <BoardCardChip tone={carry.heavy ? "warn" : "neutral"} title="Moved from an earlier sprint">

@@ -17,6 +17,7 @@ export type BoardGroup = {
   label: string;
   status: TaskStatus | null;
   value: string | null;
+  archived?: boolean;
   cards: ProgressTask[];
 };
 
@@ -44,7 +45,7 @@ export type BuildGroupsInput = {
   showEmpty: boolean;
   showDone: boolean;
   hiddenWhenOff?: readonly TaskStatus[];
-  stories: readonly { id: string; title: string }[];
+  stories: readonly { id: string; title: string; archived?: boolean }[];
   offerings?: readonly { id: string; name: string }[];
   members: readonly { id: string; name: string }[];
 };
@@ -77,13 +78,14 @@ export function buildGroups({
   if (kind === "story") {
     const used = new Set(visible.map((t) => t.storyId).filter((id): id is string => !!id));
     const groups: BoardGroup[] = stories
-      .filter((s) => showEmpty || used.has(s.id))
+      .filter((s) => used.has(s.id) || (showEmpty && !s.archived))
       .map((s) => ({
         key: groupKey(kind, s.id),
         kind,
         label: s.title,
         status: null,
         value: s.id,
+        ...(s.archived ? { archived: true } : {}),
         cards: visible.filter((t) => t.storyId === s.id).sort(byPosition),
       }));
     groups.push({

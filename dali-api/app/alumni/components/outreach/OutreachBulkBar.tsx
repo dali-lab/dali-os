@@ -5,7 +5,7 @@ import { boardPolicy } from "~/projects/lib/board-policy";
 import { useProgress } from "~/projects/progress/context";
 import { BarButton, BarMenu, BulkBarShell } from "~/projects/progress/list/bulk-bar-parts";
 import type { BulkRequest } from "~/projects/progress/list/bulk-client";
-import { sortInitiatives } from "~/alumni/lib/outreach-model";
+import { liveInitiatives, sortInitiatives } from "~/alumni/lib/outreach-model";
 import { ComposeDialog } from "./ComposeDialog";
 import { useOutreach } from "./outreach-context";
 
@@ -49,7 +49,7 @@ export function OutreachBulkBar({
           <MenuItem onSelect={() => onApply({ op: "owner", value: null })}>Unassigned</MenuItem>
         </BarMenu>
         <BarMenu label="Initiative">
-          {sortInitiatives(initiatives).flatMap((i) =>
+          {sortInitiatives(liveInitiatives(initiatives)).flatMap((i) =>
             i.roles.map((r) => (
               <MenuItem key={r.id} onSelect={() => onApply({ op: "story", value: r.id })}>
                 {i.title} · {r.title}

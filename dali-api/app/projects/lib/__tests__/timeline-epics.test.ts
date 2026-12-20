@@ -101,4 +101,26 @@ describe("buildTimelineEpics", () => {
     expect(epic.startsAt).toBe(D("2026-04-01").toISOString());
     expect(epic.endsAt).toBe(D("2026-04-05").toISOString());
   });
+
+  it("leaves out archived epics and archived stories, and does not widen the epic with their tasks", () => {
+    const story = (id: string, archivedAt: Date | null) => ({
+      id,
+      title: id,
+      notes: null,
+      startsAt: D("2026-01-05"),
+      endsAt: D("2026-01-10"),
+      archivedAt,
+    });
+    const epics = buildTimelineEpics({
+      epics: [
+        epicRow({ id: "e1", stories: [story("live", null), story("gone", D("2026-01-01"))] }),
+        epicRow({ id: "e2", archivedAt: D("2026-01-01"), stories: [story("under-archived", null)] }),
+      ],
+      tasks: [taskRow({ id: "late", epicId: "e1", storyId: "gone", startsAt: D("2026-03-01"), dueAt: D("2026-03-05") })],
+    });
+    expect(epics.map((e) => e.id)).toEqual(["e1"]);
+    expect(epics[0].stories.map((s) => s.id)).toEqual(["live"]);
+    expect(epics[0].tasks).toHaveLength(0);
+    expect(epics[0].endsAt).toBe(D("2026-01-10").toISOString());
+  });
 });

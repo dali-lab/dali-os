@@ -205,6 +205,16 @@ describe("POST /api/projects/:id/tasks/bulk operations", () => {
     ]);
   });
 
+  it("reports an owner off the project team on each task it could not assign", async () => {
+    vi.mocked(updateTask).mockRejectedValue(new TaskUpdateError("Assignees must be on the project team.", 400));
+    const body = await (await post({ taskIds: ["t1"], op: "owner", value: "u1" })).json();
+    expect(body).toEqual({
+      updated: 0,
+      failed: 1,
+      results: [{ taskId: "t1", ok: false, error: "Assignees must be on the project team." }],
+    });
+  });
+
   it("story sets and clears storyId", async () => {
     await post({ taskIds: ["t1"], op: "story", value: "s1" });
     await post({ taskIds: ["t1"], op: "story", value: null });

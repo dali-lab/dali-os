@@ -149,6 +149,12 @@ describe("counts and rows", () => {
     expect(c.unstoried.e1).toEqual({ done: 1, total: 1 });
   });
 
+  it("leaves tasks under a story missing from the timeline out of the epic and its not-in-a-story bucket", () => {
+    const c = countTasks([{ id: "6", status: "Todo", epicId: "e1", storyId: "archived" }], epics);
+    expect(c.epics.e1).toEqual({ done: 0, total: 0 });
+    expect(c.unstoried.e1).toEqual({ done: 0, total: 0 });
+  });
+
   const epic: TimelineEpic = {
     id: "e1",
     title: "Onboarding",

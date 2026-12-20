@@ -24,7 +24,7 @@ import { carryLabel } from "../board/model";
 import { ParentChipLabel, StatusChipLabel } from "../PropertyChip";
 import { dayOf, sendJson, toDayIso, useDraft, useSave } from "./autosave";
 import { ChecklistField, CommentThread, PANEL_VALUE, PanelEyebrow, PanelRow, PanelSection, TextAreaField, TitleField } from "./fields";
-import { parentIds, parentOptions, parentValue } from "./parent";
+import { parentArchived, parentIds, parentOptions, parentValue } from "./parent";
 import type { TaskPanelProps } from "./props";
 
 const NO_SPRINT = "none";
@@ -259,7 +259,11 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
               buttonClassName={PANEL_VALUE}
               trigger={
                 storyTitle || parentEpic ? (
-                  <ParentChipLabel story={storyTitle} epic={parentEpic} />
+                  <ParentChipLabel
+                    story={storyTitle}
+                    epic={parentEpic}
+                    archived={parentArchived({ storyId: task.storyId ?? "", epicId: task.epicId ?? "" }, options)}
+                  />
                 ) : (
                   <span className="font-normal text-muted-foreground">None</span>
                 )

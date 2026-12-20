@@ -24,6 +24,10 @@ import {
   isAllSprintsParam,
   sanitizeDisplayPrefs,
   writeStoredDisplayPrefs,
+  effectiveListMode,
+  hasActiveFilters,
+  listModes,
+  NO_STORY,
 } from "../state";
 import type { FlatSprint } from "../sprints";
 import type { ProgressTask } from "../types";
@@ -116,14 +120,47 @@ describe("group by", () => {
 describe("filters", () => {
   it("parses owners, story and overdue", () => {
     const f = parseFilters(params("owner=a,b&story=s1&overdue=1"), "Standard");
-    expect(f).toEqual({ owners: ["a", "b"], story: "s1", offering: null, initiative: null, query: "", overdue: true });
+    expect(f).toEqual({ owners: ["a", "b"], story: "s1", epic: null, offering: null, initiative: null, query: "", overdue: true });
     expect(activeFilterCount(f)).toBe(3);
   });
 
   it("drops fields the board kind does not have", () => {
     const f = parseFilters(params("owner=a&story=s1&offering=o1"), "CoreBoard");
-    expect(f).toEqual({ owners: ["a"], story: null, offering: null, initiative: null, query: "", overdue: false });
+    expect(f).toEqual({ owners: ["a"], story: null, epic: null, offering: null, initiative: null, query: "", overdue: false });
     expect(filterFields("EducationBoard")).toEqual(["owner", "offering", "overdue"]);
+  });
+
+  it("parses, writes and counts the epic filter and the No story value on standard boards", () => {
+    const f = parseFilters(params("epic=e1&story=none"), "Standard");
+    expect(f).toMatchObject({ epic: "e1", story: NO_STORY });
+    expect(activeFilterCount(f)).toBe(2);
+    expect(parseFilters(params("epic=e1"), "CoreBoard").epic).toBeNull();
+    expect(filterFields("Standard")).toEqual(["owner", "epic", "story", "overdue"]);
+    const p = params("view=list&epic=e1&story=none");
+    applyFiltersToParams(p, NO_FILTERS);
+    expect(p.get("epic")).toBeNull();
+    expect(p.get("story")).toBeNull();
+  });
+
+  it("narrows to an epic's tasks with no story", () => {
+    const tasks = [
+      task({ id: "a", epicId: "e1", storyId: "s1" }),
+      task({ id: "b", epicId: "e1", storyId: null }),
+      task({ id: "c", epicId: "e2", storyId: null }),
+      task({ id: "d", epicId: null, storyId: null }),
+    ];
+    const today = Date.UTC(2026, 10, 10);
+    expect(applyFilters(tasks, { ...NO_FILTERS, epic: "e1" }, today).map((t) => t.id)).toEqual(["a", "b"]);
+    expect(applyFilters(tasks, { ...NO_FILTERS, story: NO_STORY }, today).map((t) => t.id)).toEqual(["b", "c", "d"]);
+    expect(applyFilters(tasks, { ...NO_FILTERS, epic: "e1", story: NO_STORY }, today).map((t) => t.id)).toEqual(["b"]);
+  });
+
+  it("knows when any filter or search is on", () => {
+    expect(hasActiveFilters(NO_FILTERS)).toBe(false);
+    expect(hasActiveFilters({ ...NO_FILTERS, owners: ["u1"] })).toBe(true);
+    expect(hasActiveFilters({ ...NO_FILTERS, epic: "e1" })).toBe(true);
+    expect(hasActiveFilters({ ...NO_FILTERS, query: "x" })).toBe(true);
+    expect(hasActiveFilters({ ...NO_FILTERS, initiative: "e1" })).toBe(true);
   });
 
   it("writes and clears params", () => {
@@ -178,6 +215,47 @@ describe("side panel", () => {
     applySideToParams(p, null);
     expect(p.get("side")).toBeNull();
     expect(p.get("view")).toBe("list");
+  });
+});
+
+describe("list modes", () => {
+  it("offers Plan only on standard boards with the epic flag on", () => {
+    expect(listModes("Standard", true)).toEqual(["tasks", "plan"]);
+    expect(listModes("Standard", false)).toEqual(["tasks"]);
+    for (const kind of ["CoreBoard", "EducationBoard", "AlumniOutreach"] as const) {
+      expect(listModes(kind, true)).toEqual(["tasks"]);
+    }
+  });
+
+  it("falls back to the task list when Plan is stored but not available", () => {
+    expect(effectiveListMode("plan", "Standard", true)).toBe("plan");
+    expect(effectiveListMode("plan", "Standard", false)).toBe("tasks");
+    expect(effectiveListMode("plan", "CoreBoard", true)).toBe("tasks");
+    expect(effectiveListMode("tasks", "Standard", true)).toBe("tasks");
+  });
+
+  it("defaults to the task list with no collapsed epics and sanitizes stored values", () => {
+    const d = defaultDisplayPrefs("Standard");
+    expect(d.listMode).toBe("tasks");
+    expect(d.collapsedEpics).toEqual({});
+    const stored = sanitizeDisplayPrefs(
+      { listMode: "plan", collapsedEpics: { e1: true, e2: false, e3: "yes", "bad id": true } },
+      "Standard",
+    );
+    expect(stored.listMode).toBe("plan");
+    expect(stored.collapsedEpics).toEqual({ e1: true, e2: false });
+    expect(sanitizeDisplayPrefs({ listMode: "grid", collapsedEpics: ["e1"] }, "Standard")).toMatchObject({
+      listMode: "tasks",
+      collapsedEpics: {},
+    });
+  });
+
+  it("keeps collapsed epics per board in storage", () => {
+    const data = new Map<string, string>();
+    const storage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
+    writeStoredDisplayPrefs("p1", { ...defaultDisplayPrefs("Standard"), collapsedEpics: { e1: true } }, storage);
+    expect(readStoredDisplayPrefs("p1", "Standard", storage).collapsedEpics).toEqual({ e1: true });
+    expect(readStoredDisplayPrefs("p2", "Standard", storage).collapsedEpics).toEqual({});
   });
 });
 

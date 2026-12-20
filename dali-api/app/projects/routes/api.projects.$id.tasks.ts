@@ -3,7 +3,6 @@ import { prisma } from "~/lib/db.server";
 import { requireProjectEditAccess } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { createTask, TaskCreateError } from "../lib/task-create.server";
-import { resolveProjectTeam } from "../lib/project-team.server";
 import { USER_NAME_SELECT } from "~/lib/prisma-shapes";
 import { fullName } from "~/lib/display";
 import { decodeCursor, keysetAfter, keysetPage } from "~/lib/pagination";
@@ -144,15 +143,6 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   const assigneeUserIds = [...new Set(body.assigneeIds ?? [])];
-  if (assigneeUserIds.length > 0) {
-    const team = await resolveProjectTeam(params.id!, { request });
-    if (team.source !== "none" && assigneeUserIds.some((id) => !team.memberIds.has(id))) {
-      return withCors(
-        request,
-        Response.json({ error: "Assignees must be on the project team." }, { status: 400 }),
-      );
-    }
-  }
 
   const status = body.status ?? "Todo";
 

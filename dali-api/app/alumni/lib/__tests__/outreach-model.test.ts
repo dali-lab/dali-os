@@ -8,6 +8,7 @@ import {
   emailChip,
   filledCount,
   formatInitiativeDates,
+  liveInitiatives,
   lastEmailSortValue,
   openRoleLabel,
   openRoles,
@@ -189,6 +190,28 @@ describe("board groups", () => {
       expect(groups.map((g) => g.key)).toEqual(["initiative:e1", "initiative:e2"]);
       expect(groups.every((g) => g.cards.length === 0 && g.openRoles.length === 0)).toBe(true);
     }
+  });
+
+  it("leaves archived initiatives and roles out of open roles", () => {
+    const list = [
+      initiative("e1", { roles: [role("r1"), role("r2", { archived: true })] }),
+      initiative("e2", { archived: true, roles: [role("r3", { archived: true })] }),
+    ];
+    expect(openRoles(list).map((r) => r.role.id)).toEqual(["r1"]);
+    expect(liveInitiatives(list).map((i) => [i.id, i.roles.map((r) => r.id)])).toEqual([["e1", ["r1"]]]);
+  });
+
+  it("by initiative shows an archived initiative only while it still has cards, flagged as archived", () => {
+    const list = [initiative("e1", { roles: [role("r1")] }), initiative("e2", { archived: true, roles: [role("r2", { archived: true })] })];
+    const empty = buildOutreachGroups({ ...base, initiatives: list, tasks: [], kind: "initiative" });
+    expect(empty.map((g) => g.key)).toEqual(["initiative:e1"]);
+    const withCard = buildOutreachGroups({ ...base, initiatives: list, tasks: [card("a", { epicId: "e2", storyId: "r2" })], kind: "initiative" });
+    expect(withCard.map((g) => [g.key, g.archived ?? false])).toEqual([
+      ["initiative:e1", false],
+      ["initiative:e2", true],
+    ]);
+    expect(withCard[1]!.cards.map((t) => t.id)).toEqual(["a"]);
+    expect(withCard[1]!.openRoles).toEqual([]);
   });
 
   it("by initiative shows only the chosen initiative", () => {

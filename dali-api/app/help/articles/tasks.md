@@ -16,7 +16,7 @@ Core and anyone staffed on the project, in any term, can create, move, edit and 
 
 Press **C** or choose **New task** to open the new task dialog. Only the title is required. Tasks outside Backlog get a default deadline when you leave it empty, and a task moved to **In progress** with nobody assigned is assigned to you.
 
-Select a card to open the task in a panel beside the page. Every field saves as you change it, including status, assignees, deadline, epic, story, **Blocked by** and the description. Inside a task:
+Select a card to open the task in a panel beside the page. Every field saves as you change it, including status, assignees, deadline, epic, story, **Blocked by** and the description. You can assign anyone on the project team. Someone already assigned stays on the task after they leave the team, until you remove them. Inside a task:
 
 - **Checklist**: type an item and press Enter. Tick items off as you go. A task holds up to 100 items.
 - **Work files**: **Upload files** to add new files to the project, or **Attach existing** to link a file that is already in the project's Drive. **Unlink** detaches a file without deleting it. See [Project files and sharing](/help/articles/project-files).

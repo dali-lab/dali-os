@@ -78,7 +78,7 @@ export function EmptyInitiativeColumn({ initiative }: { initiative: OutreachInit
   return (
     <div className="flex flex-col gap-2">
       <EmptyColumnCard />
-      {initiative.roles.length === 0 && (
+      {initiative.roles.every((r) => r.archived) && (
         <div data-no-roles className="flex items-center justify-between gap-2 px-1 text-sm text-muted-foreground">
           <span>No roles yet</span>
           {canEdit && (

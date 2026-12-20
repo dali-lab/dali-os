@@ -65,7 +65,7 @@ export function InitiativeDialog({
   const [link, setLink] = useState<LinkKind>(initiative?.communityEventId ? "event" : initiative?.scheduledMeetingId ? "meeting" : "none");
   const [linkId, setLinkId] = useState(initiative?.communityEventId ?? initiative?.scheduledMeetingId ?? NONE);
   const [roles, setRoles] = useState<RoleDraft[]>(
-    initiative?.roles.map((r) => ({ id: r.id, title: r.title, slots: r.slots ? String(r.slots) : "" })) ?? [{ title: "", slots: "" }],
+    initiative?.roles.filter((r) => !r.archived).map((r) => ({ id: r.id, title: r.title, slots: r.slots ? String(r.slots) : "" })) ?? [{ title: "", slots: "" }],
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

@@ -3,8 +3,8 @@ import { Popover, MultiSelect, Select } from "~/components/ui/floating";
 import { Button } from "~/components/ui/Button";
 import { Toggle } from "~/components/ui/Toggle";
 import { useProgress } from "./context";
-import { useBoardFilters } from "./hooks";
-import { filterFields } from "./state";
+import { useBoardFilters, useListMode } from "./hooks";
+import { NO_STORY, filterFields } from "./state";
 import { NO_OFFERING, offeringPickerOptions } from "./offerings";
 
 const ANY = "__any__";
@@ -13,6 +13,7 @@ export function FilterButton() {
   const { boardKind, options, data } = useProgress();
   const { filters, count, setFilters, clear } = useBoardFilters();
   const fields = filterFields(boardKind);
+  const epicFilters = useListMode().modes.includes("plan");
 
   return (
     <Popover
@@ -43,13 +44,35 @@ export function FilterButton() {
             />
           </label>
         )}
+        {fields.includes("epic") && (epicFilters || filters.epic) && (
+          <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
+            Epic
+            <Select
+              ariaLabel="Epic"
+              value={filters.epic ?? ANY}
+              options={[
+                { value: ANY, label: "Any epic" },
+                ...options.epics
+                  .filter((e) => !e.archived || e.id === filters.epic)
+                  .map((e) => ({ value: e.id, label: e.title })),
+              ]}
+              onChange={(v) => setFilters({ epic: v === ANY ? null : v })}
+            />
+          </label>
+        )}
         {fields.includes("story") && (
           <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
             Story
             <Select
               ariaLabel="Story"
               value={filters.story ?? ANY}
-              options={[{ value: ANY, label: "Any story" }, ...options.stories.map((s) => ({ value: s.id, label: s.title }))]}
+              options={[
+                { value: ANY, label: "Any story" },
+                ...(epicFilters || filters.story === NO_STORY ? [{ value: NO_STORY, label: "No story" }] : []),
+                ...options.stories
+                  .filter((s) => !s.archived || s.id === filters.story)
+                  .map((s) => ({ value: s.id, label: s.title })),
+              ]}
               onChange={(v) => setFilters({ story: v === ANY ? null : v })}
             />
           </label>

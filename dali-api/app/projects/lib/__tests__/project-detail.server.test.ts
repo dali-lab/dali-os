@@ -162,6 +162,91 @@ describe("loadProjectDetail", () => {
     expect(loadInfraCard).toHaveBeenCalledWith("p1", expect.any(String), expect.any(Request));
   });
 
+  it("keeps archived epics and stories out of the timeline but marks them in the board options", async () => {
+    const story = (id: string, archivedAt: Date | null) => ({
+      id,
+      title: id,
+      notes: null,
+      startsAt: new Date("2026-04-06"),
+      endsAt: new Date("2026-04-12"),
+      priority: "Medium",
+      archivedAt,
+    });
+    const epic = (id: string, archivedAt: Date | null, stories: unknown[]) => ({
+      id,
+      title: id,
+      description: null,
+      startsAt: null,
+      endsAt: null,
+      archivedAt,
+      stories,
+    });
+    const gone = new Date("2026-04-01");
+    prisma.project.findUnique.mockResolvedValue({
+      ...projectRow,
+      epics: [
+        epic("live", null, [story("open", null), story("shelved", gone)]),
+        epic("old", gone, [story("under-old", null)]),
+      ],
+    });
+    const data = (await load()) as {
+      epics: { id: string; stories: { id: string }[] }[];
+      boardOptions: { epics: { id: string; archived?: boolean }[]; stories: { id: string; archived?: boolean }[] };
+    };
+    expect(data.epics.map((e) => e.id)).toEqual(["live"]);
+    expect(data.epics[0].stories.map((s) => s.id)).toEqual(["open"]);
+    expect(data.boardOptions.epics.map((e) => [e.id, e.archived])).toEqual([
+      ["live", false],
+      ["old", true],
+    ]);
+    expect(data.boardOptions.stories.map((s) => [s.id, s.archived])).toEqual([
+      ["open", false],
+      ["shelved", true],
+      ["under-old", true],
+    ]);
+  });
+
+  it("gives each board story its priority and owner", async () => {
+    const { resolvePhotoUrl } = await import("~/lib/photo");
+    vi.mocked(resolvePhotoUrl).mockImplementation(async (url) => (url ? `https://cdn.test/${url}` : null));
+    const story = (id: string, priority: string | null, owner: unknown) => ({
+      id,
+      title: id,
+      notes: null,
+      startsAt: null,
+      endsAt: null,
+      priority,
+      archivedAt: null,
+      owner,
+    });
+    prisma.project.findUnique.mockResolvedValue({
+      ...projectRow,
+      epics: [
+        {
+          id: "e1",
+          title: "e1",
+          description: null,
+          startsAt: null,
+          endsAt: null,
+          archivedAt: null,
+          stories: [
+            story("owned", "Must", { id: "u2", firstName: "Grace", lastName: "Hopper", photoUrl: "grace.png" }),
+            story("open", null, null),
+          ],
+        },
+      ],
+    });
+    const data = (await load()) as { boardOptions: { stories: unknown[] } };
+    expect(data.boardOptions.stories).toEqual([
+      expect.objectContaining({
+        id: "owned",
+        priority: "Must",
+        owner: { id: "u2", name: "Grace Hopper", image: "https://cdn.test/grace.png" },
+      }),
+      expect.objectContaining({ id: "open", priority: null, owner: null }),
+    ]);
+  });
+
   it("has no card for a project with no infrastructure", async () => {
     const data = (await load()) as { infra: { card: unknown } };
     expect(data.infra.card).toBeNull();

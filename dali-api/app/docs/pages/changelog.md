@@ -17,9 +17,13 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 - The `project.pi.changed` event fires when a project's PI for a term is set or cleared, with the old and new PI.
 - `manage_resources_page` renames, publishes and unpublishes a Resources hub.
 - `list_api_key_usage` shows daily request counts for every API key, by route and by day, with when it was last used. Admins only.
+- `manage_epic` has a `comment` action that adds a comment to an epic (`epicId`, `body`).
+- Events `epic.comment.created`, `epic.comment.updated` and `epic.comment.deleted`, and `story.reordered` when an epic's stories change order.
+- `manage_story` has a `reorder` action that sets the order of an epic's stories (`epicId` and `storyIds`, listing every story in the epic that is not archived).
 
 ### Changed
 
+- `create_task`, `manage_task` (`create` and `update`) and `manage_outreach_alum` (`set_owner`) refuse to add an assignee who is not on the project team, with "Assignees must be on the project team." People already assigned can stay after they leave the team, and removing an assignee always works.
 - The `meeting.attendance_marked` event carries `status`: `Here`, `Absent`, `Excused`, or null when someone is no longer marked. `mark_meeting_attendance` can change a sitting's attendance until 7 days after it ends; after that only Core and Admin can.
 - `meeting.attendance_marked` events, in `list_events` and webhooks, reach the person marked, the organizer, P3 mentors on the meeting's project this term, and Core. Other project members no longer get them.
 - `mark_meeting_attendance` takes `status` (`Here`, `Absent`, `Excused`, or null to clear), `late`, `arrivedAt`, `note` and `reason`; `present` still works. It returns `changed` and the `attendance` row, with times only if you can see them.
@@ -35,6 +39,12 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 - `manage_class` puts the X-hour on the calendar unless `includeXHour` is `false`, keeps a class's X-hour choice on update when it's left out, and returns the new `classId` on create.
 - `manage_education_session` needs `endsAt` to create a session, `endTime` for a weekday-mode `generate_series`, and the new `durationMinutes` for an interval-mode `generate_series`. Every education session now has an end time.
 - `get_education_assignment` returns `needsRegrade` on the submission, true when it was turned in again after being graded.
+- `manage_epic` `update` accepts `ownerId` (must be on the project team; null clears), `successMetric` and `archived` (true archives, false restores).
+- `manage_story` `update` accepts `epicId` to move a story and its tasks to another epic in the same project that is not archived, `ownerId` (must be on the project team; null clears) and `archived`.
+- `list_comments` accepts `targetType` `epic` and lists an epic's comments oldest first, with the same board read access as story comments.
+- `list_epics` takes `includeArchived` (default false). Archived epics and stories are left out unless it is set. Each epic returns its `owner`, `successMetric` and `archivedAt`, and each story its `archivedAt`.
+- `get_task` returns `story` (id, title, archived) and an `archived` flag on `epic`. `list_my_tasks` returns `epicArchived` on each task.
+- `manage_story` (update): `acceptanceCriteria` adds each line to the story's checklist as an unchecked item, skipping lines already there. An empty string no longer clears anything; use `set_checklist` to edit or clear the checklist.
 
 ## November 2026
 

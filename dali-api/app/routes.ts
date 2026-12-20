@@ -754,6 +754,7 @@ export default [
   // Project epics & stories
   route("api/projects/:id/epics", "projects/routes/api.projects.$id.epics.ts"),
   route("api/projects/:id/epics/reorder", "projects/routes/api.projects.$id.epics.reorder.ts"),
+  route("api/projects/:id/epics/carryover", "projects/routes/api.projects.$id.epics.carryover.ts"),
   route("api/projects/:id/milestone-checks", "projects/routes/api.projects.$id.milestone-checks.ts"),
   route("api/epics/:id", "projects/routes/api.epics.$id.ts"),
   route(
@@ -761,10 +762,13 @@ export default [
     "projects/routes/api.epics.$id.description-doc.ts",
   ),
   route("api/epics/:id/stories", "projects/routes/api.epics.$id.stories.ts"),
+  route("api/epics/:id/stories/reorder", "projects/routes/api.epics.$id.stories.reorder.ts"),
   route("api/stories/:id/checklist", "projects/routes/api.stories.$id.checklist.ts"),
   route("api/stories/:id/comments", "projects/routes/api.stories.$id.comments.ts"),
   route("api/stories/:id", "projects/routes/api.stories.$id.ts"),
   route("api/story-comments/:id", "projects/routes/api.story-comments.$id.ts"),
+  route("api/epics/:id/comments", "projects/routes/api.epics.$id.comments.ts"),
+  route("api/epic-comments/:id", "projects/routes/api.epic-comments.$id.ts"),
   route("api/projects/:id/sprint-settings", "projects/routes/api.projects.$id.sprint-settings.ts"),
 
   // Project documents (collab Pages scoped to the project)

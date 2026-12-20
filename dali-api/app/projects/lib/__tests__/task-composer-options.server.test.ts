@@ -45,7 +45,7 @@ describe("loadComposerBoardOptions", () => {
       stories: [{ id: "s1", title: "Sign up", epicTitle: "Onboarding" }],
       offerings: [],
     });
-    expect(db.userStory.findMany.mock.calls[0]![0].where).toEqual({ epic: { projectId: "p1" } });
+    expect(db.userStory.findMany.mock.calls[0]![0].where).toEqual({ archivedAt: null, epic: { projectId: "p1", archivedAt: null } });
   });
 
   it("gives the Core board a sprint and deadline but no stories", async () => {

@@ -52,6 +52,23 @@ describe("display controls", () => {
     expect(keys).not.toContain("task");
   });
 
+  it("offers the Plan list mode only on standard boards with the epic flag on", () => {
+    expect(displayControls("Standard", "list", { epicFlag: true, mode: "tasks" })!.listModes.map((m) => m.label)).toEqual(["Tasks", "Plan"]);
+    expect(displayControls("Standard", "list", { epicFlag: false, mode: "tasks" })!.listModes).toEqual([]);
+    expect(displayControls("Standard", "list")!.listModes).toEqual([]);
+    expect(displayControls("Standard", "board", { epicFlag: true, mode: "plan" })!.listModes).toEqual([]);
+    for (const kind of ["CoreBoard", "EducationBoard", "AlumniOutreach"] as const) {
+      expect(displayControls(kind, "list", { epicFlag: true, mode: "plan" })!.listModes).toEqual([]);
+    }
+  });
+
+  it("drops task columns and Show done while Plan is on", () => {
+    const c = displayControls("Standard", "list", { epicFlag: true, mode: "plan" })!;
+    expect(c.columns).toEqual([]);
+    expect(c.toggles).toEqual([]);
+    expect(displayControls("Standard", "list", { epicFlag: false, mode: "plan" })!.columns.length).toBeGreaterThan(0);
+  });
+
   it("has no display controls on the timeline", () => {
     expect(displayControls("Standard", "timeline")).toBeNull();
   });

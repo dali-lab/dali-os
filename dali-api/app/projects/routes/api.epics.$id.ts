@@ -2,12 +2,23 @@ import type { Route } from "./+types/api.epics.$id";
 import { prisma } from "~/lib/db.server";
 import { requireLabMemberSession, requireProjectEditAccess } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
-import { deleteEpic, updateEpic, InvalidDependencyTargetError, type EpicFields } from "../lib/epics.server";
+import {
+  deleteEpic,
+  updateEpic,
+  InvalidDependencyTargetError,
+  OffTeamOwnerError,
+  type EpicFields,
+} from "../lib/epics.server";
+import { normStoryText } from "../lib/stories.server";
+import { fullName } from "~/lib/display";
+import { resolvePhotoUrl } from "~/lib/photo";
+import { USER_NAME_PHOTO_SELECT, USER_NAME_SELECT } from "~/lib/prisma-shapes";
 import { isTaskStatus } from "../lib/task-board";
 import { canReadBoardProject } from "../lib/board-access.server";
 
-// POST   /api/epics/:id  — edit. Body: { title?, startsAt?,
-//                          endsAt?, dependsOn? }
+// POST   /api/epics/:id  — edit. Body: { title?, description?, startsAt?,
+//                          endsAt?, dependsOn?, statusOverride?, ownerId?,
+//                          successMetric?, archived? }
 // DELETE /api/epics/:id  — delete. Tasks pointing at this epic have
 //                          their epicId nulled (both are nullable links) so
 //                          nothing is orphaned or cascade-deleted. User
@@ -23,6 +34,9 @@ type EditBody = {
   endsAt?: string | null;
   dependsOn?: string[];
   statusOverride?: string | null;
+  ownerId?: string | null;
+  successMetric?: string | null;
+  archived?: boolean;
 };
 
 function isEditBody(x: unknown): x is EditBody {
@@ -33,6 +47,10 @@ function isEditBody(x: unknown): x is EditBody {
     return false;
   if (o.statusOverride !== undefined && o.statusOverride !== null && typeof o.statusOverride !== "string")
     return false;
+  if (o.ownerId !== undefined && o.ownerId !== null && typeof o.ownerId !== "string") return false;
+  if (o.successMetric !== undefined && o.successMetric !== null && typeof o.successMetric !== "string")
+    return false;
+  if (o.archived !== undefined && typeof o.archived !== "boolean") return false;
   if (o.startsAt !== undefined && o.startsAt !== null && typeof o.startsAt !== "string")
     return false;
   if (o.endsAt !== undefined && o.endsAt !== null && typeof o.endsAt !== "string")
@@ -57,7 +75,14 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       title: true,
       description: true,
       statusOverride: true,
+      startsAt: true,
+      endsAt: true,
       projectId: true,
+      ownerId: true,
+      successMetric: true,
+      archivedAt: true,
+      owner: { select: USER_NAME_PHOTO_SELECT },
+      archivedBy: { select: USER_NAME_SELECT },
       dependencies: { select: { dependsOnEpicId: true } },
       blocking: { select: { epicId: true } },
     },
@@ -72,8 +97,17 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       title: epic.title,
       description: epic.description,
       statusOverride: epic.statusOverride,
+      startsAt: epic.startsAt ? epic.startsAt.toISOString() : null,
+      endsAt: epic.endsAt ? epic.endsAt.toISOString() : null,
       dependsOn: epic.dependencies.map((d) => d.dependsOnEpicId),
       blocks: epic.blocking.map((d) => d.epicId),
+      ownerId: epic.ownerId,
+      owner: epic.owner
+        ? { id: epic.owner.id, name: fullName(epic.owner), image: await resolvePhotoUrl(epic.owner.photoUrl) }
+        : null,
+      successMetric: epic.successMetric,
+      archivedAt: epic.archivedAt ? epic.archivedAt.toISOString() : null,
+      archivedBy: epic.archivedBy ? { id: epic.archivedBy.id, name: fullName(epic.archivedBy) } : null,
     }),
   );
 }
@@ -88,7 +122,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   const epicId = params.id!;
   const epic = await prisma.epic.findUnique({
     where: { id: epicId },
-    select: { id: true, title: true, startsAt: true, endsAt: true, projectId: true },
+    select: { id: true, title: true, startsAt: true, endsAt: true, projectId: true, archivedAt: true },
   });
   if (!epic) {
     return withCors(request, Response.json({ error: "Epic not found" }, { status: 404 }));
@@ -140,6 +174,11 @@ export async function action({ request, params }: Route.ActionArgs) {
       return withCors(request, Response.json({ error: "Invalid statusOverride" }, { status: 400 }));
     }
   }
+  if (body.ownerId !== undefined) data.ownerId = body.ownerId || null;
+  if (body.successMetric !== undefined) data.successMetric = normStoryText(body.successMetric);
+  if (body.archived !== undefined && body.archived !== Boolean(epic.archivedAt)) {
+    data.archivedAt = body.archived ? new Date() : null;
+  }
   if (body.startsAt !== undefined) {
     if (body.startsAt === null) {
       data.startsAt = null;
@@ -187,6 +226,9 @@ export async function action({ request, params }: Route.ActionArgs) {
   } catch (err) {
     if (err instanceof InvalidDependencyTargetError) {
       return withCors(request, Response.json({ error: "Invalid dependency target" }, { status: 400 }));
+    }
+    if (err instanceof OffTeamOwnerError) {
+      return withCors(request, Response.json({ error: err.message }, { status: 400 }));
     }
     throw err;
   }

@@ -198,7 +198,7 @@ export function countTasks(
     if (viaStory) {
       bump(out.stories[t.storyId!]!, t);
       bump(out.epics[viaStory]!, t);
-    } else if (t.epicId && out.epics[t.epicId]) {
+    } else if (!t.storyId && t.epicId && out.epics[t.epicId]) {
       bump(out.epics[t.epicId]!, t);
       bump(out.unstoried[t.epicId]!, t);
     }

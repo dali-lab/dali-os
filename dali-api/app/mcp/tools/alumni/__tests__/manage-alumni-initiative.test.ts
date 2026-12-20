@@ -104,6 +104,40 @@ describe("manage_alumni_initiative", () => {
     });
   });
 
+  it("leaves archived initiatives and roles out of the list", async () => {
+    const base = {
+      startsAt: null,
+      endsAt: null,
+      ownerId: null,
+      ownerName: null,
+      communityEventId: null,
+      scheduledMeetingId: null,
+      linkLabel: null,
+    };
+    vi.mocked(loadOutreachExtras).mockResolvedValue({
+      initiatives: [
+        {
+          ...base,
+          id: "e1",
+          title: "Live",
+          archived: false,
+          roles: [
+            { id: "s1", epicId: "e1", title: "Panelist", slots: 1, done: 0, checklist: null, archived: false },
+            { id: "s2", epicId: "e1", title: "Shelved", slots: 1, done: 0, checklist: null, archived: true },
+          ],
+        },
+        { ...base, id: "e2", title: "Old", archived: true, roles: [] },
+      ],
+      declines: [],
+      eventOptions: [],
+      meetingOptions: [],
+    });
+    const out = (await runManageAlumniInitiative(ctx, { action: "list" })) as {
+      initiatives: { id: string; roles: { id: string }[] }[];
+    };
+    expect(out.initiatives.map((i) => [i.id, i.roles.map((r) => r.id)])).toEqual([["e1", ["s1"]]]);
+  });
+
   it("creates an initiative from the fields without an id", async () => {
     const out = await runManageAlumniInitiative(ctx, {
       action: "create",

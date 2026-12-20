@@ -36,6 +36,7 @@ export interface BlueprintStory {
   notes: string | null;
   successMetric: string | null;
   acceptanceCriteria: string | null;
+  checklist?: unknown;
   category: string | null;
   priority: StoryPriority | null;
 }
@@ -72,9 +73,9 @@ export interface ProjectBlueprint {
 export async function captureProjectBlueprint(projectId: string): Promise<ProjectBlueprint> {
   const [epics, tasks] = await Promise.all([
     prisma.epic.findMany({
-      where: { projectId },
+      where: { projectId, archivedAt: null },
       orderBy: { position: "asc" },
-      include: { stories: { orderBy: { position: "asc" } } },
+      include: { stories: { where: { archivedAt: null }, orderBy: { position: "asc" } } },
     }),
     prisma.task.findMany({
       where: { projectId, archivedAt: null },
@@ -106,6 +107,7 @@ export async function captureProjectBlueprint(projectId: string): Promise<Projec
         notes: s.notes,
         successMetric: s.successMetric,
         acceptanceCriteria: s.acceptanceCriteria,
+        checklist: s.checklist ?? null,
         category: s.category,
         priority: s.priority,
       })),
@@ -239,6 +241,7 @@ export async function instantiateProjectTemplate(input: {
               category: s.category,
               priority: s.priority,
             },
+            checklist: s.checklist,
             position: si,
             actorId: input.createdBy,
           },

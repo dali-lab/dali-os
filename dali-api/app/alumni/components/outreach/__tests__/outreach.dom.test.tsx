@@ -11,6 +11,8 @@ import { AddAlumDialog } from "../AddAlumDialog";
 import { ComposeDialog } from "../ComposeDialog";
 import { OpenRoleCard } from "../OpenRoleCard";
 import { OutreachProvider } from "../outreach-context";
+import { OutreachCard } from "../OutreachCard";
+import type { ProgressTask } from "~/projects/progress/types";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -55,7 +57,7 @@ let container: HTMLDivElement;
 let root: Root;
 let calls: { url: string; body: Record<string, unknown> }[];
 
-async function mount(node: ReactNode) {
+async function mount(node: ReactNode, extras: OutreachBoardExtras = EXTRAS) {
   const router = createMemoryRouter(
     [
       {
@@ -63,7 +65,7 @@ async function mount(node: ReactNode) {
         element: (
           <ToastProvider>
             <DialogProvider>
-              <OutreachProvider rows={ROWS} extras={EXTRAS} currentUserId="u1" owners={[{ id: "u1", name: "Grace Hopper" }]}>
+              <OutreachProvider rows={ROWS} extras={extras} currentUserId="u1" owners={[{ id: "u1", name: "Grace Hopper" }]}>
                 {node}
               </OutreachProvider>
             </DialogProvider>
@@ -148,6 +150,24 @@ describe("AddAlumDialog", () => {
     expect(calls[0]!.body).toEqual({ intent: "addAlums", alumIds: ["Alan"], storyId: "r1", ownerId: "u1" });
   });
 
+  it("offers only live initiatives and roles", async () => {
+    const live = EXTRAS.initiatives[0]!;
+    const extras: OutreachBoardExtras = {
+      ...EXTRAS,
+      initiatives: [
+        { ...live, roles: [...live.roles, { id: "r2", epicId: "e1", title: "Shelved role", slots: 1, done: 0, checklist: null, archived: true }] },
+        { ...live, id: "e2", title: "Old meetup", archived: true, roles: [{ id: "r3", epicId: "e2", title: "Old role", slots: 1, done: 0, checklist: null, archived: true }] },
+      ],
+    };
+    await mount(<AddAlumDialog seed={{ epicId: "e1" }} fixedAlumIds={["Alan"]} ownerOptions={[]} currentUserId="u1" onClose={() => undefined} />, extras);
+    const options = () => [...document.querySelectorAll<HTMLElement>("[role=option]")].map((o) => o.textContent?.trim());
+    await act(async () => document.querySelector<HTMLElement>('[aria-label="Initiative"]')!.click());
+    expect(options()).toEqual(["Choose an initiative", "Winter meetup"]);
+    await act(async () => document.querySelector<HTMLElement>('[aria-label="Initiative"]')!.click());
+    await act(async () => document.querySelector<HTMLElement>('[aria-label="Role"]')!.click());
+    expect(options()).toEqual(["Choose a role", "Panelist"]);
+  });
+
   it("does not post without a role", async () => {
     await mount(<AddAlumDialog seed={{}} fixedAlumIds={["Alan"]} ownerOptions={[]} currentUserId="u1" onClose={() => undefined} />);
     expect((byText("button", "Add alum") as HTMLButtonElement).disabled).toBe(true);
@@ -178,5 +198,40 @@ describe("ComposeDialog", () => {
     await act(async () => byText("button", "Send 2 emails")!.click());
     await flush();
     expect(calls.find((c) => c.body.intent === "emailSend")!.body.taskIds).toEqual(["t1", "t2"]);
+  });
+});
+
+describe("OutreachCard", () => {
+  const fields = { parent: true, owner: true, deadline: true, carry: true, status: true, email: true };
+  const card = { id: "t1", title: "Ada · Panelist", status: "Todo", assignees: [], outreach: null } as unknown as ProgressTask;
+  const render = (parentArchived: boolean) =>
+    mount(
+      <OutreachCard
+        task={card}
+        alum={null}
+        alumName="Ada"
+        parentLabel="Winter meetup · Panelist"
+        parentArchived={parentArchived}
+        fields={fields}
+        groupedByStatus
+        todayMs={0}
+        members={[]}
+        editable={false}
+        isDragging={false}
+        dragHandleProps={{}}
+        onOpen={() => undefined}
+        onStatusChange={() => undefined}
+      />,
+    );
+
+  it("tags the initiative line when the parent is archived", async () => {
+    await render(true);
+    expect(container.textContent).toContain("Winter meetup · PanelistArchived");
+  });
+
+  it("shows no tag for a live parent", async () => {
+    await render(false);
+    expect(container.textContent).toContain("Winter meetup · Panelist");
+    expect(container.textContent).not.toContain("Archived");
   });
 });

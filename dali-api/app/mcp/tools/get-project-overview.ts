@@ -14,7 +14,7 @@ const CURRENT_EPIC_STATUSES = new Set(["Todo", "InProgress", "InReview"]);
 async function loadCurrentEpic(projectId: string) {
   const [epics, rollups] = await Promise.all([
     prisma.epic.findMany({
-      where: { projectId },
+      where: { projectId, archivedAt: null },
       orderBy: { position: "asc" },
       select: { id: true, title: true, description: true },
     }),

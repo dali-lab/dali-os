@@ -130,7 +130,8 @@ describe("loadPartnerProjectView", () => {
     await loadPartnerProjectView("p1", "org-a");
     expect(db.projectPartner.findFirst.mock.calls[0][0].where).toEqual({ projectId: "p1", partnerOrgId: "org-a" });
     expect(db.projectAssignment.findMany.mock.calls[0][0].where).toEqual({ projectId: "p1", termId: "t26s" });
-    expect(db.epic.findMany.mock.calls[0][0].where).toEqual({ projectId: "p1" });
+    expect(db.epic.findMany.mock.calls[0][0].where).toEqual({ projectId: "p1", archivedAt: null });
+    expect(db.epic.findMany.mock.calls[0][0].select.stories.where).toEqual({ archivedAt: null });
     expect(db.task.findMany.mock.calls[0][0].where).toEqual({ projectId: "p1", archivedAt: null, storyId: { not: null } });
     expect(db.page.findMany.mock.calls[0][0].where).toMatchObject({
       workspaceType: "Project",

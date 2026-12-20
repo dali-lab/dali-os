@@ -7,6 +7,10 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 }));
 vi.mock("../github-task-sync", () => ({ syncIssueForTask: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("../education-board.server", () => ({ isLinkableOffering: vi.fn().mockResolvedValue(true) }));
+vi.mock("../project-team.server", async (orig) => ({
+  ...(await orig<typeof import("../project-team.server")>()),
+  offTeamUserIds: vi.fn(async (_projectId: string, ids: readonly string[]) => ids.filter((id) => id.startsWith("off"))),
+}));
 vi.mock("../task-notifications.server", () => ({ notifyTaskAssigned: vi.fn().mockResolvedValue(undefined) }));
 
 vi.mock("../task-sprint.server", async (orig) => ({
@@ -116,6 +120,32 @@ describe("updateTask", () => {
     });
   });
 
+  it("rejects an archived epic as a new parent", async () => {
+    db.epic.findUnique.mockResolvedValue({ projectId: "p1", archivedAt: new Date() });
+    await expect(updateTask({ taskId: "t1", actorId: "u1", patch: { epicId: "e1" } })).rejects.toMatchObject({
+      status: 400,
+      message: "Epic is archived",
+    });
+  });
+
+  it.each([
+    ["an archived story", { archivedAt: new Date(), epic: { projectId: "p1", archivedAt: null } }],
+    ["a story under an archived epic", { archivedAt: null, epic: { projectId: "p1", archivedAt: new Date() } }],
+  ])("rejects %s as a new parent", async (_label, story) => {
+    db.userStory.findUnique.mockResolvedValue({ epicId: "e", ...story });
+    await expect(updateTask({ taskId: "t1", actorId: "u1", patch: { storyId: "s1" } })).rejects.toMatchObject({
+      status: 400,
+      message: "Story is archived",
+    });
+  });
+
+  it("keeps editing a task that already sits under an archived story", async () => {
+    db.task.findUnique.mockResolvedValue(baseTask({ epicId: "e", storyId: "s1" }));
+    db.userStory.findUnique.mockResolvedValue({ epicId: "e", archivedAt: new Date(), epic: { projectId: "p1", archivedAt: new Date() } });
+    await updateTask({ taskId: "t1", actorId: "u1", patch: { storyId: "s1", title: "Renamed" } });
+    expect(tx.task.update.mock.calls[0]![0].data).toMatchObject({ title: "Renamed" });
+  });
+
   it("rejects a story from another project", async () => {
     db.userStory.findUnique.mockResolvedValue({ epicId: "e", epic: { projectId: "other" } });
     await expect(updateTask({ taskId: "t1", actorId: "u1", patch: { storyId: "s1" } })).rejects.toBeInstanceOf(TaskUpdateError);
@@ -211,6 +241,24 @@ describe("updateTask events", () => {
       data: { projectId: "p1", added: ["u3"], removed: ["u4"] },
       request: undefined,
     });
+  });
+
+  it("rejects an added assignee off the project team as a 400 without notifying", async () => {
+    tx.taskAssignee.findMany.mockResolvedValue([{ userId: "u2" }]);
+    const err = await updateTask({ taskId: "t1", actorId: "u1", patch: { assigneeUserIds: ["u2", "off1"] } }).catch(
+      (e: unknown) => e,
+    );
+    expect(err).toBeInstanceOf(TaskUpdateError);
+    expect(err).toMatchObject({ message: "Assignees must be on the project team.", status: 400 });
+    expect(tx.taskAssignee.createMany).not.toHaveBeenCalled();
+    expect(notifyTaskAssigned).not.toHaveBeenCalled();
+  });
+
+  it("keeps an assignee who has left the team while adding a teammate or removing others", async () => {
+    tx.taskAssignee.findMany.mockResolvedValue([{ userId: "off-old" }, { userId: "u2" }]);
+    await updateTask({ taskId: "t1", actorId: "u1", patch: { assigneeUserIds: ["off-old", "u3"] } });
+    expect(tx.taskAssignee.createMany).toHaveBeenCalledWith({ data: [{ taskId: "t1", userId: "u3" }], skipDuplicates: true });
+    expect(tx.taskAssignee.deleteMany).toHaveBeenCalledWith({ where: { taskId: "t1", userId: { in: ["u2"] } } });
   });
 
   it("does not emit assignees.changed when the set is unchanged", async () => {

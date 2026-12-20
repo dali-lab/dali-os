@@ -125,7 +125,11 @@ export async function saveInitiative(input: InitiativeInput): Promise<{ id: stri
 
   const epic = await prisma.epic.findUnique({
     where: { id: input.id },
-    select: { id: true, projectId: true, stories: { select: { id: true, title: true, _count: { select: { tasks: true } } } } },
+    select: {
+      id: true,
+      projectId: true,
+      stories: { select: { id: true, title: true, archivedAt: true, _count: { select: { tasks: true } } } },
+    },
   });
   if (!epic || epic.projectId !== project.id) throw new InitiativeError("Initiative not found", 404);
   await prisma.epic.update({ where: { id: epic.id }, data: fields });
@@ -143,7 +147,7 @@ export async function saveInitiative(input: InitiativeInput): Promise<{ id: stri
       await prisma.userStory.create({ data: { epicId: epic.id, title: r.title, slots: r.slots, position: i } });
     }
   }
-  const dropped = epic.stories.filter((s) => !keep.has(s.id) && s._count.tasks === 0).map((s) => s.id);
+  const dropped = epic.stories.filter((s) => !keep.has(s.id) && !s.archivedAt && s._count.tasks === 0).map((s) => s.id);
   if (dropped.length > 0) await prisma.userStory.deleteMany({ where: { id: { in: dropped } } });
   return { id: epic.id };
 }
@@ -160,8 +164,12 @@ export async function addAlumsToRole(args: {
   const alumIds = [...new Set(args.alumIds)];
   if (alumIds.length === 0 || alumIds.length > ADD_ALUMS_MAX) throw new InitiativeError("Choose at least one alum", 400);
   const project = await getAlumniOutreachProject();
-  const story = await prisma.userStory.findUnique({ where: { id: args.storyId }, select: { id: true, epic: { select: { projectId: true } } } });
+  const story = await prisma.userStory.findUnique({
+    where: { id: args.storyId },
+    select: { id: true, archivedAt: true, epic: { select: { projectId: true, archivedAt: true } } },
+  });
   if (!story || story.epic.projectId !== project.id) throw new InitiativeError("Role not found", 404);
+  if (story.archivedAt || story.epic.archivedAt) throw new InitiativeError("This role is archived", 400);
 
   const open = await prisma.task.findMany({
     where: { storyId: story.id, alumId: { in: alumIds }, archivedAt: null, status: { not: "Cancelled" } },

@@ -87,6 +87,10 @@ describe("panel read routes", () => {
       checklist: null,
       statusOverride: "Done",
       epicId: "e1",
+      successMetric: null,
+      ownerId: null,
+      archivedAt: null,
+      owner: null,
       epic: { title: "Accounts", projectId: "p1" },
       dependencies: [{ dependsOnStoryId: "s0" }],
       blocking: [{ storyId: "s2" }, { storyId: "s3" }],
@@ -103,6 +107,11 @@ describe("panel read routes", () => {
       epicTitle: "Accounts",
       dependsOn: ["s0"],
       blocks: ["s2", "s3"],
+      successMetric: null,
+      ownerId: null,
+      owner: null,
+      archivedAt: null,
+      archivedBy: null,
     });
   });
 
@@ -120,11 +129,15 @@ describe("panel read routes", () => {
       description: "Why",
       statusOverride: null,
       projectId: "p1",
+      ownerId: null,
+      successMetric: null,
+      archivedAt: null,
+      owner: null,
       dependencies: [{ dependsOnEpicId: "e0" }],
       blocking: [],
     });
     const res = (await epicLoader({ request: new Request("http://x"), params: { id: "e1" } } as any)) as Response;
-    expect(await res.json()).toEqual({ id: "e1", title: "E", description: "Why", statusOverride: null, dependsOn: ["e0"], blocks: [] });
+    expect(await res.json()).toEqual({ id: "e1", title: "E", description: "Why", statusOverride: null, dependsOn: ["e0"], blocks: [], startsAt: null, endsAt: null, ownerId: null, owner: null, successMetric: null, archivedAt: null, archivedBy: null });
     vi.mocked(canReadBoardProject).mockResolvedValue(false);
     expect(((await epicLoader({ request: new Request("http://x"), params: { id: "e1" } } as any)) as Response).status).toBe(404);
   });

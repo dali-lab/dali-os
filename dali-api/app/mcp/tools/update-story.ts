@@ -2,13 +2,14 @@
 
 import { prisma } from "~/lib/db.server";
 import { canEditProject } from "./access";
-import { InvalidDependencyTargetError } from "~/projects/lib/epics.server";
+import { InvalidDependencyTargetError, OffTeamOwnerError } from "~/projects/lib/epics.server";
 import { loadProjectRollups } from "~/projects/lib/rollup-status.server";
 import {
   STORY_PRIORITIES,
   isStoryPriority,
   normStoryText,
   parseStoryDay,
+  StoryMoveError,
   updateStory,
   type StoryFields,
 } from "~/projects/lib/stories.server";
@@ -40,7 +41,8 @@ export const UPDATE_STORY_PROPERTIES = {
   },
   acceptanceCriteria: {
     type: "string",
-    description: "Acceptance criteria text. Empty string clears.",
+    description:
+      "Acceptance criteria, one per line. Each line is added to the story's checklist as an unchecked item, skipping lines already on it. Never removes items; use set_checklist to edit or clear the checklist.",
   },
   category: {
     type: "string",
@@ -51,6 +53,14 @@ export const UPDATE_STORY_PROPERTIES = {
     items: { type: "string" },
     description:
       "Full replacement set of story ids this story depends on (waits for). Omit to leave unchanged; empty array clears all dependencies.",
+  },
+  ownerId: {
+    type: ["string", "null"],
+    description: "User id of the story's owner, who must be on the project team. Null or empty string clears.",
+  },
+  archived: {
+    type: "boolean",
+    description: "True archives the story (hidden from lists and the board by default), false restores it.",
   },
 };
 
@@ -68,6 +78,9 @@ type Input = {
   acceptanceCriteria?: string;
   category?: string;
   dependsOn?: string[];
+  epicId?: string;
+  ownerId?: string | null;
+  archived?: boolean;
 };
 
 export class UpdateStoryError extends Error {
@@ -80,7 +93,7 @@ export class UpdateStoryError extends Error {
 export async function runUpdateStory(callerId: string, input: Input) {
   const story = await prisma.userStory.findUnique({
     where: { id: input.storyId },
-    select: { id: true, epic: { select: { projectId: true } } },
+    select: { id: true, archivedAt: true, epic: { select: { projectId: true } } },
   });
   if (!story) throw new UpdateStoryError("Story not found", 404);
 
@@ -102,9 +115,14 @@ export async function runUpdateStory(callerId: string, input: Input) {
   const statusOverride = parseStatusOverride(input.statusOverride);
   if (statusOverride !== undefined) data.statusOverride = statusOverride;
   if (input.successMetric !== undefined) data.successMetric = normStoryText(input.successMetric);
-  if (input.acceptanceCriteria !== undefined)
-    data.acceptanceCriteria = normStoryText(input.acceptanceCriteria);
+  const acceptanceCriteria = normStoryText(input.acceptanceCriteria);
+  if (acceptanceCriteria) data.acceptanceCriteria = acceptanceCriteria;
   if (input.category !== undefined) data.category = normStoryText(input.category);
+  if (input.epicId !== undefined) data.epicId = input.epicId;
+  if (input.ownerId !== undefined) data.ownerId = input.ownerId || null;
+  if (input.archived !== undefined && input.archived !== Boolean(story.archivedAt)) {
+    data.archivedAt = input.archived ? new Date() : null;
+  }
   if (input.priority !== undefined) {
     if (input.priority === "" || input.priority === null) {
       data.priority = null;
@@ -144,6 +162,9 @@ export async function runUpdateStory(callerId: string, input: Input) {
   } catch (err) {
     if (err instanceof InvalidDependencyTargetError) {
       throw new UpdateStoryError("Invalid dependency target", 400);
+    }
+    if (err instanceof OffTeamOwnerError || err instanceof StoryMoveError) {
+      throw new UpdateStoryError(err.message, 400);
     }
     throw err;
   }

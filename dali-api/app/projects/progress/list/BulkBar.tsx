@@ -94,7 +94,7 @@ export function BulkBar({
       </BarMenu>
       {boardKind === "Standard" && (
         <BarMenu label="Story">
-          {options.stories.map((s) => (
+          {options.stories.filter((s) => !s.archived).map((s) => (
             <MenuItem key={s.id} onSelect={() => onApply({ op: "story", value: s.id })}>
               {s.title}
             </MenuItem>

@@ -135,7 +135,6 @@ describe("create", () => {
         startsAt: null,
         endsAt: null,
         successMetric: null,
-        acceptanceCriteria: null,
         priority: null,
         category: null,
       },
@@ -174,7 +173,7 @@ describe("create", () => {
       startsAt: new Date("2026-11-03T00:00:00.000Z"),
       endsAt: new Date("2026-11-10T00:00:00.000Z"),
       successMetric: "m",
-      acceptanceCriteria: "c",
+      checklist: [{ text: "c", done: false }],
       priority: "Should",
       category: "UX",
     });

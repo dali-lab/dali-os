@@ -118,6 +118,17 @@ describe("buildGroups", () => {
     expect(all.map((g) => g.label)).toEqual(["Login", "Billing", "No story"]);
   });
 
+  it("shows an archived story's column only while it still has tasks", () => {
+    const withArchived = [...stories, { id: "s9", title: "Old flow", archived: true }];
+    const empty = buildGroups({ ...base, stories: withArchived, tasks: [], kind: "story", showEmpty: true });
+    expect(empty.map((g) => g.label)).not.toContain("Old flow");
+    const used = buildGroups({ ...base, stories: withArchived, tasks: [task({ id: "a", storyId: "s9" })], kind: "story" });
+    expect(used.map((g) => [g.label, g.cards.map((c) => c.id)])).toEqual([
+      ["Old flow", ["a"]],
+      ["No story", []],
+    ]);
+  });
+
   it("puts a multi-assignee task in each owner's column and untasked owners only when empty groups show", () => {
     const tasks = [task({ id: "a", assignees: [ada, grace] }), task({ id: "b" })];
     const groups = buildGroups({ ...base, tasks, kind: "owner" });

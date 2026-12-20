@@ -15,7 +15,7 @@ const COMMENT_PAGE_LIMITS = { defaultLimit: 50, maxLimit: 200 };
 export const GET_TASK_TOOL = {
   name: "get_task",
   description:
-    "Get a task's full detail: description, checklist, comments, assignees, GitHub link, linked files, and its sprint fields (sprintStartsOn, sprintNumber, carryCount, completedAt, dueAtDefault, offeringId). Core board tasks are readable by Core members only. Read-only. Comments are the newest page, shown oldest first, with commentCount as the total. When commentsPage.hasMore is true, pass commentsPage.nextCursor as cursor (with the same limit) to read the next older comments.",
+    "Get a task's full detail: description, checklist, its epic and story (each with an archived flag), comments, assignees, GitHub link, linked files, and its sprint fields (sprintStartsOn, sprintNumber, carryCount, completedAt, dueAtDefault, offeringId). Core board tasks are readable by Core members only. Read-only. Comments are the newest page, shown oldest first, with commentCount as the total. When commentsPage.hasMore is true, pass commentsPage.nextCursor as cursor (with the same limit) to read the next older comments.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -69,7 +69,8 @@ export async function runGetTask(callerId: string, input: Input) {
       createdAt: true,
       updatedAt: true,
       project: { select: { id: true, name: true, kind: true } },
-      epic: { select: { id: true, title: true } },
+      epic: { select: { id: true, title: true, archivedAt: true } },
+      story: { select: { id: true, title: true, archivedAt: true, epic: { select: { archivedAt: true } } } },
       domain: { select: { name: true } },
       createdBy: { select: { id: true, firstName: true, lastName: true } },
       assignees: {
@@ -121,7 +122,14 @@ export async function runGetTask(callerId: string, input: Input) {
     archivedAt: task.archivedAt?.toISOString() ?? null,
     checklist: task.checklist ?? [],
     project: { id: task.project.id, name: task.project.name },
-    epic: task.epic,
+    epic: task.epic ? { id: task.epic.id, title: task.epic.title, archived: task.epic.archivedAt != null } : null,
+    story: task.story
+      ? {
+          id: task.story.id,
+          title: task.story.title,
+          archived: task.story.archivedAt != null || task.story.epic.archivedAt != null,
+        }
+      : null,
     domainName: task.domain?.name ?? null,
     assignees: task.assignees.map((a) => ({ id: a.user.id, name: fullName(a.user) })),
     commentCount: task._count.comments,

@@ -1,12 +1,26 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useRevalidator } from "react-router";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
-import { useProgress } from "../context";
+import { useEpicManagement, useProgress } from "../context";
 import { useSidePanel } from "../hooks";
+import { useNewTask } from "../new-task";
 import { flattenSprints } from "../sprints";
-import { PlanTimeline } from "../timeline/PlanTimeline";
-import { createStory, rescheduleEpic, setMilestoneCheck } from "../timeline/actions";
+import { CarryoverDialog } from "../timeline/CarryoverDialog";
+import { PlanTimeline, type TimelinePlanning } from "../timeline/PlanTimeline";
+import {
+  createEpic,
+  createStory,
+  deleteItem,
+  moveStoryToEpic,
+  renameItem,
+  reorderEpics,
+  reorderStories,
+  rescheduleEpic,
+  setArchived,
+  setMilestoneCheck,
+} from "../timeline/actions";
+import { previousTermCode, useCreateRequest } from "../timeline/planning";
 import { applyWeekToBoardParams } from "../timeline/params";
 import { useTimelineParams } from "../timeline/TimelineControls";
 import {
@@ -28,6 +42,85 @@ import { TimelineEmpty } from "./TimelineEmptyState";
 export function TimelineView(props: TimelineViewProps) {
   const { boardKind } = useProgress();
   return boardKind === "EducationBoard" ? <EducationTimelineView /> : <PlanTimelineView {...props} />;
+}
+
+function usePlanning({ zoom, previousCode }: { zoom: string; previousCode: string | null }): {
+  value: TimelinePlanning | undefined;
+  dialog: ReactNode;
+} {
+  const { timeline, projectId } = useProgress();
+  const enabled = useEpicManagement();
+  const [request, clearRequest] = useCreateRequest(projectId);
+  const [bringOver, setBringOver] = useState(false);
+  const revalidator = useRevalidator();
+  const dialog = useDialog();
+  const toast = useToast();
+  const newTask = useNewTask();
+
+  if (!enabled) return { value: undefined, dialog: null };
+
+  const fail = (fallback: string) => (e: unknown) => toast.error(e instanceof Error ? e.message : fallback);
+  const run = (work: Promise<void>, fallback: string) =>
+    work.then(() => revalidator.revalidate()).catch(fail(fallback));
+  const create = async (work: Promise<void>, fallback: string) => {
+    try {
+      await work;
+      await revalidator.revalidate();
+      return true;
+    } catch (e) {
+      fail(fallback)(e);
+      return false;
+    }
+  };
+
+  const value: TimelinePlanning = {
+    epics: (timeline?.epics ?? []).map((e) => ({ id: e.id, title: e.title })),
+    emptyTitle: zoom === "term" ? "No epics this term" : "No epics yet",
+    emptyBody: previousCode
+      ? `Plan this term's epics, or bring over the ones ${previousCode} didn't finish.`
+      : "Plan this term's epics.",
+    request,
+    onRequestHandled: clearRequest,
+    onCreateEpic: (title) => create(createEpic(projectId, title), "The epic could not be added."),
+    onCreateStory: (epicId, title) => create(createStory(epicId, title), "The story could not be added."),
+    onRename: (kind, id, title) => run(renameItem(kind, id, title), "That name could not be saved."),
+    onReorderEpics: (ids) => run(reorderEpics(projectId, ids), "The epics could not be reordered."),
+    onReorderStories: (epicId, ids) => run(reorderStories(epicId, ids), "The stories could not be reordered."),
+    onMoveToEpic: (storyId, epicId) => run(moveStoryToEpic(storyId, epicId), "The story could not be moved."),
+    onAddTask: (storyId, epicId) => newTask.open({ storyId, epicId }),
+    onBringOver: () => setBringOver(true),
+    onArchive: (row) => {
+      const kind = row.kind === "epic" ? "epic" : "story";
+      const noun = kind === "epic" ? "Epic" : "Story";
+      setArchived(kind, row.id, true)
+        .then(() => {
+          revalidator.revalidate();
+          toast.success(`${noun} archived.`, {
+            actions: [
+              {
+                label: "Undo",
+                onClick: () => run(setArchived(kind, row.id, false), `The ${kind} could not be restored.`),
+              },
+            ],
+          });
+        })
+        .catch(fail(`The ${kind} could not be archived.`));
+    },
+    onDelete: async (row, note) => {
+      const kind = row.kind === "epic" ? "epic" : "story";
+      const ok = await dialog.confirm({
+        title: `Delete "${row.title}"?`,
+        description: `${note} This can't be undone.`,
+        confirmLabel: "Delete",
+        tone: "destructive",
+      });
+      if (ok) run(deleteItem(kind, row.id), `The ${kind} could not be deleted.`);
+    },
+  };
+  return {
+    value,
+    dialog: <CarryoverDialog projectId={projectId} open={bringOver} onClose={() => setBringOver(false)} />,
+  };
 }
 
 function PlanTimelineView(_props: TimelineViewProps) {
@@ -95,6 +188,8 @@ function PlanTimelineView(_props: TimelineViewProps) {
       });
   }
 
+  const planning = usePlanning({ zoom, previousCode: previousTermCode(terms, term) });
+
   if (!timeline) {
     return (
       <div data-view="timeline">
@@ -138,7 +233,9 @@ function PlanTimelineView(_props: TimelineViewProps) {
       }}
       emptyArt="timeline-bars"
       emptyText="Epics and their stories appear here once the team plans them."
+      planning={planning.value}
     />
+    {planning.dialog}
     </div>
   );
 }

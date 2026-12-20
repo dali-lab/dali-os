@@ -159,7 +159,6 @@ describe("POST update data", () => {
         title: "Ship it",
         notes: null,
         successMetric: "80%",
-        acceptanceCriteria: null,
         category: null,
       },
     });

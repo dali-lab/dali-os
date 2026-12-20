@@ -68,3 +68,22 @@ export async function resolveProjectTeam(
       return { kind, memberIds: new Set(), source: "none" };
   }
 }
+
+export async function offTeamUserIds(
+  projectId: string,
+  userIds: readonly string[],
+  opts: { request?: Request } = {},
+): Promise<string[]> {
+  if (userIds.length === 0) return [];
+  const team = await resolveProjectTeam(projectId, opts);
+  if (team.source === "none") return [];
+  return userIds.filter((id) => !team.memberIds.has(id));
+}
+
+export class OffTeamAssigneeError extends Error {
+  status = 400 as const;
+  constructor() {
+    super("Assignees must be on the project team.");
+    this.name = "OffTeamAssigneeError";
+  }
+}

@@ -9,6 +9,7 @@ import type { CardFields } from "~/projects/progress/state";
 import type { ProgressMember, ProgressTask } from "~/projects/progress/types";
 import { classYearLabel, emailChip } from "~/alumni/lib/outreach-model";
 import type { RosterRow } from "~/alumni/lib/roster-rows";
+import { ArchivedTag } from "~/projects/progress/ArchivedTag";
 
 const POLICY = boardPolicy("AlumniOutreach");
 const STATUS_CHOICES = TASK_STATUSES.filter((s) => !POLICY.rejectedStatuses.includes(s));
@@ -56,6 +57,7 @@ export function OutreachCard({
   alum,
   alumName,
   parentLabel,
+  parentArchived = false,
   fields,
   groupedByStatus,
   todayMs,
@@ -70,6 +72,7 @@ export function OutreachCard({
   alum: RosterRow | null;
   alumName: string;
   parentLabel: string | null;
+  parentArchived?: boolean;
   fields: CardFields;
   groupedByStatus: boolean;
   todayMs: number;
@@ -92,7 +95,12 @@ export function OutreachCard({
         onOpen={onOpen}
         testId="outreach-card"
       >
-        {fields.parent && parentLabel && <div className="mb-1 truncate text-xs text-muted-foreground">{parentLabel}</div>}
+        {fields.parent && parentLabel && (
+          <div className="mb-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+            <span className="truncate">{parentLabel}</span>
+            {parentArchived && <ArchivedTag />}
+          </div>
+        )}
         <div className="text-foreground">
           {alumName}
           {year && <span className="ml-1.5 text-xs text-muted-foreground">{year}</span>}

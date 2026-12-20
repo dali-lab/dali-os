@@ -10,12 +10,14 @@ export type TimelineEpicRow = {
   description: string | null;
   startsAt: Date | null;
   endsAt: Date | null;
+  archivedAt?: Date | null;
   stories: {
     id: string;
     title: string;
     notes: string | null;
     startsAt: Date | null;
     endsAt: Date | null;
+    archivedAt?: Date | null;
   }[];
 };
 
@@ -83,12 +85,13 @@ export function buildTimelineEpics({
     }
   }
 
-  return epics.map((e) => {
+  return epics.filter((e) => !e.archivedAt).map((e) => {
     let startMs = e.startsAt?.getTime() ?? null;
     let endMs = e.endsAt?.getTime() ?? null;
 
     const stories: TimelineStory[] = [];
     for (const st of e.stories) {
+      if (st.archivedAt) continue;
       const storyTasks = tasksByStoryId.get(st.id) ?? [];
 
       // A task is "self-dated" only when it carries enough to place itself.

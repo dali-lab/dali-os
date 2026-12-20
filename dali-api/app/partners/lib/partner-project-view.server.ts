@@ -220,7 +220,7 @@ export async function loadPartnerProjectView(
       // Stories come along because they're the timeline's second level of
       // bars. Cancelled epics are dropped below, once their status is known.
       prisma.epic.findMany({
-        where: { projectId: project.id },
+        where: { projectId: project.id, archivedAt: null },
         orderBy: { position: "asc" },
         select: {
           id: true,
@@ -229,6 +229,7 @@ export async function loadPartnerProjectView(
           startsAt: true,
           endsAt: true,
           stories: {
+            where: { archivedAt: null },
             orderBy: { position: "asc" },
             select: {
               id: true,

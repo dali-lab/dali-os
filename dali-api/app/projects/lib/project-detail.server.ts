@@ -11,7 +11,7 @@ import { redirectToLogin } from "~/lib/login-next";
 import { coreBoardPathFor } from "~/projects/lib/task-board";
 import { boardPathFor } from "~/lib/task-href";
 import { fullName, UNKNOWN_LABEL } from "~/lib/display";
-import { USER_NAME_SELECT } from "~/lib/prisma-shapes";
+import { USER_NAME_PHOTO_SELECT, USER_NAME_SELECT } from "~/lib/prisma-shapes";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { getCollabToken } from "~/lib/collab-token.server";
 import {
@@ -173,6 +173,7 @@ export async function loadProjectDetail({
           description: true,
           startsAt: true,
           endsAt: true,
+          archivedAt: true,
           stories: {
             orderBy: { position: "asc" },
             select: {
@@ -182,6 +183,8 @@ export async function loadProjectDetail({
               startsAt: true,
               endsAt: true,
               priority: true,
+              archivedAt: true,
+              owner: { select: USER_NAME_PHOTO_SELECT },
             },
           },
         },
@@ -588,7 +591,7 @@ export async function loadProjectDetail({
     const start = span?.startsAt ? new Date(span.startsAt) : null;
     const end = span?.endsAt ? new Date(span.endsAt) : null;
     for (const tid of termIdsInRange(allTerms, start, end)) ids.add(tid);
-    return { id: e.id, title: e.title, termIds: [...ids] };
+    return { id: e.id, title: e.title, termIds: [...ids], archived: e.archivedAt != null };
   });
   // Term filter options: the project's planned terms (settings) always appear.
   // Work *derived* into an unplanned term earns that term a filter option too —
@@ -651,6 +654,15 @@ export async function loadProjectDetail({
       startsAt: t.startDate.toISOString(),
       endsAt: t.endDate.toISOString(),
     }));
+  const ownerPhotos = new Map<string, string | null>();
+  const storyOwners = new Map(
+    project.epics.flatMap((e) => e.stories.flatMap((st) => (st.owner ? [[st.owner.id, st.owner.photoUrl] as const] : []))),
+  );
+  await Promise.all(
+    [...storyOwners].map(async ([id, photoUrl]) => {
+      ownerPhotos.set(id, await resolvePhotoUrl(photoUrl));
+    }),
+  );
   const boardOptions: TaskBoardOptions = {
     members: [...memberMap.entries()]
       .map(([id, name]) => ({
@@ -664,7 +676,16 @@ export async function loadProjectDetail({
     repoUrls: project.repoUrls,
     epics: boardEpics,
     stories: project.epics.flatMap((e) =>
-      e.stories.map((st) => ({ id: st.id, title: st.title, epicId: e.id })),
+      e.stories.map((st) => ({
+        id: st.id,
+        title: st.title,
+        epicId: e.id,
+        archived: st.archivedAt != null || e.archivedAt != null,
+        priority: st.priority,
+        owner: st.owner
+          ? { id: st.owner.id, name: fullName(st.owner), image: ownerPhotos.get(st.owner.id) ?? null }
+          : null,
+      })),
     ),
     projectFiles: fileRows.map((f) => ({ id: f.id, title: f.title })),
     termSpans,

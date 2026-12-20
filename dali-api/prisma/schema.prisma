@@ -306,6 +306,8 @@ model User {
   alumTasks                  Task[]               @relation("TaskAlum")
   ownedEpics                 Epic[]               @relation("EpicOwner")
   ownedStories               UserStory[]          @relation("StoryOwner")
+  archivedEpics              Epic[]               @relation("EpicArchivedBy")
+  archivedStories            UserStory[]          @relation("StoryArchivedBy")
   epicComments               EpicComment[]        @relation("EpicCommentAuthor")
   taskAssignees              TaskAssignee[]
   taskComments               TaskComment[]
@@ -4907,6 +4909,7 @@ model Epic {
   ownerId            String?
   successMetric      String?
   archivedAt         DateTime?
+  archivedById       String?
 
   project          Project           @relation(fields: [projectId], references: [id])
   tasks            Task[]
@@ -4915,6 +4918,7 @@ model Epic {
   communityEvent   CommunityEvent?   @relation(fields: [communityEventId], references: [id], onDelete: SetNull)
   scheduledMeeting ScheduledMeeting? @relation(fields: [scheduledMeetingId], references: [id], onDelete: SetNull)
   owner            User?             @relation("EpicOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  archivedBy       User?             @relation("EpicArchivedBy", fields: [archivedById], references: [id], onDelete: SetNull)
 
   // Timeline dependency edges, the same two-sided shape user stories carry.
   // `dependencies` are rows where this epic is the dependent (epics it waits
@@ -4976,9 +4980,11 @@ model UserStory {
   priority           StoryPriority?
   ownerId            String?
   archivedAt         DateTime?
+  archivedById       String?
 
-  epic     Epic           @relation(fields: [epicId], references: [id])
-  owner    User?          @relation("StoryOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  epic       Epic           @relation(fields: [epicId], references: [id])
+  owner      User?          @relation("StoryOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  archivedBy User?          @relation("StoryArchivedBy", fields: [archivedById], references: [id], onDelete: SetNull)
   tasks    Task[]
   comments StoryComment[]
 

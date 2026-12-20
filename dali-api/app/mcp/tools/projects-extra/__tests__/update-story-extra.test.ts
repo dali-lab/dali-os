@@ -121,20 +121,28 @@ describe("update_story schema additions", () => {
     ).rejects.toMatchObject({ status: 400 });
   });
 
-  it("sets successMetric and acceptanceCriteria", async () => {
+  it("sets successMetric and appends acceptanceCriteria to the checklist", async () => {
+    mockPrisma.userStory.findUnique
+      .mockResolvedValueOnce(STORY)
+      .mockResolvedValueOnce({ checklist: [{ text: "Docs updated", done: true }] });
     await runUpdateStory("u1", {
       storyId: "s1",
       successMetric: "10% faster",
-      acceptanceCriteria: "All tests pass",
+      acceptanceCriteria: "- All tests pass\n- docs updated",
     });
-    expect(mockPrisma.userStory.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          successMetric: "10% faster",
-          acceptanceCriteria: "All tests pass",
-        }),
-      }),
-    );
+    expect(mockPrisma.userStory.update.mock.calls[0][0].data).toEqual({
+      successMetric: "10% faster",
+      checklist: [
+        { text: "Docs updated", done: true },
+        { text: "All tests pass", done: false },
+      ],
+    });
+  });
+
+  it("treats empty acceptanceCriteria as no change instead of clearing", async () => {
+    const res = await runUpdateStory("u1", { storyId: "s1", acceptanceCriteria: "  " });
+    expect(res).toEqual({ ok: true, storyId: "s1", noop: true });
+    expect(mockPrisma.userStory.update).not.toHaveBeenCalled();
   });
 
   it("clears successMetric with empty string", async () => {

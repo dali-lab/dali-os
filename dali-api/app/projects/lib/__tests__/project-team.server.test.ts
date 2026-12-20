@@ -15,7 +15,7 @@ import { prisma } from "~/lib/db.server";
 import { currentTerm } from "~/lib/roles";
 import { listActiveCoreMembers } from "~/lib/core-members.server";
 import { currentTermInstructorIds } from "~/projects/lib/education-board.server";
-import { resolveProjectTeam } from "~/projects/lib/project-team.server";
+import { offTeamUserIds, resolveProjectTeam } from "~/projects/lib/project-team.server";
 
 const db = prisma as unknown as {
   project: { findUnique: ReturnType<typeof vi.fn> };
@@ -127,5 +127,35 @@ describe("resolveProjectTeam", () => {
     db.project.findUnique.mockResolvedValue(null);
     db.projectAssignment.findMany.mockResolvedValue([]);
     expect((await resolveProjectTeam("nope")).memberIds.size).toBe(0);
+  });
+});
+
+describe("offTeamUserIds", () => {
+  it("returns the ids that are not on the team, in order", async () => {
+    db.projectAssignment.findMany.mockResolvedValue([assignment("u1", "t2", 2)]);
+    expect(await offTeamUserIds("p1", ["x", "u1", "y"])).toEqual(["x", "y"]);
+  });
+
+  it("returns nothing when everyone is on the team", async () => {
+    db.projectAssignment.findMany.mockResolvedValue([assignment("u1", "t2", 2)]);
+    expect(await offTeamUserIds("p1", ["u1"])).toEqual([]);
+  });
+
+  it("accepts anyone when the board has no team rule", async () => {
+    db.project.findUnique.mockResolvedValue({ kind: "Mystery" });
+    expect(await offTeamUserIds("p1", ["anyone"])).toEqual([]);
+  });
+
+  it("skips the team lookup for an empty list", async () => {
+    expect(await offTeamUserIds("p1", [])).toEqual([]);
+    expect(db.project.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("passes the request to the team lookup", async () => {
+    db.project.findUnique.mockResolvedValue({ kind: "CoreBoard" });
+    mockCore.mockResolvedValue([{ userId: "c1" }]);
+    const request = new Request("http://x");
+    expect(await offTeamUserIds("p1", ["c1", "u9"], { request })).toEqual(["u9"]);
+    expect(mockCore).toHaveBeenCalledWith(request);
   });
 });

@@ -1325,7 +1325,7 @@ Read a staffing cycle's board: every proposed and confirmed assignment grouped b
 
 ### `get_task`
 
-Get a task's full detail: description, checklist, comments, assignees, GitHub link, linked files, and its sprint fields (sprintStartsOn, sprintNumber, carryCount, completedAt, dueAtDefault, offeringId). Core board tasks are readable by Core members only. Read-only. Comments are the newest page, shown oldest first, with commentCount as the total. When commentsPage.hasMore is true, pass commentsPage.nextCursor as cursor (with the same limit) to read the next older comments.
+Get a task's full detail: description, checklist, its epic and story (each with an archived flag), comments, assignees, GitHub link, linked files, and its sprint fields (sprintStartsOn, sprintNumber, carryCount, completedAt, dueAtDefault, offeringId). Core board tasks are readable by Core members only. Read-only. Comments are the newest page, shown oldest first, with commentCount as the total. When commentsPage.hasMore is true, pass commentsPage.nextCursor as cursor (with the same limit) to read the next older comments.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -1672,7 +1672,7 @@ List version history snapshots for a collaborative document. Access is gated by 
 
 ### `list_comments`
 
-List comment threads on a document (Page) or project file. With targetType story, lists a user story's comments (flat, oldest first; same read access as the story's board). Pages by root comment, oldest first, and each root is followed by all of its replies. limit counts root comments. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Permissions: docs require view access; files require Core or project membership.
+List comment threads on a document (Page) or project file. With targetType story or epic, lists a user story's or epic's comments (flat, oldest first; same read access as its board). Pages by root comment, oldest first, and each root is followed by all of its replies. limit counts root comments. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Permissions: docs require view access; files require Core or project membership.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -1685,7 +1685,7 @@ List comment threads on a document (Page) or project file. With targetType story
 | `limit` | integer | No | Page size (default 50, max 200). Minimum 1. Maximum 200. |
 | `slideId` | string | No | Slide decks only: return only the threads anchored to this slide (slide, element and text comments). Minimum length 1. |
 | `targetId` | string | Yes | ID of the target. Minimum length 1. |
-| `targetType` | enum | Yes | The kind of target: 'doc' (Page), 'file' (ProjectFile), or 'story' (UserStory). One of `"doc"`, `"file"`, `"story"`. |
+| `targetType` | enum | Yes | The kind of target: 'doc' (Page), 'file' (ProjectFile), 'story' (UserStory) or 'epic' (Epic). One of `"doc"`, `"file"`, `"story"`, `"epic"`. |
 
 ### `list_core_milestones`
 
@@ -1800,7 +1800,7 @@ List every operator-editable email: its key, area, what sends it, which {{variab
 
 ### `list_epics`
 
-List a project's epics with their user stories. Ordered by position. Each epic and story carries status (the effective status: the pinned statusOverride if set, else computedStatus rolled up from its tasks), computedStatus and statusOverride. The status filter matches the effective status. Stories also carry their checklist and commentCount. Pass page.nextCursor as cursor to read the next page of epics until page.hasMore is false. Each epic carries all of its stories.
+List a project's epics with their user stories. Ordered by position. Each epic and story carries status (the effective status: the pinned statusOverride if set, else computedStatus rolled up from its tasks), computedStatus and statusOverride. The status filter matches the effective status. Stories also carry their checklist and commentCount. Pass page.nextCursor as cursor to read the next page of epics until page.hasMore is false. Each epic carries all of its stories, plus its owner, successMetric and archivedAt. Archived epics, and archived stories, are left out unless includeArchived is true.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -1810,6 +1810,7 @@ List a project's epics with their user stories. Ordered by position. Each epic a
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `cursor` | string | No | Pass page.nextCursor from the previous response to get the next page. |
+| `includeArchived` | boolean | No |  |
 | `limit` | integer | No | Page size (default 50, max 200). Minimum 1. Maximum 200. |
 | `projectId` | string | Yes | Minimum length 1. |
 | `status` | enum[] | No | One of `"Backlog"`, `"Todo"`, `"InProgress"`, `"InReview"`, `"Done"`, `"Cancelled"`. Maximum 6 items. |
@@ -2197,7 +2198,7 @@ Return the authenticated DALI OS member's in-app notifications. By default retur
 
 ### `list_my_tasks`
 
-List project tasks the authenticated DALI OS member is assigned to. Defaults to open work (excludes Done and Cancelled). Each task carries its sprint fields (sprintStartsOn, carryCount, completedAt, dueAtDefault, offeringId). Excludes archived tasks and archived projects. Filter by status or projectId. Pass page.nextCursor as cursor to read the next page until page.hasMore is false.
+List project tasks the authenticated DALI OS member is assigned to. Defaults to open work (excludes Done and Cancelled). Each task carries its sprint fields (sprintStartsOn, carryCount, completedAt, dueAtDefault, offeringId). Excludes archived tasks and archived projects. Each task names its epic; epicArchived is true when that epic is archived. Filter by status or projectId. Pass page.nextCursor as cursor to read the next page until page.hasMore is false.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -2880,9 +2881,10 @@ Edit one operator-editable email, identified by its registry key (see list_email
 
 Manage project epics. Pass `action` to select the operation:
 - `create`: create an epic. Requires: projectId, title. Optional statusOverride.
-- `update`: edit an epic's title, description, dates or statusOverride. Requires: epicId. An epic's status is computed from its stories and loose tasks (returned as status, with computedStatus and statusOverride); set statusOverride to pin it, null to follow the tasks again.
+- `update`: edit an epic's title, description, dates, owner, success metric or statusOverride, or archive and restore it. Requires: epicId. ownerId must be on the project team; archived true hides the epic and false restores it. An epic's status is computed from its stories and loose tasks (returned as status, with computedStatus and statusOverride); set statusOverride to pin it, null to follow the tasks again.
 - `delete`: delete an epic and all of its stories; their tasks stay but lose the epic and story link. Requires: epicId.
 - `provision_description_doc`: get (creating if needed) the collab doc ID for the epic's rich description, seeded from its plain-text description when empty. Returns { descriptionDocId }. Requires: epicId.
+- `comment`: add a comment to the epic. Requires: epicId, body. Read comments with list_comments (targetType epic).
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow
@@ -2891,13 +2893,17 @@ Manage project epics. Pass `action` to select the operation:
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `action` | enum | Yes | Operation to perform. One of `"create"`, `"update"`, `"delete"`, `"provision_description_doc"`. |
+| `action` | enum | Yes | Operation to perform. One of `"create"`, `"update"`, `"delete"`, `"provision_description_doc"`, `"comment"`. |
+| `archived` | boolean | No | True archives the epic (hidden from lists and the board by default), false restores it. |
+| `body` | string | No | comment: the comment text. Minimum length 1. Maximum length 10000. |
 | `description` | string | No | Maximum length 5000. |
 | `endsAt` | string | No | Empty string clears. |
 | `epicId` | string | No | Minimum length 1. |
+| `ownerId` | string or null | No | User id of the epic's owner, who must be on the project team. Null or empty string clears. |
 | `projectId` | string | No | Minimum length 1. |
 | `startsAt` | string | No | Empty string clears. |
 | `statusOverride` | enum | No | Pin the displayed status to a task status (Backlog, Todo, InProgress, InReview, Done, Cancelled). Null clears the pin so the status follows the tasks again. One of `"Backlog"`, `"Todo"`, `"InProgress"`, `"InReview"`, `"Done"`, `"Cancelled"`, `null`. |
+| `successMetric` | string or null | No | How the team will know the epic worked. Null or empty string clears. Maximum length 5000. |
 | `title` | string | No | Minimum length 1. Maximum length 200. |
 
 ### `manage_expense`
@@ -3839,10 +3845,11 @@ Manage staffing. Actions: assign (propose a member's placement on a project; Pro
 
 Manage user stories under epics. Pass `action` to select the operation:
 - `create`: create a user story. Requires: epicId, title. Optional statusOverride.
-- `update`: edit a story's title, notes, dates, priority, PRD fields, dependencies or statusOverride. Requires: storyId. A story's status is computed from its tasks (returned as status, with computedStatus and statusOverride); set statusOverride to pin it, null to follow the tasks again.
+- `update`: edit a story's title, notes, dates, priority, PRD fields, dependencies, owner or statusOverride, move it to another epic, or archive and restore it. Requires: storyId. epicId moves the story and its tasks to another epic in the same project that is not archived. ownerId must be on the project team; archived true hides the story and false restores it. acceptanceCriteria adds each line to the checklist as an unchecked item. A story's status is computed from its tasks (returned as status, with computedStatus and statusOverride); set statusOverride to pin it, null to follow the tasks again.
 - `set_checklist`: replace the story's checklist. Requires: storyId, items (empty array clears).
 - `comment`: add a comment to the story. Requires: storyId, body. Read comments with list_comments (targetType story).
 - `delete`: delete a user story; its tasks stay and lose the story link. Requires: storyId.
+- `reorder`: set the order of an epic's stories. Requires: epicId, storyIds (every story in the epic that is not archived, in order).
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow
@@ -3851,21 +3858,24 @@ Manage user stories under epics. Pass `action` to select the operation:
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `acceptanceCriteria` | string | No | Acceptance criteria text. Empty string clears. |
-| `action` | enum | Yes | Operation to perform. One of `"create"`, `"update"`, `"delete"`, `"set_checklist"`, `"comment"`. |
+| `acceptanceCriteria` | string | No | Acceptance criteria, one per line. Each line is added to the story's checklist as an unchecked item, skipping lines already on it. Never removes items; use set_checklist to edit or clear the checklist. |
+| `action` | enum | Yes | Operation to perform. One of `"create"`, `"update"`, `"delete"`, `"set_checklist"`, `"comment"`, `"reorder"`. |
+| `archived` | boolean | No | True archives the story (hidden from lists and the board by default), false restores it. |
 | `body` | string | No | comment: the comment text. Minimum length 1. Maximum length 10000. |
 | `category` | string | No | Category label. Empty string clears. |
 | `dependsOn` | string[] | No | Full replacement set of story ids this story depends on (waits for). Omit to leave unchanged; empty array clears all dependencies. |
 | `endsAt` | string | No | Date-only string (YYYY-MM-DD) or empty string to clear. |
-| `epicId` | string | No | Minimum length 1. |
+| `epicId` | string | No | create, reorder: the epic. update: move the story to this epic. Minimum length 1. |
 | `items[]` | object[] | No | set_checklist: the whole checklist. Maximum 100 items. |
 | `items[].done` | boolean | No |  |
 | `items[].text` | string | No | Minimum length 1. Maximum length 500. |
 | `notes` | string | No | Maximum length 5000. |
+| `ownerId` | string or null | No | User id of the story's owner, who must be on the project team. Null or empty string clears. |
 | `priority` | enum | No | Story priority (Must/Should/Could/Wont). Empty string clears. One of `"Must"`, `"Should"`, `"Could"`, `"Wont"`, `""`. |
 | `startsAt` | string | No | Date-only string (YYYY-MM-DD) or empty string to clear. Stored as UTC midnight. |
 | `statusOverride` | enum | No | Pin the displayed status to a task status (Backlog, Todo, InProgress, InReview, Done, Cancelled). Null clears the pin so the status follows the tasks again. One of `"Backlog"`, `"Todo"`, `"InProgress"`, `"InReview"`, `"Done"`, `"Cancelled"`, `null`. |
 | `storyId` | string | No | Minimum length 1. |
+| `storyIds` | string[] | No | reorder: every story in the epic that is not archived, in the new order. |
 | `successMetric` | string | No | Success metric text. Empty string clears. |
 | `title` | string | No | Minimum length 1. Maximum length 500. |
 
