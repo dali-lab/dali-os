@@ -9,7 +9,8 @@ vi.mock("~/resources/lib/resources-page.server", () => ({
 vi.mock("~/lib/db.server", () => ({
   prisma: {
     resourcesPage: { findUnique: vi.fn(), findFirst: vi.fn(), update: vi.fn() },
-    domainLeadAssignment: { findFirst: vi.fn() },
+    domainLeadAssignment: { findFirst: vi.fn(), findMany: vi.fn() },
+    domain: { findMany: vi.fn() },
   },
 }));
 vi.mock("~/lib/roles", () => ({ currentTerm: vi.fn(), getUserRoles: vi.fn(), isCore: vi.fn(), isCurrentMember: vi.fn() }));
@@ -56,15 +57,40 @@ beforeEach(() => {
   vi.mocked(isCore).mockResolvedValue(false);
   vi.mocked(currentTerm).mockResolvedValue({ id: "t1" } as never);
   db.domainLeadAssignment.findFirst.mockResolvedValue(null);
+  db.domainLeadAssignment.findMany.mockResolvedValue([] as never);
+  db.domain.findMany.mockResolvedValue([] as never);
   db.resourcesPage.findUnique.mockResolvedValue(page() as never);
 });
 
 describe("loader", () => {
   it("hands the hub page the hub's title, description, cover, domain and whether the viewer can edit", async () => {
     expect(await get()).toEqual({
-      hub: { id: "p1", title: "Design", description: "Our guides", coverUrl: "pattern:petal-ledger?d=frame&c=plum", published: true, domainName: "Design" },
+      hub: { id: "p1", title: "Design", description: "Our guides", coverUrl: "pattern:petal-ledger?d=frame&c=plum", published: true, domainName: "Design", domainId: "d1" },
       canEdit: false,
+      domains: null,
     });
+    expect(db.domain.findMany).not.toHaveBeenCalled();
+  });
+
+  it("offers Core every domain and lab-wide, with the hub's own domain free to keep", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    db.domain.findMany.mockResolvedValue([
+      { id: "d1", displayName: "Design", resourcesPage: { id: "p1" } },
+      { id: "d2", displayName: "Dev", resourcesPage: { id: "p2" } },
+      { id: "d3", displayName: "Product", resourcesPage: null },
+    ] as never);
+    expect((await get()).domains).toEqual([
+      { id: "lab-wide", name: "Lab-wide", taken: false },
+      { id: "d1", name: "Design", taken: false },
+      { id: "d2", name: "Dev", taken: true },
+      { id: "d3", name: "Product", taken: false },
+    ]);
+  });
+
+  it("offers no domain picker to an editor who can't pick the hub's current domain", async () => {
+    db.resourcesPage.findUnique.mockResolvedValue(page({ createdById: "u1" }) as never);
+    db.domainLeadAssignment.findMany.mockResolvedValue([] as never);
+    expect(await get()).toMatchObject({ canEdit: true, domains: null });
   });
 
   it("labels a hub with no domain as lab-wide", async () => {
@@ -147,6 +173,54 @@ describe("banner action", () => {
     db.resourcesPage.findUnique.mockResolvedValue(page() as never);
     await expect(post({ intent: "banner", title: "Hacked", url: "" })).rejects.toMatchObject({ status: 403 });
     expect(updateResourcesPageBanner).not.toHaveBeenCalled();
+  });
+
+  it("leaves the domain alone when it isn't changed", async () => {
+    await post({ intent: "banner", title: "Design", url: "", domainId: "d1" });
+    expect(vi.mocked(updateResourcesPageBanner).mock.calls[0][0]).not.toHaveProperty("domainId");
+    expect(db.domain.findMany).not.toHaveBeenCalled();
+  });
+
+  describe("moving to another domain", () => {
+    beforeEach(() => {
+      vi.mocked(isCore).mockResolvedValue(true);
+      db.domain.findMany.mockResolvedValue([
+        { id: "d1", displayName: "Design", resourcesPage: { id: "p1" } },
+        { id: "d2", displayName: "Dev", resourcesPage: { id: "p2" } },
+        { id: "d3", displayName: "Product", resourcesPage: null },
+      ] as never);
+    });
+
+    it("moves the hub to a free domain", async () => {
+      expect(await post({ intent: "banner", title: "Design", url: "", domainId: "d3" })).toEqual({ ok: true });
+      expect(updateResourcesPageBanner).toHaveBeenCalledWith(expect.objectContaining({ pageId: "p1", domainId: "d3" }));
+    });
+
+    it("makes the hub lab-wide", async () => {
+      await post({ intent: "banner", title: "Design", url: "", domainId: "lab-wide" });
+      expect(updateResourcesPageBanner).toHaveBeenCalledWith(expect.objectContaining({ domainId: null }));
+    });
+
+    it("refuses a domain that already has a hub", async () => {
+      const res = await post({ intent: "banner", title: "Design", url: "", domainId: "d2" });
+      expect(res.status).toBe(409);
+      expect(updateResourcesPageBanner).not.toHaveBeenCalled();
+    });
+
+    it("answers 409 when another hub takes the domain first", async () => {
+      vi.mocked(updateResourcesPageBanner).mockRejectedValue(Object.assign(new Error("unique"), { code: "P2002" }));
+      const res = await post({ intent: "banner", title: "Design", url: "", domainId: "d3" });
+      expect(res.status).toBe(409);
+    });
+
+    it("refuses a lead moving the hub to a domain they don't lead, or to lab-wide", async () => {
+      vi.mocked(isCore).mockResolvedValue(false);
+      db.domainLeadAssignment.findMany.mockResolvedValue([{ domainId: "d1" }] as never);
+      db.domain.findMany.mockResolvedValue([{ id: "d1", displayName: "Design", resourcesPage: { id: "p1" } }] as never);
+      expect((await post({ intent: "banner", title: "Design", url: "", domainId: "d3" })).status).toBe(403);
+      expect((await post({ intent: "banner", title: "Design", url: "", domainId: "lab-wide" })).status).toBe(403);
+      expect(updateResourcesPageBanner).not.toHaveBeenCalled();
+    });
   });
 
   it("rejects an unknown intent", async () => {

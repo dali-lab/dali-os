@@ -3,6 +3,7 @@ import { CoverStudio } from "~/components/cover/CoverStudio";
 import { buildCoverUrl, parseCover } from "~/components/cover/CoverPattern";
 import { Select, type SelectOption } from "~/components/ui/floating";
 import { FormField } from "~/components/ui/FormField";
+import { LAB_WIDE_HUB } from "~/resources/lib/hubs";
 import { HubCard } from "./HubCard";
 
 export const NO_DOMAIN_COPY = "No domain is available. Each domain has one hub, and you can only add one for a domain you lead.";
@@ -13,6 +14,16 @@ export const hubDescription = (value: FormDataEntryValue | null) =>
   String(value ?? "").replace(/\s+/g, " ").trim().slice(0, HUB_DESCRIPTION_MAX);
 
 export type HubStudioValues = { title: string; description: string; cover: string; domainId?: string };
+
+export const HUB_EXISTS = "That domain already has a hub.";
+
+export const hubDomainSelectOptions = (domains: { id: string; name: string; taken: boolean }[]): SelectOption[] =>
+  domains.map((d) => ({
+    value: d.id,
+    label: d.name,
+    disabled: d.taken,
+    description: d.id === LAB_WIDE_HUB ? "For the whole lab" : d.taken ? "Has a hub" : undefined,
+  }));
 
 export const normalizeCover = (cover: string) => {
   const parsed = parseCover(cover);
@@ -30,6 +41,7 @@ export function HubCoverStudio({
   onSubmit,
   uploadImage,
   domainOptions,
+  initialDomainId,
   serverError,
 }: {
   busy: boolean;
@@ -42,10 +54,11 @@ export function HubCoverStudio({
   onSubmit: (values: HubStudioValues) => void;
   uploadImage?: (file: File) => Promise<string>;
   domainOptions?: SelectOption[];
+  initialDomainId?: string;
   serverError?: string | null;
 }) {
   const firstFree = domainOptions?.find((o) => !o.disabled)?.value ?? "";
-  const [domainId, setDomainId] = useState(firstFree);
+  const [domainId, setDomainId] = useState(initialDomainId ?? firstFree);
   const [title, setTitle] = useState(initialTitle);
   const [description, setDescription] = useState(initialDescription);
   const needsDomain = !!domainOptions && !domainId;

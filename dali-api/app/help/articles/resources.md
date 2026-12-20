@@ -1,10 +1,10 @@
 ---
 title: Resources
-summary: Find your domain's hub or a lab-wide hub, read or edit it, and change its title, description and cover.
+summary: Find your domain's hub or a lab-wide hub, read or edit it, and change its title, description, cover and domain.
 audience: [alumni]
 paths: [/resources, /resources/:pageId]
 keywords: [resources, hub, domain, lab-wide, general, guides, publish, draft, cover, description]
-questions: ["How do I find my domain's hub?","How do I change a hub's title, description and cover?","How do I add a hub?"]
+questions: ["How do I find my domain's hub?","How do I move a hub to another domain?","How do I add a hub?"]
 ---
 
 Resources gives each domain one page for its guides and resources, plus lab-wide hubs for things the whole lab uses.
@@ -28,6 +28,10 @@ A [connected AI assistant](/help/articles/ai-assistants) can read any hub you ca
 ## Change the title, description and cover
 
 If you can edit the hub, the gear at the end of the page row opens **Edit hub details**. Change the title or the optional description, which shows under the title, then pick a pattern or upload an image for the cover, and select **Save**.
+
+## Move a hub to another domain
+
+In **Edit hub details**, pick a new domain and select **Save**. Core can move a hub to any domain without a hub, or make it lab-wide. A domain lead can move a hub between domains they lead. A domain that already has a hub is not available to pick. Moving a hub changes who can edit it: the leads of the new domain can, and the leads of the old one can't unless they created it.
 
 ## Add a hub
 

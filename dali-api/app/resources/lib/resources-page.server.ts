@@ -31,16 +31,20 @@ export async function createResourcesPage(
 }
 
 export async function updateResourcesPageBanner(
-  args: Ctx & { pageId: string; title: string; description: string | null; coverUrl: string | null },
+  args: Ctx & { pageId: string; title: string; description: string | null; coverUrl: string | null; domainId?: string | null },
   tx?: EventTx,
 ): Promise<void> {
+  const moving = args.domainId !== undefined;
   await withEventsTx(tx, async (db) => {
-    await db.resourcesPage.update({ where: { id: args.pageId }, data: { title: args.title, description: args.description, coverUrl: args.coverUrl } });
+    await db.resourcesPage.update({
+      where: { id: args.pageId },
+      data: { title: args.title, description: args.description, coverUrl: args.coverUrl, ...(moving ? { domainId: args.domainId } : null) },
+    });
     await emit(db, {
       type: "resources_page.updated",
       entityId: args.pageId,
       actor: memberActor(args.actorId),
-      data: { fields: ["title", "description", "coverUrl"] },
+      data: { fields: ["title", "description", "coverUrl", ...(moving ? ["domainId"] : [])] },
       request: args.request,
     });
   });

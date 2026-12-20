@@ -1,6 +1,6 @@
 import { isPatternCover } from "~/components/cover/CoverPattern";
 import { HubCard } from "~/components/resources/HubCard";
-import { HubCoverStudio, hubDescription } from "~/components/resources/HubCoverStudio";
+import { HUB_EXISTS, HubCoverStudio, hubDescription, hubDomainSelectOptions } from "~/components/resources/HubCoverStudio";
 import { useState } from "react";
 import { redirect, useFetcher, useLoaderData } from "react-router";
 import { Plus } from "lucide-react";
@@ -14,7 +14,6 @@ export const meta: Route.MetaFunction = () => [{ title: "Resources · DALI OS" }
 
 export const handle = { bleedPane: true };
 
-const HUB_EXISTS = "That domain already has a hub.";
 
 // Everyone sees published hubs. Drafts show only to who can edit them: their
 // creator, the leads of their domain, and Core.
@@ -102,12 +101,7 @@ export default function ResourcesIndex() {
           initialTitle=""
           initialCover={null}
           onClose={() => setStudio(false)}
-          domainOptions={domains.map((d) => ({
-            value: d.id,
-            label: d.name,
-            disabled: d.taken,
-            description: d.id === LAB_WIDE_HUB ? "For the whole lab" : d.taken ? "Has a hub" : undefined,
-          }))}
+          domainOptions={hubDomainSelectOptions(domains)}
           serverError={fetcher.data === staleResult ? null : (fetcher.data?.error ?? null)}
           onSubmit={({ title, description, cover, domainId }) =>
             fetcher.submit({ intent: "create", title, description, cover, domainId: domainId ?? "" }, { method: "post" })
