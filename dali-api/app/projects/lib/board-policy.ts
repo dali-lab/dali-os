@@ -33,6 +33,7 @@ export type BoardPolicy = {
   milestoneBanner: boolean;
   githubMirror: boolean;
   domain: boolean;
+  epicManagement: boolean;
   display: {
     groupBy: readonly PolicyGroup[];
     listColumns: readonly PolicyListColumn[];
@@ -56,6 +57,7 @@ const STANDARD: Omit<BoardPolicy, "kind" | "statusLabels"> = {
   milestoneBanner: true,
   githubMirror: true,
   domain: true,
+  epicManagement: true,
   display: {
     groupBy: ["status", "story", "owner"],
     listColumns: ["story", "epic", "status", "sprint", "deadline", "owner", "moved"],
@@ -67,6 +69,7 @@ const STANDARD: Omit<BoardPolicy, "kind" | "statusLabels"> = {
 const OVERRIDES: Record<PolicyKind, Partial<Omit<BoardPolicy, "kind" | "statusLabels">>> = {
   Standard: {},
   CoreBoard: {
+    epicManagement: false,
     views: ["board", "list"],
     milestoneBanner: false,
     domain: false,
@@ -77,6 +80,7 @@ const OVERRIDES: Record<PolicyKind, Partial<Omit<BoardPolicy, "kind" | "statusLa
     },
   },
   EducationBoard: {
+    epicManagement: false,
     sprints: false,
     milestoneBanner: false,
     githubMirror: false,
@@ -88,6 +92,7 @@ const OVERRIDES: Record<PolicyKind, Partial<Omit<BoardPolicy, "kind" | "statusLa
     },
   },
   AlumniOutreach: {
+    epicManagement: false,
     rejectedStatuses: ["Backlog"],
     createStatus: "Todo",
     deadlineRequired: false,

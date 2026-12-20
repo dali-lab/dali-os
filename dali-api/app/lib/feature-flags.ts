@@ -129,6 +129,12 @@ export const FEATURE_FLAGS = [
     description:
       "In documents, Resources pages and stories, Ask AI and Edit with AI use BlockNote's assistant: the AI edits blocks in place, shows each change as a suggestion to accept or reject, and other editors don't see its changes until you accept. Off, the current assistant stays. Ships off.",
   },
+  {
+    key: "epic-story-management",
+    label: "Epic and story management",
+    description:
+      "On project progress boards, members with edit access can create, rename, reorder, move, own and archive epics and stories from the timeline and list, use the Plan list, comment on epics, and bring over last term's unfinished epics. Standard project boards only. Ships off.",
+  },
 ] as const satisfies readonly FeatureFlagDef[];
 
 export type FeatureFlagKey = (typeof FEATURE_FLAGS)[number]["key"];
