@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type MouseEvent as ReactMouseEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
 } from 'react'
 import { TOGGLE_SIDEBAR_SHORTCUT } from '~/lib/shortcuts'
 import {
@@ -134,6 +135,18 @@ function RailDivider() {
   return <div className="h-px shrink-0 bg-os-container" role="separator" />
 }
 
+function navigateMenu(event: ReactKeyboardEvent<HTMLDivElement>) {
+  const { key, currentTarget } = event
+  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(key)) return
+  const items = Array.from(currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'))
+  const index = items.findIndex((item) => item === document.activeElement)
+  if (index < 0) return
+  event.preventDefault()
+  event.stopPropagation()
+  const next = key === 'Home' ? 0 : key === 'End' ? items.length - 1 : index + (key === 'ArrowDown' ? 1 : -1)
+  items[(next + items.length) % items.length].focus()
+}
+
 export function Rail({
   userName,
   initials,
@@ -179,6 +192,7 @@ export function Rail({
   const areaMenuRef = useRef<HTMLDivElement | null>(null)
   const areaTriggerRef = useRef<HTMLButtonElement | null>(null)
   const userMenuRef = useRef<HTMLDivElement | null>(null)
+  const userTriggerRef = useRef<HTMLButtonElement | null>(null)
   const userMenuStyle = useAccountMenuStyle(userMenuRef, userMenuOpen)
   const [areaMenuRect, setAreaMenuRect] = useState<{ top: number; left: number; width: number } | null>(null)
 
@@ -187,24 +201,36 @@ export function Rail({
     setUserMenuOpen(false)
   }, [path])
 
+  const accountVisible = !!userMenuStyle
+  useLayoutEffect(() => {
+    if (accountVisible) userMenuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
+  }, [accountVisible])
+  useLayoutEffect(() => {
+    if (areaMenuOpen) areaMenuRef.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus()
+  }, [areaMenuOpen])
+
   // The menus are fixed-position inside the rail's scroller, so a plain
   // overlay would cover them and swallow option clicks.
   useEffect(() => {
     if (!areaMenuOpen && !userMenuOpen) return
-    const onDown = (e: MouseEvent) => {
+    const dismissOutside = (e: MouseEvent | FocusEvent) => {
       const t = e.target as Node
       if (areaMenuRef.current && !areaMenuRef.current.contains(t)) setAreaMenuOpen(false)
       if (userMenuRef.current && !userMenuRef.current.contains(t)) setUserMenuOpen(false)
     }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
+      if (e.key !== 'Escape' && e.key !== 'Tab') return
+      if (areaMenuOpen) areaTriggerRef.current?.focus()
+      if (userMenuOpen) userTriggerRef.current?.focus()
       setAreaMenuOpen(false)
       setUserMenuOpen(false)
     }
-    document.addEventListener('mousedown', onDown)
+    document.addEventListener('mousedown', dismissOutside)
+    document.addEventListener('focusin', dismissOutside)
     document.addEventListener('keydown', onKey)
     return () => {
-      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('mousedown', dismissOutside)
+      document.removeEventListener('focusin', dismissOutside)
       document.removeEventListener('keydown', onKey)
     }
   }, [areaMenuOpen, userMenuOpen])
@@ -419,6 +445,8 @@ export function Rail({
                 {areaMenuOpen && areaMenuRect && (
                   <div
                     role="listbox"
+                    aria-label="Switch section"
+                    onKeyDown={navigateMenu}
                     style={{
                       top: areaMenuRect.top,
                       left: areaMenuRect.left,
@@ -434,13 +462,15 @@ export function Rail({
                           key={a.key}
                           type="button"
                           role="option"
+                          tabIndex={-1}
                           aria-selected={selected}
                           onClick={(e) => {
                             setAreaMenuOpen(false)
+                            areaTriggerRef.current?.focus()
                             onSelectArea(a, e)
                           }}
                           className={cn(
-                            'group flex h-10 w-full items-center gap-2.5 rounded-lg px-2 text-left text-sm text-foreground transition-colors hover:bg-os-container',
+                            'group flex h-10 w-full items-center gap-2.5 rounded-lg px-2 text-left text-sm text-foreground transition-colors hover:bg-os-container focus-visible:bg-os-container',
                             selected && 'font-semibold',
                           )}
                         >
@@ -545,12 +575,13 @@ export function Rail({
         <div className="h-px bg-os-container" role="separator" />
         <div ref={userMenuRef} className="relative min-w-0">
           {userMenuStyle && (
-            <div role="menu" style={userMenuStyle} className={cn('fixed z-40 motion-safe:animate-area-menu', osMenuClass)}>
+            <div role="menu" aria-label="Account" onKeyDown={navigateMenu} style={userMenuStyle} className={cn('fixed z-40 motion-safe:animate-area-menu', osMenuClass)}>
               {userMenuItems.map((item) => (
                 <button
                   key={item.url}
                   type="button"
                   role="menuitem"
+                  tabIndex={-1}
                   {...tabClickProps({ url: item.url, label: item.label })}
                   className={osMenuItemClass}
                 >
@@ -559,7 +590,7 @@ export function Rail({
                 </button>
               ))}
               <form method="post" action="/logout" className="contents">
-                <button type="submit" role="menuitem" className={osMenuItemClass}>
+                <button type="submit" role="menuitem" tabIndex={-1} className={osMenuItemClass}>
                   <LogOut className="h-4 w-4 flex-shrink-0 text-os-grey" />
                   Log out
                 </button>
@@ -569,6 +600,7 @@ export function Rail({
           <button
             type="button"
             onClick={() => setUserMenuOpen((v) => !v)}
+            ref={userTriggerRef}
             aria-haspopup="menu"
             aria-expanded={userMenuOpen}
             aria-label={`Account: ${userName}`}

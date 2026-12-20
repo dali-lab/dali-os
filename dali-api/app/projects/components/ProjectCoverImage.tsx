@@ -24,19 +24,7 @@ export function ProjectCoverImage({
 
   const initial = name.trim().charAt(0).toUpperCase() || "?";
 
-  if (imageUrl) {
-    return (
-      <ThumbImage
-        src={imageUrl}
-        thumb={thumbUrl}
-        loading={lazy ? "lazy" : undefined}
-        decoding="async"
-        className={className}
-      />
-    );
-  }
-
-  return (
+  const placeholder = (
     <div
       className={`${placeholderClassName} bg-gradient-to-br from-os-accent/30 via-os-accent/15 to-os-green/20 flex items-center justify-center border-b border-border`}
       aria-hidden
@@ -46,4 +34,14 @@ export function ProjectCoverImage({
       </span>
     </div>
   );
+  return imageUrl ? (
+    <ThumbImage
+      src={imageUrl}
+      thumb={thumbUrl}
+      loading={lazy ? "lazy" : undefined}
+      decoding="async"
+      className={className}
+      fallback={placeholder}
+    />
+  ) : placeholder;
 }

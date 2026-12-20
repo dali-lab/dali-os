@@ -206,6 +206,44 @@ describe("Rail", () => {
     expect(options.filter((o) => o.getAttribute("aria-selected") === "true")).toHaveLength(1);
   });
 
+  it("focuses the selected section, supports arrow navigation, and returns focus on Escape", async () => {
+    const core = area("core");
+    await mount({ areas: [area("projects"), core], activeArea: core });
+    const trigger = q("button[aria-haspopup='listbox']")!;
+    act(() => trigger.click());
+    const menu = q("[role='listbox']")!;
+    expect(menu.getAttribute("aria-label")).toBe("Switch section");
+    const options = menu.querySelectorAll("button");
+    expect(document.activeElement).toBe(q("[aria-selected='true']"));
+    const press = (key: string) => act(() => {
+      document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+    });
+    press("Home");
+    expect(document.activeElement).toBe(options[0]);
+    press("ArrowUp");
+    expect(document.activeElement).toBe(options[1]);
+    press("ArrowDown");
+    expect(document.activeElement).toBe(options[0]);
+    press("Escape");
+    expect(document.activeElement).toBe(trigger);
+    expect(q("[role='listbox']")).toBeNull();
+  });
+
+  it("makes the account menu reachable by keyboard and dismisses on Tab", async () => {
+    await mount();
+    const trigger = q("button[aria-haspopup='menu']")!;
+    act(() => trigger.click());
+    expect(document.activeElement?.textContent).toBe("Settings");
+    act(() => {
+      document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
+    });
+    expect(document.activeElement?.textContent).toBe("Log out");
+    const tab = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+    act(() => { document.activeElement!.dispatchEvent(tab); });
+    expect(q("[role='menu']")).toBeNull();
+    expect(tab.defaultPrevented).toBe(false);
+  });
+
   it("closes the area menu on Escape", async () => {
     const list = [area("projects"), area("core")];
     await mount({ areas: list, activeArea: list[0] });

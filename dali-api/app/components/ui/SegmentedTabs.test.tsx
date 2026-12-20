@@ -64,6 +64,8 @@ describe("SegmentedTabButtons island", () => {
       { label: "Week", onClick: () => {} },
     ]);
     expect(container.querySelector('[role="tablist"]')!.className).toContain("bg-os-well");
+    expect(container.querySelector('[role="tablist"]')!.classList.contains("rounded-sm")).toBe(true);
+    expect(tabs.every((t) => t.classList.contains("rounded-xs"))).toBe(true);
     expect(tabs[0].className).toContain("bg-os-bg");
     expect(tabs[0].className).toContain("shadow-");
     expect(tabs[1].className).not.toContain("bg-os-bg");
@@ -130,6 +132,7 @@ describe("SegmentedTabButtons overflow", () => {
 
   let restoreLayout: (() => void) | null = null;
   afterEach(() => {
+    vi.unstubAllGlobals();
     restoreLayout?.();
     restoreLayout = null;
   });
@@ -172,6 +175,25 @@ describe("SegmentedTabButtons overflow", () => {
     stubLayout();
     const track = mount(3);
     expect(track.scrollLeft).toBe(150);
+  });
+
+  it("keeps the active tab visible when the pane narrows without snapping back on manual scroll", () => {
+    stubLayout();
+    const callbacks = new Set<() => void>();
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(private callback: () => void) {}
+      observe() { callbacks.add(this.callback); }
+      disconnect() { callbacks.delete(this.callback); }
+    });
+    const track = mount(3);
+    act(() => {
+      track.scrollLeft = 0;
+      track.dispatchEvent(new Event("scroll"));
+    });
+    expect(track.scrollLeft).toBe(0);
+    act(() => callbacks.forEach((measure) => measure()));
+    expect(track.scrollLeft).toBe(150);
+    expect(track.hasAttribute("data-overflow-start")).toBe(true);
   });
 
   it("does the same for a strip of links", () => {

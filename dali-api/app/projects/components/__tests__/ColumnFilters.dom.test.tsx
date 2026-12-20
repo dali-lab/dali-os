@@ -23,11 +23,12 @@ const rows: { cells: FilterCells }[] = [
   { cells: { domain: ["Engineering"], role: "Developer" } },
 ];
 
-function Harness({ initial = [] }: { initial?: ColumnFilter[] }) {
+function Harness({ initial = [], inToolbar }: { initial?: ColumnFilter[]; inToolbar?: boolean }) {
   const [filters, setFilters] = useState<ColumnFilter[]>(initial);
   const shown = rows.filter((r) => matchesFilters(r.cells, filters));
   return createElement(ColumnFilters, {
     columns,
+    inToolbar,
     rows,
     filters,
     onChange: setFilters,
@@ -36,12 +37,12 @@ function Harness({ initial = [] }: { initial?: ColumnFilter[] }) {
   });
 }
 
-async function mount(initial?: ColumnFilter[]) {
+async function mount(initial?: ColumnFilter[], inToolbar = false) {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
   await act(async () => {
-    root.render(createElement(Harness, { initial }));
+    root.render(createElement(Harness, { initial, inToolbar }));
   });
 }
 
@@ -64,6 +65,16 @@ const PILL = "button[aria-label$='. Edit']";
 const inPage = (sel: string) => [...document.querySelectorAll<HTMLElement>(sel)];
 
 describe("ColumnFilters", () => {
+  it("keeps the count and Clear all together at the end of the search toolbar", async () => {
+    await mount([{ columnKey: "role", values: ["Developer"] }], true);
+    const reset = byText("button", "Clear all");
+    expect(reset?.parentElement?.classList.contains("ms-auto")).toBe(true);
+    expect(reset?.previousElementSibling?.textContent).toBe("2 of 3 members");
+    await click(reset);
+    expect(q(PILL)).toBeNull();
+    expect(byText("button", "Clear all")).toBeNull();
+  });
+
   it("opens the field menu, then the value picker, and applies a value", async () => {
     await mount();
     await click(q("button[aria-haspopup='menu']"));

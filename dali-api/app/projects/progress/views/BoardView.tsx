@@ -3,7 +3,7 @@ import { useRevalidator } from "react-router";
 import { useToast } from "~/components/ui/toast";
 import { boardPolicy } from "~/projects/lib/board-policy";
 import type { DragEndEvent } from "@dnd-kit/core";
-import { ChevronsLeft, ChevronsRight } from "lucide-react";
+import { ChevronsRight } from "lucide-react";
 import { KanbanBoard, type KanbanColumn } from "~/components/board/KanbanBoard";
 import { BOARD_TITLE_CLASS, boardTitleStyle } from "~/components/board/status-accent";
 import { Tooltip } from "~/components/ui/floating";
@@ -43,6 +43,29 @@ const SHELL = "flex-shrink-0 border border-transparent rounded-os-item bg-os-car
 const LIST =
   "flex flex-col gap-1.5 p-2 pt-1 md:min-h-[240px] md:max-h-[calc(100vh-18rem)] md:overflow-y-auto";
 const GROUP_SHELL = "w-full md:min-w-[9.5rem] md:flex-1 md:basis-0";
+
+const HEADER = "flex items-center gap-2 px-3 pt-2.5 pb-1.5";
+
+function columnTitle(label: string, count: number, status: TaskStatus | null, collapsed = false) {
+  const accent = status ? statusAccentFor(status) : null;
+  return (
+    <span className={cn("flex min-w-0 items-baseline gap-2", collapsed && "md:flex-col-reverse md:items-center")}>
+      <span
+        className={cn(
+          "truncate text-sm font-bold text-foreground",
+          accent && BOARD_TITLE_CLASS,
+          collapsed && "md:[writing-mode:vertical-rl]",
+        )}
+        style={accent ? { ...boardTitleStyle(accent), color: undefined } : undefined}
+      >
+        {label}
+      </span>
+      <span className="shrink-0 text-[13px] font-medium tabular-nums text-muted-foreground" data-testid={collapsed ? "backlog-count" : undefined}>
+        {count}
+      </span>
+    </span>
+  );
+}
 
 export function BoardView({ allTasks, sprint, filters, display, openTask }: BoardViewProps) {
   const { data, boardKind, options, canEdit, currentUserId, projectId } = useProgress();
@@ -160,84 +183,50 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
 
   const columns: KanbanColumn<Item>[] = [];
 
-  const railCount = railTasks.length;
-  columns.push(
-    railOpen
-      ? {
-          id: RAIL_KEY,
-          title: "Backlog",
-          className: cn(SHELL, "w-full md:w-64"),
-          cards: toItems(railTasks, RAIL_KEY),
-          count: railCount,
-          headerExtra: (
-            <div className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
-              <span>{railCount}</span>
-              <Tooltip content="Collapse backlog">
-                <button
-                  type="button"
-                  aria-label="Collapse backlog"
-                  onClick={() => setRailOpen(false)}
-                  className="rounded p-0.5 hover:bg-os-container touch:p-[12px]"
-                >
-                  <ChevronsLeft className="h-4 w-4" aria-hidden />
-                </button>
-              </Tooltip>
-            </div>
-          ),
-          listClassName: LIST,
-        }
-      : {
-          id: RAIL_KEY,
-          title: null,
-          className: cn(SHELL, "w-full md:w-11"),
-          headerClassName: "hidden items-center justify-center px-1 py-2 md:flex",
-          headerExtra: (
-            <Tooltip content="Expand backlog">
-              <button
-                type="button"
-                aria-label="Expand backlog"
-                onClick={() => setRailOpen(true)}
-                className="rounded p-0.5 text-muted-foreground hover:bg-os-container"
-              >
-                <ChevronsRight className="h-4 w-4" aria-hidden />
-              </button>
-            </Tooltip>
-          ),
-          cards: [],
-          listClassName: "flex flex-1 flex-row items-center gap-2 p-1 md:flex-col md:p-2 md:py-3",
-          renderEmpty: () => (
-            <button
-              type="button"
-              onClick={() => setRailOpen(true)}
-              className="flex min-h-[40px] w-full items-center gap-2 rounded-os-item px-2 text-muted-foreground hover:text-foreground md:min-h-0 md:w-auto md:flex-col md:px-0"
-            >
-              <span className="text-xs font-medium tabular-nums" data-testid="backlog-count">
-                {railCount}
-              </span>
-              <span className="whitespace-nowrap text-sm md:[writing-mode:vertical-rl]">Backlog</span>
-            </button>
-          ),
-        },
-  );
+  const toggleLabel = railOpen ? "Collapse backlog" : "Expand backlog";
+  columns.push({
+    id: RAIL_KEY,
+    title: railOpen ? columnTitle("Backlog", railTasks.length, "Backlog") : null,
+    className: cn(
+      SHELL,
+      "w-full overflow-clip md:motion-safe:transition-[width] md:motion-safe:duration-200 md:motion-safe:ease-out",
+      railOpen ? "md:w-64" : "md:w-11",
+    ),
+    headerClassName: railOpen ? HEADER : "flex flex-1 p-1",
+    headerExtra: (
+      <Tooltip content={toggleLabel}>
+        <button
+          type="button"
+          aria-label={toggleLabel}
+          aria-expanded={railOpen}
+          aria-description={`${railTasks.length} ${railTasks.length === 1 ? "task" : "tasks"}`}
+          onClick={() => setRailOpen(!railOpen)}
+          className={cn(
+            "flex shrink-0 items-center gap-2 rounded-os-item text-muted-foreground hover:bg-os-container focus-visible:outline-2 focus-visible:outline-offset-[-2px]",
+            railOpen
+              ? "-my-0.5 size-6 justify-center touch:-my-2.5 touch:size-10"
+              : "min-h-[40px] w-full px-2 md:flex-col md:gap-4 md:px-0 md:pt-2",
+          )}
+        >
+          <ChevronsRight
+            className={cn("size-4 motion-safe:transition-transform motion-safe:duration-200", railOpen && "rotate-180")}
+            aria-hidden
+          />
+          {!railOpen && columnTitle("Backlog", railTasks.length, "Backlog", true)}
+        </button>
+      </Tooltip>
+    ),
+    cards: railOpen ? toItems(railTasks, RAIL_KEY) : [],
+    listClassName: railOpen ? cn(LIST, "md:min-w-[calc(16rem-2px)]") : "hidden",
+  });
 
   for (const group of groups) {
-    const accent = group.status ? statusAccentFor(group.status) : null;
     const addable = canEdit && group.status !== "Cancelled";
     columns.push({
       id: group.key,
-      title: (
-        <span className="flex min-w-0 items-baseline gap-2">
-          <span
-            className={cn("truncate text-sm font-bold text-foreground", accent && BOARD_TITLE_CLASS)}
-            style={accent ? { ...boardTitleStyle(accent), color: undefined } : undefined}
-          >
-            {group.label}
-          </span>
-          <span className="shrink-0 text-[13px] tabular-nums text-muted-foreground">{group.cards.length}</span>
-        </span>
-      ),
+      title: columnTitle(group.label, group.cards.length, group.status),
       className: cn(SHELL, GROUP_SHELL),
-      headerClassName: "flex items-center gap-2 px-3 pt-2.5 pb-1.5",
+      headerClassName: HEADER,
       headerExtra: false,
       cards: toItems(group.cards, group.key),
       listClassName: LIST,

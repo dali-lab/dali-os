@@ -1,3 +1,4 @@
+import { ThumbImage } from "~/components/ThumbImage";
 import { useState } from "react";
 import { useSubmit } from "react-router";
 import { Avatar } from "~/components/ui/Avatar";
@@ -244,7 +245,7 @@ export function ProjectHeader({
           onKeyDown={
             canEdit
               ? (e) => {
-                  if (e.key === "Enter") {
+                  if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
                     startRename();
                   }
@@ -315,7 +316,7 @@ export function ProjectHeader({
               <CoverTile url={project.imageUrl!} />
             </div>
           ) : project.imageUrlResolved ? (
-            <img src={project.imageUrlResolved} alt="" className="h-full w-full object-cover" />
+            <ThumbImage src={project.imageUrlResolved} thumb={null} className="h-full w-full object-cover" fallback={<GeneratedArt />} />
           ) : (
             <GeneratedArt />
           )}

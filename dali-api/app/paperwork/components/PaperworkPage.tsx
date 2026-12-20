@@ -46,7 +46,7 @@ function Section({ title, meta, children }: { title: string; meta?: string; chil
   const { sectionShell, sectionTitle } = useOsChrome();
   return (
     <section className={sectionShell} aria-label={title}>
-      <div className="flex items-baseline gap-2">
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <h2 className={sectionTitle}>{title}</h2>
         {meta && <span className="text-sm text-os-muted">{meta}</span>}
       </div>
@@ -66,10 +66,10 @@ function Waiting({ items }: { items: WaitingItem[] }) {
             <li key={item.id} className={cn(panel, "flex items-center gap-4 p-4")}>
               <Icon className="h-5 w-5 shrink-0 text-os-grey" aria-hidden />
               <div className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-sm font-semibold text-foreground">{item.title}</span>
+                <span className="[overflow-wrap:anywhere] text-sm font-semibold text-foreground">{item.title}</span>
                 <span className="text-sm text-os-grey">{item.detail}</span>
               </div>
-              <Link to={item.action.href} className={buttonClasses(i === 0 ? "primary" : "secondary", "sm")}>
+              <Link to={item.action.href} aria-label={`${item.action.label} ${item.title}`} className={buttonClasses(i === 0 ? "primary" : "secondary", "sm")}>
                 {item.action.label}
               </Link>
             </li>
@@ -97,19 +97,20 @@ function ThisTerm({ heading, label, rows }: { heading: Paperwork["termHeading"];
             const Icon = TERM_ICONS[row.kind];
             const status = STATUS[row.status];
             return (
-              <li key={row.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 sm:flex-nowrap">
+              <li key={row.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 @2xl:flex-nowrap">
                 <Icon className="h-4 w-4 shrink-0 text-os-grey" aria-hidden />
-                <span className="min-w-0 flex-1 basis-[calc(100%-2rem)] truncate text-sm font-semibold text-foreground sm:basis-auto">{row.title}</span>
-                <span className="hidden w-44 shrink-0 text-sm text-os-grey sm:block">{row.detail}</span>
-                <span className="ml-8 shrink-0 sm:ml-0 sm:w-24">
+                <span className="min-w-0 flex-1 basis-[calc(100%-2rem)] [overflow-wrap:anywhere] text-sm font-semibold text-foreground @2xl:basis-auto">{row.title}</span>
+                <span className="hidden w-44 shrink-0 text-sm text-os-grey @2xl:block">{row.detail}</span>
+                <span className="ml-8 shrink-0 @2xl:ml-0 @2xl:w-24">
                   <Pill size="sm" dot={status.tone}>
                     {status.label}
                   </Pill>
                 </span>
                 <Link
                   to={row.action.href}
+                  aria-label={`${row.action.label} ${row.title}`}
                   className={cn(
-                    "ml-auto shrink-0 text-right text-sm font-semibold hover:underline sm:ml-0 sm:w-24",
+                    "ml-auto shrink-0 text-right text-sm font-semibold hover:underline @2xl:ml-0 @2xl:w-24",
                     row.status === "done" ? "text-os-grey" : "text-os-accent",
                   )}
                 >
@@ -128,7 +129,7 @@ function Anytime({ tiles }: { tiles: AnytimeTile[] }) {
   const { panel } = useOsChrome();
   return (
     <Section title="Anytime">
-      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="grid gap-3 @lg:grid-cols-2 @3xl:grid-cols-3">
         {tiles.map((tile) => {
           const Icon = TILE_ICONS[tile.id];
           return (
@@ -151,7 +152,7 @@ function SetUpOnce({ items }: { items: SetupItem[] }) {
   const done = items.filter((i) => i.done).length;
   return (
     <Section title="Set up once" meta={`${done} of ${items.length} done`}>
-      <ul className="grid gap-3 sm:grid-cols-2">
+      <ul className="grid gap-3 @2xl:grid-cols-2">
         {items.map((item) => {
           const Icon = SETUP_ICONS[item.id];
           return (
@@ -172,7 +173,7 @@ function SetUpOnce({ items }: { items: SetupItem[] }) {
                 {!item.done && <span className="text-sm text-os-grey">{item.detail}</span>}
               </div>
               {!item.done && (
-                <Link to={item.action.href} className="text-sm font-semibold text-os-accent hover:underline">
+                <Link to={item.action.href} aria-label={`${item.action.label} ${item.title}`} className="text-sm font-semibold text-os-accent hover:underline">
                   {item.action.label}
                 </Link>
               )}
@@ -186,7 +187,7 @@ function SetUpOnce({ items }: { items: SetupItem[] }) {
 
 export function PaperworkPage({ data }: { data: Paperwork }) {
   return (
-    <div className="flex max-w-4xl flex-col gap-6">
+    <div className="@container flex max-w-4xl flex-col gap-6">
       <h1 className="sr-only">Paperwork</h1>
       {data.waiting.length > 0 && <Waiting items={data.waiting} />}
       <ThisTerm heading={data.termHeading} label={data.termLabel} rows={data.term} />

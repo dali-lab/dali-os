@@ -108,7 +108,9 @@ test.describe('project hub on phones @mobile', () => {
     const row = page.getByTestId('backlog-count').locator('xpath=ancestor::button[1]');
     await hydrated(row);
     await expectTouchTarget(row, 40, 'Backlog row');
-    await expect(page.getByRole('button', { name: 'Expand backlog' })).toBeHidden();
+    await expect(row).toHaveAccessibleName('Expand backlog');
+    await row.click();
+    await expect(page.getByRole('button', { name: 'Collapse backlog' })).toHaveAttribute('aria-expanded', 'true');
     const add = page.getByRole('button', { name: 'Add task' }).first();
     const box = (await add.boundingBox())!;
     expect(box.height).toBeGreaterThanOrEqual(39.5);

@@ -56,12 +56,15 @@ export function FilterBar({
   columns,
   onClearAll,
   showClearAll,
+  inToolbar = false,
   count,
 }: {
   columns: FilterBarColumn[];
   onClearAll: () => void;
   /** Show Clear all even when no column is filtered (the page has a search box too); defaults to any column filtered. */
   showClearAll?: boolean;
+  /** Share the wrapping flex row with adjacent search and keep the reset at its end. */
+  inToolbar?: boolean;
   /** Right-aligned line, e.g. "12 of 49 responses". */
   count?: ReactNode;
 }) {
@@ -76,20 +79,33 @@ export function FilterBar({
 
   const stage = columns.find((c) => c.key === stageKey) ?? null;
   const active = columns.filter((c) => c.count > 0);
+  const canClear = showClearAll ?? (active.length > 0);
+  const buttonSize = inToolbar ? "md" : "sm";
+  const buttonHeight = inToolbar ? "!h-9 touch:!h-11" : "h-8";
+  const results = count != null && (
+    <p className={cn("text-xs text-muted-foreground", !inToolbar && "ml-auto")} aria-live="polite">
+      {count}
+    </p>
+  );
+  const clear = canClear && (
+    <Button variant="ghost" size={buttonSize} className={buttonHeight} onClick={onClearAll}>
+      Clear all
+    </Button>
+  );
   const activeCount = active.reduce((n, c) => n + c.count, 0);
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className={inToolbar ? "contents" : "flex flex-wrap items-center gap-2"}>
       <div ref={ref} className="relative">
         <Button
-          size="sm"
+          size={buttonSize}
           variant="secondary"
           disabled={columns.length === 0}
           title={columns.length === 0 ? "No columns to filter yet" : undefined}
           onClick={() => (open ? close() : setOpen(true))}
           aria-haspopup="menu"
           aria-expanded={open}
-          className={cn("h-8", open && "!bg-os-btn-hover")}
+          className={cn(buttonHeight, open && "!bg-os-btn-hover")}
         >
           <ListFilter className="h-4 w-4" aria-hidden />
           Filter
@@ -147,29 +163,36 @@ export function FilterBar({
         )}
       </div>
 
-      {active.length > 0 && <span className="mx-0.5 h-5 w-px bg-os-container" aria-hidden />}
+      {!inToolbar && active.length > 0 && <span className="mx-0.5 h-5 w-px bg-os-container" aria-hidden />}
 
       {active.map((col) => (
-        <FilterPill key={col.key} column={col} />
+        <FilterPill key={col.key} column={col} inToolbar={inToolbar} />
       ))}
-      {(showClearAll ?? active.length > 0) && (
-        <Button variant="ghost" size="sm" className="h-8" onClick={onClearAll}>
-          Clear all
-        </Button>
-      )}
-
-      {count != null && (
-        <p className="ml-auto text-xs text-muted-foreground" aria-live="polite">
-          {count}
-        </p>
+      {inToolbar ? (
+        (count != null || canClear) && (
+          <div className="ms-auto flex flex-wrap items-center justify-end gap-2">
+            {results}
+            {clear}
+          </div>
+        )
+      ) : (
+        <>
+          {clear}
+          {results}
+        </>
       )}
     </div>
   );
 }
 
-function FilterPill({ column }: { column: FilterBarColumn }) {
+function FilterPill({ column, inToolbar }: { column: FilterBarColumn; inToolbar: boolean }) {
   return (
-    <div className="flex h-8 items-center gap-px overflow-hidden rounded-lg text-sm transition-colors touch:h-[42px]">
+    <div
+      className={cn(
+        "flex max-w-full items-center gap-px overflow-hidden rounded-lg text-sm transition-colors",
+        inToolbar ? "h-9 touch:h-11" : "h-8 touch:h-[42px]",
+      )}
+    >
       <span className="flex h-full items-center gap-1.5 bg-os-btn pl-2.5 pr-2 text-os-grey">
         {column.icon && <column.icon className="h-3.5 w-3.5" aria-hidden />}
         {column.label}
@@ -180,7 +203,7 @@ function FilterPill({ column }: { column: FilterBarColumn }) {
           <button
             type="button"
             aria-label={`${column.label}: ${column.detail ?? column.summary}. Edit`}
-            className="flex h-full max-w-[220px] items-center gap-1 bg-os-btn px-2 font-semibold text-foreground transition-colors hover:bg-os-btn-hover focus-visible:bg-os-btn-hover focus-visible:outline-none"
+            className="flex h-full min-w-0 max-w-[220px] items-center gap-1 bg-os-btn px-2 font-semibold text-foreground transition-colors hover:bg-os-btn-hover focus-visible:bg-os-btn-hover focus-visible:outline-none"
           >
             <span className="truncate">{column.summary}</span>
             <ChevronDown
@@ -196,7 +219,7 @@ function FilterPill({ column }: { column: FilterBarColumn }) {
         type="button"
         onClick={column.onClear}
         aria-label={`Remove ${column.label} filter`}
-        className="flex h-full w-7 items-center justify-center bg-os-btn touch:w-[40px] text-os-muted transition-colors hover:bg-os-btn-hover hover:text-foreground focus-visible:bg-os-btn-hover focus-visible:outline-none"
+        className="flex h-full w-7 shrink-0 items-center justify-center bg-os-btn touch:w-[40px] text-os-muted transition-colors hover:bg-os-btn-hover hover:text-foreground focus-visible:bg-os-btn-hover focus-visible:outline-none"
       >
         <X className="h-3.5 w-3.5" />
       </button>

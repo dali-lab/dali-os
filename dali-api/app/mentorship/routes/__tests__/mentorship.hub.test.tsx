@@ -80,6 +80,7 @@ describe("mentorship hub notes link", () => {
     expect(notesLink()?.getAttribute("href")).toBe(
       "/mentorship/browse?term=t1&status=unfilled",
     );
+    expect(notesLink()?.textContent).toContain("View unfilled notes");
     expect(container.textContent).toContain("31");
     expect(container.textContent).toContain("behind on notes");
   });

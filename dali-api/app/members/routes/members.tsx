@@ -46,7 +46,6 @@ import {
   type FilterColumn,
 } from "~/projects/components/ColumnFilters";
 import type { ColumnFilter } from "~/projects/lib/submission-filters";
-import { cn } from "~/lib/cn";
 import {
   MembersTable,
   type MemberRow,
@@ -408,29 +407,30 @@ export default function MembersList() {
           control above the toolbar read as a second, competing tab bar, which is
           exactly what the design does away with. Leading the row keeps it first
           in reading order and first in the tab order. */}
-      <div className={cn("flex items-center gap-3 flex-wrap", "gap-4 pt-2")}>
+      <div className="flex flex-wrap items-center gap-2 pt-2">
         <StatusTabs status={status} />
         <SearchInput
           value={query}
           onChange={(e) => setQuery(e.target.value)}
+          aria-label={status === "alumni" ? "Search alumni by name or email" : "Search members by name or email"}
           placeholder={status === "alumni" ? "Search alumni by name or email" : "Search by name or email"}
-          containerClassName="flex-1 min-w-[200px] max-w-[420px]"
+          className="touch:h-11"
+          containerClassName="min-w-0 max-w-[420px] flex-[1_1_16rem]"
         />
-        <div className="min-w-[220px] flex-1">
-          <ColumnFilters
-            columns={FILTER_COLUMNS}
-            rows={rows}
-            filters={columnFilters.filters}
-            onChange={columnFilters.setFilters}
-            shownCount={filtered.length}
-            noun={status === "alumni" ? ["alum", "alumni"] : ["member", "members"]}
-          />
-        </div>
+        <ColumnFilters
+          inToolbar
+          columns={FILTER_COLUMNS}
+          rows={rows}
+          filters={columnFilters.filters}
+          onChange={columnFilters.setFilters}
+          shownCount={filtered.length}
+          noun={status === "alumni" ? ["alum", "alumni"] : ["member", "members"]}
+        />
         {canEdit && !creating && (
           <button
             type="button"
             onClick={() => setCreating(true)}
-            className="os-add-btn !font-medium"
+            className="os-add-btn h-9 touch:min-h-11 !font-medium"
           >
             New member
             <Plus className="h-[17px] w-[17px]" strokeWidth={1.5} aria-hidden />

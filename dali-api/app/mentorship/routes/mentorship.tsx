@@ -137,7 +137,7 @@ export default function MentorshipHub() {
     <main className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
         <h1 className="sr-only">Mentorship</h1>
-        <h3 className="font-heading text-xl font-medium text-foreground">{subtitle}</h3>
+        <h2 className="font-heading text-xl font-medium text-foreground">{subtitle}</h2>
       </header>
 
       {!data.grid.termSelected ? (
@@ -164,7 +164,7 @@ export default function MentorshipHub() {
           terms, when no note is due. */}
       {(data.phase === "break" || data.termId) && (
         <section
-          className="flex items-center gap-2"
+          className="flex flex-wrap items-center gap-2"
         >
           <div className="flex items-center gap-2 text-sm">
             {data.phase === "break" ? (
@@ -215,8 +215,8 @@ export default function MentorshipHub() {
                 behind ? "text-os-accent" : "text-muted-foreground",
               )}
             >
+              {behind ? "View unfilled notes" : "View notes"}
               <ArrowRight className="w-4 h-4" aria-hidden />
-              <span className="sr-only">View</span>
             </Link>
           )}
         </section>

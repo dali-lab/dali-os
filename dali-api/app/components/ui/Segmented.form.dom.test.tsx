@@ -68,6 +68,14 @@ describe("Segmented in a form", () => {
     expect(posted(c, "mark")).toEqual(["Present"]);
   });
 
+  it("keeps a tab stop on an enabled option if the current choice becomes disabled", () => {
+    const c = form({
+      value: "Present",
+      options: [{ ...options[0], disabled: true }, options[1], options[2]],
+    });
+    expect(radios(c).map((r) => r.tabIndex)).toEqual([-1, 0, -1]);
+  });
+
   it("disables every option when disabled", () => {
     const c = form({ disabled: true, defaultValue: "Present" });
     expect(radios(c).every((r) => r.disabled)).toBe(true);

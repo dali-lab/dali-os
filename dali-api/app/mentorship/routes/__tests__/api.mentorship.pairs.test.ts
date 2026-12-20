@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const { prismaMock } = vi.hoisted(() => {
   const prismaMock: Record<string, unknown> = {
+    term: { findUnique: vi.fn() },
     mentorshipPair: {
       findMany: vi.fn(),
       deleteMany: vi.fn(),
@@ -16,7 +17,7 @@ const { prismaMock } = vi.hoisted(() => {
   return { prismaMock };
 });
 vi.mock("~/lib/db.server", () => ({ prisma: prismaMock }));
-vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isLabMemberSession: vi.fn() }));
 vi.mock("~/lib/events/emit.server", async (orig) => ({
   ...(await orig<typeof import("~/lib/events/emit.server")>()),
   emit: vi.fn().mockResolvedValue(undefined),
@@ -26,16 +27,22 @@ vi.mock("~/lib/cors", () => ({
   withCors: (_req: Request, res: Response) => res,
   handlePreflight: () => null,
 }));
-vi.mock("../lib/visibility", () => ({
+vi.mock("../../lib/mentor-grid.server", () => ({ buildGrid: vi.fn() }));
+vi.mock("../../lib/term-forms.server", () => ({ loadTermForms: vi.fn() }));
+vi.mock("../../lib/visibility", () => ({
+  mentorNoteWhere: vi.fn(),
   canViewMentorship: vi.fn(),
   mentorshipPairWhere: vi.fn(),
 }));
 
 import { prisma } from "~/lib/db.server";
-import { requireAuth } from "~/lib/auth";
+import { isLabMemberSession, requireAuth } from "~/lib/auth";
 import { emit } from "~/lib/events/emit.server";
 import { isCore } from "~/lib/roles";
-import { action } from "../api.mentorship.pairs";
+import { buildGrid } from "../../lib/mentor-grid.server";
+import { loadTermForms } from "../../lib/term-forms.server";
+import { canViewMentorship, mentorshipPairWhere, mentorNoteWhere } from "../../lib/visibility";
+import { action, loader } from "../api.mentorship.pairs";
 
 const m = prisma as any;
 
@@ -240,5 +247,48 @@ describe("mentorship pair events", () => {
     m.mentorshipPair.findUnique.mockResolvedValue(null);
     await send("PATCH", { id: "missing", mentorUserId: "mentor-y" });
     expect(emit).not.toHaveBeenCalled();
+  });
+});
+
+describe("project mentorship grid", () => {
+  function get(query = "projectId=p1&termId=t1") {
+    return loader({ request: new Request(`http://localhost/api/mentorship/pairs?view=grid&${query}`) } as any);
+  }
+
+  beforeEach(() => {
+    vi.mocked(isLabMemberSession).mockResolvedValue(true);
+    vi.mocked(canViewMentorship).mockResolvedValue(true);
+    vi.mocked(mentorshipPairWhere).mockResolvedValue({ mentorUserId: "u1" });
+    vi.mocked(mentorNoteWhere).mockResolvedValue({ mentorId: "u1" });
+    m.term.findUnique.mockResolvedValue({ id: "t1" });
+    vi.mocked(buildGrid).mockResolvedValue({
+      mentors: [{ mentor: { id: "u1" }, rows: [{ menteeId: "u2" }] }],
+    } as Awaited<ReturnType<typeof buildGrid>>);
+  });
+
+  it("requires mentorship access and both scope IDs", async () => {
+    vi.mocked(canViewMentorship).mockResolvedValueOnce(false);
+    expect((await get()).status).toBe(403);
+    vi.mocked(isLabMemberSession).mockResolvedValueOnce(false);
+    expect((await get()).status).toBe(403);
+    expect((await get("termId=t1")).status).toBe(400);
+    expect((await get("projectId=p1")).status).toBe(400);
+    expect(buildGrid).not.toHaveBeenCalled();
+  });
+
+  it("applies both visibility scopes and withholds check-ins from non-Core mentors", async () => {
+    vi.mocked(isCore).mockResolvedValue(false);
+    expect((await (await get()).json()).termForms).toBeNull();
+    expect(buildGrid).toHaveBeenCalledWith({
+      term: { id: "t1" }, viewerId: "u1", pairScope: { mentorUserId: "u1" },
+      noteScope: { mentorId: "u1" }, filters: { projectId: "p1" },
+    });
+    expect(loadTermForms).not.toHaveBeenCalled();
+  });
+
+  it("loads check-ins for the project's participants for Core", async () => {
+    vi.mocked(loadTermForms).mockResolvedValue({});
+    expect((await (await get()).json()).termForms).toEqual({});
+    expect(loadTermForms).toHaveBeenCalledWith({ id: "t1" }, ["u1", "u2"]);
   });
 });

@@ -74,7 +74,7 @@ export function OsProjectCard({
     // the settle back out (300ms), which is what keeps it from feeling stepped.
     <Link
       to={`/projects/${project.id}`}
-      className={`group flex flex-col overflow-hidden rounded-os-card bg-os-card transition-[background-color,transform,box-shadow] duration-300 ease-[cubic-bezier(0.2,0.8,0.3,1)] hover:bg-os-card-hover hover:shadow-[0_12px_28px_-10px_var(--color-os-shadow)] hover:duration-200 motion-safe:hover:-translate-y-1 ${fill ? "h-full" : ""}`}
+      className={`group flex min-w-0 flex-col overflow-hidden rounded-os-card bg-os-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus transition-[background-color,transform,box-shadow] duration-300 ease-[cubic-bezier(0.2,0.8,0.3,1)] hover:bg-os-card-hover hover:shadow-[0_12px_28px_-10px_var(--color-os-shadow)] hover:duration-200 motion-safe:hover:-translate-y-1 ${fill ? "h-full" : ""}`}
     >
       <div className={`relative overflow-hidden ${fill ? "min-h-0 flex-1" : ""}`}>
         <ProjectCoverImage

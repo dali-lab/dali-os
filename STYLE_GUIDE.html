@@ -302,8 +302,8 @@
   .controls { display: flex; flex-wrap: wrap; gap: 16px 28px; align-items: center; }
 
   .page-row { display: flex; align-items: center; gap: 12px; }
-  .island { display: inline-flex; gap: 2px; padding: 2px; background: var(--well); border-radius: 10px; }
-  .island span { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 14px; font-size: 13px; font-weight: 500; color: var(--grey); border-radius: 8px; }
+  .island { display: inline-flex; gap: 2px; padding: 2px; background: var(--well); border-radius: 4px; }
+  .island span { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 14px; font-size: 13px; font-weight: 500; color: var(--grey); border-radius: 2px; }
   .island span.on { background: var(--bg); color: var(--fg); box-shadow: 0 0 0 1px var(--container), 0 1px 3px rgba(0, 0, 0, 0.3); }
   .island svg { width: 15px; height: 15px; }
   .page-row .controls { margin-left: auto; display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--grey); }
@@ -413,7 +413,7 @@
   </header>
 
   <div class="principles">
-    <div><b>Soft, not round</b>Cards and dialogs take a 12px corner, controls and fields 8px. Full pills are kept for status pills, avatars and toggles.</div>
+    <div><b>Soft, not round</b>Cards and dialogs take a 12px corner, controls and fields 8px. Segmented switches and page tabs use a 4px outer corner and a 2px inner corner.</div>
     <div><b>One accent per page</b>Grounds read as cool paper and ink is the brand navy. The accent is the tone of the page's section, never a mix of two.</div>
     <div><b>Compact</b>Page titles at 22.5px, section titles at 15px, body and controls at 13px, buttons 32px tall (36px for the md size). Panels get 20px of padding.</div>
     <div><b>Quiet chrome</b>Cards carry no shadow. The ground does the work. Only floating things (popovers, dialogs, the mobile drawer) cast a shadow.</div>
@@ -517,9 +517,9 @@
       <div class="shapes">
         <div class="shape"><div class="box" style="border-radius:12px"></div><div class="lbl">12px<small>Cards, panels, dialogs, popovers, menus</small></div></div>
         <div class="shape"><div class="box" style="border-radius:8px"></div><div class="lbl">8px<small>Buttons, fields, item rows, filter pills, rail rows, icon buttons</small></div></div>
-        <div class="shape"><div class="box" style="border-radius:10px"></div><div class="lbl">10px<small>The island's track</small></div></div>
+        <div class="shape"><div class="box" style="border-radius:4px"></div><div class="lbl">4px<small>Segmented switches and tabs, 2px inner corners</small></div></div>
         <div class="shape"><div class="box" style="border-radius:6px"></div><div class="lbl">6px<small>Type badges, label chips</small></div></div>
-        <div class="shape"><div class="box" style="border-radius:100px;height:44px;margin-top:14px"></div><div class="lbl">Pill<small>Status pills, avatars, toggles, count badges; organizations are rounded squares</small></div></div>
+        <div class="shape"><div class="box" style="border-radius:100px;height:44px;margin-top:14px"></div><div class="lbl">Pill<small>Status pills, avatars, on/off toggles and count badges. Organizations are rounded squares.</small></div></div>
       </div>
       <div class="eyebrow">Elevation</div>
       <div class="elev-wrap">
@@ -657,6 +657,7 @@
         <span style="font-size:12px;color:var(--grey)">14 results</span>
       </div>
       <p class="note">A row of per-column filters (Filter button with count badge, pills, Clear all, result count) is <code>FilterBar</code> in <code>app/components/FilterBar.tsx</code>. Pass it columns with a <code>renderPicker</code>; <code>ColumnFilters</code> (value lists over rows) and the form results bar (<code>ResultsFilterBar</code>) are built on it.</p>
+      <p class="note">Use <code>ColumnFilters</code> with <code>inToolbar</code> in a wrapping, center-aligned Lab search row with <code>gap-2</code>. Match control heights and keep the result count and Clear all together on the right. The New task shortcut uses a solid gray <code>bg-os-container</code> keycap on desktop.</p>
       <p class="note">Text entry is one family in <code>ui/</code>: <code>FormField</code> (captioned field), <code>TextInput</code> and <code>TextArea</code> (bare control; <code>variant</code> <code>field</code>, <code>quiet</code> or <code>bare</code>; <code>tone</code> <code>os</code>, <code>guest</code> or <code>auth</code>; the look is <code>.os-input</code> classes in the components layer, so caller classes override it: prefer a variant or tone over an override; <code>autosize</code> and <code>maxRows</code> on the textarea), <code>InlineEdit</code> (saves on Enter or blur, Escape restores), <code>Composer</code> (Enter sends, Shift+Enter adds a line), <code>NumberField</code>, <code>SearchInput</code> (<code>bare</code> variant, <code>lg</code> size) and <code>CodeInput</code> (<code>auth</code> or <code>guest</code> tone). Choice groups that post with a plain form: <code>Segmented</code> with <code>name</code>, <code>ToggleChipGroup</code> with <code>name</code>, and <code>Radio</code> with children for a whole-row option.</p>
       <p class="note">Fields wear the well fill, a container hairline and an 8px corner, 13px type, 8px 12px padding. Captions sit 8px above, fields 20px apart. Native selects and browser confirms are not used.</p>
       <p class="note">Text inputs have a quiet variant for inline editors and a lg size that is 44px tall. <code>InlineEdit</code> also takes <code>allowEmpty</code>; <code>Composer</code> takes <code>submitKey="mod-enter"</code>. A single "Filters" button that opens a panel is <code>FiltersPopover</code> (<code>ui/filter-panel</code>) with <code>FilterField</code>, <code>FilterGroup</code> and <code>FilterPill</code>.</p>
@@ -778,7 +779,7 @@
           <tr><td>SortableTh</td><td>A sortable table header</td></tr>
           <tr><td>MetaList</td><td>A label and value grid</td></tr>
           <tr><td>Avatar</td><td>Always a circle; sizes xs, compact, sm, md, lg; userId adds the presence dot</td></tr>
-          <tr><td>Segmented</td><td>An 8px track with a raised thumb; look track, pills or tiles</td></tr>
+          <tr><td>Segmented</td><td>View switches like Active/Alumni use a 4px track with a 2px raised thumb. Reserve capsules for form choices.</td></tr>
         </tbody>
       </table>
       <p class="note">Card is legacy; pages use the panel string from the chrome hook. Other chrome keys: card, cardPad, iconBtn, fieldLabel, fieldRadius, bodyText.</p>

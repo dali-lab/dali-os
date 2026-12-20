@@ -26,6 +26,7 @@ import { SearchInput } from "~/components/ui/SearchInput";
 import { LoadMore } from "~/components/ui/Pager";
 import { fetchCursorPage, useLoadMore } from "~/hooks/useLoadMore";
 import { Menu, Select } from "~/components/ui/floating";
+import { filterPillClass } from "~/components/ui/floating/styles";
 import { EditMeetingModal } from "~/calendar/components/EditMeetingModal";
 import { useCancelAttendanceEvent } from "~/calendar/lib/attendance-cancel";
 import { STOP_TRACKING_LABEL } from "~/calendar/lib/stop-tracking";
@@ -182,7 +183,6 @@ export default function AttendancePage() {
         <>
           <div className="mb-2 flex flex-wrap items-center gap-2">
             <SearchInput
-              size="sm"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search by event, organizer, project, or attendee…"
@@ -194,6 +194,7 @@ export default function AttendancePage() {
               options={SORTS}
               onChange={setSort}
               ariaLabel="Sort attendees"
+              buttonClassName={filterPillClass()}
               align="right"
             />
           </div>
@@ -226,7 +227,7 @@ function EventSection({
     <section className="flex flex-col gap-2">
       <h2 className="text-xs font-medium uppercase tracking-wide text-muted-foreground flex items-center gap-1.5">
         <CalendarClock className="w-3.5 h-3.5" aria-hidden /> {title}
-        <span className="tabular-nums text-muted-foreground/70">· {events.length}</span>
+        <span className="tabular-nums text-muted-foreground">· {events.length}</span>
       </h2>
       <ul className="flex flex-col gap-3">
         {events.map((event) => (
@@ -248,6 +249,8 @@ function EventCard({
   const cancelFetcher = useFetcher();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
+  const date = event.startsAt ? formatDateShort(new Date(event.startsAt), tz) : "No start time";
+  const eventLabel = `${event.title}, ${date}`;
   const pct = event.invited > 0 ? Math.round((event.checkedIn / event.invited) * 100) : 0;
   // Cards from loaded older pages are not refreshed by loader revalidation, so
   // a saved note is kept here to show it either way.
@@ -269,7 +272,7 @@ function EventCard({
           type="button"
           onClick={() => setOpen(!open)}
           aria-expanded={open}
-          className="min-w-0 flex-1 text-left px-4 py-3.5 flex items-start gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-os-accent/40"
+          className="min-w-0 flex-1 text-left px-4 py-3.5 flex items-start gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-os-focus"
         >
           <span className="mt-1 text-muted-foreground flex-shrink-0" aria-hidden>
             {open ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
@@ -280,14 +283,14 @@ function EventCard({
             </h3>
             <p className="text-xs text-muted-foreground mt-1">
               {[
-                event.startsAt ? formatDateShort(new Date(event.startsAt), tz) : "No start time",
+                date,
                 `Organizer ${event.organizerName}`,
               ].join(" · ")}
             </p>
             <div className="mt-2.5 flex items-center gap-3">
               <div className="flex-1 h-1.5 rounded-full bg-muted overflow-hidden max-w-xs">
                 <div
-                  className="h-full rounded-full bg-[var(--area)] transition-[width] duration-300"
+                  className="h-full rounded-full bg-[var(--area)] motion-safe:transition-[width] motion-safe:duration-300"
                   style={{ width: `${pct}%` }}
                 />
               </div>
@@ -300,8 +303,8 @@ function EventCard({
         <div className="flex items-start gap-0.5 pr-3 pt-3.5 flex-shrink-0">
           <Link
             to={meetingOccurrenceHref(event.meetingId, event.occurrenceStart)}
-            className="p-1.5 rounded-md text-muted-foreground hover:text-[var(--area)] hover:bg-[color-mix(in_srgb,var(--area)_12%,transparent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
-            aria-label="Check in or mark attendance"
+            className="p-1.5 rounded-md text-muted-foreground hover:text-[var(--area)] hover:bg-[color-mix(in_srgb,var(--area)_12%,transparent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
+            aria-label={`Check in or mark attendance for ${eventLabel}`}
             title="Check in"
           >
             <ClipboardCheck className="w-4 h-4" />
@@ -312,9 +315,9 @@ function EventCard({
               trigger={
                 <button
                   type="button"
-                  aria-label="Event options"
+                  aria-label={`Event options for ${eventLabel}`}
                   disabled={cancelFetcher.state !== "idle"}
-                  className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40 disabled:opacity-50"
+                  className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus disabled:opacity-50"
                 >
                   <MoreHorizontal className="w-4 h-4" />
                 </button>

@@ -79,13 +79,25 @@ describe("Segmented", () => {
 
   it("is square-cornered by default and fully rounded as a pill", () => {
     mount("a");
-    expect(container.querySelector("[role='radiogroup']")!.className).toContain("rounded-lg");
-    expect(radios().every((r) => r.className.includes("rounded-md"))).toBe(true);
+    expect(container.querySelector("[role='radiogroup']")!.className).toContain("rounded-sm");
+    expect(radios().every((r) => r.className.includes("rounded-xs"))).toBe(true);
     act(() => root.unmount());
     container.remove();
     mount("a", vi.fn(), false, undefined, true);
     expect(container.querySelector("[role='radiogroup']")!.className).toContain("rounded-full");
     expect(radios().every((r) => r.className.includes("rounded-full"))).toBe(true);
+  });
+
+  it("keeps a square thumb at People size and respects reduced motion", () => {
+    const width = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(72);
+    try {
+      mount("a", vi.fn(), false, "md");
+      const thumb = container.querySelector("[aria-hidden=true]");
+      expect(thumb?.classList.contains("rounded-xs")).toBe(true);
+      expect(thumb?.classList.contains("motion-reduce:transition-none")).toBe(true);
+    } finally {
+      width.mockRestore();
+    }
   });
 
   it("uses the small size by default and a larger one for md", () => {

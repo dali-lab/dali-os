@@ -342,7 +342,7 @@ function searchGrid(
 
 export default function MentorshipBrowse() {
   const data = useLoaderData() as LoaderData;
-    const [params] = useSearchParams();
+  const [params] = useSearchParams();
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [nudgeOpen, setNudgeOpen] = useState(false);
   const [nudgingId, setNudgingId] = useState<string | null>(null);
@@ -453,7 +453,7 @@ export default function MentorshipBrowse() {
       <BackLink to="/mentorship">Back to Mentorship</BackLink>
       <header className="flex items-center justify-between gap-3 flex-wrap">
         <h1 className="sr-only">Mentorship notes</h1>
-        <div className="flex items-center gap-2 ml-auto">
+        <div className="ms-auto flex flex-wrap items-center justify-end gap-2">
           {data.termForms && (
             <Tooltip content={data.filters.termId ? null : "Pick a term first."}>
               <span>
@@ -523,24 +523,24 @@ export default function MentorshipBrowse() {
         />
       )}
 
-      <div className="flex items-center gap-3 flex-wrap">
+      <div className="flex flex-wrap items-center gap-2">
         <SearchInput
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search mentors and mentees…"
           aria-label="Search mentors and mentees"
-          containerClassName="flex-1 min-w-[200px] max-w-[420px]"
+          className="touch:h-11"
+          containerClassName="min-w-0 max-w-[420px] flex-[1_1_16rem]"
         />
-        <div className="min-w-[220px] flex-1">
-          <ColumnFilters
-            columns={FILTER_COLUMNS}
-            rows={allRows}
-            filters={columnFilters.filters}
-            onChange={columnFilters.setFilters}
-            shownCount={shownCount}
-            noun={["pair", "pairs"]}
-          />
-        </div>
+        <ColumnFilters
+          inToolbar
+          columns={FILTER_COLUMNS}
+          rows={allRows}
+          filters={columnFilters.filters}
+          onChange={columnFilters.setFilters}
+          shownCount={shownCount}
+          noun={["pair", "pairs"]}
+        />
       </div>
 
       {linkFormsOpen && data.termForms && data.filters.termId && (

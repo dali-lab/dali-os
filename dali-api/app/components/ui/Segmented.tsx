@@ -8,8 +8,7 @@ export type SegmentedOption<T extends string> = {
   disabled?: boolean;
 };
 
-/** A short either/or choice drawn as one pill with a thumb that slides to the
- *  picked side. */
+/** A short single-choice control with a sliding thumb by default. */
 export function Segmented<T extends string>({
   value: controlled,
   defaultValue,
@@ -86,7 +85,7 @@ export function Segmented<T extends string>({
     }
   };
 
-  const tabbable = idx >= 0 ? idx : options.findIndex((o) => !o.disabled);
+  const tabbable = idx >= 0 && !options[idx]?.disabled ? idx : options.findIndex((o) => !o.disabled);
 
   return (
     <div
@@ -97,7 +96,7 @@ export function Segmented<T extends string>({
         "relative",
         track
           ? cn(
-              pill ? "rounded-full" : "rounded-lg",
+              pill ? "rounded-full" : "rounded-sm",
               "border border-border bg-muted/40",
               size === "md" ? "p-1" : "p-0.5",
             )
@@ -113,8 +112,8 @@ export function Segmented<T extends string>({
         <span
           aria-hidden
           className={cn(
-            "absolute left-0 bg-background shadow-sm transition-[transform,width] duration-200 ease-out",
-            pill ? "rounded-full" : "rounded-md",
+            "absolute left-0 bg-background shadow-sm transition-[transform,width] duration-200 ease-out motion-reduce:transition-none",
+            pill ? "rounded-full" : "rounded-xs",
             size === "md" ? "top-1 bottom-1" : "top-0.5 bottom-0.5",
           )}
           style={{ width: thumb.width, transform: `translateX(${thumb.left}px)` }}
@@ -149,7 +148,7 @@ export function Segmented<T extends string>({
                 ),
               track &&
                 cn(
-                  pill ? "rounded-full" : "rounded-md",
+                  pill ? "rounded-full" : "rounded-xs",
                   size === "md" ? "h-7 text-sm touch:h-[40px]" : "h-6 text-xs touch:h-[40px] touch:text-sm",
                   // Full width splits the row evenly, so side padding would only
                   // push a long label past its share.
@@ -161,7 +160,7 @@ export function Segmented<T extends string>({
             )}
           >
             {o.label}
-            {o.count != null && <span className="ml-1.5 tabular-nums opacity-60">{o.count}</span>}
+            {o.count != null && <span className="ml-1.5 tabular-nums">{o.count}</span>}
           </button>
         );
       })}

@@ -381,12 +381,33 @@ describe("BoardView grouping", () => {
     expect(classes.filter((c) => /^(min-h|max-h|overflow)/.test(c))).toEqual([]);
   });
 
-  it("hides the sideways expand arrow of a collapsed backlog on phones and makes the row itself the tap target", async () => {
+  it("keeps one full-width backlog toggle on phones and its focus across state changes", async () => {
+    await mount({ tasks: [] });
+    const toggle = button("Expand backlog")!;
+    expect(toggle.className.split(" ")).toEqual(expect.arrayContaining(["min-h-[40px]", "w-full"]));
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(toggle.getAttribute("aria-description")).toBe("0 tasks");
+    expect(toggle.querySelector('[data-testid="backlog-count"]')?.textContent).toBe("0");
+    await act(async () => toggle.focus());
+    await click(toggle);
+    expect(button("Collapse backlog")).toBe(toggle);
+    expect(document.activeElement).toBe(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    await click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("matches the status headings and counts, with motion limited to users who allow it", async () => {
     await mount();
-    const rail = captured.props!.columns.find((c) => c.id === "rail:backlog")!;
-    expect(rail.headerClassName!.split(" ")).toEqual(expect.arrayContaining(["hidden", "md:flex"]));
-    const row = container.querySelector('[data-testid="backlog-count"]')!.closest("button")!;
-    expect(row.className.split(" ")).toEqual(expect.arrayContaining(["min-h-[40px]", "w-full", "md:min-h-0", "md:w-auto"]));
+    const rail = () => captured.props!.columns.find((c) => c.id === "rail:backlog")!;
+    expect(rail().className).toContain("motion-safe:transition-[width]");
+    await click(button("Expand backlog"));
+    expect(rail().className).toContain("motion-safe:transition-[width]");
+    expect(rail().headerClassName).toBe(captured.props!.columns.find((c) => c.id === "Todo")!.headerClassName);
+    const headingClasses = (key: string) =>
+      Array.from(column(key).querySelectorAll("h3 span"), (el) => el.className);
+    expect(column("rail:backlog").querySelector("h3")!.textContent).toBe("Backlog1");
+    expect(headingClasses("rail:backlog")).toEqual(headingClasses("Todo"));
   });
 
   it("opens the task from a card", async () => {

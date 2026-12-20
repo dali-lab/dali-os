@@ -83,6 +83,7 @@ export function ColumnFilters({
   showCount = true,
   onClearAll,
   showClearAll,
+  inToolbar = false,
 }: {
   columns: FilterColumn[];
   // Unfiltered rows: the value picker offers every response in the column.
@@ -98,6 +99,7 @@ export function ColumnFilters({
   // Replace the bar's reset when the page owns more state than the filters (a search box).
   onClearAll?: () => void;
   showClearAll?: boolean;
+  inToolbar?: boolean;
 }) {
   const columnKeys = columns.map((c) => c.key);
 
@@ -145,6 +147,7 @@ export function ColumnFilters({
 
   return (
     <FilterBar
+      inToolbar={inToolbar}
       columns={barColumns}
       onClearAll={onClearAll ?? (() => onChange([]))}
       showClearAll={showClearAll}

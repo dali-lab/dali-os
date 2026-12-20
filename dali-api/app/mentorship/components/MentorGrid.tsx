@@ -1,6 +1,6 @@
 import { Fragment, useState } from "react";
 
-import { FileText, Frown, Meh, Plus, Send, Smile, Trash2 } from "lucide-react";
+import { ChevronDown, FileText, Frown, Meh, Plus, Send, Smile, Trash2 } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
 import { Select, Tooltip } from "~/components/ui/floating";
 import { useOsChrome } from "~/components/os-chrome";
@@ -40,9 +40,9 @@ const POPUP = "!max-w-[320px] !rounded-2xl !border-os-container/60 !bg-os-card !
 const VIBE_ICON = { Good: Smile, Ok: Meh, Bad: Frown } as const;
 
 // An unfilled week (no note, or a note with no rating): the upcoming-week ring, but solid.
-const UNFILLED = "border border-border text-muted-foreground/70";
+const UNFILLED = "border border-border text-os-sprint-ink";
 function fullName(u: GridPerson) {
-  return `${u.firstName} ${u.lastName}`.trim();
+  return [u.firstName, u.lastName].filter(Boolean).join(" ");
 }
 
 // Core-only Slack nudge for a mentor. Shown only when the mentor has at least
@@ -208,7 +208,7 @@ function MentorGroup({
           type="button"
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
-          className="flex min-w-0 items-center gap-2 text-left"
+          className="flex min-h-7 min-w-0 items-center gap-2 rounded-os-item text-left focus-visible:ring-2 focus-visible:ring-os-focus"
         >
           {heading ? (
             <span className="font-medium text-foreground">{heading}</span>
@@ -218,6 +218,7 @@ function MentorGroup({
               <span className="truncate font-medium text-foreground">{mentorName}</span>
             </>
           )}
+          <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-os-sprint-ink motion-safe:transition-transform", !open && "-rotate-90")} />
         </button>
         {nudge && nudge.count > 0 && (
           <Tooltip content={`Slack-DM ${mentorName} about their ${nudge.count} unfilled note${nudge.count === 1 ? "" : "s"}`}>
@@ -234,8 +235,8 @@ function MentorGroup({
         )}
       </div>
       {open && (
-        <div className="relative overflow-x-auto">
-          <div role="table" className="min-w-max pt-1">
+        <div className="@container relative overflow-x-auto">
+          <div role="table" aria-label={`Weekly notes for ${mentorName}’s mentees`} className={cn("pt-1", edit ? "min-w-max" : "@min-[50rem]:min-w-max")}>
             {edit && (
               <div
                 role="row"
@@ -259,18 +260,19 @@ function MentorGroup({
                   key={row.key}
                   role="row"
                   className={cn(
-                    "grid items-center gap-x-1 py-2",
+                    "items-center gap-x-1 py-2",
+                    edit ? "grid" : "flex flex-wrap gap-y-2 @min-[50rem]:grid",
                     i > 0 && "border-t border-os-container/40",
                   )}
                   style={{ gridTemplateColumns: columns }}
                 >
-                  <div role="cell" className="flex min-w-0 items-center gap-3 pr-3">
+                  <div role="cell" className="flex min-w-0 basis-full items-center gap-3 pr-3">
                     <Avatar photoUrl={row.mentee.photoUrl} name={fullName(row.mentee)} size="sm" className="shrink-0" />
                     <div className="flex min-w-0 flex-col leading-tight">
                       <span className="truncate font-medium text-foreground" title={fullName(row.mentee)}>
                         {fullName(row.mentee)}
                       </span>
-                      <span className="text-xs text-muted-foreground">
+                      <span className="break-words text-xs text-muted-foreground">
                         {row.projectName} · {row.domainCode}
                       </span>
                     </div>
@@ -379,7 +381,7 @@ function FormBubble({
       className={cn(POPUP, "!min-w-[260px]")}
       content={
         <div className="flex flex-col gap-3">
-          <span className="font-semibold">Week {FORM_WEEK} Checkin Form</span>
+          <span className="font-semibold">Week {FORM_WEEK} check-in form</span>
           {row(mentorName, mentor, "Mentor")}
           {row(menteeName, mentee, "Mentee")}
         </div>
@@ -421,7 +423,7 @@ function GridCellView({
   const [busy, setBusy] = useState(false);
 
   const base =
-    "inline-flex h-6 w-6 items-center justify-center rounded-full text-[10px] transition";
+    "inline-flex h-6 w-6 items-center justify-center rounded-full text-xs motion-safe:transition focus-visible:ring-2 focus-visible:ring-os-focus";
   // The week number rides faintly inside its circle; currentWeek reads bolder.
   const num = (
     <span aria-hidden className={cn("leading-none", isCurrent && "font-bold")}>
@@ -435,7 +437,7 @@ function GridCellView({
     // oversight, flag it (amber dashed) like a missing cell so the grid matches
     // the "Not filled in" filter; otherwise it's a neutral gray dot.
     const cls = cell.vibe
-      ? `${VIBE_META[cell.vibe].dot} text-black/35`
+      ? `${VIBE_META[cell.vibe].dot} text-os-on-accent`
       : UNFILLED;
     const VibeIcon = cell.vibe ? VIBE_ICON[cell.vibe] : FileText;
     const vibeLabel = cell.vibe ? VIBE_META[cell.vibe].label : "";
@@ -478,6 +480,7 @@ function GridCellView({
         {/* A real link (new tab / copy address still work); a plain click opens
             the overlay instead of navigating. */}
         <a
+          aria-label={`Open note for ${fullName(row.mentee)}, week ${cell.week}. ${vibeLabel || "No rating"}`}
           href={`/mentorship/notes/${cell.noteId}`}
           onClick={(e) => {
             if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
@@ -487,7 +490,6 @@ function GridCellView({
           className={`${base} ${cls} hover:ring-2 hover:ring-offset-1 hover:ring-border`}
         >
           {num}
-          <span className="sr-only">Open note</span>
         </a>
       </Tooltip>
     );
@@ -499,7 +501,7 @@ function GridCellView({
   const style =
     // The earlier look, with the two empty states swapped: a missed (due, no
     // note) week is the filled grey "–" dot; an upcoming week is the dashed outline.
-    missing ? UNFILLED : "border border-dashed border-border text-muted-foreground/50";
+    missing ? UNFILLED : "border border-dashed border-border text-os-sprint-ink";
   const hover =
     "hover:bg-muted/60";
 
@@ -510,6 +512,7 @@ function GridCellView({
         content={`Week ${cell.week} · ${missing ? "no note written yet" : "not yet due"}`}
       >
         <span className={`${base} ${style}`}>
+          <span className="sr-only">Week {cell.week}, {missing ? "no note written yet" : "not yet due"}</span>
           {num}
         </span>
       </Tooltip>
@@ -551,7 +554,7 @@ function GridCellView({
       >
         <span className="group-hover:hidden">{num}</span>
         <Plus className="hidden h-3 w-3 text-foreground group-hover:block" aria-hidden />
-        <span className="sr-only">Open note for week {cell.week}</span>
+        <span className="sr-only">Open note for {fullName(row.mentee)}, week {cell.week}</span>
       </button>
     </Tooltip>
   );

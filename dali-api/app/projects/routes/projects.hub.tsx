@@ -1,5 +1,5 @@
 import { ProjectsEmpty } from "~/projects/components/ProjectsEmptyStates";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import {
   Form,
   Link,
@@ -48,7 +48,6 @@ import { ProjectIconPicker } from "~/projects/components/ProjectIconPicker";
 import { CalendarRange, CircleDot, Globe, Handshake, Plus } from "lucide-react";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
-import { cn } from "~/lib/cn";
 import { Pill } from "~/components/ui/Pill";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { TextArea } from "~/components/ui/TextArea";
@@ -366,6 +365,8 @@ export default function ProjectsListPage() {
   // create modal prefilled with that project template.
   const presetTemplateId = searchParams.get("new") ?? "";
   const [creating, setCreating] = useState(() => canEdit && presetTemplateId !== "");
+  const projectNameId = useId();
+  const projectNameRef = useRef<HTMLInputElement>(null);
   const [newIconEmoji, setNewIconEmoji] = useState<string | null>(null);
   const startCreating = () => {
     setNewIconEmoji(null);
@@ -420,7 +421,7 @@ export default function ProjectsListPage() {
       <h1 className="sr-only">Projects</h1>
 
       {actionData?.error && (
-        <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-md px-3 py-2">
+        <div role="alert" className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-md px-3 py-2">
           {actionData.error}
         </div>
       )}
@@ -431,6 +432,7 @@ export default function ProjectsListPage() {
           setNewIconEmoji(null);
           setCreating(false);
         }}
+        initialFocusRef={projectNameRef}
         labelledBy="new-project-title"
         containerClassName={modalCardClass("max-w-xl")}
       >
@@ -445,15 +447,15 @@ export default function ProjectsListPage() {
         <Form method="post" onSubmit={() => setCreating(false)} className="flex flex-col gap-3">
           <input type="hidden" name="iconEmoji" value={newIconEmoji ?? ""} />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="flex flex-col gap-1 text-xs sm:col-span-2">
-              <span className="text-muted-foreground">
-                Name<span className="text-destructive"> *</span>
-              </span>
+            <div className="flex flex-col gap-1 text-xs sm:col-span-2">
+              <label htmlFor={projectNameId} className="text-muted-foreground">
+                Name<span aria-hidden className="text-destructive"> *</span>
+              </label>
               <div className="flex items-center gap-2">
                 <ProjectIconPicker iconEmoji={newIconEmoji} editing onChange={setNewIconEmoji} />
-                <TextInput size="sm" name="name" autoFocus required placeholder="Project name" className="flex-1" />
+                <TextInput ref={projectNameRef} id={projectNameId} size="sm" name="name" required placeholder="Project name" className="min-w-0 flex-1" />
               </div>
-            </label>
+            </div>
             <label className="flex flex-col gap-1 text-xs sm:col-span-2">
               <span className="text-muted-foreground">Description</span>
               <TextArea
@@ -538,23 +540,24 @@ export default function ProjectsListPage() {
         </Form>
       </Modal>
 
-      <div className={cn("flex items-center gap-3 flex-wrap", "gap-4 pt-2 pb-4")}>
+      <div className="flex flex-wrap items-center gap-2 pt-2 pb-4">
         <SearchInput
           value={query}
           onChange={(e) => setQuery(e.target.value)}
+          aria-label="Search by project or partner name"
           placeholder="Search by project or partner name"
-          containerClassName="flex-1 min-w-[260px] max-w-[420px]"
+          className="touch:h-11"
+          containerClassName="min-w-0 max-w-[420px] flex-[1_1_16rem]"
         />
-        <div className="min-w-[220px] flex-1">
-          <ColumnFilters
-            columns={columns}
-            rows={filterRows}
-            filters={columnFilters.filters}
-            onChange={columnFilters.setFilters}
-            shownCount={filtered.length}
-            noun={["project", "projects"]}
-          />
-        </div>
+        <ColumnFilters
+          inToolbar
+          columns={columns}
+          rows={filterRows}
+          filters={columnFilters.filters}
+          onChange={columnFilters.setFilters}
+          shownCount={filtered.length}
+          noun={["project", "projects"]}
+        />
       </div>
 
       {filtered.length === 0 && !(rows.length === 0 && canEdit) ? (
@@ -634,11 +637,11 @@ function ProjectsTable({ rows }: { rows: ProjectRow[] }) {
 function ProjectsCards({ rows, onNew }: { rows: ProjectRow[]; onNew?: () => void }) {
   return (
     // auto-fill rather than fixed columns: the design's cards hold their
-    // 280px minimum and the row simply fits fewer of them as the pane
+    // 280px minimum (or the pane width if narrower) as the pane
     // narrows beside an open side panel. No width
     // cap on the grid — one left the cards short of the pane's right edge on
     // a wide window, with the filter row above still running full width.
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-6">
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-6">
       {rows.map((p) => (
         <OsProjectCard key={p.id} project={p} lazy />
       ))}
@@ -646,7 +649,7 @@ function ProjectsCards({ rows, onNew }: { rows: ProjectRow[]; onNew?: () => void
         <button
           type="button"
           onClick={onNew}
-          className="flex min-h-[290px] flex-col items-center justify-center gap-2 rounded-os-card border-2 border-dashed border-os-container bg-transparent text-os-grey transition-colors hover:border-os-container-hi hover:bg-os-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/60"
+          className="flex min-h-[290px] flex-col items-center justify-center gap-2 rounded-os-card border-2 border-dashed border-os-container bg-transparent text-os-grey transition-colors hover:border-os-container-hi hover:bg-os-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
         >
           <Plus className="h-6 w-6" aria-hidden />
           <span className="text-sm font-medium">New project</span>

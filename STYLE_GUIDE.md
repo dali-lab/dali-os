@@ -43,7 +43,7 @@ utility patches at the end of the file (§2.3, §3); a test
 ## 1. Principles
 
 - **Soft, not round.** Cards and dialogs take a 12px corner, controls and
-  fields 8px. Full pills are kept for status pills, avatars and toggles.
+  fields 8px. Segmented switches and page tabs use a 4px outer corner and a 2px inner corner.
 - **Compact.** The app sets the root to 15px, so every rem-based utility
   renders at 15/16 of its nominal size. Controls are 13px type, 32px tall (36px for `size="md"` buttons).
 - **One accent per page.** The accent is the tone of the page's section
@@ -254,9 +254,10 @@ is left alone. Use the `chrome` strings in new code.
 | `rounded-os-card`  | 12px  | Cards, panels, dialogs, popovers and menus (`OS_SURFACE_CLASS`)       |
 | `rounded-os-item`  | 8px   | Nested wells, icon buttons                                            |
 | `rounded-lg` / 8px | 8px   | Buttons, fields, item rows, filter pills, rail rows, page-bar buttons |
-| 10px               | 10px  | The island's track                                                    |
+| `rounded-sm`       | 4px   | Segmented switches and tab tracks                                    |
+| `rounded-xs`       | 2px   | Segmented options and sliding thumbs                                 |
 | 6px                | 6px   | Type badges, label chips                                              |
-| `rounded-full`     | pill  | Status pills, avatars, toggles, count badges                          |
+| `rounded-full`     | pill  | Status pills, avatars, on/off toggles, count badges                          |
 
 Padding: panels `p-5` (`chrome.panelPad`), smaller cards `p-4`
 (`chrome.cardPad`), dialogs 20px (built into `.os-modal-card`). Fields sit 20px
@@ -605,6 +606,11 @@ that opens a panel is `FiltersPopover` from `ui/filter-panel.tsx`, filled with
 `FilterField`, `FilterGroup`, `FilterToggleRow` and `FilterPill`, with
 `FilterCountBadge` and `FilterResetButton`.
 
+In Lab search toolbars, use `inToolbar` on `ColumnFilters` inside a wrapping,
+center-aligned flex row with `gap-2`. Search, Filter and active filters share
+the same height. Keep the result count and Clear all together on the right.
+The New task shortcut uses a solid gray `bg-os-container` keycap on desktop.
+
 ### 6.5 Status badges and chips
 
 - Status is **one neutral pill with a colored dot**: `Pill` from
@@ -623,14 +629,16 @@ that opens a panel is `FiltersPopover` from `ui/filter-panel.tsx`, filled with
 ### 6.6 Lists, tabs and switches
 
 - Linked item rows: `.os-item-list` of `.os-item-row`.
-- View switches: `Segmented` (`ui/Segmented.tsx`), an 8px track
-  (`border-border bg-muted/40`) with a raised `bg-background shadow-sm` thumb
-  (6px corner) on the active one; `pill` rounds both fully. `look` is `track`,
-  `pills` or `tiles`; also `size` sm/md, `fullWidth`, `count`.
+- Use `Segmented` (`ui/Segmented.tsx`) for view switches like Active/Alumni.
+  Keep the 4px track (`border-border bg-muted/40`) and 2px raised thumb
+  (`bg-background shadow-sm`) for these switches. Reserve `pill` for capsule
+  form choices. Use `look` to choose `track`, `pills` or `tiles`.
+  The component also supports `size` sm/md, `fullWidth` and `count`.
 - **The island** is the one page switcher: `SegmentedTabButtons`
-  (`ui/SegmentedTabs.tsx`). A recessed `os-well` track (10px, 2px padding) with a
+  (`ui/SegmentedTabs.tsx`). A recessed `os-well` track (4px corners, 2px padding) with a
   raised thumb on the open tab (`os-bg`, a 1px `os-container` ring and a soft
-  `os-shadow` drop, 8px corners) that slides between tabs in 200ms. Every tab
+  `os-shadow` drop, 2px corners) that slides between tabs in 200ms.
+  Both switchers skip the slide when reduced motion is on. Every tab
   is 30px tall with a 15px (`h-4`) lucide icon and a 13px (`text-sm`) medium
   label; the open tab is `foreground`, the rest `os-grey`. `size="sm"` (the
   calendar rail) drops the fixed height and uses `text-xs`; `count` adds a

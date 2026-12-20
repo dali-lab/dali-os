@@ -318,30 +318,35 @@ export default function AdminConsoleGroups() {
     <div className="space-y-6">
       <h1 className="sr-only">Groups</h1>
 
-      <div className={cn("flex flex-wrap items-center gap-2", "gap-4 pt-2 pb-2")}>
+      <div className="flex flex-wrap items-center gap-2">
         {groups.length > 0 && (
           <>
             <StatusTabs status={status} onChange={setStatus} />
             <SearchInput
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              aria-label="Search groups by name"
               placeholder="Search groups by name"
               containerClassName="flex-1 min-w-[12rem] max-w-[420px]"
             />
-            <span className="text-xs text-muted-foreground ml-auto">
+          </>
+        )}
+        <div className="ml-auto flex items-center gap-3">
+          {groups.length > 0 && (
+            <span role="status" className="text-xs text-muted-foreground">
               {visibleGroups.length} {visibleGroups.length === 1 ? "group" : "groups"}
               {visibleGroups.length !== groups.length ? ` of ${groups.length}` : ""}
             </span>
-          </>
-        )}
-        <button
-          type="button"
-          onClick={() => setCreating(true)}
-          className={cn("os-add-btn", groups.length === 0 && "ml-auto")}
-        >
-          <Plus className="h-4 w-4" strokeWidth={3} aria-hidden />
-          New group
-        </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setCreating(true)}
+            className="os-add-btn h-9"
+          >
+            <Plus className="h-4 w-4" strokeWidth={3} aria-hidden />
+            New group
+          </button>
+        </div>
       </div>
 
       <div className="space-y-5">
@@ -428,7 +433,6 @@ function StatusTabs({
       onChange={onChange}
       ariaLabel="Group status"
       size="md"
-      pill
       options={[
         { value: "active", label: "Active" },
         { value: "archived", label: "Archived" },
@@ -649,6 +653,8 @@ function GroupCard({
       {/* Collapsed header: metadata only. Clicking the row toggles expansion. */}
       <div className="flex items-center gap-3 px-3 py-2">
         <Checkbox
+          shape="square"
+          tone="os"
           aria-label={`Select ${group.name}`}
           checked={selected}
           onChange={onToggleSelected}
@@ -657,60 +663,55 @@ function GroupCard({
           type="button"
           onClick={() => setExpanded((v) => !v)}
           aria-expanded={expanded}
-          aria-label={expanded ? "Collapse group" : "Expand group"}
-          className="text-muted-foreground hover:text-foreground flex-shrink-0"
+          className="flex min-w-0 flex-1 items-center gap-3 rounded-os-item text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
         >
           {expanded ? (
-            <ChevronDown className="w-4 h-4 text-os-accent" />
+            <ChevronDown aria-hidden className="h-4 w-4 shrink-0 text-os-accent" />
           ) : (
-            <ChevronRight className="w-4 h-4" />
+            <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-muted-foreground" />
           )}
-        </button>
-        <button
-          type="button"
-          onClick={() => setExpanded((v) => !v)}
-          className="flex-1 min-w-0 flex items-center gap-2 flex-wrap text-left"
-        >
-          <span className={cn("font-medium text-foreground", "text-base")}>
-            {group.name}
-          </span>
-          {isSystem && (
-            <Tooltip
-              content="System-managed group — membership updates automatically from assignments. Cannot be edited or deleted."
-              variant="rich"
-            >
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="text-base font-medium text-foreground [overflow-wrap:anywhere]">
+              {group.name}
+            </span>
+            {isSystem && (
+              <Tooltip
+                content="Membership updates automatically from assignments. You can’t edit or delete this group."
+                variant="rich"
+              >
+                <span
+                  className={cn(
+                    "font-semibold uppercase tracking-wide",
+                    "rounded-[6px] bg-os-accent/25 px-2.5 py-0.5 text-xs text-os-accent",
+                  )}
+                >
+                  Auto
+                </span>
+              </Tooltip>
+            )}
+            {group.archived && (
               <span
                 className={cn(
-                  "font-semibold uppercase tracking-wide",
-                  "rounded-[6px] bg-os-accent/25 px-2.5 py-0.5 text-xs text-os-accent",
+                  "font-medium uppercase tracking-wide",
+                  "rounded-[6px] bg-os-amber/15 px-2.5 py-0.5 text-xs text-os-amber",
                 )}
               >
-                Auto
+                Archived
               </span>
-            </Tooltip>
-          )}
-          {group.archived && (
-            <span
-              className={cn(
-                "font-medium uppercase tracking-wide",
-                "rounded-[6px] bg-os-amber/15 px-2.5 py-0.5 text-xs text-os-amber",
-              )}
-            >
-              Archived
+            )}
+            {group.boundTermCodes.length > 0 && (
+              <span
+                className={cn(
+                  "font-medium",
+                  "rounded-[6px] bg-os-container px-3 py-1 text-xs text-foreground",
+                )}
+              >
+                {group.boundTermCodes.join(", ")}
+              </span>
+            )}
+            <span className={cn("font-normal text-muted-foreground", "text-sm")}>
+              {group.memberIds.length} member{group.memberIds.length === 1 ? "" : "s"}
             </span>
-          )}
-          {group.boundTermCodes.length > 0 && (
-            <span
-              className={cn(
-                "font-medium",
-                "rounded-[6px] bg-os-container px-3 py-1 text-xs text-foreground",
-              )}
-            >
-              {group.boundTermCodes.join(", ")}
-            </span>
-          )}
-          <span className={cn("font-normal text-muted-foreground", "text-sm")}>
-            {group.memberIds.length} member{group.memberIds.length === 1 ? "" : "s"}
           </span>
         </button>
         <div className="flex items-center gap-1 flex-shrink-0">
@@ -723,7 +724,7 @@ function GroupCard({
               <Tooltip content="Open in People directory">
                 <Link
                   to={group.directoryHref}
-                  aria-label="Open in People directory"
+                  aria-label={`Open ${group.name} in People directory`}
                   className="text-muted-foreground hover:text-foreground p-1"
                 >
                   <ExternalLink className="w-4 h-4" />
@@ -745,7 +746,7 @@ function GroupCard({
                   <Tooltip content={group.archived ? "Restore group" : "Archive group"}>
                     <button
                       type="submit"
-                      aria-label={group.archived ? "Restore group" : "Archive group"}
+                      aria-label={`${group.archived ? "Restore" : "Archive"} group ${group.name}`}
                       className="text-muted-foreground hover:text-foreground p-1"
                     >
                       {group.archived ? (
@@ -770,7 +771,7 @@ function GroupCard({
                   <input type="hidden" name="groupId" value={group.id} />
                   <button
                     type="submit"
-                    aria-label="Delete group"
+                    aria-label={`Delete group ${group.name}`}
                     className="text-muted-foreground hover:text-destructive p-1"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -816,6 +817,7 @@ function GroupCard({
               <SearchInput
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
+                aria-label={`Search members to add to ${group.name}`}
                 placeholder="Search…"
                 size="sm"
                 containerClassName="w-full"

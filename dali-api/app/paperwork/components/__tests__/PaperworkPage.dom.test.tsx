@@ -49,6 +49,7 @@ describe("PaperworkPage", () => {
     const term = section(c, "This term")!;
     expect(term.textContent).toContain("Fall 2026 · 1 of 2 done");
     expect(term.textContent).toContain("Done");
+    expect(link(term, "View")?.getAttribute("aria-label")).toBe("View Intent to work");
     expect(term.textContent).toContain("To do");
     expect(link(term, "Add classes")?.getAttribute("href")).toBe("/calendar?settings=classes");
   });
@@ -99,20 +100,21 @@ describe("PaperworkPage", () => {
 describe("PaperworkPage term rows on a phone", () => {
   const classes = (el: Element) => el.className.split(" ");
 
-  it("wraps status and action under the title below sm and keeps one row from sm up", () => {
+  it("wraps below the full row width even when the sidebar takes up part of a wide viewport", () => {
     const c = mount({
       term: [
         { id: "form-1", kind: "form", title: "Week 5 developer feedback form", detail: "Not sent yet", status: "todo", action: { label: "Open form", href: "/forms/1" } },
       ],
     });
     const row = section(c, "This term")!.querySelector("li")!;
-    expect(classes(row)).toEqual(expect.arrayContaining(["flex-wrap", "sm:flex-nowrap"]));
+    expect(row.closest(".\\@container")).not.toBeNull();
+    expect(classes(row)).toEqual(expect.arrayContaining(["flex-wrap", "@2xl:flex-nowrap"]));
     const title = Array.from(row.children).find((el) => el.textContent === "Week 5 developer feedback form")!;
-    expect(classes(title)).toEqual(expect.arrayContaining(["basis-[calc(100%-2rem)]", "sm:basis-auto", "truncate"]));
+    expect(classes(title)).toEqual(expect.arrayContaining(["basis-[calc(100%-2rem)]", "@2xl:basis-auto", "[overflow-wrap:anywhere]"]));
     const status = Array.from(row.children).find((el) => el.textContent === "To do")!;
     const action = link(row, "Open form")!;
     for (const el of [status, action]) {
-      expect(classes(el)).toContain("sm:w-24");
+      expect(classes(el)).toContain("@2xl:w-24");
       expect(classes(el)).not.toContain("w-24");
     }
   });

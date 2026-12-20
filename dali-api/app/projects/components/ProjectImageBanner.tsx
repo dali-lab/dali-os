@@ -1,3 +1,4 @@
+import { ThumbImage } from "~/components/ThumbImage";
 import { useEffect, useRef, useState } from "react";
 import { uploadProjectCoverThumb } from "~/projects/lib/project-cover-upload";
 import { useFetcher } from "react-router";
@@ -191,6 +192,13 @@ export function ProjectImageBanner({
   const initial = projectName.trim().charAt(0).toUpperCase() || "?";
 
   const clickable = canEdit && !busy;
+  const placeholder = fallbackCover ? (
+    <CoverThumb url={fallbackCover} className="h-full w-full" />
+  ) : (
+    <div className="w-full h-full bg-gradient-to-br from-os-accent/30 via-os-accent/15 to-os-green/20 flex items-center justify-center">
+      <span className="font-heading font-bold text-5xl text-os-accent/70">{initial}</span>
+    </div>
+  );
 
   return (
     <div className="flex flex-col gap-1">
@@ -207,17 +215,8 @@ export function ProjectImageBanner({
           }`}
         >
           {previewUrl ? (
-            <img src={previewUrl} alt="" className="w-full h-full object-cover" />
-          ) : fallbackCover ? (
-            <CoverThumb url={fallbackCover} className="h-full w-full" />
-          ) : (
-            // Default banner: deterministic gradient + project initial.
-            <div className="w-full h-full bg-gradient-to-br from-os-accent/30 via-os-accent/15 to-os-green/20 flex items-center justify-center">
-              <span className="font-heading font-bold text-5xl text-os-accent/70">
-                {initial}
-              </span>
-            </div>
-          )}
+            <ThumbImage src={previewUrl} thumb={null} className="w-full h-full object-cover" fallback={placeholder} />
+          ) : placeholder}
 
           {busy && (
             <div className="absolute inset-0 bg-black/40 flex items-center justify-center">

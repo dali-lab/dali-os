@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { act } from "react";
 import { describe, it, expect, vi } from "vitest";
 
 vi.mock("react-router", async (orig) => ({
@@ -40,6 +41,14 @@ describe("ProjectHeader", () => {
     const { container } = renderDom(<ProjectHeader project={project} partnerNames={[]} canEdit={false} />);
     expect(container.textContent).toContain("Atlas");
     expect(container.textContent).toContain("26F");
+  });
+
+  it("allows an editor to start renaming with Space", () => {
+    const { container } = renderDom(<ProjectHeader project={project} partnerNames={[]} canEdit />);
+    act(() => {
+      container.querySelector("h1")!.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
+    });
+    expect(container.querySelector<HTMLInputElement>('input[aria-label="Project name"]')?.value).toBe("Atlas");
   });
 
   it("only offers rename to editors", () => {

@@ -26,7 +26,7 @@ export type SegmentedSize = "sm" | "toolbar" | "md";
 
 function osSegmentedTrackClass(size: SegmentedSize) {
   return cn(
-    "relative inline-flex w-fit max-w-full items-center gap-0.5 overflow-x-auto no-scrollbar rounded-[10px] bg-os-well p-0.5 [mask-image:var(--os-edge-mask,none)]",
+    "relative inline-flex w-fit max-w-full items-center gap-0.5 overflow-x-auto no-scrollbar rounded-sm bg-os-well p-0.5 [mask-image:var(--os-edge-mask,none)]",
     size === "md" && "shrink-0",
   );
 }
@@ -82,27 +82,30 @@ function useTrackOverflow(
       const next = { start: max > 1 && track.scrollLeft > 1, end: max > 1 && track.scrollLeft < max - 1 };
       setEdges((prev) => (prev.start === next.start && prev.end === next.end ? prev : next));
     };
-    update();
+    // Only reveal the selection on layout or tab changes. A user scrolling
+    // the strip to explore other tabs should stay where they scrolled.
+    const measure = () => {
+      const max = track.scrollWidth - track.clientWidth;
+      const el = track.querySelector<HTMLElement>("[aria-selected='true'], [aria-current='page']");
+      if (max > 0 && el && el.offsetWidth > 0) {
+        const left = el.offsetLeft;
+        const right = left + el.offsetWidth;
+        if (left < track.scrollLeft || right > track.scrollLeft + track.clientWidth) {
+          track.scrollLeft = Math.max(0, Math.min(max, left - (track.clientWidth - el.offsetWidth) / 2));
+        }
+      }
+      update();
+    };
+    measure();
     track.addEventListener("scroll", update, { passive: true });
     if (typeof ResizeObserver === "undefined") return () => track.removeEventListener("scroll", update);
-    const ro = new ResizeObserver(update);
+    const ro = new ResizeObserver(measure);
     ro.observe(track);
     return () => {
       track.removeEventListener("scroll", update);
       ro.disconnect();
     };
-  }, [trackRef, layoutKey]);
-  useLayoutEffect(() => {
-    const track = trackRef.current;
-    if (!track || track.scrollWidth <= track.clientWidth) return;
-    const el = track.querySelector<HTMLElement>("[aria-selected='true'], [aria-current='page']");
-    if (!el) return;
-    const left = el.offsetLeft;
-    const right = left + el.offsetWidth;
-    if (left >= track.scrollLeft && right <= track.scrollLeft + track.clientWidth) return;
-    const max = track.scrollWidth - track.clientWidth;
-    track.scrollLeft = Math.max(0, Math.min(max, left - (track.clientWidth - el.offsetWidth) / 2));
-  }, [trackRef, activeKey]);
+  }, [trackRef, layoutKey, activeKey]);
   return edges;
 }
 
@@ -111,7 +114,7 @@ function SegmentedThumb({ thumb }: { thumb: { left: number; width: number } | nu
   return (
     <span
       aria-hidden
-      className="absolute top-0.5 bottom-0.5 left-0 rounded-[8px] bg-os-bg shadow-[0_0_0_1px_var(--color-os-container),0_1px_3px_var(--color-os-shadow)] transition-[transform,width] duration-200 ease-out"
+      className="absolute top-0.5 bottom-0.5 left-0 rounded-xs bg-os-bg shadow-[0_0_0_1px_var(--color-os-container),0_1px_3px_var(--color-os-shadow)] transition-[transform,width] duration-200 ease-out motion-reduce:transition-none"
       style={{ width: thumb.width, transform: `translateX(${thumb.left}px)` }}
     />
   );
@@ -119,7 +122,7 @@ function SegmentedThumb({ thumb }: { thumb: { left: number; width: number } | nu
 
 function osSegmentedItemClass(active: boolean, size: SegmentedSize, hasThumb = false) {
   return cn(
-    "relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[8px] font-medium transition-colors",
+    "relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xs font-medium transition-colors",
     size === "sm" && "px-3 py-1 text-xs touch:min-h-[40px]",
     size === "toolbar" && "h-[30px] px-3.5 text-sm touch:h-[40px]",
     size === "md" && "h-[30px] px-[14px] text-sm touch:h-[40px]",
