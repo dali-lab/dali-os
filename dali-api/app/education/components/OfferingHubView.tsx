@@ -4,6 +4,7 @@ import { cn } from "~/lib/cn";
 import { Z } from "~/components/ui/z";
 import { CourseHub } from "~/education/components/CourseHub";
 import { buttonClasses } from "~/components/ui/Button";
+import { BackLink } from "~/components/ui/BackLink";
 import type { OfferingSurface } from "~/education/lib/offering-surface";
 
 type OfferingHubViewProps = {
@@ -21,11 +22,7 @@ export function OfferingHubView({ surface, hub, collabToken, previewAsStudent }:
     return (
       <div className="w-full px-4 sm:px-6 py-8 flex flex-col gap-4">
         <header>
-          <p className="text-xs text-muted-foreground">
-            <Link to={basePath} className="hover:underline">
-              ← Offering details
-            </Link>
-          </p>
+          <BackLink to={basePath}>Offering details</BackLink>
           <h1 className={cn(chrome.pageTitle, "mt-1")}>{hub.offering.title}</h1>
         </header>
         <CourseHub data={hub} basePath={basePath} collabToken={collabToken} />

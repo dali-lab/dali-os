@@ -40,6 +40,16 @@ describe("trackerTopLevelStage", () => {
     ).toBe("Withdrawn");
   });
 
+  it("offers Continue on a draft with no domains picked", () => {
+    expect(trackerTopLevelStage({ ...base, applicationStatus: "Draft", hasApplication: true })).toBe("Draft");
+  });
+
+  it("shows Applications Closed for a draft with no domains once the cycle closes", () => {
+    expect(
+      trackerTopLevelStage({ ...base, applicationStatus: "Draft", hasApplication: true, cycleStatus: "UnderReview" }),
+    ).toBe("ApplicationsClosed");
+  });
+
   it("is Pending for a submitted application with no domain rows", () => {
     expect(trackerTopLevelStage({ ...base, applicationStatus: "Submitted", hasApplication: true })).toBe("Pending");
   });
@@ -58,9 +68,6 @@ describe("trackerTopLevelStage", () => {
     ).toBeNull();
   });
 
-  it("leaves a draft with no domain rows to the page (no top-level view)", () => {
-    expect(trackerTopLevelStage({ ...base, applicationStatus: "Draft", hasApplication: true })).toBeNull();
-  });
 });
 
 describe("submittedEditBanner", () => {

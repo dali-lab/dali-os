@@ -29,12 +29,28 @@ const offering = { id: "o1", title: "Intro", type: "Course" as never, requiresRe
 describe("ApplyView", () => {
   const base = { offering, open: false, myStatus: null, questions: [], description: null };
 
-  it("keeps the member frame and has no back link", () => {
+  it("keeps the member frame and links back to the offering", () => {
     const out = html(createElement(ApplyView, { ...base, surface: MEMBER_SURFACE }));
     expect(out).toContain("max-w-2xl");
     expect(out).toContain("text-2xl font-bold");
     expect(out).toContain("bg-card border border-border");
-    expect(out).not.toContain("Back to offering");
+    expect(out).toContain('href="/education/o1"');
+    expect(out).toContain("Sign-ups aren&#x27;t open");
+  });
+
+  it("tells a rejected applicant their sign-up wasn't accepted instead of sending them back to the offering page", () => {
+    const out = html(createElement(ApplyView, { ...base, myStatus: "Rejected" as never, surface: PORTAL_SURFACE }));
+    expect(out).toContain("Your sign-up wasn&#x27;t accepted");
+    expect(out).not.toContain("Check the offering page");
+  });
+
+  it("names an application under review and an enrolled student's course link", () => {
+    expect(html(createElement(ApplyView, { ...base, myStatus: "Submitted" as never, surface: PORTAL_SURFACE }))).toContain(
+      "Your application is under review",
+    );
+    const approved = html(createElement(ApplyView, { ...base, myStatus: "Approved" as never, surface: PORTAL_SURFACE }));
+    expect(approved).toContain('href="/portal/education/o1/hub"');
+    expect(approved).toContain("Open course");
   });
 
   it("keeps the portal frame and links back under the portal base", () => {
@@ -59,12 +75,13 @@ describe("AssignmentView", () => {
     userName: "Ada",
   };
 
-  it("links back under the portal base only on the portal", () => {
-    expect(html(createElement(AssignmentView, { ...props, surface: PORTAL_SURFACE }))).toContain(
-      'href="/portal/education/o1/hub?tab=assignments"',
-    );
+  it("links back to the hub's Sessions tab, which lists assignments, only on the portal", () => {
+    const portal = html(createElement(AssignmentView, { ...props, surface: PORTAL_SURFACE }));
+    expect(portal).toContain('href="/portal/education/o1/hub?tab=sessions"');
+    expect(portal).toContain("Sessions");
+    expect(portal).not.toContain("tab=assignments");
     const member = html(createElement(AssignmentView, { ...props, surface: MEMBER_SURFACE }));
-    expect(member).not.toContain("← Assignments");
+    expect(member).not.toContain("hub?tab=");
     expect(member).toContain("text-2xl font-bold");
     expect(member).toContain("No due date");
   });
@@ -84,10 +101,11 @@ describe("OfferingPageView", () => {
     expect(html(createElement(OfferingPageView, { ...props, surface: MEMBER_SURFACE, isManager: false }))).not.toContain("Open in editor");
   });
 
-  it("shows the portal timeline link", () => {
+  it("links back to the Sessions tab on the portal", () => {
     const out = html(createElement(OfferingPageView, { ...props, surface: PORTAL_SURFACE, isManager: false }));
     expect(out).toContain('href="/portal/education/o1/hub?tab=sessions"');
-    expect(out).toContain("← Timeline");
+    expect(out).toContain("Sessions");
+    expect(out).not.toContain("Timeline");
   });
 });
 
@@ -106,6 +124,7 @@ describe("OfferingHubView", () => {
     expect(member).toContain("Viewing as a student");
     const portal = html(createElement(OfferingHubView, { surface: PORTAL_SURFACE, hub, collabToken: null, previewAsStudent: true }));
     expect(portal).not.toContain("Student view");
-    expect(portal).toContain("← Offering details");
+    expect(portal).toContain("Offering details");
+    expect(portal).not.toContain("←");
   });
 });

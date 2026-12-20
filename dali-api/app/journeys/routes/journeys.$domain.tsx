@@ -1,13 +1,16 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 import { Inbox, Plus } from "lucide-react";
 import type { Route } from "./+types/journeys.$domain";
 import { buttonClasses } from "~/components/ui/Button";
+import { SearchInput } from "~/components/ui/SearchInput";
 import { countWaitingReviews, isJourneyMentor } from "~/journeys/lib/studio.server";
 import { cn } from "~/lib/cn";
 import { DomainNav } from "~/journeys/components/DomainNav";
 import { JourneyFeatureCard, JourneyInProgressCard, JourneyRow } from "~/journeys/components/JourneyCards";
 import { JourneyRowActions } from "~/journeys/components/JourneyRowActions";
+import { MyJourneys } from "~/journeys/components/MyJourneys";
+import { NoJourneysMatchState } from "~/journeys/components/JourneyEmptyStates";
 import {
   canCreateIn,
   createJourney,
@@ -17,6 +20,7 @@ import {
   findDomain,
   loadDomainJourneys,
   loadJourneyTabs,
+  loadMyJourneys,
   requireJourneyViewer,
   toDomain,
 } from "~/journeys/lib/journeys.server";
@@ -28,16 +32,17 @@ export const meta: Route.MetaFunction = ({ data }) => [
   { title: `${data?.domain.name ?? "Onboarding"} journeys · DALI OS` },
 ];
 
-export const handle = { hideBreadcrumbs: true };
+export const handle = { hideBreadcrumbs: true, plainGround: true };
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const viewer = await requireJourneyViewer(request);
   const row = await findDomain(params.domain);
   if (!row) throw redirect(JOURNEYS_HOME);
-  const [{ tabs }, journeys, mentor] = await Promise.all([
+  const [{ tabs }, journeys, mentor, myJourneys] = await Promise.all([
     loadJourneyTabs(viewer),
     loadDomainJourneys(viewer, row.id),
     isJourneyMentor(viewer),
+    loadMyJourneys(viewer),
   ]);
   const domain = { id: row.id, ...toDomain(row) };
   const tabList = tabs.some((t) => t.id === row.id) ? tabs : [...tabs, row];
@@ -45,6 +50,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     domain,
     tabs: tabList.map(toDomain),
     ...journeys,
+    myJourneys,
     canCreate: canCreateIn(viewer, row.id),
     canDuplicate: canCreateIn(viewer, row.id),
     moveTargets: tabList.filter((t) => t.id !== row.id && canCreateIn(viewer, t.id)).map((t) => ({ id: t.id, ...toDomain(t) })),
@@ -82,8 +88,12 @@ export async function action({ request, params }: Route.ActionArgs) {
 type JourneyState = "in-progress" | "new" | "completed";
 
 export default function DomainJourneys({ loaderData }: Route.ComponentProps) {
-  const { domain, tabs, published, drafts, progress, canCreate, canDuplicate, moveTargets, waitingReviews } = loaderData;
+  const { domain, tabs, published, drafts, progress, myJourneys, canCreate, canDuplicate, moveTargets, waitingReviews } = loaderData;
   const creating = useNavigation().formData?.get("intent") === "create";
+  const [query, setQuery] = useState("");
+  const needle = query.trim().toLowerCase();
+  const matches = (j: Journey) =>
+    !needle || journeyTitle(j).toLowerCase().includes(needle) || j.description.toLowerCase().includes(needle);
 
   const completedFor = useMemo(() => {
     const sets = new Map<string, Set<string>>();
@@ -97,7 +107,10 @@ export default function DomainJourneys({ loaderData }: Route.ComponentProps) {
     return j.id in progress ? "in-progress" : "new";
   };
 
-  const journeys = published.map((s) => s.journey);
+  const allJourneys = published.map((s) => s.journey);
+  const journeys = allJourneys.filter(matches);
+  const visibleDrafts = drafts.filter((d) => matches(d.journey));
+  const noMatches = needle !== "" && journeys.length === 0 && visibleDrafts.length === 0;
   const creators = new Map([...published, ...drafts].map((s) => [s.journey.id, { creator: s.creator }]));
   const roles = new Map([...published, ...drafts].map((s) => [s.journey.id, s.role]));
   const actionsFor = (j: Journey) => (
@@ -119,11 +132,20 @@ export default function DomainJourneys({ loaderData }: Route.ComponentProps) {
   const href = (j: Journey) => journeyPath(domain.slug, j.id);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
       <div className="flex min-w-0 flex-col gap-10">
         <header className="flex items-end justify-between gap-4">
-          <div>
+          <div className="flex min-w-0 flex-1 flex-col gap-3">
             <DomainNav domains={tabs} active={domain.slug} />
+            {allJourneys.length + drafts.length > 0 && (
+              <SearchInput
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search journeys"
+                aria-label="Search journeys"
+                containerClassName="w-full max-w-2xl"
+              />
+            )}
           </div>
           {waitingReviews !== null && (
             <Link to={`${JOURNEYS_HOME}/reviews`} className={buttonClasses("secondary", "sm")}>
@@ -138,7 +160,11 @@ export default function DomainJourneys({ loaderData }: Route.ComponentProps) {
           )}
         </header>
 
-        {journeys.length === 0 && <p className="text-os-grey">No journeys have been published for {domain.name} yet.</p>}
+        {allJourneys.length === 0 && !noMatches && (
+          <p className="text-os-grey">No journeys have been published for {domain.name} yet.</p>
+        )}
+
+        {noMatches && <NoJourneysMatchState />}
 
         {inProgress.length > 0 && (
           <section aria-labelledby="in-progress-heading">
@@ -181,15 +207,15 @@ export default function DomainJourneys({ loaderData }: Route.ComponentProps) {
           </section>
         )}
 
-        {drafts.length > 0 && (
+        {visibleDrafts.length > 0 && (
           <section aria-labelledby="drafts-heading" className="mt-10">
             <h2 id="drafts-heading" className="flex items-center gap-2 font-heading text-lg font-semibold text-foreground">
               <span className="h-2 w-2 rounded-full bg-os-amber" aria-hidden />
               Unpublished drafts
-              <span className="text-sm font-normal text-os-muted">{drafts.length}</span>
+              <span className="text-sm font-normal text-os-muted">{visibleDrafts.length}</span>
             </h2>
             <ul className="mt-3 space-y-3">
-              {drafts.map(({ journey, creator }) => (
+              {visibleDrafts.map(({ journey, creator }) => (
                 <JourneyRow key={journey.id} journey={journey} href={editPath(domain.slug, journey.id)} variant="draft" creator={creator} actions={actionsFor(journey)} />
               ))}
             </ul>
@@ -215,6 +241,9 @@ export default function DomainJourneys({ loaderData }: Route.ComponentProps) {
           </Form>
         )}
       </div>
+      <aside aria-label="My journeys" className="lg:sticky lg:top-6 lg:self-start">
+        <MyJourneys journeys={myJourneys} />
+      </aside>
     </div>
   );
 }

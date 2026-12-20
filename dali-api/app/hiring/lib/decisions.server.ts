@@ -210,6 +210,51 @@ export async function enqueueApplicantMail(args: {
   }
 }
 
+export async function closeOtherOpenApplications(
+  tx: EventTx,
+  a: { applicationId: string; domainApplicationId: string },
+): Promise<number> {
+  const { count } = await tx.domainApplication.updateMany({
+    where: {
+      applicationId: a.applicationId,
+      id: { not: a.domainApplicationId },
+      selected: true,
+      closureReason: null,
+      decisions: { none: { stage: "Released" } },
+    },
+    data: { closureReason: "AcceptedElsewhere", closedAt: new Date() },
+  });
+  return count;
+}
+
+export async function notifyDecisionInApp(a: {
+  config: Pick<ReturnType<typeof applicantGroup>, "decisionChannel" | "decisionNotificationEvent" | "portalPath">;
+  decisionType: DecisionType;
+  applicantId: string;
+  actorId: string;
+}): Promise<boolean> {
+  const { config } = a;
+  if (config.decisionChannel !== "inApp" || !config.decisionNotificationEvent) return false;
+  const copyKey =
+    a.decisionType === "Accepted"
+      ? ("hiring.core_decision.accepted" as const)
+      : a.decisionType === "Waitlisted"
+        ? ("hiring.core_decision.waitlisted" as const)
+        : ("hiring.core_decision.other" as const);
+  try {
+    await notify({
+      eventType: config.decisionNotificationEvent,
+      createdByUserId: a.actorId,
+      message: { copyKey, link: config.portalPath },
+      recipients: [{ userId: a.applicantId }],
+    });
+    return true;
+  } catch (err) {
+    console.error("[decision-release] in-app notify failed:", err);
+    return false;
+  }
+}
+
 export type ReleaseInput = {
   decision: Decision;
   domainApp: {
@@ -249,15 +294,9 @@ export async function releaseDecision(input: ReleaseInput): Promise<Decision> {
       },
     });
     if (decision.type === "Accepted") {
-      await tx.domainApplication.updateMany({
-        where: {
-          applicationId: domainApp.applicationId,
-          id: { not: domainApp.id },
-          selected: true,
-          closureReason: null,
-          decisions: { none: { stage: "Released" } },
-        },
-        data: { closureReason: "AcceptedElsewhere", closedAt: new Date() },
+      await closeOtherOpenApplications(tx, {
+        applicationId: domainApp.applicationId,
+        domainApplicationId: domainApp.id,
       });
     }
     await emit(tx, {
@@ -299,7 +338,7 @@ export async function releaseDecision(input: ReleaseInput): Promise<Decision> {
       binding,
       user: domainApp.application.user,
       userId: applicantId,
-      domainName: targetDomain.displayName ?? targetDomain.name ?? "",
+      domainName: targetDomain.name ?? targetDomain.displayName ?? "",
       dateVars: input.dateVars,
       provision,
       accepted: decision.type === "Accepted",
@@ -311,26 +350,12 @@ export async function releaseDecision(input: ReleaseInput): Promise<Decision> {
     emailSent = mail.sent;
   }
 
-  let inAppNotified = false;
-  if (config.decisionChannel === "inApp" && config.decisionNotificationEvent) {
-    const copyKey =
-      decision.type === "Accepted"
-        ? ("hiring.core_decision.accepted" as const)
-        : decision.type === "Waitlisted"
-          ? ("hiring.core_decision.waitlisted" as const)
-          : ("hiring.core_decision.other" as const);
-    try {
-      await notify({
-        eventType: config.decisionNotificationEvent,
-        createdByUserId: actorId,
-        message: { copyKey, link: config.portalPath },
-        recipients: [{ userId: applicantId }],
-      });
-      inAppNotified = true;
-    } catch (err) {
-      console.error("[decision-release] in-app notify failed:", err);
-    }
-  }
+  const inAppNotified = await notifyDecisionInApp({
+    config,
+    decisionType: decision.type,
+    applicantId,
+    actorId,
+  });
 
   await logAuditEvent({
     action: "decision.release.effects",

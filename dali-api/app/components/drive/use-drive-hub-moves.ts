@@ -16,6 +16,10 @@ import { ALL_PROJECTS_SPACE_KEY, FAVORITES_SPACE_KEY, isVirtualSpace } from "~/d
 import type { useDialog } from "~/components/ui/dialog";
 import type { useToast } from "~/components/ui/toast";
 
+function moveDrive(drive: CopyDrive | null): DestDrive | null {
+  return drive && drive.workspaceType !== "Member" ? { workspaceType: drive.workspaceType, workspaceId: drive.workspaceId } : null;
+}
+
 type MoveHooks = {
   onError: (message: string) => void;
   onMoved: (item: DriveItem, moved: MovedInfo | null) => void;
@@ -84,7 +88,7 @@ export function useDriveHubMoves({
     (
       destScopeId: string,
       destFolderPageId: string | null,
-    ): { ok: true; parent: string | null; destDrive: DestDrive | null } | { ok: false; error: string } => {
+    ): { ok: true; parent: string | null; destDrive: CopyDrive | null } | { ok: false; error: string } => {
       const destScope = scopesNow().find((s) => s.id === destScopeId);
       if (!destScope) return { ok: false, error: "That drive isn't available" };
       const destKind = scopeKindOf(destScopeId);
@@ -96,7 +100,7 @@ export function useDriveHubMoves({
         const workspaceType = destKind === "projects-group" ? "Project" : "EducationOffering";
         return { ok: true, parent, destDrive: parent === null ? { workspaceType, workspaceId: wsId } : null };
       }
-      const d = scopeDest(destScope, viewerId) as { workspaceType: DestDrive["workspaceType"]; workspaceId: string | null; root: string | null };
+      const d = scopeDest(destScope, viewerId);
       const parent = destFolderPageId ?? d.root;
       return { ok: true, parent, destDrive: parent === null ? { workspaceType: d.workspaceType, workspaceId: d.workspaceId } : null };
     },
@@ -128,7 +132,7 @@ export function useDriveHubMoves({
         toast.info(ALREADY_THERE);
         return null;
       }
-      const change = await previewMove(pending, dest.parent, dest.destDrive).catch(() => null);
+      const change = await previewMove(pending, dest.parent, moveDrive(dest.destDrive)).catch(() => null);
       if (change && !change.changes) return pending;
       const ok = await confirmAccessChange(dialog, {
         names: pending.map((i) => i.title),
@@ -213,9 +217,10 @@ export function useDriveHubMoves({
 
   const moveDestinationsFor = useCallback(
     (item: DriveItem): DriveTreeScope[] => {
-      const home = driveScopes.find((s) => s.items.some((i) => i.id === item.id));
+      const home = driveScopes.find((s) => !isVirtualSpace(s.id) && s.items.some((i) => i.id === item.id));
       return driveScopes.filter((s) => {
-        if (s.id === "mine" || isVirtualSpace(s.id)) return false;
+        if (isVirtualSpace(s.id)) return false;
+        if (s.id === "mine" && home?.id !== "mine") return false;
         if (s.id === ALL_PROJECTS_SPACE_KEY && s.loaded === false) return false;
         // Items under a typed root stay in that root's drive.
         if (home?.rootFolderId && s.id !== home.id) return false;
@@ -253,7 +258,7 @@ export function useDriveHubMoves({
         hooks?.onError?.(ALREADY_THERE);
         return false;
       }
-      const res = await moveDriveItem(item, dest.parent, dest.destDrive);
+      const res = await moveDriveItem(item, dest.parent, moveDrive(dest.destDrive));
       if (!res.ok) {
         const reason = await driveErrorFrom(res);
         if (reason) hooks?.onError?.(reason);
@@ -293,10 +298,9 @@ export function useDriveHubMoves({
         destFolderId,
         move: (item, hooks) => moveItemToScope(item, sourceScopeId, destScopeId, destFolderId, hooks),
         forward: (l: Landed<DriveItem>) => moveItemToScopeRef.current(l.item, sourceScopeId, destScopeId, destFolderId),
-        // A move out of My Drive is one-way: the endpoint refuses a Member
-        // destination, so an Undo could only fail.
+        // A move out of My Drive is one-way: the endpoint refuses a Member destination from another drive.
         back:
-          scopeKindOf(sourceScopeId) === "mine"
+          scopeKindOf(sourceScopeId) === "mine" && destScopeId !== sourceScopeId
             ? null
             : (l: Landed<DriveItem>) =>
                 moveItemToScopeRef.current({ ...l.item, parentFolderId: destFolderId }, destScopeId, sourceScopeId, l.folderId),
@@ -362,7 +366,7 @@ export function useDriveHubMoves({
         toast.error(resolved.error);
         return;
       }
-      const res = await copyDriveItem(item, resolved.parent, resolved.destDrive as CopyDrive | null);
+      const res = await copyDriveItem(item, resolved.parent, resolved.destDrive);
       if (!res.ok) {
         toast.error((await driveErrorFrom(res)) ?? "Couldn't copy that");
         return;

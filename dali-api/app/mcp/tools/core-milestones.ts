@@ -16,7 +16,7 @@ import type { McpCtx, McpTool } from "../registry";
 export const LIST_CORE_MILESTONES_TOOL = {
   name: "list_core_milestones",
   description:
-    "List Core's term plan: for each week 0 to 10 of a term, its milestones (lab-wide goals) and plan items (things to do), in order, with owners and notes. Core only. termCode like '26F' defaults to the current term. kind filters to Milestone or Plan.",
+    "List Core's term plan: for each week 0 to 10 of a term, its milestones (lab-wide goals) and plan items (things to do), in order, with owners, groups, projects (showOnProjects means every project), notes and deadlines (dueOn, YYYY-MM-DD or null). Core only. termCode like '26F' defaults to the current term. kind filters to Milestone or Plan.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -33,7 +33,7 @@ const WRITE_ACTIONS = ["create", "update", "move", "delete", "fill_from_last_yea
 export const MANAGE_CORE_MILESTONE_TOOL = {
   name: "manage_core_milestone",
   description:
-    "Create and manage Core milestones and plan items. Core only. Actions: create (termId, week 0-10, title; optional kind, notes, ownerIds), update (id; optional title, notes, ownerIds, kind; an empty title deletes), move (id, toWeek; optional toPosition), delete (id), fill_from_last_year (termId; copies last year's same-season term into weeks that have no items). Owners must be Core members for that term; no owners means the whole lab.",
+    "Create and manage Core milestones and plan items. Core only. Actions: create (termId, week 0-10, title; optional kind, notes, dueOn, ownerIds, groupIds, projectIds, showOnProjects), update (id; optional title, notes, dueOn, ownerIds, groupIds, projectIds, showOnProjects, kind; an empty title deletes; dueOn null or empty clears the deadline), move (id, toWeek; optional toPosition), delete (id), fill_from_last_year (termId; copies last year's same-season term into weeks that have no items). Owners must be Core members for that term and projects must run that term. An item shows on a project's timeline when showOnProjects is true or the project is in projectIds; showOnProjects true drops projectIds. No owners, groups or projects means the whole lab.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -46,13 +46,22 @@ export const MANAGE_CORE_MILESTONE_TOOL = {
       kind: { type: "string", enum: [...MILESTONE_KINDS] },
       title: { type: "string" },
       notes: { type: "string" },
+      dueOn: { type: ["string", "null"], description: "Deadline as YYYY-MM-DD. Null or empty clears it." },
       ownerIds: { type: "array", items: { type: "string" } },
+      groupIds: { type: "array", items: { type: "string" } },
+      projectIds: { type: "array", items: { type: "string" } },
+      showOnProjects: { type: "boolean", description: "Show on every project's timeline." },
     },
     required: ["action"],
     additionalProperties: false,
   },
   requiredScope: "mcp:write" as const,
 };
+
+function asDueOn(value: unknown): string | null | undefined {
+  if (value === null) return null;
+  return typeof value === "string" ? value : undefined;
+}
 
 async function requireCoreCaller(ctx: McpCtx) {
   if (!(await isCore(ctx.user.id))) throw new McpForbiddenError("Only Core members can use the milestones");
@@ -84,7 +93,17 @@ export async function runListCoreMilestones(ctx: McpCtx, args: Record<string, un
     week,
     items: items
       .filter((i) => i.week === week && (!kind || i.kind === kind))
-      .map((i) => ({ id: i.id, kind: i.kind, title: i.title, notes: i.notes, owners: i.owners })),
+      .map((i) => ({
+        id: i.id,
+        kind: i.kind,
+        title: i.title,
+        notes: i.notes,
+        dueOn: i.dueOn,
+        owners: i.owners,
+        groups: i.groups,
+        projects: i.projects,
+        showOnProjects: i.showOnProjects,
+      })),
   }));
   return { termId: term.id, termCode: term.code, weeks };
 }
@@ -110,7 +129,11 @@ export async function runManageCoreMilestone(ctx: McpCtx, args: Record<string, u
             kind: asKind(args.kind),
             title: String(args.title),
             notes: typeof args.notes === "string" ? args.notes : undefined,
+            dueOn: asDueOn(args.dueOn),
             ownerIds: Array.isArray(args.ownerIds) ? args.ownerIds.map(String) : undefined,
+            groupIds: Array.isArray(args.groupIds) ? args.groupIds.map(String) : undefined,
+            projectIds: Array.isArray(args.projectIds) ? args.projectIds.map(String) : undefined,
+            showOnProjects: typeof args.showOnProjects === "boolean" ? args.showOnProjects : undefined,
           },
           actor,
         );
@@ -120,7 +143,11 @@ export async function runManageCoreMilestone(ctx: McpCtx, args: Record<string, u
             id: String(args.id),
             title: typeof args.title === "string" ? args.title : undefined,
             notes: typeof args.notes === "string" ? args.notes : undefined,
+            dueOn: asDueOn(args.dueOn),
             ownerIds: Array.isArray(args.ownerIds) ? args.ownerIds.map(String) : undefined,
+            groupIds: Array.isArray(args.groupIds) ? args.groupIds.map(String) : undefined,
+            projectIds: Array.isArray(args.projectIds) ? args.projectIds.map(String) : undefined,
+            showOnProjects: typeof args.showOnProjects === "boolean" ? args.showOnProjects : undefined,
             kind: asKind(args.kind),
           },
           actor,

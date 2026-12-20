@@ -13,7 +13,7 @@ export const meta: Route.MetaFunction = () => [
   { title: "Privacy Policy · DALI OS" },
 ];
 
-const LAST_UPDATED = "May 20, 2026";
+const LAST_UPDATED = "December 14, 2026";
 
 export default function PrivacyPolicy() {
   useOsShellRoot(true);
@@ -150,6 +150,40 @@ export default function PrivacyPolicy() {
         </p>
       </Section>
 
+      <Section title="EMS room booking extension" id="ems-extension">
+        <p>
+          The DALI OS EMS Room Booking extension for Chrome lets DALI Core book
+          Dartmouth EMS rooms for course sessions. It only runs on Dartmouth's
+          EMS site and only talks to EMS and DALI OS.
+        </p>
+        <ul className="list-disc pl-6 space-y-1.5 mt-2">
+          <li>
+            <strong>From DALI OS</strong> it reads your courses and sessions,
+            and your name, email and phone, to fill in the EMS reservation
+            form.
+          </li>
+          <li>
+            <strong>To EMS</strong> it sends room searches and, when you click
+            Create reservation, the reservation with the contact details you
+            reviewed.
+          </li>
+          <li>
+            <strong>To DALI OS</strong> it saves the EMS reservation number,
+            room and approval status for each booked session.
+          </li>
+          <li>
+            <strong>In your browser</strong> it keeps your server choice, the
+            dry run setting, a phone number you type once, and a booking it
+            couldn&apos;t save yet. It never stores your passwords or sign-in
+            details; it uses your existing EMS and DALI OS sign-ins.
+          </li>
+          <li>
+            It sends nothing anywhere else, and the data isn&apos;t sold or
+            used for anything besides booking rooms.
+          </li>
+        </ul>
+      </Section>
+
       <Section title="Who we share data with">
         <p>
           DALI OS data is not sold or shared with third parties for marketing.
@@ -258,13 +292,15 @@ export default function PrivacyPolicy() {
 
 function Section({
   title,
+  id,
   children,
 }: {
   title: string;
+  id?: string;
   children: React.ReactNode;
 }) {
   return (
-    <section className="mt-8">
+    <section id={id} className="mt-8">
       <h2 className="text-xl font-semibold mb-2">{title}</h2>
       <div className="text-sm leading-relaxed text-foreground/90 space-y-2">
         {children}

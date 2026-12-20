@@ -314,7 +314,7 @@ describe("partnerContractStatus", () => {
       state: "Signed",
       bindingId: "binding-1",
       signedAt: signedAt.toISOString(),
-      pdfUrl: "/sign/binding-1/pdf",
+      pdfUrl: `/api/partner-applications/${APP_ID}/contract.pdf`,
     });
   });
 

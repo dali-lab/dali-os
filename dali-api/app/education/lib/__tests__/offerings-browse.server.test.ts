@@ -144,4 +144,21 @@ describe("browseOfferings", () => {
       Withdrawn: false,
     });
   });
+
+  it("passes the viewer's status through and when a published course opens, if it hasn't yet", async () => {
+    scope(null, "all");
+    const later = new Date(Date.now() + 7 * 86_400_000);
+    const earlier = new Date(Date.now() - 86_400_000);
+    vi.mocked(listCatalog).mockResolvedValue([
+      row("soon", "2026-09-10", { status: "Published", registrationOpensAt: later, myStatus: "Submitted" }),
+      row("opened", "2026-09-11", { status: "Published", registrationOpensAt: earlier }),
+      row("archived", "2026-09-12", { status: "Archived", registrationOpensAt: later }),
+    ] as never);
+    const out = await browseOfferings(req, { userId: "u1", isCore: false });
+    const byId = Object.fromEntries(out.offerings.map((o) => [o.id, o]));
+    expect(byId.soon.myStatus).toBe("Submitted");
+    expect(byId.soon.opensAt).toEqual(later);
+    expect(byId.opened.opensAt).toBeNull();
+    expect(byId.archived.opensAt).toBeNull();
+  });
 });

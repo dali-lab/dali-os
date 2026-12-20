@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { PlanTimeline, type PlanTimelineProps } from "../PlanTimeline";
-import { columnsForTerm, type TimelineRow } from "../sources";
+import { columnsForAllTerms, columnsForTerm, type TimelineRow } from "../sources";
+import { MIN_COLUMN_PX, WEEK_COLUMN_PX } from "../layout";
 
 const d = (s: string) => Date.parse(`${s}T00:00:00Z`);
 const TERM = { code: "26S", startsAt: "2026-03-30T00:00:00.000Z", endsAt: "2026-06-10T00:00:00.000Z" };
@@ -119,12 +120,39 @@ function setup(over: Partial<PlanTimelineProps> = {}) {
 afterEach(cleanup);
 
 describe("PlanTimeline", () => {
-  it("shows week headers, the epic bar label and no inner scroll box", () => {
+  it("shows week headers and the epic bar label, scrolling only sideways", () => {
     const { container } = setup();
     expect(screen.getByText("Wk 4").closest("[data-current]")).not.toBeNull();
     expect(screen.getByLabelText("Onboarding")).toBeTruthy();
     expect(screen.getByText("In progress  6/11")).toBeTruthy();
-    expect(container.querySelector(".overflow-auto, .overflow-y-auto, .overflow-x-auto")).toBeNull();
+    expect(container.querySelector(".overflow-auto, .overflow-y-auto")).toBeNull();
+  });
+
+  it("scrolls the week grid sideways on a phone, keeping the epic names in place and every week number whole", () => {
+    const { props, container } = setup({ measuredWidth: 335 });
+    const scroller = container.querySelector<HTMLElement>("[data-timeline-scroll]")!;
+    expect(scroller.className).toContain("overflow-x-auto");
+    const grid = scroller.firstElementChild as HTMLElement;
+    expect(grid.style.minWidth).toBe(`${props.columns.length * MIN_COLUMN_PX}px`);
+    expect(scroller.contains(container.querySelector('[data-label="e1"]'))).toBe(false);
+    expect(scroller.querySelectorAll("[data-column]")).toHaveLength(props.columns.length);
+  });
+
+  it("gives each week room and scrolls sideways, opening on the current week", () => {
+    const { props, container } = setup({ measuredWidth: 1100 });
+    const scroller = container.querySelector<HTMLElement>("[data-timeline-scroll]")!;
+    expect(scroller.className).toContain("overflow-x-auto");
+    const grid = scroller.firstElementChild as HTMLElement;
+    expect(grid.style.minWidth).toBe(`${props.columns.length * WEEK_COLUMN_PX}px`);
+    expect(scroller.scrollLeft).toBeGreaterThan(0);
+    expect(scroller.className).toContain("snap-x snap-mandatory");
+    expect(scroller.querySelector("[data-column]")!.className).toContain("snap-start");
+  });
+
+  it("fits every term to the width with no sideways scroll", () => {
+    const columns = columnsForAllTerms([TERM], d("2026-04-22"));
+    const { container } = setup({ measuredWidth: 1100, columns });
+    expect(container.querySelector("[data-timeline-scroll]")).toBeNull();
   });
 
   it("expands an epic into story rows", () => {
@@ -143,16 +171,61 @@ describe("PlanTimeline", () => {
     expect(container.querySelector("[data-bar='e1']")!.className).toContain("ring-2");
   });
 
-  it("draws milestones as chips and as diamonds only when compact", () => {
+  it("writes milestone titles out in their week and only a marker when compact", () => {
     const milestones = [
-      { id: "m1", title: "Bug hunt", columnKey: "26S:6", hover: { kind: "milestone" as const, kicker: "", title: "Bug hunt", dates: "", notes: null, footer: "" } },
+      { id: "m1", title: "Code freeze and handoff docs drafted", due: null, more: 0, state: "none" as const, entries: [], columnKey: "26S:6", hover: { kind: "milestone" as const, kicker: "", title: "Code freeze and handoff docs drafted", dates: "", notes: null } },
     ];
     const wide = setup({ milestones });
-    expect(screen.getByText("Lab milestones")).toBeTruthy();
-    expect(wide.container.querySelector("[data-milestone] .truncate")?.textContent).toBe("Bug hunt");
+    expect(screen.getByText("Milestones")).toBeTruthy();
+    const title = wide.container.querySelector("[data-milestone-title]")!;
+    expect(title.textContent).toBe("Code freeze and handoff docs drafted");
+    expect(title.classList.contains("line-clamp-2")).toBe(true);
     cleanup();
     const narrow = setup({ milestones, panelOpen: true });
-    expect(narrow.container.querySelector("[data-milestone] .truncate")).toBeNull();
+    expect(narrow.container.querySelector("[data-milestone-title]")).toBeNull();
+    expect(narrow.container.querySelector("[data-milestone] .sr-only")?.textContent).toBe("Code freeze and handoff docs drafted");
+  });
+
+  it("counts the other milestones in a busy week", () => {
+    const milestones = [
+      { id: "m1", title: "Low-fi wireframes", due: null, more: 1, state: "none" as const, entries: [], columnKey: "26S:3", hover: { kind: "milestone" as const, kicker: "", title: "Low-fi wireframes", dates: "", notes: null, also: ["Prod Tales"] } },
+    ];
+    const { container } = setup({ milestones });
+    expect(container.querySelector("[data-milestone]")!.textContent).toContain("+1");
+  });
+
+  it("shows a milestone's deadline under its title, with a check mark", () => {
+    const milestones = [
+      { id: "m1", title: "Code freeze", due: "Due Dec 4", more: 0, state: "none" as const, entries: [], columnKey: "26S:6", hover: { kind: "milestone" as const, kicker: "", title: "Code freeze", dates: "", notes: null } },
+    ];
+    const { container } = setup({ milestones });
+    const chip = container.querySelector("[data-milestone]")!;
+    expect(chip.querySelector("[data-milestone-due]")?.textContent).toBe("Due Dec 4");
+    expect(chip.querySelector('svg[data-state="none"]')).not.toBeNull();
+  });
+
+  it("keeps clear of the week's borders", () => {
+    const milestones = [
+      { id: "m1", title: "Bug hunt", due: null, more: 0, state: "none" as const, entries: [], columnKey: "26S:6", hover: { kind: "milestone" as const, kicker: "", title: "Bug hunt", dates: "", notes: null } },
+    ];
+    const { container } = setup({ milestones });
+    const chip = container.querySelector<HTMLElement>("[data-milestone]")!;
+    expect(chip.style.left).toContain("+ 4px");
+    expect(chip.style.width).toContain("- 8px");
+    expect(chip.querySelector("[data-milestone-due]")).toBeNull();
+  });
+
+  it("does not tint the weeks that have milestones", () => {
+    const milestones = [
+      { id: "m1", title: "Bug hunt", due: null, more: 0, state: "none" as const, entries: [], columnKey: "26S:6", hover: { kind: "milestone" as const, kicker: "", title: "Bug hunt", dates: "", notes: null } },
+    ];
+    const { container } = setup({ milestones });
+    expect(container.innerHTML).not.toContain("bg-os-amber/10");
+  });
+
+  it("leaves out the milestones row when there are none", () => {
+    setup({ milestones: [] });
+    expect(screen.queryByText("Milestones")).toBeNull();
   });
 
   it("opens the epic when its bar is clicked", () => {
@@ -172,7 +245,7 @@ describe("PlanTimeline", () => {
   it("drags an epic end to a whole week and reports the snapped dates", () => {
     const onReschedule = vi.fn();
     const { container } = setup({ onReschedule });
-    const grid = container.querySelector("[data-timeline] > .relative") as HTMLElement;
+    const grid = container.querySelector("[data-timeline-grid]") as HTMLElement;
     grid.getBoundingClientRect = () => ({ left: 240, width: 860, top: 0, height: 0, right: 1100, bottom: 0, x: 240, y: 0, toJSON() {} });
     const handle = container.querySelector("[data-bar='e1'] [data-handle='end']") as HTMLElement;
     fireEvent.pointerDown(handle, { clientX: 500 });
@@ -193,7 +266,7 @@ describe("PlanTimeline", () => {
   it("drops a drag the browser cancels, without rescheduling", () => {
     const onReschedule = vi.fn();
     const { container } = setup({ onReschedule });
-    const grid = container.querySelector("[data-timeline] > .relative") as HTMLElement;
+    const grid = container.querySelector("[data-timeline-grid]") as HTMLElement;
     grid.getBoundingClientRect = () => ({ left: 240, width: 860, top: 0, height: 0, right: 1100, bottom: 0, x: 240, y: 0, toJSON() {} });
     const handle = container.querySelector("[data-bar='e1'] [data-handle='end']") as HTMLElement;
     fireEvent.pointerDown(handle, { clientX: 500 });

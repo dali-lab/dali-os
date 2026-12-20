@@ -15,7 +15,6 @@ import { useOsChrome } from "~/components/os-chrome";
 import { Avatar } from "~/components/ui/Avatar";
 import { Button } from "~/components/ui/Button";
 import { EmptyState, type EmptyStateArt } from "~/components/ui/empty-state/EmptyState";
-import { useFeatureFlag } from "~/components/FeatureFlags";
 
 export type OpportunitiesPageData = Awaited<ReturnType<typeof loadOpportunitiesPage>> & { canPostJob: boolean };
 
@@ -77,7 +76,6 @@ const SHOW_OPTIONS: Array<{ value: OpportunityShow; label: string; to: string }>
 
 function SideColumn({ data }: { data: OpportunitiesPageData }) {
   const { card, panelPad, heading } = useOsChrome();
-  const canRefer = useFeatureFlag("refer-a-partner");
   const counts = { all: data.counts.all, jobs: data.counts.jobs, chats: data.counts.chats };
   return (
     <aside className="flex flex-col gap-4 lg:w-[340px]">
@@ -116,11 +114,9 @@ function SideColumn({ data }: { data: OpportunitiesPageData }) {
               </li>
             ))}
           </ul>
-          {canRefer && (
-            <Link to="/refer" className="text-sm text-os-accent hover:underline">
-              Refer a partner
-            </Link>
-          )}
+          <Link to="/refer" className="text-sm text-os-accent hover:underline">
+            Refer a partner
+          </Link>
         </section>
       )}
     </aside>
@@ -129,7 +125,6 @@ function SideColumn({ data }: { data: OpportunitiesPageData }) {
 
 export function OpportunitiesView({ data }: { data: OpportunitiesPageData }) {
   const { card, panelPad } = useOsChrome();
-  const canRefer = useFeatureFlag("refer-a-partner");
   const [composing, setComposing] = useState<ComposerKind | null>(null);
   const defaultKind: ComposerKind = data.canPostJob ? "Job" : "ChatAsk";
   const chip =
@@ -150,12 +145,10 @@ export function OpportunitiesView({ data }: { data: OpportunitiesPageData }) {
             <button type="button" className={chip} onClick={() => setComposing("ChatAsk")}>
               Coffee chat
             </button>
-            {canRefer && (
-              <Link to="/refer" className={cn(chip, "inline-flex items-center gap-1")}>
-                Refer a partner
-                <ExternalLink className="h-3 w-3" aria-hidden />
-              </Link>
-            )}
+            <Link to="/refer" className={cn(chip, "inline-flex items-center gap-1")}>
+              Refer a partner
+              <ExternalLink className="h-3 w-3" aria-hidden />
+            </Link>
           </div>
           <Feed key={data.show} data={data} />
         </div>

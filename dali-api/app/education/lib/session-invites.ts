@@ -1,10 +1,10 @@
-const DEFAULT_SESSION_MS = 60 * 60_000;
+import { sessionEnd } from "./session-time";
 
 export type InviteSession = {
   sequence: number;
   title: string | null;
   datetime: Date;
-  endsAt: Date | null;
+  endsAt: Date;
   location: string | null;
   notes: string | null;
   inviteEventId: string | null;
@@ -25,10 +25,6 @@ export type InvitePlan =
   | { kind: "create"; event: InviteEvent; signature: string }
   | { kind: "patch"; eventId: string; event: InviteEvent; signature: string }
   | { kind: "delete"; eventId: string };
-
-export function sessionEnd(s: { datetime: Date; endsAt: Date | null }): Date {
-  return s.endsAt ?? new Date(s.datetime.getTime() + DEFAULT_SESSION_MS);
-}
 
 export function inviteEvent(
   offering: { title: string; url: string },

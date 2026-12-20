@@ -8,9 +8,11 @@ import {
   hasAttentionContent,
   mergedFeed,
   splitFeed,
+  stackFeed,
   unloadedCounts,
   FEED_TAB_LABELS,
   type AttentionNotification,
+  type FeedCard,
 } from "~/components/AttentionPanel";
 import type { ProjectWorkItem } from "~/lib/project-work";
 import type { OpenTask } from "~/components/NotificationBell";
@@ -301,5 +303,38 @@ describe("feedTabCounts", () => {
 describe("FEED_TAB_LABELS", () => {
   it("names the non-project tab General", () => {
     expect(FEED_TAB_LABELS).toEqual({ work: "Project work", admin: "General" });
+  });
+});
+
+describe("stackFeed", () => {
+  const n = (id: string, eventType?: string): FeedCard => ({ type: "notification", notification: notif({ id, eventType }) });
+  const ids = (cards: FeedCard[]) => cards.map((c) => (c.type === "notification" ? c.notification.id : ""));
+
+  it("folds cards of the same kind into one stack where the first sits", () => {
+    const out = stackFeed([n("a", "meeting.invite"), n("b", "meeting.reminder"), n("c", "meeting.invite"), n("d", "meeting.invite")]);
+    expect(out.map((e) => e.type)).toEqual(["stack", "card"]);
+    const stack = out[0]!;
+    expect(stack.type === "stack" && stack.label).toBe("Meeting invites");
+    expect(stack.type === "stack" && ids(stack.cards)).toEqual(["a", "c", "d"]);
+  });
+
+  it("leaves a lone card of a kind as it is", () => {
+    const out = stackFeed([n("a", "meeting.invite"), n("b", "meeting.reminder")]);
+    expect(out.map((e) => e.type)).toEqual(["card", "card"]);
+  });
+
+  it("never stacks cards with no kind, or project work", () => {
+    const project: FeedCard = {
+      type: "project",
+      item: { id: "p1" } as unknown as ProjectWorkItem,
+      pings: [],
+    };
+    const out = stackFeed([n("a"), n("b"), project, { ...project }]);
+    expect(out.every((e) => e.type === "card")).toBe(true);
+  });
+
+  it("names an unknown kind plainly", () => {
+    const out = stackFeed([n("a", "custom.thing"), n("b", "custom.thing")]);
+    expect(out[0]!.type === "stack" && out[0]!.label).toBe("Similar updates");
   });
 });

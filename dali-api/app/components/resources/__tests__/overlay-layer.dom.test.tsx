@@ -69,7 +69,7 @@ describe("hub cover studio domain picker", () => {
     const onSubmit = vi.fn();
     mount(createElement(HubCoverStudio, { ...props, onSubmit, domainOptions: [{ value: "d1", label: "Design", disabled: true, description: "Has a hub" }, { value: "d2", label: "Fullstack" }] }));
     act(() => submitButton().click());
-    expect(onSubmit).toHaveBeenCalledWith("", expect.any(String), "d2");
+    expect(onSubmit).toHaveBeenCalledWith({ title: "", description: "", cover: expect.any(String), domainId: "d2" });
   });
 
   it("says so and blocks creating when no domain is available", () => {

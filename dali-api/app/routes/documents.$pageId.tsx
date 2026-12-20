@@ -10,6 +10,7 @@ import { PageBarMenuItems, usePageBarSlot } from "~/components/shell/page-bar-sl
 import { Menu } from "~/components/ui/floating";
 import type { Route } from "./+types/documents.$pageId";
 import { prisma } from "~/lib/db.server";
+import { resolvePhotoUrl } from "~/lib/photo";
 import { ensureOccurrenceRoster } from "~/calendar/lib/meeting-roster.server";
 import { noteMeetingInfo } from "~/calendar/lib/note-meeting-info.server";
 import { ACTIVE_RECORDING_STATUSES, latestRecordingFor } from "~/calendar/lib/meeting-recording.server";
@@ -477,12 +478,14 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       meetingLabel: label,
       whiteboardPageId: meeting.whiteboardPage?.id ?? null,
       canMark,
-      rows: rows.map((a) => ({
-        userId: a.userId,
-        name: fullName(a.user) || a.user.daliEmail || a.userId,
-        present: a.present,
-        photoUrl: a.user.photoUrl,
-      })),
+      rows: await Promise.all(
+        rows.map(async (a) => ({
+          userId: a.userId,
+          name: fullName(a.user) || a.user.daliEmail || a.userId,
+          present: a.present,
+          photoUrl: await resolvePhotoUrl(a.user.photoUrl),
+        })),
+      ),
       selfCheckIn,
       viewerInvited: viewerRow !== undefined,
       viewerPresent: viewerRow?.present ?? false,

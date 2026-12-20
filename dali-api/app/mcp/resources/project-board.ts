@@ -25,7 +25,7 @@ export const PROJECT_BOARD_RESOURCE = {
   uriTemplate: "dali://projects/{projectId}/board",
   name: "Project board",
   description:
-    "A project's full sprint board: every sprint on the board (startsOn, endsOn, dueDefault, current) with its tasks grouped by status (Todo, InProgress, InReview, Done, Cancelled), plus the backlog (tasks with no sprint). Each card carries sprintStartsOn, carryCount, completedAt and dueAtDefault. Boards with sprint anchor None have no sprints, so every task is in the backlog list. Core board: Core members only. Archived tasks (Done or Cancelled tasks moved off the board) are left out: read them with list_archived_tasks. One round-trip; sized to one project.",
+    "A project's full sprint board: every sprint on the board (startsOn, endsOn, dueDefault, current) with its tasks grouped by status (Todo, InProgress, InReview, Done, Cancelled), plus the backlog (tasks with no sprint). Each card carries sprintStartsOn, carryCount, completedAt and dueAtDefault. Boards with sprint anchor None have no sprints, so every task is in the backlog list. Core board: Core members only. Archived tasks (Done or Cancelled tasks moved off the board) are left out: read them with list_archived_tasks (needs edit access to the project). One round-trip; sized to one project.",
   mimeType: "application/json",
   requiredScope: "mcp:read" as const,
 };

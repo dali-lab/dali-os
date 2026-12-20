@@ -1,20 +1,20 @@
 import { useOsChrome } from "~/components/os-chrome";
 import { isPatternCover } from "~/components/cover/CoverPattern";
 import { HubCard } from "~/components/resources/HubCard";
-import { HubCoverStudio } from "~/components/resources/HubCoverStudio";
+import { HubCoverStudio, hubDescription, hubDomainSelectOptions } from "~/components/resources/HubCoverStudio";
 import { useState } from "react";
 import { redirect, useFetcher, useLoaderData } from "react-router";
 import { Plus } from "lucide-react";
 import type { Route } from "./+types/resources";
 import { prisma } from "~/lib/db.server";
 import { createResourcesPage } from "~/resources/lib/resources-page.server";
+import { HUB_EXISTS, LAB_WIDE_HUB } from "~/resources/lib/hubs";
 import { hubDomainOptions, ledDomainIds, requireResourcesViewer } from "~/resources/lib/resources.server";
 
 export const meta: Route.MetaFunction = () => [{ title: "Resources · DALI OS" }];
 
 export const handle = { bleedPane: true };
 
-const HUB_EXISTS = "That domain already has a hub.";
 
 // Everyone sees published hubs. Drafts show only to who can edit them: their
 // creator, the leads of their domain, and Core.
@@ -32,13 +32,14 @@ export async function loader({ request }: Route.LoaderArgs) {
           ],
         },
     orderBy: { createdAt: "asc" },
-    select: { id: true, title: true, coverUrl: true, publishedAt: true },
+    select: { id: true, title: true, description: true, coverUrl: true, publishedAt: true },
   });
   return {
     domains: await hubDomainOptions(user.sub, core),
     cards: rows.map((r) => ({
       id: r.id,
       title: r.title,
+      description: r.description,
       coverUrl: r.coverUrl,
       published: r.publishedAt !== null,
     })),
@@ -62,8 +63,9 @@ export async function action({ request }: Route.ActionArgs) {
   try {
     page = await createResourcesPage({
       actorId: user.sub,
-      domainId,
+      domainId: domainId === LAB_WIDE_HUB ? null : domainId,
       title,
+      description: hubDescription(form.get("description")),
       coverUrl: cover,
       request,
     });
@@ -101,9 +103,11 @@ export default function ResourcesIndex() {
           initialTitle=""
           initialCover={null}
           onClose={() => setStudio(false)}
-          domainOptions={domains.map((d) => ({ value: d.id, label: d.name, disabled: d.taken, description: d.taken ? "Has a hub" : undefined }))}
+          domainOptions={hubDomainSelectOptions(domains)}
           serverError={fetcher.data === staleResult ? null : (fetcher.data?.error ?? null)}
-          onSubmit={(title, cover, domainId) => fetcher.submit({ intent: "create", title, cover, domainId: domainId ?? "" }, { method: "post" })}
+          onSubmit={({ title, description, cover, domainId }) =>
+            fetcher.submit({ intent: "create", title, description, cover, domainId: domainId ?? "" }, { method: "post" })
+          }
         />
       )}
 
@@ -122,7 +126,7 @@ export default function ResourcesIndex() {
         </li>
         {cards.map((card) => (
           <li key={card.id}>
-            <HubCard cover={card.coverUrl} title={card.title} href={`/resources/${card.id}`} draft={!card.published} />
+            <HubCard cover={card.coverUrl} title={card.title} description={card.description} href={`/resources/${card.id}`} draft={!card.published} />
           </li>
         ))}
       </ul>

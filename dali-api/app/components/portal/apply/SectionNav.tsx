@@ -42,7 +42,7 @@ export function SectionNavMobile({
                   <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                 </svg>
               ) : (
-                <span className={isActive ? "text-white/80" : "text-muted-foreground"}>
+                <span className={isActive ? "opacity-80" : "text-muted-foreground"}>
                   {s.answeredRequiredCount}/{s.requiredCount}
                 </span>
               )
@@ -77,7 +77,7 @@ export function SectionNavDesktop({
               key={s.id}
               type="button"
               onClick={() => scrollToSection(s.id)}
-              className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-sm transition text-left ${
+              className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-os-item text-sm transition text-left ${
                 isActive
                   ? "bg-os-container text-foreground font-semibold"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground"

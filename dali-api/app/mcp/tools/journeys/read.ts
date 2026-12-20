@@ -61,6 +61,7 @@ async function moduleDetail(m: JourneyContent["modules"][number], full: boolean)
     duration: m.duration,
     dependsOn: m.dependsOn,
     position: m.position,
+    driveDeck: m.deck ? { pageId: m.deck.pageId, title: m.deck.title, publishedSlides: m.deck.copy?.slides.length ?? null } : null,
   };
   if (!full) {
     return {
@@ -89,7 +90,7 @@ export const GET_JOURNEY: McpTool = {
   def: {
     name: "get_journey",
     description:
-      "Read one onboarding journey. `version` draft (editors only, the default for them) or published. `detail` outline (module graph, page titles, counts) or full (page bodies and slide bodies as Markdown, lab files and steps, whiteboard and document labs with their checks, quiz questions with answers; full is editors only). With full, pass `moduleId` to expand only that module and keep the others as outline, which keeps a large journey readable one module at a time. Also returns what still blocks publishing.",
+      "Read one onboarding journey. `version` draft (editors only, the default for them) or published. `detail` outline (module graph, page titles, counts) or full (page bodies and slide bodies as Markdown, lab files and steps, whiteboard and document labs with their checks, quiz questions with answers; full is editors only). A module can show a Drive slide deck instead of its own slides: `driveDeck` names it, with `publishedSlides` counting the copy made when the journey was last published (null before that); read the deck itself with get_slide_deck. With full, pass `moduleId` to expand only that module and keep the others as outline, which keeps a large journey readable one module at a time. Also returns what still blocks publishing.",
     inputSchema: inputSchema({
       type: "object" as const,
       properties: {

@@ -3,6 +3,7 @@ import { Globe } from "lucide-react";
 import { ProjectCoverImage } from "~/projects/components/ProjectCoverImage";
 import { ProjectIcon } from "~/components/ProjectIcon";
 import { Pill } from "~/components/ui/Pill";
+import { OrgAvatar } from "~/partners/components/org/OrgAvatar";
 import type { ShowcaseStatusValue } from "~/projects/lib/showcase-filter";
 
 type ProjectStatus = "Active" | "Paused" | "Archived";
@@ -69,7 +70,7 @@ export function OsProjectCard({
   lazy?: boolean;
 }) {
   const [first, ...restPartners] = project.partners;
-  const coverSize = fill ? "h-full min-h-24 w-full" : "h-[183px] w-full";
+  const coverSize = fill ? "h-full min-h-24 w-full" : "h-[120px] w-full md:h-[183px]";
   return (
     // Hover: lift and shadow move together so the card reads as rising rather
     // than sliding, and the cover scales on a slower curve than the frame so
@@ -107,17 +108,7 @@ export function OsProjectCard({
         <span className="mt-auto flex min-w-0 items-center gap-2.5 text-sm text-os-grey">
           {first ? (
             <>
-              {first.logoUrl ? (
-                <img
-                  src={first.logoUrl}
-                  alt=""
-                  loading={lazy ? "lazy" : undefined}
-                  decoding="async"
-                  className="h-5 w-5 flex-shrink-0 rounded-full object-contain"
-                />
-              ) : (
-                <span className="h-5 w-5 flex-shrink-0 rounded-full bg-os-container" />
-              )}
+              <OrgAvatar org={first} size="xs" />
               <span className="truncate">{first.name}</span>
               {restPartners.length > 0 && (
                 <span

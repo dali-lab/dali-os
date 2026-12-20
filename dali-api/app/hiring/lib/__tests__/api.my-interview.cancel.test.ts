@@ -22,12 +22,14 @@ vi.mock("~/hiring/lib/interview-notifications", () => ({
   getActiveInterviewerUserIds: vi.fn().mockResolvedValue([]),
   notifyInterviewCancelled: vi.fn().mockResolvedValue(undefined),
 }));
+vi.mock("~/hiring/lib/applicant-interview.server", () => ({ loadApplicantInterview: vi.fn() }));
 
 import { emit } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { getInterviewerRecipients, sendInterviewCancelEmails } from "~/hiring/lib/interview-emails";
 import { getActiveInterviewerUserIds, notifyInterviewCancelled } from "~/hiring/lib/interview-notifications";
+import { loadApplicantInterview } from "~/hiring/lib/applicant-interview.server";
 import { action } from "~/hiring/routes/api.my-interview.cancel";
 
 const mockTx: any = {
@@ -58,6 +60,7 @@ beforeEach(() => {
   mockTx.interviewAssignment.updateMany = vi.fn().mockResolvedValue({ count: 0 });
 
   (mockPrisma as any).$transaction = vi.fn(async (cb: any) => cb(mockTx));
+  vi.mocked(loadApplicantInterview).mockResolvedValue({ id: "int-1", status: "CancelledByApplicant" } as any);
 
   vi.mocked(requireAuth).mockResolvedValue({
     ok: true,
@@ -277,5 +280,21 @@ describe("POST /api/hiring/my-interview/cancel", () => {
 
     expect(res.status).toBe(404);
     expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("returns only the applicant view of the cancelled interview", async () => {
+    mockPrisma.interview.findFirst.mockResolvedValue({
+      id: "int-1",
+      domainApplicationId: DA_ID_A,
+      status: "Scheduled",
+      startTime: new Date(Date.now() + 48 * 60 * 60_000),
+      applicationCycleId: "cycle-1",
+    });
+    mockTx.interview.update.mockResolvedValue({ id: "int-1", status: "CancelledByApplicant", recommendation: "Hire" });
+
+    const res = await action({ request: makeRequest({ domainApplicationId: DA_ID_A }), params: {}, context: {} } as any);
+
+    expect(loadApplicantInterview).toHaveBeenCalledWith("int-1");
+    expect(await res.json()).toEqual({ id: "int-1", status: "CancelledByApplicant" });
   });
 });

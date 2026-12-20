@@ -84,6 +84,17 @@ export function fitTransform(
   return { x: viewport.width / 2 - cx * k, y: viewport.height / 2 - cy * k, k };
 }
 
+export const FOCUS_ZOOM = 1;
+
+/** Fit everything, unless that shrinks nodes below FOCUS_ZOOM: then centre `focus` at FOCUS_ZOOM. */
+export function focusTransform(boxes: NodeBox[], focus: NodeBox | null | undefined, viewport: Size): Transform {
+  const all = fitTransform(contentBounds(boxes), viewport);
+  if (!focus || all.k >= FOCUS_ZOOM) return all;
+  const cx = focus.x + focus.width / 2;
+  const cy = focus.y + focus.height / 2;
+  return { x: viewport.width / 2 - cx * FOCUS_ZOOM, y: viewport.height / 2 - cy * FOCUS_ZOOM, k: FOCUS_ZOOM };
+}
+
 /** Zoom by `factor`, keeping the graph point under `anchor` (viewport coords) still. */
 export function zoomAround(t: Transform, anchor: Point, factor: number, min = MIN_ZOOM, max = MAX_ZOOM): Transform {
   const k = clampZoom(t.k * factor, min, max);

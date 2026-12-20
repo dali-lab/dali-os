@@ -139,7 +139,7 @@ describe("invalidation", () => {
     await read();
     expect(table.findMany).toHaveBeenCalledTimes(2);
     await nextTick();
-    expect(bus.published).toEqual([["reference-cache", model]]);
+    expect(bus.published.filter(([topic]) => topic === "reference-cache")).toEqual([["reference-cache", model]]);
   });
 
   it("leaves the other tables cached", async () => {
@@ -294,12 +294,13 @@ describe("groups", () => {
         systemKey: null,
         archivedAt: null,
         boundTermIds: [],
+        createdById: "ada",
         createdAt: new Date(),
       },
     ]);
     const [group] = await listAllGroups();
     expect(Object.keys(group!).sort()).toEqual(
-      ["archived", "archivedAt", "boundTermIds", "dynamicQuery", "id", "memberIds", "name", "systemKey", "type"],
+      ["archived", "archivedAt", "boundTermIds", "createdById", "dynamicQuery", "id", "memberIds", "name", "systemKey", "type"],
     );
     group!.memberIds.push("intruder");
     expect((await listAllGroups())[0]!.memberIds).toEqual(["ada"]);

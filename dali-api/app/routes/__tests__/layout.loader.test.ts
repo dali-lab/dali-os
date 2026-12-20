@@ -156,6 +156,16 @@ describe("layout loader gate order", () => {
     expect(layoutFormGate).not.toHaveBeenCalled();
   });
 
+  it("tells the shell whether the member has a pixel avatar, for coin badges", async () => {
+    vi.mocked(layoutRoles).mockResolvedValue({ isLabMember: true, isCurrentMember: false, hasAlumniView: true } as never);
+    vi.mocked(resolveFeatureFlags).mockResolvedValue({} as never);
+    vi.mocked(resolveActiveActivitiesForUser).mockResolvedValue([] as never);
+    vi.mocked(loadShellUser).mockResolvedValue({ photoUrl: null, calendarLinks: [], pixelAvatar: { userId: "ada" } } as never);
+    expect(await run().result).toMatchObject({ hasPixelAvatar: true });
+    vi.mocked(loadShellUser).mockResolvedValue({ photoUrl: null, calendarLinks: [], pixelAvatar: null } as never);
+    expect(await run().result).toMatchObject({ hasPixelAvatar: false });
+  });
+
   describe("alumni", () => {
     it("returns no invite popup data and does no onboarding lookup", async () => {
       vi.mocked(layoutRoles).mockResolvedValue({ isLabMember: true, isCurrentMember: false, hasAlumniView: true } as never);
@@ -291,9 +301,9 @@ describe("layout loader gate order", () => {
       expect(location(await run("/education/o1").result)).toBe("/partner");
     });
 
-    it("doesn't send a member-type account with no member row to the twin, which would loop", async () => {
+    it("sends a DALI-email account with no member row to the twin, since the portal keys on the member row too", async () => {
       vi.mocked(requireAuth).mockResolvedValue({ ...student, user: { ...student.user, type: "member" } } as never);
-      expect(location(await run("/education/o1").result)).toBe("/portal");
+      expect(location(await run("/education/o1").result)).toBe("/portal/education/o1");
     });
   });
 

@@ -8,7 +8,7 @@ import { BadRequestError } from "~/lib/http-error";
 import { LAB_MEMBER_WHERE } from "~/lib/prisma-shapes";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { confirmQuestFields, loadQuestState, markAlumniOnboarded, unconfirmQuestFields } from "~/alumni/lib/alumni-game.server";
-import { QUEST_FIELDS, filledCount } from "~/alumni/lib/quest";
+import { filledCount, profileFields } from "~/alumni/lib/quest";
 import { impersonationAllowsWrites, isImpersonating, requireAuth } from "~/lib/auth";
 import { isSafeLoginNext } from "~/lib/login-next";
 import { getUserRoles } from "~/lib/roles";
@@ -57,7 +57,7 @@ export async function markLabStepIfUnset(userId: string) {
 
 export async function loadLabProgress(userId: string) {
   const { profile } = await loadQuestState(userId);
-  return { labAnswered: filledCount(profile), labTotal: QUEST_FIELDS.length };
+  return { labAnswered: filledCount(profile), labTotal: profileFields(profile).length };
 }
 
 export function savedOnboardingStep(raw: string | null | undefined): OnboardingStep | null {

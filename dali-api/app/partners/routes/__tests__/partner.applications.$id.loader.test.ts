@@ -33,7 +33,7 @@ const APP = {
   createdAt: new Date("2026-11-01T12:00:00Z"),
   resultingProjectId: null,
   sowState: "Draft",
-  applicantContact: { name: "Pat Example" },
+  applicantContact: { id: "c1", name: "Pat Example" },
   pi: { firstName: "Ada", lastName: "Lovelace", daliEmail: "ada@dali.example", photoUrl: "ada.png" },
   targetTerms: [],
   domains: [],
@@ -89,11 +89,22 @@ describe("partner application loader", () => {
     expect((await run()).canEditDetails).toBe(false);
   });
 
-  it("allows meeting requests only in New, Interview and Deciding", async () => {
+  it("marks meetings as available only in New, Interview and Deciding", async () => {
     for (const [stage, allowed] of [["New", true], ["Interview", true], ["Deciding", true], ["Accepted", false], ["Rejected", false]] as const) {
       db.partnerApplication.findFirst.mockResolvedValue({ ...APP, stage });
-      expect((await run()).canRequestMeeting).toBe(allowed);
+      expect((await run()).meetingStage).toBe(allowed);
     }
+  });
+
+  it("leaves editing to the submitter when a teammate views the application", async () => {
+    db.partnerApplication.findFirst.mockResolvedValue({ ...APP, applicantContact: { id: "c2", name: "Sam Second" } });
+    const data = await run();
+    expect(data).toMatchObject({ isApplicant: false, canEditDetails: false, meetingStage: true });
+    expect(data.application.submittedBy).toBe("Sam Second");
+  });
+
+  it("marks the submitter as the applicant", async () => {
+    expect((await run()).isApplicant).toBe(true);
   });
 
   it("returns the PI as the DALI contact and the submitter's name", async () => {

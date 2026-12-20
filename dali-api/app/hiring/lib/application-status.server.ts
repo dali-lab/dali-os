@@ -12,9 +12,16 @@ export async function submitApplication(args: {
   request?: Request;
 }, outer?: EventTx): Promise<{ firstSubmission: boolean }> {
   return withEventsTx(outer, async (tx) => {
-    const existing = await tx.applicationStatusUpdate.findFirst({
-      where: { applicationId: args.applicationId, newStatus: "Submitted" },
+    const latest = await tx.applicationStatusUpdate.findFirst({
+      where: { applicationId: args.applicationId },
+      orderBy: { createdAt: "desc" },
+      select: { newStatus: true },
     });
+    const existing =
+      latest?.newStatus !== "Draft" &&
+      (await tx.applicationStatusUpdate.findFirst({
+        where: { applicationId: args.applicationId, newStatus: "Submitted" },
+      }));
     if (existing) return { firstSubmission: false };
     await tx.applicationStatusUpdate.create({
       data: { applicationId: args.applicationId, newStatus: "Submitted", userId: args.userId },
@@ -37,10 +44,12 @@ export async function withdrawApplication(args: {
   request?: Request;
 }): Promise<{ withdrawn: boolean }> {
   const cancelled = await withEvents(async (tx) => {
-    const already = await tx.applicationStatusUpdate.findFirst({
-      where: { applicationId: args.applicationId, newStatus: "Withdrawn" },
+    const latest = await tx.applicationStatusUpdate.findFirst({
+      where: { applicationId: args.applicationId },
+      orderBy: { createdAt: "desc" },
+      select: { newStatus: true },
     });
-    if (already) return null;
+    if (latest?.newStatus === "Withdrawn") return null;
     await tx.applicationStatusUpdate.create({
       data: { applicationId: args.applicationId, userId: args.userId, newStatus: "Withdrawn" },
     });

@@ -1,15 +1,20 @@
+import { useEffect } from "react";
 import { Form, useLoaderData, useNavigation } from "react-router";
-import { cn } from "~/lib/cn";
-import { useOsChrome } from "~/components/os-chrome";
 import type { Route } from "./+types/portal.settings";
 import { prisma } from "~/lib/db.server";
 import { splitList } from "~/members/lib/list-input";
-import { updateProfileFields } from "~/members/lib/profile-update.server";
+import {
+  ProfileConflictError,
+  ProfileValidationError,
+  updateProfileFields,
+} from "~/members/lib/profile-update.server";
+import { PROFILE_ERRORS } from "~/members/lib/profile-page.server";
 import { requireAuth, forbidden } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isValidTimezone } from "~/lib/timezone";
 import { resolvePhotoUrl } from "~/lib/photo";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
+import { useToast } from "~/components/ui/toast";
 import { PhotoUploadField } from "~/components/PhotoUploadField";
 import { AppearanceSettingsBlock } from "~/components/settings/AppearanceSettingsBlock";
 import { PasskeysSettingsBlock } from "~/components/settings/PasskeysSettingsBlock";
@@ -22,12 +27,11 @@ import {
   saveNotificationSettings,
 } from "~/lib/notification-settings.server";
 import { TextInput } from "~/components/ui/TextInput";
+import { useOsChrome } from "~/components/os-chrome";
+import { cn } from "~/lib/cn";
 
 export const meta: Route.MetaFunction = () => [{ title: "Settings · DALI OS" }];
 
-// Applicant settings — same shape as partner settings, student content. CAS
-// hands us legal names, so editable first/last (preferred name), pronouns,
-// and a phone number for interview scheduling are the fields that matter.
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
@@ -73,49 +77,75 @@ export async function action({ request }: Route.ActionArgs) {
   const firstName = (form.get("firstName") as string | null)?.trim() ?? "";
   const lastName = (form.get("lastName") as string | null)?.trim() ?? "";
   if (!firstName || !lastName) {
-    return { error: "First and last name are required." };
+    return { error: PROFILE_ERRORS.name, field: "name" as const };
   }
   const classYearRaw = (form.get("classYear") as string | null)?.trim();
   const classYear = classYearRaw ? Number.parseInt(classYearRaw, 10) : null;
   if (classYearRaw && (Number.isNaN(classYear!) || classYear! < 2000 || classYear! > 2100)) {
-    return { error: "Enter a valid class year (e.g. 2027)." };
+    return { error: "Enter a valid class year (e.g. 2027).", field: "classYear" as const };
   }
-  const tzRaw = (form.get("timeZone") as string | null)?.trim() || null;
-  const timeZone = tzRaw && isValidTimezone(tzRaw) ? tzRaw : null;
+  const timeZone = (form.get("timeZone") as string | null)?.trim() ?? "";
+  if (timeZone && !isValidTimezone(timeZone)) {
+    return { error: PROFILE_ERRORS.timeZone, field: "timeZone" as const };
+  }
   const majors = splitList((form.get("major") as string | null) ?? "");
-  await updateProfileFields(
-    auth.user.sub,
-    {
-      firstName,
-      lastName,
-      pronouns: (form.get("pronouns") as string | null) ?? "",
-      phoneNumber: (form.get("phoneNumber") as string | null) ?? "",
-      classYear,
-      majors,
-      timeZone: timeZone ?? "",
-      photoUrl: (form.get("photoUrl") as string | null) ?? "",
-    },
-    { allowNetId: false, request },
-  );
-  return { ok: true };
+  try {
+    await updateProfileFields(
+      auth.user.sub,
+      {
+        firstName,
+        lastName,
+        pronouns: (form.get("pronouns") as string | null) ?? "",
+        phoneNumber: (form.get("phoneNumber") as string | null) ?? "",
+        classYear,
+        majors,
+        timeZone,
+        photoUrl: (form.get("photoUrl") as string | null) ?? "",
+      },
+      { allowNetId: false, request },
+    );
+  } catch (e) {
+    if (e instanceof ProfileValidationError || e instanceof ProfileConflictError) {
+      return { error: PROFILE_ERRORS[e.field], field: e.field };
+    }
+    throw e;
+  }
+  return { ok: true as const };
 }
+
+const INLINE_ERROR_FIELDS: string[] = ["name", "phoneNumber", "classYear", "classYearLocked", "study", "timeZone"];
 
 export default function PortalSettings({ actionData }: Route.ComponentProps) {
   const chrome = useOsChrome();
   const { me, userId, photoPreviewUrl, notifications } = useLoaderData<typeof loader>();
   const navigation = useNavigation();
-  const submitting = navigation.state === "submitting";
+  const savingProfile =
+    navigation.state !== "idle" &&
+    navigation.formMethod?.toLowerCase() === "post" &&
+    navigation.formData?.get("intent") !== "notifications";
   const error = actionData && "error" in actionData ? actionData.error : null;
+  const errorField = actionData && "field" in actionData ? actionData.field : null;
+  const saved = actionData && "ok" in actionData ? actionData : null;
+  const toast = useToast();
+
+  useEffect(() => {
+    if (saved) toast.success("Profile saved");
+  }, [saved, toast]);
 
   const labelClass = "os-field-label mb-1.5 block";
-  const saveClass = buttonClasses("primary", "md", "self-start");
+  const fieldError = (...fields: string[]) =>
+    error && errorField && fields.includes(errorField) ? (
+      <p role="alert" className="mt-1.5 text-sm text-destructive">
+        {error}
+      </p>
+    ) : null;
 
   return (
-    <main className="max-w-3xl px-6 py-10 flex flex-col gap-8">
+    <div className="max-w-3xl px-6 py-10 flex flex-col gap-8">
       <h1 className={chrome.pageTitle}>Settings</h1>
 
-      {error && (
-        <p className="text-sm text-destructive bg-destructive/10 rounded-lg px-4 py-3">{error}</p>
+      {error && !(errorField && INLINE_ERROR_FIELDS.includes(errorField)) && (
+        <p role="alert" className="text-sm text-destructive bg-destructive/10 rounded-lg px-4 py-3">{error}</p>
       )}
 
       <section className="rounded-os-card bg-os-card p-5">
@@ -128,7 +158,7 @@ export default function PortalSettings({ actionData }: Route.ComponentProps) {
             initialPreviewUrl={photoPreviewUrl}
             readOnly={false}
           />
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="firstName" className={labelClass}>
                 First name
@@ -152,6 +182,7 @@ export default function PortalSettings({ actionData }: Route.ComponentProps) {
               />
             </div>
           </div>
+          {fieldError("name")}
           <div>
             <label htmlFor="pronouns" className={labelClass}>
               Pronouns
@@ -174,8 +205,9 @@ export default function PortalSettings({ actionData }: Route.ComponentProps) {
               placeholder="For interview scheduling"
               defaultValue={me.phoneNumber ?? ""}
             />
+            {fieldError("phoneNumber")}
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="classYear" className={labelClass}>
                 Class year
@@ -189,6 +221,7 @@ export default function PortalSettings({ actionData }: Route.ComponentProps) {
                 placeholder="e.g. 2027"
                 defaultValue={me.classYear ?? ""}
               />
+              {fieldError("classYear", "classYearLocked")}
             </div>
             <div>
               <label htmlFor="major" className={labelClass}>
@@ -200,6 +233,7 @@ export default function PortalSettings({ actionData }: Route.ComponentProps) {
                 placeholder="e.g. Computer Science"
                 defaultValue={me.majors.join(", ")}
               />
+              {fieldError("study")}
             </div>
           </div>
           <div>
@@ -208,10 +242,11 @@ export default function PortalSettings({ actionData }: Route.ComponentProps) {
               <InfoTip content="Session times across the portal show in this zone." />
             </span>
             <TimeZoneField defaultValue={me.timeZone} />
+            {fieldError("timeZone")}
           </div>
-          <button type="submit" disabled={submitting} className={saveClass}>
-            Save profile
-          </button>
+          <Button type="submit" variant="primary" size="md" className="self-start" disabled={savingProfile}>
+            {savingProfile ? "Saving…" : "Save profile"}
+          </Button>
         </Form>
       </section>
 
@@ -231,6 +266,6 @@ export default function PortalSettings({ actionData }: Route.ComponentProps) {
         <h2 className={cn(chrome.sectionTitle, "mb-4")}>Passkeys</h2>
         <PasskeysSettingsBlock />
       </section>
-    </main>
+    </div>
   );
 }

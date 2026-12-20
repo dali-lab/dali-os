@@ -8,7 +8,7 @@ vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/terms", () => ({ resolveTermFilter: vi.fn() }));
-vi.mock("~/education/lib/access.server", () => ({ redirectDartmouthToPortal: vi.fn() }));
+vi.mock("~/education/lib/access.server", () => ({ redirectNonMemberToPortalEducation: vi.fn() }));
 vi.mock("~/education/lib/ce-credits.server", () => ({
   ceSessionsForTerm: vi.fn(),
   complianceForTerm: vi.fn(),

@@ -40,21 +40,19 @@ export async function loader({ request }: Route.LoaderArgs) {
   const __loaderStart = performance.now();
   const { auth } = await requireLabViewer(request);
 
-  const me = await loadShellUser(auth.user.sub, request);
-  const tz = resolveUserTimeZone(me);
-
-  // Home shows the first few of the viewer's tasks; the full list, with its
-  // actions and unread notifications, lives on My Tasks and in the bell panel.
-  // This week's title, background and badge; `?background=<id>` previews another week.
-  // en-CA formats as YYYY-MM-DD, the schedule's date format.
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
   const preview = new URL(request.url).searchParams.get("background");
-  const landing = landingWeek(today, preview);
+  const shell = loadShellUser(auth.user.sub, request).then((me) => {
+    const tz = resolveUserTimeZone(me);
+    // en-CA formats as YYYY-MM-DD, the schedule's date format.
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
+    return { me, tz, today, landing: landingWeek(today, preview) };
+  });
 
   const alumniHomeCheck = showsAlumniHome(auth.user.sub, request);
-  const [tasks, week, birthdays, alumniHome, timeline] = await Promise.all([
+  const [{ me, tz, landing }, tasks, week, birthdays, alumniHome, timeline] = await Promise.all([
+    shell,
     timed(request, 'home.tasks', () => loadHomeTasks(auth.user.sub, request)),
-    loadTermWeek(isLandingBackgroundId(preview) ? landing.from : today, request),
+    shell.then(({ today, landing }) => loadTermWeek(isLandingBackgroundId(preview) ? landing.from : today, request)),
     timed(request, 'home.birthdays', () => loadBirthdaysToday()),
     alumniHomeCheck,
     timed(request, 'home.timeline', async () =>

@@ -9,6 +9,10 @@ vi.mock("~/lib/db.server", () => ({
     page: { findUnique: vi.fn(), findMany: vi.fn() },
   },
 }));
+vi.mock("~/lib/s3.server", () => ({
+  isS3Configured: () => true,
+  getDownloadUrl: vi.fn(async (key: string) => `https://signed.example/${key}`),
+}));
 vi.mock("~/lib/roles", () => ({
   isCore: vi.fn(),
   isProjectMember: vi.fn(),
@@ -242,6 +246,12 @@ describe("summarizeAudience: no scope", () => {
     expect(a).toEqual({ kind: "private", label: "Only you", permission: "Edit" });
   });
 
+  it("a shared Member page says who it is shared with, not 'Only you'", async () => {
+    db.pageShare.findMany.mockResolvedValue([share("p", "User", "u1", "Edit")]);
+    const a = await one(row({ id: "p", workspaceType: "Member", createdById: VIEWER }));
+    expect(a).toEqual({ kind: "people", label: "Shared with 1 person or group", count: 1, permission: "Edit" });
+  });
+
   it("an unshared restricted Lab page is private", async () => {
     expect(await one(row({ id: "p", createdById: VIEWER }))).toEqual({
       kind: "private",
@@ -305,7 +315,7 @@ describe("summarizeAudience: queries", () => {
 describe("summarizeAudience: people (viewer-safe)", () => {
   const users = [
     { id: "u1", firstName: "Ada", lastName: "Lovelace", photoUrl: "https://x/ada.png" },
-    { id: "u2", firstName: "Grace", lastName: "Hopper", photoUrl: null },
+    { id: "u2", firstName: "Grace", lastName: "Hopper", photoUrl: "uploads/grace.png" },
     { id: "u3", firstName: "Alan", lastName: "Turing", photoUrl: null },
     { id: "u4", firstName: "Edsger", lastName: "Dijkstra", photoUrl: null },
   ];
@@ -327,11 +337,11 @@ describe("summarizeAudience: people (viewer-safe)", () => {
     expect(db.user.findMany).not.toHaveBeenCalled();
   });
 
-  it("gives managers the first three user principals with photos, and the full count", async () => {
+  it("gives managers the first three user principals with signed photos, and the full count", async () => {
     const a = await one(row({ id: "p" }), [], true);
     expect(a.people).toEqual([
       { id: "u1", name: "Ada Lovelace", photoUrl: "https://x/ada.png" },
-      { id: "u2", name: "Grace Hopper", photoUrl: null },
+      { id: "u2", name: "Grace Hopper", photoUrl: "https://signed.example/uploads/grace.png" },
       { id: "u3", name: "Alan Turing", photoUrl: null },
     ]);
     expect(a.count).toBe(5);

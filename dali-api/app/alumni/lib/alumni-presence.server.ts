@@ -4,7 +4,8 @@ import {
   SERVER_CAPACITY,
   type LabServerId,
 } from "~/components/alumni-game/servers";
-import type { AvatarConfig } from "~/components/alumni-game/pixel-avatar";
+import type { AvatarConfig, Heading } from "~/components/alumni-game/pixel-avatar";
+import type { Emote } from "~/components/alumni-game/social";
 import { getEnv } from "~/lib/env.server";
 
 export type PresenceEntry = {
@@ -13,6 +14,12 @@ export type PresenceEntry = {
   avatar: AvatarConfig;
   x: number;
   y: number;
+  // The way the player is facing while sitting; absent when on their feet.
+  sitting?: Heading;
+  // The pod the player is inside, if any.
+  pod?: string;
+  // A gesture the player just made, sent for a few seconds so everyone sees it.
+  emote?: Emote;
   ts: number;
 };
 
@@ -20,32 +27,50 @@ type Rooms = Record<LabServerId, PresenceEntry[]>;
 
 const TTL_MS = 10_000;
 const KEY_PREFIX = "alumni-lab:presence:";
+const KICK_PREFIX = "alumni-lab:kicks:";
+
+type Kicks = Record<LabServerId, string | null>;
+
+type Writes = {
+  remove?: [LabServerId, string[]][];
+  put?: [LabServerId, PresenceEntry][];
+  kick?: [LabServerId, string, string][];
+  clearKick?: [LabServerId, string][];
+};
 
 type Store = {
-  load(): Promise<Rooms>;
-  put(server: LabServerId, entry: PresenceEntry): Promise<void>;
-  remove(server: LabServerId, userIds: string[]): Promise<void>;
+  // Both rooms, plus any pending kick for userId in each room, in one round trip.
+  read(userId?: string): Promise<{ rooms: Rooms; kicks: Kicks }>;
+  // Every change from one call, sent together.
+  write(w: Writes): Promise<void>;
 };
 
 const memoryRooms = new Map<LabServerId, Map<string, PresenceEntry>>();
+const memoryKicks = new Map<string, string>();
+
+const noKicks = (): Kicks => Object.fromEntries(LAB_SERVERS.map((s) => [s.id, null])) as Kicks;
 
 const memoryStore: Store = {
-  async load() {
-    return Object.fromEntries(
+  async read(userId) {
+    const rooms = Object.fromEntries(
       LAB_SERVERS.map((s) => [s.id, [...(memoryRooms.get(s.id)?.values() ?? [])]]),
     ) as Rooms;
+    const kicks = noKicks();
+    if (userId) for (const { id } of LAB_SERVERS) kicks[id] = memoryKicks.get(`${id}:${userId}`) ?? null;
+    return { rooms, kicks };
   },
-  async put(server, entry) {
-    let room = memoryRooms.get(server);
-    if (!room) {
-      room = new Map();
-      memoryRooms.set(server, room);
+  async write(w) {
+    for (const [server, ids] of w.remove ?? []) for (const id of ids) memoryRooms.get(server)?.delete(id);
+    for (const [server, userId] of w.clearKick ?? []) memoryKicks.delete(`${server}:${userId}`);
+    for (const [server, userId, pod] of w.kick ?? []) memoryKicks.set(`${server}:${userId}`, pod);
+    for (const [server, entry] of w.put ?? []) {
+      let room = memoryRooms.get(server);
+      if (!room) {
+        room = new Map();
+        memoryRooms.set(server, room);
+      }
+      room.set(entry.userId, entry);
     }
-    room.set(entry.userId, entry);
-  },
-  async remove(server, userIds) {
-    const room = memoryRooms.get(server);
-    for (const id of userIds) room?.delete(id);
   },
 };
 
@@ -62,19 +87,47 @@ function redisStore(url: string): Store {
   }
   const redis = g.__alumniPresenceRedis.client;
   return {
-    async load() {
-      const hashes = await Promise.all(LAB_SERVERS.map((s) => redis.hgetall(KEY_PREFIX + s.id)));
-      return Object.fromEntries(
-        LAB_SERVERS.map((s, i) => [s.id, Object.values(hashes[i]).flatMap(parseEntry)]),
+    async read(userId) {
+      const pipe = redis.pipeline();
+      for (const { id } of LAB_SERVERS) pipe.hgetall(KEY_PREFIX + id);
+      if (userId) for (const { id } of LAB_SERVERS) pipe.hget(KICK_PREFIX + id, userId);
+      const results = (await pipe.exec()) ?? [];
+      const value = (i: number) => {
+        const [err, v] = results[i] ?? [null, null];
+        if (err) throw err;
+        return v;
+      };
+      const rooms = Object.fromEntries(
+        LAB_SERVERS.map((s, i) => [s.id, Object.values((value(i) ?? {}) as Record<string, string>).flatMap(parseEntry)]),
       ) as Rooms;
+      const kicks = noKicks();
+      if (userId) LAB_SERVERS.forEach((s, i) => (kicks[s.id] = (value(LAB_SERVERS.length + i) as string | null) ?? null));
+      return { rooms, kicks };
     },
-    async put(server, entry) {
-      const key = KEY_PREFIX + server;
-      await redis.hset(key, entry.userId, JSON.stringify(entry));
-      await redis.pexpire(key, TTL_MS * 6);
-    },
-    async remove(server, userIds) {
-      if (userIds.length > 0) await redis.hdel(KEY_PREFIX + server, ...userIds);
+    async write(w) {
+      const pipe = redis.pipeline();
+      let ops = 0;
+      for (const [server, ids] of w.remove ?? []) {
+        if (ids.length === 0) continue;
+        pipe.hdel(KEY_PREFIX + server, ...ids);
+        ops++;
+      }
+      for (const [server, userId] of w.clearKick ?? []) {
+        pipe.hdel(KICK_PREFIX + server, userId);
+        ops++;
+      }
+      for (const [server, userId, pod] of w.kick ?? []) {
+        pipe.hset(KICK_PREFIX + server, userId, pod);
+        pipe.pexpire(KICK_PREFIX + server, TTL_MS * 6);
+        ops++;
+      }
+      for (const [server, entry] of w.put ?? []) {
+        pipe.hset(KEY_PREFIX + server, entry.userId, JSON.stringify(entry));
+        pipe.pexpire(KEY_PREFIX + server, TTL_MS * 6);
+        ops++;
+      }
+      if (ops === 0) return;
+      for (const [err] of (await pipe.exec()) ?? []) if (err) throw err;
     },
   };
 }
@@ -93,18 +146,18 @@ function store(): Store {
   return url ? redisStore(url) : memoryStore;
 }
 
-async function loadLive(s: Store, now: number): Promise<Rooms> {
-  const rooms = await s.load();
-  await Promise.all(
-    LAB_SERVERS.map(async ({ id }) => {
-      const stale = rooms[id].filter((e) => now - e.ts > TTL_MS).map((e) => e.userId);
-      if (stale.length > 0) {
-        await s.remove(id, stale);
-        rooms[id] = rooms[id].filter((e) => !stale.includes(e.userId));
-      }
-    }),
-  );
-  return rooms;
+// Drops stale entries from rooms in place and returns the removals to write.
+function pruneStale(rooms: Rooms, now: number): [LabServerId, string[]][] {
+  return LAB_SERVERS.map(({ id }) => {
+    const stale = rooms[id].filter((e) => now - e.ts > TTL_MS).map((e) => e.userId);
+    if (stale.length > 0) rooms[id] = rooms[id].filter((e) => !stale.includes(e.userId));
+    return [id, stale] as [LabServerId, string[]];
+  });
+}
+
+async function loadLive(s: Store, now: number, userId?: string): Promise<{ rooms: Rooms; kicks: Kicks; stale: [LabServerId, string[]][] }> {
+  const { rooms, kicks } = await s.read(userId);
+  return { rooms, kicks, stale: pruneStale(rooms, now) };
 }
 
 function countsOf(rooms: Rooms): Record<string, number> {
@@ -112,11 +165,21 @@ function countsOf(rooms: Rooms): Record<string, number> {
 }
 
 export async function presenceCounts(now = Date.now()): Promise<Record<string, number>> {
-  return countsOf(await loadLive(store(), now));
+  const s = store();
+  const { rooms, stale } = await loadLive(s, now);
+  await s.write({ remove: stale });
+  return countsOf(rooms);
 }
 
 export type HeartbeatResult =
-  | { ok: true; server: LabServerId; players: PresenceEntry[]; counts: Record<string, number> }
+  | {
+      ok: true;
+      server: LabServerId;
+      players: PresenceEntry[];
+      counts: Record<string, number>;
+      // Set when someone else asked this player to leave the pod they're in.
+      kickedFrom?: string;
+    }
   | { ok: false; error: "full"; counts: Record<string, number> };
 
 export async function heartbeat(
@@ -125,23 +188,31 @@ export async function heartbeat(
   now = Date.now(),
 ): Promise<HeartbeatResult> {
   const s = store();
-  const rooms = await loadLive(s, now);
+  const { rooms, kicks, stale } = await loadLive(s, now, entry.userId);
   const hasRoom = (id: LabServerId) =>
     rooms[id].some((e) => e.userId === entry.userId) || rooms[id].length < SERVER_CAPACITY;
   const server = hasRoom(requested)
     ? requested
     : LAB_SERVERS.map((r) => r.id).find(hasRoom);
-  if (!server) return { ok: false, error: "full", counts: countsOf(rooms) };
+  if (!server) {
+    await s.write({ remove: stale });
+    return { ok: false, error: "full", counts: countsOf(rooms) };
+  }
 
-  await Promise.all(
-    LAB_SERVERS.filter((r) => r.id !== server).map(async ({ id }) => {
-      if (!rooms[id].some((e) => e.userId === entry.userId)) return;
-      await s.remove(id, [entry.userId]);
-      rooms[id] = rooms[id].filter((e) => e.userId !== entry.userId);
-    }),
-  );
-  const saved = { ...entry, ts: now };
-  await s.put(server, saved);
+  const remove = stale.map(([id, ids]): [LabServerId, string[]] => {
+    if (id === server || !rooms[id].some((e) => e.userId === entry.userId)) return [id, ids];
+    rooms[id] = rooms[id].filter((e) => e.userId !== entry.userId);
+    return [id, [...ids, entry.userId]];
+  });
+  const kick = kicks[server];
+  const kickedFrom = kick !== null && kick === entry.pod ? kick : undefined;
+  const { pod: _pod, ...rest } = entry;
+  const saved: PresenceEntry = { ...(kickedFrom ? rest : entry), ts: now };
+  await s.write({
+    remove,
+    ...(kick !== null ? { clearKick: [[server, entry.userId]] } : {}),
+    put: [[server, saved]],
+  });
   rooms[server] = [...rooms[server].filter((e) => e.userId !== entry.userId), saved];
 
   return {
@@ -149,16 +220,38 @@ export async function heartbeat(
     server,
     players: rooms[server].filter((p) => p.userId !== entry.userId),
     counts: countsOf(rooms),
+    ...(kickedFrom ? { kickedFrom } : {}),
   };
 }
 
-export async function leave(userId: string): Promise<void> {
+// Asks whoever is in a pod to step out, and marks the pod free right away.
+export async function kickFromPod(
+  server: LabServerId,
+  kickerId: string,
+  pod: string,
+  now = Date.now(),
+): Promise<{ kicked: string[] }> {
   const s = store();
-  await Promise.all(LAB_SERVERS.map((r) => s.remove(r.id, [userId])));
+  const { rooms, stale } = await loadLive(s, now);
+  const inside = rooms[server].filter((e) => e.pod === pod && e.userId !== kickerId);
+  await s.write({
+    remove: stale,
+    kick: inside.map((e): [LabServerId, string, string] => [server, e.userId, pod]),
+    put: inside.map((e): [LabServerId, PresenceEntry] => {
+      const { pod: _pod, ...rest } = e;
+      return [server, rest];
+    }),
+  });
+  return { kicked: inside.map((e) => e.userId) };
+}
+
+export async function leave(userId: string): Promise<void> {
+  await store().write({ remove: LAB_SERVERS.map((r) => [r.id, [userId]]) });
 }
 
 export function resetPresence() {
   memoryRooms.clear();
+  memoryKicks.clear();
   g.__alumniPresenceRedis?.client.disconnect();
   g.__alumniPresenceRedis = undefined;
 }

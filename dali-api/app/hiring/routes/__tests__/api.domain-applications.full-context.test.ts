@@ -285,6 +285,53 @@ describe("GET /api/hiring/domain-applications/:id/full-context", () => {
     expect(res.status).toBe(403);
   });
 
+  it("keeps lead-only sections from an assigned reviewer", async () => {
+    setupHappyPathDomainApp();
+    const base: any = await mockPrisma.domainApplication.findUnique();
+    mockPrisma.domainApplication.findUnique.mockResolvedValue({
+      ...base,
+      interviewPrepNote: "Ask about scaling",
+      reviews: [...base.reviews, { ...base.reviews[0], id: "rev-draft", submittedAt: null }],
+      decisions: [...base.decisions, { ...base.decisions[0], id: "dec-released", stage: "Released" }],
+    });
+    mockPrisma.collabDocumentVersion.findMany.mockImplementation(async ({ where }: any) =>
+      [
+        { name: "interview:iv-1:notes", plainText: "Discussed the rollback plan." },
+        { name: "interview:iv-1:rec-notes-asg-1", plainText: "Would hire again." },
+      ].filter((r) => where.name.in.includes(r.name)),
+    );
+    vi.mocked(hasCycleAccess).mockResolvedValue(true);
+    vi.mocked(getUserRoles).mockResolvedValue({ isCore: false, isDomainLead: false } as any);
+    mockPrisma.cycleReviewer.findFirst.mockResolvedValue({ id: "cr-1" });
+
+    const res = await loader({ request: makeRequest(), params: { id: DA_ID }, context: {} } as any);
+
+    expect(res.status).toBe(200);
+    const json: any = await res.json();
+    expect(json.reviews.map((r: any) => r.id)).toEqual(["rev-1"]);
+    expect(json.decisions.map((d: any) => d.id)).toEqual(["dec-released"]);
+    expect(json.domainApplication.interviewPrepNote).toBeNull();
+    expect(json.interviews[0].jointNotes).toBe("Discussed the rollback plan.");
+    expect(json.interviews[0].assignments[0].recNotes).toBeNull();
+  });
+
+  it("gives a lead the in-progress reviews, unreleased decisions and prep note", async () => {
+    setupHappyPathDomainApp();
+    const base: any = await mockPrisma.domainApplication.findUnique();
+    mockPrisma.domainApplication.findUnique.mockResolvedValue({
+      ...base,
+      interviewPrepNote: "Ask about scaling",
+      reviews: [...base.reviews, { ...base.reviews[0], id: "rev-draft", submittedAt: null }],
+    });
+    vi.mocked(hasCycleAccess).mockResolvedValue(true);
+
+    const json: any = await (await loader({ request: makeRequest(), params: { id: DA_ID }, context: {} } as any)).json();
+
+    expect(json.reviews.map((r: any) => r.id)).toEqual(["rev-1", "rev-draft"]);
+    expect(json.decisions.map((d: any) => d.stage)).toEqual(["Draft"]);
+    expect(json.domainApplication.interviewPrepNote).toBe("Ask about scaling");
+  });
+
   it("returns 404 when the domain application does not exist", async () => {
     mockPrisma.domainApplication.findUnique.mockResolvedValue(null);
 

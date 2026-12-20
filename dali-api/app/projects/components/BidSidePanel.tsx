@@ -2,13 +2,10 @@ import { useMemo } from "react";
 import { SidePanelContent } from "~/components/side-panel/SidePanelContent";
 import { useRecordPanel } from "~/components/side-panel/use-side-panel";
 import type { MemberCardModel } from "../lib/staffing-board";
-import { BidPanelBody } from "./BidPanelBody";
+import { BidPanelBody, type BidPanelMember } from "./BidPanelBody";
 
 type BoardProject = { id: string; name: string; iconEmoji?: string | null };
-type BidMember = {
-  userId: string;
-  firstName: string;
-  lastName: string;
+type BidMember = BidPanelMember & {
   preferences: React.ComponentProps<typeof BidPanelBody>["preferences"];
   bidFields?: React.ComponentProps<typeof BidPanelBody>["bidFields"];
 };
@@ -40,11 +37,21 @@ type Props = {
   projectNames: Record<string, string>;
   boardProjects: BoardProject[];
   assignedProjectIds: (userId: string) => string[];
+  staffedCounts: Record<string, number>;
   canManage: boolean;
   onPlace: (userId: string, projectId: string) => void;
 };
 
-export function BidSidePanel({ cards, getMember, projectNames, boardProjects, assignedProjectIds, canManage, onPlace }: Props) {
+export function BidSidePanel({
+  cards,
+  getMember,
+  projectNames,
+  boardProjects,
+  assignedProjectIds,
+  staffedCounts,
+  canManage,
+  onPlace,
+}: Props) {
   const { id, open, close } = useRecordPanel("bid");
   const order = useMemo(() => bidOrder(cards, (u) => getMember(u) !== undefined), [cards, getMember]);
   const member = id ? getMember(id) : undefined;
@@ -81,11 +88,13 @@ export function BidSidePanel({ cards, getMember, projectNames, boardProjects, as
     >
       <BidPanelBody
         key={id}
+        member={member}
         preferences={member.preferences}
         bidFields={member.bidFields ?? []}
         projectNames={projectNames}
         boardProjects={boardProjects}
         assignedProjectIds={assignedProjectIds(id)}
+        staffedCounts={staffedCounts}
         canManage={canManage}
         onPlace={place}
       />

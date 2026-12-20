@@ -29,6 +29,7 @@ import {
 } from "~/community/lib/gallery";
 import { readTakenAt } from "~/community/lib/exif";
 import { TextArea } from "~/components/ui/TextArea";
+import { CoinBadge } from "~/components/alumni-game/CoinBadge";
 
 type Row = {
   id: string;
@@ -332,6 +333,7 @@ export function NewGalleryPostsDialog({
           <button type="button" onClick={onClose} className="os-btn-ghost ml-auto">
             Cancel
           </button>
+          <CoinBadge reason="photo" />
           <Button variant="primary" size="md" onClick={post} disabled={!canPost}>
             {posting ? "Posting…" : ready.length > 1 ? `Post ${ready.length}` : "Post"}
           </Button>

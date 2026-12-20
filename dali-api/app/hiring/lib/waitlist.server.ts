@@ -23,6 +23,7 @@
 
 import { renderSlotMail } from "~/hiring/lib/slot-mail.server";
 import { prisma } from "~/lib/db.server";
+import { resolvePhotoUrl } from "~/lib/photo";
 import type { CycleApplicants } from "~/generated/prisma/enums";
 import { decisionSlot, CONTINUED_INTEREST_SLOT } from "~/hiring/lib/email-variables";
 import { logAuditEvent } from "~/lib/audit";
@@ -30,7 +31,13 @@ import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
 import { recordCycleStatus } from "~/hiring/lib/cycle-status.server";
 import { applicantGroup } from "~/hiring/lib/applicant-groups.server";
-import { enqueueApplicantMail, provisioningForAudit, runAcceptEffects } from "~/hiring/lib/decisions.server";
+import {
+  closeOtherOpenApplications,
+  enqueueApplicantMail,
+  notifyDecisionInApp,
+  provisioningForAudit,
+  runAcceptEffects,
+} from "~/hiring/lib/decisions.server";
 import type { Prisma } from "~/generated/prisma/client";
 import {
   credentialTokensProblem,
@@ -40,6 +47,7 @@ import {
 import { getHiringEmail } from "~/hiring/lib/hiring-emails.server";
 import { compactRanks } from "~/hiring/lib/waitlist";
 import { startTermCodeFor } from "~/hiring/lib/start-terms.server";
+import { effectiveStartTermId } from "~/hiring/lib/start-terms";
 
 // ─── List ────────────────────────────────────────────────────────────────────
 
@@ -53,6 +61,7 @@ export interface WaitlistEntry {
     firstName: string | null;
     lastName: string | null;
     dartmouthEmail: string | null;
+    photoUrl: string | null;
   };
   domain: {
     id: string;
@@ -65,6 +74,7 @@ export interface WaitlistEntry {
     applicants: CycleApplicants;
     status: string;
   };
+  startTermId: string | null;
 }
 
 /**
@@ -99,12 +109,14 @@ export async function listActiveWaitlistEntries(opts?: {
       application: {
         select: {
           applicationCycleId: true,
+          startTermId: true,
           user: {
             select: {
               id: true,
               firstName: true,
               lastName: true,
               dartmouthEmail: true,
+              photoUrl: true,
             },
           },
           applicationCycle: {
@@ -112,6 +124,8 @@ export async function listActiveWaitlistEntries(opts?: {
               id: true,
               name: true,
               applicants: true,
+              termId: true,
+              startTermIds: true,
               statusUpdates: {
                 orderBy: { createdAt: "desc" },
                 take: 1,
@@ -138,6 +152,7 @@ export async function listActiveWaitlistEntries(opts?: {
         firstName: da.application.user.firstName,
         lastName: da.application.user.lastName,
         dartmouthEmail: da.application.user.dartmouthEmail,
+        photoUrl: await resolvePhotoUrl(da.application.user.photoUrl),
       },
       domain: {
         id: da.domain.id,
@@ -152,6 +167,7 @@ export async function listActiveWaitlistEntries(opts?: {
           da.application.applicationCycle.statusUpdates[0]?.newStatus ??
           "Draft",
       },
+      startTermId: effectiveStartTermId(da.application, da.application.applicationCycle),
     });
   }
 
@@ -255,12 +271,18 @@ export type AcceptResult =
  * Per design: this is Core-only. The caller is responsible for permission
  * checking; this function just performs the action.
  */
+export type WaitlistAcceptSource = "waitlists" | "staffing";
+
+class AlreadyResolvedError extends Error {}
+
 export async function acceptFromWaitlist(args: {
   domainApplicationId: string;
   actorId: string;
   request: Request;
+  source?: WaitlistAcceptSource;
 }): Promise<AcceptResult> {
   const { domainApplicationId, actorId, request } = args;
+  const source = args.source ?? "waitlists";
 
   const da = await prisma.domainApplication.findUnique({
     where: { id: domainApplicationId },
@@ -268,6 +290,7 @@ export async function acceptFromWaitlist(args: {
       domain: { select: { id: true, name: true, displayName: true } },
       application: {
         select: {
+          id: true,
           applicationCycleId: true,
           userId: true,
           user: {
@@ -337,51 +360,76 @@ export async function acceptFromWaitlist(args: {
   const cycleStatusBefore = await currentCycleStatus(prisma, cycleId);
   const reopened = cycleStatusBefore === "Completed";
 
-  const released = await withEvents(async (tx) => {
-    if (reopened) {
-      await recordCycleStatus(tx, { cycleId, newStatus: "UnderReview", userId: actorId, request });
-    }
+  let released;
+  try {
+    released = await withEvents(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "DomainApplication" WHERE "id" = ${domainApplicationId} FOR UPDATE`;
+      const current = await tx.decision.findFirst({
+        where: { domainApplicationId, stage: "Released" },
+        orderBy: { createdAt: "desc" },
+        select: { id: true },
+      });
+      if (current?.id !== latest.id) throw new AlreadyResolvedError();
 
-    const rel = await tx.decision.create({
-      data: {
-        domainApplicationId: domainApplicationId,
-        type: "Accepted",
-        stage: "Released",
-        madeById: actorId,
-        notes: "Accepted off the waitlist.",
-        parentDecisionId: latest.id,
-      },
-    });
+      if (reopened) {
+        await recordCycleStatus(tx, { cycleId, newStatus: "UnderReview", userId: actorId, request });
+      }
 
-    await compactDomainRanks(tx, da.domain.id);
+      const rel = await tx.decision.create({
+        data: {
+          domainApplicationId: domainApplicationId,
+          type: "Accepted",
+          stage: "Released",
+          madeById: actorId,
+          notes: "Accepted off the waitlist.",
+          parentDecisionId: latest.id,
+        },
+      });
 
-    if (reopened) {
-      await recordCycleStatus(tx, { cycleId, newStatus: "Completed", userId: actorId, request });
-    }
-
-    await emit(tx, {
-      type: "hiring.waitlist.accepted",
-      entityId: rel.id,
-      actor: memberActor(actorId),
-      data: {
-        cycleId,
+      await compactDomainRanks(tx, da.domain.id);
+      await closeOtherOpenApplications(tx, {
+        applicationId: da.application.id,
         domainApplicationId,
-        decisionType: "Accepted",
-        parentDecisionId: latest.id,
-        domainId: da.domain.id,
-        acceptedFromRank: latest.waitlistRank ?? undefined,
-        cycleReopened: reopened,
-      },
-      auditMetadata: { decisionId: rel.id },
-      request,
-    });
+      });
 
-    return rel;
-  });
+      if (reopened) {
+        await recordCycleStatus(tx, { cycleId, newStatus: "Completed", userId: actorId, request });
+      }
+
+      await emit(tx, {
+        type: "hiring.waitlist.accepted",
+        entityId: rel.id,
+        actor: memberActor(actorId),
+        data: {
+          cycleId,
+          domainApplicationId,
+          decisionType: "Accepted",
+          parentDecisionId: latest.id,
+          domainId: da.domain.id,
+          acceptedFromRank: latest.waitlistRank ?? undefined,
+          cycleReopened: reopened,
+        },
+        auditMetadata: { decisionId: rel.id },
+        request,
+      });
+
+      return rel;
+    });
+  } catch (err) {
+    if (err instanceof AlreadyResolvedError) {
+      return {
+        ok: false,
+        reason: "not-waitlisted",
+        message: "Someone already accepted or removed them from the waitlist.",
+      };
+    }
+    throw err;
+  }
 
   const u = da.application.user;
+  const config = applicantGroup(cycle.applicants, cycleId);
   const { auditMeta, provision: provisionResult } = await runAcceptEffects({
-    config: applicantGroup(cycle.applicants, cycleId),
+    config,
     ctx: {
       userId: da.application.userId,
       actorId,
@@ -397,7 +445,7 @@ export async function acceptFromWaitlist(args: {
     binding,
     user: u,
     userId: da.application.userId,
-    domainName: da.domain.displayName ?? da.domain.name ?? "",
+    domainName: da.domain.name ?? da.domain.displayName ?? "",
     dateVars,
     provision: provisionResult,
     accepted: true,
@@ -406,13 +454,22 @@ export async function acceptFromWaitlist(args: {
     label: "waitlist accept",
   });
 
+  const inAppNotified = await notifyDecisionInApp({
+    config,
+    decisionType: "Accepted",
+    applicantId: da.application.userId,
+    actorId,
+  });
+
   await logAuditEvent({
     action: "waitlist.accept.effects",
     userId: actorId,
     targetId: released.id,
     metadata: {
       decisionId: released.id,
+      source,
       emailSent: mail.sent,
+      inAppNotified,
       provisioning: provisioningForAudit(provisionResult),
       ...auditMeta,
     },
@@ -529,7 +586,7 @@ export async function removeFromWaitlist(args: {
       if (to && template) {
         const rendered = renderSlotMail(CONTINUED_INTEREST_SLOT, template, {
           firstName: user.firstName,
-          domain: da.domain.displayName ?? da.domain.name ?? "",
+          domain: da.domain.name ?? da.domain.displayName ?? "",
         });
         const { id, deduped } = await enqueueOutbound({
           channel: "email",

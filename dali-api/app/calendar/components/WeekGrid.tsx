@@ -1408,7 +1408,7 @@ export function WeekGrid({
   // accent block. selectionPopover renders the editor in a viewport-clamped
   // portal; onSelectionDismiss fires when the user clicks the grid backdrop.
   // onSelectionResize fires while dragging the block's top/bottom handles.
-  selection?: { dayIdx: number; startHour: number; endHour: number } | null;
+  selection?: { dayIdx: number; startHour: number; endHour: number; color?: string } | null;
   selectionPopover?: () => React.ReactNode;
   onSelectionDismiss?: () => void;
   onSelectionResize?: (startHour: number, endHour: number) => void;
@@ -1742,7 +1742,7 @@ export function WeekGrid({
     Object.values(allDayByDay).some((blocks) => blocks.length > 0);
 
   return (
-    <div ref={gridRootRef} className={`relative isolate ${fitWidth ? "min-w-0" : "min-w-[640px]"} ${fillAndScroll ? "md:flex md:flex-col md:flex-1 md:min-h-0" : ""}`}>
+    <div ref={gridRootRef} data-week-grid className={`relative isolate ${fitWidth ? "min-w-0" : "min-w-[640px]"} ${fillAndScroll ? "md:flex md:flex-col md:flex-1 md:min-h-0" : ""}`}>
     {/* Weekday header. Its own row above the grid (and above the all-day band,
         which is what puts the band under the dates the way Google's week view
         reads). Sitting outside the scroll container is also what keeps it in
@@ -1887,7 +1887,7 @@ export function WeekGrid({
       // overflow-clip rather than hidden when not self-scrolling: hidden would make
       // this row its own scroll container and pin the sticky hour axis to it, so
       // the axis would slide away when an outer container scrolls sideways.
-      className={`flex select-none ${fillAndScroll ? "overflow-hidden" : "overflow-clip"} ${
+      className={`isolate flex select-none ${fillAndScroll ? "overflow-hidden" : "overflow-clip"} ${
         // items-start: size the hour-axis + day columns to their full 24h
         // content height and scroll, instead of stretching (align-items:stretch)
         // them to the shorter viewport. Stretch clipped each column's box to the
@@ -2027,13 +2027,15 @@ export function WeekGrid({
               const top = (lo - MIN_HOUR) * HOUR_PX;
               const height = Math.max(SNAP_HOURS, hi - lo) * HOUR_PX;
               const resizable = !!onSelectionResize;
+              const entryColor = selection.color;
               return (
                 <div
                   ref={setAnchorEl}
+                  data-testid="grid-selection"
                   // Body drag moves the whole block; the edge handles below
                   // resize it (they stopPropagation so they win over this).
                   onPointerDown={resizable ? startMove : undefined}
-                  className={`absolute left-0 right-0 border-2 border-os-accent bg-os-accent/15 rounded-sm z-[3] ${
+                  className={`absolute left-0 right-0 rounded-sm z-[3] ${entryColor ? "" : "border-2 border-os-accent bg-os-accent/15"} ${
                     resizable ? (move ? "cursor-grabbing" : "cursor-grab") : "pointer-events-none"
                   }`}
                   style={{ top, height }}
@@ -2054,7 +2056,11 @@ export function WeekGrid({
                         className="absolute -top-1 left-0 right-0 h-2 cursor-ns-resize flex items-center justify-center group dnd-touch-handle"
                         aria-label="Adjust start time"
                       >
-                        <span className="w-8 h-1 rounded-full bg-os-accent group-hover:h-1.5 transition-all" />
+                        <span
+                          data-testid="grid-selection-handle"
+                          className={`w-8 h-1 rounded-full group-hover:h-1.5 transition-all ${entryColor ? "" : "bg-os-accent"}`}
+                          style={entryColor ? { backgroundColor: entryColor } : undefined}
+                        />
                       </div>
                       {/* Bottom handle */}
                       <div
@@ -2062,7 +2068,11 @@ export function WeekGrid({
                         className="absolute -bottom-1 left-0 right-0 h-2 cursor-ns-resize flex items-center justify-center group dnd-touch-handle"
                         aria-label="Adjust end time"
                       >
-                        <span className="w-8 h-1 rounded-full bg-os-accent group-hover:h-1.5 transition-all" />
+                        <span
+                          data-testid="grid-selection-handle"
+                          className={`w-8 h-1 rounded-full group-hover:h-1.5 transition-all ${entryColor ? "" : "bg-os-accent"}`}
+                          style={entryColor ? { backgroundColor: entryColor } : undefined}
+                        />
                       </div>
                     </>
                   )}

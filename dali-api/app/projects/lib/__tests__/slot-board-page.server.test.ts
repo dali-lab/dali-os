@@ -6,6 +6,7 @@ const h = vi.hoisted(() => ({
     formVersion: { findFirst: vi.fn() },
     domain: { findMany: vi.fn() },
     staffingCycle: { findUnique: vi.fn() },
+    staffingCycleFormBinding: { findFirst: vi.fn() },
   },
   closeTermForm: vi.fn(),
   reopenTermForm: vi.fn(),
@@ -114,6 +115,34 @@ describe("slotBoardAction", () => {
     );
     expect(setSlotBinding).toHaveBeenCalledWith("c1", "project-bids", "f1", "u1", { allowMove: true });
     expect(await res.json()).toEqual({ ok: true, movedFrom: "26X" });
+  });
+
+  it("refuses form, lock and open changes on a term older than one with a form", async () => {
+    h.prisma.staffingCycle.findUnique.mockResolvedValue({ term: { sortKey: 264 } });
+    h.prisma.staffingCycleFormBinding.findFirst.mockResolvedValue({ id: "b-27w" });
+    for (const fields of [
+      { intent: "set-slot-form", formId: "f1" },
+      { intent: "set-slot-gate", gateAudience: "" },
+      { intent: "set-slot-published", published: "1" },
+    ] as Record<string, string>[]) {
+      const res = await slotBoardAction(post(fields), "level-up");
+      expect(res.status).toBe(409);
+      expect(await res.json()).toEqual({ error: "Only the newest term's form can be changed." });
+    }
+    expect(setSlotBinding).not.toHaveBeenCalled();
+    expect(setSlotPublished).not.toHaveBeenCalled();
+    expect(h.prisma.staffingCycleFormBinding.findFirst).toHaveBeenCalledWith({
+      where: { slot: "level-up", staffingCycle: { term: { sortKey: { gt: 264 } } } },
+      select: { id: true },
+    });
+  });
+
+  it("still lets an older term's columns be matched", async () => {
+    h.prisma.staffingCycle.findUnique.mockResolvedValue({ term: { sortKey: 264 } });
+    h.prisma.staffingCycleFormBinding.findFirst.mockResolvedValue({ id: "b-27w" });
+    vi.mocked(setBoardColumn).mockResolvedValue(Response.json({ ok: true }));
+    const res = await slotBoardAction(post({ intent: "set-slot-column" }), "level-up");
+    expect(await res.json()).toEqual({ ok: true });
   });
 
   it("rejects mapping a slot with no bound form, and a malformed mapping", async () => {
@@ -226,8 +255,14 @@ describe("loadSlotBoard", () => {
 
   it("flags a single-term board with no bound form", async () => {
     const data = await loadSlotBoard(req, "level-up");
-    expect(data).toMatchObject({ gate: "ok", noFormConnected: true, canManage: true, allTerms: [] });
+    expect(data).toMatchObject({ gate: "ok", noFormConnected: true, canManage: true, allTerms: [], pastTerm: false });
     expect(h.prisma.term.findMany).not.toHaveBeenCalled();
+  });
+
+  it("marks the board as a past term when a newer term has a form", async () => {
+    h.prisma.staffingCycle.findUnique.mockResolvedValue({ term: { sortKey: 264 } });
+    h.prisma.staffingCycleFormBinding.findFirst.mockResolvedValue({ id: "b-27w" });
+    expect(await loadSlotBoard(req, "level-up")).toMatchObject({ pastTerm: true });
   });
 
   it("reads the term list only when asked, and runs the row enricher", async () => {

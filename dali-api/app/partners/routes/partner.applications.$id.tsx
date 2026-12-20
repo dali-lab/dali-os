@@ -36,7 +36,7 @@ import { Button } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
 import { Tooltip } from "~/components/ui/floating";
 import { PresenceBar } from "~/components/collab/PresenceBar";
-import { PARTNER_EDITABLE_STAGES, PARTNER_STAGE_LABELS, PARTNER_STAGE_PILL, PARTNER_TRACK_NODES, partnerTrackIndex, type PartnerStage } from "../lib/partner-application";
+import { NOT_APPLICANT_ERROR, PARTNER_EDITABLE_STAGES, PARTNER_STAGE_LABELS, PARTNER_STAGE_PILL, PARTNER_TRACK_NODES, partnerTrackIndex, type PartnerStage } from "../lib/partner-application";
 import { TextInput } from "~/components/ui/TextInput";
 
 export const meta: Route.MetaFunction = ({ data }) => {
@@ -100,6 +100,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   const { formSubmission: _f, pi, applicantContact, partnerOrg, ...applicationOut } = application;
   const signer = pickContractSigner({ applicantContact, partnerOrg });
+  const isApplicant = applicantContact?.id === ctx.contact.id;
   const daliContact = pi
     ? { name: fullName(pi), email: pi.daliEmail, photoUrl: await resolvePhotoUrl(pi.photoUrl) }
     : null;
@@ -111,8 +112,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     isContractSigner: signer?.contactId === ctx.contact.id,
     contractSignerName: signer?.name ?? null,
     formAnswers,
-    canEditDetails: PARTNER_EDITABLE_STAGES.includes(application.stage),
-    canRequestMeeting:
+    isApplicant,
+    canEditDetails: isApplicant && PARTNER_EDITABLE_STAGES.includes(application.stage),
+    meetingStage:
       application.stage === "New" || application.stage === "Interview" || application.stage === "Deciding",
     meetings,
     pendingMeetingRequests: meetingRequests.pending,
@@ -127,9 +129,10 @@ export async function action({ request, params }: Route.ActionArgs) {
   const ctx = await requirePartnerAccount(request);
   const application = await prisma.partnerApplication.findFirst({
     where: partnerApplicationScope(ctx, params.id),
-    select: { id: true, stage: true, sowState: true },
+    select: { id: true, stage: true, sowState: true, applicantContactId: true },
   });
   if (!application) throw new Response("Not found", { status: 404 });
+  if (application.applicantContactId !== ctx.contact.id) return { error: NOT_APPLICANT_ERROR };
 
   const form = await request.formData();
   const intent = (form.get("intent") as string | null) ?? "title";
@@ -188,8 +191,9 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
     isContractSigner,
     contractSignerName,
     formAnswers,
+    isApplicant,
     canEditDetails,
-    canRequestMeeting,
+    meetingStage,
     meetings,
     pendingMeetingRequests,
     declinedMeetingRequests,
@@ -203,6 +207,8 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
   const error = actionData && "error" in actionData ? actionData.error : null;
   const [requestingMeeting, setRequestingMeeting] = useState(false);
 
+  const canRequestMeeting = meetingStage && isApplicant;
+  const submitter = application.submittedBy ?? "the person who submitted it";
   const status = approval ? sowStatus(application.sowState, approval) : null;
   const terms = application.targetTerms.map((t) => termCodeLabel(t.term.code)).join(", ");
   const work = application.domains
@@ -261,6 +267,7 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
                 collabToken={session.collabToken}
                 userName={session.userName}
                 userId={session.currentUserId}
+                editable={isApplicant}
                 above={
                   <div className="mb-3 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
@@ -284,8 +291,10 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
                 className="rounded-md border border-border bg-card py-2"
               />
               <div className="mt-3 flex items-center justify-end gap-3">
-                {status.approveLabel ? (
+                {status.approveLabel && isApplicant ? (
                   <SowApproveButton label={status.approveLabel} />
+                ) : status.approveLabel ? (
+                  <p className="text-sm text-os-grey">Waiting for {submitter} to approve</p>
                 ) : (
                   status.approvedNote && <p className="text-sm text-os-grey">{status.approvedNote}</p>
                 )}
@@ -317,6 +326,7 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
             declinedRequests={declinedMeetingRequests}
             onRequest={canRequestMeeting ? () => setRequestingMeeting(true) : undefined}
             onRequestAnother={canRequestMeeting ? () => setRequestingMeeting(true) : undefined}
+            hint={meetingStage && !isApplicant ? `${submitter} arranges meetings for this application.` : undefined}
           />
           <PartnerPeopleCard title="DALI contact" people={daliContact ? [daliContact] : []} />
           {contractStatus.state !== "NotSent" && (

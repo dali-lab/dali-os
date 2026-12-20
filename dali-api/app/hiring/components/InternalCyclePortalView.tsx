@@ -137,7 +137,6 @@ function Tracker({
           da={da}
           cycleId={cycleId}
           cycleName={cycleName}
-          hasInterviews={tracker.hasInterviews}
           slotDurationMinutes={tracker.slotDurationMinutes}
           viewerTimeZone={viewerTimeZone}
           onRevalidate={() => revalidator.revalidate()}

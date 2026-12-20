@@ -54,10 +54,28 @@ describe("submitApplication", () => {
   });
 
   it("is a no-op when the application was already submitted", async () => {
-    db.applicationStatusUpdate.findFirst.mockResolvedValue({ id: "s" });
+    db.applicationStatusUpdate.findFirst.mockResolvedValue({ id: "s", newStatus: "Submitted" });
     expect(await submitApplication(args)).toEqual({ firstSubmission: false });
     expect(db.applicationStatusUpdate.create).not.toHaveBeenCalled();
     expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("records a new submission after a withdrawn application was reopened as a draft", async () => {
+    db.applicationStatusUpdate.findFirst.mockImplementation(async ({ where }: any) =>
+      where.newStatus ? { id: "old-submit", newStatus: "Submitted" } : { newStatus: "Draft" },
+    );
+    expect(await submitApplication(args)).toEqual({ firstSubmission: true });
+    expect(db.applicationStatusUpdate.create).toHaveBeenCalledWith({
+      data: { applicationId: "a1", newStatus: "Submitted", userId: "u1" },
+    });
+  });
+
+  it("does not resubmit a withdrawn application that was never reopened", async () => {
+    db.applicationStatusUpdate.findFirst.mockImplementation(async ({ where }: any) =>
+      where.newStatus ? { id: "old-submit", newStatus: "Submitted" } : { newStatus: "Withdrawn" },
+    );
+    expect(await submitApplication(args)).toEqual({ firstSubmission: false });
+    expect(db.applicationStatusUpdate.create).not.toHaveBeenCalled();
   });
 });
 
@@ -91,10 +109,18 @@ describe("withdrawApplication", () => {
   });
 
   it("does nothing and sends nothing when already withdrawn", async () => {
-    db.applicationStatusUpdate.findFirst.mockResolvedValue({ id: "w" });
+    db.applicationStatusUpdate.findFirst.mockResolvedValue({ id: "w", newStatus: "Withdrawn" });
     expect(await withdrawApplication(args)).toEqual({ withdrawn: false });
     expect(emit).not.toHaveBeenCalled();
     expect(sendInterviewCancelEmails).not.toHaveBeenCalled();
+  });
+
+  it("withdraws again after the applicant reopened and resubmitted", async () => {
+    db.applicationStatusUpdate.findFirst.mockResolvedValue({ newStatus: "Submitted" });
+    expect(await withdrawApplication(args)).toEqual({ withdrawn: true });
+    expect(db.applicationStatusUpdate.create).toHaveBeenCalledWith({
+      data: { applicationId: "a1", userId: "u1", newStatus: "Withdrawn" },
+    });
   });
 
   it("sends no cancellations and emits nothing when the transaction fails", async () => {

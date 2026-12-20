@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router";
 import { ArrowRight, Loader2, Mic } from "lucide-react";
 import { Tooltip } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
+import { buttonClasses } from "~/components/ui/Button";
 import { stopLiveSession, useLiveSession, useLiveSessionBoot, type LiveSession } from "./live-session";
 import { formatClock } from "./transcript";
 

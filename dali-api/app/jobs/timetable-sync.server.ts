@@ -2,57 +2,40 @@ import type { JobContext, JobResult } from "~/jobs/registry";
 import { jobFailures, type JobFailures } from "~/lib/job-failures.server";
 import { prisma } from "~/lib/db.server";
 import { currentTerm } from "~/lib/roles";
-import { dartmouthTermCode, daliTermCodeFromDartmouth } from "~/lib/terms.shared";
-import { fetchTermCatalog } from "~/lib/dartmouth-timetable.server";
-import { toOfferingRow } from "~/lib/timetable-cache.server";
-import { formatCourseLocation } from "~/calendar/lib/class-format";
+import { dartmouthTermCode } from "~/lib/terms.shared";
+import { loadTermOfferings, type CourseInfo, type KnownTermData } from "~/lib/dartmouth-sections.server";
+import { parseInstructors, type OfferingSession } from "~/calendar/lib/offering";
+import { computePendingChange } from "~/lib/class-pending-change.server";
+import { classChangeKey } from "~/lib/outbound-keys.server";
 import { notify } from "~/lib/notify.server";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-type OfferingSnapshot = { periodCode: string | null; building: string | null; room: string | null };
-type FreshRow = OfferingSnapshot & { crn: string; subject: string; number: string };
-
 async function notifyClassChanges(
   termId: string,
-  freshRows: FreshRow[],
-  oldByCrn: Map<string, OfferingSnapshot>,
+  freshRows: { crn: string; sessions: OfferingSession[] }[],
   failures: JobFailures,
 ): Promise<number> {
-  const freshByCrn = new Map(freshRows.map((r) => [r.crn, r]));
-  const changedCrns = freshRows
-    .filter((r) => {
-      const old = oldByCrn.get(r.crn);
-      return (
-        old && (old.periodCode !== r.periodCode || old.building !== r.building || old.room !== r.room)
-      );
-    })
-    .map((r) => r.crn);
-  if (changedCrns.length === 0) return 0;
-
+  const sessionsByCrn = new Map(freshRows.map((r) => [r.crn, r.sessions]));
   const classes = await prisma.memberClass.findMany({
-    where: { termId, offeringCrn: { in: changedCrns } },
-    select: { id: true, userId: true, title: true, offeringCrn: true },
+    where: { termId, offeringCrn: { in: [...sessionsByCrn.keys()] } },
+    select: { id: true, userId: true, title: true, offeringCrn: true, meetings: true, keptOfferingFingerprint: true },
   });
 
   let sent = 0;
   for (const cls of classes) {
-    const fresh = cls.offeringCrn ? freshByCrn.get(cls.offeringCrn) : undefined;
-    const old = cls.offeringCrn ? oldByCrn.get(cls.offeringCrn) : undefined;
-    if (!fresh || !old) continue;
-    const newLoc = formatCourseLocation({ building: fresh.building, room: fresh.room });
-    const oldLoc = formatCourseLocation({ building: old.building, room: old.room });
-    const parts: string[] = [];
-    if (old.periodCode !== fresh.periodCode)
-      parts.push(`period ${old.periodCode || "—"} → ${fresh.periodCode || "—"}`);
-    if (oldLoc !== newLoc) parts.push(`${oldLoc || "no room"} → ${newLoc || "no room"}`);
+    const sessions = cls.offeringCrn ? sessionsByCrn.get(cls.offeringCrn) : undefined;
+    if (!sessions) continue;
+    const { pendingChange } = computePendingChange(cls, sessions);
+    if (!pendingChange) continue;
     try {
       await notify({
         eventType: "class.schedule_changed",
         message: {
-          vars: { itemTitle: cls.title, itemDetail: parts.join("; ") },
-          link: "/calendar",
-          dedupKey: `class-change:${cls.id}:${fresh.periodCode ?? ""}:${newLoc}`,
+          vars: { itemTitle: cls.title.replace(/\s+[\u2014\u2013]\s+/g, " "), itemDetail: pendingChange.summary },
+          link: "/calendar?settings=classes",
+          memberClassId: cls.id,
+          dedupKey: classChangeKey(cls.id, pendingChange.offeringFingerprint),
         },
         recipients: [{ userId: cls.userId }],
       });
@@ -62,6 +45,39 @@ async function notifyClassChanges(
     }
   }
   return sent;
+}
+
+function knownFromRows(
+  rows: {
+    courseId: string | null;
+    courseSyncedAt: Date | null;
+    title: string;
+    shortTitle: string | null;
+    description: string | null;
+    prerequisites: string | null;
+    distributives: string[];
+    worldCulture: string | null;
+    instructors: unknown;
+  }[],
+): KnownTermData {
+  const names = new Map<string, string>();
+  const courses = new Map<string, { info: CourseInfo; syncedAt: Date }>();
+  for (const r of rows) {
+    for (const i of parseInstructors(r.instructors)) if (i.name) names.set(i.netid, i.name);
+    if (r.courseId && r.courseSyncedAt) {
+      courses.set(r.courseId, {
+        syncedAt: r.courseSyncedAt,
+        info: {
+          fullTitle: r.title !== r.shortTitle ? r.title : null,
+          description: r.description,
+          prerequisites: r.prerequisites,
+          distributives: r.distributives,
+          worldCulture: r.worldCulture,
+        },
+      });
+    }
+  }
+  return { names, courses };
 }
 
 export async function runTimetableSync(ctx: JobContext): Promise<JobResult> {
@@ -83,45 +99,50 @@ export async function runTimetableSync(ctx: JobContext): Promise<JobResult> {
     _max: { syncedAt: true },
   });
   const lastSync = new Map(freshness.map((f) => [f.termId, f._max.syncedAt?.getTime() ?? 0]));
-  const ordered = [...terms].sort((a, b) => (lastSync.get(a.id) ?? 0) - (lastSync.get(b.id) ?? 0));
+  const stalestFirst = (a: { id: string }, b: { id: string }) => (lastSync.get(a.id) ?? 0) - (lastSync.get(b.id) ?? 0);
+  const ordered = [
+    ...terms.filter((t) => t.id === current.id),
+    ...terms.filter((t) => t.id !== current.id).sort(stalestFirst),
+  ];
   const batch = ordered.slice(0, maxTerms);
 
   const failures = jobFailures("timetable-sync");
   let upserted = 0;
   let synced = 0;
   let changed = 0;
+  let courseLookupsFailed = 0;
+  const unpublished: string[] = [];
 
   for (let i = 0; i < batch.length; i += 1) {
     const term = batch[i];
-    const oracleCode = dartmouthTermCode(term.code);
-    if (!oracleCode) continue;
+    const sisTerm = dartmouthTermCode(term.code);
+    if (!sisTerm) continue;
 
     try {
       if (i > 0 && spacingMs > 0) await sleep(spacingMs);
-      const courses = await fetchTermCatalog(oracleCode);
+      const old = await prisma.courseOffering.findMany({
+        where: { termId: term.id },
+        select: {
+          courseId: true,
+          courseSyncedAt: true,
+          title: true,
+          shortTitle: true,
+          description: true,
+          prerequisites: true,
+          distributives: true,
+          worldCulture: true,
+          instructors: true,
+        },
+      });
 
-      const byCrn = new Map<string, (typeof courses)[number]>();
-      for (const c of courses) {
-        if (!c.crn) continue;
-        if (daliTermCodeFromDartmouth(c.term) !== term.code) continue;
-        byCrn.set(c.crn, c);
-      }
-
-      const rows = [...byCrn.values()].map((c) => toOfferingRow(term.id, oracleCode, c, ctx.now));
-
+      const loaded = await loadTermOfferings(term.id, sisTerm, ctx.now, knownFromRows(old));
+      const rows = loaded.rows;
       if (rows.length === 0) {
-        failures.record(`term ${term.code}`, new Error(`${oracleCode} returned no rows`));
+        if (term.id === current.id) failures.record(`term ${term.code}`, new Error(`${sisTerm} returned no rows`));
+        else unpublished.push(term.code);
         continue;
       }
-
-      const oldByCrn = new Map(
-        (
-          await prisma.courseOffering.findMany({
-            where: { termId: term.id },
-            select: { crn: true, periodCode: true, building: true, room: true },
-          })
-        ).map((o) => [o.crn, { periodCode: o.periodCode, building: o.building, room: o.room }]),
-      );
+      courseLookupsFailed += loaded.courseLookupsFailed;
 
       await prisma.$transaction([
         prisma.courseOffering.deleteMany({ where: { termId: term.id } }),
@@ -130,7 +151,7 @@ export async function runTimetableSync(ctx: JobContext): Promise<JobResult> {
       upserted += rows.length;
       synced += 1;
       try {
-        changed += await notifyClassChanges(term.id, rows, oldByCrn, failures);
+        changed += await notifyClassChanges(term.id, rows, failures);
       } catch (err) {
         failures.record(`term ${term.code} change alerts`, err);
       }
@@ -139,13 +160,19 @@ export async function runTimetableSync(ctx: JobContext): Promise<JobResult> {
     }
   }
 
+  if (synced === 0 && failures.result().failed > 0) {
+    throw new Error(`Timetable sync failed: ${failures.result().errors.join("; ")}`);
+  }
+
   const deferred = ordered.length - batch.length;
   return {
     items: upserted,
     ...failures.result(),
     note:
       `${synced}/${batch.length} term${batch.length === 1 ? "" : "s"} synced` +
+      (courseLookupsFailed > 0 ? `, ${courseLookupsFailed} course lookup${courseLookupsFailed === 1 ? "" : "s"} failed` : "") +
       (changed > 0 ? `, ${changed} change alert${changed === 1 ? "" : "s"}` : "") +
+      (unpublished.length > 0 ? `, not published yet: ${unpublished.join(", ")}` : "") +
       (deferred > 0 ? `, ${deferred} deferred` : ""),
   };
 }

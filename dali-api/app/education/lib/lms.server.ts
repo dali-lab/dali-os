@@ -18,7 +18,8 @@ import { listAssignments } from "./assignments.server";
 import { listThreads, offeringInstructorIds } from "./discussions.server";
 import { studentVisibleFeedback } from "./student-notes.server";
 import { isSessionCheckInOpen } from "./session-checkin.server";
-import { isSessionUpcoming, summarizeAttendance } from "./session-time";
+import { isSessionUpcoming, summarizeAttended } from "./session-time";
+import { needsRegrade } from "./regrade";
 import type { AttendanceStatus } from "~/generated/prisma/client";
 import { getJourneyProgress } from "~/journeys/lib/journey";
 import type { JourneyContent } from "~/journeys/lib/types";
@@ -488,6 +489,7 @@ export async function getStudentDashboard(userId: string) {
     nextSessionAt: Date | null;
     isPast: boolean;
   }[] = [];
+  const activeOfferingIds: string[] = [];
 
   for (const app of apps) {
     const off = app.offering;
@@ -498,19 +500,21 @@ export async function getStudentDashboard(userId: string) {
     const present = new Set(
       app.attendances.filter((a) => a.status === "Present").map((a) => a.sessionId),
     );
-    const summary = summarizeAttendance(off.sessions, app.attendances, now);
+    const summary = summarizeAttended(off.sessions, app.attendances, off.type, now);
     const upcoming = off.sessions
       .filter((s) => isSessionUpcoming(s, now))
       .sort((a, b) => +new Date(a.datetime) - +new Date(b.datetime));
+    const isPast = off.closedOutAt != null || (off.endsAt != null && off.endsAt < now);
+    if (off.status === "Published" && !isPast) activeOfferingIds.push(off.id);
     myCourses.push({
       offeringId: off.id,
       title: off.title,
       type: off.type,
-      attended: summary.present,
+      attended: summary.attended,
       held: summary.held,
       total: summary.total,
       nextSessionAt: upcoming[0]?.datetime ?? null,
-      isPast: off.closedOutAt != null || (off.endsAt != null && off.endsAt < now),
+      isPast,
     });
     for (const s of off.sessions) {
       if (present.has(s.id)) continue;
@@ -526,14 +530,15 @@ export async function getStudentDashboard(userId: string) {
     }
   }
 
-  // Unsubmitted assignments across enrolled courses, soonest-due first.
-  const offeringIds = apps.map((a) => a.offeringId);
-  const sessionIds = apps.flatMap((a) => a.offering.sessions.map((s) => s.id));
+  const activeSessionIds = apps
+    .filter((a) => activeOfferingIds.includes(a.offeringId))
+    .flatMap((a) => a.offering.sessions.map((s) => s.id));
   const assignments =
-    offeringIds.length > 0
+    activeOfferingIds.length > 0
       ? await prisma.educationAssignment.findMany({
           where: {
-            OR: [{ offeringId: { in: offeringIds } }, { sessionId: { in: sessionIds } }],
+            OR: [{ offeringId: { in: activeOfferingIds } }, { sessionId: { in: activeSessionIds } }],
+            AND: [{ OR: [{ dueAt: null }, { dueAt: { gte: now } }] }],
           },
           select: {
             id: true,
@@ -625,7 +630,7 @@ export async function getHubData(args: {
 }) {
   const offering = await prisma.educationOffering.findUnique({
     where: { id: args.offeringId },
-    select: { id: true, title: true, descriptionDocId: true },
+    select: { id: true, title: true, type: true, descriptionDocId: true },
   });
   if (!offering) return null;
 
@@ -769,6 +774,11 @@ export async function getHubData(args: {
     // and the announcement/message distinction itself.
     announcements,
     sessions,
+    myAttendance: summarizeAttended(
+      sessions,
+      sessions.flatMap((s) => (s.myAttendance ? [{ sessionId: s.id, status: s.myAttendance }] : [])),
+      offering.type,
+    ),
     materials,
     workspaceDocs,
     files,
@@ -781,6 +791,8 @@ export async function getHubData(args: {
         points: a.points,
         sessionSequence: a.sessionSequence,
         mySubmittedAt: sub?.submittedAt ?? null,
+        graded: sub?.gradedAt != null,
+        needsRegrade: needsRegrade(sub),
         myGrade: sub?.gradedAt ? sub.grade : null,
         myScore: sub?.gradedAt ? sub.score : null,
       };

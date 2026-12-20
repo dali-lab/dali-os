@@ -22,11 +22,27 @@ export type DomainLevel = {
   level: Level;
 };
 
-// One labeled answer from the member's Project Bids form submission — the full
-// bid content shown in the BidModal (question label + resolved string value).
 export type BidField = {
   label: string;
   value: string;
+};
+
+export type BoardWaitlistEntry = {
+  domainApplicationId: string;
+  userId: string;
+  firstName: string;
+  lastName: string;
+  email: string | null;
+  photoUrl: string | null;
+  domainId: string;
+  domainName: string;
+  rank: number;
+  cycleName: string;
+};
+
+export type PossibleHire = {
+  entries: Pick<BoardWaitlistEntry, "domainApplicationId" | "domainId" | "domainName" | "rank" | "cycleName">[];
+  staleDomainIds: string[];
 };
 
 export type MemberInput = {
@@ -38,8 +54,6 @@ export type MemberInput = {
   isAdmin: boolean;
   coreTitles: string[];
   preferences: Preference[];
-  // The member's full Project Bids form answers (label/value), shown in the
-  // BidModal alongside the resolved rankings. Empty when there's no submission.
   bidFields: BidField[];
   domainLevels: DomainLevel[];
   // True when the member submitted a project-bids form for this cycle but it
@@ -52,6 +66,7 @@ export type MemberInput = {
   // via StaffingBoardMember. Drives the card's remove (×) affordance. A member
   // who also bid is sourced from their preferences instead, so this stays false.
   manuallyAdded?: boolean;
+  possibleHire?: PossibleHire;
 };
 
 export type Assignment = {
@@ -100,6 +115,7 @@ export type MemberCardModel = {
   // removed via its placement id rather than board-member APIs.
   isExternalMentor?: boolean;
   externalMentorId?: string;
+  possibleHire?: PossibleHire;
 };
 
 export const UNASSIGNED = "__unassigned__";
@@ -235,6 +251,11 @@ export function buildBoard(args: {
   for (const key of Object.keys(columns)) {
     const order = orderByColumn.get(key);
     columns[key].sort((a, b) => {
+      if (key === UNASSIGNED) {
+        const ra = waitlistRank(a);
+        const rb = waitlistRank(b);
+        if (ra !== rb) return ra - rb;
+      }
       const oa = order?.get(a.userId);
       const ob = order?.get(b.userId);
       if (oa != null && ob != null) return oa - ob;
@@ -284,6 +305,7 @@ function toCard(
     topPreferences: topPreferences(member.preferences),
     unresolvedBid: member.unresolvedBid ?? false,
     manuallyAdded: member.manuallyAdded ?? false,
+    ...(member.possibleHire ? { possibleHire: member.possibleHire } : {}),
   };
 }
 
@@ -409,4 +431,94 @@ export function projectsInView<P extends { id: string }>(projects: P[], projectI
   if (!projectId) return projects;
   const match = projects.filter((p) => p.id === projectId);
   return match.length > 0 ? match : projects;
+}
+
+export function countStaffed(assignments: readonly Pick<Assignment, "userId" | "projectId">[]): Record<string, number> {
+  const people = new Map<string, Set<string>>();
+  for (const a of assignments) {
+    const set = people.get(a.projectId) ?? new Set<string>();
+    set.add(a.userId);
+    people.set(a.projectId, set);
+  }
+  return Object.fromEntries([...people].map(([projectId, set]) => [projectId, set.size]));
+}
+
+function waitlistRank(card: MemberCardModel): number {
+  if (!card.possibleHire) return Number.POSITIVE_INFINITY;
+  return Math.min(...card.possibleHire.entries.map((e) => e.rank));
+}
+
+export const POSSIBLE_HIRE_LEVEL: Level = "P1";
+
+export function waitlistMember(entries: BoardWaitlistEntry[], staleDomainIds: string[] = []): MemberInput {
+  const first = entries[0];
+  const sorted = [...entries].sort((a, b) => a.rank - b.rank);
+  return {
+    userId: first.userId,
+    firstName: first.firstName,
+    lastName: first.lastName,
+    email: first.email,
+    photoUrl: first.photoUrl,
+    isAdmin: false,
+    coreTitles: [],
+    preferences: [],
+    bidFields: [],
+    domainLevels: sorted
+      .map((e) => ({ domainId: e.domainId, domainName: e.domainName, level: POSSIBLE_HIRE_LEVEL }))
+      .sort((a, b) => a.domainName.localeCompare(b.domainName)),
+    possibleHire: {
+      entries: sorted.map(({ domainApplicationId, domainId, domainName, rank, cycleName }) => ({
+        domainApplicationId,
+        domainId,
+        domainName,
+        rank,
+        cycleName,
+      })),
+      staleDomainIds,
+    },
+  };
+}
+
+export function groupWaitlistByUser(entries: BoardWaitlistEntry[]): Map<string, BoardWaitlistEntry[]> {
+  const byUser = new Map<string, BoardWaitlistEntry[]>();
+  for (const e of entries) {
+    const list = byUser.get(e.userId) ?? [];
+    list.push(e);
+    byUser.set(e.userId, list);
+  }
+  return byUser;
+}
+
+export function waitlistMembersInView(
+  entries: BoardWaitlistEntry[],
+  view: { domainId: string | null; query: string; onBoardUserIds: ReadonlySet<string> },
+): MemberInput[] {
+  const query = view.query.trim();
+  if (!view.domainId && !query) return [];
+  const out: MemberInput[] = [];
+  for (const [userId, list] of groupWaitlistByUser(entries)) {
+    if (view.onBoardUserIds.has(userId)) continue;
+    const member = waitlistMember(list);
+    const inDomain = !!view.domainId && list.some((e) => e.domainId === view.domainId);
+    const matched = query ? matchesBoardSearch(member, query) : true;
+    if ((view.domainId ? inDomain : true) && matched) out.push(member);
+  }
+  return out;
+}
+
+export function possibleHireNames(
+  members: Pick<MemberInput, "userId" | "firstName" | "lastName" | "possibleHire">[],
+  assignments: Pick<Assignment, "userId" | "projectId">[],
+  projectId: string,
+): string[] {
+  const onProject = new Set(assignments.filter((a) => a.projectId === projectId).map((a) => a.userId));
+  return members
+    .filter((m) => m.possibleHire && onProject.has(m.userId))
+    .map((m) => `${m.firstName} ${m.lastName}`.trim())
+    .sort((a, b) => a.localeCompare(b));
+}
+
+export function listNames(names: string[]): string {
+  if (names.length <= 2) return names.join(" and ");
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }

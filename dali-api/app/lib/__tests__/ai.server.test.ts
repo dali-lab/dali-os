@@ -269,3 +269,22 @@ describe("generateShortText fallback", () => {
     expect(create.mock.calls[1][2]).toBe(GATEWAY);
   });
 });
+
+describe("aiSdkModel", () => {
+  it("builds the task's first-party model for the AI SDK", async () => {
+    process.env.ANTHROPIC_API_KEY = "sk-test";
+    const { aiSdkModel } = await import("~/lib/ai.server");
+    const model = aiSdkModel({ name: "anthropic" }, "doc") as { modelId: string; provider: string };
+    expect(model.modelId).toBe(AI_MODELS.anthropic.sonnet);
+    expect(model.provider).toMatch(/^anthropic/);
+  });
+
+  it("points the gateway model at its base URL", async () => {
+    process.env.DARTMOUTH_CHAT_API_KEY = "gw";
+    process.env.DARTMOUTH_CHAT_BASE_URL = "https://gw.example/api";
+    const { aiSdkModel } = await import("~/lib/ai.server");
+    const model = aiSdkModel({ name: "dartmouth" }, "doc") as unknown as { modelId: string; config: { baseURL: string } };
+    expect(model.modelId).toBe(AI_MODELS.dartmouth.sonnet);
+    expect(model.config.baseURL).toBe("https://gw.example/api/v1");
+  });
+});

@@ -67,6 +67,8 @@ import { useConfirmSubmit, useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
+import { PixelBoardLink } from "./PixelBoardLink";
+import { MAX_LAB_GREETING } from "~/members/lib/profile-limits";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { ImportWorkHistoryModal } from "./ImportWorkHistoryModal";
 import { WorkExperienceFields, type WorkExperienceFieldValues } from "./WorkExperienceFields";
@@ -137,6 +139,7 @@ export function MemberProfileView({
     allDomains,
     photoUrlResolved,
     collabToken,
+    hasPixelBoard,
     currentUserId,
     presenceUserName,
     presencePhotoUrl,
@@ -219,6 +222,7 @@ export function MemberProfileView({
         openTo={openTo}
         isStaff={isStaff}
         hasAlumniView={hasAlumniView}
+        hasPixelBoard={hasPixelBoard}
         presenceState={presence?.state ?? null}
         presenceLabel={presenceLabel}
         showNewBadge={showNewBadge}
@@ -329,6 +333,7 @@ function MemberHeader({
   openTo,
   isStaff,
   hasAlumniView,
+  hasPixelBoard,
   presenceState,
   presenceLabel,
   showNewBadge,
@@ -342,6 +347,7 @@ function MemberHeader({
   openTo: ProfilePageData["openTo"];
   isStaff: boolean;
   hasAlumniView: boolean;
+  hasPixelBoard: boolean;
   presenceState: string | null;
   presenceLabel: string | null;
   showNewBadge: boolean;
@@ -367,12 +373,15 @@ function MemberHeader({
               <span className="text-[13px] text-os-grey">@{member.handle}</span>
             )}
           </div>
-          <ProfileRequestButtons
-            isSelf={isSelf}
-            openTo={openTo}
-            firstName={member.firstName}
-            requests={requests}
-          />
+          <div className="flex flex-wrap items-start gap-1.5 sm:flex-nowrap">
+            <PixelBoardLink memberId={member.id} hasPixelBoard={hasPixelBoard} isSelf={isSelf} />
+            <ProfileRequestButtons
+              isSelf={isSelf}
+              openTo={openTo}
+              firstName={member.firstName}
+              requests={requests}
+            />
+          </div>
         </div>
 
         {/* Status / warmth badges + presence */}
@@ -787,6 +796,16 @@ function AlumniDetailsCard({
                 Outside of work
                 <TextInput name="outsideOfWork" defaultValue={member.outsideOfWork ?? ""} />
               </label>
+              <label className="flex flex-col gap-1 text-xs text-os-grey">
+                Lab greeting
+                <TextInput
+                  name="labGreeting"
+                  defaultValue={member.labGreeting ?? ""}
+                  maxLength={MAX_LAB_GREETING}
+                  placeholder="Hey! Ask me about anything design."
+                />
+                <span className="text-os-muted">What people hear when they talk to you in the lab.</span>
+              </label>
               <div className="flex flex-col gap-2">
                 <span className="text-xs text-os-grey">Open to</span>
                 {OPEN_TO_CHOICES.map((c) => (
@@ -804,6 +823,9 @@ function AlumniDetailsCard({
               </DetailRow>
               <DetailRow icon={<Sparkles className={OS_DETAIL_ICON} />} label="Outside of work">
                 {member.outsideOfWork ?? dash}
+              </DetailRow>
+              <DetailRow icon={<Sparkles className={OS_DETAIL_ICON} />} label="Lab greeting">
+                {member.labGreeting ?? dash}
               </DetailRow>
               <DetailRow icon={<Sparkles className={OS_DETAIL_ICON} />} label="Open to">
                 {openList.length > 0 ? openList.join(", ") : dash}

@@ -31,6 +31,7 @@ import { LIST_FEATURE_FLAGS_TOOL, runListFeatureFlags } from "./list-feature-fla
 import { LIST_JOBS_TOOL, runListJobs } from "./list-jobs";
 import { MANAGE_ACTIVITY_TOOL, runManageActivity } from "./manage-activity";
 import { LIST_AI_USAGE_TOOL, runListAiUsage } from "./list-ai-usage";
+import { LIST_API_KEY_USAGE_TOOL, runListApiKeyUsage } from "./list-api-key-usage";
 import {
   GET_ATTENDANCE_OVERVIEW_TOOL,
   runGetAttendanceOverview,
@@ -138,6 +139,10 @@ export const ADMIN_TOOLS: McpTool[] = [
     def: LIST_AI_USAGE_TOOL,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     run: (ctx, args) => runListAiUsage(ctx, args as any),
+  },
+  {
+    def: LIST_API_KEY_USAGE_TOOL,
+    run: (ctx, args) => runListApiKeyUsage(ctx, args as Parameters<typeof runListApiKeyUsage>[1]),
   },
   {
     def: GET_ATTENDANCE_OVERVIEW_TOOL,

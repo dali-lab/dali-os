@@ -7,7 +7,12 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 }));
 
 vi.mock("~/lib/db.server", () => ({ prisma: {} }));
+vi.mock("~/lib/s3.server", () => ({
+  isS3Configured: () => true,
+  getDownloadUrl: vi.fn(async (key: string) => `https://signed.example/${key}`),
+}));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn(async () => undefined) }));
+vi.mock("~/lib/notify.server", () => ({ notify: vi.fn(async () => undefined) }));
 vi.mock("~/lib/outbound.server", () => ({
   enqueueOutbound: vi.fn(async () => ({ id: "om-1", deduped: false })),
   drainNow: vi.fn(async () => undefined),
@@ -61,6 +66,8 @@ const candidate = (id: string, over: Record<string, unknown> = {}) => ({
       id: "c1",
       name: "26F",
       applicants: "Students",
+      termId: null,
+      startTermIds: [],
       statusUpdates: [{ newStatus: "Completed" }],
     },
   },
@@ -73,8 +80,13 @@ beforeEach(() => {
   vi.clearAllMocks();
   tx = {
     applicationCycleStatusUpdate: { create: vi.fn() },
-    decision: { create: vi.fn(async () => ({ id: "dec-released" })), update: vi.fn() },
-    domainApplication: { findMany: vi.fn().mockResolvedValue([]) },
+    $queryRaw: vi.fn(async () => []),
+    decision: {
+      create: vi.fn(async () => ({ id: "dec-released" })),
+      update: vi.fn(),
+      findFirst: vi.fn(async () => ({ id: "dec-wl" })),
+    },
+    domainApplication: { findMany: vi.fn().mockResolvedValue([]), updateMany: vi.fn(async () => ({ count: 0 })) },
   };
   db.$transaction = vi.fn(async (fn: (t: any) => unknown) => fn(tx));
   db.domainApplication = { findMany: vi.fn().mockResolvedValue([]), findUnique: vi.fn() };
@@ -117,6 +129,16 @@ describe("listActiveWaitlistEntries", () => {
 
     expect(entries.map((e) => e.domainApplicationId)).toEqual(["design-1", "dev-1", "dev-2", "dev-unranked"]);
     expect(entries[3].rank).toBe(Number.MAX_SAFE_INTEGER);
+  });
+
+  it("signs an uploaded applicant photo instead of passing the stored key", async () => {
+    const withPhoto = candidate("p");
+    withPhoto.application.user = { ...withPhoto.application.user, photoUrl: "uploads/ada.png" } as typeof withPhoto.application.user;
+    db.domainApplication.findMany.mockResolvedValue([withPhoto]);
+
+    const [entry] = await listActiveWaitlistEntries();
+
+    expect(entry.applicant.photoUrl).toBe("https://signed.example/uploads/ada.png");
   });
 
   it("defaults the cycle status to Draft when it has no status updates", async () => {
@@ -295,7 +317,7 @@ describe("removeFromWaitlist", () => {
   const remove = () => removeFromWaitlist({ domainApplicationId: "da1", actorId: "lead", request });
   const da = (over: Record<string, unknown> = {}, applicants = "Students", user: Record<string, unknown> = {}) => ({
     id: "da1",
-    domain: { id: "dom1", name: "design", displayName: "Design" },
+    domain: { id: "dom1", name: "UI/UX Design", displayName: "Design" },
     application: {
       applicationCycleId: "c1",
       userId: "applicant",
@@ -350,7 +372,7 @@ describe("removeFromWaitlist", () => {
       subject: "Still interested, Ada?",
       eventType: "hiring.waitlist.remove",
     });
-    expect((vi.mocked(enqueueOutbound).mock.calls[0][0] as any).bodyHtml).toContain("Reapply to Design.");
+    expect((vi.mocked(enqueueOutbound).mock.calls[0][0] as any).bodyHtml).toContain("Reapply to UI/UX Design.");
     expect((vi.mocked(enqueueOutbound).mock.calls[0][0] as any).bodyHtml).toContain('class="mf-card"');
     expect((vi.mocked(enqueueOutbound).mock.calls[0][0] as any).bodyHtml).not.toContain("Notification settings");
     expect((vi.mocked(enqueueOutbound).mock.calls[0][0] as any).bodyText).toMatch(/DALI Lab · Dartmouth College$/);
@@ -446,7 +468,7 @@ describe("reorderWaitlist", () => {
       decisions: [decision(`dec-${id}`, "Waitlisted", rank)],
       application: {
         ...candidate(id).application,
-        applicationCycle: { id: "c1", name: "26F", applicants, statusUpdates: [] },
+        applicationCycle: { id: "c1", name: "26F", applicants, termId: null, startTermIds: [], statusUpdates: [] },
       },
     });
   const reorder = (order: string[], visible: (e: any) => boolean = () => true) =>

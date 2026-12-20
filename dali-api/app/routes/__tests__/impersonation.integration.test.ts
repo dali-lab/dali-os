@@ -205,7 +205,7 @@ describe("impersonation (real auth library and database)", () => {
   });
 
   it("stops impersonating and hands the admin their own session back", async () => {
-    const { admin, adminSession, impersonationCookie } = await startImpersonation();
+    const { admin, member, adminSession, impersonationCookie } = await startImpersonation();
 
     const res = await stopImpersonating({ request: formPost("/admin/stop-impersonating", impersonationCookie) });
 
@@ -214,6 +214,9 @@ describe("impersonation (real auth library and database)", () => {
     const restored = await auth.api.getSession({ headers: new Headers({ cookie: cookiePairs(res.headers) }) });
     expect(restored?.user.id).toBe(admin.id);
     expect(restored?.session.token).toBe(adminSession.token);
+    const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: "admin.impersonate.stop" } });
+    expect(audit.userId).toBe(admin.id);
+    expect(audit.targetId).toBe(member.id);
   });
 });
 

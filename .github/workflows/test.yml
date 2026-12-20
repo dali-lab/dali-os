@@ -11,13 +11,35 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Promotion fast-forwards prod to a SHA the staging → prod PR already tests.
+  already-tested:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+    outputs:
+      tested: ${{ steps.check.outputs.tested }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -uo pipefail
+          N=$(gh api "repos/$REPO/actions/workflows/test.yml/runs?head_sha=$SHA&event=pull_request&per_page=100" \
+            --jq '[.workflow_runs[] | select(.conclusion != "cancelled" and .conclusion != "skipped")] | length') || N=0
+          echo "Pull request runs on $SHA: $N"
+          echo "tested=$([ "${N:-0}" -gt 0 ] && echo true || echo false)" | tee -a "$GITHUB_OUTPUT"
+
   changes:
-    if: github.event.pull_request.draft != true
+    needs: already-tested
+    if: ${{ !cancelled() && github.event.pull_request.draft != true && needs.already-tested.outputs.tested != 'true' }}
     uses: ./.github/workflows/changed-paths.yml
 
   test-api:
     needs: changes
-    if: needs.changes.outputs.api == 'true'
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.api == 'true' }}
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -46,7 +68,7 @@ jobs:
 
   integration-api:
     needs: changes
-    if: needs.changes.outputs.api == 'true'
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.api == 'true' }}
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -83,7 +105,7 @@ jobs:
 
   e2e-api:
     needs: changes
-    if: needs.changes.outputs.api == 'true'
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.api == 'true' }}
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -136,7 +158,7 @@ jobs:
 
   typecheck-lint-api:
     needs: changes
-    if: needs.changes.outputs.api == 'true'
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.api == 'true' }}
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -168,7 +190,7 @@ jobs:
 
   test-inference:
     needs: changes
-    if: needs.changes.outputs.inference == 'true'
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.inference == 'true' }}
     runs-on: ubuntu-24.04
     defaults:
       run:

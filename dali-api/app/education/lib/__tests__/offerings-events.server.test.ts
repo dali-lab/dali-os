@@ -47,9 +47,10 @@ beforeEach(() => {
   vi.mocked(isCore).mockResolvedValue(true);
   vi.mocked(isOfferingManager).mockResolvedValue(true);
   vi.mocked(currentTerm).mockResolvedValue({ id: "term-1" } as never);
+  m.term.findFirst.mockResolvedValue({ id: "term-1" });
   vi.mocked(notifyAdminsOfPromotion).mockResolvedValue(undefined as never);
   vi.mocked(notifyExternalInstructorInvite).mockResolvedValue(undefined);
-  m.educationOffering.findUnique.mockResolvedValue({ id: "off-1", title: "Git", type: "Workshop", status: "Draft", sessions: [] });
+  m.educationOffering.findUnique.mockResolvedValue({ id: "off-1", title: "Git", type: "Workshop", status: "Draft", sessions: [], startsAt: null, registrationOpensAt: new Date("2026-09-01T00:00:00Z") });
   m.educationSession.findMany.mockResolvedValue([]);
   m.educationOffering.update.mockResolvedValue({});
 });
@@ -122,7 +123,7 @@ describe("duplicate-offering", () => {
 describe("update-session", () => {
   it("emits session.updated with the written fields and recomputes dates in the same transaction", async () => {
     m.educationSession.findUnique.mockResolvedValue({ offeringId: "off-1" });
-    await run({ intent: "update-session", sessionId: "s1", datetime: "2026-09-01T10:00", title: "Intro" });
+    await run({ intent: "update-session", sessionId: "s1", datetime: "2026-09-01T10:00", endsAt: "2026-09-01T11:00", title: "Intro" });
     expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
       type: "education.session.updated",
       entityId: "s1",
@@ -136,7 +137,7 @@ describe("update-session", () => {
   it("emits nothing when the update throws", async () => {
     m.educationSession.findUnique.mockResolvedValue({ offeringId: "off-1" });
     m.educationSession.update.mockRejectedValueOnce(new Error("db"));
-    await expect(run({ intent: "update-session", sessionId: "s1", datetime: "2026-09-01T10:00" })).rejects.toThrow("db");
+    await expect(run({ intent: "update-session", sessionId: "s1", datetime: "2026-09-01T10:00", endsAt: "2026-09-01T11:00" })).rejects.toThrow("db");
     expect(emit).not.toHaveBeenCalled();
   });
 });
@@ -162,6 +163,21 @@ describe("set-instructors", () => {
     });
     expect(notifyAdminsOfPromotion).toHaveBeenCalledTimes(1);
     expect(notifyAdminsOfPromotion).toHaveBeenCalledWith(expect.objectContaining({ userId: "new" }));
+  });
+
+  it("files instructors under the term the offering ran in, not the current term", async () => {
+    const ranAt = new Date("2025-09-22T21:30:00Z");
+    vi.mocked(currentTerm).mockResolvedValue({ id: "term-27W" } as never);
+    m.educationOffering.findUnique.mockResolvedValue({ id: "off-1", title: "Git", type: "Workshop", status: "Archived", sessions: [], startsAt: ranAt, registrationOpensAt: new Date("2025-09-08T00:00:00Z") });
+    m.term.findFirst.mockImplementation(async (args: { where: { startDate?: { lte?: Date } } }) =>
+      args.where.startDate?.lte?.getTime() === ranAt.getTime() ? { id: "term-25F" } : null,
+    );
+    m.instructorAssignment.findMany.mockResolvedValue([]);
+    await run({ intent: "set-instructors", userIds: ["new"] });
+    expect(m.instructorAssignment.createMany).toHaveBeenCalledWith({
+      data: [{ userId: "new", offeringId: "off-1", termId: "term-25F" }],
+      skipDuplicates: true,
+    });
   });
 
   it("emits and notifies nothing when the write throws", async () => {

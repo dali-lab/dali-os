@@ -59,4 +59,22 @@ describe("ProjectIconPicker", () => {
     expect(customInput()).toBeNull();
     expect(onChange).not.toHaveBeenCalled();
   });
+
+  it("draws the empty Add icon chip in band colors on the band", () => {
+    mount({ iconEmoji: null, editing: true, tone: "band", onChange: vi.fn() });
+    const classes = byText("Add icon")!.className.split(" ");
+    expect(classes).toEqual(expect.arrayContaining(["border-os-band-line", "text-os-on-band-meta"]));
+    expect(classes).not.toContain("text-muted-foreground");
+  });
+
+  it("keeps the muted chip everywhere else", () => {
+    mount({ iconEmoji: null, editing: true, onChange: vi.fn() });
+    const classes = byText("Add icon")!.className.split(" ");
+    expect(classes).toEqual(expect.arrayContaining(["border-border", "text-muted-foreground"]));
+  });
+
+  it("gives the empty chip a full-size tap target on touch screens", () => {
+    mount({ iconEmoji: null, editing: true, onChange: vi.fn() });
+    expect(byText("Add icon")!.className.split(" ")).toContain("touch:min-h-[40px]");
+  });
 });

@@ -15,6 +15,7 @@ vi.mock("~/hiring/lib/cycles", () => ({ getOpenCycles: m.getOpenCycles }));
 vi.mock("~/hiring/lib/core-hiring.server", () => ({ isCoreCycleEligible: m.isCoreCycleEligible }));
 vi.mock("~/core/lib/taskboard.server", () => ({ loadCoreTaskboard: m.loadCoreTaskboard }));
 vi.mock("~/projects/lib/progress-board.server", () => ({ loadProgressBoardData: m.loadProgressBoardData }));
+vi.mock("~/core/lib/this-week.server", () => ({ loadThisWeek: vi.fn() }));
 vi.mock("~/projects/progress/ProgressTab", () => ({ ProgressTab: () => null }));
 
 import { loader, shouldRevalidate } from "~/core/routes/core.hub";

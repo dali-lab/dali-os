@@ -1,6 +1,7 @@
 import { ProjectIcon } from "~/components/ProjectIcon";
 import { Popover } from "~/components/ui/floating";
 import { TextInput } from "~/components/ui/TextInput";
+import { cn } from "~/lib/cn";
 
 // Notion-style project icon picker. Mirrors the document PageIconPicker: a small
 // curated emoji grid plus a native input that accepts any pasted/typed emoji
@@ -16,10 +17,12 @@ export function ProjectIconPicker({
   iconEmoji,
   editing,
   onChange,
+  tone = "default",
 }: {
   iconEmoji: string | null;
   editing: boolean;
   onChange: (emoji: string | null) => void;
+  tone?: "default" | "band";
 }) {
   // Read-only view: show the icon (with its neutral fallback glyph).
   if (!editing) return <ProjectIcon iconEmoji={iconEmoji} size="lg" />;
@@ -31,11 +34,15 @@ export function ProjectIconPicker({
         <button
           type="button"
           title={iconEmoji ? "Change icon" : "Add icon"}
-          className={
+          className={cn(
             iconEmoji
               ? "text-2xl leading-none hover:opacity-80"
-              : "text-xs text-muted-foreground hover:text-foreground rounded border border-dashed border-border px-2 py-1"
-          }
+              : "rounded border border-dashed px-2 py-1 text-xs touch:min-h-[40px]",
+            !iconEmoji &&
+              (tone === "band"
+                ? "border-os-band-line text-os-on-band-meta hover:text-os-on-band"
+                : "border-border text-muted-foreground hover:text-foreground"),
+          )}
         >
           {iconEmoji ?? "Add icon"}
         </button>

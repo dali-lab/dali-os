@@ -6,6 +6,7 @@ import type { Route } from "./+types/journeys.$domain.$journeyId.edit";
 import { buttonClasses } from "~/components/ui/Button";
 import { Segmented } from "~/components/ui/Segmented";
 import { useDialog } from "~/components/ui/dialog";
+import { InlineEdit } from "~/components/ui/InlineEdit";
 import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
 import { parseJson } from "~/lib/validate";
@@ -35,12 +36,12 @@ import { addDependency, createModule, removeDependency, updateModule } from "~/j
 import { validateJourney } from "~/journeys/lib/journey-validation";
 import { domainPath, journeyPath, JOURNEYS_HOME, previewPath } from "~/journeys/lib/paths";
 import { AccessButton } from "~/journeys/components/AccessDialog";
-import { BackLink } from "~/journeys/components/BackLink";
+import { BackLink } from "~/components/ui/BackLink";
 import type { Journey } from "~/journeys/lib/types";
 
 export const meta: Route.MetaFunction = () => [{ title: "Edit journey · DALI OS" }];
 
-export const handle = { hideBreadcrumbs: true };
+export const handle = { hideBreadcrumbs: true, plainGround: true };
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const viewer = await requireJourneyViewer(request);
@@ -330,7 +331,18 @@ function JourneyEditor({
         <div className="min-w-0">
           <BackLink to={domainPath(domain.slug)}>{`${domain.name} journeys`}</BackLink>
           <div className="mt-2 flex min-w-0 items-center gap-3">
-            <h1 className="min-w-0 truncate font-heading text-2xl font-semibold">{journeyTitle(draft)}</h1>
+            <h1 className="min-w-0">
+              <InlineEdit
+                variant="quiet"
+                ariaLabel="Journey title"
+                placeholder="Untitled journey"
+                value={draft.title}
+                allowEmpty
+                fit
+                onSave={(title) => edit((j) => ({ ...j, title }))}
+                className="max-w-full font-heading text-2xl font-semibold"
+              />
+            </h1>
             <SaveStatus state={state} isLive={isLive} hasChanges={hasChanges} justPublished={justPublished} overlap={!!pending} />
           </div>
         </div>

@@ -18,20 +18,20 @@ vi.mock("~/components/ui/toast", () => ({ useToast: () => toast }));
 import Layout from "../resources-layout";
 import Resources from "../resources.$pageId";
 
-const hub = { id: "p1", title: "Design", coverUrl: "pattern:petal-ledger?d=frame,seal&c=plum", published: true, domainName: "Design" };
+const hub = { id: "p1", title: "Design", coverUrl: "pattern:petal-ledger?d=frame,seal&c=plum", published: true, domainName: "Design", domainId: "d1" };
 const resources = { page: { id: "p1", title: "Design", published: true, contentJson: [] }, canEdit: true, aiEnabled: false, collabToken: "t", currentUserId: "u1", userName: "Ada" };
 
 type Result = Record<string, unknown>;
 function mount(
   path: string,
-  over: { pageData?: Partial<typeof resources.page>; canEdit?: boolean; hub?: Partial<typeof hub>; collabToken?: string | null; layoutAction?: () => Result; pageAction?: () => Result } = {},
+  over: { pageData?: Partial<typeof resources.page>; canEdit?: boolean; hub?: Partial<typeof hub>; collabToken?: string | null; domains?: { id: string; name: string; taken: boolean }[] | null; layoutAction?: (args: { request: Request }) => Result | Promise<Result>; pageAction?: () => Result } = {},
 ) {
   const router = createMemoryRouter(
     [
       {
         path: "/resources/:pageId",
         Component: Layout,
-        loader: () => ({ hub: { ...hub, ...over.hub }, canEdit: over.canEdit ?? true }),
+        loader: () => ({ hub: { ...hub, ...over.hub }, canEdit: over.canEdit ?? true, domains: over.domains ?? null }),
         action: over.layoutAction,
         children: [
           { index: true, Component: Resources, action: over.pageAction, loader: () => ({ ...resources, page: { ...resources.page, ...over.pageData }, canEdit: over.canEdit ?? true, collabToken: over.collabToken === undefined ? "t" : over.collabToken }) },
@@ -70,7 +70,7 @@ describe("Resources layout", () => {
     expect(container.querySelector("nav")).toBeNull();
     expect(container.querySelector('[role="tablist"]')).toBeNull();
     expect(container.querySelector('[data-slot="island"]')).toBeNull();
-    expect(rowButtons(container)).toEqual(["Preview", "Delete", "Edit title and cover"]);
+    expect(rowButtons(container)).toEqual(["Preview", "Delete", "Edit hub details"]);
   });
 
   it("renders Resources' preview and delete actions, and no Update button, for a published hub", async () => {
@@ -96,19 +96,51 @@ describe("Resources layout", () => {
   it("shows the gear for editors only", async () => {
     const editor = mount("/resources/p1");
     await settle();
-    expect(editor.container.querySelector('[aria-label="Edit title and cover"]')).not.toBeNull();
+    expect(editor.container.querySelector('[aria-label="Edit hub details"]')).not.toBeNull();
     editor.unmount();
     const viewer = mount("/resources/p1", { canEdit: false });
     await settle();
-    expect(viewer.container.querySelector('[aria-label="Edit title and cover"]')).toBeNull();
+    expect(viewer.container.querySelector('[aria-label="Edit hub details"]')).toBeNull();
   });
 
-  it("opens the title and cover editor from the gear", async () => {
+  it("opens the hub details editor from the gear", async () => {
     const { container } = mount("/resources/p1");
     await settle();
-    click(container.querySelector('[aria-label="Edit title and cover"]')!);
+    click(container.querySelector('[aria-label="Edit hub details"]')!);
     expect((document.body.querySelector("input") as HTMLInputElement).value).toBe("Design");
-    expect(document.body.textContent).toContain("Edit title and cover");
+    expect(document.body.textContent).toContain("Edit hub details");
+  });
+
+  it("lets an editor move the hub to another domain from the details editor", async () => {
+    let sent: FormData | null = null;
+    const { container } = mount("/resources/p1", {
+      domains: [
+        { id: "d1", name: "Design", taken: false },
+        { id: "d2", name: "Dev", taken: true },
+        { id: "d3", name: "Product", taken: false },
+      ],
+      layoutAction: async ({ request }) => {
+        sent = await request.formData();
+        return { ok: true };
+      },
+    });
+    await settle();
+    click(container.querySelector('[aria-label="Edit hub details"]')!);
+    const picker = document.body.querySelector<HTMLElement>('[aria-label="Domain"]')!;
+    expect(picker.textContent).toContain("Design");
+    click(picker);
+    await settle();
+    click([...document.body.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent?.includes("Product"))!);
+    click([...document.body.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Save")!);
+    await settle();
+    expect(sent!.get("domainId")).toBe("d3");
+  });
+
+  it("shows no domain picker when the editor can't move the hub", async () => {
+    const { container } = mount("/resources/p1");
+    await settle();
+    click(container.querySelector('[aria-label="Edit hub details"]')!);
+    expect(document.body.querySelector('[aria-label="Domain"]')).toBeNull();
   });
 
   it("marks a draft hub in the band", async () => {
@@ -120,7 +152,7 @@ describe("Resources layout", () => {
   it("does not show an old save error when the editor is opened again", async () => {
     const { container } = mount("/resources/p1", { layoutAction: () => ({ error: "Title is taken." }) });
     await settle();
-    const gear = () => container.querySelector<HTMLElement>('[aria-label="Edit title and cover"]')!;
+    const gear = () => container.querySelector<HTMLElement>('[aria-label="Edit hub details"]')!;
     click(gear());
     click([...document.body.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Save")!);
     await settle();

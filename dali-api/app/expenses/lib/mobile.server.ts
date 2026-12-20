@@ -1,5 +1,4 @@
 import { prisma } from "~/lib/db.server";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { getUserRoles } from "~/lib/roles";
 import { impersonationAllowsWrites, isImpersonating } from "~/lib/auth";
 import { isHttpError } from "~/lib/http-error";
@@ -27,7 +26,7 @@ export async function requireMobileExpenses(request: Request): Promise<MobileExp
   if (denial === "impersonated_write") {
     return { ok: false, response: mobileError("Expenses can't be changed while viewing as someone else.", 403) };
   }
-  if (denial || !(await isFeatureEnabled("expenses", guard.userId, roles, request))) {
+  if (denial) {
     return { ok: false, response: mobileError("Not found", 404) };
   }
   return { ok: true, userId: guard.userId, viewer: await loadExpenseViewer(guard.userId, request) };

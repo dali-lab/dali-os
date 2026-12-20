@@ -145,7 +145,7 @@ function PartnersContactsOs({
             type="button"
             onClick={() => setShowOrgs((v) => !v)}
             aria-expanded={showOrgs}
-            className="flex w-full items-center gap-1.5 py-1.5 text-xs font-medium text-os-grey transition-colors hover:text-foreground"
+            className="flex w-full items-center gap-1.5 py-1.5 text-xs font-medium text-os-grey transition-colors hover:text-foreground touch:min-h-[40px]"
           >
             {showOrgs ? (
               <ChevronDown className="h-3.5 w-3.5" />
@@ -252,7 +252,7 @@ export function PartnersSection({
           <button
             type="button"
             onClick={() => setLinking((v) => !v)}
-            className="text-xs font-medium text-os-accent hover:underline"
+            className="text-xs font-medium text-os-accent hover:underline touch:inline-flex touch:min-h-[40px] touch:items-center"
           >
             + Link organization
           </button>

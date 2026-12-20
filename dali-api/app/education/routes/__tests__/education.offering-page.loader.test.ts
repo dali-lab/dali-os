@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isLabMemberSession: vi.fn() }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
 vi.mock("~/lib/db.server", () => ({
   prisma: { educationApplication: { findUnique: vi.fn() } },
@@ -15,7 +15,7 @@ vi.mock("~/education/lib/offerings.server", () => ({
   registrationOpen: vi.fn(),
 }));
 
-import { requireAuth } from "~/lib/auth";
+import { isLabMemberSession, requireAuth } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { isOfferingManager } from "~/education/lib/access.server";
 import { getOfferingDetail, registrationOpen } from "~/education/lib/offerings.server";
@@ -55,6 +55,7 @@ async function status(promise: Promise<unknown>) {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1", type: "google" } } as never);
+  vi.mocked(isLabMemberSession).mockResolvedValue(true);
   vi.mocked(isOfferingManager).mockResolvedValue(false);
   vi.mocked(prisma.educationApplication.findUnique).mockResolvedValue(null as never);
   vi.mocked(registrationOpen).mockReturnValue(false);
@@ -80,18 +81,38 @@ describe("offering page access", () => {
   });
 });
 
-describe("offering page for Dartmouth sign-ins", () => {
+describe("member offering page status", () => {
+  it("passes a waitlisted member's place in line through", async () => {
+    vi.mocked(getOfferingDetail).mockResolvedValue(offering("Published") as never);
+    vi.mocked(prisma.educationApplication.findUnique).mockResolvedValue({
+      id: "a1",
+      status: "Waitlisted",
+      waitlistRank: 4,
+    } as never);
+    expect((await run()).myWaitlistRank).toBe(4);
+  });
+});
+
+describe("offering page for non-members", () => {
   it("sends someone who doesn't manage it to the portal copy of the same course", async () => {
     vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1", type: "dartmouth" } } as never);
+    vi.mocked(isLabMemberSession).mockResolvedValue(false);
     vi.mocked(getOfferingDetail).mockResolvedValue(offering("Published") as never);
     const res = (await run()) as Response;
     expect(res.headers.get("Location")).toBe("/portal/education/o1");
+  });
+
+  it("keeps a lab member without a DALI email on the member page", async () => {
+    vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1", type: "dartmouth" } } as never);
+    vi.mocked(getOfferingDetail).mockResolvedValue(offering("Published") as never);
+    expect((await run()).offering.id).toBe("o1");
   });
 });
 
 describe("portal offering page", () => {
   beforeEach(() => {
     vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "a1", type: "dartmouth" } } as never);
+    vi.mocked(isLabMemberSession).mockResolvedValue(false);
     vi.mocked(getMyApplication).mockResolvedValue(null as never);
   });
 
@@ -116,9 +137,37 @@ describe("portal offering page", () => {
     expect((await runPortal()).canApply).toBe(true);
   });
 
+  it("passes a waitlisted applicant's place in line through", async () => {
+    vi.mocked(getOfferingDetail).mockResolvedValue(offering("Published") as never);
+    vi.mocked(getMyApplication).mockResolvedValue({ status: "Waitlisted", waitlistRank: 2 } as never);
+    const out = await runPortal();
+    expect(out.myStatus).toBe("Waitlisted");
+    expect(out.myWaitlistRank).toBe(2);
+  });
+
+  it("says when a published course opens for sign-ups, if not yet", async () => {
+    const opens = new Date(Date.now() + 3 * 86_400_000);
+    vi.mocked(getOfferingDetail).mockResolvedValue({
+      ...offering("Published"),
+      registrationOpensAt: opens,
+      requiresReview: true,
+    } as never);
+    const out = await runPortal();
+    expect(out.opensAt).toEqual(opens);
+    expect(out.offering.requiresReview).toBe(true);
+    expect(typeof out.now).toBe("string");
+  });
+
   it("sends lab members to the member page", async () => {
     vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1", type: "member" } } as never);
+    vi.mocked(isLabMemberSession).mockResolvedValue(true);
     const res = (await runPortal()) as Response;
     expect(res.headers.get("Location")).toBe("/education/o1");
+  });
+
+  it("keeps a DALI-email account with no member row on the portal page", async () => {
+    vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1", type: "member" } } as never);
+    vi.mocked(getOfferingDetail).mockResolvedValue(offering("Archived") as never);
+    expect((await runPortal()).offering.id).toBe("o1");
   });
 });

@@ -7,7 +7,8 @@
 //            PartnerContact + PartnerMembership + primary contact.
 //   update — update org fields (name, website, logoUrl, isIndividual,
 //            primaryContactId, type, address, legalEntityName, tags, notes,
-//            showcaseConsent, referredByContactId). Requires orgId and name.
+//            showcaseConsent, referredByContactId). Requires orgId; omitted
+//            fields keep their stored values.
 //   merge_into — fold orgId into survivorOrgId: memberships, applications,
 //            project links, activities, invites, and invoices repoint (de-
 //            duping memberships/project links already on the survivor), then
@@ -18,13 +19,12 @@
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
 import { classifyPartnerEmail, normalizeEmail } from "~/partners/lib/magic-link.server";
-import { logPartnerActivity } from "~/partners/lib/partner-activity.server";
+import { saveOrgDetails } from "~/partners/lib/org-details.server";
 import { isPartnerOrgType } from "~/partners/lib/partner-org";
 import {
   createPartnerOrg,
   deletePartnerOrg,
   mergePartnerOrgs,
-  updatePartnerOrg,
 } from "~/partners/lib/partner-org-records.server";
 import {
   McpForbiddenError,
@@ -36,7 +36,7 @@ import {
 export const MANAGE_PARTNER_ORG_TOOL = {
   name: "manage_partner_org",
   description:
-    "Create, update, merge, or delete a partner organization. Action 'create' creates a new org (name required; for an individual partner pass isIndividual:true + email, which sets up the person's contact). Action 'update' edits org details including the CRM fields (orgId + name required). Action 'merge_into' folds orgId into survivorOrgId, deduping memberships and project links, then deletes orgId (both ids required). Action 'delete' removes an empty org (orgId required; blocked if members, projects, applications, or pending invites exist). Requires Core access.",
+    "Create, update, merge, or delete a partner organization. Action 'create' creates a new org (name required; for an individual partner pass isIndividual:true + email, which sets up the person's contact). Action 'update' edits org details including the CRM fields (orgId required; omitted fields keep their stored values, \"\"/null/[] clears). Action 'merge_into' folds orgId into survivorOrgId, deduping memberships and project links, then deletes orgId (both ids required). Action 'delete' removes an empty org (orgId required; blocked if members, projects, applications, or pending invites exist). Requires Core access.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -92,7 +92,7 @@ export async function runManagePartnerOrg(
 
   requireForAction(action, input, {
     create: ["name"],
-    update: ["orgId", "name"],
+    update: ["orgId"],
     merge_into: ["orgId", "survivorOrgId"],
     delete: ["orgId"],
   });
@@ -140,63 +140,59 @@ export async function runManagePartnerOrg(
   // ── update ────────────────────────────────────────────────────────────────
   if (action === "update") {
     const orgId = input.orgId as string;
-    const org = await prisma.partnerOrg.findUnique({
+    const stored = await prisma.partnerOrg.findUnique({
       where: { id: orgId },
-      select: { id: true },
+      select: {
+        id: true,
+        name: true,
+        website: true,
+        logoUrl: true,
+        isIndividual: true,
+        primaryContactId: true,
+        type: true,
+        address: true,
+        legalEntityName: true,
+        tags: true,
+        notes: true,
+        showcaseConsent: true,
+        referredByContactId: true,
+        memberships: {
+          where: { endedAt: null },
+          orderBy: { createdAt: "asc" },
+          take: 1,
+          select: { contact: { select: { email: true } } },
+        },
+      },
     });
-    if (!org) throw new McpNotFoundError(`Partner organization ${orgId} not found`);
+    if (!stored) throw new McpNotFoundError(`Partner organization ${orgId} not found`);
 
-    const name = (input.name as string).trim();
-    if (!name) throw new McpInvalidError("name cannot be empty");
-
-    const primaryContactId = (input.primaryContactId as string | undefined) || null;
-    if (primaryContactId) {
-      const contact = await prisma.partnerMembership.findFirst({
-        where: { id: primaryContactId, orgId, endedAt: null },
-        select: { id: true },
-      });
-      if (!contact) {
-        throw new McpInvalidError("Primary contact must be an active member of this organization");
-      }
-    }
-
-    const referredByContactId = (input.referredByContactId as string | undefined) || null;
-    if (referredByContactId) {
-      const referrer = await prisma.partnerContact.findUnique({
-        where: { id: referredByContactId },
-        select: { id: true },
-      });
-      if (!referrer) throw new McpInvalidError("referredByContactId does not match a contact");
-    }
-
-    const typeRaw = input.type as string | undefined;
-    if (typeRaw !== undefined && !isPartnerOrgType(typeRaw)) {
+    const typeRaw = input.type as string | null | undefined;
+    if (typeRaw && !isPartnerOrgType(typeRaw)) {
       throw new McpInvalidError("type must be a valid PartnerOrgType");
     }
+    const pick = <T,>(key: string, fallback: T): T => (input[key] === undefined ? fallback : (input[key] as T));
+    const textOrNull = (key: string, fallback: string | null) => pick<string | null>(key, fallback)?.trim() || null;
 
-    await updatePartnerOrg(
-      orgId,
+    const result = await saveOrgDetails(
+      stored,
       {
-        name,
-        website: (input.website as string | undefined)?.trim() || null,
-        logoUrl: (input.logoUrl as string | undefined)?.trim() || null,
-        isIndividual: (input.isIndividual as boolean | undefined) ?? false,
-        primaryContactId,
-        type: typeRaw ?? null,
-        address: (input.address as string | undefined)?.trim() || null,
-        legalEntityName: (input.legalEntityName as string | undefined)?.trim() || null,
-        tags: (input.tags as string[] | undefined) ?? [],
-        notes: (input.notes as string | undefined)?.trim() || null,
-        ...(typeof input.showcaseConsent === "boolean" && { showcaseConsent: input.showcaseConsent }),
-        referredByContactId,
+        name: pick<string | null>("name", stored.name) ?? "",
+        isIndividual: pick("isIndividual", stored.isIndividual),
+        email: pick<string | null>("email", stored.memberships[0]?.contact.email ?? "") ?? "",
+        website: textOrNull("website", stored.website),
+        logoUrl: textOrNull("logoUrl", stored.logoUrl),
+        primaryContactId: pick<string | null>("primaryContactId", stored.primaryContactId) || null,
+        type: typeRaw === undefined ? stored.type : isPartnerOrgType(typeRaw) ? typeRaw : null,
+        address: textOrNull("address", stored.address),
+        legalEntityName: textOrNull("legalEntityName", stored.legalEntityName),
+        tags: pick<string[] | null>("tags", stored.tags) ?? [],
+        notes: textOrNull("notes", stored.notes),
+        showcaseConsent: pick("showcaseConsent", stored.showcaseConsent),
+        referredByContactId: pick<string | null>("referredByContactId", stored.referredByContactId) || null,
       },
       { actorUserId: callerId },
     );
-    await logPartnerActivity(prisma, {
-      orgId,
-      actorUserId: callerId,
-      type: "OrgUpdated",
-    });
+    if ("error" in result) throw new McpInvalidError(result.error);
     return { ok: true };
   }
 

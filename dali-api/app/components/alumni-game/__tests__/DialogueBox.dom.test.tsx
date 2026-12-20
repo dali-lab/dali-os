@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { CHOICE_ARM_MS, DialogueBox } from "../DialogueBox";
+import { REACTION_FRAME_MS } from "../reaction";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -41,5 +42,40 @@ describe("DialogueBox choices", () => {
     });
     await act(async () => choice.click());
     expect(onPick).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("DialogueBox portrait", () => {
+  const frames = ["f1.png", "f2.png", "f3.png"];
+  const src = () => container.querySelector(".ag-dialogue-portrait img")?.getAttribute("src");
+  const render = (spec: { portrait: string; portraitFrames?: string[] }) =>
+    act(() =>
+      root.render(
+        createElement(DialogueBox, { spec: { name: "Lorie", lines: ["hi"], ...spec }, onClose: () => {} }),
+      ),
+    );
+
+  it("shows the still portrait when there are no frames", () => {
+    render({ portrait: "still.png" });
+    expect(src()).toBe("still.png");
+  });
+
+  it("loops through the reaction frames", () => {
+    render({ portrait: "still.png", portraitFrames: frames });
+    expect(src()).toBe("f1.png");
+    act(() => vi.advanceTimersByTime(REACTION_FRAME_MS));
+    expect(src()).toBe("f2.png");
+    act(() => vi.advanceTimersByTime(REACTION_FRAME_MS));
+    expect(src()).toBe("f3.png");
+    act(() => vi.advanceTimersByTime(REACTION_FRAME_MS));
+    expect(src()).toBe("f1.png");
+  });
+
+  it("holds the last frame when the alum prefers reduced motion", () => {
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("reduce") }));
+    render({ portrait: "still.png", portraitFrames: frames });
+    act(() => vi.advanceTimersByTime(REACTION_FRAME_MS * 5));
+    expect(src()).toBe("f3.png");
+    vi.unstubAllGlobals();
   });
 });

@@ -14,6 +14,7 @@ import { createMaterialPage, moveMaterialPage, moveMaterialFile, renameMaterialP
 import { setSessionCheckInOpen } from "~/education/lib/session-checkin.server";
 import { createAssignment, updateAssignment, deleteAssignment } from "~/education/lib/assignments.server";
 import { postAnnouncement, deleteAnnouncement } from "~/education/lib/announcements.server";
+import { createPost, deletePost } from "~/education/lib/discussions.server";
 import { saveAttendance } from "~/education/lib/attendance.server";
 import { upsertStudentNote } from "~/education/lib/student-notes.server";
 import { bindOfferingCertificateTemplate } from "~/education/lib/certificate-templates.server";
@@ -258,6 +259,28 @@ const deleteAnnouncementHandler: ManageContentHandler = async ({ formData, offer
   return "error" in result ? fail(result) : { ok: true };
 };
 
+const postDiscussionHandler: ManageContentHandler = async ({ formData, offeringId, userId, request }) => {
+  const result = await createPost({
+    request,
+    offeringId,
+    authorId: userId,
+    body: String(formData.get("body") ?? ""),
+    parentId: String(formData.get("parentId") ?? "") || null,
+  });
+  return "error" in result ? fail(result) : { ok: true };
+};
+
+const deleteDiscussionHandler: ManageContentHandler = async ({ formData, offeringId, userId, request }) => {
+  const result = await deletePost({
+    request,
+    postId: String(formData.get("postId") ?? ""),
+    offeringId,
+    actorId: userId,
+    isManager: true,
+  });
+  return "error" in result ? fail(result) : { ok: true };
+};
+
 const setFormBindingHandler: ManageContentHandler = async ({ formData, offeringId, userId, request }) => {
   const result = await setFormBinding({
     request,
@@ -415,6 +438,8 @@ export const MANAGE_CONTENT_ACTIONS = {
   "delete-assignment": deleteAssignmentHandler,
   "post-announcement": postAnnouncementHandler,
   "delete-announcement": deleteAnnouncementHandler,
+  "post-discussion": postDiscussionHandler,
+  "delete-discussion": deleteDiscussionHandler,
   "set-form-binding": setFormBindingHandler,
   "bind-certificate-template": bindCertificateTemplateHandler,
   "preview-close-out": previewCloseOutHandler,

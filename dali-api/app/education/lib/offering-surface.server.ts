@@ -1,5 +1,5 @@
 import { redirect } from "react-router";
-import { requireAuth } from "~/lib/auth";
+import { isLabMemberSession, requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { ensureBlocks } from "~/collab/legacy/pm-to-blocknote";
 import { getOfferingDetail, registrationOpen } from "~/education/lib/offerings.server";
@@ -17,8 +17,10 @@ import {
   getAssignmentForStudent,
   submitAssignment,
   ensureDocSubmissionRow,
+  submissionDocRoom,
 } from "~/education/lib/assignments.server";
 import { sendsAway, type OfferingSurface } from "./offering-surface";
+import { isSharedDocLive } from "./shared-doc";
 
 type OfferingArgs = { request: Request; params: { offeringId?: string } };
 type AssignmentArgs = { request: Request; params: { offeringId?: string; assignmentId?: string } };
@@ -27,7 +29,7 @@ type PageArgs = { request: Request; params: { offeringId?: string; pageId?: stri
 export async function loadApply({ request, params }: OfferingArgs, surface: OfferingSurface) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  if (sendsAway(surface, auth.user.type)) {
+  if (sendsAway(surface, await isLabMemberSession(auth, request))) {
     return redirect(`${surface.otherBase}/${params.offeringId}/apply`);
   }
 
@@ -105,19 +107,16 @@ export async function loadAssignment({ request, params }: AssignmentArgs, surfac
   });
   if (!result) throw new Response("Not found", { status: 404 });
 
-  // For Doc-type assignments, ensure a submission row exists with contentDocId
-  // set so the collab editor has a room to bind to before the student submits.
   if (
     result.assignment.submissionType === "Doc" &&
     applicationId !== null &&
-    !result.submission?.contentDocId
+    (!result.submission || result.submission.contentDocId !== submissionDocRoom(result.submission.id))
   ) {
     await ensureDocSubmissionRow({
       assignmentId: params.assignmentId!,
       studentId: auth.user.sub,
       applicationId,
     });
-    // Re-fetch after upsert so contentDocId is present in the returned data.
     const refreshed = await getAssignmentForStudent({
       assignmentId: params.assignmentId!,
       offeringId: params.offeringId!,
@@ -206,31 +205,31 @@ export async function loadMaterialPage({ request, params }: PageArgs, surface: O
     params.offeringId!,
     surface.kind,
   );
-  const page = await readMaterialPage(params.offeringId!, params.pageId!, { skipShared: true });
+  const offering = await prisma.educationOffering.findUnique({
+    where: { id: params.offeringId! },
+    select: { title: true, status: true, closedOutAt: true },
+  });
+  const sharedLive = isSharedDocLive(offering);
+  const page = await readMaterialPage(params.offeringId!, params.pageId!, { skipShared: sharedLive });
   if (!page) throw new Response("Not found", { status: 404 });
-  const [offering, me] = await Promise.all([
-    prisma.educationOffering.findUnique({
-      where: { id: params.offeringId! },
-      select: { title: true },
-    }),
-    // Only the shared-doc (co-edit) path needs the author's display name.
-    page.studentEditable
-      ? prisma.user.findUnique({
-          where: { id: auth.user.sub },
-          select: { firstName: true, lastName: true },
-        })
-      : Promise.resolve(null),
-  ]);
+  const coEditing = page.studentEditable && sharedLive;
+  const me = coEditing
+    ? await prisma.user.findUnique({
+        where: { id: auth.user.sub },
+        select: { firstName: true, lastName: true },
+      })
+    : null;
   return {
     offeringId: params.offeringId!,
     offeringTitle: offering?.title ?? "Offering",
     page: {
       id: page.id,
       title: page.title,
-      studentEditable: page.studentEditable,
+      studentEditable: coEditing,
+      sharedReadOnly: page.studentEditable && !sharedLive,
       content: page.content,
     },
-    collabToken: page.studentEditable ? await getCollabToken(request) : null,
+    collabToken: coEditing ? await getCollabToken(request) : null,
     userName: me ? `${me.firstName} ${me.lastName}`.trim() : "Student",
     isManager,
   };

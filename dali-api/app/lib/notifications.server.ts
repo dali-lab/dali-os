@@ -6,6 +6,7 @@ import type { Prisma } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
 import { EVENT_TYPES, isEventType, type EventDef } from "~/lib/notification-events";
 import { noteForOccurrence } from "~/calendar/lib/meeting-occurrences";
+import { resolvedClassNotificationIds } from "~/lib/class-notification-state.server";
 
 // Invites for a Cancelled meeting are hidden everywhere — inbox, bell,
 // tasks, and digest emails alike. Combine this with the per-user filter on
@@ -152,7 +153,15 @@ export async function listMyNotifications(
     }),
   ]);
 
-  return { items, unreadCount };
+  const resolved = await resolvedClassNotificationIds(
+    userId,
+    items.filter((r) => !r.readAt),
+  );
+  if (resolved.size === 0) return { items, unreadCount };
+  return {
+    items: items.filter((r) => !resolved.has(r.id)),
+    unreadCount: Math.max(0, unreadCount - resolved.size),
+  };
 }
 
 export type DesktopPrefRow = { eventType: string; desktop: boolean };

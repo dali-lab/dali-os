@@ -48,14 +48,12 @@ export type PaperworkInput = {
   termIsNext: boolean;
   returnedExpenses: { id: string; merchant: string | null; totalCents: number | null; decisionNote: string | null }[];
   unpaidExpenseCount: number;
-  expensesEnabled: boolean;
   fileableCards: { nickname: string; last4: string }[];
   outstandingSignatures: { bindingId: string; documentName: string }[];
   signedCount: number;
   staffingForms: { slot: string; formName: string; fillLink: string; submitted: boolean; submittedAt: string | null }[];
   classCount: number | null;
   applications: { id: string; title: string; body: string | null; link: string | null; dueAt: string | null }[];
-  referEnabled: boolean;
   referralCount: number;
   certificateCount: number;
   wallet: { done: boolean } | null;
@@ -141,9 +139,8 @@ function termRows(input: PaperworkInput): TermRow[] {
 }
 
 function anytimeTiles(input: PaperworkInput): AnytimeTile[] {
-  const tiles: AnytimeTile[] = [];
-  if (input.expensesEnabled) {
-    tiles.push({
+  const tiles: AnytimeTile[] = [
+    {
       id: "expense",
       title: "File an expense",
       detail:
@@ -153,16 +150,14 @@ function anytimeTiles(input: PaperworkInput): AnytimeTile[] {
             ? input.fileableCards.map((c) => `${c.nickname} ··${c.last4}`).join(", ")
             : "Receipts for lab purchases",
       href: "/expenses",
-    });
-  }
-  if (input.referEnabled) {
-    tiles.push({
+    },
+    {
       id: "refer",
       title: "Refer a partner",
       detail: input.referralCount > 0 ? `${input.referralCount} sent` : "Leads for new partner projects",
       href: "/refer",
-    });
-  }
+    },
+  ];
   if (input.certificateCount > 0) {
     tiles.push({ id: "certificates", title: "Your certificates", detail: `${input.certificateCount} earned`, href: "/education" });
   }

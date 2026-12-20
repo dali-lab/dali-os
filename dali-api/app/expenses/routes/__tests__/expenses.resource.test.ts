@@ -6,7 +6,6 @@ const m = vi.hoisted(() => ({
   isImpersonating: vi.fn(),
   impersonationAllowsWrites: vi.fn(),
   getUserRoles: vi.fn(),
-  isFeatureEnabled: vi.fn(),
   loadExpenseViewer: vi.fn(),
   createReceiptUpload: vi.fn(),
   exportExpensesCsv: vi.fn(),
@@ -25,7 +24,6 @@ vi.mock("~/lib/auth", () => ({
 }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: m.getUserRoles }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: m.isFeatureEnabled }));
 vi.mock("../../lib/viewer.server", () => ({ loadExpenseViewer: m.loadExpenseViewer }));
 vi.mock("../../lib/receipts.server", async () => {
   const { BadRequestError } = await import("~/lib/http-error");
@@ -51,7 +49,6 @@ beforeEach(() => {
   m.isLabMemberSession.mockResolvedValue(true);
   m.isImpersonating.mockReturnValue(false);
   m.getUserRoles.mockResolvedValue({ hasAlumniView: false });
-  m.isFeatureEnabled.mockResolvedValue(true);
   m.loadExpenseViewer.mockResolvedValue(viewer);
 });
 
@@ -64,11 +61,6 @@ describe("POST /expenses/upload", () => {
     const r = await presign({ contentTypes: ["image/jpeg", "application/pdf"] });
     expect(m.createReceiptUpload).toHaveBeenCalledWith("u1", "image/jpeg");
     expect((await r.json()).uploads.map((u: { key: string }) => u.key)).toEqual(["k-image/jpeg", "k-application/pdf"]);
-  });
-  it("404s when the flag is off", async () => {
-    m.isFeatureEnabled.mockResolvedValue(false);
-    expect((await presign({ contentTypes: ["image/jpeg"] })).status).toBe(404);
-    expect(m.createReceiptUpload).not.toHaveBeenCalled();
   });
   it("401s when signed out", async () => {
     m.requireAuth.mockResolvedValue({ ok: false });
@@ -128,11 +120,6 @@ describe("GET /expenses/export", () => {
   });
   it("rejects an unknown format", async () => {
     expect((await exporter("format=xlsx")).status).toBe(400);
-  });
-  it("404s when the flag is off", async () => {
-    m.isFeatureEnabled.mockResolvedValue(false);
-    expect((await exporter("format=csv")).status).toBe(404);
-    expect(m.exportExpensesCsv).not.toHaveBeenCalled();
   });
   it("maps a library refusal to its status", async () => {
     m.exportExpensesCsv.mockRejectedValue(new ExpenseError("forbidden", "Only Core can see every expense."));
@@ -199,12 +186,9 @@ describe("GET /expenses/receipts/:receiptId", () => {
     expect((await fetchReceipt()).status).toBe(503);
     expect(m.openReceipt).not.toHaveBeenCalled();
   });
-  it("needs a signed-in member with expenses on", async () => {
+  it("needs a signed-in member", async () => {
     m.requireAuth.mockResolvedValue({ ok: false });
     expect((await fetchReceipt()).status).toBe(401);
-    m.requireAuth.mockResolvedValue({ ok: true, user: { sub: "u1" } });
-    m.isFeatureEnabled.mockResolvedValue(false);
-    expect((await fetchReceipt()).status).toBe(404);
     expect(m.openReceipt).not.toHaveBeenCalled();
   });
 });

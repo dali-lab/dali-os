@@ -28,16 +28,27 @@ import {
 } from "./project-assignments.server";
 import { notify } from "~/lib/notify.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
-import { staffingFinalizeWelcomeKey } from "~/lib/outbound-keys.server";
+import { randomUUID } from "node:crypto";
+import {
+  staffingFinalizeWelcomeFollowUpKey,
+  staffingFinalizeWelcomeKey,
+} from "~/lib/outbound-keys.server";
+import { findLatestStaffingWelcome } from "./staffing-welcome.server";
 import { notifyAdminsOfPromotion, isLevelAdvance } from "~/lib/promotion-notify.server";
 import type { Level } from "~/lib/level";
-import { dedupeLiveAssignments } from "./staffing-board";
+import { dedupeLiveAssignments, listNames } from "./staffing-board";
 import { publishCycleChange } from "./staffing-events.server";
 import { derivePairings, findDomainsMissingMentors } from "./mentorship-pairings";
 import { grantTeamRepos } from "./github-team-sync";
+import { possibleHireBlockers } from "./staffing-waitlist.server";
+import { isCore } from "~/lib/roles";
+import { setTermPi } from "~/partners/lib/partner-renewals.server";
 
 const AUTOMATIONS = ["assignments", "slack", "gmail", "github"] as const;
 type Automation = (typeof AUTOMATIONS)[number];
+
+export const SLACK_WELCOME_MODES = ["edit", "new"] as const;
+export type SlackWelcomeMode = (typeof SLACK_WELCOME_MODES)[number];
 
 type StepResult = { status: "ok" | "skipped" | "error"; message: string };
 
@@ -63,6 +74,8 @@ export type FinalizeStaffingBody = {
   githubTeamSlug?: string;
   saveFieldsOnly?: boolean;
   promoteMentors?: boolean;
+  piUserId?: string | null;
+  slackWelcome?: SlackWelcomeMode;
 };
 
 export type FinalizeStaffingResult =
@@ -115,7 +128,23 @@ export async function finalizeStaffing(
     if (Object.keys(patch).length > 0) {
       await updateProjectSettings({ projectId: project.id, actorId, isCore: true, patch, request });
     }
+    if (body.piUserId !== undefined) {
+      const piUserId = body.piUserId || null;
+      if (piUserId && !(await isCore(piUserId, request))) {
+        throw new FinalizeInputError("A PI must be a Core member.");
+      }
+      if (!(await setTermPi({ projectId: project.id, termId: cycle.termId, piUserId, actorId, request }))) {
+        throw new FinalizeInputError("This project isn't running this term, so it can't have a PI.");
+      }
+    }
     return { saved: true };
+  }
+
+  const blockers = await possibleHireBlockers(cycle.id, project.id);
+  if (blockers.length > 0) {
+    throw new FinalizeInputError(
+      `Accept or remove ${listNames(blockers)} first. Possible hires aren't members yet, so ${project.name} can't be finalized.`,
+    );
   }
 
   const results: Record<Automation, StepResult> = {} as Record<Automation, StepResult>;
@@ -389,7 +418,7 @@ export async function finalizeStaffing(
             user: { select: SLACK_INVITE_USER_SELECT },
           },
         });
-        const [overrideRows, externalRows] = await Promise.all([
+        const [overrideRows, externalRows, projectTerm] = await Promise.all([
           prisma.staffingMentorRole.findMany({
             where: { staffingCycleId: cycle.id },
             select: { userId: true, isMentor: true },
@@ -397,6 +426,10 @@ export async function finalizeStaffing(
           prisma.externalMentor.findMany({
             where: { staffingCycleId: cycle.id, projectId: project.id },
             select: { domainId: true, user: { select: { firstName: true, lastName: true } } },
+          }),
+          prisma.projectTerm.findUnique({
+            where: { projectId_termId: { projectId: project.id, termId: cycle.termId } },
+            select: { pi: { select: { firstName: true, lastName: true } } },
           }),
         ]);
         const overrideByUser = new Map(overrideRows.map((r) => [r.userId, r.isMentor]));
@@ -488,28 +521,31 @@ export async function finalizeStaffing(
                 .join("\n\n")
             : "_No confirmed members yet._";
         const repoLines = (project.repoUrls ?? []).map((u) => `• ${u}`);
+        const pi = projectTerm?.pi;
+        const piLine = pi ? `*PI:* ${`${pi.firstName} ${pi.lastName}`.trim()}\n\n` : "";
         const text =
           `*Welcome to ${project.name} ${cycle.name}!* Here ${
             repoLines.length > 0 ? "are your team and repos" : "is your team"
           } for the term :tada:\n\n` +
+          piLine +
           `*Team*\n${teamBlock}` +
           (repoLines.length > 0 ? `\n\n*Repos*\n${repoLines.join("\n")}` : "");
-        const welcome = await enqueueOutbound({
-          channel: "slack_channel",
-          target: channelId!,
-          slackText: text,
-          dedupKey: staffingFinalizeWelcomeKey(cycle.id, project.id),
-          eventType: "staffing.finalize",
-          createdByUserId: actorId,
+        const welcomeNote = await sendWelcome({
+          cycleId: cycle.id,
+          projectId: project.id,
+          channelId: channelId!,
+          text,
+          mode: body.slackWelcome,
+          actorId,
+          announced: roster.length,
         });
-        await drainNow([welcome.id]);
 
         results.slack = {
           status: "ok",
           message: summarize(
             channelNote,
             `${inv.invited} invited`,
-            welcome.deduped ? "welcome already posted" : `${roster.length} announced`,
+            welcomeNote,
             missingMembers > 0 && `${missingMembers} no Slack account`,
           ),
         };
@@ -692,4 +728,58 @@ export async function finalizeStaffing(
   publishCycleChange(cycle.id);
 
   return { results };
+}
+
+async function sendWelcome(args: {
+  cycleId: string;
+  projectId: string;
+  channelId: string;
+  text: string;
+  mode: SlackWelcomeMode | undefined;
+  actorId: string;
+  announced: number;
+}): Promise<string> {
+  const base = {
+    channel: "slack_channel" as const,
+    slackText: args.text,
+    eventType: "staffing.finalize",
+    createdByUserId: args.actorId,
+  };
+  const followUpKey = (kind: "repost" | "edit") =>
+    staffingFinalizeWelcomeFollowUpKey(args.cycleId, args.projectId, kind, randomUUID());
+
+  if (args.mode === "edit") {
+    const previous = await findLatestStaffingWelcome(args.cycleId, args.projectId);
+    if (previous?.slackTs) {
+      const edit = await enqueueOutbound({
+        ...base,
+        target: previous.target,
+        slackEditTs: previous.slackTs,
+        dedupKey: followUpKey("edit"),
+      });
+      await drainNow([edit.id]);
+      return "welcome edited";
+    }
+  }
+
+  const first = await enqueueOutbound({
+    ...base,
+    target: args.channelId,
+    dedupKey: staffingFinalizeWelcomeKey(args.cycleId, args.projectId),
+  });
+  if (!first.deduped) {
+    await drainNow([first.id]);
+    return `${args.announced} announced`;
+  }
+  if (!args.mode) return "welcome already posted";
+
+  const repost = await enqueueOutbound({
+    ...base,
+    target: args.channelId,
+    dedupKey: followUpKey("repost"),
+  });
+  await drainNow([repost.id]);
+  return args.mode === "edit"
+    ? "earlier welcome can't be edited, posted a new one"
+    : "new welcome posted";
 }

@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Upload } from "lucide-react";
 import { useSubmit, useActionData, useNavigation } from "react-router";
+import { RESUBMITTED_AFTER_GRADING, needsRegrade } from "~/education/lib/regrade";
 import { FileAttachment } from "~/components/FilePreview";
 import { DocEditor, countWords } from "~/components/doc";
 import { PresenceProvider } from "~/components/collab/PresenceProvider";
@@ -9,11 +11,17 @@ import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { TextInput } from "~/components/ui/TextInput";
 import { TextArea } from "~/components/ui/TextArea";
 import { newUploadKey } from "~/lib/upload-client";
+import { uploadCapForKey } from "~/lib/file-validation";
+import { useToast } from "~/components/ui/toast";
 
-// Student-side assignment view: instructions (blocks read server-side, shown
-// read-only), submission UI per submissionType, and returned grade/feedback.
-// Files go straight to S3 via the existing presign flow; the submit action
-// receives S3 keys only.
+const SUBMITTED_TOAST: Record<AssignmentView["submissionType"], string> = {
+  Doc: "Turned in",
+  Complete: "Marked complete",
+  Text: "Submitted",
+  File: "Submitted",
+  Mixed: "Submitted",
+  Link: "Submitted",
+};
 
 export type AssignmentView = {
   id: string;
@@ -63,9 +71,19 @@ export function AssignmentWorkArea({
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
-  const actionData = useActionData<{ error?: string }>();
+  const actionData = useActionData<{ ok?: boolean; error?: string }>();
   const navigation = useNavigation();
   const submit = useSubmit();
+  const toast = useToast();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const awaitingResult = useRef(false);
+  const uploadCap = uploadCapForKey(`education/submissions/${assignment.id}`);
+
+  useEffect(() => {
+    if (navigation.state !== "idle" || !awaitingResult.current) return;
+    awaitingResult.current = false;
+    if (actionData?.ok) toast.success(SUBMITTED_TOAST[assignment.submissionType]);
+  }, [navigation.state, actionData, toast, assignment.submissionType]);
 
   // DocEditor can only render client-side (no SSR).
   useEffect(() => setMounted(true), []);
@@ -123,10 +141,10 @@ export function AssignmentWorkArea({
     fd.set("textContent", text);
     fd.set("files", JSON.stringify(files));
     fd.set("link", link);
+    awaitingResult.current = true;
     submit(fd, { method: "post" });
   }
 
-  // Shared grade/feedback block rendered for all types once graded.
   const gradeBlock = submission?.gradedAt != null && (
     <section className="bg-os-accent/5 border border-os-accent/30 rounded-lg p-4">
       <p className="text-xs font-semibold text-os-accent">
@@ -137,6 +155,9 @@ export function AssignmentWorkArea({
             : "Graded"}
         {` · ${formatDateTime(submission.gradedAt, tz)}`}
       </p>
+      {needsRegrade(submission) && (
+        <p className="mt-1 text-xs text-muted-foreground">{RESUBMITTED_AFTER_GRADING}</p>
+      )}
       {countWords(submission.feedbackContent) > 0 ? (
         <div className="mt-1">
           <DocEditor
@@ -157,20 +178,20 @@ export function AssignmentWorkArea({
 
   return (
     <div className="flex flex-col gap-5 max-w-3xl">
-      {/* instructionsContent is block JSON (loaders read via readDocAsBlocks). */}
-      {countWords(assignment.instructionsContent) > 0 && (
-        <section className="bg-os-card rounded-os-card p-5">
+      <section className="bg-os-card rounded-os-card p-5">
+        {countWords(assignment.instructionsContent) > 0 ? (
           <DocEditor
             features="notes"
             editable={false}
             initialContent={assignment.instructionsContent}
           />
-        </section>
-      )}
+        ) : (
+          <p className="text-sm text-muted-foreground italic">No instructions yet.</p>
+        )}
+      </section>
 
       {gradeBlock}
 
-      {/* ── Doc type: collab editor + turn-in button ─────────────────────── */}
       {assignment.submissionType === "Doc" && (
         <section className="bg-os-card rounded-os-card p-5">
           <div className="flex items-center justify-between gap-4 mb-3">
@@ -184,7 +205,7 @@ export function AssignmentWorkArea({
 
           {!canSubmit ? (
             <p className="text-sm text-muted-foreground italic">
-              Manager preview — submissions are for enrolled students.
+              This is a manager preview. Only enrolled students can submit.
             </p>
           ) : (
             <>
@@ -198,12 +219,13 @@ export function AssignmentWorkArea({
                     <DocEditor
                       key={submission.contentDocId}
                       features="notes"
+                      editable={!pastDue}
                       collab={{
                         documentName: submission.contentDocId,
                         token: collabToken,
                         userName: userName ?? "Student",
                       }}
-                      placeholder="Write your submission here — it saves automatically…"
+                      placeholder="Write your submission here. It saves automatically."
                       className="border border-border rounded-md min-h-[200px]"
                     />
                   </PresenceProvider>
@@ -219,15 +241,15 @@ export function AssignmentWorkArea({
               {actionData?.error && (
                 <p className="text-sm text-destructive mt-2">{actionData.error}</p>
               )}
-              {pastDue && !submission?.submittedAt && (
+              {pastDue && (
                 <p className="text-xs text-muted-foreground italic mt-2">
-                  This assignment is past due.
+                  This assignment closed on {formatDateTime(assignment.dueAt!, tz)}.
                 </p>
               )}
               {!pastDue && (
                 <form onSubmit={onSubmit} className="mt-3">
                   <p className="text-xs text-muted-foreground mb-2">
-                    Your doc saves live — click Turn in to record your submission time.
+                    Your doc saves as you type. Turn it in to record your submission time.
                   </p>
                   <Button
                     type="submit"
@@ -244,7 +266,6 @@ export function AssignmentWorkArea({
         </section>
       )}
 
-      {/* ── Complete type: mark-done button ──────────────────────────────── */}
       {assignment.submissionType === "Complete" && (
         <section className="bg-os-card rounded-os-card p-5">
           <div className="flex items-center justify-between gap-4 mb-3">
@@ -258,7 +279,7 @@ export function AssignmentWorkArea({
 
           {!canSubmit ? (
             <p className="text-sm text-muted-foreground italic">
-              Manager preview — completions are for enrolled students.
+              This is a manager preview. Only enrolled students can mark this complete.
             </p>
           ) : submission?.submittedAt ? (
             <p className="text-sm text-foreground">
@@ -288,7 +309,6 @@ export function AssignmentWorkArea({
         </section>
       )}
 
-      {/* ── Link type: URL input ──────────────────────────────────────────── */}
       {assignment.submissionType === "Link" && (
         <section className="bg-os-card rounded-os-card p-5">
           <div className="flex items-center justify-between gap-4 mb-3">
@@ -304,7 +324,7 @@ export function AssignmentWorkArea({
 
           {!canSubmit ? (
             <p className="text-sm text-muted-foreground italic">
-              Manager preview — submissions are for enrolled students.
+              This is a manager preview. Only enrolled students can submit.
             </p>
           ) : pastDue && !submission?.submittedAt ? (
             <p className="text-sm text-muted-foreground italic">
@@ -330,7 +350,7 @@ export function AssignmentWorkArea({
               )}
               {pastDue && (
                 <p className="text-xs text-os-amber">
-                  Heads up: the due date has passed — resubmitting is closed.
+                  The due date has passed, so you can't resubmit.
                 </p>
               )}
               <Button
@@ -346,7 +366,6 @@ export function AssignmentWorkArea({
         </section>
       )}
 
-      {/* ── Text / File / Mixed types ─────────────────────────────────────── */}
       {(assignment.submissionType === "Text" ||
         assignment.submissionType === "File" ||
         assignment.submissionType === "Mixed") && (
@@ -364,7 +383,7 @@ export function AssignmentWorkArea({
 
           {!canSubmit ? (
             <p className="text-sm text-muted-foreground italic">
-              Manager preview — submissions are for enrolled students.
+              This is a manager preview. Only enrolled students can submit.
             </p>
           ) : pastDue && !submission?.submittedAt ? (
             <p className="text-sm text-muted-foreground italic">
@@ -398,10 +417,23 @@ export function AssignmentWorkArea({
                       }
                     />
                   ))}
-                  <label className="text-xs text-muted-foreground">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={uploading}
+                      onClick={() => fileRef.current?.click()}
+                    >
+                      <Upload className="h-4 w-4" aria-hidden />
+                      {uploading ? "Uploading…" : files.length > 0 ? "Attach another file" : "Attach a file"}
+                    </Button>
+                    <span className="text-xs text-muted-foreground">Up to {uploadCap.label} per file</span>
                     <input
+                      ref={fileRef}
                       type="file"
-                      className="block text-xs"
+                      className="hidden"
+                      aria-label="Attach a file"
                       disabled={uploading}
                       onChange={(e) => {
                         const file = e.target.files?.[0];
@@ -409,8 +441,7 @@ export function AssignmentWorkArea({
                         e.target.value = "";
                       }}
                     />
-                    {uploading && "Uploading…"}
-                  </label>
+                  </div>
                   {uploadError && (
                     <p className="text-xs text-destructive">{uploadError}</p>
                   )}
@@ -421,7 +452,7 @@ export function AssignmentWorkArea({
               )}
               {pastDue && (
                 <p className="text-xs text-os-amber">
-                  Heads up: the due date has passed — resubmitting is closed.
+                  The due date has passed, so you can't resubmit.
                 </p>
               )}
               <Button

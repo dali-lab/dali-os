@@ -175,6 +175,17 @@ describe("synthesizePrePipelinePill", () => {
     ).toBe(null);
   });
 
+  it("returns null for a domain the applicant withdrew from", () => {
+    expect(
+      synthesizePrePipelinePill({
+        closureReason: "WithdrawnByApplicant",
+        application: { statusUpdates: [{ newStatus: "Submitted" }] },
+        interviews: [],
+        decisions: [],
+      }),
+    ).toBe(null);
+  });
+
   it("Reviewing: submitted, no decisions, no interview", () => {
     expect(
       synthesizePrePipelinePill({

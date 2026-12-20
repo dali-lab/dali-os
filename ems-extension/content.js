@@ -639,7 +639,6 @@
     }
     const body = BK.saveBody(config, bookings, d);
     if (state.dryRun) {
-      console.info("[DALI OS] Dry run: SaveReservation request", body);
       book.phase = "dryRun";
       book.payload = body;
       return render();
@@ -860,7 +859,7 @@
         "div",
         { class: "done" },
         el("strong", {}, "Dry run: nothing was sent to EMS"),
-        el("span", {}, `This is the SaveReservation request the extension would send, with ${plural(book.payload.cartBookings.length, "booking")}. It's also in this page's console. Turn off dry run in the extension's toolbar popup to book for real.`),
+        el("span", {}, `This is the SaveReservation request the extension would send, with ${plural(book.payload.cartBookings.length, "booking")}. Turn off dry run in the extension's toolbar popup to book for real.`),
       ),
       el("pre", { class: "payload" }, JSON.stringify(book.payload, null, 2)),
     ];

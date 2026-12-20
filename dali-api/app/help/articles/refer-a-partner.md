@@ -7,7 +7,7 @@ keywords: [referral, partner bounty, refer, lead, pitch, cold, warm, full pitch,
 questions: ["How do I refer a partner?","What is each kind of referral worth?","What happens the first time I refer someone?"]
 ---
 
-If you know a person or organization that could fund a project with DALI, you can send their details to Core. Core follows up with them, and a referral pays out when the partner signs on. Members open [Refer a partner](/refer) under **Lab** in the sidebar, inside **Paperwork** when your workspace has it. Alumni open it from [Opportunities](/community/opportunities). Members and alumni can both use it.
+If you know a person or organization that could fund a project with DALI, you can send their details to Core. Core follows up with them, and a referral pays out when the partner signs on. Members open [Refer a partner](/refer) from [Paperwork](/paperwork) under **Lab** in the sidebar, or press ⌘K and search for **Refer a partner**. Alumni open it from [Opportunities](/community/opportunities). Members and alumni can both use it.
 
 ## The first time
 

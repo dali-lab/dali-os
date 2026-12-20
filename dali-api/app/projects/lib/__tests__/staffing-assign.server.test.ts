@@ -9,6 +9,7 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 }));
 vi.mock("../project-assignments.server", () => ({ removeProjectAssignments: vi.fn() }));
 vi.mock("../staffing-events.server", () => ({ publishCycleChange: vi.fn() }));
+vi.mock("../staffing-waitlist.server", () => ({ possibleHireProblem: vi.fn() }));
 
 import { mockedPrisma } from "~/test-utils/prisma";
 import { logAuditEvent } from "~/lib/audit";
@@ -16,6 +17,7 @@ import { emit } from "~/lib/events/emit.server";
 import { removeProjectAssignments } from "../project-assignments.server";
 import { applyEligibilityWithNotify } from "~/admin/lib/eligibility.server";
 import { publishCycleChange } from "../staffing-events.server";
+import { possibleHireProblem } from "../staffing-waitlist.server";
 import { assignStaffing, setDomainEligibility, StaffingWriteError } from "../staffing-assign.server";
 
 const db = mockedPrisma();
@@ -26,6 +28,7 @@ beforeEach(() => {
   db.staffingCycle.findUnique.mockResolvedValue({ id: "c1", termId: "t1" } as never);
   db.project.findUnique.mockResolvedValue({ id: "pB" } as never);
   db.domain.count.mockResolvedValue(1);
+  vi.mocked(possibleHireProblem).mockResolvedValue(null);
   db.staffingAssignment.deleteMany.mockResolvedValue({ count: 2 } as never);
   vi.mocked(removeProjectAssignments).mockResolvedValue(1);
   db.staffingAssignment.updateMany.mockResolvedValue({ count: 1 } as never);
@@ -139,6 +142,25 @@ describe("assignStaffing", () => {
       where: { id: { in: ["domain_core_system"] }, isSystem: false },
     });
     expect(db.staffingAssignment.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects with the possible-hire problem before any write", async () => {
+    vi.mocked(possibleHireProblem).mockResolvedValue("A possible hire is placed at P1.");
+    const domains = [{ domainId: "d1", level: "P2" as const }];
+    await expect(assignStaffing({ ...base, projectId: "pB", domains })).rejects.toMatchObject({
+      status: 400,
+      message: "A possible hire is placed at P1.",
+    });
+    expect(possibleHireProblem).toHaveBeenCalledWith({ userId: "u1", termId: "t1", domains });
+    expect(db.staffingAssignment.deleteMany).not.toHaveBeenCalled();
+    expect(db.staffingAssignment.create).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+    expect(publishCycleChange).not.toHaveBeenCalled();
+  });
+
+  it("does not check possible hires when fully unassigning", async () => {
+    await assignStaffing({ ...base, projectId: null });
+    expect(possibleHireProblem).not.toHaveBeenCalled();
   });
 
   it("requires domains when assigning to a project", async () => {

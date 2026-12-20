@@ -63,6 +63,23 @@ describe("TaskPanel autosave", () => {
     expect(title.value).toBe("Wire the thing");
   });
 
+  it("wraps the title, saving on Enter and reverting on Escape", async () => {
+    await render({ url: "/?side=task:t1" });
+    const title = byLabel<HTMLTextAreaElement>("Title")!;
+    expect(title.tagName).toBe("TEXTAREA");
+    const press = (key: string) =>
+      act(async () => {
+        title.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+      });
+    await type(title, "Dropped");
+    await press("Escape");
+    expect(writes()).toEqual([]);
+    expect(title.value).toBe("Wire the thing");
+    await type(title, "Two\nlines");
+    await press("Enter");
+    expect(writes()).toEqual([{ url: "/api/tasks/t1", method: "PATCH", body: { title: "Two lines" } }]);
+  });
+
   it("saves the description on blur and clears it to null", async () => {
     await render({ url: "/?side=task:t1" });
     const desc = byLabel<HTMLTextAreaElement>("Description")!;
@@ -165,16 +182,19 @@ describe("TaskPanel autosave", () => {
   it("adds an unset field from its button and drops the button", async () => {
     await render({ url: "/?side=task:t1" });
     expect(byLabel("Starts")).toBeNull();
-    expect(byLabel("Blocked by")).toBeNull();
     expect(byLabel("Domain")).toBeNull();
     await click(fieldButton("Start date")!);
     expect(byLabel("Starts")).not.toBeNull();
     expect(fieldButton("Start date")).toBeUndefined();
-    expect(byLabel("Blocked by")).toBeNull();
-    await click(fieldButton("Blocked by")!);
-    expect(byLabel("Blocked by")).not.toBeNull();
     await click(fieldButton("Domain")!);
     expect(byLabel("Domain")).not.toBeNull();
+  });
+
+  it("always shows Blocked by, with no text when nothing blocks the task", async () => {
+    await render({ url: "/?side=task:t1" });
+    expect(byLabel("Blocked by")).not.toBeNull();
+    expect(fieldButton("Blocked by")).toBeUndefined();
+    expect(q("[data-side-panel=task]")!.textContent).not.toContain("Not blocked");
   });
 
   it("shows fields that are already set without their add button", async () => {
@@ -245,7 +265,8 @@ describe("StoryPanel", () => {
     await render({ url: "/?side=story:s1" });
     const panel = q("[data-panel-body=story]")!;
     expect(panel.textContent).toContain("User story");
-    expect(panel.textContent).toContain("From its tasks. A PM can set it by hand.");
+    expect(panel.textContent).not.toContain("From its tasks.");
+    expect(panel.textContent).not.toContain("A PM can set it by hand");
     expect(panel.textContent).toContain("Sprint 6 to 7");
     expect(panel.textContent).toContain("1 of 2 tasks done");
     const desc = byLabel<HTMLTextAreaElement>("Description")!;
@@ -340,3 +361,48 @@ async function act2(fn: () => void) {
   await flush();
 }
 void defaultOptions;
+
+describe("epic and story dependencies", () => {
+  const options = {
+    ...defaultOptions,
+    epics: [
+      { id: "e1", title: "Accounts", termIds: [] },
+      { id: "e2", title: "Billing", termIds: [] },
+    ],
+    stories: [
+      { id: "s1", title: "Login story", epicId: "e1" },
+      { id: "s2", title: "Reset password", epicId: "e1" },
+      { id: "s9", title: "Invoices", epicId: "e2" },
+    ],
+  } as unknown as typeof defaultOptions;
+
+  it("sets what an epic is blocked by", async () => {
+    await render({ url: "/?side=epic:e1", options });
+    const panel = q("[data-panel-body=epic]")!;
+    expect(panel.textContent).not.toContain("Not blocked");
+    await pick(byLabel("Blocked by"), "Billing");
+    expect(writes()).toEqual([{ url: "/api/epics/e1", method: "POST", body: { dependsOn: ["e2"] } }]);
+  });
+
+  it("only offers stories from the same epic", async () => {
+    await render({ url: "/?side=story:s1", options });
+    await click(byLabel("Blocked by"));
+    const labels = [...document.querySelectorAll<HTMLElement>("[role=option]")].map((o) => o.textContent?.trim());
+    expect(labels.some((l) => l?.startsWith("Reset password"))).toBe(true);
+    expect(labels.some((l) => l?.startsWith("Invoices"))).toBe(false);
+    expect(labels.some((l) => l?.startsWith("Login story"))).toBe(false);
+  });
+
+  it("lists what a story is blocked by and what it blocks, and opens them", async () => {
+    calls = mockFetch({
+      "GET /api/stories/s1": { ...storyDetail, dependsOn: ["s2"], blocks: ["s2"] },
+      "GET /api/epics/e1": { id: "e1", title: "Accounts", description: null, statusOverride: null },
+    });
+    const { router } = await render({ url: "/?side=story:s1", options });
+    const panel = q("[data-panel-body=story]")!;
+    expect(panel.textContent).toContain("Blocks");
+    const link = [...panel.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent?.includes("Reset password"));
+    await click(link!);
+    expect(new URLSearchParams(router.state.location.search).get("side")).toBe("story:s2");
+  });
+});

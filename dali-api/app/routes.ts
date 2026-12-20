@@ -246,6 +246,7 @@ export default [
       route("journeys/access", "journeys/routes/journeys.access.tsx"),
       route("journeys/reviews", "journeys/routes/journeys.reviews.tsx"),
       route("journeys/reviews/more", "journeys/routes/journeys.reviews.more.ts"),
+      route("journeys/decks", "journeys/routes/journeys.decks.ts"),
       route("journeys/:domain", "journeys/routes/journeys.$domain.tsx"),
       route("journeys/:domain/:journeyId", "journeys/routes/journeys.$domain.$journeyId.tsx"),
       route("journeys/:domain/:journeyId/edit", "journeys/routes/journeys.$domain.$journeyId.edit.tsx"),
@@ -357,6 +358,8 @@ export default [
     route("portal/education/:offeringId/page/:pageId", "routes/portal.education.$offeringId.page.$pageId.tsx"),
     route("portal/education/:offeringId/file/:fileId", "routes/portal.education.$offeringId.file.$fileId.tsx"),
     route("portal/education/:offeringId/assignments/:assignmentId", "routes/portal.education.$offeringId.assignments.$assignmentId.tsx"),
+    route("portal/education/:offeringId/journey", "routes/portal.education.$offeringId.journey.tsx"),
+    route("portal/education/:offeringId/journey/:moduleId", "routes/portal.education.$offeringId.journey.$moduleId.tsx"),
   ]),
 
   // Partner portal (external partner shell). Singular /partner =
@@ -440,6 +443,7 @@ export default [
   route("download", "routes/download.tsx"),
 
   route("alumni/welcome", "routes/alumni.welcome.tsx"),
+  route("alumni/closet", "routes/alumni.closet.tsx"),
   route("alumni/lab", "routes/alumni.lab.tsx"),
   route("alumni/onboarding", "routes/alumni.onboarding.tsx"),
   route("alumni/invite/:token", "routes/alumni.invite.$token.tsx"),
@@ -512,6 +516,7 @@ export default [
 
   // Global command-palette search (⌘K) — permission-scoped in the loader.
   route("api/search", "routes/api.search.ts"),
+  route("api/portal/search", "routes/api.portal.search.ts"),
 
   // High scores for the tetris game on the week 5 home landing scene.
   route("api/landing/tetris-scores", "routes/api.landing.tetris-scores.ts"),
@@ -521,8 +526,14 @@ export default [
   route("api/dino-scores", "routes/api.dino-scores.ts"),
   // Alumni onboarding game: pixel avatar save + Tim's profile quest chat.
   route("api/alumni-game/avatar", "routes/api.alumni-game.avatar.ts"),
+  route("api/alumni-game/store", "routes/api.alumni-game.store.ts"),
+  route("api/alumni-game/draw", "routes/api.alumni-game.draw.ts"),
   route("api/alumni-game/quest", "routes/api.alumni-game.quest.ts"),
   route("api/alumni-game/presence", "routes/api.alumni-game.presence.ts"),
+  route("api/alumni-game/board", "routes/api.alumni-game.board.ts"),
+  route("api/alumni-game/boards", "routes/api.alumni-game.boards.ts"),
+  route("api/alumni-game/greeting", "routes/api.alumni-game.greeting.ts"),
+  route("api/alumni-game/guide", "routes/api.alumni-game.guide.ts"),
 
   // Activities (specs/archive/activities.md): the time-boxed "mode" layer — the
   // onboarding scavenger hunt is mechanic #1. This endpoint feeds the shell's
@@ -561,6 +572,7 @@ export default [
   route("api/notifications/send", "admin/routes/api.notifications.send.ts"),
   route("api/notifications/:id/read", "routes/api.notifications.$id.read.ts"),
   route("api/notifications/:id/rsvp", "routes/api.notifications.$id.rsvp.ts"),
+  route("api/notifications/:id/class-action", "routes/api.notifications.$id.class-action.ts"),
 
   // Background jobs: admin controls + the manual tick trigger (secret header
   // or admin session; the in-process 60s interval is the primary driver).
@@ -692,9 +704,13 @@ export default [
   // bound forms at /forms/fill/:token — there are no direct submit endpoints.
 
   // Staffing board (always open; one cycle per term, auto-created on view)
+  route("api/chart-strings/grants", "projects/routes/api.chart-strings.grants.ts"),
+  route("api/chart-strings/lab-lines", "projects/routes/api.chart-strings.lab-lines.ts"),
+  route("api/chart-strings/check", "projects/routes/api.chart-strings.check.ts"),
   route("api/staffing/assign", "projects/routes/api.staffing.assign.ts"),
   route("api/staffing/finalize", "projects/routes/api.staffing.finalize.ts"),
   route("api/staffing/finalize-all", "projects/routes/api.staffing.finalize-all.ts"),
+  route("api/staffing/possible-hire/accept", "projects/routes/api.staffing.possible-hire.accept.ts"),
   route("api/staffing/term-channel", "projects/routes/api.staffing.term-channel.ts"),
   route("api/staffing/sync-teams", "projects/routes/api.staffing.sync-teams.ts"),
   route("api/staffing/board-member", "projects/routes/api.staffing.board-member.ts"),
@@ -731,6 +747,7 @@ export default [
   // Project epics & stories
   route("api/projects/:id/epics", "projects/routes/api.projects.$id.epics.ts"),
   route("api/projects/:id/epics/reorder", "projects/routes/api.projects.$id.epics.reorder.ts"),
+  route("api/projects/:id/milestone-checks", "projects/routes/api.projects.$id.milestone-checks.ts"),
   route("api/epics/:id", "projects/routes/api.epics.$id.ts"),
   route(
     "api/epics/:id/description-doc",
@@ -878,6 +895,7 @@ export default [
   route("api/partner-applications/:id/domains", "partners/routes/api.partner-applications.$id.domains.ts"),
   // PartnerApplicationModal's data load (GET).
   route("api/partner-applications/:id", "partners/routes/api.partner-applications.$id.ts"),
+  route("api/partner-applications/:id/contract.pdf", "partners/routes/api.partner-applications.$id.contract-pdf.ts"),
   route("api/partner-application-domains/:id", "partners/routes/api.partner-application-domains.$id.ts"),
   route(
     "api/partner-contacts/:id/email-thread/:indexId",
@@ -934,6 +952,9 @@ export default [
   route("api/hiring/domain-applications/:id/schedule-interview", "hiring/routes/api.domain-applications.$id.schedule-interview.ts"),
   route("api/hiring/domain-applications/:id/resend-invite", "hiring/routes/api.domain-applications.$id.resend-invite.ts"),
   route("api/hiring/domain-applications/:id/reopen-scheduling", "hiring/routes/api.domain-applications.$id.reopen-scheduling.ts"),
+  route("api/hiring/domain-applications/:id/feedback-request", "hiring/routes/api.domain-applications.$id.feedback-request.ts"),
+  route("api/hiring/cycles/:cycleId/feedback-requests", "hiring/routes/api.cycles.$cycleId.feedback-requests.ts"),
+  route("api/hiring/feedback-requests/:id/answer", "hiring/routes/api.feedback-requests.$id.answer.ts"),
 
   route("api/hiring/reviews/:id", "hiring/routes/api.reviews.$id.ts"),
   route("api/hiring/reviews/:id/submit", "hiring/routes/api.reviews.$id.submit.ts"),
@@ -1009,6 +1030,7 @@ export default [
   // AI document-writing assistant — requires an AI provider key to be active
   // (ANTHROPIC_API_KEY, or DARTMOUTH_CHAT_API_KEY for the Dartmouth Chat gateway).
   route("api/ai/doc", "routes/api.ai.doc.ts"),
+  route("api/ai/doc/blocknote", "routes/api.ai.doc.blocknote.ts"),
   route("api/ask", "routes/api.ask.ts"),
   route("api/ask/starters", "routes/api.ask.starters.ts"),
   route("api/help/pages", "routes/api.help.pages.ts"),

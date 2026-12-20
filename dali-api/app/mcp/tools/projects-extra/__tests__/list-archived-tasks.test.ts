@@ -6,6 +6,7 @@ vi.mock("~/lib/db.server", () => ({
     task: { findMany: vi.fn(), count: vi.fn().mockResolvedValue(0) },
   },
 }));
+vi.mock("~/lib/project-access.server", () => ({ canEditProject: vi.fn() }));
 vi.mock("~/lib/display", () => ({
   fullName: (u: { firstName: string; lastName: string }) =>
     `${u.firstName} ${u.lastName}`.trim(),
@@ -15,6 +16,7 @@ vi.mock("~/lib/prisma-shapes", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
+import { canEditProject } from "~/lib/project-access.server";
 import {
   runListArchivedTasks,
   LIST_ARCHIVED_TASKS_TOOL,
@@ -27,6 +29,7 @@ const mockPrisma = prisma as unknown as {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(canEditProject).mockResolvedValue(true);
 });
 
 describe("list_archived_tasks", () => {
@@ -39,6 +42,16 @@ describe("list_archived_tasks", () => {
     await expect(
       runListArchivedTasks("u1", { projectId: "nope" }),
     ).rejects.toMatchObject({ name: "McpNotFoundError" });
+  });
+
+  it("refuses a caller without edit access to the project", async () => {
+    mockPrisma.project.findUnique.mockResolvedValue({ id: "p1" });
+    vi.mocked(canEditProject).mockResolvedValue(false);
+    await expect(runListArchivedTasks("u1", { projectId: "p1" })).rejects.toMatchObject({
+      name: "McpForbiddenError",
+    });
+    expect(canEditProject).toHaveBeenCalledWith("u1", "p1");
+    expect(mockPrisma.task.findMany).not.toHaveBeenCalled();
   });
 
   it("returns empty list when no archived tasks", async () => {

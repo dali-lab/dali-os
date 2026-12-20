@@ -1,9 +1,12 @@
-import { SERVERS, serverKey } from "./lib/servers.js";
+import { SERVERS, availableServers, serverKey } from "./lib/servers.js";
 
 const select = document.getElementById("server");
 const saved = document.getElementById("saved");
+const available = availableServers(chrome.runtime.getManifest().host_permissions);
+if (available.length < 2) select.closest("label").hidden = true;
 
-for (const [key, { label }] of Object.entries(SERVERS)) {
+for (const key of available) {
+  const { label } = SERVERS[key];
   const option = document.createElement("option");
   option.value = key;
   option.textContent = label;
@@ -13,7 +16,7 @@ for (const [key, { label }] of Object.entries(SERVERS)) {
 const dryRun = document.getElementById("dryRun");
 
 chrome.storage.sync.get(["server", "dryRun"]).then(({ server, dryRun: dry }) => {
-  select.value = serverKey(server);
+  select.value = serverKey(server, available);
   dryRun.checked = dry !== false;
 });
 

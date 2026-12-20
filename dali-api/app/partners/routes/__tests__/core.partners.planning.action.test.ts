@@ -161,7 +161,13 @@ describe("pi intent", () => {
   it("still sets the PI for a term", async () => {
     const res = await post({ intent: "pi", projectId: "p1", termId: "t1", piUserId: "core-2" });
     expect(res.status).toBe(200);
-    expect(setTermPi).toHaveBeenCalledWith(prisma, { projectId: "p1", termId: "t1", piUserId: "core-2" });
+    expect(setTermPi).toHaveBeenCalledWith({
+      projectId: "p1",
+      termId: "t1",
+      piUserId: "core-2",
+      actorId: "core-1",
+      request: expect.any(Request),
+    });
   });
 
   it("refuses a PI who is not Core", async () => {

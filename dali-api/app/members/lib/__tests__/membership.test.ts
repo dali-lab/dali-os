@@ -225,7 +225,7 @@ describe("createOrPromoteMember identity backfill", () => {
         netId: "F001ABC",
         githubUsername: "changed",
         classYear: 2030,
-        phoneNumber: "555",
+        phoneNumber: "603-555-0100",
         birthday: "2001-02-03",
         dietaryRestrictions: "none",
         major: "Math",
@@ -239,7 +239,7 @@ describe("createOrPromoteMember identity backfill", () => {
         netId: "f001abc",
         major: "Math",
         majors: ["Math"],
-        phoneNumber: "555",
+        phoneNumber: "603-555-0100",
         dietaryRestrictions: "none",
         birthday: new Date("2001-02-03T00:00:00.000Z"),
       },
@@ -249,11 +249,11 @@ describe("createOrPromoteMember identity backfill", () => {
   it("does not update when every column is already set", async () => {
     mockLookup({
       ...EXISTING,
-      netId: "x",
+      netId: "f00xxxx",
       classYear: 2026,
-      phoneNumber: "1",
+      phoneNumber: "603-555-0101",
     });
-    await createOrPromoteMember({ ...OK, netId: "y", classYear: 2030, phoneNumber: "2" }, "actor");
+    await createOrPromoteMember({ ...OK, netId: "f00yyyy", classYear: 2030, phoneNumber: "603-555-0102" }, "actor");
     expect(mockPrisma.user.update).not.toHaveBeenCalled();
   });
 
@@ -290,7 +290,7 @@ describe("createOrPromoteMember identity backfill", () => {
         daliEmail: "ada@dali.dartmouth.edu",
         netId: "F001",
         githubUsername: "ada",
-        phoneNumber: "555",
+        phoneNumber: "603-555-0100",
         birthday: "2001-02-03",
         dietaryRestrictions: "vegan",
       },
@@ -304,7 +304,7 @@ describe("createOrPromoteMember identity backfill", () => {
       daliEmail: "ada@dali.dartmouth.edu",
       netId: "f001",
       githubUsername: "ada",
-      phoneNumber: "555",
+      phoneNumber: "603-555-0100",
       birthday: new Date("2001-02-03T00:00:00.000Z"),
       dietaryRestrictions: "vegan",
       classYear: undefined,

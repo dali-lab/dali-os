@@ -19,7 +19,7 @@ async function setup() {
   const sessions = await Promise.all(
     [1, 2].map((sequence) =>
       prisma.educationSession.create({
-        data: { offeringId: offering.id, sequence, datetime: new Date("2026-11-04T18:00:00Z") },
+        data: { offeringId: offering.id, sequence, datetime: new Date("2026-11-04T18:00:00Z"), endsAt: new Date("2026-11-04T19:00:00Z") },
       }),
     ),
   );

@@ -17,13 +17,17 @@ vi.mock("~/lib/pages.server", () => ({
   collectSubtree: vi.fn(),
   MAX_PAGE_DEPTH: 6,
 }));
-vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn() }));
+vi.mock("~/lib/pageAccess.server", () => ({
+  getPageAccess: vi.fn(),
+  getPageAccessBulk: vi.fn(),
+  PAGE_ACCESS_SELECT: { id: true },
+}));
 vi.mock("~/drive/lib/page-trash.server", () => ({ trashPage: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { isCore, isLabMember } from "~/lib/roles";
 import { createLabPage, pageDepth, collectSubtree } from "~/lib/pages.server";
-import { getPageAccess } from "~/lib/pageAccess.server";
+import { getPageAccess, getPageAccessBulk } from "~/lib/pageAccess.server";
 import { trashPage } from "~/drive/lib/page-trash.server";
 import {
   LIST_LAB_DOCUMENTS_TOOL,
@@ -46,6 +50,9 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(collectSubtree).mockResolvedValue({ ids: [], height: 0 });
   vi.mocked(trashPage).mockResolvedValue({ archivedDescendants: 0, archivedFiles: 0 });
+  vi.mocked(getPageAccessBulk).mockImplementation(
+    async (_u, pages) => new Map(pages.map((p) => [p.id, { canView: true, canEdit: false, canComment: false }])),
+  );
 });
 
 describe("list_lab_documents", () => {
@@ -75,35 +82,68 @@ describe("list_lab_documents", () => {
   it("lists only Lab-workspace pages, never Core ones, even for a Core caller", async () => {
     vi.mocked(isLabMember).mockResolvedValue(true);
     vi.mocked(isCore).mockResolvedValue(true);
+    vi.mocked(getPageAccess).mockResolvedValue({ canView: true } as never);
     mockPrisma.page.findMany.mockResolvedValue([]);
     await runListLabDocuments("u1", {});
     await runListLabDocuments("u1", { parentPageId: "core-folder" });
     for (const call of mockPrisma.page.findMany.mock.calls) {
       expect(call[0].where).toMatchObject({ workspaceType: "Lab", workspaceId: null });
     }
-    for (const call of mockPrisma.page.count.mock.calls) {
-      expect(call[0].where).toMatchObject({ workspaceType: "Lab" });
-    }
+  });
+
+  const row = (id: string) => ({ id, title: id, kind: "FreeForm", parentPageId: null, pinnedAt: null, position: 0, updatedAt: new Date("2026-01-01"), iconEmoji: null, tags: [] });
+
+  it("leaves out pages the caller can't view, and counts only what's left", async () => {
+    vi.mocked(isLabMember).mockResolvedValue(true);
+    mockPrisma.page.findMany.mockResolvedValue([row("open"), row("limited"), row("other")]);
+    vi.mocked(getPageAccessBulk).mockResolvedValue(
+      new Map([
+        ["open", { canView: true, canEdit: false, canComment: false }],
+        ["limited", { canView: false, canEdit: false, canComment: false }],
+        ["other", { canView: true, canEdit: false, canComment: false }],
+      ]),
+    );
+
+    const out = await runListLabDocuments("u1", {});
+    expect(getPageAccessBulk).toHaveBeenCalledWith("u1", expect.any(Array));
+    expect(out.documents.map((d) => d.id)).toEqual(["open", "other"]);
+    expect(out.page).toMatchObject({ total: 2, hasMore: false });
+  });
+
+  it("refuses a parent folder the caller can't view without listing it", async () => {
+    vi.mocked(isLabMember).mockResolvedValue(true);
+    vi.mocked(getPageAccess).mockResolvedValue({ canView: false } as never);
+
+    await expect(runListLabDocuments("u1", { parentPageId: "hidden" })).rejects.toMatchObject({
+      name: "LabDocumentError",
+      status: 404,
+    });
+    expect(getPageAccess).toHaveBeenCalledWith("u1", "hidden");
+    expect(mockPrisma.page.findMany).not.toHaveBeenCalled();
+  });
+
+  it("lists the children of a parent folder the caller can view", async () => {
+    vi.mocked(isLabMember).mockResolvedValue(true);
+    vi.mocked(getPageAccess).mockResolvedValue({ canView: true } as never);
+    mockPrisma.page.findMany.mockResolvedValue([row("child")]);
+
+    const out = await runListLabDocuments("u1", { parentPageId: "folder" });
+    expect(mockPrisma.page.findMany.mock.calls[0][0].where).toMatchObject({ parentPageId: "folder" });
+    expect(out.documents.map((d) => d.id)).toEqual(["child"]);
   });
 
   it("pages with an id tiebreak and a cursor, and the last page has none", async () => {
     vi.mocked(isLabMember).mockResolvedValue(true);
-    mockPrisma.page.count.mockResolvedValue(3);
-    const row = (id: string) => ({ id, title: id, kind: "FreeForm", parentPageId: null, pinnedAt: null, position: 0, updatedAt: new Date("2026-01-01"), iconEmoji: null, tags: [] });
-    mockPrisma.page.findMany.mockResolvedValueOnce([row("a"), row("b"), row("c")]);
+    mockPrisma.page.findMany.mockResolvedValue([row("a"), row("b"), row("c")]);
 
     const first = await runListLabDocuments("u1", { limit: 2 });
     expect(mockPrisma.page.findMany.mock.calls[0][0]).toMatchObject({
       orderBy: [{ pinnedAt: "desc" }, { position: "asc" }, { id: "asc" }],
-      skip: 0,
-      take: 3,
     });
     expect(first.documents.map((d) => d.id)).toEqual(["a", "b"]);
     expect(first.page).toMatchObject({ hasMore: true, limit: 2, total: 3 });
 
-    mockPrisma.page.findMany.mockResolvedValueOnce([row("c")]);
     const second = await runListLabDocuments("u1", { limit: 2, cursor: first.page.nextCursor! });
-    expect(mockPrisma.page.findMany.mock.calls[1][0]).toMatchObject({ skip: 2 });
     expect(second.documents.map((d) => d.id)).toEqual(["c"]);
     expect(second.page).toMatchObject({ nextCursor: null, hasMore: false });
   });

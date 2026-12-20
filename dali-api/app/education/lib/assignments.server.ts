@@ -2,15 +2,11 @@ import { prisma } from "~/lib/db.server";
 import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { notifyNewAssignment, notifyGraded } from "./notifications.server";
 import { isUploadKeyIssuedTo } from "~/lib/upload-keys";
+import { needsRegrade } from "./regrade";
 import type { SubmissionType } from "~/generated/prisma/client";
 
-/**
- * Deterministic collab room id for a student's Doc-type submission body.
- * Format mirrors the instructions room (`eduassignment:{id}:instructions`) and
- * the feedback room (`edusubmission:{id}:feedback`).
- */
-export function submissionDocRoom(assignmentId: string, studentId: string): string {
-  return `edusubmission:${assignmentId}:${studentId}:body`;
+export function submissionDocRoom(submissionId: string): string {
+  return `edusubmission:${submissionId}:content`;
 }
 
 // Assignments are scoped to the offering as a whole or to one session
@@ -163,7 +159,7 @@ export async function deleteAssignment(args: {
     where: { assignmentId: args.assignmentId },
   });
   if (submissions > 0)
-    return { error: "Students have submitted — this assignment can't be deleted", status: 400 };
+    return { error: "Students have already submitted work, so this assignment can't be deleted.", status: 400 };
   await withEventsTx(tx, async (db) => {
     await db.educationAssignment.delete({ where: { id: args.assignmentId } });
     await emit(db, {
@@ -216,7 +212,7 @@ export async function getAssignmentForStudent(args: {
       feedbackText: true,
     },
   });
-  return { assignment, submission };
+  return { assignment, submission: submission && { ...submission, needsRegrade: needsRegrade(submission) } };
 }
 
 /**
@@ -307,12 +303,9 @@ export async function submitAssignment(args: {
       upsertData = { submittedAt: new Date() };
       break;
 
-    case "Doc": {
-      // The doc body lives in the collab room; submitting just sets submittedAt.
-      const contentDocId = submissionDocRoom(args.assignmentId, args.studentId);
-      upsertData = { contentDocId, submittedAt: new Date() };
+    case "Doc":
+      upsertData = { submittedAt: new Date() };
       break;
-    }
 
     default:
       return { error: "Unknown submission type", status: 400 };
@@ -343,8 +336,14 @@ export async function submitAssignment(args: {
         ...("contentDocId" in upsertData ? { contentDocId: upsertData.contentDocId ?? null } : {}),
         submittedAt: upsertData.submittedAt,
       },
-      select: { id: true },
+      select: { id: true, contentDocId: true },
     });
+    if (assignment.submissionType === "Doc" && row.contentDocId !== submissionDocRoom(row.id)) {
+      await db.educationSubmission.update({
+        where: { id: row.id },
+        data: { contentDocId: submissionDocRoom(row.id) },
+      });
+    }
     await emit(db, {
       type: "education.submission.submitted",
       entityId: row.id,
@@ -356,18 +355,12 @@ export async function submitAssignment(args: {
   return { ok: true };
 }
 
-/**
- * Ensure a Doc-type submission row exists with contentDocId set so the collab
- * editor has a room to bind to on first open (before the student turns in).
- * No-op if the row already has a contentDocId.
- */
 export async function ensureDocSubmissionRow(args: {
   assignmentId: string;
   studentId: string;
   applicationId: string;
 }): Promise<void> {
-  const contentDocId = submissionDocRoom(args.assignmentId, args.studentId);
-  await prisma.educationSubmission.upsert({
+  const row = await prisma.educationSubmission.upsert({
     where: {
       assignmentId_studentId: {
         assignmentId: args.assignmentId,
@@ -378,19 +371,20 @@ export async function ensureDocSubmissionRow(args: {
       assignmentId: args.assignmentId,
       studentId: args.studentId,
       educationApplicationId: args.applicationId,
-      contentDocId,
       files: [],
       submittedAt: null,
     },
-    update: {
-      // Only set contentDocId if missing — don't stomp submittedAt.
-      contentDocId,
-    },
+    update: {},
+    select: { id: true, contentDocId: true },
   });
+  const room = submissionDocRoom(row.id);
+  if (row.contentDocId !== room) {
+    await prisma.educationSubmission.update({ where: { id: row.id }, data: { contentDocId: room } });
+  }
 }
 
 export async function listSubmissions(assignmentId: string) {
-  return prisma.educationSubmission.findMany({
+  const rows = await prisma.educationSubmission.findMany({
     where: { assignmentId },
     orderBy: { submittedAt: "asc" },
     select: {
@@ -407,6 +401,7 @@ export async function listSubmissions(assignmentId: string) {
       student: { select: { id: true, firstName: true, lastName: true } },
     },
   });
+  return rows.map((r) => ({ ...r, needsRegrade: needsRegrade(r) }));
 }
 
 export async function gradeSubmission(args: {

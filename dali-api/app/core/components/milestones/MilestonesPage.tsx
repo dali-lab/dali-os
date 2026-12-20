@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams, useSubmit } from "react-router";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { Link, useFetcher, useNavigate, useSearchParams, useSubmit } from "react-router";
+import { useToast } from "~/components/ui/toast";
+import { taskHref } from "~/lib/task-href";
 import {
   DndContext,
   PointerSensor,
@@ -17,25 +19,39 @@ import { ChevronLeft, ChevronRight, GripVertical, MoreHorizontal, Plus } from "l
 import { OsPageHeader } from "~/components/os-section";
 import { Button } from "~/components/ui/Button";
 import { NoMilestones, NothingForWeek, TermNotSetUp } from "./MilestonesEmptyStates";
+import { AudiencePicker, type Named, type Owner } from "./AudiencePicker";
+import { ChecklistProgress } from "./ChecklistProgress";
+import { ItemChecklist } from "./ItemChecklist";
+import { SideCards } from "./SideCards";
+import { RAISED, RAISED_SHADOW } from "./surfaces";
+import { ItemNotes } from "./ItemNotes";
+import { DeadlineField, ITEM_CONTROL_CLASS } from "./DeadlineField";
 import { IconButton } from "~/components/ui/IconButton";
 import { useDialog } from "~/components/ui/dialog";
-import { Menu, MenuItem, MultiSelect } from "~/components/ui/floating";
+import { Menu, MenuItem } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
 import {
   MILESTONE_WEEKS,
+  audienceOf,
+  goesToProjects,
+  projectProgress,
   itemsFor,
+  notesBlocks,
   reorder,
+  stepWeek,
+  titleLineClamp,
   weekRange,
   weekSummary,
+  type MeetingNoteLink,
   type MilestoneItem,
   type MilestoneKind,
 } from "~/core/lib/milestones";
 import { TextInput } from "~/components/ui/TextInput";
 import { InlineEdit } from "~/components/ui/InlineEdit";
-import { TextArea } from "~/components/ui/TextArea";
 
 type TermInfo = { id: string; code: string; label: string; startMs: number; endMs: number };
-type Member = { id: string; name: string };
+type Member = Owner;
+type Choices = { members: Member[]; groups: Named[]; projects: Named[] };
 
 export type MilestonesPageData = {
   terms: TermInfo[];
@@ -45,6 +61,9 @@ export type MilestonesPageData = {
   nextExists?: boolean;
   items?: MilestoneItem[];
   members?: Member[];
+  groups?: Named[];
+  projects?: Named[];
+  meetingNotes?: MeetingNoteLink[];
   currentWeek?: number | null;
   selectedWeek?: number;
   previousTerm?: { code: string; label: string } | null;
@@ -59,6 +78,31 @@ const weekName = (w: number) => `W${w}`;
 const weekId = (w: number) => `week:${w}`;
 
 type Send = (fields: Record<string, string | string[]>) => void;
+
+type TaskboardResult = { ok?: boolean; taskId?: string; error?: string };
+
+function useAddToTaskboard(id: string): () => void {
+  const fetcher = useFetcher<TaskboardResult>();
+  const toast = useToast();
+  const navigate = useNavigate();
+  const handled = useRef<TaskboardResult | undefined>(undefined);
+  useEffect(() => {
+    const result = fetcher.data;
+    if (fetcher.state !== "idle" || !result || handled.current === result) return;
+    handled.current = result;
+    const taskId = result.taskId;
+    if (taskId) {
+      toast.success("Added to the Core taskboard.", {
+        actions: [
+          { label: "Open task", onClick: () => navigate(taskHref({ id: taskId, projectId: "", projectKind: "CoreBoard" })) },
+        ],
+      });
+    } else if (result.error) {
+      toast.error(result.error);
+    }
+  }, [fetcher.state, fetcher.data, toast, navigate]);
+  return () => fetcher.submit({ intent: "to-taskboard", id }, { method: "post" });
+}
 
 function useSend(): Send {
   const submit = useSubmit();
@@ -82,7 +126,7 @@ export function MilestonesPage({ page }: { page: MilestonesPageData }) {
       {page.term ? (
         <TermBody key={page.term.id} page={page} />
       ) : (
-        <div className="rounded-os-card bg-os-card">
+        <div className={cn(RAISED, "rounded-os-card")}>
           <TermNotSetUp label={page.missingLabel} />
         </div>
       )}
@@ -191,7 +235,7 @@ function TermBody({ page }: { page: MilestonesPageData }) {
     <DndContext sensors={sensors} collisionDetection={collision} onDragEnd={onDragEnd}>
       <div className="flex flex-col gap-5">
         {empty && (
-          <div className="rounded-os-card bg-os-card">
+          <div className={cn(RAISED, "rounded-os-card")}>
             <NoMilestones
               termLabel={term.label}
               actions={
@@ -209,31 +253,133 @@ function TermBody({ page }: { page: MilestonesPageData }) {
             />
           </div>
         )}
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-11">
-          {MILESTONE_WEEKS.map((w) => (
-            <WeekCard
-              key={w}
-              week={w}
-              term={term}
-              items={sorted}
-              isCurrent={page.currentWeek === w}
-              isSelected={selected === w}
-              onSelect={() => selectWeek(w)}
-            />
-          ))}
-        </div>
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
+        <WeekStrip
+          term={term}
+          items={sorted}
+          currentWeek={page.currentWeek ?? null}
+          selected={selected}
+          onSelect={selectWeek}
+        />
+        <div key={selected} className="os-enter-rise grid gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
           <WeekDetail
             term={term}
             week={selected}
             items={sorted}
-            members={page.members ?? []}
+            choices={{ members: page.members ?? [], groups: page.groups ?? [], projects: page.projects ?? [] }}
             send={send}
           />
-          <SideCards page={page} week={selected} items={sorted} />
+          <SideCards page={page} week={selected} items={sorted} onSelect={selectWeek} />
         </div>
       </div>
     </DndContext>
+  );
+}
+
+const INSET =
+  "bg-[color-mix(in_srgb,var(--color-os-well)_40%,var(--color-os-bg))] shadow-[0_1px_2px_color-mix(in_srgb,var(--color-os-shadow)_90%,transparent),0_4px_12px_-6px_var(--color-os-shadow)]";
+const CARD_CHIP =
+  "bg-[color-mix(in_srgb,var(--color-os-fg)_10%,transparent)] shadow-[0_1px_2px_color-mix(in_srgb,var(--color-os-shadow)_80%,transparent)]";
+
+const prefersReducedMotion = () =>
+  typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function WeekStrip({
+  term,
+  items,
+  currentWeek,
+  selected,
+  onSelect,
+}: {
+  term: TermInfo;
+  items: MilestoneItem[];
+  currentWeek: number | null;
+  selected: number;
+  onSelect: (week: number) => void;
+}) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const cards = useRef(new Map<number, HTMLButtonElement>());
+  const hasScrolled = useRef(false);
+  const [edges, setEdges] = useState({ left: false, right: false });
+
+  const measure = () => {
+    const el = scroller.current;
+    if (!el) return;
+    setEdges({ left: el.scrollLeft > 4, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4 });
+  };
+
+  useEffect(() => {
+    const el = scroller.current;
+    const card = cards.current.get(selected);
+    if (!el || !card) return;
+    const left = card.offsetLeft - (el.clientWidth - card.offsetWidth) / 2;
+    const smooth = hasScrolled.current && !prefersReducedMotion();
+    el.scrollTo({ left, behavior: smooth ? "smooth" : "auto" });
+    hasScrolled.current = true;
+    measure();
+  }, [selected]);
+
+  useEffect(() => {
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, []);
+
+  const page = (dir: -1 | 1) => {
+    const el = scroller.current;
+    if (!el) return;
+    el.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+  };
+
+  const onKeyDown = (e: KeyboardEvent, week: number) => {
+    const next = stepWeek(week, e.key);
+    if (next === null) return;
+    e.preventDefault();
+    onSelect(next);
+    cards.current.get(next)?.focus({ preventScroll: true });
+  };
+
+  const fade = "pointer-events-none absolute inset-y-0 z-10 flex items-center px-1 transition-opacity duration-200";
+  return (
+    <div className="relative">
+      <div
+        ref={scroller}
+        onScroll={measure}
+        role="group"
+        aria-label="Weeks"
+        className="relative -mx-1 -mb-6 -mt-2 flex snap-x snap-proximity gap-2 overflow-x-auto scroll-px-2 px-1 pb-6 pt-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {MILESTONE_WEEKS.map((w) => (
+          <WeekCard
+            key={w}
+            week={w}
+            term={term}
+            items={items}
+            isCurrent={currentWeek === w}
+            isSelected={selected === w}
+            onSelect={() => onSelect(w)}
+            onKeyDown={(e) => onKeyDown(e, w)}
+            cardRef={(node) => {
+              if (node) cards.current.set(w, node);
+              else cards.current.delete(w);
+            }}
+          />
+        ))}
+      </div>
+      <div
+        className={cn(fade, "left-0 justify-start", edges.left ? "opacity-100" : "opacity-0")}
+      >
+        {edges.left && (
+          <IconButton label="Earlier weeks" icon={ChevronLeft} onClick={() => page(-1)} className={cn(RAISED, "pointer-events-auto rounded-full")} />
+        )}
+      </div>
+      <div
+        className={cn(fade, "right-0 justify-end", edges.right ? "opacity-100" : "opacity-0")}
+      >
+        {edges.right && (
+          <IconButton label="Later weeks" icon={ChevronRight} onClick={() => page(1)} className={cn(RAISED, "pointer-events-auto rounded-full")} />
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -244,6 +390,8 @@ function WeekCard({
   isCurrent,
   isSelected,
   onSelect,
+  onKeyDown,
+  cardRef,
 }: {
   week: number;
   term: TermInfo;
@@ -251,35 +399,68 @@ function WeekCard({
   isCurrent: boolean;
   isSelected: boolean;
   onSelect: () => void;
+  onKeyDown: (e: KeyboardEvent) => void;
+  cardRef: (node: HTMLButtonElement | null) => void;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: weekId(week) });
   const summary = weekSummary(items, week);
   const { startMs } = weekRange(term, week);
+  const clamp = titleLineClamp(summary.titles.length) === 4 ? "line-clamp-4" : "line-clamp-2";
   return (
     <button
-      ref={setNodeRef}
+      ref={(node) => {
+        setNodeRef(node);
+        cardRef(node);
+      }}
       type="button"
       onClick={onSelect}
+      onKeyDown={onKeyDown}
       aria-pressed={isSelected}
+      aria-current={isCurrent ? "date" : undefined}
       aria-label={`Week ${week}`}
+      tabIndex={isSelected ? 0 : -1}
       className={cn(
-        "flex min-h-28 flex-col gap-1 rounded-os-card border p-2.5 text-left transition-colors",
-        isCurrent ? "border-os-accent" : "border-transparent",
+        "group flex min-h-32 w-48 shrink-0 snap-start flex-col gap-1.5 rounded-os-card border p-2.5 text-left",
+        "border",
+        RAISED_SHADOW,
+        "transition-[background-color,border-color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]",
+        "motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-[0.97] hover:shadow-[inset_0_1px_0_color-mix(in_srgb,white_55%,transparent),0_2px_4px_var(--color-os-shadow),0_14px_28px_-12px_var(--color-os-shadow)]",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus",
+        isCurrent
+          ? "border-os-accent"
+          : isSelected
+            ? "border-[color-mix(in_srgb,var(--area-tint)_60%,var(--color-os-card))]"
+            : "border-os-container/70",
         isSelected
-          ? "bg-[color-mix(in_srgb,var(--area-tint)_45%,transparent)]"
-          : "bg-os-card hover:bg-[color-mix(in_srgb,var(--area-tint)_22%,transparent)]",
-        isOver && "ring-2 ring-os-accent-ink",
+          ? "bg-[color-mix(in_srgb,var(--area-tint)_45%,var(--color-os-card))]"
+          : "bg-os-card hover:bg-[color-mix(in_srgb,var(--area-tint)_22%,var(--color-os-card))]",
+        isOver && "ring-2 ring-os-accent-ink motion-safe:scale-[1.03]",
       )}
     >
-      <span className="flex items-baseline justify-between text-xs">
-        <span className="font-semibold text-os-fg">{weekName(week)}</span>
+      <span className="flex items-baseline justify-between gap-2 text-xs">
+        <span className="flex items-baseline gap-1.5">
+          <span className="font-semibold text-os-fg">{weekName(week)}</span>
+          {isCurrent && (
+            <span className="rounded-[6px] bg-os-accent px-1.5 py-px text-[10px] font-semibold text-os-on-accent">
+              This week
+            </span>
+          )}
+        </span>
         <span className="text-os-grey">{fmt(startMs)}</span>
       </span>
-      {summary.titles.map((t, i) => (
-        <span key={i} className="line-clamp-2 text-xs text-os-fg">
-          {t}
+      {summary.titles.length > 0 && (
+        <span className="flex flex-col gap-1">
+          {summary.titles.map((t, i) => (
+            <span
+              key={i}
+              title={t}
+              className={cn(CARD_CHIP, "rounded-[6px] px-1.5 py-1 text-xs text-os-fg")}
+            >
+              <span className={clamp}>{t}</span>
+            </span>
+          ))}
         </span>
-      ))}
+      )}
       {summary.more > 0 && <span className="text-xs text-os-grey">+{summary.more} more</span>}
       {summary.titles.length === 0 && <span className="text-xs text-os-muted">No goal yet</span>}
       {summary.planned > 0 && <span className="mt-auto text-xs text-os-muted">{summary.planned} planned</span>}
@@ -291,18 +472,18 @@ function WeekDetail({
   term,
   week,
   items,
-  members,
+  choices,
   send,
 }: {
   term: TermInfo;
   week: number;
   items: MilestoneItem[];
-  members: Member[];
+  choices: Choices;
   send: Send;
 }) {
   const range = weekRange(term, week);
   return (
-    <section className={"rounded-os-card bg-os-card flex flex-col gap-6 p-5"}>
+    <section className={cn(RAISED, "flex flex-col gap-6 rounded-os-card p-5")}>
       <header>
         <h2 className="font-heading text-lg font-semibold text-foreground">
           Week {week}
@@ -322,7 +503,7 @@ function WeekDetail({
           termId={term.id}
           week={week}
           items={itemsFor(items, week, kind)}
-          members={members}
+          choices={choices}
           send={send}
         />
       ))}
@@ -335,14 +516,14 @@ function Section({
   termId,
   week,
   items,
-  members,
+  choices,
   send,
 }: {
   kind: MilestoneKind;
   termId: string;
   week: number;
   items: MilestoneItem[];
-  members: Member[];
+  choices: Choices;
   send: Send;
 }) {
   const [draft, setDraft] = useState(false);
@@ -354,7 +535,7 @@ function Section({
       <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
         <ul className="flex flex-col gap-1">
           {items.map((item) => (
-            <ItemRow key={item.id} item={item} members={members} send={send} />
+            <ItemRow key={item.id} item={item} choices={choices} send={send} />
           ))}
         </ul>
       </SortableContext>
@@ -415,21 +596,20 @@ function DraftRow({
   );
 }
 
-function ItemRow({ item, members, send }: { item: MilestoneItem; members: Member[]; send: Send }) {
+function ItemRow({ item, choices, send }: { item: MilestoneItem; choices: Choices; send: Send }) {
+  const { members, groups, projects } = choices;
   const dialog = useDialog();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: item.id });
-  const [notes, setNotes] = useState(item.notes ?? "");
-  const [showNotes, setShowNotes] = useState(Boolean(item.notes));
-  useEffect(() => setNotes(item.notes ?? ""), [item.notes]);
-
-  const savedNotes = useRef(item.notes ?? "");
-  savedNotes.current = item.notes ?? "";
-  useEffect(() => {
-    if (notes === savedNotes.current) return;
-    const t = setTimeout(() => send({ intent: "update", id: item.id, notes }), 700);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [notes]);
+  const [showNotes, setShowNotes] = useState(Boolean(item.notes || item.notesDoc?.length));
+  const [showChecklist, setShowChecklist] = useState(item.checklist.length > 0);
+  const addToTaskboard = useAddToTaskboard(item.id);
+  const progress = goesToProjects(item) ? projectProgress(item, choices.projects) : [];
+  const clearChecklist = () => {
+    if (item.checklist.length > 0) send({ intent: "checklist-clear", id: item.id });
+    setShowChecklist(false);
+  };
+  const saveNotes = (blocks: unknown[] | null) =>
+    send({ intent: "update", id: item.id, notesDoc: JSON.stringify(blocks) });
 
   async function moveToWeek() {
     const picked = await dialog.choice({
@@ -445,13 +625,13 @@ function ItemRow({ item, members, send }: { item: MilestoneItem; members: Member
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : undefined }}
-      className="rounded-md bg-os-well px-2 py-1.5"
+      className={cn(INSET, "rounded-md px-2 pb-3 pt-1.5")}
     >
-      <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+      <div className="flex items-start gap-2">
         <button
           type="button"
           aria-label="Drag to reorder"
-          className="cursor-grab touch-none text-os-muted hover:text-os-grey touch:-m-1.5 touch:p-1.5"
+          className="mt-2 cursor-grab touch-none text-os-muted hover:text-os-grey touch:-m-1.5 touch:p-1.5"
           {...attributes}
           {...listeners}
         >
@@ -462,34 +642,34 @@ function ItemRow({ item, members, send }: { item: MilestoneItem; members: Member
           value={item.title}
           onSave={(next) => send({ intent: "update", id: item.id, title: next })}
           ariaLabel="Title"
-          className="flex-1 text-sm"
+          multiline
+          className="min-w-0 flex-1 text-[15px] font-semibold"
         />
-        <div className="order-last w-full shrink-0 sm:order-none sm:w-44">
-          <MultiSelect
-            values={item.owners.map((o) => o.id)}
-            options={members.map((m) => ({ value: m.id, label: m.name }))}
-            placeholder="Whole lab"
-            ariaLabel="Owners"
-            align="right"
-            onChange={(ids) => send({ intent: "update", id: item.id, ownerIds: ids, ownersTouched: "1" })}
-          />
-        </div>
         <Menu
           align="right"
           ariaLabel="Item actions"
-          trigger={<IconButton label="More" icon={MoreHorizontal} />}
+          trigger={<IconButton label="More" icon={MoreHorizontal} className="mt-0.5" />}
         >
           <MenuItem onSelect={moveToWeek}>Move to week…</MenuItem>
-          <MenuItem onSelect={() => setShowNotes(true)}>Add notes</MenuItem>
-          {!isPlan && (
+          {showNotes ? (
             <MenuItem
-              onSelect={() =>
-                send({ intent: "update", id: item.id, showOnProjects: item.showOnProjects ? "false" : "true" })
-              }
+              onSelect={() => {
+                if (item.notes || item.notesDoc?.length) saveNotes(null);
+                setShowNotes(false);
+              }}
             >
-              {item.showOnProjects ? "Hide from projects" : "Show on projects"}
+              Remove notes
             </MenuItem>
+          ) : (
+            <MenuItem onSelect={() => setShowNotes(true)}>Add notes</MenuItem>
           )}
+          {!isPlan &&
+            (showChecklist ? (
+              <MenuItem onSelect={clearChecklist}>Remove checklist</MenuItem>
+            ) : (
+              <MenuItem onSelect={() => setShowChecklist(true)}>Add checklist</MenuItem>
+            ))}
+          {item.owners.length > 0 && <MenuItem onSelect={addToTaskboard}>Add to taskboard</MenuItem>}
           <MenuItem onSelect={() => send({ intent: "update", id: item.id, kind: isPlan ? "Milestone" : "Plan" })}>
             {isPlan ? "Make it a milestone" : "Make it a plan item"}
           </MenuItem>
@@ -498,64 +678,61 @@ function ItemRow({ item, members, send }: { item: MilestoneItem; members: Member
           </MenuItem>
         </Menu>
       </div>
-      {showNotes && (
-        <TextArea
-          size="sm"
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          placeholder="Notes"
-          aria-label="Notes"
-          rows={2}
-          className="mt-1.5"
+      <div className="mt-1.5 flex flex-wrap items-center gap-2 pl-6">
+        <DeadlineField
+          value={item.dueOn}
+          onChange={(next) => send({ intent: "update", id: item.id, dueOn: next ?? "" })}
         />
+        <div className="w-44 min-w-0">
+          <AudiencePicker
+            audience={audienceOf(item)}
+            people={members}
+            groups={groups}
+            projects={projects}
+            chosen={{
+              people: item.owners.map((o) => members.find((m) => m.id === o.id) ?? o),
+              groups: item.groups,
+              projects: item.projects,
+            }}
+            withProjects={!isPlan}
+            buttonClassName={cn(ITEM_CONTROL_CLASS, "w-full text-os-fg")}
+            onChange={(next) =>
+              send({
+                intent: "update",
+                id: item.id,
+                ownerIds: next.ownerIds,
+                groupIds: next.groupIds,
+                projectIds: next.projectIds,
+                showOnProjects: String(next.allProjects),
+                audienceTouched: "1",
+              })
+            }
+          />
+        </div>
+      </div>
+      {showChecklist && !isPlan && (
+        <div className="mt-2 pl-6">
+          <ItemChecklist
+            items={item.checklist}
+            onToggle={
+              goesToProjects(item)
+                ? undefined
+                : (itemId, done) => send({ intent: "checklist-done", itemId, done: String(done) })
+            }
+            onAdd={(title) => send({ intent: "checklist-add", id: item.id, title })}
+            onRename={(itemId, title) => send({ intent: "checklist-rename", itemId, title })}
+            onRemove={(itemId) => send({ intent: "checklist-remove", itemId })}
+            onClear={clearChecklist}
+            footer={progress.length > 0 ? <ChecklistProgress projects={progress} /> : undefined}
+          />
+        </div>
+      )}
+      {showNotes && (
+        <div className="pl-6">
+          <ItemNotes initial={notesBlocks(item)} onSave={saveNotes} onClose={() => setShowNotes(false)} />
+        </div>
       )}
     </li>
   );
 }
 
-function SideCards({ page, week, items }: { page: MilestonesPageData; week: number; items: MilestoneItem[] }) {
-  const card = "rounded-os-card bg-os-card flex flex-col gap-2 p-4";
-  const previousItems = (page.previousTermItems ?? []).filter((i) => i.week === week);
-  const next = [week + 1, week + 2].filter((w) => w <= 10);
-  return (
-    <aside className="flex flex-col gap-4">
-      <div className={card}>
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-os-grey">
-          Same week last term{page.previousTerm ? ` · ${page.previousTerm.label}` : ""}
-        </h3>
-        {!page.previousTerm && <p className="text-sm text-os-muted">No earlier term.</p>}
-        {page.previousTerm && previousItems.length === 0 && <p className="text-sm text-os-muted">Nothing planned.</p>}
-        {(["Milestone", "Plan"] as const).map((kind) =>
-          previousItems
-            .filter((i) => i.kind === kind)
-            .map((i) => (
-              <p key={i.id} className={cn("text-sm", kind === "Plan" ? "text-os-grey" : "text-os-fg")}>
-                {i.title}
-              </p>
-            )),
-        )}
-      </div>
-      <div className={card}>
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-os-grey">Next up</h3>
-        {next.length === 0 && <p className="text-sm text-os-muted">This is the last week.</p>}
-        {next.map((w) => {
-          const ms = itemsFor(items, w, "Milestone");
-          return (
-            <div key={w}>
-              <p className="text-xs text-os-grey">Week {w}</p>
-              {ms.length === 0 ? (
-                <p className="text-sm text-os-muted">No milestones</p>
-              ) : (
-                ms.map((m) => (
-                  <p key={m.id} className="text-sm text-os-fg">
-                    {m.title}
-                  </p>
-                ))
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </aside>
-  );
-}

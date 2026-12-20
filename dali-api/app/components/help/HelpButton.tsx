@@ -1,6 +1,7 @@
 import { CircleHelp } from "lucide-react";
 import { useLocation } from "react-router";
-import { pageBarTextButton } from "~/components/shell/page-bar-slot";
+import { PAGE_BAR_ICON_ON_PHONE, pageBarTextButton } from "~/components/shell/page-bar-slot";
+import { cn } from "~/lib/cn";
 import { useSidePanel } from "~/components/side-panel/use-side-panel";
 import { Tooltip } from "~/components/ui/floating";
 import { usePageHelp } from "./use-page-help";
@@ -17,10 +18,10 @@ export function HelpButton() {
         type="button"
         onClick={() => (isOpen ? close() : open({ type: "help", id: best.slug }))}
         aria-pressed={isOpen}
-        className={pageBarTextButton(isOpen)}
+        className={cn(pageBarTextButton(isOpen), PAGE_BAR_ICON_ON_PHONE)}
       >
         <CircleHelp className="h-4 w-4" aria-hidden />
-        Help
+        <span className="max-md:sr-only">Help</span>
       </button>
     </Tooltip>
   );

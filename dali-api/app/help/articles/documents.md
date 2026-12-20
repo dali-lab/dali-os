@@ -19,7 +19,7 @@ Type `/` on an empty line to open the slash menu, then keep typing to filter it.
 
 To add an image or file without the menu, paste it (⌘V or Ctrl+V) or drag it onto the page from your computer or another site. It uploads where you drop it, or below the line you're on. A table cell can't hold an image, so one pasted or dropped in a table goes below the table.
 
-Drag the handle at the left of a block to move it. Its menu has **Duplicate**, **Colors** and **Delete**.
+Drag the handle at the left of a block to move it. Its menu has **Copy**, **Duplicate**, **Colors** and **Delete**. **Copy** puts the block, with anything nested under it, on your clipboard so you can paste it into another document or a resource page.
 
 ## Mention people and pages
 

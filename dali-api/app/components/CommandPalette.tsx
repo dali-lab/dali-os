@@ -45,7 +45,7 @@ import {
 import { requestNewTask } from "~/projects/progress/new-task/events";
 import { Modal } from "~/components/Modal";
 import { Avatar } from "~/components/ui/Avatar";
-import { createSearchCache, sameItems } from "~/lib/search-cache";
+import { createSearchCache, sameItems, type SearchCache } from "~/lib/search-cache";
 import { highlightParts, shortAge } from "~/lib/search-display";
 import { looksLikeQuestion } from "~/ask/thread";
 import { setFocusPreference } from "~/lib/focus-mode";
@@ -76,6 +76,7 @@ interface CommandPaletteProps {
    *  the member registry (areas, Core/Admin tools, workspace and tour commands)
    *  describes surfaces a student can't reach, so none of it is offered. */
   portalNav?: PortalNavItem[];
+  searchEndpoint?: string;
   /** Set only in a desktop browser with the app available; adds the open and download commands. */
   onOpenInDesktop?: () => void;
   /** Open a result. `toSide` = ⌘/Ctrl+Enter (side panel, background desktop tab, or a new browser tab). */
@@ -170,22 +171,33 @@ const NO_ROLES: CommandPaletteRoles = {
   hasAlumniView: false,
 };
 
-async function fetchPaletteResults(q: string): Promise<SearchResult[] | null> {
-  try {
-    const r = await fetch(`/api/search?q=${encodeURIComponent(q)}`, { credentials: "include" });
-    if (!r.ok) return null;
-    return ((await r.json()) as { results?: SearchResult[] }).results ?? [];
-  } catch {
-    return null;
-  }
+function fetchPaletteResults(endpoint: string) {
+  return async (q: string): Promise<SearchResult[] | null> => {
+    try {
+      const r = await fetch(`${endpoint}?q=${encodeURIComponent(q)}`, { credentials: "include" });
+      if (!r.ok) return null;
+      return ((await r.json()) as { results?: SearchResult[] }).results ?? [];
+    } catch {
+      return null;
+    }
+  };
 }
 
-export const paletteSearchCache = createSearchCache<SearchResult>({
-  fetch: fetchPaletteResults,
-  debounceMs: 150,
-});
+const searchCaches = new Map<string, SearchCache<SearchResult>>();
 
-export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, flags = {}, portalNav, onOpen, onOpenInDesktop, onAsk }: CommandPaletteProps) {
+function searchCacheFor(endpoint: string): SearchCache<SearchResult> {
+  let cache = searchCaches.get(endpoint);
+  if (!cache) {
+    cache = createSearchCache<SearchResult>({ fetch: fetchPaletteResults(endpoint), debounceMs: 150 });
+    searchCaches.set(endpoint, cache);
+  }
+  return cache;
+}
+
+export const paletteSearchCache = searchCacheFor("/api/search");
+
+export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, flags = {}, portalNav, searchEndpoint = "/api/search", onOpen, onOpenInDesktop, onAsk }: CommandPaletteProps) {
+  const searchCache = searchCacheFor(searchEndpoint);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   // The query `results` belong to. Compared against the live query during
@@ -218,13 +230,13 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
       return;
     }
     let live = true;
-    const hit = paletteSearchCache.peek(q);
+    const hit = searchCache.peek(q);
     const show = (items: SearchResult[]) => setResults((prev) => (sameItems(prev, items) ? prev : items));
     if (hit) {
       show(hit.items);
       setResultsQuery(q);
     }
-    void paletteSearchCache.loadDebounced(q).then((items) => {
+    void searchCache.loadDebounced(q).then((items) => {
       if (!live) return;
       if (items) show(items);
       setResultsQuery(q);
@@ -232,7 +244,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
     return () => {
       live = false;
     };
-  }, [open, query]);
+  }, [open, query, searchCache]);
 
   // Document/form search results live under one unified "Drive" section, and the
   // "Documents" + "Forms" section-order entries collapse into a single "Drive".
@@ -331,10 +343,6 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
               icon: Plus,
               action: { kind: "run", run: () => window.setTimeout(requestNewTask, 0) },
             } satisfies PaletteItem,
-          ]
-        : []),
-      ...(flags.expenses && !roles.hasAlumniView
-        ? [
             {
               id: "cmd-add-receipt",
               title: "New expense",
@@ -343,10 +351,6 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
               icon: Receipt,
               action: { kind: "navigate", url: "/expenses", label: "Expenses" },
             } satisfies PaletteItem,
-          ]
-        : []),
-      ...(flags.paperwork && flags["refer-a-partner"] && !roles.hasAlumniView
-        ? [
             {
               id: "cmd-refer-partner",
               title: "Refer a partner",

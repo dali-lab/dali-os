@@ -1,4 +1,6 @@
 import { useMemo, type ReactNode } from "react";
+import { useRevalidator } from "react-router";
+import { useToast } from "~/components/ui/toast";
 import { boardPolicy } from "~/projects/lib/board-policy";
 import type { DragEndEvent } from "@dnd-kit/core";
 import { ChevronsLeft, ChevronsRight } from "lucide-react";
@@ -15,6 +17,7 @@ import { useRegisterTaskOrder } from "../task-order";
 import { offeringNames } from "../offerings";
 import { InlineAdd } from "../board/InlineAdd";
 import { MilestoneBanner } from "../board/MilestoneBanner";
+import { setMilestoneCheck } from "../timeline/actions";
 import { WrapUpBanner } from "../board/WrapUpBanner";
 import { BoardTaskCard, statusAccentFor } from "../board/BoardTaskCard";
 import { useBoardActions } from "../board/useBoardActions";
@@ -37,11 +40,14 @@ type Item = { key: string; task: ProgressTask; groupKey: string };
 const isBoolean = (v: unknown): v is boolean => typeof v === "boolean";
 
 const SHELL = "flex-shrink-0 border border-transparent rounded-os-item bg-os-card flex flex-col";
-const LIST = "flex flex-col gap-1.5 p-2 pt-1 min-h-[240px] max-h-[calc(100vh-18rem)] overflow-y-auto";
+const LIST =
+  "flex flex-col gap-1.5 p-2 pt-1 md:min-h-[240px] md:max-h-[calc(100vh-18rem)] md:overflow-y-auto";
 const GROUP_SHELL = "w-full md:min-w-[9.5rem] md:flex-1 md:basis-0";
 
 export function BoardView({ allTasks, sprint, filters, display, openTask }: BoardViewProps) {
   const { data, boardKind, options, canEdit, currentUserId, projectId } = useProgress();
+  const revalidator = useRevalidator();
+  const toast = useToast();
   const actions = useBoardActions(allTasks, sprint.selected);
   const { items } = actions;
   const kind = effectiveGroup(display.group, boardKind);
@@ -171,7 +177,7 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
                   type="button"
                   aria-label="Collapse backlog"
                   onClick={() => setRailOpen(false)}
-                  className="rounded p-0.5 hover:bg-os-container"
+                  className="rounded p-0.5 hover:bg-os-container touch:p-[12px]"
                 >
                   <ChevronsLeft className="h-4 w-4" aria-hidden />
                 </button>
@@ -184,7 +190,7 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
           id: RAIL_KEY,
           title: null,
           className: cn(SHELL, "w-full md:w-11"),
-          headerClassName: "flex items-center justify-center px-1 py-2",
+          headerClassName: "hidden items-center justify-center px-1 py-2 md:flex",
           headerExtra: (
             <Tooltip content="Expand backlog">
               <button
@@ -198,12 +204,12 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
             </Tooltip>
           ),
           cards: [],
-          listClassName: "flex flex-1 flex-row items-center gap-2 p-2 md:flex-col md:py-3",
+          listClassName: "flex flex-1 flex-row items-center gap-2 p-1 md:flex-col md:p-2 md:py-3",
           renderEmpty: () => (
             <button
               type="button"
               onClick={() => setRailOpen(true)}
-              className="flex items-center gap-2 text-muted-foreground hover:text-foreground md:flex-col"
+              className="flex min-h-[40px] w-full items-center gap-2 rounded-os-item px-2 text-muted-foreground hover:text-foreground md:min-h-0 md:w-auto md:flex-col md:px-0"
             >
               <span className="text-xs font-medium tabular-nums" data-testid="backlog-count">
                 {railCount}
@@ -266,7 +272,16 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
       />,
     );
   }
-  for (const m of milestones) banners.push(<MilestoneBanner key={m.id} milestone={m} />);
+  const toggleCheck = (itemId: string, done: boolean) =>
+    setMilestoneCheck(projectId, itemId, done)
+      .then(() => revalidator.revalidate())
+      .catch((e: unknown) => {
+        toast.error(e instanceof Error ? e.message : "That item could not be saved.");
+        throw e;
+      });
+  for (const m of milestones) {
+    banners.push(<MilestoneBanner key={m.id} milestone={m} onToggleCheck={canEdit ? toggleCheck : undefined} />);
+  }
 
   return (
     <div data-view="board" className="flex min-w-0 flex-col gap-3">

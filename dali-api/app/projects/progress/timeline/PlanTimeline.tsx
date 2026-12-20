@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal, Plus } from "lucide-react";
 import { IconButton } from "~/components/ui/IconButton";
 import { Menu, MenuItem } from "~/components/ui/floating";
@@ -9,6 +9,8 @@ import {
   LABEL_COLUMN_COMPACT_PX,
   LABEL_COLUMN_PX,
   MIN_BAR_LABEL_PX,
+  centerScrollLeft,
+  gridMinWidth,
   columnStarts,
   dragEdge,
   isCompact,
@@ -18,6 +20,7 @@ import {
   type Span,
   type TimelineColumn,
 } from "./layout";
+import { MilestoneChip } from "./MilestoneChip";
 import { carryLabel, type TimelineMilestone, type TimelineRow } from "./sources";
 import { TONE_EDGE, TONE_FILL, TONE_INK } from "./tones";
 import { EmptyState, type EmptyStateArt } from "~/components/ui/empty-state/EmptyState";
@@ -35,6 +38,7 @@ export type PlanTimelineProps = {
   onOpen?: (kind: TimelineRow["kind"], id: string) => void;
   onColumnClick?: (column: TimelineColumn) => void;
   onReschedule?: (id: string, span: Span) => void;
+  onToggleCheck?: (itemId: string, done: boolean) => void;
   onAddStory?: (epicId: string) => void;
   emptyText: string;
   emptyArt?: EmptyStateArt;
@@ -43,6 +47,7 @@ export type PlanTimelineProps = {
 
 const ROW_H = 40;
 const STORY_ROW_H = 30;
+const MILESTONE_LANE_H = 60;
 
 function useElementWidth(override: number | undefined) {
   const ref = useRef<HTMLDivElement | null>(null);
@@ -65,7 +70,9 @@ export function PlanTimeline(props: PlanTimelineProps) {
   const { ref: rootRef, width } = useElementWidth(props.measuredWidth);
   const compact = isCompact(width, props.panelOpen);
   const labelPx = compact ? LABEL_COLUMN_COMPACT_PX : LABEL_COLUMN_PX;
-  const gridPx = Math.max(0, width - labelPx);
+  const minGridPx = gridMinWidth(columns, compact);
+  const scrolls = width > 0 && width - labelPx < minGridPx;
+  const gridPx = Math.max(scrolls ? minGridPx : 0, width - labelPx);
   const gridRef = useRef<HTMLDivElement | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -77,7 +84,19 @@ export function PlanTimeline(props: PlanTimelineProps) {
   const showCaptions = allTerms && !compact;
   const headerH = showCaptions ? 52 : 36;
   const todayFrac = placeDay(columns, props.todayMs);
-  const milestoneCols = new Set(milestones.map((m) => m.columnKey));
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
+  const centeredFor = useRef<string | null>(null);
+  const columnsKey = columns.map((c) => c.key).join(",");
+  const laneH = milestones.length > 0 ? MILESTONE_LANE_H : 0;
+
+  useLayoutEffect(() => {
+    const el = scrollerRef.current;
+    if (!el || !scrolls || centeredFor.current === columnsKey) return;
+    const left = centerScrollLeft(columns, gridPx, el.clientWidth, todayFrac);
+    if (left === null) return;
+    el.scrollLeft = left;
+    centeredFor.current = columnsKey;
+  }, [columnsKey, scrolls, gridPx, columns, todayFrac]);
 
   const visible = rows.flatMap((r) => [r, ...(expanded.has(r.id) ? r.children : [])]);
 
@@ -137,9 +156,11 @@ export function PlanTimeline(props: PlanTimelineProps) {
     <div ref={rootRef} data-timeline data-compact={compact ? "1" : "0"} className="flex w-full min-w-0 text-sm">
       <div className="shrink-0" style={{ width: labelPx }}>
         <div style={{ height: headerH }} className="flex items-end pb-1.5 text-xs font-medium text-muted-foreground" />
-        <div style={{ height: ROW_H }} className="flex items-center text-xs font-medium text-muted-foreground">
-          {milestones.length > 0 && (compact ? "" : "Lab milestones")}
-        </div>
+        {milestones.length > 0 && (
+          <div style={{ height: MILESTONE_LANE_H }} className="flex items-center text-xs font-medium text-muted-foreground">
+            {compact ? "" : "Milestones"}
+          </div>
+        )}
         {visible.map((row) => (
           <LabelCell
             key={row.id}
@@ -156,158 +177,163 @@ export function PlanTimeline(props: PlanTimelineProps) {
         ))}
       </div>
 
-      <div ref={gridRef} className="relative isolate min-w-0 flex-1">
-        <div style={{ height: headerH }} className="flex">
-          {columns.map((c) => {
-            const cell = (
-              <button
-                type="button"
-                key={c.key}
-                disabled={!props.onColumnClick}
-                onClick={() => props.onColumnClick?.(c)}
-                data-column={c.key}
-                data-current={c.current ? "1" : undefined}
-                style={{ flexGrow: c.weight, flexBasis: 0 }}
-                className={cn(
-                  "min-w-0 border-l border-border px-1 pb-1.5 pt-1 text-center text-xs",
-                  c.current ? "bg-os-accent/15 font-semibold text-foreground" : "text-muted-foreground",
-                  c.muted && "opacity-60",
-                  props.onColumnClick && "cursor-pointer hover:bg-muted/40",
-                )}
-              >
-                <span className="block truncate">{compact ? c.compactLabel : c.label}</span>
-                {showCaptions && c.caption && <span className="block truncate text-[10px] font-normal">{c.caption}</span>}
-              </button>
-            );
-            return (
-              <HoverCard key={c.key} model={props.columnHover(c)}>
-                {cell}
-              </HoverCard>
-            );
-          })}
-        </div>
-
-        <div style={{ height: ROW_H }} className="relative">
-          {milestones.map((m) => {
-            const idx = columns.findIndex((c) => c.key === m.columnKey);
-            const left = (starts[idx]! / total) * 100;
-            return (
-              <HoverCard key={m.id} model={m.hover}>
-                <span
-                  data-milestone={m.id}
-                  style={{ left: `${left}%`, maxWidth: `${(columns[idx]!.weight / total) * 100}%` }}
-                  className="absolute top-1/2 z-[1] inline-flex -translate-y-1/2 items-center gap-1 truncate rounded-full bg-os-amber/20 px-1.5 py-0.5 text-[11px] font-medium text-os-amber"
+      <div
+        ref={scrollerRef}
+        data-timeline-scroll={scrolls ? "1" : undefined}
+        className={cn("min-w-0 flex-1", scrolls && "overflow-x-auto overflow-y-hidden", scrolls && !compact && "snap-x snap-mandatory")}
+      >
+        <div ref={gridRef} data-timeline-grid className="relative isolate" style={scrolls ? { minWidth: minGridPx } : undefined}>
+          <div style={{ height: headerH }} className="flex">
+            {columns.map((c) => {
+              const cell = (
+                <button
+                  type="button"
+                  key={c.key}
+                  disabled={!props.onColumnClick}
+                  onClick={() => props.onColumnClick?.(c)}
+                  data-column={c.key}
+                  data-current={c.current ? "1" : undefined}
+                  style={{ flexGrow: c.weight, flexBasis: 0 }}
+                  className={cn(
+                    "min-w-0 snap-start border-l border-border px-1 pb-1.5 pt-1 text-center text-xs",
+                    c.current ? "bg-os-accent/15 font-semibold text-foreground" : "text-muted-foreground",
+                    c.muted && "opacity-60",
+                    props.onColumnClick && "cursor-pointer hover:bg-muted/40",
+                  )}
                 >
-                  <span aria-hidden>{"◆"}</span>
-                  {!compact && <span className="truncate">{m.title}</span>}
-                  {compact && <span className="sr-only">{m.title}</span>}
-                </span>
-              </HoverCard>
-            );
-          })}
-        </div>
+                  <span className="block truncate">{compact ? c.compactLabel : c.label}</span>
+                  {showCaptions && c.caption && <span className="block truncate text-[10px] font-normal">{c.caption}</span>}
+                </button>
+              );
+              return (
+                <HoverCard key={c.key} model={props.columnHover(c)}>
+                  {cell}
+                </HoverCard>
+              );
+            })}
+          </div>
 
-        {visible.map((row) => {
-          const live = drag?.id === row.id ? drag.span : null;
-          const startMs = live?.startMs ?? row.startMs;
-          const endMs = live?.endMs ?? row.endMs;
-          const placement = startMs !== null && endMs !== null ? placeBar(columns, startMs, endMs) : null;
-          const isSelected = selected?.type === row.kind && selected.id === row.id;
-          const nested = row.kind === "story";
-          const h = nested ? STORY_ROW_H : ROW_H;
-          const draggable = editable && audience === "team" && row.kind === "epic" && !!props.onReschedule;
-          const carry = allTerms && startMs !== null && endMs !== null ? carryLabel(columns, startMs, endMs) : null;
-          const barPx = placement ? placement.width * gridPx : 0;
-          const unscheduled = !placement;
-          const dashed = row.tone === "backlog" || unscheduled;
-          const share = row.total > 0 ? Math.round((row.done / row.total) * 100) : 0;
-          const text = [carry ?? row.statusLabel, row.total > 0 ? `${row.done}/${row.total}` : null]
-            .filter(Boolean)
-            .join("  ");
-          return (
-            <div key={row.id} data-row={row.id} style={{ height: h }} className="relative border-t border-border/60">
-              {placement && (
-                <HoverCard model={row.hover}>
-                  <div
-                    data-bar={row.id}
-                    style={{ left: `${placement.left * 100}%`, width: `${placement.width * 100}%`, height: nested ? 18 : 24 }}
-                    className={cn(
-                      "group/bar absolute top-1/2 z-[1] -translate-y-1/2 overflow-hidden rounded-md border text-xs",
-                      TONE_EDGE[row.tone],
-                      dashed ? "border-dashed bg-transparent" : row.tone === "done" ? TONE_FILL.done : "bg-muted/40",
-                      row.muted && "opacity-50",
-                      isSelected && "ring-2 ring-ring",
-                    )}
-                  >
-                    {!dashed && row.tone !== "done" && share > 0 && (
-                      <span
-                        aria-hidden
-                        className={cn("absolute inset-y-0 left-0", TONE_FILL[row.tone])}
-                        style={{ width: `${share}%` }}
-                      />
-                    )}
-                    <button
-                      type="button"
-                      aria-label={row.title}
-                      onClick={() => props.onOpen?.(row.kind, row.id)}
+          {milestones.length > 0 && (
+            <div style={{ height: MILESTONE_LANE_H }} className="relative">
+              {milestones.map((m) => {
+                const idx = columns.findIndex((c) => c.key === m.columnKey);
+                const left = (starts[idx]! / total) * 100;
+                const width = (columns[idx]!.weight / total) * 100;
+                return (
+                  <MilestoneChip
+                    key={m.id}
+                    milestone={m}
+                    compact={compact}
+                    style={{ left: `calc(${left}% + 4px)`, width: `calc(${width}% - 8px)` }}
+                    onToggleCheck={props.onToggleCheck}
+                  />
+                );
+              })}
+            </div>
+          )}
+
+          {visible.map((row) => {
+            const live = drag?.id === row.id ? drag.span : null;
+            const startMs = live?.startMs ?? row.startMs;
+            const endMs = live?.endMs ?? row.endMs;
+            const placement = startMs !== null && endMs !== null ? placeBar(columns, startMs, endMs) : null;
+            const isSelected = selected?.type === row.kind && selected.id === row.id;
+            const nested = row.kind === "story";
+            const h = nested ? STORY_ROW_H : ROW_H;
+            const draggable = editable && audience === "team" && row.kind === "epic" && !!props.onReschedule;
+            const carry = allTerms && startMs !== null && endMs !== null ? carryLabel(columns, startMs, endMs) : null;
+            const barPx = placement ? placement.width * gridPx : 0;
+            const unscheduled = !placement;
+            const dashed = row.tone === "backlog" || unscheduled;
+            const share = row.total > 0 ? Math.round((row.done / row.total) * 100) : 0;
+            const text = [carry ?? row.statusLabel, row.total > 0 ? `${row.done}/${row.total}` : null]
+              .filter(Boolean)
+              .join("  ");
+            return (
+              <div key={row.id} data-row={row.id} style={{ height: h }} className="relative border-t border-border/60">
+                {placement && (
+                  <HoverCard model={row.hover}>
+                    <div
+                      data-bar={row.id}
+                      style={{ left: `${placement.left * 100}%`, width: `${placement.width * 100}%`, height: nested ? 18 : 24 }}
                       className={cn(
-                        "relative flex h-full w-full items-center gap-1 px-2 text-left font-medium",
-                        row.tone === "done" ? TONE_INK.done : "text-foreground",
+                        "group/bar absolute top-1/2 z-[1] -translate-y-1/2 overflow-hidden rounded-md border text-xs",
+                        TONE_EDGE[row.tone],
+                        dashed ? "border-dashed bg-transparent" : row.tone === "done" ? TONE_FILL.done : "bg-muted/40",
+                        row.muted && "opacity-50",
+                        isSelected && "ring-2 ring-ring",
                       )}
                     >
-                      {placement.clippedStart && <ChevronLeft aria-hidden className="h-3 w-3 shrink-0" />}
-                      {!compact && barPx >= MIN_BAR_LABEL_PX && <span className="truncate">{text}</span>}
-                      {(placement.clippedEnd || carry) && <ChevronRight aria-hidden className="ml-auto h-3 w-3 shrink-0" />}
-                    </button>
-                    {draggable && (
-                      <>
+                      {!dashed && row.tone !== "done" && share > 0 && (
                         <span
-                          data-handle="start"
-                          onPointerDown={(e) => startDrag(e, row, "start")}
-                          onPointerMove={moveDrag}
-                          onPointerUp={() => endDrag(row)}
-                          onPointerCancel={cancelDrag}
-                          className="absolute inset-y-0 left-0 z-[1] w-1.5 cursor-ew-resize touch-none hover:bg-foreground/20 touch:w-4"
+                          aria-hidden
+                          className={cn("absolute inset-y-0 left-0", TONE_FILL[row.tone])}
+                          style={{ width: `${share}%` }}
                         />
-                        <span
-                          data-handle="end"
-                          onPointerDown={(e) => startDrag(e, row, "end")}
-                          onPointerMove={moveDrag}
-                          onPointerUp={() => endDrag(row)}
-                          onPointerCancel={cancelDrag}
-                          className="absolute inset-y-0 right-0 z-[1] w-1.5 cursor-ew-resize touch-none hover:bg-foreground/20 touch:w-4"
-                        />
-                      </>
-                    )}
-                  </div>
-                </HoverCard>
-              )}
-              {unscheduled && (
-                <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
-                  {row.startMs === null ? "Not scheduled" : "Not in this term"}
-                </span>
-              )}
-            </div>
-          );
-        })}
+                      )}
+                      <button
+                        type="button"
+                        aria-label={row.title}
+                        onClick={() => props.onOpen?.(row.kind, row.id)}
+                        className={cn(
+                          "relative flex h-full w-full items-center gap-1 px-2 text-left font-medium",
+                          row.tone === "done" ? TONE_INK.done : "text-foreground",
+                        )}
+                      >
+                        {placement.clippedStart && <ChevronLeft aria-hidden className="h-3 w-3 shrink-0" />}
+                        {!compact && barPx >= MIN_BAR_LABEL_PX && <span className="truncate">{text}</span>}
+                        {(placement.clippedEnd || carry) && <ChevronRight aria-hidden className="ml-auto h-3 w-3 shrink-0" />}
+                      </button>
+                      {draggable && (
+                        <>
+                          <span
+                            data-handle="start"
+                            onPointerDown={(e) => startDrag(e, row, "start")}
+                            onPointerMove={moveDrag}
+                            onPointerUp={() => endDrag(row)}
+                            onPointerCancel={cancelDrag}
+                            className="absolute inset-y-0 left-0 z-[1] w-1.5 cursor-ew-resize touch-none hover:bg-foreground/20 touch:w-4"
+                          />
+                          <span
+                            data-handle="end"
+                            onPointerDown={(e) => startDrag(e, row, "end")}
+                            onPointerMove={moveDrag}
+                            onPointerUp={() => endDrag(row)}
+                            onPointerCancel={cancelDrag}
+                            className="absolute inset-y-0 right-0 z-[1] w-1.5 cursor-ew-resize touch-none hover:bg-foreground/20 touch:w-4"
+                          />
+                        </>
+                      )}
+                    </div>
+                  </HoverCard>
+                )}
+                {unscheduled && (
+                  <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
+                    {row.startMs === null ? "Not scheduled" : "Not in this term"}
+                  </span>
+                )}
+              </div>
+            );
+          })}
 
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-0" style={{ top: headerH }}>
-          {columns.map((c, i) => (
-            <span
-              key={c.key}
-              className={cn("absolute inset-y-0 border-l border-border/50", milestoneCols.has(c.key) && "bg-os-amber/10")}
-              style={{ left: `${(starts[i]! / total) * 100}%`, width: `${(c.weight / total) * 100}%` }}
-            />
-          ))}
-          {todayFrac !== null && (
-            <span
-              data-today
-              className="pointer-events-none absolute inset-y-0 z-[1] w-[2px] -translate-x-1/2 bg-[var(--area,var(--color-os-accent))]"
-              style={{ left: `${todayFrac * 100}%` }}
-            >
-              <span className="absolute left-1/2 top-0 h-2 w-2 -translate-x-1/2 rounded-full bg-[var(--area,var(--color-os-accent))]" />
-            </span>
-          )}
+          <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-0" style={{ top: headerH }}>
+            {columns.map((c, i) => (
+              <span
+                key={c.key}
+                className="absolute inset-y-0 border-l border-border/50"
+                style={{ left: `${(starts[i]! / total) * 100}%`, width: `${(c.weight / total) * 100}%` }}
+              />
+            ))}
+            {todayFrac !== null && (
+              <span
+                data-today
+                className="pointer-events-none absolute bottom-0 z-[1] w-[2px] -translate-x-1/2 bg-[var(--area,var(--color-os-accent))]"
+                style={{ left: `${todayFrac * 100}%`, top: laneH }}
+              >
+                <span className="absolute left-1/2 top-0 h-2 w-2 -translate-x-1/2 rounded-full bg-[var(--area,var(--color-os-accent))]" />
+              </span>
+            )}
+          </div>
         </div>
       </div>
     </div>

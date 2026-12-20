@@ -158,7 +158,7 @@ describe("domain lead loader", () => {
     await run();
     const include = prisma.applicationCycle.findMany.mock.calls[0][0].include;
     expect(include.applications.include.user).toEqual({ select: { id: true, firstName: true, lastName: true } });
-    const staff = { select: { id: true, firstName: true, lastName: true, daliEmail: true, photoUrl: true } };
+    const staff = { select: { id: true, firstName: true, lastName: true, daliEmail: true } };
     expect(prisma.cycleReviewer.findMany.mock.calls.some((c: any) => JSON.stringify(c[0].include?.user) === JSON.stringify(staff))).toBe(true);
   });
 

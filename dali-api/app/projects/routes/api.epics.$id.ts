@@ -52,7 +52,15 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (!gate.ok) return gate.response;
   const epic = await prisma.epic.findUnique({
     where: { id: params.id },
-    select: { id: true, title: true, description: true, statusOverride: true, projectId: true },
+    select: {
+      id: true,
+      title: true,
+      description: true,
+      statusOverride: true,
+      projectId: true,
+      dependencies: { select: { dependsOnEpicId: true } },
+      blocking: { select: { epicId: true } },
+    },
   });
   if (!epic || !(await canReadBoardProject(gate.auth.user.sub, epic.projectId, request))) {
     return withCors(request, Response.json({ error: "Epic not found" }, { status: 404 }));
@@ -64,6 +72,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       title: epic.title,
       description: epic.description,
       statusOverride: epic.statusOverride,
+      dependsOn: epic.dependencies.map((d) => d.dependsOnEpicId),
+      blocks: epic.blocking.map((d) => d.epicId),
     }),
   );
 }

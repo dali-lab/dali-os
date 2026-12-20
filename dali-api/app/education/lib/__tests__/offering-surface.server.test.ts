@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
   requireAuth: vi.fn(),
+  isLabMemberSession: vi.fn(),
   requireEnrollment: vi.fn(),
   getOfferingDetail: vi.fn(),
   registrationOpen: vi.fn(() => true),
@@ -22,7 +23,7 @@ const m = vi.hoisted(() => ({
 vi.mock("~/lib/db.server", () => ({
   prisma: { educationOffering: { findUnique: m.findOffering }, user: { findUnique: vi.fn() } },
 }));
-vi.mock("~/lib/auth", () => ({ requireAuth: m.requireAuth }));
+vi.mock("~/lib/auth", () => ({ requireAuth: m.requireAuth, isLabMemberSession: m.isLabMemberSession }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: () => new Response(null, { status: 302, headers: { Location: "/login" } }) }));
 vi.mock("~/lib/collab-token.server", () => ({ getCollabToken: vi.fn(async () => "tok") }));
 vi.mock("~/collab/read", () => ({ readDocAsBlocks: vi.fn() }));
@@ -44,6 +45,7 @@ vi.mock("~/education/lib/assignments.server", () => ({
   getAssignmentForStudent: m.getAssignmentForStudent,
   submitAssignment: m.submitAssignment,
   ensureDocSubmissionRow: m.ensureDocSubmissionRow,
+  submissionDocRoom: (id: string) => `edusubmission:${id}:content`,
 }));
 vi.mock("~/lib/user-pages.server", () => ({ recordRouteVisit: m.recordRouteVisit }));
 
@@ -63,8 +65,10 @@ const args = (url = "http://x/y", extra: Record<string, string> = {}, init?: Req
   request: new Request(url, init),
   params: { offeringId: "o1", assignmentId: "a1", pageId: "p1", ...extra },
 });
-const asUser = (type: string) =>
+const asUser = (type: string, labMember = type === "member") => {
   m.requireAuth.mockResolvedValue({ ok: true, user: { sub: "u1", type, firstName: "Ada", lastName: "Lovelace" } });
+  m.isLabMemberSession.mockResolvedValue(labMember);
+};
 const loc = (r: unknown) => (r as Response).headers.get("Location");
 
 beforeEach(() => {
@@ -82,6 +86,13 @@ describe("loadApply", () => {
   it("sends a member on the portal surface to the member apply page", async () => {
     asUser("member");
     expect(loc(await loadApply(args(), PORTAL_SURFACE))).toBe("/education/o1/apply");
+  });
+
+  it("keys on the member row, not the auth type", async () => {
+    asUser("dartmouth", true);
+    expect(loc(await loadApply(args(), PORTAL_SURFACE))).toBe("/education/o1/apply");
+    asUser("member", false);
+    expect(loc(await loadApply(args(), MEMBER_SURFACE))).toBe("/portal/education/o1/apply");
   });
 
   it("does not redirect the matching audience and 404s an unpublished offering", async () => {
@@ -175,9 +186,55 @@ describe("loadMaterialPage", () => {
     const out = await loadMaterialPage(args(), MEMBER_SURFACE);
     expect(out).toMatchObject({ offeringTitle: "Intro", isManager: true, collabToken: null, userName: "Student" });
   });
+
+  it("opens a shared doc live while the offering runs", async () => {
+    m.requireEnrollment.mockResolvedValue({ auth: { user: { sub: "u1" } }, applicationId: "ap", isManager: false });
+    m.findOffering.mockResolvedValue({ title: "Intro", status: "Published", closedOutAt: null });
+    m.readMaterialPage.mockResolvedValue({ id: "p1", title: "Group doc", studentEditable: true, content: null });
+    const out = await loadMaterialPage(args(), PORTAL_SURFACE);
+    expect(m.readMaterialPage).toHaveBeenCalledWith("o1", "p1", { skipShared: true });
+    expect(out.page).toMatchObject({ studentEditable: true, sharedReadOnly: false });
+    expect(out.collabToken).toBe("tok");
+  });
+
+  it("serves a shared doc's content read-only after close-out", async () => {
+    m.requireEnrollment.mockResolvedValue({ auth: { user: { sub: "u1" } }, applicationId: "ap", isManager: false });
+    m.findOffering.mockResolvedValue({ title: "Intro", status: "Published", closedOutAt: new Date() });
+    const blocks = [{ type: "paragraph" }];
+    m.readMaterialPage.mockResolvedValue({ id: "p1", title: "Group doc", studentEditable: true, content: blocks });
+    const out = await loadMaterialPage(args(), PORTAL_SURFACE);
+    expect(m.readMaterialPage).toHaveBeenCalledWith("o1", "p1", { skipShared: false });
+    expect(out.page).toMatchObject({ studentEditable: false, sharedReadOnly: true, content: blocks });
+    expect(out.collabToken).toBeNull();
+  });
 });
 
 describe("assignments", () => {
+  const docAssignment = (submission: { id: string; contentDocId: string | null } | null) => ({
+    assignment: { id: "a1", submissionType: "Doc", instructionsDocId: null },
+    submission: submission && { ...submission, files: [], gradedAt: null },
+  });
+
+  it("binds a Doc submission room on first open and when the row points at a stale room", async () => {
+    m.requireEnrollment.mockResolvedValue({ auth: { user: { sub: "u1" } }, applicationId: "ap", isManager: false });
+    for (const first of [null, { id: "sub-1", contentDocId: "edusubmission:a1:u1:body" }]) {
+      m.ensureDocSubmissionRow.mockClear();
+      m.getAssignmentForStudent
+        .mockResolvedValueOnce(docAssignment(first))
+        .mockResolvedValueOnce(docAssignment({ id: "sub-1", contentDocId: "edusubmission:sub-1:content" }));
+      const out = await loadAssignment(args(), MEMBER_SURFACE);
+      expect(m.ensureDocSubmissionRow).toHaveBeenCalledWith({ assignmentId: "a1", studentId: "u1", applicationId: "ap" });
+      expect(out.submission?.contentDocId).toBe("edusubmission:sub-1:content");
+    }
+  });
+
+  it("leaves a correctly bound Doc submission alone", async () => {
+    m.requireEnrollment.mockResolvedValue({ auth: { user: { sub: "u1" } }, applicationId: "ap", isManager: false });
+    m.getAssignmentForStudent.mockResolvedValue(docAssignment({ id: "sub-1", contentDocId: "edusubmission:sub-1:content" }));
+    await loadAssignment(args(), MEMBER_SURFACE);
+    expect(m.ensureDocSubmissionRow).not.toHaveBeenCalled();
+  });
+
   it("gates the loader with the surface kind and 404s a missing assignment", async () => {
     m.requireEnrollment.mockResolvedValue({ auth: { user: { sub: "u1" } }, applicationId: "ap", isManager: false });
     m.getAssignmentForStudent.mockResolvedValue(null);

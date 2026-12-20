@@ -10,6 +10,7 @@
 //   favorites, rename, move, delete, bulk actions, context menu, breadcrumb, sort.
 
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { EmptyFolderLine } from "~/components/drive/EmptyFolderLine";
 import { DndContext, DragOverlay, pointerWithin } from "@dnd-kit/core";
 import { ChevronLeft, ChevronRight, Search, X, List as ListIcon, LayoutGrid, Upload, Columns } from "lucide-react";
 import type { DriveItem } from "~/drive/lib/drive.server";
@@ -103,6 +104,8 @@ export type DriveBrowserProps = {
   newMenu?: ReactNode;
   /** With a page row above, the controls to hand it, built around the browser's own search and view toggle; those leave the listing header. Without one, the standalone toolbar stays. */
   rowControls?: (own: { search: PageSearchControl; view: PageToggleControl | null }) => PageRowControl[];
+  parentCrumb?: { label: string; onSelect: () => void };
+  onLeaveToDrive?: () => void;
   /** Overflow ("…") menu for the toolbar's occasional destinations. Owned by
    *  the hub; sits at the end of the row, right of the search field. */
   overflowMenu?: ReactNode;
@@ -174,6 +177,8 @@ export function DriveBrowser({
   filterControl,
   newMenu,
   rowControls,
+  parentCrumb,
+  onLeaveToDrive,
   overflowMenu,
   tagFilter,
   onShareItem,
@@ -967,10 +972,13 @@ export function DriveBrowser({
                 currentScope={currentScope}
                 folderCrumbs={folderCrumbs}
                 onNavigate={(scopeId, folderId) => {
-                  if (!consumeSuppressedClick()) onNavigate(scopeId, folderId);
+                  if (consumeSuppressedClick()) return;
+                  if (scopeId === null && onLeaveToDrive) onLeaveToDrive();
+                  else onNavigate(scopeId, folderId);
                 }}
                 dragging={!!activeDrag}
-                showRoot={!embeddedScopeId}
+                showRoot={!embeddedScopeId || !!onLeaveToDrive}
+                parentCrumb={parentCrumb}
               />
               {!inRow && (
                 <div className="ml-auto flex shrink-0 items-center gap-2">
@@ -1072,7 +1080,7 @@ export function DriveBrowser({
                           ? "Documents shared with you by name appear here."
                           : sId === FAVORITES_SPACE_KEY
                             ? "Items you favorite appear here."
-                            : <EmptyState art="folder-upload" title="This folder is empty" className="py-6">Files dropped here upload to this folder.</EmptyState>
+                            : <EmptyState art="folder-upload" title="This folder is empty" className="py-6"><EmptyFolderLine /></EmptyState>
                       }
                       marquee={marqueeFor(levelIdx)}
                     >
@@ -1130,7 +1138,7 @@ export function DriveBrowser({
                 className={cn(
                   "relative min-w-0 min-h-[420px] overflow-hidden rounded-os-item select-none",
                   !spacesLayout && "border border-border",
-                  "p-1.5 focus:outline-none focus:ring-1 focus:ring-inset focus:ring-os-focus",
+                  "p-1.5 focus:outline-none",
                   // Room under the last row for the floating selection bar.
                   // Padding below the content moves nothing above it.
                   showBulk && "pb-14",

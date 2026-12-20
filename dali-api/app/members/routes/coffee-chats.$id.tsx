@@ -9,6 +9,7 @@ import { Button, buttonClasses } from "~/components/ui/Button";
 import { loadCoffeeChat, respondToCoffeeChat } from "~/members/lib/coffee-chat.server";
 import { inviteCopy, KIND_HEADINGS, parseDeclineReason } from "~/members/lib/coffee-chat";
 import { DeclineReasonModal } from "~/members/components/CoffeeChatDecline";
+import { CoinBadge } from "~/components/alumni-game/CoinBadge";
 
 const heading = (data: unknown) =>
   KIND_HEADINGS[(data as { chat?: { kind?: keyof typeof KIND_HEADINGS } } | undefined)?.chat?.kind ?? "CoffeeChat"];
@@ -84,10 +85,11 @@ export default function CoffeeChat() {
         )}
 
         {chat.role === "recipient" && chat.status === "Pending" && (
-          <div className="flex gap-2">
+          <div className="flex items-center gap-2">
             <Button onClick={() => submit({ answer: "accept" }, { method: "post" })} disabled={busy}>
               Accept
             </Button>
+            <CoinBadge reason={chat.kind === "ResumeReview" ? "resume_review" : "coffee_chat"} />
             <Button variant="secondary" onClick={() => setDeclining(true)} disabled={busy}>
               Decline
             </Button>

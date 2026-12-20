@@ -10,12 +10,11 @@ export function trackerTopLevelStage(args: {
 }): TrackerTopLevelStage | null {
   const { applicationStatus, domainApplicationCount, hasApplication, allDomainsClosed, cycleStatus } = args;
   if (applicationStatus === "Withdrawn") return "Withdrawn";
+  if (applicationStatus === "Draft") return cycleStatus === "Open" ? "Draft" : "ApplicationsClosed";
   if (domainApplicationCount === 0) {
     if (applicationStatus === "Submitted") return "Pending";
     if (!hasApplication) return allDomainsClosed ? "ApplicationsClosed" : "ApplicationOpen";
-    return null;
   }
-  if (applicationStatus === "Draft") return cycleStatus === "Open" ? "Draft" : "ApplicationsClosed";
   return null;
 }
 

@@ -1,10 +1,8 @@
 import { redirect } from "react-router";
 import { prisma } from "~/lib/db.server";
-import { withEvents } from "~/lib/events/emit.server";
 import {
   addPartnerMember,
   deletePartnerOrg,
-  insertPartnerMembership,
   mergePartnerOrgs,
   movePartnerMember,
   removePartnerMember,
@@ -22,13 +20,11 @@ import {
   revokePartnerInvite,
 } from "./invites.server";
 import {
-  classifyPartnerEmail,
   issuePartnerMagicLink,
-  normalizeEmail,
 } from "./magic-link.server";
 import { logPartnerActivity } from "./partner-activity.server";
-import { updatePartnerContact, upsertPartnerContactByEmail } from "./partner-contact-records.server";
 import { isPartnerOrgType } from "./partner-org";
+import { saveOrgDetails } from "./org-details.server";
 
 export type PartnerOrgActionOrg = {
   id: string;
@@ -49,132 +45,31 @@ export type PartnerOrgActionResult = { error: string } | { ok: true; invited?: t
 
 type OrgActionHandler = (ctx: PartnerOrgActionContext) => Promise<PartnerOrgActionResult>;
 
-const orgDetails: OrgActionHandler = async ({ form, org, userId, actor }) => {
-  const name = (form.get("name") as string | null)?.trim() ?? "";
-  if (!name) return { error: "A name is required." };
-  const isIndividual = form.get("isIndividual") === "on";
-
-  // CRM fields (spec §7 Settings): shared by both the individual and the
-  // organization branch below.
-  const typeRaw = (form.get("type") as string | null) ?? "";
-  const type = isPartnerOrgType(typeRaw) ? typeRaw : null;
-  const address = (form.get("address") as string | null)?.trim() || null;
-  const legalEntityName = (form.get("legalEntityName") as string | null)?.trim() || null;
-  const tags = ((form.get("tags") as string | null) ?? "")
-    .split(",")
-    .map((t) => t.trim())
-    .filter(Boolean);
-  const notes = (form.get("notes") as string | null)?.trim() || null;
-  const showcaseConsent = form.get("showcaseConsent") === "on";
-  const referredByContactId = (form.get("referredByContactId") as string | null) || null;
-  if (referredByContactId) {
-    const referrer = await prisma.partnerContact.findUnique({
-      where: { id: referredByContactId },
-      select: { id: true },
-    });
-    if (!referrer) return { error: "Referred-by contact not found." };
-  }
-  const crmFields = { type, address, legalEntityName, tags, notes, showcaseConsent, referredByContactId };
-
-  if (isIndividual) {
-    // An individual's name + email live on their sole contact. The org keeps
-    // no website/logo, and its primary contact stays that person. Legacy
-    // individuals created before this fix have no membership yet, so we set
-    // one up here (the lazy heal).
-    const email = normalizeEmail((form.get("email") as string | null) ?? "");
-    if (!email.includes("@")) {
-      return { error: "An email is required for an individual partner." };
-    }
-    const identity = await classifyPartnerEmail(email);
-    if (identity.kind === "member-conflict") {
-      return {
-        error:
-          "That address belongs to a DALI member or Dartmouth account. Partners use a separate work email.",
-      };
-    }
-    const membership = await prisma.partnerMembership.findFirst({
-      where: { orgId: org.id, endedAt: null },
-      orderBy: { createdAt: "asc" },
-      select: { id: true, contactId: true },
-    });
-    try {
-      await withEvents(async (tx) => {
-        if (membership) {
-          await updatePartnerContact(membership.contactId, { name, email }, actor, tx);
-          await updatePartnerOrg(
-            org.id,
-            {
-              name,
-              isIndividual: true,
-              website: null,
-              logoUrl: null,
-              primaryContactId: org.primaryContactId ?? membership.id,
-              ...crmFields,
-            },
-            actor,
-            tx,
-          );
-        } else {
-          const contact = await upsertPartnerContactByEmail({ email, create: { name }, update: { name } }, actor, tx);
-          const created = await insertPartnerMembership(tx, org.id, contact.id, actor);
-          await updatePartnerOrg(
-            org.id,
-            {
-              name,
-              isIndividual: true,
-              website: null,
-              logoUrl: null,
-              primaryContactId: created.id,
-              ...crmFields,
-            },
-            actor,
-            tx,
-          );
-        }
-      });
-    } catch (e) {
-      // PartnerContact.email is unique — collision means another contact
-      // already owns this address.
-      if ((e as { code?: string })?.code === "P2002") {
-        return { error: "Another partner already uses that email address." };
-      }
-      throw e;
-    }
-    await logPartnerActivity(prisma, {
-      orgId: org.id,
-      actorUserId: userId,
-      type: "OrgUpdated",
-    });
-    return { ok: true };
-  }
-
-  const primaryContactId =
-    (form.get("primaryContactId") as string | null) || null;
-  if (primaryContactId) {
-    const contact = await prisma.partnerMembership.findFirst({
-      where: { id: primaryContactId, orgId: org.id, endedAt: null },
-      select: { id: true },
-    });
-    if (!contact) return { error: "Primary contact must belong to this organization." };
-  }
-  await updatePartnerOrg(
-    org.id,
+const orgDetails: OrgActionHandler = ({ form, org, actor }) => {
+  const text = (key: string) => (form.get(key) as string | null) ?? "";
+  const typeRaw = text("type");
+  return saveOrgDetails(
+    org,
     {
-      name,
-      website: (form.get("website") as string | null)?.trim() || null,
-      logoUrl: (form.get("logoUrl") as string | null)?.trim() || null,
-      isIndividual: false,
-      primaryContactId,
-      ...crmFields,
+      name: text("name"),
+      isIndividual: form.get("isIndividual") === "on",
+      email: text("email"),
+      website: text("website"),
+      logoUrl: text("logoUrl"),
+      primaryContactId: text("primaryContactId") || null,
+      type: isPartnerOrgType(typeRaw) ? typeRaw : null,
+      address: text("address").trim() || null,
+      legalEntityName: text("legalEntityName").trim() || null,
+      tags: text("tags")
+        .split(",")
+        .map((t) => t.trim())
+        .filter(Boolean),
+      notes: text("notes").trim() || null,
+      showcaseConsent: form.get("showcaseConsent") === "on",
+      referredByContactId: text("referredByContactId") || null,
     },
     actor,
   );
-  await logPartnerActivity(prisma, {
-    orgId: org.id,
-    actorUserId: userId,
-    type: "OrgUpdated",
-  });
-  return { ok: true };
 };
 
 const sendSigninLink: OrgActionHandler = async ({ org, request }) => {

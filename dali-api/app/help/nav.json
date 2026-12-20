@@ -74,6 +74,7 @@
         "ce-credits",
         "journeys",
         "teaching",
+        "ems-booking-extension",
         "education-taskboard"
       ]
     },
@@ -107,7 +108,8 @@
         "accept-after-cycle",
         "domain-leads",
         "staffing",
-        "running-staffing"
+        "running-staffing",
+        "payroll-chart-strings"
       ]
     },
     {

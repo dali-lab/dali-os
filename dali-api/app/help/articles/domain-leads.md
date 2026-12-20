@@ -46,6 +46,10 @@ Draft decisions from a round that leads to interviews become interview invites. 
 
 After the final round, drafts need a second step from you. Under **Interviews** or in the **Reviews** table, use the **Needs finalization** filter and click **Finalize all**, or finalize one applicant at a time. Finalizing locks the decision and hands it to the hiring lead, who releases it to the applicant. Nothing is emailed until Core releases it.
 
+## Feedback requests
+
+An applicant who wasn't accepted can ask for feedback on your domain once. You get a notification, and the request shows under **Feedback requests** on your domain page with their name, email and the date they asked. Reply to them by email, then click **Mark answered** so the applicant sees it was answered. The hiring lead sees the same requests.
+
 ## Blind review
 
 If the cycle has blind review on, your applicants show as "Applicant N" until you send interview invites or close your first delib. After that, names appear for your domain.

@@ -37,7 +37,7 @@ export function BoardCard({
         accentEdge && !selected && "border-l-4",
         isDragging
           ? "opacity-40"
-          : "hover:bg-os-container/60 motion-safe:hover:-translate-y-px motion-safe:hover:shadow-[0_6px_16px_var(--color-os-shadow)]",
+          : "hover:bg-os-card-hover motion-safe:hover:-translate-y-px motion-safe:hover:shadow-[0_2px_8px_var(--color-os-shadow)]",
       )}
     >
       <div

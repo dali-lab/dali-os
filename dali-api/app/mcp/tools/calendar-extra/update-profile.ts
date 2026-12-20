@@ -21,6 +21,14 @@ import {
 } from "~/members/lib/profile-update.server";
 import { prisma } from "~/lib/db.server";
 import { McpInvalidError } from "../../errors";
+import {
+  GITHUB_USERNAME_HINT,
+  LINKEDIN_SHAPE_HINT,
+  NETID_HINT,
+  PERSONAL_EMAIL_HINT,
+  PERSONAL_SITE_HINT,
+  PHONE_HINT,
+} from "~/members/lib/profile-validation";
 
 export const UPDATE_PROFILE_DEF = {
   name: "update_profile",
@@ -82,7 +90,13 @@ type Input = {
 
 const MESSAGES: Record<ProfileField, string> = {
   name: "firstName and lastName must both be non-empty if provided",
-  personalEmail: "personalEmail looks malformed — must contain @",
+  personalEmail: PERSONAL_EMAIL_HINT,
+  personalEmailTaken: "That personalEmail is already on another account",
+  netIdFormat: NETID_HINT,
+  githubUsername: GITHUB_USERNAME_HINT,
+  linkedinUrl: LINKEDIN_SHAPE_HINT,
+  phoneNumber: PHONE_HINT,
+  personalSite: PERSONAL_SITE_HINT,
   timeZone: "That timezone isn't a recognized IANA zone",
   classYear: "classYear must be a 4-digit year between 1900 and 2100",
   birthday: "birthday must be a valid date in YYYY-MM-DD format",

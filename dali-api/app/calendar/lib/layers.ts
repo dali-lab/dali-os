@@ -501,6 +501,7 @@ export function buildLoggedTimeLayer(
   opts: {
     excludedRoleKeys?: Set<string>;
     onEntryClick?: (t: TimeEntryDTO, startIso: string, endIso: string) => void;
+    onEntryRetime?: (t: TimeEntryDTO, startIso: string, startHour: number, endHour: number, dayIdx?: number) => void;
     /** Skip entries whose source is already drawn by another layer — the
      *  source block carries a `loggedAccent` instead — so a logged meeting or a
      *  work-marked event doesn't draw a duplicate overlapping block on top of
@@ -520,8 +521,7 @@ export function buildLoggedTimeLayer(
     if (opts.suppressSourced?.meetings && t.scheduledMeetingId) continue;
     if (opts.suppressSourced?.events && t.sourceEventId) continue;
     const { startIso, endIso } = timeEntryRange(t, data.timezone);
-    const color = roleColor(roleKey);
-    const custom = opts.roleColors?.[roleKey];
+    const bgColor = opts.roleColors?.[roleKey] ?? roleColor(roleKey).hex;
     placeBlock(
       days,
       data.timezone,
@@ -529,12 +529,15 @@ export function buildLoggedTimeLayer(
       endIso,
       {
         label: t.source === "Meeting" ? t.note || "Meeting" : t.note || "Time entry",
-        className: custom ? "" : color.className,
-        bgColor: custom,
-        borderClassName: custom ? undefined : color.borderClassName,
+        className: "",
+        bgColor,
         issue: timeEntryIssue(t) ?? undefined,
         roleKeys: [roleKey],
         onClick: opts.onEntryClick ? () => opts.onEntryClick!(t, startIso, endIso) : undefined,
+        onMoveResize:
+          opts.onEntryRetime && !t.id.startsWith("pending:")
+            ? (s, en, di) => opts.onEntryRetime!(t, startIso, s, en, di)
+            : undefined,
       },
       into,
     );

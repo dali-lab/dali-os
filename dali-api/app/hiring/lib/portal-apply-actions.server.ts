@@ -21,6 +21,7 @@ import type { Question } from "~/types";
 import { getHiringEmail } from "~/hiring/lib/hiring-emails.server";
 
 import { openStudentsCycle, pickerId } from "./portal-apply.server";
+import { syncApplicationToLatestForms } from "./latest-form-version.server";
 
 type BaseContext = {
   userId: string;
@@ -36,9 +37,6 @@ export type OwnedApplicationContext = BaseContext & { applicationId: string };
 type NewApplicationHandler = (ctx: NewApplicationContext) => Promise<unknown>;
 type OwnedApplicationHandler = (ctx: OwnedApplicationContext) => Promise<unknown>;
 
-// Continued interest questions per DA that reuses a waitlisted application.
-// Presence in the map is what marks a DA's answers (and with any entry at all,
-// the general answers) as frozen: nothing posted may overwrite them.
 async function loadContinued(applicationId: string): Promise<Map<string, Question[]>> {
   const das = await prisma.domainApplication.findMany({
     where: { applicationId },
@@ -106,7 +104,7 @@ async function saveAnswers(args: {
   await prisma.application.update({
     where: { id: applicationId },
     data: {
-      ...(continued.size === 0 && !generalFrozen && { answers: answers as object }),
+      ...(!generalFrozen && { answers: answers as object }),
       ...(startTermId !== undefined && { startTermId }),
     },
   });
@@ -159,6 +157,16 @@ async function resolveChallengeSelections(
   return out;
 }
 
+async function boundApplicationFormVersionId(cycle: ActiveCycle): Promise<string | null> {
+  if (!cycle.applicationFormId) return null;
+  const version = await prisma.formVersion.findFirst({
+    where: { formId: cycle.applicationFormId },
+    orderBy: { versionNumber: "desc" },
+    select: { id: true },
+  });
+  return version?.id ?? null;
+}
+
 const reuseWaitlisted: NewApplicationHandler = async ({ userId, request, formData, cycle, offeredStartTermIds }) => {
   const failed = await reuseWaitlistedApplication({
     userId: userId,
@@ -184,7 +192,7 @@ const stopUsingWaitlisted: OwnedApplicationHandler = async ({ userId, request, f
 
 const createDraft: NewApplicationHandler = async ({ userId, request, formData, cycle, offeredStartTermIds }) => {
   const cycleId = cycle.id;
-  const applicationFormVersionId = (formData.get("applicationFormVersionId") as string) || null;
+  const applicationFormVersionId = await boundApplicationFormVersionId(cycle);
   const selectedDomains = JSON.parse(formData.get("selectedDomains") as string) as {
     domainId: string;
     challengeVersionId: string;
@@ -253,6 +261,7 @@ const createDraft: NewApplicationHandler = async ({ userId, request, formData, c
             domainId: da.domainId,
             challengeVersionId: pickerId(da),
             answers: da.answers,
+            submittedAt: da.submittedAt ? da.submittedAt.toISOString() : null,
           })),
         },
       };
@@ -333,6 +342,7 @@ const updateDomains: OwnedApplicationHandler = async ({ userId, request, formDat
             domainId: da.domainId,
             challengeVersionId: pickerId(da),
             answers: da.answers,
+            submittedAt: da.submittedAt ? da.submittedAt.toISOString() : null,
           })),
         } : null,
       };
@@ -416,14 +426,10 @@ const submit: OwnedApplicationHandler = async ({ userId, request, formData, cycl
     return { error: "Every domain you picked has closed. Add an open domain to submit." };
   }
 
-  // Reused waitlisted answers were validated when they were first submitted
-  // and can't be edited now; what gets checked for those DAs is the continued
-  // interest form.
   const continued = await loadContinued(applicationId);
-  const generalQuestions =
-    continued.size > 0 || generalFrozen
-      ? []
-      : ((application.applicationFormVersion?.questions as unknown as Question[]) ?? []);
+  const generalQuestions = generalFrozen
+    ? []
+    : ((application.applicationFormVersion?.questions as unknown as Question[]) ?? []);
   const postedAnswers = (da: PostedDomainAnswers | undefined): Record<string, string> =>
     (da && continued.has(da.domainApplicationId) ? da.continuedInterestAnswers : da?.answers) ?? {};
 
@@ -534,29 +540,6 @@ const submit: OwnedApplicationHandler = async ({ userId, request, formData, cycl
     startTermId = effective;
   }
 
-  // Save final answers
-  await saveAnswers({ applicationId, answers, domainAnswers, startTermId, continued, generalFrozen, uploaderId: userId });
-
-  // Persist final domain selection state
-  const toSelect = allDas.filter(da => selectedDomainIds.includes(da.domainId) && !da.selected);
-  const toDeselect = allDas.filter(da => !selectedDomainIds.includes(da.domainId) && da.selected);
-  const by = { cycleId: cycle.id, actorId: userId, request };
-  await updateDomainApplications({ ids: toSelect.map(da => da.id), data: { selected: true }, change: "selected", ...by });
-  await updateDomainApplications({ ids: toDeselect.map(da => da.id), data: { selected: false }, change: "deselected", ...by });
-
-  // Stamp the submission time on every selected DA whose domain is open.
-  // A closed (frozen) one is left untouched, submitted or not.
-  const openSelectedDaIds = allDas
-    .filter(da => selectedDomainIds.includes(da.domainId) && !closedDomainIds.has(da.domainId))
-    .map(da => da.id);
-  if (openSelectedDaIds.length > 0) {
-    await prisma.domainApplication.updateMany({
-      where: { id: { in: openSelectedDaIds } },
-      data: { submittedAt: new Date() },
-    });
-  }
-
-  // Run server-side URL checks (non-blocking — warnings only)
   const urlWarnings: Record<string, SubmissionCheckResult> = {};
   const urlCheckResults = await Promise.all(
     urlQuestions
@@ -580,6 +563,26 @@ const submit: OwnedApplicationHandler = async ({ userId, request, formData, cycl
 
   if (Object.keys(urlWarnings).length > 0) {
     return { urlWarnings };
+  }
+
+  // Save final answers
+  await saveAnswers({ applicationId, answers, domainAnswers, startTermId, continued, generalFrozen, uploaderId: userId });
+
+  // Persist final domain selection state
+  const toSelect = allDas.filter(da => selectedDomainIds.includes(da.domainId) && !da.selected);
+  const toDeselect = allDas.filter(da => !selectedDomainIds.includes(da.domainId) && da.selected);
+  const by = { cycleId: cycle.id, actorId: userId, request };
+  await updateDomainApplications({ ids: toSelect.map(da => da.id), data: { selected: true }, change: "selected", ...by });
+  await updateDomainApplications({ ids: toDeselect.map(da => da.id), data: { selected: false }, change: "deselected", ...by });
+
+  const newlySubmittedDaIds = allDas
+    .filter(da => selectedDomainIds.includes(da.domainId) && !closedDomainIds.has(da.domainId) && !da.submittedAt)
+    .map(da => da.id);
+  if (newlySubmittedDaIds.length > 0) {
+    await prisma.domainApplication.updateMany({
+      where: { id: { in: newlySubmittedDaIds } },
+      data: { submittedAt: new Date() },
+    });
   }
 
   // Create Submitted status update only on first submission
@@ -643,7 +646,15 @@ export const NEW_APPLICATION_ACTIONS = {
 
 export type NewApplicationIntent = keyof typeof NEW_APPLICATION_ACTIONS;
 
+const reopen: OwnedApplicationHandler = async ({ userId, applicationId }) => {
+  await prisma.applicationStatusUpdate.create({
+    data: { applicationId, newStatus: "Draft", userId },
+  });
+  return { reopened: true };
+};
+
 export const OWNED_APPLICATION_ACTIONS = {
+  "reopen": reopen,
   "stop-using-waitlisted": stopUsingWaitlisted,
   "update-domains": updateDomains,
   "save-draft": saveDraft,
@@ -662,18 +673,29 @@ export async function resolveApplyTarget(
   intent: string,
   formData: FormData,
   userId: string,
-): Promise<{ cycle: ActiveCycle; applicationId: string | null } | null> {
+): Promise<{ cycle: ActiveCycle; applicationId: string | null; withdrawn: boolean } | null> {
+  const latestStatus = { statusUpdates: { orderBy: { createdAt: "desc" as const }, take: 1, select: { newStatus: true } } };
   if (isNewApplicationIntent(intent)) {
     const cycle = await openStudentsCycle(formData.get("cycleId") as string);
-    return cycle ? { cycle, applicationId: null } : null;
+    if (!cycle) return null;
+    const existing = await prisma.application.findFirst({
+      where: { userId, applicationCycleId: cycle.id },
+      select: latestStatus,
+    });
+    return { cycle, applicationId: null, withdrawn: existing?.statusUpdates?.[0]?.newStatus === "Withdrawn" };
   }
   const owned = await prisma.application.findFirst({
     where: { id: formData.get("applicationId") as string, userId },
-    select: { id: true, applicationCycleId: true },
+    select: { id: true, applicationCycleId: true, ...latestStatus },
   });
   const cycle = owned ? await openStudentsCycle(owned.applicationCycleId) : null;
-  return cycle && owned ? { cycle, applicationId: owned.id } : null;
+  return cycle && owned
+    ? { cycle, applicationId: owned.id, withdrawn: owned.statusUpdates?.[0]?.newStatus === "Withdrawn" }
+    : null;
 }
+
+export const WITHDRAWN_MESSAGE = "You withdrew this application. Reopen it to make changes.";
+const SYNCS_TO_LATEST_FORMS = new Set<string>(["save-draft", "submit", "update-domains"]);
 
 function isNewApplicationIntent(intent: string): intent is NewApplicationIntent {
   return Object.hasOwn(NEW_APPLICATION_ACTIONS, intent);
@@ -691,7 +713,16 @@ export async function runPortalApplyAction(request: Request) {
   if (!target) {
     return Response.json({ error: "This cycle isn't open for applications." }, { status: 409 });
   }
-  const { cycle, applicationId } = target;
+  const { cycle, applicationId, withdrawn } = target;
+  if (intent === "reopen" ? !withdrawn : withdrawn) {
+    return Response.json(
+      { error: withdrawn ? WITHDRAWN_MESSAGE : "This application isn't withdrawn." },
+      { status: 409 },
+    );
+  }
+  if (applicationId && SYNCS_TO_LATEST_FORMS.has(intent)) {
+    await syncApplicationToLatestForms({ applicationId, cycle, actorId: userId, request });
+  }
 
   const offeredStartTermIds = cycle.startTermIds ?? [];
   const startTermIsAsked = offersStartTermChoice(offeredStartTermIds);

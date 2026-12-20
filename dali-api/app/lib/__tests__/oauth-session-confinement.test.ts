@@ -4,12 +4,15 @@ type Row = { id: string; token: string; userId: string; grantId?: string; expire
 
 const h = vi.hoisted(() => ({ sessions: new Map<string, Row>(), getSession: vi.fn(), createSession: vi.fn() }));
 
-vi.mock("~/lib/betterauth.server", () => ({
-  auth: {
-    api: { getSession: h.getSession },
-    $context: Promise.resolve({ internalAdapter: { createSession: h.createSession } }),
-  },
-}));
+vi.mock("~/lib/betterauth.server", async () => {
+  const { getSessionApi } = await import("~/test-utils/betterauth");
+  return {
+    auth: {
+      api: { getSession: getSessionApi(h.getSession) },
+      $context: Promise.resolve({ internalAdapter: { createSession: h.createSession } }),
+    },
+  };
+});
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 

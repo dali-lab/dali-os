@@ -53,6 +53,7 @@ const ACTOR = { kind: "member", userId: "admin-1" };
 beforeEach(() => {
   vi.clearAllMocks();
   (prisma.$transaction as any).mockImplementation(async (cb: any) => cb(prisma));
+  (prisma as any).expense = { groupBy: vi.fn().mockResolvedValue([]) };
 });
 
 describe("getBudgetData — PATEO adjustment", () => {
@@ -385,11 +386,10 @@ describe("getBudgetData — purchases", () => {
     return (prisma as any).expense.groupBy as ReturnType<typeof vi.fn>;
   };
 
-  it("does not query purchases unless asked, and reports zero", async () => {
-    const groupBy = sums([{ projectId: "p1", chartString: "cs-1", total: 99 }]);
+  it("reports zero purchases when no expenses were approved", async () => {
+    sums([]);
     setup({ projects: [{ id: "p1", name: "Alpha" }], entries: [{ id: "e1", projectId: "p1", chartString: "cs-1", termId: TERM, revenue: 100, projectType: null }] });
     const data = await getBudgetData(TERM);
-    expect(groupBy).not.toHaveBeenCalled();
     expect(data.groups[0].rows[0].purchases).toBe(0);
     expect(data.grandTotalPurchases).toBe(0);
     expect(data.grandTotalNet).toBe(100);
@@ -402,7 +402,7 @@ describe("getBudgetData — purchases", () => {
       entries: [{ id: "e1", projectId: "p1", chartString: "cs-1", termId: TERM, revenue: 500, projectType: null }],
       expenses: [{ projectId: "p1", chartString: "cs-1", earnings: 200 }],
     });
-    const data = await getBudgetData(TERM, { purchases: true });
+    const data = await getBudgetData(TERM);
     expect(groupBy.mock.calls[0][0].where).toEqual({ termId: TERM, status: { in: ["APPROVED", "PAID"] }, chartString: { not: null } });
     const row = data.groups[0].rows[0];
     expect(row.expense).toBe(200);
@@ -420,7 +420,7 @@ describe("getBudgetData — purchases", () => {
       { projectId: "p1", chartString: null, total: 5 },
     ]);
     setup({ projects: [{ id: "p1", name: "Alpha" }] });
-    const data = await getBudgetData(TERM, { purchases: true });
+    const data = await getBudgetData(TERM);
     const bucket = data.groups.find((g) => g.projectId === null)!;
     expect(bucket.rows).toEqual([expect.objectContaining({ chartString: "cs-social", purchases: 80, expense: 0, net: -80 })]);
     const alpha = data.groups.find((g) => g.projectId === "p1")!;

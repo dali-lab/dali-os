@@ -1,8 +1,7 @@
 import type { Route } from "./+types/admin.payroll.csv";
 import { requireAuth, forbidden } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
-import { isAdmin, getUserRoles } from "~/lib/roles";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
+import { isAdmin } from "~/lib/roles";
 import { rowsToCsv, csvResponse } from "~/lib/csv";
 import { resolveTermFilter } from "~/lib/terms";
 import { getReconciliation } from "~/admin/lib/payroll-reconcile.server";
@@ -157,10 +156,7 @@ function buildRows(view: View, r: CollatedResult): unknown[][] {
   }
 }
 
-function buildBudgetRows(
-  budget: Awaited<ReturnType<typeof getBudgetData>>,
-  withPurchases = false,
-): unknown[][] {
+function buildBudgetRows(budget: Awaited<ReturnType<typeof getBudgetData>>): unknown[][] {
   const rows: unknown[][] = [
     [
       "Project",
@@ -169,7 +165,7 @@ function buildBudgetRows(
       "Revenue",
       "Adj. Revenue",
       "Expense",
-      ...(withPurchases ? ["Purchases"] : []),
+      "Purchases",
       "Net",
     ],
   ];
@@ -182,7 +178,7 @@ function buildBudgetRows(
         row.revenue,
         row.adjustedRevenue,
         row.expense,
-        ...(withPurchases ? [row.purchases] : []),
+        row.purchases,
         row.net,
       ]);
     }
@@ -194,7 +190,7 @@ function buildBudgetRows(
     budget.grandTotalRevenue,
     budget.grandTotalAdjustedRevenue,
     budget.grandTotalExpense,
-    ...(withPurchases ? [budget.grandTotalPurchases] : []),
+    budget.grandTotalPurchases,
     budget.grandTotalNet,
   ]);
   return rows;
@@ -218,13 +214,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 
   let rows: unknown[][];
   if (viewParam === "budget") {
-    const purchases = await isFeatureEnabled(
-      "expenses",
-      auth.user.sub,
-      await getUserRoles(auth.user.sub, request),
-      request,
-    );
-    rows = buildBudgetRows(await getBudgetData(termId, { purchases }), purchases);
+    rows = buildBudgetRows(await getBudgetData(termId));
   } else {
     rows = buildRows(viewParam, await getReconciliation(termId));
   }

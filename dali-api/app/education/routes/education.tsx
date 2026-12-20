@@ -3,15 +3,16 @@ import { ChevronRight, CircleAlert, CircleCheck } from "lucide-react";
 import type { Route } from "./+types/education";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
-import { redirectDartmouthToPortal } from "~/education/lib/access.server";
+import { redirectNonMemberToPortalEducation } from "~/education/lib/access.server";
 import { listMyApplications } from "~/education/lib/offerings.server";
 import { getStudentDashboard } from "~/education/lib/lms.server";
 import { myCreditStanding } from "~/education/lib/ce-credits.server";
 import { ceStandingLine } from "~/education/lib/ce-status";
 import { StudentDashboard } from "~/education/components/StudentDashboard";
 import { buttonClasses } from "~/components/ui/Button";
-import { cn } from "~/lib/cn";
-import { Pill, type PillTone } from "~/components/ui/Pill";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { Pill } from "~/components/ui/Pill";
+import { applicationNotice } from "~/education/components/ApplicationStatusNotice";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 
 export const meta: Route.MetaFunction = () => [{ title: "Education · DALI OS" }];
@@ -19,7 +20,7 @@ export const meta: Route.MetaFunction = () => [{ title: "Education · DALI OS" }
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const portalRedirect = redirectDartmouthToPortal(auth);
+  const portalRedirect = await redirectNonMemberToPortalEducation(auth, request);
   if (portalRedirect) return portalRedirect;
 
   const [myApplications, ceStanding, dashboard] = await Promise.all([
@@ -30,18 +31,11 @@ export async function loader({ request }: Route.LoaderArgs) {
   return { myApplications, ceStanding, dashboard };
 }
 
-const APPLICATION_TONE: Record<string, PillTone> = {
-  Submitted: "success",
-  Approved: "success",
-  Waitlisted: "warning",
-  Rejected: "danger",
-  Withdrawn: "neutral",
-};
-
-function StatusPill({ status }: { status: string }) {
+export function StatusPill({ status }: { status: string }) {
+  const notice = applicationNotice(status);
   return (
-    <Pill size="sm" dot={APPLICATION_TONE[status] ?? "neutral"}>
-      {status}
+    <Pill size="sm" dot={notice?.dot ?? "neutral"}>
+      {notice?.label ?? status}
     </Pill>
   );
 }
@@ -94,19 +88,18 @@ export default function EducationHub() {
       />
 
       {dashboard.myCourses.length === 0 && myApplications.length === 0 && (
-        <div className="rounded-os-card bg-card p-8 text-center">
-          <p className="font-heading font-semibold text-foreground">
-            You&apos;re not in a course yet
-          </p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Browse the offerings to apply or RSVP.
-          </p>
-          <Link
-            to="/education/offerings"
-            className={cn(buttonClasses("primary", "sm"), "mt-4 inline-flex")}
+        <div className="rounded-os-card bg-card">
+          <EmptyState
+            art="grad-cap"
+            title="You're not in a course yet"
+            actions={
+              <Link to="/education/offerings" className={buttonClasses("primary", "sm")}>
+                Browse offerings
+              </Link>
+            }
           >
-            Browse offerings
-          </Link>
+            Courses you sign up for show up here.
+          </EmptyState>
         </div>
       )}
 

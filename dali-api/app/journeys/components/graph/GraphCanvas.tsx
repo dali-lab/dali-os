@@ -18,6 +18,7 @@ import {
   boxesKey,
   contentBounds,
   fitTransform,
+  focusTransform,
   toGraphPoint,
   zoomAround,
   type NodeBox,
@@ -112,6 +113,7 @@ export function GraphCanvas({
   className,
   label,
   viewRef,
+  focusId,
 }: {
   /** Every node's box, for fitting the view to the content. */
   boxes: NodeBox[];
@@ -126,6 +128,8 @@ export function GraphCanvas({
   label: string;
   /** Filled with the live view, for pointer handlers owned by the caller. */
   viewRef?: { current: GraphView | null };
+  /** On the automatic fit, zoom to this node when the whole graph would be too small to read. */
+  focusId?: string | null;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [transform, setTransform] = useState<Transform>(IDENTITY);
@@ -134,15 +138,21 @@ export function GraphCanvas({
   transformRef.current = transform;
   const boxesRef = useRef(boxes);
   boxesRef.current = boxes;
+  const focusRef = useRef(focusId);
+  focusRef.current = focusId;
 
-  const fit = useCallback(() => {
+  const fitWith = useCallback((focus: boolean) => {
     const el = containerRef.current;
     if (!el) return;
     const size = { width: el.clientWidth, height: el.clientHeight };
     if (!size.width || !size.height) return;
-    setTransform(fitTransform(contentBounds(boxesRef.current), size));
+    const all = boxesRef.current;
+    const target = focus && focusRef.current ? all.find((b) => b.id === focusRef.current) : null;
+    setTransform(target ? focusTransform(all, target, size) : fitTransform(contentBounds(all), size));
     setReady(true);
   }, []);
+  const fit = useCallback(() => fitWith(false), [fitWith]);
+  const autoFit = useCallback(() => fitWith(true), [fitWith]);
 
   const key = boxesKey(boxes);
   const fittedKey = useRef<string | null>(null);
@@ -151,8 +161,8 @@ export function GraphCanvas({
     const el = containerRef.current;
     if (!el?.clientWidth) return;
     fittedKey.current = key;
-    fit();
-  }, [key, refitOnChange, fit]);
+    autoFit();
+  }, [key, refitOnChange, autoFit]);
 
   // The first fit waits for the container to have a size (it can mount at 0
   // inside a collapsing layout).
@@ -163,14 +173,14 @@ export function GraphCanvas({
       if (!el.clientWidth) return;
       if (fittedKey.current === null) {
         fittedKey.current = boxesKey(boxesRef.current);
-        fit();
+        autoFit();
       } else if (refitOnResize) {
-        fit();
+        autoFit();
       }
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [fit, refitOnResize]);
+  }, [autoFit, refitOnResize]);
 
   const viewportPoint = useCallback((clientX: number, clientY: number): Point => {
     const rect = containerRef.current?.getBoundingClientRect();

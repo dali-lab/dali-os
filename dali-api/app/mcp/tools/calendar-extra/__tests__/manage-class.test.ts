@@ -73,7 +73,7 @@ describe("manage_class", () => {
   });
 
   it("calls createClass for create action", async () => {
-    vi.mocked(createClass).mockResolvedValue(undefined);
+    vi.mocked(createClass).mockResolvedValue("c1");
     const out = await runManageClass("u1", {
       action: "create",
       termId: "t1",
@@ -81,15 +81,33 @@ describe("manage_class", () => {
       destination: "local",
       periodCode: "2A",
     });
-    expect(out).toEqual({ ok: true });
+    expect(out).toEqual({ ok: true, classId: "c1" });
     expect(createClass).toHaveBeenCalledWith(
       expect.objectContaining({
         userId: "u1",
         termId: "t1",
         title: "COSC 89",
         periodCode: "2A",
+        includeXHour: true,
       }),
     );
+  });
+
+  it("leaves the X-hour out on create when asked", async () => {
+    vi.mocked(createClass).mockResolvedValue("c1");
+    await runManageClass("u1", {
+      action: "create", termId: "t1", title: "COSC 89", destination: "local", periodCode: "2A", includeXHour: false,
+    });
+    expect(createClass).toHaveBeenCalledWith(expect.objectContaining({ includeXHour: false }));
+  });
+
+  it("keeps the class's X-hour choice on update unless one is given", async () => {
+    vi.mocked(updateClass).mockResolvedValue(undefined);
+    const fields = { action: "update" as const, classId: "cls1", termId: "t1", title: "COSC 89", destination: "local", periodCode: "3B" };
+    await runManageClass("u1", fields);
+    expect(vi.mocked(updateClass).mock.calls[0][1].includeXHour).toBeUndefined();
+    await runManageClass("u1", { ...fields, includeXHour: false });
+    expect(vi.mocked(updateClass).mock.calls[1][1].includeXHour).toBe(false);
   });
 
   it("calls updateClass for update action", async () => {

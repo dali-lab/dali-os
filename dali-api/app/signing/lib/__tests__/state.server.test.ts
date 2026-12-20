@@ -125,6 +125,17 @@ describe("getSignerCohorts", () => {
     expect((await getSignerCohorts("u1")).isNewStaffed).toBe(false);
   });
 
+  it("checks the new-member cohort against each binding's own term", async () => {
+    h.prisma.term.findUnique.mockResolvedValue({ id: "t-next", sortKey: 20271 });
+    setStaffing({ "t-next": { staffed: true } });
+    h.isNewMemberCohort.mockImplementation(async (_u: string, t: string) => t === "t-next");
+
+    expect((await getSignerCohortsForBinding("u1", "t-next")).isNewStaffed).toBe(true);
+    expect((await getSignerCohorts("u1")).isNewStaffed).toBe(false);
+    expect(h.isNewMemberCohort).toHaveBeenCalledWith("u1", "t-next");
+    expect(h.isNewMemberCohort).toHaveBeenCalledWith("u1", "t-now");
+  });
+
   it("an accepted hire who is not staffed this term is not new-staffed", async () => {
     setStaffing({ "t-now": { staffed: false } }, true);
     const c = await getSignerCohorts("u1");
@@ -178,10 +189,25 @@ describe("listOutstandingBindings", () => {
     expect(h.prisma.signingBinding.findMany.mock.calls[0][0].where.OR).toEqual([{ termId: null }]);
   });
 
-  it("staff owe nothing and no query is made", async () => {
+  it("staff owe nothing, even with an unsigned binding in their audience", async () => {
     setUser({ staff: true });
+    h.prisma.signingBinding.findMany.mockResolvedValue([binding()]);
     expect(await listOutstandingBindings("u1")).toEqual([]);
-    expect(h.prisma.signingBinding.findMany).not.toHaveBeenCalled();
+    expect(h.isStaffedInTerm).not.toHaveBeenCalled();
+  });
+
+  it("reads the bindings alongside the member's own row", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    h.prisma.user.findUnique.mockImplementation(async () => {
+      await gate;
+      return { membershipStatus: "Active", adminMembership: null };
+    });
+    const pending = listOutstandingBindings("u1");
+    await new Promise((r) => setTimeout(r, 0));
+    expect(h.prisma.signingBinding.findMany).toHaveBeenCalled();
+    release();
+    await pending;
   });
 
   it("lists an unsigned in-audience binding as a member obligation", async () => {

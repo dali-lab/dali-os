@@ -28,7 +28,7 @@ export const handle = {
     return [
       { label: "Education", to: "/education" },
       { label: data.offeringTitle, to: hub },
-      { label: "Assignments", to: `${hub}?tab=assignments` },
+      { label: "Sessions", to: `${hub}?tab=sessions` },
       { label: data.assignment.title },
     ];
   },

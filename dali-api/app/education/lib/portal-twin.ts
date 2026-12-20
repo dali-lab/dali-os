@@ -17,7 +17,7 @@
 // Kept in a client-safe file (no Prisma), like feature-flags.ts, so its test
 // needs no database. The gate lives in routes/layout.tsx, which runs in parallel
 // with — and whose redirect wins over — each education route's own
-// redirectDartmouthToPortal, so this mapping has to be applied there too.
+// redirectNonMemberToPortalEducation, so this mapping has to be applied there too.
 export function educationPortalTwin(pathname: string): string | null {
   if (pathname.startsWith("/education/manage")) return null;
   if (pathname === "/education") return "/portal/education";

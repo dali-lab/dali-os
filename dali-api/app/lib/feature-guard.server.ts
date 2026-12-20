@@ -12,7 +12,7 @@ export type FeatureGuard =
   | { ok: false; response: Response };
 
 export type FeatureGuardOptions = {
-  flag: FeatureFlagKey;
+  flag?: FeatureFlagKey;
   page: boolean;
   json: (error: string) => unknown;
   unauthorizedMessage: string;
@@ -39,7 +39,7 @@ export async function guardFeatureOutsideAlumniView(request: Request, opts: Feat
   if (denial === "non_member") {
     return { ok: false, response: opts.page ? redirect("/portal") : Response.json(opts.json("Forbidden"), { status: 403 }) };
   }
-  if (denial === "alumni" || !(await isFeatureEnabled(opts.flag, auth.user.sub, roles, request))) {
+  if (denial === "alumni" || (opts.flag && !(await isFeatureEnabled(opts.flag, auth.user.sub, roles, request)))) {
     return { ok: false, response: new Response("Not found", { status: 404 }) };
   }
   if (denial === "blocked") {

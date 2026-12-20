@@ -2,7 +2,7 @@
 title: Project progress, sprints and the board
 summary: Plan and track work on the Progress tab with the Board, List and Timeline views, sprints, deadlines and the story panel.
 paths: [/projects/:id, /core]
-keywords: [progress, board, list, timeline, sprint, sprints, rollover, carried over, deadline, story, epic, filter, display, new task, bulk edit, sprint settings, wrap up]
+keywords: [progress, board, list, timeline, milestone, checklist, sprint, sprints, rollover, carried over, deadline, story, epic, filter, display, new task, bulk edit, sprint settings, wrap up]
 questions: ["How do sprints work on the Progress tab?","What happens to unfinished tasks at the end of a sprint?","How do I switch between Board, List and Timeline?"]
 ---
 
@@ -54,9 +54,11 @@ The List view is a flat table of tasks that you sort by clicking a column headin
 
 The Timeline shows epics and their stories across the term, or across every term the project ran with **All terms**. Drag the edge of an epic to change its dates if you are on the team. It is not available on the Core taskboard.
 
+Lab milestones Core set for your project sit in a row above the epics, each with a circle and its deadline if it has one. When Core gives a milestone a checklist, select the milestone to see it and tick each item as your team finishes it. The circle turns into a green check mark once every item is ticked. Ticks belong to your project only. Anyone on the team, and Core, can tick items.
+
 ## Stories and epics
 
-Select a story or an epic to open its panel beside the page. Stories keep notes, a checklist, a priority and comments. A story or epic shows a status worked out from its tasks. A project manager can set the status by hand, and **From its tasks** goes back to the worked-out one. Selecting a task opens the same kind of panel, and every field saves as you change it.
+Select a story or an epic to open its panel beside the page. Stories keep notes, a checklist, a priority and comments. A story or epic shows a status worked out from its tasks. A project manager can set the status by hand, and **From its tasks** goes back to the worked-out one. Use **Blocked by** to pick the epics an epic waits on, or the stories in the same epic a story waits on. **Blocks** lists the ones waiting on it, and selecting any of them opens it. Selecting a task opens the same kind of panel, and every field saves as you change it.
 
 ## Filter and Display
 
@@ -66,4 +68,4 @@ Select a story or an epic to open its panel beside the page. Stories keep notes,
 
 ## Add a task
 
-Press **C** anywhere in the app, or choose **New task**, to open the new task dialog. Only the title is required. The dialog fills in the sprint, parent and owner from where you started, and you can change them. Turn on **Create more** to keep the dialog open for the next task. Anywhere outside a project, the dialog first asks which project the task is for.
+Press **C** anywhere in the app, or choose **New task**, to open the new task dialog. Only the title is required. The dialog fills in the sprint, parent and owner from where you started, and you can change them. Turn on **Create more tasks** to keep the dialog open for the next task. To add a picture, drag an image onto the description, here or in an open task. Anywhere outside a project, the dialog first asks which project the task is for.

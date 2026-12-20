@@ -10,7 +10,11 @@ vi.mock("react-router", async (orig) => ({
 vi.mock("~/projects/components/ProjectImageBanner", () => ({ ProjectImageBanner: () => <div data-testid="legacy-banner" /> }));
 vi.mock("~/projects/components/ProjectCoverModal", () => ({ ProjectCoverModal: () => <div data-testid="cover-modal" /> }));
 vi.mock("~/projects/components/ProjectIconPicker", () => ({
-  ProjectIconPicker: () => <button type="button">icon</button>,
+  ProjectIconPicker: ({ tone }: { tone?: string }) => (
+    <button type="button" data-tone={tone}>
+      icon
+    </button>
+  ),
 }));
 
 import { renderDom, click } from "~/test-utils/render";
@@ -64,6 +68,24 @@ describe("ProjectHeader", () => {
     expect(band.querySelector("h1")!.textContent).toBe("Atlas");
     expect(band.textContent).toContain("Outing Club · 26F");
     expect(band.textContent).toContain("AL");
+  });
+
+  it("dresses the icon picker for the band and spaces the team avatars apart on phones", () => {
+    const { container } = renderDom(
+      <ProjectHeader
+        project={project}
+        partnerNames={[]}
+        canEdit
+        band
+        people={[
+          { userId: "u1", name: "Ada Lovelace", photoUrl: null },
+          { userId: "u2", name: "Mira Chen", photoUrl: null },
+        ]}
+      />,
+    );
+    expect(container.querySelector("[data-tone]")!.getAttribute("data-tone")).toBe("band");
+    const stack = [...container.querySelectorAll("div")].find((d) => d.textContent === "ALMC")!;
+    expect(stack.className.split(" ")).toEqual(expect.arrayContaining(["gap-1", "md:gap-0", "md:-space-x-1.5"]));
   });
 
   it("keeps the legacy banner and no cover button with the flag off", () => {

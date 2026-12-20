@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from "react";
 import { Link } from "react-router";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "~/lib/cn";
@@ -26,7 +26,7 @@ export type SegmentedSize = "sm" | "toolbar" | "md";
 
 function osSegmentedTrackClass(size: SegmentedSize) {
   return cn(
-    "relative inline-flex w-fit max-w-full items-center gap-0.5 overflow-x-auto no-scrollbar rounded-[10px] bg-os-well p-0.5",
+    "relative inline-flex w-fit max-w-full items-center gap-0.5 overflow-x-auto no-scrollbar rounded-[10px] bg-os-well p-0.5 [mask-image:var(--os-edge-mask,none)]",
     size === "md" && "shrink-0",
   );
 }
@@ -57,6 +57,55 @@ function useSegmentedThumb(activeKey: string | undefined) {
   return { trackRef, thumb };
 }
 
+type OverflowEdges = { start: boolean; end: boolean };
+
+const EDGE_FADE = "24px";
+
+function edgeMask({ start, end }: OverflowEdges) {
+  if (!start && !end) return undefined;
+  const from = start ? `transparent, #000 ${EDGE_FADE}` : "#000, #000";
+  const to = end ? `#000 calc(100% - ${EDGE_FADE}), transparent` : "#000, #000";
+  return { "--os-edge-mask": `linear-gradient(to right, ${from}, ${to})` } as CSSProperties;
+}
+
+function useTrackOverflow(
+  trackRef: RefObject<HTMLElement | null>,
+  activeKey: string | undefined,
+  layoutKey: string,
+) {
+  const [edges, setEdges] = useState<OverflowEdges>({ start: false, end: false });
+  useLayoutEffect(() => {
+    const track = trackRef.current;
+    if (!track) return;
+    const update = () => {
+      const max = track.scrollWidth - track.clientWidth;
+      const next = { start: max > 1 && track.scrollLeft > 1, end: max > 1 && track.scrollLeft < max - 1 };
+      setEdges((prev) => (prev.start === next.start && prev.end === next.end ? prev : next));
+    };
+    update();
+    track.addEventListener("scroll", update, { passive: true });
+    if (typeof ResizeObserver === "undefined") return () => track.removeEventListener("scroll", update);
+    const ro = new ResizeObserver(update);
+    ro.observe(track);
+    return () => {
+      track.removeEventListener("scroll", update);
+      ro.disconnect();
+    };
+  }, [trackRef, layoutKey]);
+  useLayoutEffect(() => {
+    const track = trackRef.current;
+    if (!track || track.scrollWidth <= track.clientWidth) return;
+    const el = track.querySelector<HTMLElement>("[aria-selected='true'], [aria-current='page']");
+    if (!el) return;
+    const left = el.offsetLeft;
+    const right = left + el.offsetWidth;
+    if (left >= track.scrollLeft && right <= track.scrollLeft + track.clientWidth) return;
+    const max = track.scrollWidth - track.clientWidth;
+    track.scrollLeft = Math.max(0, Math.min(max, left - (track.clientWidth - el.offsetWidth) / 2));
+  }, [trackRef, activeKey]);
+  return edges;
+}
+
 function SegmentedThumb({ thumb }: { thumb: { left: number; width: number } | null }) {
   if (!thumb) return null;
   return (
@@ -71,9 +120,9 @@ function SegmentedThumb({ thumb }: { thumb: { left: number; width: number } | nu
 function osSegmentedItemClass(active: boolean, size: SegmentedSize, hasThumb = false) {
   return cn(
     "relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[8px] font-medium transition-colors",
-    size === "sm" && "px-3 py-1 text-xs",
-    size === "toolbar" && "h-[30px] px-3.5 text-sm",
-    size === "md" && "h-[30px] px-[14px] text-sm",
+    size === "sm" && "px-3 py-1 text-xs touch:min-h-[40px]",
+    size === "toolbar" && "h-[30px] px-3.5 text-sm touch:h-[40px]",
+    size === "md" && "h-[30px] px-[14px] text-sm touch:h-[40px]",
     active
       ? cn(
           "text-foreground",
@@ -127,7 +176,15 @@ export function SegmentedTabButtons({
   size?: SegmentedSize;
 }) {
   const refs = useRef<(HTMLElement | null)[]>([]);
-  const { trackRef, thumb } = useSegmentedThumb(items.find((i) => i.active)?.label);
+  const activeKey = items.find((i) => i.active)?.label;
+  const { trackRef, thumb } = useSegmentedThumb(activeKey);
+  const linkStrip = items.length > 0 && items.every((i) => i.href);
+  const edges = useTrackOverflow(trackRef, activeKey, `${linkStrip ? "nav" : "tabs"}:${items.map((i) => i.label).join("|")}`);
+  const trackProps = {
+    "data-overflow-start": edges.start || undefined,
+    "data-overflow-end": edges.end || undefined,
+    style: edgeMask(edges),
+  };
   const track = cn(osSegmentedTrackClass(size), stretch && "w-full", className);
   const itemClass = (item: SegmentedTab) =>
     cn(osSegmentedItemClass(!!item.active, size, thumb != null), stretch && "flex-1 justify-center");
@@ -135,9 +192,9 @@ export function SegmentedTabButtons({
     <SubtabLabel label={item.label} icon={item.icon} count={item.count} active={item.active} />
   );
 
-  if (items.length > 0 && items.every((i) => i.href)) {
+  if (linkStrip) {
     return (
-      <nav ref={trackRef} className={track} aria-label={label}>
+      <nav ref={trackRef} className={track} aria-label={label} {...trackProps}>
         <SegmentedThumb thumb={thumb} />
         {items.map((item) => (
           <Link
@@ -179,7 +236,7 @@ export function SegmentedTabButtons({
   }
 
   return (
-    <div ref={trackRef} className={track} role="tablist" aria-label={label}>
+    <div ref={trackRef} className={track} role="tablist" aria-label={label} {...trackProps}>
       <SegmentedThumb thumb={thumb} />
       {items.map((item, i) => (
         <button

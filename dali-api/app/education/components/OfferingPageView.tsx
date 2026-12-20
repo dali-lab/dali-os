@@ -3,6 +3,7 @@ import { cn } from "~/lib/cn";
 import { useOsChrome } from "~/components/os-chrome";
 import { MaterialPageBody } from "~/education/components/MaterialPageBody";
 import { buttonClasses } from "~/components/ui/Button";
+import { BackLink } from "~/components/ui/BackLink";
 import type { OfferingSurface } from "~/education/lib/offering-surface";
 
 type OfferingPageViewProps = {
@@ -37,11 +38,7 @@ export function OfferingPageView({
     return (
       <div className="w-full px-4 sm:px-6 py-8 flex flex-col gap-4">
         <header>
-          <p className="text-xs text-muted-foreground">
-            <Link to={`${surface.base}/${offeringId}/hub?tab=sessions`} className="hover:underline">
-              ← Timeline
-            </Link>
-          </p>
+          <BackLink to={`${surface.base}/${offeringId}/hub?tab=sessions`}>Sessions</BackLink>
           <h1 className={cn(chrome.pageTitle, "mt-1")}>{page.title}</h1>
         </header>
         {body}

@@ -44,7 +44,7 @@ describe("toBookingRequest", () => {
   });
 
   it("keeps the local time across daylight saving", () => {
-    const summer = toBookingRequest(row({ datetime: new Date("2027-04-15T20:00:00Z"), endsAt: null }), 10);
+    const summer = toBookingRequest(row({ datetime: new Date("2027-04-15T20:00:00Z"), endsAt: new Date("2027-04-15T21:00:00Z") }), 10);
     expect(summer).toMatchObject({ date: "2027-04-15", start: "16:00", end: "17:00" });
   });
 
@@ -92,17 +92,17 @@ describe("educationSource", () => {
         id: "late",
         title: "Python",
         type: "Miniseries",
-        sessions: [{ datetime: new Date("2027-02-01T00:00:00Z"), endsAt: null, emsBooking: null }],
+        sessions: [{ datetime: new Date("2027-02-01T00:00:00Z"), endsAt: new Date("2027-02-01T00:00:00Z"), emsBooking: null }],
       },
       {
         id: "soon",
         title: "Web",
         type: "Workshop",
         sessions: [
-          { datetime: new Date("2026-12-20T00:00:00Z"), endsAt: null, emsBooking: null },
-          { datetime: new Date("2027-01-10T00:00:00Z"), endsAt: null, emsBooking: { approvalStatus: "Confirmed" } },
-          { datetime: new Date("2027-01-17T00:00:00Z"), endsAt: null, emsBooking: { approvalStatus: "Denied" } },
-          { datetime: new Date("2027-01-24T00:00:00Z"), endsAt: null, emsBooking: null },
+          { datetime: new Date("2026-12-20T00:00:00Z"), endsAt: new Date("2026-12-20T00:00:00Z"), emsBooking: null },
+          { datetime: new Date("2027-01-10T00:00:00Z"), endsAt: new Date("2027-01-10T00:00:00Z"), emsBooking: { approvalStatus: "Confirmed" } },
+          { datetime: new Date("2027-01-17T00:00:00Z"), endsAt: new Date("2027-01-17T00:00:00Z"), emsBooking: { approvalStatus: "Denied" } },
+          { datetime: new Date("2027-01-24T00:00:00Z"), endsAt: new Date("2027-01-24T00:00:00Z"), emsBooking: null },
         ],
       },
     ]);
@@ -113,7 +113,7 @@ describe("educationSource", () => {
     ]);
     const where = db.educationOffering.findMany.mock.calls[0][0].where;
     expect(where.status).toEqual({ in: ["Draft", "Published"] });
-    expect(where.sessions.some.OR).toEqual([{ endsAt: { gte: now } }, { endsAt: null, datetime: { gte: now } }]);
+    expect(where.sessions.some).toEqual({ endsAt: { gte: now } });
   });
 
   it("gets an offering with capacity as headcount", async () => {

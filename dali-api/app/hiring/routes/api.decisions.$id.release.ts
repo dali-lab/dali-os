@@ -78,6 +78,12 @@ export async function action({ request, params }: Route.ActionArgs) {
           { status: 409 }
         );
   }
+  if (domainApp.closureReason === "WithdrawnByApplicant") {
+    return Response.json(
+      { error: "The applicant withdrew from this domain, so there's no decision to release." },
+      { status: 409 },
+    );
+  }
 
   // Resolve the target Domain via the direct relation (always set).
   const targetDomain = domainApp.domain ?? null;

@@ -4,6 +4,8 @@ import { useOsChrome } from "~/components/os-chrome";
 import { OfferingApplyForm } from "~/education/components/OfferingApplyForm";
 import { MyStatusChip, TypeBadge } from "~/education/components/OfferingCard";
 import { buttonClasses } from "~/components/ui/Button";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { applicationNotice } from "~/education/components/ApplicationStatusNotice";
 import type { OfferingSurface } from "~/education/lib/offering-surface";
 
 type ApplyViewProps = {
@@ -42,6 +44,7 @@ export function ApplyView({
 }: ApplyViewProps) {
   const chrome = useOsChrome();
   const frame = FRAME[surface.kind];
+  const notice = myStatus ? applicationNotice(myStatus) : null;
   return (
     <div className={frame.wrapper}>
       <header>
@@ -71,23 +74,25 @@ export function ApplyView({
           />
         </div>
       ) : (
-        <div className={`${frame.card} p-8 text-center`}>
-          <p className="font-heading font-semibold text-foreground">
-            {myStatus ? "Your application is in" : "Registration isn't open"}
-          </p>
-          <p className="text-sm text-muted-foreground mt-1">
-            {myStatus
-              ? "Check the offering page for your current status."
-              : "Check back when the registration window opens."}
-          </p>
-          {surface.kind === "portal" && (
-            <Link
-              to={`${surface.base}/${offering.id}`}
-              className={buttonClasses("secondary", "sm") + " mt-4 inline-flex"}
-            >
-              Back to offering
-            </Link>
-          )}
+        <div className={frame.card}>
+          <EmptyState
+            art={notice ? "application-stack" : "term-calendar"}
+            title={notice?.title ?? "Sign-ups aren't open"}
+            actions={
+              <>
+                {myStatus === "Approved" && (
+                  <Link to={`${surface.base}/${offering.id}/hub`} className={buttonClasses("primary", "sm")}>
+                    Open course
+                  </Link>
+                )}
+                <Link to={`${surface.base}/${offering.id}`} className={buttonClasses("secondary", "sm")}>
+                  Back to offering
+                </Link>
+              </>
+            }
+          >
+            {notice?.body ?? "The offering page shows when sign-ups open."}
+          </EmptyState>
         </div>
       )}
     </div>

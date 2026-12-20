@@ -17,6 +17,7 @@ import {
   reuseWaitlistedApplication,
   stopUsingWaitlistedApplication,
   loadContinuedInterestView,
+  fillEmptyAnswers,
 } from "~/hiring/lib/continued-interest.server";
 
 const db = prisma as any;
@@ -35,7 +36,11 @@ let tx: any;
 beforeEach(() => {
   vi.clearAllMocks();
   tx = {
-    application: { upsert: vi.fn().mockResolvedValue({ id: "newapp" }), update: vi.fn() },
+    application: {
+      findUnique: vi.fn().mockResolvedValue(null),
+      upsert: vi.fn().mockResolvedValue({ id: "newapp" }),
+      update: vi.fn(),
+    },
     domainApplication: {
       findFirst: vi.fn().mockResolvedValue(null),
       create: vi.fn().mockResolvedValue({ id: "da-new" }),
@@ -95,7 +100,8 @@ describe("listWaitlistedApplications", () => {
 });
 
 describe("reuseWaitlistedApplication", () => {
-  const cycle = { id: "c-now", continuedInterestFormId: "cif" };
+  const cycle = { id: "c-now", continuedInterestFormId: "cif", applicationFormId: "appform" };
+  const generalQ = (key: string) => ({ key, type: "text", required: false, data: { label: key } });
   const reuse = (over: Record<string, unknown> = {}) =>
     reuseWaitlistedApplication({
       userId: "u1",
@@ -111,12 +117,17 @@ describe("reuseWaitlistedApplication", () => {
       domainId: "dom1",
       answers: { q: "challenge answer" },
       challengeFormVersionId: "chal-v",
-      application: { answers: { g: "general" }, applicationFormVersionId: "app-v" },
+      application: { answers: { g: "general", stale: "from an old form" } },
     });
+    db.formVersion.findFirst.mockImplementation(async ({ where }: any) =>
+      where.formId === "appform"
+        ? { id: "appform-latest", questions: [generalQ("g"), generalQ("mine")] }
+        : { id: "fv-latest" },
+    );
   });
 
   it("is not offered when the cycle binds no continued interest form", async () => {
-    expect(await reuse({ cycle: { id: "c-now", continuedInterestFormId: null } })).toBe("not-offered");
+    expect(await reuse({ cycle: { ...cycle, continuedInterestFormId: null } })).toBe("not-offered");
     expect(db.$transaction).not.toHaveBeenCalled();
   });
 
@@ -132,18 +143,18 @@ describe("reuseWaitlistedApplication", () => {
     expect(db.$transaction).not.toHaveBeenCalled();
   });
 
-  it("creates a Draft application and copies the waitlisted answers and pinned form versions", async () => {
+  it("creates a Draft on this cycle's latest form, keeping only general answers its questions still ask", async () => {
     expect(await reuse()).toBeNull();
 
     expect(tx.application.upsert).toHaveBeenCalledWith({
       where: { userId_applicationCycleId: { userId: "u1", applicationCycleId: "c-now" } },
-      update: { answers: { g: "general" }, applicationFormVersionId: "app-v" },
+      update: { answers: { g: "general" } },
       create: {
         userId: "u1",
         applicationCycleId: "c-now",
         startTermId: "term1",
         answers: { g: "general" },
-        applicationFormVersionId: "app-v",
+        applicationFormVersionId: "appform-latest",
         statusUpdates: { create: { newStatus: "Draft", userId: "u1" } },
       },
       select: { id: true },
@@ -167,6 +178,22 @@ describe("reuseWaitlistedApplication", () => {
       data: { cycleId: "c-now", change: "continued_interest_reused" },
       request: undefined,
     });
+  });
+
+  it("only fills general answers that are empty and never changes the pinned general version", async () => {
+    tx.application.findUnique.mockResolvedValue({ answers: { g: "my own", mine: "  " } });
+    db.domainApplication.findUniqueOrThrow.mockResolvedValue({
+      domainId: "dom1",
+      answers: {},
+      challengeFormVersionId: "chal-v",
+      application: { answers: { g: "general", mine: "filled from waitlist" } },
+    });
+
+    await reuse();
+
+    const { update } = tx.application.upsert.mock.calls[0][0];
+    expect(update).toEqual({ answers: { g: "my own", mine: "filled from waitlist" } });
+    expect(update).not.toHaveProperty("applicationFormVersionId");
   });
 
   it("updates the domain application the applicant already has for that domain and clears answers to a different form version", async () => {
@@ -239,20 +266,7 @@ describe("stopUsingWaitlistedApplication", () => {
     });
   });
 
-  it("puts the general form back to the cycle's own once no domain still reuses a waitlisted application", async () => {
-    tx.domainApplication.count.mockResolvedValue(0);
-
-    await stop();
-
-    expect(tx.application.update).toHaveBeenCalledWith({
-      where: { id: "app1" },
-      data: { answers: {}, applicationFormVersionId: "appform-latest" },
-    });
-  });
-
-  it("keeps the reused general answers while another domain still reuses one", async () => {
-    tx.domainApplication.count.mockResolvedValue(1);
-
+  it("keeps the applicant's general answers", async () => {
     await stop();
 
     expect(tx.application.update).not.toHaveBeenCalled();
@@ -263,12 +277,6 @@ describe("stopUsingWaitlistedApplication", () => {
 
     expect(db.cycleDomainForm.findFirst).not.toHaveBeenCalled();
     expect(tx.domainApplication.update.mock.calls[0][0].data.challengeFormVersionId).toBeNull();
-  });
-
-  it("leaves the general form version null when the cycle has no application form", async () => {
-    await stop({ applicationFormId: null });
-
-    expect(tx.application.update.mock.calls[0][0].data.applicationFormVersionId).toBeNull();
   });
 });
 
@@ -310,5 +318,17 @@ describe("loadContinuedInterestView", () => {
     expect(view).toMatchObject({ fromCycleName: "an earlier cycle", questions: [] });
     expect(presignAnswers).toHaveBeenCalledWith([], {});
     expect(db.formVersion.findUnique).not.toHaveBeenCalled();
+  });
+});
+
+describe("fillEmptyAnswers", () => {
+  it("fills blanks and missing keys and keeps every answer already written", () => {
+    expect(fillEmptyAnswers({ a: "kept", b: "", c: null }, { a: "x", b: "y", c: "z", d: "w", e: "" })).toEqual({
+      a: "kept",
+      b: "y",
+      c: "z",
+      d: "w",
+    });
+    expect(fillEmptyAnswers(null, { a: "x" })).toEqual({ a: "x" });
   });
 });

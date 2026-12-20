@@ -2,7 +2,6 @@ import { useLoaderData, type ShouldRevalidateFunctionArgs } from "react-router";
 import type { Route } from "./+types/core.intent-to-work";
 import { coreHandle } from "~/core/coreNav";
 import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
-import { resyncIntentSets } from "~/projects/lib/intent-validation";
 import { loadSlotBoard, slotBoardAction } from "~/projects/lib/slot-board-page.server";
 import { redirectOldBoardIfFlagged } from "~/projects/lib/term-forms-ui.server";
 import { StaffingBoardPage } from "~/projects/components/StaffingBoardPage";
@@ -26,7 +25,6 @@ export async function loader({ request }: Route.LoaderArgs) {
 export async function action({ request }: Route.ActionArgs) {
   return slotBoardAction(request, SLOT, {
     managersOnly: true,
-    onMappingSaved: (cycleId, mapping) => resyncIntentSets(cycleId, mapping),
   });
 }
 

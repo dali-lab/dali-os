@@ -260,7 +260,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "mark_notification_read",
-  "description": "Mark one or all of the authenticated member's notifications as read. Pass \`all: true\` to bulk-clear the entire inbox (same as the web \\"mark all read\\" button). For a single notification, \`notificationId\` is required. Meeting invites are not cleared — use \`rsvp_to_notification\` for those. Form todos only clear when their form is submitted, unless you pass \`action: \\"dismiss\\"\` to force-clear. Pass \`action: \\"unread\\"\` to re-open a previously cleared notification.",
+  "description": "Mark one or all of the authenticated member's notifications as read. Pass \`all: true\` to bulk-clear the entire inbox (same as the web \\"mark all read\\" button). For a single notification, \`notificationId\` is required. Meeting invites are not cleared — use \`rsvp_to_notification\` for those. Coffee chat and resume review invites only clear once answered. Form todos only clear when their form is submitted, unless you pass \`action: \\"dismiss\\"\` to force-clear. Pass \`action: \\"unread\\"\` to re-open a previously cleared notification.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -746,7 +746,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "list_project_pages",
-  "description": "List the page tree for a project's workspace (overview, PRD, retros, free-form docs). Excludes archived pages. Each top-level page carries its whole subtree. Pass page.nextCursor as cursor to read the next page of top-level pages until page.hasMore is false; page.total counts top-level pages. Includes the project's Overview and PRD page ids on the project itself.",
+  "description": "List the pages you can open in a project's workspace (overview, PRD, retros, free-form docs) as a tree. Excludes archived pages unless includeArchived is true, which needs edit access to the project. Each top-level page carries its whole subtree. Pass page.nextCursor as cursor to read the next page of top-level pages until page.hasMore is false; page.total counts top-level pages. Includes the project's Overview and PRD page ids on the project itself.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -855,7 +855,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "list_project_files",
-  "description": "List files uploaded to a project (current version metadata). Excludes archived files unless includeArchived is true. Most recently updated first. Pass page.nextCursor as cursor to read the next page until page.hasMore is false.",
+  "description": "List the files you can open in a project (current version metadata). Excludes archived files unless includeArchived is true, which needs edit access to the project. Most recently updated first. Pass page.nextCursor as cursor to read the next page until page.hasMore is false.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -1201,7 +1201,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "get_application",
-  "description": "Get the full context for a domain application: answers, reviews, decisions, every interview round (newest first), and rubric criteria. Requires cycle access and a signed confidentiality agreement for the cycle.",
+  "description": "Get the full context for a domain application: answers, reviews, decisions, every interview round (newest first), and rubric criteria. In-progress reviews, unreleased decisions, interviewer rec notes and the prep note are for leads only. Requires cycle access and a signed confidentiality agreement.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -1246,7 +1246,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "get_delibs_session",
-  "description": "Get a deliberation session's board state: columns with candidate domainApplicationIds, round (id, label, and whether it's the final round), status, and domain. Requires cycle access and a signed confidentiality agreement.",
+  "description": "Get a deliberation session's board state: columns with candidate domainApplicationIds, round (id, label, and whether it's the final round), status, and domain. Cycle managers read any session; a domain's reviewers read its active session. Requires a signed confidentiality agreement.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -1290,7 +1290,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "get_education_offering",
-  "description": "Get full detail for a single education offering: sessions, instructors, registration window, capacity, approved count. Managers also see application counts.",
+  "description": "Get full detail for a single education offering: sessions, instructors, registration window, capacity, approved count. Enrolled students also see session notes and recordings.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -1469,7 +1469,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "manage_education_offering",
-  "description": "Create, update, publish or archive, duplicate or delete an education offering, or bind its feedback forms. Actions: create (Core only) · update (instructor/Core) · set_status (instructor/Core) · delete (Core, Draft only) · duplicate (Core only) · set_form_binding (instructor/Core). Instructors are managed with manage_offering_instructors; decision-email copy with manage_email_template.",
+  "description": "Create, update, publish or archive, duplicate or delete an education offering, or bind its feedback forms. Actions: create (Core only) · update (instructor/Core) · set_status (instructor/Core) · delete (Core, Draft only) · duplicate (Core only) · set_form_binding (instructor/Core). Instructors are managed with manage_offering_instructors; decision-email copy with manage_email_template. update keeps any field you omit.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -1614,7 +1614,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "manage_education_session",
-  "description": "Create, update, delete or bulk-generate sessions for an education offering, or open and close the self-check-in QR window. Actions: create · update · delete · generate_series · set_check_in_open. generate_series runs in weekday mode or interval mode; sessions are always renumbered chronologically. Instructor or Core only.",
+  "description": "Create, update, delete or bulk-generate sessions for an education offering, or open and close the self-check-in QR window. Actions: create · update · delete · generate_series · set_check_in_open. update keeps any field you omit; pass an empty string to clear one. generate_series runs in weekday mode or interval mode; sessions are always renumbered chronologically. Instructor or Core only.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -1638,11 +1638,11 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       },
       "datetime": {
         "type": "string",
-        "description": "ISO datetime start. Required for create and update."
+        "description": "ISO datetime start. Required for create."
       },
       "endsAt": {
         "type": "string",
-        "description": "Optional ISO datetime end (create and update). Must be after datetime."
+        "description": "ISO datetime end. Required for create; must be after datetime. On update, moving datetime without endsAt keeps the session's length."
       },
       "title": {
         "type": "string",
@@ -1679,7 +1679,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       },
       "endTime": {
         "type": "string",
-        "description": "generate_series weekday mode: optional HH:MM end time for each session."
+        "description": "generate_series weekday mode: HH:MM end time for each session. Required; must be after startTime."
       },
       "weeks": {
         "type": "number",
@@ -1696,6 +1696,10 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       "intervalDays": {
         "type": "number",
         "description": "generate_series interval mode: days between sessions (max 30, default 7)."
+      },
+      "durationMinutes": {
+        "type": "number",
+        "description": "generate_series interval mode: length of each session in minutes. Required in interval mode."
       },
       "open": {
         "type": "boolean",
@@ -1734,11 +1738,11 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       },
       "title": {
         "type": "string",
-        "description": "Assignment title. Required for create and update."
+        "description": "Assignment title. Required for create."
       },
       "dueAt": {
         "type": "string",
-        "description": "ISO datetime or empty string for no due date. Required for create."
+        "description": "ISO datetime, or empty string for no due date."
       },
       "submissionType": {
         "type": "string",
@@ -1758,7 +1762,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       },
       "points": {
         "type": "number",
-        "description": "Optional point value (≥ 1). Omit or null for complete/incomplete grading."
+        "description": "Optional point value (≥ 1). null means complete/incomplete grading. On update, omitted fields keep their stored values."
       }
     },
     "required": [
@@ -2316,7 +2320,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "manage_partner_org",
-  "description": "Create, update, merge, or delete a partner organization. Action 'create' creates a new org (name required; for an individual partner pass isIndividual:true + email, which sets up the person's contact). Action 'update' edits org details including the CRM fields (orgId + name required). Action 'merge_into' folds orgId into survivorOrgId, deduping memberships and project links, then deletes orgId (both ids required). Action 'delete' removes an empty org (orgId required; blocked if members, projects, applications, or pending invites exist). Requires Core access.",
+  "description": "Create, update, merge, or delete a partner organization. Action 'create' creates a new org (name required; for an individual partner pass isIndividual:true + email, which sets up the person's contact). Action 'update' edits org details including the CRM fields (orgId required; omitted fields keep their stored values, \\"\\"/null/[] clears). Action 'merge_into' folds orgId into survivorOrgId, deduping memberships and project links, then deletes orgId (both ids required). Action 'delete' removes an empty org (orgId required; blocked if members, projects, applications, or pending invites exist). Requires Core access.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -4980,19 +4984,20 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "outline_content",
-  "description": "List a page's or blog post's blocks, one row each: id, type, depth, parentId, an 80-character text preview, childCount, table size, hash, and for blocks with children a treeHash covering the block and everything under it. Start here before edit_content: it gives you block ids and the hashes edit_content checks. Then fetch only the blocks you need with get_content_blocks.",
+  "description": "List a page's, blog post's or Resources hub's blocks, one row each: id, type, depth, parentId, an 80-character text preview, childCount, table size, hash, and for blocks with children a treeHash covering the block and everything under it. Start here before edit_content: it gives you block ids and the hashes edit_content checks. Then fetch only the blocks you need with get_content_blocks.",
   "inputSchema": {
     "type": "object",
     "properties": {
       "target": {
         "type": "object",
-        "description": "The document: { type: 'page', id: pageId } or { type: 'blogPost', id: postId }.",
+        "description": "The document: { type: 'page', id: pageId }, { type: 'blogPost', id: postId } or { type: 'resourcesPage', id: hubId } (a Resources hub from list_resources_pages).",
         "properties": {
           "type": {
             "type": "string",
             "enum": [
               "page",
-              "blogPost"
+              "blogPost",
+              "resourcesPage"
             ]
           },
           "id": {
@@ -5026,19 +5031,20 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "get_content_blocks",
-  "description": "Read chosen blocks of a page or blog post, each with its hash (and treeHash when it has children). format 'markdown' (default) returns each block as Markdown, including its children; mentions read as [@Name](/members/<id>), page links as [Title](/documents/<id>). markdownSafe: false means Markdown can't hold that block exactly (callouts, toggles, columns, embeds, signing fields); edit those with JSON (the 'json' field is included for them). format 'json' returns BlockNote JSON for every block. Omit blockIds for every top-level block.",
+  "description": "Read chosen blocks of a page, blog post or Resources hub, each with its hash (and treeHash when it has children). format 'markdown' (default) returns each block as Markdown, including its children; mentions read as [@Name](/members/<id>), page links as [Title](/documents/<id>). markdownSafe: false means Markdown can't hold that block exactly (callouts, toggles, columns, embeds, signing fields); edit those with JSON (the 'json' field is included for them). format 'json' returns BlockNote JSON for every block. Omit blockIds for every top-level block.",
   "inputSchema": {
     "type": "object",
     "properties": {
       "target": {
         "type": "object",
-        "description": "The document: { type: 'page', id: pageId } or { type: 'blogPost', id: postId }.",
+        "description": "The document: { type: 'page', id: pageId }, { type: 'blogPost', id: postId } or { type: 'resourcesPage', id: hubId } (a Resources hub from list_resources_pages).",
         "properties": {
           "type": {
             "type": "string",
             "enum": [
               "page",
-              "blogPost"
+              "blogPost",
+              "resourcesPage"
             ]
           },
           "id": {
@@ -5077,19 +5083,20 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "edit_content",
-  "description": "Edit part of a page or blog post without resending the whole body. Edits apply in order, all or none, live to anyone who has it open. Before a delete, replace_all or children replacement the current state is saved to version history.\\nRead block ids and hashes with outline_content / get_content_blocks first; every edit on an existing block needs its expectedHash, and a stale one fails with BLOCK_CHANGED plus the block's current content. A block you already changed earlier in the same call needs no new hash.\\nReturns the new hash (and treeHash) of every block you touched, and seenBy: how many people had it open (null when unknown).",
+  "description": "Edit part of a page, blog post or Resources hub without resending the whole body. Edits apply in order, all or none, live to anyone who has it open. Before a delete, replace_all or children replacement the current state is saved to version history.\\nRead block ids and hashes with outline_content / get_content_blocks first; every edit on an existing block needs its expectedHash, and a stale one fails with BLOCK_CHANGED plus the block's current content. A block you already changed earlier in the same call needs no new hash.\\nReturns the new hash (and treeHash) of every block you touched, and seenBy: how many people had it open (null when unknown).",
   "inputSchema": {
     "type": "object",
     "properties": {
       "target": {
         "type": "object",
-        "description": "The document: { type: 'page', id: pageId } or { type: 'blogPost', id: postId }.",
+        "description": "The document: { type: 'page', id: pageId }, { type: 'blogPost', id: postId } or { type: 'resourcesPage', id: hubId } (a Resources hub from list_resources_pages).",
         "properties": {
           "type": {
             "type": "string",
             "enum": [
               "page",
-              "blogPost"
+              "blogPost",
+              "resourcesPage"
             ]
           },
           "id": {
@@ -5234,19 +5241,20 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "point_at_content",
-  "description": "Put your caret, or a selection, in a page or blog post people have open, to show them what you're looking at or about to change. Changes no content. Everyone with it open sees it under your name and colour for about a minute. blockId comes from outline_content. selectTo selects from the caret to a second point (its blockId defaults to the same block). edit_content already leaves your caret after what it wrote. Returns seenBy: how many people have it open (null when unknown); 0 means nobody saw it.",
+  "description": "Put your caret, or a selection, in a page, blog post or Resources hub people have open, to show them what you're looking at or about to change. Changes no content. Everyone with it open sees it under your name and colour for about a minute. blockId comes from outline_content. selectTo selects from the caret to a second point (its blockId defaults to the same block). edit_content already leaves your caret after what it wrote. Returns seenBy: how many people have it open (null when unknown); 0 means nobody saw it.",
   "inputSchema": {
     "type": "object",
     "properties": {
       "target": {
         "type": "object",
-        "description": "The document: { type: 'page', id: pageId } or { type: 'blogPost', id: postId }.",
+        "description": "The document: { type: 'page', id: pageId }, { type: 'blogPost', id: postId } or { type: 'resourcesPage', id: hubId } (a Resources hub from list_resources_pages).",
         "properties": {
           "type": {
             "type": "string",
             "enum": [
               "page",
-              "blogPost"
+              "blogPost",
+              "resourcesPage"
             ]
           },
           "id": {
@@ -5847,7 +5855,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "manage_class",
-  "description": "Create, update, or delete a Dartmouth class for yourself. Classes appear in the DALI calendar. Use 'create' or 'update' with a periodCode (e.g. '2A') for scheduled classes, or omit it and provide customMeetings for irregular schedules. The destination controls where events live — use 'local' for DALI-only.",
+  "description": "Create, update, or delete a Dartmouth class for yourself. Classes appear in the DALI calendar. Use 'create' or 'update' with a periodCode (e.g. '2A') for scheduled classes, or omit it and provide customMeetings for irregular schedules. A class from search_timetable_courses can pass just offeringCrn: its meeting times and rooms come from the section, X-hour included unless includeXHour is false. The destination controls where events live — use 'local' for DALI-only.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -5884,11 +5892,11 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       "periodCode": {
         "type": "string",
         "maxLength": 10,
-        "description": "Dartmouth period code (e.g. '2A', '10'). Either periodCode OR customMeetings must be provided for create/update."
+        "description": "Dartmouth period code (e.g. '2A', '10'). Provide periodCode, customMeetings or offeringCrn for create/update."
       },
       "includeXHour": {
         "type": "boolean",
-        "description": "Include the x-hour meeting for this period (default false)."
+        "description": "Put the X-hour on the calendar too. Defaults to true on create; on update, leaving it out keeps the class's current choice."
       },
       "customMeetings": {
         "type": "array",
@@ -5953,7 +5961,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "search_timetable_courses",
-  "description": "Search the Dartmouth timetable course cache for a given term. Returns matching course sections with period, location, and enrollment info, 20 per page by default. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Use the returned CRN, subject, courseNumber, and section when calling manage_class.",
+  "description": "Search the Dartmouth timetable course cache for a given term. Returns matching Dartmouth Undergrad and Grad course sections with full title, description, prerequisites, distributives, instructors, meeting sessions (times and rooms, x-hours included), section dates, and the seat cap (null when unlimited; current enrollment is not available), 20 per page by default. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Use the returned CRN, subject, courseNumber, and section when calling manage_class.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -7683,6 +7691,31 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
   "requiredScope": "mcp:admin"
 }
 {
+  "name": "list_api_key_usage",
+  "description": "Daily request counts for every API key on /api/v1, over the last 7, 30, or 90 days. Routes read public/projects, public/projects/:id, tools, tools/<tool name>, tools/:unknown and events. For each key: its owner (service account or member), totals by route and by day, and when and from which IP it was last used. Pass apiKeyId for one key, even with no traffic. Admins only.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "rangeDays": {
+        "type": "number",
+        "enum": [
+          7,
+          30,
+          90
+        ],
+        "description": "Look-back window in days (default: 30)."
+      },
+      "apiKeyId": {
+        "type": "string",
+        "description": "Only this key."
+      }
+    },
+    "required": [],
+    "additionalProperties": false
+  },
+  "requiredScope": "mcp:admin"
+}
+{
   "name": "get_attendance_overview",
   "description": "Admin view of self check-in attendance across all meetings, with optional term filter. Returns meetings newest first (undated meetings last) with per-meeting invited/checkedIn counts and, by default, attendee lists. Pass includeAttendees false for counts only. Pass page.nextCursor as cursor to read the next page until page.hasMore is false; page.total is the number of matching meetings. Core leads only.",
   "inputSchema": {
@@ -8145,7 +8178,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "manage_staffing",
-  "description": "Manage staffing. Actions: assign (propose a member's placement on a project; Proposed rows only, Confirmed/Declined stay as the audit trail), set_eligibility (a member's level ceiling in a domain), set_mentor_role (mark a user as mentor/non-mentor), add_external_mentor / remove_external_mentor (external mentor entries on a project), add_board_member / remove_board_member (who appears on the board), set_slot_form (connect a form to a round's Intent to Work, Project Bids or Level Up slot, or disconnect it), set_slot_published (open or close a slot's form; Forms can't publish a form staffing manages), set_slot_gate (lock the app to a slot's form for an audience). get_form's usedBy shows which rounds and slots a form is connected to. Staffing managers only.",
+  "description": "Manage staffing. Actions: assign (propose a member's placement on a project; Proposed rows only, Confirmed/Declined stay as the audit trail), set_eligibility (a member's level ceiling in a domain), set_mentor_role (mark a user as mentor/non-mentor), add_external_mentor / remove_external_mentor (external mentor entries on a project), add_board_member / remove_board_member (who appears on the board), set_slot_form (connect a form to a round's Intent to Work, Project Bids or Level Up slot, or disconnect it), set_slot_published (open or close a slot's form; Forms can't publish a form staffing manages), set_slot_gate (lock the app to a slot's form for an audience), set_slot_mapping (which question or built-in value fills each board column; replaces the whole mapping). get_form's usedBy shows which rounds and slots a form is connected to, with each slot's current columns. Only the newest term with a form for a slot can have its form, open state or app lock changed. Staffing managers only.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -8161,7 +8194,8 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
           "remove_board_member",
           "set_slot_form",
           "set_slot_published",
-          "set_slot_gate"
+          "set_slot_gate",
+          "set_slot_mapping"
         ]
       },
       "cycleId": {
@@ -8207,6 +8241,62 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
           null
         ],
         "description": "set_slot_gate: who must fill the form before using the app, or null to turn the lock off."
+      },
+      "columns": {
+        "type": "array",
+        "description": "set_slot_mapping: every board column, in order. Roles: level-up uses target-domain (Applying In) and target-level (Applying For); intent-to-work uses intent-status (with termId and optional statusMap); project-bids uses project (three of them). Any slot also takes display, submitter, hiredRoles and history columns. Start from the slot's columns in get_form usedBy.",
+        "items": {
+          "type": "object",
+          "properties": {
+            "role": {
+              "type": "string"
+            },
+            "label": {
+              "type": "string",
+              "description": "Column header."
+            },
+            "source": {
+              "type": "string",
+              "enum": [
+                "question",
+                "builtin"
+              ]
+            },
+            "questionKey": {
+              "type": "string",
+              "description": "source question: the question's key from get_form."
+            },
+            "builtin": {
+              "type": "string",
+              "enum": [
+                "submitter",
+                "hiredRoles",
+                "projectHistory",
+                "termsInLab",
+                "currentRole"
+              ],
+              "description": "source builtin: the value to show."
+            },
+            "termId": {
+              "type": "string",
+              "description": "intent-status: the term this answer applies to."
+            },
+            "hidden": {
+              "type": "boolean",
+              "description": "Hide from the table; still shown on the row's detail."
+            },
+            "statusMap": {
+              "type": "object",
+              "description": "intent-status: answer option to status, like { \\"Yes\\": \\"Returning\\" }."
+            }
+          },
+          "required": [
+            "role",
+            "label",
+            "source"
+          ],
+          "additionalProperties": false
+        }
       },
       "userId": {
         "type": "string",
@@ -8324,6 +8414,14 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       "promoteMentors": {
         "type": "boolean",
         "description": "When true, promote override-mentors below P3 to P3 during assignments step."
+      },
+      "slackWelcome": {
+        "type": "string",
+        "enum": [
+          "edit",
+          "new"
+        ],
+        "description": "Slack step, when a welcome was already posted for this project and cycle: 'edit' updates the last post in place, 'new' posts another. Omit to leave the earlier post as is."
       }
     },
     "required": [
@@ -8384,7 +8482,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "list_archived_tasks",
-  "description": "List archived (Done/Cancelled) tasks on a project, newest-archived first. These tasks no longer appear on the active board. Use \`archive_done_tasks\` to move live Done/Cancelled tasks to the archive. Pass page.nextCursor as cursor to read older archived tasks until page.hasMore is false.",
+  "description": "List archived (Done/Cancelled) tasks on a project, newest-archived first. Needs edit access to the project. These tasks no longer appear on the active board. Use \`archive_done_tasks\` to move live Done/Cancelled tasks to the archive. Pass page.nextCursor as cursor to read older archived tasks until page.hasMore is false.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -9258,7 +9356,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "get_journey",
-  "description": "Read one onboarding journey. \`version\` draft (editors only, the default for them) or published. \`detail\` outline (module graph, page titles, counts) or full (page bodies and slide bodies as Markdown, lab files and steps, whiteboard and document labs with their checks, quiz questions with answers; full is editors only). With full, pass \`moduleId\` to expand only that module and keep the others as outline, which keeps a large journey readable one module at a time. Also returns what still blocks publishing.",
+  "description": "Read one onboarding journey. \`version\` draft (editors only, the default for them) or published. \`detail\` outline (module graph, page titles, counts) or full (page bodies and slide bodies as Markdown, lab files and steps, whiteboard and document labs with their checks, quiz questions with answers; full is editors only). A module can show a Drive slide deck instead of its own slides: \`driveDeck\` names it, with \`publishedSlides\` counting the copy made when the journey was last published (null before that); read the deck itself with get_slide_deck. With full, pass \`moduleId\` to expand only that module and keep the others as outline, which keeps a large journey readable one module at a time. Also returns what still blocks publishing.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -10300,7 +10398,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "list_core_milestones",
-  "description": "List Core's term plan: for each week 0 to 10 of a term, its milestones (lab-wide goals) and plan items (things to do), in order, with owners and notes. Core only. termCode like '26F' defaults to the current term. kind filters to Milestone or Plan.",
+  "description": "List Core's term plan: for each week 0 to 10 of a term, its milestones (lab-wide goals) and plan items (things to do), in order, with owners, groups, projects (showOnProjects means every project), notes and deadlines (dueOn, YYYY-MM-DD or null). Core only. termCode like '26F' defaults to the current term. kind filters to Milestone or Plan.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -10322,7 +10420,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "manage_core_milestone",
-  "description": "Create and manage Core milestones and plan items. Core only. Actions: create (termId, week 0-10, title; optional kind, notes, ownerIds), update (id; optional title, notes, ownerIds, kind; an empty title deletes), move (id, toWeek; optional toPosition), delete (id), fill_from_last_year (termId; copies last year's same-season term into weeks that have no items). Owners must be Core members for that term; no owners means the whole lab.",
+  "description": "Create and manage Core milestones and plan items. Core only. Actions: create (termId, week 0-10, title; optional kind, notes, dueOn, ownerIds, groupIds, projectIds, showOnProjects), update (id; optional title, notes, dueOn, ownerIds, groupIds, projectIds, showOnProjects, kind; an empty title deletes; dueOn null or empty clears the deadline), move (id, toWeek; optional toPosition), delete (id), fill_from_last_year (termId; copies last year's same-season term into weeks that have no items). Owners must be Core members for that term and projects must run that term. An item shows on a project's timeline when showOnProjects is true or the project is in projectIds; showOnProjects true drops projectIds. No owners, groups or projects means the whole lab.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -10369,11 +10467,34 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       "notes": {
         "type": "string"
       },
+      "dueOn": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "Deadline as YYYY-MM-DD. Null or empty clears it."
+      },
       "ownerIds": {
         "type": "array",
         "items": {
           "type": "string"
         }
+      },
+      "groupIds": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "projectIds": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "showOnProjects": {
+        "type": "boolean",
+        "description": "Show on every project's timeline."
       }
     },
     "required": [
@@ -10385,7 +10506,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "list_resources_pages",
-  "description": "List the Resources pages you can open, one per domain: id, domain, title, whether it is published, whether you can edit it, and its URL. Everyone sees published hubs; drafts show only to Core, the hub's creator and the leads of its domain.",
+  "description": "List the Resources pages you can open: id, domain (null for a lab-wide hub), title, description, whether it is published, whether you can edit it, and its URL. Each domain has at most one hub; Core can add lab-wide hubs. Everyone sees published hubs; drafts show only to Core, the hub's creator and the leads of its domain.",
   "inputSchema": {
     "type": "object",
     "properties": {},
@@ -10395,7 +10516,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "get_resources_page",
-  "description": "One Resources page: title, domain, published state and its page as Markdown. Pass hubId or domainId. A draft hub is not found unless you can edit it. Long pages come back in chunks of limit characters: pass page.nextCursor as cursor until page.hasMore is false.",
+  "description": "One Resources page: title, description, domain (null for a lab-wide hub), published state and its page as Markdown. Pass hubId or domainId. A draft hub is not found unless you can edit it. To change part of the page, use edit_content with target { type: 'resourcesPage', id: hubId }. Long pages come back in chunks of limit characters: pass page.nextCursor as cursor until page.hasMore is false.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -10423,6 +10544,50 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
     "additionalProperties": false
   },
   "requiredScope": "mcp:read"
+}
+{
+  "name": "manage_resources_page",
+  "description": "Change a Resources hub's details. Actions: rename (title, up to 120 characters), publish (all members see it), unpublish (back to a draft only its editors see), move (to toDomainId, a domain id from list_domains, or 'lab-wide'; Core can pick any domain without a hub or lab-wide, a lead only domains they lead; the new domain's leads can then edit it). Only Core, the hub's creator and the leads of its domain this term can change a hub. To edit the page itself, use edit_content with target { type: 'resourcesPage', id: hubId }.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "action": {
+        "type": "string",
+        "enum": [
+          "rename",
+          "publish",
+          "unpublish",
+          "move"
+        ]
+      },
+      "hubId": {
+        "type": "string",
+        "minLength": 1,
+        "description": "A hub id from list_resources_pages."
+      },
+      "domainId": {
+        "type": "string",
+        "minLength": 1,
+        "description": "A domain id from list_domains. Used when hubId is not given."
+      },
+      "title": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120,
+        "description": "For rename."
+      },
+      "toDomainId": {
+        "type": "string",
+        "minLength": 1,
+        "description": "For move: a domain id from list_domains, or 'lab-wide'."
+      }
+    },
+    "required": [
+      "action"
+    ],
+    "additionalProperties": false
+  },
+  "requiredScope": "mcp:write"
 }
 {
   "name": "list_expenses",
