@@ -41,12 +41,13 @@ import { planSeriesCut } from "~/calendar/lib/series-cut";
 import { splitSeriesInGoogle, type GoogleSplit } from "~/calendar/lib/series-cut.server";
 import { moveHoldsAfterCommit, type HoldMove } from "~/rooms/lib/continuation-holds.server";
 import { readEventForLink, type GoogleEventView } from "~/calendar/lib/google-event-reads.server";
-import { adoptionFor, type AdoptWrite } from "~/calendar/lib/google-reconcile-plan";
+import { adoptionFor, pruneOptional, type AdoptWrite } from "~/calendar/lib/google-reconcile-plan";
 import { createContinuationRow, meetingSelect } from "~/calendar/lib/google-reconcile-apply.server";
 import { trackedSeriesFromMaster } from "~/calendar/lib/tracked-series";
 import type { Prisma, ScheduledMeeting, MeetingType, AttendanceMode } from "~/generated/prisma/client";
 import { seedMeetingRoster, ensureOccurrenceRoster } from "~/calendar/lib/meeting-roster.server";
 import { buildPerRecipientIcs, googleAttendeesFor, sendMeetingInvites } from "~/calendar/lib/meeting-invites.server";
+import { withdrawRequestsForCancelled, withdrawRequestsForRemovedGuests } from "~/calendar/lib/excuse-requests.server";
 import {
   buildMeetingArtifactPage,
   type ResolvedNotebook,
@@ -140,6 +141,7 @@ export type CreateScheduledMeetingInput = {
   // reach the meeting only through the Google event, so they need a linked
   // organizer calendar and a start time to be invited.
   guestEmails?: string[];
+  optionalUserIds?: string[];
   guestsCanSeeOtherGuests?: boolean;
 };
 
@@ -260,6 +262,7 @@ async function createScheduledMeetingImpl(
   const location = input.location?.trim() || null;
   const description = input.description?.trim() || null;
   const guestEmails = normalizeGuestEmails(input.guestEmails ?? []);
+  const optionalUserIds = pruneOptional(input.optionalUserIds ?? [], participantUserIds, input.organizerId);
 
   const meeting = await insertMeeting(
     {
@@ -272,6 +275,7 @@ async function createScheduledMeetingImpl(
       scopeType: input.scope.type,
       scopeId,
       participantUserIds,
+      optionalUserIds,
       guestEmails,
       recurrenceRule: input.recurrenceRule ?? null,
       selectedAt: startDate,
@@ -284,6 +288,7 @@ async function createScheduledMeetingImpl(
       projectId: recorded ? givenProjectId : null,
       notebookId: notebookPlan?.id ?? null,
       attendanceMode,
+      selfCheckInSince: attendanceMode === "SelfCheckIn" ? new Date() : null,
       isCoreMeeting: isCoreMeeting,
       recordPrompt,
     },
@@ -299,7 +304,7 @@ async function createScheduledMeetingImpl(
     startDate &&
     (participantUserIds.length > 0 || guestEmails.length > 0)
   ) {
-    const attendees = await googleAttendeesFor(participantUserIds, guestEmails);
+    const attendees = await googleAttendeesFor(participantUserIds, guestEmails, optionalUserIds);
     if (attendees.length > 0) {
       const endDate = new Date(startDate.getTime() + input.durationMinutes * 60_000);
       // A recurring insert must name the zone its RRULE expands in — anchor it
@@ -553,6 +558,7 @@ async function cancelScheduledMeetingImpl(
         },
         update: { cancelled: true },
       });
+      await withdrawRequestsForCancelled(tx, meetingId, { at: new Date(occurrenceStart) });
       await recordMeetingCancelled(tx, { meetingId, actor: memberActor(actorUserId), scope: "this" });
     });
     if (opts?.occurrenceEventId && meeting.organizerCalendarLinkId) {
@@ -607,6 +613,7 @@ async function cancelScheduledMeetingImpl(
           where: { id: meetingId },
           data: { recurrenceRule: truncatedRule },
         });
+        await withdrawRequestsForCancelled(tx, meetingId, { from: new Date(occurrenceStart) });
         await recordMeetingCancelled(tx, { meetingId, actor: memberActor(actorUserId), scope: "following" });
       });
       if (meeting.externalEventId && meeting.organizerCalendarLinkId) {
@@ -640,6 +647,7 @@ async function cancelScheduledMeetingImpl(
       where: { id: meetingId },
       data: { status: "Cancelled", cancelReason: ownsGoogle ? "CancelledInDali" : "Stopped" },
     });
+    await withdrawRequestsForCancelled(tx, meetingId);
     await recordMeetingCancelled(tx, { meetingId, actor: memberActor(actorUserId), scope: "all" });
   });
 
@@ -728,6 +736,7 @@ export type UpdateScheduledMeetingInput = {
   roomIds?: string[];
   // Omitted leaves the stored guest emails alone; a set list replaces them.
   guestEmails?: string[];
+  optionalUserIds?: string[];
   // Scoped edit fields (optional, default "all"):
   editScope?: "this" | "following" | "all";
   occurrenceStart?: string;   // ISO of this occurrence's ORIGINAL start
@@ -770,6 +779,7 @@ async function updateScheduledMeetingImpl(
       status: true,
       title: true,
       participantUserIds: true,
+      optionalUserIds: true,
       guestEmails: true,
       selectedAt: true,
       createdAt: true,
@@ -816,6 +826,7 @@ async function updateScheduledMeetingImpl(
       editScope: requested === "following" && !meeting.recurrenceRule ? "all" : requested,
       participantUserIds,
       guestEmails: input.guestEmails !== undefined ? normalizeGuestEmails(input.guestEmails) : meeting.guestEmails,
+      optionalUserIds: pruneOptional(input.optionalUserIds ?? meeting.optionalUserIds, participantUserIds, meeting.organizerId),
     });
     if (!written.ok) return written;
     const refreshed = await prisma.scheduledMeeting.findUnique({ where: { id: meetingId } });
@@ -949,6 +960,7 @@ async function updateScheduledMeetingImpl(
       description: input.description ?? meeting.description,
       roomIds: input.roomIds ?? meeting.rooms.map((r) => r.id),
       guestEmails: input.guestEmails ?? meeting.guestEmails,
+      optionalUserIds: input.optionalUserIds ?? meeting.optionalUserIds,
       notebook,
       createNote: false,
       inherited: true,
@@ -999,6 +1011,11 @@ async function updateScheduledMeetingImpl(
   const { participantUserIds, scopeId } = await resolveScope(input.scope);
   const guestEmails =
     input.guestEmails !== undefined ? normalizeGuestEmails(input.guestEmails) : meeting.guestEmails;
+  const optionalUserIds = pruneOptional(
+    input.optionalUserIds ?? meeting.optionalUserIds,
+    participantUserIds,
+    meeting.organizerId,
+  );
 
   const startDate = input.startTime ? new Date(input.startTime) : null;
   const now = new Date();
@@ -1069,7 +1086,7 @@ async function updateScheduledMeetingImpl(
       durationMinutes: input.durationMinutes,
       location: input.location !== undefined ? input.location.trim() : undefined,
       description: input.description !== undefined ? input.description.trim() : undefined,
-      attendees: await googleAttendeesFor(participantUserIds, guestEmails),
+      attendees: await googleAttendeesFor(participantUserIds, guestEmails, optionalUserIds),
       timeZone: resolveUserTimeZone(organizerUser),
     });
     if (!split.ok) return { ok: false, error: split.error, status: 502 };
@@ -1086,6 +1103,7 @@ async function updateScheduledMeetingImpl(
         scopeType: input.scope.type,
         scopeId,
         participantUserIds,
+        optionalUserIds,
         guestEmails,
         ...(seriesCut
           ? {}
@@ -1143,6 +1161,8 @@ async function updateScheduledMeetingImpl(
         where: { scheduledMeetingId: rosterMeetingId, userId: { in: toDeleteRows }, occurrenceStart: { gte: now } },
       });
     }
+    await withdrawRequestsForRemovedGuests(tx, meetingId, toRemove);
+    if (continuationId) await withdrawRequestsForRemovedGuests(tx, continuationId, toRemove);
     await recordMeetingUpdated(tx, { meetingId, actor: memberActor(actorUserId), scope: "all" });
     return row;
   });
@@ -1169,7 +1189,7 @@ async function updateScheduledMeetingImpl(
         select: { id: true, enabled: true },
       });
       if (link?.enabled) {
-        const attendees = await googleAttendeesFor(participantUserIds, guestEmails);
+        const attendees = await googleAttendeesFor(participantUserIds, guestEmails, optionalUserIds);
         const organizerUser = await prisma.user.findUnique({
           where: { id: meeting.organizerId },
           select: { timeZone: true },

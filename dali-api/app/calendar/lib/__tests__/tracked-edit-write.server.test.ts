@@ -108,6 +108,7 @@ const event = (over: Partial<GoogleEventView> = {}): GoogleEventView => ({
   guestsCanModify: false,
   continuation: null,
   attendeeEmails: ["u2@example.edu", "outside@example.edu"],
+  optionalAttendeeEmails: [],
   ...over,
 });
 
@@ -127,6 +128,7 @@ const run = (over: Record<string, unknown> = {}, m = meeting()) =>
     editScope: "all",
     participantUserIds: ["u-org", "u2"],
     guestEmails: [],
+    optionalUserIds: [],
     ...(over.run as object | undefined),
   });
 
@@ -317,6 +319,7 @@ describe("updateTrackedMeeting", () => {
         editScope: "all",
         participantUserIds: ["u-org", "u2", "u3"],
         guestEmails: [],
+        optionalUserIds: [],
       });
 
       expect(patch.mock.calls.at(-1)![0].attendees).toEqual([
@@ -336,9 +339,41 @@ describe("updateTrackedMeeting", () => {
         editScope: "all",
         participantUserIds: ["u-org"],
         guestEmails: [],
+        optionalUserIds: [],
       });
 
       expect(patch.mock.calls[0]![0].attendees).toEqual([{ email: "outside@example.edu" }]);
+    });
+
+    it("marks DALI's optional guests optional and keeps Google's flag on guests DALI doesn't know", async () => {
+      vi.mocked(readEventForLink).mockResolvedValue(
+        event({ optionalAttendeeEmails: ["outside@example.edu"] }),
+      );
+      vi.mocked(googleAttendeesFor).mockResolvedValueOnce([{ email: "u2@example.edu", optional: true }]);
+
+      await run({ optionalUserIds: ["u2"], run: { optionalUserIds: ["u2"] } });
+
+      expect(googleAttendeesFor).toHaveBeenCalledWith(["u-org", "u2"], [], ["u2"]);
+      expect(patch.mock.calls[0]![0].attendees).toEqual([
+        { email: "u2@example.edu", optional: true },
+        { email: "outside@example.edu", optional: true },
+      ]);
+      expect(db.scheduledMeeting.update.mock.calls[0]![0].data).toMatchObject({ optionalUserIds: ["u2"] });
+    });
+
+    it("turns Optional off in Google when DALI does", async () => {
+      vi.mocked(readEventForLink).mockResolvedValue(event({ optionalAttendeeEmails: ["u2@example.edu"] }));
+      vi.mocked(googleAttendeesFor).mockResolvedValueOnce([{ email: "u2@example.edu" }]);
+
+      await run({ optionalUserIds: [] });
+
+      expect(patch.mock.calls[0]![0].attendees).toEqual([{ email: "u2@example.edu" }, { email: "outside@example.edu" }]);
+    });
+
+    it("writes no guest list when nothing about the guests changed", async () => {
+      vi.mocked(googleAttendeesFor).mockResolvedValueOnce([{ email: "u2@example.edu" }]);
+      await run({ title: "Renamed" });
+      expect(patch.mock.calls[0]![0]).not.toHaveProperty("attendees");
     });
 
     it("never writes a guest list when Google hides it", async () => {
@@ -372,6 +407,7 @@ describe("updateTrackedMeeting", () => {
         editScope: "this",
         participantUserIds: ["u2"],
         guestEmails: [],
+        optionalUserIds: [],
       });
 
     it("patches the instance, ignores rooms, and reconciles", async () => {
@@ -406,6 +442,7 @@ describe("updateTrackedMeeting", () => {
         editScope: "following",
         participantUserIds: ["u-org", "u2"],
         guestEmails: [],
+        optionalUserIds: [],
       });
 
     it("cuts the old series in Google, inserts the new event marked with its parent, then records exactly one continuation", async () => {

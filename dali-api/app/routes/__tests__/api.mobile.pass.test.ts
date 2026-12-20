@@ -74,7 +74,9 @@ describe("GET /api/mobile/pass", () => {
     db.meetingAttendance.findMany.mockResolvedValue([
       {
         id: "a1",
+        status: "Here",
         markedAt: new Date("2026-10-20T14:00:00Z"),
+        checkedInAt: null,
         occurrenceStart: new Date("2026-10-20T13:00:00Z"),
         meeting: { title: "Weekly", location: "Baker 101", rooms: [] },
       },
@@ -84,13 +86,15 @@ describe("GET /api/mobile/pass", () => {
     expect(Object.keys(body).sort()).toEqual(
       ["accessLevel", "checkIns", "memberSince", "name", "passId", "qrPayload", "validThrough"].sort(),
     );
-    expect(Object.keys(body.checkIns[0]).sort()).toEqual(["at", "id", "location"]);
+    expect(Object.keys(body.checkIns[0]).sort()).toEqual(["at", "checkedInAt", "id", "location", "status"]);
     expect(body.passId).toBe("DALI-25F-1234");
     expect(body.name).toBe("Ada Lovelace");
     expect(body.memberSince).toBe("25F");
     expect(body.accessLevel).toBe("Core · DES");
     expect(body.validThrough).toBe("Nov 20, 2026");
-    expect(body.checkIns).toEqual([{ id: "a1", location: "Baker 101", at: "2026-10-20T14:00:00.000Z" }]);
+    expect(body.checkIns).toEqual([
+      { id: "a1", location: "Baker 101", at: "2026-10-20T14:00:00.000Z", status: "Here", checkedInAt: null },
+    ]);
     expect(res.headers.get("Cache-Control")).toBe("no-store");
   });
 
@@ -109,12 +113,43 @@ describe("GET /api/mobile/pass", () => {
     db.meetingAttendance.findMany.mockResolvedValue([
       {
         id: "a2",
+        status: "Here",
         markedAt: null,
+        checkedInAt: null,
         occurrenceStart: new Date("2026-10-21T13:00:00Z"),
         meeting: { title: "Studio", location: null, rooms: [{ name: "Room A" }, { name: "Room B" }] },
       },
     ] as never);
     const body = await (await load()).json();
-    expect(body.checkIns).toEqual([{ id: "a2", location: "Room A, Room B", at: "2026-10-21T13:00:00.000Z" }]);
+    expect(body.checkIns).toEqual([
+      { id: "a2", location: "Room A, Room B", at: "2026-10-21T13:00:00.000Z", status: "Here", checkedInAt: null },
+    ]);
+  });
+
+  it("times each check-in by when the member first checked in and orders by that time", async () => {
+    const meeting = { title: "Weekly", location: "Baker 101", rooms: [] };
+    db.meetingAttendance.findMany.mockResolvedValue([
+      {
+        id: "relabelled",
+        status: "Here",
+        markedAt: new Date("2026-10-22T18:00:00Z"),
+        checkedInAt: new Date("2026-10-20T14:05:00Z"),
+        occurrenceStart: new Date("2026-10-20T14:00:00Z"),
+        meeting,
+      },
+      {
+        id: "plain",
+        status: "Here",
+        markedAt: new Date("2026-10-21T14:00:00Z"),
+        checkedInAt: new Date("2026-10-21T14:00:00Z"),
+        occurrenceStart: new Date("2026-10-21T14:00:00Z"),
+        meeting,
+      },
+    ] as never);
+    const body = await (await load()).json();
+    expect(body.checkIns.map((c: { id: string; at: string; checkedInAt: string }) => [c.id, c.at, c.checkedInAt])).toEqual([
+      ["plain", "2026-10-21T14:00:00.000Z", "2026-10-21T14:00:00.000Z"],
+      ["relabelled", "2026-10-20T14:05:00.000Z", "2026-10-20T14:05:00.000Z"],
+    ]);
   });
 });

@@ -35,6 +35,7 @@ export type GoogleEventView = {
   guestsCanModify: boolean;
   continuation: { parentEventId: string; cut: Date } | null;
   attendeeEmails: string[] | null;
+  optionalAttendeeEmails: string[] | null;
 };
 
 type RawEvent = {
@@ -55,12 +56,12 @@ type RawEvent = {
   creator?: { email?: string };
   guestsCanModify?: boolean;
   extendedProperties?: { private?: Record<string, string> };
-  attendees?: { email?: string }[];
+  attendees?: { email?: string; optional?: boolean }[];
   attendeesOmitted?: boolean;
 };
 
 const EVENT_FIELDS =
-  "id,iCalUID,etag,status,updated,summary,location,description,recurrence,recurringEventId,originalStartTime(dateTime,date),start(dateTime,date,timeZone),end(dateTime,date,timeZone),organizer(email,self),creator(email),guestsCanModify,extendedProperties(private),attendees(email),attendeesOmitted";
+  "id,iCalUID,etag,status,updated,summary,location,description,recurrence,recurringEventId,originalStartTime(dateTime,date),start(dateTime,date,timeZone),end(dateTime,date,timeZone),organizer(email,self),creator(email),guestsCanModify,extendedProperties(private),attendees(email,optional),attendeesOmitted";
 
 function parseWhen(w?: { dateTime?: string; date?: string }): { at: Date | null; allDay: boolean } {
   if (w?.dateTime) {
@@ -112,6 +113,13 @@ export function toGoogleEventView(raw: RawEvent): GoogleEventView {
     guestsCanModify: raw.guestsCanModify === true,
     continuation: continuationOf(raw.extendedProperties?.private),
     attendeeEmails: raw.attendeesOmitted || raw.attendees === undefined ? null : emails,
+    optionalAttendeeEmails:
+      raw.attendeesOmitted || raw.attendees === undefined
+        ? null
+        : (raw.attendees ?? [])
+            .filter((a) => a.optional === true)
+            .map((a) => a.email?.trim().toLowerCase())
+            .filter((e): e is string => !!e),
   };
 }
 

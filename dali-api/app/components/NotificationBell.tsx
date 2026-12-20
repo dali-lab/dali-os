@@ -15,6 +15,7 @@ export const TASKS_CHANGED_EVENT = "dali:tasksChanged";
 export type OpenTask = {
   id: string;
   title: string;
+  body?: string | null;
   link: string | null;
   source?: "meeting" | "reminder" | "announcement" | "general";
   // Registry event; picks the drawer tab (see splitFeed).

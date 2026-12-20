@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "~/lib/db.server";
 import { registerFanOut, resetPruneClock, runEventsDispatch } from "~/lib/events/dispatch.server";
 import { createApiKey, MAX_KEYS_PER_OWNER } from "~/lib/api-keys.server";
-import { webhookFanOut } from "../fan-out.server";
+import { matchDeliveries, webhookFanOut } from "../fan-out.server";
 import { claimDeliveries, deliverOne, pruneDeliveries } from "../deliver.server";
 import { createWebhook, sendTestEvent } from "../subscriptions.server";
 
@@ -121,6 +121,52 @@ describe("webhook fan-out", () => {
     await expect(
       prisma.webhookDelivery.create({ data: { subscriptionId: a.id, eventId: row.eventId, nextAttemptAt: new Date() } }),
     ).rejects.toThrow();
+  });
+
+  it("sends an attendance event to the person marked and the people who see times, not to other project members or invitees", async () => {
+    const ids = ["organizer", "mentor", "teammate", "invitee", "marked"];
+    for (const id of ids) await member(id);
+    const term = await prisma.term.create({
+      data: {
+        code: "99F",
+        year: 2099,
+        season: "F",
+        sortKey: 20994,
+        startDate: new Date("2020-01-01T00:00:00Z"),
+        endDate: new Date("2099-12-01T00:00:00Z"),
+      },
+    });
+    const domain = await prisma.domain.create({ data: { name: "Engineering", code: "eng", displayName: "Engineering" } });
+    const project = await prisma.project.create({ data: { name: "Analytical Engine" } });
+    for (const [userId, level] of [["mentor", "P3"], ["teammate", "P2"], ["marked", "P1"]] as const) {
+      await prisma.projectAssignment.create({ data: { userId, projectId: project.id, termId: term.id, domainId: domain.id, level } });
+    }
+    const meeting = await prisma.scheduledMeeting.create({
+      data: {
+        organizerId: "organizer",
+        title: "Standup",
+        durationMinutes: 30,
+        scopeType: "None",
+        ownerCalendarEmail: "organizer@example.edu",
+        projectId: project.id,
+        participantUserIds: ["invitee", "marked", "teammate", "mentor"],
+      },
+    });
+    const subs = new Map<string, string>();
+    for (const id of ids) subs.set((await subscription(id, { types: ["meeting.attendance_marked"] })).id, id);
+    const event = {
+      id: "evt-1",
+      type: "meeting.attendance_marked",
+      entityType: "MeetingAttendance",
+      entityId: "att-1",
+      actorId: "organizer",
+      actorKind: "member" as const,
+      data: { meetingId: meeting.id, occurrenceStart: new Date().toISOString(), userId: "marked", present: true, status: "Here" },
+      occurredAt: new Date(),
+      position: null,
+    };
+    const pairs = await matchDeliveries([event]);
+    expect(pairs.map((p) => subs.get(p.subscriptionId)).sort()).toEqual(["marked", "mentor", "organizer"]);
   });
 
   it("skips a subscription whose owner is no longer a member", async () => {

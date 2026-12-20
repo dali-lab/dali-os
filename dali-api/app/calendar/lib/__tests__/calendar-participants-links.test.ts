@@ -244,6 +244,16 @@ describe("loadParticipantOptions", () => {
     expect(findUsers.mock.calls[1][0]).toMatchObject({ select: { photoUrl: true } });
   });
 
+  it("names extra people the caller asks for, such as invitees outside the current term", async () => {
+    findUsers.mockResolvedValueOnce([{ id: "u1", photoUrl: null }] as never);
+    findUsers.mockResolvedValueOnce([{ id: "old", firstName: "Old", lastName: "Friend", photoUrl: null }] as never);
+
+    const r = await loadParticipantOptions(req, "viewer", ["u1", "old"]);
+
+    expect(findUsers.mock.calls[1][0]).toMatchObject({ where: { id: { in: ["old"] } } });
+    expect(r.users.map((u) => u.id)).toEqual(["u1", "old"]);
+  });
+
   it("drops archived groups and exposes a project-backed group's project and system key", async () => {
     vi.mocked(listAllGroups).mockResolvedValue([
       group({ id: "a", archived: true }),

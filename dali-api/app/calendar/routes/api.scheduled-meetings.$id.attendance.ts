@@ -2,29 +2,35 @@ import type { Route } from "./+types/api.scheduled-meetings.$id.attendance";
 import { z } from "zod";
 import { prisma } from "~/lib/db.server";
 import { requireAuth, forbidden, isLabMemberSession } from "~/lib/auth";
-import { isCore, isProjectMember } from "~/lib/roles";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { parseJson } from "~/lib/validate";
-import { markMeetingAttendance } from "~/calendar/lib/meeting-roster.server";
+import { setAttendanceStatus } from "~/calendar/lib/attendance-write.server";
+import { getAttendanceCaps } from "~/calendar/lib/attendance-access.server";
+import { attendanceResultResponse } from "~/calendar/lib/attendance-response.server";
+import { ABSENCE_NOTE_MAX } from "~/components/AbsenceNoteButton";
 import { parseOccurrenceParam, tracksAttendance } from "~/calendar/lib/meeting-occurrences";
 
-// POST /api/scheduled-meetings/:id/attendance
-//
-// Toggle whether an invited participant was present at one occurrence of a
-// meeting (`occurrence`, omitted = the first). Only meetings that
-// tracksAttendance() have MeetingAttendance rows; this 404s otherwise.
-// The TimeEntry sync (upsert on present, delete otherwise) lives in
-// markMeetingAttendance, shared with the self-check-in route. Callers are the
-// organizer or anyone with project-edit access on the meeting's project (same
-// gate as editing the meeting-note document) — project-less meetings (no
-// projectId) fall back to Core-only, since there's no project membership to
-// check.
+const StatusParam = z.enum(["here", "absent", "excused"]);
+const STATUS = { here: "Here", absent: "Absent", excused: "Excused" } as const;
 
-const BodySchema = z.object({
-  userId: z.string().min(1),
-  present: z.boolean(),
-  occurrence: z.string().optional(),
-});
+const BodySchema = z
+  .object({
+    userId: z.string().min(1),
+    present: z.boolean().optional(),
+    status: StatusParam.nullable().optional(),
+    late: z.boolean().optional(),
+    arrivedAt: z.string().datetime().nullable().optional(),
+    note: z.string().max(ABSENCE_NOTE_MAX).nullable().optional(),
+    reason: z.string().max(ABSENCE_NOTE_MAX).nullable().optional(),
+    expectedStatus: StatusParam.nullable().optional(),
+    occurrence: z.string().optional(),
+    occurrenceStart: z.string().optional(),
+  })
+  .refine((b) => b.present !== undefined || b.status !== undefined || b.late !== undefined || b.note !== undefined, {
+    message: "Nothing to change",
+  });
+
+const toStatus = (s: z.infer<typeof StatusParam> | null) => (s === null ? null : STATUS[s]);
 
 export async function action({ request, params }: Route.ActionArgs) {
   const preflight = handlePreflight(request);
@@ -57,22 +63,24 @@ export async function action({ request, params }: Route.ActionArgs) {
     return withCors(request, Response.json({ error: "Not found" }, { status: 404 }));
   }
 
-  const [core, member] = await Promise.all([
-    isCore(auth.user.sub),
-    meeting.projectId ? isProjectMember(auth.user.sub, meeting.projectId) : Promise.resolve(false),
-  ]);
-  const canEdit = auth.user.sub === meeting.organizerId || core || member;
-  if (!canEdit) return forbidden(request);
+  const caps = await getAttendanceCaps(auth, meeting, { request });
+  if (!caps.canMark) return forbidden(request);
 
-  const result = await markMeetingAttendance(
-    meeting.id,
-    body.userId,
-    body.present,
-    auth.user.sub,
-    parseOccurrenceParam(body.occurrence),
-  );
-  if (!result.ok) {
-    return withCors(request, Response.json({ error: result.error }, { status: result.status }));
-  }
-  return withCors(request, Response.json({ ok: true }));
+  const status =
+    body.status !== undefined ? toStatus(body.status) : body.present !== undefined ? (body.present ? "Here" : null) : undefined;
+  const result = await setAttendanceStatus({
+    meetingId: meeting.id,
+    occurrenceStart: parseOccurrenceParam(body.occurrenceStart ?? body.occurrence),
+    userId: body.userId,
+    status,
+    late: body.late,
+    arrivedAt: body.arrivedAt === undefined ? undefined : body.arrivedAt ? new Date(body.arrivedAt) : null,
+    note: body.note,
+    reason: body.reason,
+    expectedStatus: body.expectedStatus === undefined ? undefined : toStatus(body.expectedStatus),
+    actorId: auth.user.sub,
+    actorIsCoreOrAdmin: caps.isCoreOrAdmin,
+    source: "Marker",
+  });
+  return withCors(request, attendanceResultResponse(result, { viewerId: auth.user.sub, canSeeTimes: caps.canSeeTimes }));
 }

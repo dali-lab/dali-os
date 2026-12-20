@@ -36,6 +36,47 @@ import CalendarMeetingPage from "../calendar.meeting.$id";
 
 const OCCURRENCE = "2026-09-30T13:00:00.000Z";
 
+function panel(status: "Here" | null) {
+  return {
+    meetingId: "meeting-1",
+    meetingTitle: "Check-in",
+    occurrenceStart: OCCURRENCE,
+    startIso: OCCURRENCE,
+    endIso: "2026-09-30T14:00:00.000Z",
+    viewerId: "organizer-1",
+    selfCheckIn: true,
+    canMark: true,
+    canSeeTimes: true,
+    isCoreOrAdmin: false,
+    isOrganizer: true,
+    canChangeNow: true,
+    changeWindowEndsAt: "2026-10-07T14:00:00.000Z",
+    rows: [
+      {
+        userId: "u1",
+        name: "Stephanie Xu",
+        photoUrl: null,
+        optional: false,
+        status,
+        late: false,
+        reason: null,
+        source: status ? ("SelfCheckIn" as const) : null,
+        markedByUserId: status ? "u1" : null,
+        markedByName: status ? "Stephanie Xu" : null,
+        markedAfterMeeting: false,
+        checkedInAt: null,
+        arrivedAt: null,
+        markedAt: null,
+        lastChange: null,
+        before: null,
+      },
+    ],
+    optionalUserIds: [] as string[],
+    pendingRequests: [],
+    names: { u1: "Stephanie Xu" } as Record<string, string>,
+  };
+}
+
 let container: HTMLDivElement;
 let root: Root;
 
@@ -70,7 +111,8 @@ const LOADER_DATA = {
   ipadScan: { on: true, busyWith: null, ended: false },
   selfCheckIn: true,
   canEnableSelfCheckIn: false,
-  rows: [{ userId: "u1", name: "Stephanie Xu", present: true, absenceNote: null }],
+  canDisableSelfCheckIn: false,
+  panel: panel("Here"),
   viewerInvited: true,
   viewerPresent: true,
   checkInUrl: "https://os.test/calendar/check-in/meeting-1",
@@ -117,7 +159,7 @@ function checkInCards() {
   ).length;
 }
 
-/** One per rendered AttendanceChecklist. */
+/** One per rendered attendance panel. */
 function rosterNames() {
   return [...container.querySelectorAll("*")].filter(
     (el) => el.children.length === 0 && el.textContent?.trim() === "Stephanie Xu",
@@ -154,18 +196,17 @@ describe("meeting page attendance section", () => {
     expect(rosterNames()).toBe(1);
   });
 
-  it("counts people checked off on the roster in the present tally", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ ok: true }) })));
-    await mount({ rows: [{ userId: "u1", name: "Stephanie Xu", present: false, absenceNote: null }] });
-    expect(container.textContent).toContain("0 of 1 present");
+  it("shows the panel's here count for the occurrence", async () => {
+    await mount({ panel: panel(null) });
+    expect(container.querySelector("[data-testid=attendance-panel]")?.textContent).toContain("0 of 1 here");
+    expect(container.textContent).toContain("Not marked · 1");
+  });
 
-    const checkbox = container.querySelector<HTMLInputElement>("input[type='checkbox']")!;
-    await act(async () => {
-      checkbox.click();
-    });
-
-    expect(container.textContent).toContain("1 of 1 present");
-    vi.unstubAllGlobals();
+  it("offers Turn off self check-in and confirms that check-ins stay", async () => {
+    await mount({ canDisableSelfCheckIn: true });
+    const btn = [...container.querySelectorAll("button")].find((b) => b.textContent?.includes("Turn off self check-in"))!;
+    await act(async () => btn.click());
+    expect(document.body.textContent).toContain("The 1 person who already checked in stays checked in.");
   });
 });
 

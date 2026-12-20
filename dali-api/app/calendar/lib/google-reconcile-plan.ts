@@ -9,6 +9,11 @@ import {
 } from "~/calendar/lib/meeting-occurrences";
 import type { GoogleEventView } from "~/calendar/lib/google-event-reads.server";
 
+export function pruneOptional(optionalUserIds: Iterable<string>, participantUserIds: string[], organizerId: string): string[] {
+  const invited = new Set(participantUserIds);
+  return [...new Set(optionalUserIds)].filter((id) => invited.has(id) && id !== organizerId);
+}
+
 export type Snapshot = { startIso: string | null; durationMinutes: number; rule: string | null; title: string };
 
 export type PlanMeeting = {
@@ -24,6 +29,8 @@ export type PlanMeeting = {
   externalEventId: string | null;
   iCalUID: string | null;
   participantUserIds: string[];
+  optionalUserIds: string[];
+  googleOptionalSynced: string[] | null;
   googleAddedUserIds: string[];
   googleOrganizerEmail: string | null;
   organizerCalendarLinkId: string | null;
@@ -87,6 +94,7 @@ export type ReconcileWrite =
   | { kind: "adopt"; parentExternalId: string; cut: Date; parentRule: string | null; continuation: ContinuationSpec; shiftMs: number }
   | { kind: "fold"; childId: string; unshiftMs: number; parentRule: string; childExternalId: string | null; start: Date; end: Date }
   | { kind: "guests"; add: string[]; remove: string[] }
+  | { kind: "optional"; optionalUserIds: string[]; synced: string[]; conflict: boolean }
   | { kind: "cancel"; reason: "DeletedInGoogle" }
   | { kind: "reopen" }
   | { kind: "sync_state"; snapshot: Snapshot | null; updated: string | null; etag: string | null; pushPending: boolean };
@@ -376,7 +384,10 @@ export function planGoogleReconcile(
     planOccurrences(meeting, copy, master, ctx, now, plan, created, takeTime && oneOffCompare);
   }
 
-  if (organizer && !created) planGuests(meeting, master, ctx, plan);
+  if (organizer && !created) {
+    planGuests(meeting, master, ctx, plan);
+    planOptional(meeting, master, ctx, plan);
+  }
 
   if (conflict) plan.notices.push("google_conflict");
 
@@ -733,4 +744,41 @@ function planGuests(meeting: PlanMeeting, master: GoogleEventView, ctx: PlanCont
   const add = [...present].filter((id) => !have.has(id) && id !== meeting.organizerId);
   const remove = meeting.googleAddedUserIds.filter((id) => have.has(id) && !present.has(id) && id !== meeting.organizerId);
   if (add.length > 0 || remove.length > 0) plan.writes.push({ kind: "guests", add, remove });
+}
+
+const sameSet = (a: string[], b: string[]) => {
+  const x = new Set(a);
+  const y = new Set(b);
+  return x.size === y.size && [...x].every((id) => y.has(id));
+};
+
+export function planOptional(meeting: PlanMeeting, master: GoogleEventView, ctx: PlanContext, plan: ReconcilePlan) {
+  if (!master.optionalAttendeeEmails || !master.attendeeEmails) return;
+  const inGoogle = new Set<string>();
+  for (const e of master.attendeeEmails) {
+    const id = ctx.usersByEmail.get(e);
+    if (id) inGoogle.add(id);
+  }
+  const g = [
+    ...new Set(
+      master.optionalAttendeeEmails
+        .map((e) => ctx.usersByEmail.get(e))
+        .filter((id): id is string => !!id && id !== meeting.organizerId),
+    ),
+  ].sort();
+  const d = meeting.optionalUserIds;
+  const last = meeting.googleOptionalSynced;
+  let next: string[];
+  let conflict = false;
+  if (last === null || sameSet(g, d)) {
+    next = g;
+  } else {
+    const googleChanged = !sameSet(g, last);
+    const daliChanged = !sameSet(d, last);
+    next = googleChanged && !daliChanged ? g : d;
+    conflict = googleChanged && daliChanged;
+  }
+  const result = next.filter((id) => inGoogle.has(id) || meeting.participantUserIds.includes(id));
+  if (sameSet(result, d) && last !== null && sameSet(g, last)) return;
+  plan.writes.push({ kind: "optional", optionalUserIds: result, synced: g, conflict });
 }

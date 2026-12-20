@@ -10,7 +10,7 @@ vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
 vi.mock("~/lib/display-check-ins.server", () => ({ isCheckedIn: vi.fn() }));
 vi.mock("~/wallet/lib/wallet-token.server", () => ({ walletTokensConfigured: vi.fn() }));
 vi.mock("~/wallet/lib/wallet-scan.server", () => ({ resolveScannedMember: vi.fn() }));
-vi.mock("~/calendar/lib/meeting-roster.server", () => ({ markMeetingAttendance: vi.fn() }));
+vi.mock("~/calendar/lib/attendance-write.server", () => ({ setAttendanceStatus: vi.fn() }));
 vi.mock("~/rooms/lib/rooms.server", () => ({
   getRoomSchedule: vi.fn(),
   currentEvent: vi.fn(),
@@ -24,7 +24,7 @@ vi.mock("~/lib/display-scan.server", () => ({ getActiveDisplayScan: vi.fn() }));
 import { requireRoomDisplay } from "~/rooms/lib/room-display.server";
 import { walletTokensConfigured } from "~/wallet/lib/wallet-token.server";
 import { resolveScannedMember } from "~/wallet/lib/wallet-scan.server";
-import { markMeetingAttendance } from "~/calendar/lib/meeting-roster.server";
+import { setAttendanceStatus } from "~/calendar/lib/attendance-write.server";
 import { cancelRoomBooking, createRoomBooking, currentEvent, extendRoomBooking, getRoomSchedule } from "~/rooms/lib/rooms.server";
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
@@ -48,7 +48,7 @@ beforeEach(() => {
   vi.mocked(walletTokensConfigured).mockReturnValue(true);
   vi.mocked(resolveScannedMember).mockResolvedValue(member);
   vi.mocked(getRoomSchedule).mockResolvedValue([]);
-  vi.mocked(markMeetingAttendance).mockResolvedValue({ ok: true });
+  vi.mocked(setAttendanceStatus).mockResolvedValue({ kind: "ok", changed: true } as never);
   vi.mocked(getActiveDisplayScan).mockResolvedValue(null);
   vi.mocked(isCheckedIn).mockResolvedValue(false);
 });
@@ -72,7 +72,7 @@ describe("room-display scan", () => {
     vi.mocked(currentEvent).mockReturnValue(null);
     const res = await scan(post("/api/room-display/scan"));
     expect(res.status).toBe(409);
-    expect(markMeetingAttendance).not.toHaveBeenCalled();
+    expect(setAttendanceStatus).not.toHaveBeenCalled();
   });
 
   it("400s an invalid pass", async () => {
@@ -84,9 +84,22 @@ describe("room-display scan", () => {
     const res = await scan(post("/api/room-display/scan"));
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ ok: true, event: { id: "m1" }, member: { id: "u2" } });
-    expect(markMeetingAttendance).toHaveBeenCalledWith("m1", "u2", true, "u2", new Date("2026-10-23T22:00:00Z"), {
+    expect(setAttendanceStatus).toHaveBeenCalledWith({
+      meetingId: "m1",
+      occurrenceStart: new Date("2026-10-23T22:00:00Z"),
+      userId: "u2",
+      status: "Here",
+      actorId: "u2",
+      source: "Scan",
       addIfMissing: true,
     });
+  });
+
+  it("passes a refusal from the write back to the display", async () => {
+    vi.mocked(setAttendanceStatus).mockResolvedValue({ kind: "invalid", error: "User was not invited to this meeting" });
+    const res = await scan(post("/api/room-display/scan"));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "User was not invited to this meeting" });
   });
 
   it("checks in to the event in the room asked for", async () => {
@@ -98,7 +111,7 @@ describe("room-display scan", () => {
   it("refuses a room the display isn't paired to", async () => {
     vi.mocked(parseJson).mockResolvedValue({ memberToken: "tok", roomId: "r9" } as never);
     expect((await scan(post("/api/room-display/scan"))).status).toBe(404);
-    expect(markMeetingAttendance).not.toHaveBeenCalled();
+    expect(setAttendanceStatus).not.toHaveBeenCalled();
   });
 
   it("says when the member was already checked in", async () => {
@@ -111,7 +124,15 @@ describe("room-display scan", () => {
   it("doesn't add a non-member who wasn't invited", async () => {
     vi.mocked(resolveScannedMember).mockResolvedValue({ ...member, isDaliMember: false });
     await scan(post("/api/room-display/scan"));
-    expect(markMeetingAttendance).toHaveBeenCalledWith("m1", "u2", true, "u2", expect.any(Date), { addIfMissing: false });
+    expect(setAttendanceStatus).toHaveBeenCalledWith({
+      meetingId: "m1",
+      occurrenceStart: expect.any(Date),
+      userId: "u2",
+      status: "Here",
+      actorId: "u2",
+      source: "Scan",
+      addIfMissing: false,
+    });
   });
   describe("with iPad scanning switched on from a meeting", () => {
     const occurrenceStart = new Date("2026-09-30T22:00:00Z");
@@ -131,9 +152,15 @@ describe("room-display scan", () => {
       const res = await scan(post("/api/room-display/scan"));
       expect(res.status).toBe(200);
       expect(await res.json()).toMatchObject({ event: { id: "m9", title: "Project sync" } });
-      expect(markMeetingAttendance).toHaveBeenCalledWith("m9", "u2", true, "u2", occurrenceStart, {
-        addIfMissing: false,
-      });
+      expect(setAttendanceStatus).toHaveBeenCalledWith({
+      meetingId: "m9",
+      occurrenceStart: occurrenceStart,
+      userId: "u2",
+      status: "Here",
+      actorId: "u2",
+      source: "Scan",
+      addIfMissing: false,
+    });
       expect(getRoomSchedule).not.toHaveBeenCalled();
     });
 
@@ -146,9 +173,15 @@ describe("room-display scan", () => {
     it("takes DALI walk-ins at a self check-in event", async () => {
       vi.mocked(getActiveDisplayScan).mockResolvedValue({ ...labScan, isEvent: true });
       await scan(post("/api/room-display/scan"));
-      expect(markMeetingAttendance).toHaveBeenCalledWith("m9", "u2", true, "u2", occurrenceStart, {
-        addIfMissing: true,
-      });
+      expect(setAttendanceStatus).toHaveBeenCalledWith({
+      meetingId: "m9",
+      occurrenceStart: occurrenceStart,
+      userId: "u2",
+      status: "Here",
+      actorId: "u2",
+      source: "Scan",
+      addIfMissing: true,
+    });
     });
   });
 });

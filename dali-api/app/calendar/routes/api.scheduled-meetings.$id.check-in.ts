@@ -1,9 +1,7 @@
 import type { Route } from "./+types/api.scheduled-meetings.$id.check-in";
-import { prisma } from "~/lib/db.server";
 import { requireAuth, forbidden, isLabMemberSession } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
-import { markMeetingAttendance } from "~/calendar/lib/meeting-roster.server";
-import { isWithinCheckInWindow } from "~/calendar/lib/meeting-occurrences";
+import { selfCheckIn } from "~/calendar/lib/attendance-write.server";
 
 // POST /api/scheduled-meetings/:id/check-in
 //
@@ -28,44 +26,15 @@ export async function action({ request, params }: Route.ActionArgs) {
     return withCors(request, Response.json({ error: "Method not allowed" }, { status: 405 }));
   }
 
-  const meeting = await prisma.scheduledMeeting.findUnique({
-    where: { id: params.id },
-    select: {
-      id: true,
-      attendanceMode: true,
-      selectedAt: true,
-      durationMinutes: true,
-      recurrenceRule: true,
-      // The window is per-occurrence, so a rescheduled or cancelled sitting has
-      // to be judged at its override time. See isWithinCheckInWindow.
-      exceptions: {
-        select: {
-          originalStart: true,
-          overrideStart: true,
-          overrideDurationMin: true,
-          cancelled: true,
-        },
-      },
-    },
-  });
-  if (!meeting || meeting.attendanceMode !== "SelfCheckIn") {
+  const result = await selfCheckIn(params.id, auth.user.sub);
+  if (result.kind === "not_found") {
     return withCors(request, Response.json({ error: "Not found" }, { status: 404 }));
   }
-  if (!meeting.selectedAt) {
-    return withCors(
-      request,
-      Response.json({ error: "This meeting doesn't have a scheduled time yet" }, { status: 400 }),
-    );
-  }
-
-  if (!isWithinCheckInWindow(meeting, meeting.exceptions)) {
+  if (result.kind === "closed") {
     return withCors(request, Response.json({ error: "Check-in window has closed" }, { status: 403 }));
   }
-
-  // The window is open, so "now" is the occurrence being checked into.
-  const result = await markMeetingAttendance(meeting.id, auth.user.sub, true, auth.user.sub, new Date());
-  if (!result.ok) {
-    return withCors(request, Response.json({ error: result.error }, { status: result.status }));
+  if (result.kind === "invalid") {
+    return withCors(request, Response.json({ error: result.error }, { status: 400 }));
   }
   return withCors(request, Response.json({ ok: true }));
 }

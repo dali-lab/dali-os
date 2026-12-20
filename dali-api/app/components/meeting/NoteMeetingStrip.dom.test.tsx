@@ -43,11 +43,6 @@ const attendance = {
   rows: [],
 };
 
-const rows = [
-  { userId: "a", name: "Ada", present: true },
-  { userId: "b", name: "Bo", present: false },
-  { userId: "c", name: "Cy", present: true },
-];
 
 async function mountNode(node: React.ReactElement) {
   const Stub = createRoutesStub([{ path: "*", Component: () => node }]);
@@ -62,7 +57,7 @@ async function mountNode(node: React.ReactElement) {
 const mountAttendance = (over: { rosterOpen?: boolean; onToggleRoster?: () => void } = {}) =>
   mountNode(
     createElement(NoteAttendanceButton, {
-      rows,
+      count: { here: 2, of: 3 },
       rosterOpen: over.rosterOpen ?? false,
       onToggleRoster: over.onToggleRoster ?? vi.fn(),
     }),

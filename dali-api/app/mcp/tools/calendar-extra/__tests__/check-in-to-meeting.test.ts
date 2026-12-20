@@ -20,68 +20,45 @@ vi.mock("~/mcp/registry", () => {
   }
   return { McpError, McpNotFoundError, McpForbiddenError, McpInvalidError };
 });
-vi.mock("~/lib/db.server");
-vi.mock("~/calendar/lib/meeting-roster.server", () => ({ markMeetingAttendance: vi.fn() }));
+vi.mock("~/calendar/lib/attendance-write.server", () => ({ selfCheckIn: vi.fn() }));
 
-import { prisma } from "~/lib/db.server";
-import { markMeetingAttendance } from "~/calendar/lib/meeting-roster.server";
+import { selfCheckIn } from "~/calendar/lib/attendance-write.server";
 import { runCheckInToMeeting } from "~/mcp/tools/calendar-extra/check-in-to-meeting";
-
-const mockPrisma = prisma as unknown as {
-  scheduledMeeting: { findUnique: ReturnType<typeof vi.fn> };
-};
 
 beforeEach(() => {
   vi.clearAllMocks();
 });
 
 describe("check_in_to_meeting", () => {
-  it("throws McpNotFoundError when meeting is missing", async () => {
-    mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(null);
-    await expect(
-      runCheckInToMeeting("u1", { meetingId: "missing" }),
-    ).rejects.toMatchObject({ name: "McpNotFoundError" });
+  it("checks the caller in through the shared self check-in path", async () => {
+    vi.mocked(selfCheckIn).mockResolvedValue({ kind: "ok", changed: true });
+    expect(await runCheckInToMeeting("u1", { meetingId: "m1" })).toEqual({ ok: true });
+    expect(selfCheckIn).toHaveBeenCalledWith("m1", "u1");
   });
 
-  it("throws McpNotFoundError when attendanceMode is not SelfCheckIn", async () => {
-    mockPrisma.scheduledMeeting.findUnique.mockResolvedValue({
-      id: "m1",
-      attendanceMode: "Manual",
-      selectedAt: new Date(),
-      durationMinutes: 60,
-    });
-    await expect(
-      runCheckInToMeeting("u1", { meetingId: "m1" }),
-    ).rejects.toMatchObject({ name: "McpNotFoundError" });
+  it("is ok on a repeat check-in", async () => {
+    vi.mocked(selfCheckIn).mockResolvedValue({ kind: "ok", changed: false });
+    expect(await runCheckInToMeeting("u1", { meetingId: "m1" })).toEqual({ ok: true });
   });
 
-  it("throws McpForbiddenError when outside the grace window", async () => {
-    // Meeting started 2 hours ago, 60 min duration, window closed
-    const selectedAt = new Date(Date.now() - 2 * 60 * 60_000);
-    mockPrisma.scheduledMeeting.findUnique.mockResolvedValue({
-      id: "m1",
-      attendanceMode: "SelfCheckIn",
-      selectedAt,
-      durationMinutes: 60,
-    });
-    await expect(
-      runCheckInToMeeting("u1", { meetingId: "m1" }),
-    ).rejects.toMatchObject({ name: "McpForbiddenError" });
+  it("throws McpNotFoundError for a missing meeting or one without self check-in", async () => {
+    vi.mocked(selfCheckIn).mockResolvedValue({ kind: "not_found" });
+    await expect(runCheckInToMeeting("u1", { meetingId: "m1" })).rejects.toMatchObject({ name: "McpNotFoundError" });
   });
 
-  it("returns ok:true when check-in succeeds within the window", async () => {
-    // Meeting starts 5 minutes from now — within the 15-min grace window
-    const selectedAt = new Date(Date.now() + 5 * 60_000);
-    mockPrisma.scheduledMeeting.findUnique.mockResolvedValue({
-      id: "m1",
-      attendanceMode: "SelfCheckIn",
-      selectedAt,
-      durationMinutes: 60,
+  it("throws McpForbiddenError when the window has closed", async () => {
+    vi.mocked(selfCheckIn).mockResolvedValue({ kind: "closed" });
+    await expect(runCheckInToMeeting("u1", { meetingId: "m1" })).rejects.toMatchObject({
+      name: "McpForbiddenError",
+      message: "Check-in window has closed",
     });
-    vi.mocked(markMeetingAttendance).mockResolvedValue({ ok: true });
+  });
 
-    const out = await runCheckInToMeeting("u1", { meetingId: "m1" });
-    expect(out).toEqual({ ok: true });
-    expect(markMeetingAttendance).toHaveBeenCalledWith("m1", "u1", true, "u1", expect.any(Date));
+  it("throws McpInvalidError with the reason otherwise", async () => {
+    vi.mocked(selfCheckIn).mockResolvedValue({ kind: "invalid", error: "This meeting doesn't have a scheduled time yet" });
+    await expect(runCheckInToMeeting("u1", { meetingId: "m1" })).rejects.toMatchObject({
+      name: "McpInvalidError",
+      message: "This meeting doesn't have a scheduled time yet",
+    });
   });
 });

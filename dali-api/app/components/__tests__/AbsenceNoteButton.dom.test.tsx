@@ -50,6 +50,13 @@ afterEach(() => {
 });
 
 describe("AbsenceNoteButton", () => {
+  it("tells the marker everyone invited sees the note", async () => {
+    await act(async () => container.querySelector("button")!.click());
+    expect(prompt).toHaveBeenCalledWith(
+      expect.objectContaining({ description: "Why Alex wasn’t there. Everyone invited to this meeting can see it." }),
+    );
+  });
+
   it("shows the new note straight away", async () => {
     await act(async () => container.querySelector("button")!.click());
     expect(onSaved).toHaveBeenCalledWith("class conflict");
@@ -63,7 +70,7 @@ describe("AbsenceNoteButton", () => {
     fetcher = { state: "idle", data: { error: "Forbidden" } };
     await render();
     expect(onSaved).toHaveBeenCalledWith("flu");
-    expect(toastError).toHaveBeenCalledWith("Couldn't save the absence note.");
+    expect(toastError).toHaveBeenCalledWith("Couldn’t save the absence note.");
   });
 
   it("keeps the new note when the save goes through", async () => {

@@ -20,6 +20,11 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 
 ### Changed
 
+- The `meeting.attendance_marked` event carries `status`: `Here`, `Absent`, `Excused`, or null when someone is no longer marked. `mark_meeting_attendance` can change a sitting's attendance until 7 days after it ends; after that only Core and Admin can.
+- `meeting.attendance_marked` events, in `list_events` and webhooks, reach the person marked, the organizer, P3 mentors on the meeting's project this term, and Core. Other project members no longer get them.
+- `mark_meeting_attendance` takes `status` (`Here`, `Absent`, `Excused`, or null to clear), `late`, `arrivedAt`, `note` and `reason`; `present` still works. It returns `changed` and the `attendance` row, with times only if you can see them.
+- `get_meeting_attendance` returns each attendee's `status`, `late`, `optional`, `reason`, `source`, `arrivedAt` and `markedAt`, and a `summary` with the counts and `attendanceRate`. `checkedInAt` is now when the person first checked in, not their last mark. Other people's times come back only to the organizer, P3 mentors on the project this term, and Core.
+- `get_attendance_overview` returns each meeting's `summary` with `attendanceRate`, which leaves out excused and optional guests and counts optional guests who came, and each attendee's `status`, `late`, `optional`, `reason` and `checkedInAt`. `checkInRate` stays.
 - The [public website routes](/building/public-api) are at `/api/v1/public/*` and take a `public_site` service account key in an `Authorization: Bearer` header.
 - An OAuth access token is accepted on `/mcp` only. Web routes, `/api/auth/*` and the live editing socket answer `401` to it.
 - An API key, a webhook and `GET /api/v1/events` act as an ordinary lab member: domain lead, instructor, lab mentor, reviewer and interviewer roles and the Core, Hiring and Mentors groups no longer apply, as Core, Admin and Staff already did not. See [API keys](/building/api-keys#what-keys-cannot-reach).

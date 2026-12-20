@@ -82,6 +82,7 @@ const view = (over: Partial<GoogleEventView> = {}): GoogleEventView => ({
   guestsCanModify: false,
   continuation: null,
   attendeeEmails: [],
+  optionalAttendeeEmails: [],
   ...over,
 });
 

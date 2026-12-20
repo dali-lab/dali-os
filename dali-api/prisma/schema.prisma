@@ -283,6 +283,7 @@ model User {
   availabilitySettings UserAvailabilitySettings?
   workingHoursDays     WorkingHoursDay[]
   meetingAttendances   MeetingAttendance[]
+  meetingExcuseRequests MeetingExcuseRequest[]
   timeEntries          TimeEntry[]
   memberClasses        MemberClass[]
   classTermOptOuts     MemberClassTermOptOut[]
@@ -3221,6 +3222,10 @@ model ScheduledMeeting {
   // meeting id — there is no bearer token, to prevent checking in on someone's
   // behalf.
   attendanceMode AttendanceMode @default(Roster)
+  // When self check-in was last turned on; close-out only closes sittings whose window opened after it.
+  selfCheckInSince DateTime?
+  // Invited people who aren't expected (Google's optional attendee). A subset of participantUserIds.
+  optionalUserIds  String[]  @default([])
 
   // Optional Core marker, set at invite time by a Core member. Independent of
   // scope: it pulls a meeting onto the Core hub's week calendar without
@@ -3256,6 +3261,7 @@ model ScheduledMeeting {
   notifications         Notification[]
   reminderLogs          MeetingReminderLog[]
   attendance            MeetingAttendance[]
+  excuseRequests        MeetingExcuseRequest[]
   partnerMeeting        PartnerMeeting?
   partnerMeetingRequest PartnerMeetingRequest?
   timeEntries           TimeEntry[]
@@ -3362,6 +3368,12 @@ model MeetingAttendance {
   // Free-text context Core attaches to an absence from the attendance log
   // (e.g. "excused - travelling"). Optional and independent of `present`.
   absenceNote        String?
+  // Null = not marked. `present` mirrors `status == Here` (a CHECK constraint enforces it).
+  status             MeetingAttendanceStatus?
+  checkedInAt        DateTime?
+  arrivedAt          DateTime?
+  late               Boolean                  @default(false)
+  source             MeetingAttendanceSource?
 
   // Which occurrence of the meeting this row is for: the occurrence's ORIGINAL
   // start (pre-exception), resolved by resolveOccurrence in
@@ -3373,6 +3385,69 @@ model MeetingAttendance {
   user    User             @relation(fields: [userId], references: [id])
 
   @@unique([scheduledMeetingId, occurrenceStart, userId])
+  @@index([userId])
+}
+
+enum MeetingAttendanceStatus {
+  Here
+  Absent
+  Excused
+}
+
+enum MeetingAttendanceSource {
+  SelfCheckIn
+  Marker
+  Scan
+  System
+}
+
+// Append-only history of attendance writes. No FK to MeetingAttendance: roster
+// edits and the split-series fold delete rows, and history must outlive them.
+model MeetingAttendanceChange {
+  id                 String                   @id @default(cuid())
+  scheduledMeetingId String
+  occurrenceStart    DateTime
+  userId             String
+  fromStatus         MeetingAttendanceStatus?
+  toStatus           MeetingAttendanceStatus?
+  fromLate           Boolean                  @default(false)
+  toLate             Boolean                  @default(false)
+  arrivedAt          DateTime?
+  fromNote           String?
+  toNote             String?
+  reason             String?
+  actorUserId        String?
+  source             MeetingAttendanceSource
+  at                 DateTime                 @default(now())
+
+  @@index([scheduledMeetingId, occurrenceStart])
+  @@index([userId])
+}
+
+enum ExcuseRequestState {
+  Pending
+  Approved
+  Declined
+  Withdrawn
+}
+
+// "Can't make it" requests. At most one Pending per person and occurrence
+// (partial unique index in the migration).
+model MeetingExcuseRequest {
+  id                 String             @id @default(cuid())
+  scheduledMeetingId String
+  occurrenceStart    DateTime
+  userId             String
+  reason             String
+  state              ExcuseRequestState @default(Pending)
+  decidedByUserId    String?
+  decidedAt          DateTime?
+  createdAt          DateTime           @default(now())
+
+  meeting ScheduledMeeting @relation(fields: [scheduledMeetingId], references: [id], onDelete: Cascade)
+  user    User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([scheduledMeetingId, occurrenceStart])
   @@index([userId])
 }
 
@@ -3685,6 +3760,8 @@ model MeetingReminderLog {
   // choice.
   kind               MeetingReminderKind @default(Reminder)
   sentAt             DateTime            @default(now())
+  // AttendancePrompt rows: who got the +5 min attendance modal (userId stays the organizer).
+  claimedByUserId    String?
 
   meeting ScheduledMeeting @relation(fields: [scheduledMeetingId], references: [id], onDelete: Cascade)
 
@@ -3696,6 +3773,12 @@ enum MeetingReminderKind {
   RecordPrompt
   // The post-meeting transcript-ready nudge (specs/meeting-notes-model.md).
   TranscriptReady
+  AttendancePrompt
+  CheckInClose
+  WrapUp
+  WrapUpNextDay
+  MarkedAbsent
+  ExcuseRequestWaiting
 }
 
 // Per-user calendar preferences. Lazily upserted on first write.

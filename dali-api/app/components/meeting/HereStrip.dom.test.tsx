@@ -16,13 +16,13 @@ let root: Root;
 let onToggle: Mock<(userId: string, next: boolean) => void>;
 let onOpenRoster: Mock<() => void>;
 
-function mount({ canMark = true, rows = ROWS } = {}) {
+function mount({ canMark = true, rows = ROWS, count = { here: 1, of: 2 } } = {}) {
   onToggle = vi.fn();
   onOpenRoster = vi.fn();
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
-  act(() => root.render(createElement(HereStrip, { rows, canMark, onToggle, onOpenRoster })));
+  act(() => root.render(createElement(HereStrip, { rows, count, canMark, onToggle, onOpenRoster })));
 }
 afterEach(() => {
   act(() => root.unmount());
@@ -32,6 +32,12 @@ afterEach(() => {
 const chips = () => [...container.querySelectorAll<HTMLButtonElement>('[role="checkbox"]')];
 
 describe("HereStrip", () => {
+  it("shows the summarized count, not the number of chips", () => {
+    mount({ count: { here: 1, of: 1 } });
+    expect(container.textContent).toContain("1/1");
+    expect(container.textContent).not.toContain("1/2");
+  });
+
   it("shows the tally and one first-name chip per person", () => {
     mount();
     expect(container.textContent).toContain("Who’s here");
