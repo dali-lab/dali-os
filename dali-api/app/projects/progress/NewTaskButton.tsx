@@ -12,7 +12,7 @@ import { useNewTask } from "./new-task";
 import { isPlanShortcut, requestCreate } from "./timeline/planning";
 
 const MENU_ITEMS: Record<NewMenuItem, { label: string; shortcut?: string }> = {
-  task: { label: "Task" },
+  task: { label: "Task", shortcut: "C" },
   story: { label: "Story", shortcut: "⇧S" },
   epic: { label: "Epic", shortcut: "⇧E" },
 };
