@@ -6,6 +6,7 @@ import { TASK_STATUSES, type TaskStatus } from "~/projects/lib/task-board";
 import { McpForbiddenError, McpInvalidError } from "../../errors";
 import { offsetPage, offsetWindow, pageProps, type PageArgs } from "../../pagination";
 import { isoDay } from "../_board-sprints";
+import { BLOCKED_BY_SELECT, DEPENDENCIES_FILTER_PROPERTY, dependenciesWhere, isTaskBlocked } from "../_dependencies";
 
 const PAGE_LIMITS = { defaultLimit: 50, maxLimit: 100 };
 const OPEN_STATUSES: TaskStatus[] = ["Backlog", "Todo", "InProgress", "InReview"];
@@ -14,7 +15,7 @@ const BOARD_KINDS = { core: "CoreBoard", education: "EducationBoard" } as const;
 export const LIST_BOARD_TASKS_TOOL = {
   name: "list_board_tasks",
   description:
-    "List the tasks on the Core or Education taskboard. Core: Core members only. Education: current-term instructors and Core. Defaults to open work (Backlog, Todo, InProgress, InReview); pass status to include Done or Cancelled. Filter by ownerUserId (assignee), offeringId (the Education offering a task is linked to) and dueBefore (YYYY-MM-DD, inclusive). Soonest deadline first. Excludes archived tasks. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Read-only.",
+    "List the tasks on the Core or Education taskboard. Core: Core members only. Education: current-term instructors and Core. Defaults to open work (Backlog, Todo, InProgress, InReview); pass status to include Done or Cancelled. Filter by ownerUserId (assignee), offeringId (the Education offering a task is linked to) and dueBefore (YYYY-MM-DD, inclusive). Soonest deadline first. Each task carries blocked (true while it waits on a task that is not Done or Cancelled); filter with dependencies (blocked or blocking). Excludes archived tasks. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Read-only.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -28,6 +29,7 @@ export const LIST_BOARD_TASKS_TOOL = {
       ownerUserId: { type: "string", minLength: 1, description: "Only tasks assigned to this user." },
       offeringId: { type: "string", minLength: 1, description: "Only tasks linked to this Education offering." },
       dueBefore: { type: "string", description: "Only tasks due on or before this day (YYYY-MM-DD)." },
+      dependencies: DEPENDENCIES_FILTER_PROPERTY,
       ...pageProps(PAGE_LIMITS),
     },
     required: ["board"],
@@ -42,6 +44,7 @@ type Input = PageArgs & {
   ownerUserId?: string;
   offeringId?: string;
   dueBefore?: string;
+  dependencies?: string;
 };
 
 export async function runListBoardTasks(callerId: string, input: Input) {
@@ -67,6 +70,7 @@ export async function runListBoardTasks(callerId: string, input: Input) {
       ...(input.ownerUserId ? { assignees: { some: { userId: input.ownerUserId } } } : {}),
       ...(input.offeringId ? { offeringId: input.offeringId } : {}),
       ...(dueBefore ? { dueAt: { lte: dueBefore } } : {}),
+      ...dependenciesWhere(input.dependencies),
     },
     orderBy: [{ dueAt: { sort: "asc", nulls: "last" } }, { createdAt: "desc" }, { id: "asc" }],
     skip: window.skip,
@@ -82,6 +86,7 @@ export async function runListBoardTasks(callerId: string, input: Input) {
       offeringId: true,
       createdAt: true,
       assignees: { select: { userId: true } },
+      ...BLOCKED_BY_SELECT,
     },
   });
   const { rows, page } = offsetPage(fetched, window);
@@ -100,6 +105,7 @@ export async function runListBoardTasks(callerId: string, input: Input) {
       offeringId: t.offeringId,
       createdAt: t.createdAt.toISOString(),
       assigneeUserIds: t.assignees.map((a) => a.userId),
+      blocked: isTaskBlocked(t),
     })),
   };
 }

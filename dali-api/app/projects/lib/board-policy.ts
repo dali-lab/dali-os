@@ -13,6 +13,7 @@ export type PolicyListColumn =
   | "deadline"
   | "owner"
   | "moved"
+  | "blockedBy"
   | "alum"
   | "initiative"
   | "role"
@@ -60,7 +61,7 @@ const STANDARD: Omit<BoardPolicy, "kind" | "statusLabels"> = {
   epicManagement: true,
   display: {
     groupBy: ["status", "story", "owner"],
-    listColumns: ["story", "epic", "status", "sprint", "deadline", "owner", "moved"],
+    listColumns: ["story", "epic", "status", "sprint", "deadline", "owner", "moved", "blockedBy"],
     hiddenWhenOff: DEFAULT_HIDDEN_WHEN_OFF,
     showDoneLabel: "Show done",
   },
@@ -76,7 +77,7 @@ const OVERRIDES: Record<PolicyKind, Partial<Omit<BoardPolicy, "kind" | "statusLa
     display: {
       ...STANDARD.display,
       groupBy: ["status", "owner"],
-      listColumns: ["status", "sprint", "deadline", "owner", "moved"],
+      listColumns: ["status", "sprint", "deadline", "owner", "moved", "blockedBy"],
     },
   },
   EducationBoard: {

@@ -10,7 +10,7 @@ const MANAGE_EPIC_DEF = {
   name: "manage_epic",
   description: `Manage project epics. Pass \`action\` to select the operation:
 - \`create\`: create an epic. Requires: projectId, title. Optional statusOverride.
-- \`update\`: edit an epic's title, description, dates, owner, success metric or statusOverride, or archive and restore it. Requires: epicId. ownerId must be on the project team; archived true hides the epic and false restores it. An epic's status is computed from its stories and loose tasks (returned as status, with computedStatus and statusOverride); set statusOverride to pin it, null to follow the tasks again.
+- \`update\`: edit an epic's title, description, dates, owner, success metric, dependsOn (epic ids in the same project; full replacement set) or statusOverride, or archive and restore it. Requires: epicId. ownerId must be on the project team; archived true hides the epic and false restores it. An epic's status is computed from its stories and loose tasks (returned as status, with computedStatus and statusOverride); set statusOverride to pin it, null to follow the tasks again.
 - \`delete\`: delete an epic and all of its stories; their tasks stay but lose the epic and story link. Requires: epicId.
 - \`provision_description_doc\`: get (creating if needed) the collab doc ID for the epic's rich description, seeded from its plain-text description when empty. Returns { descriptionDocId }. Requires: epicId.
 - \`comment\`: add a comment to the epic. Requires: epicId, body. Read comments with list_comments (targetType epic).`,

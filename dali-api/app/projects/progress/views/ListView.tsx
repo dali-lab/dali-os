@@ -12,6 +12,7 @@ import { SortableTh } from "~/components/ui/SortableTh";
 import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
 import { type TaskStatus } from "~/projects/lib/task-board";
+import type { DependencyNode } from "~/projects/lib/blocked";
 import { useProgress } from "../context";
 import { flattenSprints, formatDay, type FlatSprint } from "../sprints";
 import { useDueFilter } from "../hooks";
@@ -36,6 +37,8 @@ import { STATUS_TONES, TD, TH } from "../list/table-styles";
 import { carryLabel } from "../board/model";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { ArchivedTag } from "../ArchivedTag";
+import { BlockedMark } from "../BlockedMark";
+import { useBlockers } from "../dependencies";
 
 function ParentName({ id, names, archived, dash }: {
   id: string | null;
@@ -53,9 +56,10 @@ function ParentName({ id, names, archived, dash }: {
   );
 }
 
-function Cell({ task, column, lookups, sprints, todayMs, memberPhotos, statusLabels, alumName, classYear, onOpen }: {
+function Cell({ task, column, blockers, lookups, sprints, todayMs, memberPhotos, statusLabels, alumName, classYear, onOpen }: {
   task: ProgressTask;
   column: ListColumn;
+  blockers: DependencyNode[];
   lookups: ListLookups;
   sprints: readonly FlatSprint[];
   todayMs: number;
@@ -126,6 +130,8 @@ function Cell({ task, column, lookups, sprints, todayMs, memberPhotos, statusLab
       if (days === null) return dash;
       return <span className="whitespace-nowrap tabular-nums">{days === 0 ? "Today" : `${days}d ago`}</span>;
     }
+    case "blockedBy":
+      return blockers.length > 0 ? <span className="block max-w-[16rem] truncate">{blockers.map((b) => b.title).join(", ")}</span> : dash;
     case "moved": {
       const carry = carryLabel(task, task.sprintStartsOn, sprints);
       return carry ? <Pill size="xs">{carry.label}</Pill> : null;
@@ -142,6 +148,7 @@ export function ListView({ tasks, allTasks, sprint, display, openTask }: ListVie
   const outreach = useOutreachOptional();
   const isOutreach = boardKind === "AlumniOutreach";
   const statusLabels = boardPolicy(boardKind).statusLabels;
+  const blockersFor = useBlockers();
   const [sort, setSort] = useState<ListSort>(() => defaultListSort(boardKind));
   const [busy, setBusy] = useState(false);
 
@@ -220,9 +227,15 @@ export function ListView({ tasks, allTasks, sprint, display, openTask }: ListVie
                 </th>
               )}
               {!isOutreach && <SortableTh className={TH} label="Task" sortKey="task" sort={sort} onSort={onSort} />}
-              {columns.map((c) => (
-                <SortableTh key={c} className={TH} label={LIST_COLUMN_LABELS[c]} sortKey={c} sort={sort} onSort={onSort} />
-              ))}
+              {columns.map((c) =>
+                c === "blockedBy" ? (
+                  <th key={c} scope="col" className={TH}>
+                    {LIST_COLUMN_LABELS[c]}
+                  </th>
+                ) : (
+                  <SortableTh key={c} className={TH} label={LIST_COLUMN_LABELS[c]} sortKey={c} sort={sort} onSort={onSort} />
+                ),
+              )}
             </tr>
           </thead>
           <tbody>
@@ -243,19 +256,23 @@ export function ListView({ tasks, allTasks, sprint, display, openTask }: ListVie
                     </td>
                   )}
                   {!isOutreach && <td className={cn(TD, "min-w-[14rem]")}>
-                    <button
-                      type="button"
-                      onClick={() => openTask(t.id)}
-                      className="block max-w-[28rem] truncate text-left font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
-                    >
-                      {t.title}
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openTask(t.id)}
+                        className="block max-w-[28rem] truncate text-left font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
+                      >
+                        {t.title}
+                      </button>
+                      <BlockedMark blockers={blockersFor(t.id)} />
+                    </div>
                   </td>}
                   {columns.map((c) => (
                     <td key={c} className={TD}>
                       <Cell
                         task={t}
                         column={c}
+                        blockers={blockersFor(t.id)}
                         lookups={lookups}
                         sprints={sprints}
                         todayMs={data.todayMs}

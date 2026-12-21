@@ -32,6 +32,7 @@ describe("list_my_tasks", () => {
         epicId: null,
         epic: null,
         domain: { displayName: "Dev" },
+        dependencies: [],
         assignees: [{ userId: "u1" }, { userId: "u2" }],
       },
     ]);
@@ -69,6 +70,7 @@ describe("list_my_tasks", () => {
         epicId: "e1",
         epic: { title: "Onboarding", archivedAt: new Date("2026-12-01") },
         domain: null,
+        dependencies: [],
         assignees: [],
       },
     ]);
@@ -102,6 +104,7 @@ describe("list_my_tasks", () => {
       epicId: null,
       epic: null,
       domain: null,
+      dependencies: [],
       assignees: [],
     });
     mockPrisma.task.findMany.mockResolvedValueOnce([row("a"), row("b")]);

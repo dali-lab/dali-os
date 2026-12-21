@@ -2,6 +2,7 @@ import type { BoardKind, ProgressTask } from "./types";
 import type { FlatSprint } from "./sprints";
 import { DAY_MS, firstWeekdayOnOrAfter, utcDayMs } from "~/lib/lab-weeks.shared";
 import { isTaskFinished } from "~/projects/lib/task-board";
+import { isBlocked, isBlocking, type DependencyIndex } from "~/projects/lib/blocked";
 import { boardPolicy, type PolicyGroup, type PolicyListColumn } from "~/projects/lib/board-policy";
 
 export const PARAMS = {
@@ -15,6 +16,7 @@ export const PARAMS = {
   initiative: "initiative",
   query: "q",
   overdue: "overdue",
+  dependencies: "deps",
   due: "due",
   side: "side",
   taskAlias: "task",
@@ -127,22 +129,27 @@ export type BoardFilters = {
   initiative: string | null;
   query: string;
   overdue: boolean;
+  dependencies: DependencyFilter | null;
 };
 
-export const NO_FILTERS: BoardFilters = { owners: [], story: null, epic: null, offering: null, initiative: null, query: "", overdue: false };
+export type DependencyFilter = "blocked" | "blocking";
 
-export type FilterField = "owner" | "story" | "epic" | "offering" | "initiative" | "query" | "overdue";
+export const DEPENDENCY_FILTERS: readonly DependencyFilter[] = ["blocked", "blocking"];
+
+export const NO_FILTERS: BoardFilters = { owners: [], story: null, epic: null, offering: null, initiative: null, query: "", overdue: false, dependencies: null };
+
+export type FilterField = "owner" | "story" | "epic" | "offering" | "initiative" | "query" | "overdue" | "dependencies";
 
 export function filterFields(kind: BoardKind): FilterField[] {
   switch (kind) {
     case "CoreBoard":
-      return ["owner", "overdue"];
+      return ["owner", "overdue", "dependencies"];
     case "EducationBoard":
       return ["owner", "offering", "overdue"];
     case "AlumniOutreach":
       return ["owner", "initiative", "query"];
     default:
-      return ["owner", "epic", "story", "overdue"];
+      return ["owner", "epic", "story", "overdue", "dependencies"];
   }
 }
 
@@ -157,6 +164,7 @@ export function parseFilters(params: URLSearchParams, kind: BoardKind): BoardFil
     initiative: has("initiative") ? params.get(PARAMS.initiative) || null : null,
     query: has("query") ? (params.get(PARAMS.query) ?? "").trim() : "",
     overdue: has("overdue") && params.get(PARAMS.overdue) === "1",
+    dependencies: has("dependencies") ? (DEPENDENCY_FILTERS.find((d) => d === params.get(PARAMS.dependencies)) ?? null) : null,
   };
 }
 
@@ -172,6 +180,7 @@ export function applyFiltersToParams(params: URLSearchParams, next: BoardFilters
   set(PARAMS.initiative, next.initiative);
   set(PARAMS.query, next.query.trim() || null);
   set(PARAMS.overdue, next.overdue ? "1" : null);
+  set(PARAMS.dependencies, next.dependencies);
 }
 
 export function hasActiveFilters(filters: BoardFilters): boolean {
@@ -179,7 +188,7 @@ export function hasActiveFilters(filters: BoardFilters): boolean {
 }
 
 export function activeFilterCount(filters: BoardFilters): number {
-  return (filters.owners.length ? 1 : 0) + (filters.story ? 1 : 0) + (filters.epic ? 1 : 0) + (filters.offering ? 1 : 0) + (filters.overdue ? 1 : 0);
+  return (filters.owners.length ? 1 : 0) + (filters.story ? 1 : 0) + (filters.epic ? 1 : 0) + (filters.offering ? 1 : 0) + (filters.overdue ? 1 : 0) + (filters.dependencies ? 1 : 0);
 }
 
 export function isOverdue(task: Pick<ProgressTask, "dueAt" | "status">, todayMs: number): boolean {
@@ -187,7 +196,19 @@ export function isOverdue(task: Pick<ProgressTask, "dueAt" | "status">, todayMs:
   return utcDayMs(new Date(task.dueAt).getTime()) < utcDayMs(todayMs);
 }
 
-export function applyFilters(tasks: readonly ProgressTask[], filters: BoardFilters, todayMs: number): ProgressTask[] {
+export function matchesDependencies(id: string, filter: DependencyFilter | null, index: DependencyIndex): boolean {
+  if (!filter) return true;
+  const node = index.get(id);
+  if (!node) return false;
+  return filter === "blocked" ? isBlocked(node, index) : isBlocking(id, index);
+}
+
+export function applyFilters(
+  tasks: readonly ProgressTask[],
+  filters: BoardFilters,
+  todayMs: number,
+  dependencyIndex: DependencyIndex = new Map(),
+): ProgressTask[] {
   return tasks.filter((t) => {
     if (filters.owners.length && !t.assignees.some((a) => filters.owners.includes(a.id))) return false;
     if (filters.story === NO_STORY ? t.storyId !== null : filters.story && t.storyId !== filters.story) return false;
@@ -196,6 +217,7 @@ export function applyFilters(tasks: readonly ProgressTask[], filters: BoardFilte
     if (filters.initiative && t.epicId !== filters.initiative) return false;
     if (filters.query && !t.title.toLowerCase().includes(filters.query.toLowerCase())) return false;
     if (filters.overdue && !isOverdue(t, todayMs)) return false;
+    if (!matchesDependencies(t.id, filters.dependencies, dependencyIndex)) return false;
     return true;
   });
 }
@@ -316,6 +338,7 @@ export const LIST_COLUMN_LABELS: Record<ListColumn, string> = {
   deadline: "Deadline",
   owner: "Owner",
   moved: "Moved count",
+  blockedBy: "Blocked by",
   alum: "Alum",
   initiative: "Initiative",
   role: "Role",
@@ -353,7 +376,7 @@ export type DisplayPrefs = {
 
 export function defaultDisplayPrefs(kind: BoardKind): DisplayPrefs {
   const columns: Partial<Record<ListColumn, boolean>> = {};
-  for (const c of listColumns(kind)) columns[c] = c !== "epic";
+  for (const c of listColumns(kind)) columns[c] = c !== "epic" && c !== "blockedBy";
   return {
     group: "status",
     cardFields: { parent: true, owner: true, deadline: true, carry: true, status: true, email: true },

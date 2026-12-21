@@ -2,7 +2,7 @@ import { prisma } from "~/lib/db.server";
 import { canEditProject } from "./access";
 import { loadProjectRollups } from "~/projects/lib/rollup-status.server";
 import { STATUS_OVERRIDE_PROPERTY, parseStatusOverride, rollupFields } from "./_status-override";
-import { archiveOwnerFields, updateEpic, type EpicFields } from "~/projects/lib/epics.server";
+import { InvalidDependencyTargetError, archiveOwnerFields, updateEpic, type EpicFields } from "~/projects/lib/epics.server";
 import { OffTeamError } from "~/projects/lib/project-team.server";
 import { normStoryText } from "~/projects/lib/stories.server";
 
@@ -22,6 +22,12 @@ export const UPDATE_EPIC_PROPERTIES = {
     maxLength: 5000,
     description: "How the team will know the epic worked. Null or empty string clears.",
   },
+  dependsOn: {
+    type: "array",
+    items: { type: "string" },
+    description:
+      "Full replacement set of epic ids this epic depends on (waits for), all in the same project. The epic's own id is dropped. Omit to leave unchanged; empty array clears all dependencies.",
+  },
   archived: {
     type: "boolean",
     description: "True archives the epic (hidden from lists and the board by default), false restores it.",
@@ -39,6 +45,7 @@ type Input = {
   endsAt?: string;
   ownerId?: string | null;
   successMetric?: string | null;
+  dependsOn?: string[];
   archived?: boolean;
 };
 
@@ -101,13 +108,18 @@ export async function runUpdateEpic(callerId: string, input: Input) {
     throw new UpdateEpicError("End date must be after start date", 400);
   }
 
-  if (Object.keys(data).length === 0) {
+  const wantsDependencies = Array.isArray(input.dependsOn);
+  if (Object.keys(data).length === 0 && !wantsDependencies) {
     return { ok: true, epicId: input.epicId, noop: true };
   }
 
   try {
-    await updateEpic({ epicId: input.epicId, projectId: epic.projectId, fields: data, actorId: callerId });
+    await updateEpic({ epicId: input.epicId, projectId: epic.projectId, fields: data,
+      dependsOn: wantsDependencies ? input.dependsOn : undefined,
+      actorId: callerId,
+    });
   } catch (err) {
+    if (err instanceof InvalidDependencyTargetError) throw new UpdateEpicError("Invalid dependency target", 400);
     if (err instanceof OffTeamError) throw new UpdateEpicError(err.message, 400);
     throw err;
   }

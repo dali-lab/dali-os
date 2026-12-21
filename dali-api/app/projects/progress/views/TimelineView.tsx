@@ -5,6 +5,7 @@ import { useToast } from "~/components/ui/toast";
 import { useEpicManagement, useProgress } from "../context";
 import { useBoardFilters, useDisplayPrefs, useProgressView, useSidePanel } from "../hooks";
 import { applyPlanFilters } from "../state";
+import { useDependencyIndex } from "../dependencies";
 import { useNewTask } from "../new-task";
 import { flattenSprints } from "../sprints";
 import { CarryoverDialog } from "../timeline/CarryoverDialog";
@@ -31,6 +32,7 @@ import {
   columnsForTerm,
   countTasks,
   epicsInTerm,
+  filterRowsByDependencies,
   milestonesForColumns,
   pickTerm,
   sprintForColumn,
@@ -144,6 +146,7 @@ function PlanTimelineView(_props: TimelineViewProps) {
   const { unified } = useProgressView();
   const { filters } = useBoardFilters();
   const { prefs } = useDisplayPrefs();
+  const dependencyIndex = useDependencyIndex();
   const revalidator = useRevalidator();
   const dialog = useDialog();
   const toast = useToast();
@@ -159,7 +162,7 @@ function PlanTimelineView(_props: TimelineViewProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [zoom, terms.length, term?.code, data.todayMs, teamSizes]);
 
-  const rows = useMemo(() => {
+  const allRows = useMemo(() => {
     const scoped =
       zoom === "term" && (unified || epicScope === "term")
         ? epicsInTerm(timeline?.epics ?? [], term)
@@ -188,6 +191,10 @@ function PlanTimelineView(_props: TimelineViewProps) {
     });
     return unified ? unscheduledLast(built) : built;
   }, [timeline, tasks, data.rollups, sprints, canEdit, zoom, columns, epicScope, term, unified, filters, data.todayMs]);
+  const rows = useMemo(
+    () => filterRowsByDependencies(allRows, filters.dependencies, dependencyIndex),
+    [allRows, filters.dependencies, dependencyIndex],
+  );
 
   const termCodeById = useMemo(() => Object.fromEntries(data.terms.map((t) => [t.id, t.code])), [data.terms]);
   const [checks, setChecks] = useState<Record<string, boolean>>({});
@@ -259,6 +266,7 @@ function PlanTimelineView(_props: TimelineViewProps) {
       planning={planning.value}
       groupUnscheduled={unified}
       expandAll={unified && prefs.expandStories}
+      dependencies={dependencyIndex}
     />
     {planning.dialog}
     </div>

@@ -70,9 +70,15 @@ Select a story or an epic to open its panel beside the page. Stories keep notes,
 
 ## Filter and Display
 
-**Filter** narrows what the Board and List show: owner, story and **Overdue only**. A count on the button shows how many filters are on, and **Clear** removes them.
+**Filter** narrows what the Board and List show: owner, story, **Overdue only** and **Dependencies**. Pick **Blocked** to see work that is waiting on something that isn't done, or **Blocking** to see work other open work is waiting on. A count on the button shows how many filters are on, and **Clear** removes them.
 
-**Display** changes the layout. On the Board it sets what the columns group by (status, story or owner), which card details show, whether empty groups show, and **Show done**. On the List it chooses the columns. Your Display choices are remembered for you on that board.
+**Display** changes the layout. On the Board it sets what the columns group by (status, story or owner), which card details show, whether empty groups show, and **Show done**. On the List it chooses the columns, including **Blocked by**, which names what each task is waiting on. Your Display choices are remembered for you on that board.
+
+## Blocked work
+
+A task, story or epic shows a red **Blocked by** mark while anything it depends on isn't Done or Cancelled. With several, the mark names the first and adds a count, like **Blocked by Map tile caching +1**. Hover the mark to see each one and its status. The mark shows on Board cards, List rows, Plan list rows and, as a small icon, on Timeline rows. Once everything it waits on is done, the mark goes away.
+
+On the Timeline, an arrow runs from the end of the work something waits on to the start of the work that waits on it, for epics and for stories inside an open epic. A grey arrow means the dates work. A dashed amber arrow means the dependent work starts before the other ends. Hover it to see the two dates and how many tasks are left.
 
 ## Add a task
 

@@ -10,6 +10,8 @@ import type { FlatSprint } from "../sprints";
 import type { ProgressMember, ProgressTask } from "../types";
 import { carryLabel, deadlineChip, type BoardGroupKind } from "./model";
 import { ArchivedTag } from "../ArchivedTag";
+import { BlockedMark } from "../BlockedMark";
+import { useBlockers } from "../dependencies";
 
 const TOKENS: Record<TaskStatus, OsStatusToken> = {
   Backlog: "backlog",
@@ -103,6 +105,7 @@ export function BoardTaskCard({
   onOpen: () => void;
   onStatusChange: (status: TaskStatus) => void;
 }) {
+  const blockers = useBlockers()(task.id);
   const chip = <StatusChip status={task.status} editable={editable} onChange={onStatusChange} />;
   const parentGrouped = groupKind === "story" || groupKind === "offering";
   const statusInParent = parentGrouped && fields.parent;
@@ -122,6 +125,11 @@ export function BoardTaskCard({
       testId="progress-card"
     >
       <div className={cn("text-sm leading-snug text-foreground [overflow-wrap:anywhere]", task.status === "Done" && "text-os-grey")}>{task.title}</div>
+      {blockers.length > 0 && (
+        <div className="mt-1.5 flex">
+          <BlockedMark blockers={blockers} />
+        </div>
+      )}
       <BoardCardMetaRow>
         {parent && (
           <span

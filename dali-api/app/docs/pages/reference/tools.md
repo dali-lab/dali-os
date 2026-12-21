@@ -1325,7 +1325,7 @@ Read a staffing cycle's board: every proposed and confirmed assignment grouped b
 
 ### `get_task`
 
-Get a task's full detail: description, checklist, its epic and story (each with an archived flag), comments, assignees, GitHub link, linked files, and its sprint fields (sprintStartsOn, sprintNumber, carryCount, completedAt, dueAtDefault, offeringId). Core board tasks are readable by Core members only. Read-only. Comments are the newest page, shown oldest first, with commentCount as the total. When commentsPage.hasMore is true, pass commentsPage.nextCursor as cursor (with the same limit) to read the next older comments.
+Get a task's full detail: description, checklist, its epic and story (each with an archived flag), comments, assignees, GitHub link, linked files, and its sprint fields (sprintStartsOn, sprintNumber, carryCount, completedAt, dueAtDefault, offeringId). blockedBy lists the tasks it waits on and blocks the tasks waiting on it, each as { id, title, status }; blocked is true while any blockedBy task is not Done or Cancelled. Core board tasks are readable by Core members only. Read-only. Comments are the newest page, shown oldest first, with commentCount as the total. When commentsPage.hasMore is true, pass commentsPage.nextCursor as cursor (with the same limit) to read the next older comments.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -1608,7 +1608,7 @@ List stories (blog posts) on the Stories front page: every published post, the c
 
 ### `list_board_tasks`
 
-List the tasks on the Core or Education taskboard. Core: Core members only. Education: current-term instructors and Core. Defaults to open work (Backlog, Todo, InProgress, InReview); pass status to include Done or Cancelled. Filter by ownerUserId (assignee), offeringId (the Education offering a task is linked to) and dueBefore (YYYY-MM-DD, inclusive). Soonest deadline first. Excludes archived tasks. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Read-only.
+List the tasks on the Core or Education taskboard. Core: Core members only. Education: current-term instructors and Core. Defaults to open work (Backlog, Todo, InProgress, InReview); pass status to include Done or Cancelled. Filter by ownerUserId (assignee), offeringId (the Education offering a task is linked to) and dueBefore (YYYY-MM-DD, inclusive). Soonest deadline first. Each task carries blocked (true while it waits on a task that is not Done or Cancelled); filter with dependencies (blocked or blocking). Excludes archived tasks. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Read-only.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -1619,6 +1619,7 @@ List the tasks on the Core or Education taskboard. Core: Core members only. Educ
 | --- | --- | --- | --- |
 | `board` | enum | Yes | Which taskboard to read. One of `"core"`, `"education"`. |
 | `cursor` | string | No | Pass page.nextCursor from the previous response to get the next page. |
+| `dependencies` | enum | No | blocked: only tasks that wait on something not yet Done or Cancelled. blocking: only open tasks that an open task waits on. One of `"blocked"`, `"blocking"`. |
 | `dueBefore` | string | No | Only tasks due on or before this day (YYYY-MM-DD). |
 | `limit` | integer | No | Page size (default 50, max 100). Minimum 1. Maximum 100. |
 | `offeringId` | string | No | Only tasks linked to this Education offering. Minimum length 1. |
@@ -1800,7 +1801,7 @@ List every operator-editable email: its key, area, what sends it, which {{variab
 
 ### `list_epics`
 
-List a project's epics with their user stories. Ordered by position. Each epic and story carries status (the effective status: the pinned statusOverride if set, else computedStatus rolled up from its tasks), computedStatus and statusOverride. The status filter matches the effective status. Stories also carry their checklist and commentCount. Pass page.nextCursor as cursor to read the next page of epics until page.hasMore is false. Each epic carries all of its stories, plus its owner, successMetric and archivedAt. An epic with no weeks set is still listed, with startsAt and endsAt null (the Not scheduled group on the Timeline). Archived epics, and archived stories, are left out unless includeArchived is true.
+List a project's epics with their user stories. Ordered by position. Each epic and story carries status (the effective status: the pinned statusOverride if set, else computedStatus rolled up from its tasks), computedStatus and statusOverride. The status filter matches the effective status. Stories also carry their checklist and commentCount. Pass page.nextCursor as cursor to read the next page of epics until page.hasMore is false. Each epic and story also carries dependsOn (ids of what it waits on), blocked (true while any of them is not Done or Cancelled) and dateConflicts ([{ blockerId, startsBeforeBlockerEnds: true }] for each one it is scheduled to start before it ends, using the dates the Timeline draws). Each epic carries all of its stories, plus its owner, successMetric and archivedAt. An epic with no weeks set is still listed, with startsAt and endsAt null (the Not scheduled group on the Timeline). Archived epics, and archived stories, are left out unless includeArchived is true.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -2198,7 +2199,7 @@ Return the authenticated DALI OS member's in-app notifications. By default retur
 
 ### `list_my_tasks`
 
-List project tasks the authenticated DALI OS member is assigned to. Defaults to open work (excludes Done and Cancelled). Each task carries its sprint fields (sprintStartsOn, carryCount, completedAt, dueAtDefault, offeringId). Excludes archived tasks and archived projects. Each task names its epic; epicArchived is true when that epic is archived. Filter by status or projectId. Pass page.nextCursor as cursor to read the next page until page.hasMore is false.
+List project tasks the authenticated DALI OS member is assigned to. Defaults to open work (excludes Done and Cancelled). Each task carries its sprint fields (sprintStartsOn, carryCount, completedAt, dueAtDefault, offeringId). Excludes archived tasks and archived projects. Each task names its epic; epicArchived is true when that epic is archived. Each task carries blocked (true while it waits on a task that is not Done or Cancelled). Filter by status, projectId or dependencies (blocked or blocking). Pass page.nextCursor as cursor to read the next page until page.hasMore is false.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -2208,6 +2209,7 @@ List project tasks the authenticated DALI OS member is assigned to. Defaults to 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `cursor` | string | No | Pass page.nextCursor from the previous response to get the next page. |
+| `dependencies` | enum | No | blocked: only tasks that wait on something not yet Done or Cancelled. blocking: only open tasks that an open task waits on. One of `"blocked"`, `"blocking"`. |
 | `limit` | integer | No | Page size (default 50, max 100). Minimum 1. Maximum 100. |
 | `projectId` | string | No | Restrict to a single project. Minimum length 1. |
 | `status` | enum[] | No | Restrict to these task statuses. Default ['Todo','InProgress','InReview'] — pass explicit list to include Done/Cancelled. One of `"Backlog"`, `"Todo"`, `"InProgress"`, `"InReview"`, `"Done"`, `"Cancelled"`. Maximum 6 items. |
@@ -2881,7 +2883,7 @@ Edit one operator-editable email, identified by its registry key (see list_email
 
 Manage project epics. Pass `action` to select the operation:
 - `create`: create an epic. Requires: projectId, title. Optional statusOverride.
-- `update`: edit an epic's title, description, dates, owner, success metric or statusOverride, or archive and restore it. Requires: epicId. ownerId must be on the project team; archived true hides the epic and false restores it. An epic's status is computed from its stories and loose tasks (returned as status, with computedStatus and statusOverride); set statusOverride to pin it, null to follow the tasks again.
+- `update`: edit an epic's title, description, dates, owner, success metric, dependsOn (epic ids in the same project; full replacement set) or statusOverride, or archive and restore it. Requires: epicId. ownerId must be on the project team; archived true hides the epic and false restores it. An epic's status is computed from its stories and loose tasks (returned as status, with computedStatus and statusOverride); set statusOverride to pin it, null to follow the tasks again.
 - `delete`: delete an epic and all of its stories; their tasks stay but lose the epic and story link. Requires: epicId.
 - `provision_description_doc`: get (creating if needed) the collab doc ID for the epic's rich description, seeded from its plain-text description when empty. Returns { descriptionDocId }. Requires: epicId.
 - `comment`: add a comment to the epic. Requires: epicId, body. Read comments with list_comments (targetType epic).
@@ -2896,6 +2898,7 @@ Manage project epics. Pass `action` to select the operation:
 | `action` | enum | Yes | Operation to perform. One of `"create"`, `"update"`, `"delete"`, `"provision_description_doc"`, `"comment"`. |
 | `archived` | boolean | No | True archives the epic (hidden from lists and the board by default), false restores it. |
 | `body` | string | No | comment: the comment text. Minimum length 1. Maximum length 10000. |
+| `dependsOn` | string[] | No | Full replacement set of epic ids this epic depends on (waits for), all in the same project. The epic's own id is dropped. Omit to leave unchanged; empty array clears all dependencies. |
 | `description` | string | No | Maximum length 5000. |
 | `endsAt` | string | No | Empty string clears. |
 | `epicId` | string | No | Minimum length 1. |
@@ -3882,8 +3885,8 @@ Manage user stories under epics. Pass `action` to select the operation:
 ### `manage_task`
 
 Create and edit project or Core tasks. Pass `action`:
-- `create`: file a task at the end of its column. Requires title, plus projectId unless board is set. With no status, no dueAt and no sprint it goes to Backlog. Outside Backlog it is planned in sprintStartsOn (or sprintNumber), else the sprint containing its dueAt, else the board's current sprint; with no dueAt it gets that sprint's default deadline (dueAtDefault true). Optional offeringId and mirrorToGithubRepo (one of the project's repoUrls).
-- `update`: edit title, description, priority, startsAt, dueAt, epicId, storyId, domainId, offeringId, assigneeUserIds, or move it with sprintStartsOn (YYYY-MM-DD from list_sprints) or sprintNumber; empty sprintStartsOn sends it to Backlog. Requires taskId. Omit a field to keep it; empty string clears it. A default deadline moves with the task's sprint; a dueAt you set stays. A story pins its epic.
+- `create`: file a task at the end of its column. Requires title, plus projectId unless board is set. With no status, no dueAt and no sprint it goes to Backlog. Outside Backlog it is planned in sprintStartsOn (or sprintNumber), else the sprint containing its dueAt, else the board's current sprint; with no dueAt it gets that sprint's default deadline (dueAtDefault true). Optional offeringId, dependsOn (task ids in the same project it waits on) and mirrorToGithubRepo (one of the project's repoUrls).
+- `update`: edit title, description, priority, startsAt, dueAt, epicId, storyId, domainId, offeringId, assigneeUserIds, dependsOn (task ids in the same project; full replacement set), or move it with sprintStartsOn (YYYY-MM-DD from list_sprints) or sprintNumber; empty sprintStartsOn sends it to Backlog. Requires taskId. Omit a field to keep it; empty string clears it. A default deadline moves with the task's sprint; a dueAt you set stays. A story pins its epic.
 - `set_status`: move a task to another column, e.g. Done. Requires taskId, status. Assignees can do this too. With product tracking on, moving an unassigned task to InProgress assigns the caller (autoAssigned in the result).
 - `set_checklist`: replace the whole checklist. Requires taskId, items (empty array clears). Assignees can do this too.
 - `delete`: hard-delete a task with its assignees and comments. Requires taskId. Prefer status Cancelled to keep history.
@@ -3905,6 +3908,7 @@ Everything except set_status, set_checklist and comment needs Core or project-me
 | `assigneeUserIds` | string[] | No | Full replacement set. Empty array unassigns everyone. |
 | `board` | enum | No | File the task on the Core taskboard (Core members only) or the Education taskboard (current-term instructors and Core) instead of a project. projectId is ignored. One of `"core"`, `"education"`. |
 | `body` | string | No | comment: the comment text. Minimum length 1. Maximum length 10000. |
+| `dependsOn` | string[] | No | create: ids of tasks in the same project it waits on. update: the full replacement set (empty array clears; omit to keep). A task is blocked while any of them is not Done or Cancelled. |
 | `description` | string | No | Plain-text / Markdown description. Empty string clears. |
 | `domainId` | string | No | Domain chip. Empty string = no domain. |
 | `dueAt` | string | No | ISO timestamp. Empty string clears. |

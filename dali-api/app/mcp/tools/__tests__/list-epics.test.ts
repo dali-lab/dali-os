@@ -10,6 +10,7 @@ import { LIST_EPICS_TOOL, runListEpics } from "~/mcp/tools/list-epics";
 const db = prisma as unknown as {
   project: { findUnique: ReturnType<typeof vi.fn> };
   epic: { findMany: ReturnType<typeof vi.fn> };
+  task: { findMany: ReturnType<typeof vi.fn> };
 };
 
 const epicRow = {
@@ -21,12 +22,16 @@ const epicRow = {
   successMetric: "Half of new members finish setup",
   archivedAt: new Date("2026-12-01T00:00:00.000Z"),
   owner: { id: "u2", firstName: "Ada", lastName: "Lovelace" },
+  dependencies: [],
   stories: [
     {
       id: "s1",
       title: "Sign up",
       notes: null,
       checklist: null,
+      startsAt: null,
+      endsAt: null,
+      dependencies: [],
       archivedAt: new Date("2026-12-02T00:00:00.000Z"),
       _count: { comments: 0 },
     },
@@ -37,6 +42,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   db.project.findUnique.mockResolvedValue({ kind: "Standard" });
   db.epic.findMany.mockResolvedValue([]);
+  db.task.findMany.mockResolvedValue([]);
   vi.mocked(loadProjectRollups).mockResolvedValue({ epics: new Map(), stories: new Map() });
 });
 

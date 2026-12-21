@@ -12,6 +12,7 @@ import { cn } from "~/lib/cn";
 import { TASK_STATUS_LABELS, type TaskStatus } from "~/projects/lib/task-board";
 import { useProgress } from "../context";
 import { applyFilters } from "../state";
+import { useDependencyIndex } from "../dependencies";
 import { useDueFilter, useSidePanel } from "../hooks";
 import { useRegisterTaskOrder } from "../task-order";
 import { offeringNames } from "../offerings";
@@ -69,9 +70,10 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
     isBoolean,
   );
 
+  const dependencyIndex = useDependencyIndex();
   const scoped = useMemo(
-    () => scopeByDue(sprintTasks(applyFilters(items, filters, data.todayMs), selected)),
-    [items, filters, data.todayMs, selected, scopeByDue],
+    () => scopeByDue(sprintTasks(applyFilters(items, filters, data.todayMs, dependencyIndex), selected)),
+    [items, filters, data.todayMs, dependencyIndex, selected, scopeByDue],
   );
   const groupOfferings = useMemo(() => {
     const linked = new Set(scoped.map((t) => t.offeringId).filter((id): id is string => !!id));

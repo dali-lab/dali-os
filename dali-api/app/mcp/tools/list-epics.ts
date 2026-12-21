@@ -2,6 +2,8 @@ import { prisma } from "~/lib/db.server";
 import { fullName } from "~/lib/display";
 import { USER_NAME_SELECT } from "~/lib/prisma-shapes";
 import { TASK_STATUSES, type TaskStatus } from "~/projects/lib/task-board";
+import { blockersOf, buildDependencyIndex, dateConflicts, type DependencyNode } from "~/projects/lib/blocked";
+import { buildTimelineEpics } from "~/projects/lib/timeline-epics";
 import { loadProjectRollups } from "~/projects/lib/rollup-status.server";
 import { pageArray, pageProps, type PageArgs } from "../pagination";
 import { rollupFields } from "./_status-override";
@@ -13,7 +15,7 @@ const PAGE_LIMITS = { defaultLimit: 50, maxLimit: 200 };
 export const LIST_EPICS_TOOL = {
   name: "list_epics",
   description:
-    "List a project's epics with their user stories. Ordered by position. Each epic and story carries status (the effective status: the pinned statusOverride if set, else computedStatus rolled up from its tasks), computedStatus and statusOverride. The status filter matches the effective status. Stories also carry their checklist and commentCount. Pass page.nextCursor as cursor to read the next page of epics until page.hasMore is false. Each epic carries all of its stories, plus its owner, successMetric and archivedAt. An epic with no weeks set is still listed, with startsAt and endsAt null (the Not scheduled group on the Timeline). Archived epics, and archived stories, are left out unless includeArchived is true.",
+    "List a project's epics with their user stories. Ordered by position. Each epic and story carries status (the effective status: the pinned statusOverride if set, else computedStatus rolled up from its tasks), computedStatus and statusOverride. The status filter matches the effective status. Stories also carry their checklist and commentCount. Pass page.nextCursor as cursor to read the next page of epics until page.hasMore is false. Each epic and story also carries dependsOn (ids of what it waits on), blocked (true while any of them is not Done or Cancelled) and dateConflicts ([{ blockerId, startsBeforeBlockerEnds: true }] for each one it is scheduled to start before it ends, using the dates the Timeline draws). Each epic carries all of its stories, plus its owner, successMetric and archivedAt. An epic with no weeks set is still listed, with startsAt and endsAt null (the Not scheduled group on the Timeline). Archived epics, and archived stories, are left out unless includeArchived is true.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -45,7 +47,7 @@ export async function runListEpics(callerId: string, input: Input) {
   if (!project) throw new McpNotFoundError("Project not found");
   await requireBoardRead(callerId, project.kind);
   const live = input.includeArchived ? {} : { archivedAt: null };
-  const [fetched, rollups] = await Promise.all([
+  const [fetched, rollups, planTasks] = await Promise.all([
     prisma.epic.findMany({
       where: { projectId: input.projectId, ...live },
       orderBy: [{ position: "asc" }, { id: "asc" }],
@@ -58,6 +60,7 @@ export async function runListEpics(callerId: string, input: Input) {
         successMetric: true,
         archivedAt: true,
         owner: { select: USER_NAME_SELECT },
+        dependencies: { select: { dependsOnEpicId: true } },
         stories: {
           where: live,
           orderBy: { position: "asc" },
@@ -67,13 +70,55 @@ export async function runListEpics(callerId: string, input: Input) {
             notes: true,
             checklist: true,
             archivedAt: true,
+            startsAt: true,
+            endsAt: true,
+            dependencies: { select: { dependsOnStoryId: true } },
             _count: { select: { comments: true } },
           },
         },
       },
     }),
     loadProjectRollups(input.projectId),
+    prisma.task.findMany({
+      where: { projectId: input.projectId, archivedAt: null },
+      select: { id: true, epicId: true, storyId: true, startsAt: true, dueAt: true },
+    }),
   ]);
+
+  const statusOf = (rollup: { effective: string } | undefined) => rollup?.effective ?? "Backlog";
+  const nodes: DependencyNode[] = fetched.flatMap((e) => [
+    {
+      id: e.id,
+      title: e.title,
+      status: statusOf(rollups.epics.get(e.id)),
+      dependsOn: e.dependencies.map((d) => d.dependsOnEpicId),
+      archived: e.archivedAt !== null,
+    },
+    ...e.stories.map((s) => ({
+      id: s.id,
+      title: s.title,
+      status: statusOf(rollups.stories.get(s.id)),
+      dependsOn: s.dependencies.map((d) => d.dependsOnStoryId),
+      archived: s.archivedAt !== null,
+    })),
+  ]);
+  const index = buildDependencyIndex(nodes);
+  const spans = new Map(
+    buildTimelineEpics({
+      epics: fetched,
+      tasks: planTasks,
+      includeTasks: false,
+    }).flatMap((e) => [[e.id, e] as const, ...e.stories.map((s) => [s.id, s] as const)]),
+  );
+  const dependencyFields = (id: string) => {
+    const node = index.get(id)!;
+    const span = spans.get(id) ?? { startsAt: null, endsAt: null };
+    return {
+      dependsOn: [...node.dependsOn],
+      blocked: blockersOf(node, index).length > 0,
+      dateConflicts: dateConflicts({ dependsOn: node.dependsOn, ...span }, spans),
+    };
+  };
 
   const wanted = input.status && input.status.length > 0 ? new Set<string>(input.status) : null;
   const shaped = fetched.map((e) => ({
@@ -86,6 +131,7 @@ export async function runListEpics(callerId: string, input: Input) {
     owner: e.owner ? { id: e.owner.id, name: fullName(e.owner) } : null,
     successMetric: e.successMetric ?? null,
     archivedAt: e.archivedAt?.toISOString() ?? null,
+    ...dependencyFields(e.id),
     stories: e.stories.map((s) => ({
       id: s.id,
       title: s.title,
@@ -94,6 +140,7 @@ export async function runListEpics(callerId: string, input: Input) {
       checklist: s.checklist ?? [],
       commentCount: s._count?.comments ?? 0,
       archivedAt: s.archivedAt?.toISOString() ?? null,
+      ...dependencyFields(s.id),
     })),
   }));
   const { rows, page } = pageArray(

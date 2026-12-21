@@ -326,7 +326,7 @@ export async function action({ request }: Route.ActionArgs) {
           );
         }
         try {
-          const text = await readProjectBacklogResource(backlogMatch.projectId, auth.user.id);
+          const text = await readProjectBacklogResource(backlogMatch.projectId, auth.user.id, backlogMatch.dependencies);
           await logAuditEvent({
             action: "mcp.resource_read",
             userId: auth.user.id,

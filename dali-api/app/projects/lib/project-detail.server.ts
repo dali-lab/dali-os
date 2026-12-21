@@ -175,6 +175,7 @@ export async function loadProjectDetail({
           startsAt: true,
           endsAt: true,
           archivedAt: true,
+          dependencies: { select: { dependsOnEpicId: true } },
           owner: { select: USER_NAME_PHOTO_SELECT },
           stories: {
             orderBy: { position: "asc" },
@@ -186,6 +187,7 @@ export async function loadProjectDetail({
               endsAt: true,
               priority: true,
               archivedAt: true,
+              dependencies: { select: { dependsOnStoryId: true } },
               owner: { select: USER_NAME_PHOTO_SELECT },
             },
           },
@@ -422,7 +424,11 @@ export async function loadProjectDetail({
   // so a bar never disappears out from under its children. The span resolution
   // itself lives in ../lib/timeline-epics — the partner hub draws the same bars.
   const epics: TimelineEpic[] = buildTimelineEpics({
-    epics: project.epics,
+    epics: project.epics.map((e) => ({
+      ...e,
+      dependsOn: e.dependencies.map((d) => d.dependsOnEpicId),
+      stories: e.stories.map((st) => ({ ...st, dependsOn: st.dependencies.map((d) => d.dependsOnStoryId) })),
+    })),
     tasks: project.tasks.map((t) => ({
       id: t.id,
       epicId: t.epicId,

@@ -1,13 +1,20 @@
 import { ListFilter } from "lucide-react";
 import { Popover, MultiSelect, Select } from "~/components/ui/floating";
 import { Button } from "~/components/ui/Button";
+import { Segmented } from "~/components/ui/Segmented";
 import { Toggle } from "~/components/ui/Toggle";
 import { useProgress } from "./context";
 import { useBoardFilters, useProgressView } from "./hooks";
-import { NO_STORY, filterFields } from "./state";
+import { NO_STORY, filterFields, type DependencyFilter } from "./state";
 import { NO_OFFERING, offeringPickerOptions } from "./offerings";
 
 const ANY = "__any__";
+
+const DEPENDENCY_OPTIONS = [
+  { value: "any", label: "Any" },
+  { value: "blocked", label: "Blocked" },
+  { value: "blocking", label: "Blocking" },
+];
 
 export function FilterButton() {
   const { boardKind, options, data } = useProgress();
@@ -98,6 +105,19 @@ export function FilterButton() {
             checked={filters.overdue}
             onChange={(e) => setFilters({ overdue: e.target.checked })}
           />
+        )}
+        {fields.includes("dependencies") && (
+          <div className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
+            Dependencies
+            <Segmented
+              ariaLabel="Dependencies"
+              value={filters.dependencies ?? "any"}
+              options={DEPENDENCY_OPTIONS}
+              onChange={(v) => setFilters({ dependencies: v === "any" ? null : (v as DependencyFilter) })}
+              fullWidth
+            />
+            <p className="text-[11px] font-normal">Blocked means something it waits on isn't done.</p>
+          </div>
         )}
         <div className="flex justify-end">
           <Button variant="ghost" size="sm" disabled={count === 0} onClick={clear}>
