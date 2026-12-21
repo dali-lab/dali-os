@@ -7,7 +7,7 @@ export const DEPENDENCIES_FILTER_PROPERTY = {
   enum: ["blocked", "blocking"],
   description:
     "blocked: only tasks that wait on something not yet Done or Cancelled. blocking: only open tasks that an open task waits on.",
-} as const;
+};
 
 export const CLOSED_STATUSES = ["Done", "Cancelled"] as const;
 

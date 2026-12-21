@@ -2,7 +2,7 @@ import { prisma } from "~/lib/db.server";
 import { fullName } from "~/lib/display";
 import { USER_NAME_SELECT } from "~/lib/prisma-shapes";
 import { TASK_STATUSES, type TaskStatus } from "~/projects/lib/task-board";
-import { blockersOf, buildDependencyIndex, dateConflicts, type DependencyNode } from "~/projects/lib/blocked";
+import { blockersOf, buildDependencyIndex, dateConflicts, type DependencyNode, type Span } from "~/projects/lib/blocked";
 import { buildTimelineEpics } from "~/projects/lib/timeline-epics";
 import { loadProjectRollups } from "~/projects/lib/rollup-status.server";
 import { pageArray, pageProps, type PageArgs } from "../pagination";
@@ -103,12 +103,12 @@ export async function runListEpics(callerId: string, input: Input) {
     })),
   ]);
   const index = buildDependencyIndex(nodes);
-  const spans = new Map(
+  const spans = new Map<string, Span>(
     buildTimelineEpics({
       epics: fetched,
       tasks: planTasks,
       includeTasks: false,
-    }).flatMap((e) => [[e.id, e] as const, ...e.stories.map((s) => [s.id, s] as const)]),
+    }).flatMap((e): [string, Span][] => [[e.id, e], ...e.stories.map((s): [string, Span] => [s.id, s])]),
   );
   const dependencyFields = (id: string) => {
     const node = index.get(id)!;
