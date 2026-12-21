@@ -10,6 +10,7 @@ import { NewTaskButton } from "../NewTaskButton";
 import { NewTaskProvider } from "../new-task";
 import { boardData, byLabel, cleanup, click, defaultOptions, flush, mockFetch, q, render, setValue } from "./harness";
 import { clearCreateRequest } from "../timeline/planning";
+import { DISPLAY_STORAGE_PREFIX, defaultDisplayPrefs } from "../state";
 import type { TaskBoardOptions } from "~/projects/lib/task-board";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -40,6 +41,7 @@ const TIMELINE: ProgressTimelineData = {
 
 afterEach(() => {
   cleanup();
+  window.localStorage.clear();
   clearCreateRequest();
   vi.unstubAllGlobals();
 });
@@ -78,6 +80,13 @@ async function mount(
     options: OPTIONS,
   });
   return { calls, ...result };
+}
+
+function storePlanMode() {
+  window.localStorage.setItem(
+    `${DISPLAY_STORAGE_PREFIX}p1`,
+    JSON.stringify({ ...defaultDisplayPrefs("Standard"), listMode: "plan" }),
+  );
 }
 
 function button(text: string): HTMLElement | null {
@@ -172,12 +181,39 @@ describe("New task split button", () => {
     expect(document.activeElement).toBe(byLabel("New epic"));
   });
 
-  it("opens a story row under the first epic on Shift+S, from any view", async () => {
+  it("asks which epic on Shift+S from the board when nothing is open", async () => {
     const { router } = await mount();
     await press("S");
     expect(router.state.location.search).toContain("view=timeline");
-    expect(q('[data-add-story="e1"]')).not.toBeNull();
-    expect(document.activeElement).toBe(byLabel("New story"));
+    expect(q("[data-add-story]")).toBeNull();
+    expect(q("[data-pick-story]")).not.toBeNull();
+    expect(byLabel("Epic")).not.toBeNull();
+  });
+
+  it("keeps Plan list in place for Shift+E and opens its New epic row", async () => {
+    storePlanMode();
+    const { router } = await mount({ url: "/?view=list" });
+    await press("E");
+    expect(router.state.location.search).toBe("?view=list");
+    expect(document.activeElement).toBe(byLabel("Epic name"));
+  });
+
+  it("opens the Add story row of the open story's epic in Plan list", async () => {
+    storePlanMode();
+    const { router } = await mount({ url: "/?view=list&side=story:s1" });
+    await press("S");
+    expect(router.state.location.search).toContain("view=list");
+    expect(document.activeElement).toBe(byLabel("Story name in Accounts"));
+    expect(q("[data-pick-story]")).toBeNull();
+  });
+
+  it("asks which epic in Plan list when nothing is open", async () => {
+    storePlanMode();
+    const { router } = await mount({ url: "/?view=list" });
+    await press("S");
+    expect(router.state.location.search).toBe("?view=list");
+    expect(q("[data-pick-story]")).not.toBeNull();
+    expect(byLabel("Epic")).not.toBeNull();
   });
 
   it("ignores Shift+E while typing in a field", async () => {

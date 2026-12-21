@@ -16,7 +16,7 @@ import {
 } from "../sources";
 import { summarizeThisWeek } from "../this-week";
 import { movedOrder } from "../actions";
-import { isPlanShortcut } from "../planning";
+import { isPlanShortcut, storyTargetEpic } from "../planning";
 import { planEmptyBody } from "../carryover-preview";
 import { epicHintFor, sprintRangeLabel } from "../hover";
 import type { TimelineEpic } from "~/projects/lib/timeline-types";
@@ -558,5 +558,31 @@ describe("planEmptyBody", () => {
     expect(planEmptyBody({ sourceTerm: "26S", count: 0 })).toBe("Plan this term's epics.");
     expect(planEmptyBody({ sourceTerm: "26S", count: 2 })).toBe("Plan this term's epics, or bring over the ones 26S didn't finish.");
     expect(planEmptyBody({ sourceTerm: null, count: 1 })).toBe("Plan this term's epics, or bring over unfinished ones from an earlier term.");
+  });
+});
+
+describe("storyTargetEpic", () => {
+  const epics = [
+    { id: "e1", children: [{ id: "s1" }] },
+    { id: "e2", children: [] },
+  ];
+  const tasks = [
+    { id: "t1", epicId: "e2", storyId: null },
+    { id: "t2", epicId: null, storyId: "s1" },
+    { id: "t3", epicId: null, storyId: null },
+  ];
+
+  it("follows the open epic, story or task", () => {
+    expect(storyTargetEpic({ type: "epic", id: "e2" }, epics, tasks)).toBe("e2");
+    expect(storyTargetEpic({ type: "story", id: "s1" }, epics, tasks)).toBe("e1");
+    expect(storyTargetEpic({ type: "task", id: "t1" }, epics, tasks)).toBe("e2");
+    expect(storyTargetEpic({ type: "task", id: "t2" }, epics, tasks)).toBe("e1");
+  });
+
+  it("uses the only epic and otherwise refuses to guess", () => {
+    expect(storyTargetEpic(null, [epics[0]!], tasks)).toBe("e1");
+    expect(storyTargetEpic(null, epics, tasks)).toBeNull();
+    expect(storyTargetEpic({ type: "task", id: "t3" }, epics, tasks)).toBeNull();
+    expect(storyTargetEpic({ type: "epic", id: "gone" }, epics, tasks)).toBeNull();
   });
 });

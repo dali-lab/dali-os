@@ -12,6 +12,7 @@ Epics and stories are how a project team plans the term on the **Progress** tab.
 ## Add an epic or a story
 
 - Open the arrow next to **New task** and pick **Epic** or **Story**. You can also press **Shift+E** for an epic or **Shift+S** for a story while the Progress tab is open. **C** still adds a task.
+- A new story goes under the epic you have open, or the epic of the story or task you have open. With nothing open, pick its epic next to the name. In the Plan list, new epics and stories are added right there.
 - On the **Timeline**, select **New epic** at the bottom, type a name and press **Enter**. A new epic shows as Not scheduled until you open it and set its weeks.
 - To add a story, hover an epic's row and select **+**, or pick **Add story** from the epic's **…** menu. Type a name and press **Enter**.
 
