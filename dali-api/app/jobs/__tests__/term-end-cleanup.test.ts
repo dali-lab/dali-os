@@ -155,14 +155,16 @@ describe("archiving finished epics", () => {
     expect(m.emit.mock.calls[0]![1]).toMatchObject({ type: "epic.updated", entityId: "e1", actor: { kind: "system" } });
   });
 
-  it("only looks at Standard Active projects with unarchived epics", async () => {
+  it("only looks at unarchived epics on Standard Active projects that were planned to end by the term's end", async () => {
     await run();
     expect(m.projectFindMany.mock.calls[0]![0].where).toEqual({
       kind: "Standard",
       status: "Active",
-      epics: { some: { archivedAt: null } },
+      epics: { some: { archivedAt: null, endsAt: { lte: TERM.endDate } } },
     });
-    expect(m.epicFindMany).toHaveBeenCalledWith(expect.objectContaining({ where: { projectId: "p1", archivedAt: null } }));
+    expect(m.epicFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { projectId: "p1", archivedAt: null, endsAt: { lte: TERM.endDate } } }),
+    );
   });
 
   it("writes nothing when no epic is Done", async () => {

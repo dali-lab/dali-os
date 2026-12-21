@@ -41,7 +41,7 @@ Fixing a row removes it. **Dismiss** hides the check-in for that sprint. Only pe
 
 Once everyone has Progress attention turned on, the platform tidies up after each term:
 
-- Epics that are finished are archived.
+- Finished epics that were planned to end by the end of the term are archived.
 - Backlog tasks that nobody touched all term are closed, so the Backlog does not pile up.
 
 Closed tasks show in the next check-in with **Undo** beside each one and **Undo all** for the lot. Undoing puts a task back in the Backlog.

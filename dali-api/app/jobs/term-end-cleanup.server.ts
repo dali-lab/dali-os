@@ -59,13 +59,13 @@ async function closeUntouchedBacklog(term: { startDate: Date }, now: Date, deadl
   return { closed, truncated };
 }
 
-async function archiveDoneEpics(now: Date, deadline: number, failures: JobFailures) {
+async function archiveDoneEpics(term: { endDate: Date }, now: Date, deadline: number, failures: JobFailures) {
   let archived = 0;
   let truncated = false;
   let cursor: string | undefined;
   for (;;) {
     const projects = await prisma.project.findMany({
-      where: { ...standardBoards, epics: { some: { archivedAt: null } } },
+      where: { ...standardBoards, epics: { some: { archivedAt: null, endsAt: { lte: term.endDate } } } },
       select: { id: true },
       orderBy: { id: "asc" },
       take: PROJECT_PAGE,
@@ -81,7 +81,7 @@ async function archiveDoneEpics(now: Date, deadline: number, failures: JobFailur
       try {
         const rollups = await loadProjectRollups(project.id);
         const open = await prisma.epic.findMany({
-          where: { projectId: project.id, archivedAt: null },
+          where: { projectId: project.id, archivedAt: null, endsAt: { lte: term.endDate } },
           select: { id: true },
         });
         const done = open.filter((e) => rollups.epics.get(e.id)?.effective === "Done").map((e) => e.id);
@@ -119,7 +119,7 @@ export async function runTermEndCleanup(now: Date, deadline: number, failures: J
   });
   if (!term || now.getTime() - term.endDate.getTime() > CLEANUP_WINDOW_DAYS * DAY_MS) return NOTHING;
 
-  const epics = await archiveDoneEpics(now, deadline, failures);
+  const epics = await archiveDoneEpics(term, now, deadline, failures);
   const tasks = await closeUntouchedBacklog(term, now, deadline);
   return { epicsArchived: epics.archived, tasksClosed: tasks.closed, truncated: epics.truncated || tasks.truncated };
 }

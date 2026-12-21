@@ -11,6 +11,7 @@ import { jobFailures } from "~/lib/job-failures.server";
 
 const DAY = 86_400_000;
 const NOW = new Date("2026-12-01T12:00:00Z");
+const ENDED = new Date("2026-11-20T00:00:00Z");
 const run = () => runTermEndCleanup(NOW, Date.now() + 60_000, jobFailures("test"));
 
 async function seed() {
@@ -38,6 +39,16 @@ beforeEach(() => {
 });
 
 describe("term-end cleanup", () => {
+  it("leaves a finished epic planned to end after the term alone", async () => {
+    const { project } = await seed();
+    const later = await prisma.epic.create({
+      data: { projectId: project.id, title: "Next term", statusOverride: "Done", endsAt: new Date("2027-01-20T00:00:00Z") },
+    });
+    await run();
+    expect((await prisma.epic.findUniqueOrThrow({ where: { id: later.id } })).archivedAt).toBeNull();
+  });
+
+
   it("closes backlog untouched through the term and leaves touched backlog and other statuses alone", async () => {
     const { term, task } = await seed();
     const stale = await task("Untouched", { activityAt: new Date(term.startDate.getTime() - 5 * DAY) });
@@ -58,7 +69,7 @@ describe("term-end cleanup", () => {
   it("does nothing a second time", async () => {
     const { term, task, project } = await seed();
     await task("Untouched", { activityAt: new Date(term.startDate.getTime() - 5 * DAY) });
-    const epic = await prisma.epic.create({ data: { projectId: project.id, title: "Done epic", statusOverride: "Done" } });
+    const epic = await prisma.epic.create({ data: { projectId: project.id, title: "Done epic", statusOverride: "Done", endsAt: ENDED } });
 
     expect(await run()).toMatchObject({ tasksClosed: 1, epicsArchived: 1 });
     expect(await run()).toMatchObject({ tasksClosed: 0, epicsArchived: 0 });
@@ -67,8 +78,8 @@ describe("term-end cleanup", () => {
 
   it("archives finished epics as the system and leaves open ones", async () => {
     const { project } = await seed();
-    const done = await prisma.epic.create({ data: { projectId: project.id, title: "Done", statusOverride: "Done" } });
-    const open = await prisma.epic.create({ data: { projectId: project.id, title: "Open", statusOverride: "InProgress" } });
+    const done = await prisma.epic.create({ data: { projectId: project.id, title: "Done", statusOverride: "Done", endsAt: ENDED } });
+    const open = await prisma.epic.create({ data: { projectId: project.id, title: "Open", statusOverride: "InProgress", endsAt: ENDED } });
 
     await run();
 
@@ -81,7 +92,7 @@ describe("term-end cleanup", () => {
   it("changes nothing while the flag is off", async () => {
     const { term, task, project } = await seed();
     const stale = await task("Untouched", { activityAt: new Date(term.startDate.getTime() - 5 * DAY) });
-    const epic = await prisma.epic.create({ data: { projectId: project.id, title: "Done", statusOverride: "Done" } });
+    const epic = await prisma.epic.create({ data: { projectId: project.id, title: "Done", statusOverride: "Done", endsAt: ENDED } });
     flag.on = false;
 
     expect(await run()).toEqual({ epicsArchived: 0, tasksClosed: 0, truncated: false });
