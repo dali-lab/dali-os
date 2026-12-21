@@ -6,9 +6,11 @@ export function hubDocPath(hubId: string, docId: string): string {
 
 export function docIdFromHref(href: unknown): string | null {
   if (typeof href !== "string") return null;
+  const trimmed = href.trim();
+  const withScheme = /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}\//i.test(trimmed) ? `https://${trimmed}` : trimmed;
   let url: URL;
   try {
-    url = new URL(href, "http://local.invalid");
+    url = new URL(withScheme, "http://local.invalid");
   } catch {
     return null;
   }
@@ -47,13 +49,37 @@ function mapContent(content: unknown, fn: (node: Json) => Json): unknown {
   return content;
 }
 
-function mapBlocks(blocks: unknown, fn: (node: Json) => Json): unknown[] {
+type HrefFn = (href: string) => string;
+
+function mapComponentData(data: unknown, onHref: HrefFn): unknown {
+  if (typeof data !== "string" || !data) return data;
+  let raw: unknown;
+  try {
+    raw = JSON.parse(data);
+  } catch {
+    return data;
+  }
+  if (!isObject(raw)) return data;
+  const mapRecord = (rec: unknown) =>
+    isObject(rec) && typeof rec.href === "string" ? { ...rec, href: onHref(rec.href) } : rec;
+  const next = {
+    ...raw,
+    ...("fields" in raw ? { fields: mapRecord(raw.fields) } : {}),
+    ...(Array.isArray(raw.items) ? { items: raw.items.map(mapRecord) } : {}),
+  };
+  return JSON.stringify(next);
+}
+
+function mapBlocks(blocks: unknown, fn: (node: Json) => Json, onHref?: HrefFn): unknown[] {
   if (!Array.isArray(blocks)) return [];
   return blocks.map((block) => {
     if (!isObject(block)) return block;
     const out: Json = { ...block };
     if ("content" in block) out.content = mapContent(block.content, fn);
-    if ("children" in block) out.children = mapBlocks(block.children, fn);
+    if (onHref && block.type === "component" && isObject(block.props)) {
+      out.props = { ...block.props, data: mapComponentData(block.props.data, onHref) };
+    }
+    if ("children" in block) out.children = mapBlocks(block.children, fn, onHref);
     return out;
   });
 }
@@ -74,16 +100,24 @@ export function extractHubDocIds(contentJson: unknown): string[] {
     if (node.type === "link" && Array.isArray(node.content)) mapInlineList(node.content, collect);
     return node;
   };
-  mapBlocks(contentJson, collect);
+  mapBlocks(contentJson, collect, (href) => {
+    const id = docIdFromHref(href);
+    if (id) seen.add(id);
+    return href;
+  });
   return [...seen];
 }
 
 export function rewriteHubDocLinks(blocks: unknown, hubId: string, ids: ReadonlySet<string>): unknown[] {
-  return mapBlocks(blocks, (node) => {
-    if (node.type !== "link") return node;
-    const id = docIdFromHref(node.href);
-    return id && ids.has(id) ? { ...node, href: hubDocPath(hubId, id) } : node;
-  });
+  const inHub = (href: string) => {
+    const id = docIdFromHref(href);
+    return id && ids.has(id) ? hubDocPath(hubId, id) : href;
+  };
+  return mapBlocks(
+    blocks,
+    (node) => (node.type === "link" && typeof node.href === "string" ? { ...node, href: inHub(node.href) } : node),
+    inHub,
+  );
 }
 
 export function isBlankDoc(blocks: unknown): boolean {

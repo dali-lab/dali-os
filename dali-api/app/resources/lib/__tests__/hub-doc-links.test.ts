@@ -108,3 +108,45 @@ describe("isBlankDoc", () => {
     expect(isBlankDoc([{ type: "image", props: {} }])).toBe(false);
   });
 });
+
+const component = (data: unknown) => ({ type: "component", props: { kind: "links", data: JSON.stringify(data) }, children: [] });
+
+describe("component block links", () => {
+  const card = component({
+    fields: { title: "Start here", href: "https://os.example.edu/documents/f" },
+    items: [
+      { title: "Roles", href: "https://os.example.edu/documents/a" },
+      { title: "Pay", href: "os.example.edu/documents/b" },
+      { title: "Drive", href: "https://os.example.edu/drive" },
+      { title: "No link" },
+    ],
+  });
+
+  it("collects doc links from a component's fields and items", () => {
+    expect(extractHubDocIds([card])).toEqual(["f", "a", "b"]);
+  });
+
+  it("rewrites component links to hub docs and leaves the rest", () => {
+    const [out] = rewriteHubDocLinks([card], "h1", new Set(["a", "b"])) as { props: { data: string } }[];
+    const data = JSON.parse(out.props.data);
+    expect(data.fields.href).toBe("https://os.example.edu/documents/f");
+    expect(data.items.map((i: { href?: string }) => i.href)).toEqual([
+      hubDocPath("h1", "a"),
+      hubDocPath("h1", "b"),
+      "https://os.example.edu/drive",
+      undefined,
+    ]);
+  });
+
+  it("does not change the stored component data", () => {
+    const before = JSON.stringify(card);
+    rewriteHubDocLinks([card], "h1", new Set(["a"]));
+    expect(JSON.stringify(card)).toBe(before);
+  });
+
+  it("skips component data that isn't JSON", () => {
+    const broken = { type: "component", props: { kind: "links", data: "{oops" } };
+    expect(extractHubDocIds([broken])).toEqual([]);
+    expect(rewriteHubDocLinks([broken], "h1", new Set(["a"]))).toEqual([broken]);
+  });
+});

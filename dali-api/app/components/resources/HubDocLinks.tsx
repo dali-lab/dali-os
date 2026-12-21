@@ -19,8 +19,10 @@ export function HubDocLinkScope({
 
   function onClickCapture(e: MouseEvent) {
     if (e.defaultPrevented || e.button !== 0 || e.shiftKey || e.altKey) return;
-    if (editing !== (e.metaKey || e.ctrlKey)) return;
     const anchor = (e.target as Element).closest("a[href]");
+    const modified = e.metaKey || e.ctrlKey;
+    const cardLink = !!anchor?.closest('[data-content-type="component"]');
+    if (cardLink ? modified : editing !== modified) return;
     const id = anchor ? docIdFromHref(anchor.getAttribute("href")) : null;
     if (!id || !inHub(id)) return;
     e.preventDefault();
