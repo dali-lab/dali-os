@@ -179,7 +179,10 @@ export default [
     // Resources: a card per domain, each a blank page its leads lay out
     // with the editor's "/" blocks.
     route("resources", "routes/resources.tsx"),
-    route("resources/:pageId", "routes/resources-layout.tsx", [index("routes/resources.$pageId.tsx")]),
+    route("resources/:pageId", "routes/resources-layout.tsx", [
+      index("routes/resources.$pageId.tsx"),
+      route("docs/:docId", "routes/resources.$pageId.docs.$docId.tsx"),
+    ]),
     route("api/link-preview", "routes/api.link-preview.ts"),
     // DALI OS feedback: the feature request feed the shell's feedback button posts to.
     route("feedback", "routes/feedback.tsx"),

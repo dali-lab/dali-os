@@ -1,10 +1,10 @@
 ---
 title: Resources
-summary: Find your domain's hub or a lab-wide hub, read or edit it, and change its title, description, cover and domain.
+summary: Find your domain's hub or a lab-wide hub, read or edit it, and change its title, description, cover and domain, and open the docs a hub links to.
 audience: [alumni]
 paths: [/resources, /resources/:pageId]
 keywords: [resources, hub, domain, lab-wide, general, guides, publish, draft, cover, description]
-questions: ["How do I find my domain's hub?","How do I move a hub to another domain?","How do I add a hub?"]
+questions: ["How do I find my domain's hub?","How do I move a hub to another domain?","How do I open a doc linked in a hub?"]
 ---
 
 Resources gives each domain one page for its guides and resources, plus lab-wide hubs for things the whole lab uses.
@@ -24,6 +24,17 @@ Each hub is a page you read like any document. You can edit it if you are Core, 
 - To reuse a block from a document or another hub, open its handle menu, select **Copy**, then paste it where you want it in this hub.
 
 A [connected AI assistant](/help/articles/ai-assistants) can read any hub you can see. If you can edit a hub, it can also edit the page, rename the hub, move it to another domain, and publish or unpublish it. It can't change the cover or delete the hub.
+
+## Open a linked doc
+
+A link to a document in a hub opens the doc inside the hub, under the hub's header, so you can keep reading without losing your place. Select **Edit in Drive** to edit it in Drive, if you can edit the doc. Below the doc, **More in** the hub lists up to five other docs the hub links to.
+
+- If a doc is blank, you see that nothing is written yet.
+- If a doc isn't shared with you, or has been removed, you see that it isn't available.
+- If a doc is in the trash and you can edit it, you can restore it from the hub.
+- If you edit the hub and a linked doc isn't open to members, a note says so. Select **Share** to change who can open it, if you manage the doc's sharing.
+
+Links to a doc that the hub doesn't link to, links to other sites and links to Drive open as before.
 
 ## Change the title, description and cover
 

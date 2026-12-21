@@ -7,7 +7,7 @@ import { isPatternCover } from "~/components/cover/CoverPattern";
 import { HubHeader } from "~/components/resources/HubHeader";
 import { HubCoverStudio, hubDescription, hubDomainSelectOptions } from "~/components/resources/HubCoverStudio";
 import { updateResourcesPageBanner } from "~/resources/lib/resources-page.server";
-import { LAB_WIDE_HUB, LAB_WIDE_LABEL, checkHubMove, hubDomainOptions, loadHubShell } from "~/resources/lib/resources.server";
+import { LAB_WIDE_HUB, checkHubMove, hubDomainOptions, loadHubShell } from "~/resources/lib/resources.server";
 import { HUB_EXISTS } from "~/resources/lib/hubs";
 
 async function domainChoices(userId: string, core: boolean, current: string) {
@@ -25,7 +25,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       description: page.description,
       coverUrl: page.coverUrl,
       published: page.publishedAt !== null,
-      domainName: page.domain?.displayName ?? LAB_WIDE_LABEL,
       domainId,
     },
     canEdit,
@@ -86,7 +85,6 @@ export default function ResourcesLayout() {
         <HubHeader
           title={hub.title}
           description={hub.description}
-          domainName={hub.domainName}
           coverUrl={hub.coverUrl}
           published={hub.published}
         />

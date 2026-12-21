@@ -65,7 +65,7 @@ beforeEach(() => {
 describe("loader", () => {
   it("hands the hub page the hub's title, description, cover, domain and whether the viewer can edit", async () => {
     expect(await get()).toEqual({
-      hub: { id: "p1", title: "Design", description: "Our guides", coverUrl: "pattern:petal-ledger?d=frame&c=plum", published: true, domainName: "Design", domainId: "d1" },
+      hub: { id: "p1", title: "Design", description: "Our guides", coverUrl: "pattern:petal-ledger?d=frame&c=plum", published: true, domainId: "d1" },
       canEdit: false,
       domains: null,
     });
@@ -93,9 +93,8 @@ describe("loader", () => {
     expect(await get()).toMatchObject({ canEdit: true, domains: null });
   });
 
-  it("labels a hub with no domain as lab-wide", async () => {
-    db.resourcesPage.findUnique.mockResolvedValue(page({ domainId: null, domain: null }) as never);
-    expect((await get()).hub.domainName).toBe("Lab-wide");
+  it("keeps the domain out of the hub data the header receives", async () => {
+    expect((await get()).hub).not.toHaveProperty("domainName");
   });
 
   it("lets only Core and its creator edit a lab-wide hub", async () => {
