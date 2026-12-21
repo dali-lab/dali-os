@@ -1,9 +1,7 @@
-// Reload the main window after the Mac wakes from sleep. WKWebView keeps the
-// HTTP/2 connection it held before sleep and sends the first requests after
-// wake into it; the connection is dead, so they hang until WebKit times out
-// and the page sits half-rendered. Chrome drops its sockets on resume, which
-// is why the same page recovers in a browser tab. A full reload once the
-// network is back starts on a fresh connection.
+// After the Mac wakes, WebKit's network process keeps the sockets it held before
+// sleep. The router has usually forgotten them, so requests written into them
+// are never answered and a reload reuses the same pool. Ending the network
+// process empties the pool; WebKit starts a new one on the next request.
 
 use std::future::Future;
 use std::time::Duration;
@@ -60,21 +58,63 @@ async fn on_wake(app: AppHandle) {
         return;
     }
     let probe = app.clone();
-    wait_until(
+    recover(
         || {
             let probe = probe.clone();
             async move { crate::window::reachable(&probe).await }
         },
-        REACHABLE_ATTEMPTS,
-        REACHABLE_RETRY,
+        || {
+            if let Some(w) = app.get_webview_window("main") {
+                reset_network(&w);
+            }
+        },
+        || {
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.eval(RELOAD_UNLESS_EDITING);
+            }
+        },
     )
     .await;
-    // Reload even if the origin never answered: the navigation re-arms the
-    // offline watchdog (nav.rs), which lands on the offline page.
-    if let Some(w) = app.get_webview_window("main") {
-        let _ = w.eval(RELOAD_UNLESS_EDITING);
-    }
 }
+
+/// Wait for the origin, then drop WebKit's connections, then reload. Reset and
+/// reload run even if the origin never answered: the reload re-arms the offline
+/// watchdog (nav.rs), which lands on the offline page.
+async fn recover<P, Fut, R, L>(probe: P, reset: R, reload: L)
+where
+    P: FnMut() -> Fut,
+    Fut: Future<Output = bool>,
+    R: FnOnce(),
+    L: FnOnce(),
+{
+    wait_until(probe, REACHABLE_ATTEMPTS, REACHABLE_RETRY).await;
+    reset();
+    reload();
+}
+
+#[cfg(target_os = "macos")]
+fn reset_network(w: &tauri::WebviewWindow) {
+    use objc2::runtime::{AnyObject, Bool};
+    use objc2::{msg_send, sel};
+
+    let _ = w.with_webview(|pw| unsafe {
+        let view = pw.inner() as *mut AnyObject;
+        let Some(view) = view.as_ref() else { return };
+        let config: *mut AnyObject = msg_send![view, configuration];
+        let Some(config) = config.as_ref() else { return };
+        let store: *mut AnyObject = msg_send![config, websiteDataStore];
+        let Some(store) = store.as_ref() else { return };
+        // Private WebKit API; skipped if a future macOS drops it.
+        let has: Bool = msg_send![store, respondsToSelector: sel!(_terminateNetworkProcess)];
+        if has.as_bool() {
+            let _: () = msg_send![store, _terminateNetworkProcess];
+        }
+    });
+}
+
+#[cfg(not(target_os = "macos"))]
+#[allow(dead_code)]
+fn reset_network(_w: &tauri::WebviewWindow) {}
 
 /// Poll `probe` until it returns true, at most `attempts` times with `delay`
 /// between tries. Returns whether it ever succeeded.
@@ -97,7 +137,37 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::cell::Cell;
+    use std::cell::{Cell, RefCell};
+
+    #[tokio::test(start_paused = true)]
+    async fn resets_the_network_after_the_origin_answers_then_reloads() {
+        let log = RefCell::new(Vec::new());
+        let tries = Cell::new(0);
+        recover(
+            || {
+                tries.set(tries.get() + 1);
+                log.borrow_mut().push("probe");
+                let ok = tries.get() == 2;
+                async move { ok }
+            },
+            || log.borrow_mut().push("reset"),
+            || log.borrow_mut().push("reload"),
+        )
+        .await;
+        assert_eq!(*log.borrow(), ["probe", "probe", "reset", "reload"]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn still_resets_and_reloads_when_the_origin_never_answers() {
+        let log = RefCell::new(Vec::new());
+        recover(
+            || async { false },
+            || log.borrow_mut().push("reset"),
+            || log.borrow_mut().push("reload"),
+        )
+        .await;
+        assert_eq!(*log.borrow(), ["reset", "reload"]);
+    }
 
     #[tokio::test]
     async fn stops_at_the_first_success() {
