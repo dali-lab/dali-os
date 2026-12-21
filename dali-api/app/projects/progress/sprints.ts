@@ -106,3 +106,27 @@ export function snapSpanToSprints(
   if (edge === "start") return { startMs: s.startMs, endMs: current && current.endMs >= s.startMs ? current.endMs : s.endMs };
   return { startMs: current && current.startMs <= s.endMs ? current.startMs : s.startMs, endMs: s.endMs };
 }
+
+export function sprintPickerOptions(
+  sprints: readonly FlatSprint[],
+  currentStart: number | null,
+  todayMs: number,
+  noSprintValue: string,
+  noSprintLabel = "No sprint",
+): { value: string; label: string; description?: string; separatorBefore?: boolean }[] {
+  const current = sprints.find((s) => s.startsOn === currentStart) ?? null;
+  const next = nextSprintAfter(sprints, currentStart, todayMs);
+  const describe = (s: FlatSprint) => `${sprintTitle(s)} · ${formatRange(s.startsOn, s.endsOn)}`;
+  const named = [
+    ...(current ? [{ value: String(current.startsOn), label: "This sprint", description: describe(current) }] : []),
+    ...(next ? [{ value: String(next.startsOn), label: "Next sprint", description: describe(next) }] : []),
+  ];
+  const shown = new Set(named.map((o) => o.value));
+  return [
+    ...named,
+    { value: noSprintValue, label: noSprintLabel },
+    ...sprints
+      .filter((s) => !shown.has(String(s.startsOn)))
+      .map((s) => ({ value: String(s.startsOn), label: sprintTitle(s), description: formatRange(s.startsOn, s.endsOn) })),
+  ];
+}

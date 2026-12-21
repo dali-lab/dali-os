@@ -63,4 +63,100 @@ describe("Select", () => {
     const trigger = container.querySelector("button[aria-haspopup='listbox']");
     expect(trigger?.textContent).toContain("Pick one");
   });
+
+  describe("searchable", () => {
+    const grouped: SelectOption<string>[] = [
+      { value: "none", label: "None" },
+      { value: "e1", label: "Billing", edge: "epic", hint: "Epic", context: { text: "Epic" } },
+      { value: "s1", label: "Invoices", indent: 1, edge: "story", context: { text: "Story in ", accent: "Billing" } },
+      { value: "e2", label: "Search", edge: "epic", hint: "Epic", context: { text: "Epic" } },
+    ];
+
+    async function open(onChange = () => {}, extra: Record<string, unknown> = {}) {
+      mount(createElement(Select, { value: "none", options: grouped, onChange, ariaLabel: "Part of", searchable: true, searchPlaceholder: "Search epics", ...extra }));
+      await act(async () => {
+        (container.querySelector("button[aria-haspopup='listbox']") as HTMLButtonElement).click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+    }
+    const rows = () => [...document.body.querySelectorAll("[role='option']")].map((r) => r.textContent);
+    const box = () => document.body.querySelector("input[role='combobox']") as HTMLInputElement;
+    function type(text: string) {
+      act(() => {
+        const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+        set.call(box(), text);
+        box().dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    }
+    function key(k: string) {
+      act(() => {
+        box().dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
+      });
+    }
+
+    it("shows a search box with the given placeholder and every row", async () => {
+      await open();
+      expect(box().placeholder).toBe("Search epics");
+      expect(rows()).toEqual(["None", "BillingEpic", "Invoices", "SearchEpic"]);
+    });
+
+    it("steps indented rows in and draws their edges", async () => {
+      await open();
+      const options = [...document.body.querySelectorAll("[role='option']")];
+      expect(options[2]!.getAttribute("data-indent")).toBe("1");
+      expect(options[0]!.getAttribute("data-indent")).toBeNull();
+      expect(options[1]!.innerHTML).toContain("--os-epic-edge");
+      expect(options[2]!.innerHTML).toContain("--os-story-edge");
+    });
+
+    it("flattens the list while searching and describes each match", async () => {
+      await open();
+      type("bill");
+      expect(rows()).toEqual(["BillingEpic", "InvoicesStory in Billing"]);
+      const flat = document.body.querySelectorAll("[role='option']")[1]!;
+      expect(flat.getAttribute("data-indent")).toBeNull();
+    });
+
+    it("shows a no matches line when nothing matches", async () => {
+      await open();
+      type("zzz");
+      expect(rows()).toEqual([]);
+      expect(document.body.textContent).toContain("No matches");
+    });
+
+    it("picks the first match on Enter", async () => {
+      const picks: string[] = [];
+      await open((v: string) => picks.push(v));
+      type("sea");
+      key("Enter");
+      expect(picks).toEqual(["e2"]);
+    });
+
+    it("moves over the filtered rows with the arrow keys", async () => {
+      const picks: string[] = [];
+      await open((v: string) => picks.push(v));
+      type("bill");
+      key("ArrowDown");
+      key("ArrowDown");
+      key("Enter");
+      expect(picks).toEqual(["s1"]);
+    });
+
+    it("picks the clicked row", async () => {
+      const picks: string[] = [];
+      await open((v: string) => picks.push(v));
+      act(() => (document.body.querySelectorAll("[role='option']")[3] as HTMLButtonElement).click());
+      expect(picks).toEqual(["e2"]);
+    });
+
+    it("leaves a non-searchable list without a search box", async () => {
+      mount(createElement(Select, { value: "a", options: opts, onChange: () => {}, ariaLabel: "Fruit" }));
+      await act(async () => {
+        (container.querySelector("button") as HTMLButtonElement).click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      expect(document.body.querySelector("input[role='combobox']")).toBeNull();
+      expect(document.body.querySelectorAll("[role='option']").length).toBe(2);
+    });
+  });
 });

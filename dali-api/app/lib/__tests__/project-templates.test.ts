@@ -49,7 +49,7 @@ describe("captureProjectBlueprint", () => {
 
   it("assigns epic and story refs and remaps task links", async () => {
     prismaMock.epic.findMany.mockResolvedValue([
-      { id: "epicA", title: "A", description: "da", stories: [{ id: "storyA", title: "S", notes: null, successMetric: null, acceptanceCriteria: null, category: null, priority: null }] },
+      { id: "epicA", title: "A", description: "da", stories: [{ id: "storyA", title: "S", notes: null, successMetric: null, acceptanceCriteria: null, category: null }] },
     ]);
     prismaMock.task.findMany.mockResolvedValue([
       { id: "t1", title: "Task", description: null, status: "Done", priority: "Normal", checklist: [{ text: "x", done: false }], epicId: "epicA", storyId: "storyA", domainId: "d1", startsAt: null, dueAt: null },
@@ -121,7 +121,7 @@ describe("instantiateProjectTemplate", () => {
     return created;
   }
 
-  const storyBase = { notes: null, successMetric: null, acceptanceCriteria: null, category: null, priority: null };
+  const storyBase = { notes: null, successMetric: null, acceptanceCriteria: null, category: null };
   const taskBase = { description: null, priority: "High" as const, checklist: null, domainId: null };
 
   it("rebuilds epics, stories and tasks, remapping epic and story links", async () => {
@@ -135,6 +135,16 @@ describe("instantiateProjectTemplate", () => {
     expect(created.story[0]).toMatchObject({ epicId: "epic_1" });
     expect(created.task[0]).toMatchObject({ epicId: "epic_1", storyId: "story_1", createdById: "u1" });
     expect(created.task[0].checklist).toEqual([{ text: "c", done: true }]);
+  });
+
+  it("does not write a story priority from an older blueprint", async () => {
+    const created = setup({
+      version: 2,
+      epics: [{ ref: "e0", title: "Epic", description: null, stories: [{ ref: "s0", title: "Story", ...storyBase, priority: "Must" }] }],
+      tasks: [],
+    });
+    await instantiateProjectTemplate({ templateId: "tpl", name: "New", createdBy: "u1" });
+    expect(created.story[0]).not.toHaveProperty("priority");
   });
 
   it("restores the story checklist and folds acceptance criteria into it", async () => {

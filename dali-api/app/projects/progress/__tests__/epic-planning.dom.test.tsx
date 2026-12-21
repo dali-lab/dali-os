@@ -271,8 +271,8 @@ describe("Timeline planning writes", () => {
     const { calls } = await mount({ url: "/?view=timeline" });
     await click(byLabel("Expand Accounts"));
     await openRowMenu("s1");
-    await click(menuItem("Move to epic"));
-    const sub = q('[data-menu-sub][aria-label="Move to epic"]')!;
+    await click(menuItem("Move to epic…"));
+    const sub = q('[data-menu-sub][aria-label="Move to epic…"]')!;
     await click([...sub.querySelectorAll("[role=menuitem]")].find((m) => m.textContent === "Search")!);
     expect(posts(calls)).toEqual([{ url: "/api/stories/s1", method: "POST", body: { epicId: "e2" } }]);
   });

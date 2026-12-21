@@ -196,7 +196,7 @@ export function DeadlineMenu({
   );
 }
 
-function DeadlineMonth({
+export function DeadlineMonth({
   value,
   context,
   onPick,

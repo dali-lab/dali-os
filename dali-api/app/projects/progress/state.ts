@@ -349,11 +349,10 @@ export function listColumns(kind: BoardKind): ListColumn[] {
   return [...boardPolicy(kind).display.listColumns];
 }
 
-export const PLAN_COLUMNS = ["priority", "status", "sprints", "done", "owner"] as const;
+export const PLAN_COLUMNS = ["status", "sprints", "done", "owner"] as const;
 export type PlanColumn = (typeof PLAN_COLUMNS)[number];
 
 export const PLAN_COLUMN_LABELS: Record<PlanColumn, string> = {
-  priority: "Priority",
   status: "Status",
   sprints: "Sprints",
   done: "Tasks done",
@@ -386,7 +385,7 @@ export function defaultDisplayPrefs(kind: BoardKind): DisplayPrefs {
     layouts: { ...DEFAULT_LAYOUTS },
     collapsedEpics: {},
     showArchived: false,
-    planColumns: { priority: true, status: true, sprints: true, done: true, owner: true },
+    planColumns: { status: true, sprints: true, done: true, owner: true },
     expandStories: false,
     showMilestones: true,
   };

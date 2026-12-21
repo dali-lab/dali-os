@@ -71,7 +71,7 @@ export type TimelinePlanning = {
   onBringOver?: () => void;
 };
 
-export const NEW_EPIC_HINT = "Press Enter to add it. It shows as Not scheduled until you open it and set its weeks.";
+export const NEW_EPIC_HINT = "Press Enter to add it. It starts this sprint and runs for two sprints.";
 
 type Line = { type: "row"; row: TimelineRow; epic: TimelineRow | null } | { type: "add-story"; epicId: string } | { type: "pick-story" } | { type: "group"; label: string };
 

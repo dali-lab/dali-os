@@ -30,6 +30,31 @@ export function PanelRow({ label, children }: { label: string; children: ReactNo
   );
 }
 
+export function AddFieldRow<K extends string>({
+  fields,
+  onAdd,
+}: {
+  fields: { key: K; label: string }[];
+  onAdd: (key: K) => void;
+}) {
+  if (fields.length === 0) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-1.5" aria-label="Add a field" role="group">
+      {fields.map((f) => (
+        <button
+          key={f.key}
+          type="button"
+          onClick={() => onAdd(f.key)}
+          className="inline-flex h-[26px] items-center gap-1 rounded-md border border-os-well px-2 text-xs font-semibold text-os-grey transition-colors hover:bg-os-hover hover:text-foreground"
+        >
+          <Plus className="h-3 w-3 text-muted-foreground" aria-hidden />
+          {f.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function PanelSection({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-2.5 border-t border-os-well pt-4">

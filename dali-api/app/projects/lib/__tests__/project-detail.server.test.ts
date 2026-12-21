@@ -213,7 +213,7 @@ describe("loadProjectDetail", () => {
     ]);
   });
 
-  it("gives each board story its priority and owner", async () => {
+  it("gives each board story its owner", async () => {
     const { resolvePhotoUrl } = await import("~/lib/photo");
     vi.mocked(resolvePhotoUrl).mockImplementation(async (url) => (url ? `https://cdn.test/${url}` : null));
     const story = (id: string, priority: string | null, owner: unknown) => ({
@@ -249,10 +249,9 @@ describe("loadProjectDetail", () => {
     expect(data.boardOptions.stories).toEqual([
       expect.objectContaining({
         id: "owned",
-        priority: "Must",
         owner: { id: "u2", name: "Grace Hopper", image: "https://cdn.test/grace.png" },
       }),
-      expect.objectContaining({ id: "open", priority: null, owner: null }),
+      expect.objectContaining({ id: "open", owner: null }),
     ]);
   });
 

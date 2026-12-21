@@ -249,7 +249,6 @@ export type BoardStory = {
   title: string;
   epicId: string;
   archived?: boolean;
-  priority?: "Must" | "Should" | "Could" | "Wont" | null;
   owner?: BoardStoryOwner | null;
 };
 

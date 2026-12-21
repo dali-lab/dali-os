@@ -25,7 +25,8 @@ import { createProjectTask } from "../task-client";
 import { dayOf, sendJson, toDayIso } from "../panels/autosave";
 import { DescriptionField } from "../DescriptionField";
 import { NO_PARENT, parentIds, parentOptions, parentValue } from "../panels/parent";
-import { flattenSprints, sprintCaption, sprintTitle } from "../sprints";
+import { flattenSprints, sprintPickerOptions, sprintTitle } from "../sprints";
+import { blockedByOptions } from "../dependencies";
 import { NEW_TASK_EVENT, NEW_TASK_PARAM } from "./events";
 import {
   autoDomain,
@@ -161,11 +162,19 @@ function NewTaskForm() {
   const crumb = useMemo(() => crumbName(boardKind, data.projectName), [boardKind, data.projectName]);
 
   const sprintOptions = useMemo(
-    () => [
-      { value: NO_SPRINT, label: "No sprint" },
-      ...sprints.map((s) => ({ value: String(s.startsOn), label: sprintCaption(s, data.currentSprintStart, data.todayMs) })),
-    ],
-    [sprints, data.currentSprintStart],
+    () => sprintPickerOptions(sprints, data.currentSprintStart, data.todayMs, NO_SPRINT),
+    [sprints, data.currentSprintStart, data.todayMs],
+  );
+  const blockOptions = useMemo(
+    () =>
+      blockedByOptions({
+        tasks,
+        stories: options.stories,
+        storyId: form.storyId || null,
+        epicId: form.epicId || null,
+        selected: form.dependsOn,
+      }),
+    [tasks, options.stories, form.storyId, form.epicId, form.dependsOn],
   );
   const memberPhotos = useMemo(() => new Map(data.members.map((m) => [m.id, m.photoUrl])), [data.members]);
   const memberOptions = useMemo(
@@ -345,6 +354,8 @@ function NewTaskForm() {
           {hasParent && (
             <Select
               ariaLabel="Part of"
+              searchable
+              searchPlaceholder="Search epics and stories"
               value={parentValue(form)}
               options={parentOptions(options)}
               buttonClassName={cn(PROPERTY_CHIP, "max-w-full")}
@@ -384,7 +395,7 @@ function NewTaskForm() {
               <MultiSelect
                 ariaLabel="Blocked by"
                 values={form.dependsOn}
-                options={tasks.map((t) => ({ value: t.id, label: t.title }))}
+                options={blockOptions}
                 placeholder="Nothing"
                 onChange={(dependsOn) => patchForm({ dependsOn })}
               />

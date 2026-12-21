@@ -174,7 +174,6 @@ function PlanTimelineView(_props: TimelineViewProps) {
       counts: countTasks(tasks, epics),
       rollups: data.rollups,
       sprints,
-      priorities: timeline?.storyPriorities ?? {},
       tasks: tasks.map((t) => ({
         id: t.id,
         title: t.title,

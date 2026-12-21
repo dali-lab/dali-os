@@ -103,7 +103,6 @@ export type ProgressTimelineData = {
   education?: EducationTimelineData;
   epics: TimelineEpic[];
   terms: { code: string; startsAt: string; endsAt: string }[];
-  storyPriorities?: Record<string, string | null>;
   teamSizes?: Record<string, number>;
 };
 

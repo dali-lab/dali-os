@@ -3,15 +3,8 @@ import { prisma } from "~/lib/db.server";
 import { requireProjectEditAccess } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { createEpic } from "../lib/epics.server";
-
-// POST /api/projects/:id/epics
-//
-// Create an epic on a project. Body:
-//   { title, startsAt?, endsAt? }
-// position is appended after the current max.
-// startsAt/endsAt are optional ISO strings (nullable on the model); if both
-// are given, endsAt must be after startsAt.
-// Same permission model as project edit (isCore === Admin || Core).
+import { ownerIfOnTeam } from "../lib/project-team.server";
+import { defaultEpicSpan, loadBoardSprintContext } from "../lib/task-sprint.server";
 
 type Body = {
   title: string;
@@ -81,9 +74,19 @@ export async function action({ request, params }: Route.ActionArgs) {
     return withCors(request, Response.json({ error: "Project not found" }, { status: 404 }));
   }
 
+  const explicitDates = "startsAt" in body || "endsAt" in body;
+  const ctx = explicitDates ? null : await loadBoardSprintContext(params.id);
+  const span = ctx ? defaultEpicSpan(ctx) : null;
+  const ownerId = await ownerIfOnTeam(params.id, gate.auth.user.sub, { request });
+
   const epic = await createEpic({
     projectId: params.id,
-    fields: { title, startsAt: startsAt ?? null, endsAt: endsAt ?? null },
+    fields: {
+      title,
+      startsAt: startsAt ?? span?.startsAt ?? null,
+      endsAt: endsAt ?? span?.endsAt ?? null,
+      ownerId,
+    },
     actorId: gate.auth.user.sub,
     request,
   });

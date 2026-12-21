@@ -153,7 +153,7 @@ describe("buildPlanRows", () => {
     { id: "e2", title: "Search", termIds: [] },
   ];
   const stories: BoardStory[] = [
-    { id: "s1", title: "Sign in", epicId: "e1", priority: "Must" },
+    { id: "s1", title: "Sign in", epicId: "e1" },
     { id: "s3", title: "Index", epicId: "e2" },
     { id: "s2", title: "Sign out", epicId: "e1" },
   ];
@@ -199,7 +199,7 @@ describe("buildPlanRows", () => {
     expect(search!.loose).toEqual({ done: 0, total: 0, listed: 0 });
   });
 
-  it("carries priority, status from the rollups and the derived owner", () => {
+  it("carries status from the rollups and the derived owner", () => {
     const rows = build({
       epics,
       stories,
@@ -207,8 +207,8 @@ describe("buildPlanRows", () => {
       rollups: { stories: { s1: rollup("InProgress") }, epics: { e1: rollup("Todo") } },
     });
     const [s1, s2] = rows[0]!.stories;
-    expect(s1).toMatchObject({ priority: "Must", status: "InProgress", owner: null });
-    expect(s2).toMatchObject({ priority: null, status: null, owner: { label: "Ada L.", derived: true } });
+    expect(s1).toMatchObject({ status: "InProgress", owner: null });
+    expect(s2).toMatchObject({ status: null, owner: { label: "Ada L.", derived: true } });
     expect(rows[0]!.status).toBe("Todo");
   });
 

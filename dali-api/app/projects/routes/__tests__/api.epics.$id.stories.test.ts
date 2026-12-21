@@ -6,6 +6,7 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
   ...(await orig<typeof import("~/lib/events/emit.server")>()),
   emit: vi.fn().mockResolvedValue(undefined),
 }));
+vi.mock("~/projects/lib/project-team.server", () => ({ ownerIfOnTeam: vi.fn() }));
 vi.mock("~/lib/cors", () => ({
   withCors: (_req: Request, res: Response) => res,
   handlePreflight: () => null,
@@ -14,6 +15,7 @@ vi.mock("~/lib/cors", () => ({
 import { requireProjectEditAccess } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { emit } from "~/lib/events/emit.server";
+import { ownerIfOnTeam } from "~/projects/lib/project-team.server";
 import { action } from "~/projects/routes/api.epics.$id.stories";
 
 const EPIC_ID = "epic-1";
@@ -36,6 +38,7 @@ function call(method: string, body?: unknown, rawBody?: string) {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireProjectEditAccess).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as any);
+  vi.mocked(ownerIfOnTeam).mockImplementation(async (_p, userId) => userId);
   m.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(m));
   m.epic = { findUnique: vi.fn().mockResolvedValue({ id: EPIC_ID, projectId: PROJECT_ID }) };
   m.userStory = {
@@ -119,10 +122,7 @@ describe("validation", () => {
     expect(await res.json()).toEqual({ error: "Title is required" });
   });
 
-  it("rejects an unknown priority or date", async () => {
-    expect(await (await call("POST", { title: "a", priority: "Urgent" })).json()).toEqual({
-      error: "Invalid priority",
-    });
+  it("rejects an unparseable date", async () => {
     expect(await (await call("POST", { title: "a", startsAt: "zzz" })).json()).toEqual({
       error: "Invalid startsAt",
     });
@@ -134,19 +134,19 @@ describe("validation", () => {
 });
 
 describe("create", () => {
-  it("appends at position 0 in an empty epic, nulls blanks, and writes no legacy status", async () => {
+  it("appends at position 0 in an empty epic, nulls blanks, and starts the notes from the template", async () => {
     const res = await call("POST", { title: " Login " });
     expect(await res.json()).toEqual({ id: "new-story" });
     expect(m.userStory.create).toHaveBeenCalledWith({
       data: {
         epicId: EPIC_ID,
         title: "Login",
-        notes: null,
+        notes: "As a …, I want … so that …",
+        ownerId: "u1",
         position: 0,
         startsAt: null,
         endsAt: null,
         successMetric: null,
-        priority: null,
         category: null,
       },
       select: { id: true },
@@ -164,7 +164,7 @@ describe("create", () => {
     expect(m.userStory.create.mock.calls[0][0].data.position).toBe(5);
   });
 
-  it("stores trimmed text, priority and UTC-midnight dates, ignoring a legacy status", async () => {
+  it("stores trimmed text and UTC-midnight dates, ignoring a legacy status and any priority", async () => {
     await call("POST", {
       title: "a",
       notes: " n ",
@@ -180,18 +180,35 @@ describe("create", () => {
       epicId: EPIC_ID,
       title: "a",
       notes: "n",
+      ownerId: "u1",
       position: 0,
       startsAt: new Date("2026-11-03T00:00:00.000Z"),
       endsAt: new Date("2026-11-10T00:00:00.000Z"),
       successMetric: "m",
       checklist: [{ text: "c", done: false }],
-      priority: "Should",
       category: "UX",
     });
   });
 
-  it("treats an empty-string priority as none", async () => {
-    await call("POST", { title: "a", priority: "" });
-    expect(m.userStory.create.mock.calls[0][0].data.priority).toBeNull();
+  it("keeps notes the caller wrote instead of the template", async () => {
+    await call("POST", { title: "a", notes: "Mine" });
+    expect(m.userStory.create.mock.calls[0][0].data.notes).toBe("Mine");
+  });
+
+  it("falls back to the template for blank notes", async () => {
+    await call("POST", { title: "a", notes: "   " });
+    expect(m.userStory.create.mock.calls[0][0].data.notes).toBe("As a …, I want … so that …");
+  });
+
+  it("owns a new story by the caller when they are on the project team", async () => {
+    await call("POST", { title: "a" });
+    expect(ownerIfOnTeam).toHaveBeenCalledWith(PROJECT_ID, "u1", { request: expect.any(Request) });
+    expect(m.userStory.create.mock.calls[0][0].data.ownerId).toBe("u1");
+  });
+
+  it("leaves the owner empty when the caller is not on the team", async () => {
+    vi.mocked(ownerIfOnTeam).mockResolvedValue(null);
+    await call("POST", { title: "a" });
+    expect(m.userStory.create.mock.calls[0][0].data.ownerId).toBeNull();
   });
 });

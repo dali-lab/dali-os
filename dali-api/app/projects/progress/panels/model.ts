@@ -6,10 +6,6 @@ import type { ProgressRollup, ProgressTask } from "../types";
 
 export const STORY_TEMPLATE = "As a \nI want to \nso that ";
 
-export const PRIORITY_LABELS = { Must: "Must", Should: "Should", Could: "Could", Wont: "Won't" } as const;
-export type StoryPriority = keyof typeof PRIORITY_LABELS;
-export const STORY_PRIORITIES = Object.keys(PRIORITY_LABELS) as StoryPriority[];
-
 export function taskProgress(tasks: readonly Pick<ProgressTask, "status">[]): { done: number; total: number; label: string } {
   const live = tasks.filter((t) => t.status !== "Cancelled");
   const done = live.filter((t) => t.status === "Done").length;
@@ -48,19 +44,8 @@ export function notesToSave(draft: string, saved: string | null): string | null 
   return next === ((saved ?? "").trim() || null) ? undefined : next;
 }
 
-export const PRIORITY_CHIPS: Record<StoryPriority, string> = {
-  Must: "Must have",
-  Should: "Should have",
-  Could: "Could have",
-  Wont: "Won't have",
-};
-
 export function previousFields<T extends object>(detail: T, local: Partial<T>): Partial<T> {
   return Object.fromEntries(Object.keys(local).map((k) => [k, detail[k as keyof T]])) as Partial<T>;
-}
-
-export function dayToMs(day: string): number {
-  return Date.parse(`${day}T00:00:00.000Z`);
 }
 
 export type ArchivedBy = { id: string; name: string } | null;

@@ -62,6 +62,7 @@ export async function createEpic(
         description: a.fields.description ?? null,
         startsAt: a.fields.startsAt ?? null,
         endsAt: a.fields.endsAt ?? null,
+        ...(a.fields.ownerId ? { ownerId: a.fields.ownerId } : {}),
         ...(a.fields.statusOverride ? { statusOverride: a.fields.statusOverride } : {}),
       },
       select: { id: true },

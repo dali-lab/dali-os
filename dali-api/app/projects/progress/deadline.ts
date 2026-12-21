@@ -1,7 +1,7 @@
 import { DAY_MS, WEEK_MS, firstWeekdayOnOrAfter, utcDayMs } from "~/lib/lab-weeks.shared";
 import type { SprintAnchorKind } from "~/lib/board-sprints.shared";
 import type { FlatSprint } from "./sprints";
-import { formatDay, formatWeekdayDay } from "./sprints";
+import { formatDay, formatRange, formatWeekdayDay, sprintSpanLabel } from "./sprints";
 import type { LabMilestone } from "./types";
 
 export type DeadlineContext = {
@@ -199,4 +199,94 @@ export function nextSessionCaption(dueAt: string | null, sessions: readonly numb
   const next = sessions.map(utcDayMs).sort((a, b) => a - b).find((d) => d >= today);
   if (next === undefined) return null;
   return utcDayMs(new Date(dueAt).getTime()) === Math.max(today, next - DAY_MS) ? "before next session" : null;
+}
+
+export type StartSuggestion = {
+  id: "today" | "next-sprint" | "after-blocker";
+  label: string;
+  dateMs: number;
+};
+
+export type StartBlocker = { title: string; dueAt: string | null; status: string };
+
+export function startSuggestions(
+  ctx: Pick<DeadlineContext, "todayMs" | "nextSprint">,
+  blockers: readonly StartBlocker[],
+): StartSuggestion[] {
+  const today = utcDayMs(ctx.todayMs);
+  const out: StartSuggestion[] = [{ id: "today", label: "Today", dateMs: today }];
+  if (ctx.nextSprint) {
+    out.push({ id: "next-sprint", label: "Start of next sprint", dateMs: utcDayMs(ctx.nextSprint.startsOn) });
+  }
+  const waiting = blockers
+    .filter((b) => b.status !== "Done" && b.status !== "Cancelled" && b.dueAt !== null)
+    .sort((a, b) => Date.parse(b.dueAt!) - Date.parse(a.dueAt!))[0];
+  if (waiting) {
+    out.push({
+      id: "after-blocker",
+      label: `After "${waiting.title}" is done`,
+      dateMs: utcDayMs(Date.parse(waiting.dueAt!)) + DAY_MS,
+    });
+  }
+  const seen = new Set<number>();
+  return out.filter((s) => {
+    if (s.dateMs < today || seen.has(s.dateMs)) return false;
+    seen.add(s.dateMs);
+    return true;
+  });
+}
+
+export type EpicSpanOption = {
+  id: "this-sprint" | "next-two" | "milestone" | "rest-of-term";
+  label: string;
+  hint: string;
+  startMs: number;
+  endMs: number;
+};
+
+type SpanSprint = Pick<FlatSprint, "number" | "startsOn" | "endsOn" | "termId" | "termCode">;
+
+export function spanHint(startMs: number, endMs: number, sprints: readonly SpanSprint[]): string {
+  return `${sprintSpanLabel(startMs, endMs, sprints)} · ${formatRange(startMs, endMs)}`;
+}
+
+export function epicSpanOptions(
+  sprints: readonly SpanSprint[],
+  milestones: readonly Pick<LabMilestone, "title" | "startsOn">[],
+  todayMs: number,
+): EpicSpanOption[] {
+  const today = utcDayMs(todayMs);
+  const at = sprints.findIndex((s) => today >= s.startsOn && today <= s.endsOn);
+  const from = at >= 0 ? at : sprints.findIndex((s) => s.startsOn > today);
+  if (from < 0) return [];
+  const here = sprints[from]!;
+  const make = (id: EpicSpanOption["id"], label: string, last: SpanSprint): EpicSpanOption => ({
+    id,
+    label,
+    hint: spanHint(here.startsOn, last.endsOn, sprints),
+    startMs: here.startsOn,
+    endMs: last.endsOn,
+  });
+
+  const out: EpicSpanOption[] = [make("this-sprint", "This sprint", here)];
+  const next = sprints[from + 1];
+  if (next) out.push(make("next-two", "Next 2 sprints", next));
+
+  const milestone = [...milestones].sort((a, b) => a.startsOn - b.startsOn).find((m) => m.startsOn > today);
+  if (milestone) {
+    const before = milestone.startsOn - DAY_MS;
+    const last = [...sprints.slice(from)].reverse().find((s) => s.startsOn <= before);
+    if (last) out.push(make("milestone", `Until ${milestone.title}`, last));
+  }
+
+  const termLast = [...sprints].reverse().find((s) => s.termId === here.termId);
+  if (termLast) out.push(make("rest-of-term", "Rest of term", termLast));
+
+  const seen = new Set<string>();
+  return out.filter((o) => {
+    const key = `${o.startMs}-${o.endMs}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }

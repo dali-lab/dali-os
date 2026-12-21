@@ -4,8 +4,6 @@ import { archiveOwnerFields, InvalidDependencyTargetError } from "~/projects/lib
 import { OffTeamError } from "~/projects/lib/project-team.server";
 import { loadProjectRollups } from "~/projects/lib/rollup-status.server";
 import {
-  STORY_PRIORITIES,
-  isStoryPriority,
   normStoryText,
   parseStoryDay,
   StoryMoveError,
@@ -27,12 +25,6 @@ export const UPDATE_STORY_PROPERTIES = {
   endsAt: {
     type: "string",
     description: "Date-only string (YYYY-MM-DD) or empty string to clear.",
-  },
-  priority: {
-    type: "string",
-    enum: [...STORY_PRIORITIES, ""] as string[],
-    description:
-      "Story priority (Must/Should/Could/Wont). Empty string clears.",
   },
   successMetric: {
     type: "string",
@@ -72,7 +64,6 @@ type Input = {
   statusOverride?: string | null;
   startsAt?: string;
   endsAt?: string;
-  priority?: string;
   successMetric?: string;
   acceptanceCriteria?: string;
   category?: string;
@@ -118,15 +109,6 @@ export async function runUpdateStory(callerId: string, input: Input) {
   if (acceptanceCriteria) data.acceptanceCriteria = acceptanceCriteria;
   if (input.category !== undefined) data.category = normStoryText(input.category);
   if (input.epicId !== undefined) data.epicId = input.epicId;
-  if (input.priority !== undefined) {
-    if (input.priority === "" || input.priority === null) {
-      data.priority = null;
-    } else if (isStoryPriority(input.priority)) {
-      data.priority = input.priority;
-    } else {
-      throw new UpdateStoryError("Invalid priority", 400);
-    }
-  }
   for (const key of ["startsAt", "endsAt"] as const) {
     const raw = input[key];
     if (raw === undefined) continue;

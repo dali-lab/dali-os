@@ -20,6 +20,7 @@ import { listActiveCoreMembers } from "~/lib/core-members.server";
 import { currentTermInstructorIds } from "~/projects/lib/education-board.server";
 import {
   assertOwnerOnTeam,
+  ownerIfOnTeam,
   OffTeamError,
   offTeamUserIds,
   personSummary,
@@ -211,6 +212,20 @@ describe("assertOwnerOnTeam", () => {
   it("skips the team check when the owner is not changing", async () => {
     await expect(assertOwnerOnTeam("p1", "x", { currentOwnerId: "x" })).resolves.toBeUndefined();
     expect(db.project.findUnique).not.toHaveBeenCalled();
+  });
+});
+
+describe("ownerIfOnTeam", () => {
+  beforeEach(() => {
+    db.projectAssignment.findMany.mockResolvedValue([assignment("u1", "t2", 2)]);
+  });
+
+  it("returns the user when they are on the team", async () => {
+    expect(await ownerIfOnTeam("p1", "u1")).toBe("u1");
+  });
+
+  it("returns null when they are off the team", async () => {
+    expect(await ownerIfOnTeam("p1", "x")).toBeNull();
   });
 });
 

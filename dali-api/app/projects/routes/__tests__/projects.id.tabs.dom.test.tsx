@@ -65,7 +65,6 @@ function loaderData(over: Record<string, unknown> = {}) {
   return {
     project: { id: "p1", name: "Atlas", partners: [] },
     teams: [],
-    storyPriorities: {},
     progress: { boardKind: "Standard" },
     boardOptions: { epics: [], members: [], terms: [], currentTermId: null },
     tasks: [],

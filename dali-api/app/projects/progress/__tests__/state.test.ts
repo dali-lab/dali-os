@@ -301,7 +301,7 @@ describe("display prefs layouts", () => {
       "Standard",
     );
     expect(stored.collapsedEpics).toEqual({ e1: true, e2: false });
-    expect(stored.planColumns).toEqual({ priority: true, status: true, sprints: true, done: true, owner: false });
+    expect(stored.planColumns).toEqual({ status: true, sprints: true, done: true, owner: false });
     expect(stored.expandStories).toBe(true);
     expect(stored.showMilestones).toBe(true);
     expect(sanitizeDisplayPrefs({ collapsedEpics: ["e1"] }, "Standard").collapsedEpics).toEqual({});

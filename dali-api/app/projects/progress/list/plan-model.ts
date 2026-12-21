@@ -14,7 +14,6 @@ export type PlanCounts = { done: number; total: number };
 export type PlanStoryRow = {
   id: string;
   title: string;
-  priority: BoardStory["priority"] | null;
   status: TaskStatus | null;
   sprints: string | null;
   tasks: PlanCounts;
@@ -127,7 +126,6 @@ export function buildPlanRows(input: {
           return {
             id: s.id,
             title: s.title,
-            priority: s.priority ?? null,
             status: rollups.stories[s.id]?.effective ?? null,
             sprints: sprintRange(st, sprints),
             tasks: countTasks(st),
