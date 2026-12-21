@@ -209,13 +209,13 @@ describe("New task menu", () => {
   it("lists Task, Story, Epic on Tasks", async () => {
     await mount();
     await click(byLabel("More to create"));
-    expect(items()).toEqual(["Task", "Story⇧S", "Epic⇧E"]);
+    expect(items()).toEqual(["TaskC", "Story⇧S", "Epic⇧E"]);
   });
 
   it("lists Epic, Story, Task on Plan", async () => {
     await mount("/?view=outline");
     await click(byLabel("More to create"));
-    expect(items()).toEqual(["Epic⇧E", "Story⇧S", "Task"]);
+    expect(items()).toEqual(["Epic⇧E", "Story⇧S", "TaskC"]);
   });
 
   it("is a plain New task button on Core", async () => {

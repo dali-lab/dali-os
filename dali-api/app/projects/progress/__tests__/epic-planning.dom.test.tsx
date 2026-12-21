@@ -160,7 +160,7 @@ describe("New task split button", () => {
     expect(q("[data-new-split]")).not.toBeNull();
     await click(byLabel("More to create"));
     const items = [...document.querySelectorAll("[role=menuitem]")].map((m) => m.textContent);
-    expect(items).toEqual(["Task", "Story⇧S", "Epic⇧E"]);
+    expect(items).toEqual(["TaskC", "Story⇧S", "Epic⇧E"]);
     await click(menuItem("Task"));
     expect(q("[role=dialog]")).not.toBeNull();
   });
