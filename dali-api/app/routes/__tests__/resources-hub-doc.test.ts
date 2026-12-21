@@ -162,6 +162,11 @@ describe("hub doc view loader", () => {
       expect((await get("a")).more).toEqual([]);
     });
 
+    it("carries each doc's icon for the footer", async () => {
+      rows[2] = doc("c", { iconEmoji: "💡" });
+      expect((await get("a")).more).toContainEqual({ id: "c", title: "Title c", iconEmoji: "💡" });
+    });
+
     it("caps the list at five", async () => {
       const ids = ["a", "b", "c", "d", "e", "f", "g", "h"];
       rows = ids.map((id) => doc(id));
