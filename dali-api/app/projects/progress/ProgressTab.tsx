@@ -9,9 +9,10 @@ import { ProgressSidePanel } from "./ProgressSidePanel";
 import { TaskOrderProvider } from "./task-order";
 import { NewTaskProvider } from "./new-task";
 import { NewTaskDialog } from "./new-task/NewTaskDialog";
+import { useDependencyIndex } from "./dependencies";
 import { useBoardFilters, useDisplayPrefs, useProgressView, useRememberLayout, useSidePanel, useSprintSelection } from "./hooks";
 import { useProgress } from "./context";
-import { applyFilters, hasActiveFilters } from "./state";
+import { applyFilters, hasActiveFilters, sideOf } from "./state";
 import type { ProgressShellProps } from "./types";
 import { BoardView } from "./views/BoardView";
 import { ListView } from "./views/ListView";
@@ -27,7 +28,13 @@ function ProgressBody() {
   const { filters } = useBoardFilters();
   const { prefs } = useDisplayPrefs();
   const { openTask } = useSidePanel();
-  const filtered = useMemo(() => applyFilters(tasks, filters, data.todayMs), [tasks, filters, data.todayMs]);
+  const dependencyIndex = useDependencyIndex();
+  const planRows = sideOf(view) === "plan";
+  const taskFilters = useMemo(() => (planRows ? { ...filters, dependencies: null } : filters), [planRows, filters]);
+  const filtered = useMemo(
+    () => applyFilters(tasks, taskFilters, data.todayMs, dependencyIndex),
+    [tasks, taskFilters, data.todayMs, dependencyIndex],
+  );
   const outreachData = useOutreachOptional();
   const listed = view === "board" || view === "list";
   const noInitiatives =
@@ -42,16 +49,16 @@ function ProgressBody() {
           {noInitiatives && <NoInitiatives />}
           {noMatches && <NoMatches />}
           {view === "board" && outreach && !noInitiatives && !noMatches && (
-            <OutreachBoardView tasks={filtered} allTasks={tasks} sprint={sprint} filters={filters} display={prefs} openTask={openTask} />
+            <OutreachBoardView tasks={filtered} allTasks={tasks} sprint={sprint} filters={taskFilters} display={prefs} openTask={openTask} />
           )}
           {view === "board" && !outreach && (
-            <BoardView tasks={filtered} allTasks={tasks} sprint={sprint} filters={filters} display={prefs} openTask={openTask} />
+            <BoardView tasks={filtered} allTasks={tasks} sprint={sprint} filters={taskFilters} display={prefs} openTask={openTask} />
           )}
           {view === "list" && !noInitiatives && !noMatches && (
-            <ListView tasks={filtered} allTasks={tasks} sprint={sprint} filters={filters} display={prefs} openTask={openTask} />
+            <ListView tasks={filtered} allTasks={tasks} sprint={sprint} filters={taskFilters} display={prefs} openTask={openTask} />
           )}
           {view === "timeline" && <TimelineView openTask={openTask} />}
-          {view === "outline" && <OutlineView tasks={filtered} filtered={hasActiveFilters(filters)} />}
+          {view === "outline" && <OutlineView tasks={filtered} filtered={hasActiveFilters(taskFilters)} />}
         </div>
         <ProgressSidePanel />
         {outreach ? <AddAlumHost /> : <NewTaskDialog />}

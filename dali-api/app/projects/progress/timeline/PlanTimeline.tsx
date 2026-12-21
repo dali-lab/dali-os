@@ -12,9 +12,12 @@ import { ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal, Plus } from "lu
 import { Button } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { InlineEdit } from "~/components/ui/InlineEdit";
-import { ContextMenu, Menu, MenuItem } from "~/components/ui/floating";
+import { ContextMenu, Menu, MenuItem, Tooltip } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
 import { HoverCard } from "./HoverCard";
+import { BlockedMark } from "../BlockedMark";
+import { blockersOf, type DependencyIndex, type DependencyNode } from "~/projects/lib/blocked";
+import { conflictCopy, dependencyArrows, type ArrowLine } from "./arrows";
 import type { Audience, HoverModel } from "./hover";
 import {
   LABEL_COLUMN_COMPACT_PX,
@@ -93,6 +96,7 @@ export type PlanTimelineProps = {
   planning?: TimelinePlanning;
   groupUnscheduled?: boolean;
   expandAll?: boolean;
+  dependencies?: DependencyIndex;
 };
 
 const ROW_H = 40;
@@ -170,6 +174,24 @@ export function PlanTimeline(props: PlanTimelineProps) {
   ]);
 
   const lines: Line[] = planEdit && pickingStory ? [{ type: "pick-story" }, ...rowLines] : rowLines;
+
+  const blockersFor = (id: string): DependencyNode[] => {
+    const node = props.dependencies?.get(id);
+    return node && props.dependencies ? blockersOf(node, props.dependencies) : [];
+  };
+
+  const arrowLines: ArrowLine[] = lines.map((line) => {
+    if (line.type === "group") return { h: GROUP_H, row: null };
+    if (line.type !== "row") return { h: STORY_ROW_H, row: null };
+    const row = line.row;
+    const live = drag?.id === row.id ? drag.span : null;
+    return {
+      h: row.kind === "story" ? STORY_ROW_H : ROW_H,
+      row: { ...row, startMs: live?.startMs ?? row.startMs, endMs: live?.endMs ?? row.endMs },
+    };
+  });
+  const arrows = props.dependencies ? dependencyArrows(arrowLines, columns, gridPx) : [];
+  const arrowRows = new Map(arrowLines.flatMap((l) => (l.row ? [[l.row.id, l.row] as const] : [])));
 
   function toggle(id: string) {
     setFlipped((prev) => {
@@ -391,6 +413,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
               compact={compact}
               selected={selected?.type === line.row.kind && selected.id === line.row.id}
               canEdit={editable && audience === "team"}
+              blockers={blockersFor(line.row.id)}
               onToggle={() => toggle(line.row.id)}
               onOpen={() => props.onOpen?.(line.row.kind, line.row.id)}
               onAddStory={props.onAddStory}
@@ -573,6 +596,57 @@ export function PlanTimeline(props: PlanTimelineProps) {
             );
           })}
 
+          {arrows.length > 0 && (
+            <svg
+              data-dependency-arrows
+              aria-hidden
+              width={gridPx}
+              height={arrowLines.reduce((sum, l) => sum + l.h, 0)}
+              className="pointer-events-none absolute left-0 z-[2] overflow-visible"
+              style={{ top: headerH + laneH }}
+            >
+              <defs>
+                <marker id="dep-arrow-ok" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+                  <path d="M0 0 L8 4 L0 8 Z" className="fill-os-grey" />
+                </marker>
+                <marker id="dep-arrow-conflict" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+                  <path d="M0 0 L8 4 L0 8 Z" className="fill-os-amber" />
+                </marker>
+              </defs>
+              {arrows.map((a) => {
+                const conflict = a.state === "conflict";
+                const dependent = arrowRows.get(a.dependentId)!;
+                const blocker = arrowRows.get(a.blockerId)!;
+                const copy = conflict ? conflictCopy(dependent, blocker, columns) : null;
+                return (
+                  <g key={a.key} data-arrow={a.state} data-blocker={a.blockerId} data-dependent={a.dependentId}>
+                    <path
+                      d={a.d}
+                      fill="none"
+                      strokeWidth={1.5}
+                      strokeDasharray={conflict ? "4 3" : undefined}
+                      markerEnd={`url(#dep-arrow-${a.state})`}
+                      className={conflict ? "stroke-os-amber" : "stroke-os-grey"}
+                    />
+                    {copy && (
+                      <Tooltip
+                        variant="rich"
+                        content={
+                          <span data-arrow-hover className="flex flex-col gap-1">
+                            <span className="font-semibold">{copy.title}</span>
+                            <span className="text-muted-foreground">{copy.body}</span>
+                          </span>
+                        }
+                      >
+                        <path d={a.d} fill="none" stroke="transparent" strokeWidth={12} style={{ pointerEvents: "stroke" }} />
+                      </Tooltip>
+                    )}
+                  </g>
+                );
+              })}
+            </svg>
+          )}
+
           {planEdit && (
             <div style={{ height: ROW_H }} className="relative z-[1] flex items-center border-t border-border/60 px-2 text-xs text-muted-foreground">
               {addingEpic && NEW_EPIC_HINT}
@@ -626,6 +700,7 @@ function LabelCell({
   compact,
   selected,
   canEdit,
+  blockers,
   onToggle,
   onOpen,
   onAddStory,
@@ -637,6 +712,7 @@ function LabelCell({
   compact: boolean;
   selected: boolean;
   canEdit: boolean;
+  blockers: DependencyNode[];
   onToggle: () => void;
   onOpen: () => void;
   onAddStory?: (epicId: string) => void;
@@ -691,6 +767,7 @@ function LabelCell({
           {row.title}
         </button>
       )}
+      {blockers.length > 0 && !plan?.renaming && <BlockedMark blockers={blockers} iconOnly />}
       {plan && !compact && !plan.renaming && (
         <span className="flex shrink-0 items-center opacity-0 transition-opacity focus-within:opacity-100 group-hover/label:opacity-100 touch:opacity-100">
           {row.kind === "epic" && <IconButton label="Add story" icon={Plus} onClick={plan.onAddStory} />}

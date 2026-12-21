@@ -11,6 +11,7 @@ export type TimelineEpicRow = {
   startsAt: Date | null;
   endsAt: Date | null;
   archivedAt?: Date | null;
+  dependsOn?: string[];
   stories: {
     id: string;
     title: string;
@@ -18,6 +19,7 @@ export type TimelineEpicRow = {
     startsAt: Date | null;
     endsAt: Date | null;
     archivedAt?: Date | null;
+    dependsOn?: string[];
   }[];
 };
 
@@ -43,6 +45,10 @@ export type TimelineTaskRow = {
   commentCount?: number;
   fileCount?: number;
 };
+
+function deps(row: { dependsOn?: string[] }): { dependsOn?: string[] } {
+  return row.dependsOn ? { dependsOn: row.dependsOn } : {};
+}
 
 /**
  * Resolve every epic, story and task onto the day grid the timeline draws.
@@ -121,6 +127,7 @@ export function buildTimelineEpics({
           title: st.title,
           description: st.notes,
           incomplete: !st.notes,
+          ...deps(st),
           startsAt: null,
           endsAt: null,
           tasks: [],
@@ -136,6 +143,7 @@ export function buildTimelineEpics({
         title: st.title,
         description: st.notes,
         incomplete: !st.notes && !st.startsAt && !st.endsAt,
+        ...deps(st),
         startsAt: new Date(sStart).toISOString(),
         endsAt: new Date(sEnd).toISOString(),
         tasks: includeTasks
@@ -204,6 +212,7 @@ export function buildTimelineEpics({
       id: e.id,
       title: e.title,
       description: e.description,
+      ...deps(e),
       startsAt: startMs != null ? new Date(startMs).toISOString() : null,
       endsAt: endMs != null ? new Date(endMs).toISOString() : null,
       stories,

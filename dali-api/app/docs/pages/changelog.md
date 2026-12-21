@@ -23,6 +23,7 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 
 ### Changed
 
+- `manage_task` (`create` and `update`) and `manage_epic` (`update`) take `dependsOn`, the ids a task or epic waits on in the same project. `get_task` returns `blockedBy`, `blocks` and `blocked`; `list_epics` returns `dependsOn`, `blocked` and `dateConflicts` on each epic and story; `list_my_tasks`, `list_board_tasks` and the project backlog resource return `blocked` on each task and take a `dependencies` filter (`blocked` or `blocking`).
 - `create_task`, `manage_task` (`create` and `update`) and `manage_outreach_alum` (`set_owner`) refuse to add an assignee who is not on the project team, with "Assignees must be on the project team." People already assigned can stay after they leave the team, and removing an assignee always works. The team is the project's staffed members and external mentors for the current or latest staffed term; on the Core, alumni outreach and Education boards it is Core and Admins (plus this term's instructors on Education). A project nobody has been staffed on accepts anyone.
 - The `meeting.attendance_marked` event carries `status`: `Here`, `Absent`, `Excused`, or null when someone is no longer marked. `mark_meeting_attendance` can change a sitting's attendance until 7 days after it ends; after that only Core and Admin can.
 - `meeting.attendance_marked` events, in `list_events` and webhooks, reach the person marked, the organizer, P3 mentors on the meeting's project this term, and Core. Other project members no longer get them.

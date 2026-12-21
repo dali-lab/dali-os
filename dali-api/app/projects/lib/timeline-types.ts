@@ -16,6 +16,7 @@ export type TimelineStory = {
   title: string;
   description?: string | null;
   incomplete?: boolean;
+  dependsOn?: string[];
   startsAt: string | null;
   endsAt: string | null;
   tasks: TimelineTask[];
@@ -25,6 +26,7 @@ export type TimelineEpic = {
   id: string;
   title: string;
   description?: string | null;
+  dependsOn?: string[];
   startsAt: string | null;
   endsAt: string | null;
   stories: TimelineStory[];

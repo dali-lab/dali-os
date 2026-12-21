@@ -16,8 +16,8 @@ const ACTIONS = ["create", "update", "set_status", "set_checklist", "delete", "l
 const MANAGE_TASK_DEF = {
   name: "manage_task",
   description: `Create and edit project or Core tasks. Pass \`action\`:
-- \`create\`: file a task at the end of its column. Requires title, plus projectId unless board is set. With no status, no dueAt and no sprint it goes to Backlog. Outside Backlog it is planned in sprintStartsOn (or sprintNumber), else the sprint containing its dueAt, else the board's current sprint; with no dueAt it gets that sprint's default deadline (dueAtDefault true). Optional offeringId and mirrorToGithubRepo (one of the project's repoUrls).
-- \`update\`: edit title, description, priority, startsAt, dueAt, epicId, storyId, domainId, offeringId, assigneeUserIds, or move it with sprintStartsOn (YYYY-MM-DD from list_sprints) or sprintNumber; empty sprintStartsOn sends it to Backlog. Requires taskId. Omit a field to keep it; empty string clears it. A default deadline moves with the task's sprint; a dueAt you set stays. A story pins its epic.
+- \`create\`: file a task at the end of its column. Requires title, plus projectId unless board is set. With no status, no dueAt and no sprint it goes to Backlog. Outside Backlog it is planned in sprintStartsOn (or sprintNumber), else the sprint containing its dueAt, else the board's current sprint; with no dueAt it gets that sprint's default deadline (dueAtDefault true). Optional offeringId, dependsOn (task ids in the same project it waits on) and mirrorToGithubRepo (one of the project's repoUrls).
+- \`update\`: edit title, description, priority, startsAt, dueAt, epicId, storyId, domainId, offeringId, assigneeUserIds, dependsOn (task ids in the same project; full replacement set), or move it with sprintStartsOn (YYYY-MM-DD from list_sprints) or sprintNumber; empty sprintStartsOn sends it to Backlog. Requires taskId. Omit a field to keep it; empty string clears it. A default deadline moves with the task's sprint; a dueAt you set stays. A story pins its epic.
 - \`set_status\`: move a task to another column, e.g. Done. Requires taskId, status. Assignees can do this too. With product tracking on, moving an unassigned task to InProgress assigns the caller (autoAssigned in the result).
 - \`set_checklist\`: replace the whole checklist. Requires taskId, items (empty array clears). Assignees can do this too.
 - \`delete\`: hard-delete a task with its assignees and comments. Requires taskId. Prefer status Cancelled to keep history.
@@ -33,6 +33,10 @@ Everything except set_status, set_checklist and comment needs Core or project-me
       action: { type: "string", enum: [...ACTIONS], description: "Operation to perform." },
       ...CREATE_TASK_PROPERTIES,
       ...UPDATE_TASK_PROPERTIES,
+      dependsOn: {
+        ...UPDATE_TASK_PROPERTIES.dependsOn,
+        description: "create: ids of tasks in the same project it waits on. update: the full replacement set (empty array clears; omit to keep). A task is blocked while any of them is not Done or Cancelled.",
+      },
       status: {
         ...UPDATE_TASK_STATUS_PROPERTIES.status,
         description: "set_status: the target column. create: defaults to Todo when dueAt is set, otherwise Backlog.",

@@ -123,13 +123,13 @@ describe("group by", () => {
 describe("filters", () => {
   it("parses owners, story and overdue", () => {
     const f = parseFilters(params("owner=a,b&story=s1&overdue=1"), "Standard");
-    expect(f).toEqual({ owners: ["a", "b"], story: "s1", epic: null, offering: null, initiative: null, query: "", overdue: true });
+    expect(f).toEqual({ owners: ["a", "b"], story: "s1", epic: null, offering: null, initiative: null, query: "", overdue: true, dependencies: null });
     expect(activeFilterCount(f)).toBe(3);
   });
 
   it("drops fields the board kind does not have", () => {
     const f = parseFilters(params("owner=a&story=s1&offering=o1"), "CoreBoard");
-    expect(f).toEqual({ owners: ["a"], story: null, epic: null, offering: null, initiative: null, query: "", overdue: false });
+    expect(f).toEqual({ owners: ["a"], story: null, epic: null, offering: null, initiative: null, query: "", overdue: false, dependencies: null });
     expect(filterFields("EducationBoard")).toEqual(["owner", "offering", "overdue"]);
   });
 
@@ -138,7 +138,7 @@ describe("filters", () => {
     expect(f).toMatchObject({ epic: "e1", story: NO_STORY });
     expect(activeFilterCount(f)).toBe(2);
     expect(parseFilters(params("epic=e1"), "CoreBoard").epic).toBeNull();
-    expect(filterFields("Standard")).toEqual(["owner", "epic", "story", "overdue"]);
+    expect(filterFields("Standard")).toEqual(["owner", "epic", "story", "overdue", "dependencies"]);
     const p = params("view=list&epic=e1&story=none");
     applyFiltersToParams(p, NO_FILTERS);
     expect(p.get("epic")).toBeNull();

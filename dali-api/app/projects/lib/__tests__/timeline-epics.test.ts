@@ -175,4 +175,28 @@ describe("buildTimelineEpics", () => {
     expect(epic.startsAt).toBe(D("2026-02-02").toISOString());
     expect(epic.endsAt).toBe(D("2026-02-09").toISOString());
   });
+
+  it("carries dependsOn on epics and stories when the rows have it", () => {
+    const [epic] = buildTimelineEpics({
+      epics: [
+        epicRow({
+          dependsOn: ["e0"],
+          stories: [{ id: "s1", title: "S", notes: null, startsAt: D("2026-01-05"), endsAt: D("2026-01-09"), dependsOn: ["s0"] }],
+        }),
+      ],
+      tasks: [],
+    });
+    expect(epic.dependsOn).toEqual(["e0"]);
+    expect(epic.stories[0].dependsOn).toEqual(["s0"]);
+  });
+
+  it("leaves dependsOn off rows that do not carry it, so partner payloads keep their shape", () => {
+    const [epic] = buildTimelineEpics({
+      epics: [epicRow({ stories: [{ id: "s1", title: "S", notes: null, startsAt: null, endsAt: null }] })],
+      tasks: [],
+    });
+    expect(epic).not.toHaveProperty("dependsOn");
+    expect(epic.stories[0]).not.toHaveProperty("dependsOn");
+  });
 });
+

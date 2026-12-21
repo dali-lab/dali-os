@@ -176,6 +176,7 @@ describe("loadProjectDetail", () => {
       endsAt: new Date("2026-04-12"),
       priority: "Medium",
       archivedAt,
+      dependencies: [],
     });
     const epic = (id: string, archivedAt: Date | null, stories: unknown[]) => ({
       id,
@@ -184,6 +185,7 @@ describe("loadProjectDetail", () => {
       startsAt: null,
       endsAt: null,
       archivedAt,
+      dependencies: [],
       stories,
     });
     const gone = new Date("2026-04-01");
@@ -222,6 +224,7 @@ describe("loadProjectDetail", () => {
       endsAt: null,
       priority,
       archivedAt: null,
+      dependencies: [],
       owner,
     });
     prisma.project.findUnique.mockResolvedValue({
@@ -234,6 +237,7 @@ describe("loadProjectDetail", () => {
           startsAt: null,
           endsAt: null,
           archivedAt: null,
+          dependencies: [],
           stories: [
             story("owned", "Must", { id: "u2", firstName: "Grace", lastName: "Hopper", photoUrl: "grace.png" }),
             story("open", null, null),
@@ -265,10 +269,11 @@ describe("loadProjectDetail", () => {
           startsAt: new Date("2026-04-06T00:00:00Z"),
           endsAt: new Date("2026-05-01T00:00:00Z"),
           archivedAt: null,
+          dependencies: [],
           owner: { id: "u2", firstName: "Grace", lastName: "Hopper", photoUrl: "grace.png" },
           stories: [],
         },
-        { id: "e2", title: "e2", description: null, startsAt: null, endsAt: null, archivedAt: null, owner: null, stories: [] },
+        { id: "e2", title: "e2", description: null, startsAt: null, endsAt: null, archivedAt: null, dependencies: [], owner: null, stories: [] },
       ],
     });
     const data = (await load()) as { boardOptions: { epics: unknown[] } };
@@ -383,5 +388,37 @@ describe("loadProjectDetail overview", () => {
       projectId: "p1",
       termId: "t1",
     });
+  });
+
+  it("returns dependsOn on each epic and story row of the timeline", async () => {
+    prisma.project.findUnique.mockResolvedValue({
+      ...projectRow,
+      epics: [
+        {
+          id: "e1",
+          title: "e1",
+          description: null,
+          startsAt: null,
+          endsAt: null,
+          archivedAt: null,
+          dependencies: [{ dependsOnEpicId: "e0" }],
+          stories: [
+            {
+              id: "s1",
+              title: "s1",
+              notes: null,
+              startsAt: null,
+              endsAt: null,
+              priority: null,
+              archivedAt: null,
+              dependencies: [{ dependsOnStoryId: "s0" }],
+            },
+          ],
+        },
+      ],
+    });
+    const data = (await load()) as { epics: { dependsOn: string[]; stories: { dependsOn: string[] }[] }[] };
+    expect(data.epics[0].dependsOn).toEqual(["e0"]);
+    expect(data.epics[0].stories[0].dependsOn).toEqual(["s0"]);
   });
 });

@@ -1,6 +1,8 @@
 import { shortName } from "~/components/meeting/attendance/attendance-copy";
 import type { BoardEpic, BoardStory, TaskStatus } from "~/projects/lib/task-board";
 import { sprintSpanLabel, type FlatSprint } from "../sprints";
+import type { DependencyIndex } from "~/projects/lib/blocked";
+import { matchesDependencies, type DependencyFilter } from "../state";
 import type { ProgressRollup, ProgressTask } from "../types";
 
 export type PlanTask = Pick<ProgressTask, "id" | "status" | "epicId" | "storyId" | "sprintStartsOn" | "assignees">;
@@ -137,4 +139,18 @@ export function buildPlanRows(input: {
       };
       return [row];
     });
+}
+
+export function filterPlanRowsByDependencies(
+  rows: readonly PlanEpicRow[],
+  filter: DependencyFilter | null,
+  index: DependencyIndex,
+): PlanEpicRow[] {
+  if (!filter) return [...rows];
+  return rows.flatMap((epic) => {
+    const epicMatches = matchesDependencies(epic.id, filter, index);
+    const stories = epicMatches ? epic.stories : epic.stories.filter((s) => matchesDependencies(s.id, filter, index));
+    if (!epicMatches && stories.length === 0) return [];
+    return [{ ...epic, stories, loose: { ...epic.loose, listed: 0 } }];
+  });
 }

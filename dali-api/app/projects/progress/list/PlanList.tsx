@@ -9,9 +9,12 @@ import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
 import { boardPolicy } from "~/projects/lib/board-policy";
+import type { DependencyNode } from "~/projects/lib/blocked";
 import type { TaskStatus } from "~/projects/lib/task-board";
 import { useProgress } from "../context";
 import { ArchivedTag } from "../ArchivedTag";
+import { BlockedMark } from "../BlockedMark";
+import { useBlockers, useDependencyIndex } from "../dependencies";
 import { useBoardFilters, useDisplayPrefs, useDueFilter, usePlanDisplay, useShowLooseTasks, useSidePanel } from "../hooks";
 import { PLAN_COLUMNS, PLAN_COLUMN_LABELS, type PlanColumn } from "../state";
 import { PRIORITY_LABELS } from "../panels/model";
@@ -21,7 +24,7 @@ import { NewStoryRow } from "../timeline/NewStoryRow";
 import { storyTargetEpic, useCreateRequest } from "../timeline/planning";
 import { createEpic, createStory, setArchived, type PlanKind } from "../timeline/actions";
 import type { ProgressTask } from "../types";
-import { NO_OWNER, buildPlanRows, type PlanCounts, type PlanEpicRow, type PlanOwner } from "./plan-model";
+import { NO_OWNER, buildPlanRows, filterPlanRowsByDependencies, type PlanCounts, type PlanEpicRow, type PlanOwner } from "./plan-model";
 import { STATUS_TONES, TD, TH } from "./table-styles";
 
 const TITLE_COLUMN = "Epic or story";
@@ -124,6 +127,7 @@ function TitleCell({
   onOpen,
   onRestore,
   className,
+  blockers = [],
 }: {
   title: string;
   archived: boolean;
@@ -131,6 +135,7 @@ function TitleCell({
   onOpen: () => void;
   onRestore: () => void;
   className?: string;
+  blockers?: DependencyNode[];
 }) {
   return (
     <span className="flex min-w-0 items-center gap-1.5">
@@ -142,6 +147,7 @@ function TitleCell({
         {title}
       </button>
       {archived && <ArchivedTag />}
+      {blockers.length > 0 && <BlockedMark blockers={blockers} />}
       {archived && canEdit && (
         <Button variant="ghost" size="xs" onClick={onRestore} aria-label={`Restore ${title}`}>
           Restore
@@ -170,7 +176,8 @@ export function PlanList({ tasks, filtered, hiddenEpicIds }: { tasks: ProgressTa
   const { data, options, boardKind, projectId, canEdit, tasks: allTasks } = useProgress();
   const { panel, openEpic, openStory } = useSidePanel();
   const { collapsedEpics, setEpicCollapsed, showArchived } = usePlanDisplay();
-  const { clear: clearFilters } = useBoardFilters();
+  const { filters, clear: clearFilters } = useBoardFilters();
+  const dependencyIndex = useDependencyIndex();
   const { prefs } = useDisplayPrefs();
   const columns = prefs.planColumns;
   const { scope: scopeByDue } = useDueFilter();
@@ -184,7 +191,7 @@ export function PlanList({ tasks, filtered, hiddenEpicIds }: { tasks: ProgressTa
   const statusLabels = boardPolicy(boardKind).statusLabels;
   const sprints = useMemo(() => flattenSprints(data.terms), [data.terms]);
   const scoped = useMemo(() => scopeByDue(tasks), [scopeByDue, tasks]);
-  const rows = useMemo(
+  const planned = useMemo(
     () =>
       buildPlanRows({
         epics: hiddenEpicIds ? options.epics.filter((e) => !hiddenEpicIds.has(e.id)) : options.epics,
@@ -198,6 +205,11 @@ export function PlanList({ tasks, filtered, hiddenEpicIds }: { tasks: ProgressTa
       }),
     [options.epics, hiddenEpicIds, options.stories, scoped, data.rollups, sprints, collapsedEpics, filtered, showArchived],
   );
+  const rows = useMemo(
+    () => filterPlanRowsByDependencies(planned, filters.dependencies, dependencyIndex),
+    [planned, filters.dependencies, dependencyIndex],
+  );
+  const isFiltered = filtered || filters.dependencies !== null;
 
   const answer = useRef<(kind: "epic" | "story") => void>(() => {});
   answer.current = (kind) => {
@@ -304,7 +316,7 @@ export function PlanList({ tasks, filtered, hiddenEpicIds }: { tasks: ProgressTa
         </div>
         {rows.length === 0 && (
           <div data-testid="plan-empty">
-            {filtered ? (
+            {isFiltered ? (
               <EmptyState
                 art="search"
                 title="No epics match"
@@ -365,6 +377,7 @@ function PlanEpicRows({
   onAddStory: (title: string) => Promise<boolean>;
   onRestore: (kind: PlanKind, id: string) => void;
 }) {
+  const blockersFor = useBlockers();
   return (
     <>
       <tr data-row="epic" data-epic-id={epic.id} data-archived={epic.archived || undefined} className={cn(ROW, "bg-os-well/40")}>
@@ -383,6 +396,7 @@ function PlanEpicRows({
               canEdit={canEdit}
               onOpen={onOpenEpic}
               onRestore={() => onRestore("epic", epic.id)}
+              blockers={blockersFor(epic.id)}
               className="font-semibold"
             />
           </span>
@@ -414,6 +428,7 @@ function PlanEpicRows({
                   canEdit={canEdit}
                   onOpen={() => onOpenStory(s.id)}
                   onRestore={() => onRestore("story", s.id)}
+                  blockers={blockersFor(s.id)}
                 />
               </td>
               <Cells>

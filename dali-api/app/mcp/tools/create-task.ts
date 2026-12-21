@@ -1,10 +1,12 @@
 
+import { prisma } from "~/lib/db.server";
 import { canEditProject } from "./access";
 import { canReadBoardKind } from "~/projects/lib/board-access.server";
 import { getCoreBoardProject } from "~/projects/lib/core-board.server";
 import { getEducationBoardProject } from "~/projects/lib/education-board.server";
 import { TASK_STATUSES } from "~/projects/lib/task-board";
 import { createTask, TaskCreateError } from "~/projects/lib/task-create.server";
+import { updateTask } from "~/projects/lib/task-update.server";
 import { isoDay, loadBoardGrid, resolveSprintInput, sprintByStart } from "./_board-sprints";
 
 const PRIORITIES = ["Low", "Normal", "High", "Urgent"] as const;
@@ -69,6 +71,11 @@ export const CREATE_TASK_PROPERTIES = {
     items: { type: "string" },
     description: "User ids to assign. Omit or empty for unassigned.",
   },
+  dependsOn: {
+    type: "array",
+    items: { type: "string" },
+    description: "Ids of tasks in the same project this task waits on. It counts as blocked while any of them is not Done or Cancelled.",
+  },
   mirrorToGithubRepo: {
     type: "string",
     description:
@@ -92,6 +99,7 @@ type Input = {
   sprintNumber?: number;
   offeringId?: string;
   assigneeUserIds?: string[];
+  dependsOn?: string[];
   mirrorToGithubRepo?: string;
   /** Meeting notes model (specs/meeting-notes-model.md §4): set only by the
    *  "Create tasks" action item flow, never by the MCP tool's own input
@@ -129,6 +137,12 @@ export async function runCreateTask(callerId: string, rawInput: Input) {
     ? resolveSprintInput(inputGrid, { sprintStartsOn: rawInput.sprintStartsOn, sprintNumber: rawInput.sprintNumber })
     : undefined;
 
+  const dependsOn = [...new Set(rawInput.dependsOn ?? [])].filter(Boolean);
+  if (dependsOn.length > 0) {
+    const valid = await prisma.task.count({ where: { id: { in: dependsOn }, projectId } });
+    if (valid !== dependsOn.length) throw new CreateTaskError("Invalid dependency target", 400);
+  }
+
   try {
     const created = await createTask({
       projectId,
@@ -148,6 +162,9 @@ export async function runCreateTask(callerId: string, rawInput: Input) {
       sprintStartsOn: explicit ? new Date(explicit.startsOn) : null,
       offeringId: rawInput.offeringId || null,
     });
+    if (dependsOn.length > 0) {
+      await updateTask({ taskId: created.id, actorId: callerId, patch: { dependsOnTaskIds: dependsOn } });
+    }
     const grid = created.sprintStartsOn ? await loadBoardGrid(projectId) : null;
     const sprint = grid ? sprintByStart(grid, created.sprintStartsOn) : null;
     return {

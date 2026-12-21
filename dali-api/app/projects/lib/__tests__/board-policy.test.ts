@@ -50,7 +50,7 @@ describe("boardPolicy", () => {
     expect(p.views).toEqual(["board", "list"]);
     expect(p.domain).toBe(false);
     expect(p.display.groupBy).toEqual(["status", "owner"]);
-    expect(p.display.listColumns).toEqual(["status", "sprint", "deadline", "owner", "moved"]);
+    expect(p.display.listColumns).toEqual(["status", "sprint", "deadline", "owner", "moved", "blockedBy"]);
   });
 
   it("EducationBoard groups by offering", () => {

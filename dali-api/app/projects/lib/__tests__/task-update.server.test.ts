@@ -164,6 +164,12 @@ describe("updateTask", () => {
     expect(tx.taskDependency.createMany).toHaveBeenCalledWith({ data: [{ taskId: "t1", dependsOnTaskId: "a" }] });
   });
 
+  it("lists dependsOn as a changed field on the task.updated event", async () => {
+    db.task.count.mockResolvedValue(1);
+    await updateTask({ taskId: "t1", actorId: "u1", patch: { dependsOnTaskIds: ["a"] } });
+    expect(vi.mocked(emit).mock.calls.at(-1)![1]).toMatchObject({ type: "task.updated", data: { fields: ["dependsOn"] } });
+  });
+
   it("notifies only newly added assignees", async () => {
     tx.taskAssignee.findMany.mockResolvedValue([{ userId: "u2" }]);
     await updateTask({ taskId: "t1", actorId: "u1", patch: { assigneeUserIds: ["u2", "u3"] } });
