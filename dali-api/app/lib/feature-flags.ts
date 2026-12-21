@@ -135,6 +135,12 @@ export const FEATURE_FLAGS = [
     description:
       "On project progress boards, members with edit access can create, rename, reorder, move, own and archive epics and stories from the timeline and list, use the Plan list, comment on epics, and bring over last term's unfinished epics. Standard project boards only. Ships off.",
   },
+  {
+    key: "progress-attention",
+    label: "Progress attention",
+    description:
+      "On project progress boards, flags In progress and In review tasks that have gone quiet, repeat carry-overs, unassigned sprint tasks and epics that ran past their end. Adds a sprint check-in with one-click fixes, a Needs attention filter, nudges to the people on a stuck task, and a term-end clean-up that closes untouched Backlog tasks and archives finished epics. Standard project boards only. Ships off.",
+  },
 ] as const satisfies readonly FeatureFlagDef[];
 
 export type FeatureFlagKey = (typeof FEATURE_FLAGS)[number]["key"];

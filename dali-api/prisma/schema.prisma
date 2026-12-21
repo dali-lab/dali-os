@@ -5095,6 +5095,8 @@ model Task {
   alumId           String?
   lastContactedAt  DateTime?
   nudgedAt         DateTime?
+  autoClosedAt     DateTime?
+  attentionAckAt   DateTime?
 
   // Optional domain label (Design, Dev, etc.) — shown as a chip on the card
   // and editable in the task modal. Independent of who's assigned so the

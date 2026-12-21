@@ -17,6 +17,7 @@ export const PARAMS = {
   query: "q",
   overdue: "overdue",
   dependencies: "deps",
+  attention: "attn",
   due: "due",
   side: "side",
   taskAlias: "task",
@@ -130,6 +131,7 @@ export type BoardFilters = {
   query: string;
   overdue: boolean;
   dependencies: DependencyFilter | null;
+  attention?: boolean;
 };
 
 export type DependencyFilter = "blocked" | "blocking";
@@ -138,7 +140,7 @@ export const DEPENDENCY_FILTERS: readonly DependencyFilter[] = ["blocked", "bloc
 
 export const NO_FILTERS: BoardFilters = { owners: [], story: null, epic: null, offering: null, initiative: null, query: "", overdue: false, dependencies: null };
 
-export type FilterField = "owner" | "story" | "epic" | "offering" | "initiative" | "query" | "overdue" | "dependencies";
+export type FilterField = "owner" | "story" | "epic" | "offering" | "initiative" | "query" | "overdue" | "dependencies" | "attention";
 
 export function filterFields(kind: BoardKind): FilterField[] {
   switch (kind) {
@@ -153,7 +155,7 @@ export function filterFields(kind: BoardKind): FilterField[] {
   }
 }
 
-export function parseFilters(params: URLSearchParams, kind: BoardKind): BoardFilters {
+export function parseFilters(params: URLSearchParams, kind: BoardKind, attentionOn = false): BoardFilters {
   const fields = filterFields(kind);
   const has = (f: FilterField) => fields.includes(f);
   return {
@@ -165,6 +167,7 @@ export function parseFilters(params: URLSearchParams, kind: BoardKind): BoardFil
     query: has("query") ? (params.get(PARAMS.query) ?? "").trim() : "",
     overdue: has("overdue") && params.get(PARAMS.overdue) === "1",
     dependencies: has("dependencies") ? (DEPENDENCY_FILTERS.find((d) => d === params.get(PARAMS.dependencies)) ?? null) : null,
+    ...(attentionOn && kind === "Standard" && params.get(PARAMS.attention) === "1" ? { attention: true } : {}),
   };
 }
 
@@ -181,6 +184,7 @@ export function applyFiltersToParams(params: URLSearchParams, next: BoardFilters
   set(PARAMS.query, next.query.trim() || null);
   set(PARAMS.overdue, next.overdue ? "1" : null);
   set(PARAMS.dependencies, next.dependencies);
+  set(PARAMS.attention, next.attention ? "1" : null);
 }
 
 export function hasActiveFilters(filters: BoardFilters): boolean {
@@ -188,7 +192,7 @@ export function hasActiveFilters(filters: BoardFilters): boolean {
 }
 
 export function activeFilterCount(filters: BoardFilters): number {
-  return (filters.owners.length ? 1 : 0) + (filters.story ? 1 : 0) + (filters.epic ? 1 : 0) + (filters.offering ? 1 : 0) + (filters.overdue ? 1 : 0) + (filters.dependencies ? 1 : 0);
+  return (filters.owners.length ? 1 : 0) + (filters.story ? 1 : 0) + (filters.epic ? 1 : 0) + (filters.offering ? 1 : 0) + (filters.overdue ? 1 : 0) + (filters.dependencies ? 1 : 0) + (filters.attention ? 1 : 0);
 }
 
 export function isOverdue(task: Pick<ProgressTask, "dueAt" | "status">, todayMs: number): boolean {
@@ -208,8 +212,10 @@ export function applyFilters(
   filters: BoardFilters,
   todayMs: number,
   dependencyIndex: DependencyIndex = new Map(),
+  attentionIds?: ReadonlySet<string>,
 ): ProgressTask[] {
   return tasks.filter((t) => {
+    if (filters.attention && attentionIds && !attentionIds.has(t.id)) return false;
     if (filters.owners.length && !t.assignees.some((a) => filters.owners.includes(a.id))) return false;
     if (filters.story === NO_STORY ? t.storyId !== null : filters.story && t.storyId !== filters.story) return false;
     if (filters.epic && t.epicId !== filters.epic) return false;

@@ -9,9 +9,10 @@ import { LINK_TASK_TO_GITHUB_PROPERTIES, runLinkTaskToGithub } from "../link-tas
 import { runUnlinkTaskFromGithub } from "../unlink-task-from-github";
 import { runAddTaskComment } from "../add-task-comment";
 import { refuseOutreachBoard } from "../outreach-guard";
+import { runAcknowledgeAttention } from "../acknowledge-attention";
 import { runManageTaskFiles } from "../projects-extra/manage-task-files";
 
-const ACTIONS = ["create", "update", "set_status", "set_checklist", "delete", "link_github", "unlink_github", "comment", "link_file", "unlink_file"] as const;
+const ACTIONS = ["create", "update", "set_status", "set_checklist", "delete", "link_github", "unlink_github", "comment", "link_file", "unlink_file", "acknowledge_attention"] as const;
 
 const MANAGE_TASK_DEF = {
   name: "manage_task",
@@ -26,7 +27,7 @@ const MANAGE_TASK_DEF = {
 - \`comment\`: add a comment. Requires taskId, body. Assignees can do this too.
 - \`link_file\`: attach a project file to the task (idempotent). Requires taskId, fileId.
 - \`unlink_file\`: detach the file; the file itself stays. Requires taskId, fileId.
-Everything except set_status, set_checklist and comment needs Core or project-member access.`,
+Everything except set_status, set_checklist, comment and acknowledge_attention needs Core or project-member access.`,
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -67,6 +68,7 @@ const ACTION_REQUIRED: Record<(typeof ACTIONS)[number], string[]> = {
   comment: ["taskId", "body"],
   link_file: ["taskId", "fileId"],
   unlink_file: ["taskId", "fileId"],
+  acknowledge_attention: ["taskId"],
 };
 
 function pick(args: Record<string, unknown>, keys: string[]): any {
@@ -98,6 +100,8 @@ async function run(ctx: McpCtx, args: Record<string, unknown>) {
       return runUnlinkTaskFromGithub(id, pick(args, ["taskId"]));
     case "comment":
       return runAddTaskComment(id, pick(args, ["taskId", "body"]));
+    case "acknowledge_attention":
+      return runAcknowledgeAttention(id, pick(args, ["taskId"]));
     case "link_file":
     case "unlink_file":
       return runManageTaskFiles(id, {

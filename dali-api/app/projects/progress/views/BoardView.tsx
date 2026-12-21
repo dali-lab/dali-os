@@ -20,6 +20,8 @@ import { InlineAdd } from "../board/InlineAdd";
 import { MilestoneBanner } from "../board/MilestoneBanner";
 import { setMilestoneCheck } from "../timeline/actions";
 import { WrapUpBanner } from "../board/WrapUpBanner";
+import { CheckInBanner } from "../board/CheckInBanner";
+import { useAttention } from "../attention";
 import { BoardTaskCard, statusAccentFor } from "../board/BoardTaskCard";
 import { useBoardActions } from "../board/useBoardActions";
 import {
@@ -71,9 +73,13 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
   );
 
   const dependencyIndex = useDependencyIndex();
+  const attention = useAttention();
   const scoped = useMemo(
-    () => scopeByDue(sprintTasks(applyFilters(items, filters, data.todayMs, dependencyIndex), selected)),
-    [items, filters, data.todayMs, dependencyIndex, selected, scopeByDue],
+    () =>
+      scopeByDue(
+        sprintTasks(applyFilters(items, filters, data.todayMs, dependencyIndex, attention?.attentionIds), selected),
+      ),
+    [items, filters, data.todayMs, dependencyIndex, attention, selected, scopeByDue],
   );
   const groupOfferings = useMemo(() => {
     const linked = new Set(scoped.map((t) => t.offeringId).filter((id): id is string => !!id));
@@ -123,6 +129,11 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
       : boardKind === "EducationBoard" && t.offeringId
         ? (offeringLookup.get(t.offeringId) ?? null)
         : null;
+
+  const attentionFor = (id: string) => {
+    const reason = attention?.reasons.get(id)?.[0];
+    return attention && reason ? { reason, nowMs: attention.nowMs } : null;
+  };
 
   const toItems = (tasks: ProgressTask[], groupKey: string): Item[] =>
     tasks.map((task) => ({ key: `${groupKey}|${task.id}`, task, groupKey }));
@@ -263,7 +274,20 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
   }
 
   const banners: ReactNode[] = [];
-  if (wrapUp && !wrapDismissed) {
+  if (attention && sprint.isCurrent && !wrapDismissed) {
+    banners.push(
+      <CheckInBanner
+        key="check-in"
+        wrapUp={wrapUp}
+        view={attention}
+        anchor={data.anchor}
+        editable={canEdit}
+        onDismiss={() => setWrapDismissed(true)}
+        onToBacklog={actions.toBacklog}
+        onSplit={actions.split}
+      />,
+    );
+  } else if (!attention && wrapUp && !wrapDismissed) {
     banners.push(
       <WrapUpBanner
         key="wrap-up"
@@ -310,6 +334,7 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
             parentIsOffering={boardKind === "EducationBoard"}
             emptyParentLabel={boardKind === "Standard" ? "No story" : null}
             selected={item.task.id === openTaskId}
+            attention={attentionFor(item.task.id)}
             sprintStart={item.task.sprintStartsOn ?? selected?.startsOn ?? null}
             sprints={sprint.sprints}
             members={data.members}

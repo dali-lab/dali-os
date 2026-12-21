@@ -10,8 +10,9 @@ import type { TimelineTermSpan } from "./timeline-days";
 
 export type ProjectWorkStatus = "Active" | "Paused" | "Archived";
 
-// An InProgress task untouched for this many days reads as stalled.
-export const STALE_DAYS = 14;
+import { DEFAULT_ATTENTION_SETTINGS } from "./attention";
+
+const STALE_DAYS = DEFAULT_ATTENTION_SETTINGS.inProgressQuietDays;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -55,7 +56,7 @@ export interface ProjectStatusFacts {
   /** In-motion tasks (Todo/InProgress/InReview) with no dates (unplanned). */
   unscheduled: number;
   inReview: number;
-  /** InProgress tasks untouched for STALE_DAYS. */
+  /** InProgress tasks untouched for the In progress quiet days setting. */
   stale: number;
   /** Ids of the overdue / stale tasks (sorted). */
   overdueIds: string[];
@@ -75,11 +76,12 @@ export function computeProjectStatus(
     projectStatus: ProjectWorkStatus;
     tasks: StatusTaskInput[];
     terms: TimelineTermSpan[];
+    staleDays?: number;
   },
   now: Date,
 ): ProjectStatusFacts {
   const nowMs = now.getTime();
-  const staleBefore = nowMs - STALE_DAYS * DAY_MS;
+  const staleBefore = nowMs - (input.staleDays ?? STALE_DAYS) * DAY_MS;
   const { tasks, terms } = input;
 
   let totalTasks = 0;
@@ -96,7 +98,7 @@ export function computeProjectStatus(
     if (t.status === "InReview") inReview++;
     if (!closed && t.dueAt != null && ms(t.dueAt) < nowMs) overdueIds.push(t.id);
     if (t.startsAt == null && t.dueAt == null && SCHEDULABLE.includes(t.status)) unscheduled++;
-    if (t.status === "InProgress" && ms(t.activityAt) < staleBefore) staleIds.push(t.id);
+    if (t.status === "InProgress" && ms(t.activityAt) <= staleBefore) staleIds.push(t.id);
   }
   overdueIds.sort();
   staleIds.sort();
@@ -163,9 +165,13 @@ const PROGRESS_ORDER: readonly TaskStatus[] = ["Done", "InReview", "InProgress",
 
 const PRIORITY_RANK: Record<Priority, number> = { Urgent: 0, High: 1, Normal: 2, Low: 3 };
 
-export function computeStatusBreakdown(tasks: BreakdownTaskInput[], now: Date): StatusBreakdown {
+export function computeStatusBreakdown(
+  tasks: BreakdownTaskInput[],
+  now: Date,
+  staleDays: number = STALE_DAYS,
+): StatusBreakdown {
   const nowMs = now.getTime();
-  const staleBefore = nowMs - STALE_DAYS * DAY_MS;
+  const staleBefore = nowMs - staleDays * DAY_MS;
 
   const counts = new Map<TaskStatus, number>();
   const overdue: StatusBreakdown["overdue"] = [];
@@ -186,7 +192,7 @@ export function computeStatusBreakdown(tasks: BreakdownTaskInput[], now: Date): 
     if (t.startsAt == null && t.dueAt == null && SCHEDULABLE.includes(t.status)) {
       unscheduled.push({ title: t.title, priority: t.priority });
     }
-    if (t.status === "InProgress" && ms(t.activityAt) < staleBefore) {
+    if (t.status === "InProgress" && ms(t.activityAt) <= staleBefore) {
       stale.push({ title: t.title, daysStale: Math.floor((nowMs - ms(t.activityAt)) / DAY_MS) });
     }
     if (t.status === "InReview") inReview.push(t.title);

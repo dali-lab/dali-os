@@ -5,6 +5,8 @@ import { BoardCard, BoardCardChip, BoardCardMeta, BoardCardMetaRow } from "~/com
 import { osStatusAccent, type OsStatusToken } from "~/components/board/status-accent";
 import { TASK_STATUS_LABELS, type TaskStatus } from "~/projects/lib/task-board";
 import { cn } from "~/lib/cn";
+import type { TaskReason } from "~/projects/lib/attention";
+import { AttentionChip } from "../AttentionChip";
 import type { CardFields } from "../state";
 import type { FlatSprint } from "../sprints";
 import type { ProgressMember, ProgressTask } from "../types";
@@ -86,7 +88,9 @@ export function BoardTaskCard({
   dragHandleProps,
   onOpen,
   onStatusChange,
+  attention = null,
 }: {
+  attention?: { reason: TaskReason; nowMs: number } | null;
   task: ProgressTask;
   groupKind: BoardGroupKind;
   fields: CardFields;
@@ -123,6 +127,7 @@ export function BoardTaskCard({
       isDragging={isDragging}
       onOpen={onOpen}
       testId="progress-card"
+      attention={!!attention}
     >
       <div className={cn("text-sm leading-snug text-foreground [overflow-wrap:anywhere]", task.status === "Done" && "text-os-grey")}>{task.title}</div>
       {blockers.length > 0 && (
@@ -154,6 +159,9 @@ export function BoardTaskCard({
           <BoardCardChip tone={carry.heavy ? "warn" : "neutral"} title="Moved from an earlier sprint">
             {carry.label}
           </BoardCardChip>
+        )}
+        {attention && attention.reason !== "carried" && (
+          <AttentionChip reason={attention.reason} task={task} nowMs={attention.nowMs} />
         )}
         {deadline && (
           <BoardCardMeta

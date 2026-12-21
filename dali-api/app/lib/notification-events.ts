@@ -329,6 +329,13 @@ export const EVENT_TYPES = {
     staleAfterMs: 7 * 24 * 3_600_000,
     defaults: { inApp: false, desktop: false, slackDm: false, email: "Off" },
   },
+  "task.attention": {
+    kind: "General",
+    area: "Tasks",
+    label: "Stuck task check-ins",
+    description: "When a teammate asks if you're still on a task that has gone quiet.",
+    defaults: { inApp: true, desktop: true, slackDm: true, email: "Off" },
+  },
   "task.github_update": {
     kind: "General",
     area: "Tasks",

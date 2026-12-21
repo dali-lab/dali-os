@@ -7,6 +7,8 @@ import { listShowOnProjectsMilestones } from "~/core/lib/milestones.server";
 import { loadBoardSprintContext } from "./task-sprint.server";
 import { resolveProjectTeam } from "./project-team.server";
 import { loadProjectRollups } from "./rollup-status.server";
+import type { AttentionSettings } from "~/projects/lib/attention";
+import { DAY_MS } from "~/lib/lab-weeks.shared";
 import { selectBoardTerms } from "~/projects/progress/terms";
 import type {
   BoardKind,
@@ -19,6 +21,8 @@ import type {
 } from "~/projects/progress/types";
 
 const TASK_FIELDS_LIMIT = 1000;
+const AUTO_CLOSED_WINDOW_DAYS = 30;
+const AUTO_CLOSED_LIMIT = 200;
 const BOARD_KINDS: readonly BoardKind[] = ["Standard", "CoreBoard", "EducationBoard", "AlumniOutreach"];
 
 function rollupRecord(map: Map<string, ProgressRollup>): Record<string, ProgressRollup> {
@@ -61,6 +65,7 @@ export async function loadProgressBoardData(args: {
   request: Request;
   canEditSettings: boolean;
   memberDirectory: readonly ProgressMember[];
+  attentionSettings?: AttentionSettings | null;
 }): Promise<ProgressBoardData | null> {
   const { projectId, request } = args;
   const ctx = await loadBoardSprintContext(projectId);
@@ -81,9 +86,10 @@ export async function loadProgressBoardData(args: {
   );
   const current = currentSprint(ctx.todayMs, ctx.terms);
   const hasStories = boardKind === "Standard";
+  const attention = boardKind === "Standard" ? (args.attentionSettings ?? null) : null;
   const showMilestones = boardKind === "Standard";
 
-  const [team, meetingOptions, milestoneRows, rollups, taskRows, projectRow, assignmentRows] = await Promise.all([
+  const [team, meetingOptions, milestoneRows, rollups, taskRows, projectRow, assignmentRows, epicRows, autoClosed] = await Promise.all([
     resolveProjectTeam(projectId, { request }),
     loadMeetingOptions(projectId, ctx.kind),
     showMilestones ? Promise.all(terms.map((t) => listShowOnProjectsMilestones(t.id, projectId))) : Promise.resolve([]),
@@ -100,10 +106,30 @@ export async function loadProgressBoardData(args: {
         completedAt: true,
         dueAtDefault: true,
         offeringId: true,
+        attentionAckAt: true,
       },
     }),
     prisma.project.findUnique({ where: { id: projectId }, select: { name: true } }),
     prisma.projectAssignment.findMany({ where: { projectId }, select: { termId: true, userId: true } }),
+    attention
+      ? prisma.epic.findMany({
+          where: { projectId, archivedAt: null },
+          orderBy: { position: "asc" },
+          select: { id: true, title: true, startsAt: true, endsAt: true },
+        })
+      : Promise.resolve([]),
+    attention
+      ? prisma.task.findMany({
+          where: {
+            projectId,
+            status: "Cancelled",
+            autoClosedAt: { gte: new Date(ctx.todayMs - AUTO_CLOSED_WINDOW_DAYS * DAY_MS) },
+          },
+          orderBy: { autoClosedAt: "desc" },
+          take: AUTO_CLOSED_LIMIT,
+          select: { id: true, title: true },
+        })
+      : Promise.resolve([]),
   ]);
 
   const staffByTerm = new Map<string, Set<string>>();
@@ -142,6 +168,7 @@ export async function loadProgressBoardData(args: {
       dueAtDefault: t.dueAtDefault,
       outreach: null,
       offeringId: t.offeringId,
+      attentionAckAt: t.attentionAckAt ? t.attentionAckAt.toISOString() : null,
     };
   }
 
@@ -166,5 +193,18 @@ export async function loadProgressBoardData(args: {
       epics: rollups ? rollupRecord(rollups.epics) : {},
     },
     taskFields,
+    attention: attention
+      ? {
+          settings: attention,
+          nowMs: Date.now(),
+          autoClosed,
+          epics: epicRows.map((e) => ({
+            id: e.id,
+            title: e.title,
+            startsAt: e.startsAt ? e.startsAt.toISOString() : null,
+            endsAt: e.endsAt ? e.endsAt.toISOString() : null,
+          })),
+        }
+      : null,
   };
 }

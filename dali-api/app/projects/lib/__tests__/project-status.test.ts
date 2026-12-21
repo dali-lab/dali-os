@@ -3,10 +3,10 @@ import {
   computeProjectStatus,
   computeStatusBreakdown,
   BREAKDOWN_CAP,
-  STALE_DAYS,
   type StatusTaskInput,
   type BreakdownTaskInput,
 } from "../project-status";
+const STALE_DAYS = 10;
 import type { TimelineTermSpan } from "../timeline-days";
 
 const NOW = new Date("2026-09-07T12:00:00.000Z");
@@ -122,6 +122,28 @@ describe("computeProjectStatus — stale", () => {
       task({ status: "Done", activityAt: staleDate }), // closed — not stale
     ]);
     expect(facts.stale).toBe(1);
+  });
+
+  it("uses 10 days by default: 9 days idle is fresh, 10 is stale", () => {
+    const days = (n: number) => new Date(NOW.getTime() - n * 24 * 60 * 60 * 1000);
+    expect(compute([task({ status: "InProgress", activityAt: days(9) })]).stale).toBe(0);
+    expect(compute([task({ status: "InProgress", activityAt: days(10) })]).stale).toBe(1);
+  });
+
+  it("takes the threshold from the job setting", () => {
+    const idle = new Date(NOW.getTime() - 4 * 24 * 60 * 60 * 1000);
+    const facts = computeProjectStatus(
+      { projectStatus: "Active", tasks: [task({ status: "InProgress", activityAt: idle })], terms: [], staleDays: 3 },
+      NOW,
+    );
+    expect(facts.stale).toBe(1);
+  });
+
+  it("breakdown honours the same setting", () => {
+    const idle = new Date(NOW.getTime() - 4 * 24 * 60 * 60 * 1000);
+    const rows = [detailTask({ title: "Slow", status: "InProgress", activityAt: idle })];
+    expect(computeStatusBreakdown(rows, NOW).stale).toEqual([]);
+    expect(computeStatusBreakdown(rows, NOW, 3).stale).toEqual([{ title: "Slow", daysStale: 4 }]);
   });
 });
 
