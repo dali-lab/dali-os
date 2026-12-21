@@ -81,7 +81,7 @@
     "jszip": "^3.10.1",
     "lucide-react": "^0.544.0",
     "maplibre-gl": "^6.16.0",
-    "papaparse": "^5.5.4",
+    "papaparse": "^5.7.1",
     "passkit-generator": "^3.5.7",
     "pdfjs-dist": "^6.2.108",
     "pdfkit": "^0.18.0",
