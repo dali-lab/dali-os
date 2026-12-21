@@ -10,12 +10,12 @@ export function parentOptions(options: Pick<TaskBoardOptions, "stories" | "epics
   const epicTitle = new Map(options.epics.map((e) => [e.id, e.title]));
   return [
     { value: NO_PARENT, label: "None" },
-    ...options.stories.map((s) => ({
+    ...options.stories.filter((s) => !s.archived).map((s) => ({
       value: `story:${s.id}`,
       label: s.title,
       description: epicTitle.has(s.epicId) ? `in ${epicTitle.get(s.epicId)}` : undefined,
     })),
-    ...options.epics.map((e) => ({ value: `epic:${e.id}`, label: e.title, description: "Epic" })),
+    ...options.epics.filter((e) => !e.archived).map((e) => ({ value: `epic:${e.id}`, label: e.title, description: "Epic" })),
   ];
 }
 
@@ -44,6 +44,12 @@ export function parentLabel(ids: ParentIds, options: Pick<TaskBoardOptions, "sto
   }
   if (ids.epicId) return options.epics.find((e) => e.id === ids.epicId)?.title ?? "None";
   return "None";
+}
+
+export function parentArchived(ids: ParentIds, options: Pick<TaskBoardOptions, "stories" | "epics">): boolean {
+  if (ids.storyId) return !!options.stories.find((s) => s.id === ids.storyId)?.archived;
+  if (ids.epicId) return !!options.epics.find((e) => e.id === ids.epicId)?.archived;
+  return false;
 }
 
 export type PanelCrumb = { kind: "epic" | "story" | "task"; id: string; title: string; current: boolean };

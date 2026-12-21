@@ -28,7 +28,8 @@ function ProgressBody() {
   const filtered = useMemo(() => applyFilters(tasks, filters, data.todayMs), [tasks, filters, data.todayMs]);
   const outreachData = useOutreachOptional();
   const listed = view === "board" || view === "list";
-  const noInitiatives = outreach && listed && outreachData?.initiatives.length === 0;
+  const noInitiatives =
+    outreach && listed && !!outreachData?.initiatives.every((i) => i.archived && !tasks.some((t) => t.epicId === i.id));
   const noMatches = outreach && listed && !noInitiatives && tasks.length > 0 && filtered.length === 0;
 
   return (

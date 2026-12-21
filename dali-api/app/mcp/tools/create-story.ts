@@ -1,7 +1,5 @@
-// MCP `create_story` — Core or project member. Mirrors api.epics.$id.stories.
-
 import { prisma } from "~/lib/db.server";
-import { createStory } from "~/projects/lib/stories.server";
+import { createStory, EpicArchivedError } from "~/projects/lib/stories.server";
 import { canEditProject } from "./access";
 import { STATUS_OVERRIDE_PROPERTY, parseStatusOverride } from "./_status-override";
 
@@ -44,12 +42,16 @@ export async function runCreateStory(callerId: string, input: Input) {
   }
 
   const notes = input.notes?.trim() ?? "";
-  const story = await createStory({
-    epicId: input.epicId,
-    projectId: epic.projectId,
-    fields: { title, notes: notes === "" ? null : notes, statusOverride },
-    actorId: callerId,
-  });
-
-  return { id: story.id };
+  try {
+    const story = await createStory({
+      epicId: input.epicId,
+      projectId: epic.projectId,
+      fields: { title, notes: notes === "" ? null : notes, statusOverride },
+      actorId: callerId,
+    });
+    return { id: story.id };
+  } catch (err) {
+    if (err instanceof EpicArchivedError) throw new CreateStoryError(err.message, 400);
+    throw err;
+  }
 }

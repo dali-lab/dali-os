@@ -21,6 +21,10 @@ vi.mock("~/projects/lib/task-sprint.server", async (orig) => ({
   ...(await orig<typeof import("~/projects/lib/task-sprint.server")>()),
   loadBoardSprintContext: vi.fn().mockResolvedValue(null),
 }));
+vi.mock("~/projects/lib/project-team.server", async (orig) => ({
+  ...(await orig<typeof import("~/projects/lib/project-team.server")>()),
+  offTeamUserIds: vi.fn(async (_projectId: string, ids: readonly string[]) => ids.filter((id) => id.startsWith("off"))),
+}));
 vi.mock("~/projects/lib/task-notifications.server", () => ({
   notifyTaskAssigned: vi.fn().mockResolvedValue(undefined),
 }));

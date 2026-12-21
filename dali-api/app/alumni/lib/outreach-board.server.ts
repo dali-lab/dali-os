@@ -20,6 +20,7 @@ export async function loadOutreachExtras(projectId: string): Promise<OutreachBoa
       select: {
         id: true,
         title: true,
+        archivedAt: true,
         startsAt: true,
         endsAt: true,
         ownerId: true,
@@ -30,7 +31,7 @@ export async function loadOutreachExtras(projectId: string): Promise<OutreachBoa
         scheduledMeeting: { select: { title: true } },
         stories: {
           orderBy: [{ position: "asc" }, { createdAt: "asc" }],
-          select: { id: true, epicId: true, title: true, slots: true, checklist: true },
+          select: { id: true, epicId: true, title: true, slots: true, checklist: true, archivedAt: true },
         },
       },
     }),
@@ -60,6 +61,7 @@ export async function loadOutreachExtras(projectId: string): Promise<OutreachBoa
     return {
       id: e.id,
       title: e.title,
+      archived: e.archivedAt !== null,
       startsAt: startsAt?.toISOString() ?? null,
       endsAt: endsAt?.toISOString() ?? null,
       ownerId: e.ownerId,
@@ -76,6 +78,7 @@ export async function loadOutreachExtras(projectId: string): Promise<OutreachBoa
         slots: s.slots,
         done: done.get(s.id) ?? 0,
         checklist: (s.checklist as OutreachRole["checklist"]) ?? null,
+        archived: s.archivedAt !== null || e.archivedAt !== null,
       })),
     };
   });
@@ -122,11 +125,14 @@ export async function loadOutreachProgress(args: { userId: string; request: Requ
 
   const options: TaskBoardOptions = {
     members,
+    owners: members.map((m) => ({ id: m.id, name: m.name, image: m.photoUrl })),
     domains: [],
     repoUrls: [],
     termSpans: [],
-    epics: extras.initiatives.map((i) => ({ id: i.id, title: i.title, termIds: [] })),
-    stories: extras.initiatives.flatMap((i) => i.roles.map((r) => ({ id: r.id, title: r.title, epicId: i.id }))),
+    epics: extras.initiatives.map((i) => ({ id: i.id, title: i.title, termIds: [], archived: !!i.archived })),
+    stories: extras.initiatives.flatMap((i) =>
+      i.roles.map((r) => ({ id: r.id, title: r.title, epicId: i.id, archived: !!r.archived })),
+    ),
     projectFiles: [],
     terms: [],
     currentTermId: null,

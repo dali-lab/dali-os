@@ -64,6 +64,39 @@ describe("get_task", () => {
     });
   });
 
+  it("names an archived epic and story with an archived flag", async () => {
+    mockPrisma.task.findUnique.mockResolvedValue({
+      id: "t1",
+      title: "x",
+      description: null,
+      status: "Todo",
+      priority: "Normal",
+      dueAt: null,
+      archivedAt: null,
+      checklist: null,
+      githubRepo: null,
+      githubIssueNumber: null,
+      githubIssueUrl: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      project: { id: "p1", name: "P" },
+      epic: { id: "e1", title: "Onboarding", archivedAt: new Date("2026-12-01") },
+      story: { id: "s1", title: "Sign up", archivedAt: null, epic: { archivedAt: new Date("2026-12-01") } },
+      domain: null,
+      createdBy: { id: "u1", firstName: "A", lastName: "B" },
+      assignees: [],
+      _count: { comments: 0 },
+      comments: [],
+      files: [],
+    });
+    const out = await runGetTask("u1", { taskId: "t1" });
+    expect(out.epic).toEqual({ id: "e1", title: "Onboarding", archived: true });
+    expect(out.story).toEqual({ id: "s1", title: "Sign up", archived: true });
+    const select = mockPrisma.task.findUnique.mock.calls[0][0].select;
+    expect(select.epic.select.archivedAt).toBe(true);
+    expect(select.story.select.archivedAt).toBe(true);
+  });
+
   it("404s a missing task", async () => {
     mockPrisma.task.findUnique.mockResolvedValue(null);
     await expect(runGetTask("u1", { taskId: "nope" })).rejects.toBeInstanceOf(GetTaskError);

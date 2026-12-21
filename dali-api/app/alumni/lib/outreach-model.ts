@@ -14,6 +14,7 @@ export type OutreachRole = {
   slots: number | null;
   done: number;
   checklist: { text: string; done: boolean }[] | null;
+  archived?: boolean;
 };
 
 export type OutreachInitiative = {
@@ -26,6 +27,7 @@ export type OutreachInitiative = {
   communityEventId: string | null;
   scheduledMeetingId: string | null;
   linkLabel: string | null;
+  archived?: boolean;
   roles: OutreachRole[];
 };
 
@@ -96,13 +98,17 @@ export function formatInitiativeDates(i: Pick<OutreachInitiative, "startsAt" | "
   return one ? fmt(one) : null;
 }
 
+export function liveInitiatives<T extends Pick<OutreachInitiative, "archived" | "roles">>(list: readonly T[]): T[] {
+  return list.filter((i) => !i.archived).map((i) => ({ ...i, roles: i.roles.filter((r) => !r.archived) }));
+}
+
 export type OpenRole = { role: OutreachRole; initiative: OutreachInitiative; open: number };
 
 export function openRoles(
   initiatives: readonly OutreachInitiative[],
   scope: { initiativeId?: string | null } = {},
 ): OpenRole[] {
-  return sortInitiatives(initiatives)
+  return sortInitiatives(liveInitiatives(initiatives))
     .filter((i) => !scope.initiativeId || i.id === scope.initiativeId)
     .flatMap((initiative) =>
       initiative.roles
@@ -145,7 +151,7 @@ export function buildOutreachGroups(input: {
   if (kind === "initiative") {
     const visible = showDeclined ? [...tasks] : tasks.filter((t) => t.status !== "Cancelled");
     const rank = (t: ProgressTask) => (t.status === "Cancelled" ? 1 : 0);
-    return sortInitiatives(initiatives)
+    return sortInitiatives(initiatives.filter((i) => !i.archived || tasks.some((t) => t.epicId === i.id)))
       .map((initiative) => {
         const cards = visible
           .filter((t) => t.epicId === initiative.id)
@@ -157,6 +163,7 @@ export function buildOutreachGroups(input: {
           label: initiative.title,
           status: null,
           value: initiative.id,
+          ...(initiative.archived ? { archived: true } : {}),
           cards,
           initiative,
           openRoles: own,

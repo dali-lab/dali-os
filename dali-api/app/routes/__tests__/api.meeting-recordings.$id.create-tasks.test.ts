@@ -116,7 +116,7 @@ describe('POST /api/meeting-recordings/:id { action: "createTasks" }', () => {
     const res = await run({ action: "createTasks", items: [{ index: 0, title: "Send the revised scope", projectId: "proj9" }] });
     expect(res.status).toBe(200);
     expect(canEditProject).toHaveBeenCalledWith("u2", "proj9");
-    expect(createTask).toHaveBeenCalledWith(expect.objectContaining({ projectId: "proj9" }));
+    expect(createTask).toHaveBeenCalledWith(expect.objectContaining({ projectId: "proj9", offTeam: "skip" }));
     expect((await res.json()).created).toEqual([{ index: 0, taskId: "task1", projectId: "proj9" }]);
   });
 
@@ -193,6 +193,7 @@ describe('POST /api/meeting-recordings/:id { action: "createTasks" }', () => {
       assigneeUserIds: ["u-ada"],
       dueAt: new Date("2026-10-17T00:00:00.000Z"),
       sourceRecordingId: "rec1",
+      offTeam: "skip",
       request: expect.any(Request),
     });
     // The action item's taskId is written back for the dedup guard.

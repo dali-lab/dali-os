@@ -9,7 +9,7 @@ import { useProgress } from "~/projects/progress/context";
 import { useNewTask } from "~/projects/progress/new-task";
 import { NEW_TASK_EVENT } from "~/projects/progress/new-task/events";
 import { addAlumsSummary, postOutreachAction, type AddAlumsResponse } from "~/alumni/lib/outreach-client";
-import { declineWarning, pickerOptions, sortInitiatives } from "~/alumni/lib/outreach-model";
+import { declineWarning, liveInitiatives, pickerOptions, sortInitiatives } from "~/alumni/lib/outreach-model";
 import { useOutreach } from "./outreach-context";
 
 const NONE = "";
@@ -33,7 +33,7 @@ export function AddAlumDialog({
   const toast = useToast();
   const { revalidate } = useRevalidator();
   const { initiatives, rows, declines } = useOutreach();
-  const sorted = useMemo(() => sortInitiatives(initiatives), [initiatives]);
+  const sorted = useMemo(() => sortInitiatives(liveInitiatives(initiatives)), [initiatives]);
   const seedEpic = seed.epicId ?? sorted.find((i) => i.roles.some((r) => r.id === seed.storyId))?.id ?? NONE;
   const [epicId, setEpicId] = useState<string>(seedEpic);
   const [storyId, setStoryId] = useState<string>(seed.storyId ?? NONE);

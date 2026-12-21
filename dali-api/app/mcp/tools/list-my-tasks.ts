@@ -12,7 +12,7 @@ const PAGE_LIMITS = { defaultLimit: 50, maxLimit: 100 };
 export const LIST_MY_TASKS_TOOL = {
   name: "list_my_tasks",
   description:
-    "List project tasks the authenticated DALI OS member is assigned to. Defaults to open work (excludes Done and Cancelled). Each task carries its sprint fields (sprintStartsOn, carryCount, completedAt, dueAtDefault, offeringId). Excludes archived tasks and archived projects. Filter by status or projectId. Pass page.nextCursor as cursor to read the next page until page.hasMore is false.",
+    "List project tasks the authenticated DALI OS member is assigned to. Defaults to open work (excludes Done and Cancelled). Each task carries its sprint fields (sprintStartsOn, carryCount, completedAt, dueAtDefault, offeringId). Excludes archived tasks and archived projects. Each task names its epic; epicArchived is true when that epic is archived. Filter by status or projectId. Pass page.nextCursor as cursor to read the next page until page.hasMore is false.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -76,7 +76,7 @@ export async function runListMyTasks(callerId: string, input: Input) {
       projectId: true,
       project: { select: { name: true } },
       epicId: true,
-      epic: { select: { title: true } },
+      epic: { select: { title: true, archivedAt: true } },
       domain: { select: { displayName: true } },
       assignees: { select: { userId: true } },
     },
@@ -102,6 +102,7 @@ export async function runListMyTasks(callerId: string, input: Input) {
       projectName: t.project.name,
       epicId: t.epicId,
       epicTitle: t.epic?.title ?? null,
+      epicArchived: t.epic?.archivedAt != null,
       domainName: t.domain?.displayName ?? null,
       assigneeUserIds: t.assignees.map((a) => a.userId),
     })),

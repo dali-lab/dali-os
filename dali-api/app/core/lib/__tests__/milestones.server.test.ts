@@ -962,6 +962,7 @@ describe("addMilestoneToTaskboard", () => {
         description: "Ask facilities first.",
         dueAt: new Date("2026-12-04T00:00:00Z"),
         assigneeUserIds: ["ada", "bo"],
+        offTeam: "skip",
       }),
     );
   });

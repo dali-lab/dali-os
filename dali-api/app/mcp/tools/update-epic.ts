@@ -1,10 +1,10 @@
-// MCP `update_epic` — Core or project member. Mirrors api.epics.$id POST.
-
 import { prisma } from "~/lib/db.server";
 import { canEditProject } from "./access";
 import { loadProjectRollups } from "~/projects/lib/rollup-status.server";
 import { STATUS_OVERRIDE_PROPERTY, parseStatusOverride, rollupFields } from "./_status-override";
-import { updateEpic, type EpicFields } from "~/projects/lib/epics.server";
+import { archiveOwnerFields, updateEpic, type EpicFields } from "~/projects/lib/epics.server";
+import { OffTeamError } from "~/projects/lib/project-team.server";
+import { normStoryText } from "~/projects/lib/stories.server";
 
 export const UPDATE_EPIC_PROPERTIES = {
   epicId: { type: "string", minLength: 1 },
@@ -13,6 +13,19 @@ export const UPDATE_EPIC_PROPERTIES = {
   statusOverride: STATUS_OVERRIDE_PROPERTY,
   startsAt: { type: "string", description: "Empty string clears." },
   endsAt: { type: "string", description: "Empty string clears." },
+  ownerId: {
+    type: ["string", "null"],
+    description: "User id of the epic's owner, who must be on the project team. Null or empty string clears.",
+  },
+  successMetric: {
+    type: ["string", "null"],
+    maxLength: 5000,
+    description: "How the team will know the epic worked. Null or empty string clears.",
+  },
+  archived: {
+    type: "boolean",
+    description: "True archives the epic (hidden from lists and the board by default), false restores it.",
+  },
 };
 
 export const UPDATE_EPIC_REQUIRED = ["epicId"];
@@ -24,6 +37,9 @@ type Input = {
   statusOverride?: string | null;
   startsAt?: string;
   endsAt?: string;
+  ownerId?: string | null;
+  successMetric?: string | null;
+  archived?: boolean;
 };
 
 export class UpdateEpicError extends Error {
@@ -36,7 +52,7 @@ export class UpdateEpicError extends Error {
 export async function runUpdateEpic(callerId: string, input: Input) {
   const epic = await prisma.epic.findUnique({
     where: { id: input.epicId },
-    select: { id: true, projectId: true, startsAt: true, endsAt: true },
+    select: { id: true, projectId: true, startsAt: true, endsAt: true, archivedAt: true },
   });
   if (!epic) throw new UpdateEpicError("Epic not found", 404);
 
@@ -44,7 +60,7 @@ export async function runUpdateEpic(callerId: string, input: Input) {
     throw new UpdateEpicError("Forbidden", 403);
   }
 
-  const data: EpicFields = {};
+  const data: EpicFields = archiveOwnerFields(input, epic.archivedAt);
 
   if (input.title !== undefined) {
     const trimmed = input.title.trim();
@@ -57,6 +73,7 @@ export async function runUpdateEpic(callerId: string, input: Input) {
   }
   const statusOverride = parseStatusOverride(input.statusOverride);
   if (statusOverride !== undefined) data.statusOverride = statusOverride;
+  if (input.successMetric !== undefined) data.successMetric = normStoryText(input.successMetric);
   if (input.startsAt !== undefined) {
     if (input.startsAt === "") data.startsAt = null;
     else {
@@ -88,7 +105,12 @@ export async function runUpdateEpic(callerId: string, input: Input) {
     return { ok: true, epicId: input.epicId, noop: true };
   }
 
-  await updateEpic({ epicId: input.epicId, projectId: epic.projectId, fields: data, actorId: callerId });
+  try {
+    await updateEpic({ epicId: input.epicId, projectId: epic.projectId, fields: data, actorId: callerId });
+  } catch (err) {
+    if (err instanceof OffTeamError) throw new UpdateEpicError(err.message, 400);
+    throw err;
+  }
   const rollups = await loadProjectRollups(epic.projectId);
   const rollup = rollups.epics.get(input.epicId);
   return { ok: true, epicId: input.epicId, ...(rollup ? rollupFields(rollup) : {}) };

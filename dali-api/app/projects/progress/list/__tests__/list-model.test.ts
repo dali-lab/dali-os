@@ -43,6 +43,26 @@ const lookups = buildListLookups(
 
 const ids = (ts: ProgressTask[]) => ts.map((t) => t.id);
 
+describe("buildListLookups archived sets", () => {
+  it("collects archived story and epic ids", () => {
+    const out = buildListLookups(
+      {
+        stories: [
+          { id: "s1", title: "Live", epicId: "e1" },
+          { id: "s2", title: "Old", epicId: "e2", archived: true },
+        ],
+        epics: [
+          { id: "e1", title: "Live", termIds: [] },
+          { id: "e2", title: "Old", termIds: [], archived: true },
+        ],
+      },
+      [],
+    );
+    expect([...out.archivedStories]).toEqual(["s2"]);
+    expect([...out.archivedEpics]).toEqual(["e2"]);
+  });
+});
+
 describe("list sorting", () => {
   const tasks = [
     task({ id: "a", title: "Charlie", status: "Done", dueAt: new Date(today + 3 * DAY).toISOString(), storyId: "s1", carryCount: 1, assignees: [{ id: "u2", name: "Zed" }], sprintStartsOn: today + 7 * DAY }),

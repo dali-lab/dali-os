@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Plus, X } from "lucide-react";
+import { Archive, Plus, X } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
 import { Button } from "~/components/ui/Button";
 import { Checkbox } from "~/components/ui/Checkbox";
@@ -7,11 +7,16 @@ import { IconButton } from "~/components/ui/IconButton";
 import { TextArea } from "~/components/ui/TextArea";
 import { TextInput } from "~/components/ui/TextInput";
 import { MentionTextInput } from "~/components/MentionTextInput";
+import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
+import { Combobox, MenuItem } from "~/components/ui/floating";
+import type { BoardStoryOwner } from "~/projects/lib/task-board";
+import { useProgress } from "../context";
 import { Markdown } from "~/components/Markdown";
 import { cn } from "~/lib/cn";
 import { CHECKLIST_MAX_ITEMS, CHECKLIST_MAX_TEXT, type ChecklistItem } from "~/projects/lib/task-checklist";
 import { DescriptionField } from "../DescriptionField";
 import { sendJson, useDraft } from "./autosave";
+import { archivedNote, type ArchivedBy } from "./model";
 
 export const PANEL_VALUE =
   "-mx-1.5 inline-flex h-7 max-w-full items-center gap-1.5 rounded-md px-1.5 text-[13px] font-semibold text-foreground transition-colors hover:bg-os-hover disabled:opacity-100 disabled:hover:bg-transparent";
@@ -25,10 +30,13 @@ export function PanelRow({ label, children }: { label: string; children: ReactNo
   );
 }
 
-export function PanelSection({ title, children }: { title: string; children: ReactNode }) {
+export function PanelSection({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-2.5 border-t border-os-well pt-4">
-      <h3 className="text-sm font-bold text-foreground">{title}</h3>
+      <h3 className="text-sm font-bold text-foreground">
+        {title}
+        {count !== undefined && <span className="ml-1.5 font-medium text-muted-foreground">{count}</span>}
+      </h3>
       {children}
     </section>
   );
@@ -313,5 +321,119 @@ export function CommentThread({ url, canPost }: { url: string; canPost: boolean 
         </div>
       )}
     </div>
+  );
+}
+
+export const FIELD_CAPTION = "text-xs font-extrabold uppercase tracking-[0.06em] text-os-grey";
+
+export function EmptyAvatar() {
+  return <span aria-hidden className="inline-block h-5 w-5 shrink-0 rounded-full border border-dashed border-os-container-hi" />;
+}
+
+export function OwnerAvatar({ owner }: { owner: BoardStoryOwner | null | undefined }) {
+  return owner ? <Avatar name={owner.name} photoUrl={owner.image} size="xs" /> : <EmptyAvatar />;
+}
+
+const NO_OWNER = "";
+
+export function OwnerField({
+  owner,
+  disabled,
+  onChange,
+}: {
+  owner: BoardStoryOwner | null;
+  disabled: boolean;
+  onChange: (next: BoardStoryOwner | null) => void;
+}) {
+  const team = useProgress().options.owners;
+  const people = owner && !team.some((m) => m.id === owner.id) ? [...team, owner] : team;
+  if (disabled) {
+    return (
+      <span className="flex min-w-0 items-center gap-2 text-sm text-foreground">
+        <OwnerAvatar owner={owner} />
+        <span className="truncate">{owner?.name ?? "No owner"}</span>
+      </span>
+    );
+  }
+  return (
+    <Combobox
+      ariaLabel="Owner"
+      value={owner?.id ?? NO_OWNER}
+      placeholder="No owner"
+      icon={<OwnerAvatar owner={owner} />}
+      options={[
+        { value: NO_OWNER, label: "No owner" },
+        ...people.map((m) => ({ value: m.id, label: m.name, icon: <Avatar name={m.name} photoUrl={m.image} size="xs" /> })),
+      ]}
+      className="h-8 max-w-full self-start rounded-md border border-border bg-background px-2.5 text-sm text-foreground hover:bg-muted/40"
+      onChange={(id) => onChange(people.find((m) => m.id === id) ?? null)}
+    />
+  );
+}
+
+export function MetricField({
+  value,
+  disabled,
+  onCommit,
+}: {
+  value: string | null;
+  disabled: boolean;
+  onCommit: (next: string | null) => void;
+}) {
+  return (
+    <TextAreaField
+      ariaLabel="Success metric"
+      value={value ?? ""}
+      disabled={disabled}
+      rows={2}
+      placeholder="How will you know it worked? Add a number to check."
+      className={cn(
+        "w-full rounded-md border bg-background px-2.5 py-2 text-sm text-foreground",
+        value ? "border-border" : "border-dashed border-os-container-hi",
+      )}
+      onCommit={(draft) => {
+        const next = draft.trim() || null;
+        if (next !== (value ?? null)) onCommit(next);
+      }}
+    />
+  );
+}
+
+export function ArchivedBanner({
+  kind,
+  archivedAt,
+  archivedBy,
+  canRestore,
+  onRestore,
+}: {
+  kind: "epic" | "story";
+  archivedAt: string;
+  archivedBy?: ArchivedBy;
+  canRestore: boolean;
+  onRestore: () => void;
+}) {
+  return (
+    <div role="status" className="flex items-start gap-3 rounded-lg border border-os-container bg-os-well px-3 py-2.5">
+      <Archive className="mt-0.5 h-4 w-4 shrink-0 text-os-grey" aria-hidden />
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold text-foreground">This {kind} is archived</p>
+        <p className="text-xs text-muted-foreground">{archivedNote(archivedAt, archivedBy)}</p>
+      </div>
+      {canRestore && (
+        <Button variant="secondary" size="sm" onClick={onRestore}>
+          Restore
+        </Button>
+      )}
+    </div>
+  );
+}
+
+export function ArchiveMenuItem({ archived, onSet }: { archived: boolean; onSet: (archived: boolean) => void }) {
+  return (
+    <PageBarMenuItems>
+      <MenuItem icon={<Archive className="h-3.5 w-3.5" />} onSelect={() => onSet(!archived)}>
+        {archived ? "Restore" : "Archive"}
+      </MenuItem>
+    </PageBarMenuItems>
   );
 }

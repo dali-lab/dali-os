@@ -1,4 +1,6 @@
 import { prisma } from "~/lib/db.server";
+import { fullName } from "~/lib/display";
+import { USER_NAME_SELECT } from "~/lib/prisma-shapes";
 import { TASK_STATUSES, type TaskStatus } from "~/projects/lib/task-board";
 import { loadProjectRollups } from "~/projects/lib/rollup-status.server";
 import { pageArray, pageProps, type PageArgs } from "../pagination";
@@ -11,7 +13,7 @@ const PAGE_LIMITS = { defaultLimit: 50, maxLimit: 200 };
 export const LIST_EPICS_TOOL = {
   name: "list_epics",
   description:
-    "List a project's epics with their user stories. Ordered by position. Each epic and story carries status (the effective status: the pinned statusOverride if set, else computedStatus rolled up from its tasks), computedStatus and statusOverride. The status filter matches the effective status. Stories also carry their checklist and commentCount. Pass page.nextCursor as cursor to read the next page of epics until page.hasMore is false. Each epic carries all of its stories.",
+    "List a project's epics with their user stories. Ordered by position. Each epic and story carries status (the effective status: the pinned statusOverride if set, else computedStatus rolled up from its tasks), computedStatus and statusOverride. The status filter matches the effective status. Stories also carry their checklist and commentCount. Pass page.nextCursor as cursor to read the next page of epics until page.hasMore is false. Each epic carries all of its stories, plus its owner, successMetric and archivedAt. Archived epics, and archived stories, are left out unless includeArchived is true.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -24,6 +26,7 @@ export const LIST_EPICS_TOOL = {
         },
         maxItems: TASK_STATUSES.length,
       },
+      includeArchived: { type: "boolean", default: false },
       ...pageProps(PAGE_LIMITS),
     },
     required: ["projectId"],
@@ -32,7 +35,7 @@ export const LIST_EPICS_TOOL = {
   requiredScope: "mcp:read" as const,
 };
 
-type Input = PageArgs & { projectId: string; status?: TaskStatus[] };
+type Input = PageArgs & { projectId: string; status?: TaskStatus[]; includeArchived?: boolean };
 
 export async function runListEpics(callerId: string, input: Input) {
   const project = await prisma.project.findUnique({
@@ -41,9 +44,10 @@ export async function runListEpics(callerId: string, input: Input) {
   });
   if (!project) throw new McpNotFoundError("Project not found");
   await requireBoardRead(callerId, project.kind);
+  const live = input.includeArchived ? {} : { archivedAt: null };
   const [fetched, rollups] = await Promise.all([
     prisma.epic.findMany({
-      where: { projectId: input.projectId },
+      where: { projectId: input.projectId, ...live },
       orderBy: [{ position: "asc" }, { id: "asc" }],
       select: {
         id: true,
@@ -51,13 +55,18 @@ export async function runListEpics(callerId: string, input: Input) {
         description: true,
         startsAt: true,
         endsAt: true,
+        successMetric: true,
+        archivedAt: true,
+        owner: { select: USER_NAME_SELECT },
         stories: {
+          where: live,
           orderBy: { position: "asc" },
           select: {
             id: true,
             title: true,
             notes: true,
             checklist: true,
+            archivedAt: true,
             _count: { select: { comments: true } },
           },
         },
@@ -74,6 +83,9 @@ export async function runListEpics(callerId: string, input: Input) {
     ...rollupFields(rollups.epics.get(e.id) ?? { computed: "Backlog", override: null, effective: "Backlog" }),
     startsAt: e.startsAt?.toISOString() ?? null,
     endsAt: e.endsAt?.toISOString() ?? null,
+    owner: e.owner ? { id: e.owner.id, name: fullName(e.owner) } : null,
+    successMetric: e.successMetric ?? null,
+    archivedAt: e.archivedAt?.toISOString() ?? null,
     stories: e.stories.map((s) => ({
       id: s.id,
       title: s.title,
@@ -81,6 +93,7 @@ export async function runListEpics(callerId: string, input: Input) {
       ...rollupFields(rollups.stories.get(s.id) ?? { computed: "Backlog", override: null, effective: "Backlog" }),
       checklist: s.checklist ?? [],
       commentCount: s._count?.comments ?? 0,
+      archivedAt: s.archivedAt?.toISOString() ?? null,
     })),
   }));
   const { rows, page } = pageArray(

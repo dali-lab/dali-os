@@ -1,7 +1,7 @@
 import { isCore } from "~/lib/roles";
 import { getAlumniOutreachProject, loadOutreachExtras } from "~/alumni/lib/outreach-board.server";
 import { parseInitiativeInput, saveInitiative, InitiativeError } from "~/alumni/lib/outreach-initiatives.server";
-import { openSlots, roleSlots } from "~/alumni/lib/outreach-model";
+import { liveInitiatives, openSlots, roleSlots } from "~/alumni/lib/outreach-model";
 import { McpError, McpForbiddenError, requireForAction } from "../../errors";
 import type { McpCtx, McpTool } from "../../registry";
 
@@ -64,7 +64,7 @@ async function listInitiatives() {
   const project = await getAlumniOutreachProject();
   const { initiatives } = await loadOutreachExtras(project.id);
   return {
-    initiatives: initiatives.map((i) => ({
+    initiatives: liveInitiatives(initiatives).map((i) => ({
       id: i.id,
       title: i.title,
       startsAt: i.startsAt,

@@ -32,7 +32,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       },
       epics: {
         orderBy: { position: "asc" },
-        select: { id: true, title: true, startsAt: true, endsAt: true },
+        select: { id: true, title: true, startsAt: true, endsAt: true, archivedAt: true },
       },
       tasks: {
         where: { archivedAt: null },
@@ -105,6 +105,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       name: e.title,
       startDate: e.startsAt?.toISOString() ?? null,
       endDate: e.endsAt?.toISOString() ?? null,
+      archived: e.archivedAt != null,
     })),
     tasks: project.tasks.map((t) => ({
       id: t.id,

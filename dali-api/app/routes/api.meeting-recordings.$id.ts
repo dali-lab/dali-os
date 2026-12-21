@@ -287,6 +287,7 @@ export async function action({ request, params }: Route.ActionArgs) {
             dueAt,
             status: item.status,
             sourceRecordingId: rec.id,
+            offTeam: "skip",
             request,
           });
         } catch (err) {

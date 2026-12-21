@@ -1,7 +1,18 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal, Plus } from "lucide-react";
+import { Button } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
-import { Menu, MenuItem } from "~/components/ui/floating";
+import { InlineEdit } from "~/components/ui/InlineEdit";
+import { ContextMenu, Menu, MenuItem } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
 import { HoverCard } from "./HoverCard";
 import type { Audience, HoverModel } from "./hover";
@@ -24,6 +35,40 @@ import { MilestoneChip } from "./MilestoneChip";
 import { carryLabel, type TimelineMilestone, type TimelineRow } from "./sources";
 import { TONE_EDGE, TONE_FILL, TONE_INK } from "./tones";
 import { EmptyState, type EmptyStateArt } from "~/components/ui/empty-state/EmptyState";
+import { movedOrder, type PlanKind } from "./actions";
+import { NameField } from "./NameField";
+import {
+  PlanRowMenuItems,
+  deleteCounts,
+  deleteNote,
+  type PlanEpicChoice,
+  type PlanStoryRef,
+  type PlanTaskRef,
+} from "./PlanRowMenu";
+
+export type TimelinePlanning = {
+  epics: PlanEpicChoice[];
+  stories: PlanStoryRef[];
+  tasks: PlanTaskRef[];
+  emptyTitle: string;
+  emptyBody: string;
+  request: { kind: "epic" | "story"; nonce: number } | null;
+  onRequestHandled: () => void;
+  onCreateEpic: (title: string) => Promise<boolean>;
+  onCreateStory: (epicId: string, title: string) => Promise<boolean>;
+  onRename: (kind: PlanKind, id: string, title: string) => void;
+  onReorderEpics: (ids: string[]) => void;
+  onReorderStories: (epicId: string, ids: string[]) => void;
+  onMoveToEpic: (storyId: string, epicId: string) => void;
+  onArchive: (row: TimelineRow) => void;
+  onDelete: (row: TimelineRow, note: string) => void;
+  onAddTask: (storyId: string, epicId: string) => void;
+  onBringOver?: () => void;
+};
+
+export const NEW_EPIC_HINT = "Press Enter to add it. It shows as Not scheduled until you open it and set its weeks.";
+
+type Line = { type: "row"; row: TimelineRow; epic: TimelineRow | null } | { type: "add-story"; epicId: string };
 
 export type PlanTimelineProps = {
   columns: TimelineColumn[];
@@ -43,6 +88,7 @@ export type PlanTimelineProps = {
   emptyText: string;
   emptyArt?: EmptyStateArt;
   measuredWidth?: number;
+  planning?: TimelinePlanning;
 };
 
 const ROW_H = 40;
@@ -88,6 +134,12 @@ export function PlanTimeline(props: PlanTimelineProps) {
   const centeredFor = useRef<string | null>(null);
   const columnsKey = columns.map((c) => c.key).join(",");
   const laneH = milestones.length > 0 ? MILESTONE_LANE_H : 0;
+  const plan = props.planning;
+  const planEdit = !!plan && editable && audience === "team";
+  const [addingEpic, setAddingEpic] = useState(false);
+  const [addingStory, setAddingStory] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [focusNonce, setFocusNonce] = useState(0);
 
   useLayoutEffect(() => {
     const el = scrollerRef.current;
@@ -98,7 +150,11 @@ export function PlanTimeline(props: PlanTimelineProps) {
     centeredFor.current = columnsKey;
   }, [columnsKey, scrolls, gridPx, columns, todayFrac]);
 
-  const visible = rows.flatMap((r) => [r, ...(expanded.has(r.id) ? r.children : [])]);
+  const lines: Line[] = rows.flatMap((r): Line[] => [
+    { type: "row", row: r, epic: null },
+    ...(expanded.has(r.id) ? r.children.map((c): Line => ({ type: "row", row: c, epic: r })) : []),
+    ...(planEdit && addingStory === r.id ? [{ type: "add-story" as const, epicId: r.id }] : []),
+  ]);
 
   function toggle(id: string) {
     setExpanded((prev) => {
@@ -108,6 +164,83 @@ export function PlanTimeline(props: PlanTimelineProps) {
       return next;
     });
   }
+
+  function startStory(epicId: string) {
+    setExpanded((prev) => new Set(prev).add(epicId));
+    setAddingStory(epicId);
+    setFocusNonce((n) => n + 1);
+  }
+
+  function startEpic() {
+    setAddingEpic(true);
+    setFocusNonce((n) => n + 1);
+  }
+
+  const selectedEpicId =
+    selected?.type === "epic"
+      ? selected.id
+      : selected?.type === "story"
+        ? (rows.find((r) => r.children.some((c) => c.id === selected.id))?.id ?? null)
+        : null;
+  const answerRequest = useRef<(kind: "epic" | "story") => void>(() => {});
+  answerRequest.current = (kind) => {
+    plan?.onRequestHandled();
+    if (!planEdit) return;
+    const target = selectedEpicId && rows.some((r) => r.id === selectedEpicId) ? selectedEpicId : rows[0]?.id;
+    if (kind === "story" && target) startStory(target);
+    else startEpic();
+  };
+  const requestNonce = plan?.request?.nonce;
+  const requestKind = plan?.request?.kind;
+  useEffect(() => {
+    if (requestNonce === undefined || !requestKind) return;
+    answerRequest.current(requestKind);
+  }, [requestNonce, requestKind]);
+
+  function menuFor(row: TimelineRow, epic: TimelineRow | null): ReactNode {
+    if (!plan) return null;
+    const isEpic = row.kind === "epic";
+    const siblings = isEpic ? rows.map((r) => r.id) : (epic?.children.map((c) => c.id) ?? []);
+    const order = isEpic
+      ? plan.epics.map((e) => e.id)
+      : plan.stories.filter((s) => s.epicId === epic?.id && !s.archived).map((s) => s.id);
+    const up = movedOrder(order, siblings, row.id, -1);
+    const down = movedOrder(order, siblings, row.id, 1);
+    const reorder = (next: string[] | null) => {
+      if (!next) return;
+      if (isEpic) plan.onReorderEpics(next);
+      else if (epic) plan.onReorderStories(epic.id, next);
+    };
+    const kind: PlanKind = isEpic ? "epic" : "story";
+    const note = deleteNote(kind, deleteCounts(kind, row.id, plan.stories, plan.tasks), epic?.title);
+    return (
+      <PlanRowMenuItems
+        row={row}
+        canMoveUp={!!up}
+        canMoveDown={!!down}
+        moveTargets={plan.epics.filter((e) => e.id !== epic?.id)}
+        deleteNote={note}
+        onOpen={() => props.onOpen?.(row.kind, row.id)}
+        onRename={() => setRenaming(row.id)}
+        onAdd={() => (isEpic ? setTimeout(() => startStory(row.id)) : epic && plan.onAddTask(row.id, epic.id))}
+        onMoveUp={() => reorder(up)}
+        onMoveDown={() => reorder(down)}
+        onMoveTo={(epicId) => plan.onMoveToEpic(row.id, epicId)}
+        onArchive={() => plan.onArchive(row)}
+        onDelete={() => plan.onDelete(row, note)}
+      />
+    );
+  }
+
+  const newEpicField = planEdit && addingEpic && (
+    <NameField
+      key={`epic-${focusNonce}`}
+      label="New epic"
+      placeholder="Epic name"
+      onSubmit={(title) => plan.onCreateEpic(title)}
+      onClose={() => setAddingEpic(false)}
+    />
+  );
 
   function fractionAt(clientX: number): number {
     const rect = gridRef.current?.getBoundingClientRect();
@@ -148,6 +281,39 @@ export function PlanTimeline(props: PlanTimelineProps) {
     if (cur.span.startMs !== origin.startMs || cur.span.endMs !== origin.endMs) props.onReschedule?.(origin.id, cur.span);
   }
 
+  if (rows.length === 0 && plan) {
+    return (
+      <div data-timeline-empty className="flex flex-col items-center">
+        <EmptyState
+          art="timeline-bars"
+          title={plan.emptyTitle}
+          actions={
+            planEdit ? (
+              <>
+                <Button size="sm" onClick={startEpic}>
+                  New epic
+                </Button>
+                {plan.onBringOver && (
+                  <Button size="sm" variant="secondary" onClick={plan.onBringOver}>
+                    Bring over unfinished epics
+                  </Button>
+                )}
+              </>
+            ) : undefined
+          }
+        >
+          {planEdit ? plan.emptyBody : props.emptyText}
+        </EmptyState>
+        {newEpicField && (
+          <div data-new-epic className="flex w-full max-w-md flex-col gap-1">
+            {newEpicField}
+            <p className="text-xs text-muted-foreground">{NEW_EPIC_HINT}</p>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   if (rows.length === 0) {
     return <EmptyState art={props.emptyArt} title="No epics yet">{props.emptyText}</EmptyState>;
   }
@@ -161,20 +327,57 @@ export function PlanTimeline(props: PlanTimelineProps) {
             {compact ? "" : "Milestones"}
           </div>
         )}
-        {visible.map((row) => (
-          <LabelCell
-            key={row.id}
-            row={row}
-            nested={row.kind === "story"}
-            open={expanded.has(row.id)}
-            compact={compact}
-            selected={selected?.type === row.kind && selected.id === row.id}
-            canEdit={editable && audience === "team"}
-            onToggle={() => toggle(row.id)}
-            onOpen={() => props.onOpen?.(row.kind, row.id)}
-            onAddStory={props.onAddStory}
-          />
-        ))}
+        {lines.map((line) =>
+          line.type === "add-story" ? (
+            <div key={`add-${line.epicId}`} data-add-story={line.epicId} style={{ height: STORY_ROW_H }} className="flex items-center border-t border-border/60 pl-5 pr-1">
+              <NameField
+                key={`story-${focusNonce}`}
+                label="New story"
+                placeholder="Story name"
+                onSubmit={(title) => plan!.onCreateStory(line.epicId, title)}
+                onClose={() => setAddingStory(null)}
+              />
+            </div>
+          ) : (
+            <LabelCell
+              key={line.row.id}
+              row={line.row}
+              nested={line.row.kind === "story"}
+              open={expanded.has(line.row.id)}
+              compact={compact}
+              selected={selected?.type === line.row.kind && selected.id === line.row.id}
+              canEdit={editable && audience === "team"}
+              onToggle={() => toggle(line.row.id)}
+              onOpen={() => props.onOpen?.(line.row.kind, line.row.id)}
+              onAddStory={props.onAddStory}
+              plan={
+                planEdit
+                  ? {
+                      items: menuFor(line.row, line.epic),
+                      renaming: renaming === line.row.id,
+                      onAddStory: () => startStory(line.row.id),
+                      onRename: (title) => plan!.onRename(line.row.kind as PlanKind, line.row.id, title),
+                      onRenameDone: () => setRenaming(null),
+                    }
+                  : undefined
+              }
+            />
+          ),
+        )}
+        {planEdit && (
+          <div data-new-epic style={{ height: ROW_H }} className="flex items-center gap-1 border-t border-border/60 pr-1">
+            {newEpicField || (
+              <button
+                type="button"
+                onClick={startEpic}
+                className="flex items-center gap-1.5 rounded px-1 py-1 text-xs text-muted-foreground hover:text-foreground touch:min-h-[40px]"
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden />
+                New epic
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       <div
@@ -232,7 +435,11 @@ export function PlanTimeline(props: PlanTimelineProps) {
             </div>
           )}
 
-          {visible.map((row) => {
+          {lines.map((line) => {
+            if (line.type === "add-story") {
+              return <div key={`add-${line.epicId}`} style={{ height: STORY_ROW_H }} className="relative border-t border-border/60" />;
+            }
+            const row = line.row;
             const live = drag?.id === row.id ? drag.span : null;
             const startMs = live?.startMs ?? row.startMs;
             const endMs = live?.endMs ?? row.endMs;
@@ -316,6 +523,12 @@ export function PlanTimeline(props: PlanTimelineProps) {
             );
           })}
 
+          {planEdit && (
+            <div style={{ height: ROW_H }} className="relative z-[1] flex items-center border-t border-border/60 px-2 text-xs text-muted-foreground">
+              {addingEpic && NEW_EPIC_HINT}
+            </div>
+          )}
+
           <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-0" style={{ top: headerH }}>
             {columns.map((c, i) => (
               <span
@@ -340,6 +553,22 @@ export function PlanTimeline(props: PlanTimelineProps) {
   );
 }
 
+type LabelPlan = {
+  items: ReactNode;
+  renaming: boolean;
+  onAddStory: () => void;
+  onRename: (title: string) => void;
+  onRenameDone: () => void;
+};
+
+function openContextMenuFromKeyboard(e: ReactKeyboardEvent<HTMLDivElement>) {
+  if (!((e.shiftKey && e.key === "F10") || e.key === "ContextMenu")) return;
+  e.preventDefault();
+  const el = e.currentTarget;
+  const rect = el.getBoundingClientRect();
+  el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: rect.left + 24, clientY: rect.bottom }));
+}
+
 function LabelCell({
   row,
   nested,
@@ -350,6 +579,7 @@ function LabelCell({
   onToggle,
   onOpen,
   onAddStory,
+  plan,
 }: {
   row: TimelineRow;
   nested: boolean;
@@ -360,12 +590,14 @@ function LabelCell({
   onToggle: () => void;
   onOpen: () => void;
   onAddStory?: (epicId: string) => void;
+  plan?: LabelPlan;
 }) {
   const hasChildren = row.children.length > 0;
-  return (
+  const cell = (
     <div
       data-label={row.id}
       style={{ height: nested ? STORY_ROW_H : ROW_H }}
+      onKeyDown={plan ? openContextMenuFromKeyboard : undefined}
       className={cn(
         "group/label flex items-center gap-1 border-t border-border/60 pr-1",
         nested && "pl-5",
@@ -385,18 +617,39 @@ function LabelCell({
       ) : (
         <span className="w-[22px] shrink-0" />
       )}
-      <button
-        type="button"
-        onClick={onOpen}
-        className={cn(
-          "min-w-0 flex-1 truncate text-left text-foreground hover:underline",
-          nested ? "text-xs" : "font-medium",
-          row.muted && "opacity-60",
-        )}
-      >
-        {row.title}
-      </button>
-      {canEdit && row.kind === "epic" && !compact && (
+      {plan?.renaming ? (
+        <InlineEdit
+          variant="quiet"
+          value={row.title}
+          ariaLabel={`Rename ${row.title}`}
+          autoFocus
+          selectOnFocus
+          className="min-w-0 flex-1"
+          onSave={plan.onRename}
+          onSettled={plan.onRenameDone}
+        />
+      ) : (
+        <button
+          type="button"
+          onClick={onOpen}
+          className={cn(
+            "min-w-0 flex-1 truncate text-left text-foreground hover:underline",
+            nested ? "text-xs" : "font-medium",
+            row.muted && "opacity-60",
+          )}
+        >
+          {row.title}
+        </button>
+      )}
+      {plan && !compact && !plan.renaming && (
+        <span className="flex shrink-0 items-center opacity-0 transition-opacity focus-within:opacity-100 group-hover/label:opacity-100 touch:opacity-100">
+          {row.kind === "epic" && <IconButton label="Add story" icon={Plus} onClick={plan.onAddStory} />}
+          <Menu ariaLabel={`${row.title} actions`} trigger={<IconButton label="More" icon={MoreHorizontal} />}>
+            {plan.items}
+          </Menu>
+        </span>
+      )}
+      {!plan && canEdit && row.kind === "epic" && !compact && (
         <span className="flex shrink-0 items-center opacity-0 transition-opacity focus-within:opacity-100 group-hover/label:opacity-100">
           <IconButton label="Add story" icon={Plus} onClick={() => onAddStory?.(row.id)} />
           <Menu
@@ -409,5 +662,11 @@ function LabelCell({
         </span>
       )}
     </div>
+  );
+  if (!plan) return cell;
+  return (
+    <ContextMenu ariaLabel={`${row.title} actions`} items={plan.items}>
+      {cell}
+    </ContextMenu>
   );
 }

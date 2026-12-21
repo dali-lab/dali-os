@@ -1,6 +1,7 @@
 import type { TaskStatus } from "~/projects/lib/task-board";
 import { TASK_STATUS_LABELS } from "~/projects/lib/task-board";
-import { formatRange, type FlatSprint } from "../sprints";
+import { easternToday } from "~/lib/lab-weeks.shared";
+import { formatDay, formatRange, type FlatSprint } from "../sprints";
 import type { ProgressRollup, ProgressTask } from "../types";
 
 export const STORY_TEMPLATE = "As a \nI want to \nso that ";
@@ -45,4 +46,28 @@ export function overrideOptions(): { value: TaskStatus; label: string }[] {
 export function notesToSave(draft: string, saved: string | null): string | null | undefined {
   const next = draft.trim() || null;
   return next === ((saved ?? "").trim() || null) ? undefined : next;
+}
+
+export const PRIORITY_CHIPS: Record<StoryPriority, string> = {
+  Must: "Must have",
+  Should: "Should have",
+  Could: "Could have",
+  Wont: "Won't have",
+};
+
+export function previousFields<T extends object>(detail: T, local: Partial<T>): Partial<T> {
+  return Object.fromEntries(Object.keys(local).map((k) => [k, detail[k as keyof T]])) as Partial<T>;
+}
+
+export function dayToMs(day: string): number {
+  return Date.parse(`${day}T00:00:00.000Z`);
+}
+
+export type ArchivedBy = { id: string; name: string } | null;
+
+export function archivedNote(archivedAt: string, archivedBy?: ArchivedBy): string {
+  const day = formatDay(easternToday(new Date(archivedAt)));
+  const first = archivedBy?.name.trim().split(/\s+/)[0];
+  const lead = first ? `${first} archived it ${day}.` : `It was archived ${day}.`;
+  return `${lead} It's hidden from views until restored.`;
 }

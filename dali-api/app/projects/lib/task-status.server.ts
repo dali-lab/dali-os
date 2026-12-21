@@ -85,6 +85,7 @@ export async function moveTask(args: MoveTaskArgs, tx?: EventTx): Promise<MoveTa
       : (args.position ?? (await nextColumnPosition(task.projectId, status)));
   const planned = changed ? await planPlanningSideEffects(task, task.project.kind, status, actorId !== null) : null;
 
+  let autoAssignedUserId: string | null = null;
   await withEventsTx(tx, async (db) => {
     if (orderedIds !== undefined) {
       const draggedData = changed ? { status, activityAt: new Date() } : {};
@@ -105,14 +106,16 @@ export async function moveTask(args: MoveTaskArgs, tx?: EventTx): Promise<MoveTa
     const actor = actorId === null ? SYSTEM : memberActor(actorId);
     const assignActorId = planned.assignActor ? actorId : null;
     if (assignActorId !== null) {
-      await applyTaskAssignees(db, {
+      const { added } = await applyTaskAssignees(db, {
         taskId,
         projectId: task.projectId,
         actor,
         request: args.request,
         add: [assignActorId],
         prior: [],
+        offTeam: "skip",
       });
+      autoAssignedUserId = added[0] ?? null;
     }
     await emit(db, {
       type: "task.status.changed",
@@ -139,7 +142,7 @@ export async function moveTask(args: MoveTaskArgs, tx?: EventTx): Promise<MoveTa
     previousStatus: task.status as TaskStatus,
     newStatus: status,
     position,
-    autoAssignedUserId: planned?.assignActor ? actorId : null,
+    autoAssignedUserId,
   };
 }
 

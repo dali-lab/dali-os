@@ -16,8 +16,8 @@ export type TimelineStory = {
   title: string;
   description?: string | null;
   incomplete?: boolean;
-  startsAt: string;
-  endsAt: string;
+  startsAt: string | null;
+  endsAt: string | null;
   tasks: TimelineTask[];
 };
 

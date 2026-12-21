@@ -68,14 +68,14 @@ let container: HTMLDivElement;
 let root: Root;
 let fetchMock: ReturnType<typeof vi.fn>;
 
-async function render(url = "/?view=list", canEdit = true, boardTasks: TaskCardModel[] = tasks) {
+async function render(url = "/?view=list", canEdit = true, boardTasks: TaskCardModel[] = tasks, boardOptions = options) {
   const router = createMemoryRouter(
     [
       {
         path: "/",
         element: (
           <ToastProvider>
-            <ProgressTab data={data} tasks={boardTasks} options={options} canEdit={canEdit} currentUserId="u1" currentUserName="Ada" timeline={null} />
+            <ProgressTab data={data} tasks={boardTasks} options={boardOptions} canEdit={canEdit} currentUserId="u1" currentUserName="Ada" timeline={null} />
           </ToastProvider>
         ),
       },
@@ -187,6 +187,28 @@ describe("ListView", () => {
   it("shows the default columns with Epic off and Task always present", async () => {
     await render();
     expect(headers()).toEqual(["", "Task", "Story", "Status", "Sprint", "Deadline", "Owner", "Moved count"]);
+  });
+
+  it("tags the story and epic cells of a task whose epic is archived", async () => {
+    window.localStorage.setItem("dali.progress.display.p1", JSON.stringify({ columns: { epic: true } }));
+    const archived = {
+      ...options,
+      stories: [{ id: "s1", title: "Login story", epicId: "e1", archived: true }],
+      epics: [{ id: "e1", title: "Auth epic", termIds: [], archived: true }],
+    } as unknown as TaskBoardOptions;
+    await render("/?view=list", true, tasks, archived);
+    const rows = [...container.querySelectorAll("tbody tr")];
+    const zeta = rows.find((r) => r.textContent?.includes("Zeta task"))!;
+    const alpha = rows.find((r) => r.textContent?.includes("Alpha task"))!;
+    const tags = [...zeta.querySelectorAll("td")].filter((td) => td.textContent?.includes("Archived"));
+    expect(tags.map((td) => td.textContent)).toEqual(["Login storyArchived", "Auth epicArchived"]);
+    expect(alpha.textContent).not.toContain("Archived");
+  });
+
+  it("shows no tag when the parent is live", async () => {
+    await render();
+    expect(container.querySelector("tbody")!.textContent).toContain("Login story");
+    expect(container.querySelector("tbody")!.textContent).not.toContain("Archived");
   });
 
   it("adds the Epic column when toggled on and drops a hidden column", async () => {

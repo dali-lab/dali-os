@@ -49,7 +49,7 @@ async function loadOfferings(todayMs: number, request?: Request): Promise<Compos
 
 async function loadStories(projectId: string) {
   const rows = await prisma.userStory.findMany({
-    where: { epic: { projectId } },
+    where: { archivedAt: null, epic: { projectId, archivedAt: null } },
     orderBy: [{ epic: { position: "asc" } }, { position: "asc" }],
     select: { id: true, title: true, epic: { select: { title: true } } },
   });

@@ -144,7 +144,7 @@ export async function sendOutreachEmail(args: {
     if (moveToAsked) {
       await moveTask({ taskId: args.taskId, actorId: args.actorId, status: "InProgress", quiet: true }, tx);
     } else if (assign) {
-      await changeTaskAssignees({ taskId: args.taskId, projectId: card.projectId, actor: memberActor(args.actorId), add: [args.actorId] }, tx);
+      await changeTaskAssignees({ taskId: args.taskId, projectId: card.projectId, actor: memberActor(args.actorId), add: [args.actorId], offTeam: "skip" }, tx);
     }
     await addTaskComment({ taskId: args.taskId, authorId: args.actorId, body: `Emailed “${subject}”`, quiet: true }, tx);
   });

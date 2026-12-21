@@ -189,6 +189,7 @@ async function mount(
     boardData?: Partial<ProgressBoardData>;
     canEdit?: boolean;
     openTask?: (id: string) => void;
+    options?: TaskBoardOptions;
   } = {},
 ) {
   const kind = opts.kind ?? "Standard";
@@ -224,7 +225,7 @@ async function mount(
               value={{
                 data: boardData,
                 tasks,
-                options,
+                options: opts.options ?? options,
                 canEdit: opts.canEdit ?? true,
                 currentUserId: "u1",
                 currentUserName: "Ada Lovelace",
@@ -352,6 +353,31 @@ describe("BoardView grouping", () => {
     await mount();
     expect(cardsIn("Todo").join(" ")).toContain("Login story");
     expect(cardsIn("Todo").join(" ")).toContain("From sprint 5 · 3×");
+  });
+
+  it("tags a card whose story or epic is archived", async () => {
+    const archived = {
+      ...options,
+      stories: [options.stories[0], { ...options.stories[1], archived: true }],
+    } as unknown as TaskBoardOptions;
+    await mount({ options: archived });
+    const tagged = (id: string) =>
+      [...column(id).querySelectorAll('[data-testid="progress-card"]')].map((c) => c.textContent?.includes("Archived"));
+    expect(cardsIn("InProgress")[0]).toContain("Billing story");
+    expect(tagged("InProgress")).toEqual([true]);
+    expect(tagged("Todo").every((t) => !t)).toBe(true);
+  });
+
+  it("tags an archived story's column and offers no quick add there", async () => {
+    const archived = {
+      ...options,
+      stories: [options.stories[0], { ...options.stories[1], archived: true }],
+    } as unknown as TaskBoardOptions;
+    await mount({ url: "/?group=story", options: archived });
+    expect(column("story:s2").querySelector("h3")!.textContent).toContain("Archived");
+    expect(column("story:s1").querySelector("h3")!.textContent).not.toContain("Archived");
+    expect(button("Add task", column("story:s2"))).toBeNull();
+    expect(button("Add task", column("story:s1"))).not.toBeNull();
   });
 
   it("hides card fields turned off", async () => {

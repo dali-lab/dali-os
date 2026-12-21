@@ -24,6 +24,8 @@ export function nextListSort(current: ListSort, key: ListSortKey): ListSort {
 export type ListLookups = {
   stories: Map<string, string>;
   epics: Map<string, string>;
+  archivedStories: Set<string>;
+  archivedEpics: Set<string>;
   offerings: Map<string, string>;
   sprintNumbers: Map<number, number>;
   alumNames: Map<string, string>;
@@ -37,6 +39,8 @@ export function buildListLookups(
   return {
     stories: new Map(options.stories.map((s) => [s.id, s.title])),
     epics: new Map(options.epics.map((e) => [e.id, e.title])),
+    archivedStories: new Set(options.stories.filter((s) => s.archived).map((s) => s.id)),
+    archivedEpics: new Set(options.epics.filter((e) => e.archived).map((e) => e.id)),
     offerings: new Map((options.offerings ?? []).map((o) => [o.id, o.name])),
     sprintNumbers: new Map(sprints.map((s) => [s.startsOn, s.number])),
     alumNames,

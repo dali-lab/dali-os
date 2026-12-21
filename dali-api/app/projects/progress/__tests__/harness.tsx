@@ -3,6 +3,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { vi } from "vitest";
 import { DialogProvider } from "~/components/ui/dialog";
+import { FeatureFlagsProvider } from "~/components/FeatureFlags";
+import type { FeatureFlagMap } from "~/lib/feature-flags";
 import { ToastProvider } from "~/components/ui/toast";
 import type { TaskBoardOptions, TaskCardModel } from "~/projects/lib/task-board";
 import { ProgressTab } from "../ProgressTab";
@@ -80,6 +82,7 @@ export const defaultTasks = [
 
 export const defaultOptions = {
   members: [{ id: "u1", name: "Ada Lovelace", photoUrl: null, domainId: "d1" }],
+  owners: [{ id: "u1", name: "Ada Lovelace", image: null }],
   domains: [{ id: "d1", name: "Design" }],
   repoUrls: [],
   termSpans: [],
@@ -124,12 +127,14 @@ export async function render(opts: {
   options?: TaskBoardOptions;
   data?: ProgressBoardData;
   timeline?: ProgressTimelineData | null;
+  flags?: Partial<FeatureFlagMap>;
 }) {
   const router = createMemoryRouter(
     [
       {
         path: "/",
         element: (
+          <FeatureFlagsProvider flags={opts.flags ?? {}}>
           <ToastProvider>
             <DialogProvider>
               <SidePanelSlotProvider>
@@ -145,6 +150,7 @@ export async function render(opts: {
               </SidePanelSlotProvider>
             </DialogProvider>
           </ToastProvider>
+          </FeatureFlagsProvider>
         ),
       },
     ],

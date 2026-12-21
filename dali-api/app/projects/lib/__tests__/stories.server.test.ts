@@ -61,7 +61,10 @@ describe("createStory", () => {
   });
 
   it("uses a passed tx and emits nothing when the insert throws", async () => {
-    const tx = { userStory: { create: vi.fn().mockResolvedValue({ id: "s2" }) } } as any;
+    const tx = {
+      epic: { findUnique: vi.fn().mockResolvedValue(null) },
+      userStory: { create: vi.fn().mockResolvedValue({ id: "s2" }) },
+    } as any;
     await createStory({ epicId: "e1", projectId: "p1", fields: { title: "S" }, position: 0, actorId: "u1" }, tx);
     expect(db.$transaction).not.toHaveBeenCalled();
     expect(emit).toHaveBeenCalledWith(tx, expect.objectContaining({ entityId: "s2" }));
@@ -93,15 +96,25 @@ describe("updateStory", () => {
     expect(vi.mocked(emit).mock.calls[1]![1]).toMatchObject({ data: { fields: ["checklist"] } });
   });
 
+  it("records the actor as the archiver and clears it on restore, emitting only archivedAt", async () => {
+    const at = new Date("2026-11-30T12:00:00.000Z");
+    await updateStory({ storyId: "s1", projectId: "p1", fields: { archivedAt: at }, actorId: "u1" });
+    expect(db.userStory.update).toHaveBeenLastCalledWith({ where: { id: "s1" }, data: { archivedAt: at, archivedById: "u1" } });
+    expect(vi.mocked(emit).mock.calls[0]![1]).toMatchObject({ data: { fields: ["archivedAt"] } });
+    await updateStory({ storyId: "s1", projectId: "p1", fields: { archivedAt: null }, actorId: "u1" });
+    expect(db.userStory.update).toHaveBeenLastCalledWith({ where: { id: "s1" }, data: { archivedAt: null, archivedById: null } });
+  });
+
   it("emits nothing when there is nothing to change", async () => {
     expect(await updateStory({ storyId: "s1", projectId: "p1", fields: {}, actorId: "u1" })).toEqual({ changed: false });
     expect(emit).not.toHaveBeenCalled();
   });
 
-  it("replaces dependencies once and validates targets against the project", async () => {
+  it("replaces dependencies once and validates targets against the story's epic", async () => {
+    db.userStory.findUnique.mockResolvedValue({ epicId: "e1", ownerId: null, checklist: null });
     db.userStory.count.mockResolvedValue(2);
     await updateStory({ storyId: "s1", projectId: "p1", fields: {}, dependsOn: ["a", "b", "a", "s1"], actorId: "u1" });
-    expect(db.userStory.count).toHaveBeenCalledWith({ where: { id: { in: ["a", "b"] }, epic: { projectId: "p1" } } });
+    expect(db.userStory.count).toHaveBeenCalledWith({ where: { id: { in: ["a", "b"] }, epicId: "e1" } });
     expect(db.userStoryDependency.createMany).toHaveBeenCalledWith({
       data: [
         { storyId: "s1", dependsOnStoryId: "a" },

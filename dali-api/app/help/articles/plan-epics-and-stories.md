@@ -1,0 +1,54 @@
+---
+title: Plan epics and stories
+summary: Create, order, own, move and archive epics and stories from the Progress tab, use the Plan list, and bring over last term's unfinished epics.
+flag: epic-story-management
+paths: [/projects/:id]
+keywords: [epic, epics, story, stories, plan, roadmap, owner, archive, restore, reorder, move, bring over, carry over, success metric, outcome, new epic, new story]
+questions: ["How do I add an epic or a story?","How do I move a story to another epic?","How do I bring over epics from last term?"]
+---
+
+Epics and stories are how a project team plans the term on the **Progress** tab. An epic is a large piece of work with an outcome, a story is a piece of an epic someone can own, and tasks sit inside stories. Anyone who can edit the project can do everything on this page. It works on project boards; the Core, Education and alumni outreach boards don't have it.
+
+## Add an epic or a story
+
+- Open the arrow next to **New task** and pick **Epic** or **Story**. You can also press **Shift+E** for an epic or **Shift+S** for a story while the Progress tab is open. **C** still adds a task.
+- On the **Timeline**, select **New epic** at the bottom, type a name and press **Enter**. A new epic shows as Not scheduled until you open it and set its weeks.
+- To add a story, hover an epic's row and select **+**, or pick **Add story** from the epic's **…** menu. Type a name and press **Enter**.
+
+When a term has no epics yet, the Timeline shows **New epic** and **Bring over unfinished epics**.
+
+## Use the row menus
+
+Each epic and story on the Timeline has a **…** menu. You can also right-click a row, or press **Shift+F10** when the row is focused.
+
+- **Epic:** **Open epic**, **Rename**, **Add story**, **Move up**, **Move down**, **Archive epic** and **Delete epic**.
+- **Story:** **Open story**, **Rename**, **Add task**, **Move to epic**, **Move up**, **Move down**, **Archive story** and **Delete story**.
+
+**Move up** and **Move down** set the order, which is also how an epic's priority is shown. **Move to epic** moves a story and all its tasks to another epic in the same project. A story's dependencies on stories in its old epic are removed, since stories can only depend on stories in the same epic.
+
+## Fill in an epic or story
+
+Open an epic or story to see its panel.
+
+- **Status** is set from its stories or tasks. You can set it by hand.
+- **Sprints** sets an epic's weeks. Pick dates, or drag its bar on the Timeline.
+- **Owner** is one person who answers for it. You can pick anyone on the project team, the same people tasks can be assigned to.
+- **Outcome** says what the epic is for, and **Success metric** says how you'll know it worked. Stories have a success metric too.
+- A story's **Done when** list holds its acceptance criteria.
+- **Depends on** lists what it waits on: other epics for an epic, other stories in the same epic for a story. Choose **Add** to pick one, or the **×** on a chip to remove it. When something waits on it, a **Blocks** line lists those too.
+- An epic's panel lists its stories with their owner, priority and progress, its tasks without a story, and **Activity**, where the team can comment.
+- On a story, the **Epic** menu at the top moves it to another epic.
+
+## Archive or delete
+
+Archiving is the usual way to close out an epic or story you're done with. It hides it from the Timeline, the Plan list and the pickers (unless you turn on **Show archived** in the Plan list), but keeps its tasks and comments. Tasks under it stay on the board with an **Archived** tag. Pick **Archive** from its **…** menu or panel menu. A toast offers **Undo**, and opening an archived item from a link shows a banner that says who archived it and when, with **Restore**.
+
+Deleting is for mistakes. Deleting an epic deletes its stories; their tasks stay on the board without an epic. The confirmation says how many stories and tasks are affected.
+
+## See the plan as a list
+
+In the **List** view, open **Display** and pick **Plan**. Each epic shows its stories with priority, status, sprints, tasks done and owner. When a story has no owner, the names of the people assigned to its tasks show in grey. **Not in a story** opens the task list filtered to that epic's tasks without a story. The Filter button's filters apply to the Plan list. Done and backlog epics start collapsed. Turn on **Show archived** in **Display** to see archived epics and stories, and select **Restore** to bring one back.
+
+## Bring over unfinished epics
+
+At the start of a term, select **Bring over unfinished epics** on the empty Timeline, or from the Timeline's **…** menu while this term has no scheduled epics. The list shows last term's epics that aren't done, with their open stories and tasks. Pick the ones to keep working on, and choose **Archive the rest** if the others are finished with. Brought-over epics move to this term's first sprint and keep their length, and their stories move with them. Tasks keep their own sprints.

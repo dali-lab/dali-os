@@ -34,6 +34,7 @@ import {
 } from "../board/model";
 import type { ProgressTask } from "../types";
 import type { BoardViewProps } from "./props";
+import { ArchivedTag } from "../ArchivedTag";
 
 type Item = { key: string; task: ProgressTask; groupKey: string };
 
@@ -222,7 +223,7 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
 
   for (const group of groups) {
     const accent = group.status ? statusAccentFor(group.status) : null;
-    const addable = canEdit && group.status !== "Cancelled";
+    const addable = canEdit && group.status !== "Cancelled" && !group.archived;
     columns.push({
       id: group.key,
       title: (
@@ -233,6 +234,7 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
           >
             {group.label}
           </span>
+          {group.archived && <ArchivedTag />}
           <span className="shrink-0 text-[13px] tabular-nums text-muted-foreground">{group.cards.length}</span>
         </span>
       ),
@@ -302,6 +304,7 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
             fields={display.cardFields}
             todayMs={data.todayMs}
             parentTitle={parentTitle(item.task)}
+            parentArchived={boardKind === "Standard" && !!options.stories.find((s) => s.id === item.task.storyId)?.archived}
             parentIsOffering={boardKind === "EducationBoard"}
             emptyParentLabel={boardKind === "Standard" ? "No story" : null}
             selected={item.task.id === openTaskId}

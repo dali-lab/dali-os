@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/lib/auth", () => ({
+  requireLabMemberSession: vi.fn(),
   requireProjectEditAccess: vi.fn(),
   forbidden: () => Response.json({ error: "Forbidden" }, { status: 403 }),
 }));
@@ -11,8 +12,10 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
   emit: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn(async () => null) }));
+vi.mock("~/projects/lib/board-access.server", () => ({ canReadBoardKind: vi.fn() }));
 
-import { requireProjectEditAccess } from "~/lib/auth";
+import { requireLabMemberSession, requireProjectEditAccess } from "~/lib/auth";
+import { canReadBoardKind } from "~/projects/lib/board-access.server";
 import { prisma } from "~/lib/db.server";
 import { emit } from "~/lib/events/emit.server";
 import { action as checklistAction, loader as checklistLoader } from "~/projects/routes/api.stories.$id.checklist";
@@ -36,29 +39,66 @@ const commentRow = { id: "c1", body: "hello", createdAt: new Date("2026-10-07T12
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireProjectEditAccess).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as never);
-  db.userStory.findUnique.mockResolvedValue({ id: "s1", epic: { projectId: "p1" }, checklist: [{ text: "a", done: true }] });
+  vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as never);
+  vi.mocked(canReadBoardKind).mockResolvedValue(true);
+  db.userStory.findUnique.mockResolvedValue({
+    id: "s1",
+    epic: { projectId: "p1", project: { kind: "Standard" } },
+    checklist: [{ text: "a", done: true }],
+  });
   db.userStory.update.mockResolvedValue({});
   (prisma as any).$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(prisma));
 });
 
 describe("story access", () => {
-  it("404s a missing story and returns the project gate's response when denied", async () => {
+  it("404s a missing story and returns the project gate's response when a write is denied", async () => {
     db.userStory.findUnique.mockResolvedValue(null);
     expect((await call(checklistLoader, req("GET"))).status).toBe(404);
-    db.userStory.findUnique.mockResolvedValue({ id: "s1", epic: { projectId: "p1" } });
+    expect((await call(commentsLoader, req("GET"))).status).toBe(404);
+    expect((await call(commentsAction, req("POST", { body: "hi" }))).status).toBe(404);
+    db.userStory.findUnique.mockResolvedValue({ id: "s1", epic: { projectId: "p1", project: { kind: "Standard" } } });
     const denied = new Response("no", { status: 403 });
     vi.mocked(requireProjectEditAccess).mockResolvedValue({ ok: false, response: denied } as never);
-    expect(await call(commentsLoader, req("GET"))).toBe(denied);
+    expect(await call(commentsAction, req("POST", { body: "hi" }))).toBe(denied);
     expect(await call(checklistAction, req("PUT", { checklist: [] }))).toBe(denied);
     expect(requireProjectEditAccess).toHaveBeenCalledWith(expect.any(Request), "p1");
     expect(db.userStory.update).not.toHaveBeenCalled();
+    expect(db.storyComment.create).not.toHaveBeenCalled();
+  });
+
+  it("lets a board reader without edit access read comments and the checklist", async () => {
+    vi.mocked(requireProjectEditAccess).mockResolvedValue({ ok: false, response: new Response("no", { status: 403 }) } as never);
+    db.storyComment.findMany.mockResolvedValue([commentRow]);
+    const comments = await call(commentsLoader, req("GET"));
+    expect(comments.status).toBe(200);
+    expect((await comments.json()).comments).toHaveLength(1);
+    const checklist = await call(checklistLoader, req("GET"));
+    expect(await checklist.json()).toEqual({ checklist: [{ text: "a", done: true }] });
+    expect(canReadBoardKind).toHaveBeenCalledWith("u1", "Standard", expect.any(Request));
+    expect(requireProjectEditAccess).not.toHaveBeenCalled();
+  });
+
+  it("404s reads for someone who cannot read the board", async () => {
+    db.userStory.findUnique.mockResolvedValue({ id: "s1", epic: { projectId: "p1", project: { kind: "CoreBoard" } } });
+    vi.mocked(canReadBoardKind).mockResolvedValue(false);
+    expect((await call(commentsLoader, req("GET"))).status).toBe(404);
+    expect((await call(checklistLoader, req("GET"))).status).toBe(404);
+    expect(canReadBoardKind).toHaveBeenCalledWith("u1", "CoreBoard", expect.any(Request));
+    expect(db.storyComment.findMany).not.toHaveBeenCalled();
+  });
+
+  it("returns the session gate's response to a signed-out caller", async () => {
+    const signedOut = new Response("no", { status: 401 });
+    vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: false, response: signedOut } as never);
+    expect(await call(commentsLoader, req("GET"))).toBe(signedOut);
+    expect(db.userStory.findUnique).not.toHaveBeenCalled();
   });
 });
 
 describe("story checklist", () => {
   it("reads the checklist, defaulting to empty", async () => {
     expect(await (await call(checklistLoader, req("GET"))).json()).toEqual({ checklist: [{ text: "a", done: true }] });
-    db.userStory.findUnique.mockResolvedValue({ id: "s1", epic: { projectId: "p1" }, checklist: null });
+    db.userStory.findUnique.mockResolvedValue({ id: "s1", epic: { projectId: "p1", project: { kind: "Standard" } }, checklist: null });
     expect(await (await call(checklistLoader, req("GET"))).json()).toEqual({ checklist: [] });
   });
 

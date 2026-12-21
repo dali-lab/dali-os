@@ -174,6 +174,25 @@ describe("TaskPanel autosave", () => {
     expect(byLabel("Part of")!.textContent).toBe("Login storyin Accounts");
   });
 
+  it("tags the parent under Part of when its epic is archived", async () => {
+    const archived = {
+      ...defaultOptions,
+      epics: [{ id: "e1", title: "Accounts", termIds: [], archived: true }],
+      stories: [{ id: "s1", title: "Login story", epicId: "e1", archived: true }],
+    } as unknown as typeof defaultOptions;
+    await render({ url: "/?side=task:t1", options: archived });
+    expect(byLabel("Part of")!.textContent).toBe("Login storyin AccountsArchived");
+  });
+
+  it("tags an epic-only task's archived epic under Part of", async () => {
+    const archived = {
+      ...defaultOptions,
+      epics: [{ id: "e1", title: "Accounts", termIds: [], archived: true }],
+    } as unknown as typeof defaultOptions;
+    await render({ url: "/?side=task:t3", tasks: [task({ id: "t3", title: "Epic only", epicId: "e1" })], options: archived });
+    expect(byLabel("Part of")!.textContent).toBe("AccountsArchived");
+  });
+
   it("shows an epic-only task's epic under Part of", async () => {
     await render({ url: "/?side=task:t3", tasks: [task({ id: "t3", title: "Epic only", epicId: "e1" })] });
     expect(byLabel("Part of")!.textContent).toBe("Accounts");

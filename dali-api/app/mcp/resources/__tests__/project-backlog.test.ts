@@ -52,7 +52,7 @@ describe("project-backlog resource", () => {
         status: "Todo",
         priority: "High",
         epicId: "e1",
-        epic: { title: "Onboarding" },
+        epic: { title: "Onboarding", archivedAt: new Date("2026-12-01") },
         dueAt: null,
         assignees: [{ user: { id: "u1", firstName: "A", lastName: "B" } }],
       },
@@ -62,6 +62,7 @@ describe("project-backlog resource", () => {
     expect(data.tasks[0]).toMatchObject({
       id: "t1",
       epicTitle: "Onboarding",
+      epicArchived: true,
       assignees: [{ id: "u1", name: "A B" }],
     });
   });

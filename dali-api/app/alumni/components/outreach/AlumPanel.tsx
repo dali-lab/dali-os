@@ -18,6 +18,7 @@ import { postOutreachAction } from "~/alumni/lib/outreach-client";
 import { ROSTER_STAGE_LABELS } from "~/alumni/lib/roster-stage";
 import { ComposeDialog } from "./ComposeDialog";
 import { useOutreach } from "./outreach-context";
+import { ArchivedTag } from "~/projects/progress/ArchivedTag";
 
 const POLICY = boardPolicy("AlumniOutreach");
 const STATUS_OPTIONS = TASK_STATUSES.filter((s) => !POLICY.rejectedStatuses.includes(s)).map((value) => ({
@@ -75,9 +76,12 @@ function AlumPanelBody({ id }: { id: string }) {
     <div className="flex min-w-0 flex-col gap-4" data-panel-body="alum">
       <div className="flex flex-col gap-1">
         {initiative && (
-          <p className="text-xs text-muted-foreground">
-            {initiative.title}
-            {role && <> › {role.title}</>}
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <span className="min-w-0 truncate">
+              {initiative.title}
+              {role && <> › {role.title}</>}
+            </span>
+            {(initiative.archived || role?.archived) && <ArchivedTag />}
           </p>
         )}
         <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Alum</p>

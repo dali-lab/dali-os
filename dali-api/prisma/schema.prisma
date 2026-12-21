@@ -305,6 +305,10 @@ model User {
   createdTasks               Task[]               @relation("TaskCreatedBy")
   alumTasks                  Task[]               @relation("TaskAlum")
   ownedEpics                 Epic[]               @relation("EpicOwner")
+  ownedStories               UserStory[]          @relation("StoryOwner")
+  archivedEpics              Epic[]               @relation("EpicArchivedBy")
+  archivedStories            UserStory[]          @relation("StoryArchivedBy")
+  epicComments               EpicComment[]        @relation("EpicCommentAuthor")
   taskAssignees              TaskAssignee[]
   taskComments               TaskComment[]
   storyComments              StoryComment[]       @relation("StoryCommentAuthor")
@@ -4903,13 +4907,18 @@ model Epic {
   communityEventId   String?
   scheduledMeetingId String?
   ownerId            String?
+  successMetric      String?
+  archivedAt         DateTime?
+  archivedById       String?
 
   project          Project           @relation(fields: [projectId], references: [id])
   tasks            Task[]
   stories          UserStory[]
+  comments         EpicComment[]
   communityEvent   CommunityEvent?   @relation(fields: [communityEventId], references: [id], onDelete: SetNull)
   scheduledMeeting ScheduledMeeting? @relation(fields: [scheduledMeetingId], references: [id], onDelete: SetNull)
   owner            User?             @relation("EpicOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  archivedBy       User?             @relation("EpicArchivedBy", fields: [archivedById], references: [id], onDelete: SetNull)
 
   // Timeline dependency edges, the same two-sided shape user stories carry.
   // `dependencies` are rows where this epic is the dependent (epics it waits
@@ -4923,6 +4932,7 @@ model Epic {
   @@index([communityEventId])
   @@index([scheduledMeetingId])
   @@index([ownerId])
+  @@index([projectId, archivedAt])
 }
 
 // Directed edge: `epic` waits on `dependsOnEpic`. Both sides belong to the
@@ -4968,8 +4978,13 @@ model UserStory {
   acceptanceCriteria String?
   category           String?
   priority           StoryPriority?
+  ownerId            String?
+  archivedAt         DateTime?
+  archivedById       String?
 
-  epic     Epic           @relation(fields: [epicId], references: [id])
+  epic       Epic           @relation(fields: [epicId], references: [id])
+  owner      User?          @relation("StoryOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  archivedBy User?          @relation("StoryArchivedBy", fields: [archivedById], references: [id], onDelete: SetNull)
   tasks    Task[]
   comments StoryComment[]
 
@@ -4983,6 +4998,20 @@ model UserStory {
   updatedAt DateTime @updatedAt
 
   @@index([epicId])
+  @@index([ownerId])
+}
+
+model EpicComment {
+  id        String   @id @default(cuid())
+  epicId    String
+  authorId  String
+  body      String
+  createdAt DateTime @default(now())
+
+  epic   Epic @relation(fields: [epicId], references: [id], onDelete: Cascade)
+  author User @relation("EpicCommentAuthor", fields: [authorId], references: [id])
+
+  @@index([epicId, createdAt])
 }
 
 model StoryComment {

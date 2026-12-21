@@ -108,7 +108,8 @@ describe("GET /api/mobile/projects/:id — response shape", () => {
     m.project.findUnique.mockResolvedValue(
       baseProject({
         epics: [
-          { id: "e1", title: "Launch", startsAt: new Date("2026-09-21T00:00:00Z"), endsAt: null },
+          { id: "e1", title: "Launch", startsAt: new Date("2026-09-21T00:00:00Z"), endsAt: null, archivedAt: null },
+          { id: "e2", title: "Pilot", startsAt: null, endsAt: null, archivedAt: new Date("2026-10-01T00:00:00Z") },
         ],
         tasks: [
           task("k1", {
@@ -145,7 +146,10 @@ describe("GET /api/mobile/projects/:id — response shape", () => {
         totalCount: 2,
       },
       members: [{ id: "u1" }, { id: "u2" }],
-      epics: [{ id: "e1", name: "Launch", startDate: "2026-09-21T00:00:00.000Z", endDate: null }],
+      epics: [
+        { id: "e1", name: "Launch", startDate: "2026-09-21T00:00:00.000Z", endDate: null, archived: false },
+        { id: "e2", name: "Pilot", startDate: null, endDate: null, archived: true },
+      ],
       tasks: [
         {
           id: "k1",

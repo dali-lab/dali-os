@@ -93,3 +93,13 @@ describe("boardPolicy", () => {
     });
   });
 });
+
+describe("epicManagement", () => {
+  it("is on for Standard boards only", () => {
+    expect(boardPolicy("Standard").epicManagement).toBe(true);
+    expect(boardPolicy(null).epicManagement).toBe(true);
+    expect(boardPolicy("CoreBoard").epicManagement).toBe(false);
+    expect(boardPolicy("EducationBoard").epicManagement).toBe(false);
+    expect(boardPolicy("AlumniOutreach").epicManagement).toBe(false);
+  });
+});

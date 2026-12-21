@@ -44,6 +44,17 @@ beforeEach(() => {
   };
 });
 
+describe("archived epic", () => {
+  it("400s a new story under an archived epic and writes nothing", async () => {
+    m.epic.findUnique.mockResolvedValue({ id: EPIC_ID, projectId: PROJECT_ID, archivedAt: new Date() });
+    const res = await call("POST", { title: "New story" });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "Epic is archived" });
+    expect(m.userStory.create).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+  });
+});
+
 describe("access", () => {
   it("rejects non-POST with 405", async () => {
     expect((await call("GET")).status).toBe(405);
@@ -135,7 +146,6 @@ describe("create", () => {
         startsAt: null,
         endsAt: null,
         successMetric: null,
-        acceptanceCriteria: null,
         priority: null,
         category: null,
       },
@@ -174,7 +184,7 @@ describe("create", () => {
       startsAt: new Date("2026-11-03T00:00:00.000Z"),
       endsAt: new Date("2026-11-10T00:00:00.000Z"),
       successMetric: "m",
-      acceptanceCriteria: "c",
+      checklist: [{ text: "c", done: false }],
       priority: "Should",
       category: "UX",
     });

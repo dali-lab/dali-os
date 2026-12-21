@@ -2,21 +2,21 @@ import { boardPolicy } from "~/projects/lib/board-policy";
 import { OutreachBulkBar } from "~/alumni/components/outreach/OutreachBulkBar";
 import { useOutreachOptional } from "~/alumni/components/outreach/outreach-context";
 import { alumNameOf, classYearLabel, daysSince } from "~/alumni/lib/outreach-model";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useRevalidator } from "react-router";
 import { Avatar } from "~/components/ui/Avatar";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { useRowSelection } from "~/hooks/useRowSelection";
-import { Pill, type PillTone } from "~/components/ui/Pill";
+import { Pill } from "~/components/ui/Pill";
 import { SortableTh } from "~/components/ui/SortableTh";
 import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
 import { type TaskStatus } from "~/projects/lib/task-board";
 import { useProgress } from "../context";
 import { flattenSprints, formatDay } from "../sprints";
-import { useDueFilter } from "../hooks";
+import { useDueFilter, useListMode } from "../hooks";
 import { useRegisterTaskOrder } from "../task-order";
-import { LIST_COLUMN_LABELS, type ListColumn } from "../state";
+import { LIST_COLUMN_LABELS, hasActiveFilters, type ListColumn } from "../state";
 import type { ProgressTask } from "../types";
 import { BulkBar } from "../list/BulkBar";
 import { postBulk, type BulkRequest } from "../list/bulk-client";
@@ -32,19 +32,26 @@ import {
   type ListSort,
 } from "../list/list-model";
 import type { ListViewProps } from "./props";
+import { STATUS_TONES, TD, TH } from "../list/table-styles";
+import { PlanList } from "../list/PlanList";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { ArchivedTag } from "../ArchivedTag";
 
-const TH = "whitespace-nowrap px-3 py-2.5 text-left text-xs font-semibold text-os-muted first:pl-4 last:pr-4";
-const TD = "px-3 py-2.5 text-sm first:pl-4 last:pr-4";
-
-const STATUS_TONES: Record<TaskStatus, PillTone> = {
-  Backlog: "neutral",
-  Todo: "neutral",
-  InProgress: "accent",
-  InReview: "warning",
-  Done: "success",
-  Cancelled: "neutral",
-};
+function ParentName({ id, names, archived, dash }: {
+  id: string | null;
+  names: Map<string, string>;
+  archived: Set<string>;
+  dash: ReactNode;
+}) {
+  const name = id ? names.get(id) : undefined;
+  if (!id || !name) return <>{dash}</>;
+  return (
+    <span className="flex max-w-[14rem] items-center gap-1.5">
+      <span className="min-w-0 truncate">{name}</span>
+      {archived.has(id) && <ArchivedTag />}
+    </span>
+  );
+}
 
 function Cell({ task, column, lookups, todayMs, memberPhotos, statusLabels, alumName, classYear, onOpen }: {
   task: ProgressTask;
@@ -60,9 +67,9 @@ function Cell({ task, column, lookups, todayMs, memberPhotos, statusLabels, alum
   const dash = <span className="text-muted-foreground">—</span>;
   switch (column) {
     case "story":
-      return task.storyId ? <span className="block max-w-[14rem] truncate">{lookups.stories.get(task.storyId) ?? dash}</span> : dash;
+      return <ParentName id={task.storyId} names={lookups.stories} archived={lookups.archivedStories} dash={dash} />;
     case "epic":
-      return task.epicId ? <span className="block max-w-[14rem] truncate">{lookups.epics.get(task.epicId) ?? dash}</span> : dash;
+      return <ParentName id={task.epicId} names={lookups.epics} archived={lookups.archivedEpics} dash={dash} />;
     case "offering":
       return task.offeringId ? <span className="block max-w-[14rem] truncate">{lookups.offerings.get(task.offeringId) ?? dash}</span> : dash;
     case "status":
@@ -110,9 +117,9 @@ function Cell({ task, column, lookups, todayMs, memberPhotos, statusLabels, alum
         </button>
       );
     case "initiative":
-      return task.epicId ? <span className="block max-w-[14rem] truncate">{lookups.epics.get(task.epicId) ?? dash}</span> : dash;
+      return <ParentName id={task.epicId} names={lookups.epics} archived={lookups.archivedEpics} dash={dash} />;
     case "role":
-      return task.storyId ? <span className="block max-w-[14rem] truncate">{lookups.stories.get(task.storyId) ?? dash}</span> : dash;
+      return <ParentName id={task.storyId} names={lookups.stories} archived={lookups.archivedStories} dash={dash} />;
     case "lastEmail": {
       const days = daysSince(task.outreach?.lastContactedAt, todayMs);
       if (days === null) return dash;
@@ -127,7 +134,16 @@ function Cell({ task, column, lookups, todayMs, memberPhotos, statusLabels, alum
   }
 }
 
-export function ListView({ tasks, allTasks, sprint, display, openTask }: ListViewProps) {
+export function ListView(props: ListViewProps) {
+  const { mode } = useListMode();
+  return mode === "plan" ? (
+    <PlanList tasks={props.tasks} filtered={hasActiveFilters(props.filters)} />
+  ) : (
+    <TaskList {...props} />
+  );
+}
+
+function TaskList({ tasks, allTasks, sprint, display, openTask }: ListViewProps) {
   const { data, options, boardKind, projectId, canEdit } = useProgress();
   const toast = useToast();
   const revalidator = useRevalidator();

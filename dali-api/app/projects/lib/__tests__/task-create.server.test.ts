@@ -10,6 +10,10 @@ vi.mock("../github-task-sync", () => ({
   normalizeRepo: (s: string) => (s.includes("/") && !s.includes(" ") ? s : null),
 }));
 vi.mock("../task-notifications.server", () => ({ notifyTaskAssigned: vi.fn().mockResolvedValue(undefined) }));
+vi.mock("../project-team.server", async (orig) => ({
+  ...(await orig<typeof import("../project-team.server")>()),
+  offTeamUserIds: vi.fn(async (_projectId: string, ids: readonly string[]) => ids.filter((id) => id.startsWith("off"))),
+}));
 vi.mock("../task-position.server", () => ({ nextColumnPosition: vi.fn().mockResolvedValue(3) }));
 vi.mock("../education-board.server", () => ({ isLinkableOffering: vi.fn().mockResolvedValue(true) }));
 vi.mock("../task-sprint.server", async (orig) => ({
@@ -106,6 +110,20 @@ describe("createTask fields", () => {
     expect(notifyTaskAssigned).toHaveBeenCalledWith({ taskId: "t1", addedUserIds: ["u2", "u3"], actorUserId: "u1" });
   });
 
+  it("rejects an assignee off the project team as a 400 and notifies no one", async () => {
+    const err = await createTask({ ...base, assigneeUserIds: ["u2", "off1"] }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(TaskCreateError);
+    expect(err).toMatchObject({ message: "Assignees must be on the project team.", status: 400 });
+    expect(createMany).not.toHaveBeenCalled();
+    expect(notifyTaskAssigned).not.toHaveBeenCalled();
+  });
+
+  it("drops off-team assignees instead of failing when the caller asks to skip them", async () => {
+    await createTask({ ...base, assigneeUserIds: ["u2", "off1"], offTeam: "skip" });
+    expect(createMany).toHaveBeenCalledWith({ data: [{ taskId: "t1", userId: "u2" }], skipDuplicates: true });
+    expect(notifyTaskAssigned).toHaveBeenCalledWith({ taskId: "t1", addedUserIds: ["u2"], actorUserId: "u1" });
+  });
+
   it("does not notify when nobody is assigned", async () => {
     await createTask(base);
     expect(createMany).not.toHaveBeenCalled();
@@ -126,6 +144,17 @@ describe("createTask epic and story", () => {
     ["an unknown story", () => db.userStory.findUnique.mockResolvedValue(null), { storyId: "s1" }],
     ["an epic from another project", () => db.epic.findUnique.mockResolvedValue({ projectId: "x" } as never), { epicId: "e1" }],
     ["an unknown epic", () => db.epic.findUnique.mockResolvedValue(null), { epicId: "e1" }],
+    ["an archived epic", () => db.epic.findUnique.mockResolvedValue({ projectId: "p1", archivedAt: new Date() } as never), { epicId: "e1" }],
+    [
+      "an archived story",
+      () => db.userStory.findUnique.mockResolvedValue({ epicId: "e", archivedAt: new Date(), epic: { projectId: "p1", archivedAt: null } } as never),
+      { storyId: "s1" },
+    ],
+    [
+      "a story under an archived epic",
+      () => db.userStory.findUnique.mockResolvedValue({ epicId: "e", archivedAt: null, epic: { projectId: "p1", archivedAt: new Date() } } as never),
+      { storyId: "s1" },
+    ],
   ])("rejects %s", async (_n, arrange, extra) => {
     arrange();
     await expect(createTask({ ...base, ...extra })).rejects.toMatchObject({ status: 400 });

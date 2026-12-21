@@ -8,6 +8,7 @@ import { boardPolicy, rejectedStatusMessage } from "./board-policy";
 import { createIssueForTask, normalizeRepo } from "./github-task-sync";
 import { isAllowedRepo } from "~/lib/github-repo-policy.server";
 import { applyTaskAssignees } from "./task-assignees.server";
+import { OffTeamError } from "./project-team.server";
 import { notifyTaskAssigned } from "./task-notifications.server";
 import { isLinkableOffering } from "./education-board.server";
 import { nextColumnPosition } from "./task-position.server";
@@ -45,6 +46,7 @@ export type CreateTaskArgs = {
   sprintStartsOn?: Date | null;
   offeringId?: string | null;
   alumId?: string | null;
+  offTeam?: "reject" | "skip";
   request?: Request;
 };
 
@@ -55,8 +57,9 @@ export async function insertTask(
     actor: ActorInput;
     request?: Request;
     assigneeUserIds?: string[];
+    offTeam?: "reject" | "skip";
   },
-): Promise<{ id: string }> {
+): Promise<{ id: string; assigneeIds: string[] }> {
   const created = await db.task.create({ data: args.data, select: { id: true } });
   await emit(db, {
     type: "task.created",
@@ -65,15 +68,16 @@ export async function insertTask(
     data: { projectId: args.data.projectId, status: args.data.status ?? "Backlog" },
     request: args.request,
   });
-  await applyTaskAssignees(db, {
+  const { added } = await applyTaskAssignees(db, {
     taskId: created.id,
     projectId: args.data.projectId,
     actor: args.actor,
     request: args.request,
     set: args.assigneeUserIds ?? [],
     prior: [],
+    offTeam: args.offTeam,
   });
-  return created;
+  return { id: created.id, assigneeIds: added };
 }
 
 export async function createTask(a: CreateTaskArgs, tx?: EventTx): Promise<{
@@ -100,23 +104,24 @@ export async function createTask(a: CreateTaskArgs, tx?: EventTx): Promise<{
   const rejected = rejectedStatusMessage(project.kind, status);
   if (rejected) throw new TaskCreateError(rejected, 400);
 
-  // A story pins its epic, so a task never carries an independent epic and story.
   let epicId = a.epicId || null;
   const storyId = a.storyId || null;
   if (storyId) {
     const story = await prisma.userStory.findUnique({
       where: { id: storyId },
-      select: { epicId: true, epic: { select: { projectId: true } } },
+      select: { epicId: true, archivedAt: true, epic: { select: { projectId: true, archivedAt: true } } },
     });
     if (!story || story.epic.projectId !== a.projectId) {
       throw new TaskCreateError("Story is not part of this project", 400);
     }
+    if (story.archivedAt || story.epic.archivedAt) throw new TaskCreateError("Story is archived", 400);
     epicId = story.epicId;
   } else if (epicId) {
-    const epic = await prisma.epic.findUnique({ where: { id: epicId }, select: { projectId: true } });
+    const epic = await prisma.epic.findUnique({ where: { id: epicId }, select: { projectId: true, archivedAt: true } });
     if (!epic || epic.projectId !== a.projectId) {
       throw new TaskCreateError("Epic is not part of this project", 400);
     }
+    if (epic.archivedAt) throw new TaskCreateError("Epic is archived", 400);
   }
 
   if (policy.requiresAlum) {
@@ -177,13 +182,13 @@ export async function createTask(a: CreateTaskArgs, tx?: EventTx): Promise<{
 
   const position = await nextColumnPosition(a.projectId, status);
   const description = a.description?.trim() || null;
-  const assigneeUserIds = a.assigneeUserIds ?? [];
 
   const task = await withEventsTx(tx, (db) =>
     insertTask(db, {
       actor: memberActor(a.actorId),
       request: a.request,
-      assigneeUserIds,
+      assigneeUserIds: a.assigneeUserIds,
+      offTeam: a.offTeam,
       data: {
         projectId: a.projectId,
         title,
@@ -205,6 +210,7 @@ export async function createTask(a: CreateTaskArgs, tx?: EventTx): Promise<{
       },
     }),
   ).catch((err: unknown) => {
+      if (err instanceof OffTeamError) throw new TaskCreateError(err.message, 400);
       if ((err as { code?: string } | null)?.code === "P2002" && a.alumId) {
         throw new TaskCreateError("That alum already has an open card for this role", 400);
       }
@@ -217,10 +223,10 @@ export async function createTask(a: CreateTaskArgs, tx?: EventTx): Promise<{
         console.error(`task ${task.id}: github mirror failed`, err),
       );
     }
-    if (assigneeUserIds.length > 0) {
+    if (task.assigneeIds.length > 0) {
       void notifyTaskAssigned({
         taskId: task.id,
-        addedUserIds: assigneeUserIds,
+        addedUserIds: task.assigneeIds,
         actorUserId: a.actorId,
       }).catch((err) => console.error(`task ${task.id}: assignment notify failed`, err));
     }
