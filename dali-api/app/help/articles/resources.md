@@ -4,7 +4,7 @@ summary: Find your domain's hub or a lab-wide hub, read or edit it, and change i
 audience: [alumni]
 paths: [/resources, /resources/:pageId]
 keywords: [resources, hub, domain, lab-wide, general, guides, publish, draft, cover, description]
-questions: ["How do I find my domain's hub?","How do I move a hub to another domain?","How do I open a doc linked in a hub?"]
+questions: ["How do I find my domain's hub?","How do I move a hub to another domain?","How do I add a hub?"]
 ---
 
 Resources gives each domain one page for its guides and resources, plus lab-wide hubs for things the whole lab uses.

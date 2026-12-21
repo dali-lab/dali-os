@@ -194,9 +194,9 @@ export default function ResourcesHubDoc() {
               title="Nothing written yet"
               actions={
                 canEditDoc ? (
-                  <Link to={`/documents/${doc.id}`} className="text-sm font-medium text-os-accent hover:underline">
+                  <Button size="sm" onClick={() => void navigate(`/documents/${doc.id}`)}>
                     Write it in Drive
-                  </Link>
+                  </Button>
                 ) : undefined
               }
             >
