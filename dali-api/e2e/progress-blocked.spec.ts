@@ -46,7 +46,8 @@ async function createEpic(page: Page, title: string, startsAt: string, endsAt: s
   return ((await res.json()) as { id: string }).id;
 }
 
-const card = (page: Page, title: string) => page.locator('[data-testid="progress-card"]').filter({ hasText: title });
+const card = (page: Page, title: string) =>
+  page.locator('[data-testid="progress-card"]').filter({ has: page.getByText(title, { exact: true }) });
 
 test.describe('Blocked work (flag on)', () => {
   test.beforeEach(async ({ page, loginAs }) => {
@@ -65,7 +66,7 @@ test.describe('Blocked work (flag on)', () => {
     const saved = page.waitForResponse(
       (r) => new RegExp(`/api/tasks/${waiterId}$`).test(new URL(r.url()).pathname) && r.request().method() === 'PATCH',
     );
-    await panel.getByRole('button', { name: 'Blocked by' }).click();
+    await panel.locator('button[aria-label="Blocked by"]').click();
     await page.getByRole('option', { name: BLOCKER }).click();
     expect((await saved).ok()).toBe(true);
     await page.keyboard.press('Escape');

@@ -439,7 +439,7 @@ describe("resources", () => {
   it("passes the caller to the backlog resource so hidden boards are gated", async () => {
     h.readBacklog.mockResolvedValue("backlog-text");
     const json = await (await rpc("resources/read", { uri: "dali://projects/p42/backlog" })).json();
-    expect(h.readBacklog).toHaveBeenCalledWith("p42", "u1");
+    expect(h.readBacklog).toHaveBeenCalledWith("p42", "u1", undefined);
     expect(json.result.contents[0].text).toBe("backlog-text");
   });
 

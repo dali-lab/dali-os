@@ -1,7 +1,8 @@
 import { prisma } from "~/lib/db.server";
 import { DAY_MS } from "~/lib/lab-weeks.shared";
 import { isFeatureEnabledForEveryone } from "~/lib/feature-flags.server";
-import { emit, emitMany, SYSTEM, withEvents } from "~/lib/events/emit.server";
+import { autoCloseStaleBacklog } from "~/projects/lib/task-status.server";
+import { archiveEpicsAsSystem } from "~/projects/lib/epics.server";
 import { loadProjectRollups } from "~/projects/lib/rollup-status.server";
 import { ATTENTION_FLAG } from "~/projects/lib/attention";
 import type { JobFailures } from "~/lib/job-failures.server";
@@ -37,22 +38,7 @@ async function closeUntouchedBacklog(term: { startDate: Date }, now: Date, deadl
       take: CLOSE_BATCH,
     });
     if (rows.length === 0) break;
-    const count = await withEvents(async (tx) => {
-      const res = await tx.task.updateMany({
-        where: { id: { in: rows.map((r) => r.id) }, status: "Backlog", activityAt: { lt: term.startDate } },
-        data: { status: "Cancelled", autoClosedAt: now },
-      });
-      await emitMany(
-        tx,
-        rows.map((r) => ({
-          type: "task.status.changed" as const,
-          entityId: r.id,
-          actor: SYSTEM,
-          data: { from: "Backlog", to: "Cancelled", projectId: r.projectId },
-        })),
-      );
-      return res.count;
-    });
+    const count = await autoCloseStaleBacklog(rows, term.startDate, now);
     closed += count;
     if (rows.length < CLOSE_BATCH) break;
   }
@@ -86,21 +72,7 @@ async function archiveDoneEpics(term: { endDate: Date }, now: Date, deadline: nu
         });
         const done = open.filter((e) => rollups.epics.get(e.id)?.effective === "Done").map((e) => e.id);
         if (done.length === 0) continue;
-        archived += await withEvents(async (tx) => {
-          const res = await tx.epic.updateMany({
-            where: { id: { in: done }, archivedAt: null },
-            data: { archivedAt: now, archivedById: null },
-          });
-          for (const id of done) {
-            await emit(tx, {
-              type: "epic.updated",
-              entityId: id,
-              actor: SYSTEM,
-              data: { projectId: project.id, fields: ["archivedAt"] },
-            });
-          }
-          return res.count;
-        });
+        archived += await archiveEpicsAsSystem(project.id, done, now);
       } catch (err) {
         failures.record(`project ${project.id} epic archive`, err);
       }

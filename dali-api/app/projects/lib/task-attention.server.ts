@@ -6,6 +6,7 @@ import { taskHref } from "~/lib/task-href";
 import { DAY_MS } from "~/lib/lab-weeks.shared";
 import { quietDays } from "./attention";
 import { moveTask } from "./task-status.server";
+import type { TaskStatus } from "./task-board";
 
 export const NUDGE_INTERVAL_DAYS = 3;
 
@@ -19,7 +20,7 @@ export class TaskAttentionError extends Error {
   }
 }
 
-const NUDGEABLE = ["Todo", "InProgress", "InReview"];
+const NUDGEABLE: TaskStatus[] = ["Todo", "InProgress", "InReview"];
 
 export async function nudgeTask(args: { taskId: string; actorId: string; now?: Date }): Promise<{ notified: number }> {
   const now = args.now ?? new Date();

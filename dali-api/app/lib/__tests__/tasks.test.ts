@@ -654,6 +654,7 @@ describe("countOpenGeneralTasks", () => {
     expect([...where.AND[1].eventType.notIn].sort()).toEqual([
       "alumni.outreach_no_reply",
       "task.assigned",
+      "task.attention",
       "task.comment",
       "task.due_reminder",
       "task.github_update",
