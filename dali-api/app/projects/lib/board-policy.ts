@@ -2,7 +2,7 @@ import { statusLabelsFor } from "~/lib/task-status-labels";
 import type { TaskStatus } from "./task-board";
 
 export type PolicyKind = "Standard" | "CoreBoard" | "EducationBoard" | "AlumniOutreach";
-export type PolicyView = "board" | "list" | "timeline";
+export type PolicyView = "board" | "list" | "timeline" | "outline";
 export type PolicyGroup = "status" | "story" | "owner" | "offering" | "initiative";
 export type PolicyListColumn =
   | "story"
@@ -53,7 +53,7 @@ const STANDARD: Omit<BoardPolicy, "kind" | "statusLabels"> = {
   autoArchive: "after-terminal",
   allowToBacklog: true,
   requiresAlum: false,
-  views: ["board", "list", "timeline"],
+  views: ["board", "list", "timeline", "outline"],
   milestoneBanner: true,
   githubMirror: true,
   domain: true,

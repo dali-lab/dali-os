@@ -13,7 +13,7 @@ const PAGE_LIMITS = { defaultLimit: 50, maxLimit: 200 };
 export const LIST_EPICS_TOOL = {
   name: "list_epics",
   description:
-    "List a project's epics with their user stories. Ordered by position. Each epic and story carries status (the effective status: the pinned statusOverride if set, else computedStatus rolled up from its tasks), computedStatus and statusOverride. The status filter matches the effective status. Stories also carry their checklist and commentCount. Pass page.nextCursor as cursor to read the next page of epics until page.hasMore is false. Each epic carries all of its stories, plus its owner, successMetric and archivedAt. Archived epics, and archived stories, are left out unless includeArchived is true.",
+    "List a project's epics with their user stories. Ordered by position. Each epic and story carries status (the effective status: the pinned statusOverride if set, else computedStatus rolled up from its tasks), computedStatus and statusOverride. The status filter matches the effective status. Stories also carry their checklist and commentCount. Pass page.nextCursor as cursor to read the next page of epics until page.hasMore is false. Each epic carries all of its stories, plus its owner, successMetric and archivedAt. An epic with no weeks set is still listed, with startsAt and endsAt null (the Not scheduled group on the Timeline). Archived epics, and archived stories, are left out unless includeArchived is true.",
   inputSchema: {
     type: "object" as const,
     properties: {

@@ -134,3 +134,27 @@ describe("Segmented disabled option", () => {
     expect(radios()[0].disabled).toBe(false);
   });
 });
+
+describe("Segmented icons", () => {
+  it("draws an option's icon before its label without changing the label text", () => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    const Icon = ({ className }: { className?: string }) => createElement("svg", { className, "data-icon": "1" });
+    act(() =>
+      root.render(
+        createElement(Segmented<"a" | "b">, {
+          value: "a",
+          ariaLabel: "Pick one",
+          options: [
+            { value: "a", label: "Alpha", icon: Icon },
+            { value: "b", label: "Beta" },
+          ],
+        }),
+      ),
+    );
+    expect(radios()[0].querySelector("[data-icon]")).not.toBeNull();
+    expect(radios()[0].textContent).toBe("Alpha");
+    expect(radios()[1].querySelector("svg")).toBeNull();
+  });
+});

@@ -13,10 +13,10 @@ import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
 import { type TaskStatus } from "~/projects/lib/task-board";
 import { useProgress } from "../context";
-import { flattenSprints, formatDay } from "../sprints";
-import { useDueFilter, useListMode } from "../hooks";
+import { flattenSprints, formatDay, type FlatSprint } from "../sprints";
+import { useDueFilter } from "../hooks";
 import { useRegisterTaskOrder } from "../task-order";
-import { LIST_COLUMN_LABELS, hasActiveFilters, type ListColumn } from "../state";
+import { LIST_COLUMN_LABELS, type ListColumn } from "../state";
 import type { ProgressTask } from "../types";
 import { BulkBar } from "../list/BulkBar";
 import { postBulk, type BulkRequest } from "../list/bulk-client";
@@ -33,7 +33,7 @@ import {
 } from "../list/list-model";
 import type { ListViewProps } from "./props";
 import { STATUS_TONES, TD, TH } from "../list/table-styles";
-import { PlanList } from "../list/PlanList";
+import { carryLabel } from "../board/model";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { ArchivedTag } from "../ArchivedTag";
 
@@ -53,10 +53,11 @@ function ParentName({ id, names, archived, dash }: {
   );
 }
 
-function Cell({ task, column, lookups, todayMs, memberPhotos, statusLabels, alumName, classYear, onOpen }: {
+function Cell({ task, column, lookups, sprints, todayMs, memberPhotos, statusLabels, alumName, classYear, onOpen }: {
   task: ProgressTask;
   column: ListColumn;
   lookups: ListLookups;
+  sprints: readonly FlatSprint[];
   todayMs: number;
   memberPhotos: Map<string, string | null>;
   statusLabels: Record<TaskStatus, string>;
@@ -125,25 +126,16 @@ function Cell({ task, column, lookups, todayMs, memberPhotos, statusLabels, alum
       if (days === null) return dash;
       return <span className="whitespace-nowrap tabular-nums">{days === 0 ? "Today" : `${days}d ago`}</span>;
     }
-    case "moved":
-      return task.carryCount > 0 ? (
-        <Pill size="xs">Moved {task.carryCount}×</Pill>
-      ) : null;
+    case "moved": {
+      const carry = carryLabel(task, task.sprintStartsOn, sprints);
+      return carry ? <Pill size="xs">{carry.label}</Pill> : null;
+    }
     default:
       return dash;
   }
 }
 
-export function ListView(props: ListViewProps) {
-  const { mode } = useListMode();
-  return mode === "plan" ? (
-    <PlanList tasks={props.tasks} filtered={hasActiveFilters(props.filters)} />
-  ) : (
-    <TaskList {...props} />
-  );
-}
-
-function TaskList({ tasks, allTasks, sprint, display, openTask }: ListViewProps) {
+export function ListView({ tasks, allTasks, sprint, display, openTask }: ListViewProps) {
   const { data, options, boardKind, projectId, canEdit } = useProgress();
   const toast = useToast();
   const revalidator = useRevalidator();
@@ -265,6 +257,7 @@ function TaskList({ tasks, allTasks, sprint, display, openTask }: ListViewProps)
                         task={t}
                         column={c}
                         lookups={lookups}
+                        sprints={sprints}
                         todayMs={data.todayMs}
                         memberPhotos={memberPhotos}
                         statusLabels={statusLabels}

@@ -1,21 +1,18 @@
 import { SlidersHorizontal } from "lucide-react";
 import { Popover, Select } from "~/components/ui/floating";
 import { Button } from "~/components/ui/Button";
-import { Segmented } from "~/components/ui/Segmented";
 import { Toggle } from "~/components/ui/Toggle";
 import { useProgress } from "./context";
-import { useDisplayPrefs, useListMode, useProgressView } from "./hooks";
+import { useDisplayPrefs, useProgressView } from "./hooks";
 import { displayControls, toggleLabel } from "./toolbar-options";
-import { LIST_MODE_LABELS, type GroupBy, type ListMode } from "./state";
+import type { GroupBy } from "./state";
 
 export function DisplayButton() {
   const { boardKind } = useProgress();
-  const { view } = useProgressView();
+  const { view, unified } = useProgressView();
   const { prefs, setPrefs, setGroup } = useDisplayPrefs();
-  const { mode, modes, setMode } = useListMode();
-  const controls = displayControls(boardKind, view, { epicFlag: modes.includes("plan"), mode });
+  const controls = displayControls(boardKind, view, { unified });
   if (!controls) return null;
-  const planActive = view === "list" && mode === "plan";
 
   return (
     <Popover
@@ -23,23 +20,11 @@ export function DisplayButton() {
       trigger={
         <Button variant="secondary" size="sm">
           <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />
-          {planActive ? `Display · ${LIST_MODE_LABELS.plan}` : "Display"}
+          Display
         </Button>
       }
     >
       <div className="flex w-64 flex-col gap-3 p-1">
-        {controls.listModes.length > 0 && (
-          <div className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
-            List
-            <Segmented<ListMode>
-              ariaLabel="List mode"
-              value={mode}
-              options={controls.listModes}
-              onChange={setMode}
-              fullWidth
-            />
-          </div>
-        )}
         {controls.groupBy.length > 0 && (
           <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
             Group by
@@ -75,6 +60,20 @@ export function DisplayButton() {
                 label={c.label}
                 checked={prefs.columns[c.key] ?? true}
                 onChange={(e) => setPrefs({ columns: { ...prefs.columns, [c.key]: e.target.checked } })}
+              />
+            ))}
+          </fieldset>
+        )}
+        {controls.planColumns.length > 0 && (
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-1 text-xs font-medium text-muted-foreground">Columns</legend>
+            {controls.planColumns.map((c) => (
+              <Toggle
+                key={c.key}
+                tone="os"
+                label={c.label}
+                checked={prefs.planColumns[c.key]}
+                onChange={(e) => setPrefs({ planColumns: { ...prefs.planColumns, [c.key]: e.target.checked } })}
               />
             ))}
           </fieldset>

@@ -3,7 +3,8 @@ import { useRevalidator } from "react-router";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { useEpicManagement, useProgress } from "../context";
-import { useSidePanel } from "../hooks";
+import { useBoardFilters, useDisplayPrefs, useProgressView, useSidePanel } from "../hooks";
+import { applyPlanFilters } from "../state";
 import { useNewTask } from "../new-task";
 import { flattenSprints } from "../sprints";
 import { CarryoverDialog } from "../timeline/CarryoverDialog";
@@ -33,6 +34,7 @@ import {
   milestonesForColumns,
   pickTerm,
   sprintForColumn,
+  unscheduledLast,
   weekHover,
   withChecks,
 } from "../timeline/sources";
@@ -139,6 +141,9 @@ function PlanTimelineView(_props: TimelineViewProps) {
   const { timeline, data, tasks, canEdit } = useProgress();
   const { panel, openEpic, openStory } = useSidePanel();
   const { zoom, termParam, epicScope, write } = useTimelineParams();
+  const { unified } = useProgressView();
+  const { filters } = useBoardFilters();
+  const { prefs } = useDisplayPrefs();
   const revalidator = useRevalidator();
   const dialog = useDialog();
   const toast = useToast();
@@ -155,12 +160,13 @@ function PlanTimelineView(_props: TimelineViewProps) {
   }, [zoom, terms.length, term?.code, data.todayMs, teamSizes]);
 
   const rows = useMemo(() => {
-    const epics =
-      zoom === "term" && epicScope === "term"
+    const scoped =
+      zoom === "term" && (unified || epicScope === "term")
         ? epicsInTerm(timeline?.epics ?? [], term)
         : (timeline?.epics ?? []);
+    const epics = unified ? applyPlanFilters(scoped, tasks, filters, data.todayMs) : scoped;
     const mutedBeforeMs = zoom === "all" ? (columns.find((c) => c.current)?.startMs ?? null) : null;
-    return buildEpicRows({
+    const built = buildEpicRows({
       epics,
       counts: countTasks(tasks, epics),
       rollups: data.rollups,
@@ -180,14 +186,15 @@ function PlanTimelineView(_props: TimelineViewProps) {
       canEdit,
       mutedBeforeMs,
     });
-  }, [timeline, tasks, data.rollups, sprints, canEdit, zoom, columns, epicScope, term]);
+    return unified ? unscheduledLast(built) : built;
+  }, [timeline, tasks, data.rollups, sprints, canEdit, zoom, columns, epicScope, term, unified, filters, data.todayMs]);
 
   const termCodeById = useMemo(() => Object.fromEntries(data.terms.map((t) => [t.id, t.code])), [data.terms]);
   const [checks, setChecks] = useState<Record<string, boolean>>({});
   const labMilestones = useMemo(() => withChecks(data.labMilestones, checks), [data.labMilestones, checks]);
   const milestones = useMemo(
-    () => (zoom === "term" ? milestonesForColumns(columns, labMilestones, termCodeById) : []),
-    [zoom, columns, labMilestones, termCodeById],
+    () => (zoom === "term" && (!unified || prefs.showMilestones) ? milestonesForColumns(columns, labMilestones, termCodeById) : []),
+    [zoom, columns, labMilestones, termCodeById, unified, prefs.showMilestones],
   );
 
   function toggleCheck(itemId: string, done: boolean) {
@@ -250,6 +257,8 @@ function PlanTimelineView(_props: TimelineViewProps) {
       emptyArt="timeline-bars"
       emptyText="Epics and their stories appear here once the team plans them."
       planning={planning.value}
+      groupUnscheduled={unified}
+      expandAll={unified && prefs.expandStories}
     />
     {planning.dialog}
     </div>

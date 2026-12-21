@@ -118,6 +118,14 @@ export function epicsInTerm<E extends EpicSpanInput>(epics: readonly E[], term: 
   });
 }
 
+export function isUnscheduled(row: Pick<TimelineRow, "startMs" | "endMs">): boolean {
+  return row.startMs === null && row.endMs === null;
+}
+
+export function unscheduledLast<R extends Pick<TimelineRow, "startMs" | "endMs">>(rows: readonly R[]): R[] {
+  return [...rows.filter((r) => !isUnscheduled(r)), ...rows.filter(isUnscheduled)];
+}
+
 export type TimelineMilestone = {
   id: string;
   title: string;

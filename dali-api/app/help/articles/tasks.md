@@ -6,7 +6,7 @@ keywords: [task, board, kanban, status, checklist, subtask, comment, epic, story
 questions: ["Who can change tasks on a project?","How do I link a GitHub issue to a task?","How do I archive finished tasks?"]
 ---
 
-Each project has a task board and a plan, both on the **Progress** tab of the project page. Tasks are the work, stories and epics group the work, and sprints are the weeks it lands in. The Board, List and Timeline views, sprints, deadlines and filters are covered in [Project progress, sprints and the board](/help/articles/project-progress). Your own assigned tasks from every project are collected on [My Tasks](/notifications).
+Each project has a task board and a plan, both on the **Progress** tab of the project page. Tasks are the work, stories and epics group the work, and sprints are the weeks it lands in. The Tasks and Plan views with their Board, List, Timeline and Outline layouts, sprints, deadlines and filters are covered in [Project progress, sprints and the board](/help/articles/project-progress). Your own assigned tasks from every project are collected on [My Tasks](/notifications).
 
 ## Who can change tasks
 

@@ -3,7 +3,7 @@ import { Popover, MultiSelect, Select } from "~/components/ui/floating";
 import { Button } from "~/components/ui/Button";
 import { Toggle } from "~/components/ui/Toggle";
 import { useProgress } from "./context";
-import { useBoardFilters, useListMode } from "./hooks";
+import { useBoardFilters, useProgressView } from "./hooks";
 import { NO_STORY, filterFields } from "./state";
 import { NO_OFFERING, offeringPickerOptions } from "./offerings";
 
@@ -13,7 +13,7 @@ export function FilterButton() {
   const { boardKind, options, data } = useProgress();
   const { filters, count, setFilters, clear } = useBoardFilters();
   const fields = filterFields(boardKind);
-  const epicFilters = useListMode().modes.includes("plan");
+  const epicFilters = useProgressView().unified;
 
   return (
     <Popover

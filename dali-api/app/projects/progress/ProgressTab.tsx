@@ -9,18 +9,20 @@ import { ProgressSidePanel } from "./ProgressSidePanel";
 import { TaskOrderProvider } from "./task-order";
 import { NewTaskProvider } from "./new-task";
 import { NewTaskDialog } from "./new-task/NewTaskDialog";
-import { useBoardFilters, useDisplayPrefs, useProgressView, useSidePanel, useSprintSelection } from "./hooks";
+import { useBoardFilters, useDisplayPrefs, useProgressView, useRememberLayout, useSidePanel, useSprintSelection } from "./hooks";
 import { useProgress } from "./context";
-import { applyFilters } from "./state";
+import { applyFilters, hasActiveFilters } from "./state";
 import type { ProgressShellProps } from "./types";
 import { BoardView } from "./views/BoardView";
 import { ListView } from "./views/ListView";
+import { OutlineView } from "./views/OutlineView";
 import { TimelineView } from "./views/TimelineView";
 
 function ProgressBody() {
   const { tasks, data, boardKind } = useProgress();
   const outreach = boardKind === "AlumniOutreach";
   const { view } = useProgressView();
+  useRememberLayout();
   const sprint = useSprintSelection();
   const { filters } = useBoardFilters();
   const { prefs } = useDisplayPrefs();
@@ -49,6 +51,7 @@ function ProgressBody() {
             <ListView tasks={filtered} allTasks={tasks} sprint={sprint} filters={filters} display={prefs} openTask={openTask} />
           )}
           {view === "timeline" && <TimelineView openTask={openTask} />}
+          {view === "outline" && <OutlineView tasks={filtered} filtered={hasActiveFilters(filters)} />}
         </div>
         <ProgressSidePanel />
         {outreach ? <AddAlumHost /> : <NewTaskDialog />}

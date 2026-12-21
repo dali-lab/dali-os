@@ -28,9 +28,9 @@ function posted(page: Page, path: RegExp): Promise<Response> {
   return page.waitForResponse((r) => path.test(new URL(r.url()).pathname) && r.request().method() === 'POST');
 }
 
-async function openView(page: Page, view: 'timeline' | 'list') {
+async function openView(page: Page, view: 'board' | 'timeline' | 'list' | 'outline') {
   await expect(async () => {
-    await page.goto(`${PAGE}&view=${view}`, { waitUntil: 'domcontentloaded' });
+    await page.goto(view === 'board' ? PAGE : `${PAGE}&view=${view}`, { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('button', { name: 'More to create' })).toBeVisible({ timeout: 5000 });
   }).toPass({ timeout: 40_000 });
   await page.waitForFunction(() => {
@@ -137,13 +137,12 @@ test.describe('Epic and story management (flag on)', () => {
     await expect(labelRow(page, STORY)).toBeVisible();
   });
 
-  test('the Plan list shows the epics with the story under its epic', async ({ page }) => {
-    await openView(page, 'list');
-    await page.getByRole('button', { name: 'Display', exact: true }).click();
-    await page.getByRole('radiogroup', { name: 'List mode' }).getByRole('radio', { name: 'Plan' }).click();
-    await page.keyboard.press('Escape');
+  test('the Outline shows the epics with the story under its epic', async ({ page }) => {
+    await openView(page, 'timeline');
+    await page.getByRole('radiogroup', { name: 'Layout' }).getByRole('radio', { name: 'Outline' }).click();
+    await expect(page).toHaveURL(/view=outline/);
 
-    const plan = page.locator('[data-list-mode="plan"]');
+    const plan = page.locator('[data-view="outline"]');
     await expect(plan).toBeVisible();
     const epicOne = plan.locator('tr[data-row="epic"]').filter({ hasText: EPIC_ONE });
     const epicTwo = plan.locator('tr[data-row="epic"]').filter({ hasText: EPIC_TWO });
@@ -159,6 +158,44 @@ test.describe('Epic and story management (flag on)', () => {
     const storyAt = rows.findIndex((r) => r.startsWith('story:') && r.includes(STORY));
     const owner = rows.slice(0, storyAt).reverse().find((r) => r.startsWith('epic:'));
     expect(owner).toContain(EPIC_TWO);
-    await expect(page.getByRole('button', { name: 'Display · Plan' })).toBeVisible();
+  });
+
+  test('the Tasks and Plan switches move between layouts and survive a reload', async ({ page }) => {
+    const area = page.getByRole('radiogroup', { name: 'Progress area' });
+    const layout = page.getByRole('radiogroup', { name: 'Layout' });
+
+    await openView(page, 'board');
+    await expect(page.locator('[data-view="board"]')).toBeVisible();
+
+    await layout.getByRole('radio', { name: 'List' }).click();
+    await expect(page).toHaveURL(/view=list/);
+    await expect(page.locator('[data-view="list"]')).toBeVisible();
+
+    await area.getByRole('radio', { name: 'Plan' }).click();
+    await expect(page).toHaveURL(/view=(timeline|outline)/);
+
+    await layout.getByRole('radio', { name: 'Outline' }).click();
+    await expect(page).toHaveURL(/view=outline/);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.locator('[data-view="outline"]')).toBeVisible();
+
+    await area.getByRole('radio', { name: 'Tasks' }).click();
+    await expect(page).toHaveURL(/view=list/);
+    await area.getByRole('radio', { name: 'Plan' }).click();
+    await expect(page).toHaveURL(/view=outline/);
+
+    await layout.getByRole('radio', { name: 'Timeline' }).click();
+    await expect(page.locator('[data-view="timeline"]')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Filter' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Display', exact: true })).toBeVisible();
+  });
+
+  test('an old timeline link opens Plan on the Timeline', async ({ page }) => {
+    await openView(page, 'timeline');
+    await expect(page.locator('[data-view="timeline"]')).toBeVisible();
+    await expect(page.getByRole('radiogroup', { name: 'Progress area' }).getByRole('radio', { name: 'Plan' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
   });
 });

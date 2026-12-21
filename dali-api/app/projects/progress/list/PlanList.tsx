@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, Plus } from "lucide-react";
 import { useRevalidator } from "react-router";
 import { Button } from "~/components/ui/Button";
@@ -12,7 +12,8 @@ import { boardPolicy } from "~/projects/lib/board-policy";
 import type { TaskStatus } from "~/projects/lib/task-board";
 import { useProgress } from "../context";
 import { ArchivedTag } from "../ArchivedTag";
-import { useBoardFilters, useDueFilter, useListMode, useShowLooseTasks, useSidePanel } from "../hooks";
+import { useBoardFilters, useDisplayPrefs, useDueFilter, usePlanDisplay, useShowLooseTasks, useSidePanel } from "../hooks";
+import { PLAN_COLUMNS, PLAN_COLUMN_LABELS, type PlanColumn } from "../state";
 import { PRIORITY_LABELS } from "../panels/model";
 import { flattenSprints } from "../sprints";
 import { NameField } from "../timeline/NameField";
@@ -23,13 +24,22 @@ import type { ProgressTask } from "../types";
 import { NO_OWNER, buildPlanRows, type PlanCounts, type PlanEpicRow, type PlanOwner } from "./plan-model";
 import { STATUS_TONES, TD, TH } from "./table-styles";
 
-const COLUMNS = ["Epic or story", "Priority", "Status", "Sprints", "Tasks done", "Owner"] as const;
+const TITLE_COLUMN = "Epic or story";
+const ColumnsContext = createContext<Record<PlanColumn, boolean>>({ priority: true, status: true, sprints: true, done: true, owner: true });
+
+function shownColumns(visible: Record<PlanColumn, boolean>): PlanColumn[] {
+  return PLAN_COLUMNS.filter((c) => visible[c]);
+}
 const DASH = <span className="text-muted-foreground">—</span>;
 const ROW = "border-b border-border last:border-b-0";
 const LINK =
   "block max-w-[28rem] truncate text-left text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus";
 const ADD =
   "flex items-center gap-1.5 rounded-os-item px-1 py-0.5 text-xs text-os-grey hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus";
+
+function useColSpan(): number {
+  return 1 + shownColumns(useContext(ColumnsContext)).length;
+}
 
 function StatusCell({ status, labels }: { status: TaskStatus | null; labels: Record<TaskStatus, string> }) {
   if (!status) return DASH;
@@ -79,9 +89,10 @@ function AddRow({
   onSubmit: (name: string) => Promise<boolean>;
   indent?: boolean;
 }) {
+  const colSpan = useColSpan();
   return (
     <tr className={ROW}>
-      <td colSpan={COLUMNS.length} className={cn(TD, "py-1.5", indent && "pl-10 first:pl-10")}>
+      <td colSpan={colSpan} className={cn(TD, "py-1.5", indent && "pl-10 first:pl-10")}>
         {open ? (
           <div className="flex max-w-sm">
             <NameField
@@ -141,22 +152,27 @@ function TitleCell({
 }
 
 function Cells({ children }: { children: ReactNode[] }) {
+  const columns = useContext(ColumnsContext);
   return (
     <>
-      {children.map((c, i) => (
-        <td key={i} className={TD}>
-          {c}
-        </td>
-      ))}
+      {children.map((c, i) =>
+        columns[PLAN_COLUMNS[i]!] ? (
+          <td key={i} className={TD}>
+            {c}
+          </td>
+        ) : null,
+      )}
     </>
   );
 }
 
-export function PlanList({ tasks, filtered }: { tasks: ProgressTask[]; filtered: boolean }) {
+export function PlanList({ tasks, filtered, hiddenEpicIds }: { tasks: ProgressTask[]; filtered: boolean; hiddenEpicIds?: ReadonlySet<string> }) {
   const { data, options, boardKind, projectId, canEdit, tasks: allTasks } = useProgress();
   const { panel, openEpic, openStory } = useSidePanel();
-  const { collapsedEpics, setEpicCollapsed, showArchived } = useListMode();
+  const { collapsedEpics, setEpicCollapsed, showArchived } = usePlanDisplay();
   const { clear: clearFilters } = useBoardFilters();
+  const { prefs } = useDisplayPrefs();
+  const columns = prefs.planColumns;
   const { scope: scopeByDue } = useDueFilter();
   const showLoose = useShowLooseTasks();
   const revalidator = useRevalidator();
@@ -171,7 +187,7 @@ export function PlanList({ tasks, filtered }: { tasks: ProgressTask[]; filtered:
   const rows = useMemo(
     () =>
       buildPlanRows({
-        epics: options.epics,
+        epics: hiddenEpicIds ? options.epics.filter((e) => !hiddenEpicIds.has(e.id)) : options.epics,
         stories: options.stories,
         tasks: scoped,
         rollups: data.rollups,
@@ -180,7 +196,7 @@ export function PlanList({ tasks, filtered }: { tasks: ProgressTask[]; filtered:
         filtered,
         showArchived,
       }),
-    [options.epics, options.stories, scoped, data.rollups, sprints, collapsedEpics, filtered, showArchived],
+    [options.epics, hiddenEpicIds, options.stories, scoped, data.rollups, sprints, collapsedEpics, filtered, showArchived],
   );
 
   const answer = useRef<(kind: "epic" | "story") => void>(() => {});
@@ -220,15 +236,19 @@ export function PlanList({ tasks, filtered }: { tasks: ProgressTask[]; filtered:
   }
 
   return (
-    <div data-view="list" data-list-mode="plan" className="min-w-0">
+    <ColumnsContext.Provider value={columns}>
+    <div data-view="outline" className="min-w-0">
       <div className="overflow-hidden rounded-lg border border-border bg-card">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-sm">
             <thead>
               <tr className="border-b border-border">
-                {COLUMNS.map((c) => (
+                <th scope="col" className={TH}>
+                  {TITLE_COLUMN}
+                </th>
+                {shownColumns(columns).map((c) => (
                   <th key={c} scope="col" className={TH}>
-                    {c}
+                    {PLAN_COLUMN_LABELS[c]}
                   </th>
                 ))}
               </tr>
@@ -236,7 +256,7 @@ export function PlanList({ tasks, filtered }: { tasks: ProgressTask[]; filtered:
             <tbody>
               {pickingStory && (
                 <tr data-pick-story className={ROW}>
-                  <td colSpan={COLUMNS.length} className={cn(TD, "py-1.5")}>
+                  <td colSpan={1 + shownColumns(columns).length} className={cn(TD, "py-1.5")}>
                     <div className="flex max-w-xl">
                       <NewStoryRow
                         epics={rows.filter((r) => !r.archived).map((r) => ({ id: r.id, title: r.title }))}
@@ -316,6 +336,7 @@ export function PlanList({ tasks, filtered }: { tasks: ProgressTask[]; filtered:
         )}
       </div>
     </div>
+    </ColumnsContext.Provider>
   );
 }
 

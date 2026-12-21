@@ -224,7 +224,7 @@ describe("ListView", () => {
     await render();
     const tones = [...container.querySelectorAll("[data-tone]")].map((n) => n.getAttribute("data-tone"));
     expect(tones).toEqual(["overdue", "soon"]);
-    expect(container.textContent).toContain("Moved 2×");
+    expect(container.textContent).toContain("From sprint 5 · 2×");
   });
 
   it("opens the task panel from the title button", async () => {

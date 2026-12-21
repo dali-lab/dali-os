@@ -20,15 +20,52 @@ export const PARAMS = {
   taskAlias: "task",
 } as const;
 
-export type ProgressView = "board" | "list" | "timeline";
+export type ProgressView = "board" | "list" | "timeline" | "outline";
+export type ProgressSide = "tasks" | "plan";
+export type TaskLayout = Extract<ProgressView, "board" | "list">;
+export type PlanLayout = Extract<ProgressView, "timeline" | "outline">;
 
-export function availableViews(kind: BoardKind): ProgressView[] {
-  return [...boardPolicy(kind).views];
+export const SIDE_LAYOUTS: Record<ProgressSide, readonly ProgressView[]> = {
+  tasks: ["board", "list"],
+  plan: ["timeline", "outline"],
+};
+
+export const SIDE_LABELS: Record<ProgressSide, string> = { tasks: "Tasks", plan: "Plan" };
+
+export function sideOf(view: ProgressView): ProgressSide {
+  return view === "timeline" || view === "outline" ? "plan" : "tasks";
 }
 
-export function parseView(value: string | null | undefined, kind: BoardKind): ProgressView {
-  const views = availableViews(kind);
-  return views.find((v) => v === value) ?? "board";
+export function availableViews(kind: BoardKind, epicFlag = false): ProgressView[] {
+  const policy = boardPolicy(kind);
+  return policy.views.filter((v) => v !== "outline" || (epicFlag && policy.epicManagement));
+}
+
+export function availableSides(kind: BoardKind, epicFlag: boolean): ProgressSide[] {
+  const views = availableViews(kind, epicFlag);
+  return (["tasks", "plan"] as const).filter((side) => views.some((v) => sideOf(v) === side));
+}
+
+export function layoutsFor(side: ProgressSide, kind: BoardKind, epicFlag: boolean): ProgressView[] {
+  return availableViews(kind, epicFlag).filter((v) => sideOf(v) === side);
+}
+
+export function parseView(value: string | null | undefined, kind: BoardKind, epicFlag = false): ProgressView {
+  return availableViews(kind, epicFlag).find((v) => v === value) ?? "board";
+}
+
+export type RememberedLayouts = { tasks: TaskLayout; plan: PlanLayout };
+
+export const DEFAULT_LAYOUTS: RememberedLayouts = { tasks: "board", plan: "timeline" };
+
+export function layoutForSide(
+  side: ProgressSide,
+  remembered: RememberedLayouts,
+  kind: BoardKind,
+  epicFlag: boolean,
+): ProgressView {
+  const options = layoutsFor(side, kind, epicFlag);
+  return options.find((v) => v === remembered[side]) ?? options[0] ?? "board";
 }
 
 export const SPRINT_ALL = "all";
@@ -163,6 +200,35 @@ export function applyFilters(tasks: readonly ProgressTask[], filters: BoardFilte
   });
 }
 
+export function applyPlanFilters<S extends { id: string }, E extends { id: string; stories: readonly S[] }>(
+  epics: readonly E[],
+  tasks: readonly ProgressTask[],
+  filters: BoardFilters,
+  todayMs: number,
+): E[] {
+  const byTask = filters.owners.length > 0 || filters.overdue;
+  const story = filters.story && filters.story !== NO_STORY ? filters.story : null;
+  if (!byTask && !filters.epic && !story) return [...epics];
+  const matching = byTask
+    ? tasks.filter(
+        (t) =>
+          (!filters.owners.length || t.assignees.some((a) => filters.owners.includes(a.id))) &&
+          (!filters.overdue || isOverdue(t, todayMs)),
+      )
+    : tasks;
+  const storyIds = new Set(matching.map((t) => t.storyId).filter((id): id is string => !!id));
+  const epicIds = new Set(matching.map((t) => t.epicId).filter((id): id is string => !!id));
+  return epics.flatMap((e) => {
+    if (filters.epic && e.id !== filters.epic) return [];
+    let stories = e.stories;
+    if (story) stories = stories.filter((s) => s.id === story);
+    if (byTask) stories = stories.filter((s) => storyIds.has(s.id));
+    if (story && stories.length === 0) return [];
+    if (byTask && stories.length === 0 && !epicIds.has(e.id)) return [];
+    return [stories === e.stories ? e : { ...e, stories }];
+  });
+}
+
 export type DueFilter = "week" | "two-weeks" | "all";
 
 export const DUE_OPTIONS: { value: DueFilter; label: string }[] = [
@@ -260,17 +326,16 @@ export function listColumns(kind: BoardKind): ListColumn[] {
   return [...boardPolicy(kind).display.listColumns];
 }
 
-export type ListMode = "tasks" | "plan";
+export const PLAN_COLUMNS = ["priority", "status", "sprints", "done", "owner"] as const;
+export type PlanColumn = (typeof PLAN_COLUMNS)[number];
 
-export const LIST_MODE_LABELS: Record<ListMode, string> = { tasks: "Tasks", plan: "Plan" };
-
-export function listModes(kind: BoardKind, epicFlag: boolean): ListMode[] {
-  return epicFlag && boardPolicy(kind).epicManagement ? ["tasks", "plan"] : ["tasks"];
-}
-
-export function effectiveListMode(stored: ListMode, kind: BoardKind, epicFlag: boolean): ListMode {
-  return listModes(kind, epicFlag).includes(stored) ? stored : "tasks";
-}
+export const PLAN_COLUMN_LABELS: Record<PlanColumn, string> = {
+  priority: "Priority",
+  status: "Status",
+  sprints: "Sprints",
+  done: "Tasks done",
+  owner: "Owner",
+};
 
 export type DisplayPrefs = {
   group: GroupBy;
@@ -278,9 +343,12 @@ export type DisplayPrefs = {
   showEmptyGroups: boolean;
   showDone: boolean;
   columns: Partial<Record<ListColumn, boolean>>;
-  listMode: ListMode;
+  layouts: RememberedLayouts;
   collapsedEpics: Record<string, boolean>;
   showArchived: boolean;
+  planColumns: Record<PlanColumn, boolean>;
+  expandStories: boolean;
+  showMilestones: boolean;
 };
 
 export function defaultDisplayPrefs(kind: BoardKind): DisplayPrefs {
@@ -292,10 +360,27 @@ export function defaultDisplayPrefs(kind: BoardKind): DisplayPrefs {
     showEmptyGroups: false,
     showDone: true,
     columns,
-    listMode: "tasks",
+    layouts: { ...DEFAULT_LAYOUTS },
     collapsedEpics: {},
     showArchived: false,
+    planColumns: { priority: true, status: true, sprints: true, done: true, owner: true },
+    expandStories: false,
+    showMilestones: true,
   };
+}
+
+function sanitizeLayouts(raw: Record<string, unknown>): RememberedLayouts {
+  const stored = (raw.layouts && typeof raw.layouts === "object" ? raw.layouts : {}) as Record<string, unknown>;
+  const migratedPlan: PlanLayout = raw.listMode === "plan" ? "outline" : DEFAULT_LAYOUTS.plan;
+  return {
+    tasks: stored.tasks === "list" ? "list" : "board",
+    plan: stored.plan === "timeline" || stored.plan === "outline" ? stored.plan : migratedPlan,
+  };
+}
+
+function sanitizePlanColumns(raw: unknown): Record<PlanColumn, boolean> {
+  const source = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  return Object.fromEntries(PLAN_COLUMNS.map((c) => [c, typeof source[c] === "boolean" ? source[c] : true])) as Record<PlanColumn, boolean>;
 }
 
 function sanitizeCollapsed(raw: unknown): Record<string, boolean> {
@@ -327,9 +412,12 @@ export function sanitizeDisplayPrefs(raw: unknown, kind: BoardKind): DisplayPref
     showEmptyGroups: bool(r.showEmptyGroups, base.showEmptyGroups),
     showDone: bool(r.showDone, base.showDone),
     columns,
-    listMode: r.listMode === "plan" ? "plan" : "tasks",
+    layouts: sanitizeLayouts(r),
     collapsedEpics: sanitizeCollapsed(r.collapsedEpics),
     showArchived: bool(r.showArchived, base.showArchived),
+    planColumns: sanitizePlanColumns(r.planColumns),
+    expandStories: bool(r.expandStories, base.expandStories),
+    showMilestones: bool(r.showMilestones, base.showMilestones),
   };
 }
 
