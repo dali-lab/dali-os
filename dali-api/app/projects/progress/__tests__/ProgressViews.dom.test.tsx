@@ -151,18 +151,19 @@ describe("toolbar order", () => {
     await mount("/?view=outline");
     await click(button("Display"));
     expect(document.body.textContent).toContain("Columns");
-    expect(document.body.textContent).toContain("Priority");
+    expect(document.body.textContent).toContain("Tasks done");
+    expect(document.body.textContent).not.toContain("Priority");
     expect(document.body.textContent).toContain("Show archived");
     expect(byLabel("List mode")).toBeNull();
   });
 
   it("hides the Outline columns a person turns off", async () => {
     await mount("/?view=outline");
-    expect([...document.querySelectorAll("thead th")].map((th) => th.textContent)).toContain("Priority");
+    expect([...document.querySelectorAll("thead th")].map((th) => th.textContent)).toContain("Owner");
     cleanup();
-    window.localStorage.setItem(`${DISPLAY_STORAGE_PREFIX}p1`, JSON.stringify({ planColumns: { priority: false } }));
+    window.localStorage.setItem(`${DISPLAY_STORAGE_PREFIX}p1`, JSON.stringify({ planColumns: { owner: false } }));
     await mount("/?view=outline");
-    expect([...document.querySelectorAll("thead th")].map((th) => th.textContent)).not.toContain("Priority");
+    expect([...document.querySelectorAll("thead th")].map((th) => th.textContent)).not.toContain("Owner");
   });
 });
 

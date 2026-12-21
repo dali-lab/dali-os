@@ -47,8 +47,8 @@ const options = {
     { id: "e3", title: "Legacy", termIds: [], archived: true },
   ],
   stories: [
-    { id: "s1", title: "Login story", epicId: "e1", priority: "Must", owner: { id: "u2", name: "Grace Hopper", image: null } },
-    { id: "s2", title: "Reset password", epicId: "e1", priority: null, owner: null },
+    { id: "s1", title: "Login story", epicId: "e1", owner: { id: "u2", name: "Grace Hopper", image: null } },
+    { id: "s2", title: "Reset password", epicId: "e1", owner: null },
     { id: "s3", title: "Shelved idea", epicId: "e1", archived: true },
   ],
 } as unknown as typeof defaultOptions;
@@ -62,7 +62,6 @@ const storyDetail = {
   id: "s1",
   title: "Login story",
   notes: null,
-  priority: "Must",
   checklist: [],
   statusOverride: null,
   epicId: "e1",
@@ -171,28 +170,53 @@ describe("panels with the flag off", () => {
 });
 
 describe("EpicPanel with epic management", () => {
-  it("labels the span by the board's sprints in a Thursday-start term and snaps picked dates to them", async () => {
+  it("labels the span by the board's sprints in a Thursday-start term", async () => {
     await render({ url: "/?side=epic:e1", options, timeline, flags, data: thursdayTermData() });
     const panel = q("[data-panel-body=epic]")!;
-    expect(panel.textContent).toContain("Sprints 4 – 5");
-    expect(panel.textContent).toContain("Pick dates, or drag its bar on the timeline.");
-    await pickDay("Starts", "16");
+    expect(q("[aria-label^='Sprints:']")!.textContent).toBe("Sprints 4 – 5");
+    expect(panel.textContent).not.toContain("Pick dates, or drag its bar on the timeline.");
+    expect(byLabel("Starts")).toBeNull();
+    expect(byLabel("Ends")).toBeNull();
+  });
+
+  it("sets the sprints from a named option and shows the new label", async () => {
+    await render({ url: "/?side=epic:e1", options, timeline, flags, data: thursdayTermData() });
+    await click(q("[aria-label^='Sprints:']"));
+    const rows = [...document.querySelectorAll("[aria-label='Sprint ranges'] button")].map((b) => b.textContent);
+    expect(rows).toEqual([
+      "This sprintSprint 9 · Nov 2 – Nov 8",
+      "Next 2 sprintsSprints 9 – 10 · Nov 2 – Nov 15",
+      "Rest of termSprints 9 – 13 · Nov 2 – Dec 6",
+    ]);
+    await click(document.querySelectorAll("[aria-label='Sprint ranges'] button")[1]!);
+    expect(writes()).toEqual([
+      { url: "/api/epics/e1", method: "POST", body: { startsAt: "2026-11-02T00:00:00.000Z", endsAt: "2026-11-15T00:00:00.000Z" } },
+    ]);
+    expect(q("[data-panel-body=epic]")!.textContent).toContain("Sprints 9 – 10");
+  });
+
+  it("offers a range up to the next lab milestone", async () => {
+    const data = thursdayTermData();
+    data.labMilestones = [{ id: "m1", termId: "t26f", week: 8, kind: "Demo", title: "Final demo", notes: null, startsOn: Date.UTC(2026, 10, 23), endsOn: Date.UTC(2026, 10, 27) }];
+    await render({ url: "/?side=epic:e1", options, timeline, flags, data });
+    await click(q("[aria-label^='Sprints:']"));
+    const rows = [...document.querySelectorAll("[aria-label='Sprint ranges'] button")].map((b) => b.textContent);
+    expect(rows).toContain("Until Final demoSprints 9 – 11 · Nov 2 – Nov 22");
+  });
+
+  it("picks the first and last sprint from the strip", async () => {
+    await render({ url: "/?side=epic:e1", options, timeline, flags, data: thursdayTermData() });
+    await click(q("[aria-label^='Sprints:']"));
+    expect(document.body.textContent).toContain("Click the first, then the last");
+    expect(document.body.textContent).toContain("Sprints 4 – 5 · Sep 28 – Oct 11");
+    await click(byLabel("Sprint 5"));
+    expect(writes()).toEqual([]);
+    expect(document.body.textContent).toContain("Pick the last sprint");
+    await click(byLabel("Sprint 2"));
     expect(writes()).toEqual([
       { url: "/api/epics/e1", method: "POST", body: { startsAt: "2026-09-14T00:00:00.000Z", endsAt: "2026-10-11T00:00:00.000Z" } },
     ]);
-    expect(panel.textContent).toContain("Sprints 2 – 5");
-    calls.length = 0;
-    await pickDay("Starts", "11");
-    expect(writes()).toEqual([
-      { url: "/api/epics/e1", method: "POST", body: { startsAt: "2026-09-10T00:00:00.000Z", endsAt: "2026-10-11T00:00:00.000Z" } },
-    ]);
-    expect(panel.textContent).toContain("Sprints 1 – 5");
-    calls.length = 0;
-    await pickDay("Ends", "21");
-    expect(writes()).toEqual([
-      { url: "/api/epics/e1", method: "POST", body: { startsAt: "2026-09-10T00:00:00.000Z", endsAt: "2026-10-25T00:00:00.000Z" } },
-    ]);
-    expect(panel.textContent).toContain("Sprints 1 – 7");
+    expect(q("[data-panel-body=epic]")!.textContent).toContain("Sprints 2 – 5");
   });
 
   it("says Not scheduled for an epic without dates", async () => {
@@ -221,6 +245,7 @@ describe("EpicPanel with epic management", () => {
   });
 
   it("edits the outcome and the success metric, with a dashed prompt while the metric is empty", async () => {
+    calls = mockFetch({ "GET /api/epics/e1": { ...epicDetail, successMetric: "Half sign in" } });
     await render({ url: "/?side=epic:e1", options, timeline, flags });
     expect(byLabel("Description")).toBeNull();
     const outcome = byLabel<HTMLTextAreaElement>("Outcome")!;
@@ -230,22 +255,40 @@ describe("EpicPanel with epic management", () => {
     expect(writes()).toEqual([{ url: "/api/epics/e1", method: "POST", body: { description: "People sign in once" } }]);
     calls.length = 0;
     const metric = byLabel<HTMLTextAreaElement>("Success metric")!;
-    expect(metric.placeholder).toBe("How will you know it worked? Add a number to check.");
-    expect(metric.className).toContain("border-dashed");
+    expect(metric.value).toBe("Half sign in");
     await type(metric, "  Half of new members sign in  ");
     await blur(metric);
     expect(writes()).toEqual([{ url: "/api/epics/e1", method: "POST", body: { successMetric: "Half of new members sign in" } }]);
   });
 
-  it("lists live stories with owner, priority and done count, opens them, and adds one inline", async () => {
+  it("shows Outcome and Success metric only once they have text, with an Add a field row for the rest", async () => {
+    calls = mockFetch({ "GET /api/epics/e1": { ...epicDetail, description: null } });
+    await render({ url: "/?side=epic:e1", options, timeline, flags });
+    expect(byLabel("Outcome")).toBeNull();
+    expect(byLabel("Success metric")).toBeNull();
+    const add = () => [...document.querySelectorAll<HTMLElement>("[aria-label='Add a field'] button")].map((b) => b.textContent);
+    expect(add()).toEqual(["Outcome", "Success metric"]);
+    await click([...document.querySelectorAll<HTMLElement>("[aria-label='Add a field'] button")].find((b) => b.textContent === "Success metric")!);
+    const metric = byLabel<HTMLTextAreaElement>("Success metric")!;
+    expect(metric.placeholder).toBe("How will you know it worked? Add a number to check.");
+    expect(metric.className).toContain("border-dashed");
+    expect(add()).toEqual(["Outcome"]);
+  });
+
+  it("does not offer the hidden fields to viewers", async () => {
+    calls = mockFetch({ "GET /api/epics/e1": { ...epicDetail, description: null } });
+    await render({ url: "/?side=epic:e1", options, timeline, flags, canEdit: false });
+    expect(q("[aria-label='Add a field']")).toBeNull();
+  });
+
+  it("lists live stories with owner and done count, opens them, and adds one inline", async () => {
     const { router } = await render({ url: "/?side=epic:e1", options, timeline, flags });
     const panel = q("[data-panel-body=epic]")!;
     expect(panel.textContent).toContain("Stories2");
     expect(panel.textContent).not.toContain("Shelved idea");
     const row = q("[data-story-row=s1]")!;
-    expect(row.textContent).toContain("Must have");
+    expect(row.textContent).not.toContain("Must");
     expect(row.textContent).toContain("1/2");
-    expect(q("[data-story-row=s2]")!.querySelector(".border-dashed")).not.toBeNull();
     expect(panel.textContent).toContain("Tasks without a story0");
     await click(row);
     expect(new URLSearchParams(router.state.location.search).get("side")).toBe("story:s1");
@@ -359,7 +402,8 @@ describe("EpicPanel with epic management", () => {
     expect(buttonNamed(panel, "Restore")).toBeUndefined();
     expect(menu("epic")).toBeNull();
     expect(byLabel("Owner")).toBeNull();
-    expect(byLabel("Starts")).toBeNull();
+    expect(q("[aria-label^='Sprints:']")).toBeNull();
+    expect(panel.textContent).toContain("Sep 28 – Oct 11");
   });
 });
 
@@ -368,6 +412,9 @@ describe("StoryPanel with epic management", () => {
     await render({ url: "/?side=story:s1", options, timeline, flags });
     await click(byLabel("Epic"));
     expect(optionLabels()).toEqual(["Accounts", "Billing"]);
+    await type(q<HTMLInputElement>("input[aria-label='Search epics']")!, "bil");
+    await flush();
+    expect(optionLabels()).toEqual(["Billing"]);
     await click(byLabel("Epic"));
     await pick(byLabel("Epic"), "Billing");
     expect(writes()).toEqual([{ url: "/api/stories/s1", method: "POST", body: { epicId: "e2" } }]);
@@ -380,10 +427,17 @@ describe("StoryPanel with epic management", () => {
     expect(writes()).toEqual([{ url: "/api/stories/s1", method: "POST", body: { ownerId: "u1" } }]);
   });
 
-  it("saves the success metric under Done when", async () => {
+  it("hides Done when and Success metric until they are set, then saves the metric", async () => {
+    calls = mockFetch({ "GET /api/stories/s1": storyDetail });
     await render({ url: "/?side=story:s1", options, timeline, flags });
+    expect(byLabel("Success metric")).toBeNull();
+    expect(byLabel("Add checklist item")).toBeNull();
+    const add = () => [...document.querySelectorAll<HTMLElement>("[aria-label='Add a field'] button")];
+    expect(add().map((b) => b.textContent)).toEqual(["Done when", "Success metric"]);
+    await click(add().find((b) => b.textContent === "Success metric")!);
     const metric = byLabel<HTMLTextAreaElement>("Success metric")!;
     expect(metric.className).toContain("border-dashed");
+    expect(add().map((b) => b.textContent)).toEqual(["Done when"]);
     await type(metric, "Sign in under 5 seconds");
     await blur(metric);
     expect(writes()).toEqual([{ url: "/api/stories/s1", method: "POST", body: { successMetric: "Sign in under 5 seconds" } }]);

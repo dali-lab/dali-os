@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useRevalidator } from "react-router";
-import { ChevronDown, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, Trash2 } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
 import { BoardCardChip } from "~/components/board/BoardCard";
 import { cn } from "~/lib/cn";
 import { Button } from "~/components/ui/Button";
-import { DateField } from "~/components/ui/DateField";
 import { useDialog } from "~/components/ui/dialog";
 import { Combobox, MultiSelect, Select } from "~/components/ui/floating";
 import { boardBasePath } from "~/lib/task-href";
@@ -19,12 +18,14 @@ import { useProgress } from "../context";
 import { DeadlinePicker, useDeadlineContext } from "../DeadlinePicker";
 import { useSidePanel } from "../hooks";
 import { NO_OFFERING, offeringPickerOptions } from "../offerings";
-import { flattenSprints, formatRange, sprintCaption, sprintTitle } from "../sprints";
+import { flattenSprints, formatRange, sprintPickerOptions, sprintTitle } from "../sprints";
+import { blockedByOptions } from "../dependencies";
 import { carryLabel } from "../board/model";
 import { ParentChipLabel, StatusChipLabel } from "../PropertyChip";
-import { dayOf, sendJson, toDayIso, useDraft, useSave } from "./autosave";
-import { ChecklistField, CommentThread, PANEL_VALUE, PanelEyebrow, PanelRow, PanelSection, TextAreaField, TitleField } from "./fields";
+import { sendJson, useDraft, useSave } from "./autosave";
+import { AddFieldRow, ChecklistField, CommentThread, PANEL_VALUE, PanelEyebrow, PanelRow, PanelSection, TextAreaField, TitleField } from "./fields";
 import { parentArchived, parentIds, parentOptions, parentValue } from "./parent";
+import { StartsPicker } from "./StartsPicker";
 import type { TaskPanelProps } from "./props";
 
 const NO_SPRINT = "none";
@@ -102,15 +103,20 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
   );
   const memberPhotos = useMemo(() => new Map(data.members.map((m) => [m.id, m.photoUrl])), [data.members]);
   const sprintOptions = useMemo(
-    () => [
-      { value: NO_SPRINT, label: "No sprint" },
-      ...sprints.map((s) => ({ value: String(s.startsOn), label: sprintCaption(s, data.currentSprintStart, data.todayMs) })),
-    ],
-    [sprints, data.currentSprintStart],
+    () => sprintPickerOptions(sprints, data.currentSprintStart, data.todayMs, NO_SPRINT),
+    [sprints, data.currentSprintStart, data.todayMs],
   );
   const blockOptions = useMemo(
-    () => tasks.filter((t) => t.id !== id).map((t) => ({ value: t.id, label: t.title })),
-    [tasks, id],
+    () =>
+      blockedByOptions({
+        tasks,
+        stories: options.stories,
+        selfId: id,
+        storyId: task.storyId,
+        epicId: task.epicId,
+        selected: blockedBy,
+      }),
+    [tasks, options.stories, id, task.storyId, task.epicId, blockedBy],
   );
   const blocks = tasks.filter((t) => t.dependsOn.includes(id));
   const blockedByLinks = tasks.filter((t) => task.dependsOn.includes(t.id));
@@ -253,6 +259,8 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
           <PanelRow label="Part of">
             <Select
               ariaLabel="Part of"
+              searchable
+              searchPlaceholder="Search epics and stories"
               value={parent}
               options={parentOptions(options)}
               disabled={!canEdit}
@@ -278,12 +286,12 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
         )}
         {visible("starts") && (
           <PanelRow label="Starts">
-            <DateField
-              mode="date"
-              ariaLabel="Starts"
-              value={dayOf(task.startsAt)}
+            <StartsPicker
+              value={task.startsAt}
+              context={deadlineContext}
+              blockers={blockedByLinks}
               disabled={!canEdit}
-              onChange={(next) => void patch({ startsAt: toDayIso(next) })}
+              onChange={(startsAt) => void patch({ startsAt })}
             />
           </PanelRow>
         )}
@@ -346,21 +354,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
         )}
       </div>
 
-      {addable.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5" aria-label="Add a field" role="group">
-          {addable.map((o) => (
-            <button
-              key={o.key}
-              type="button"
-              onClick={() => setAdded((cur) => [...cur, o.key])}
-              className="inline-flex h-[26px] items-center gap-1 rounded-md border border-os-well px-2 text-xs font-semibold text-os-grey transition-colors hover:bg-os-hover hover:text-foreground"
-            >
-              <Plus className="h-3 w-3 text-muted-foreground" aria-hidden />
-              {o.label}
-            </button>
-          ))}
-        </div>
-      )}
+      <AddFieldRow fields={addable} onAdd={(key) => setAdded((cur) => [...cur, key])} />
 
       <div className="flex flex-col gap-3 rounded-[10px] bg-os-card px-4 py-3.5">
         <TextAreaField

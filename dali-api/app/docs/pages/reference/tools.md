@@ -3848,7 +3848,7 @@ Manage staffing. Actions: assign (propose a member's placement on a project; Pro
 
 Manage user stories under epics. Pass `action` to select the operation:
 - `create`: create a user story. Requires: epicId, title. Optional statusOverride.
-- `update`: edit a story's title, notes, dates, priority, PRD fields, dependencies, owner or statusOverride, move it to another epic, or archive and restore it. Requires: storyId. epicId moves the story and its tasks to another epic in the same project that is not archived. ownerId must be on the project team; archived true hides the story and false restores it. acceptanceCriteria adds each line to the checklist, checked when it starts with [x]. dependsOn takes stories in the same epic only. A story's status is computed from its tasks (returned as status, with computedStatus and statusOverride); set statusOverride to pin it, null to follow the tasks again.
+- `update`: edit a story's title, notes, dates, PRD fields, dependencies, owner or statusOverride, move it to another epic, or archive and restore it. Requires: storyId. epicId moves the story and its tasks to another epic in the same project that is not archived. ownerId must be on the project team; archived true hides the story and false restores it. acceptanceCriteria adds each line to the checklist, checked when it starts with [x]. dependsOn takes stories in the same epic only. A story's status is computed from its tasks (returned as status, with computedStatus and statusOverride); set statusOverride to pin it, null to follow the tasks again.
 - `set_checklist`: replace the story's checklist. Requires: storyId, items (empty array clears).
 - `comment`: add a comment to the story. Requires: storyId, body. Read comments with list_comments (targetType story).
 - `delete`: delete a user story; its tasks stay and lose the story link. Requires: storyId.
@@ -3874,7 +3874,6 @@ Manage user stories under epics. Pass `action` to select the operation:
 | `items[].text` | string | No | Minimum length 1. Maximum length 500. |
 | `notes` | string | No | Maximum length 5000. |
 | `ownerId` | string or null | No | User id of the story's owner, who must be on the project team. Null or empty string clears. |
-| `priority` | enum | No | Story priority (Must/Should/Could/Wont). Empty string clears. One of `"Must"`, `"Should"`, `"Could"`, `"Wont"`, `""`. |
 | `startsAt` | string | No | Date-only string (YYYY-MM-DD) or empty string to clear. Stored as UTC midnight. |
 | `statusOverride` | enum | No | Pin the displayed status to a task status (Backlog, Todo, InProgress, InReview, Done, Cancelled). Null clears the pin so the status follows the tasks again. One of `"Backlog"`, `"Todo"`, `"InProgress"`, `"InReview"`, `"Done"`, `"Cancelled"`, `null`. |
 | `storyId` | string | No | Minimum length 1. |

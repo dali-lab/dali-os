@@ -8,15 +8,36 @@ export type ParentIds = { storyId: string; epicId: string };
 
 export function parentOptions(options: Pick<TaskBoardOptions, "stories" | "epics">): SelectOption[] {
   const epicTitle = new Map(options.epics.map((e) => [e.id, e.title]));
-  return [
-    { value: NO_PARENT, label: "None" },
-    ...options.stories.filter((s) => !s.archived).map((s) => ({
+  const stories = options.stories.filter((s) => !s.archived);
+  const storyOption = (s: (typeof stories)[number]): SelectOption => {
+    const parent = epicTitle.get(s.epicId);
+    return {
       value: `story:${s.id}`,
       label: s.title,
-      description: epicTitle.has(s.epicId) ? `in ${epicTitle.get(s.epicId)}` : undefined,
-    })),
-    ...options.epics.filter((e) => !e.archived).map((e) => ({ value: `epic:${e.id}`, label: e.title, description: "Epic" })),
+      indent: 1,
+      edge: "story",
+      context: parent ? { text: "Story in ", accent: parent } : { text: "Story" },
+    };
+  };
+  const epics = options.epics.filter((e) => !e.archived);
+  const listed = new Set(epics.map((e) => e.id));
+  return [
+    { value: NO_PARENT, label: "None" },
+    ...epics.flatMap((e): SelectOption[] => [
+      { value: `epic:${e.id}`, label: e.title, edge: "epic", hint: "Epic", context: { text: "Epic" } },
+      ...stories.filter((s) => s.epicId === e.id).map(storyOption),
+    ]),
+    ...stories.filter((s) => !listed.has(s.epicId)).map(storyOption),
   ];
+}
+
+export function epicOptions(
+  epics: readonly { id: string; title: string; archived?: boolean }[],
+  keep?: string | null,
+): SelectOption[] {
+  return epics
+    .filter((e) => !e.archived || e.id === keep)
+    .map((e) => ({ value: e.id, label: e.title, edge: "epic" as const }));
 }
 
 export function parentValue(ids: ParentIds): string {

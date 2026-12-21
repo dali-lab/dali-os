@@ -191,7 +191,6 @@ describe("counts and rows", () => {
     counts: { ...countTasks(tasks, epics) },
     rollups,
     sprints,
-    priorities: { s1: "Must" },
     tasks: [
       { id: "1", title: "Form", status: "Done" as const, storyId: "s1", epicId: "e1", owner: "Ada Lovelace", sprintStartsOn: d("2026-04-20"), carryCount: 1 },
     ],
@@ -242,7 +241,7 @@ describe("counts and rows", () => {
       kind: "story",
       kicker: "USER STORY · ONBOARDING",
       line: "As a member, I can sign up.",
-      meta: "In progress · Sprints 2 to 3 · Must have",
+      meta: "In progress · Sprints 2 to 3",
       tasks: [{ title: "Form", owner: "Ada", carried: "From sprint 3" }],
       hint: "Clicking opens the story panel.",
     });

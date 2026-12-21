@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { boardData, byLabel, click, cleanup, flush, mockFetch, pick, q, render, type, type FetchCall } from "../../__tests__/harness";
+import { boardData, byLabel, click, cleanup, flush, mockFetch, pick, q, render, task, type, type FetchCall } from "../../__tests__/harness";
 import { NEW_TASK_ANYWHERE_EVENT, requestNewTask } from "../events";
 import { CREATE_MORE_KEY } from "../NewTaskDialog";
 import { NewTaskAnywhere, hrefForChoice, pickerOptions } from "../NewTaskAnywhere";
@@ -229,6 +229,38 @@ describe("New task dialog", () => {
     await type(title(), "Someday");
     await press(title(), { key: "Enter" });
     expect(creates()[0]!.body).toMatchObject({ status: "Backlog", sprintStartsOn: null });
+  });
+
+  it("searches the Part of picker and lists epics with their stories under them", async () => {
+    await render({});
+    await openDialog();
+    await click(byLabel("Part of"));
+    const rows = () => [...document.querySelectorAll("[role=option]")].map((o) => o.textContent);
+    expect(rows()).toEqual(["None", "AccountsEpic", "Login story"]);
+    await type(q<HTMLInputElement>("input[aria-label='Search epics and stories']")!, "login");
+    expect(rows()).toEqual(["Login storyStory in Accounts"]);
+  });
+
+  it("lists this sprint and next sprint before No sprint", async () => {
+    await render({});
+    await openDialog();
+    await click(q("[role=dialog] [aria-label=Sprint]"));
+    const rows = [...document.querySelectorAll("[role=option]")].map((o) => o.textContent);
+    expect(rows.slice(0, 3)).toEqual(["This sprintSprint 6 · Nov 2 – Nov 8", "Next sprintSprint 7 · Nov 9 – Nov 15", "No sprint"]);
+  });
+
+  it("puts open tasks from the chosen story first in Blocked by and hides finished ones", async () => {
+    const tasks = [
+      task({ id: "a", title: "Elsewhere" }),
+      task({ id: "b", title: "In the story", storyId: "s1", epicId: "e1" }),
+      task({ id: "c", title: "Finished", storyId: "s1", epicId: "e1", status: "Done" }),
+    ];
+    await render({ tasks });
+    await openDialog();
+    await pick(byLabel("Part of"), "Login story");
+    await click([...document.querySelectorAll<HTMLElement>("[role=dialog] button")].find((b) => b.textContent?.trim() === "More")!);
+    await click(byLabel("Blocked by"));
+    expect([...document.querySelectorAll("[role=option]")].map((o) => o.textContent)).toEqual(["In the storyIn this story", "Elsewhere"]);
   });
 
   it("shows the parent and domain on a project board and hides them on the Core board", async () => {

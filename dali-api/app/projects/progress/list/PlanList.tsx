@@ -17,7 +17,6 @@ import { BlockedMark } from "../BlockedMark";
 import { useBlockers, useDependencyIndex } from "../dependencies";
 import { useBoardFilters, useDisplayPrefs, useDueFilter, usePlanDisplay, useShowLooseTasks, useSidePanel } from "../hooks";
 import { PLAN_COLUMNS, PLAN_COLUMN_LABELS, type PlanColumn } from "../state";
-import { PRIORITY_LABELS } from "../panels/model";
 import { flattenSprints } from "../sprints";
 import { NameField } from "../timeline/NameField";
 import { NewStoryRow } from "../timeline/NewStoryRow";
@@ -28,7 +27,7 @@ import { NO_OWNER, buildPlanRows, filterPlanRowsByDependencies, type PlanCounts,
 import { STATUS_TONES, TD, TH } from "./table-styles";
 
 const TITLE_COLUMN = "Epic or story";
-const ColumnsContext = createContext<Record<PlanColumn, boolean>>({ priority: true, status: true, sprints: true, done: true, owner: true });
+const ColumnsContext = createContext<Record<PlanColumn, boolean>>({ status: true, sprints: true, done: true, owner: true });
 
 function shownColumns(visible: Record<PlanColumn, boolean>): PlanColumn[] {
   return PLAN_COLUMNS.filter((c) => visible[c]);
@@ -403,7 +402,6 @@ function PlanEpicRows({
         </td>
         <Cells>
           {[
-            null,
             <StatusCell key="s" status={epic.status} labels={statusLabels} />,
             <span key="sp" className="whitespace-nowrap tabular-nums">{epic.sprints ?? DASH}</span>,
             <DoneCell key="d" counts={epic.tasks} />,
@@ -433,7 +431,6 @@ function PlanEpicRows({
               </td>
               <Cells>
                 {[
-                  s.priority ? PRIORITY_LABELS[s.priority] : DASH,
                   <StatusCell key="s" status={s.status} labels={statusLabels} />,
                   <span key="sp" className="whitespace-nowrap tabular-nums">{s.sprints ?? DASH}</span>,
                   <DoneCell key="d" counts={s.tasks} />,
@@ -449,7 +446,7 @@ function PlanEpicRows({
                   Not in a story · {epic.loose.listed} {epic.loose.listed === 1 ? "task" : "tasks"}
                 </button>
               </td>
-              <Cells>{[null, null, null, <DoneCell key="d" counts={epic.loose} />, null]}</Cells>
+              <Cells>{[null, null, <DoneCell key="d" counts={epic.loose} />, null]}</Cells>
             </tr>
           )}
           {canEdit && !epic.archived && (

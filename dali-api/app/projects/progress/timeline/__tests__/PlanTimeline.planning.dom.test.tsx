@@ -281,7 +281,7 @@ describe("PlanTimeline story menu", () => {
       "Open story",
       "Rename",
       "Add task",
-      "Move to epic",
+      "Move to epic…",
       "Move up",
       "Move down",
       "Archive story",
@@ -340,16 +340,16 @@ describe("PlanTimeline story menu", () => {
     setup({ planning: plan });
     expandFirst();
     openMore("s1");
-    click(item("Move to epic"));
+    click(item("Move to epic…"));
     await flush();
-    const sub = q('[data-menu-sub][aria-label="Move to epic"]')!;
+    const sub = q('[data-menu-sub][aria-label="Move to epic…"]')!;
     const names = [...sub.querySelectorAll("[role=menuitem]")].map((m) => m.textContent);
     expect(names).toEqual(["Search", "Billing"]);
-    type(sub.querySelector<HTMLInputElement>('[aria-label="Find an epic"]')!, "bil");
+    type(sub.querySelector<HTMLInputElement>('[aria-label="Search epics"]')!, "bil");
     expect([...sub.querySelectorAll("[role=menuitem]")].map((m) => m.textContent)).toEqual(["Billing"]);
-    type(sub.querySelector<HTMLInputElement>('[aria-label="Find an epic"]')!, "zzz");
+    type(sub.querySelector<HTMLInputElement>('[aria-label="Search epics"]')!, "zzz");
     expect(sub.textContent).toContain("No epics match");
-    type(sub.querySelector<HTMLInputElement>('[aria-label="Find an epic"]')!, "");
+    type(sub.querySelector<HTMLInputElement>('[aria-label="Search epics"]')!, "");
     click([...sub.querySelectorAll("[role=menuitem]")].find((m) => m.textContent === "Billing")!);
     expect(plan.onMoveToEpic).toHaveBeenCalledWith("s1", "e3");
   });
@@ -372,6 +372,7 @@ describe("PlanTimeline new epic row", () => {
     setup({ planning: plan });
     click(byText("New epic", "button"));
     expect(q("[data-timeline]")!.textContent).toContain(NEW_EPIC_HINT);
+    expect(NEW_EPIC_HINT).toContain("starts this sprint");
     const input = label("New epic") as HTMLInputElement;
     type(input, "Payments");
     key(input, "Enter");

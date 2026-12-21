@@ -115,6 +115,17 @@ export function snapToBoardSprint(ctx: BoardSprintContext, dayMs: number): numbe
   return snapToSprints(allSprints(ctx), dayMs);
 }
 
+export function defaultEpicSpan(ctx: BoardSprintContext): { startsAt: Date; endsAt: Date } | null {
+  const startMs = snapToBoardSprint(ctx, ctx.todayMs);
+  if (startMs === null) return null;
+  const sprints = allSprints(ctx);
+  const at = sprints.findIndex((s) => s.startsOn === startMs);
+  const first = sprints[at];
+  if (!first || first.endsOn < utcDayMs(ctx.todayMs)) return null;
+  const last = sprints[at + 1] ?? first;
+  return { startsAt: new Date(first.startsOn), endsAt: new Date(last.endsOn) };
+}
+
 export function defaultDeadlineForSprint(ctx: BoardSprintContext, sprintStartMs: number | null): Date | null {
   if (sprintStartMs === null) return null;
   const sprint = allSprints(ctx).find((s) => s.startsOn === sprintStartMs);

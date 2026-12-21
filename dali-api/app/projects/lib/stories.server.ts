@@ -6,13 +6,6 @@ import type { ChecklistItem } from "./task-checklist";
 import { appendAcceptanceCriteria, readStoryChecklist } from "./story-acceptance";
 import type { TaskStatus } from "./task-board";
 
-export const STORY_PRIORITIES = ["Must", "Should", "Could", "Wont"] as const;
-export type StoryPriority = (typeof STORY_PRIORITIES)[number];
-
-export function isStoryPriority(x: unknown): x is StoryPriority {
-  return typeof x === "string" && (STORY_PRIORITIES as readonly string[]).includes(x);
-}
-
 export function normStoryText(v: string | null | undefined): string | null {
   const t = (v ?? "").trim();
   return t === "" ? null : t;
@@ -31,7 +24,6 @@ export type StoryFields = {
   successMetric?: string | null;
   acceptanceCriteria?: string | null;
   category?: string | null;
-  priority?: StoryPriority | null;
   statusOverride?: TaskStatus | null;
   ownerId?: string | null;
   archivedAt?: Date | null;

@@ -46,6 +46,8 @@ afterEach(() => {
 const fieldButton = (label: string) =>
   [...document.querySelectorAll<HTMLElement>("[aria-label='Add a field'] button")].find((b) => b.textContent === label);
 
+const startsField = () => q("[data-panel-body=task] [aria-label^='Starts:']");
+
 const writes = () => calls.filter((c) => c.method !== "GET" && !c.url.endsWith("/view"));
 
 describe("TaskPanel autosave", () => {
@@ -200,10 +202,10 @@ describe("TaskPanel autosave", () => {
 
   it("adds an unset field from its button and drops the button", async () => {
     await render({ url: "/?side=task:t1" });
-    expect(byLabel("Starts")).toBeNull();
+    expect(startsField()).toBeNull();
     expect(byLabel("Domain")).toBeNull();
     await click(fieldButton("Start date")!);
-    expect(byLabel("Starts")).not.toBeNull();
+    expect(startsField()).not.toBeNull();
     expect(fieldButton("Start date")).toBeUndefined();
     await click(fieldButton("Domain")!);
     expect(byLabel("Domain")).not.toBeNull();
@@ -221,7 +223,7 @@ describe("TaskPanel autosave", () => {
       url: "/?side=task:t4",
       tasks: [task({ id: "t4", title: "Set up", startsAt: "2026-10-01T00:00:00.000Z", dependsOn: ["t1"], domain: { id: "d1", name: "Design" } }), ...defaultTasks.slice(0, 1)],
     });
-    expect(byLabel("Starts")).not.toBeNull();
+    expect(startsField()).not.toBeNull();
     expect(byLabel("Blocked by")).not.toBeNull();
     expect(byLabel("Domain")).not.toBeNull();
     expect(fieldButton("Start date")).toBeUndefined();
@@ -260,7 +262,7 @@ describe("TaskPanel autosave", () => {
     expect(byLabel("Part of")).toBeNull();
     expect(fieldButton("Domain")).toBeUndefined();
     await click(fieldButton("Start date")!);
-    expect(byLabel("Starts")).not.toBeNull();
+    expect(startsField()).not.toBeNull();
   });
 
   it("opens the task's own board when it is not on this one", async () => {
@@ -276,6 +278,92 @@ describe("TaskPanel autosave", () => {
     await render({ url: "/?task=zz" });
     await flush();
     expect(q("[data-side-panel=task]")!.textContent).toContain("This task is not on this board.");
+  });
+});
+
+describe("TaskPanel pickers", () => {
+  const optionTexts = () => [...document.querySelectorAll("[role=option]")].map((o) => o.textContent);
+
+  it("lists this sprint and next sprint before No sprint and the other sprints", async () => {
+    await render({ url: "/?side=task:t1" });
+    await click(q("[data-panel-body=task] [aria-label=Sprint]"));
+    expect(optionTexts()).toEqual([
+      "This sprintSprint 6 · Nov 2 – Nov 8",
+      "Next sprintSprint 7 · Nov 9 – Nov 15",
+      "No sprint",
+      "Sprint 5Oct 26 – Nov 1",
+    ]);
+  });
+
+  it("searches the Part of picker by story or epic name", async () => {
+    await render({ url: "/?side=task:t1" });
+    await click(byLabel("Part of"));
+    const search = q<HTMLInputElement>("input[aria-label='Search epics and stories']")!;
+    expect(search).not.toBeNull();
+    await type(search, "accounts");
+    expect(optionTexts()).toEqual(["AccountsEpic", "Login storyStory in Accounts"]);
+    await type(search, "login");
+    expect(optionTexts()).toEqual(["Login storyStory in Accounts"]);
+  });
+
+  it("offers Today, the next sprint and the blocker's end for the start date", async () => {
+    const blocker = task({ id: "b1", title: "Design review", status: "InProgress", dueAt: "2026-11-10T00:00:00.000Z" });
+    await render({
+      url: "/?side=task:t4",
+      tasks: [task({ id: "t4", title: "Build", startsAt: "2026-10-01T00:00:00.000Z", dependsOn: ["b1"] }), blocker],
+    });
+    await click(startsField());
+    const rows = [...document.querySelectorAll("[aria-label='Start suggestions'] button")].map((b) => b.textContent);
+    expect(rows).toEqual(["TodayNov 3", "Start of next sprintNov 9", 'After "Design review" is doneNov 11']);
+  });
+
+  it("writes the picked start suggestion as a day", async () => {
+    await render({ url: "/?side=task:t1" });
+    await click(fieldButton("Start date")!);
+    await click(startsField());
+    await click(document.querySelectorAll("[aria-label='Start suggestions'] button")[1]!);
+    expect(writes()).toEqual([{ url: "/api/tasks/t1", method: "PATCH", body: { startsAt: "2026-11-09T00:00:00.000Z" } }]);
+  });
+
+  it("clears the start date", async () => {
+    await render({
+      url: "/?side=task:t4",
+      tasks: [task({ id: "t4", title: "Build", startsAt: "2026-10-01T00:00:00.000Z" })],
+    });
+    await click(startsField());
+    await click([...document.querySelectorAll("button")].find((b) => b.textContent === "Clear start date")!);
+    expect(writes()).toEqual([{ url: "/api/tasks/t4", method: "PATCH", body: { startsAt: null } }]);
+  });
+
+  it("opens a calendar from Other date", async () => {
+    await render({ url: "/?side=task:t1" });
+    await click(fieldButton("Start date")!);
+    await click(startsField());
+    await click([...document.querySelectorAll("button")].find((b) => b.textContent === "Other date…")!);
+    expect(document.querySelector("[aria-label='Next month']")).not.toBeNull();
+  });
+
+  it("orders Blocked by with the same story first and hides finished tasks", async () => {
+    const tasks = [
+      task({ id: "t1", title: "Mine", storyId: "s1", epicId: "e1" }),
+      task({ id: "a", title: "Elsewhere" }),
+      task({ id: "b", title: "Same epic", epicId: "e1" }),
+      task({ id: "c", title: "Same story", storyId: "s1", epicId: "e1" }),
+      task({ id: "d", title: "Finished", storyId: "s1", epicId: "e1", status: "Done" }),
+    ];
+    await render({ url: "/?side=task:t1", tasks });
+    await click(byLabel("Blocked by"));
+    expect(optionTexts().map((t) => t!.replace(/In this (story|epic)$/, ""))).toEqual(["Same story", "Same epic", "Elsewhere"]);
+  });
+
+  it("keeps a finished blocker that is already selected", async () => {
+    const tasks = [
+      task({ id: "t1", title: "Mine", storyId: "s1", epicId: "e1", dependsOn: ["d"] }),
+      task({ id: "d", title: "Finished", status: "Done" }),
+    ];
+    await render({ url: "/?side=task:t1", tasks });
+    await click(byLabel("Blocked by"));
+    expect(optionTexts()).toEqual(["Finished"]);
   });
 });
 
@@ -312,11 +400,14 @@ describe("StoryPanel", () => {
     expect(writes()).toEqual([{ url: "/api/stories/s1", method: "POST", body: { statusOverride: null } }]);
   });
 
-  it("saves priority, the done-when checklist and the description", async () => {
+  it("has no priority picker", async () => {
     await render({ url: "/?side=story:s1" });
-    await pick(byLabel("Priority"), "Must");
-    expect(writes()).toEqual([{ url: "/api/stories/s1", method: "POST", body: { priority: "Must" } }]);
-    calls.length = 0;
+    expect(byLabel("Priority")).toBeNull();
+    expect(q("[data-panel-body=story]")!.textContent).not.toContain("Priority");
+  });
+
+  it("saves the done-when checklist and the description", async () => {
+    await render({ url: "/?side=story:s1" });
     const add = byLabel<HTMLInputElement>("Add checklist item")!;
     await type(add, "Fast");
     await act2(() => add.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));

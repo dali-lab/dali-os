@@ -9,7 +9,6 @@ import { fullName } from "~/lib/display";
 import { USER_NAME_PHOTO_SELECT, USER_NAME_SELECT } from "~/lib/prisma-shapes";
 import {
   deleteStory,
-  isStoryPriority,
   normStoryText,
   parseStoryDay,
   StoryMoveError,
@@ -27,7 +26,6 @@ type EditBody = {
   successMetric?: string | null;
   acceptanceCriteria?: string | null;
   category?: string | null;
-  priority?: string | null;
   statusOverride?: string | null;
   epicId?: string;
   ownerId?: string | null;
@@ -46,7 +44,6 @@ function isEditBody(x: unknown): x is EditBody {
   if (!isNullableString(o.successMetric)) return false;
   if (!isNullableString(o.acceptanceCriteria)) return false;
   if (!isNullableString(o.category)) return false;
-  if (!isNullableString(o.priority)) return false;
   if (!isNullableString(o.statusOverride)) return false;
   if (!isNullableString(o.startsAt)) return false;
   if (o.epicId !== undefined && (typeof o.epicId !== "string" || !o.epicId)) return false;
@@ -73,7 +70,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       id: true,
       title: true,
       notes: true,
-      priority: true,
       checklist: true,
       statusOverride: true,
       epicId: true,
@@ -96,7 +92,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       id: story.id,
       title: story.title,
       notes: story.notes,
-      priority: story.priority,
       checklist: story.checklist ?? [],
       statusOverride: story.statusOverride,
       epicId: story.epicId,
@@ -167,15 +162,6 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (body.acceptanceCriteria !== undefined)
     data.acceptanceCriteria = normStoryText(body.acceptanceCriteria);
   if (body.category !== undefined) data.category = normStoryText(body.category);
-  if (body.priority !== undefined) {
-    if (body.priority === null || body.priority === "") {
-      data.priority = null;
-    } else if (isStoryPriority(body.priority)) {
-      data.priority = body.priority;
-    } else {
-      return withCors(request, Response.json({ error: "Invalid priority" }, { status: 400 }));
-    }
-  }
 
   if (body.statusOverride !== undefined) {
     if (body.statusOverride === null || body.statusOverride === "") {

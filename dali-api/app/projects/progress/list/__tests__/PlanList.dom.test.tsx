@@ -19,8 +19,8 @@ const options = {
     { id: "e3", title: "Old", termIds: [], archived: true },
   ],
   stories: [
-    { id: "s1", title: "Login story", epicId: "e1", priority: "Must", owner: { id: "u9", name: "Grace Hopper", image: null } },
-    { id: "s2", title: "Logout story", epicId: "e1", priority: null, owner: null },
+    { id: "s1", title: "Login story", epicId: "e1", owner: { id: "u9", name: "Grace Hopper", image: null } },
+    { id: "s2", title: "Logout story", epicId: "e1", owner: null },
     { id: "s3", title: "Nobody story", epicId: "e1" },
     { id: "s4", title: "Archived story", epicId: "e1", archived: true },
     { id: "s5", title: "Done story", epicId: "e2" },
@@ -123,33 +123,31 @@ describe("Plan list mode", () => {
   it("renders open epics with their stories, columns and derived owners", async () => {
     await mountPlan();
     const headers = [...document.querySelectorAll("thead th")].map((th) => th.textContent);
-    expect(headers).toEqual(["Epic or story", "Priority", "Status", "Sprints", "Tasks done", "Owner"]);
+    expect(headers).toEqual(["Epic or story", "Status", "Sprints", "Tasks done", "Owner"]);
     expect(rowTitles("epic")).toEqual(["Accounts", "Shipped"]);
     expect(rowTitles("story")).toEqual(["Login story", "Logout story", "Nobody story"]);
     expect(document.body.textContent).not.toContain("Archived story");
     expect(document.body.textContent).not.toContain("Old");
 
     const cells = (id: string) => [...q(`tr[data-story-id="${id}"]`)!.querySelectorAll("td")].map((td) => td.textContent);
-    expect(cells("s1")[1]).toBe("Must");
-    expect(cells("s1")[5]).toBe("Grace H.");
+    expect(cells("s1")[4]).toBe("Grace H.");
     expect(q('tr[data-story-id="s1"] [data-derived]')).toBeNull();
-    expect(cells("s2")[5]).toBe("Ada L., Alan T.");
+    expect(cells("s2")[4]).toBe("Ada L., Alan T.");
     expect(q('tr[data-story-id="s2"] [data-derived]')).toBeTruthy();
-    expect(cells("s3")[5]).toBe("No owner");
+    expect(cells("s3")[4]).toBe("No owner");
 
     const epic = [...q('tr[data-epic-id="e1"]')!.querySelectorAll("td")].map((td) => td.textContent);
-    expect(epic[1]).toBe("");
-    expect(epic[2]).toBe("In progress");
-    expect(epic[3]).toBe("Sprints 6 – 7");
-    expect(epic[4]).toBe("2/4");
-    expect(epic[5]).toBe("Grace H.");
-    expect(cells("s1")[3]).toBe("Sprint 6");
+    expect(epic[1]).toBe("In progress");
+    expect(epic[2]).toBe("Sprints 6 – 7");
+    expect(epic[3]).toBe("2/4");
+    expect(epic[4]).toBe("Grace H.");
+    expect(cells("s1")[2]).toBe("Sprint 6");
     expect(q('tr[data-row="loose"]')?.textContent).toContain("Not in a story · 2 tasks");
     expect(q('tr[data-row="loose"]')?.textContent).toContain("1/2");
 
     const shipped = [...q('tr[data-epic-id="e2"]')!.querySelectorAll("td")].map((td) => td.textContent);
-    expect(shipped[3]).toBe("Sprints 5 – 6");
-    expect(shipped[5]).toBe("No owner");
+    expect(shipped[2]).toBe("Sprints 5 – 6");
+    expect(shipped[4]).toBe("No owner");
   });
 
   it("starts done epics collapsed and remembers a toggle", async () => {
@@ -270,6 +268,24 @@ describe("Plan list mode", () => {
     expect(q('[aria-label="Story"]')?.textContent).toContain("No story");
     await click([...document.querySelectorAll("button")].find((b) => b.textContent === "Clear")!);
     expect(q('[aria-label="Filter"]')).toBeTruthy();
+  });
+
+  it("searches the Epic and Story filters by typing", async () => {
+    await render({ url: "/?view=list&epic=e1", options, tasks, data: data(), flags: ON });
+    await click(q('[aria-label="Filter, 1 active"]'));
+    await click(q('[aria-label="Epic"]'));
+    const search = q<HTMLInputElement>("input[aria-label='Search epics']")!;
+    const rows = () => [...document.querySelectorAll("[role=option]")].map((o) => o.textContent);
+    expect(rows()).toEqual(["Any epic", "Accounts", "Shipped"]);
+    setValue(search, "ship");
+    await flush();
+    expect(rows()).toEqual(["Shipped"]);
+    expect(document.querySelector("[role=option] [class*='os-epic-edge']")).not.toBeNull();
+    setValue(search, "zzz");
+    await flush();
+    expect(document.body.textContent).toContain("No matches");
+    await click(q('[aria-label="Story"]'));
+    expect(q("input[aria-label='Search stories']")).not.toBeNull();
   });
 
   it("has no epic filter in the Filter button with the flag off", async () => {

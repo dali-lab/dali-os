@@ -1,20 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { Button } from "~/components/ui/Button";
-import { DateField } from "~/components/ui/DateField";
-import { Pill } from "~/components/ui/Pill";
 import { ProgressBar } from "~/components/ui/ProgressBar";
 import { TASK_STATUS_LABELS } from "~/projects/lib/task-board";
 import type { BoardStoryOwner, TaskStatus } from "~/projects/lib/task-board";
 import { useEpicManagement, useProgress } from "../context";
 import { useSidePanel } from "../hooks";
 import { useNewTask } from "../new-task";
-import { flattenSprints, snapSpanToSprints, sprintSpanLabel, type FlatSprint } from "../sprints";
-import { epicDatesBody } from "../timeline/actions";
+import { flattenSprints } from "../sprints";
 import { NameField } from "../timeline/NameField";
 import type { ProgressTask } from "../types";
-import { dayOf, useSave } from "./autosave";
+import { useSave } from "./autosave";
 import {
+  AddFieldRow,
   ArchiveMenuItem,
   ArchivedBanner,
   CommentThread,
@@ -28,10 +26,13 @@ import {
   TextAreaField,
   TitleField,
 } from "./fields";
-import { PRIORITY_CHIPS, dayToMs, previousFields, sprintSpan, taskProgress, type ArchivedBy } from "./model";
+import { previousFields, sprintSpan, taskProgress, type ArchivedBy } from "./model";
 import type { EpicPanelProps } from "./props";
 import { DependencyRows } from "./DependencyRows";
+import { EpicSprints } from "./EpicSprints";
 import { StatusOverride } from "./StatusOverride";
+
+type EpicField = "outcome" | "successMetric";
 
 type EpicDetail = {
   description: string | null;
@@ -57,10 +58,12 @@ export function EpicPanel({ id }: EpicPanelProps) {
   const save = useSave();
   const [detail, setDetail] = useState<EpicDetail | null>(null);
   const [missing, setMissing] = useState(false);
+  const [added, setAdded] = useState<EpicField[]>([]);
 
   useEffect(() => {
     let alive = true;
     setDetail(null);
+    setAdded([]);
     (async () => {
       try {
         const res = await fetch(`/api/epics/${id}`, { credentials: "include" });
@@ -120,7 +123,7 @@ export function EpicPanel({ id }: EpicPanelProps) {
       tone="epic"
     />
   );
-  const description = (ariaLabel: string, placeholder: string) =>
+  const description = (ariaLabel: string, placeholder: string, onEdit?: () => void) =>
     detail ? (
       <TextAreaField
         ariaLabel={ariaLabel}
@@ -129,6 +132,7 @@ export function EpicPanel({ id }: EpicPanelProps) {
         markdown
         placeholder={placeholder}
         onCommit={(next) => {
+          onEdit?.();
           const value = next.trim() ? next.trim() : null;
           if (value !== detail.description) void patch({ description: value }, { description: value });
         }}
@@ -136,6 +140,8 @@ export function EpicPanel({ id }: EpicPanelProps) {
     ) : (
       <p className="text-xs text-muted-foreground">Loading</p>
     );
+  const showOutcome = !!detail && (!!detail.description?.trim() || added.includes("outcome"));
+  const showMetric = !!detail && (!!detail.successMetric?.trim() || added.includes("successMetric"));
   const looseTasks = own.filter((t) => !t.storyId);
   const progress = taskProgress(own);
 
@@ -163,10 +169,12 @@ export function EpicPanel({ id }: EpicPanelProps) {
           <>
             <PanelRow label="Sprints">
               {detail ? (
-                <EpicWeeks
+                <EpicSprints
                   startsAt={detail.startsAt ?? null}
                   endsAt={detail.endsAt ?? null}
                   sprints={sprints}
+                  milestones={data.labMilestones}
+                  todayMs={data.todayMs}
                   disabled={!editable}
                   onChange={(dates) => void patch(dates, dates)}
                 />
@@ -207,22 +215,42 @@ export function EpicPanel({ id }: EpicPanelProps) {
       </div>
 
       {managed ? (
-        <div className="flex flex-col gap-3 rounded-lg bg-os-well p-3" data-epic-outcome>
-          <div className="flex flex-col gap-1.5">
-            <span className={FIELD_CAPTION}>Outcome</span>
-            {description("Outcome", "What changes for people when this is done?")}
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <span className={FIELD_CAPTION}>Success metric</span>
-            {detail && (
-              <MetricField
-                value={detail.successMetric ?? null}
-                disabled={!editable}
-                onCommit={(successMetric) => void patch({ successMetric }, { successMetric })}
-              />
-            )}
-          </div>
-        </div>
+        <>
+          {(showOutcome || showMetric) && (
+            <div className="flex flex-col gap-3 rounded-lg bg-os-well p-3" data-epic-outcome>
+              {showOutcome && (
+                <div className="flex flex-col gap-1.5">
+                  <span className={FIELD_CAPTION}>Outcome</span>
+                  {description("Outcome", "What changes for people when this is done?", () =>
+                    setAdded((cur) => (cur.includes("outcome") ? cur : [...cur, "outcome"])),
+                  )}
+                </div>
+              )}
+              {showMetric && detail && (
+                <div className="flex flex-col gap-1.5">
+                  <span className={FIELD_CAPTION}>Success metric</span>
+                  <MetricField
+                    value={detail.successMetric ?? null}
+                    disabled={!editable}
+                    onCommit={(successMetric) => {
+                      setAdded((cur) => (cur.includes("successMetric") ? cur : [...cur, "successMetric"]));
+                      void patch({ successMetric }, { successMetric });
+                    }}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+          {detail && (
+            <AddFieldRow
+              fields={[
+                ...(!showOutcome && canEdit ? [{ key: "outcome" as const, label: "Outcome" }] : []),
+                ...(!showMetric && editable ? [{ key: "successMetric" as const, label: "Success metric" }] : []),
+              ]}
+              onAdd={(key) => setAdded((cur) => [...cur, key])}
+            />
+          )}
+        </>
       ) : (
         <PanelSection title="Description">{description("Description", "No description.")}</PanelSection>
       )}
@@ -284,47 +312,12 @@ export function EpicPanel({ id }: EpicPanelProps) {
   );
 }
 
-function EpicWeeks({
-  startsAt,
-  endsAt,
-  sprints,
-  disabled,
-  onChange,
-}: {
-  startsAt: string | null;
-  endsAt: string | null;
-  sprints: readonly FlatSprint[];
-  disabled: boolean;
-  onChange: (dates: { startsAt: string; endsAt: string }) => void;
-}) {
-  const label = sprintSpanLabel(startsAt ? Date.parse(startsAt) : null, endsAt ? Date.parse(endsAt) : null, sprints);
-  const current = startsAt && endsAt ? { startMs: Date.parse(startsAt), endMs: Date.parse(endsAt) } : null;
-  const pick = (edge: "start" | "end", day: string) => {
-    if (day) onChange(epicDatesBody(snapSpanToSprints(edge, dayToMs(day), current, sprints)));
-  };
-  return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <span className="text-sm font-semibold text-foreground">{label}</span>
-      {!disabled && (
-        <>
-          <div className="flex flex-wrap items-center gap-2">
-            <DateField mode="date" ariaLabel="Starts" value={dayOf(startsAt)} onChange={(v) => pick("start", v)} />
-            <span className="text-xs text-muted-foreground">to</span>
-            <DateField mode="date" ariaLabel="Ends" value={dayOf(endsAt)} onChange={(v) => pick("end", v)} />
-          </div>
-          <p className="text-xs text-muted-foreground">Pick dates, or drag its bar on the timeline.</p>
-        </>
-      )}
-    </div>
-  );
-}
-
 function StoryRow({
   story,
   tasks,
   onOpen,
 }: {
-  story: { id: string; title: string; priority?: keyof typeof PRIORITY_CHIPS | null; owner?: BoardStoryOwner | null };
+  story: { id: string; title: string; owner?: BoardStoryOwner | null };
   tasks: readonly ProgressTask[];
   onOpen: () => void;
 }) {
@@ -339,11 +332,6 @@ function StoryRow({
       >
         <span className="min-w-0 flex-1 truncate text-foreground">{story.title}</span>
         <OwnerAvatar owner={story.owner} />
-        {story.priority && (
-          <Pill size="xs" className="shrink-0">
-            {PRIORITY_CHIPS[story.priority]}
-          </Pill>
-        )}
         <ProgressBar
           pct={progress.total ? (progress.done / progress.total) * 100 : 0}
           tone={progress.total > 0 && progress.done === progress.total ? "success" : "accent"}

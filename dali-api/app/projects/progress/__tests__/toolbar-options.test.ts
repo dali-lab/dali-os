@@ -54,7 +54,7 @@ describe("display controls", () => {
 
   it("gives Outline its own Display with columns and Show archived and no task controls", () => {
     const c = displayControls("Standard", "outline", { unified: true })!;
-    expect(c.planColumns.map((x) => x.label)).toEqual(["Priority", "Status", "Sprints", "Tasks done", "Owner"]);
+    expect(c.planColumns.map((x) => x.label)).toEqual(["Status", "Sprints", "Tasks done", "Owner"]);
     expect(c.toggles).toEqual(["showArchived"]);
     expect(c.columns).toEqual([]);
     expect(c.groupBy).toEqual([]);

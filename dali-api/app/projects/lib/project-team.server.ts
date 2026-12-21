@@ -104,6 +104,14 @@ export async function assertOwnerOnTeam(
   }
 }
 
+export async function ownerIfOnTeam(
+  projectId: string,
+  userId: string,
+  opts: { request?: Request } = {},
+): Promise<string | null> {
+  return (await offTeamUserIds(projectId, [userId], opts)).length > 0 ? null : userId;
+}
+
 type PersonRow = { id: string; firstName: string | null; lastName: string | null; photoUrl: string | null };
 
 async function toPerson(user: PersonRow): Promise<BoardStoryOwner> {

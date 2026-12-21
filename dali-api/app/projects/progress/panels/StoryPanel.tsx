@@ -10,6 +10,7 @@ import { useNewTask } from "../new-task";
 import { flattenSprints } from "../sprints";
 import { useSave } from "./autosave";
 import {
+  AddFieldRow,
   ArchiveMenuItem,
   ArchivedBanner,
   ChecklistField,
@@ -23,15 +24,17 @@ import {
   TextAreaField,
   TitleField,
 } from "./fields";
-import { PRIORITY_LABELS, STORY_PRIORITIES, STORY_TEMPLATE, notesToSave, previousFields, sprintSpan, taskProgress, type StoryPriority, type ArchivedBy } from "./model";
+import { STORY_TEMPLATE, notesToSave, previousFields, sprintSpan, taskProgress, type ArchivedBy } from "./model";
+import { epicOptions } from "./parent";
 import type { StoryPanelProps } from "./props";
 import { DependencyRows } from "./DependencyRows";
 import { StatusOverride } from "./StatusOverride";
 
+type StoryField = "doneWhen" | "successMetric";
+
 type StoryDetail = {
   title: string;
   notes: string | null;
-  priority: StoryPriority | null;
   checklist: ChecklistItem[];
   statusOverride: TaskStatus | null;
   epicId: string;
@@ -46,8 +49,6 @@ type StoryDetail = {
 
 const isOpen = (s: TaskStatus | undefined) => s !== "Done" && s !== "Cancelled";
 
-const NO_PRIORITY = "none";
-
 export function StoryPanel({ id }: StoryPanelProps) {
   const { options, data, tasks, canEdit, currentUserId, currentUserName } = useProgress();
   const managed = useEpicManagement();
@@ -57,10 +58,12 @@ export function StoryPanel({ id }: StoryPanelProps) {
   const save = useSave();
   const [detail, setDetail] = useState<StoryDetail | null>(null);
   const [missing, setMissing] = useState(false);
+  const [added, setAdded] = useState<StoryField[]>([]);
 
   useEffect(() => {
     let alive = true;
     setDetail(null);
+    setAdded([]);
     (async () => {
       try {
         const res = await fetch(`/api/stories/${id}`, { credentials: "include" });
@@ -94,6 +97,8 @@ export function StoryPanel({ id }: StoryPanelProps) {
   };
   const progress = taskProgress(own);
   const span = sprintSpan(own, sprints);
+  const showDoneWhen = !!detail && (detail.checklist.length > 0 || added.includes("doneWhen"));
+  const showMetric = managed && !!detail && (!!detail.successMetric?.trim() || added.includes("successMetric"));
   const editable = canEdit && managed;
   const epicId = detail?.epicId ?? story.epicId;
   const archivedParent =
@@ -120,9 +125,9 @@ export function StoryPanel({ id }: StoryPanelProps) {
             value={epicId}
             disabled={!editable || !detail}
             buttonClassName={PANEL_VALUE}
-            options={options.epics
-              .filter((e) => e.id === epicId || !e.archived)
-              .map((e) => ({ value: e.id, label: e.title }))}
+            searchable
+            searchPlaceholder="Search epics"
+            options={epicOptions(options.epics, epicId)}
             onChange={(next) => {
               if (next !== epicId) void patch({ epicId: next }, { epicId: next });
             }}
@@ -145,21 +150,6 @@ export function StoryPanel({ id }: StoryPanelProps) {
         </PanelRow>
         <PanelRow label="Sprints">
           <span className="text-sm text-foreground">{span ?? "Not planned"}</span>
-        </PanelRow>
-        <PanelRow label="Priority">
-          <Select
-            ariaLabel="Priority"
-            value={detail?.priority ?? NO_PRIORITY}
-            disabled={!canEdit || !detail}
-            options={[
-              { value: NO_PRIORITY, label: "No priority" },
-              ...STORY_PRIORITIES.map((p) => ({ value: p, label: PRIORITY_LABELS[p] })),
-            ]}
-            onChange={(next) => {
-              const priority = next === NO_PRIORITY ? null : (next as StoryPriority);
-              void patch({ priority }, { priority });
-            }}
-          />
         </PanelRow>
         {managed && (
           <PanelRow label="Owner">
@@ -212,27 +202,41 @@ export function StoryPanel({ id }: StoryPanelProps) {
         )}
       </PanelSection>
 
-      <PanelSection title="Done when">
-        {detail && (
+      {showDoneWhen && detail && (
+        <PanelSection title="Done when">
           <ChecklistField
             items={detail.checklist}
             disabled={!canEdit}
             onChange={async (next) => {
+              setAdded((cur) => (cur.includes("doneWhen") ? cur : [...cur, "doneWhen"]));
               setDetail({ ...detail, checklist: next });
               await save(`/api/stories/${id}/checklist`, "PUT", { checklist: next });
             }}
           />
-        )}
-      </PanelSection>
+        </PanelSection>
+      )}
 
-      {managed && detail && (
+      {showMetric && detail && (
         <PanelSection title="Success metric">
           <MetricField
             value={detail.successMetric ?? null}
             disabled={!editable}
-            onCommit={(successMetric) => void patch({ successMetric }, { successMetric })}
+            onCommit={(successMetric) => {
+              setAdded((cur) => (cur.includes("successMetric") ? cur : [...cur, "successMetric"]));
+              void patch({ successMetric }, { successMetric });
+            }}
           />
         </PanelSection>
+      )}
+
+      {detail && (
+        <AddFieldRow
+          fields={[
+            ...(!showDoneWhen && canEdit ? [{ key: "doneWhen" as const, label: "Done when" }] : []),
+            ...(managed && !showMetric && editable ? [{ key: "successMetric" as const, label: "Success metric" }] : []),
+          ]}
+          onAdd={(key) => setAdded((cur) => [...cur, key])}
+        />
       )}
 
       <PanelSection title="Tasks">

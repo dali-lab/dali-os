@@ -67,3 +67,27 @@ export function useBlockers(): (id: string) => DependencyNode[] {
     [index],
   );
 }
+
+type BlockerCandidate = Pick<ProgressTask, "id" | "title" | "status" | "storyId" | "epicId">;
+
+export function blockedByOptions(input: {
+  tasks: readonly BlockerCandidate[];
+  stories: readonly { id: string; epicId: string }[];
+  selfId?: string;
+  storyId: string | null;
+  epicId: string | null;
+  selected: readonly string[];
+}): { value: string; label: string; description?: string }[] {
+  const { tasks, stories, selfId, storyId, selected } = input;
+  const epicOfStory = (id: string | null) => stories.find((s) => s.id === id)?.epicId ?? null;
+  const epicId = input.epicId ?? epicOfStory(storyId);
+  const keep = new Set(selected);
+  const rank = (t: BlockerCandidate): 0 | 1 | 2 =>
+    storyId && t.storyId === storyId ? 0 : epicId && (t.epicId ?? epicOfStory(t.storyId)) === epicId ? 1 : 2;
+  const notes = ["In this story", "In this epic", undefined] as const;
+  return tasks
+    .filter((t) => t.id !== selfId && (keep.has(t.id) || (t.status !== "Done" && t.status !== "Cancelled")))
+    .map((t, index) => ({ t, index, rank: rank(t) }))
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .map(({ t, rank: r }) => ({ value: t.id, label: t.title, description: notes[r] }));
+}

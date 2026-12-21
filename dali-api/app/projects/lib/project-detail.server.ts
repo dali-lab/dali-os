@@ -443,10 +443,6 @@ export async function loadProjectDetail({
     })),
   });
 
-  const storyPriorities = Object.fromEntries(
-    project.epics.flatMap((e) => e.stories.map((st) => [st.id, st.priority] as const)),
-  );
-
   // Viewer's "last opened" stamp per task — fetched in Stage 2, now indexed.
   const viewedAtByTaskId = new Map(taskViews.map((v) => [v.taskId, v.viewedAt]));
 
@@ -707,7 +703,6 @@ export async function loadProjectDetail({
         title: st.title,
         epicId: e.id,
         archived: st.archivedAt != null || e.archivedAt != null,
-        priority: st.priority,
         owner: ownerOf(st.owner),
       })),
     ),
@@ -976,7 +971,6 @@ export async function loadProjectDetail({
     projectCalendar,
     recentActivity,
     epics,
-    storyPriorities,
     timelineTerms: termSpans,
     tasks,
     boardOptions,

@@ -127,7 +127,6 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
     projectCalendar,
     recentActivity,
     epics,
-    storyPriorities,
     timelineTerms,
     tasks,
     boardOptions,
@@ -338,7 +337,6 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
             timeline={{
               epics,
               terms: timelineTerms,
-              storyPriorities,
             }}
           />
         )}

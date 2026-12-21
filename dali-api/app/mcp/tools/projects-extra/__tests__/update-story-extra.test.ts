@@ -1,4 +1,4 @@
-// Tests for newly added fields on update_story (startsAt, endsAt, priority,
+// Tests for newly added fields on update_story (startsAt, endsAt,
 // successMetric, acceptanceCriteria, category, dependsOn).
 // The existing epics-stories.test.ts covers the core contract; this file
 // covers the new fields only.
@@ -70,31 +70,11 @@ describe("update_story schema additions", () => {
     const props = UPDATE_STORY_PROPERTIES;
     expect(props).toHaveProperty("startsAt");
     expect(props).toHaveProperty("endsAt");
-    expect(props).toHaveProperty("priority");
+    expect(props).not.toHaveProperty("priority");
     expect(props).toHaveProperty("successMetric");
     expect(props).toHaveProperty("acceptanceCriteria");
     expect(props).toHaveProperty("category");
     expect(props).toHaveProperty("dependsOn");
-  });
-
-  it("sets priority to Must", async () => {
-    await runUpdateStory("u1", { storyId: "s1", priority: "Must" });
-    expect(mockPrisma.userStory.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ priority: "Must" }) }),
-    );
-  });
-
-  it("clears priority with empty string", async () => {
-    await runUpdateStory("u1", { storyId: "s1", priority: "" });
-    expect(mockPrisma.userStory.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ priority: null }) }),
-    );
-  });
-
-  it("rejects invalid priority", async () => {
-    await expect(
-      runUpdateStory("u1", { storyId: "s1", priority: "Blocker" }),
-    ).rejects.toMatchObject({ status: 400 });
   });
 
   it("sets startsAt from date-only string (UTC midnight)", async () => {

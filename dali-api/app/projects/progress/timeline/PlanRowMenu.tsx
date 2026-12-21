@@ -83,7 +83,7 @@ export function PlanRowMenuItems(props: PlanRowMenuProps) {
 
 function MoveToEpic({ targets, onPick }: { targets: PlanEpicChoice[]; onPick: (epicId: string) => void }) {
   return (
-    <MenuSub label="Move to epic" disabled={targets.length === 0}>
+    <MenuSub label="Move to epic…" disabled={targets.length === 0}>
       <MoveToEpicList targets={targets} onPick={onPick} />
     </MenuSub>
   );
@@ -104,8 +104,8 @@ function MoveToEpicList({ targets, onPick }: { targets: PlanEpicChoice[]; onPick
       >
         <SearchInput
           size="xs"
-          aria-label="Find an epic"
-          placeholder="Find an epic"
+          aria-label="Search epics"
+          placeholder="Search epics"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />

@@ -7,6 +7,7 @@ import { useProgress } from "./context";
 import { useBoardFilters, useProgressView } from "./hooks";
 import { NO_STORY, filterFields, type DependencyFilter } from "./state";
 import { NO_OFFERING, offeringPickerOptions } from "./offerings";
+import { epicOptions } from "./panels/parent";
 
 const ANY = "__any__";
 
@@ -56,13 +57,10 @@ export function FilterButton() {
             Epic
             <Select
               ariaLabel="Epic"
+              searchable
+              searchPlaceholder="Search epics"
               value={filters.epic ?? ANY}
-              options={[
-                { value: ANY, label: "Any epic" },
-                ...options.epics
-                  .filter((e) => !e.archived || e.id === filters.epic)
-                  .map((e) => ({ value: e.id, label: e.title })),
-              ]}
+              options={[{ value: ANY, label: "Any epic" }, ...epicOptions(options.epics, filters.epic)]}
               onChange={(v) => setFilters({ epic: v === ANY ? null : v })}
             />
           </label>
@@ -72,13 +70,15 @@ export function FilterButton() {
             Story
             <Select
               ariaLabel="Story"
+              searchable
+              searchPlaceholder="Search stories"
               value={filters.story ?? ANY}
               options={[
                 { value: ANY, label: "Any story" },
                 ...(epicFilters || filters.story === NO_STORY ? [{ value: NO_STORY, label: "No story" }] : []),
                 ...options.stories
                   .filter((s) => !s.archived || s.id === filters.story)
-                  .map((s) => ({ value: s.id, label: s.title })),
+                  .map((s) => ({ value: s.id, label: s.title, edge: "story" as const })),
               ]}
               onChange={(v) => setFilters({ story: v === ANY ? null : v })}
             />

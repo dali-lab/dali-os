@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { Select } from "~/components/ui/floating";
+import { epicOptions } from "../panels/parent";
 import { NameField } from "./NameField";
 
 export function NewStoryRow({
@@ -38,7 +39,9 @@ export function NewStoryRow({
           ariaLabel="Epic"
           placeholder="Pick an epic"
           value={epicId}
-          options={epics.map((e) => ({ value: e.id, label: e.title }))}
+          searchable
+          searchPlaceholder="Search epics"
+          options={epicOptions(epics)}
           onChange={setEpicId}
         />
       </div>

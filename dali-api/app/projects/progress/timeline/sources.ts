@@ -248,18 +248,10 @@ export type EpicRowsInput = {
   counts: TaskCounts;
   rollups: { stories: Record<string, ProgressRollup>; epics: Record<string, ProgressRollup> };
   sprints: readonly SprintLite[];
-  priorities: Record<string, string | null>;
   tasks: readonly RowTask[];
   audience: Audience;
   canEdit: boolean;
   mutedBeforeMs: number | null;
-};
-
-const PRIORITY_LABELS: Record<string, string> = {
-  Must: "Must have",
-  Should: "Should have",
-  Could: "Could have",
-  Wont: "Won't have",
 };
 
 function firstName(name: string | null): string | null {
@@ -298,7 +290,6 @@ export function buildEpicRows(input: EpicRowsInput): TimelineRow[] {
         const sEnd = s.endsAt ? Date.parse(s.endsAt) : null;
         const sCount = counts.stories[s.id] ?? { done: 0, total: 0 };
         const sprintsLabel = sprintRangeLabel(sStart, sEnd, sprints);
-        const priority = input.priorities[s.id];
         const hoverTasks: StoryHoverTask[] = team
           ? (tasksByStory.get(s.id) ?? []).map((t) => ({
               title: t.title,
@@ -326,7 +317,7 @@ export function buildEpicRows(input: EpicRowsInput): TimelineRow[] {
             title: s.title,
             line: s.description ?? null,
             status: { tone: toneOf(sStatus), label: statusLabel(sStatus) },
-            meta: [statusLabel(sStatus), sprintsLabel, priority ? (PRIORITY_LABELS[priority] ?? priority) : null]
+            meta: [statusLabel(sStatus), sprintsLabel]
               .filter(Boolean)
               .join(" · "),
             tasks: hoverTasks,

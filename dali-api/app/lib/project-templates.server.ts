@@ -15,7 +15,6 @@ import { createStory } from "~/projects/lib/stories.server";
 import type {
   TaskStatus,
   Priority,
-  StoryPriority,
   ProjectStatus,
 } from "~/generated/prisma/enums";
 import { githubTeamSlug } from "~/lib/github-slug";
@@ -38,7 +37,6 @@ export interface BlueprintStory {
   acceptanceCriteria: string | null;
   checklist?: unknown;
   category: string | null;
-  priority: StoryPriority | null;
 }
 
 export interface BlueprintEpic {
@@ -109,7 +107,6 @@ export async function captureProjectBlueprint(projectId: string): Promise<Projec
         acceptanceCriteria: s.acceptanceCriteria,
         checklist: s.checklist ?? null,
         category: s.category,
-        priority: s.priority,
       })),
     })),
     tasks: tasks.map((t) => ({
@@ -239,7 +236,6 @@ export async function instantiateProjectTemplate(input: {
               successMetric: s.successMetric,
               acceptanceCriteria: s.acceptanceCriteria,
               category: s.category,
-              priority: s.priority,
             },
             checklist: s.checklist,
             position: si,
