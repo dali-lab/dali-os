@@ -14,6 +14,9 @@ function mount(editing: boolean) {
             <a href="/documents/a">in hub</a>
             <a href="/documents/z">elsewhere</a>
             <a href="https://os.example.edu/documents/a">absolute</a>
+            <div data-content-type="component">
+              <a href="https://os.example.edu/documents/a" target="_blank">card</a>
+            </div>
           </HubDocLinkScope>
         ),
       },
@@ -65,5 +68,17 @@ describe("HubDocLinkScope", () => {
     press(anchor(container, "in hub"), { metaKey: true });
     await new Promise((r) => setTimeout(r, 0));
     expect(router.state.location.pathname).toBe("/resources/h1/docs/a");
+  });
+
+  it("opens a card link to a hub doc inside the hub on a plain click while editing", async () => {
+    const { router, container } = mount(true);
+    expect(press(anchor(container, "card"))).toBe(false);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(router.state.location.pathname).toBe("/resources/h1/docs/a");
+  });
+
+  it("leaves a modified click on a card link to the browser", () => {
+    const { container } = mount(true);
+    expect(press(anchor(container, "card"), { metaKey: true })).toBe(true);
   });
 });
