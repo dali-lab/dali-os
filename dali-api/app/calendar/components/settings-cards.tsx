@@ -1,6 +1,6 @@
 import { useFetcher } from "react-router";
 import { useEffect, useState } from "react";
-import { Clock, Plus, X, RotateCcw, Building2, Wifi } from "lucide-react";
+import { Plus, X, RotateCcw, Building2, Wifi } from "lucide-react";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { Toggle } from "~/components/ui/Toggle";
@@ -13,7 +13,8 @@ import {
 import { pendingForm } from "~/calendar/lib/fetcher-pending";
 import { DAY_LABELS } from "~/calendar/lib/event-block";
 import type { CalendarLinkDTO, WhDay } from "~/calendar/lib/types";
-import { TextInput } from "~/components/ui/TextInput";
+import { TimeField } from "~/components/ui/TimeField";
+import { Button } from "~/components/ui/Button";
 
 /* ------------------------------------------------------------------ */
 /* SectionHeader                                                       */
@@ -211,15 +212,9 @@ export function WorkingHoursCard({
   return (
     <section>
       <div className={cn("flex items-center justify-between", "mb-4")}>
-        {/* Matches the Availability tab's other section headers: a muted glyph
-            in the gutter and a sentence-case semibold title, rather than the
-            eyebrow + accent-icon pair the older settings cards use. */}
-        <div className="flex min-w-0 items-start gap-2.5">
-          <Clock className="mt-0.5 h-[18px] w-[18px] shrink-0 text-muted-foreground" />
-          <div className="min-w-0">
-            <h2 className="text-sm font-semibold text-foreground">Working hours</h2>
-            {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
-          </div>
+        <div className="min-w-0 pr-3">
+          <h3 className="font-heading text-base font-semibold text-foreground">Working hours</h3>
+          {hint && <p className="mt-1 text-sm text-muted-foreground">{hint}</p>}
         </div>
         <div className="flex items-center gap-1">
           {enabled && (
@@ -256,7 +251,7 @@ export function WorkingHoursCard({
         </div>
       </div>
       {enabled && (
-        <div className={cn(card, cardPad, "flex flex-col gap-2")}>
+        <div className={cn(card, cardPad, "@container flex flex-col divide-y divide-border")}>
           {shownHours.map((d) => (
             <DayRow key={d.dayOfWeek} day={d} locked={toggleBusy} />
           ))}
@@ -279,18 +274,9 @@ function DayRow({ day, locked }: { day: WhDay; locked: boolean }) {
   // Stick the last submitted segments until the loader catches up — formData
   // alone clears a frame early and the day checkbox / hours twitch back.
   const [optimisticSegments, setOptimisticSegments] = useState<LocalSegment[] | null>(null);
-  const pending = fetcher.formData;
-  const pendingSegments: LocalSegment[] | null = (() => {
-    if (!pending) return null;
-    if (pending.get("intent") !== "set-working-segments") return null;
-    const raw = pending.get("segments");
-    if (typeof raw !== "string") return null;
-    try {
-      return JSON.parse(raw) as LocalSegment[];
-    } catch {
-      return null;
-    }
-  })();
+  const [draft, setDraft] = useState<LocalSegment[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const label = DAY_LABELS[day.dayOfWeek];
   const loaderSegments: LocalSegment[] = day.segments.map((s) => ({
     startMinute: s.startMinute,
     endMinute: s.endMinute,
@@ -311,16 +297,28 @@ function DayRow({ day, locked }: { day: WhDay; locked: boolean }) {
       fetcher.data && typeof fetcher.data === "object" && "error" in fetcher.data
         ? (fetcher.data as { error?: unknown }).error
         : null;
-    if (err) setOptimisticSegments(null);
+    if (err) {
+      if (optimisticSegments.length) setDraft(optimisticSegments);
+      setOptimisticSegments(null);
+      setError("Couldn’t save working hours. Please try again.");
+    }
   }, [fetcher.state, fetcher.data, optimisticSegments]);
 
-  const segments: LocalSegment[] =
-    pendingSegments ?? optimisticSegments ?? loaderSegments;
+  useEffect(() => {
+    if (locked) {
+      setDraft(null);
+      setOptimisticSegments(null);
+      setError(null);
+    }
+  }, [locked]);
 
+  const segments = draft ?? optimisticSegments ?? loaderSegments;
   const enabled = segments.length > 0;
   const busy = fetcher.state !== "idle" || locked;
 
   const submitSegments = (next: LocalSegment[]) => {
+    setError(null);
+    setDraft(null);
     setOptimisticSegments(next);
     fetcher.submit(
       {
@@ -341,180 +339,139 @@ function DayRow({ day, locked }: { day: WhDay; locked: boolean }) {
       ]);
   };
 
-  const updateSegment = (idx: number, patch: Partial<LocalSegment>) => {
-    if (busy) return;
-    const next = segments.map((s, i) => (i === idx ? { ...s, ...patch } : s));
-    submitSegments(next);
+  const edit = (next: LocalSegment[]) => {
+    setDraft(next);
+    setError(null);
   };
+  const updateSegment = (idx: number, patch: Partial<LocalSegment>) =>
+    edit(segments.map((s, i) => (i === idx ? { ...s, ...patch } : s)));
 
-  const removeSegment = (idx: number) => {
-    if (busy) return;
-    submitSegments(segments.filter((_, i) => i !== idx));
-  };
-
-  const addSegment = () => {
-    if (busy) return;
-    // Default new segment to start where the last one ends (or 9am if empty).
-    const last = segments[segments.length - 1];
-    const start = last ? Math.min(last.endMinute, 1380) : DEFAULT_WORK_START_MIN;
-    const end = Math.min(start + 60, 1440);
-    submitSegments([...segments, { startMinute: start, endMinute: end, location: "InPerson" }]);
+  const save = () => {
+    const sorted = [...segments].sort((a, b) => a.startMinute - b.startMinute);
+    if (sorted.some((s) => s.startMinute < 0 || s.endMinute < 0)) {
+      setError("Choose a start and end time for each segment.");
+    } else if (sorted.some((s) => s.startMinute >= s.endMinute)) {
+      setError("Each segment must end after it starts.");
+    } else if (sorted.some((s, i) => i > 0 && s.startMinute < sorted[i - 1].endMinute)) {
+      setError("Segments can’t overlap. Adjust the start or end time.");
+    } else {
+      submitSegments(sorted);
+    }
   };
 
   return (
-    <div className="flex items-start gap-2">
+    <div className="flex flex-wrap items-start gap-2 py-3 first:pt-0 last:pb-0">
       <button
         type="button"
         onClick={toggleEnabled}
         disabled={busy}
-        className={`mt-1.5 w-4 h-4 rounded border flex items-center justify-center transition-colors flex-shrink-0 ${
-          enabled ? "bg-os-accent border-os-accent text-os-bg" : "border-border bg-background"
-        }`}
-        aria-label={`${DAY_LABELS[day.dayOfWeek]} enabled`}
+        aria-pressed={enabled}
+        aria-label={`${label} enabled`}
+        className="flex min-h-9 items-center gap-2 rounded-os-item text-sm font-medium focus-visible:ring-2 focus-visible:ring-os-focus @sm:w-16"
       >
-        {enabled && (
-          <svg viewBox="0 0 16 16" className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth="3">
+        <span className={cn("flex size-4 items-center justify-center rounded-sm border", enabled ? "border-os-accent bg-os-accent text-os-on-accent" : "border-border bg-background")}>
+          {enabled && <svg viewBox="0 0 16 16" className="size-3" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden>
             <path d="M3 8.5l3.5 3.5L13 5" />
-          </svg>
-        )}
+          </svg>}
+        </span>
+        {label}
       </button>
-      <span className="mt-1 text-sm font-medium text-foreground w-9 flex-shrink-0">
-        {DAY_LABELS[day.dayOfWeek]}
-      </span>
       {enabled ? (
-        <div className="flex flex-col gap-1.5 flex-1 min-w-0">
-          {segments.map((seg, idx) => (
-            <div key={idx} className="flex items-center gap-2">
-              <TimeField
-                valueMin={seg.startMinute}
-                onCommit={(min) => updateSegment(idx, { startMinute: min })}
-                aria-label={`${DAY_LABELS[day.dayOfWeek]} segment ${idx + 1} start`}
-              />
-              <span className="text-muted-foreground text-sm">–</span>
-              <TimeField
-                valueMin={seg.endMinute}
-                onCommit={(min) => updateSegment(idx, { endMinute: min })}
-                aria-label={`${DAY_LABELS[day.dayOfWeek]} segment ${idx + 1} end`}
-              />
-              <div className="flex items-center gap-0.5 ml-auto">
-                <LocButton
-                  active={seg.location === "InPerson"}
-                  onClick={() => updateSegment(idx, { location: "InPerson" })}
-                  icon={<Building2 className="w-3.5 h-3.5" />}
-                />
-                <LocButton
-                  active={seg.location === "Remote"}
-                  onClick={() => updateSegment(idx, { location: "Remote" })}
-                  icon={<Wifi className="w-3.5 h-3.5" />}
-                />
+        <div
+          className="flex min-w-0 basis-full flex-col gap-2 @sm:flex-1 @xl:flex-row @xl:flex-wrap @xl:items-start"
+          onInputCapture={() => { if (!draft) setDraft(segments); }}
+        >
+          <div className="flex min-w-0 flex-col gap-2">
+            {segments.map((seg, idx) => {
+              const name = `${label} segment ${idx + 1}`;
+              return (
+                <div key={idx} className="flex flex-wrap items-center gap-2">
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    {(["start", "end"] as const).map((side) => {
+                      const isEnd = side === "end";
+                      const minute = isEnd ? seg.endMinute : seg.startMinute;
+                      return (
+                        <div key={side} className="flex min-w-0 items-center gap-1.5">
+                          {isEnd && <span className="text-sm text-muted-foreground">–</span>}
+                          <TimeField
+                            className="w-24 min-w-0"
+                            ariaLabel={`${name} ${side}`}
+                            placeholder={isEnd ? "End" : "Start"}
+                            showIcon={false}
+                            endOfDay={isEnd}
+                            disabled={busy}
+                            value={minute < 0 ? "" : minuteString(minute)}
+                            onChange={(time) => {
+                              const [h, m] = time.split(":").map(Number);
+                              const value = h * 60 + m;
+                              updateSegment(idx, isEnd ? { endMinute: value || 1440 } : { startMinute: value });
+                            }}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="flex items-center gap-1">
+                    {(["InPerson", "Remote"] as const).map((location) => {
+                      const Icon = location === "InPerson" ? Building2 : Wifi;
+                      const title = location === "InPerson" ? "In person" : "Remote";
+                      return (
+                        <Tooltip key={location} content={title}>
+                          <button
+                            type="button"
+                            aria-label={`${name} ${title}`}
+                            aria-pressed={seg.location === location}
+                            disabled={busy}
+                            onClick={() => updateSegment(idx, { location })}
+                            className={cn("rounded-os-item p-2 touch:p-3", seg.location === location ? "bg-os-container text-foreground" : "text-muted-foreground hover:bg-muted")}
+                          >
+                            <Icon className="size-4" aria-hidden />
+                          </button>
+                        </Tooltip>
+                      );
+                    })}
+                    {segments.length > 1 && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => edit(segments.filter((_, i) => i !== idx))}
+                        aria-label={`Remove ${name}`}
+                        className="rounded-os-item p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive touch:p-3"
+                      >
+                        <X className="size-4" aria-hidden />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 @xl:ml-auto">
+            <Button
+              type="button" variant="ghost" size="sm"
+              disabled={busy || segments.length >= 24}
+              aria-label={`Add segment for ${label}`}
+              onClick={() => edit([...segments, { startMinute: -1, endMinute: -1, location: "InPerson" }])}
+            >
+              <Plus className="size-3.5" aria-hidden /> Add segment
+            </Button>
+            {draft && (
+              <div className="ml-auto flex gap-1">
+                <Button type="button" variant="ghost" size="sm" onClick={() => { setDraft(null); setError(null); }}>Cancel</Button>
+                <Button type="button" size="sm" disabled={busy} onClick={save}>Save {label}</Button>
               </div>
-              {/* With a single segment the day checkbox already removes it
-                  (un-checking clears the day), so the delete button only
-                  appears when there are multiple segments to pick from. */}
-              {segments.length > 1 && (
-                <Tooltip content="Remove segment">
-                  <button
-                    type="button"
-                    onClick={() => removeSegment(idx)}
-                    aria-label={`Remove ${DAY_LABELS[day.dayOfWeek]} segment ${idx + 1}`}
-                    className="p-1 mr-2 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-md transition-colors"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </Tooltip>
-              )}
-            </div>
-          ))}
-          <button
-            type="button"
-            onClick={addSegment}
-            className="self-start inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-md border border-dashed border-border text-muted-foreground hover:bg-muted transition-colors"
-          >
-            <Plus className="w-3 h-3" /> Add segment
-          </button>
+            )}
+          </div>
         </div>
       ) : (
-        <span className="mt-1 text-sm text-muted-foreground italic ml-1">Unavailable</span>
+        <span className="flex min-h-9 items-center text-sm text-muted-foreground">Unavailable</span>
       )}
+      {error && <p role="alert" className="basis-full text-sm text-destructive">{error}</p>}
     </div>
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* TimeField (local — minOfDay segment time input)                    */
-/* ------------------------------------------------------------------ */
-
-function TimeField({
-  valueMin,
-  onCommit,
-  ...rest
-}: { valueMin: number; onCommit: (min: number) => void } & React.AriaAttributes) {
-  const [text, setText] = useState(formatTime(valueMin));
-  // Keep the typed text in sync when the canonical minute changes (toggle on,
-  // reset to defaults, another day edit revalidating the week).
-  useEffect(() => {
-    setText(formatTime(valueMin));
-  }, [valueMin]);
-  return (
-    <div className="relative w-[88px]">
-      <TextInput
-        {...rest}
-        size="sm"
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onBlur={() => {
-          const parsed = parseTime(text);
-          if (parsed === null || parsed === valueMin) {
-            setText(formatTime(valueMin));
-            return;
-          }
-          onCommit(parsed);
-        }}
-        className="pr-6"
-      />
-      <Clock className="absolute right-1.5 top-1/2 -translate-y-1/2 w-3 h-3 text-muted-foreground pointer-events-none" />
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* formatTime / parseTime                                              */
-/* ------------------------------------------------------------------ */
-
-function formatTime(minOfDay: number): string {
-  const h = Math.floor(minOfDay / 60);
-  const m = minOfDay % 60;
-  const period = h >= 12 ? "PM" : "AM";
-  const h12 = h % 12 === 0 ? 12 : h % 12;
-  return `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${period}`;
-}
-
-function parseTime(input: string): number | null {
-  const m = input.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
-  if (!m) return null;
-  let h = parseInt(m[1], 10);
-  const min = parseInt(m[2], 10);
-  if (Number.isNaN(h) || Number.isNaN(min) || h < 0 || h > 23 || min < 0 || min > 59) return null;
-  const period = m[3]?.toUpperCase();
-  if (period === "PM" && h < 12) h += 12;
-  if (period === "AM" && h === 12) h = 0;
-  return h * 60 + min;
-}
-
-/* ------------------------------------------------------------------ */
-/* LocButton                                                           */
-/* ------------------------------------------------------------------ */
-
-function LocButton({ active, onClick, icon }: { active: boolean; onClick: () => void; icon: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`p-1.5 rounded-md transition-colors ${
-        active ? "bg-os-accent/20 text-os-accent" : "text-muted-foreground hover:bg-muted"
-      }`}
-    >
-      {icon}
-    </button>
-  );
+function minuteString(minute: number) {
+  const hour = Math.floor(minute / 60) % 24;
+  return `${String(hour).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
 }

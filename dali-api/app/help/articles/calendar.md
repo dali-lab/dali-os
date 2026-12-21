@@ -35,7 +35,7 @@ Only some events make you busy. Timed events count. All-day events, events you m
 
 ## Working hours and buffers
 
-In **Calendar settings**, open **Working hours** and switch on **Working hours enabled**. Set the hours you are bookable on each day. Use **Add segment** to add more than one block in a day, for example a morning and an afternoon. A day you leave off shows as **Unavailable**. The reset button puts the hours back to the defaults. Hours use your saved time zone.
+In **Calendar settings**, open **Working hours** and switch on **Working hours enabled**. Type a start and end time or pick them from the list. You can use any minute, such as 9:10 AM. For a split day, choose **Add segment** and enter another range. Leave a gap for your break. Save the day when all its ranges are ready. A day you leave off shows as **Unavailable**. The reset button puts the hours back to the defaults. Hours use your saved time zone.
 
 Your free time is your working hours minus your busy events. If working hours are off, you count as free any time you are not busy. DALI OS pads 15 minutes on each side of every busy event, so nobody is booked straight up against one. There is no setting for the buffer in the app today.
 

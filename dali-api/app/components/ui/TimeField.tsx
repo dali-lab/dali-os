@@ -67,6 +67,8 @@ export function TimeField({
   ariaLabel,
   placeholder = "Pick a time",
   disabled = false,
+  showIcon = true,
+  endOfDay = false,
 }: {
   /** 24h "HH:mm" or "". */
   value: string;
@@ -77,6 +79,9 @@ export function TimeField({
   ariaLabel?: string;
   placeholder?: string;
   disabled?: boolean;
+  showIcon?: boolean;
+  /** Offer midnight at the bottom of an end-time list. */
+  endOfDay?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -96,21 +101,22 @@ export function TimeField({
 
   const options = useMemo(() => {
     const out: { v: string; label: string }[] = [];
-    for (let mins = 0; mins < 1440; mins += step) {
+    for (let mins = endOfDay ? step : 0; mins < 1440; mins += step) {
       const v = `${pad(Math.floor(mins / 60))}:${pad(mins % 60)}`;
       out.push({ v, label: formatTime12(v) });
     }
+    if (endOfDay) out.push({ v: "00:00", label: "12:00 AM" });
     return out;
-  }, [step]);
+  }, [step, endOfDay]);
 
   // Filter by what's typed; fall back to the full list so there's always
   // something to pick (a free time still commits on Enter/blur).
   const filtered = useMemo(() => {
     const q = norm(text);
-    if (!q) return options;
+    if (!q || q === norm(formatTime12(value))) return options;
     const f = options.filter((o) => norm(o.label).startsWith(q));
     return f.length ? f : options;
-  }, [options, text]);
+  }, [options, text, value]);
   optRefs.current = [];
 
   const reposition = () => {
@@ -186,7 +192,7 @@ export function TimeField({
   }, [open, pos, value]);
 
   const commitText = () => {
-    const parsed = parseTimeInput(text);
+    const parsed = endOfDay && text.trim() === "24:00" ? "00:00" : parseTimeInput(text);
     if (parsed) {
       // Only when it actually moved: every blur used to re-emit the same time,
       // which marks the host form dirty for a field the user merely tabbed past.
@@ -222,6 +228,7 @@ export function TimeField({
           aria-label={ariaLabel}
           value={text}
           placeholder={placeholder}
+          onClick={() => setOpen(true)}
           onFocus={(e) => {
             setFocused(true);
             setOpen(true);
@@ -259,7 +266,7 @@ export function TimeField({
           }}
           className="w-full min-w-0 bg-transparent px-2.5 py-1.5 text-sm text-foreground focus:outline-none"
         />
-        <button
+        {showIcon && <button
           type="button"
           tabIndex={-1}
           disabled={disabled}
@@ -272,7 +279,7 @@ export function TimeField({
           className="pr-2 text-muted-foreground"
         >
           <Clock className="h-4 w-4" />
-        </button>
+        </button>}
       </div>
 
       {open &&

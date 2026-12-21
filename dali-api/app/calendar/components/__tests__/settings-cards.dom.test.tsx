@@ -33,6 +33,7 @@ const seg = { startMinute: 540, endMinute: 1020, location: "InPerson" } as unkno
 const week = [0, 1, 2, 3, 4, 5, 6].map((d) => day(d, d >= 1 && d <= 5 ? [seg] : []));
 
 beforeEach(async () => {
+  Element.prototype.scrollIntoView = vi.fn();
   submit.mockReset();
   fetcherState = { state: "idle" };
   nextSlot = 0;
@@ -47,6 +48,60 @@ afterEach(() => {
 });
 
 describe("WorkingHoursCard day edits", () => {
+  const field = (part: string) => container.querySelector<HTMLInputElement>(`input[aria-label="Mon segment ${part}"]`)!;
+  const press = (label: string) => act(() => {
+    [...container.querySelectorAll("button")].find((b) => b.textContent?.trim() === label)!.click();
+  });
+
+  function enter(part: string, text: string) {
+    const el = field(part);
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, text);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    act(() => { el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
+  }
+
+  it("saves split shifts of arbitrary length together without inserting a one-hour block", () => {
+    expect(container.querySelector('[aria-label="Mon segment 1 start options"]')).toBeNull();
+    enter("1 end", "11:37am");
+    press("Add segment");
+    expect(field("2 start").value).toBe("");
+    expect(field("2 end").value).toBe("");
+    enter("2 start", "1:15 pm");
+    enter("2 end", "18:40");
+    act(() => container.querySelector<HTMLButtonElement>('[aria-label="Mon segment 2 Remote"]')!.click());
+    expect(submit).not.toHaveBeenCalled();
+    press("Save Mon");
+    expect(JSON.parse(submit.mock.calls[0][0].segments)).toEqual([
+      { startMinute: 540, endMinute: 697, location: "InPerson" },
+      { startMinute: 795, endMinute: 1120, location: "Remote" },
+    ]);
+  });
+
+  it("keeps invalid ranges editable and lets the user cancel the entire draft", () => {
+    press("Add segment");
+    press("Save Mon");
+    expect(container.textContent).toContain("Choose a start");
+    enter("2 start", "4pm");
+    enter("2 end", "3pm");
+    press("Save Mon");
+    expect(container.textContent).toContain("end after");
+    enter("2 end", "6pm");
+    press("Save Mon");
+    expect(container.textContent).toContain("overlap");
+    press("Cancel");
+    expect(field("2 start")).toBeNull();
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it("allows a short late shift ending at midnight", () => {
+    enter("1 start", "23:41");
+    enter("1 end", "12am");
+    press("Save Mon");
+    expect(JSON.parse(submit.mock.calls[0][0].segments)[0]).toMatchObject({ startMinute: 1421, endMinute: 1440 });
+  });
+
   it("saves only the day that changed", async () => {
     const tuesday = container.querySelector<HTMLButtonElement>("button[aria-label='Tue enabled']")!;
     await act(async () => tuesday.click());
@@ -99,7 +154,7 @@ describe("WorkingHoursCard reset", () => {
     fd.set("intent", "seed-working-hours");
     fetcherState = { state: "submitting", formData: fd };
     await render();
-    expect(times()).toEqual(["09:00 AM"]);
+    expect(times()).toEqual(["9:00 AM"]);
   });
 });
 

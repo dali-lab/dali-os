@@ -23,7 +23,7 @@ Typing a room name in **Location** can hold that room for the meeting. See [Room
 
 ## Find a time
 
-With guests added, the grid on the left shows each person's free time for the week, built from their working hours and linked Google calendars. Click or drag a free stretch to fill in the date and time. The week arrows move forward and back.
+With guests added, the grid on the left shows each person's free time for the week, built from their working hours and linked Google calendars. Darker green means more people are free. The counts include only people with known availability. Hover over a time or focus a day and use the arrow keys to see names for each 15-minute interval. Click or drag a free stretch to fill in the date and time. The week arrows move forward and back.
 
 **Best times** shows up to a few suggested slots ranked by how many guests are free, marked **All free** or something like **3/4 free**. Click one to use it. Guests who have not linked a Google calendar are listed under **No calendar** because their availability is unknown. A guest invited by email shows no availability.
 

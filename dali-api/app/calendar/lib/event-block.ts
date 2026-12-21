@@ -21,18 +21,17 @@ export const ADD_EVENT_BTN =
 // EventBlock.bgColor escape hatch, so text flips to a readable on-colour shade.
 export const CLASS_BG = "#1E5779";
 
-// Schedule-preview availability tint: interpolate from white (no one free) to a
-// deep sage (everyone free) by `frac` (0..1). Lerping the color itself — not
-// just opacity over a fixed light green — gives real contrast between the
-// "few free" and "all free" ends. Deep end is a darkened accent-green
-// (#A2D483) so it matches the brand palette while still reading clearly.
-export const AVAIL_DEEP_GREEN: [number, number, number] = [92, 145, 72]; // #5C9148
+// Use the same scale in the legend and the grid. Keep full availability
+// distinct even when just one person in a large group is busy.
+export const AVAIL_DEEP_GREEN: [number, number, number] = [48, 127, 22];
 export function availabilityTint(frac: number): string {
-  const f = Math.max(0, Math.min(1, frac));
-  const r = Math.round(255 + (AVAIL_DEEP_GREEN[0] - 255) * f);
-  const g = Math.round(255 + (AVAIL_DEEP_GREEN[1] - 255) * f);
-  const b = Math.round(255 + (AVAIL_DEEP_GREEN[2] - 255) * f);
-  return `rgb(${r}, ${g}, ${b})`;
+  const full = frac >= 1;
+  const strength = full ? 1 : Math.max(0, frac) * 0.78;
+  const [r, g, b] = AVAIL_DEEP_GREEN;
+  const green = `rgb(${r}, ${g}, ${b})`;
+  if (full) return green;
+  if (!strength) return "var(--color-background)";
+  return `color-mix(in srgb, ${green} ${strength * 100}%, var(--color-background))`;
 }
 
 // Visible hour rows: the full day, midnight through 11pm (grid bottom edge is

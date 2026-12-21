@@ -39,7 +39,7 @@ const SECTIONS: { id: SectionId; label: string; icon: LucideIcon; blurb: string 
     id: "hours",
     label: "Working hours",
     icon: Clock3,
-    blurb: "The window you're bookable in, per day.",
+    blurb: "Type a time or choose one. Add segments for breaks, then save each day.",
   },
 ];
 
@@ -121,10 +121,10 @@ export function CalendarSettingsModal({
             }))}
           />
 
-          <header className="mb-4">
+          {section !== "hours" && <header className="mb-4">
             <h3 className="font-heading text-base font-semibold text-foreground">{active.label}</h3>
             <p className="mt-0.5 text-sm text-muted-foreground">{active.blurb}</p>
-          </header>
+          </header>}
 
           {section === "calendars" && (
             <CalendarsPanel data={data} hiddenCals={hiddenCals} toggleHiddenCal={toggleHiddenCal} />
@@ -136,6 +136,7 @@ export function CalendarSettingsModal({
           )}
           {section === "hours" && (
             <WorkingHoursCard
+              hint={active.blurb}
               workingHours={data.workingHours}
               hasPersisted={data.hasPersistedWorkingHours}
             />

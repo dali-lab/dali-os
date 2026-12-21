@@ -526,15 +526,6 @@ export function CreateEventModal({
   const quietFieldClass =
     "w-full rounded-[10px] border border-transparent bg-transparent px-2.5 py-2 text-sm text-foreground placeholder:text-muted-foreground hover:border-border focus:border-os-accent focus:bg-background focus:outline-none";
 
-  // ── Availability caption ─────────────────────────────────────────────────
-  // Show the caption when there are no guests (grid has no availability to show)
-  // or when a time hasn't been picked yet.
-  const availCaption = !hasGuests
-    ? "Add guests to see their availability"
-    : !selectedStartLocal
-      ? "Pick a time to see who's available"
-      : null;
-
   const titleId = useId();
 
   // ── Shared timesheet section ──────────────────────────────────────────────
@@ -620,9 +611,6 @@ export function CreateEventModal({
             onPick={handleSelectRange}
           />
 
-          {availCaption && (
-            <p className="text-center text-xs text-muted-foreground">{availCaption}</p>
-          )}
         </div>
         )}
 
