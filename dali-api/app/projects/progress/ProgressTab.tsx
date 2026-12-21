@@ -10,6 +10,7 @@ import { TaskOrderProvider } from "./task-order";
 import { NewTaskProvider } from "./new-task";
 import { NewTaskDialog } from "./new-task/NewTaskDialog";
 import { useDependencyIndex } from "./dependencies";
+import { useAttention } from "./attention";
 import { useBoardFilters, useDisplayPrefs, useProgressView, useRememberLayout, useSidePanel, useSprintSelection } from "./hooks";
 import { useProgress } from "./context";
 import { applyFilters, hasActiveFilters, sideOf } from "./state";
@@ -29,11 +30,12 @@ function ProgressBody() {
   const { prefs } = useDisplayPrefs();
   const { openTask } = useSidePanel();
   const dependencyIndex = useDependencyIndex();
+  const attention = useAttention();
   const planRows = sideOf(view) === "plan";
   const taskFilters = useMemo(() => (planRows ? { ...filters, dependencies: null } : filters), [planRows, filters]);
   const filtered = useMemo(
-    () => applyFilters(tasks, taskFilters, data.todayMs, dependencyIndex),
-    [tasks, taskFilters, data.todayMs, dependencyIndex],
+    () => applyFilters(tasks, taskFilters, data.todayMs, dependencyIndex, attention?.attentionIds),
+    [tasks, taskFilters, data.todayMs, dependencyIndex, attention],
   );
   const outreachData = useOutreachOptional();
   const listed = view === "board" || view === "list";

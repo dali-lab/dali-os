@@ -1,3 +1,4 @@
+import type { AttentionSettings } from "~/projects/lib/attention";
 import type { ProjectChecklistItem } from "~/core/lib/milestones";
 import type { BoardSprint, SprintAnchorKind } from "~/lib/board-sprints.shared";
 import type { YearColumn } from "~/education/lib/taskboard/year-columns";
@@ -37,6 +38,7 @@ export type ProgressTaskFields = {
   completedAt: string | null;
   dueAtDefault: boolean;
   offeringId: string | null;
+  attentionAckAt?: string | null;
   outreach: { alumId: string | null; lastContactedAt: string | null } | null;
 };
 
@@ -65,6 +67,14 @@ export type ProgressBoardData = {
   rollups: { stories: Record<string, ProgressRollup>; epics: Record<string, ProgressRollup> };
   taskFields: Record<string, ProgressTaskFields>;
   educationTerm?: { code: string; startMs: number; endMs: number } | null;
+  attention?: ProgressAttention | null;
+};
+
+export type ProgressAttention = {
+  settings: AttentionSettings;
+  nowMs: number;
+  autoClosed: { id: string; title: string }[];
+  epics: { id: string; title: string; startsAt: string | null; endsAt: string | null }[];
 };
 
 export const EMPTY_TASK_FIELDS: ProgressTaskFields = {

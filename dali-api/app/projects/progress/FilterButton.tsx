@@ -119,6 +119,14 @@ export function FilterButton() {
             <p className="text-[11px] font-normal">Blocked means something it waits on isn't done.</p>
           </div>
         )}
+        {data.attention && boardKind === "Standard" && (
+          <Toggle
+            tone="os"
+            label="Needs attention"
+            checked={!!filters.attention}
+            onChange={(e) => setFilters({ attention: e.target.checked })}
+          />
+        )}
         <div className="flex justify-end">
           <Button variant="ghost" size="sm" disabled={count === 0} onClick={clear}>
             Clear

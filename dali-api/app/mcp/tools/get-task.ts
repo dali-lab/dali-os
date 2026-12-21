@@ -7,6 +7,8 @@
 import { prisma } from "~/lib/db.server";
 import { fullName } from "~/lib/display";
 import { isOpenStatus } from "~/projects/lib/blocked";
+import { attentionSettingsFor, taskReasons } from "./_attention";
+import { currentGridSprint } from "./_board-sprints";
 import { requireBoardRead } from "./access";
 import { isoDay, loadBoardGrid, sprintByStart } from "./_board-sprints";
 import { keysetPage, keysetWindow, pageProps, type PageArgs } from "../pagination";
@@ -16,7 +18,7 @@ const COMMENT_PAGE_LIMITS = { defaultLimit: 50, maxLimit: 200 };
 export const GET_TASK_TOOL = {
   name: "get_task",
   description:
-    "Get a task's full detail: description, checklist, its epic and story (each with an archived flag), comments, assignees, GitHub link, linked files, and its sprint fields (sprintStartsOn, sprintNumber, carryCount, completedAt, dueAtDefault, offeringId). blockedBy lists the tasks it waits on and blocks the tasks waiting on it, each as { id, title, status }; blocked is true while any blockedBy task is not Done or Cancelled. Core board tasks are readable by Core members only. Read-only. Comments are the newest page, shown oldest first, with commentCount as the total. When commentsPage.hasMore is true, pass commentsPage.nextCursor as cursor (with the same limit) to read the next older comments.",
+    "Get a task's full detail: description, checklist, its epic and story (each with an archived flag), comments, assignees, GitHub link, linked files, and its sprint fields (sprintStartsOn, sprintNumber, carryCount, completedAt, dueAtDefault, offeringId). With the Progress attention flag on it also carries attention, the reasons it needs a look (quiet-in-progress, quiet-in-review, carried, unassigned-in-sprint). blockedBy lists the tasks it waits on and blocks the tasks waiting on it, each as { id, title, status }; blocked is true while any blockedBy task is not Done or Cancelled. Core board tasks are readable by Core members only. Read-only. Comments are the newest page, shown oldest first, with commentCount as the total. When commentsPage.hasMore is true, pass commentsPage.nextCursor as cursor (with the same limit) to read the next older comments.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -63,6 +65,8 @@ export async function runGetTask(callerId: string, input: Input) {
       dueAtDefault: true,
       offeringId: true,
       archivedAt: true,
+      activityAt: true,
+      attentionAckAt: true,
       checklist: true,
       githubRepo: true,
       githubIssueNumber: true,
@@ -101,7 +105,8 @@ export async function runGetTask(callerId: string, input: Input) {
   if (task.project.kind === "AlumniOutreach") {
     throw new GetTaskError("Alumni outreach cards are not read with the task tools", 400);
   }
-  const grid = task.sprintStartsOn ? await loadBoardGrid(task.project.id) : null;
+  const settings = await attentionSettingsFor(callerId);
+  const grid = task.sprintStartsOn || settings ? await loadBoardGrid(task.project.id) : null;
   const sprint = grid ? sprintByStart(grid, task.sprintStartsOn) : null;
   const { rows: newestComments, page: commentsPage } = keysetPage(
     task.comments,
@@ -109,6 +114,20 @@ export async function runGetTask(callerId: string, input: Input) {
     task._count.comments,
   );
 
+  const now = new Date();
+  const attention = taskReasons(
+    {
+      status: task.status,
+      activityAt: task.activityAt,
+      attentionAckAt: task.attentionAckAt,
+      carryCount: task.carryCount,
+      sprintStartsOn: task.sprintStartsOn,
+      assignees: task.assignees.map((a) => ({ userId: a.user.id })),
+    },
+    task.archivedAt ? null : settings,
+    now,
+    grid ? (currentGridSprint(grid, now)?.startsOn ?? null) : null,
+  );
   const blockedBy = task.dependencies.map((d) => d.dependsOnTask).filter((t) => t.archivedAt === null);
   const blocks = task.blocking.map((d) => d.task).filter((t) => t.archivedAt === null);
   const brief = ({ id, title, status }: { id: string; title: string; status: string }) => ({ id, title, status });
@@ -157,6 +176,7 @@ export async function runGetTask(callerId: string, input: Input) {
     blockedBy: blockedBy.map(brief),
     blocks: blocks.map(brief),
     blocked: blockedBy.some((t) => isOpenStatus(t.status)),
+    ...(attention ? { attention } : {}),
     createdBy: { id: task.createdBy.id, name: fullName(task.createdBy) },
     createdAt: task.createdAt.toISOString(),
     updatedAt: task.updatedAt.toISOString(),

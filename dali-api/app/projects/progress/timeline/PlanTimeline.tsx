@@ -8,7 +8,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal, Plus } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Clock, MoreHorizontal, Plus } from "lucide-react";
 import { Button } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { InlineEdit } from "~/components/ui/InlineEdit";
@@ -75,7 +75,20 @@ export const NEW_EPIC_HINT = "Press Enter to add it. It starts this sprint and r
 
 type Line = { type: "row"; row: TimelineRow; epic: TimelineRow | null } | { type: "add-story"; epicId: string } | { type: "pick-story" } | { type: "group"; label: string };
 
+export type TimelineOverrun = {
+  weeksOver: number;
+  hover: HoverModel;
+  onExtend?: () => void;
+  extendLabel?: string;
+  onMarkDone?: () => void;
+};
+
+export function weeksOverLabel(weeks: number): string {
+  return `${weeks} ${weeks === 1 ? "week" : "weeks"} over`;
+}
+
 export type PlanTimelineProps = {
+  overruns?: ReadonlyMap<string, TimelineOverrun>;
   columns: TimelineColumn[];
   rows: TimelineRow[];
   milestones: TimelineMilestone[];
@@ -526,6 +539,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
             const unscheduled = !placement;
             const dashed = row.tone === "backlog" || unscheduled;
             const share = row.total > 0 ? Math.round((row.done / row.total) * 100) : 0;
+            const overrun = row.kind === "epic" ? props.overruns?.get(row.id) : undefined;
             const text = [carry ?? row.statusLabel, row.total > 0 ? `${row.done}/${row.total}` : null]
               .filter(Boolean)
               .join("  ");
@@ -542,6 +556,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
                         dashed ? "border-dashed bg-transparent" : row.tone === "done" ? TONE_FILL.done : "bg-muted/40",
                         row.muted && "opacity-50",
                         isSelected && "ring-2 ring-ring",
+                        overrun && "outline outline-[1.5px] -outline-offset-1 outline-os-amber",
                       )}
                     >
                       {!dashed && row.tone !== "done" && share > 0 && (
@@ -584,6 +599,38 @@ export function PlanTimeline(props: PlanTimelineProps) {
                           />
                         </>
                       )}
+                    </div>
+                  </HoverCard>
+                )}
+                {overrun && placement && todayFrac !== null && todayFrac > placement.left + placement.width && (
+                  <HoverCard
+                    model={overrun.hover}
+                    actions={
+                      <>
+                        {overrun.onExtend && (
+                          <Button variant="secondary" size="xs" onClick={overrun.onExtend}>
+                            {overrun.extendLabel ?? "Extend"}
+                          </Button>
+                        )}
+                        {overrun.onMarkDone && (
+                          <Button variant="secondary" size="xs" onClick={overrun.onMarkDone}>
+                            Mark done
+                          </Button>
+                        )}
+                      </>
+                    }
+                  >
+                    <div
+                      data-overrun={row.id}
+                      style={{
+                        left: `${(placement.left + placement.width) * 100}%`,
+                        width: `${(todayFrac - placement.left - placement.width) * 100}%`,
+                        height: nested ? 18 : 24,
+                      }}
+                      className="absolute top-1/2 z-[1] flex -translate-y-1/2 items-center gap-1 overflow-hidden rounded-md border border-dashed border-os-amber bg-os-amber/[0.08] px-1.5 text-xs text-os-amber"
+                    >
+                      <Clock aria-hidden className="h-3 w-3 shrink-0" />
+                      <span className="truncate">{weeksOverLabel(overrun.weeksOver)}</span>
                     </div>
                   </HoverCard>
                 )}

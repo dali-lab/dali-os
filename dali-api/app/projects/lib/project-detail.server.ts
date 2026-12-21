@@ -42,6 +42,8 @@ import {
   type ProjectWorkStatus,
 } from "~/projects/lib/project-status";
 import { loadProgressBoardData } from "~/projects/lib/progress-board.server";
+import { attentionSettings } from "~/projects/lib/attention-settings.server";
+import { ATTENTION_FLAG } from "~/projects/lib/attention";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { loadProjectDriveScope } from "~/drive/lib/drive-scopes.server";
 import { PROJECT_PAGE_SELECT, PROJECT_FILE_SELECT } from "~/drive/lib/drive.server";
@@ -843,6 +845,8 @@ export async function loadProjectDetail({
   // the same task rows the board already loaded (the current sprint is derived
   // from term spans), so the bar costs no extra query.
   const statusNow = new Date();
+  const settings = await attentionSettings();
+  const attentionOn = await isFeatureEnabled(ATTENTION_FLAG, auth.user.sub, roles, request);
   const statusFacts = computeProjectStatus(
     {
       projectStatus: project.status as ProjectWorkStatus,
@@ -854,6 +858,7 @@ export async function loadProjectDetail({
         activityAt: t.activityAt,
       })),
       terms: termSpans,
+      staleDays: settings.inProgressQuietDays,
     },
     statusNow,
   );
@@ -871,9 +876,11 @@ export async function loadProjectDetail({
       activityAt: t.activityAt,
     })),
     statusNow,
+    settings.inProgressQuietDays,
   );
 
   const progress = await loadProgressBoardData({
+    attentionSettings: attentionOn ? settings : null,
     projectId: project.id,
     userId: auth.user.sub,
     request,

@@ -95,6 +95,7 @@ import { runStandupPrompts } from "~/jobs/standup-prompts.server";
 import { runTimesheetDueReminders } from "~/jobs/timesheet-due-reminders.server";
 import { runTaskAutoArchive } from "~/jobs/task-auto-archive.server";
 import { runTaskSprints } from "~/jobs/task-sprints.server";
+import { ATTENTION_SETTING_DEFS } from "~/projects/lib/attention";
 import { runMembershipStatusSync } from "~/jobs/membership-status-sync.server";
 import { runChartStringLedgerCheck } from "~/jobs/chart-string-ledger-check.server";
 import { runSigningIssuance } from "~/jobs/signing-issuance.server";
@@ -382,9 +383,10 @@ export const JOBS: JobDefinition[] = [
   {
     name: "task-sprints",
     description:
-      "Places dated tasks in their board's sprint, then rolls unfinished tasks into the current sprint when a sprint ends, adding to their carry count and moving only default deadlines. Boards with no sprints are skipped.",
+      "Places dated tasks in their board's sprint, then rolls unfinished tasks into the current sprint when a sprint ends, adding to their carry count and moving only default deadlines. Boards with no sprints are skipped. Its settings also set when the Progress tab flags quiet In progress and In review tasks and repeat carry-overs, and with the Progress attention flag on it closes untouched Backlog tasks and archives finished epics when a term ends.",
     intervalMinutes: 60,
     enabledByDefault: false,
+    settings: ATTENTION_SETTING_DEFS,
     handler: runTaskSprints,
   },
   {

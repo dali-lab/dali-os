@@ -1325,7 +1325,7 @@ Read a staffing cycle's board: every proposed and confirmed assignment grouped b
 
 ### `get_task`
 
-Get a task's full detail: description, checklist, its epic and story (each with an archived flag), comments, assignees, GitHub link, linked files, and its sprint fields (sprintStartsOn, sprintNumber, carryCount, completedAt, dueAtDefault, offeringId). blockedBy lists the tasks it waits on and blocks the tasks waiting on it, each as { id, title, status }; blocked is true while any blockedBy task is not Done or Cancelled. Core board tasks are readable by Core members only. Read-only. Comments are the newest page, shown oldest first, with commentCount as the total. When commentsPage.hasMore is true, pass commentsPage.nextCursor as cursor (with the same limit) to read the next older comments.
+Get a task's full detail: description, checklist, its epic and story (each with an archived flag), comments, assignees, GitHub link, linked files, and its sprint fields (sprintStartsOn, sprintNumber, carryCount, completedAt, dueAtDefault, offeringId). With the Progress attention flag on it also carries attention, the reasons it needs a look (quiet-in-progress, quiet-in-review, carried, unassigned-in-sprint). blockedBy lists the tasks it waits on and blocks the tasks waiting on it, each as { id, title, status }; blocked is true while any blockedBy task is not Done or Cancelled. Core board tasks are readable by Core members only. Read-only. Comments are the newest page, shown oldest first, with commentCount as the total. When commentsPage.hasMore is true, pass commentsPage.nextCursor as cursor (with the same limit) to read the next older comments.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -1608,7 +1608,7 @@ List stories (blog posts) on the Stories front page: every published post, the c
 
 ### `list_board_tasks`
 
-List the tasks on the Core or Education taskboard. Core: Core members only. Education: current-term instructors and Core. Defaults to open work (Backlog, Todo, InProgress, InReview); pass status to include Done or Cancelled. Filter by ownerUserId (assignee), offeringId (the Education offering a task is linked to) and dueBefore (YYYY-MM-DD, inclusive). Soonest deadline first. Each task carries blocked (true while it waits on a task that is not Done or Cancelled); filter with dependencies (blocked or blocking). Excludes archived tasks. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Read-only.
+List the tasks on the Core or Education taskboard. Core: Core members only. Education: current-term instructors and Core. Defaults to open work (Backlog, Todo, InProgress, InReview); pass status to include Done or Cancelled. Filter by ownerUserId (assignee), offeringId (the Education offering a task is linked to) and dueBefore (YYYY-MM-DD, inclusive). Soonest deadline first. Each task carries blocked (true while it waits on a task that is not Done or Cancelled); filter with dependencies (blocked or blocking). Filter with attention true for tasks that have gone quiet, been moved sprint after sprint, or sit in the current sprint with nobody on them; with the Progress attention flag on each task also carries attention, a list of reasons. Excludes archived tasks. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Read-only.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -1617,6 +1617,7 @@ List the tasks on the Core or Education taskboard. Core: Core members only. Educ
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
+| `attention` | boolean | No | true: only tasks that need attention (quiet In progress or In review, moved sprint after sprint, or in the current sprint with nobody on them). Needs the Progress attention flag. |
 | `board` | enum | Yes | Which taskboard to read. One of `"core"`, `"education"`. |
 | `cursor` | string | No | Pass page.nextCursor from the previous response to get the next page. |
 | `dependencies` | enum | No | blocked: only tasks that wait on something not yet Done or Cancelled. blocking: only open tasks that an open task waits on. One of `"blocked"`, `"blocking"`. |
@@ -1801,7 +1802,7 @@ List every operator-editable email: its key, area, what sends it, which {{variab
 
 ### `list_epics`
 
-List a project's epics with their user stories. Ordered by position. Each epic and story carries status (the effective status: the pinned statusOverride if set, else computedStatus rolled up from its tasks), computedStatus and statusOverride. The status filter matches the effective status. Stories also carry their checklist and commentCount. Pass page.nextCursor as cursor to read the next page of epics until page.hasMore is false. Each epic and story also carries dependsOn (ids of what it waits on), blocked (true while any of them is not Done or Cancelled) and dateConflicts ([{ blockerId, startsBeforeBlockerEnds: true }] for each one it is scheduled to start before it ends, using the dates the Timeline draws). Each epic carries all of its stories, plus its owner, successMetric and archivedAt. An epic with no weeks set is still listed, with startsAt and endsAt null (the Not scheduled group on the Timeline). Archived epics, and archived stories, are left out unless includeArchived is true.
+List a project's epics with their user stories. Ordered by position. Each epic and story carries status (the effective status: the pinned statusOverride if set, else computedStatus rolled up from its tasks), computedStatus and statusOverride. The status filter matches the effective status. Stories also carry their checklist and commentCount. Pass page.nextCursor as cursor to read the next page of epics until page.hasMore is false. Each epic and story also carries dependsOn (ids of what it waits on), blocked (true while any of them is not Done or Cancelled) and dateConflicts ([{ blockerId, startsBeforeBlockerEnds: true }] for each one it is scheduled to start before it ends, using the dates the Timeline draws). Each epic carries all of its stories, plus its owner, successMetric and archivedAt. An epic with no weeks set is still listed, with startsAt and endsAt null (the Not scheduled group on the Timeline). Archived epics, and archived stories, are left out unless includeArchived is true. With the Progress attention flag on, each epic also carries attention: a list of past-end (its end date has passed with tasks still open) and no-tasks (running for a week with no tasks).
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -2199,7 +2200,7 @@ Return the authenticated DALI OS member's in-app notifications. By default retur
 
 ### `list_my_tasks`
 
-List project tasks the authenticated DALI OS member is assigned to. Defaults to open work (excludes Done and Cancelled). Each task carries its sprint fields (sprintStartsOn, carryCount, completedAt, dueAtDefault, offeringId). Excludes archived tasks and archived projects. Each task names its epic; epicArchived is true when that epic is archived. Each task carries blocked (true while it waits on a task that is not Done or Cancelled). Filter by status, projectId or dependencies (blocked or blocking). Pass page.nextCursor as cursor to read the next page until page.hasMore is false.
+List project tasks the authenticated DALI OS member is assigned to. Defaults to open work (excludes Done and Cancelled). Each task carries its sprint fields (sprintStartsOn, carryCount, completedAt, dueAtDefault, offeringId). Excludes archived tasks and archived projects. Each task names its epic; epicArchived is true when that epic is archived. Each task carries blocked (true while it waits on a task that is not Done or Cancelled). Filter by status, projectId, dependencies (blocked or blocking) or attention (true: only tasks that have gone quiet or been moved sprint after sprint). With the Progress attention flag on each task also carries attention, a list of reasons it needs a look. Pass page.nextCursor as cursor to read the next page until page.hasMore is false.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -2208,6 +2209,7 @@ List project tasks the authenticated DALI OS member is assigned to. Defaults to 
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
+| `attention` | boolean | No | true: only tasks that need attention (quiet In progress or In review, moved sprint after sprint, or in the current sprint with nobody on them). Needs the Progress attention flag. |
 | `cursor` | string | No | Pass page.nextCursor from the previous response to get the next page. |
 | `dependencies` | enum | No | blocked: only tasks that wait on something not yet Done or Cancelled. blocking: only open tasks that an open task waits on. One of `"blocked"`, `"blocking"`. |
 | `limit` | integer | No | Page size (default 50, max 100). Minimum 1. Maximum 100. |
@@ -3894,7 +3896,7 @@ Create and edit project or Core tasks. Pass `action`:
 - `comment`: add a comment. Requires taskId, body. Assignees can do this too.
 - `link_file`: attach a project file to the task (idempotent). Requires taskId, fileId.
 - `unlink_file`: detach the file; the file itself stays. Requires taskId, fileId.
-Everything except set_status, set_checklist and comment needs Core or project-member access.
+Everything except set_status, set_checklist, comment and acknowledge_attention needs Core or project-member access.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow
@@ -3903,7 +3905,7 @@ Everything except set_status, set_checklist and comment needs Core or project-me
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `action` | enum | Yes | Operation to perform. One of `"create"`, `"update"`, `"set_status"`, `"set_checklist"`, `"delete"`, `"link_github"`, `"unlink_github"`, `"comment"`, `"link_file"`, `"unlink_file"`. |
+| `action` | enum | Yes | Operation to perform. One of `"create"`, `"update"`, `"set_status"`, `"set_checklist"`, `"delete"`, `"link_github"`, `"unlink_github"`, `"comment"`, `"link_file"`, `"unlink_file"`, `"acknowledge_attention"`. |
 | `assigneeUserIds` | string[] | No | Full replacement set. Empty array unassigns everyone. |
 | `board` | enum | No | File the task on the Core taskboard (Core members only) or the Education taskboard (current-term instructors and Core) instead of a project. projectId is ignored. One of `"core"`, `"education"`. |
 | `body` | string | No | comment: the comment text. Minimum length 1. Maximum length 10000. |

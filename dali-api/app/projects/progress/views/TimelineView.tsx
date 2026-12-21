@@ -7,9 +7,11 @@ import { useBoardFilters, useDisplayPrefs, useProgressView, useSidePanel } from 
 import { applyPlanFilters } from "../state";
 import { useDependencyIndex } from "../dependencies";
 import { useNewTask } from "../new-task";
-import { flattenSprints } from "../sprints";
+import { flattenSprints, sprintSpanLabel } from "../sprints";
+import { useAttention } from "../attention";
+import { useCheckInActions } from "../board/useCheckInActions";
 import { CarryoverDialog } from "../timeline/CarryoverDialog";
-import { PlanTimeline, type TimelinePlanning } from "../timeline/PlanTimeline";
+import { PlanTimeline, type TimelineOverrun, type TimelinePlanning } from "../timeline/PlanTimeline";
 import {
   createEpic,
   createStory,
@@ -195,6 +197,43 @@ function PlanTimelineView(_props: TimelineViewProps) {
     [allRows, filters.dependencies, dependencyIndex],
   );
 
+  const attention = useAttention();
+  const checkIn = useCheckInActions();
+  const overruns = useMemo(() => {
+    const out = new Map<string, TimelineOverrun>();
+    if (!attention) return out;
+    for (const epic of attention.attention.epics) {
+      const hit = attention.epicHits.get(epic.id)?.find((h) => h.reason === "past-end");
+      if (!hit || hit.reason !== "past-end") continue;
+      const planned = sprintSpanLabel(
+        epic.startsAt ? Date.parse(epic.startsAt) : null,
+        epic.endsAt ? Date.parse(epic.endsAt) : null,
+        sprints,
+      );
+      const open = `${hit.openCount} ${hit.openCount === 1 ? "task is" : "tasks are"} still open.`;
+      const target = { id: epic.id, title: epic.title };
+      const suggested = hit.suggestedEnd;
+      out.set(epic.id, {
+        weeksOver: Math.max(1, Math.ceil(hit.daysOver / 7)),
+        hover: {
+          kind: "attention",
+          kicker: "Needs a look",
+          title: `${epic.title} ran past its end`,
+          body: `Planned for ${planned}. ${open}`,
+        },
+        ...(canEdit
+          ? {
+              onExtend: suggested ? () => void checkIn.extendEpic(target, suggested) : undefined,
+              extendLabel: suggested ? `Extend to sprint ${suggested.number}` : undefined,
+              onMarkDone: () => void checkIn.markEpicDone(target),
+            }
+          : {}),
+      });
+    }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attention, sprints, canEdit]);
+
   const termCodeById = useMemo(() => Object.fromEntries(data.terms.map((t) => [t.id, t.code])), [data.terms]);
   const [checks, setChecks] = useState<Record<string, boolean>>({});
   const labMilestones = useMemo(() => withChecks(data.labMilestones, checks), [data.labMilestones, checks]);
@@ -266,6 +305,7 @@ function PlanTimelineView(_props: TimelineViewProps) {
       groupUnscheduled={unified}
       expandAll={unified && prefs.expandStories}
       dependencies={dependencyIndex}
+      overruns={overruns}
     />
     {planning.dialog}
     </div>

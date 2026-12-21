@@ -200,14 +200,19 @@ export function useBoardFilters(): {
   setFilters: (patch: Partial<BoardFilters>) => void;
   clear: () => void;
 } {
-  const { boardKind } = useProgress();
+  const { boardKind, data } = useProgress();
+  const attentionOn = !!data.attention;
   const [params] = useSearchParams();
   const write = useParamWriter();
   const paramString = params.toString();
-  const filters = useMemo(() => parseFilters(new URLSearchParams(paramString), boardKind), [paramString, boardKind]);
+  const filters = useMemo(
+    () => parseFilters(new URLSearchParams(paramString), boardKind, attentionOn),
+    [paramString, boardKind, attentionOn],
+  );
   const setFilters = useCallback(
-    (patch: Partial<BoardFilters>) => write((p) => applyFiltersToParams(p, { ...parseFilters(p, boardKind), ...patch })),
-    [write, boardKind],
+    (patch: Partial<BoardFilters>) =>
+      write((p) => applyFiltersToParams(p, { ...parseFilters(p, boardKind, attentionOn), ...patch })),
+    [write, boardKind, attentionOn],
   );
   const clear = useCallback(() => write((p) => applyFiltersToParams(p, NO_FILTERS)), [write]);
   return { filters, count: activeFilterCount(filters), setFilters, clear };

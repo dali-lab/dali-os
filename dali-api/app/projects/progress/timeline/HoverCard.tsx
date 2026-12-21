@@ -110,6 +110,14 @@ export function HoverBody({ model }: { model: HoverModel }) {
           {model.hint && <p className="text-[11px] text-muted-foreground">{model.hint}</p>}
         </div>
       );
+    case "attention":
+      return (
+        <div className="flex flex-col gap-1.5">
+          <Kicker>{model.kicker}</Kicker>
+          <p className="font-heading text-sm font-semibold text-foreground">{model.title}</p>
+          <p className="text-xs text-muted-foreground">{model.body}</p>
+        </div>
+      );
     case "week":
       return (
         <div className="flex flex-col gap-1.5">
@@ -127,10 +135,12 @@ export function HoverCard({
   model,
   children,
   delay = 350,
+  actions,
 }: {
   model: HoverModel;
   children: ReactElement;
   delay?: number;
+  actions?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const { refs, floatingStyles, context } = useFloating({
@@ -163,6 +173,7 @@ export function HoverCard({
               className="w-[300px] max-w-[calc(100vw-16px)] rounded-os-item border border-os-container bg-os-card px-3 py-2.5 shadow-[0_16px_40px_var(--color-os-shadow)]"
             >
               <HoverBody model={model} />
+              {actions && <div className="mt-2 flex flex-wrap gap-1.5 border-t border-border pt-2">{actions}</div>}
             </div>
           </div>
         </FloatingPortal>

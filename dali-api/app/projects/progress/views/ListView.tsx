@@ -39,6 +39,8 @@ import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { ArchivedTag } from "../ArchivedTag";
 import { BlockedMark } from "../BlockedMark";
 import { useBlockers } from "../dependencies";
+import { useAttention } from "../attention";
+import { AttentionChip } from "../AttentionChip";
 
 function ParentName({ id, names, archived, dash }: {
   id: string | null;
@@ -149,6 +151,7 @@ export function ListView({ tasks, allTasks, sprint, display, openTask }: ListVie
   const isOutreach = boardKind === "AlumniOutreach";
   const statusLabels = boardPolicy(boardKind).statusLabels;
   const blockersFor = useBlockers();
+  const attention = useAttention();
   const [sort, setSort] = useState<ListSort>(() => defaultListSort(boardKind));
   const [busy, setBusy] = useState(false);
 
@@ -241,13 +244,16 @@ export function ListView({ tasks, allTasks, sprint, display, openTask }: ListVie
           <tbody>
             {rows.map((t) => {
               const isSelected = selected.has(t.id);
+              const reason = attention?.reasons.get(t.id)?.[0];
               return (
                 <tr
                   key={t.id}
                   data-selected={isSelected || undefined}
+                  data-attention={reason || undefined}
                   className={cn(
                     "border-b border-border transition-colors duration-150 last:border-b-0 hover:bg-muted/40",
                     isSelected && "bg-os-accent/10",
+                    reason && "[box-shadow:inset_0_0_0_1.5px_color-mix(in_srgb,var(--color-os-amber)_55%,transparent)]",
                   )}
                 >
                   {canEdit && (
@@ -265,6 +271,9 @@ export function ListView({ tasks, allTasks, sprint, display, openTask }: ListVie
                         {t.title}
                       </button>
                       <BlockedMark blockers={blockersFor(t.id)} />
+                      {attention && reason && reason !== "carried" && (
+                        <AttentionChip reason={reason} task={t} nowMs={attention.nowMs} />
+                      )}
                     </div>
                   </td>}
                   {columns.map((c) => (

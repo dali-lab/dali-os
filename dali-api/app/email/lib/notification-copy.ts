@@ -304,6 +304,14 @@ export const NOTIFICATION_COPY = {
     subject: "Task assigned: {{itemTitle}}",
     body: "In {{contextName}}.",
   },
+  "task.attention": {
+    eventType: "task.attention",
+    label: "Stuck task check-in",
+    description: "Sent to a task's assignees when a teammate asks if they are still on it.",
+    variables: ["itemTitle", "itemDetail"],
+    subject: "Still on it? {{itemTitle}}",
+    body: "{{itemDetail}}",
+  },
   "task.comment": {
     eventType: "task.comment",
     label: "New task comment",

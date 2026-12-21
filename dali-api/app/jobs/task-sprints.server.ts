@@ -10,6 +10,7 @@ import {
 import { withEvents } from "~/lib/events/emit.server";
 import { moveTasksToSprint, snapToSprints } from "~/projects/lib/task-sprint.server";
 import { jobFailures, type JobFailures } from "~/lib/job-failures.server";
+import { runTermEndCleanup } from "~/jobs/term-end-cleanup.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
 
 export const BACKFILL_BATCH = 500;
@@ -133,13 +134,16 @@ export async function runTaskSprints({ now }: JobContext): Promise<JobResult> {
   const filled = await backfill();
   const failures = jobFailures("task-sprints");
   const result = await rollover(easternToday(now), now, deadline, failures);
+  const cleanup = await runTermEndCleanup(now, deadline, failures);
   const parts: string[] = [];
   if (filled > 0) parts.push(`placed ${filled} task(s) in sprints`);
   if (result.moved > 0) parts.push(`rolled ${result.moved} task(s) over on ${result.boards} board(s)`);
+  if (cleanup.tasksClosed > 0) parts.push(`closed ${cleanup.tasksClosed} untouched backlog task(s)`);
+  if (cleanup.epicsArchived > 0) parts.push(`archived ${cleanup.epicsArchived} finished epic(s)`);
   if (failures.count > 0) parts.push(`${failures.count} board(s) failed`);
-  if (result.truncated) parts.push("stopped at the time budget, resumes next run");
+  if (result.truncated || cleanup.truncated) parts.push("stopped at the time budget, resumes next run");
   return {
-    items: filled + result.moved,
+    items: filled + result.moved + cleanup.tasksClosed + cleanup.epicsArchived,
     ...failures.result(),
     note: parts.length > 0 ? parts.join("; ") : undefined,
   };

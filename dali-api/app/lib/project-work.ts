@@ -2,7 +2,7 @@
 // work" tab). Client-safe: the query lives
 // in ~/lib/tasks, this file is the shape plus the card's status line.
 
-import { STALE_DAYS } from "~/projects/lib/project-status";
+import { DEFAULT_ATTENTION_SETTINGS } from "~/projects/lib/attention";
 
 export const OPEN_WORK_STATUSES = ["Todo", "InProgress", "InReview"] as const;
 
@@ -39,6 +39,7 @@ function formatDay(iso: string): string {
 export function projectWorkMeta(
   item: Pick<ProjectWorkItem, "status" | "dueAt" | "activityAt">,
   now: Date = new Date(),
+  staleDays: number = DEFAULT_ATTENTION_SETTINGS.inProgressQuietDays,
 ): ProjectWorkMeta {
   const nowMs = now.getTime();
   if (item.dueAt && new Date(item.dueAt).getTime() < nowMs) {
@@ -46,7 +47,7 @@ export function projectWorkMeta(
   }
   if (item.status === "InProgress") {
     const idle = Math.floor((nowMs - new Date(item.activityAt).getTime()) / DAY_MS);
-    if (idle >= STALE_DAYS) {
+    if (idle >= staleDays) {
       return { kind: "stale", warn: true, text: `No updates in ${idle} days` };
     }
   }
