@@ -175,7 +175,7 @@ export const TEMPLATE_VARIABLES_REGISTRY = {
   supervisorName: { description: "The DALI staff supervisor's name.", contexts: ["signing"] },
   menteeName: {
     description:
-      "The mentee's full name. On a mentee's copy this is the mentee; on a mentor's copy it's the mentee(s) they mentor this term.",
+      "The mentee's full name. On a mentee's copy this is the mentee; on a mentor's copy it's the mentee(s) they mentor this term, or \"your mentee\" if they have none.",
     contexts: ["signing"],
   },
 
