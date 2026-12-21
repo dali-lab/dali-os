@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, redirect, useLoaderData, useNavigate, useRevalidator } from "react-router";
-import { Pencil, Share2 } from "lucide-react";
+import { ChevronRight, Pencil, Share2 } from "lucide-react";
+import { PageIcon } from "~/components/PageIcon";
 import type { Route } from "./+types/resources.$pageId.docs.$docId";
 import { DocEditor } from "~/components/doc";
 import { HubDocLinkScope } from "~/components/resources/HubDocLinks";
@@ -51,7 +52,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   const rows = await prisma.page.findMany({
     where: { id: { in: docIds } },
-    select: { ...PAGE_ACCESS_SELECT, title: true, updatedAt: true, contentDocId: true },
+    select: { ...PAGE_ACCESS_SELECT, title: true, iconEmoji: true, updatedAt: true, contentDocId: true },
   });
   const access = await getPageAccessBulk(viewer.user.sub, rows, request, { includeArchived: true });
   const visible = (row: (typeof rows)[number]) => access.get(row.id)?.canView === true;
@@ -61,7 +62,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     .map((id) => rows.find((r) => r.id === id))
     .filter((r): r is (typeof rows)[number] => !!r && r.archivedAt === null && visible(r))
     .slice(0, MORE_LIMIT)
-    .map((r) => ({ id: r.id, title: r.title }));
+    .map((r) => ({ id: r.id, title: r.title, iconEmoji: r.iconEmoji }));
 
   const base = { hub: { id: hub.id, title: hub.title }, canEditHub, docIds, more };
   const row = rows.find((r) => r.id === docId);
@@ -216,13 +217,18 @@ export default function ResourcesHubDoc() {
         </>
       )}
       {more.length > 0 && (
-        <nav aria-label={`More in ${hub.title}`} className="mt-8 flex flex-col gap-1 border-t border-border pt-4">
-          <h3 className="text-sm font-semibold text-foreground">More in {hub.title}</h3>
-          <ul className="flex flex-col">
+        <nav aria-label={`More in ${hub.title}`} className="mt-12 flex flex-col gap-3 border-t border-border pt-6">
+          <h2 className="text-sm font-semibold text-os-muted">More in {hub.title}</h2>
+          <ul className="grid gap-2 sm:grid-cols-2">
             {more.map((m) => (
-              <li key={m.id}>
-                <Link to={hubDocPath(hub.id, m.id)} className="block rounded-os-card px-2 py-1.5 text-sm text-foreground hover:bg-muted">
-                  {m.title}
+              <li key={m.id} className="min-w-0">
+                <Link
+                  to={hubDocPath(hub.id, m.id)}
+                  className="flex h-11 items-center gap-2.5 rounded-os-item bg-os-card px-3 text-sm font-semibold text-foreground transition-colors hover:bg-os-card-hover"
+                >
+                  <PageIcon iconEmoji={m.iconEmoji} />
+                  <span className="min-w-0 flex-1 truncate">{m.title}</span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-os-muted" aria-hidden />
                 </Link>
               </li>
             ))}
