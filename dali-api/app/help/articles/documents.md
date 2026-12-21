@@ -15,7 +15,7 @@ If you only have view access, you read the same page but can't edit. Who can ope
 
 Click the title to rename the document, or click its name in the breadcrumb at the top. Above the title you can add an icon and a cover image. Core members can also add tags to project and General documents.
 
-Type `/` on an empty line to open the slash menu, then keep typing to filter it. It offers headings, bullet, numbered and check lists, quotes, code, dividers, toggle lists, tables, images, files, videos, callouts, bookmarks, a page break and two or three column layouts. Press Enter to insert the one you highlighted.
+Type `/` on an empty line to open the slash menu, then keep typing to filter it. It offers headings, bullet, numbered and check lists, quotes, code, dividers, toggle lists, tables, images, files, videos, callouts, bookmarks, a page break and two or three column layouts. At the end of the menu are components: quick links, pinned cards, a timeline, a resource list, stats, a bar chart, a gallery, a feature, a collection, a spacer and custom code. Press Enter to insert the one you highlighted.
 
 To add an image or file without the menu, paste it (⌘V or Ctrl+V) or drag it onto the page from your computer or another site. It uploads where you drop it, or below the line you're on. A table cell can't hold an image, so one pasted or dropped in a table goes below the table.
 

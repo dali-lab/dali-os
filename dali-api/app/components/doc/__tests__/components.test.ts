@@ -13,9 +13,12 @@ import {
 import { resolveFeatures } from "../features";
 
 describe("component library", () => {
-  it("is on for resource surfaces only, so plain documents can't author one", () => {
+  it("is on for documents and resource hubs, and off for simpler surfaces", () => {
     expect(resolveFeatures("resource").components).toBe(true);
-    expect(resolveFeatures("document").components).toBeUndefined();
+    expect(resolveFeatures("document").components).toBe(true);
+    for (const preset of ["field", "notes", "agreement", "slide", "sow"] as const) {
+      expect(resolveFeatures(preset).components).toBeUndefined();
+    }
   });
 
   it("reads bad or empty data as the kind's defaults", () => {
