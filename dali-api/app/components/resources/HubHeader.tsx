@@ -10,13 +10,11 @@ const delay = (ms: number) => ({ "--hub-delay": `${ms}ms` }) as CSSProperties;
 export function HubHeader({
   title,
   description,
-  domainName,
   coverUrl,
   published,
 }: {
   title: string;
   description?: string | null;
-  domainName: string | null;
   coverUrl: string | null;
   published: boolean;
 }) {
@@ -31,7 +29,6 @@ export function HubHeader({
         <div className="flex flex-col gap-1.5">
           <h1 style={{ viewTransitionName: HUB_TRANSITION.title }} className="w-fit font-heading text-[26px] font-semibold md:text-[32px] tracking-[-0.02em] text-os-on-band [overflow-wrap:anywhere]">{title}</h1>
           {description && <p style={delay(120)} className="hub-rise max-w-[60ch] text-[15px] text-os-on-band [overflow-wrap:anywhere]">{description}</p>}
-          {domainName && <p style={delay(180)} className="hub-rise text-sm text-os-on-band-meta">{domainName}</p>}
         </div>
         {!published && (
           <div style={delay(220)} className="hub-rise flex flex-wrap items-center gap-2">

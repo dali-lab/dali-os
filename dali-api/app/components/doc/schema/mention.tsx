@@ -188,15 +188,18 @@ export const MentionSpec = createReactInlineContentSpec(mentionConfig, {
   ),
 });
 
+export const PageMentionHrefContext = createContext<(pageId: string) => string>((pageId) => `/documents/${pageId}`);
+
 function PageMentionChip({ pageId, storedLabel }: { pageId: string; storedLabel: string }) {
   const label = usePageMentionTitle(pageId, storedLabel);
+  const hrefFor = useContext(PageMentionHrefContext);
   return (
     <span
       className={PAGE_MENTION_CLASS}
       data-page-mention-id={pageId}
       onClick={(e) => {
         e.preventDefault();
-        if (pageId) window.location.href = `/documents/${pageId}`;
+        if (pageId) window.location.href = hrefFor(pageId);
       }}
       title={`Open page: ${label}`}
     >

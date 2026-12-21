@@ -18,8 +18,8 @@ vi.mock("~/components/ui/toast", () => ({ useToast: () => toast }));
 import Layout from "../resources-layout";
 import Resources from "../resources.$pageId";
 
-const hub = { id: "p1", title: "Design", coverUrl: "pattern:petal-ledger?d=frame,seal&c=plum", published: true, domainName: "Design", domainId: "d1" };
-const resources = { page: { id: "p1", title: "Design", published: true, contentJson: [] }, canEdit: true, aiEnabled: false, collabToken: "t", currentUserId: "u1", userName: "Ada" };
+const hub = { id: "p1", title: "Design", coverUrl: "pattern:petal-ledger?d=frame,seal&c=plum", published: true, domainId: "d1" };
+const resources = { docIds: [] as string[], page: { id: "p1", title: "Design", published: true, contentJson: [] }, canEdit: true, aiEnabled: false, collabToken: "t", currentUserId: "u1", userName: "Ada" };
 
 type Result = Record<string, unknown>;
 function mount(
@@ -54,7 +54,7 @@ beforeEach(() => {
 });
 
 describe("Resources layout", () => {
-  it("puts the title, domain and cover in the band", async () => {
+  it("puts the title and cover in the band", async () => {
     const { container } = mount("/resources/p1");
     await settle();
     const band = container.querySelector('[data-testid="hub-band"]')!;
