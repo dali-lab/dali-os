@@ -3,6 +3,7 @@
 // stays put underneath; the board revalidates on its own after each save.
 
 import { useEffect, useState } from "react";
+import { personOption } from "~/components/ui/PersonPicker";
 import { Link, useFetcher } from "react-router";
 import { X } from "lucide-react";
 import { Modal } from "~/components/Modal";
@@ -178,7 +179,7 @@ function FollowUpSection({ data, onSaved }: { data: SettingsData; onSaved: () =>
         <MultiSelect
           values={panelIds}
           onChange={setPanelIds}
-          options={data.coreMembers.map((m) => ({ value: m.userId, label: m.name }))}
+          options={data.coreMembers.map((m) => personOption({ id: m.userId, name: m.name, photoUrl: m.photoUrl }))}
           placeholder="All of Core"
           ariaLabel="Interview panel"
         />

@@ -72,14 +72,14 @@ describe("/core/alumni loader", () => {
       tasks: [{ id: "t1" }],
       options: { members: [] },
       extras,
-      members: [{ id: "u2", name: "Grace Hopper", photoUrl: null }],
+      members: [{ id: "u2", name: "Grace Hopper", photoUrl: "https://img.example/grace.png" }],
     } as never);
     const out = (await loader({ request: new Request("https://os.test/core/alumni") } as never)) as never as {
       outreach: { board: Record<string, unknown>; extras: unknown; owners: unknown };
     };
     expect(out.outreach.board).toMatchObject({ data: { projectId: "p1" }, tasks: [{ id: "t1" }], currentUserId: "u1", currentUserName: "Ada Lovelace" });
     expect(out.outreach.extras).toBe(extras);
-    expect(out.outreach.owners).toEqual([{ id: "u2", name: "Grace Hopper" }]);
+    expect(out.outreach.owners).toEqual([{ id: "u2", name: "Grace Hopper", photoUrl: "https://img.example/grace.png" }]);
   });
 
   it("throws the gate's response for everyone else and loads nothing", async () => {

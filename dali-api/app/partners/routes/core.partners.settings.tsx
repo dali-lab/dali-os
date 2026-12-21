@@ -4,6 +4,7 @@ import type { Route } from "./+types/core.partners.settings";
 import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { prisma } from "~/lib/db.server";
+import { resolvePhotoUrl } from "~/lib/photo";
 import { logAuditEvent } from "~/lib/audit";
 import { isCore, getCoreAccessTermIds } from "~/lib/roles";
 import { listSelectableForms } from "~/projects/lib/form-slots";
@@ -56,7 +57,7 @@ export async function loader({ request }: Route.LoaderArgs) {
           where: { termId: { in: cycleTermIds } },
           select: {
             userId: true,
-            user: { select: { firstName: true, lastName: true, daliEmail: true } },
+            user: { select: { firstName: true, lastName: true, daliEmail: true, photoUrl: true } },
           },
           distinct: ["userId"],
         })
@@ -72,15 +73,15 @@ export async function loader({ request }: Route.LoaderArgs) {
         Medium: settings?.maintenanceMediumCents ?? null,
       } satisfies MaintenancePrices,
     },
-    coreMembers: coreMembers
-      .map((a) => ({
-        userId: a.userId,
-        name:
-          [a.user.firstName, a.user.lastName].filter(Boolean).join(" ") ||
-          a.user.daliEmail ||
-          a.userId,
-      }))
-      .sort((a, b) => a.name.localeCompare(b.name)),
+    coreMembers: (
+      await Promise.all(
+        coreMembers.map(async (a) => ({
+          userId: a.userId,
+          name: [a.user.firstName, a.user.lastName].filter(Boolean).join(" ") || a.user.daliEmail || a.userId,
+          photoUrl: await resolvePhotoUrl(a.user.photoUrl),
+        })),
+      )
+    ).sort((a, b) => a.name.localeCompare(b.name)),
     applicationFormBinding,
     surveyFormBinding,
     selectableForms,

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button } from "~/components/ui/Button";
 import { FormField } from "~/components/ui/FormField";
 import { Field } from "~/components/ui/modal-fields";
-import { PersonPicker } from "~/components/ui/PersonPicker";
+import { PersonPicker, personOption } from "~/components/ui/PersonPicker";
 import { MultiSelect, Select } from "~/components/ui/floating";
 import { Modal } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
@@ -72,7 +72,7 @@ export function CardFormModal({
             value={form.ownerId}
             onChange={(v) => setForm({ ...form, ownerId: v })}
             placeholder="Choose a staff member"
-            options={staff.map((p) => ({ value: p.id, label: p.name }))}
+            options={staff.map(personOption)}
           />
         </Field>
         <Field label="Who can file on it">

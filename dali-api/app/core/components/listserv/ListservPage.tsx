@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { personOption } from "~/components/ui/PersonPicker";
 import { useSearchParamChoice } from "~/hooks/useSearchParamState";
 import { useFetcher } from "react-router";
 import { Check, Copy, Hourglass, MessageSquareWarning, Pencil, Plus, Send, Trash2, Undo2 } from "lucide-react";
@@ -757,7 +758,7 @@ function ConfigModal({ open, data, onClose }: { open: boolean; data: ListservDat
             value={leadUserId}
             ariaLabel="Outreach lead"
             placeholder="Pick a member"
-            options={data.candidates.map((c) => ({ value: c.id, label: c.name }))}
+            options={data.candidates.map(personOption)}
             onChange={setLeadUserId}
           />
         </div>

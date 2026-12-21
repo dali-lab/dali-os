@@ -1,4 +1,5 @@
 import { ListFilter } from "lucide-react";
+import { personOption } from "~/components/ui/PersonPicker";
 import { Popover, MultiSelect, Select } from "~/components/ui/floating";
 import { Button } from "~/components/ui/Button";
 import { Segmented } from "~/components/ui/Segmented";
@@ -45,7 +46,7 @@ export function FilterButton() {
             <MultiSelect
               ariaLabel="Owner"
               values={filters.owners}
-              options={data.members.map((m) => ({ value: m.id, label: m.name }))}
+              options={data.members.map(personOption)}
               onChange={(owners) => setFilters({ owners })}
               placeholder="Anyone"
               emptyLabel="No team members"

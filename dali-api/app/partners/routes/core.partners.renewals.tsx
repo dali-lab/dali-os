@@ -82,7 +82,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       decisionTerm: null as TermRef | null,
       cards: [] as RenewalCardModel[],
       domains: [] as { id: string; name: string }[],
-      coreMembers: [] as { userId: string; name: string }[],
+      coreMembers: [] as { userId: string; name: string; photoUrl?: string | null }[],
       maintenancePrices,
     };
   }

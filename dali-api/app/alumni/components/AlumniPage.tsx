@@ -15,7 +15,7 @@ export type AlumniOutreachData = {
   board: OutreachBoardProps | null;
   extras: OutreachBoardExtras;
   currentUserId: string;
-  owners: { id: string; name: string }[];
+  owners: { id: string; name: string; photoUrl?: string | null }[];
 };
 
 export function AlumniPage({ rows, outreach }: { rows: RosterRow[]; outreach: AlumniOutreachData }) {

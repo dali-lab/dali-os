@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { personOption } from "~/components/ui/PersonPicker";
 import { useFetcher } from "react-router";
 import { Pencil, Plus, Trash2, UsersRound, X } from "lucide-react";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
@@ -176,7 +177,7 @@ function CategoryModal({
           <MultiSelect
             ariaLabel="People who can subscribe"
             values={userIds}
-            options={data.members.map((m) => ({ value: m.id, label: m.name, description: m.email ?? undefined }))}
+            options={data.members.map((m) => personOption({ ...m, secondary: m.email }))}
             onChange={setUserIds}
             placeholder="No individual people"
             buttonClassName={formTrigger}

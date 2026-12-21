@@ -29,7 +29,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       board,
       extras: outreach?.extras ?? { initiatives: [], declines: [], eventOptions: [], meetingOptions: [] },
       currentUserId: gate.userId,
-      owners: outreach?.members.map((m) => ({ id: m.id, name: m.name })) ?? [],
+      owners: outreach?.members.map((m) => ({ id: m.id, name: m.name, photoUrl: m.photoUrl })) ?? [],
     },
   };
 }

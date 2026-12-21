@@ -45,7 +45,7 @@ beforeEach(() => {
 });
 
 describe("loadInboxCategories", () => {
-  it("shapes categories with sorted inboxes and sign-in counts, and members with full names", async () => {
+  it("shapes categories with sorted inboxes and sign-in counts, and members with full names and photos", async () => {
     db.mailCategory.findMany.mockResolvedValue([
       {
         id: "c1",
@@ -60,10 +60,12 @@ describe("loadInboxCategories", () => {
         ],
       },
     ]);
-    db.user.findMany.mockResolvedValue([{ id: "u1", firstName: "Ada", lastName: "Lovelace", daliEmail: "ada@example.edu" }]);
+    db.user.findMany.mockResolvedValue([
+      { id: "u1", firstName: "Ada", lastName: "Lovelace", daliEmail: "ada@example.edu", photoUrl: "https://img.example/ada.png" },
+    ]);
     db.groupDefinition.findMany.mockResolvedValue([{ id: "g1", name: "Staff" }]);
     const data = await loadInboxCategories();
-    expect(data.members).toEqual([{ id: "u1", name: "Ada Lovelace", email: "ada@example.edu" }]);
+    expect(data.members).toEqual([{ id: "u1", name: "Ada Lovelace", email: "ada@example.edu", photoUrl: "https://img.example/ada.png" }]);
     expect(data.groups).toEqual([{ id: "g1", name: "Staff" }]);
     expect(data.categories[0]).toMatchObject({
       subscribers: 4,

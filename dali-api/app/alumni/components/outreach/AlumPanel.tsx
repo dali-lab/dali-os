@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { personOption } from "~/components/ui/PersonPicker";
 import { Link, useRevalidator } from "react-router";
 import { Mail } from "lucide-react";
 import { Button } from "~/components/ui/Button";
@@ -55,7 +56,7 @@ function AlumPanelBody({ id }: { id: string }) {
   const role = initiative?.roles.find((r) => r.id === task.storyId) ?? null;
   const days = daysSince(task.outreach?.lastContactedAt, data.todayMs);
   const ownerOptions = useMemo(
-    () => [{ value: NO_OWNER, label: "Unassigned" }, ...data.members.map((m) => ({ value: m.id, label: m.name }))],
+    () => [{ value: NO_OWNER, label: "Unassigned" }, ...data.members.map(personOption)],
     [data.members],
   );
   const activityKey = `${task.activityAt}:${task.status}`;
