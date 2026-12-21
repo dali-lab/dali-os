@@ -128,7 +128,7 @@ describe("acknowledge_attention", () => {
   });
 
   it("maps a closed task to an invalid request", async () => {
-    m.acknowledge.mockRejectedValue(new TaskAttentionError("Only open tasks can be marked as still on it"));
+    m.acknowledge.mockRejectedValue(new TaskAttentionError("Only open tasks can be marked as still on it", 400));
     await expect(runAcknowledgeAttention("u2", { taskId: "t1" })).rejects.toBeInstanceOf(McpInvalidError);
   });
 });

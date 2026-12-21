@@ -72,7 +72,7 @@ describe("Select", () => {
       { value: "e2", label: "Search", edge: "epic", hint: "Epic", context: { text: "Epic" } },
     ];
 
-    async function open(onChange = () => {}, extra: Record<string, unknown> = {}) {
+    async function open(onChange: (v: string) => void = () => {}, extra: Record<string, unknown> = {}) {
       mount(createElement(Select, { value: "none", options: grouped, onChange, ariaLabel: "Part of", searchable: true, searchPlaceholder: "Search epics", ...extra }));
       await act(async () => {
         (container.querySelector("button[aria-haspopup='listbox']") as HTMLButtonElement).click();

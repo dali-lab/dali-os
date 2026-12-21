@@ -40,7 +40,7 @@ import { action as ack } from "~/projects/routes/api.tasks.$id.attention-ack";
 import { action as undo } from "~/projects/routes/api.tasks.$id.undo-auto-close";
 import { TaskAttentionError } from "~/projects/lib/task-attention.server";
 
-const call = (fn: typeof nudge, method = "POST") =>
+const call = (fn: (args: never) => Promise<Response>, method = "POST") =>
   fn({ request: new Request("http://localhost/x", { method }), params: { id: "t1" } } as never) as Promise<Response>;
 
 const denied = () => ({ ok: false, response: Response.json({ error: "Forbidden" }, { status: 403 }) });

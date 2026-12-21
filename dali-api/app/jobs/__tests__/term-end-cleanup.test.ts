@@ -26,6 +26,9 @@ vi.mock("~/lib/db.server", () => ({
 vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabledForEveryone: m.flag }));
 vi.mock("~/lib/events/emit.server", () => ({
   SYSTEM: { kind: "system" },
+  memberActor: (id: string) => ({ kind: "member", id }),
+  afterCommit: vi.fn(),
+  withEventsTx: (_t: unknown, fn: (t: unknown) => unknown) => fn(tx),
   withEvents: (fn: (t: unknown) => unknown) => fn(tx),
   emit: m.emit,
   emitMany: m.emitMany,

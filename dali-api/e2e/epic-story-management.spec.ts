@@ -107,7 +107,7 @@ test.describe('Epic and story management (flag on)', () => {
 
     await rowMenu(page, STORY);
     await page.getByRole('menuitem', { name: 'Move to epic' }).hover();
-    await page.getByLabel('Find an epic').click();
+    await page.getByRole('searchbox', { name: 'Search epics' }).click();
     await page.keyboard.type(`two ${TAG}`);
     await expect(page.getByRole('menuitem', { name: EPIC_ONE })).toHaveCount(0);
     const moved = posted(page, /^\/api\/stories\/[^/]+$/);

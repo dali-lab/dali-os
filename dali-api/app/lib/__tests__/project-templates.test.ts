@@ -140,7 +140,7 @@ describe("instantiateProjectTemplate", () => {
   it("does not write a story priority from an older blueprint", async () => {
     const created = setup({
       version: 2,
-      epics: [{ ref: "e0", title: "Epic", description: null, stories: [{ ref: "s0", title: "Story", ...storyBase, priority: "Must" }] }],
+      epics: [{ ref: "e0", title: "Epic", description: null, stories: [{ ref: "s0", title: "Story", ...storyBase, ...{ priority: "Must" } }] }],
       tasks: [],
     });
     await instantiateProjectTemplate({ templateId: "tpl", name: "New", createdBy: "u1" });

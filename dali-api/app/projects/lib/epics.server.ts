@@ -1,5 +1,5 @@
 import { prisma } from "~/lib/db.server";
-import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
+import { emit, memberActor, SYSTEM, withEvents, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import type { TaskStatus } from "./task-board";
 import { assertOwnerOnTeam } from "./project-team.server";
 
@@ -160,5 +160,23 @@ export async function deleteEpic(
       request: a.request,
     });
     return counts;
+  });
+}
+
+export async function archiveEpicsAsSystem(projectId: string, epicIds: string[], now: Date): Promise<number> {
+  return withEvents(async (tx) => {
+    const res = await tx.epic.updateMany({
+      where: { id: { in: epicIds }, archivedAt: null },
+      data: { archivedAt: now, archivedById: null },
+    });
+    for (const id of epicIds) {
+      await emit(tx, {
+        type: "epic.updated",
+        entityId: id,
+        actor: SYSTEM,
+        data: { projectId, fields: ["archivedAt"] },
+      });
+    }
+    return res.count;
   });
 }
