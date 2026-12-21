@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, Plus } from "lucide-react";
 import { useRevalidator } from "react-router";
 import { Button } from "~/components/ui/Button";
@@ -16,6 +16,8 @@ import { useBoardFilters, useDueFilter, useListMode, useShowLooseTasks, useSideP
 import { PRIORITY_LABELS } from "../panels/model";
 import { flattenSprints } from "../sprints";
 import { NameField } from "../timeline/NameField";
+import { NewStoryRow } from "../timeline/NewStoryRow";
+import { storyTargetEpic, useCreateRequest } from "../timeline/planning";
 import { createEpic, createStory, setArchived, type PlanKind } from "../timeline/actions";
 import type { ProgressTask } from "../types";
 import { NO_OWNER, buildPlanRows, type PlanCounts, type PlanEpicRow, type PlanOwner } from "./plan-model";
@@ -151,8 +153,8 @@ function Cells({ children }: { children: ReactNode[] }) {
 }
 
 export function PlanList({ tasks, filtered }: { tasks: ProgressTask[]; filtered: boolean }) {
-  const { data, options, boardKind, projectId, canEdit } = useProgress();
-  const { openEpic, openStory } = useSidePanel();
+  const { data, options, boardKind, projectId, canEdit, tasks: allTasks } = useProgress();
+  const { panel, openEpic, openStory } = useSidePanel();
   const { collapsedEpics, setEpicCollapsed, showArchived } = useListMode();
   const { clear: clearFilters } = useBoardFilters();
   const { scope: scopeByDue } = useDueFilter();
@@ -160,6 +162,9 @@ export function PlanList({ tasks, filtered }: { tasks: ProgressTask[]; filtered:
   const revalidator = useRevalidator();
   const toast = useToast();
   const [addingEpic, setAddingEpic] = useState(false);
+  const [storyEpicId, setStoryEpicId] = useState<string | null>(null);
+  const [pickingStory, setPickingStory] = useState(false);
+  const [request, clearRequest] = useCreateRequest(projectId);
   const statusLabels = boardPolicy(boardKind).statusLabels;
   const sprints = useMemo(() => flattenSprints(data.terms), [data.terms]);
   const scoped = useMemo(() => scopeByDue(tasks), [scopeByDue, tasks]);
@@ -177,6 +182,31 @@ export function PlanList({ tasks, filtered }: { tasks: ProgressTask[]; filtered:
       }),
     [options.epics, options.stories, scoped, data.rollups, sprints, collapsedEpics, filtered, showArchived],
   );
+
+  const answer = useRef<(kind: "epic" | "story") => void>(() => {});
+  answer.current = (kind) => {
+    clearRequest();
+    if (!canEdit) return;
+    const live = options.epics.filter((e) => !e.archived);
+    if (kind === "story" && live.length > 0) {
+      const target = storyTargetEpic(
+        panel,
+        live.map((e) => ({ id: e.id, children: options.stories.filter((s) => s.epicId === e.id) })),
+        allTasks,
+      );
+      if (target) {
+        setPickingStory(false);
+        setEpicCollapsed(target, false);
+        setStoryEpicId(target);
+      } else setPickingStory(true);
+    } else setAddingEpic(true);
+  };
+  const requestNonce = request?.nonce;
+  const requestKind = request?.kind;
+  useEffect(() => {
+    if (requestNonce === undefined || !requestKind) return;
+    answer.current(requestKind);
+  }, [requestNonce, requestKind]);
 
   async function save(action: Promise<void>): Promise<boolean> {
     try {
@@ -204,10 +234,32 @@ export function PlanList({ tasks, filtered }: { tasks: ProgressTask[]; filtered:
               </tr>
             </thead>
             <tbody>
+              {pickingStory && (
+                <tr data-pick-story className={ROW}>
+                  <td colSpan={COLUMNS.length} className={cn(TD, "py-1.5")}>
+                    <div className="flex max-w-xl">
+                      <NewStoryRow
+                        epics={rows.filter((r) => !r.archived).map((r) => ({ id: r.id, title: r.title }))}
+                        onCreate={async (epicId, title) => {
+                          const ok = await save(createStory(epicId, title));
+                          if (ok) {
+                            setEpicCollapsed(epicId, false);
+                            setPickingStory(false);
+                          }
+                          return ok;
+                        }}
+                        onClose={() => setPickingStory(false)}
+                      />
+                    </div>
+                  </td>
+                </tr>
+              )}
               {rows.map((epic) => (
                 <PlanEpicRows
                   key={epic.id}
                   epic={epic}
+                  addingStory={storyEpicId === epic.id}
+                  onAddingStory={(open) => setStoryEpicId(open ? epic.id : null)}
                   canEdit={canEdit}
                   statusLabels={statusLabels}
                   onToggle={() => setEpicCollapsed(epic.id, !epic.collapsed)}
@@ -269,6 +321,8 @@ export function PlanList({ tasks, filtered }: { tasks: ProgressTask[]; filtered:
 
 function PlanEpicRows({
   epic,
+  addingStory,
+  onAddingStory,
   canEdit,
   statusLabels,
   onToggle,
@@ -279,6 +333,8 @@ function PlanEpicRows({
   onRestore,
 }: {
   epic: PlanEpicRow;
+  addingStory: boolean;
+  onAddingStory: (open: boolean) => void;
   canEdit: boolean;
   statusLabels: Record<TaskStatus, string>;
   onToggle: () => void;
@@ -288,7 +344,6 @@ function PlanEpicRows({
   onAddStory: (title: string) => Promise<boolean>;
   onRestore: (kind: PlanKind, id: string) => void;
 }) {
-  const [addingStory, setAddingStory] = useState(false);
   return (
     <>
       <tr data-row="epic" data-epic-id={epic.id} data-archived={epic.archived || undefined} className={cn(ROW, "bg-os-well/40")}>
@@ -367,7 +422,7 @@ function PlanEpicRows({
               cta="Add story"
               indent
               open={addingStory}
-              onOpenChange={setAddingStory}
+              onOpenChange={onAddingStory}
               onSubmit={onAddStory}
             />
           )}

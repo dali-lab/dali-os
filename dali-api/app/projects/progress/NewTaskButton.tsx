@@ -6,7 +6,7 @@ import { useOutreachOptional } from "~/alumni/components/outreach/outreach-conte
 import { isEditingTarget } from "~/lib/shortcuts";
 import { cn } from "~/lib/cn";
 import { useEpicManagement, useProgress } from "./context";
-import { useProgressView } from "./hooks";
+import { useListMode, useProgressView } from "./hooks";
 import { useNewTask } from "./new-task";
 import { isPlanShortcut, requestCreate } from "./timeline/planning";
 
@@ -31,8 +31,10 @@ export function NewTaskButton() {
 function NewSplitButton({ onTask }: { onTask: () => void }) {
   const { projectId } = useProgress();
   const { view, setView } = useProgressView();
+  const { mode } = useListMode();
+  const answersHere = view === "timeline" || (view === "list" && mode === "plan");
   const create = (kind: "epic" | "story") => {
-    if (view !== "timeline") setView("timeline");
+    if (!answersHere) setView("timeline");
     requestCreate(kind, projectId);
   };
   const createRef = useRef(create);

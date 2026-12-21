@@ -26,7 +26,7 @@ function count(n: number, one: string, many: string): string {
 }
 
 export type PlanStoryRef = { id: string; epicId: string; archived?: boolean };
-export type PlanTaskRef = { epicId: string | null; storyId: string | null };
+export type PlanTaskRef = { id?: string; epicId: string | null; storyId: string | null };
 
 export function deleteCounts(
   kind: "epic" | "story",

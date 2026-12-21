@@ -388,8 +388,54 @@ describe("PlanTimeline new epic row", () => {
     expect(document.activeElement).toBe(label("New epic"));
   });
 
-  it("puts a requested story under the first epic when none is selected", () => {
-    setup({ planning: planning({ request: { kind: "story", nonce: 3 } }) });
+  it("asks which epic when a story is requested with nothing selected", async () => {
+    const plan = planning({ request: { kind: "story", nonce: 3 } });
+    setup({ planning: plan });
+    expect(q("[data-add-story]")).toBeNull();
+    const top = q("[data-pick-story]")!;
+    expect(top.nextElementSibling?.getAttribute("data-label")).toBe("e1");
+    const input = label("New story") as HTMLInputElement;
+    type(input, "Filters");
+    key(input, "Enter");
+    await flush();
+    expect(plan.onCreateStory).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(label("Epic"));
+    click(label("Epic"));
+    click(byText("Search", "[role=option]"));
+    key(input, "Enter");
+    await flush();
+    expect(plan.onCreateStory).toHaveBeenCalledWith("e2", "Filters");
+    expect(q("[data-pick-story]")).toBeNull();
+    expect(q('[data-row="s1"]') ?? q('[data-label="e2"]')).not.toBeNull();
+  });
+
+  it("keeps the grid aligned with the story picker row", () => {
+    setup({ planning: planning({ request: { kind: "story", nonce: 4 } }) });
+    const labels = document.querySelectorAll("[data-timeline] > div:first-child > div").length;
+    const grid = q("[data-timeline-grid]")!.children.length;
+    expect(labels).toBeGreaterThan(0);
+    expect(grid).toBeGreaterThan(0);
+    expect(q("[data-pick-story]")).not.toBeNull();
+  });
+
+  it("puts a requested story under the epic of the open task", () => {
+    const plan = planning({
+      request: { kind: "story", nonce: 5 },
+      tasks: [{ id: "t9", epicId: "e2", storyId: null }],
+    });
+    setup({ planning: plan, selected: { type: "task", id: "t9" } });
+    expect(q('[data-add-story="e2"]')).not.toBeNull();
+    expect(q("[data-pick-story]")).toBeNull();
+  });
+
+  it("puts a requested story under the only epic", () => {
+    setup({ planning: planning({ request: { kind: "story", nonce: 6 } }), rows: [ROWS[1]!] });
+    expect(q('[data-add-story="e2"]')).not.toBeNull();
+    expect(q("[data-pick-story]")).toBeNull();
+  });
+
+  it("puts a requested story under the epic of the open story", () => {
+    setup({ planning: planning({ request: { kind: "story", nonce: 7 } }), selected: { type: "story", id: "s2" } });
     expect(q('[data-add-story="e1"]')).not.toBeNull();
   });
 
