@@ -6,8 +6,6 @@ import type { ChecklistItem } from "./task-checklist";
 import { appendAcceptanceCriteria, readStoryChecklist } from "./story-acceptance";
 import type { TaskStatus } from "./task-board";
 
-export const STORY_NOTES_TEMPLATE = "As a …, I want … so that …";
-
 export function normStoryText(v: string | null | undefined): string | null {
   const t = (v ?? "").trim();
   return t === "" ? null : t;

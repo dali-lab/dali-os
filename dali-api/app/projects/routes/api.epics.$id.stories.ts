@@ -6,7 +6,6 @@ import {
   EpicArchivedError,
   normStoryText,
   parseStoryDay,
-  STORY_NOTES_TEMPLATE,
 } from "../lib/stories.server";
 import { ownerIfOnTeam } from "../lib/project-team.server";
 
@@ -80,7 +79,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       projectId: gate.projectId,
       fields: {
         title,
-        notes: normStoryText(body.notes) ?? STORY_NOTES_TEMPLATE,
+        notes: normStoryText(body.notes),
         ownerId: await ownerIfOnTeam(gate.projectId, gate.userId, { request }),
         startsAt: parseDay(body.startsAt),
         endsAt: parseDay(body.endsAt),

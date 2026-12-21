@@ -134,14 +134,14 @@ describe("validation", () => {
 });
 
 describe("create", () => {
-  it("appends at position 0 in an empty epic, nulls blanks, and starts the notes from the template", async () => {
+  it("appends at position 0 in an empty epic, and nulls blanks", async () => {
     const res = await call("POST", { title: " Login " });
     expect(await res.json()).toEqual({ id: "new-story" });
     expect(m.userStory.create).toHaveBeenCalledWith({
       data: {
         epicId: EPIC_ID,
         title: "Login",
-        notes: "As a …, I want … so that …",
+        notes: null,
         ownerId: "u1",
         position: 0,
         startsAt: null,
@@ -190,14 +190,14 @@ describe("create", () => {
     });
   });
 
-  it("keeps notes the caller wrote instead of the template", async () => {
+  it("keeps notes the caller wrote", async () => {
     await call("POST", { title: "a", notes: "Mine" });
     expect(m.userStory.create.mock.calls[0][0].data.notes).toBe("Mine");
   });
 
-  it("falls back to the template for blank notes", async () => {
+  it("never stores the description template as notes", async () => {
     await call("POST", { title: "a", notes: "   " });
-    expect(m.userStory.create.mock.calls[0][0].data.notes).toBe("As a …, I want … so that …");
+    expect(m.userStory.create.mock.calls[0][0].data.notes).toBeNull();
   });
 
   it("owns a new story by the caller when they are on the project team", async () => {
