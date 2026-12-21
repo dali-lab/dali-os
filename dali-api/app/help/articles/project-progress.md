@@ -1,12 +1,16 @@
 ---
 title: Project progress, sprints and the board
-summary: Plan and track work on the Progress tab with the Board, List and Timeline views, sprints, deadlines and the story panel.
+summary: Plan and track work on the Progress tab with Tasks and Plan views, the Board, List, Timeline and Outline layouts, sprints, deadlines and the story panel.
 paths: [/projects/:id, /core]
-keywords: [progress, board, list, timeline, milestone, checklist, sprint, sprints, rollover, carried over, deadline, story, epic, filter, display, new task, bulk edit, sprint settings, wrap up]
-questions: ["How do sprints work on the Progress tab?","What happens to unfinished tasks at the end of a sprint?","How do I switch between Board, List and Timeline?"]
+keywords: [progress, tasks, plan, outline, board, list, timeline, milestone, checklist, sprint, sprints, rollover, carried over, deadline, story, epic, filter, display, new task, bulk edit, sprint settings, wrap up]
+questions: ["How do sprints work on the Progress tab?","What happens to unfinished tasks at the end of a sprint?","How do I switch between Tasks, Plan and their layouts?"]
 ---
 
-The **Progress** tab is where a project team plans and tracks its work. It has three views, **Board**, **List** and **Timeline**, and the view you pick stays in the page link, so you can share it. The Core taskboard on [Core](/core) uses the same Board and List views, and the [Education taskboard](/education/taskboard) uses all three with offerings and due dates in place of sprints.
+The **Progress** tab is where a project team plans and tracks its work. It has two views. **Tasks** shows the work, as a **Board** or a **List**, one sprint at a time. **Plan** shows epics and stories, as a **Timeline** or an **Outline**, one term at a time. Pick Tasks or Plan on the left, then the layout beside it. Each side remembers the layout you used last, so clicking **Tasks** or **Plan** takes you back to it. The layout you pick stays in the page link, so you can share it.
+
+The toolbar is the same on every layout: the switches, then the sprint or term, then **Filter**, **Display** and **New task** on the right. The Core taskboard on [Core](/core) and the alumni outreach board have no Plan, so they show only Board and List. The [Education taskboard](/education/taskboard) has Tasks and Plan, with offerings and due dates in place of sprints, and its Plan is the offering timeline.
+
+If your Progress tab still shows **Board**, **List** and **Timeline** in a single switch, the Plan layouts are not turned on for you yet. Everything below about those three works the same way.
 
 ## How project work is organized
 
@@ -25,12 +29,12 @@ Done and Cancelled tasks leave the board when they are archived. See [Tasks and 
 A sprint is the span of time a task is planned in, usually one week. Sprints are numbered from the start of the term. You do not create them.
 
 - Use the arrows next to the sprint name to move between sprints. **Go to current sprint** jumps back.
-- On the List view, **All sprints** shows every task on the board instead of one sprint. The Board always shows one sprint.
+- On the List layout, **All sprints** shows every task on the board instead of one sprint. The Board always shows one sprint.
 - Open the sprint name to change when a new sprint starts: **Every Monday**, **Every week on** a weekday you choose, or **The day after a meeting** that repeats. If you can edit the project, the change applies to open tasks right away.
 
 ## Unfinished tasks move on
 
-When a sprint ends, tasks that are not done move into the next sprint and show a carried over count. Tasks that are done stay in the sprint they finished in. A project that does not run next term keeps its tasks in the last sprint of the term.
+When a sprint ends, tasks that are not done move into the next sprint and show where they came from, such as **From sprint 5**, with a count after it when they have moved more than once. The Board and the List say it the same way. Tasks that are done stay in the sprint they finished in. A project that does not run next term keeps its tasks in the last sprint of the term.
 
 After a sprint ends, the Board shows a summary of how many tasks were done and how many moved. **Review moved tasks** lists them, and you can **Split** a task into a continued copy and finish the original, or send it **To backlog**. Dismiss the summary when you are done with it.
 
@@ -48,11 +52,15 @@ When you move an unassigned task to **In progress**, it is assigned to you and a
 
 ## List
 
-The List view is a flat table of tasks that you sort by clicking a column heading. Tick the boxes to select tasks, then use the bar that appears to change their status, sprint, deadline, owner or story together, or to send them to the backlog. **End of their sprint** gives each task the default deadline of its own sprint.
+The List layout is a flat table of tasks that you sort by clicking a column heading. Tick the boxes to select tasks, then use the bar that appears to change their status, sprint, deadline, owner or story together, or to send them to the backlog. **End of their sprint** gives each task the default deadline of its own sprint.
 
 ## Timeline
 
-The Timeline shows epics and their stories across the term, or across every term the project ran with **All terms**. Drag the edge of an epic to change its dates if you are on the team. It is not available on the Core taskboard.
+The Timeline shows epics and their stories across the term. Use the arrows next to the term to move between terms, or open the term name and pick **All terms** to see every term the project ran. Epics with no weeks yet sit at the bottom in a **Not scheduled** group. Drag the edge of an epic to change its dates if you are on the team. **Filter** and **Display** work here too, and **Display** can open every epic's stories and hide milestones. It is not available on the Core taskboard.
+
+## Outline
+
+The Outline is the same epics and stories as a table, with priority, status, sprints, tasks done and owner. Use the term arrows to pick a term. **Display** turns columns on and off and shows archived epics and stories.
 
 Lab milestones Core set for your project sit in a row above the epics, each with a circle and its deadline if it has one. When Core gives a milestone a checklist, select the milestone to see it and tick each item as your team finishes it. The circle turns into a green check mark once every item is ticked. Ticks belong to your project only. Anyone on the team, and Core, can tick items.
 

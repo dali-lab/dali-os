@@ -1,6 +1,6 @@
 ---
 title: Plan epics and stories
-summary: Create, order, own, move and archive epics and stories from the Progress tab, use the Plan list, and bring over last term's unfinished epics.
+summary: Create, order, own, move and archive epics and stories from the Progress tab, use the Outline, and bring over last term's unfinished epics.
 flag: epic-story-management
 paths: [/projects/:id]
 keywords: [epic, epics, story, stories, plan, roadmap, owner, archive, restore, reorder, move, bring over, carry over, success metric, outcome, new epic, new story]
@@ -11,9 +11,9 @@ Epics and stories are how a project team plans the term on the **Progress** tab.
 
 ## Add an epic or a story
 
-- Open the arrow next to **New task** and pick **Epic** or **Story**. You can also press **Shift+E** for an epic or **Shift+S** for a story while the Progress tab is open. **C** still adds a task.
-- A new story goes under the epic you have open, or the epic of the story or task you have open. With nothing open, pick its epic next to the name. In the Plan list, new epics and stories are added right there.
-- On the **Timeline**, select **New epic** at the bottom, type a name and press **Enter**. A new epic shows as Not scheduled until you open it and set its weeks.
+- Open the arrow next to **New task** and pick **Epic** or **Story**. On Plan the menu lists Epic, Story, Task, and on Tasks it lists Task, Story, Epic. Picking Epic or Story from Tasks opens Plan in the layout you used last and adds the row there. You can also press **Shift+E** for an epic or **Shift+S** for a story while the Progress tab is open. **C** still adds a task.
+- A new story goes under the epic you have open, or the epic of the story or task you have open. With nothing open, pick its epic next to the name. In the Outline, new epics and stories are added right there.
+- On the **Timeline**, select **New epic** at the bottom, type a name and press **Enter**. A new epic goes in the **Not scheduled** group at the bottom until you open it and set its weeks.
 - To add a story, hover an epic's row and select **+**, or pick **Add story** from the epic's **…** menu. Type a name and press **Enter**.
 
 When a term has no epics yet, the Timeline shows **New epic** and **Bring over unfinished epics**.
@@ -42,13 +42,13 @@ Open an epic or story to see its panel.
 
 ## Archive or delete
 
-Archiving is the usual way to close out an epic or story you're done with. It hides it from the Timeline, the Plan list and the pickers (unless you turn on **Show archived** in the Plan list), but keeps its tasks and comments. Tasks under it stay on the board with an **Archived** tag. Pick **Archive** from its **…** menu or panel menu. A toast offers **Undo**, and opening an archived item from a link shows a banner that says who archived it and when, with **Restore**.
+Archiving is the usual way to close out an epic or story you're done with. It hides it from the Timeline, the Outline and the pickers (unless you turn on **Show archived** in the Outline's **Display**), but keeps its tasks and comments. Tasks under it stay on the board with an **Archived** tag. Pick **Archive** from its **…** menu or panel menu. A toast offers **Undo**, and opening an archived item from a link shows a banner that says who archived it and when, with **Restore**.
 
 Deleting is for mistakes. Deleting an epic deletes its stories; their tasks stay on the board without an epic. The confirmation says how many stories and tasks are affected.
 
-## See the plan as a list
+## See the plan as an outline
 
-In the **List** view, open **Display** and pick **Plan**. Each epic shows its stories with priority, status, sprints, tasks done and owner. When a story has no owner, the names of the people assigned to its tasks show in grey. **Not in a story** opens the task list filtered to that epic's tasks without a story. The Filter button's filters apply to the Plan list. Done and backlog epics start collapsed. Turn on **Show archived** in **Display** to see archived epics and stories, and select **Restore** to bring one back.
+On **Plan**, pick **Outline** next to the Tasks and Plan switch. Use the term arrows to pick a term. Each epic shows its stories with priority, status, sprints, tasks done and owner. When a story has no owner, the names of the people assigned to its tasks show in grey. **Not in a story** opens the task list filtered to that epic's tasks without a story. The Filter button's owner, epic and story filters apply to the Outline and the Timeline. Done and backlog epics start collapsed. Turn on **Show archived** in **Display**, where you can also turn columns on and off, to see archived epics and stories, and select **Restore** to bring one back.
 
 ## Bring over unfinished epics
 

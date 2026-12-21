@@ -8,6 +8,8 @@ import {
   columnsForAllTerms,
   columnsForTerm,
   epicsInTerm,
+  isUnscheduled,
+  unscheduledLast,
   countTasks,
   milestonesForColumns,
   withChecks,
@@ -584,5 +586,23 @@ describe("storyTargetEpic", () => {
     expect(storyTargetEpic(null, epics, tasks)).toBeNull();
     expect(storyTargetEpic({ type: "task", id: "t3" }, epics, tasks)).toBeNull();
     expect(storyTargetEpic({ type: "epic", id: "gone" }, epics, tasks)).toBeNull();
+  });
+});
+
+describe("Not scheduled grouping", () => {
+  const row = (id: string, startMs: number | null, endMs: number | null) => ({ id, startMs, endMs });
+
+  it("treats a row with no weeks as unscheduled", () => {
+    expect(isUnscheduled(row("a", null, null))).toBe(true);
+    expect(isUnscheduled(row("b", 1, 2))).toBe(false);
+  });
+
+  it("moves unscheduled epics to the bottom and keeps each group's order", () => {
+    const rows = [row("a", null, null), row("b", 1, 2), row("c", null, null), row("d", 3, 4)];
+    expect(unscheduledLast(rows).map((r) => r.id)).toEqual(["b", "d", "a", "c"]);
+  });
+
+  it("returns an empty list unchanged", () => {
+    expect(unscheduledLast([])).toEqual([]);
   });
 });

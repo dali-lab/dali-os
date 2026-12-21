@@ -40,7 +40,7 @@ describe("boardPolicy", () => {
       githubMirror: true,
       domain: true,
     });
-    expect(p.views).toEqual(["board", "list", "timeline"]);
+    expect(p.views).toEqual(["board", "list", "timeline", "outline"]);
     expect(p.display.hiddenWhenOff).toEqual(DEFAULT_HIDDEN_WHEN_OFF);
     expect(p.display.showDoneLabel).toBe("Show done");
   });

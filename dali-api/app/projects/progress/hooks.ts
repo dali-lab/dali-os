@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { useSearchParams, type SetURLSearchParams } from "react-router";
 import { recordPanelWriteOptions } from "~/components/side-panel/use-side-panel";
 import { useFeatureFlag } from "~/components/FeatureFlags";
@@ -18,8 +18,10 @@ import {
   browserStorage,
   defaultDisplayPrefs,
   displayStorageKey,
-  effectiveListMode,
-  listModes,
+  layoutForSide,
+  layoutsFor,
+  availableSides,
+  sideOf,
   formatSprintParam,
   SPRINT_ALL,
   allSprintsAvailable,
@@ -38,7 +40,7 @@ import {
   type DueFilter,
   type DisplayPrefs,
   type GroupBy,
-  type ListMode,
+  type ProgressSide,
   type ProgressView,
   type SideKind,
   type SidePanelState,
@@ -64,12 +66,20 @@ function useParamWriter(options: () => WriteOptions = () => URL_WRITE) {
 export function useProgressView(): {
   view: ProgressView;
   views: ProgressView[];
+  side: ProgressSide;
+  sides: ProgressSide[];
+  layouts: ProgressView[];
+  unified: boolean;
   setView: (next: ProgressView) => void;
+  setSide: (next: ProgressSide) => void;
 } {
   const { boardKind } = useProgress();
+  const unified = useFeatureFlag("epic-story-management");
   const [params] = useSearchParams();
   const write = useParamWriter();
-  const view = parseView(params.get(PARAMS.view), boardKind);
+  const { prefs } = useDisplayPrefs();
+  const view = parseView(params.get(PARAMS.view), boardKind, unified);
+  const side = sideOf(view);
   const setView = useCallback(
     (next: ProgressView) =>
       write((p) => {
@@ -78,7 +88,30 @@ export function useProgressView(): {
       }),
     [write],
   );
-  return { view, views: availableViews(boardKind), setView };
+  const setSide = useCallback(
+    (next: ProgressSide) => setView(layoutForSide(next, prefs.layouts, boardKind, unified)),
+    [setView, prefs.layouts, boardKind, unified],
+  );
+  return {
+    view,
+    views: availableViews(boardKind, unified),
+    side,
+    sides: availableSides(boardKind, unified),
+    layouts: layoutsFor(side, boardKind, unified),
+    unified,
+    setView,
+    setSide,
+  };
+}
+
+export function useRememberLayout(): void {
+  const { view, side, unified } = useProgressView();
+  const { prefs, setPrefs } = useDisplayPrefs();
+  const remembered = prefs.layouts[side];
+  useEffect(() => {
+    if (!unified || remembered === view) return;
+    setPrefs((current) => ({ layouts: { ...current.layouts, [side]: view } }));
+  }, [view, side, unified, remembered, setPrefs]);
 }
 
 export type SprintSelection = {
@@ -277,31 +310,18 @@ export function useDisplayPrefs(boardKind?: BoardKind): {
   return { prefs, setPrefs, setGroup, reset };
 }
 
-export function useListMode(): {
-  mode: ListMode;
-  modes: ListMode[];
-  setMode: (mode: ListMode) => void;
+export function usePlanDisplay(): {
   collapsedEpics: Record<string, boolean>;
   setEpicCollapsed: (epicId: string, collapsed: boolean) => void;
   showArchived: boolean;
 } {
-  const { boardKind } = useProgress();
-  const epicFlag = useFeatureFlag("epic-story-management");
   const { prefs, setPrefs } = useDisplayPrefs();
-  const setMode = useCallback((listMode: ListMode) => setPrefs({ listMode }), [setPrefs]);
   const setEpicCollapsed = useCallback(
     (epicId: string, collapsed: boolean) =>
       setPrefs((current) => ({ collapsedEpics: { ...current.collapsedEpics, [epicId]: collapsed } })),
     [setPrefs],
   );
-  return {
-    mode: effectiveListMode(prefs.listMode, boardKind, epicFlag),
-    modes: listModes(boardKind, epicFlag),
-    setMode,
-    collapsedEpics: prefs.collapsedEpics,
-    setEpicCollapsed,
-    showArchived: prefs.showArchived,
-  };
+  return { collapsedEpics: prefs.collapsedEpics, setEpicCollapsed, showArchived: prefs.showArchived };
 }
 
 export function useShowLooseTasks(): (epicId: string) => void {
@@ -310,7 +330,7 @@ export function useShowLooseTasks(): (epicId: string) => void {
   const write = useParamWriter();
   return useCallback(
     (epicId: string) => {
-      setPrefs({ listMode: "tasks", showDone: true });
+      setPrefs({ showDone: true });
       write((p) => {
         applyFiltersToParams(p, { ...parseFilters(p, boardKind), epic: epicId, story: NO_STORY });
         p.set(PARAMS.view, "list");

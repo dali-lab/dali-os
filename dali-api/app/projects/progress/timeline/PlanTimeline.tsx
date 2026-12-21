@@ -32,7 +32,7 @@ import {
   type TimelineColumn,
 } from "./layout";
 import { MilestoneChip } from "./MilestoneChip";
-import { carryLabel, type TimelineMilestone, type TimelineRow } from "./sources";
+import { carryLabel, isUnscheduled, type TimelineMilestone, type TimelineRow } from "./sources";
 import { TONE_EDGE, TONE_FILL, TONE_INK } from "./tones";
 import { EmptyState, type EmptyStateArt } from "~/components/ui/empty-state/EmptyState";
 import { movedOrder, type PlanKind } from "./actions";
@@ -70,7 +70,7 @@ export type TimelinePlanning = {
 
 export const NEW_EPIC_HINT = "Press Enter to add it. It shows as Not scheduled until you open it and set its weeks.";
 
-type Line = { type: "row"; row: TimelineRow; epic: TimelineRow | null } | { type: "add-story"; epicId: string } | { type: "pick-story" };
+type Line = { type: "row"; row: TimelineRow; epic: TimelineRow | null } | { type: "add-story"; epicId: string } | { type: "pick-story" } | { type: "group"; label: string };
 
 export type PlanTimelineProps = {
   columns: TimelineColumn[];
@@ -91,11 +91,14 @@ export type PlanTimelineProps = {
   emptyArt?: EmptyStateArt;
   measuredWidth?: number;
   planning?: TimelinePlanning;
+  groupUnscheduled?: boolean;
+  expandAll?: boolean;
 };
 
 const ROW_H = 40;
 const STORY_ROW_H = 30;
 const MILESTONE_LANE_H = 60;
+const GROUP_H = 28;
 
 function useElementWidth(override: number | undefined) {
   const ref = useRef<HTMLDivElement | null>(null);
@@ -122,7 +125,12 @@ export function PlanTimeline(props: PlanTimelineProps) {
   const scrolls = width > 0 && width - labelPx < minGridPx;
   const gridPx = Math.max(scrolls ? minGridPx : 0, width - labelPx);
   const gridRef = useRef<HTMLDivElement | null>(null);
-  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const expandAll = props.expandAll ?? false;
+  const [flipped, setFlipped] = useState<Set<string>>(() => new Set());
+  const isOpen = (id: string) => expandAll !== flipped.has(id);
+  useEffect(() => {
+    setFlipped(new Set());
+  }, [expandAll]);
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
 
@@ -153,16 +161,18 @@ export function PlanTimeline(props: PlanTimelineProps) {
     centeredFor.current = columnsKey;
   }, [columnsKey, scrolls, gridPx, columns, todayFrac]);
 
-  const rowLines: Line[] = rows.flatMap((r): Line[] => [
+  const firstUnscheduled = props.groupUnscheduled ? rows.findIndex(isUnscheduled) : -1;
+  const rowLines: Line[] = rows.flatMap((r, i): Line[] => [
+    ...(i === firstUnscheduled ? [{ type: "group" as const, label: "Not scheduled" }] : []),
     { type: "row", row: r, epic: null },
-    ...(expanded.has(r.id) ? r.children.map((c): Line => ({ type: "row", row: c, epic: r })) : []),
+    ...(isOpen(r.id) ? r.children.map((c): Line => ({ type: "row", row: c, epic: r })) : []),
     ...(planEdit && addingStory === r.id ? [{ type: "add-story" as const, epicId: r.id }] : []),
   ]);
 
   const lines: Line[] = planEdit && pickingStory ? [{ type: "pick-story" }, ...rowLines] : rowLines;
 
   function toggle(id: string) {
-    setExpanded((prev) => {
+    setFlipped((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
@@ -170,9 +180,15 @@ export function PlanTimeline(props: PlanTimelineProps) {
     });
   }
 
+  function openEpic(id: string) {
+    setFlipped((prev) => {
+      return expandAll !== prev.has(id) ? prev : new Set(prev).add(id);
+    });
+  }
+
   function startStory(epicId: string) {
     setPickingStory(false);
-    setExpanded((prev) => new Set(prev).add(epicId));
+    openEpic(epicId);
     setAddingStory(epicId);
     setFocusNonce((n) => n + 1);
   }
@@ -336,7 +352,11 @@ export function PlanTimeline(props: PlanTimelineProps) {
           </div>
         )}
         {lines.map((line) =>
-          line.type === "pick-story" ? (
+          line.type === "group" ? (
+            <div key="group-unscheduled" data-group="unscheduled" style={{ height: GROUP_H }} className="flex items-end border-t border-border/60 pb-1 text-xs font-medium text-muted-foreground">
+              {line.label}
+            </div>
+          ) : line.type === "pick-story" ? (
             <div key="pick-story" data-pick-story style={{ height: STORY_ROW_H }} className="flex items-center gap-1 pl-5 pr-1">
               <NewStoryRow
                 key={`pick-${focusNonce}`}
@@ -344,7 +364,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
                 onCreate={async (epicId, title) => {
                   const ok = await plan!.onCreateStory(epicId, title);
                   if (ok) {
-                    setExpanded((prev) => new Set(prev).add(epicId));
+                    openEpic(epicId);
                     setPickingStory(false);
                   }
                   return ok;
@@ -367,7 +387,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
               key={line.row.id}
               row={line.row}
               nested={line.row.kind === "story"}
-              open={expanded.has(line.row.id)}
+              open={isOpen(line.row.id)}
               compact={compact}
               selected={selected?.type === line.row.kind && selected.id === line.row.id}
               canEdit={editable && audience === "team"}
@@ -460,6 +480,9 @@ export function PlanTimeline(props: PlanTimelineProps) {
           )}
 
           {lines.map((line) => {
+            if (line.type === "group") {
+              return <div key="group-unscheduled" style={{ height: GROUP_H }} className="relative border-t border-border/60" />;
+            }
             if (line.type === "pick-story") {
               return <div key="pick-story" style={{ height: STORY_ROW_H }} className="relative" />;
             }

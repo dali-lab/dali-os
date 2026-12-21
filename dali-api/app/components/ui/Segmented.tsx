@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useLayoutEffect, useRef, useState, type ComponentType, type KeyboardEvent } from "react";
 import { cn } from "~/lib/cn";
 
 export type SegmentedOption<T extends string> = {
@@ -6,6 +6,7 @@ export type SegmentedOption<T extends string> = {
   label: string;
   count?: number;
   disabled?: boolean;
+  icon?: ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
 };
 
 /** A short either/or choice drawn as one pill with a thumb that slides to the
@@ -160,6 +161,7 @@ export function Segmented<T extends string>({
                 ),
             )}
           >
+            {o.icon && <o.icon className="mr-1.5 h-3.5 w-3.5 shrink-0" aria-hidden />}
             {o.label}
             {o.count != null && <span className="ml-1.5 tabular-nums opacity-60">{o.count}</span>}
           </button>

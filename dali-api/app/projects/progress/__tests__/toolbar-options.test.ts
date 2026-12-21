@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardFieldOptions, displayControls, toggleLabel } from "../toolbar-options";
+import { cardFieldOptions, displayControls, newMenuOrder, toggleLabel, toolbarControls } from "../toolbar-options";
 
 describe("display controls", () => {
   it("offers Status, Story, Owner on standard boards", () => {
@@ -52,27 +52,55 @@ describe("display controls", () => {
     expect(keys).not.toContain("task");
   });
 
-  it("offers the Plan list mode only on standard boards with the epic flag on", () => {
-    expect(displayControls("Standard", "list", { epicFlag: true, mode: "tasks" })!.listModes.map((m) => m.label)).toEqual(["Tasks", "Plan"]);
-    expect(displayControls("Standard", "list", { epicFlag: false, mode: "tasks" })!.listModes).toEqual([]);
-    expect(displayControls("Standard", "list")!.listModes).toEqual([]);
-    expect(displayControls("Standard", "board", { epicFlag: true, mode: "plan" })!.listModes).toEqual([]);
-    for (const kind of ["CoreBoard", "EducationBoard", "AlumniOutreach"] as const) {
-      expect(displayControls(kind, "list", { epicFlag: true, mode: "plan" })!.listModes).toEqual([]);
+  it("gives Outline its own Display with columns and Show archived and no task controls", () => {
+    const c = displayControls("Standard", "outline", { unified: true })!;
+    expect(c.planColumns.map((x) => x.label)).toEqual(["Priority", "Status", "Sprints", "Tasks done", "Owner"]);
+    expect(c.toggles).toEqual(["showArchived"]);
+    expect(c.columns).toEqual([]);
+    expect(c.groupBy).toEqual([]);
+    expect(toggleLabel("Standard", "showArchived")).toBe("Show archived");
+  });
+
+  it("gives Timeline a Display with stories expanded and milestones, and none for Education or flag off", () => {
+    const c = displayControls("Standard", "timeline", { unified: true })!;
+    expect(c.toggles).toEqual(["expandStories", "showMilestones"]);
+    expect(toggleLabel("Standard", "expandStories")).toBe("Show stories expanded");
+    expect(toggleLabel("Standard", "showMilestones")).toBe("Show milestones");
+    expect(displayControls("Standard", "timeline")).toBeNull();
+    expect(displayControls("EducationBoard", "timeline", { unified: true })).toBeNull();
+  });
+
+  it("keeps the task list and board Display free of Plan controls", () => {
+    for (const view of ["board", "list"] as const) {
+      const c = displayControls("Standard", view, { unified: true })!;
+      expect(c.planColumns).toEqual([]);
+      expect(c.toggles).not.toContain("showArchived");
+    }
+  });
+});
+
+describe("toolbar controls", () => {
+  it("puts the switches, period, Filter, Display and New in one order on every Standard view", () => {
+    for (const view of ["board", "list", "timeline", "outline"] as const) {
+      expect(toolbarControls("Standard", view)).toEqual(["side", "layout", "period", "filter", "display", "new"]);
     }
   });
 
-  it("drops task columns and Show done while Plan is on and offers Show archived", () => {
-    const c = displayControls("Standard", "list", { epicFlag: true, mode: "plan" })!;
-    expect(c.columns).toEqual([]);
-    expect(c.toggles).toEqual(["showArchived"]);
-    expect(toggleLabel("Standard", "showArchived")).toBe("Show archived");
-    expect(displayControls("Standard", "list", { epicFlag: true, mode: "tasks" })!.toggles).not.toContain("showArchived");
-    expect(displayControls("Standard", "board", { epicFlag: true, mode: "plan" })!.toggles).not.toContain("showArchived");
-    expect(displayControls("Standard", "list", { epicFlag: false, mode: "plan" })!.columns.length).toBeGreaterThan(0);
+  it("has no side switch for Core and Outreach, only the layout switch", () => {
+    for (const kind of ["CoreBoard", "AlumniOutreach"] as const) {
+      for (const view of ["board", "list"] as const) {
+        expect(toolbarControls(kind, view)).toEqual(["layout", "period", "filter", "display", "new"]);
+      }
+    }
   });
 
-  it("has no display controls on the timeline", () => {
-    expect(displayControls("Standard", "timeline")).toBeNull();
+  it("has no layout switch on the Education Plan", () => {
+    expect(toolbarControls("EducationBoard", "timeline")).toEqual(["side", "period", "filter", "new"]);
+    expect(toolbarControls("EducationBoard", "board")).toEqual(["side", "layout", "period", "filter", "display", "new"]);
+  });
+
+  it("orders the New menu by side", () => {
+    expect(newMenuOrder("tasks")).toEqual(["task", "story", "epic"]);
+    expect(newMenuOrder("plan")).toEqual(["epic", "story", "task"]);
   });
 });

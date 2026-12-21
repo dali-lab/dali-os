@@ -6,9 +6,16 @@ import { useOutreachOptional } from "~/alumni/components/outreach/outreach-conte
 import { isEditingTarget } from "~/lib/shortcuts";
 import { cn } from "~/lib/cn";
 import { useEpicManagement, useProgress } from "./context";
-import { useListMode, useProgressView } from "./hooks";
+import { useProgressView } from "./hooks";
+import { newMenuOrder, type NewMenuItem } from "./toolbar-options";
 import { useNewTask } from "./new-task";
 import { isPlanShortcut, requestCreate } from "./timeline/planning";
+
+const MENU_ITEMS: Record<NewMenuItem, { label: string; shortcut?: string }> = {
+  task: { label: "Task" },
+  story: { label: "Story", shortcut: "⇧S" },
+  epic: { label: "Epic", shortcut: "⇧E" },
+};
 
 const KBD = "touch:hidden rounded-[4px] border border-current/35 px-1 font-mono text-[10px] leading-4 opacity-80";
 
@@ -30,11 +37,9 @@ export function NewTaskButton() {
 
 function NewSplitButton({ onTask }: { onTask: () => void }) {
   const { projectId } = useProgress();
-  const { view, setView } = useProgressView();
-  const { mode } = useListMode();
-  const answersHere = view === "timeline" || (view === "list" && mode === "plan");
+  const { side, setSide } = useProgressView();
   const create = (kind: "epic" | "story") => {
-    if (!answersHere) setView("timeline");
+    if (side !== "plan") setSide("plan");
     requestCreate(kind, projectId);
   };
   const createRef = useRef(create);
@@ -68,9 +73,11 @@ function NewSplitButton({ onTask }: { onTask: () => void }) {
           </button>
         }
       >
-        <MenuItem onSelect={onTask}>Task</MenuItem>
-        <MenuItem shortcut="⇧S" onSelect={() => setTimeout(() => create("story"))}>Story</MenuItem>
-        <MenuItem shortcut="⇧E" onSelect={() => setTimeout(() => create("epic"))}>Epic</MenuItem>
+        {newMenuOrder(side).map((item) => (
+          <MenuItem key={item} shortcut={MENU_ITEMS[item].shortcut} onSelect={() => (item === "task" ? onTask() : setTimeout(() => create(item)))}>
+            {MENU_ITEMS[item].label}
+          </MenuItem>
+        ))}
       </Menu>
     </div>
   );

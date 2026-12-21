@@ -49,18 +49,18 @@ function data(kind: BoardKind = "Standard") {
   };
 }
 
-function storePrefs(listMode: "tasks" | "plan", collapsedEpics: Record<string, boolean> = {}, extra: Record<string, unknown> = {}) {
+function storePrefs(collapsedEpics: Record<string, boolean> = {}, extra: Record<string, unknown> = {}) {
   window.localStorage.setItem(
     `${DISPLAY_STORAGE_PREFIX}p1`,
-    JSON.stringify({ ...defaultDisplayPrefs("Standard"), listMode, collapsedEpics, ...extra }),
+    JSON.stringify({ ...defaultDisplayPrefs("Standard"), collapsedEpics, ...extra }),
   );
 }
 
 const stored = () => JSON.parse(window.localStorage.getItem(`${DISPLAY_STORAGE_PREFIX}p1`)!);
 
 async function mountPlan(opts: { canEdit?: boolean; kind?: BoardKind; query?: string; showArchived?: boolean } = {}) {
-  storePrefs("plan", {}, { showArchived: opts.showArchived ?? false });
-  return render({ url: `/?view=list${opts.query ?? ""}`, options, tasks, data: data(opts.kind), canEdit: opts.canEdit, flags: ON });
+  storePrefs({}, { showArchived: opts.showArchived ?? false });
+  return render({ url: `/?view=outline${opts.query ?? ""}`, options, tasks, data: data(opts.kind), canEdit: opts.canEdit, flags: ON });
 }
 
 const rowTitles = (kind: string) =>
@@ -98,40 +98,26 @@ afterEach(() => {
 });
 
 describe("Plan list mode", () => {
-  it("offers Plan in the Display menu and switches the list to it", async () => {
-    await render({ url: "/?view=list", options, tasks, data: data(), flags: ON });
-    expect(displayButton()?.textContent).toBe("Display");
-    await click(displayButton()!);
-    const plan = [...document.querySelectorAll('[role="radio"]')].find((r) => r.textContent === "Plan");
-    expect(plan).toBeTruthy();
-    await click(plan!);
-    expect(q('[data-list-mode="plan"]')).toBeTruthy();
-    expect(displayButton()?.textContent).toBe("Display · Plan");
-    expect(JSON.parse(window.localStorage.getItem(`${DISPLAY_STORAGE_PREFIX}p1`)!).listMode).toBe("plan");
+  it("opens Outline from the Plan layout switch and remembers it", async () => {
+    await render({ url: "/?view=timeline", options, tasks, data: data(), flags: ON });
+    await click(q('[aria-label="Layout"] [role="radio"]:nth-child(2)'));
+    expect(q('[data-view="outline"]')).toBeTruthy();
+    expect(stored().layouts.plan).toBe("outline");
+    expect(stored().listMode).toBeUndefined();
   });
 
   it("has no Plan option and shows the task list when the flag is off", async () => {
-    storePrefs("plan");
-    await render({ url: "/?view=list", options, tasks, data: data(), flags: {} });
-    expect(q('[data-list-mode="plan"]')).toBeNull();
-    expect(displayButton()?.textContent).toBe("Display");
-    await click(displayButton()!);
-    expect(q('[aria-label="List mode"]')).toBeNull();
+    storePrefs();
+    await render({ url: "/?view=outline", options, tasks, data: data(), flags: {} });
+    expect(q('[data-view="outline"]')).toBeNull();
+    expect(q('[data-view="board"]')).toBeTruthy();
+    expect(q('[aria-label="Layout"]')).toBeNull();
   });
 
   it.each(["CoreBoard", "EducationBoard", "AlumniOutreach"] as const)("has no Plan option on the %s", async (kind) => {
-    window.localStorage.setItem(
-      `${DISPLAY_STORAGE_PREFIX}p1`,
-      JSON.stringify({ ...defaultDisplayPrefs(kind), listMode: "plan" }),
-    );
-    await render({ url: "/?view=list", options, tasks, data: data(kind), kind, flags: ON });
-    expect(q('[data-list-mode="plan"]')).toBeNull();
-    const display = displayButton();
-    if (display) {
-      expect(display.textContent).toBe("Display");
-      await click(display);
-      expect(q('[aria-label="List mode"]')).toBeNull();
-    }
+    await render({ url: "/?view=outline", options, tasks, data: data(kind), kind, flags: ON });
+    expect(q('[data-view="outline"]')).toBeNull();
+    expect(q('[aria-label="Progress area"]') !== null).toBe(kind === "EducationBoard");
   });
 
   it("renders open epics with their stories, columns and derived owners", async () => {
@@ -214,8 +200,8 @@ describe("Plan list mode", () => {
 
   it("shows an empty state with a New epic action when the project has no epics", async () => {
     const calls = mockFetch();
-    storePrefs("plan");
-    await render({ url: "/?view=list", options: { ...options, epics: [], stories: [] }, tasks: [], data: data(), flags: ON });
+    storePrefs();
+    await render({ url: "/?view=outline", options: { ...options, epics: [], stories: [] }, tasks: [], data: data(), flags: ON });
     expect(q('[data-testid="plan-empty"]')?.textContent).toContain("No epics yet");
     await click([...q('[data-testid="plan-empty"]')!.querySelectorAll("button")].find((b) => b.textContent === "New epic")!);
     await submitName("Epic name", "Payments");
@@ -223,8 +209,8 @@ describe("Plan list mode", () => {
   });
 
   it("has no New epic action in the empty state without edit access", async () => {
-    storePrefs("plan");
-    await render({ url: "/?view=list", options: { ...options, epics: [], stories: [] }, tasks: [], data: data(), canEdit: false, flags: ON });
+    storePrefs();
+    await render({ url: "/?view=outline", options: { ...options, epics: [], stories: [] }, tasks: [], data: data(), canEdit: false, flags: ON });
     expect(q('[data-testid="plan-empty"]')?.textContent).toContain("No epics yet");
     expect(q('[data-testid="plan-empty"] button')).toBeNull();
   });
@@ -241,8 +227,8 @@ describe("Plan list mode", () => {
 
   it("closes the add row on Escape without closing the open side panel", async () => {
     mockFetch();
-    storePrefs("plan");
-    const { router } = await render({ url: "/?view=list&side=epic:e1", options, tasks, data: data(), flags: ON });
+    storePrefs();
+    const { router } = await render({ url: "/?view=outline&side=epic:e1", options, tasks, data: data(), flags: ON });
     await click([...document.querySelectorAll("button")].find((b) => b.textContent === "New epic")!);
     const input = q<HTMLInputElement>('input[aria-label="Epic name"]')!;
     const ev = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
@@ -261,16 +247,16 @@ describe("Plan list mode", () => {
     expect(params.get("epic")).toBe("e1");
     expect(params.get("story")).toBe("none");
     expect(params.get("sprint")).toBe("all");
-    expect(q('[data-list-mode="plan"]')).toBeNull();
-    expect(stored().listMode).toBe("tasks");
+    expect(q('[data-view="outline"]')).toBeNull();
+    expect(params.get("view")).toBe("list");
     expect(stored().showDone).toBe(true);
     expect(document.querySelectorAll('[data-view="list"] tbody tr')).toHaveLength(2);
     expect(displayFilterLabel()).toBe("Filter, 2 active");
   });
 
   it("lists every loose task the count promises even when done tasks were hidden", async () => {
-    storePrefs("plan", {}, { showDone: false });
-    const { router } = await render({ url: "/?view=list", options, tasks, data: data(), flags: ON });
+    storePrefs({}, { showDone: false });
+    const { router } = await render({ url: "/?view=outline", options, tasks, data: data(), flags: ON });
     expect(q('tr[data-row="loose"]')?.textContent).toContain("Not in a story · 2 tasks");
     await click(q('tr[data-row="loose"] button'));
     expect(new URLSearchParams(router.state.location.search).get("epic")).toBe("e1");

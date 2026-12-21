@@ -6,4 +6,5 @@ export const NOT_A_QUERY: Record<string, Record<string, string>> = {
   "calendar/lib/google-reconcile-plan.ts": { organizer: "Boolean on a reconcile result." },
   "hiring/lib/hiring-events.server.ts": { applicant: "Boolean on a check-in roster row." },
   "projects/progress/state.ts": { owner: "Card field visibility flag." },
+  "projects/progress/list/PlanList.tsx": { owner: "Outline column visibility flag." },
 };
