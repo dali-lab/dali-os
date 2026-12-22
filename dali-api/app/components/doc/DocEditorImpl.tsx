@@ -814,6 +814,7 @@ function DocView(
         className={[
           "dali-doc",
           props.density === "compact" ? "dali-doc--compact" : "",
+          features.components ? "dali-doc--page" : "",
           props.className ?? "",
         ]
           .filter(Boolean)

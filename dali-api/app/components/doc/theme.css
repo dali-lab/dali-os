@@ -465,10 +465,10 @@ html:root .doc-canvas--small .doc-title {
   font-size: 20px;
 }
 
-.doc-canvas .dali-doc .bn-block-content:is([data-content-type="paragraph"], [data-content-type="bulletListItem"], [data-content-type="numberedListItem"]) {
+.dali-doc--page .bn-block-content:is([data-content-type="paragraph"], [data-content-type="bulletListItem"], [data-content-type="numberedListItem"]) {
   line-height: 1.65;
 }
-.doc-canvas .dali-doc .bn-block-content[data-content-type="paragraph"] {
+.dali-doc--page .bn-block-content[data-content-type="paragraph"] {
   padding-block: 5px;
 }
 
