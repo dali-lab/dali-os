@@ -47,6 +47,9 @@ afterEach(() => {
   container.remove();
 });
 
+const dayToggle = (name: string) => [...container.querySelectorAll("label")]
+  .find((l) => l.textContent === name)!.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+
 describe("WorkingHoursCard day edits", () => {
   const field = (part: string) => container.querySelector<HTMLInputElement>(`input[aria-label="Mon segment ${part}"]`)!;
   const press = (label: string) => act(() => {
@@ -70,13 +73,31 @@ describe("WorkingHoursCard day edits", () => {
     expect(field("2 end").value).toBe("");
     enter("2 start", "1:15 pm");
     enter("2 end", "18:40");
-    act(() => container.querySelector<HTMLButtonElement>('[aria-label="Mon segment 2 Remote"]')!.click());
+    const location = container.querySelector('[aria-label="Mon segment 2 location"]')!;
+    const [inPerson, remote] = location.querySelectorAll<HTMLButtonElement>('[role="radio"]');
+    expect(inPerson.textContent).toBe("In person");
+    expect(remote.textContent).toBe("Remote");
+    act(() => remote.click());
+    expect(remote.getAttribute("aria-checked")).toBe("true");
     expect(submit).not.toHaveBeenCalled();
     press("Save Mon");
     expect(JSON.parse(submit.mock.calls[0][0].segments)).toEqual([
       { startMinute: 540, endMinute: 697, location: "InPerson" },
       { startMinute: 795, endMinute: 1120, location: "Remote" },
     ]);
+  });
+
+  it("supports keyboard location changes and restores the saved location on cancel", () => {
+    const location = container.querySelector('[aria-label="Mon segment 1 location"]')!;
+    const [inPerson, remote] = location.querySelectorAll<HTMLButtonElement>('[role="radio"]');
+    act(() => {
+      inPerson.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    });
+    expect(remote.getAttribute("aria-checked")).toBe("true");
+    expect(document.activeElement).toBe(remote);
+    press("Cancel");
+    expect(inPerson.getAttribute("aria-checked")).toBe("true");
+    expect(submit).not.toHaveBeenCalled();
   });
 
   it("keeps invalid ranges editable and lets the user cancel the entire draft", () => {
@@ -103,7 +124,7 @@ describe("WorkingHoursCard day edits", () => {
   });
 
   it("saves only the day that changed", async () => {
-    const tuesday = container.querySelector<HTMLButtonElement>("button[aria-label='Tue enabled']")!;
+    const tuesday = dayToggle("Tuesday");
     await act(async () => tuesday.click());
     expect(submit).toHaveBeenCalledTimes(1);
     expect(submit).toHaveBeenCalledWith(
@@ -119,7 +140,7 @@ describe("WorkingHoursCard while the week is being seeded", () => {
     fd.set("intent", "seed-working-hours");
     fetcherState = { state: "submitting", formData: fd };
     await act(async () => root.render(createElement(WorkingHoursCard, { workingHours: week, hasPersisted: true })));
-    const tuesday = container.querySelector<HTMLButtonElement>("button[aria-label='Tue enabled']")!;
+    const tuesday = dayToggle("Tuesday");
     expect(tuesday.disabled).toBe(true);
     await act(async () => tuesday.click());
     expect(submit).not.toHaveBeenCalled();
@@ -128,7 +149,7 @@ describe("WorkingHoursCard while the week is being seeded", () => {
   it("edits again once the seed has landed", async () => {
     fetcherState = { state: "idle" };
     await act(async () => root.render(createElement(WorkingHoursCard, { workingHours: week, hasPersisted: true })));
-    const tuesday = container.querySelector<HTMLButtonElement>("button[aria-label='Tue enabled']")!;
+    const tuesday = dayToggle("Tuesday");
     expect(tuesday.disabled).toBe(false);
   });
 });

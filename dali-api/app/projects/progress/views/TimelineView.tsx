@@ -1,12 +1,12 @@
 import { useMemo, useState } from "react";
 import { useRevalidator } from "react-router";
-import { useDialog } from "~/components/ui/dialog";
+import { useNewTask } from "../new-task";
 import { useToast } from "~/components/ui/toast";
 import { useProgress } from "../context";
 import { useSidePanel } from "../hooks";
 import { flattenSprints } from "../sprints";
 import { PlanTimeline } from "../timeline/PlanTimeline";
-import { createStory, rescheduleEpic, setMilestoneCheck } from "../timeline/actions";
+import { rescheduleEpic, setMilestoneCheck } from "../timeline/actions";
 import { applyWeekToBoardParams } from "../timeline/params";
 import { useTimelineParams } from "../timeline/TimelineControls";
 import {
@@ -35,7 +35,7 @@ function PlanTimelineView(_props: TimelineViewProps) {
   const { panel, openEpic, openStory } = useSidePanel();
   const { zoom, termParam, epicScope, write } = useTimelineParams();
   const revalidator = useRevalidator();
-  const dialog = useDialog();
+  const newTask = useNewTask();
   const toast = useToast();
 
   const sprints = useMemo(() => flattenSprints(data.terms), [data.terms]);
@@ -126,16 +126,7 @@ function PlanTimelineView(_props: TimelineViewProps) {
           .then(() => revalidator.revalidate())
           .catch((e: unknown) => toast.error(e instanceof Error ? e.message : "The epic could not be rescheduled."));
       }}
-      onAddStory={async (epicId) => {
-        const title = await dialog.prompt({ title: "Add story", label: "Story name" });
-        if (!title?.trim()) return;
-        try {
-          await createStory(epicId, title.trim());
-          revalidator.revalidate();
-        } catch (e) {
-          toast.error(e instanceof Error ? e.message : "The story could not be added.");
-        }
-      }}
+      onAddStory={canEdit ? (epicId) => newTask.open({ kind: "story", epicId }) : undefined}
       emptyArt="timeline-bars"
       emptyText="Epics and their stories appear here once the team plans them."
     />

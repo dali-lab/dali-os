@@ -66,6 +66,14 @@ Select a story or an epic to open its panel beside the page. Stories keep notes,
 
 **Display** changes the layout. On the Board it sets what the columns group by (status, story or owner), which card details show, whether empty groups show, and **Show done**. On the List it chooses the columns. Your Display choices are remembered for you on that board.
 
+## Plan an epic, story or task
+
+Choose **New** on a project board, list or timeline. Select **Epic** for a large goal, **Story** for an outcome within an epic, or **Task** for an individual piece of work.
+
+- To build a plan from scratch, name an epic and choose **Create & add story**. Name the story and choose **Create & add task**. Each step saves its own item. Closing the dialog leaves saved items in place.
+- To file a task, choose a story to fill in its epic automatically. Choosing an epic first narrows the list of stories. You can also attach a task directly to an epic or leave both fields empty.
+- To add work from a panel, use **Add story** on an epic or **Add task** on a story. The dialog fills in the parent for you.
+
 ## Add a task
 
-Press **C** anywhere in the app, or choose **New task**, to open the new task dialog. Only the title is required. The dialog fills in the sprint, parent and owner from where you started, and you can change them. Turn on **Create more tasks** to keep the dialog open for the next task. To add a picture, drag an image onto the description, here or in an open task. Anywhere outside a project, the dialog first asks which project the task is for.
+Press **C** anywhere in the app, or choose **New** on a project board, to open the new task dialog. Only the title is required. The dialog fills in the sprint, parent and owner from where you started, and you can change them. Turn on **Create more tasks** to keep the dialog open for the next task. To add a picture, drag an image onto the description, here or in an open task. Anywhere outside a project, the dialog first asks which project the task is for.

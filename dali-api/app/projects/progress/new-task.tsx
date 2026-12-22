@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 import type { TaskStatus } from "~/projects/lib/task-board";
 
 export type NewTaskSeed = {
+  kind?: "epic" | "story" | "task";
   status?: TaskStatus;
   sprintStartsOn?: number | null;
   storyId?: string | null;

@@ -922,7 +922,7 @@ export function ScheduleWeekGrid({
     <WeekGrid
       days={days}
       eventsByDay={eventsByDay}
-      showSubHourGrid
+      showSubHourGrid={isAggregate || hideAvailability ? true : "availability"}
       // The availability grid always lives inside a scrollport (the compact
       // preview's own box, or the /calendar composer's scroll section), so pin
       // the weekday header — otherwise it scrolls off and you lose which day
@@ -986,9 +986,9 @@ export function ScheduleWeekGrid({
                 key={dayStartMs}
                 date={days[dayIdx].dateUtc}
                 at={(hour) => cellMs(dayIdx, hour)}
-                onPick={onSelectRange ? (hour) => {
+                onPick={onSelectRange ? (hour, endHour) => {
                   const date = days[dayIdx].dateUtc;
-                  onSelectRange(dayHourToLocal(date, hour), dayHourToLocal(date, hour + meetingMinutes / 60));
+                  onSelectRange(dayHourToLocal(date, hour), dayHourToLocal(date, endHour ?? hour + meetingMinutes / 60));
                 } : undefined}
                 namesFor={(start, end) => {
                   const group = groupAt(start, end);
@@ -1091,7 +1091,7 @@ export function ScheduleWeekGrid({
                 ? <span className="font-semibold text-foreground">{userLabel(usersById.get(hoveredUserId)!)}’s availability</span>
                 : (
                   <>
-                    <span className="touch:hidden">Hover for names. Click a start time ({meetingMinutes} min).</span>
+                    <span className="touch:hidden">Hover for names. Click for {meetingMinutes} min or drag to set the length.</span>
                     <span className="hidden touch:inline">Tap a start time ({meetingMinutes} min).</span>
                   </>
                 )}

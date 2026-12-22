@@ -23,7 +23,7 @@ Typing a room name in **Location** can hold that room for the meeting. See [Room
 
 ## Find a time
 
-With guests added, the grid on the left shows each person's free time for the week, built from their working hours and linked Google calendars. Darker green means more people are free. The counts include only people with known availability. Hover over a time or focus a day and use the arrow keys to see names for each 15-minute interval. Click or tap a start time, or press Enter on a focused interval. Pick another time to move the meeting. The length defaults to 30 minutes. Change the end time in the form to adjust it. The week arrows move forward and back.
+With guests added, the grid on the left shows each person's free time for the week, built from their working hours and linked Google calendars. Darker green means more people are free. The counts include only people with known availability. Hover over a time or focus a day and use the arrow keys to see names for each 15-minute interval. Click or tap a start time, or press Enter on a focused interval. Pick another time to move the meeting. A click keeps the current length, initially 30 minutes. Drag up or down in a day to set the length in 15-minute steps. A white label previews the time range before you release. You can also edit the end time in the form. The week arrows move forward and back.
 
 Guests who have not linked a Google calendar are listed under **No calendar** because their availability is unknown. A guest invited by email shows no availability.
 

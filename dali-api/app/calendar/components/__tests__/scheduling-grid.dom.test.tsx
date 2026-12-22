@@ -3,7 +3,7 @@ import { act } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router";
 import { renderDom } from "~/test-utils/render";
-import { availabilityTint } from "~/calendar/lib/event-block";
+import { availabilityTint, HOUR_PX } from "~/calendar/lib/event-block";
 import { ScheduleWeekGrid } from "../scheduling";
 
 const interval = (start: number, end: number) => ({
@@ -102,4 +102,44 @@ it("lets you move the meeting across days without ranking slots or dragging", as
   pointer("pointerdown", 0);
   pointer("click", 0);
   expect(choose).toHaveBeenLastCalledWith("2026-06-01T00:00", "2026-06-01T00:30");
+});
+
+it("previews mouse ranges before committing once and leaves touch scrolling alone", async () => {
+  const choose = vi.fn();
+  const el = await mount({
+    days: [],
+    perUser: users.map(({ id }) => ({
+      userId: id, hasCalendar: true, calendarError: false,
+      free: [interval(9, 14)], working: [interval(8, 17)],
+    })),
+  }, choose);
+  const mon = el.querySelector('[aria-label="Mon availability"]')!;
+  const pointer = (type: string, hour: number, pointerType = "mouse") => act(() => {
+    const event = new MouseEvent(type, {
+      bubbles: true, clientY: Math.round(hour * HOUR_PX), buttons: type === "pointerup" ? 0 : 1,
+    });
+    Object.defineProperties(event, { pointerType: { value: pointerType }, pointerId: { value: 1 } });
+    mon.dispatchEvent(event);
+  });
+  pointer("pointerdown", 9);
+  pointer("pointermove", 10.25);
+  expect(document.querySelector('[role="status"]')?.textContent).toContain("9:00 AM – 10:15 AM");
+  expect(choose).not.toHaveBeenCalled();
+  pointer("pointerup", 10.25);
+  pointer("click", 10.25);
+  expect(choose).toHaveBeenCalledTimes(1);
+  expect(choose).toHaveBeenLastCalledWith("2026-06-01T09:00", "2026-06-01T10:15");
+  pointer("pointerdown", 12);
+  pointer("pointermove", 11.5);
+  pointer("pointerup", 11.5);
+  expect(choose).toHaveBeenLastCalledWith("2026-06-01T11:30", "2026-06-01T12:00");
+  pointer("pointerdown", 11);
+  pointer("pointermove", 13);
+  act(() => { mon.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+  pointer("pointerup", 13);
+  pointer("pointerdown", 10, "touch");
+  pointer("pointermove", 11, "touch");
+  pointer("pointercancel", 11, "touch");
+  expect(choose).toHaveBeenCalledTimes(2);
+  expect(document.querySelector('[role="status"]')).toBeNull();
 });

@@ -13,10 +13,6 @@ export function rescheduleEpic(id: string, span: Span): Promise<void> {
   return post(`/api/epics/${id}`, epicDatesBody(span));
 }
 
-export function createStory(epicId: string, title: string): Promise<void> {
-  return post(`/api/epics/${epicId}/stories`, { title });
-}
-
 export function setMilestoneCheck(projectId: string, itemId: string, done: boolean): Promise<void> {
   return post(`/api/projects/${projectId}/milestone-checks`, { itemId, done });
 }

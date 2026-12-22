@@ -77,15 +77,22 @@ function useTrackOverflow(
   useLayoutEffect(() => {
     const track = trackRef.current;
     if (!track) return;
+    // A sliding thumb can briefly extend past the last item after a resize.
+    // In that case scrollWidth alone leaves a stale fade over the active tab.
+    const maxScroll = () => {
+      const last = track.lastElementChild as HTMLElement | null;
+      if (!last || last.offsetLeft + last.offsetWidth <= track.clientWidth) return 0;
+      return track.scrollWidth - track.clientWidth;
+    };
     const update = () => {
-      const max = track.scrollWidth - track.clientWidth;
+      const max = maxScroll();
       const next = { start: max > 1 && track.scrollLeft > 1, end: max > 1 && track.scrollLeft < max - 1 };
       setEdges((prev) => (prev.start === next.start && prev.end === next.end ? prev : next));
     };
     // Only reveal the selection on layout or tab changes. A user scrolling
     // the strip to explore other tabs should stay where they scrolled.
     const measure = () => {
-      const max = track.scrollWidth - track.clientWidth;
+      const max = maxScroll();
       const el = track.querySelector<HTMLElement>("[aria-selected='true'], [aria-current='page']");
       if (max > 0 && el && el.offsetWidth > 0) {
         const left = el.offsetLeft;

@@ -82,8 +82,8 @@ describe("New task dialog", () => {
     expect(byLabel("Status")!.querySelector("svg")).toBeNull();
     expect(q("[role=dialog] [aria-label=Sprint]")!.textContent).toMatch(/^Sprint \d+$/);
     expect(byLabel("Assignee")!.textContent).toBe("AL" + "Ada (you)");
-    expect(byLabel("Part of")!.textContent).toBe("Part of");
-    expect(byLabel("Part of")!.querySelector("svg")).toBeNull();
+    expect(byLabel("Epic")!.textContent).toBe("No epic");
+    expect(byLabel("Story")!.textContent).toBe("No story");
     expect(dialog()!.textContent).toContain("Create task");
     expect(dialog()!.textContent).toMatch(/⌘↵|Ctrl\+Enter/);
   });
@@ -234,7 +234,7 @@ describe("New task dialog", () => {
   it("shows the parent and domain on a project board and hides them on the Core board", async () => {
     await render({});
     await openDialog();
-    expect(byLabel("Part of")).not.toBeNull();
+    expect(byLabel("Epic")).not.toBeNull();
     const more = [...document.querySelectorAll<HTMLElement>("[role=dialog] button")].find((b) => b.textContent?.trim() === "More")!;
     await click(more);
     expect(byLabel("Domain")).not.toBeNull();
@@ -242,7 +242,7 @@ describe("New task dialog", () => {
 
     await render({ kind: "CoreBoard" });
     await openDialog();
-    expect(byLabel("Part of")).toBeNull();
+    expect(byLabel("Epic")).toBeNull();
     await click([...document.querySelectorAll<HTMLElement>("[role=dialog] button")].find((b) => b.textContent?.trim() === "More")!);
     expect(byLabel("Domain")).toBeNull();
     expect(dialog()!.textContent).toContain("Core taskboard");
@@ -252,10 +252,58 @@ describe("New task dialog", () => {
     expect(calls.find((c) => c.method === "PATCH")).toBeUndefined();
   });
 
+  it("selects an existing story directly and clears it when the epic is removed", async () => {
+    await render({});
+    await openDialog();
+    await pick(byLabel("Story"), "Login story");
+    expect(byLabel("Epic")!.textContent).toContain("Accounts");
+    await pick(byLabel("Epic"), "No epic");
+    expect(byLabel("Story")!.textContent).toBe("No story");
+    await type(title(), "Independent");
+    await press(title(), { key: "Enter" });
+    expect(creates()[0].body).not.toHaveProperty("storyId");
+    expect(creates()[0].body).not.toHaveProperty("epicId");
+  });
+
+  it("keeps the task draft while creating both parents without leaving the board", async () => {
+    calls = mockFetch({
+      "POST /api/projects/p1/epics": { id: "new-epic" },
+      "POST /api/epics/new-epic/stories": { id: "new-story" },
+    });
+    await render({});
+    await openDialog();
+    await type(title(), "Design the sign-in screen");
+    await pick(byLabel("Epic"), "+ New epic");
+    await type(byLabel<HTMLInputElement>("Epic title")!, "Accounts");
+    const button = (text: string) => [...dialog()!.querySelectorAll("button")].find((b) => b.textContent === text)!;
+    await click(button("Create & add story"));
+    expect(byLabel("Epic")!.textContent).toBe("Accounts");
+    await type(byLabel<HTMLInputElement>("Story title")!, "Sign in with email");
+    await click(button("Create & add task"));
+    expect(title().value).toBe("Design the sign-in screen");
+    expect(byLabel("Story")!.textContent).toContain("Sign in with email");
+    await press(title(), { key: "Enter" });
+    expect(creates()[0].body).toMatchObject({ epicId: "new-epic", storyId: "new-story" });
+    expect(dialog()).toBeNull();
+  });
+
+  it("requires an epic before saving a story", async () => {
+    await render({});
+    await openDialog();
+    await pick(byLabel("Story"), "+ New story");
+    const story = byLabel<HTMLInputElement>("Story title")!;
+    await type(story, "Sign in");
+    await press(story, { key: "Enter" });
+    expect(calls.filter((c) => c.method === "POST")).toHaveLength(0);
+    await pick(byLabel("Epic"), "Accounts");
+    await press(story, { key: "Enter" });
+    expect(calls.find((c) => c.method === "POST")).toMatchObject({ url: "/api/epics/e1/stories", body: { title: "Sign in" } });
+  });
+
   it("seeds the epic from the epic panel's Add task", async () => {
     await render({ url: "/?side=epic:e1" });
     await click([...document.querySelectorAll<HTMLElement>("[data-panel-body=epic] button")].find((b) => b.textContent?.includes("Add task"))!);
-    const parent = q<HTMLInputElement>("[role=dialog] [aria-label='Part of']")!;
+    const parent = q<HTMLInputElement>("[role=dialog] [aria-label='Epic']")!;
     expect((parent.value ?? "") + parent.textContent).toContain("Accounts");
   });
 

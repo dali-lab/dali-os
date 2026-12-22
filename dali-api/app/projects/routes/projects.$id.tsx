@@ -6,6 +6,7 @@ import {
   type ShouldRevalidateFunctionArgs,
 } from "react-router";
 import { PageRowControlsScope, PageTabRow } from "~/components/os-page";
+import { useMediaQuery } from "~/hooks/useIsMobile";
 import { useFeatureFlag } from "~/components/FeatureFlags";
 import { cn } from "~/lib/cn";
 import { PresenceProvider } from "~/components/collab/PresenceProvider";
@@ -161,6 +162,8 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
   const actionError = actionData && "error" in actionData ? actionData.error : undefined;
   const bandHeader = useFeatureFlag("project-band-header");
   const overviewLayout = useFeatureFlag("project-overview");
+  const compactTabs = useMediaQuery("(width < 40rem)");
+  const detailsLabel = overviewLayout ? "Overview" : compactTabs ? "Details" : OS_TAB_LABELS.details;
   const [searchParams, setSearchParams] = useSearchParams();
   const partnerNames = project.partners.map((p) => p.org.name);
   const tabParam = searchParams.get("tab");
@@ -222,9 +225,16 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
 
       <PageTabRow
         label="Project sections"
+        // Keep every destination visible alongside the gear on phones. Use
+        // the shared tablist, thumb, and roving focus at both sizes.
+        className={compactTabs ? cn(
+          "gap-x-1 [&_[data-slot=island]]:flex-1 [&_[data-slot=island]]:max-w-full [&_[data-slot=island]]:min-w-0",
+          "[&_[data-slot=gear]>span]:hidden [&_[role=tablist]]:w-full",
+          "[&_[role=tab]]:flex-auto [&_[role=tab]]:justify-center [&_[role=tab]]:px-1 [&_[role=tab]]:text-xs",
+        ) : undefined}
         tabs={OS_TABS.filter((t) => t !== "mentorship" || canViewMentorshipTab).map((t) => ({
-          label: overviewLayout && t === "details" ? "Overview" : OS_TAB_LABELS[t],
-          icon: OS_TAB_ICONS[t],
+          label: t === "details" ? detailsLabel : OS_TAB_LABELS[t],
+          icon: compactTabs ? undefined : OS_TAB_ICONS[t],
           active: !settingsOpen && tab === t,
           onClick: () => setTab(t),
         }))}

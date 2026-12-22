@@ -1,10 +1,11 @@
 import { useFetcher } from "react-router";
 import { useEffect, useState } from "react";
-import { Plus, X, RotateCcw, Building2, Wifi } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { Toggle } from "~/components/ui/Toggle";
-import { Tooltip } from "~/components/ui/floating";
+import { Checkbox } from "~/components/ui/Checkbox";
+import { Segmented } from "~/components/ui/Segmented";
 import {
   defaultWorkingHours,
   DEFAULT_WORK_START_MIN,
@@ -158,7 +159,7 @@ export function WorkingHoursCard({
    *  add context here rather than stacking a second heading above it. */
   hint?: string;
 }) {
-  const { card, cardPad, iconBtn } = useOsChrome();
+  const { card, cardPad } = useOsChrome();
   const resetFetcher = useFetcher();
   const toggleFetcher = useFetcher();
 
@@ -211,47 +212,35 @@ export function WorkingHoursCard({
 
   return (
     <section>
-      <div className={cn("flex items-center justify-between", "mb-4")}>
-        <div className="min-w-0 pr-3">
+      <div className="mb-4 flex items-start justify-between gap-2">
+        <div className="min-w-0">
           <h3 className="font-heading text-base font-semibold text-foreground">Working hours</h3>
           {hint && <p className="mt-1 text-sm text-muted-foreground">{hint}</p>}
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 flex-wrap items-center gap-3">
           {enabled && (
-            <>
-              <resetFetcher.Form
-                method="post"
-                onSubmit={(e) => {
-                  // Re-seed the default week rather than wiping to "off" — this
-                  // button resets hours, it doesn't disable the feature.
-                  e.preventDefault();
-                  resetFetcher.submit(seedFields(), { method: "post" });
-                }}
-              >
-                <Tooltip content="Reset working hours to defaults">
-                  <button
-                    type="submit"
-                    aria-label="Reset working hours to defaults"
-                    disabled={toggleBusy}
-                    className={iconBtn}
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                  </button>
-                </Tooltip>
-              </resetFetcher.Form>
-            </>
+            <button
+              type="button"
+              aria-label="Reset working hours to defaults"
+              disabled={toggleBusy}
+              onClick={() => resetFetcher.submit(seedFields(), { method: "post" })}
+              className="min-h-6 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-os-focus disabled:opacity-50 touch:min-h-11"
+            >
+              Reset
+            </button>
           )}
-          {/* Master on/off switch */}
           <Toggle
+            tone="os"
             checked={enabled}
             disabled={toggleBusy}
             aria-label="Working hours enabled"
+            className="touch:min-h-11"
             onChange={() => (enabled ? turnOff() : turnOn())}
           />
         </div>
       </div>
       {enabled && (
-        <div className={cn(card, cardPad, "@container flex flex-col divide-y divide-border")}>
+        <div className={cn(card, cardPad, "@container flex flex-col divide-y divide-border/60")}>
           {shownHours.map((d) => (
             <DayRow key={d.dayOfWeek} day={d} locked={toggleBusy} />
           ))}
@@ -264,6 +253,8 @@ export function WorkingHoursCard({
 /* ------------------------------------------------------------------ */
 /* LocalSegment type + DayRow                                         */
 /* ------------------------------------------------------------------ */
+
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 type LocalSegment = { startMinute: number; endMinute: number; location: "InPerson" | "Remote" };
 
@@ -360,41 +351,35 @@ function DayRow({ day, locked }: { day: WhDay; locked: boolean }) {
   };
 
   return (
-    <div className="flex flex-wrap items-start gap-2 py-3 first:pt-0 last:pb-0">
-      <button
-        type="button"
-        onClick={toggleEnabled}
+    <div className="flex flex-wrap items-start gap-x-4 gap-y-1 py-2.5 first:pt-0 last:pb-0">
+      <Checkbox
+        tone="os"
+        shape="square"
+        label={WEEKDAYS[day.dayOfWeek]}
+        checked={enabled}
+        onChange={toggleEnabled}
         disabled={busy}
-        aria-pressed={enabled}
-        aria-label={`${label} enabled`}
-        className="flex min-h-9 items-center gap-2 rounded-os-item text-sm font-medium focus-visible:ring-2 focus-visible:ring-os-focus @sm:w-16"
-      >
-        <span className={cn("flex size-4 items-center justify-center rounded-sm border", enabled ? "border-os-accent bg-os-accent text-os-on-accent" : "border-border bg-background")}>
-          {enabled && <svg viewBox="0 0 16 16" className="size-3" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden>
-            <path d="M3 8.5l3.5 3.5L13 5" />
-          </svg>}
-        </span>
-        {label}
-      </button>
+        className="w-28 py-2 font-medium touch:py-3"
+      />
       {enabled ? (
         <div
-          className="flex min-w-0 basis-full flex-col gap-2 @sm:flex-1"
+          className="flex min-w-0 basis-full flex-col gap-1 @xl:flex-1"
           onInputCapture={() => { if (!draft) setDraft(segments); }}
         >
           <div className="flex min-w-0 flex-col gap-2">
             {segments.map((seg, idx) => {
               const name = `${label} segment ${idx + 1}`;
               return (
-                <div key={idx} className="flex flex-wrap items-center gap-2">
+                <div key={idx} className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
                   <div className="flex min-w-0 items-center gap-1.5">
                     {(["start", "end"] as const).map((side) => {
                       const isEnd = side === "end";
                       const minute = isEnd ? seg.endMinute : seg.startMinute;
                       return (
                         <div key={side} className="flex min-w-0 items-center gap-1.5">
-                          {isEnd && <span className="text-sm text-muted-foreground">–</span>}
+                          {isEnd && <span className="text-sm text-muted-foreground">to</span>}
                           <TimeField
-                            className="w-24 min-w-0"
+                            className="w-24 min-w-0 [&_input]:text-center [&_input]:tabular-nums touch:[&_input]:min-h-11"
                             ariaLabel={`${name} ${side}`}
                             placeholder={isEnd ? "End" : "Start"}
                             showIcon={false}
@@ -411,34 +396,29 @@ function DayRow({ day, locked }: { day: WhDay; locked: boolean }) {
                       );
                     })}
                   </div>
-                  <div className="flex items-center gap-1">
-                    {(["InPerson", "Remote"] as const).map((location) => {
-                      const Icon = location === "InPerson" ? Building2 : Wifi;
-                      const title = location === "InPerson" ? "In person" : "Remote";
-                      return (
-                        <Tooltip key={location} content={title}>
-                          <button
-                            type="button"
-                            aria-label={`${name} ${title}`}
-                            aria-pressed={seg.location === location}
-                            disabled={busy}
-                            onClick={() => updateSegment(idx, { location })}
-                            className={cn("rounded-os-item p-2 touch:p-3", seg.location === location ? "bg-os-container text-foreground" : "text-muted-foreground hover:bg-muted")}
-                          >
-                            <Icon className="size-4" aria-hidden />
-                          </button>
-                        </Tooltip>
-                      );
-                    })}
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-2">
+                    <Segmented<LocalSegment["location"]>
+                      ariaLabel={`${name} location`}
+                      value={seg.location}
+                      onChange={(location) => {
+                        if (location !== seg.location) updateSegment(idx, { location });
+                      }}
+                      options={[
+                        { value: "InPerson", label: "In person" },
+                        { value: "Remote", label: "Remote" },
+                      ]}
+                      disabled={busy}
+                      className="!rounded-lg [&>button]:rounded-md [&>span]:rounded-md"
+                    />
                     {segments.length > 1 && (
                       <button
                         type="button"
                         disabled={busy}
                         onClick={() => edit(segments.filter((_, i) => i !== idx))}
                         aria-label={`Remove ${name}`}
-                        className="rounded-os-item p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive touch:p-3"
+                        className="min-h-8 rounded-md px-1.5 text-xs font-medium text-muted-foreground hover:text-destructive focus-visible:ring-2 focus-visible:ring-os-focus touch:min-h-11"
                       >
-                        <X className="size-4" aria-hidden />
+                        Remove
                       </button>
                     )}
                   </div>
@@ -447,14 +427,15 @@ function DayRow({ day, locked }: { day: WhDay; locked: boolean }) {
             })}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button" variant="ghost" size="sm"
+            <button
+              type="button"
+              className="inline-flex min-h-6 items-center gap-1 rounded-md text-xs font-medium text-os-accent hover:underline focus-visible:ring-2 focus-visible:ring-os-focus disabled:opacity-50 touch:min-h-11"
               disabled={busy || segments.length >= 24}
               aria-label={`Add segment for ${label}`}
               onClick={() => edit([...segments, { startMinute: -1, endMinute: -1, location: "InPerson" }])}
             >
               <Plus className="size-3.5" aria-hidden /> Add segment
-            </Button>
+            </button>
             {draft && (
               <div className="ml-auto flex gap-1">
                 <Button type="button" variant="ghost" size="sm" onClick={() => { setDraft(null); setError(null); }}>Cancel</Button>
@@ -464,7 +445,7 @@ function DayRow({ day, locked }: { day: WhDay; locked: boolean }) {
           </div>
         </div>
       ) : (
-        <span className="flex min-h-9 items-center text-sm text-muted-foreground">Unavailable</span>
+        <span className="flex min-h-9 items-center text-sm text-muted-foreground touch:min-h-11">Unavailable</span>
       )}
       {error && <p role="alert" className="basis-full text-sm text-destructive">{error}</p>}
     </div>

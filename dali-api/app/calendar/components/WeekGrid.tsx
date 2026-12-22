@@ -1410,7 +1410,7 @@ export function WeekGrid({
   selectionPopover?: () => React.ReactNode;
   onSelectionDismiss?: () => void;
   onSelectionResize?: (startHour: number, endHour: number) => void;
-  showSubHourGrid?: boolean;
+  showSubHourGrid?: boolean | "availability";
   // Google/Notion-style calm grid: light single-weight hour lines and no
   // 10-minute sub-hour lines, for a less busy read. Overrides showSubHourGrid.
   clean?: boolean;
@@ -1660,7 +1660,7 @@ export function WeekGrid({
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onCancel);
     };
-  }, [drag, onDayPointerSelect, MAX_HOUR, clickDurationHours]);
+  }, [drag, onDayPointerSelect, MIN_HOUR, MAX_HOUR, clickDurationHours]);
 
   // Resizing the committed selection by dragging its top/bottom handle. The
   // moving edge follows the cursor (snapped, clamped, never crossing the fixed
@@ -1933,7 +1933,7 @@ export function WeekGrid({
               if (drag?.touch || touchPressRef.current) e.preventDefault();
             }}
           >
-            {HOURS.map((_, i) => (
+            {showSubHourGrid !== "availability" && HOURS.map((_, i) => (
               <Fragment key={i}>
                 {/* Hour line. Clean mode: a single light line (Google/Notion).
                     Detailed mode: a heavier 2px line above the faint 10-min
@@ -1971,7 +1971,15 @@ export function WeekGrid({
                         ? "absolute left-0 right-0 border-t border-foreground/10 pointer-events-none"
                         : "absolute left-0 right-0 border-t-2 border-foreground/40 pointer-events-none"
                     }
-                    style={{ top: i * HOUR_PX }}
+                    style={{
+                      top: i * HOUR_PX,
+                      // The member overlay runs across white and dark green.
+                      // Keep the hour visible and the quarter marks quieter.
+                      ...(showSubHourGrid === "availability" && {
+                        borderTopWidth: 1,
+                        borderColor: "color-mix(in srgb, var(--color-foreground) 34%, transparent)",
+                      }),
+                    }}
                   />
                   {showSubHourGrid &&
                     !clean &&
@@ -1979,7 +1987,12 @@ export function WeekGrid({
                       <div
                         key={s}
                         className="absolute left-0 right-0 border-t border-foreground/[0.08] pointer-events-none"
-                        style={{ top: i * HOUR_PX + (HOUR_PX * (s + 1)) / SUBDIVISIONS_PER_HOUR }}
+                        style={{
+                          top: i * HOUR_PX + (HOUR_PX * (s + 1)) / SUBDIVISIONS_PER_HOUR,
+                          ...(showSubHourGrid === "availability" && {
+                            borderColor: "color-mix(in srgb, var(--color-foreground) 7%, transparent)",
+                          }),
+                        }}
                       />
                     ))}
                 </Fragment>

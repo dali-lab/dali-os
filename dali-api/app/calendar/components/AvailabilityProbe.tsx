@@ -14,20 +14,22 @@ const time = (ms: number) => new Date(ms).toLocaleTimeString("en-US", { hour: "n
 const lastCell = 24 / SNAP_HOURS - 1;
 
 // One focus stop per day. Inspecting a quarter-hour never changes the meeting.
-// Only a click, tap or explicit keyboard confirmation selects a start.
+// Click, tap and keyboard selection keep the meeting length. A mouse drag
+// sets both endpoints, leaving touch scrolling entirely native.
 export function AvailabilityProbe({
   date, at, namesFor, onPick,
 }: {
   date: Date;
-  onPick?: (hour: number) => void;
+  onPick?: (hour: number, endHour?: number) => void;
   at: (hour: number) => number;
   namesFor: (start: number, end: number) => AvailabilityNames;
 }) {
   const [cell, setCell] = useState(9 / SNAP_HOURS);
   const [open, setOpen] = useState(false);
   const [keyboard, setKeyboard] = useState(false);
+  const [drag, setDrag] = useState<{ start: number; end: number } | null>(null);
   const { refs, floatingStyles } = useFloating({
-    placement: "right",
+    placement: drag ? "top" : "right",
     strategy: "fixed",
     middleware: [offset(8), flip(), shift({ padding: 8 })],
     whileElementsMounted: autoUpdate,
@@ -37,8 +39,24 @@ export function AvailabilityProbe({
     if (open && keyboard) mark.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [cell, keyboard, open]);
 
-  const press = useRef<{ x: number; y: number } | null>(null);
+  const press = useRef<{ x: number; y: number; anchor: number; pointerId: number } | null>(null);
+  const cancel = () => {
+    press.current = null;
+    setDrag(null);
+  };
   const cellAt = (y: number) => Math.max(0, Math.min(lastCell, Math.floor(y / (HOUR_PX * SNAP_HOURS))));
+  const dragRange = (e: React.PointerEvent<HTMLDivElement>) => {
+    const down = press.current;
+    if (!down || down.pointerId !== e.pointerId || e.pointerType !== "mouse") return null;
+    if (Math.abs(e.clientY - down.y) < 6) return null;
+    const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
+    const edge = Math.max(0, Math.min(lastCell + 1, Math.round(y / (HOUR_PX * SNAP_HOURS))));
+    if (edge === down.anchor) return null;
+    return {
+      start: Math.min(down.anchor, edge) * SNAP_HOURS,
+      end: Math.max(down.anchor, edge) * SNAP_HOURS,
+    };
+  };
   const hour = cell * SNAP_HOURS;
   const start = at(hour);
   const end = at(hour + SNAP_HOURS);
@@ -65,7 +83,7 @@ export function AvailabilityProbe({
       aria-valuetext={[`${range}, ${count}`, ...groups.filter(([, list]) => list.length).map(([label, list]) => `${label} ${list.join(", ")}`)].join(". ")}
       aria-description={onPick ? "Use the arrow keys to explore times and Enter to choose a start time." : undefined}
       aria-keyshortcuts={onPick ? "Enter Space" : undefined}
-      className={`absolute inset-0 z-30 focus:outline-none ${onPick ? "cursor-pointer select-none" : ""}`}
+      className={`absolute inset-0 focus:outline-none ${drag ? "z-[35] cursor-ns-resize" : "z-30 cursor-pointer"} select-none`}
       onClick={(e) => {
         const start = press.current;
         press.current = null;
@@ -75,9 +93,24 @@ export function AvailabilityProbe({
         setOpen(false);
         onPick(next * SNAP_HOURS);
       }}
-      onPointerCancel={() => { press.current = null; }}
+      onPointerCancel={cancel}
+      onLostPointerCapture={() => { if (drag) cancel(); }}
+      onPointerUp={(e) => {
+        const range = dragRange(e);
+        if (!range) {
+          if (drag) cancel();
+          return;
+        }
+        cancel();
+        setCell(range.start / SNAP_HOURS);
+        onPick?.(range.start, range.end);
+      }}
       onPointerMove={(e) => {
-        if (e.buttons || e.pointerType === "touch") return;
+        if (e.pointerType === "touch") return;
+        if (e.buttons) {
+          setDrag(dragRange(e));
+          return;
+        }
         const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
         setKeyboard(false);
         setCell(cellAt(y));
@@ -85,7 +118,10 @@ export function AvailabilityProbe({
       }}
       onPointerLeave={() => { if (!keyboard) setOpen(false); }}
       onPointerDown={(e) => {
-        press.current = { x: e.clientX, y: e.clientY };
+        if (!onPick || e.button !== 0 || e.isPrimary === false) return;
+        const anchor = cellAt(e.clientY - e.currentTarget.getBoundingClientRect().top);
+        press.current = { x: e.clientX, y: e.clientY, anchor, pointerId: e.pointerId };
+        if (e.pointerType === "mouse") e.currentTarget.setPointerCapture?.(e.pointerId);
         setOpen(false);
         setKeyboard(false);
       }}
@@ -95,13 +131,16 @@ export function AvailabilityProbe({
           setKeyboard(true);
         }
       }}
-      onBlur={() => setOpen(false)}
+      onBlur={() => { setOpen(false); cancel(); }}
       onKeyDown={(e) => {
         const keys: Record<string, number> = {
           ArrowDown: cell + 1, ArrowUp: cell - 1, ArrowRight: cell + 1, ArrowLeft: cell - 1,
           PageDown: cell + 4, PageUp: cell - 4, Home: 0, End: lastCell,
         };
-        if (onPick && (e.key === "Enter" || e.key === " ")) {
+        if (e.key === "Escape" && press.current) {
+          e.stopPropagation();
+          cancel();
+        } else if (onPick && (e.key === "Enter" || e.key === " ")) {
           e.preventDefault();
           e.stopPropagation();
           onPick(hour);
@@ -117,7 +156,25 @@ export function AvailabilityProbe({
         }
       }}
     >
-      {open && (
+      {drag && (
+        <div
+          ref={refs.setReference}
+          className="pointer-events-none absolute inset-x-0 rounded-sm bg-white/90 ring-2 ring-inset ring-os-focus shadow-sm"
+          style={{ top: drag.start * HOUR_PX, height: (drag.end - drag.start) * HOUR_PX }}
+        >
+          <FloatingPortal>
+            <div
+              ref={refs.setFloating}
+              style={floatingStyles}
+              role="status"
+              className={`${Z.tooltip} pointer-events-none whitespace-nowrap rounded-md bg-white px-2.5 py-1.5 text-xs font-semibold tabular-nums text-slate-900 shadow-md ring-1 ring-black/10`}
+            >
+              {time(at(drag.start))} – {time(at(drag.end))}
+            </div>
+          </FloatingPortal>
+        </div>
+      )}
+      {open && !drag && (
         <div
           ref={refs.setReference}
           className="pointer-events-none absolute inset-x-0 ring-2 ring-inset ring-os-focus"

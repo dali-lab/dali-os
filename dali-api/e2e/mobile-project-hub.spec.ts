@@ -36,22 +36,19 @@ test.describe('project hub on phones @mobile', () => {
     await loginAs({ daliEmail: ADMIN });
   });
 
-  test('an open tab past the edge of the section strip scrolls into view', async ({ page }) => {
+  test('all project sections fit when Mentorship opens on a phone', async ({ page }) => {
     const tabs = await openHub(page, '?tab=mentorship');
     const mentorship = tabs.getByRole('tab', { name: 'Mentorship' });
     await expect(mentorship).toHaveAttribute('aria-selected', 'true');
-    await expect.poll(() => mentorship.evaluate((el) => {
-      const strip = el.parentElement!.getBoundingClientRect();
-      const tab = el.getBoundingClientRect();
-      return tab.left >= strip.left - 1 && tab.right <= strip.right + 1;
-    })).toBe(true);
-    await expect(tabs).toHaveAttribute('data-overflow-start', 'true');
-  });
-
-  test('the section strip fades the edge that has more tabs', async ({ page }) => {
-    const tabs = await openHub(page);
-    await expect(tabs).toHaveAttribute('data-overflow-end', 'true');
-    await expect(tabs).not.toHaveAttribute('data-overflow-start', 'true');
+    for (const width of [320, 375, 390, 430]) {
+      await page.setViewportSize({ width, height: 820 });
+      await expect.poll(() => tabs.evaluate((strip) => strip.scrollWidth - strip.clientWidth)).toBeLessThanOrEqual(1);
+      await expect(tabs).not.toHaveAttribute('data-overflow-start', 'true');
+      await expect(tabs).not.toHaveAttribute('data-overflow-end', 'true');
+      await expectTouchTarget(mentorship, 40, 'Mentorship tab');
+    }
+    await mentorship.press('Home');
+    await expect(tabs.getByRole('tab', { name: 'Progress' })).toHaveAttribute('aria-selected', 'true');
   });
 
   test('the settings gear sits on the tab row, not on a row of its own', async ({ page }) => {

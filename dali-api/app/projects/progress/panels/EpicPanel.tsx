@@ -139,6 +139,12 @@ export function EpicPanel({ id }: EpicPanelProps) {
           })}
           {stories.length === 0 && <li className="text-xs text-muted-foreground">No stories yet.</li>}
         </ul>
+        {canEdit && (
+          <Button variant="secondary" size="sm" className="self-start" onClick={() => newTask.open({ kind: "story", epicId: id })}>
+            <Plus className="h-3.5 w-3.5" aria-hidden />
+            Add story
+          </Button>
+        )}
       </PanelSection>
 
       <PanelSection title="Tasks without a story">

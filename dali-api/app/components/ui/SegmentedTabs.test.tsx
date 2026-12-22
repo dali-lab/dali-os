@@ -236,6 +236,19 @@ describe("SegmentedTabButtons overflow", () => {
     expect(track.hasAttribute("data-overflow-end")).toBe(true);
   });
 
+  it("ignores overflow caused only by the animated thumb", () => {
+    stubLayout();
+    const track = mount(3);
+    Object.defineProperty(track, "clientWidth", { value: 400 });
+    Object.defineProperty(track, "scrollWidth", { value: 470 });
+    act(() => {
+      track.scrollLeft = 0;
+      track.dispatchEvent(new Event("scroll"));
+    });
+    expect(track.hasAttribute("data-overflow-end")).toBe(false);
+    expect(track.hasAttribute("data-overflow-start")).toBe(false);
+  });
+
   it("shows no fade when every tab fits", () => {
     const track = mount(0);
     expect(track.hasAttribute("data-overflow-start")).toBe(false);
