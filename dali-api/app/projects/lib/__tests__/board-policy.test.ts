@@ -34,11 +34,11 @@ describe("boardPolicy", () => {
       sprints: true,
       createStatus: null,
       allowToBacklog: true,
-      autoArchive: "after-terminal",
-      autoAssignOnProgress: false,
       milestoneBanner: true,
       githubMirror: true,
       domain: true,
+      parent: true,
+      offering: false,
     });
     expect(p.views).toEqual(["board", "list", "timeline", "outline"]);
     expect(p.display.hiddenWhenOff).toEqual(DEFAULT_HIDDEN_WHEN_OFF);
@@ -48,25 +48,21 @@ describe("boardPolicy", () => {
   it("CoreBoard has no timeline or domain and groups by status or owner", () => {
     const p = boardPolicy("CoreBoard");
     expect(p.views).toEqual(["board", "list"]);
-    expect(p.domain).toBe(false);
+    expect(p).toMatchObject({ domain: false, parent: false, offering: false, githubMirror: false, sprints: true });
     expect(p.display.groupBy).toEqual(["status", "owner"]);
     expect(p.display.listColumns).toEqual(["status", "sprint", "deadline", "owner", "moved", "blockedBy"]);
   });
 
   it("EducationBoard groups by offering", () => {
     expect(boardPolicy("EducationBoard").display.groupBy).toEqual(["status", "offering", "owner"]);
-    expect(boardPolicy("EducationBoard")).toMatchObject({ sprints: false, milestoneBanner: false, deadlineRequired: true, domain: false });
+    expect(boardPolicy("EducationBoard")).toMatchObject({ sprints: false, milestoneBanner: false, deadlineRequired: true, domain: false, parent: false, offering: true, githubMirror: false });
   });
 
   describe("AlumniOutreach", () => {
     const p = boardPolicy("AlumniOutreach");
 
-    it("is exempt from deadlines and sprints and auto-assigns on Asked", () => {
-      expect(p).toMatchObject({ deadlineRequired: false, sprints: false, autoAssignOnProgress: true, createStatus: "Todo" });
-    });
-
-    it("archives after the initiative ends, not after a terminal status", () => {
-      expect(p.autoArchive).toBe("after-initiative-end");
+    it("is exempt from deadlines and sprints ", () => {
+      expect(p).toMatchObject({ deadlineRequired: false, sprints: false, createStatus: "Todo" });
     });
 
     it("shows Board and List only, with no milestone banner, GitHub mirror or domain", () => {

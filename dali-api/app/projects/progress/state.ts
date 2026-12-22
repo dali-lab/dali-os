@@ -147,7 +147,7 @@ export function filterFields(kind: BoardKind): FilterField[] {
     case "CoreBoard":
       return ["owner", "overdue", "dependencies"];
     case "EducationBoard":
-      return ["owner", "offering", "overdue"];
+      return ["owner", "offering", "overdue", "dependencies"];
     case "AlumniOutreach":
       return ["owner", "initiative", "query"];
     default:

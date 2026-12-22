@@ -24,6 +24,7 @@ export function TaskOwnerChip({
   ariaLabel,
   placeholder = "Add owner",
   className,
+  rosterOnly = false,
 }: {
   value: string;
   name: string;
@@ -34,6 +35,8 @@ export function TaskOwnerChip({
   ariaLabel: string;
   placeholder?: string;
   className?: string;
+  /** The task takes only people on the roster, so don't search the lab. */
+  rosterOnly?: boolean;
 }) {
   const swap = useRef<HTMLDivElement>(null);
   const lastOwner = useRef(value);
@@ -64,10 +67,10 @@ export function TaskOwnerChip({
         value={value}
         options={options}
         onChange={(next) => onChange(next, options.find((o) => o.value === next)?.label ?? "")}
-        onQueryChange={setQuery}
+        onQueryChange={rosterOnly ? undefined : setQuery}
         ariaLabel={ariaLabel}
         placeholder={placeholder}
-        emptyLabel={isSearchableQuery(query) ? "No matches" : "Type to search lab members"}
+        emptyLabel={rosterOnly || isSearchableQuery(query) ? "No matches" : "Type to search lab members"}
         icon={selectedName ? <Avatar name={selectedName} size="xs" /> : undefined}
         className={className ?? cn("w-48", TASK_CHIP_CLASS)}
       />

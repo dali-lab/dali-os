@@ -57,7 +57,8 @@ beforeEach(() => {
     kind: "Standard",
     sprint: { number: 6, startsOn: "2026-11-30T00:00:00.000Z" },
     defaultDueAt: "2026-12-06T00:00:00.000Z",
-    stories: [{ id: "s1", title: "Sign up", epicTitle: "Onboarding" }],
+    epics: [{ id: "e1", title: "Onboarding" }],
+    stories: [{ id: "s1", title: "Sign up", epicId: "e1", epicTitle: "Onboarding" }],
     offerings: [],
   });
 });
@@ -67,11 +68,11 @@ const EDUCATION = { id: "edu", name: "Education taskboard", kind: "EducationBoar
 const COMPOST = { id: "p1", name: "Campus Compost", kind: "Standard" };
 
 describe("GET /api/task-options", () => {
-  it("limits members to active projects they're assigned to", async () => {
+  it("limits members to unarchived projects they're assigned to", async () => {
     const res = await get();
     expect(await res.json()).toEqual({ projects: [{ ...COMPOST, section: "yours" }] });
     expect(mockPrisma.project.findMany.mock.calls[0]![0].where).toEqual({
-      status: "Active",
+      status: { not: "Archived" },
       kind: "Standard",
       assignments: { some: { userId: "u1" } },
     });
@@ -105,9 +106,9 @@ describe("GET /api/task-options", () => {
       { ...COMPOST, section: "all" },
       { id: "p2", name: "Dining Hall Map", kind: "Standard", section: "yours" },
     ]);
-    expect(mockPrisma.project.findMany.mock.calls[0]![0].where).toEqual({ status: "Active", kind: "Standard" });
+    expect(mockPrisma.project.findMany.mock.calls[0]![0].where).toEqual({ status: { not: "Archived" }, kind: "Standard" });
     expect(mockPrisma.project.findMany.mock.calls[1]![0].where).toEqual({
-      status: "Active",
+      status: { not: "Archived" },
       kind: "Standard",
       assignments: { some: { userId: "u1" } },
     });
@@ -174,7 +175,7 @@ describe("GET /api/task-options?projectId=", () => {
       kind: "Standard",
       sprint: { number: 6, startsOn: "2026-11-30T00:00:00.000Z" },
       defaultDueAt: "2026-12-06T00:00:00.000Z",
-      stories: [{ id: "s1", title: "Sign up", epicTitle: "Onboarding" }],
+      stories: [{ id: "s1", title: "Sign up", epicId: "e1", epicTitle: "Onboarding" }],
       offerings: [],
     });
     expect(loadComposerBoardOptions).toHaveBeenCalledWith("p1", "Standard", expect.any(Request));

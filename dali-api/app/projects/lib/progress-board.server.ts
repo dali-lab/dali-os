@@ -4,6 +4,7 @@ import { USER_NAME_PHOTO_SELECT } from "~/lib/prisma-shapes";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { currentSprint } from "~/lib/board-sprints.shared";
 import { listShowOnProjectsMilestones } from "~/core/lib/milestones.server";
+import { boardPolicy } from "./board-policy";
 import { loadBoardSprintContext } from "./task-sprint.server";
 import { resolveProjectTeam } from "./project-team.server";
 import { loadProjectRollups } from "./rollup-status.server";
@@ -85,9 +86,10 @@ export async function loadProgressBoardData(args: {
     boardKind,
   );
   const current = currentSprint(ctx.todayMs, ctx.terms);
-  const hasStories = boardKind === "Standard";
+  const policy = boardPolicy(boardKind);
+  const hasStories = policy.parent;
   const attention = boardKind === "Standard" ? (args.attentionSettings ?? null) : null;
-  const showMilestones = boardKind === "Standard";
+  const showMilestones = policy.milestoneBanner;
 
   const [team, meetingOptions, milestoneRows, rollups, taskRows, projectRow, assignmentRows, epicRows, autoClosed] = await Promise.all([
     resolveProjectTeam(projectId, { request }),

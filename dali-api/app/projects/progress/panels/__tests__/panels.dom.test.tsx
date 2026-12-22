@@ -262,7 +262,21 @@ describe("TaskPanel autosave", () => {
     expect(byLabel("Domain")).not.toBeNull();
     expect(fieldButton("Start date")).toBeUndefined();
     expect(fieldButton("Blocked by")).toBeUndefined();
+    expect(fieldButton("GitHub")).toBeUndefined();
+  });
+
+  it("offers GitHub only on a project board with a repo, and always shows an existing issue", async () => {
+    const options = { ...defaultOptions, repoUrls: ["dali-lab/x"] };
+    await render({ url: "/?side=task:t1", options });
     expect(fieldButton("GitHub")).toBeDefined();
+    cleanup();
+    for (const kind of ["CoreBoard", "EducationBoard"] as const) {
+      await render({ kind, url: "/?side=task:t1", options });
+      expect(fieldButton("GitHub")).toBeUndefined();
+      cleanup();
+    }
+    await render({ kind: "CoreBoard", url: "/?side=task:t9", tasks: [task({ id: "t9", githubIssueNumber: 12 })] });
+    expect(q("[data-panel-body=task]")!.textContent).toContain("Issue #12");
   });
 
   it("shows the sprint with its dates and the carried-over chip", async () => {

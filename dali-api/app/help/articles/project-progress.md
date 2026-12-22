@@ -82,4 +82,4 @@ On the Timeline, an arrow runs from the end of the work something waits on to th
 
 ## Add a task
 
-Press **C** anywhere in the app, or choose **New task**, to open the new task dialog. Only the title is required. The dialog fills in the sprint, parent and owner from where you started, and you can change them. Turn on **Create more tasks** to keep the dialog open for the next task. To add a picture, drag an image onto the description, here or in an open task. Anywhere outside a project, the dialog first asks which project the task is for.
+Press **C** anywhere in the app, or choose **New task**, to open the new task dialog. Only the title is required. The dialog fills in the sprint, parent and owner from where you started, and you can change them. Turn on **Create more tasks** to keep the dialog open for the next task. To add a picture, drag an image onto the description, here or in an open task. Away from a board, it first asks where the task goes: the Core or Education taskboard if you can use them, or a project.

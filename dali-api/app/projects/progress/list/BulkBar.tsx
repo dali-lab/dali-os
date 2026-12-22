@@ -20,10 +20,10 @@ export function BulkBar({
   onClear: () => void;
 }) {
   const { data, options, boardKind } = useProgress();
-  const sprints = flattenSprints(data.terms);
-  const hasSprints = data.anchor !== "None" && sprints.length > 0;
-  const deadlineContext = buildDeadlineContext(data, null);
   const policy = boardPolicy(boardKind);
+  const sprints = flattenSprints(data.terms);
+  const hasSprints = policy.sprints && data.anchor !== "None" && sprints.length > 0;
+  const deadlineContext = buildDeadlineContext(data, null);
 
   return (
     <BulkBarShell count={count} busy={busy} ariaLabel="Edit selected tasks" testId="list-bulk-bar" onClear={onClear}>
@@ -91,7 +91,7 @@ export function BulkBar({
         <MenuSeparator />
         <MenuItem onSelect={() => onApply({ op: "owner", value: null })}>Unassigned</MenuItem>
       </BarMenu>
-      {boardKind === "Standard" && (
+      {policy.parent && (
         <BarMenu label="Story">
           {options.stories.filter((s) => !s.archived).map((s) => (
             <MenuItem key={s.id} onSelect={() => onApply({ op: "story", value: s.id })}>

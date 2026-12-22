@@ -24,7 +24,8 @@ Late tasks turn red. Nothing moves on its own when a week ends, and cards show n
 A task can be linked to an offering that runs this term. The offering name shows on the card above the title, and the List has an **Offering** column. Tasks that are not tied to an offering show nothing there.
 
 - On the Board, **Display** can group the columns by **Offering**. Drag a card to another offering to relink it, or to **No offering** to unlink it.
-- **Filter** can narrow the Board and List to one offering, one owner, or late tasks only.
+- **Filter** can narrow the Board and List to one offering, one owner, late tasks only, or tasks that are blocked or blocking others.
+- In a task, **Blocked by** lists the tasks it waits on. A blocked task is marked on its card, and **Display** can add a **Blocked by** column to the List.
 - In a task, choose the **Offering** field to change the link.
 
 ## Deadlines

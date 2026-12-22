@@ -36,6 +36,7 @@ const options = (over: Partial<ComposerOptions> = {}): ComposerOptions => ({
   kind: "Standard",
   sprint: { number: 6, startsOn: "2026-11-30T00:00:00.000Z" },
   defaultDueAt: "2026-12-06T00:00:00.000Z",
+  epics: [],
   stories: [],
   offerings: [offering],
   ...over,

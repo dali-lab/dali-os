@@ -1,4 +1,4 @@
-import { redirect, useLoaderData } from "react-router";
+import { redirect, useLoaderData, type ShouldRevalidateFunctionArgs } from "react-router";
 import type { Route } from "./+types/education.taskboard";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
@@ -6,6 +6,7 @@ import { getUserRoles } from "~/lib/roles";
 import { redirectNonMemberToPortalEducation } from "~/education/lib/access.server";
 import { loadEducationProgress } from "~/education/lib/taskboard/progress.server";
 import { isCurrentTermInstructor } from "~/projects/lib/education-board.server";
+import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
 import { ProgressTab } from "~/projects/progress/ProgressTab";
 
 export const meta: Route.MetaFunction = () => [{ title: "Taskboard · DALI OS" }];
@@ -23,6 +24,10 @@ export async function loader({ request }: Route.LoaderArgs) {
   const page = await loadEducationProgress({ userId: auth.user.sub, request, currentUserName });
   if (!page) return redirect("/education");
   return { ...page, currentUserId: auth.user.sub, currentUserName };
+}
+
+export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
+  return skipClientOnlySearchChange(args, []);
 }
 
 export default function EducationTaskboard() {

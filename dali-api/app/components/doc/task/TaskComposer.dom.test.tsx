@@ -45,7 +45,8 @@ const BOARDS: Record<string, ComposerOptions> = {
     kind: "Standard",
     sprint: { number: 6, startsOn: "2026-11-30T00:00:00.000Z" },
     defaultDueAt: "2026-12-06T00:00:00.000Z",
-    stories: [{ id: "s1", title: "Sign up", epicTitle: "Onboarding" }],
+    epics: [{ id: "e1", title: "Onboarding" }],
+    stories: [{ id: "s1", title: "Sign up", epicId: "e1", epicTitle: "Onboarding" }],
     offerings: [],
   },
   std2: {
@@ -54,6 +55,7 @@ const BOARDS: Record<string, ComposerOptions> = {
     kind: "Standard",
     sprint: null,
     defaultDueAt: "2026-12-06T00:00:00.000Z",
+    epics: [],
     stories: [],
     offerings: [],
   },
@@ -63,6 +65,7 @@ const BOARDS: Record<string, ComposerOptions> = {
     kind: "CoreBoard",
     sprint: { number: 3, startsOn: "2026-11-30T00:00:00.000Z" },
     defaultDueAt: "2026-12-06T00:00:00.000Z",
+    epics: [],
     stories: [],
     offerings: [],
   },
@@ -72,6 +75,7 @@ const BOARDS: Record<string, ComposerOptions> = {
     kind: "EducationBoard",
     sprint: null,
     defaultDueAt: "2026-12-06T00:00:00.000Z",
+    epics: [],
     stories: [],
     offerings: [offering],
   },
@@ -144,8 +148,8 @@ describe("TaskComposer in a project's own doc", () => {
     expect(chip("Board")).toBeNull();
     expect(chip("Status")!.textContent).toBe("To do");
     expect(q("[data-chip=sprint]")!.textContent).toBe("Sprint 6");
-    expect((chip("Owner") as HTMLInputElement).value).toBe("Ada Park (you)");
-    expect(chip("Parent")!.textContent).toBe("Part of");
+    expect(chip("Assignee")!.textContent).toContain("Ada (you)");
+    expect(chip("Part of")!.textContent).toBe("Part of");
     expect(chip("Offering")).toBeNull();
     expect(dueChip().textContent).toBe("Due Sun, Dec 6");
     expect(text()).toContain("Due date is the end of Sprint 6.");
@@ -195,10 +199,45 @@ describe("TaskComposer in a project's own doc", () => {
   it("files the task under the picked parent story", async () => {
     await open(taskBlockConfig(PROJECTS, "std1"));
     await type(chip("Task title") as HTMLInputElement, "Send the SOW");
-    await pick(chip("Parent"), "Sign up");
-    expect(chip("Parent")!.textContent).toContain("Sign up");
+    await pick(chip("Part of"), "Sign up");
+    expect(chip("Part of")!.textContent).toContain("Sign up");
     await click(add());
-    expect(posted().body).toMatchObject({ storyId: "s1" });
+    expect(posted().body).toMatchObject({ storyId: "s1", epicId: "e1" });
+  });
+
+  it("files the task under an epic with no story", async () => {
+    await open(taskBlockConfig(PROJECTS, "std1"));
+    await type(chip("Task title") as HTMLInputElement, "Send the SOW");
+    await pick(chip("Part of"), "Onboarding");
+    expect(chip("Part of")!.textContent).toContain("Onboarding");
+    await click(add());
+    expect(posted().body).toMatchObject({ epicId: "e1" });
+    expect(posted().body).not.toHaveProperty("storyId");
+  });
+
+  it("assigns several people, offering only the board's team", async () => {
+    await open(taskBlockConfig(PROJECTS, "std1"));
+    await type(chip("Task title") as HTMLInputElement, "Send the SOW");
+    await click(chip("Assignee"));
+    expect([...document.querySelectorAll("[role=option]")].map((o) => o.textContent)).toEqual([
+      expect.stringContaining("Ada Park (you)"),
+      expect.stringContaining("Grace Hall"),
+    ]);
+    await click([...document.querySelectorAll("[role=option]")][1]!);
+    expect(chip("Assignee")!.textContent).toContain("Ada (you) +1");
+    await click(add());
+    expect(posted().body).toMatchObject({ assigneeIds: ["u1", "u2"] });
+  });
+
+  it("can leave the task unassigned", async () => {
+    await open(taskBlockConfig(PROJECTS, "std1"));
+    await type(chip("Task title") as HTMLInputElement, "Send the SOW");
+    await click(chip("Assignee"));
+    await click(q("[role=option]"));
+    expect(chip("Assignee")!.textContent).toContain("Unassigned");
+    await click(add());
+    expect(posted().body).not.toHaveProperty("assigneeIds");
+    expect(calls.some((c) => c.method === "PATCH")).toBe(false);
   });
 
   it("sends a date the author picked and drops the hint", async () => {
@@ -234,8 +273,8 @@ describe("TaskComposer on the lab boards", () => {
     await open({ ...taskBlockConfig(PROJECTS, null)!, defaultProjectId: "core1" });
     expect(chip("Board")!.textContent).toBe("Core taskboard");
     expect(q("[data-chip=sprint]")!.textContent).toBe("Sprint 3");
-    expect(chip("Owner")).toBeTruthy();
-    expect(chip("Parent")).toBeNull();
+    expect(chip("Assignee")).toBeTruthy();
+    expect(chip("Part of")).toBeNull();
     expect(chip("Offering")).toBeNull();
     expect(dueChip().textContent).toBe("Due Sun, Dec 6");
     await type(chip("Task title") as HTMLInputElement, "Plan the retreat");
@@ -248,7 +287,7 @@ describe("TaskComposer on the lab boards", () => {
     await open({ ...taskBlockConfig(PROJECTS, null)!, defaultProjectId: "edu1" });
     expect(chip("Offering")!.textContent).toBe("No offering");
     expect(q("[data-chip=sprint]")).toBeNull();
-    expect(chip("Parent")).toBeNull();
+    expect(chip("Part of")).toBeNull();
     expect(dueChip().textContent).toBe("Due Sun, Dec 6");
     expect(text()).toContain("Due date is the end of this week.");
   });
@@ -324,7 +363,7 @@ describe("TaskComposer board picker", () => {
     await click(chip("Board"));
     await click([...document.querySelectorAll("[role=option]")].find((o) => o.textContent === "Campus Compost")!);
     expect(chip("Board")!.textContent).toBe("Campus Compost");
-    expect(chip("Parent")).toBeTruthy();
+    expect(chip("Part of")).toBeTruthy();
     expect(q("[data-chip=sprint]")!.textContent).toBe("Sprint 6");
   });
 });

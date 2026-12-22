@@ -54,6 +54,7 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
   const toast = useToast();
   const actions = useBoardActions(allTasks, sprint.selected);
   const { items } = actions;
+  const policy = boardPolicy(boardKind);
   const kind = effectiveGroup(display.group, boardKind);
   const selected = sprint.selected;
   const { scope: scopeByDue } = useDueFilter();
@@ -93,12 +94,12 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
         kind,
         showEmpty: display.showEmptyGroups,
         showDone: display.showDone,
-        hiddenWhenOff: boardPolicy(boardKind).display.hiddenWhenOff,
+        hiddenWhenOff: policy.display.hiddenWhenOff,
         stories: options.stories,
         offerings: groupOfferings,
         members: data.members,
       }),
-    [scoped, kind, boardKind, display.showEmptyGroups, display.showDone, options.stories, groupOfferings, data.members],
+    [scoped, kind, policy.display.hiddenWhenOff, display.showEmptyGroups, display.showDone, options.stories, groupOfferings, data.members],
   );
   const railTasks = useMemo(
     () => items.filter((t) => t.status === "Backlog").sort((a, b) => a.position - b.position),
@@ -121,12 +122,12 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
     [items, sprint.sprints, selected, sprint.isCurrent, data.todayMs],
   );
   const milestones =
-    boardKind === "Standard" && selected ? data.labMilestones.filter((m) => overlapsSprint(m, selected)) : [];
+    policy.milestoneBanner && selected ? data.labMilestones.filter((m) => overlapsSprint(m, selected)) : [];
 
   const parentTitle = (t: ProgressTask) =>
-    boardKind === "Standard"
+    policy.parent
       ? (options.stories.find((s) => s.id === t.storyId)?.title ?? null)
-      : boardKind === "EducationBoard" && t.offeringId
+      : policy.offering && t.offeringId
         ? (offeringLookup.get(t.offeringId) ?? null)
         : null;
 
@@ -330,9 +331,9 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
             fields={display.cardFields}
             todayMs={data.todayMs}
             parentTitle={parentTitle(item.task)}
-            parentArchived={boardKind === "Standard" && !!options.stories.find((s) => s.id === item.task.storyId)?.archived}
-            parentIsOffering={boardKind === "EducationBoard"}
-            emptyParentLabel={boardKind === "Standard" ? "No story" : null}
+            parentArchived={policy.parent && !!options.stories.find((s) => s.id === item.task.storyId)?.archived}
+            parentIsOffering={policy.offering}
+            emptyParentLabel={policy.parent ? "No story" : null}
             selected={item.task.id === openTaskId}
             attention={attentionFor(item.task.id)}
             sprintStart={item.task.sprintStartsOn ?? selected?.startsOn ?? null}

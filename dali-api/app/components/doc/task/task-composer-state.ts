@@ -1,4 +1,5 @@
 import { nextSessionCaption } from "~/projects/progress/deadline";
+import { boardPolicy } from "~/projects/lib/board-policy";
 import { ymdToMs } from "~/projects/progress/offerings";
 import type { ComposerOptions, TaskBoardKind, TaskOfferingOption, TaskProject, TaskProjectSection } from "./task-api";
 
@@ -61,7 +62,8 @@ export function boardKindOf(projects: TaskProject[], projectId: string | null): 
 export type ComposerFields = { sprint: boolean; parent: boolean; offering: boolean };
 
 export function composerFields(kind: TaskBoardKind): ComposerFields {
-  return { sprint: kind !== "EducationBoard", parent: kind === "Standard", offering: kind === "EducationBoard" };
+  const { sprints, parent, offering } = boardPolicy(kind);
+  return { sprint: sprints, parent, offering };
 }
 
 export function dueIsoToDay(iso: string | null): string {

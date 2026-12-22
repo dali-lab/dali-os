@@ -85,6 +85,7 @@ function EditableFields({ task, projectId }: { task: CardTask; projectId: string
           name={task.assignees[0]?.name ?? ""}
           roster={team}
           rosterLabel="On this project"
+          rosterOnly
           onChange={(id, name) => {
             const assignees = [{ id, name }];
             void apply({ assignees, assignee: { name } }, () => patchTask(task.id, { assigneeIds: [id] }));

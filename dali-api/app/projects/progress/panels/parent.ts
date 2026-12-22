@@ -6,7 +6,12 @@ export const NO_PARENT = "none";
 
 export type ParentIds = { storyId: string; epicId: string };
 
-export function parentOptions(options: Pick<TaskBoardOptions, "stories" | "epics">): SelectOption[] {
+type ParentChoices = {
+  epics: readonly { id: string; title: string; archived?: boolean }[];
+  stories: readonly { id: string; title: string; epicId: string; archived?: boolean }[];
+};
+
+export function parentOptions(options: ParentChoices): SelectOption[] {
   const epicTitle = new Map(options.epics.map((e) => [e.id, e.title]));
   const stories = options.stories.filter((s) => !s.archived);
   const storyOption = (s: (typeof stories)[number]): SelectOption => {
@@ -46,7 +51,7 @@ export function parentValue(ids: ParentIds): string {
   return NO_PARENT;
 }
 
-export function parentIds(value: string, stories: Pick<TaskBoardOptions, "stories">["stories"]): ParentIds {
+export function parentIds(value: string, stories: readonly { id: string; epicId: string }[]): ParentIds {
   if (value.startsWith("story:")) {
     const storyId = value.slice(6);
     const story = stories.find((s) => s.id === storyId);
