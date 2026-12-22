@@ -3,6 +3,7 @@ import { IconButton } from "~/components/ui/IconButton";
 import { MultiSelect } from "~/components/ui/floating";
 import { DependencyLinks, type DependencyLink } from "~/projects/components/DependencyLinks";
 import { cn } from "~/lib/cn";
+import { isOpenStatus } from "~/projects/lib/blocked";
 import { PANEL_VALUE, PanelRow } from "./fields";
 
 type Tone = "epic" | "story";
@@ -30,7 +31,7 @@ function DependencyChip({
         onClick={() => onOpen(item.id)}
         className="inline-flex min-w-0 items-center gap-1.5 rounded-md py-0.5 pl-2 pr-2 transition-colors hover:bg-os-container"
       >
-        <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-[2px]", SWATCH[tone], !item.open && "opacity-50")} />
+        <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-[2px]", SWATCH[tone], !isOpenStatus(item.status) && "opacity-50")} />
         <span className="truncate">{item.label}</span>
       </button>
       {onRemove && (

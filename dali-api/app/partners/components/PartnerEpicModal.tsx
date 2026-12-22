@@ -1,7 +1,7 @@
 import { X } from "lucide-react";
 import { Modal } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
-import { TASK_STATUS_LABELS } from "~/projects/lib/task-board";
+import { StatusChipLabel, StatusText } from "~/projects/progress/PropertyChip";
 import type { PartnerEpicDetail } from "~/partners/lib/partner-project-view.server";
 
 const fmtDay = (iso: string) =>
@@ -43,7 +43,9 @@ export function PartnerEpicModal({ epic, onClose }: { epic: PartnerEpicDetail | 
             <div className="flex gap-6">
               <div>
                 <dt className="os-field-label">Status</dt>
-                <dd className="text-foreground">{TASK_STATUS_LABELS[epic.status]}</dd>
+                <dd className="flex items-center gap-1.5 text-foreground">
+                  <StatusChipLabel status={epic.status} />
+                </dd>
               </div>
               {dates && (
                 <div>
@@ -61,7 +63,7 @@ export function PartnerEpicModal({ epic, onClose }: { epic: PartnerEpicDetail | 
                 {epic.stories.map((s) => (
                   <li key={s.id} className="flex items-center justify-between gap-3 py-2 text-sm">
                     <span className="min-w-0 truncate text-foreground">{s.title}</span>
-                    <span className="flex-shrink-0 text-xs text-muted-foreground">{TASK_STATUS_LABELS[s.status]}</span>
+                    <StatusText status={s.status} />
                   </li>
                 ))}
               </ul>

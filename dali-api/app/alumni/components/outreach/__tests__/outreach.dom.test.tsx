@@ -59,6 +59,11 @@ const EXTRAS: OutreachBoardExtras = {
   meetingOptions: [],
 };
 
+const OTHERS = [
+  { id: "o1", initiative: "Career panel", role: "Speaker", status: "Done", archived: false },
+  { id: "o2", initiative: "Old dinner", role: null, status: "InReview", archived: true },
+];
+
 let container: HTMLDivElement;
 let root: Root;
 let calls: { url: string; body: Record<string, unknown> }[];
@@ -105,7 +110,7 @@ beforeEach(() => {
           : body.intent === "emailSend"
             ? { results: [{ taskId: "t1", ok: true }], sent: 1, failed: 0 }
             : body.intent === "history"
-            ? { statusChanges: [], others: [] }
+            ? { statusChanges: [], others: OTHERS }
             : { created: 1, skipped: 0, failed: 0, taskIds: ["t1"] };
       return { ok: true, status: 200, json: async () => json } as Response;
     }),
@@ -275,6 +280,14 @@ describe("status menus", () => {
     expect(dotOf(document.querySelector('button[aria-label^="Status:"]'))).toBe("todo");
     await open(document.querySelector('button[aria-label^="Status:"]'));
     expect(menuDots()).toEqual(expected);
+  });
+
+  it("colors the status of the alum's other initiatives", async () => {
+    await mount(<ProgressProvider value={shell}><AlumPanel id="t1" onClose={() => undefined} /></ProgressProvider>);
+    await flush();
+    const rows = [...document.querySelectorAll("li")].filter((li) => /Career panel|Old dinner/.test(li.textContent ?? ""));
+    expect(rows.map(dotOf)).toEqual(["done", "review"]);
+    expect(rows[1]!.textContent).toContain("· archived");
   });
 
   it("shows status colors in the bulk bar's status menu", async () => {

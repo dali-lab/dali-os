@@ -311,7 +311,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
             />
             {blockedByLinks.length > 0 && (
 <DependencyLinks
-              items={blockedByLinks.map((t) => ({ id: t.id, label: t.title, open: t.status !== "Done" && t.status !== "Cancelled" }))}
+              items={blockedByLinks.map((t) => ({ id: t.id, label: t.title, status: t.status }))}
               onSelect={openTask}
              
             />
@@ -321,7 +321,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
         {blocks.length > 0 && (
           <PanelRow label="Blocks">
             <DependencyLinks
-              items={blocks.map((t) => ({ id: t.id, label: t.title, open: t.status !== "Done" && t.status !== "Cancelled" }))}
+              items={blocks.map((t) => ({ id: t.id, label: t.title, status: t.status }))}
               onSelect={openTask}
             />
           </PanelRow>

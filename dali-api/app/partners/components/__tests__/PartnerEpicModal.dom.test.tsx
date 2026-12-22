@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from "vitest";
 import { renderDom } from "~/test-utils/render";
+import { dotOf } from "~/projects/progress/__tests__/status-dots";
 import { PartnerEpicModal, epicDatesLabel } from "../PartnerEpicModal";
 
 const epic = {
@@ -27,6 +28,12 @@ describe("PartnerEpicModal", () => {
     expect(text).toContain("An alumnus can be matched");
     expect(text).toContain("Backlog");
     expect(document.body.querySelector("input, textarea, select")).toBeNull();
+  });
+
+  it("colors the epic's and each story's status", () => {
+    renderDom(<PartnerEpicModal epic={epic} onClose={() => {}} />);
+    expect(dotOf(document.querySelector("dl"))).toBe("progress");
+    expect([...document.querySelectorAll("li")].map(dotOf)).toEqual(["progress", "backlog"]);
   });
 
   it("renders nothing without an epic and closes from the close button", () => {

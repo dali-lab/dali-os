@@ -37,6 +37,15 @@ export function StatusPill({ status, label }: { status: TaskStatus; label: strin
   );
 }
 
+export function StatusText({ status, label = TASK_STATUS_LABELS[status] }: { status: TaskStatus; label?: string }) {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+      <StatusDot status={status} />
+      {label}
+    </span>
+  );
+}
+
 export const TASK_STATUS_OPTIONS = TASK_STATUSES.map((value) => ({
   value,
   label: TASK_STATUS_LABELS[value],
