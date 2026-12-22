@@ -46,6 +46,23 @@ describe("AnchoredCard", () => {
     expect(card().textContent).toContain("body");
   });
 
+  it("leaves the document's other blocks untouched when it opens from inside an editor", () => {
+    const trigger = createRef<HTMLDivElement>();
+    renderDom(
+      <div>
+        <p id="page">page</p>
+        <div className="ProseMirror">
+          <p id="block">block</p>
+          <div ref={trigger}>
+            <AnchoredCard anchor={rect} excludeRef={trigger} onClose={() => {}}>body</AnchoredCard>
+          </div>
+        </div>
+      </div>,
+    );
+    expect(document.querySelector("#page")!.hasAttribute("data-floating-ui-inert")).toBe(true);
+    expect(document.querySelector("#block")!.hasAttribute("data-floating-ui-inert")).toBe(false);
+  });
+
   it("closes on Escape", () => {
     const onClose = vi.fn();
     renderDom(<AnchoredCard anchor={rect} onClose={onClose}>body</AnchoredCard>);

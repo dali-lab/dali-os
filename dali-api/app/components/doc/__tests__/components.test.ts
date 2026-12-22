@@ -4,6 +4,8 @@ import {
   codeHeight,
   codeSrcDoc,
   blankComponentData,
+  isEmptyComponent,
+  kindDef,
   collectionCategories,
   filterCollection,
   parseComponentData,
@@ -54,6 +56,14 @@ describe("component library", () => {
     }
     expect(safeHref("//evil.example")).toBeUndefined();
     expect(safeHref("")).toBeUndefined();
+  });
+
+  it("counts a list component as empty until it holds more than settings", () => {
+    const gallery = kindDef("gallery")!;
+    for (const def of COMPONENT_KINDS) expect(isEmptyComponent(def, blankComponentData(def))).toBe(!!def.itemFields);
+    expect(isEmptyComponent(gallery, { fields: {}, items: [{ tone: "accent", title: " " }] })).toBe(true);
+    expect(isEmptyComponent(gallery, { fields: {}, items: [{ image: "/a.png" }] })).toBe(false);
+    expect(isEmptyComponent(gallery, { fields: { title: "Work" }, items: [] })).toBe(false);
   });
 
   it("starts a new component empty but keeps its settings", () => {

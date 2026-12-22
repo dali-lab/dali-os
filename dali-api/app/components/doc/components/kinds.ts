@@ -292,6 +292,13 @@ export function blankComponentData(def: KindDef): ComponentData {
   return { fields, items: [] };
 }
 
+export function isEmptyComponent(def: KindDef, { fields, items }: ComponentData): boolean {
+  if (!def.itemFields) return false;
+  const filled = (values: Record<string, string>) =>
+    Object.entries(values).some(([k, v]) => !STRUCTURAL_FIELDS.has(k) && v.trim() !== "");
+  return !filled(fields) && !items.some(filled);
+}
+
 /** Categories a collection offers as filters: the ones listed, then any an item uses that the list lacks. */
 export function collectionCategories(fields: Record<string, string>, items: Record<string, string>[]): string[] {
   const seen = new Set<string>();

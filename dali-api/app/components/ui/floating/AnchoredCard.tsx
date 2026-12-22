@@ -19,6 +19,13 @@ import { isInFloatingLayer } from "./outside";
 const MARGIN = 8;
 const UNANCHORED_TOP = 72;
 
+// The focus manager marks everything outside the card with an attribute, and
+// ProseMirror rebuilds any block it sees change, dropping the state of the one that opened the card.
+function editorAround(node: HTMLElement | null | undefined): Element[] {
+  const editor = node?.closest(".ProseMirror");
+  return editor ? [editor] : [];
+}
+
 export function AnchoredCard({
   anchor,
   onClose,
@@ -141,7 +148,7 @@ export function AnchoredCard({
 
   return (
     <FloatingPortal>
-      <FloatingFocusManager context={context} modal={false} initialFocus={-1}>
+      <FloatingFocusManager context={context} modal={false} initialFocus={-1} getInsideElements={() => editorAround(excludeRef?.current)}>
         <div
           ref={refs.setFloating}
           data-calendar-popover
