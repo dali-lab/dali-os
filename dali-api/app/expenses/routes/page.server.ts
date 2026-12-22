@@ -1,5 +1,6 @@
 import { redirect } from "react-router";
 import { prisma } from "~/lib/db.server";
+import { resolvePhotoUrl } from "~/lib/photo";
 import { listAllGroups } from "~/lib/groups.server";
 import { orderGroupsForPicker } from "~/lib/group-kind";
 import { parsePageParam } from "~/lib/pagination";
@@ -115,14 +116,18 @@ async function loadCardsTab(viewer: ExpenseViewer, params: URLSearchParams, card
     ? await Promise.all([
         prisma.user.findMany({
           where: CARD_HOLDER_WHERE,
-          select: { id: true, firstName: true, lastName: true, adminMembership: { select: { isStaff: true } } },
+          select: { id: true, firstName: true, lastName: true, photoUrl: true, adminMembership: { select: { isStaff: true } } },
           orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
         }),
         listAllGroups(request),
       ])
     : [[], []];
   const members: PersonRow[] = people.map((u) => ({ id: u.id, name: person(u) }));
-  const staff: PersonRow[] = people.filter((u) => u.adminMembership?.isStaff).map((u) => ({ id: u.id, name: person(u) }));
+  const staff: PersonRow[] = await Promise.all(
+    people
+      .filter((u) => u.adminMembership?.isStaff)
+      .map(async (u) => ({ id: u.id, name: person(u), photoUrl: await resolvePhotoUrl(u.photoUrl) })),
+  );
   const groups: GroupRow[] = orderGroupsForPicker(allGroups.filter((g) => !g.archived && isCardHolderGroup(g))).map((g) => ({
     id: g.id,
     name: g.name,

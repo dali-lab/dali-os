@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { personOption } from "~/components/ui/PersonPicker";
 import { Plus, Trash2 } from "lucide-react";
 import { useRevalidator } from "react-router";
 import { Modal, ModalHeader } from "~/components/Modal";
@@ -50,7 +51,7 @@ export function InitiativeDialog({
   onSaved,
 }: {
   initiative: OutreachInitiative | null;
-  owners: { id: string; name: string }[];
+  owners: { id: string; name: string; photoUrl?: string | null }[];
   onClose: () => void;
   onSaved?: (id: string) => void;
 }) {
@@ -145,7 +146,7 @@ export function InitiativeDialog({
           <Select
             ariaLabel="Owner"
             value={ownerId}
-            options={[{ value: NONE, label: "No owner" }, ...owners.map((o) => ({ value: o.id, label: o.name }))]}
+            options={[{ value: NONE, label: "No owner" }, ...owners.map(personOption)]}
             onChange={setOwnerId}
           />
         </label>

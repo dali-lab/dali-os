@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { personOption } from "~/components/ui/PersonPicker";
 import { Link, useNavigate, useRevalidator } from "react-router";
 import { ChevronDown, Trash2 } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
@@ -97,7 +98,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
   const [domain, setDomain] = useDraft(task.domain?.id ?? "");
 
   const memberOptions = useMemo(
-    () => options.members.map((m) => ({ value: m.id, label: m.name })),
+    () => options.members.map(personOption),
     [options.members],
   );
   const memberPhotos = useMemo(() => new Map(data.members.map((m) => [m.id, m.photoUrl])), [data.members]);

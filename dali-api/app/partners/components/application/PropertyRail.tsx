@@ -7,6 +7,7 @@
 // routes.
 
 import { useState } from "react";
+import { personOption } from "~/components/ui/PersonPicker";
 import { Link } from "react-router";
 import { Plus, X } from "lucide-react";
 import { Select, MultiSelect } from "~/components/ui/floating";
@@ -81,7 +82,7 @@ export function PropertyRail({
   /** PartnerContract-kind SigningDocuments with a published version — empty when the viewer can't edit. */
   contractDocuments: { id: string; title: string }[];
   /** PI picker options; only the "status" sections read them. */
-  coreMembers?: { userId: string; name: string }[];
+  coreMembers?: { userId: string; name: string; photoUrl?: string | null }[];
   onChanged: () => void;
   /** Which groups to render: the modal keeps "status" (Status / People /
    *  Terms and team) in its sidebar and mounts "deal" (Contract / Deal terms)
@@ -190,7 +191,7 @@ export function PropertyRail({
               onChange={(v) => void run("pi", { piUserId: v || null })}
               options={[
                 { value: "", label: "No PI" },
-                ...coreMembers.map((m) => ({ value: m.userId, label: m.name })),
+                ...coreMembers.map((m) => personOption({ id: m.userId, name: m.name, photoUrl: m.photoUrl })),
               ]}
               ariaLabel="PI"
               buttonClassName={RAIL_CONTROL}

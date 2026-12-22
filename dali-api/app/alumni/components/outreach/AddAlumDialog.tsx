@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { personOption } from "~/components/ui/PersonPicker";
 import { useRevalidator } from "react-router";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
@@ -24,7 +25,7 @@ export function AddAlumDialog({
 }: {
   seed: { storyId?: string | null; epicId?: string | null; ownerId?: string | null };
   fixedAlumIds?: string[];
-  ownerOptions: { id: string; name: string }[];
+  ownerOptions: { id: string; name: string; photoUrl?: string | null }[];
   currentUserId: string;
   onClose: () => void;
   onDone?: (result: AddAlumsResponse) => void;
@@ -129,7 +130,7 @@ export function AddAlumDialog({
           <Select
             ariaLabel="Owner"
             value={ownerId}
-            options={[{ value: NONE, label: "Unassigned" }, ...ownerOptions.map((m) => ({ value: m.id, label: m.name }))]}
+            options={[{ value: NONE, label: "Unassigned" }, ...ownerOptions.map(personOption)]}
             onChange={setOwnerId}
           />
         </label>

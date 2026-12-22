@@ -203,7 +203,7 @@ export async function click(el: Element | null) {
 export async function pick(trigger: Element | null, optionText: string) {
   await click(trigger);
   const option = [...document.querySelectorAll<HTMLElement>("[role=option], [role=menuitem], [role=menuitemradio], [role=menuitemcheckbox]")].find(
-    (o) => o.textContent?.trim().startsWith(optionText),
+    (o) => o.textContent?.trim().startsWith(optionText) || [...o.querySelectorAll("span")].some((s) => s.textContent?.trim() === optionText),
   );
   if (!option) throw new Error(`option ${optionText} not found`);
   await click(option);

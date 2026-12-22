@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { personOption } from "~/components/ui/PersonPicker";
 import { BoardCard } from "~/components/board/BoardCard";
 import { osStatusAccent } from "~/components/board/status-accent";
 import { Select } from "~/components/ui/floating";
@@ -82,7 +83,7 @@ export function RenewalCard({
   /** Continue / Not continuing right on the card; while the card is expanded
    *  the same buttons switch the pending decision. */
   onDecide?: (decision: RenewalColumn) => void;
-  coreMembers?: { userId: string; name: string }[];
+  coreMembers?: { userId: string; name: string; photoUrl?: string | null }[];
   onPiChange?: (piUserId: string | null) => void;
   /** The decision being edited while the card is expanded. */
   pendingDecision?: RenewalColumn;
@@ -125,7 +126,7 @@ export function RenewalCard({
               ...(card.piUserId && !coreMembers.some((m) => m.userId === card.piUserId)
                 ? [{ value: card.piUserId, label: card.piName ?? "Former Core member" }]
                 : []),
-              ...coreMembers.map((m) => ({ value: m.userId, label: m.name })),
+              ...coreMembers.map((m) => personOption({ id: m.userId, name: m.name, photoUrl: m.photoUrl })),
             ]}
           />
         </div>
