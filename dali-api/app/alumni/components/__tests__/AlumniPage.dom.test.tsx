@@ -164,7 +164,8 @@ describe("Alumni page", () => {
     expect(bar.textContent).toContain("Send new link");
     expect(bar.textContent).toContain("Set batch");
     expect(bar.textContent).toContain("Copy emails");
-    expect(bar.textContent).toContain("1 row not eligible for a send");
+    const note = [...bar.querySelectorAll("span")].find((el) => el.textContent === "1 row not eligible for a send")!;
+    expect(note.className).toContain("text-muted-foreground");
   });
 
   it("selects a range with shift-click and every shown row with Cmd+A", async () => {
