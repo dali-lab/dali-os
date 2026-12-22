@@ -9,8 +9,8 @@ import { TASK_PROPERTY_CHIP, TaskDueChip, TaskOwnerChip } from "~/components/tas
 import { cn } from "~/lib/cn";
 import { dueChipLabel } from "~/projects/progress/deadline";
 import { NO_OFFERING, offeringPickerOptions } from "~/projects/progress/offerings";
-import { PROPERTY_CHIP, ParentChipLabel, StatusChipLabel, StatusDot } from "~/projects/progress/PropertyChip";
-import { TASK_STATUSES, TASK_STATUS_LABELS, type TaskStatus } from "~/projects/lib/task-board";
+import { PROPERTY_CHIP, ParentChipLabel, StatusChipLabel, TASK_STATUS_OPTIONS } from "~/projects/progress/PropertyChip";
+import { type TaskStatus } from "~/projects/lib/task-board";
 import { primeTaskCard } from "../schema/TaskMentionHoverCard";
 import type { DocEditorInstance } from "../schema/build";
 import { BoardPicker } from "./BoardPicker";
@@ -28,11 +28,6 @@ import {
 import { TextInput } from "~/components/ui/TextInput";
 
 const NO_PARENT = "none";
-const STATUS_OPTIONS = TASK_STATUSES.map((value) => ({
-  value,
-  label: TASK_STATUS_LABELS[value],
-  icon: <StatusDot status={value} />,
-}));
 const OFFERING_ICON = <GraduationCap className="h-[13px] w-[13px] shrink-0 text-os-grey" aria-hidden />;
 
 /** The /task composer, floated over the line it was typed on. It lives outside
@@ -221,7 +216,7 @@ export function TaskComposer({
           <Select
             ariaLabel="Status"
             value={status}
-            options={STATUS_OPTIONS}
+            options={TASK_STATUS_OPTIONS}
             buttonClassName={PROPERTY_CHIP}
             trigger={<StatusChipLabel status={status} />}
             onChange={setStatus}

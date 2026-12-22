@@ -1,5 +1,5 @@
 import { cn } from "~/lib/cn";
-import { TASK_STATUS_LABELS, type TaskStatus } from "~/projects/lib/task-board";
+import { TASK_STATUSES, TASK_STATUS_LABELS, type TaskStatus } from "~/projects/lib/task-board";
 import { ArchivedTag } from "./ArchivedTag";
 
 export const PROPERTY_CHIP =
@@ -17,6 +17,12 @@ const STATUS_DOT: Record<TaskStatus, string> = {
 export function StatusDot({ status }: { status: TaskStatus }) {
   return <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", STATUS_DOT[status])} />;
 }
+
+export const TASK_STATUS_OPTIONS = TASK_STATUSES.map((value) => ({
+  value,
+  label: TASK_STATUS_LABELS[value],
+  icon: <StatusDot status={value} />,
+}));
 
 export function StatusChipLabel({ status }: { status: TaskStatus }) {
   return (

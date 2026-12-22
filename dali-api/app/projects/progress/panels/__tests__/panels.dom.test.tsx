@@ -118,6 +118,15 @@ describe("TaskPanel autosave", () => {
     expect(writes()).toEqual([{ url: "/api/tasks/t1/move", method: "POST", body: { status: "InReview" } }]);
   });
 
+  it("shows each status's color in the status menu", async () => {
+    await render({ url: "/?side=task:t1" });
+    await click(byLabel("Status"));
+    const edges = [...document.querySelectorAll("[role=option]")].map(
+      (o) => o.querySelector("span.rounded-full")?.className.match(/--os-status-(\w+)-edge/)?.[1],
+    );
+    expect(edges).toEqual(["backlog", "todo", "progress", "review", "done", "cancelled"]);
+  });
+
   it("toasts the auto-assignment from a status change and undoes it", async () => {
     calls = mockFetch({
       "POST /api/tasks/t1/move": { ok: true, autoAssignedUserId: "u1" },

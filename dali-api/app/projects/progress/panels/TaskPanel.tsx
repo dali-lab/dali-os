@@ -11,7 +11,7 @@ import { boardBasePath } from "~/lib/task-href";
 import { uploadFileToS3 } from "~/lib/upload-client";
 import { summarizeFailures, uploadAll } from "~/lib/upload-batch";
 import { DependencyLinks } from "~/projects/components/DependencyLinks";
-import { TASK_STATUSES, TASK_STATUS_LABELS, type TaskStatus } from "~/projects/lib/task-board";
+import { type TaskStatus } from "~/projects/lib/task-board";
 import { useToast } from "~/components/ui/toast";
 import { useMoveTaskStatus } from "../task-client";
 import { useProgress } from "../context";
@@ -21,7 +21,7 @@ import { NO_OFFERING, offeringPickerOptions } from "../offerings";
 import { flattenSprints, formatRange, sprintPickerOptions, sprintTitle } from "../sprints";
 import { blockedByOptions } from "../dependencies";
 import { carryLabel } from "../board/model";
-import { ParentChipLabel, StatusChipLabel } from "../PropertyChip";
+import { ParentChipLabel, StatusChipLabel, TASK_STATUS_OPTIONS } from "../PropertyChip";
 import { sendJson, useDraft, useSave } from "./autosave";
 import { AddFieldRow, ChecklistField, CommentThread, PANEL_VALUE, PanelEyebrow, PanelRow, PanelSection, TextAreaField, TitleField } from "./fields";
 import { parentArchived, parentIds, parentOptions, parentValue } from "./parent";
@@ -30,7 +30,6 @@ import type { TaskPanelProps } from "./props";
 
 const NO_SPRINT = "none";
 type OptionalField = "starts" | "domain" | "github" | "files";
-const STATUS_OPTIONS = TASK_STATUSES.map((value) => ({ value, label: TASK_STATUS_LABELS[value] }));
 
 export function TaskPanel({ id, onClose }: TaskPanelProps) {
   const { tasks } = useProgress();
@@ -149,7 +148,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
           <Select
             ariaLabel="Status"
             value={status}
-            options={STATUS_OPTIONS}
+            options={TASK_STATUS_OPTIONS}
             disabled={!canEdit}
             buttonClassName={cn(PANEL_VALUE, "mx-0 bg-os-card hover:bg-os-well")}
             trigger={
