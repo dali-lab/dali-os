@@ -2,22 +2,18 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { Modal } from "~/components/Modal";
 import { Combobox } from "~/components/ui/floating";
-import { NEW_TASK_ANYWHERE_EVENT, boardNewTaskHref } from "./events";
+import type { TaskProject } from "~/components/doc/task/task-api";
+import { boardKindOf, boardSections } from "~/components/doc/task/task-composer-state";
+import { NEW_TASK_ANYWHERE_EVENT, newTaskHref } from "./events";
 
-type Choice = { id: string; name: string };
-type Loaded = { projects: Choice[]; core: boolean };
+type Loaded = { projects: TaskProject[] };
 
-export const CORE_CHOICE = "core";
-
-export function pickerOptions(loaded: Loaded): { value: string; label: string }[] {
-  return [
-    ...(loaded.core ? [{ value: CORE_CHOICE, label: "Core taskboard" }] : []),
-    ...loaded.projects.map((p) => ({ value: p.id, label: p.name })),
-  ];
+export function pickerOptions(projects: TaskProject[]): { value: string; label: string }[] {
+  return boardSections(projects, "").flatMap((section) => section.boards.map((b) => ({ value: b.id, label: b.name })));
 }
 
-export function hrefForChoice(value: string): string {
-  return value === CORE_CHOICE ? boardNewTaskHref({ kind: "core" }) : boardNewTaskHref({ kind: "project", id: value });
+export function hrefForChoice(projects: TaskProject[], id: string): string {
+  return newTaskHref(id, boardKindOf(projects, id));
 }
 
 export function NewTaskAnywhere() {
@@ -37,7 +33,7 @@ export function NewTaskAnywhere() {
     let alive = true;
     (async () => {
       try {
-        const res = await fetch("/api/new-task/projects", { credentials: "include" });
+        const res = await fetch("/api/task-options", { credentials: "include" });
         if (!res.ok) throw new Error("failed");
         const j = (await res.json()) as Loaded;
         if (alive) setLoaded(j);
@@ -51,7 +47,7 @@ export function NewTaskAnywhere() {
   }, [open, loaded]);
 
   if (!open) return null;
-  const options = loaded ? pickerOptions(loaded) : [];
+  const options = loaded ? pickerOptions(loaded.projects) : [];
   return (
     <Modal open onClose={() => setOpen(false)} labelledBy="new-task-anywhere-title" placement="top">
       <div className="flex flex-col gap-3">
@@ -71,7 +67,7 @@ export function NewTaskAnywhere() {
             autoFocus
             onChange={(value) => {
               setOpen(false);
-              navigate(hrefForChoice(value));
+              navigate(hrefForChoice(loaded!.projects, value));
             }}
           />
         )}

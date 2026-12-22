@@ -24,18 +24,18 @@ function task(id: string, status: ProgressTask["status"], dependsOn: string[] = 
 }
 
 describe("dependencies filter params", () => {
-  it("parses blocked and blocking on Standard and Core, ignores anything else", () => {
+  it("parses blocked and blocking on every task board, ignores anything else", () => {
     expect(parseFilters(params("deps=blocked"), "Standard").dependencies).toBe("blocked");
     expect(parseFilters(params("deps=blocking"), "CoreBoard").dependencies).toBe("blocking");
     expect(parseFilters(params("deps=other"), "Standard").dependencies).toBeNull();
-    expect(parseFilters(params("deps=blocked"), "EducationBoard").dependencies).toBeNull();
+    expect(parseFilters(params("deps=blocked"), "EducationBoard").dependencies).toBe("blocked");
     expect(parseFilters(params("deps=blocked"), "AlumniOutreach").dependencies).toBeNull();
   });
 
-  it("offers the field on Standard and Core only", () => {
+  it("offers the field on every task board", () => {
     expect(filterFields("Standard")).toContain("dependencies");
     expect(filterFields("CoreBoard")).toContain("dependencies");
-    expect(filterFields("EducationBoard")).not.toContain("dependencies");
+    expect(filterFields("EducationBoard")).toContain("dependencies");
   });
 
   it("writes, clears and counts it", () => {
@@ -72,10 +72,10 @@ describe("applyFilters dependencies", () => {
 });
 
 describe("Blocked by list column", () => {
-  it("exists on Standard and Core and is off by default", () => {
+  it("exists on every task board and is off by default", () => {
     expect(defaultDisplayPrefs("Standard").columns.blockedBy).toBe(false);
     expect(defaultDisplayPrefs("CoreBoard").columns.blockedBy).toBe(false);
-    expect(defaultDisplayPrefs("EducationBoard").columns).not.toHaveProperty("blockedBy");
+    expect(defaultDisplayPrefs("EducationBoard").columns.blockedBy).toBe(false);
   });
 
   it("keeps a stored choice to show it", () => {

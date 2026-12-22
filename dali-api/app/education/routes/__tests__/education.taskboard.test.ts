@@ -14,7 +14,7 @@ import { getUserRoles } from "~/lib/roles";
 import { redirectNonMemberToPortalEducation } from "~/education/lib/access.server";
 import { isCurrentTermInstructor } from "~/projects/lib/education-board.server";
 import { loadEducationProgress } from "~/education/lib/taskboard/progress.server";
-import { loader } from "../education.taskboard";
+import { loader, shouldRevalidate } from "../education.taskboard";
 
 const asLoader = () =>
   (loader as unknown as (a: { request: Request }) => Promise<unknown>)({
@@ -65,5 +65,21 @@ describe("loader", () => {
   it("sends members back to Education when the board has no data", async () => {
     vi.mocked(loadEducationProgress).mockResolvedValue(null);
     expect(location(await asLoader())).toBe("/education");
+  });
+});
+
+describe("shouldRevalidate", () => {
+  const run = (next: string, over: object = {}) =>
+    shouldRevalidate({
+      currentUrl: new URL("http://x/education/taskboard"),
+      nextUrl: new URL(next),
+      defaultShouldRevalidate: true,
+      ...over,
+    } as never);
+
+  it("skips filter and open-task changes but not an explicit refresh", () => {
+    expect(run("http://x/education/taskboard?owner=u1")).toBe(false);
+    expect(run("http://x/education/taskboard?side=task:t1")).toBe(false);
+    expect(run("http://x/education/taskboard")).toBe(true);
   });
 });

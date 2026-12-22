@@ -1,6 +1,6 @@
 import { DAY_MS, utcDayMs } from "~/lib/lab-weeks.shared";
 import { TASK_STATUS_LABELS, isTaskFinished, type TaskStatus } from "~/projects/lib/task-board";
-import { DEFAULT_HIDDEN_WHEN_OFF } from "~/projects/lib/board-policy";
+import { DEFAULT_HIDDEN_WHEN_OFF, boardPolicy } from "~/projects/lib/board-policy";
 import type { GroupBy } from "../state";
 import { formatDay, type FlatSprint } from "../sprints";
 import type { BoardKind, ProgressTask } from "../types";
@@ -22,9 +22,10 @@ export type BoardGroup = {
 };
 
 export function effectiveGroup(group: GroupBy, boardKind: BoardKind): BoardGroupKind {
+  const policy = boardPolicy(boardKind);
   if (group === "owner") return "owner";
-  if (group === "story" && boardKind === "Standard") return "story";
-  if (group === "offering" && boardKind === "EducationBoard") return "offering";
+  if (group === "story" && policy.parent) return "story";
+  if (group === "offering" && policy.offering) return "offering";
   return "status";
 }
 

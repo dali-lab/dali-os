@@ -125,6 +125,21 @@ describe("TaskBlockView", () => {
     expect(host.querySelector('[aria-label="Status of Send the SOW"]')).toBeTruthy();
   });
 
+  it("searches only the board's team for an owner, not the whole lab", async () => {
+    stubFetch(200, { id: "x", ...card, members: [] });
+    await view({ editable: true, docProjectId: "p1" });
+    const input = host.querySelector<HTMLInputElement>('input[aria-label="Owner of Send the SOW"]')!;
+    vi.mocked(fetch).mockClear();
+    await act(async () => {
+      input.focus();
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Grace");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    });
+    expect(input.value).toBe("Grace");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it("shows status colors on the status button and in its menu", async () => {
     stubFetch(200, { id: "x", ...card, members: [] });
     await view({ editable: true, docProjectId: "p1" });

@@ -55,7 +55,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const [projects, coreBoard, educationBoard] = await Promise.all([
     prisma.project.findMany({
       where: {
-        status: "Active",
+        status: { not: "Archived" },
         kind: "Standard",
         ...(core ? {} : { assignments: { some: { userId } } }),
       },
@@ -69,7 +69,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     ? new Set(
         (
           await prisma.project.findMany({
-            where: { status: "Active", kind: "Standard", assignments: { some: { userId } } },
+            where: { status: { not: "Archived" }, kind: "Standard", assignments: { some: { userId } } },
             select: { id: true },
           })
         ).map((p) => p.id),

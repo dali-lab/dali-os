@@ -5,7 +5,8 @@ export type TaskBoardKind = "Standard" | "CoreBoard" | "EducationBoard";
 export type TaskProjectSection = "lab" | "yours" | "all";
 export type TaskProject = { id: string; name: string; kind?: TaskBoardKind; section?: TaskProjectSection };
 export type TaskPerson = { userId: string; name: string; domainId?: string | null };
-export type TaskStoryOption = { id: string; title: string; epicTitle: string };
+export type TaskEpicOption = { id: string; title: string };
+export type TaskStoryOption = { id: string; title: string; epicId: string; epicTitle: string };
 export type TaskOfferingOption = OfferingOption & { defaultDueAt: string };
 export type ComposerOptions = {
   members: TaskPerson[];
@@ -13,6 +14,7 @@ export type ComposerOptions = {
   kind: TaskBoardKind;
   sprint: { number: number; startsOn: string } | null;
   defaultDueAt: string | null;
+  epics: TaskEpicOption[];
   stories: TaskStoryOption[];
   offerings: TaskOfferingOption[];
 };
@@ -45,7 +47,8 @@ export async function createTask(input: {
   title: string;
   status: TaskStatus;
   dueDate: string;
-  assigneeId?: string;
+  assigneeIds?: string[];
+  epicId?: string;
   storyId?: string;
   offeringId?: string;
   sprintStartsOn?: string;
@@ -54,7 +57,8 @@ export async function createTask(input: {
     title: input.title,
     status: input.status,
     dueAt: dueDateToIso(input.dueDate),
-    ...(input.assigneeId ? { assigneeIds: [input.assigneeId] } : {}),
+    ...(input.assigneeIds?.length ? { assigneeIds: input.assigneeIds } : {}),
+    ...(input.epicId ? { epicId: input.epicId } : {}),
     ...(input.storyId ? { storyId: input.storyId } : {}),
     ...(input.offeringId ? { offeringId: input.offeringId } : {}),
     ...(input.sprintStartsOn ? { sprintStartsOn: input.sprintStartsOn } : {}),
@@ -107,6 +111,7 @@ function loadBoard(projectId: string): Promise<ComposerOptions | null> {
     `/api/task-options?projectId=${encodeURIComponent(projectId)}`,
     (json: ComposerOptions) => ({
       ...json,
+      epics: json.epics ?? [],
       stories: json.stories ?? [],
       offerings: json.offerings ?? [],
     }),

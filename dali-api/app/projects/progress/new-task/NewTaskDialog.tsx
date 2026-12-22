@@ -12,6 +12,7 @@ import { TextInput } from "~/components/ui/TextInput";
 import { Toggle } from "~/components/ui/Toggle";
 import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
+import { boardPolicy } from "~/projects/lib/board-policy";
 import { type TaskStatus } from "~/projects/lib/task-board";
 import { useProgress } from "../context";
 import { DeadlinePicker, buildDeadlineContext } from "../DeadlinePicker";
@@ -133,9 +134,7 @@ function NewTaskForm() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
-  const hasParent = boardKind === "Standard";
-  const hasDomain = boardKind !== "CoreBoard";
-  const hasOffering = boardKind === "EducationBoard";
+  const { parent: hasParent, domain: hasDomain, offering: hasOffering, sprints: hasSprints, githubMirror } = boardPolicy(boardKind);
   const [form, setForm] = useState<NewTaskForm>(() => {
     const filterOffering = filters.offering && thisTermOfferings(options.offerings).some((o) => o.id === filters.offering) ? filters.offering : null;
     const seed = hasOffering && state.seed.offeringId === undefined && filterOffering ? { ...state.seed, offeringId: filterOffering } : state.seed;
@@ -295,7 +294,7 @@ function NewTaskForm() {
             trigger={<StatusChipLabel status={form.status} />}
             onChange={(next: TaskStatus) => setForm((f) => withStatus(f, next, seedCtx))}
           />
-          {!hasOffering && sprints.length > 0 && form.status !== "Backlog" && (
+          {hasSprints && sprints.length > 0 && form.status !== "Backlog" && (
             <Select
               ariaLabel="Sprint"
               value={form.sprintStartsOn === null ? NO_SPRINT : String(form.sprintStartsOn)}
@@ -399,7 +398,7 @@ function NewTaskForm() {
                 onChange={(dependsOn) => patchForm({ dependsOn })}
               />
             </div>
-            {options.repoUrls.length > 0 && (
+            {githubMirror && options.repoUrls.length > 0 && (
               <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-2 text-sm">
                 <span className="text-xs text-muted-foreground">GitHub</span>
                 <Select

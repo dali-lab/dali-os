@@ -130,7 +130,7 @@ describe("filters", () => {
   it("drops fields the board kind does not have", () => {
     const f = parseFilters(params("owner=a&story=s1&offering=o1"), "CoreBoard");
     expect(f).toEqual({ owners: ["a"], story: null, epic: null, offering: null, initiative: null, query: "", overdue: false, dependencies: null });
-    expect(filterFields("EducationBoard")).toEqual(["owner", "offering", "overdue"]);
+    expect(filterFields("EducationBoard")).toEqual(["owner", "offering", "overdue", "dependencies"]);
   });
 
   it("parses, writes and counts the epic filter and the No story value on standard boards", () => {

@@ -16,6 +16,7 @@ import { loadComposerBoardOptions } from "~/projects/lib/task-composer-options.s
 
 const db = prisma as unknown as {
   educationOffering: { findMany: ReturnType<typeof vi.fn> };
+  epic: { findMany: ReturnType<typeof vi.fn> };
   userStory: { findMany: ReturnType<typeof vi.fn> };
 };
 
@@ -27,6 +28,7 @@ const ctx = (kind: string) => ({ kind, todayMs: TODAY }) as never;
 beforeEach(() => {
   vi.clearAllMocks();
   db.educationOffering = { findMany: vi.fn().mockResolvedValue([]) };
+  db.epic = { findMany: vi.fn().mockResolvedValue([]) };
   db.userStory = { findMany: vi.fn().mockResolvedValue([]) };
   vi.mocked(currentTerm).mockResolvedValue({ startDate: new Date("2026-11-01"), endDate: new Date("2026-12-12") } as never);
   vi.mocked(currentSprintStart).mockReturnValue(day("2026-11-30"));
@@ -37,14 +39,17 @@ beforeEach(() => {
 describe("loadComposerBoardOptions", () => {
   it("gives a Standard board its current sprint, that sprint's last day, and its stories", async () => {
     vi.mocked(loadBoardSprintContext).mockResolvedValue(ctx("Standard"));
-    db.userStory.findMany.mockResolvedValue([{ id: "s1", title: "Sign up", epic: { title: "Onboarding" } }]);
+    db.epic.findMany.mockResolvedValue([{ id: "e1", title: "Onboarding" }]);
+    db.userStory.findMany.mockResolvedValue([{ id: "s1", title: "Sign up", epicId: "e1", epic: { title: "Onboarding" } }]);
     expect(await loadComposerBoardOptions("p1", "Standard")).toEqual({
       kind: "Standard",
       sprint: { number: 6, startsOn: "2026-11-30T00:00:00.000Z" },
       defaultDueAt: "2026-12-06T00:00:00.000Z",
-      stories: [{ id: "s1", title: "Sign up", epicTitle: "Onboarding" }],
+      epics: [{ id: "e1", title: "Onboarding" }],
+      stories: [{ id: "s1", title: "Sign up", epicId: "e1", epicTitle: "Onboarding" }],
       offerings: [],
     });
+    expect(db.epic.findMany.mock.calls[0]![0].where).toEqual({ projectId: "p1", archivedAt: null });
     expect(db.userStory.findMany.mock.calls[0]![0].where).toEqual({ archivedAt: null, epic: { projectId: "p1", archivedAt: null } });
   });
 
@@ -98,6 +103,7 @@ describe("loadComposerBoardOptions", () => {
       kind: "Standard",
       sprint: null,
       defaultDueAt: null,
+      epics: [],
       stories: [],
       offerings: [],
     });

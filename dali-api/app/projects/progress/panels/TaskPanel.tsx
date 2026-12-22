@@ -12,6 +12,7 @@ import { boardBasePath } from "~/lib/task-href";
 import { uploadFileToS3 } from "~/lib/upload-client";
 import { summarizeFailures, uploadAll } from "~/lib/upload-batch";
 import { DependencyLinks } from "~/projects/components/DependencyLinks";
+import { boardPolicy } from "~/projects/lib/board-policy";
 import { type TaskStatus } from "~/projects/lib/task-board";
 import { useToast } from "~/components/ui/toast";
 import { useMoveTaskStatus } from "../task-client";
@@ -85,9 +86,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
   const sprints = useMemo(() => flattenSprints(data.terms), [data.terms]);
   const linkedOffering = (options.offerings ?? []).find((o) => o.id === task.offeringId) ?? null;
   const deadlineContext = useDeadlineContext(task.sprintStartsOn, linkedOffering);
-  const hasOffering = boardKind === "EducationBoard";
-  const hasParent = boardKind === "Standard";
-  const hasDomain = boardKind !== "CoreBoard";
+  const { parent: hasParent, domain: hasDomain, offering: hasOffering, sprints: hasSprints, githubMirror } = boardPolicy(boardKind);
 
   const [status, setStatus] = useDraft<TaskStatus>(task.status);
   const [sprint, setSprint] = useDraft(task.sprintStartsOn === null ? NO_SPRINT : String(task.sprintStartsOn));
@@ -128,10 +127,11 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
   const parentEpic = options.epics.find((e) => e.id === parentEpicId)?.title ?? null;
   const chosen = memberOptions.filter((m) => assignees.includes(m.value));
   const domainOn = hasDomain && options.domains.length > 0;
+  const hasIssue = task.githubIssueNumber !== null;
   const optional: { key: OptionalField; label: string; set: boolean; shown: boolean }[] = [
     { key: "starts", label: "Start date", set: !!task.startsAt, shown: true },
     { key: "domain", label: "Domain", set: !!task.domain, shown: domainOn },
-    { key: "github", label: "GitHub", set: task.githubIssueNumber !== null, shown: true },
+    { key: "github", label: "GitHub", set: hasIssue, shown: hasIssue || (githubMirror && options.repoUrls.length > 0) },
     { key: "files", label: "Files", set: task.files.length > 0, shown: true },
   ];
   const visible = (key: OptionalField) => optional.some((o) => o.key === key && o.shown && (o.set || added.includes(key)));
@@ -166,7 +166,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
             }}
           />
         </PanelRow>
-        {sprints.length > 0 && (
+        {hasSprints && sprints.length > 0 && (
           <PanelRow label="Sprint">
             <Select
               ariaLabel="Sprint"

@@ -77,10 +77,11 @@ describe("archived epics and stories", () => {
     expect(rollups.epics.get(s.old.id)).toBeDefined();
   });
 
-  it("offers only live stories under live epics to the task composer", async () => {
+  it("offers only live epics and their live stories to the task composer", async () => {
     const s = await seed();
     const options = await loadComposerBoardOptions(s.project.id, "Standard");
-    expect(options.stories).toEqual([{ id: s.open.id, title: "Open story", epicTitle: "Live epic" }]);
+    expect(options.stories).toEqual([{ id: s.open.id, title: "Open story", epicId: s.live.id, epicTitle: "Live epic" }]);
+    expect(options.epics).toEqual([{ id: s.live.id, title: "Live epic" }]);
   });
 
   it("refuses to bulk move tasks into an archived story or a story under an archived epic", async () => {
