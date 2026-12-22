@@ -1,6 +1,6 @@
 const DOT = /--os-status-(\w+)-edge/;
 
-export const dotOf = (el: Element | null) => el?.querySelector(".rounded-full")?.className.match(DOT)?.[1] ?? null;
+export const dotOf = (el: Element | null) => el?.querySelector('.rounded-full[class*="--os-status-"]')?.className.match(DOT)?.[1] ?? null;
 
 export const menuDots = () =>
   Object.fromEntries(

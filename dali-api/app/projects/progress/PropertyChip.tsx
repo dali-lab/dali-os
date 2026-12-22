@@ -1,3 +1,4 @@
+import { Pill } from "~/components/ui/Pill";
 import { cn } from "~/lib/cn";
 import { TASK_STATUSES, TASK_STATUS_LABELS, type TaskStatus } from "~/projects/lib/task-board";
 import { ArchivedTag } from "./ArchivedTag";
@@ -24,6 +25,15 @@ export function StatusDot({ status, size = "md" }: { status: TaskStatus | null; 
         status ? STATUS_DOT[status] : "bg-muted-foreground",
       )}
     />
+  );
+}
+
+export function StatusPill({ status, label }: { status: TaskStatus; label: string }) {
+  return (
+    <Pill size="sm">
+      <StatusDot status={status} />
+      {label}
+    </Pill>
   );
 }
 

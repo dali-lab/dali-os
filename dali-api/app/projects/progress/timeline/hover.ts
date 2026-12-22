@@ -13,6 +13,15 @@ const TONES: Record<TaskStatus, Tone> = {
   Cancelled: "cancelled",
 };
 
+export const STATUS_BY_TONE: Record<Tone, TaskStatus> = {
+  backlog: "Backlog",
+  todo: "Todo",
+  progress: "InProgress",
+  review: "InReview",
+  done: "Done",
+  cancelled: "Cancelled",
+};
+
 export function toneOf(status: TaskStatus): Tone {
   return TONES[status];
 }

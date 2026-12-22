@@ -599,6 +599,9 @@ that opens a panel is `FiltersPopover` from `ui/filter-panel.tsx`, filled with
   progress edge, `success` the done edge, `warning` the review edge, `danger`
   `os-red`. `outline` is for applicant-facing pages. Don't tint the whole chip. Existing tinted chips use
   `tone={tone}` on the same `Pill` until the look is decided.
+- Task, story and epic status has six colors, more than the pill tones hold.
+  Use `StatusDot`, `StatusPill` or `TASK_STATUS_OPTIONS` from
+  `app/projects/progress/PropertyChip.tsx`, never a tone or a new color list.
 - Tones: `success` (accepted, submitted, completed, open), `accent` (invited,
   scheduled, in review), `warning` (waitlisted, in progress, awaiting),
   `danger` (rejected, cancelled), `neutral` (draft, unknown).

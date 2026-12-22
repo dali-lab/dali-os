@@ -14,11 +14,11 @@ import {
   useRole,
 } from "@floating-ui/react";
 import { Z } from "~/components/ui/z";
-import type { HoverModel, Tone } from "./hover";
-import { TONE_DOT } from "./tones";
+import { StatusDot } from "../PropertyChip";
+import { STATUS_BY_TONE, type HoverModel, type Tone } from "./hover";
 
 function Dot({ tone }: { tone: Tone }) {
-  return <span aria-hidden className={`inline-block h-2 w-2 shrink-0 rounded-full ${TONE_DOT[tone]}`} />;
+  return <StatusDot status={STATUS_BY_TONE[tone]} />;
 }
 
 function Kicker({ children }: { children: ReactNode }) {
