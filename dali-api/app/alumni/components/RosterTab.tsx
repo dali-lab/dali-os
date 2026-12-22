@@ -284,7 +284,7 @@ export function RosterTab({ rows }: { rows: RosterRow[] }) {
           <BarButton onClick={copyEmails}>Copy emails</BarButton>
           {outreach && <BarButton onClick={() => setAdding(selectedRows.map((r) => r.id))}>Add to an initiative</BarButton>}
           {plan.skipped > 0 && (
-            <span className="px-2 text-xs text-background/70">{plural(plan.skipped, "row", "rows")} not eligible for a send</span>
+            <span className="px-2 text-xs text-muted-foreground">{plural(plan.skipped, "row", "rows")} not eligible for a send</span>
           )}
         </BulkBarShell>
       )}
