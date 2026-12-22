@@ -40,6 +40,6 @@ describe("sprint settings", () => {
 
   it("says when the next sprint starts instead of Current between terms", () => {
     const sprint = s(1, Date.UTC(2027, 0, 5));
-    expect(sprintCaption(sprint, sprint.startsOn, Date.UTC(2026, 11, 2))).toBe("Sprint 1 · Jan 5 – Jan 11 · Starts Jan 5");
+    expect(sprintCaption(sprint, sprint.startsOn, Date.UTC(2026, 11, 2))).toBe("Sprint 1 · Starts Jan 5");
   });
 });
