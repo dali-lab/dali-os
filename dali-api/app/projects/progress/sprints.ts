@@ -32,9 +32,11 @@ export function sprintTitle(sprint: Pick<BoardSprint, "number">): string {
 }
 
 export function sprintCaption(sprint: BoardSprint, currentStart: number | null, todayMs: number): string {
-  const base = `${sprintTitle(sprint)} · ${formatRange(sprint.startsOn, sprint.endsOn)}`;
-  if (sprint.startsOn !== currentStart) return base;
-  return todayMs < sprint.startsOn ? `${base} · Starts ${formatDay(sprint.startsOn)}` : `${base} · Current`;
+  const title = sprintTitle(sprint);
+  const isCurrent = sprint.startsOn === currentStart;
+  if (isCurrent && todayMs < sprint.startsOn) return `${title} · Starts ${formatDay(sprint.startsOn)}`;
+  const base = `${title} · ${formatRange(sprint.startsOn, sprint.endsOn)}`;
+  return isCurrent ? `${base} · Current` : base;
 }
 
 export function nextSprintAfter(sprints: readonly FlatSprint[], currentStart: number | null, todayMs: number) {

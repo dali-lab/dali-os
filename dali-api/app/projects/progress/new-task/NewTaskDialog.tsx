@@ -12,10 +12,10 @@ import { TextInput } from "~/components/ui/TextInput";
 import { Toggle } from "~/components/ui/Toggle";
 import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
-import { TASK_STATUSES, TASK_STATUS_LABELS, type TaskStatus } from "~/projects/lib/task-board";
+import { type TaskStatus } from "~/projects/lib/task-board";
 import { useProgress } from "../context";
 import { DeadlinePicker, buildDeadlineContext } from "../DeadlinePicker";
-import { PROPERTY_CHIP, ParentChipLabel, StatusChipLabel, StatusDot } from "../PropertyChip";
+import { PROPERTY_CHIP, ParentChipLabel, StatusChipLabel, TASK_STATUS_OPTIONS } from "../PropertyChip";
 import { useBoardFilters, useSidePanel, useSprintSelection } from "../hooks";
 import { NO_OFFERING, offeringPickerOptions, thisTermOfferings } from "../offerings";
 import { useNewTask } from "../new-task";
@@ -48,7 +48,6 @@ import {
 
 const MORE_BUTTON = "inline-flex h-7 items-center gap-1 px-1 text-[13px] font-semibold text-os-grey hover:text-os-fg";
 const NO_SPRINT = "none";
-const STATUS_OPTIONS = TASK_STATUSES.map((value) => ({ value, label: TASK_STATUS_LABELS[value], icon: <StatusDot status={value} /> }));
 const OFFERING_ICON = <GraduationCap className="h-[13px] w-[13px] shrink-0 text-os-grey" aria-hidden />;
 export const CREATE_MORE_KEY = "dali:new-task:create-more";
 
@@ -291,7 +290,7 @@ function NewTaskForm() {
           <Select
             ariaLabel="Status"
             value={form.status}
-            options={STATUS_OPTIONS}
+            options={TASK_STATUS_OPTIONS}
             buttonClassName={PROPERTY_CHIP}
             trigger={<StatusChipLabel status={form.status} />}
             onChange={(next: TaskStatus) => setForm((f) => withStatus(f, next, seedCtx))}

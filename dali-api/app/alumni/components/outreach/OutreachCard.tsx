@@ -1,6 +1,6 @@
 import { Avatar } from "~/components/ui/Avatar";
 import { BoardCard, BoardCardChip, BoardCardMetaRow } from "~/components/board/BoardCard";
-import { Menu, MenuItem, Tooltip } from "~/components/ui/floating";
+import { Menu, Tooltip } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
 import { TASK_STATUSES, type TaskStatus } from "~/projects/lib/task-board";
 import { boardPolicy } from "~/projects/lib/board-policy";
@@ -10,6 +10,8 @@ import type { ProgressMember, ProgressTask } from "~/projects/progress/types";
 import { classYearLabel, emailChip } from "~/alumni/lib/outreach-model";
 import type { RosterRow } from "~/alumni/lib/roster-rows";
 import { ArchivedTag } from "~/projects/progress/ArchivedTag";
+import { StatusDot } from "~/projects/progress/PropertyChip";
+import { StatusMenuItem } from "~/projects/progress/StatusMenuItem";
 
 const POLICY = boardPolicy("AlumniOutreach");
 const STATUS_CHOICES = TASK_STATUSES.filter((s) => !POLICY.rejectedStatuses.includes(s));
@@ -26,7 +28,7 @@ export function OutreachStatusChip({
   const label = POLICY.statusLabels[status];
   const body = (
     <span className="inline-flex items-center gap-1.5">
-      <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: statusAccentFor(status).dot }} />
+      <StatusDot status={status} />
       {label}
     </span>
   );
@@ -43,9 +45,7 @@ export function OutreachStatusChip({
         }
       >
         {STATUS_CHOICES.map((s) => (
-          <MenuItem key={s} checked={s === status} onSelect={() => onChange(s)}>
-            {POLICY.statusLabels[s]}
-          </MenuItem>
+          <StatusMenuItem key={s} status={s} label={POLICY.statusLabels[s]} checked={s === status} onSelect={() => onChange(s)} />
         ))}
       </Menu>
     </span>

@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { Button } from "~/components/ui/Button";
 import { ProgressBar } from "~/components/ui/ProgressBar";
-import { TASK_STATUS_LABELS } from "~/projects/lib/task-board";
 import type { BoardStoryOwner, TaskStatus } from "~/projects/lib/task-board";
 import { useEpicManagement, useProgress } from "../context";
 import { useSidePanel } from "../hooks";
@@ -28,6 +27,7 @@ import {
 } from "./fields";
 import { previousFields, sprintSpan, taskProgress, type ArchivedBy } from "./model";
 import type { EpicPanelProps } from "./props";
+import { StatusText } from "../PropertyChip";
 import { DependencyRows } from "./DependencyRows";
 import { EpicSprints } from "./EpicSprints";
 import { StatusOverride } from "./StatusOverride";
@@ -47,7 +47,6 @@ type EpicDetail = {
   archivedBy?: ArchivedBy;
 };
 
-const isOpen = (s: TaskStatus | undefined) => s !== "Done" && s !== "Cancelled";
 
 export function EpicPanel({ id }: EpicPanelProps) {
   const { options, data, tasks, canEdit, currentUserId, currentUserName } = useProgress();
@@ -113,7 +112,7 @@ export function EpicPanel({ id }: EpicPanelProps) {
     <DependencyRows
       candidates={options.epics
         .filter((e) => e.id !== id && !e.archived)
-        .map((e) => ({ id: e.id, label: e.title, open: isOpen(data.rollups.epics[e.id]?.effective) }))}
+        .map((e) => ({ id: e.id, label: e.title, status: data.rollups.epics[e.id]?.effective ?? "Backlog" }))}
       dependsOn={detail.dependsOn ?? []}
       blocks={detail.blocks ?? []}
       disabled={!canEdit}
@@ -268,9 +267,7 @@ export function EpicPanel({ id }: EpicPanelProps) {
                   className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-sm hover:bg-muted/40"
                 >
                   <span className="min-w-0 truncate text-foreground">{s.title}</span>
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {TASK_STATUS_LABELS[data.rollups.stories[s.id]?.effective ?? "Backlog"]}
-                  </span>
+                  <StatusText status={data.rollups.stories[s.id]?.effective ?? "Backlog"} />
                 </button>
               </li>
             ),
@@ -290,7 +287,7 @@ export function EpicPanel({ id }: EpicPanelProps) {
                 className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-sm hover:bg-muted/40"
               >
                 <span className="min-w-0 truncate text-foreground">{t.title}</span>
-                <span className="shrink-0 text-xs text-muted-foreground">{TASK_STATUS_LABELS[t.status]}</span>
+                <StatusText status={t.status} />
               </button>
             </li>
           ))}

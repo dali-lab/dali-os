@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ProgressTimelineData } from "../types";
 import type { TaskBoardOptions, TaskCardModel } from "~/projects/lib/task-board";
 import { boardData, byLabel, cleanup, click, defaultOptions, mockFetch, q, render, sprints, task } from "./harness";
+import { dotOf } from "./status-dots";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -104,6 +105,12 @@ describe("Blocked mark on the Board", () => {
     expect(text).toContain("In progress");
     expect(text).toContain("Trail reports");
     expect(text).toContain("To do");
+  });
+
+  it("colors each blocker's status in the tooltip", async () => {
+    await mount("/");
+    await hoverList(cardOf("Ranger admin")!.querySelector<HTMLElement>("[data-blocked-mark]")!);
+    expect([...document.querySelectorAll("[role=tooltip] li")].map(dotOf)).toEqual(["progress", "todo"]);
   });
 
   it("shows no mark on an unblocked card or when the blocker is done", async () => {

@@ -17,6 +17,7 @@ import {
   type,
   type FetchCall,
 } from "../../__tests__/harness";
+import { dotOf, menuDots } from "../../__tests__/status-dots";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -118,6 +119,19 @@ describe("TaskPanel autosave", () => {
     expect(writes()).toEqual([{ url: "/api/tasks/t1/move", method: "POST", body: { status: "InReview" } }]);
   });
 
+  it("shows each status's color in the status menu", async () => {
+    await render({ url: "/?side=task:t1" });
+    await click(byLabel("Status"));
+    expect(menuDots()).toEqual({
+      Backlog: "backlog",
+      "To do": "todo",
+      "In progress": "progress",
+      "In review": "review",
+      Done: "done",
+      Cancelled: "cancelled",
+    });
+  });
+
   it("toasts the auto-assignment from a status change and undoes it", async () => {
     calls = mockFetch({
       "POST /api/tasks/t1/move": { ok: true, autoAssignedUserId: "u1" },
@@ -216,6 +230,26 @@ describe("TaskPanel autosave", () => {
     expect(byLabel("Blocked by")).not.toBeNull();
     expect(fieldButton("Blocked by")).toBeUndefined();
     expect(q("[data-side-panel=task]")!.textContent).not.toContain("Not blocked");
+  });
+
+  it("colors blocker links by the blocker's own status", async () => {
+    await render({
+      url: "/?side=task:t4",
+      tasks: [
+        task({ id: "t4", title: "Launch", dependsOn: ["b1", "b2", "b3"] }),
+        task({ id: "b1", title: "Copy", status: "Todo" }),
+        task({ id: "b2", title: "Review", status: "InReview" }),
+        task({ id: "b3", title: "Setup", status: "Done" }),
+        task({ id: "t5", title: "Party", status: "Backlog", dependsOn: ["t4"] }),
+      ],
+    });
+    const links = [...document.querySelectorAll("[data-panel-body=task] li")].filter((li) => dotOf(li));
+    expect(Object.fromEntries(links.map((li) => [li.textContent, dotOf(li)]))).toEqual({
+      Copy: "todo",
+      Review: "review",
+      Setup: "done",
+      Party: "backlog",
+    });
   });
 
   it("shows fields that are already set without their add button", async () => {
@@ -391,6 +425,25 @@ describe("StoryPanel", () => {
     expect(writes()).toEqual([]);
   });
 
+  it.each([
+    ["story:s1", "Status: In progress", "progress"],
+    ["epic:e1", "Status: Done", "done"],
+  ])("shows status colors on the %s status button and menu, with none for From its tasks", async (side, label, dot) => {
+    await render({ url: `/?side=${side}` });
+    const trigger = q(`[aria-label='${label}']`);
+    expect(dotOf(trigger)).toBe(dot);
+    await click(trigger);
+    expect(menuDots()).toEqual({
+      "From its tasks": null,
+      Backlog: "backlog",
+      "To do": "todo",
+      "In progress": "progress",
+      "In review": "review",
+      Done: "done",
+      Cancelled: "cancelled",
+    });
+  });
+
   it("sets and clears the status override", async () => {
     await render({ url: "/?side=story:s1" });
     await pick(q("[aria-label='Status: In progress']"), "Done");
@@ -398,6 +451,22 @@ describe("StoryPanel", () => {
     calls.length = 0;
     await pick(q("[aria-label='Status: In progress']"), "From its tasks");
     expect(writes()).toEqual([{ url: "/api/stories/s1", method: "POST", body: { statusOverride: null } }]);
+  });
+
+  it("colors the status of each task in a story", async () => {
+    await render({ url: "/?side=story:s1" });
+    const rows = [...document.querySelectorAll("li")].filter((li) => /thing|Second task/.test(li.textContent ?? ""));
+    expect(rows.map(dotOf)).toEqual(["todo", "done"]);
+  });
+
+  it("colors the status of each story and loose task in an epic", async () => {
+    await render({
+      url: "/?side=epic:e1",
+      tasks: [...defaultTasks, task({ id: "t9", title: "Loose task", epicId: "e1", status: "InReview" })],
+    });
+    const row = (title: string) => [...document.querySelectorAll("li")].find((li) => li.textContent?.startsWith(title))!;
+    expect(dotOf(row("Login story"))).toBe("progress");
+    expect(dotOf(row("Loose task"))).toBe("review");
   });
 
   it("has no priority picker", async () => {

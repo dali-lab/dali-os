@@ -3,7 +3,6 @@ import { ChevronDown, ChevronRight, Plus } from "lucide-react";
 import { useRevalidator } from "react-router";
 import { Button } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
-import { Pill } from "~/components/ui/Pill";
 import { ProgressBar } from "~/components/ui/ProgressBar";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { useToast } from "~/components/ui/toast";
@@ -13,6 +12,7 @@ import type { DependencyNode } from "~/projects/lib/blocked";
 import type { TaskStatus } from "~/projects/lib/task-board";
 import { useProgress } from "../context";
 import { ArchivedTag } from "../ArchivedTag";
+import { StatusPill } from "../PropertyChip";
 import { BlockedMark } from "../BlockedMark";
 import { useBlockers, useDependencyIndex } from "../dependencies";
 import { useBoardFilters, useDisplayPrefs, useDueFilter, usePlanDisplay, useShowLooseTasks, useSidePanel } from "../hooks";
@@ -24,7 +24,7 @@ import { storyTargetEpic, useCreateRequest } from "../timeline/planning";
 import { createEpic, createStory, setArchived, type PlanKind } from "../timeline/actions";
 import type { ProgressTask } from "../types";
 import { NO_OWNER, buildPlanRows, filterPlanRowsByDependencies, type PlanCounts, type PlanEpicRow, type PlanOwner } from "./plan-model";
-import { STATUS_TONES, TD, TH } from "./table-styles";
+import { TD, TH } from "./table-styles";
 
 const TITLE_COLUMN = "Epic or story";
 const ColumnsContext = createContext<Record<PlanColumn, boolean>>({ status: true, sprints: true, done: true, owner: true });
@@ -45,11 +45,7 @@ function useColSpan(): number {
 
 function StatusCell({ status, labels }: { status: TaskStatus | null; labels: Record<TaskStatus, string> }) {
   if (!status) return DASH;
-  return (
-    <Pill size="sm" dot={STATUS_TONES[status]}>
-      {labels[status]}
-    </Pill>
-  );
+  return <StatusPill status={status} label={labels[status]} />;
 }
 
 function DoneCell({ counts }: { counts: PlanCounts }) {

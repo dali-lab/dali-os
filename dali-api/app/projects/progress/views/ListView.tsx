@@ -33,10 +33,11 @@ import {
   type ListSort,
 } from "../list/list-model";
 import type { ListViewProps } from "./props";
-import { STATUS_TONES, TD, TH } from "../list/table-styles";
+import { TD, TH } from "../list/table-styles";
 import { carryLabel } from "../board/model";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { ArchivedTag } from "../ArchivedTag";
+import { StatusPill } from "../PropertyChip";
 import { BlockedMark } from "../BlockedMark";
 import { useBlockers } from "../dependencies";
 import { useAttention } from "../attention";
@@ -80,11 +81,7 @@ function Cell({ task, column, blockers, lookups, sprints, todayMs, memberPhotos,
     case "offering":
       return task.offeringId ? <span className="block max-w-[14rem] truncate">{lookups.offerings.get(task.offeringId) ?? dash}</span> : dash;
     case "status":
-      return (
-        <Pill size="sm" dot={STATUS_TONES[task.status]}>
-          {statusLabels[task.status]}
-        </Pill>
-      );
+      return <StatusPill status={task.status} label={statusLabels[task.status]} />;
     case "sprint": {
       const n = task.sprintStartsOn !== null ? lookups.sprintNumbers.get(task.sprintStartsOn) : undefined;
       return n !== undefined ? <span className="whitespace-nowrap">Sprint {n}</span> : dash;

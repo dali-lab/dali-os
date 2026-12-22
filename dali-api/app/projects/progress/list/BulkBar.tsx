@@ -4,6 +4,7 @@ import { BAR_TRIGGER, BarButton, BarMenu, BulkBarShell } from "./bulk-bar-parts"
 import { TASK_STATUSES } from "~/projects/lib/task-board";
 import { buildDeadlineContext, DeadlineMenu } from "../DeadlinePicker";
 import { useProgress } from "../context";
+import { StatusMenuItem } from "../StatusMenuItem";
 import { flattenSprints, sprintCaption } from "../sprints";
 import type { BulkRequest } from "./bulk-client";
 
@@ -28,9 +29,7 @@ export function BulkBar({
     <BulkBarShell count={count} busy={busy} ariaLabel="Edit selected tasks" testId="list-bulk-bar" onClear={onClear}>
       <BarMenu label="Status">
         {TASK_STATUSES.filter((s) => !policy.rejectedStatuses.includes(s)).map((s) => (
-          <MenuItem key={s} onSelect={() => onApply({ op: "status", value: s })}>
-            {policy.statusLabels[s]}
-          </MenuItem>
+          <StatusMenuItem key={s} status={s} label={policy.statusLabels[s]} onSelect={() => onApply({ op: "status", value: s })} />
         ))}
       </BarMenu>
       {hasSprints && (

@@ -3,6 +3,8 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider } from "~/components/ui/toast";
+import { dotOf, menuDots } from "~/projects/progress/__tests__/status-dots";
+import { taskMentionHoverContent } from "../schema/TaskMentionHoverCard";
 import { TaskBlockView, formatTaskDate, isTaskOverdue } from "./TaskBlockView";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -121,6 +123,30 @@ describe("TaskBlockView", () => {
     await view({ editable: true, docProjectId: "p1" });
     expect(host.querySelector('[aria-label="Owner of Send the SOW"]')).toBeTruthy();
     expect(host.querySelector('[aria-label="Status of Send the SOW"]')).toBeTruthy();
+  });
+
+  it("shows status colors on the status button and in its menu", async () => {
+    stubFetch(200, { id: "x", ...card, members: [] });
+    await view({ editable: true, docProjectId: "p1" });
+    const trigger = host.querySelector<HTMLElement>('[aria-label="Status of Send the SOW"]')!;
+    expect(dotOf(trigger)).toBe("progress");
+    await act(async () => trigger.click());
+    expect(menuDots()).toEqual({
+      Backlog: "backlog",
+      "To do": "todo",
+      "In progress": "progress",
+      "In review": "review",
+      Done: "done",
+      Cancelled: "cancelled",
+    });
+  });
+
+  it("shows the status color in a read-only doc and on the hover card", async () => {
+    stubFetch(200, { id: "x", ...card });
+    await view({ editable: false });
+    expect(dotOf(host.querySelector(".dali-task"))).toBe("progress");
+    await act(async () => root!.render(taskMentionHoverContent({ id: "x", ...card } as never, "Saved title")));
+    expect(dotOf(host)).toBe("progress");
   });
 
   it("never offers edits in a read-only doc", async () => {

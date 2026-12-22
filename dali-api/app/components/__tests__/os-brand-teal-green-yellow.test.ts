@@ -17,8 +17,8 @@ describe("status meanings use the os status tokens", () => {
     expect(read(file)).toContain(needle);
   });
 
-  it("colours task mention dots with the task board's own status edges", () => {
-    const src = read("components/doc/schema/TaskMentionHoverCard.tsx");
+  it("colours task status dots with the task board's own status edges", () => {
+    const src = read("projects/progress/PropertyChip.tsx");
     for (const s of ["backlog", "todo", "progress", "review", "done", "cancelled"]) {
       expect(src).toContain(`var(--os-status-${s}-edge)`);
     }

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { Button } from "~/components/ui/Button";
 import { Select } from "~/components/ui/floating";
-import { TASK_STATUS_LABELS, type BoardStoryOwner, type TaskStatus } from "~/projects/lib/task-board";
+import { type BoardStoryOwner, type TaskStatus } from "~/projects/lib/task-board";
 import type { ChecklistItem } from "~/projects/lib/task-checklist";
 import { useEpicManagement, useProgress } from "../context";
 import { useSidePanel } from "../hooks";
@@ -27,6 +27,7 @@ import {
 import { STORY_TEMPLATE, notesToSave, previousFields, sprintSpan, taskProgress, type ArchivedBy } from "./model";
 import { epicOptions } from "./parent";
 import type { StoryPanelProps } from "./props";
+import { StatusText } from "../PropertyChip";
 import { DependencyRows } from "./DependencyRows";
 import { StatusOverride } from "./StatusOverride";
 
@@ -47,7 +48,6 @@ type StoryDetail = {
   archivedBy?: ArchivedBy;
 };
 
-const isOpen = (s: TaskStatus | undefined) => s !== "Done" && s !== "Cancelled";
 
 export function StoryPanel({ id }: StoryPanelProps) {
   const { options, data, tasks, canEdit, currentUserId, currentUserName } = useProgress();
@@ -171,7 +171,7 @@ export function StoryPanel({ id }: StoryPanelProps) {
           <DependencyRows
             candidates={options.stories
               .filter((s) => s.id !== id && s.epicId === epicId && !s.archived)
-              .map((s) => ({ id: s.id, label: s.title, open: isOpen(data.rollups.stories[s.id]?.effective) }))}
+              .map((s) => ({ id: s.id, label: s.title, status: data.rollups.stories[s.id]?.effective ?? "Backlog" }))}
             dependsOn={detail.dependsOn ?? []}
             blocks={detail.blocks ?? []}
             disabled={!canEdit}
@@ -249,7 +249,7 @@ export function StoryPanel({ id }: StoryPanelProps) {
                 className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-sm hover:bg-muted/40"
               >
                 <span className="min-w-0 truncate text-foreground">{t.title}</span>
-                <span className="shrink-0 text-xs text-muted-foreground">{TASK_STATUS_LABELS[t.status]}</span>
+                <StatusText status={t.status} />
               </button>
             </li>
           ))}
