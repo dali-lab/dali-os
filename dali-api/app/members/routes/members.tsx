@@ -486,6 +486,7 @@ function StatusTabs({ status }: { status: MemberStatus }) {
       value={status}
       onChange={set}
       ariaLabel="Member status"
+      className="!rounded-lg [&>button]:rounded-md [&>span]:rounded-md"
       size="md"
       options={[
         { value: "active", label: "Active" },

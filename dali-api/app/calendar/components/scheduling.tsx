@@ -14,7 +14,7 @@ import {
   useRole,
   FloatingPortal,
 } from "@floating-ui/react";
-import { Tooltip, Combobox, type SelectOption } from "~/components/ui/floating";
+import { Tooltip } from "~/components/ui/floating";
 import { PersonLabel } from "~/components/ui/PersonPicker";
 import { usePanelClass } from "~/components/ui/floating/os-styles";
 import { useOsChrome } from "~/components/os-chrome";
@@ -23,13 +23,12 @@ import { fullName } from "~/lib/display";
 import type { RsvpStatus } from "~/calendar/lib/types";
 import { isGuestEmail } from "~/calendar/lib/guest-emails";
 import {
-  toDatetimeLocal, HOURS, HOUR_PX, SNAP_HOURS,
+  HOURS, HOUR_PX, SNAP_HOURS,
   availabilityTint, dayHourToLocal, shiftWeekParam,
 } from "~/calendar/lib/event-block";
 import {
   WeekGrid, BlockBlock, useRefreshOnFocus, workingHoursStripeLayer,
 } from "~/calendar/components/WeekGrid";
-import { findOptimalSlots, type RankedSlot } from "~/calendar/lib/optimal-times";
 import { AvailabilityProbe } from "./AvailabilityProbe";
 import { slotStatus } from "~/calendar/lib/slot-availability";
 import {
@@ -519,114 +518,6 @@ export function ParticipantPicker({
   );
 }
 
-// "Find best times" search parameters: candidate starts every 15 min within an
-// 8am–9pm band — wide enough for DALI's daytime and evening meetings, tight
-// enough that a dead-of-night gap (everyone's calendar is empty at 3am) never
-// ranks as "everyone free" — and the top 3 distinct suggestions.
-const OPTIMAL_BAND_START_HOUR = 8;
-const OPTIMAL_BAND_END_HOUR = 21;
-const OPTIMAL_STEP_MINUTES = 15;
-const OPTIMAL_MAX_RESULTS = 3;
-const OPTIMAL_DURATIONS = [15, 30, 45, 60, 90];
-// Bounds for a typed custom length (matches the MCP optimizer's duration range).
-const OPTIMAL_MIN_MINUTES = 5;
-const OPTIMAL_MAX_MINUTES = 480;
-
-export type SlotSuggestions = { slots: RankedSlot[]; knownCount: number; unknownCount: number };
-
-// Rank colors for suggestions, shared by the grid's dotted outlines and the
-// form's buttons so each time reads as the same suggestion in both places.
-// Picked to stay legible over the green availability gradient.
-const SUGGESTION_COLORS = [
-  {
-    dot: "bg-[var(--os-role-violet-ink)]",
-    border: "border-[var(--os-role-violet-ink)]",
-    fill: "bg-[var(--os-role-violet-ink)]/20",
-  },
-  {
-    dot: "bg-[var(--os-role-cyan-ink)]",
-    border: "border-[var(--os-role-cyan-ink)]",
-    fill: "bg-[var(--os-role-cyan-ink)]/20",
-  },
-  {
-    dot: "bg-os-amber",
-    border: "border-os-amber",
-    fill: "bg-os-amber/20",
-  },
-];
-
-function optimalSlotLabel(s: RankedSlot): string {
-  const start = new Date(s.startMs);
-  const end = new Date(s.endMs);
-  const day = start.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
-  const time = (d: Date) => d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-  return `${day} · ${time(start)}–${time(end)}`;
-}
-
-// The ranked "best times" as clickable pills, colour-matched to the grid's
-// dotted outlines (SUGGESTION_COLORS). Picking one fills the meeting's start +
-// end. Rendered by whichever surface owns the create form (the create modal),
-// fed the grid's suggestions via ScheduleWeekGrid's onSuggestionsChange.
-export function OptimalTimePills({
-  suggestions,
-  selectedStartLocal,
-  onPick,
-  label = "Best times",
-}: {
-  suggestions: SlotSuggestions | null;
-  selectedStartLocal?: string;
-  onPick: (startLocal: string, endLocal: string) => void;
-  label?: string;
-}) {
-  if (!suggestions || suggestions.slots.length === 0) return null;
-  return (
-    <div>
-      <span className="mb-1.5 block text-xs font-semibold text-foreground">{label}</span>
-      <div className="flex flex-wrap gap-1.5">
-        {suggestions.slots.map((s, i) => {
-          const active = selectedStartLocal === toDatetimeLocal(new Date(s.startMs));
-          const allFree = s.freeCount === suggestions.knownCount && suggestions.unknownCount === 0;
-          return (
-            <button
-              key={s.startMs}
-              type="button"
-              onClick={() =>
-                onPick(toDatetimeLocal(new Date(s.startMs)), toDatetimeLocal(new Date(s.endMs)))
-              }
-              className={cn(
-                "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium text-foreground transition-colors",
-                active
-                  ? "border-os-accent bg-os-accent/10 ring-1 ring-os-accent"
-                  : "border-border bg-background hover:bg-muted/50",
-              )}
-            >
-              <span
-                className={cn(
-                  "flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-os-bg",
-                  SUGGESTION_COLORS[i]?.dot,
-                )}
-              >
-                {i + 1}
-              </span>
-              <span>{optimalSlotLabel(s)}</span>
-              <span
-                className={cn(
-                  "rounded-full px-1.5 py-0.5 text-[10px] font-semibold",
-                  allFree
-                    ? "bg-os-green/15 text-os-green"
-                    : "text-muted-foreground",
-                )}
-              >
-                {allFree ? "All free" : `${s.freeCount}/${suggestions.knownCount} free`}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
 export function ScheduleWeekGrid({
   participantIds,
   showingSelfOnly = false,
@@ -643,8 +534,6 @@ export function ScheduleWeekGrid({
   compact = false,
   hideAvailability = false,
   weekNav,
-  enableOptimalTimes = false,
-  onSuggestionsChange,
   availabilityUrl = "/api/calendar/group-availability",
   availabilityBody,
 }: {
@@ -683,14 +572,6 @@ export function ScheduleWeekGrid({
    * `?weekStart=` and the loader supplies the new week.
    */
   weekNav?: { onShift: (weeks: number) => void; onToday: () => void };
-  /**
-   * Show a "Find best times" control above the grid that ranks the week's slots
-   * by participant availability. Off by default so the /calendar grid is
-   * unchanged; the create/edit meeting modals turn it on.
-   */
-  enableOptimalTimes?: boolean;
-  /** Receives the ranked suggestions whenever they change (null when none apply). */
-  onSuggestionsChange?: (s: SlotSuggestions | null) => void;
   /** Where to POST for availability. Default is the member-directory endpoint;
    *  the partner portal points this at /api/partner/availability, which
    *  resolves participants server-side and never returns a perUser key. */
@@ -707,15 +588,6 @@ export function ScheduleWeekGrid({
   // this one participant's free intervals so you can read one person's
   // availability at a glance instead of the aggregate gradient.
   const [hoveredUserId, setHoveredUserId] = useState<string | null>(null);
-  // Length the "best times" ranking targets; seeds from the meeting's implied
-  // duration.
-  const [slotMinutes, setSlotMinutes] = useState<number>(() =>
-    Number.isInteger(durationMinutes) &&
-    durationMinutes >= OPTIMAL_MIN_MINUTES &&
-    durationMinutes <= OPTIMAL_MAX_MINUTES
-      ? durationMinutes
-      : 30,
-  );
   // Bumped to force the fetch effect to re-run without changing inputs (manual
   // refresh button + tab-focus refresh).
   const [refreshKey, setRefreshKey] = useState(0);
@@ -752,7 +624,7 @@ export function ScheduleWeekGrid({
     // durationMinutes is intentionally omitted: it only affects the server's
     // ≥-duration match windows (data.days), which this grid never reads — the
     // gradient and slot breakdown are built from per-user free intervals. Re-
-    // fetching on every drag would just flash "Loading availability…".
+    // fetching on every selection would just flash "Loading availability…".
     fetch(availabilityUrl, {
       method: "POST",
       credentials: "include",
@@ -846,7 +718,7 @@ export function ScheduleWeekGrid({
   // of every free count and surface them as their own group instead.
   // The partner-portal aggregate endpoint never returns a perUser key — there
   // is nothing per-person to compute, so every per-user feature below (the
-  // gradient, the Available/Busy split, hover, "best times") is skipped in
+  // gradient, the Available/Busy split, hover) is skipped in
   // favor of the aggregate `days` buckets built further down.
   const isAggregate = !!data && !data.perUser;
   const perUserById = new Map(data?.perUser?.map((p) => [p.userId, p]));
@@ -1045,48 +917,7 @@ export function ScheduleWeekGrid({
     }
   }
 
-  // Best times, ranked from the availability the grid already loaded (see
-  // ~/calendar/lib/optimal-times). Recomputed every render so it always matches
-  // the current participants / week / length; nothing is auto-applied.
-  // perUserFree is already known-only and sorted, and the day anchors come from
-  // the same cellMs the gradient uses, so each freeCount matches the "X/N free"
-  // the slot shows once picked.
-  const suggestions: RankedSlot[] =
-    enableOptimalTimes && !hideAvailability && !showingSelfOnly && knownCount > 0
-      ? findOptimalSlots({
-          dayMinuteMs: days.map((_, i) => (minute: number) => cellMs(i, minute / 60)),
-          perUserFree,
-          bandStartHour: OPTIMAL_BAND_START_HOUR,
-          bandEndHour: OPTIMAL_BAND_END_HOUR,
-          stepMinutes: OPTIMAL_STEP_MINUTES,
-          durationMinutes: slotMinutes,
-          maxResults: OPTIMAL_MAX_RESULTS,
-          // Never suggest a slot that's already passed on the current week.
-          minStartMs: Date.now(),
-        })
-      : [];
-  const suggestionsKey = suggestions.map((x) => `${x.startMs}-${x.endMs}-${x.freeCount}`).join(",");
-  useEffect(() => {
-    onSuggestionsChange?.(suggestions.length > 0 ? { slots: suggestions, knownCount, unknownCount: unknownParticipantIds.length } : null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [suggestionsKey, knownCount, unknownParticipantIds.length]);
-
-  // Length options for the Combobox: the presets, plus the current value when
-  // it's a typed custom one so the trigger can still render its label.
-  const durationOptions: SelectOption[] = (
-    OPTIMAL_DURATIONS.includes(slotMinutes)
-      ? OPTIMAL_DURATIONS
-      : [...OPTIMAL_DURATIONS, slotMinutes].sort((a, b) => a - b)
-  ).map((m) => ({ value: String(m), label: `${m} min` }));
-
-  // Accept a typed whole-minute length within bounds as a custom Combobox row.
-  const parseCustomMinutes = (q: string): SelectOption | null => {
-    if (!/^\d+$/.test(q)) return null;
-    const n = parseInt(q, 10);
-    if (n < OPTIMAL_MIN_MINUTES || n > OPTIMAL_MAX_MINUTES) return null;
-    return { value: String(n), label: `${n} min` };
-  };
-
+  const meetingMinutes = durationMinutes > 0 ? durationMinutes : 30;
   const weekGrid = (
     <WeekGrid
       days={days}
@@ -1148,14 +979,17 @@ export function ScheduleWeekGrid({
       )}
       overlayLayer={(dayIdx) => {
         const dayStartMs = cellMs(dayIdx, 0);
-        const dayEndMs = cellMs(dayIdx, 24);
         return (
           <>
-            {!hideAvailability && !isAggregate && !loading && knownCount > 0 && (
+            {!hideAvailability && !isAggregate && !loading && data && (
               <AvailabilityProbe
                 key={dayStartMs}
                 date={days[dayIdx].dateUtc}
                 at={(hour) => cellMs(dayIdx, hour)}
+                onPick={onSelectRange ? (hour) => {
+                  const date = days[dayIdx].dateUtc;
+                  onSelectRange(dayHourToLocal(date, hour), dayHourToLocal(date, hour + meetingMinutes / 60));
+                } : undefined}
                 namesFor={(start, end) => {
                   const group = groupAt(start, end);
                   return {
@@ -1166,31 +1000,6 @@ export function ScheduleWeekGrid({
                   };
                 }}
               />
-            )}
-            {suggestions.map((s, i) =>
-              s.startMs >= dayStartMs && s.startMs < dayEndMs ? (
-                <div
-                  key={s.startMs}
-                  className={cn(
-                    "pointer-events-none absolute left-0.5 right-0.5 z-20 rounded-md border-2 shadow-sm",
-                    SUGGESTION_COLORS[i]?.border,
-                    SUGGESTION_COLORS[i]?.fill,
-                  )}
-                  style={{
-                    top: (wallHour(s.startMs) - GRID_START_H) * HOUR_PX,
-                    height: ((s.endMs - s.startMs) / 3_600_000) * HOUR_PX,
-                  }}
-                >
-                  <span
-                    className={cn(
-                      "absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold text-os-bg ring-1 ring-os-bg/70",
-                      SUGGESTION_COLORS[i]?.dot,
-                    )}
-                  >
-                    {i + 1}
-                  </span>
-                </div>
-              ) : null,
             )}
             {selectedSlot && days[dayIdx]?.dayOfWeek === selectedSlot.dow && (
               <SelectedSlotBlock
@@ -1234,7 +1043,7 @@ export function ScheduleWeekGrid({
         );
       }}
       onDayPointerSelect={
-        onSelectRange
+        onSelectRange && (isAggregate || hideAvailability)
           ? (dayIdx, startHour, endHour) => {
               const day = days[dayIdx];
               if (!day) return;
@@ -1276,38 +1085,16 @@ export function ScheduleWeekGrid({
           {!hideAvailability && error && (
             <div className="px-4 py-2 text-xs text-destructive">{error}</div>
           )}
-          {enableOptimalTimes && !hideAvailability && !showingSelfOnly && (
-            <div className="mb-3 flex flex-wrap items-center gap-2 px-2">
-              <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                Best times for
-                <Combobox
-                  value={String(slotMinutes)}
-                  onChange={(v) => setSlotMinutes(Number(v))}
-                  options={durationOptions}
-                  allowCustom={parseCustomMinutes}
-                  ariaLabel="Meeting length"
-                  placeholder="e.g. 45"
-                  emptyLabel={`Type ${OPTIMAL_MIN_MINUTES}–${OPTIMAL_MAX_MINUTES} min`}
-                  className="w-28 rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground transition-colors hover:bg-muted/40"
-                />
-              </label>
-              {knownCount === 0 && !loading && (
-                <span className="text-xs text-muted-foreground">
-                  Add people with a linked calendar to compare availability.
-                </span>
-              )}
-              {data && knownCount > 0 && suggestions.length === 0 && (
-                <span className="text-xs text-muted-foreground">
-                  No open slots this week for a {slotMinutes}-min meeting.
-                </span>
-              )}
-            </div>
-          )}
-          {!hideAvailability && !isAggregate && !loading && data && knownCount > 0 && (
+          {!hideAvailability && !isAggregate && !loading && data && (
             <div className="mb-2 text-xs text-muted-foreground">
               {hoveredUserId && usersById.has(hoveredUserId)
                 ? <span className="font-semibold text-foreground">{userLabel(usersById.get(hoveredUserId)!)}’s availability</span>
-                : <><span className="touch:hidden">Hover for names. Drag to pick a time.</span><span className="hidden touch:inline">Press and hold, then drag to pick a time.</span></>}
+                : (
+                  <>
+                    <span className="touch:hidden">Hover for names. Click a start time ({meetingMinutes} min).</span>
+                    <span className="hidden touch:inline">Tap a start time ({meetingMinutes} min).</span>
+                  </>
+                )}
               {unknownParticipantIds.length > 0 && <span> · {unknownParticipantIds.length} unknown</span>}
             </div>
           )}
@@ -1317,7 +1104,7 @@ export function ScheduleWeekGrid({
             <div
               ref={compactScrollRef}
               className="w-full min-h-0 flex-1 overflow-y-auto"
-              style={{ maxHeight: "26rem" }}
+              style={{ maxHeight: isAggregate ? "26rem" : "clamp(20rem, 57dvh, 36rem)" }}
             >
               {weekGrid}
             </div>

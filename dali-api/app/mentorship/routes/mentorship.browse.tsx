@@ -34,6 +34,7 @@ import { MentorshipGridEmpty } from "~/mentorship/components/MentorshipEmptyStat
 import { BackLink } from "../components/BackLink";
 import { Tooltip } from "~/components/ui/floating";
 import { TermFilter } from "~/components/TermFilter";
+import { filterPillClass } from "~/components/ui/floating/styles";
 import { browseTermId } from "../lib/browse-term";
 import { ALL_TERMS, type TermOption } from "~/lib/terms.shared";
 import { SearchInput } from "~/components/ui/SearchInput";
@@ -451,9 +452,34 @@ export default function MentorshipBrowse() {
   return (
     <main className="flex flex-col gap-6">
       <BackLink to="/mentorship">Back to Mentorship</BackLink>
-      <header className="flex items-center justify-between gap-3 flex-wrap">
+      <header className="flex flex-col gap-3">
         <h1 className="sr-only">Mentorship notes</h1>
-        <div className="ms-auto flex flex-wrap items-center justify-end gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <SearchInput
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search mentors and mentees…"
+            aria-label="Search mentors and mentees"
+            className="touch:h-11"
+            containerClassName="min-w-0 max-w-[420px] flex-[1_1_14rem] max-sm:basis-full"
+          />
+          <TermFilter
+            terms={data.options.terms}
+            selected={data.filters.termId || ALL_TERMS}
+            buttonClassName={cn(filterPillClass(), "w-40 touch:!h-11")}
+            clearOnChange={["termId"]}
+          />
+          <ColumnFilters
+            inToolbar
+            columns={FILTER_COLUMNS}
+            rows={allRows}
+            filters={columnFilters.filters}
+            onChange={columnFilters.setFilters}
+            shownCount={shownCount}
+            noun={["pair", "pairs"]}
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-2 empty:hidden">
           {data.termForms && (
             <Tooltip content={data.filters.termId ? null : "Pick a term first."}>
               <span>
@@ -461,7 +487,7 @@ export default function MentorshipBrowse() {
                   type="button"
                   onClick={() => setLinkFormsOpen(true)}
                   disabled={!data.filters.termId}
-                  className="os-edit-btn disabled:opacity-50"
+                  className="os-edit-btn h-9 touch:min-h-11 max-sm:!px-2 max-sm:[&>svg]:hidden disabled:opacity-50"
                 >
                   <Link2 className="w-4 h-4 text-os-grey" aria-hidden />
                   Link forms
@@ -473,7 +499,7 @@ export default function MentorshipBrowse() {
             <button
               type="button"
               onClick={() => setNudgeOpen(true)}
-              className="os-edit-btn"
+              className="os-edit-btn h-9 touch:min-h-11 max-sm:!px-2 max-sm:[&>svg]:hidden"
             >
               <Send className={cn("w-4 h-4", "text-os-grey")} aria-hidden />
               Message unfilled
@@ -483,7 +509,7 @@ export default function MentorshipBrowse() {
             <button
               type="button"
               onClick={() => setTemplatesOpen(true)}
-              className="os-edit-btn"
+              className="os-edit-btn h-9 touch:min-h-11 max-sm:!px-2 max-sm:[&>svg]:hidden"
             >
               <LayoutTemplate
                 className={cn("w-4 h-4", "text-os-grey")}
@@ -492,11 +518,6 @@ export default function MentorshipBrowse() {
               Templates
             </button>
           )}
-          <TermFilter
-            terms={data.options.terms}
-            selected={data.filters.termId || ALL_TERMS}
-            clearOnChange={["termId"]}
-          />
         </div>
       </header>
 
@@ -522,26 +543,6 @@ export default function MentorshipBrowse() {
           }))}
         />
       )}
-
-      <div className="flex flex-wrap items-center gap-2">
-        <SearchInput
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search mentors and mentees…"
-          aria-label="Search mentors and mentees"
-          className="touch:h-11"
-          containerClassName="min-w-0 max-w-[420px] flex-[1_1_16rem]"
-        />
-        <ColumnFilters
-          inToolbar
-          columns={FILTER_COLUMNS}
-          rows={allRows}
-          filters={columnFilters.filters}
-          onChange={columnFilters.setFilters}
-          shownCount={shownCount}
-          noun={["pair", "pairs"]}
-        />
-      </div>
 
       {linkFormsOpen && data.termForms && data.filters.termId && (
         <LinkFormsModal

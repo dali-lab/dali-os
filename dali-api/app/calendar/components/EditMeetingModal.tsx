@@ -8,10 +8,8 @@ import { modalCardClass } from "~/components/os-chrome";
 import { DateField } from "~/components/ui/DateField";
 import { TimeField } from "~/components/ui/TimeField";
 import {
-  OptimalTimePills,
   ParticipantPicker,
   ScheduleWeekGrid,
-  type SlotSuggestions,
 } from "~/calendar/components/scheduling";
 import { RoomLocationField } from "~/rooms/components/RoomLocationField";
 import { getZonedYMD, zonedDayStartUtc } from "~/lib/timezone";
@@ -161,7 +159,6 @@ export function EditMeetingModal({
   // The week the availability grid shows. Seeded to the meeting's own week once
   // the context loads; the arrows browse from there.
   const [weekStartIso, setWeekStartIso] = useState<string | null>(null);
-  const [optimalSuggestions, setOptimalSuggestions] = useState<SlotSuggestions | null>(null);
 
   // Load the edit context once when the modal opens.
   useEffect(() => {
@@ -282,7 +279,7 @@ export function EditMeetingModal({
     setDate(day);
     if (day) setWeekStartIso(weekStartIsoForDay(timezone, day));
   };
-  // s / e are "YYYY-MM-DDTHH:mm" local strings from the grid or a pill.
+  // s / e are "YYYY-MM-DDTHH:mm" local strings from the grid.
   const handleSelectRange = (s: string, e: string) => {
     const [day, start] = s.split("T");
     pickDate(day ?? "");
@@ -464,14 +461,7 @@ export function EditMeetingModal({
               selectedStartLocal={selectedStartLocal || undefined}
               selectedEndLocal={selectedEndLocal || undefined}
               compact
-              enableOptimalTimes
-              onSuggestionsChange={setOptimalSuggestions}
               weekNav={{ onShift: shiftWeek, onToday: goToThisWeek }}
-            />
-            <OptimalTimePills
-              suggestions={optimalSuggestions}
-              selectedStartLocal={selectedStartLocal || undefined}
-              onPick={handleSelectRange}
             />
           </div>
         )}

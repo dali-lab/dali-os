@@ -12,7 +12,7 @@ const interval = (start: number, end: number) => ({
 });
 const users = ["Anika", "Tess", "Leo", "Sam"].map((firstName) => ({ id: firstName, firstName, lastName: "A", daliEmail: null }));
 
-async function mount(response: object) {
+async function mount(response: object, onSelectRange?: (start: string, end: string) => void) {
   Element.prototype.scrollIntoView = vi.fn();
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => response }));
   const { container } = renderDom(
@@ -26,6 +26,7 @@ async function mount(response: object) {
         weekEndIso="2026-06-08T00:00:00Z"
         timezone="UTC"
         durationMinutes={30}
+        onSelectRange={onSelectRange}
       />
     </MemoryRouter>,
   );
@@ -69,4 +70,36 @@ it("keeps partner data aggregate-only", async () => {
   expect(el.querySelector('[role="slider"]')).toBeNull();
   expect(el.textContent).not.toContain("Anika");
   expect(el.textContent).not.toContain("No calendar");
+});
+
+it("lets you move the meeting across days without ranking slots or dragging", async () => {
+  const choose = vi.fn();
+  const el = await mount({
+    days: [],
+    perUser: users.map(({ id }) => ({
+      userId: id, hasCalendar: true, calendarError: false,
+      free: [interval(9, 14)], working: [interval(8, 17)],
+    })),
+  }, choose);
+  expect(el.textContent).not.toContain("Best times");
+  const mon = el.querySelector('[aria-label="Mon availability"]')!;
+  const tue = el.querySelector('[aria-label="Tue availability"]')!;
+  const key = (day: Element, key: string) => act(() => {
+    day.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+  });
+  key(mon, "ArrowDown");
+  expect(choose).not.toHaveBeenCalled();
+  key(mon, "Enter");
+  expect(choose).toHaveBeenLastCalledWith("2026-06-01T09:15", "2026-06-01T09:45");
+  key(tue, " ");
+  expect(choose).toHaveBeenLastCalledWith("2026-06-02T09:00", "2026-06-02T09:30");
+  const pointer = (type: string, clientY: number) => act(() => {
+    mon.dispatchEvent(new MouseEvent(type, { bubbles: true, clientY }));
+  });
+  pointer("pointerdown", 100);
+  pointer("click", 150);
+  expect(choose).toHaveBeenCalledTimes(2);
+  pointer("pointerdown", 0);
+  pointer("click", 0);
+  expect(choose).toHaveBeenLastCalledWith("2026-06-01T00:00", "2026-06-01T00:30");
 });

@@ -378,7 +378,7 @@ function DayRow({ day, locked }: { day: WhDay; locked: boolean }) {
       </button>
       {enabled ? (
         <div
-          className="flex min-w-0 basis-full flex-col gap-2 @sm:flex-1 @xl:flex-row @xl:flex-wrap @xl:items-start"
+          className="flex min-w-0 basis-full flex-col gap-2 @sm:flex-1"
           onInputCapture={() => { if (!draft) setDraft(segments); }}
         >
           <div className="flex min-w-0 flex-col gap-2">
@@ -446,7 +446,7 @@ function DayRow({ day, locked }: { day: WhDay; locked: boolean }) {
               );
             })}
           </div>
-          <div className="flex flex-wrap items-center gap-2 @xl:ml-auto">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button" variant="ghost" size="sm"
               disabled={busy || segments.length >= 24}

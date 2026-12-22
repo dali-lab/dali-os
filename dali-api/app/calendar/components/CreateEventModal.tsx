@@ -15,8 +15,6 @@ import { useFiledNoteToast } from "~/calendar/lib/useFiledNoteToast";
 import {
   ScheduleWeekGrid,
   ParticipantPicker,
-  OptimalTimePills,
-  type SlotSuggestions,
 } from "~/calendar/components/scheduling";
 import {
   NO_REPEAT,
@@ -258,9 +256,6 @@ export function CreateEventModal({
   // ── Google Meet ──────────────────────────────────────────────────────────
   // The link is minted on the selected Google calendar, so the option only
   // makes sense with a Google destination and real guests.
-  // Ranked "best times" reported up by the availability grid; rendered as
-  // clickable pills below it (see OptimalTimePills).
-  const [optimalSuggestions, setOptimalSuggestions] = useState<SlotSuggestions | null>(null);
   const [addMeet, setAddMeet] = useState(false);
   const canAddMeet = !!inviteFrom && hasGuests;
   // Meeting-only mounts (the partner CRM scheduler) default Meet on as soon as
@@ -599,18 +594,9 @@ export function CreateEventModal({
               selectedEndLocal={selectedEndLocal || undefined}
               compact
               hideAvailability={!hasGuests}
-              enableOptimalTimes
-              onSuggestionsChange={setOptimalSuggestions}
               weekNav={{ onShift: shiftWeek, onToday: goToThisWeek }}
             />
           </div>
-
-          <OptimalTimePills
-            suggestions={optimalSuggestions}
-            selectedStartLocal={selectedStartLocal || undefined}
-            onPick={handleSelectRange}
-          />
-
         </div>
         )}
 

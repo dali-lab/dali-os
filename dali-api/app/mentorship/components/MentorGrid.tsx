@@ -208,14 +208,22 @@ function MentorGroup({
           type="button"
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
-          className="flex min-h-7 min-w-0 items-center gap-2 rounded-os-item text-left focus-visible:ring-2 focus-visible:ring-os-focus"
+          aria-label={heading || mentorName}
+          className="flex min-h-7 min-w-0 items-center gap-2 rounded-os-item touch:min-h-11 text-left focus-visible:ring-2 focus-visible:ring-os-focus"
         >
           {heading ? (
             <span className="font-medium text-foreground">{heading}</span>
           ) : (
             <>
-              <Avatar photoUrl={group.mentor.photoUrl} name={mentorName} size="sm" userId={group.mentor.id} />
-              <span className="truncate font-medium text-foreground">{mentorName}</span>
+              {/* Keep live presence, which the compact avatar size omits. */}
+              <Avatar
+                photoUrl={group.mentor.photoUrl}
+                name={mentorName}
+                userId={group.mentor.id}
+                size="sm"
+                className="!size-6 !text-[10px]"
+              />
+              <span className="truncate text-sm font-semibold text-os-sprint-ink">{mentorName}</span>
             </>
           )}
           <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-os-sprint-ink motion-safe:transition-transform", !open && "-rotate-90")} />

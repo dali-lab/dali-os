@@ -22,7 +22,6 @@ vi.mock("~/calendar/lib/useFiledNoteToast", () => ({ useFiledNoteToast: () => sh
 vi.mock("~/calendar/components/scheduling", () => ({
   ScheduleWeekGrid: () => null,
   ParticipantPicker: () => null,
-  OptimalTimePills: () => null,
 }));
 vi.mock("~/rooms/components/RoomLocationField", () => ({ RoomLocationField: () => null }));
 vi.mock("~/components/notebooks/use-note-templates", () => ({ useNoteTemplates: () => ({ templates: [] }) }));

@@ -20,7 +20,6 @@ vi.mock("~/calendar/components/scheduling", () => ({
     participantProps = props;
     return null;
   },
-  OptimalTimePills: () => null,
 }));
 vi.mock("~/rooms/components/RoomLocationField", () => ({ RoomLocationField: () => null }));
 vi.mock("~/components/notebooks/use-note-templates", () => ({ useNoteTemplates: () => ({ templates: [] }) }));
