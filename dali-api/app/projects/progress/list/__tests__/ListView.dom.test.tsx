@@ -7,6 +7,7 @@ import { ToastProvider } from "~/components/ui/toast";
 import { ProgressTab } from "../../ProgressTab";
 import type { ProgressBoardData } from "../../types";
 import type { TaskBoardOptions, TaskCardModel } from "~/projects/lib/task-board";
+import { menuDots } from "../../__tests__/status-dots";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -290,6 +291,20 @@ describe("ListView", () => {
     expect(url).toBe("/api/projects/p1/tasks/bulk");
     expect(JSON.parse((init as RequestInit).body as string)).toEqual({ taskIds: ["a", "b"], op: "backlog" });
     expect(bar()).toBeNull();
+  });
+
+  it("shows status colors in the Status menu", async () => {
+    await render();
+    await click(checkbox("Select Zeta task"));
+    await click([...bar()!.querySelectorAll("button")].find((b) => b.textContent === "Status")!);
+    expect(menuDots()).toEqual({
+      Backlog: "backlog",
+      "To do": "todo",
+      "In progress": "progress",
+      "In review": "review",
+      Done: "done",
+      Cancelled: "cancelled",
+    });
   });
 
   it("sends a status change from the Status menu", async () => {

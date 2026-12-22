@@ -17,6 +17,7 @@ import {
   type,
   type FetchCall,
 } from "../../__tests__/harness";
+import { dotOf, menuDots } from "../../__tests__/status-dots";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -121,10 +122,14 @@ describe("TaskPanel autosave", () => {
   it("shows each status's color in the status menu", async () => {
     await render({ url: "/?side=task:t1" });
     await click(byLabel("Status"));
-    const edges = [...document.querySelectorAll("[role=option]")].map(
-      (o) => o.querySelector("span.rounded-full")?.className.match(/--os-status-(\w+)-edge/)?.[1],
-    );
-    expect(edges).toEqual(["backlog", "todo", "progress", "review", "done", "cancelled"]);
+    expect(menuDots()).toEqual({
+      Backlog: "backlog",
+      "To do": "todo",
+      "In progress": "progress",
+      "In review": "review",
+      Done: "done",
+      Cancelled: "cancelled",
+    });
   });
 
   it("toasts the auto-assignment from a status change and undoes it", async () => {
@@ -398,6 +403,25 @@ describe("StoryPanel", () => {
     await blur(desc);
     expect(desc.value).toBe("");
     expect(writes()).toEqual([]);
+  });
+
+  it.each([
+    ["story:s1", "Status: In progress", "progress"],
+    ["epic:e1", "Status: Done", "done"],
+  ])("shows status colors on the %s status button and menu, with none for From its tasks", async (side, label, dot) => {
+    await render({ url: `/?side=${side}` });
+    const trigger = q(`[aria-label='${label}']`);
+    expect(dotOf(trigger)).toBe(dot);
+    await click(trigger);
+    expect(menuDots()).toEqual({
+      "From its tasks": null,
+      Backlog: "backlog",
+      "To do": "todo",
+      "In progress": "progress",
+      "In review": "review",
+      Done: "done",
+      Cancelled: "cancelled",
+    });
   });
 
   it("sets and clears the status override", async () => {

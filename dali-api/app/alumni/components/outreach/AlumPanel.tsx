@@ -19,11 +19,13 @@ import { ROSTER_STAGE_LABELS } from "~/alumni/lib/roster-stage";
 import { ComposeDialog } from "./ComposeDialog";
 import { useOutreach } from "./outreach-context";
 import { ArchivedTag } from "~/projects/progress/ArchivedTag";
+import { StatusDot } from "~/projects/progress/PropertyChip";
 
 const POLICY = boardPolicy("AlumniOutreach");
 const STATUS_OPTIONS = TASK_STATUSES.filter((s) => !POLICY.rejectedStatuses.includes(s)).map((value) => ({
   value,
   label: POLICY.statusLabels[value],
+  icon: <StatusDot status={value} />,
 }));
 const NO_OWNER = "";
 
@@ -97,6 +99,7 @@ function AlumPanelBody({ id }: { id: string }) {
             ariaLabel="Status"
             value={status}
             options={STATUS_OPTIONS}
+            triggerIcon={<StatusDot status={status} />}
             disabled={!canEdit}
             onChange={(next) => {
               setStatus(next);

@@ -1,5 +1,3 @@
-import type { TaskStatus } from "~/projects/lib/task-board";
-import { TASK_STATUS_LABELS } from "~/projects/lib/task-board";
 import { easternToday } from "~/lib/lab-weeks.shared";
 import { formatDay, formatRange, type FlatSprint } from "../sprints";
 import type { ProgressRollup, ProgressTask } from "../types";
@@ -33,10 +31,6 @@ export function sprintDates(sprint: FlatSprint | undefined): string {
 export function statusCaption(rollup: ProgressRollup | undefined): string {
   if (!rollup) return "From its tasks.";
   return rollup.override ? "Set by hand." : "From its tasks.";
-}
-
-export function overrideOptions(): { value: TaskStatus; label: string }[] {
-  return (Object.keys(TASK_STATUS_LABELS) as TaskStatus[]).map((value) => ({ value, label: TASK_STATUS_LABELS[value] }));
 }
 
 export function notesToSave(draft: string, saved: string | null): string | null | undefined {

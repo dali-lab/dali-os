@@ -1,5 +1,5 @@
 import { CalendarDays } from "lucide-react";
-import { Menu, MenuItem, Tooltip } from "~/components/ui/floating";
+import { Menu, Tooltip } from "~/components/ui/floating";
 import { Avatar } from "~/components/ui/Avatar";
 import { BoardCard, BoardCardChip, BoardCardMeta, BoardCardMetaRow } from "~/components/board/BoardCard";
 import { osStatusAccent, type OsStatusToken } from "~/components/board/status-accent";
@@ -13,6 +13,7 @@ import type { ProgressMember, ProgressTask } from "../types";
 import { carryLabel, deadlineChip, type BoardGroupKind } from "./model";
 import { ArchivedTag } from "../ArchivedTag";
 import { BlockedMark } from "../BlockedMark";
+import { StatusMenuItem } from "../StatusMenuItem";
 import { useBlockers } from "../dependencies";
 
 const TOKENS: Record<TaskStatus, OsStatusToken> = {
@@ -61,9 +62,7 @@ export function StatusChip({
         }
       >
         {CHIP_STATUSES.map((s) => (
-          <MenuItem key={s} checked={s === status} onSelect={() => onChange(s)}>
-            {TASK_STATUS_LABELS[s]}
-          </MenuItem>
+          <StatusMenuItem key={s} status={s} label={TASK_STATUS_LABELS[s]} checked={s === status} onSelect={() => onChange(s)} />
         ))}
       </Menu>
     </span>
