@@ -2800,6 +2800,12 @@ model SigningBinding {
   // N ago" in the UI. Null = never reminded.
   lastRemindedAt DateTime?
 
+  // Set while the agreement is withdrawn; putting a version in force clears both.
+  rescindedAt  DateTime?
+  rescindNote  String?
+  // Part of the request dedup keys, so reissuing after a rescind asks everyone again.
+  rescindCount Int       @default(0)
+
   signatures SigningSignature[]
 
   @@unique([documentId, scopeKey])
@@ -8098,6 +8104,7 @@ enum PartnerActivityType {
   Evaluated
   ContractSent
   ContractSigned
+  ContractWithdrawn
   InvoiceIssued
   InvoicePaid
   ProjectLinked

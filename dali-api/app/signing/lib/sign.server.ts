@@ -9,6 +9,7 @@ import { getClientIp } from "~/lib/request-meta";
 import { fullName } from "~/lib/display";
 import { ensureBlocks } from "~/collab/legacy/pm-to-blocknote";
 import { bakeSigningBody, collectSigningFields } from "~/lib/signing-fields";
+import { CLOSED_MESSAGE, closedReason } from "./closed";
 import { resolveSigningVariablesForSigner } from "./variables.server";
 import { sendSignatureReceipt } from "./notify.server";
 import { invalidateLayoutCache } from "~/lib/layout-cache.server";
@@ -48,12 +49,16 @@ export async function recordSignature(
       id: true,
       versionId: true,
       termId: true,
+      scopeKey: true,
+      rescindedAt: true,
       version: { select: { body: true } },
-      document: { select: { name: true, requiresMenteeCountersign: true } },
+      document: { select: { name: true, requiresMenteeCountersign: true, archivedAt: true } },
       term: { select: { code: true } },
     },
   });
   if (!binding) return { ok: false, error: "Agreement not found." };
+  const closed = closedReason(binding);
+  if (closed) return { ok: false, error: CLOSED_MESSAGE[closed] };
 
   // Normalize the in-force body to block JSON first (legacy ProseMirror
   // version rows convert on read; fieldIds survive conversion 1:1) so every

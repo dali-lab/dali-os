@@ -36,7 +36,8 @@ async function findSignableApplication(
     where: partnerApplicationScope(ctx, id),
     select: { id: true, title: true, contractBindingId: true, ...CONTRACT_SIGNER_SELECT },
   });
-  if (!application?.contractBindingId) throw new Response("Not found", { status: 404 });
+  if (!application) throw new Response("Not found", { status: 404 });
+  if (!application.contractBindingId) throw redirect(`/partner/applications/${application.id}`);
   if (pickContractSigner(application)?.contactId !== ctx.contact.id) {
     throw new Response("Not found", { status: 404 });
   }

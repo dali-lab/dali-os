@@ -191,7 +191,7 @@ describe("sendPartnerContract", () => {
     expect(db.signingBinding.upsert).toHaveBeenCalledWith({
       where: { documentId_scopeKey: { documentId: "doc-1", scopeKey: `partner-app:${APP_ID}` } },
       create: { documentId: "doc-1", versionId: "ver-1", scopeKey: `partner-app:${APP_ID}`, termId: null, cycleId: null },
-      update: { versionId: "ver-1" },
+      update: { versionId: "ver-1", rescindedAt: null, rescindNote: null },
       select: { id: true },
     });
     expect(emit).toHaveBeenCalledTimes(3);

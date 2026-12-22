@@ -149,6 +149,7 @@ export async function listOutstandingBindings(
   const current = await currentTerm(opts.request);
   const bindingsRead = prisma.signingBinding.findMany({
     where: {
+      rescindedAt: null,
       document: { archivedAt: null, gateScope: "App" },
       version: { publishedAt: { not: null } },
       OR: current

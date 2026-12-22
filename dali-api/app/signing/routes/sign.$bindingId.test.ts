@@ -399,3 +399,35 @@ describe("action", () => {
     });
   });
 });
+
+describe("withdrawn and archived agreements", () => {
+  const withdrawn = { scopeKey: "term:t1", rescindedAt: new Date(), rescindNote: "Typo" };
+  const bind = (over: object, document: object = {}) =>
+    h.prisma.signingBinding.findUnique.mockResolvedValue({
+      ...BINDING,
+      ...over,
+      document: { ...BINDING.document, archivedAt: null, ...document },
+    });
+
+  it("shows an unsigned visitor that it was withdrawn, without the agreement body", async () => {
+    bind(withdrawn);
+    expect(await load()).toEqual({ status: "closed", name: "Member Agreement", closed: "rescinded", note: "Typo" });
+  });
+
+  it("still shows the signed copy, marked as withdrawn", async () => {
+    bind(withdrawn);
+    slots({ member: "signed" });
+    expect(await load()).toMatchObject({ status: "signed", rescinded: true, note: "Typo" });
+  });
+
+  it("closes an archived agreement", async () => {
+    bind({ scopeKey: "app", rescindedAt: null, rescindNote: null }, { archivedAt: new Date() });
+    expect(await load()).toMatchObject({ status: "closed", closed: "archived" });
+  });
+
+  it("does not reveal it to someone with no slot on it", async () => {
+    bind(withdrawn);
+    slots({ inAudience: false });
+    expect((await load()).headers.get("Location")).toBe("/");
+  });
+});

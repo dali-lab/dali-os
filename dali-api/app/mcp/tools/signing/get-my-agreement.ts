@@ -7,6 +7,7 @@ import {
   getSignedCopyBodyForSignature,
   isInMemberAudience,
 } from "~/signing/lib/state.server";
+import { closedReason } from "~/signing/lib/closed";
 import { resolveSigningVariablesForSigner } from "~/signing/lib/variables.server";
 import {
   McpNotFoundError,
@@ -18,7 +19,7 @@ import {
 export const GET_MY_AGREEMENT_TOOL = {
   name: "get_my_agreement",
   description:
-    "Read one agreement binding as the caller. view to_sign (default) returns the body, signing fields and merge variables, so you can inspect it before sign_document; it needs the caller to be in the audience or to have signed already. view signed returns the caller's own signed copy: signature id, version, typed name and signing time.",
+    "Read one agreement binding as the caller. view to_sign (default) returns the body, signing fields and merge variables, so you can inspect it before sign_document; it needs the caller to be in the audience or to have signed already. closed is rescinded or archived when it can't be signed any more, otherwise null. view signed returns the caller's own signed copy: signature id, version, typed name and signing time.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -50,7 +51,9 @@ async function runToSign(ctx: McpCtx, args: Args) {
       id: true,
       versionId: true,
       termId: true,
-      document: { select: { name: true, audience: true, audienceGroupId: true } },
+      scopeKey: true,
+      rescindedAt: true,
+      document: { select: { name: true, audience: true, audienceGroupId: true, archivedAt: true } },
       version: { select: { body: true } },
       term: { select: { code: true } },
       signatures: {
@@ -87,6 +90,7 @@ async function runToSign(ctx: McpCtx, args: Args) {
     bindingId,
     documentName: binding.document.name,
     status: state.status,
+    closed: closedReason(binding),
     body,
     bodyWasLegacy: looksLikeProseMirrorDoc(binding.version.body),
     variables,

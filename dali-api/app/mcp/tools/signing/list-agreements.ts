@@ -61,6 +61,7 @@ export async function runListAgreements(ctx: McpCtx, args: Args = {}) {
       draftPending: a.draftPending,
       latestPublishedVersionId: a.latestPublishedVersionId,
       needsActivation: a.needsActivation,
+      rescinded: a.rescinded,
       pendingRecipients: a.pendingRecipients,
       pastBindingCount: args.includePastBindings ? 0 : a.bindings.filter((b) => !b.isCurrent).length,
       bindings: a.bindings

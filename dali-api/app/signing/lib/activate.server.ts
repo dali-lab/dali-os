@@ -1,12 +1,15 @@
 import { prisma } from "~/lib/db.server";
 import { SYSTEM, emit, memberActor, withEvents, withEventsTx, type EventTx } from "~/lib/events/emit.server";
+import { cleanNote } from "./closed";
 import { resolveAdminScope } from "./scope.server";
 import { applyAdminSignatures } from "./presign.server";
-import { notifySignRequest } from "./notify.server";
+import { clearSignRequests, notifySignRequest } from "./notify.server";
 
 export type ActivateResult = { ok: true; bindingId: string } | { error: string };
 
 const actorOf = (userId: string | null) => (userId ? memberActor(userId) : SYSTEM);
+
+const IN_FORCE = { rescindedAt: null, rescindNote: null };
 
 export async function bindVersion(
   args: {
@@ -26,7 +29,7 @@ export async function bindVersion(
     const bound = args.bindingId
       ? await db.signingBinding.update({
           where: { id: args.bindingId },
-          data: { versionId: args.versionId, documentId: args.documentId, scopeKey: args.scopeKey },
+          data: { versionId: args.versionId, documentId: args.documentId, scopeKey: args.scopeKey, ...IN_FORCE },
           select,
         })
       : await db.signingBinding.upsert({
@@ -38,7 +41,7 @@ export async function bindVersion(
             termId: args.termId ?? null,
             cycleId: args.cycleId ?? null,
           },
-          update: { versionId: args.versionId },
+          update: { versionId: args.versionId, ...IN_FORCE },
           select,
         });
     await emit(db, {
@@ -74,6 +77,8 @@ export async function activateVersion(opts: {
   // null when the signing-issuance job activates on a schedule.
   userId: string | null;
   termId?: string;
+  // Told to people who were asked to sign the version this one replaces.
+  note?: string | null;
   request?: Request;
 }): Promise<ActivateResult> {
   const { documentId, versionId, userId, termId, request } = opts;
@@ -92,6 +97,12 @@ export async function activateVersion(opts: {
   const scope = await resolveAdminScope(doc, { termId });
   if ("error" in scope) return { error: scope.error };
 
+  const previous = await prisma.signingBinding.findUnique({
+    where: { documentId_scopeKey: { documentId, scopeKey: scope.scopeKey } },
+    select: { versionId: true },
+  });
+  const replacesVersion = !!previous && previous.versionId !== versionId;
+
   const bound = await withEvents(async (db) => {
     const binding = await bindVersion(
       {
@@ -108,7 +119,8 @@ export async function activateVersion(opts: {
     await applyAdminSignatures({ bindingId: binding.id, versionId, body: version.body }, db);
     return binding;
   });
-  await notifySignRequest(bound.id);
+  if (replacesVersion) await clearSignRequests(bound.id);
+  await notifySignRequest(bound.id, replacesVersion ? { update: { note: cleanNote(opts.note) } } : {});
   return { ok: true, bindingId: bound.id };
 }
 

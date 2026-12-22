@@ -33,6 +33,8 @@ export interface ConsoleAgreement {
   publishedCount: number;
   draftPending: boolean; // newest version is an unpublished draft
   latestPublishedVersionId: string | null;
+  // The focus scope's binding was rescinded and hasn't been put back in force.
+  rescinded: boolean;
   needsActivation: boolean; // enforced + published, but no binding in force for the current scope
   // Names who'd be asked to sign if activated now (the current-scope audience).
   // Set only when needsActivation; null for a non-enumerable audience. Feeds the
@@ -103,8 +105,13 @@ export async function getAgreementsOverview(
   for (const doc of docs) {
     const bindings: ConsoleBinding[] = [];
     let hasCurrentBinding = false;
+    let rescindedVersionId: string | null = null;
 
     for (const b of doc.bindings) {
+      if (b.rescindedAt) {
+        if (b.termId == null || b.termId === focusTermId) rescindedVersionId = b.versionId;
+        continue;
+      }
       const audience = await rosterFor(doc.audience, b.termId ?? undefined, doc.audienceGroupId);
       const roster = computeRoster(audience, b);
       // App- and cycle-scoped bindings (termId null) always show; a term-scoped
@@ -136,6 +143,7 @@ export async function getAgreementsOverview(
       doc.gateScope === "App" &&
       doc.cadence !== "PerCycle" &&
       published.length > 0 &&
+      published[0]!.id !== rescindedVersionId &&
       !hasCurrentBinding;
 
     // Who activation would ask to sign right now: the audience for the scope an
@@ -160,6 +168,7 @@ export async function getAgreementsOverview(
       publishedCount: published.length,
       draftPending: !!newest && !newest.publishedAt,
       latestPublishedVersionId: published[0]?.id ?? null,
+      rescinded: rescindedVersionId !== null && !hasCurrentBinding,
       needsActivation,
       pendingRecipients,
       bindings,

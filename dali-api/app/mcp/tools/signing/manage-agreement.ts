@@ -14,6 +14,8 @@ import {
   renameAgreement,
   setSigningDocumentArchived,
 } from "~/signing/lib/document.server";
+import { rescindBinding } from "~/signing/lib/rescind.server";
+import { RESCIND_NOTE_MAX } from "~/signing/lib/closed";
 import { SCOPES, AUDIENCES, CADENCES } from "~/signing/lib/document-config";
 import { resolveFilingFolder, singletonSlot } from "~/drive/lib/drive-receivers.server";
 import {
@@ -35,21 +37,30 @@ import type {
 export const MANAGE_AGREEMENT_TOOL = {
   name: "manage_agreement",
   description:
-    "Core-only. Create, rename, publish, activate, update, delete_version, or archive a signing document/agreement. Actions: create · rename · publish · activate · update · delete_version · archive. Putting a version in force (activate) records the pre-signed admin-signature counter-signatures placed in the body. Update edits the config facets (gate scope / audience / cadence). delete_version removes an unpublished/unsigned draft version. archive toggles the archivedAt timestamp on the document. Reminders go through remind_agreement_signers.",
+    "Core-only. Create, rename, publish, activate, rescind, update, delete_version, or archive a signing document/agreement. Actions: create · rename · publish · activate · rescind · update · delete_version · archive. Putting a version in force (activate) records the pre-signed admin-signature counter-signatures placed in the body and sends sign requests; when it replaces an earlier version, people are told it was updated, with the optional note. rescind takes one binding out of force: it stops taking signatures and everyone who was asked to sign is told it was withdrawn, with the optional note. Update edits the config facets (gate scope / audience / cadence). delete_version removes an unpublished/unsigned draft version. archive toggles the archivedAt timestamp on the document. Reminders go through remind_agreement_signers.",
   inputSchema: {
     type: "object" as const,
     properties: {
       action: {
         type: "string",
-        enum: ["create", "rename", "publish", "activate", "update", "delete_version", "archive"],
+        enum: ["create", "rename", "publish", "activate", "rescind", "update", "delete_version", "archive"],
       },
       documentId: {
         type: "string",
-        description: "Required for rename, publish, activate, update.",
+        description: "Required for rename, publish, activate, rescind, update.",
       },
       versionId: {
         type: "string",
         description: "Required for publish, activate.",
+      },
+      bindingId: {
+        type: "string",
+        description: "Required for rescind. A bindingId from list_agreements.",
+      },
+      note: {
+        type: "string",
+        maxLength: RESCIND_NOTE_MAX,
+        description: "Optional for activate and rescind: the reason, shown to the people notified.",
       },
       name: {
         type: "string",
@@ -91,6 +102,8 @@ type Args = {
   action: string;
   documentId?: string;
   versionId?: string;
+  bindingId?: string;
+  note?: string;
   name?: string;
   gateScope?: string;
   audience?: string;
@@ -123,6 +136,7 @@ export async function runManageAgreement(ctx: McpCtx, args: Args) {
     rename: ["documentId", "name"],
     publish: ["documentId", "versionId"],
     activate: ["documentId", "versionId"],
+    rescind: ["documentId", "bindingId"],
     update: ["documentId"],
     delete_version: ["documentId", "versionId"],
     archive: ["documentId"],
@@ -188,6 +202,7 @@ export async function runManageAgreement(ctx: McpCtx, args: Args) {
       versionId: args.versionId!,
       userId: ctx.user.id,
       termId: args.termId,
+      note: args.note,
       request: ctx.request,
     });
     if ("error" in result) {
@@ -195,6 +210,23 @@ export async function runManageAgreement(ctx: McpCtx, args: Args) {
       throw new McpInvalidError(result.error);
     }
     return { ok: true, bindingId: result.bindingId };
+  }
+
+  // ─── rescind ──────────────────────────────────────────────────────────────
+
+  if (args.action === "rescind") {
+    const result = await rescindBinding({
+      documentId: args.documentId!,
+      bindingId: args.bindingId!,
+      note: args.note,
+      userId: ctx.user.id,
+      request: ctx.request,
+    });
+    if ("error" in result) {
+      if (result.error === "Agreement not found.") throw new McpNotFoundError(result.error);
+      throw new McpInvalidError(result.error);
+    }
+    return result;
   }
 
   // ─── update ───────────────────────────────────────────────────────────────

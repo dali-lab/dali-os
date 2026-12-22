@@ -21,7 +21,7 @@ import { applyAdminSignatures } from "~/signing/lib/presign.server";
 import { bindVersion } from "~/signing/lib/activate.server";
 import { updatePartnerApplication } from "./partner-application-update.server";
 import { logPartnerActivity } from "./partner-activity.server";
-import { sendContractSentEmail } from "./partner-emails.server";
+import { sendContractSentEmail, sendContractWithdrawnEmail } from "./partner-emails.server";
 import { notifyPartners } from "./partner-notify.server";
 import { getFrontendUrl } from "~/lib/app-env";
 import { CONTRACT_SIGNER_SELECT, pickContractSigner, type ContractSigner } from "./partner-contract";
@@ -243,6 +243,65 @@ export async function onPartnerContractSigned(args: {
     title: `${app?.title ?? "A partner"} signed their contract`,
     link: `/core/partners/applications/${args.applicationId}`,
   });
+}
+
+export async function withdrawPartnerContract(args: {
+  applicationId: string;
+  actorUserId: string;
+  request?: Request;
+}): Promise<{ ok: true } | { error: string }> {
+  const app = await prisma.partnerApplication.findUnique({
+    where: { id: args.applicationId },
+    select: { contractBindingId: true, ...CONTRACT_SIGNER_SELECT },
+  });
+  if (!app) return { error: "Application not found." };
+  const bindingId = app.contractBindingId;
+  const binding = bindingId
+    ? await prisma.signingBinding.findUnique({ where: { id: bindingId }, select: { versionId: true } })
+    : null;
+  if (!bindingId || !binding) return { error: "There's no contract to withdraw." };
+
+  const withdrawn = await withEvents(async (tx) => {
+    const { count } = await tx.signingBinding.updateMany({
+      where: {
+        id: bindingId,
+        rescindedAt: null,
+        signatures: { none: { roleKey: "member", versionId: binding.versionId } },
+      },
+      data: { rescindedAt: new Date(), rescindCount: { increment: 1 } },
+    });
+    if (count === 0) return false;
+    await updatePartnerApplication(
+      args.applicationId,
+      { contractBindingId: null },
+      { actorUserId: args.actorUserId, request: args.request },
+      tx,
+    );
+    await logPartnerActivity(tx, {
+      applicationId: args.applicationId,
+      actorUserId: args.actorUserId,
+      type: "ContractWithdrawn",
+      metadata: { bindingId },
+    });
+    await emit(tx, {
+      type: "partner.contract.withdrawn",
+      entityId: args.applicationId,
+      actor: memberActor(args.actorUserId),
+      data: { bindingId },
+      request: args.request,
+    });
+    return true;
+  });
+  if (!withdrawn) return { error: "The partner already signed this contract, so it can't be withdrawn." };
+
+  const signer = pickContractSigner(app);
+  if (signer?.email) {
+    await sendContractWithdrawnEmail(signer.email, signer.name, {
+      applicationId: args.applicationId,
+      actorUserId: args.actorUserId,
+    });
+  }
+  return { ok: true };
 }
 
 /** Intent name: "contract-send". Fields: documentId. */
