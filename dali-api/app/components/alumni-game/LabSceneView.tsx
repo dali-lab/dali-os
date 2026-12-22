@@ -41,6 +41,7 @@ import { onboardingExitPath, withNext, worthALookItems, type WorthALookItem } fr
 import { usePixelNavigate } from "~/components/pixel-transition/PixelTransition";
 import { questPercent, type QuestionContext, type QuestProfile } from "~/alumni/lib/quest";
 import { LAB_SERVERS, SERVER_CAPACITY, serverStatus, type LabServerId } from "./servers";
+import { SpotCodeWatcher } from "~/components/activities/HuntSpot";
 import "./alumni-game.css";
 
 const podLabel = (id: string) => INTERACTABLES.find((i) => i.id === id)?.label ?? "the pod";
@@ -147,10 +148,12 @@ export function LabSceneView({
     clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(null), 3200);
   };
-  const showFlavor = (text: string) => {
-    setFlavor(text);
+  const fridgeCodeRef = useRef<string | null>(null);
+  const showFlavor = (text: string, interactableId?: string, ms = 3800) => {
+    const code = interactableId === "fridge" ? fridgeCodeRef.current : null;
+    setFlavor(code ? `${text} One of them has a hunt code on it: ${code}` : text);
     clearTimeout(flavorTimer.current);
-    flavorTimer.current = setTimeout(() => setFlavor(null), 3800);
+    flavorTimer.current = setTimeout(() => setFlavor(null), code ? 10_000 : ms);
   };
   const podTakenDialogue = (pod: string, occupant: { id: string; name: string }): DialogueSpec => ({
     name: occupant.name,
@@ -660,6 +663,14 @@ export function LabSceneView({
           Leave {podLabel(inPod)}
         </button>
       ) : null}
+      <SpotCodeWatcher spot="pixel-fridge" onCode={(code) => (fridgeCodeRef.current = code)} />
+      <SpotCodeWatcher
+        spot="pixel-lorie-note"
+        recheck={boardFor}
+        onCode={(code) => {
+          if (code) showFlavor(`Lorie left a reply on her board: hunt code ${code}`, undefined, 10_000);
+        }}
+      />
       {flavor && !phoneOpen && !dialogue ? (
         <div className="ag-lab-hint ag-lab-hint--flavor">{flavor}</div>
       ) : hint && !phoneOpen && !dialogue ? (

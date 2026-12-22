@@ -15,6 +15,8 @@ import {
   type HuntHintPolicy,
 } from "~/lib/activities";
 import type { ActionOutcome, MechanicServer } from "./registry.server";
+import { huntSpotKind, isHuntSpotKey, type HuntOverlay, type HuntSpotKey } from "../hunt-spots";
+import { TASK_CHECKS } from "../hunt-spots.server";
 
 const HuntCodeSchema = z.object({
   id: z.string().min(1),
@@ -22,6 +24,13 @@ const HuntCodeSchema = z.object({
   label: z.string().max(200).default(""),
   points: z.number().int().min(0).max(1000).default(1),
   hint: z.string().max(500).default(""),
+  description: z.string().max(500).default(""),
+  targetId: z.string().max(200).optional(),
+  spot: z
+    .string()
+    .refine(isHuntSpotKey, "Unknown spot")
+    .optional()
+    .catch(undefined),
 });
 
 const HuntHintPolicySchema = z
@@ -106,12 +115,59 @@ async function revealHint(
   return { ok: true, data: { hint: code.hint } }; // free
 }
 
+/**
+ * The code a member may see at a spot right now: always for a hidden spot, and
+ * for a task spot only once they've done the task since the hunt began.
+ */
+export async function resolveSpotCode(
+  activity: Activity,
+  userId: string,
+  spot: HuntSpotKey,
+): Promise<string | null> {
+  const code = readConfig(activity).codes.find((c) => c.spot === spot);
+  if (!code) return null;
+  if (huntSpotKind(spot) === "hidden") return code.value;
+  return (await taskDone(activity, userId, code)) ? code.value : null;
+}
+
+async function taskDone(activity: Activity, userId: string, code: HuntConfig["codes"][number]) {
+  const check = code.spot ? TASK_CHECKS[code.spot] : undefined;
+  return check ? check(userId, activity.startsAt, code.targetId) : false;
+}
+
+/**
+ * Task codes this member has earned but not entered yet, by code id, so the
+ * hunt can hand them over even when the task happened off the page (a scanned
+ * pass, the mobile app).
+ */
+export async function unlockedTaskCodes(activity: Activity, userId: string): Promise<Record<string, string>> {
+  const tasks = readConfig(activity).codes.filter((c) => c.spot && huntSpotKind(c.spot) === "task");
+  if (tasks.length === 0) return {};
+  const found = await prisma.activityEvent.findMany({
+    where: { activityId: activity.id, userId, type: "code_found" },
+    select: { refId: true },
+  });
+  const foundIds = new Set(found.map((e) => e.refId));
+  const open = tasks.filter((c) => !foundIds.has(c.id));
+  const done = await Promise.all(open.map((c) => taskDone(activity, userId, c)));
+  return Object.fromEntries(open.filter((_, i) => done[i]).map((c) => [c.id, c.value]));
+}
+
 export const scavengerHuntServer: MechanicServer = {
   kind: "scavenger_hunt",
 
   parseConfig(input) {
     return HuntConfigSchema.parse(input);
   },
+
+  overlayPayload(activity): HuntOverlay | null {
+    const spots = readConfig(activity)
+      .codes.map((c) => c.spot)
+      .filter((s): s is HuntSpotKey => !!s);
+    return spots.length ? { spots: [...new Set(spots)] } : null;
+  },
+
+  unlocks: unlockedTaskCodes,
 
   async onAction({ activity, userId, input }) {
     // Two actions share this handler: revealing a hint and submitting a code.
@@ -212,7 +268,8 @@ export const scavengerHuntServer: MechanicServer = {
       if (found || !c.hint) {
         return {
           id: c.id,
-          label: c.label || `Clue ${i + 1}`,
+          label: c.label || `Code ${i + 1}`,
+          description: c.description ?? "",
           found,
           foundByUserId,
           hint: null,
@@ -227,7 +284,8 @@ export const scavengerHuntServer: MechanicServer = {
       });
       return {
         id: c.id,
-        label: c.label || `Clue ${i + 1}`,
+        label: c.label || `Code ${i + 1}`,
+        description: c.description ?? "",
         found,
         foundByUserId,
         hint: st.show ? c.hint : null,

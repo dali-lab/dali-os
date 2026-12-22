@@ -27,6 +27,7 @@ import {
   runManageOutboundMessage,
 } from "./manage-outbound-message";
 import { LIST_ACTIVITIES_TOOL, runListActivities } from "./list-activities";
+import { GET_ACTIVITY_TOOL, runGetActivity } from "./get-activity";
 import { LIST_FEATURE_FLAGS_TOOL, runListFeatureFlags } from "./list-feature-flags";
 import { LIST_JOBS_TOOL, runListJobs } from "./list-jobs";
 import { MANAGE_ACTIVITY_TOOL, runManageActivity } from "./manage-activity";
@@ -128,6 +129,7 @@ export const ADMIN_TOOLS: McpTool[] = [
     run: (ctx, args) => runManageOutboundMessage(ctx, args as any),
   },
   { def: LIST_ACTIVITIES_TOOL, run: (ctx, args) => runListActivities(ctx, args as Parameters<typeof runListActivities>[1]) },
+  { def: GET_ACTIVITY_TOOL, run: (ctx, args) => runGetActivity(ctx, args as { activityId: string }) },
   { def: LIST_FEATURE_FLAGS_TOOL, run: (ctx) => runListFeatureFlags(ctx) },
   { def: LIST_JOBS_TOOL, run: (ctx) => runListJobs(ctx) },
   {

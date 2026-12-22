@@ -1,4 +1,6 @@
 import { useOsChrome } from "~/components/os-chrome";
+import { HuntSpot } from "~/components/activities/HuntSpot";
+import { FAVORITES_CHANGED_EVENT } from "~/components/favorites-live";
 import { useLoaderData, useSearchParams, useNavigate, useLocation, redirect } from "react-router";
 import type { ShouldRevalidateFunctionArgs } from "react-router";
 import type { Route } from "./+types/drive.hub";
@@ -673,6 +675,11 @@ export default function DriveHub() {
   const body = (
     <>
       {isHiringLibrary && <h1 className="sr-only">Library</h1>}
+      {!isHiringLibrary && (
+        <div className="flex justify-end empty:hidden">
+          <HuntSpot spot="drive-star" recheckEvent={FAVORITES_CHANGED_EVENT} />
+        </div>
+      )}
       {!spaces && !isHiringLibrary && (
         <header className="flex items-start justify-between gap-3 flex-wrap">
           {/* Inside a drive the title doubles as the way back out to the drive

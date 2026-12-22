@@ -7650,6 +7650,24 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
   "requiredScope": "mcp:read"
 }
 {
+  "name": "get_activity",
+  "description": "Read one Activity in full: its window, audience, scoring and settings. For a scavenger hunt that includes every code (value, label, clue, hint, points, spot) and the spots a code can show on. Core leads only.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "activityId": {
+        "type": "string",
+        "description": "Activity id from list_activities."
+      }
+    },
+    "required": [
+      "activityId"
+    ],
+    "additionalProperties": false
+  },
+  "requiredScope": "mcp:read"
+}
+{
   "name": "list_feature_flags",
   "description": "List all feature flags with their current targeting and variant options. A flag is on for a user when it's enabled and any target matches: everyone, a listed role, or a named user. Core leads only.",
   "inputSchema": {
@@ -7671,7 +7689,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "manage_activity",
-  "description": "Manage time-boxed Activities (onboarding hunts and site modes). action=create: create a new Draft activity (name + kind required). action=update: update name/window/audience/termId. action=set_status: transition status to Published/Draft/Archived. action=delete: delete a Draft activity with no events. Core leads only.",
+  "description": "Manage time-boxed Activities (onboarding hunts and site modes). action=create: create a new Draft activity (name + kind required). action=update: update name/window/audience/termId, and a scavenger hunt's codes, hints and leaderboard. Passing codes replaces the whole code list; a code keeps its progress when you pass its id (from get_activity) or the same value. action=set_status: transition status to Published/Draft/Archived. action=delete: delete a Draft activity with no events. Core leads only.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -7724,6 +7742,98 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
           "Archived"
         ],
         "description": "set_status: target status."
+      },
+      "codes": {
+        "type": "array",
+        "description": "update (scavenger hunt): the full list of codes, replacing the current one.",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "Existing code id, to keep members' finds."
+            },
+            "value": {
+              "type": "string",
+              "description": "What members type. Case doesn't matter."
+            },
+            "label": {
+              "type": "string",
+              "description": "Short name shown in the clue list, e.g. Gallery."
+            },
+            "description": {
+              "type": "string",
+              "description": "The clue members always see under the label."
+            },
+            "hint": {
+              "type": "string",
+              "description": "Optional hint members can reveal."
+            },
+            "points": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "spot": {
+              "type": "string",
+              "enum": [
+                "gallery-albums",
+                "gallery-react",
+                "community-legend",
+                "pixel-fridge",
+                "pixel-lorie-note",
+                "calendar-checkin",
+                "calendar-classes",
+                "resources-hub",
+                "drive-star",
+                "recording-start",
+                "email-inbox",
+                "journeys-module"
+              ],
+              "description": "Where on the site the code shows. Omit for a code found elsewhere."
+            },
+            "targetId": {
+              "type": "string",
+              "description": "calendar-checkin only: the meeting id. Anyone marked here for that meeting gets the code, whenever they checked in."
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "leaderboard": {
+        "type": "string",
+        "enum": [
+          "public",
+          "core",
+          "off"
+        ],
+        "description": "update (scavenger hunt): who sees the leaderboard."
+      },
+      "hintMode": {
+        "type": "string",
+        "enum": [
+          "free",
+          "points",
+          "delay"
+        ],
+        "description": "update (scavenger hunt): how members reveal hints."
+      },
+      "hintPenalty": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "hintMode=points: points per hint."
+      },
+      "hintDelayMinutes": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "hintMode=delay: minutes after the start before hints unlock."
+      },
+      "instructionsUrl": {
+        "type": "string",
+        "description": "update (scavenger hunt): link to a clue doc."
       }
     },
     "required": [

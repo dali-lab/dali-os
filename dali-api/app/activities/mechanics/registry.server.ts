@@ -41,6 +41,8 @@ export type MechanicServer = {
    * itself (the scavenger hunt lives entirely in its modal).
    */
   overlayPayload?(activity: Activity, pathname: string): unknown;
+  /** Optional per-member secrets the surface may show, e.g. codes a member has earned. */
+  unlocks?(activity: Activity, userId: string): Promise<Record<string, string>>;
   /** Handle a member action on the activity surface. */
   onAction(args: {
     activity: Activity;

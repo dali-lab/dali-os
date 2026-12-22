@@ -24,10 +24,12 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 - `manage_task` has an `acknowledge_attention` action that marks a quiet task as still being worked on (`taskId`).
 - `manage_agreement` has a `rescind` action that takes an agreement out of force and tells the people asked to sign (`documentId`, `bindingId`, optional `note`).
 - Events `signing.binding.rescinded` and `partner.contract.withdrawn`.
+- `get_activity` reads one activity in full. For a scavenger hunt that includes every code and the site spots a code can show on. Core only.
 
 ### Changed
 
 - `manage_agreement` `activate` takes an optional `note`, shown to people who were asked to sign the version it replaces. `list_agreements` returns `rescinded` on each agreement and leaves rescinded bindings out of `bindings`, and `get_my_agreement` returns `closed` (`rescinded`, `archived` or null). `sign_document` refuses a rescinded or archived agreement.
+- `manage_activity` (`update`) sets a scavenger hunt's `codes` (value, label, clue `description`, hint, points, `spot`, and for a `calendar-checkin` code the `targetId` meeting), `leaderboard`, `hintMode`, `hintPenalty`, `hintDelayMinutes` and `instructionsUrl`. Passing `codes` replaces the list; a code keeps members' finds when you pass its `id` or the same value.
 - `manage_story` (`update`) no longer takes `priority`. A story's order within its epic is its priority, and `manage_story` `reorder` sets it.
 - `manage_task` (`create` and `update`) and `manage_epic` (`update`) take `dependsOn`, the ids a task or epic waits on in the same project. `get_task` returns `blockedBy`, `blocks` and `blocked`; `list_epics` returns `dependsOn`, `blocked` and `dateConflicts` on each epic and story; `list_my_tasks`, `list_board_tasks` and the project backlog resource return `blocked` on each task and take a `dependencies` filter (`blocked` or `blocking`).
 - `create_task`, `manage_task` (`create` and `update`) and `manage_outreach_alum` (`set_owner`) refuse to add an assignee who is not on the project team, with "Assignees must be on the project team." People already assigned can stay after they leave the team, and removing an assignee always works. The team is the project's staffed members and external mentors for the current or latest staffed term; on the Core, alumni outreach and Education boards it is Core and Admins (plus this term's instructors on Education). A project nobody has been staffed on accepts anyone.

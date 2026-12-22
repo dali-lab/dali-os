@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { HuntSpot } from "~/components/activities/HuntSpot";
 import { Download, Maximize2, Minimize2, X } from "lucide-react";
 import { buttonClasses, Button } from "~/components/ui/Button";
 import { Z } from "~/components/ui/z";
@@ -88,6 +89,7 @@ export function CheckInPanel({
                     : "Check in to mark yourself present."}
             </p>
             {error && <p className="text-xs text-destructive mt-1">{error}</p>}
+            <HuntSpot spot="calendar-checkin" recheck={present} className="mt-2" />
           </div>
           {(present || phase === "open") && (
             <Button

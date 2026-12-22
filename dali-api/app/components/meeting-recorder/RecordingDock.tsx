@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Mic, Pause, Play, ScrollText, Sparkles, Square, X } from "lucide-react";
 import { Tooltip } from "~/components/ui/floating";
+import { HuntSpot } from "~/components/activities/HuntSpot";
 import { Spinner } from "~/components/ui/Spinner";
 import { cn } from "~/lib/cn";
 import { useLevelHistory } from "./LevelTrace";
@@ -184,6 +185,8 @@ export function RecordingDock({ rec, onDismiss }: { rec: UseMeetingRecording; on
           </button>
         </span>
       </span>
+
+      <HuntSpot spot="recording-start" recheck={state} />
 
       <span className="mx-0.5 h-5 w-px bg-os-container" aria-hidden />
       <PillButton label="Hide recorder" onClick={onDismiss}>

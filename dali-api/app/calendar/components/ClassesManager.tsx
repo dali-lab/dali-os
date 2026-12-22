@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { HuntSpot } from "~/components/activities/HuntSpot";
 import { useFetcher } from "react-router";
 import { pendingForm, useFetcherErrorToast } from "~/calendar/lib/fetcher-pending";
 import { Pencil, Trash2, Plus, Check, ChevronDown, ChevronUp, RefreshCw } from "lucide-react";
@@ -830,6 +831,7 @@ export function ClassesManagerBody({ data }: { data: LoaderData }) {
 
   return (
     <div className="flex flex-col gap-3">
+      <HuntSpot spot="calendar-classes" recheck={data.memberClasses.length} className="self-start" />
       <div className="flex flex-col gap-2">
         <div className="relative flex items-center gap-2">
           <SearchInput

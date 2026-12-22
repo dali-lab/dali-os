@@ -544,6 +544,7 @@ export default [
   // modal floats over whatever page the member is exploring, so there is no
   // navigable surface page. Authored in Admin → Activities.
   route("api/activities/:id", "routes/api.activities.$id.ts"),
+  route("api/activities/:id/spots/:spot", "routes/api.activities.$id.spots.$spot.ts"),
   // Live push for the surface modal (leaderboard/progress) — see §7.6.
   route("api/activities/:id/stream", "routes/api.activities.$id.stream.ts"),
 

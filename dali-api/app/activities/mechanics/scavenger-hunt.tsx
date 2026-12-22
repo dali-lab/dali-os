@@ -1,12 +1,13 @@
 // Scavenger-hunt mechanic — client half (specs/archive/activities.md §8): the Surface
 // (submit + progress + leaderboard, shown in the shell's activity modal) and
 // the admin config editor (the code list). Codes are submitted from the modal,
-// which is reachable from any page, so the hunt renders no on-page overlay.
+// which is reachable from any page. Codes tied to a spot show on the page
+// through <HuntSpot>.
 // Client-safe; no server imports.
 
 import { useEffect, useState, type ReactNode } from "react";
 import { useFetcher } from "react-router";
-import { CheckCircle2, Circle, ExternalLink, Lightbulb, Lock, Plus, Trash2, Trophy, Users } from "lucide-react";
+import { CheckCircle2, Circle, ExternalLink, Lightbulb, Lock, Plus, Sparkles, Trash2, Trophy, Users } from "lucide-react";
 import { Select } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
 import { buttonClasses } from "~/components/ui/Button";
@@ -20,10 +21,21 @@ import type {
   HuntLeaderboard,
 } from "~/lib/activities";
 import type { AdminEditorProps, MechanicClient, SurfaceProps } from "./registry";
+import { HUNT_SPOTS, huntSpotTarget, parseTargetId, type HuntSpotKey } from "../hunt-spots";
+
+const NO_SPOT = "none";
+const SPOT_OPTIONS = [
+  { value: NO_SPOT, label: "Not on the site (clue doc, in person)" },
+  ...HUNT_SPOTS.map((s) => ({
+    value: s.key,
+    label: s.kind === "task" ? s.label : `${s.label} (hidden)`,
+  })),
+];
 
 type HuntClue = {
   id: string;
   label: string; // never the code value itself
+  description: string; // the clue itself, always shown
   found: boolean; // this member (or, in team mode, their team) has entered it
   foundByUserId: string | null; // team mode: the partner who entered it
   hint: string | null; // present when the policy allows showing it now
@@ -70,11 +82,13 @@ function Surface({
   nameByUserId,
   submitAction,
   onChanged,
+  initialCode,
+  unlocks,
 }: SurfaceProps) {
   const p = progress as HuntProgress;
   const board = results as HuntResults;
   const fetcher = useFetcher<{ ok?: boolean; message?: string }>();
-  const [code, setCode] = useState("");
+  const [code, setCode] = useState(initialCode ?? "");
   const busy = fetcher.state !== "idle";
 
   // On a successful find, clear the field and tell the modal to reload so the
@@ -171,6 +185,8 @@ function Surface({
         </div>
         <ClueList
           clues={p.clues}
+          unlocks={unlocks ?? {}}
+          onUse={setCode}
           nameByUserId={nameByUserId}
           submitAction={submitAction}
           onChanged={onChanged}
@@ -254,12 +270,16 @@ function formatUnlock(ms: number): string {
 
 function ClueList({
   clues,
+  unlocks,
+  onUse,
   nameByUserId,
   submitAction,
   onChanged,
   active,
 }: {
   clues: HuntClue[];
+  unlocks: Record<string, string>;
+  onUse: (code: string) => void;
   nameByUserId: Record<string, string>;
   submitAction: string;
   onChanged?: () => void;
@@ -272,6 +292,8 @@ function ClueList({
         <ClueRow
           key={c.id}
           clue={c}
+          unlocked={unlocks[c.id] ?? null}
+          onUse={onUse}
           nameByUserId={nameByUserId}
           submitAction={submitAction}
           onChanged={onChanged}
@@ -284,12 +306,16 @@ function ClueList({
 
 function ClueRow({
   clue,
+  unlocked,
+  onUse,
   nameByUserId,
   submitAction,
   onChanged,
   active,
 }: {
   clue: HuntClue;
+  unlocked: string | null;
+  onUse: (code: string) => void;
   nameByUserId: Record<string, string>;
   submitAction: string;
   onChanged?: () => void;
@@ -326,6 +352,9 @@ function ClueRow({
             )}
           >
             {clue.label}
+            {clue.description && !clue.found && (
+              <span className="mt-0.5 block font-normal text-muted-foreground">{clue.description}</span>
+            )}
           </span>
         </span>
         {clue.found ? (
@@ -334,6 +363,14 @@ function ClueRow({
               found by {nameByUserId[clue.foundByUserId] ?? "a teammate"}
             </span>
           ) : null
+        ) : unlocked ? (
+          <button
+            type="button"
+            onClick={() => onUse(unlocked)}
+            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-os-accent/10 px-2 py-0.5 text-xs font-medium text-os-accent hover:bg-os-accent/20"
+          >
+            <Sparkles className="h-3 w-3" aria-hidden /> Code unlocked
+          </button>
         ) : text ? (
           <button
             type="button"
@@ -360,7 +397,7 @@ function ClueRow({
         ) : null}
       </div>
       {!clue.found && open && text && (
-        <p className="mt-1 flex items-start gap-1.5 text-muted-foreground">
+        <p className="mt-1 ml-5 flex items-start gap-1.5 text-muted-foreground">
           <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-coral" />
           {text}
         </p>
@@ -399,7 +436,7 @@ function AdminEditor({ value, onChange }: AdminEditorProps) {
     update({
       codes: [
         ...cfg.codes,
-        { id: crypto.randomUUID(), value: "", label: "", points: 1, hint: "" },
+        { id: crypto.randomUUID(), value: "", label: "", points: 1, hint: "", description: "" },
       ],
     });
   const removeCode = (i: number) =>
@@ -519,7 +556,7 @@ function AdminEditor({ value, onChange }: AdminEditorProps) {
                       size="sm"
                       value={c.label}
                       onChange={(e) => updateCode(i, { label: e.target.value })}
-                      placeholder="Projects clue"
+                      placeholder="Gallery"
                     />
                   </Field>
                   <Field label="Points">
@@ -540,6 +577,40 @@ function AdminEditor({ value, onChange }: AdminEditorProps) {
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
+                <Field label="Shows on">
+                  <Select<string>
+                    value={c.spot ?? NO_SPOT}
+                    onChange={(v) => {
+                      const spot = v === NO_SPOT ? undefined : (v as HuntSpotKey);
+                      updateCode(i, {
+                        spot,
+                        targetId: spot && huntSpotTarget(spot) ? c.targetId : undefined,
+                      });
+                    }}
+                    options={SPOT_OPTIONS}
+                  />
+                </Field>
+                {c.spot && huntSpotTarget(c.spot) && (
+                  <Field label="Meeting">
+                    <TextInput
+                      size="sm"
+                      value={c.targetId ?? ""}
+                      onChange={(e) => updateCode(i, { targetId: parseTargetId(e.target.value) || undefined })}
+                      placeholder="Paste the meeting link or id"
+                    />
+                    <span className="text-xs normal-case tracking-normal text-muted-foreground">
+                      {huntSpotTarget(c.spot)} Leave empty to count any check-in during the hunt.
+                    </span>
+                  </Field>
+                )}
+                <Field label="Clue members see">
+                  <TextInput
+                    size="sm"
+                    value={c.description ?? ""}
+                    onChange={(e) => updateCode(i, { description: e.target.value })}
+                    placeholder="e.g. Every picture deserves a reaction."
+                  />
+                </Field>
                 <Field label="Hint (optional)">
                   <TextInput
                     size="sm"
@@ -553,8 +624,9 @@ function AdminEditor({ value, onChange }: AdminEditorProps) {
           </div>
         )}
         <p className="mt-2 text-xs text-muted-foreground">
-          Members can enter any of these codes from the activity modal on any
-          page — nothing is tied to a particular part of the site. They see the{" "}
+          Members enter codes from the activity modal on any page. A code with a
+          spot also shows on that page: hidden spots always, task spots once the
+          member has done the task. They see the{" "}
           <strong>Label</strong> (never the code) in their clue checklist, struck
           through once they’ve entered it.
         </p>

@@ -1,4 +1,5 @@
 import { InboxEmpty } from "~/email/components/EmailEmptyStates";
+import { HuntSpot } from "~/components/activities/HuntSpot";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLoaderData, useNavigate, useNavigation, useSearchParams } from "react-router";
 import {
@@ -272,6 +273,7 @@ export default function EmailPage() {
     <div className="flex h-full min-h-0 flex-col gap-4 p-4 md:p-6">
       <div className="flex items-center gap-3">
         <h1 className="sr-only">Email</h1>
+        <HuntSpot spot="email-inbox" />
         <div className="ml-auto flex items-center gap-2">
           <IconButton label="Inboxes" icon={Settings2} onClick={() => setAccountsOpen(true)} />
           <Button size="sm" onClick={() => setComposing("new")} disabled={connected.length === 0}>
