@@ -272,6 +272,7 @@ describe("status menus", () => {
 
   it("shows status colors in the card's status menu", async () => {
     await mount(<OutreachStatusChip status="Todo" editable onChange={() => undefined} />);
+    expect(dotOf(document.querySelector('button[aria-label^="Status:"]'))).toBe("todo");
     await open(document.querySelector('button[aria-label^="Status:"]'));
     expect(menuDots()).toEqual(expected);
   });

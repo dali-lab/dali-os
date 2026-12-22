@@ -13,6 +13,7 @@ import type { ProgressMember, ProgressTask } from "../types";
 import { carryLabel, deadlineChip, type BoardGroupKind } from "./model";
 import { ArchivedTag } from "../ArchivedTag";
 import { BlockedMark } from "../BlockedMark";
+import { StatusDot } from "../PropertyChip";
 import { StatusMenuItem } from "../StatusMenuItem";
 import { useBlockers } from "../dependencies";
 
@@ -41,7 +42,7 @@ export function StatusChip({
   const label = TASK_STATUS_LABELS[status];
   const body = (
     <span className="inline-flex items-center gap-1.5">
-      <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: statusAccentFor(status).dot }} />
+      <StatusDot status={status} />
       {label}
     </span>
   );

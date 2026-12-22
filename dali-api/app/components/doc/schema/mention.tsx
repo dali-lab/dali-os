@@ -23,7 +23,8 @@ import {
 } from "~/lib/mention-search";
 import { MentionHoverCard } from "./MentionHoverCard";
 import { Tooltip } from "~/components/ui/floating";
-import { TaskStatusDot, taskMentionHoverContent, useTaskMentionCard } from "./TaskMentionHoverCard";
+import { StatusDot } from "~/projects/progress/PropertyChip";
+import { taskMentionHoverContent, useTaskMentionCard } from "./TaskMentionHoverCard";
 import {
   createContext,
   useCallback,
@@ -53,7 +54,7 @@ const PAGE_MENTION_CLASS =
 
 // Task mention chip: same shape as the page-mention chip, teal-tinted so it
 // reads as a third distinct mention family (coral @user, blue page, teal
-// task) and carries a small status dot (TaskStatusDot).
+// task) and carries a small status dot (StatusDot).
 const TASK_MENTION_CLASS =
   "inline-flex items-center gap-1 rounded bg-os-accent/10 px-1 py-0.5 font-medium text-os-accent cursor-pointer hover:bg-os-accent/20";
 
@@ -229,7 +230,7 @@ function TaskMentionChip({ taskId, projectId, label }: { taskId: string; project
           }
         }}
       >
-        <TaskStatusDot status={status} />
+        <StatusDot status={status} size="sm" />
         {label}
       </span>
     </Tooltip>

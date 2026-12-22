@@ -11,7 +11,7 @@ import { displayStorageKey, type DisplayPrefs } from "../../state";
 import type { BoardKind, ProgressBoardData, ProgressTask } from "../../types";
 import type { TaskBoardOptions } from "~/projects/lib/task-board";
 import { BoardView } from "../../views/BoardView";
-import { menuDots } from "../../__tests__/status-dots";
+import { dotOf, menuDots } from "../../__tests__/status-dots";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -594,6 +594,7 @@ describe("BoardView drops", () => {
 
   it("shows status colors in the card's status menu, the current one included", async () => {
     await mount({ url: "/?group=story" });
+    expect(dotOf(container.querySelector('button[aria-label="Status: To do"]'))).toBe("todo");
     await click(container.querySelector('button[aria-label="Status: To do"]'));
     expect(menuDots()).toEqual({
       "To do": "todo",

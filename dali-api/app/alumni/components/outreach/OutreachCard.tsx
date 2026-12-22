@@ -10,6 +10,7 @@ import type { ProgressMember, ProgressTask } from "~/projects/progress/types";
 import { classYearLabel, emailChip } from "~/alumni/lib/outreach-model";
 import type { RosterRow } from "~/alumni/lib/roster-rows";
 import { ArchivedTag } from "~/projects/progress/ArchivedTag";
+import { StatusDot } from "~/projects/progress/PropertyChip";
 import { StatusMenuItem } from "~/projects/progress/StatusMenuItem";
 
 const POLICY = boardPolicy("AlumniOutreach");
@@ -27,7 +28,7 @@ export function OutreachStatusChip({
   const label = POLICY.statusLabels[status];
   const body = (
     <span className="inline-flex items-center gap-1.5">
-      <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: statusAccentFor(status).dot }} />
+      <StatusDot status={status} />
       {label}
     </span>
   );
