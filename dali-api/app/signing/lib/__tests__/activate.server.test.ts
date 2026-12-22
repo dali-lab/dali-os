@@ -4,7 +4,7 @@ vi.mock("~/lib/db.server", () => {
   const prisma = {
     signingDocumentVersion: { findUnique: vi.fn(), update: vi.fn() },
     signingDocument: { findUniqueOrThrow: vi.fn() },
-    signingBinding: { upsert: vi.fn(), update: vi.fn(), delete: vi.fn() },
+    signingBinding: { findUnique: vi.fn(), upsert: vi.fn(), update: vi.fn(), delete: vi.fn() },
     $transaction: (fn: (tx: unknown) => unknown) => fn(prisma),
   };
   return { prisma };
@@ -15,7 +15,7 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 }));
 vi.mock("~/signing/lib/scope.server", () => ({ resolveAdminScope: vi.fn() }));
 vi.mock("~/signing/lib/presign.server", () => ({ applyAdminSignatures: vi.fn() }));
-vi.mock("~/signing/lib/notify.server", () => ({ notifySignRequest: vi.fn() }));
+vi.mock("~/signing/lib/notify.server", () => ({ notifySignRequest: vi.fn(), clearSignRequests: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { emit } from "~/lib/events/emit.server";
@@ -84,7 +84,7 @@ describe("activateVersion", () => {
       expect.objectContaining({
         where: { documentId_scopeKey: { documentId: "doc1", scopeKey: "term:t1" } },
         create: expect.objectContaining({ versionId: "v1", termId: "t1" }),
-        update: { versionId: "v1" },
+        update: { versionId: "v1", rescindedAt: null, rescindNote: null },
       }),
     );
     expect(applyAdminSignatures).toHaveBeenCalledWith({ bindingId: "b1", versionId: "v1", body: [{ t: 1 }] }, prisma);
@@ -95,7 +95,7 @@ describe("activateVersion", () => {
       data: { documentId: "doc1", versionId: "v1", scopeKey: "term:t1" },
       request: undefined,
     });
-    expect(notifySignRequest).toHaveBeenCalledWith("b1");
+    expect(notifySignRequest).toHaveBeenCalledWith("b1", {});
   });
 });
 
@@ -125,7 +125,7 @@ describe("bindVersion", () => {
     const out = await bindVersion({ documentId: "doc1", versionId: "v2", scopeKey: "cycle:c1", cycleId: "c1", bindingId: "b7", userId: "u1" });
     expect(mockPrisma.signingBinding.update).toHaveBeenCalledWith({
       where: { id: "b7" },
-      data: { versionId: "v2", documentId: "doc1", scopeKey: "cycle:c1" },
+      data: { versionId: "v2", documentId: "doc1", scopeKey: "cycle:c1", rescindedAt: null, rescindNote: null },
       select: { id: true },
     });
     expect(mockPrisma.signingBinding.upsert).not.toHaveBeenCalled();

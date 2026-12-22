@@ -61,7 +61,7 @@ export function AgreementsConsole() {
 
   const { agreements, activity, termId, termCode, terms, selected } = data;
 
-  const needsAttention = agreements.filter((a) => a.needsActivation || a.draftPending);
+  const needsAttention = agreements.filter((a) => a.needsActivation || a.draftPending || a.rescinded);
 
   // Least-complete first; term-scoped bindings for past terms stay hidden until "Show past terms".
   type Row = { agreement: ConsoleAgreement; binding: ConsoleBinding };
@@ -237,7 +237,14 @@ function NeedsAttentionCard({
           >
             {agreement.name}
           </Link>
-          {agreement.needsActivation ? (
+          {agreement.rescinded && !agreement.draftPending ? (
+            <p className="mt-0.5 text-xs text-os-amber">
+              Rescinded{termCode ? ` for ${termCode}` : ""}.{" "}
+              {agreement.needsActivation
+                ? "A corrected version is ready to put in force."
+                : "Publish a corrected version, or archive it if it's no longer needed."}
+            </p>
+          ) : agreement.needsActivation ? (
             <p className="mt-0.5 text-xs text-os-amber">
               Nothing in force{termCode ? ` for ${termCode}` : ""}.
             </p>

@@ -1125,7 +1125,7 @@ Read a single mentor note by id. Returns normalized block JSON content, vibe, an
 
 ### `get_my_agreement`
 
-Read one agreement binding as the caller. view to_sign (default) returns the body, signing fields and merge variables, so you can inspect it before sign_document; it needs the caller to be in the audience or to have signed already. view signed returns the caller's own signed copy: signature id, version, typed name and signing time.
+Read one agreement binding as the caller. view to_sign (default) returns the body, signing fields and merge variables, so you can inspect it before sign_document; it needs the caller to be in the audience or to have signed already. closed is rescinded or archived when it can't be signed any more, otherwise null. view signed returns the caller's own signed copy: signature id, version, typed name and signing time.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -2561,7 +2561,7 @@ Manage time-boxed Activities (onboarding hunts and site modes). action=create: c
 
 ### `manage_agreement`
 
-Core-only. Create, rename, publish, activate, update, delete_version, or archive a signing document/agreement. Actions: create · rename · publish · activate · update · delete_version · archive. Putting a version in force (activate) records the pre-signed admin-signature counter-signatures placed in the body. Update edits the config facets (gate scope / audience / cadence). delete_version removes an unpublished/unsigned draft version. archive toggles the archivedAt timestamp on the document. Reminders go through remind_agreement_signers.
+Core-only. Create, rename, publish, activate, rescind, update, delete_version, or archive a signing document/agreement. Actions: create · rename · publish · activate · rescind · update · delete_version · archive. Putting a version in force (activate) records the pre-signed admin-signature counter-signatures placed in the body and sends sign requests; when it replaces an earlier version, people are told it was updated, with the optional note. rescind takes one binding out of force: it stops taking signatures and everyone who was asked to sign is told it was withdrawn, with the optional note. Update edits the config facets (gate scope / audience / cadence). delete_version removes an unpublished/unsigned draft version. archive toggles the archivedAt timestamp on the document. Reminders go through remind_agreement_signers.
 
 - **Scope:** `mcp:admin`
 - **Who can use it:** Core members
@@ -2570,13 +2570,15 @@ Core-only. Create, rename, publish, activate, update, delete_version, or archive
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `action` | enum | Yes | One of `"create"`, `"rename"`, `"publish"`, `"activate"`, `"update"`, `"delete_version"`, `"archive"`. |
+| `action` | enum | Yes | One of `"create"`, `"rename"`, `"publish"`, `"activate"`, `"rescind"`, `"update"`, `"delete_version"`, `"archive"`. |
 | `audience` | enum | No | Target audience. NewMembers = this cycle's General/Fellowship hires; Members = returning active members (not new); Mentors = all mentors; Group = a user group (see audienceGroupId). Set on create (defaults to Manual) or update. One of `"Manual"`, `"NewMembers"`, `"Members"`, `"Mentors"`, `"HiringParticipants"`, `"Group"`. |
 | `audienceGroupId` | string | No | Only for audience=Group. A GroupDefinition id to target a fixed group; omit (or pass empty) to target the binding's term group — everyone active/staffed that term, so a per-term agreement auto-rolls each term. Ignored for other audiences (cleared). |
+| `bindingId` | string | No | Required for rescind. A bindingId from list_agreements. |
 | `cadence` | enum | No | Signing cadence. Set on create (defaults to Once) or update. One of `"Once"`, `"PerTerm"`, `"PerCycle"`. |
-| `documentId` | string | No | Required for rename, publish, activate, update. |
+| `documentId` | string | No | Required for rename, publish, activate, rescind, update. |
 | `gateScope` | enum | No | Gate scope. Set on create (defaults to None) or update. One of `"None"`, `"App"`, `"HiringCycle"`. |
 | `name` | string | No | Document name. Required for create; used by rename. |
+| `note` | string | No | Optional for activate and rescind: the reason, shown to the people notified. Maximum length 300. |
 | `termId` | string | No | Optional for activate on a per-term agreement: the term to issue it for, such as an upcoming term. Defaults to the current term. |
 | `versionId` | string | No | Required for publish, activate. |
 

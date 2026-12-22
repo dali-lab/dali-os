@@ -20,7 +20,7 @@ export async function runSigningIssuance(_ctx: JobContext): Promise<JobResult> {
       bindings: {
         orderBy: { createdAt: "desc" },
         take: 1,
-        select: { versionId: true },
+        select: { versionId: true, rescindedAt: true },
       },
     },
   });
@@ -28,8 +28,9 @@ export async function runSigningIssuance(_ctx: JobContext): Promise<JobResult> {
   const failures = jobFailures("signing-issuance");
   let created = 0;
   for (const doc of docs) {
-    const versionId = doc.bindings[0]?.versionId;
-    if (!versionId) continue;
+    const latest = doc.bindings[0];
+    if (!latest || latest.rescindedAt) continue;
+    const { versionId } = latest;
 
     try {
       const existing = await prisma.signingBinding.findUnique({

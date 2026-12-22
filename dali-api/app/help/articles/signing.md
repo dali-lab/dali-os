@@ -47,5 +47,6 @@ Some mentor agreements also need the mentee to sign.
 ## Things to know
 
 - You can't sign the same version twice. If Core publishes a new version, you are asked to sign that one, and your signed copy of the earlier version is kept.
+- If Core withdraws an agreement, you get a message and don't need to sign it. If you had already signed, your signed copy is kept.
 - You can only open signing pages for agreements that apply to you. A link to one that doesn't apply to you sends you back to the home page, and a link that no longer exists sends you to **Documents to sign**.
 - If you can't sign something you think you should, or a document looks wrong, tell Core. Only Core can change or reissue an agreement.

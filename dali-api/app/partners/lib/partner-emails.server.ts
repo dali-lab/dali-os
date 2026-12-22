@@ -395,6 +395,38 @@ export async function sendContractSentEmail(
   );
 }
 
+export async function sendContractWithdrawnEmail(
+  to: string,
+  contactName: string | null,
+  ctx?: EmailContext,
+): Promise<void> {
+  await send(
+    to,
+    {
+      subject: "Your DALI contract was withdrawn",
+      preheader: "You don't need to sign it.",
+      bodyHtml: [
+        greeting(contactName),
+        `<p style="margin:0 0 16px;">We withdrew the contract we sent you, so you don't need to sign it. If there's a corrected version, we'll send it to you.</p>`,
+        aside("Reply to this email with any questions."),
+      ].join("\n"),
+    },
+    {
+      eventType: "partner.contract_withdrawn",
+      mirror: {
+        kind: "contract-withdrawn",
+        ctx,
+        notify: {
+          eventType: "partner.contract_withdrawn",
+          title: "Your contract was withdrawn",
+          body: "You don't need to sign it. If there's a corrected version, we'll send it to you.",
+          link: appLink(ctx?.applicationId),
+        },
+      },
+    },
+  );
+}
+
 // Sent when Core shares the statement of work for the partner to review.
 export async function sendSowSharedEmail(
   to: string,

@@ -14,6 +14,8 @@ import type { DocBlock } from "~/collab/blocknote-server";
 import { AUDIENCE_RESOLVERS } from "./audiences";
 import { getSignedCopyBody } from "./state.server";
 import { menteesOf, mentorsOf } from "./mentorship.server";
+import { publishNotificationChange } from "~/lib/notify-stream.server";
+import { invalidateLayoutCache } from "~/lib/layout-cache.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { renderFramedEmail } from "~/email/lib/layout.server";
 import { escapeHtml } from "~/lib/email";
@@ -104,7 +106,88 @@ export async function sendSignatureReceipt(args: {
   await drainNow([id]);
 }
 
+const REQUEST_EVENTS = ["document.sign_request", "document.countersign_request"];
+
+const roundSuffix = (rescindCount: number) => (rescindCount > 0 ? `:r${rescindCount}` : "");
+
+const reasonLine = (note: string | null | undefined) => (note ? `Reason: ${note}` : "");
+
+async function askedToSign(bindingId: string): Promise<string[]> {
+  const rows = await prisma.notification.findMany({
+    where: { eventType: { in: REQUEST_EVENTS }, link: `/sign/${bindingId}` },
+    distinct: ["recipientUserId"],
+    select: { recipientUserId: true },
+  });
+  return rows.map((r) => r.recipientUserId);
+}
+
+async function priorSigners(bindingId: string): Promise<Set<string>> {
+  const [asked, signed] = await Promise.all([
+    askedToSign(bindingId),
+    prisma.signingSignature.findMany({
+      where: { bindingId, roleKey: "member" },
+      select: { signerUserId: true },
+    }),
+  ]);
+  return new Set([...asked, ...signed.map((s) => s.signerUserId)]);
+}
+
+export async function clearSignRequests(bindingId: string): Promise<void> {
+  const where = {
+    eventType: { in: REQUEST_EVENTS },
+    link: `/sign/${bindingId}`,
+    readAt: null,
+  };
+  const open = await prisma.notification.findMany({ where, select: { recipientUserId: true } });
+  if (open.length === 0) return;
+  await prisma.notification.updateMany({ where, data: { readAt: new Date() } });
+  publishNotificationChange([...new Set(open.map((r) => r.recipientUserId))]);
+}
+
+export async function notifyRescinded(bindingId: string): Promise<number> {
+  const binding = await prisma.signingBinding.findUnique({
+    where: { id: bindingId },
+    select: {
+      versionId: true,
+      rescindNote: true,
+      rescindCount: true,
+      document: { select: { name: true } },
+    },
+  });
+  if (!binding) return 0;
+
+  const [asked, signatures] = await Promise.all([
+    askedToSign(bindingId),
+    prisma.signingSignature.findMany({
+      where: { bindingId, versionId: binding.versionId, roleKey: { in: ["member", "mentee"] } },
+      select: { signerUserId: true },
+    }),
+  ]);
+  await clearSignRequests(bindingId);
+  invalidateLayoutCache("gates", asked);
+
+  const signed = new Set(signatures.map((s) => s.signerUserId));
+  const userIds = [...new Set([...asked, ...signed])];
+  if (userIds.length === 0) return 0;
+  await notify({
+    eventType: "document.withdrawn",
+    message: {
+      vars: { itemTitle: binding.document.name, itemDetail: reasonLine(binding.rescindNote) },
+      link: `/sign/${bindingId}`,
+    },
+    recipients: userIds.map((userId) => ({
+      userId,
+      copyKey: signed.has(userId) ? "document.withdrawn.signed" : "document.withdrawn",
+      dedupKey: `signing.withdrawn:${bindingId}:${userId}${roundSuffix(binding.rescindCount)}`,
+    })),
+  });
+  return userIds.length;
+}
+
 // Send the "please sign" notification to a binding's outstanding signers.
+//
+// Pass { update } when the version replaces another: anyone who dealt with the
+// earlier one is told it changed.
 //
 // By DEFAULT this skips members already notified for THIS binding + in-force
 // version, so re-issuing a term's agreements (e.g. after finalizing more teams)
@@ -115,7 +198,7 @@ export async function sendSignatureReceipt(args: {
 // (the agreements console "remind" action does this on purpose).
 export async function notifySignRequest(
   bindingId: string,
-  opts: { force?: boolean } = {},
+  opts: { force?: boolean; update?: { note: string | null } } = {},
 ): Promise<void> {
   const binding = await prisma.signingBinding.findUnique({
     where: { id: bindingId },
@@ -123,12 +206,14 @@ export async function notifySignRequest(
       id: true,
       versionId: true,
       termId: true,
+      rescindedAt: true,
+      rescindCount: true,
       document: {
         select: { name: true, gateScope: true, audience: true, audienceGroupId: true },
       },
     },
   });
-  if (!binding) return;
+  if (!binding || binding.rescindedAt) return;
   if (binding.document.gateScope !== "App") return;
 
   // The document's audience, minus anyone who already signed the in-force version.
@@ -146,6 +231,12 @@ export async function notifySignRequest(
   const eligible = audience.filter((p) => !signedSet.has(p.id));
   if (eligible.length === 0) return;
 
+  const asked = opts.update ? await priorSigners(bindingId) : new Set<string>();
+  const updateVars = {
+    itemTitle: binding.document.name,
+    itemDetail: reasonLine(opts.update?.note),
+  };
+
   // Idempotency is the notify() dedupKey. A per-(binding, version, signer)
   // forever key means re-issuing a term's agreements no-ops for members already
   // notified for the in-force version, while a NEW version in force (different
@@ -161,9 +252,10 @@ export async function notifySignRequest(
     },
     recipients: eligible.map((p) => ({
       userId: p.id,
+      ...(asked.has(p.id) ? { copyKey: "document.sign_request.updated" as const, vars: updateVars } : {}),
       dedupKey: opts.force
         ? null
-        : `signing.request:${bindingId}:${binding.versionId}:${p.id}`,
+        : `signing.request:${bindingId}:${binding.versionId}:${p.id}${roundSuffix(binding.rescindCount)}`,
     })),
   });
 }
@@ -185,6 +277,7 @@ export async function notifyCountersignRequest(
       id: true,
       versionId: true,
       termId: true,
+      rescindCount: true,
       document: { select: { name: true, gateScope: true, requiresMenteeCountersign: true } },
     },
   });
@@ -211,7 +304,7 @@ export async function notifyCountersignRequest(
     },
     recipients: menteeIds.map((userId) => ({
       userId,
-      dedupKey: `countersign.request:${bindingId}:${binding.versionId}:${userId}`,
+      dedupKey: `countersign.request:${bindingId}:${binding.versionId}:${userId}${roundSuffix(binding.rescindCount)}`,
     })),
   });
 }

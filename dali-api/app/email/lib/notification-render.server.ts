@@ -57,8 +57,8 @@ export function renderNotificationCopy(
   if (!copy) return { subject: null, body: null };
   const subject = copy.subject ? interpolateVars(copy.subject, vars) : null;
   if (copy.body === null) return { subject, body: null };
-  const body = interpolateVars(copy.body, vars);
+  const body = interpolateVars(copy.body, vars).trimEnd();
   // An empty body is a template saying "there is no second line", not a missing
   // value — collapse it to null so the row and the email both omit it.
-  return { subject, body: body.trim() ? body : null };
+  return { subject, body: body || null };
 }

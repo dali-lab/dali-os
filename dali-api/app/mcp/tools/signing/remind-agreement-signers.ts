@@ -47,11 +47,15 @@ export async function runRemindAgreementSigners(ctx: McpCtx, args: Args) {
       id: true,
       documentId: true,
       lastRemindedAt: true,
+      rescindedAt: true,
       document: { select: { archivedAt: true } },
     },
   });
   if (!binding || binding.document.archivedAt) {
     throw new McpNotFoundError("Binding not found or its agreement is archived.");
+  }
+  if (binding.rescindedAt) {
+    throw new McpInvalidError("This agreement was rescinded, so nobody needs to sign it.");
   }
   const DAY_MS = 24 * 60 * 60 * 1000;
   const force = args.force ?? false;

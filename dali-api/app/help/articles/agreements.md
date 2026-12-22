@@ -1,10 +1,10 @@
 ---
 title: Agreements
-summary: Core creates agreements, publishes versions, puts them in force to send sign requests, and tracks who has signed.
+summary: Core creates agreements, publishes versions, puts them in force to send sign requests, and tracks who has signed. It also covers rescinding or correcting one that was already sent.
 audience: [core, admin]
 paths: [/core/agreements, /core/agreements/:id, /core/agreements/:id/signature/:sigId, /core/agreements/:id/signature/:sigId/pdf, /documents/agreement/:id, /documents/agreement/:id/signature/:sigId]
-keywords: [agreement, signing, sign request, term agreement, issue, put in force, publish, remind, signatories, countersign, mentor agreement, member agreement]
-questions: ["How do I send an agreement to everyone for the term?","How do I see who has not signed yet?","How do I put a new agreement version in force?"]
+keywords: [agreement, signing, sign request, term agreement, issue, put in force, publish, remind, signatories, countersign, mentor agreement, member agreement, rescind, withdraw, typo, unsend, recall]
+questions: ["How do I send an agreement to everyone for the term?","How do I see who has not signed yet?","How do I rescind an agreement or fix a typo after it was sent?"]
 ---
 
 Agreements are documents members sign, such as the member, mentor and confidentiality agreements. Core runs them in two places. You write and publish them in the Drive. You issue them and track who has signed in [Core, Agreements](/core/agreements). Only Core can see either.
@@ -45,9 +45,23 @@ Changing enforcement, audience, cadence or countersigning on an agreement that i
 
 Open a version that is already in force. The button says **In force**, and **Re-send to unsigned** sends the request again to people who have not signed. The **In force and signatories** panel under the document shows each context (term, cycle or app-wide), who has signed and who is outstanding. Click a name to open their signed copy, where you can download a PDF. When someone signs a newer version, their copy of the earlier version is kept too.
 
+## Fix a mistake after sending
+
+If an agreement went out with a typo, you usually don't need to rescind it. Make a **New version**, publish it, and click **Put in force**. DALI OS asks what changed, which is optional. People who were asked to sign the earlier version get a message that the agreement was updated, with your note, and the link they already have opens the new version. Anyone who signed the earlier version has to sign again. **Put in force** on the agreement's page uses the current term. For another term, pick that term in [Agreements](/core/agreements) and click **Issue all**.
+
+## Rescind an agreement
+
+To take an agreement back, click **Rescind** next to it in the **In force and signatories** panel. You can add a reason, which is included in the message.
+
+- It stops taking signatures. The signing link shows that it was withdrawn.
+- Everyone who was asked to sign gets a message that they don't need to, and the request leaves their tasks. People who had already signed are told their version is no longer in force. Their signed copies are kept.
+- It shows under **Needs attention** as rescinded, and **Issue all** skips it until you publish a corrected version.
+
+To bring it back, put a version in force again. Everyone who hasn't signed that version is asked again. Agreements for a hiring cycle are changed from the cycle's setup instead.
+
 ## Archive
 
-**Archive**, in the three-dot menu at the top of an agreement, moves it out of the active list and stops it taking signatures. It can't be undone. Signatures already collected are kept.
+**Archive**, in the three-dot menu at the top of an agreement, moves it out of the active list and stops it taking signatures. Nobody is told. It can't be undone. Signatures already collected are kept.
 
 ## Partner contracts
 

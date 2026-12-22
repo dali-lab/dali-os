@@ -13,6 +13,7 @@ import { nextTermCode } from "~/lib/terms.shared";
 import { coreHandle } from "~/core/coreNav";
 import { ensureBlocks } from "~/collab/legacy/pm-to-blocknote";
 import { activateVersion, publishVersion } from "~/signing/lib/activate.server";
+import { rescindBinding } from "~/signing/lib/rescind.server";
 import {
   configureSigningDocument,
   deleteDraftVersion,
@@ -160,6 +161,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     variablePreview,
     pendingRecipients,
     currentTermCode: termNow?.code ?? "",
+    activateScopeKey: document.cadence === "PerTerm" ? `term:${termNow?.id}` : "app",
     collabToken,
     collabRoomName,
     collabUserName,
@@ -299,6 +301,19 @@ export async function action({ request, params }: Route.ActionArgs) {
     const result = await activateVersion({
       documentId: params.id!,
       versionId,
+      userId: auth.user.sub,
+      note: formData.get("note") as string | null,
+      request,
+    });
+    if ("error" in result) return { error: result.error };
+    return redirect(back);
+  }
+
+  if (intent === "rescind") {
+    const result = await rescindBinding({
+      documentId: params.id!,
+      bindingId: formData.get("bindingId") as string,
+      note: formData.get("note") as string | null,
       userId: auth.user.sub,
       request,
     });

@@ -98,10 +98,11 @@ export async function action({ request }: Route.ActionArgs) {
         id: true,
         documentId: true,
         lastRemindedAt: true,
+        rescindedAt: true,
         document: { select: { archivedAt: true } },
       },
     });
-    if (!binding || binding.document.archivedAt) return { error: "Binding not found." };
+    if (!binding || binding.rescindedAt || binding.document.archivedAt) return { error: "Binding not found." };
     if (binding.lastRemindedAt && Date.now() - binding.lastRemindedAt.getTime() < REMIND_THROTTLE_MS) {
       return { error: "Already reminded in the last 24 hours." };
     }

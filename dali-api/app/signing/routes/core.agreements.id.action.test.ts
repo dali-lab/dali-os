@@ -5,6 +5,7 @@ const h = vi.hoisted(() => ({
   requireAuth: vi.fn(),
   isCore: vi.fn(),
   emit: vi.fn(),
+  rescindBinding: vi.fn(),
 }));
 
 h.prisma.$transaction = (fn: (tx: unknown) => unknown) => fn(h.prisma);
@@ -19,6 +20,7 @@ vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn(), isCore: h.isCore, current
 vi.mock("~/core/coreNav", () => ({ coreHandle: () => ({}) }));
 vi.mock("~/collab/legacy/pm-to-blocknote", () => ({ ensureBlocks: vi.fn() }));
 vi.mock("~/signing/lib/activate.server", () => ({ activateVersion: vi.fn() }));
+vi.mock("~/signing/lib/rescind.server", () => ({ rescindBinding: h.rescindBinding }));
 vi.mock("~/signing/lib/audiences", () => ({ AUDIENCE_RESOLVERS: {} }));
 vi.mock("~/signing/lib/roster.server", () => ({ computeRoster: vi.fn() }));
 vi.mock("~/signing/components/SigningDocumentDetail", () => ({ SigningDocumentDetail: () => null }));
@@ -82,5 +84,29 @@ describe("agreement update: partner contract template type", () => {
     const res = (await run({ kind: "PartnerContract" })) as Response;
     expect(res.status).toBe(302);
     expect(update).not.toHaveBeenCalled();
+  });
+});
+
+describe("agreement rescind", () => {
+  const fields = { intent: "rescind", bindingId: "b1", note: "Typo" };
+
+  it("rescinds the binding as the signed-in Core member", async () => {
+    h.rescindBinding.mockResolvedValue({ ok: true, notified: 2 });
+    const res = (await run(fields)) as Response;
+    expect(h.rescindBinding).toHaveBeenCalledWith(
+      expect.objectContaining({ documentId: "doc-1", bindingId: "b1", note: "Typo", userId: "u1" }),
+    );
+    expect(res.headers.get("Location")).toBe("/documents/agreement/doc-1");
+  });
+
+  it("returns the reason it was refused", async () => {
+    h.rescindBinding.mockResolvedValue({ error: "This agreement was already rescinded." });
+    expect(await run(fields)).toEqual({ error: "This agreement was already rescinded." });
+  });
+
+  it("rejects non-Core users", async () => {
+    h.isCore.mockResolvedValue(false);
+    await run(fields);
+    expect(h.rescindBinding).not.toHaveBeenCalled();
   });
 });

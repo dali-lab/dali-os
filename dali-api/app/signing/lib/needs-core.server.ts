@@ -32,7 +32,7 @@ export async function loadAgreementsNeedsCore(
       if (a.cadence !== "PerTerm") continue;
       const bindings = a.bindings.filter((b) => b.termId === term.id);
 
-      if (a.publishedCount > 0 && (bindings.length === 0 || a.needsActivation)) {
+      if (a.publishedCount > 0 && (!a.rescinded || a.needsActivation) && (bindings.length === 0 || a.needsActivation)) {
         items.push({
           kind: "not-set-up",
           documentId: a.id,

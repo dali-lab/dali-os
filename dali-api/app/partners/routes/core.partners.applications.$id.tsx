@@ -65,6 +65,7 @@ import {
   partnerContractStatus,
   listPartnerContractDocuments,
   handleContractIntent,
+  withdrawPartnerContract,
 } from "../lib/partner-contract.server";
 import { handleSowIntent } from "../lib/partner-finance.server";
 import { PropertyRail } from "../components/application/PropertyRail";
@@ -487,6 +488,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     intent === "deal-terms" ||
     intent === "summary" ||
     intent === "contract-send" ||
+    intent === "contract-withdraw" ||
     intent === "sow-state"
   ) {
     if (intent === "offer-meeting") {
@@ -781,6 +783,14 @@ export async function action({ request, params }: Route.ActionArgs) {
 
     } else if (intent === "contract-send") {
       const result = await handleContractIntent(form, {
+        applicationId: params.id,
+        actorUserId: auth.user.sub,
+        request,
+      });
+      if ("error" in result) return { error: result.error };
+
+    } else if (intent === "contract-withdraw") {
+      const result = await withdrawPartnerContract({
         applicationId: params.id,
         actorUserId: auth.user.sub,
         request,

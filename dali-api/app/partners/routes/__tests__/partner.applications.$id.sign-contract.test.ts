@@ -62,12 +62,11 @@ describe("partner sign-contract loader", () => {
     );
   });
 
-  it("404s when no contract has been sent yet", async () => {
+  it("sends the partner back to their application when no contract is out, such as after a withdrawal", async () => {
     db.partnerApplication.findFirst.mockResolvedValue(signable({ contractBindingId: null }));
 
-    await expect(loader({ request: req(), params: { id: APP_ID }, context: {} } as any)).rejects.toMatchObject({
-      status: 404,
-    });
+    const res = await loader({ request: req(), params: { id: APP_ID }, context: {} } as any).catch((r: Response) => r);
+    expect((res as Response).headers.get("Location")).toBe(`/partner/applications/${APP_ID}`);
   });
 
   it("renders the fill view when a contract is sent but not yet signed", async () => {

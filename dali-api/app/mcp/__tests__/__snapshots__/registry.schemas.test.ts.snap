@@ -6486,7 +6486,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "get_my_agreement",
-  "description": "Read one agreement binding as the caller. view to_sign (default) returns the body, signing fields and merge variables, so you can inspect it before sign_document; it needs the caller to be in the audience or to have signed already. view signed returns the caller's own signed copy: signature id, version, typed name and signing time.",
+  "description": "Read one agreement binding as the caller. view to_sign (default) returns the body, signing fields and merge variables, so you can inspect it before sign_document; it needs the caller to be in the audience or to have signed already. closed is rescinded or archived when it can't be signed any more, otherwise null. view signed returns the caller's own signed copy: signature id, version, typed name and signing time.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -6604,7 +6604,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "manage_agreement",
-  "description": "Core-only. Create, rename, publish, activate, update, delete_version, or archive a signing document/agreement. Actions: create · rename · publish · activate · update · delete_version · archive. Putting a version in force (activate) records the pre-signed admin-signature counter-signatures placed in the body. Update edits the config facets (gate scope / audience / cadence). delete_version removes an unpublished/unsigned draft version. archive toggles the archivedAt timestamp on the document. Reminders go through remind_agreement_signers.",
+  "description": "Core-only. Create, rename, publish, activate, rescind, update, delete_version, or archive a signing document/agreement. Actions: create · rename · publish · activate · rescind · update · delete_version · archive. Putting a version in force (activate) records the pre-signed admin-signature counter-signatures placed in the body and sends sign requests; when it replaces an earlier version, people are told it was updated, with the optional note. rescind takes one binding out of force: it stops taking signatures and everyone who was asked to sign is told it was withdrawn, with the optional note. Update edits the config facets (gate scope / audience / cadence). delete_version removes an unpublished/unsigned draft version. archive toggles the archivedAt timestamp on the document. Reminders go through remind_agreement_signers.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -6615,6 +6615,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
           "rename",
           "publish",
           "activate",
+          "rescind",
           "update",
           "delete_version",
           "archive"
@@ -6622,11 +6623,20 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       },
       "documentId": {
         "type": "string",
-        "description": "Required for rename, publish, activate, update."
+        "description": "Required for rename, publish, activate, rescind, update."
       },
       "versionId": {
         "type": "string",
         "description": "Required for publish, activate."
+      },
+      "bindingId": {
+        "type": "string",
+        "description": "Required for rescind. A bindingId from list_agreements."
+      },
+      "note": {
+        "type": "string",
+        "maxLength": 300,
+        "description": "Optional for activate and rescind: the reason, shown to the people notified."
       },
       "name": {
         "type": "string",
