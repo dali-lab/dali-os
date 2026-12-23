@@ -6,7 +6,7 @@ keywords: [class, course, workshop, miniseries, fellowship, rsvp, application, a
 questions: ["How do I apply to a workshop?","How do I turn in an assignment?","How do I get my certificate?"]
 ---
 
-Education is where the lab runs its workshops, miniseries and fellowships. You find an offering, apply or RSVP, attend its sessions, do any assignments, and get a certificate when you finish.
+Education is where the lab runs its workshops, miniseries and fellowships. You find an offering, apply or RSVP, attend its sessions, do any assignments, and get a certificate when you finish a miniseries or fellowship.
 
 ## Offering types
 
@@ -70,7 +70,7 @@ You cannot submit after the due date. When an instructor releases a grade, it sh
 
 ## Certificates
 
-When an instructor closes out a course, everyone who met the attendance requirement gets a certificate and a notification. For a workshop you need to have been present. For a miniseries or fellowship, present plus excused sessions must reach the requirement set for that course (80 percent unless the instructor changed it). Open the certificate from **View certificate** on the hub Overview or from your Education page. On the certificate page you can **Download PDF** or **Print**.
+When an instructor closes out a miniseries or fellowship, everyone who met the attendance requirement gets a certificate and a notification. Workshops don't give certificates. Present plus excused sessions must reach the requirement set for that course (80 percent unless the instructor changed it). Open the certificate from **View certificate** on the hub Overview or from your Education page. On the certificate page you can **Download PDF** or **Print**.
 
 ## Dartmouth students
 

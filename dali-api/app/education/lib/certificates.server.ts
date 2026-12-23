@@ -5,7 +5,7 @@ import { grantTeachingCredits, termForDate } from "./ce-credits.server";
 import { requestInstructorExitSurveys } from "./feedback.server";
 import { lockOffering } from "./apply.server";
 import { resolveCertificateTemplateId } from "./certificate-templates.server";
-import { isMultiSession, type OfferingType } from "~/education/lib/offering-type";
+import { isMultiSession, issuesCertificates, type OfferingType } from "~/education/lib/offering-type";
 import { APPLICATION_TZ, formatDateShortInZone } from "~/lib/timezone";
 
 // Completion certificates. Pure derived data — the HTML page and PDF are
@@ -91,7 +91,7 @@ export async function closeOutOffering(args: {
     offering.endsAt.getTime() > Date.now()
   ) {
     return {
-      error: `This course runs until ${formatDateShortInZone(offering.endsAt, APPLICATION_TZ)} and hasn't finished yet. Closing it out issues certificates and marks it complete, so confirm you want to close it out early.`,
+      error: `This course runs until ${formatDateShortInZone(offering.endsAt, APPLICATION_TZ)} and hasn't finished yet. Closing it out ${issuesCertificates(offering.type) ? "issues certificates and " : ""}marks it complete, so confirm you want to close it out early.`,
       status: 409,
     };
   }
@@ -120,6 +120,7 @@ export async function closeOutOffering(args: {
       alreadyIssued += 1;
       continue;
     }
+    if (!issuesCertificates(offering.type)) continue;
     const present = application.attendances.filter((a) => a.status === "Present").length;
     const excused = application.attendances.filter((a) => a.status === "Excused").length;
     if (!certificateEligibility({ type: offering.type, totalSessions, present, excused, threshold: offering.completionThreshold, minSessions: offering.completionMinSessions })) {
@@ -324,6 +325,7 @@ export async function previewCloseOut(offeringId: string): Promise<CloseOutPrevi
       alreadyIssued += 1;
       continue;
     }
+    if (!issuesCertificates(offering.type)) continue;
     const present = app.attendances.filter((a) => a.status === "Present").length;
     const excused = app.attendances.filter((a) => a.status === "Excused").length;
     if (certificateEligibility({ type: offering.type, totalSessions, present, excused, threshold: offering.completionThreshold, minSessions: offering.completionMinSessions })) {

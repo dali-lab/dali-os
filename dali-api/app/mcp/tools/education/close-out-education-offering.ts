@@ -14,7 +14,7 @@ import { McpForbiddenError, McpNotFoundError, McpInvalidError } from "../../regi
 export const CLOSE_OUT_EDUCATION_OFFERING_TOOL = {
   name: "close_out_education_offering",
   description:
-    "Issue completion certificates, grant instructor CE credits, and send close-out emails for an offering. Idempotent — only issues missing certificates; already-issued ones are skipped. Instructor or Core only. Preview first with the preview action. Refuses to close out an offering that hasn't finished running unless allowEarly is set.",
+    "Close out and archive an offering: issue completion certificates and email them to students, and grant instructor CE credits. Workshops issue no certificates. Idempotent — only issues missing certificates; already-issued ones are skipped. Instructor or Core only. Preview first with the preview action. Refuses to close out an offering that hasn't finished running unless allowEarly is set.",
   inputSchema: {
     type: "object" as const,
     properties: {
