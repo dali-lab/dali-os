@@ -23,7 +23,7 @@ export function publicMediaUrl(value: string | null | undefined): string | null 
 
 // What public responses link to: member photos, project covers and showcase
 // media, and images in published story bodies.
-const PUBLIC_MEDIA_PREFIXES = ["uploads/avatars/", "uploads/project-images/", "uploads/doc-images/"];
+const PUBLIC_MEDIA_PREFIXES = ["uploads/avatars/", "uploads/project-images/", "uploads/showcase/", "uploads/doc-images/"];
 
 export function isServableMediaKey(key: string): boolean {
   if (hasUnsafeKeyChars(key) || key.split("/").some((s) => s === "" || s === "." || s === "..")) return false;

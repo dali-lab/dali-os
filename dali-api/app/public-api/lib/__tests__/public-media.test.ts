@@ -18,6 +18,7 @@ describe("isServableMediaKey", () => {
     "uploads/avatars/u1/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11.webp",
     "uploads/project-images/p1/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11.png",
     "uploads/project-images/p1/media/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11.mp4",
+    "uploads/showcase/cmph9ru6e003rids9nitcloi8.png",
     "uploads/doc-images/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-figure.png",
     "uploads/doc-images/thumbs/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-figure.png",
   ])("serves %s", (key) => {
