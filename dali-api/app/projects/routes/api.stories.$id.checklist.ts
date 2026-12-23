@@ -2,17 +2,13 @@ import type { Route } from "./+types/api.stories.$id.checklist";
 import { prisma } from "~/lib/db.server";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { parseChecklistInput } from "../lib/task-checklist";
-import { requireStoryEditAccess } from "../lib/story-access.server";
+import { requireStoryEditAccess, requireStoryReadAccess } from "../lib/story-access.server";
 import { updateStory } from "../lib/stories.server";
-
-// GET /api/stories/:id/checklist — { checklist: { text, done }[] }.
-// PUT /api/stories/:id/checklist — body { checklist } replaces it; null or empty clears.
-// Same access as story editing.
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const preflight = handlePreflight(request);
   if (preflight) return preflight;
-  const gate = await requireStoryEditAccess(request, params.id!);
+  const gate = await requireStoryReadAccess(request, params.id!);
   if (!gate.ok) return gate.response;
   const story = await prisma.userStory.findUnique({ where: { id: gate.storyId }, select: { checklist: true } });
   return withCors(request, Response.json({ checklist: story?.checklist ?? [] }));

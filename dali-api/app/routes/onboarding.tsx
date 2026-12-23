@@ -7,7 +7,8 @@
 // or non-members are sent home so the form never shows to established members.
 
 import type { Route } from "./+types/onboarding";
-import { redirect, useLoaderData } from "react-router";
+import { Link, redirect, useLoaderData } from "react-router";
+import { buttonClasses } from "~/components/ui/Button";
 import { requireAuth } from "~/lib/auth";
 import { useOsShellRoot } from "~/lib/os-shell";
 import { redirectToLogin } from "~/lib/login-next";
@@ -69,8 +70,11 @@ export default function OnboardingPage() {
               Your onboarding form isn't ready
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              The form hasn't been published yet. A lead can fix this if it stays this way.
+              The form hasn't been published yet. You can use DALI OS now and fill it in once it's ready.
             </p>
+            <Link to="/" className={buttonClasses("primary", "md", "mt-6")}>
+              Continue to DALI OS
+            </Link>
           </div>
         )}
       </MemberFormShell>

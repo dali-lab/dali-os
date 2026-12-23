@@ -146,10 +146,10 @@ export function TrashPanel({
 
   async function emptyAll() {
     const confirmed = await dialog.confirm({
-      title: drive === ALL_DRIVES ? "Empty Trash?" : `Empty Trash for ${driveOptions.find((o) => o.value === drive)?.label ?? "this drive"}?`,
+      title: drive === ALL_DRIVES ? "Empty trash?" : `Empty trash for ${driveOptions.find((o) => o.value === drive)?.label ?? "this drive"}?`,
       description: "Everything in Trash that you can delete is removed for good. This can't be undone.",
       tone: "destructive",
-      confirmLabel: "Empty Trash",
+      confirmLabel: "Empty trash",
     });
     if (!confirmed) return;
     const fd = new FormData();
@@ -196,7 +196,7 @@ export function TrashPanel({
           <Select<string> value={drive} onChange={setDrive} ariaLabel="Filter Trash by drive" options={driveOptions} />
         </div>
         <Button type="button" variant="secondary" size="sm" data-testid="trash-empty" disabled={items.length === 0} onClick={() => void emptyAll()}>
-          Empty Trash
+          Empty trash
         </Button>
       </div>
       {first.retentionDays ? (

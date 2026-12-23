@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
+  isLabMemberSession: vi.fn(),
   forbidden: () => new Response("forbidden", { status: 403 }),
 }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
@@ -11,22 +12,23 @@ vi.mock("~/lib/login-next", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
-import { requireAuth } from "~/lib/auth";
+import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import {
   isOfferingManager,
   manageableOfferingIds,
   requireOfferingManager,
   requireEducationCore,
-  redirectDartmouthToPortal,
+  redirectNonMemberToPortalEducation,
   requireEnrollment,
 } from "../access.server";
 
 const m = prisma as any;
 const req = new Request("http://localhost/education/off1/hub");
 
-function authAs(type: "member" | "dartmouth", sub = "u1") {
+function authAs(type: "member" | "dartmouth", sub = "u1", labMember = type === "member") {
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub, type } } as never);
+  vi.mocked(isLabMemberSession).mockResolvedValue(labMember);
 }
 
 async function redirectOf(p: Promise<unknown>): Promise<string> {
@@ -117,11 +119,21 @@ describe("requireOfferingManager / requireEducationCore", () => {
   });
 });
 
-describe("redirectDartmouthToPortal", () => {
-  it("sends Dartmouth-auth users to the education portal and leaves members alone", () => {
-    const res = redirectDartmouthToPortal({ user: { type: "dartmouth" } } as never);
+describe("redirectNonMemberToPortalEducation", () => {
+  it("sends a user with no member row to the education portal and leaves lab members alone", async () => {
+    authAs("dartmouth");
+    const res = await redirectNonMemberToPortalEducation({ user: { type: "dartmouth" } } as never, req);
     expect(res?.headers.get("Location")).toBe("/portal/education");
-    expect(redirectDartmouthToPortal({ user: { type: "member" } } as never)).toBeNull();
+    authAs("member");
+    expect(await redirectNonMemberToPortalEducation({ user: { type: "member" } } as never, req)).toBeNull();
+  });
+
+  it("keys on the member row, not the auth type", async () => {
+    authAs("dartmouth", "u1", true);
+    expect(await redirectNonMemberToPortalEducation({ user: { type: "dartmouth" } } as never, req)).toBeNull();
+    authAs("member", "u1", false);
+    const res = await redirectNonMemberToPortalEducation({ user: { type: "member" } } as never, req);
+    expect(res?.headers.get("Location")).toBe("/portal/education");
   });
 });
 
@@ -194,5 +206,17 @@ describe("requireEnrollment", () => {
     const out = await requireEnrollment(req, "off1", "portal");
     expect(out.isManager).toBe(false);
     expect(isCore).not.toHaveBeenCalled();
+  });
+
+  it("keeps a lab member without a DALI email on the member hub", async () => {
+    authAs("dartmouth", "u1", true);
+    m.educationApplication.findUnique.mockResolvedValue(approved);
+    expect(await requireEnrollment(req, "off1", "member")).toMatchObject({ applicationId: "app1" });
+  });
+
+  it("keeps a DALI-email account with no member row on the portal hub", async () => {
+    authAs("member", "u1", false);
+    m.educationApplication.findUnique.mockResolvedValue(approved);
+    expect(await requireEnrollment(req, "off1", "portal")).toMatchObject({ applicationId: "app1" });
   });
 });

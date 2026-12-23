@@ -13,6 +13,15 @@ const TONES: Record<TaskStatus, Tone> = {
   Cancelled: "cancelled",
 };
 
+export const STATUS_BY_TONE: Record<Tone, TaskStatus> = {
+  backlog: "Backlog",
+  todo: "Todo",
+  progress: "InProgress",
+  review: "InReview",
+  done: "Done",
+  cancelled: "Cancelled",
+};
+
 export function toneOf(status: TaskStatus): Tone {
   return TONES[status];
 }
@@ -78,7 +87,14 @@ export type OfferingHover = {
   hint: string | null;
 };
 
-export type HoverModel = EpicHover | StoryHover | MilestoneHover | WeekHover | OfferingHover;
+export type AttentionHover = {
+  kind: "attention";
+  kicker: string;
+  title: string;
+  body: string;
+};
+
+export type HoverModel = EpicHover | StoryHover | MilestoneHover | WeekHover | OfferingHover | AttentionHover;
 
 export type Count = { done: number; total: number };
 

@@ -94,6 +94,18 @@ describe("project overview", () => {
     expect(typeof out.activeSprint?.endsAt).toBe("string");
   });
 
+  it("picks the current epic from epics that are not archived", async () => {
+    mockPrisma.project.findUnique.mockResolvedValue({
+      id: "p1", name: "Alpha", description: null, status: "Active", imageUrl: null,
+      repoUrls: [], overviewPageId: null, prdPageId: null, projectTerms: [], partners: [],
+    });
+    mockPrisma.epic.findMany.mockResolvedValue([]);
+    await runGetProjectOverview({ projectId: "p1" });
+    expect(mockPrisma.epic.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { projectId: "p1", archivedAt: null } }),
+    );
+  });
+
   describe("rostersByTerm", () => {
     const bare = {
       id: "p1", name: "Alpha", description: null, status: "Archived", imageUrl: null,

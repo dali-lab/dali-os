@@ -85,7 +85,7 @@ export async function handleToggleMeetingTimeEntry(
   const startTime = occurrence.start;
   const endTime = occurrence.end;
   const hours = (endTime.getTime() - startTime.getTime()) / 3_600_000;
-  // Same shape attendance produces (`markMeetingAttendance`), minus the
+  // Same shape attendance produces (`setAttendanceStatus`), minus the
   // MeetingAttendance flip — logging your own hours isn't a claim that the
   // organizer marked you present. The role is left unset: the Timesheet
   // edit popover is where it gets attributed, as with attendance rows.

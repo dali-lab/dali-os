@@ -5,12 +5,19 @@ import { uploadEditorImage } from "~/components/doc";
 import { PageRowControlsScope, PageTabRow } from "~/components/os-page";
 import { isPatternCover } from "~/components/cover/CoverPattern";
 import { HubHeader } from "~/components/resources/HubHeader";
-import { HubCoverStudio, hubDescription } from "~/components/resources/HubCoverStudio";
+import { HubCoverStudio, hubDescription, hubDomainSelectOptions } from "~/components/resources/HubCoverStudio";
 import { updateResourcesPageBanner } from "~/resources/lib/resources-page.server";
-import { LAB_WIDE_LABEL, loadHubShell } from "~/resources/lib/resources.server";
+import { LAB_WIDE_HUB, checkHubMove, hubDomainOptions, loadHubShell } from "~/resources/lib/resources.server";
+import { HUB_EXISTS } from "~/resources/lib/hubs";
+
+async function domainChoices(userId: string, core: boolean, current: string) {
+  const options = (await hubDomainOptions(userId, core)).map((d) => (d.id === current ? { ...d, taken: false } : d));
+  return options.some((d) => d.id === current) ? options : null;
+}
 
 export async function loader({ request, params }: Route.LoaderArgs) {
-  const { page, canEdit } = await loadHubShell(request, params.pageId!);
+  const { viewer, page, canEdit } = await loadHubShell(request, params.pageId!);
+  const domainId = page.domainId ?? LAB_WIDE_HUB;
   return {
     hub: {
       id: page.id,
@@ -18,9 +25,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       description: page.description,
       coverUrl: page.coverUrl,
       published: page.publishedAt !== null,
-      domainName: page.domain?.displayName ?? LAB_WIDE_LABEL,
+      domainId,
     },
     canEdit,
+    domains: canEdit ? await domainChoices(viewer.user.sub, viewer.core, domainId) : null,
   };
 }
 
@@ -37,19 +45,33 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (url && !isPatternCover(url) && !url.startsWith(UPLOAD_PREFIX)) {
     return Response.json({ error: "Invalid image" }, { status: 400 });
   }
-  await updateResourcesPageBanner({
-    actorId: viewer.user.sub,
-    pageId: page.id,
-    title,
-    description: hubDescription(form.get("description")) || null,
-    coverUrl: url || null,
-    request,
-  });
+  const current = page.domainId ?? LAB_WIDE_HUB;
+  const target = String(form.get("domainId") ?? "") || current;
+  let move: { domainId: string | null } | null = null;
+  if (target !== current) {
+    const checked = await checkHubMove(viewer.user.sub, viewer.core, target);
+    if ("error" in checked) return Response.json({ error: checked.error }, { status: checked.status });
+    move = checked;
+  }
+  try {
+    await updateResourcesPageBanner({
+      actorId: viewer.user.sub,
+      pageId: page.id,
+      title,
+      description: hubDescription(form.get("description")) || null,
+      coverUrl: url || null,
+      ...move,
+      request,
+    });
+  } catch (e) {
+    if ((e as { code?: string }).code === "P2002") return Response.json({ error: HUB_EXISTS }, { status: 409 });
+    throw e;
+  }
   return { ok: true };
 }
 
 export default function ResourcesLayout() {
-  const { hub, canEdit } = useLoaderData<typeof loader>();
+  const { hub, canEdit, domains } = useLoaderData<typeof loader>();
   const fetcher = useFetcher<{ error?: string; ok?: boolean }>();
   const [editing, setEditing] = useState(false);
   const [staleResult, setStaleResult] = useState<unknown>(null);
@@ -63,7 +85,6 @@ export default function ResourcesLayout() {
         <HubHeader
           title={hub.title}
           description={hub.description}
-          domainName={hub.domainName}
           coverUrl={hub.coverUrl}
           published={hub.published}
         />
@@ -91,11 +112,13 @@ export default function ResourcesLayout() {
             initialDescription={hub.description ?? ""}
             initialCover={hub.coverUrl}
             uploadImage={uploadEditorImage}
+            domainOptions={domains ? hubDomainSelectOptions(domains) : undefined}
+            initialDomainId={hub.domainId}
             serverError={fetcher.data === staleResult ? null : (fetcher.data?.error ?? null)}
             onClose={() => setEditing(false)}
-            onSubmit={({ title, description, cover }) => {
+            onSubmit={({ title, description, cover, domainId }) => {
               if (!title.trim()) return;
-              fetcher.submit({ intent: "banner", title, description, url: cover }, { method: "post" });
+              fetcher.submit({ intent: "banner", title, description, url: cover, ...(domainId ? { domainId } : null) }, { method: "post" });
             }}
           />
         )}

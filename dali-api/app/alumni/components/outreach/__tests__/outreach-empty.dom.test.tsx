@@ -191,3 +191,55 @@ describe("grouped by initiative or owner with no alumni yet", () => {
     expect(container.querySelectorAll("[data-empty-column]")).toHaveLength(1);
   });
 });
+
+describe("archived initiatives", () => {
+  const old: OutreachInitiative = {
+    ...initiative,
+    id: "e9",
+    title: "Old meetup",
+    archived: true,
+    roles: [{ id: "r9", epicId: "e9", title: "Host", slots: 1, done: 0, checklist: null, archived: true }],
+  };
+  const oldCard = (id: string) => task({ id, title: "Grace Hopper · Host", epicId: "e9", storyId: "r9" });
+  const columns = () => [...container.querySelectorAll("[data-testid=board-column]")];
+
+  it("treats a board with only archived, empty initiatives as having none", async () => {
+    await mount("/", [old], []);
+    expect(container.textContent).toContain("No initiatives yet");
+    expect(buttonByText("Add alum")!.disabled).toBe(true);
+  });
+
+  it("keeps cards under an archived initiative on the board but offers no Add alum without a live one", async () => {
+    await mount("/", [old], [oldCard("t9")]);
+    expect(container.querySelector("[data-view=board]")).not.toBeNull();
+    expect(buttonByText("Add alum")!.disabled).toBe(true);
+    const card = [...container.querySelectorAll("[data-testid=outreach-card]")].find((c) => c.textContent?.includes("Grace Hopper"))!;
+    expect(card.textContent).toContain("Old meetup · Host");
+    expect(card.textContent).toContain("Archived");
+  });
+
+  it("shows an archived initiative's column, tagged, only while it has cards, and no open roles in it", async () => {
+    await mount("/?group=initiative", [initiative, old], [oldCard("t9")]);
+    expect(columns()).toHaveLength(2);
+    const oldColumn = columns().find((c) => c.textContent?.includes("Old meetup"))!;
+    expect(oldColumn.textContent).toContain("Archived");
+    expect(oldColumn.textContent).not.toContain("1 open");
+    expect(columns().find((c) => c.textContent?.includes("Winter meetup"))!.textContent).not.toContain("Archived");
+
+    act(() => root.unmount());
+    container.remove();
+    await mount("/?group=initiative", [initiative, old], []);
+    expect(columns()).toHaveLength(1);
+    expect(container.textContent).not.toContain("Old meetup");
+  });
+
+  it("leaves archived initiatives out of the initiative filter", async () => {
+    await mount("/", [initiative, old], [oldCard("t9")]);
+    await click(document.querySelector('[role=group][aria-label="Initiative"] button')!);
+    const items = [...document.querySelectorAll<HTMLElement>("[role=menuitem], [role=menuitemcheckbox], [role=menuitemradio]")].map((m) =>
+      m.textContent?.trim(),
+    );
+    expect(items).toContain("Winter meetup");
+    expect(items).not.toContain("Old meetup");
+  });
+});

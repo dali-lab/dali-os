@@ -7,6 +7,7 @@ import { ToastProvider } from "~/components/ui/toast";
 import { ProgressTab } from "../../ProgressTab";
 import type { ProgressBoardData } from "../../types";
 import type { TaskBoardOptions, TaskCardModel } from "~/projects/lib/task-board";
+import { menuDots } from "../../__tests__/status-dots";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -68,14 +69,14 @@ let container: HTMLDivElement;
 let root: Root;
 let fetchMock: ReturnType<typeof vi.fn>;
 
-async function render(url = "/?view=list", canEdit = true, boardTasks: TaskCardModel[] = tasks) {
+async function render(url = "/?view=list", canEdit = true, boardTasks: TaskCardModel[] = tasks, boardOptions = options) {
   const router = createMemoryRouter(
     [
       {
         path: "/",
         element: (
           <ToastProvider>
-            <ProgressTab data={data} tasks={boardTasks} options={options} canEdit={canEdit} currentUserId="u1" currentUserName="Ada" timeline={null} />
+            <ProgressTab data={data} tasks={boardTasks} options={boardOptions} canEdit={canEdit} currentUserId="u1" currentUserName="Ada" timeline={null} />
           </ToastProvider>
         ),
       },
@@ -189,6 +190,28 @@ describe("ListView", () => {
     expect(headers()).toEqual(["", "Task", "Story", "Status", "Sprint", "Deadline", "Owner", "Moved count"]);
   });
 
+  it("tags the story and epic cells of a task whose epic is archived", async () => {
+    window.localStorage.setItem("dali.progress.display.p1", JSON.stringify({ columns: { epic: true } }));
+    const archived = {
+      ...options,
+      stories: [{ id: "s1", title: "Login story", epicId: "e1", archived: true }],
+      epics: [{ id: "e1", title: "Auth epic", termIds: [], archived: true }],
+    } as unknown as TaskBoardOptions;
+    await render("/?view=list", true, tasks, archived);
+    const rows = [...container.querySelectorAll("tbody tr")];
+    const zeta = rows.find((r) => r.textContent?.includes("Zeta task"))!;
+    const alpha = rows.find((r) => r.textContent?.includes("Alpha task"))!;
+    const tags = [...zeta.querySelectorAll("td")].filter((td) => td.textContent?.includes("Archived"));
+    expect(tags.map((td) => td.textContent)).toEqual(["Login storyArchived", "Auth epicArchived"]);
+    expect(alpha.textContent).not.toContain("Archived");
+  });
+
+  it("shows no tag when the parent is live", async () => {
+    await render();
+    expect(container.querySelector("tbody")!.textContent).toContain("Login story");
+    expect(container.querySelector("tbody")!.textContent).not.toContain("Archived");
+  });
+
   it("adds the Epic column when toggled on and drops a hidden column", async () => {
     window.localStorage.setItem("dali.progress.display.p1", JSON.stringify({ columns: { epic: true, owner: false } }));
     await render();
@@ -202,7 +225,7 @@ describe("ListView", () => {
     await render();
     const tones = [...container.querySelectorAll("[data-tone]")].map((n) => n.getAttribute("data-tone"));
     expect(tones).toEqual(["overdue", "soon"]);
-    expect(container.textContent).toContain("Moved 2×");
+    expect(container.textContent).toContain("From sprint 5 · 2×");
   });
 
   it("opens the task panel from the title button", async () => {
@@ -268,6 +291,20 @@ describe("ListView", () => {
     expect(url).toBe("/api/projects/p1/tasks/bulk");
     expect(JSON.parse((init as RequestInit).body as string)).toEqual({ taskIds: ["a", "b"], op: "backlog" });
     expect(bar()).toBeNull();
+  });
+
+  it("shows status colors in the Status menu", async () => {
+    await render();
+    await click(checkbox("Select Zeta task"));
+    await click([...bar()!.querySelectorAll("button")].find((b) => b.textContent === "Status")!);
+    expect(menuDots()).toEqual({
+      Backlog: "backlog",
+      "To do": "todo",
+      "In progress": "progress",
+      "In review": "review",
+      Done: "done",
+      Cancelled: "cancelled",
+    });
   });
 
   it("sends a status change from the Status menu", async () => {

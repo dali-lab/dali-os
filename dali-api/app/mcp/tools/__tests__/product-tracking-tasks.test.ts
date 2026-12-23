@@ -289,6 +289,8 @@ describe("get_task", () => {
     epic: null,
     domain: null,
     createdBy: { id: "u1", firstName: "A", lastName: "B" },
+    dependencies: [],
+    blocking: [],
     assignees: [],
     _count: { comments: 0 },
     comments: [],
@@ -351,6 +353,7 @@ describe("list_my_tasks", () => {
         epicId: null,
         epic: null,
         domain: null,
+        dependencies: [],
         assignees: [],
       },
     ]);

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Download, Maximize2, Minimize2, X } from "lucide-react";
-import { buttonClasses } from "~/components/ui/Button";
+import { buttonClasses, Button } from "~/components/ui/Button";
+import { Z } from "~/components/ui/z";
+import { checkInOpensLine, checkInPhase, type CheckInWindow } from "~/components/check-in-phase";
 
 // Rendered above AttendanceChecklist on a meeting-note page whose
 // ScheduledMeeting.attendanceMode is "SelfCheckIn" — an alternative to
@@ -21,6 +23,8 @@ export function CheckInPanel({
   checkInQrSvg,
   checkInEndpoint,
   qrPdfHref,
+  window: checkInWindow,
+  now = Date.now,
 }: {
   meetingId: string;
   meetingLabel: string;
@@ -33,11 +37,16 @@ export function CheckInPanel({
   /** PDF download link for the QR card. Defaults to the meeting's own PDF
    *  route; `null` hides the PDF buttons entirely (a caller with no PDF route). */
   qrPdfHref?: string | null;
+  /** The sitting's start and end. Omit to treat check-in as open. */
+  window?: CheckInWindow | null;
+  now?: () => number;
 }) {
   const [present, setPresent] = useState(initialPresent);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [qrOpen, setQrOpen] = useState(false);
+  const nowMs = now();
+  const phase = checkInPhase(checkInWindow, nowMs);
   const resolvedCheckInEndpoint = checkInEndpoint ?? `/api/scheduled-meetings/${meetingId}/check-in`;
   const resolvedQrPdfHref =
     qrPdfHref !== undefined ? qrPdfHref : `/api/scheduled-meetings/${meetingId}/check-in-qr.pdf`;
@@ -70,18 +79,27 @@ export function CheckInPanel({
           <div>
             <h2 className="font-heading text-lg font-semibold text-foreground">{meetingLabel}</h2>
             <p className="text-sm text-os-grey mt-1">
-              {present ? "You're checked in." : "Check in to mark yourself present."}
+              {present
+                ? "You’re checked in."
+                : phase === "before" && checkInWindow
+                  ? `${checkInOpensLine(checkInWindow, nowMs)}.`
+                  : phase === "closed"
+                    ? "Check-in closed."
+                    : "Check in to mark yourself present."}
             </p>
             {error && <p className="text-xs text-destructive mt-1">{error}</p>}
           </div>
-          <button
-            type="button"
-            onClick={checkIn}
-            disabled={present || submitting}
-            className="os-btn-primary flex-shrink-0 disabled:opacity-50"
-          >
-            {present ? "Checked in" : submitting ? "Checking in…" : "Check in"}
-          </button>
+          {(present || phase === "open") && (
+            <Button
+              variant="primary"
+              size="md"
+              onClick={checkIn}
+              disabled={present || submitting}
+              className="shrink-0"
+            >
+              {present ? "Checked in" : submitting ? "Checking in…" : "Check in"}
+            </Button>
+          )}
         </section>
       )}
       {checkInUrl && checkInQrSvg && (
@@ -89,7 +107,7 @@ export function CheckInPanel({
           <button
             type="button"
             onClick={() => setQrOpen(true)}
-            className="w-36 h-36 flex-shrink-0 overflow-hidden [&_svg]:w-full [&_svg]:h-full rounded-os-item bg-white p-2 hover:ring-2 hover:ring-os-accent/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
+            className="w-36 h-36 flex-shrink-0 overflow-hidden [&_svg]:w-full [&_svg]:h-full rounded-os-item bg-white p-2 hover:ring-2 hover:ring-os-accent/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
             aria-label="Open QR code fullscreen"
             title="Open fullscreen"
             dangerouslySetInnerHTML={{ __html: checkInQrSvg }}
@@ -97,16 +115,20 @@ export function CheckInPanel({
           <div className="min-w-0 flex-1">
             <h3 className="font-heading text-lg font-semibold text-foreground">Self check-in</h3>
             <p className="text-sm text-os-grey mt-1">
-              Show this code at the event. Attendees scan it to check themselves in.
+              {phase === "closed"
+                ? "Check-in closed."
+                : "Show this code at the event. Attendees scan it to check themselves in."}
             </p>
-            <a
-              href={checkInUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="mt-1 inline-block text-sm text-os-accent hover:underline break-all"
-            >
-              {checkInUrl}
-            </a>
+            {phase !== "closed" && (
+              <a
+                href={checkInUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-1 inline-block text-sm text-os-accent hover:underline break-all"
+              >
+                {checkInUrl}
+              </a>
+            )}
             <div className="mt-4 flex flex-wrap gap-2">
               <button
                 type="button"
@@ -224,7 +246,7 @@ function QrFullscreenOverlay({
   return (
     <div
       ref={rootRef}
-      className="fixed inset-0 z-50 flex flex-col bg-white text-foreground"
+      className={`fixed inset-0 ${Z.modal} flex flex-col bg-white text-foreground`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="check-in-qr-fullscreen-title"

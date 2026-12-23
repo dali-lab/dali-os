@@ -1,10 +1,11 @@
 import { Modal, ModalHeader } from "~/components/Modal";
+import { modalCardClass } from "~/components/os-chrome";
 import { isMac, keysOf, SHORTCUT_GROUPS, SHORTCUTS } from "./shortcuts";
 
 export function ShortcutsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const mac = isMac();
   return (
-    <Modal open={open} onClose={onClose} labelledBy="slide-shortcuts-title" containerClassName="w-full max-w-2xl rounded-os-card bg-os-card p-5 shadow-xl">
+    <Modal open={open} onClose={onClose} labelledBy="slide-shortcuts-title" containerClassName={modalCardClass("max-w-2xl")}>
       <ModalHeader titleId="slide-shortcuts-title" title="Keyboard shortcuts" onClose={onClose} className="mb-3" />
       <div className="grid max-h-[70vh] gap-6 overflow-y-auto sm:grid-cols-2">
         {SHORTCUT_GROUPS.map((group) => (

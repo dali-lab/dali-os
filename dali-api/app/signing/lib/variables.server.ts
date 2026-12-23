@@ -19,10 +19,8 @@ function joinNames(names: string[]): string {
   return `${clean.slice(0, -1).join(", ")}, and ${clean[clean.length - 1]}`;
 }
 
-// Resolve {{menteeName}} for one signer's copy. The mentee's own copy names the
-// mentee (they are the signer). A mentor's copy names the mentee(s) they mentor
-// this term — the mentorship agreement is one shared binding, not per-pair, so a
-// mentor with several mentees sees them all. Needs a bound term to have a pair.
+const NO_MENTEE_FALLBACK = "your mentee";
+
 async function resolveMenteeName(
   signerUserId: string,
   role: "member" | "mentee",
@@ -35,7 +33,7 @@ async function resolveMenteeName(
     where: { mentorUserId: signerUserId, termId },
     select: { mentee: { select: { firstName: true, lastName: true } } },
   });
-  return joinNames(pairs.map((p) => fullName(p.mentee)));
+  return joinNames(pairs.map((p) => fullName(p.mentee))) || NO_MENTEE_FALLBACK;
 }
 
 export async function resolveSigningVariablesForSigner(

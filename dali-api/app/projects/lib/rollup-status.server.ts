@@ -12,7 +12,7 @@ export async function loadProjectRollups(projectId: string): Promise<ProjectRoll
     prisma.task.groupBy({ by: ["epicId", "storyId", "status"], where: { projectId } }),
     prisma.userStory.findMany({
       where: { epic: { projectId } },
-      select: { id: true, epicId: true, statusOverride: true },
+      select: { id: true, epicId: true, statusOverride: true, archivedAt: true },
     }),
     prisma.epic.findMany({ where: { projectId }, select: { id: true, statusOverride: true } }),
   ]);
@@ -33,6 +33,7 @@ export async function loadProjectRollups(projectId: string): Promise<ProjectRoll
   for (const s of stories) {
     const rollup = storyRollup(byStory.get(s.id) ?? [], s.statusOverride);
     storyMap.set(s.id, rollup);
+    if (s.archivedAt) continue;
     const list = storyEffectiveByEpic.get(s.epicId) ?? [];
     list.push(rollup.effective);
     storyEffectiveByEpic.set(s.epicId, list);

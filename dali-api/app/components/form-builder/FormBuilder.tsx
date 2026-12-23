@@ -57,6 +57,7 @@ import {
 import { isPrefillFieldKey, prefillFieldFits, type FillerKind } from '~/forms/lib/prefill-fields'
 import { PrefillPicker } from './PrefillPicker'
 import { QuestionSourceNote } from './QuestionSourceNote'
+import { Button } from '~/components/ui/Button'
 import { Checkbox } from '~/components/ui/Checkbox'
 import { Segmented } from '~/components/ui/Segmented'
 import {
@@ -1137,12 +1138,9 @@ export function FormBuilderTab({
               <Trash2 className="w-4 h-4" />
             </button>
           </Tooltip>
-          <button
-            onClick={handleDoneEditing}
-            className="os-btn-primary os-btn-primary--sm"
-          >
+          <Button variant="primary" size="sm" onClick={handleDoneEditing}>
             Done
-          </button>
+          </Button>
         </div>
       </div>
     )

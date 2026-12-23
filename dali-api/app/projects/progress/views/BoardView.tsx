@@ -12,6 +12,7 @@ import { cn } from "~/lib/cn";
 import { TASK_STATUS_LABELS, type TaskStatus } from "~/projects/lib/task-board";
 import { useProgress } from "../context";
 import { applyFilters } from "../state";
+import { useDependencyIndex } from "../dependencies";
 import { useDueFilter, useSidePanel } from "../hooks";
 import { useRegisterTaskOrder } from "../task-order";
 import { offeringNames } from "../offerings";
@@ -19,6 +20,8 @@ import { InlineAdd } from "../board/InlineAdd";
 import { MilestoneBanner } from "../board/MilestoneBanner";
 import { setMilestoneCheck } from "../timeline/actions";
 import { WrapUpBanner } from "../board/WrapUpBanner";
+import { CheckInBanner } from "../board/CheckInBanner";
+import { useAttention } from "../attention";
 import { BoardTaskCard, statusAccentFor } from "../board/BoardTaskCard";
 import { useBoardActions } from "../board/useBoardActions";
 import {
@@ -34,6 +37,7 @@ import {
 } from "../board/model";
 import type { ProgressTask } from "../types";
 import type { BoardViewProps } from "./props";
+import { ArchivedTag } from "../ArchivedTag";
 
 type Item = { key: string; task: ProgressTask; groupKey: string };
 
@@ -50,6 +54,7 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
   const toast = useToast();
   const actions = useBoardActions(allTasks, sprint.selected);
   const { items } = actions;
+  const policy = boardPolicy(boardKind);
   const kind = effectiveGroup(display.group, boardKind);
   const selected = sprint.selected;
   const { scope: scopeByDue } = useDueFilter();
@@ -68,9 +73,14 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
     isBoolean,
   );
 
+  const dependencyIndex = useDependencyIndex();
+  const attention = useAttention();
   const scoped = useMemo(
-    () => scopeByDue(sprintTasks(applyFilters(items, filters, data.todayMs), selected)),
-    [items, filters, data.todayMs, selected, scopeByDue],
+    () =>
+      scopeByDue(
+        sprintTasks(applyFilters(items, filters, data.todayMs, dependencyIndex, attention?.attentionIds), selected),
+      ),
+    [items, filters, data.todayMs, dependencyIndex, attention, selected, scopeByDue],
   );
   const groupOfferings = useMemo(() => {
     const linked = new Set(scoped.map((t) => t.offeringId).filter((id): id is string => !!id));
@@ -84,12 +94,12 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
         kind,
         showEmpty: display.showEmptyGroups,
         showDone: display.showDone,
-        hiddenWhenOff: boardPolicy(boardKind).display.hiddenWhenOff,
+        hiddenWhenOff: policy.display.hiddenWhenOff,
         stories: options.stories,
         offerings: groupOfferings,
         members: data.members,
       }),
-    [scoped, kind, boardKind, display.showEmptyGroups, display.showDone, options.stories, groupOfferings, data.members],
+    [scoped, kind, policy.display.hiddenWhenOff, display.showEmptyGroups, display.showDone, options.stories, groupOfferings, data.members],
   );
   const railTasks = useMemo(
     () => items.filter((t) => t.status === "Backlog").sort((a, b) => a.position - b.position),
@@ -112,14 +122,19 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
     [items, sprint.sprints, selected, sprint.isCurrent, data.todayMs],
   );
   const milestones =
-    boardKind === "Standard" && selected ? data.labMilestones.filter((m) => overlapsSprint(m, selected)) : [];
+    policy.milestoneBanner && selected ? data.labMilestones.filter((m) => overlapsSprint(m, selected)) : [];
 
   const parentTitle = (t: ProgressTask) =>
-    boardKind === "Standard"
+    policy.parent
       ? (options.stories.find((s) => s.id === t.storyId)?.title ?? null)
-      : boardKind === "EducationBoard" && t.offeringId
+      : policy.offering && t.offeringId
         ? (offeringLookup.get(t.offeringId) ?? null)
         : null;
+
+  const attentionFor = (id: string) => {
+    const reason = attention?.reasons.get(id)?.[0];
+    return attention && reason ? { reason, nowMs: attention.nowMs } : null;
+  };
 
   const toItems = (tasks: ProgressTask[], groupKey: string): Item[] =>
     tasks.map((task) => ({ key: `${groupKey}|${task.id}`, task, groupKey }));
@@ -222,7 +237,7 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
 
   for (const group of groups) {
     const accent = group.status ? statusAccentFor(group.status) : null;
-    const addable = canEdit && group.status !== "Cancelled";
+    const addable = canEdit && group.status !== "Cancelled" && !group.archived;
     columns.push({
       id: group.key,
       title: (
@@ -233,6 +248,7 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
           >
             {group.label}
           </span>
+          {group.archived && <ArchivedTag />}
           <span className="shrink-0 text-[13px] tabular-nums text-muted-foreground">{group.cards.length}</span>
         </span>
       ),
@@ -259,7 +275,20 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
   }
 
   const banners: ReactNode[] = [];
-  if (wrapUp && !wrapDismissed) {
+  if (attention && sprint.isCurrent && !wrapDismissed) {
+    banners.push(
+      <CheckInBanner
+        key="check-in"
+        wrapUp={wrapUp}
+        view={attention}
+        anchor={data.anchor}
+        editable={canEdit}
+        onDismiss={() => setWrapDismissed(true)}
+        onToBacklog={actions.toBacklog}
+        onSplit={actions.split}
+      />,
+    );
+  } else if (!attention && wrapUp && !wrapDismissed) {
     banners.push(
       <WrapUpBanner
         key="wrap-up"
@@ -302,9 +331,11 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
             fields={display.cardFields}
             todayMs={data.todayMs}
             parentTitle={parentTitle(item.task)}
-            parentIsOffering={boardKind === "EducationBoard"}
-            emptyParentLabel={boardKind === "Standard" ? "No story" : null}
+            parentArchived={policy.parent && !!options.stories.find((s) => s.id === item.task.storyId)?.archived}
+            parentIsOffering={policy.offering}
+            emptyParentLabel={policy.parent ? "No story" : null}
             selected={item.task.id === openTaskId}
+            attention={attentionFor(item.task.id)}
             sprintStart={item.task.sprintStartsOn ?? selected?.startsOn ?? null}
             sprints={sprint.sprints}
             members={data.members}

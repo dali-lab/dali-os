@@ -63,7 +63,7 @@ export const EDITOR_PRESETS: Record<EditorPresetName, Features> = {
   field: {}, // short structured input
   notes: { images: true }, // mentorship notes/templates, hiring notes
   agreement: { images: true, signing: true }, // signing document body
-  document: { mentions: true, images: true, files: true, richBlocks: true, pageBreak: true, columns: true, tasks: true }, // full document
+  document: { mentions: true, images: true, files: true, richBlocks: true, pageBreak: true, columns: true, components: true, tasks: true }, // full document
   sow: { images: true, richBlocks: true, pageBreak: true, columns: true }, // partner statement of work, edited by Core and the partner
   slide: { mentions: true, images: true, tables: true }, // slide text boxes: formatting toolbar and mentions, no gutter
   resource: { mentions: true, images: true, files: true, richBlocks: true, pageBreak: true, columns: true, components: true }, // Resources pages + blog posts

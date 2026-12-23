@@ -7,7 +7,7 @@ import { createRoutesStub } from "react-router";
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/terms", () => ({ resolveTermFilter: vi.fn() }));
-vi.mock("~/education/lib/access.server", () => ({ redirectDartmouthToPortal: vi.fn() }));
+vi.mock("~/education/lib/access.server", () => ({ redirectNonMemberToPortalEducation: vi.fn() }));
 vi.mock("~/education/lib/ce-credits.server", () => ({ myCeStatus: vi.fn(), submitReflection: vi.fn() }));
 vi.mock("~/hooks/useUserTimeZone", () => ({ useUserTimeZone: () => "UTC" }));
 vi.mock("~/components/TermFilter", () => ({ TermFilter: () => null }));

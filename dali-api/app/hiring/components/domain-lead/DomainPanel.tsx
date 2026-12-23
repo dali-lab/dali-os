@@ -12,6 +12,7 @@ import { buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { useOsChrome } from "~/components/os-chrome";
 import { NavSection, SectionNavLayout } from "~/hiring/components/cycle-setup/SectionNav";
+import { FeedbackRequestsPanel } from "~/hiring/components/FeedbackRequestsPanel";
 import { Pill, type PillTone } from "~/components/ui/Pill";
 import { AlertIcon, SetupCard, pillTrigger } from "~/hiring/components/cycle-setup/SetupCard";
 import { DomainRosterCard, type RosterPerson } from "~/hiring/components/cycle-setup/DomainRosterCard";
@@ -484,6 +485,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                       );
                     }
                     const prePill = synthesizePrePipelinePill({
+                      closureReason: da.closureReason,
                       application: { statusUpdates: app.statusUpdates ?? [] },
                       interviews: da.interviews ?? [],
                       decisions,
@@ -543,7 +545,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                                   {(row.videoUrl ?? row.zoomJoinUrl) && (
                                     <a href={row.videoUrl ?? row.zoomJoinUrl ?? ''} target="_blank" rel="noopener noreferrer"
                                        onClick={(e) => e.stopPropagation()}
-                                       className="block text-xs text-os-accent hover:text-os-accent-hover mt-0.5">Join Google Meet</a>
+                                       className="block text-xs text-os-accent hover:text-os-accent-hover mt-0.5">Join Google meet</a>
                                   )}
                                 </td>
                                 <td className="px-6 py-4">
@@ -588,7 +590,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                                   {(row.videoUrl ?? row.zoomJoinUrl) && (
                                     <a href={row.videoUrl ?? row.zoomJoinUrl ?? ''} target="_blank" rel="noopener noreferrer"
                                        onClick={(e) => e.stopPropagation()}
-                                       className="ml-2 text-os-accent hover:text-os-accent-hover">Join Google Meet</a>
+                                       className="ml-2 text-os-accent hover:text-os-accent-hover">Join Google meet</a>
                                   )}
                                 </div>
                                 <div className="text-xs text-muted-foreground"><span className="font-medium">In-Domain:</span> {row.inDomain}</div>
@@ -619,6 +621,12 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
             </NavSection>
           );
         })()}
+
+        {currentStatus !== "Draft" && currentStatus !== "Open" && !confidentialityRequired && (
+          <NavSection id="feedback-requests" title="Feedback requests">
+            <FeedbackRequestsPanel cycleId={cycle.id} domainId={assignment.domainId} />
+          </NavSection>
+        )}
       </SectionNavLayout>
     </div>
   );

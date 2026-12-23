@@ -640,6 +640,7 @@ export async function addMilestoneToTaskboard(id: string, actor: Actor): Promise
       description: milestone.notes?.trim() || null,
       dueAt: milestone.dueOn ?? null,
       assigneeUserIds: milestone.owners.map((o) => o.userId),
+      offTeam: "skip",
       request: actor.request,
     });
     return { taskId: task.id };

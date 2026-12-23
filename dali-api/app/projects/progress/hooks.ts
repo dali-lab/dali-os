@@ -1,6 +1,7 @@
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { useSearchParams, type SetURLSearchParams } from "react-router";
 import { recordPanelWriteOptions } from "~/components/side-panel/use-side-panel";
+import { useFeatureFlag } from "~/components/FeatureFlags";
 import { useProgress } from "./context";
 import { flattenSprints, type FlatSprint } from "./sprints";
 import type { BoardKind, ProgressTask } from "./types";
@@ -17,6 +18,10 @@ import {
   browserStorage,
   defaultDisplayPrefs,
   displayStorageKey,
+  layoutForSide,
+  layoutsFor,
+  availableSides,
+  sideOf,
   formatSprintParam,
   SPRINT_ALL,
   allSprintsAvailable,
@@ -30,10 +35,12 @@ import {
   resolveSelectedSprint,
   writeStoredDisplayPrefs,
   NO_FILTERS,
+  NO_STORY,
   type BoardFilters,
   type DueFilter,
   type DisplayPrefs,
   type GroupBy,
+  type ProgressSide,
   type ProgressView,
   type SideKind,
   type SidePanelState,
@@ -59,12 +66,20 @@ function useParamWriter(options: () => WriteOptions = () => URL_WRITE) {
 export function useProgressView(): {
   view: ProgressView;
   views: ProgressView[];
+  side: ProgressSide;
+  sides: ProgressSide[];
+  layouts: ProgressView[];
+  unified: boolean;
   setView: (next: ProgressView) => void;
+  setSide: (next: ProgressSide) => void;
 } {
   const { boardKind } = useProgress();
+  const unified = useFeatureFlag("epic-story-management");
   const [params] = useSearchParams();
   const write = useParamWriter();
-  const view = parseView(params.get(PARAMS.view), boardKind);
+  const { prefs } = useDisplayPrefs();
+  const view = parseView(params.get(PARAMS.view), boardKind, unified);
+  const side = sideOf(view);
   const setView = useCallback(
     (next: ProgressView) =>
       write((p) => {
@@ -73,7 +88,30 @@ export function useProgressView(): {
       }),
     [write],
   );
-  return { view, views: availableViews(boardKind), setView };
+  const setSide = useCallback(
+    (next: ProgressSide) => setView(layoutForSide(next, prefs.layouts, boardKind, unified)),
+    [setView, prefs.layouts, boardKind, unified],
+  );
+  return {
+    view,
+    views: availableViews(boardKind, unified),
+    side,
+    sides: availableSides(boardKind, unified),
+    layouts: layoutsFor(side, boardKind, unified),
+    unified,
+    setView,
+    setSide,
+  };
+}
+
+export function useRememberLayout(): void {
+  const { view, side, unified } = useProgressView();
+  const { prefs, setPrefs } = useDisplayPrefs();
+  const remembered = prefs.layouts[side];
+  useEffect(() => {
+    if (!unified || remembered === view) return;
+    setPrefs((current) => ({ layouts: { ...current.layouts, [side]: view } }));
+  }, [view, side, unified, remembered, setPrefs]);
 }
 
 export type SprintSelection = {
@@ -162,14 +200,19 @@ export function useBoardFilters(): {
   setFilters: (patch: Partial<BoardFilters>) => void;
   clear: () => void;
 } {
-  const { boardKind } = useProgress();
+  const { boardKind, data } = useProgress();
+  const attentionOn = !!data.attention;
   const [params] = useSearchParams();
   const write = useParamWriter();
   const paramString = params.toString();
-  const filters = useMemo(() => parseFilters(new URLSearchParams(paramString), boardKind), [paramString, boardKind]);
+  const filters = useMemo(
+    () => parseFilters(new URLSearchParams(paramString), boardKind, attentionOn),
+    [paramString, boardKind, attentionOn],
+  );
   const setFilters = useCallback(
-    (patch: Partial<BoardFilters>) => write((p) => applyFiltersToParams(p, { ...parseFilters(p, boardKind), ...patch })),
-    [write, boardKind],
+    (patch: Partial<BoardFilters>) =>
+      write((p) => applyFiltersToParams(p, { ...parseFilters(p, boardKind, attentionOn), ...patch })),
+    [write, boardKind, attentionOn],
   );
   const clear = useCallback(() => write((p) => applyFiltersToParams(p, NO_FILTERS)), [write]);
   return { filters, count: activeFilterCount(filters), setFilters, clear };
@@ -215,9 +258,11 @@ function subscribeDisplay(cb: () => void) {
   };
 }
 
+type PrefsPatch = Partial<DisplayPrefs> | ((current: DisplayPrefs) => Partial<DisplayPrefs>);
+
 export function useDisplayPrefs(boardKind?: BoardKind): {
   prefs: DisplayPrefs;
-  setPrefs: (patch: Partial<DisplayPrefs>) => void;
+  setPrefs: (patch: PrefsPatch) => void;
   setGroup: (group: GroupBy) => void;
   reset: () => void;
 } {
@@ -246,7 +291,10 @@ export function useDisplayPrefs(boardKind?: BoardKind): {
     [boardId],
   );
   const setPrefs = useCallback(
-    (patch: Partial<DisplayPrefs>) => commit({ ...displaySnapshot(boardId, kind), ...patch }),
+    (patch: PrefsPatch) => {
+      const current = displaySnapshot(boardId, kind);
+      commit({ ...current, ...(typeof patch === "function" ? patch(current) : patch) });
+    },
     [commit, boardId, kind],
   );
   const setGroup = useCallback(
@@ -265,6 +313,37 @@ export function useDisplayPrefs(boardKind?: BoardKind): {
   }, [commit, write, kind]);
 
   return { prefs, setPrefs, setGroup, reset };
+}
+
+export function usePlanDisplay(): {
+  collapsedEpics: Record<string, boolean>;
+  setEpicCollapsed: (epicId: string, collapsed: boolean) => void;
+  showArchived: boolean;
+} {
+  const { prefs, setPrefs } = useDisplayPrefs();
+  const setEpicCollapsed = useCallback(
+    (epicId: string, collapsed: boolean) =>
+      setPrefs((current) => ({ collapsedEpics: { ...current.collapsedEpics, [epicId]: collapsed } })),
+    [setPrefs],
+  );
+  return { collapsedEpics: prefs.collapsedEpics, setEpicCollapsed, showArchived: prefs.showArchived };
+}
+
+export function useShowLooseTasks(): (epicId: string) => void {
+  const { boardKind } = useProgress();
+  const { setPrefs } = useDisplayPrefs();
+  const write = useParamWriter();
+  return useCallback(
+    (epicId: string) => {
+      setPrefs({ showDone: true });
+      write((p) => {
+        applyFiltersToParams(p, { ...parseFilters(p, boardKind), epic: epicId, story: NO_STORY });
+        p.set(PARAMS.view, "list");
+        p.set(PARAMS.sprint, SPRINT_ALL);
+      });
+    },
+    [boardKind, setPrefs, write],
+  );
 }
 
 export function useSidePanel(): {

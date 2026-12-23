@@ -2,6 +2,7 @@ import type { Prisma } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
 import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
 import { isValidChartString } from "~/lib/chart-string";
+import { ledgerColumns, ledgerForSave } from "~/lib/chart-string-ledger.server";
 import { ACTIVE_LAB_MEMBER_WHERE } from "~/lib/prisma-shapes";
 import { canFileOnCard, canManageCards, canManageCategories, isCardHolderGroup, type ExpenseViewer } from "./access";
 import { ExpenseError } from "./errors";
@@ -100,6 +101,7 @@ export async function createCategory(actor: ExpenseViewer, input: CategoryInput)
   const label = input.label.trim();
   if (!label) throw new ExpenseError("invalid", "Give the category a name.");
   const chartString = cleanChartString(input.chartString);
+  const ledger = chartString ? await ledgerForSave(chartString) : null;
   const last = await prisma.expenseCategory.findFirst({ orderBy: { sortOrder: "desc" }, select: { sortOrder: true } });
   return withEvents(async (db) => {
     const category = await db.expenseCategory.create({
@@ -108,6 +110,7 @@ export async function createCategory(actor: ExpenseViewer, input: CategoryInput)
         chartString,
         hints: cleanHints(input.hints),
         sortOrder: input.sortOrder ?? (last?.sortOrder ?? -1) + 1,
+        ...ledgerColumns(ledger),
       },
     });
     await emit(db, {
@@ -141,6 +144,11 @@ export async function updateCategory(actor: ExpenseViewer, id: string, input: Pa
   if (input.chartString !== undefined) data.chartString = cleanChartString(input.chartString);
   if (input.hints !== undefined) data.hints = cleanHints(input.hints);
   if (input.sortOrder !== undefined) data.sortOrder = input.sortOrder;
+  const fields = Object.keys(data);
+  if (input.chartString !== undefined) {
+    const ledger = data.chartString ? await ledgerForSave(data.chartString as string) : null;
+    Object.assign(data, ledger ? ledgerColumns(ledger) : { ledgerStatus: null, ledgerCheckedAt: null });
+  }
   try {
     return await withEvents(async (db) => {
       const category = await db.expenseCategory.update({ where: { id }, data });
@@ -148,7 +156,7 @@ export async function updateCategory(actor: ExpenseViewer, id: string, input: Pa
         type: "expense.category.updated",
         entityId: id,
         actor: memberActor(actor.userId),
-        data: { fields: Object.keys(data) },
+        data: { fields },
       });
       return category;
     });

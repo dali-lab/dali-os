@@ -152,7 +152,7 @@ export default function DomainJourneys({ loaderData }: Route.ComponentProps) {
               <Inbox className="h-3.5 w-3.5" aria-hidden />
               Reviews
               {waitingReviews > 0 && (
-                <span className="grid h-5 min-w-5 place-items-center rounded-full bg-os-accent px-1.5 text-[11px] font-bold text-os-bg">
+                <span className="grid h-5 min-w-5 place-items-center rounded-full bg-os-accent px-1.5 text-[11px] font-bold text-os-on-accent">
                   {waitingReviews}
                 </span>
               )}

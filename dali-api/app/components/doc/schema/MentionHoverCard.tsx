@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { cn } from "~/lib/cn";
+import { Z } from "~/components/ui/z";
 import { initialsFromName } from "~/lib/display";
 import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
 
@@ -96,7 +97,7 @@ export function MentionHoverCard({
           // content — without it the editor treats this markup as text and the
           // caret can land inside the popup.
           contentEditable={false}
-          className={cn("absolute left-0 top-full z-40 mt-1 flex w-max max-w-[260px] items-center gap-2.5 p-2.5", OS_SURFACE_CLASS)}
+          className={cn("absolute left-0 top-full mt-1 flex w-max max-w-[260px] items-center gap-2.5 p-2.5", Z.chromeTop, OS_SURFACE_CLASS)}
         >
           {member?.photoUrl ? (
             <img

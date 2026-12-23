@@ -1,5 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
+const PROJECT_BOARD_SPECS = /(^|[\\/])(projects|epic-story-management|progress-blocked)\.spec\.ts$/;
+
 export default defineConfig({
   globalSetup: './e2e/global-setup.ts',
   testDir: './e2e',
@@ -15,9 +17,15 @@ export default defineConfig({
     {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
-      // Exclude both the reviewer spec (handled by chromium-reviewer) and the
-      // mobile-* specs (handled by mobile-pixel7) from the desktop run.
-      testIgnore: /reviewer\.spec|mobile-[\w-]+\.spec/,
+      testIgnore: [/reviewer\.spec|mobile-[\w-]+\.spec/, PROJECT_BOARD_SPECS],
+    },
+    {
+      // These specs staff the same member on the same seeded project and flip the
+      // epic-story-management flag, so two of them at once collide.
+      name: 'chromium-project-board',
+      use: { ...devices['Desktop Chrome'] },
+      testMatch: PROJECT_BOARD_SPECS,
+      workers: 1,
     },
     {
       name: 'chromium-reviewer',

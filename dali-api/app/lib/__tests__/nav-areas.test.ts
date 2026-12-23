@@ -434,6 +434,14 @@ describe("Community area", () => {
     expect(community().subtabs.find((t) => t.href === "/stories")?.label).toBe("Stories");
   });
 
+  it("adds Pixel lab for current members only while the pixel-lab-members flag is on", () => {
+    const on = areasFor({ ...COMMUNITY, "pixel-lab-members": true }).find((a) => a.key === "community")!;
+    expect(visibleSubtabs(on, NOBODY).map((t) => [t.label, t.href]).at(-1)).toEqual(["Pixel lab", "/alumni/lab"]);
+    expect(visibleSubtabs(on, { ...NOBODY, hasAlumniView: true }).map((t) => t.href)).not.toContain("/alumni/lab");
+    expect(areaForPath("/alumni/lab", { ...COMMUNITY, "pixel-lab-members": true })?.key).toBe("community");
+    expect(community().subtabs.map((t) => t.href)).not.toContain("/alumni/lab");
+  });
+
   it("keeps the alumni map out of Lab", () => {
     expect(lab(COMMUNITY).subtabs.map((t) => t.href)).not.toContain("/community");
     expect(areaForPath("/community", COMMUNITY)?.key).toBe("community");

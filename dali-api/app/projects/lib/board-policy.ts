@@ -2,7 +2,7 @@ import { statusLabelsFor } from "~/lib/task-status-labels";
 import type { TaskStatus } from "./task-board";
 
 export type PolicyKind = "Standard" | "CoreBoard" | "EducationBoard" | "AlumniOutreach";
-export type PolicyView = "board" | "list" | "timeline";
+export type PolicyView = "board" | "list" | "timeline" | "outline";
 export type PolicyGroup = "status" | "story" | "owner" | "offering" | "initiative";
 export type PolicyListColumn =
   | "story"
@@ -13,6 +13,7 @@ export type PolicyListColumn =
   | "deadline"
   | "owner"
   | "moved"
+  | "blockedBy"
   | "alum"
   | "initiative"
   | "role"
@@ -24,15 +25,16 @@ export type BoardPolicy = {
   rejectedStatuses: readonly TaskStatus[];
   createStatus: TaskStatus | null;
   deadlineRequired: boolean;
-  autoAssignOnProgress: boolean;
   sprints: boolean;
-  autoArchive: "after-terminal" | "after-initiative-end";
   allowToBacklog: boolean;
   requiresAlum: boolean;
   views: readonly PolicyView[];
   milestoneBanner: boolean;
   githubMirror: boolean;
   domain: boolean;
+  parent: boolean;
+  offering: boolean;
+  epicManagement: boolean;
   display: {
     groupBy: readonly PolicyGroup[];
     listColumns: readonly PolicyListColumn[];
@@ -47,18 +49,19 @@ const STANDARD: Omit<BoardPolicy, "kind" | "statusLabels"> = {
   rejectedStatuses: [],
   createStatus: null,
   deadlineRequired: true,
-  autoAssignOnProgress: false,
   sprints: true,
-  autoArchive: "after-terminal",
   allowToBacklog: true,
   requiresAlum: false,
-  views: ["board", "list", "timeline"],
+  views: ["board", "list", "timeline", "outline"],
   milestoneBanner: true,
   githubMirror: true,
   domain: true,
+  parent: true,
+  offering: false,
+  epicManagement: true,
   display: {
     groupBy: ["status", "story", "owner"],
-    listColumns: ["story", "epic", "status", "sprint", "deadline", "owner", "moved"],
+    listColumns: ["story", "epic", "status", "sprint", "deadline", "owner", "moved", "blockedBy"],
     hiddenWhenOff: DEFAULT_HIDDEN_WHEN_OFF,
     showDoneLabel: "Show done",
   },
@@ -67,39 +70,45 @@ const STANDARD: Omit<BoardPolicy, "kind" | "statusLabels"> = {
 const OVERRIDES: Record<PolicyKind, Partial<Omit<BoardPolicy, "kind" | "statusLabels">>> = {
   Standard: {},
   CoreBoard: {
+    epicManagement: false,
     views: ["board", "list"],
     milestoneBanner: false,
+    githubMirror: false,
     domain: false,
+    parent: false,
     display: {
       ...STANDARD.display,
       groupBy: ["status", "owner"],
-      listColumns: ["status", "sprint", "deadline", "owner", "moved"],
+      listColumns: ["status", "sprint", "deadline", "owner", "moved", "blockedBy"],
     },
   },
   EducationBoard: {
+    epicManagement: false,
     sprints: false,
     milestoneBanner: false,
     githubMirror: false,
     domain: false,
+    parent: false,
+    offering: true,
     display: {
       ...STANDARD.display,
       groupBy: ["status", "offering", "owner"],
-      listColumns: ["offering", "status", "deadline", "owner"],
+      listColumns: ["offering", "status", "deadline", "owner", "blockedBy"],
     },
   },
   AlumniOutreach: {
+    epicManagement: false,
     rejectedStatuses: ["Backlog"],
     createStatus: "Todo",
     deadlineRequired: false,
-    autoAssignOnProgress: true,
     sprints: false,
-    autoArchive: "after-initiative-end",
     allowToBacklog: false,
     requiresAlum: true,
     views: ["board", "list"],
     milestoneBanner: false,
     githubMirror: false,
     domain: false,
+    parent: false,
     display: {
       groupBy: ["status", "initiative", "owner"],
       listColumns: ["alum", "initiative", "role", "status", "lastEmail", "owner"],

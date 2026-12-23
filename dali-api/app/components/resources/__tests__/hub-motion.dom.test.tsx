@@ -56,7 +56,7 @@ describe("hub card", () => {
 
 describe("hub header", () => {
   const header = (published = false) => (
-    <HubHeader title="Design hub" description="Figma and critique" domainName="Design" coverUrl={null} published={published} />
+    <HubHeader title="Design hub" description="Figma and critique" coverUrl={null} published={published} />
   );
 
   it("names the band, title and cover so a clicked card morphs into them", async () => {
@@ -67,9 +67,20 @@ describe("hub header", () => {
     expect(names).toContain(HUB_TRANSITION.cover);
   });
 
-  it("rises its back link, description, domain and draft chip in one after another", async () => {
+  it("shows no domain line", async () => {
+    await mount(header());
+    expect(host.textContent).not.toContain("Lab-wide");
+    expect(host.querySelectorAll("header p")).toHaveLength(1);
+  });
+
+  it("rises its description and draft chip in one after another", async () => {
     await mount(header());
     const delays = [...host.querySelectorAll<HTMLElement>(".hub-rise")].map((el) => el.style.getPropertyValue("--hub-delay"));
-    expect(delays).toEqual(["60ms", "120ms", "180ms", "220ms"]);
+    expect(delays).toEqual(["120ms", "220ms"]);
+  });
+
+  it("has no back link, since the breadcrumb already leads to Resources", async () => {
+    await mount(header());
+    expect(host.querySelector("a")).toBeNull();
   });
 });

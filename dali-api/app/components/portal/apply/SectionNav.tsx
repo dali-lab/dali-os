@@ -1,4 +1,6 @@
 import { useState, useEffect } from "react";
+import { cn } from "~/lib/cn";
+import { Z } from "~/components/ui/z";
 
 import type { Section } from "~/hiring/lib/apply-sections";
 
@@ -28,7 +30,7 @@ export function SectionNavMobile({
             onClick={() => scrollToSection(s.id)}
             className={`shrink-0 flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
               isActive
-                ? "bg-os-accent text-os-bg border-os-accent"
+                ? "bg-os-accent text-os-on-accent border-os-accent"
                 : "bg-card text-foreground border-border hover:border-os-accent"
             }`}
           >
@@ -40,7 +42,7 @@ export function SectionNavMobile({
                   <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                 </svg>
               ) : (
-                <span className={isActive ? "text-white/80" : "text-muted-foreground"}>
+                <span className={isActive ? "opacity-80" : "text-muted-foreground"}>
                   {s.answeredRequiredCount}/{s.requiredCount}
                 </span>
               )
@@ -75,7 +77,7 @@ export function SectionNavDesktop({
               key={s.id}
               type="button"
               onClick={() => scrollToSection(s.id)}
-              className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-sm transition text-left ${
+              className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-os-item text-sm transition text-left ${
                 isActive
                   ? "bg-os-container text-foreground font-semibold"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -121,7 +123,7 @@ export function BackToTopButton() {
       type="button"
       onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
       aria-label="Back to top"
-      className="fixed bottom-6 right-6 z-30 w-11 h-11 rounded-full bg-os-accent text-os-bg shadow-lg hover:bg-os-accent-hover transition flex items-center justify-center"
+      className={cn("fixed bottom-6 right-6 flex h-11 w-11 items-center justify-center rounded-full bg-os-accent text-os-on-accent shadow-lg transition hover:bg-os-accent-hover", Z.chrome)}
     >
       <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M5 15l7-7 7 7" />

@@ -1,11 +1,11 @@
 import { cn } from "~/lib/cn";
+import type { TaskStatus } from "~/projects/lib/task-board";
+import { StatusDot } from "~/projects/progress/PropertyChip";
 
 export type DependencyLink = {
   id: string;
   label: string;
-  // Still unfinished. On a "Blocked by" list that is what holds the item up,
-  // so it gets the amber dot; finished links read as settled.
-  open: boolean;
+  status: TaskStatus;
 };
 
 /**
@@ -31,13 +31,7 @@ export function DependencyLinks({
       {items.map((item) => {
         const body = (
           <>
-            <span
-              aria-hidden
-              className={cn(
-                "h-1.5 w-1.5 flex-shrink-0 rounded-full",
-                item.open ? "bg-os-amber" : "bg-os-grey/50",
-              )}
-            />
+            <StatusDot status={item.status} size="sm" />
             <span className="truncate">{item.label}</span>
           </>
         );

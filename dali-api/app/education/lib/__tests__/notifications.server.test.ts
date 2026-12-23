@@ -23,6 +23,7 @@ import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import {
   recipientEmail,
   educationLink,
+  notifyApplicationReceived,
   notifyApplicationStatus,
   notifyNewAssignment,
   notifyGraded,
@@ -216,6 +217,48 @@ describe("notifyApplicationStatus", () => {
       vi.mocked(enqueueOutbound).mockRejectedValue(new Error("boom"));
       await expect(notifyApplicationStatus("app-1")).resolves.toBeUndefined();
     });
+  });
+});
+
+describe("notifyApplicationReceived", () => {
+  it("confirms a pending application to the applicant on their surface", async () => {
+    mockPrisma.educationApplication.findUnique.mockResolvedValue({
+      status: "Submitted",
+      applicant: { id: portal.id, daliEmail: null },
+      offering: { id: "off-1", title: "Intro to Design" },
+    });
+    await notifyApplicationReceived("app-1");
+    expect(notify).toHaveBeenCalledExactlyOnceWith({
+      eventType: "education.application_received",
+      message: {
+        copyKey: "education.application_received",
+        vars: { itemTitle: "Intro to Design" },
+        link: "/portal/education/off-1",
+      },
+      recipients: [{ userId: portal.id }],
+    });
+  });
+
+  it("sends nothing once the application has been decided or is gone", async () => {
+    mockPrisma.educationApplication.findUnique.mockResolvedValue({
+      status: "Approved",
+      applicant: { id: member.id, daliEmail: member.daliEmail },
+      offering: { id: "off-1", title: "Intro" },
+    });
+    await notifyApplicationReceived("app-1");
+    mockPrisma.educationApplication.findUnique.mockResolvedValue(null);
+    await notifyApplicationReceived("app-1");
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("swallows a notify failure", async () => {
+    mockPrisma.educationApplication.findUnique.mockResolvedValue({
+      status: "Submitted",
+      applicant: { id: member.id, daliEmail: member.daliEmail },
+      offering: { id: "off-1", title: "Intro" },
+    });
+    vi.mocked(notify).mockRejectedValue(new Error("down"));
+    await expect(notifyApplicationReceived("app-1")).resolves.toBeUndefined();
   });
 });
 

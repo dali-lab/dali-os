@@ -28,6 +28,7 @@ import { EmptyColumnCard, EmptyInitiativeColumn } from "./OutreachEmpty";
 import { OpenRoleCard } from "./OpenRoleCard";
 import { OutreachCard } from "./OutreachCard";
 import { useOutreach } from "./outreach-context";
+import { ArchivedTag } from "~/projects/progress/ArchivedTag";
 
 type Item =
   | { key: string; type: "card"; task: ProgressTask; groupKey: string }
@@ -47,7 +48,10 @@ function InitiativeHeader({ initiative, count }: { initiative: OutreachInitiativ
   return (
     <div className="flex w-full min-w-0 flex-col gap-1.5">
       <div className="flex items-center justify-between gap-2">
-        <span className="truncate font-medium text-foreground">{initiative.title}</span>
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate font-medium text-foreground">{initiative.title}</span>
+          {initiative.archived && <ArchivedTag />}
+        </span>
         <span className="shrink-0 rounded-full bg-os-bg px-2 py-0.5 text-xs font-medium tabular-nums text-foreground">{count}</span>
       </div>
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -60,7 +64,7 @@ function InitiativeHeader({ initiative, count }: { initiative: OutreachInitiativ
         )}
       </div>
       <div className="flex flex-wrap gap-1">
-        {initiative.roles.map((r) => {
+        {initiative.roles.filter((r) => initiative.archived || !r.archived).map((r) => {
           const open = openSlots(r.slots, r.done);
           return (
             <span
@@ -102,10 +106,18 @@ export function OutreachBoardView({ allTasks, filters, display, openTask }: Prog
       }),
     [scoped, kind, display.showDone, display.showEmptyGroups, initiatives, data.members, filters.initiative],
   );
-  const parentLabel = (t: ProgressTask) => {
+  const parentOf = (t: ProgressTask) => {
     const initiative = initiatives.find((i) => i.id === t.epicId);
-    const role = initiative?.roles.find((r) => r.id === t.storyId);
+    return { initiative, role: initiative?.roles.find((r) => r.id === t.storyId) };
+  };
+  const parentLabel = (t: ProgressTask) => {
+    const { initiative, role } = parentOf(t);
     return [initiative?.title, role?.title].filter(Boolean).join(" · ") || null;
+  };
+  const parentArchived = (t: ProgressTask) => {
+    const { initiative, role } = parentOf(t);
+    if (kind === "initiative") return !!role?.archived && !initiative?.archived;
+    return !!(role?.archived || initiative?.archived);
   };
 
   function cardItems(group: OutreachGroup): Item[] {
@@ -196,6 +208,7 @@ export function OutreachBoardView({ allTasks, filters, display, openTask }: Prog
               alum={item.task.outreach?.alumId ? (alumni.get(item.task.outreach.alumId) ?? null) : null}
               alumName={alumNameOf(item.task, alumni)}
               parentLabel={kind === "initiative" ? item.task.title.split(" · ")[1] ?? null : parentLabel(item.task)}
+              parentArchived={parentArchived(item.task)}
               fields={display.cardFields}
               groupedByStatus={kind === "status"}
               todayMs={data.todayMs}

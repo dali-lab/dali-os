@@ -41,6 +41,7 @@ import {
   type PayrollRow,
   type RoleCandidate,
 } from "~/admin/lib/payroll-export";
+import { buttonClasses } from "~/components/ui/Button";
 
 type AddableMember = { id: string; name: string; netId: string | null };
 
@@ -238,7 +239,7 @@ export default function PayrollExport() {
   const submit = useSubmit();
   const fetcher = useFetcher();
   const dialog = useDialog();
-  const { panel, actionBtn, actionBtnPrimary, iconBtn, bodyText } = useOsChrome();
+  const { panel, actionBtn, iconBtn, bodyText } = useOsChrome();
   const [view, setView] = useSearchParamChoice<RoleView>("role", ROLE_VIEWS, "all");
 
   // Every candidate starts checked: admins uncheck people who didn't work the
@@ -425,7 +426,7 @@ export default function PayrollExport() {
               buttonClassName={cn(actionBtn(), "justify-between")}
             />
             <TechnigalaPicker options={addOptions} onPick={addTechnigala} />
-            <a href={csvHref} download data-discover="false" className={actionBtnPrimary}>
+            <a href={csvHref} download data-discover="false" className={buttonClasses("primary", "sm")}>
               <Download className="h-4 w-4" /> Export CSV
             </a>
           </>

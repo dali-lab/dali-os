@@ -203,4 +203,26 @@ test.describe('project progress on phones @mobile', () => {
     await close.tap();
     await expect(dialog).toHaveCount(0);
   });
+
+  test('the list selection bar uses the full phone width and its buttons are tap-sized', async ({ page, loginAs }) => {
+    await loginAs({ daliEmail: ADMIN });
+    await page.goto(`/projects/${PROJECT_ID}?tab=progress&view=list&sprint=all`, { waitUntil: 'domcontentloaded' });
+    const selectAll = page.getByRole('checkbox', { name: 'Select all tasks' });
+    await waitForHydration(selectAll);
+    await selectAll.check({ force: true });
+
+    const bar = page.getByTestId('list-bulk-bar');
+    await expect(bar).toBeVisible();
+    await expect.poll(() => bar.evaluate((el) => el.getAnimations().length)).toBe(0);
+    await expectInViewport(page, bar, 'selection bar');
+    const box = (await bar.boundingBox())!;
+    expect(box.width).toBeGreaterThan(page.viewportSize()!.width * 0.8);
+    expect(box.height).toBeLessThan(110);
+
+    for (const name of ['Status', 'Deadline', 'Owner', 'Story', 'To backlog', 'Clear selection']) {
+      await expectTouchTarget(bar.getByRole('button', { name, exact: true }), 40, name);
+    }
+    await bar.getByRole('button', { name: 'Clear selection' }).tap();
+    await expect(bar).toHaveCount(0);
+  });
 });

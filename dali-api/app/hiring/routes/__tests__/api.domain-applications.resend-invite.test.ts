@@ -22,6 +22,7 @@ vi.mock("~/lib/outbound.server", () => ({
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { enqueueOutbound } from "~/lib/outbound.server";
+import { renderForSlot } from "~/hiring/lib/email-variables";
 import { action } from "~/hiring/routes/api.domain-applications.$id.resend-invite";
 
 const mockPrisma = prisma as unknown as Record<string, any>;
@@ -35,7 +36,7 @@ const post = () =>
 
 const row = (interviews: unknown[], statusUpdates: unknown[] = [{ newStatus: "Submitted" }]) => ({
   id: "da1",
-  domain: { id: "d1", name: "Design", displayName: null },
+  domain: { id: "d1", name: "Fullstack Development", displayName: "Fullstack Dev" },
   application: {
     userId: "u1",
     applicationCycleId: "c1",
@@ -62,6 +63,12 @@ describe("POST resend-invite", () => {
     const sent = vi.mocked(enqueueOutbound).mock.calls[0][0] as any;
     expect(sent.bodyHtml).toContain('class="mf-card"');
     expect(sent.bodyText).toMatch(/DALI Lab · Dartmouth College$/);
+  });
+
+  it("names the domain by its full name", async () => {
+    mockPrisma.domainApplication.findUnique.mockResolvedValue(row([]));
+    await post();
+    expect(vi.mocked(renderForSlot).mock.calls[0][2]).toMatchObject({ domain: "Fullstack Development" });
   });
 
   it.each([

@@ -11,6 +11,7 @@ import { createReactBlockSpec } from "@blocknote/react";
 import { Globe } from "lucide-react";
 import { useState } from "react";
 import { embedConfig } from "./configs";
+import { parseEmbed } from "./html-parse";
 
 function domainOf(url: string): string {
   try {
@@ -27,6 +28,13 @@ function normalizeUrl(raw: string): string {
 }
 
 const createEmbedBlock = createReactBlockSpec(embedConfig, {
+  parse: parseEmbed,
+  // A div, because ProseMirror tries link rules before block rules on an <a>.
+  toExternalHTML: ({ block }) => (
+    <div className="dali-embed">
+      {block.props.url ? <a href={block.props.url}>{block.props.title || block.props.url}</a> : null}
+    </div>
+  ),
   render: (props) => {
     const { url, title } = props.block.props;
     const editable = props.editor.isEditable;

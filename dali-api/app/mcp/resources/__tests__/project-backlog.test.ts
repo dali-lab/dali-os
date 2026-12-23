@@ -52,8 +52,9 @@ describe("project-backlog resource", () => {
         status: "Todo",
         priority: "High",
         epicId: "e1",
-        epic: { title: "Onboarding" },
+        epic: { title: "Onboarding", archivedAt: new Date("2026-12-01") },
         dueAt: null,
+        dependencies: [],
         assignees: [{ user: { id: "u1", firstName: "A", lastName: "B" } }],
       },
     ]);
@@ -62,6 +63,7 @@ describe("project-backlog resource", () => {
     expect(data.tasks[0]).toMatchObject({
       id: "t1",
       epicTitle: "Onboarding",
+      epicArchived: true,
       assignees: [{ id: "u1", name: "A B" }],
     });
   });
@@ -84,6 +86,7 @@ describe("project-backlog resource", () => {
       epicId: null,
       epic: null,
       dueAt: null,
+      dependencies: [],
       assignees: [],
     }));
     mockPrisma.task.findMany.mockResolvedValue(rows);
@@ -100,7 +103,7 @@ describe("project-backlog resource", () => {
   it("lists tasks with no sprint, not archived, with their carry and deadline flags", async () => {
     mockPrisma.project.findUnique.mockResolvedValue({ id: "p1", name: "Alpha", kind: "Standard" });
     mockPrisma.task.findMany.mockResolvedValue([
-      { id: "t1", title: "T", status: "Todo", priority: "Normal", epicId: null, epic: null, dueAt: null, dueAtDefault: true, carryCount: 3, assignees: [] },
+      { id: "t1", title: "T", status: "Todo", priority: "Normal", epicId: null, epic: null, dueAt: null, dueAtDefault: true, carryCount: 3, dependencies: [], assignees: [] },
     ]);
     const data = JSON.parse(await readProjectBacklogResource("p1"));
     expect(mockPrisma.task.findMany.mock.calls[0][0].where).toMatchObject({

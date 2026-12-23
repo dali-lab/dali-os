@@ -1,6 +1,7 @@
 import { prisma } from "~/lib/db.server";
 import { fullName } from "~/lib/display";
-import { USER_NAME_SELECT } from "~/lib/prisma-shapes";
+import { resolvePhotoUrl } from "~/lib/photo";
+import { USER_NAME_PHOTO_SELECT, USER_NAME_SELECT } from "~/lib/prisma-shapes";
 import { loadBoardTaskCards } from "~/projects/lib/board-task-cards.server";
 import { getOrCreateKindBoard } from "~/projects/lib/kind-board.server";
 import { loadProgressBoardData } from "~/projects/lib/progress-board.server";
@@ -20,6 +21,7 @@ export async function loadOutreachExtras(projectId: string): Promise<OutreachBoa
       select: {
         id: true,
         title: true,
+        archivedAt: true,
         startsAt: true,
         endsAt: true,
         ownerId: true,
@@ -30,7 +32,7 @@ export async function loadOutreachExtras(projectId: string): Promise<OutreachBoa
         scheduledMeeting: { select: { title: true } },
         stories: {
           orderBy: [{ position: "asc" }, { createdAt: "asc" }],
-          select: { id: true, epicId: true, title: true, slots: true, checklist: true },
+          select: { id: true, epicId: true, title: true, slots: true, checklist: true, archivedAt: true },
         },
       },
     }),
@@ -60,6 +62,7 @@ export async function loadOutreachExtras(projectId: string): Promise<OutreachBoa
     return {
       id: e.id,
       title: e.title,
+      archived: e.archivedAt !== null,
       startsAt: startsAt?.toISOString() ?? null,
       endsAt: endsAt?.toISOString() ?? null,
       ownerId: e.ownerId,
@@ -76,6 +79,7 @@ export async function loadOutreachExtras(projectId: string): Promise<OutreachBoa
         slots: s.slots,
         done: done.get(s.id) ?? 0,
         checklist: (s.checklist as OutreachRole["checklist"]) ?? null,
+        archived: s.archivedAt !== null || e.archivedAt !== null,
       })),
     };
   });
@@ -114,19 +118,24 @@ export async function loadOutreachProgress(args: { userId: string; request: Requ
     }),
   ]);
   const users = team.memberIds.size
-    ? await prisma.user.findMany({ where: { id: { in: [...team.memberIds] } }, select: USER_NAME_SELECT })
+    ? await prisma.user.findMany({ where: { id: { in: [...team.memberIds] } }, select: USER_NAME_PHOTO_SELECT })
     : [];
-  const members = users
-    .map((u) => ({ id: u.id, name: fullName(u), photoUrl: null, domainId: null }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const members = (
+    await Promise.all(
+      users.map(async (u) => ({ id: u.id, name: fullName(u), photoUrl: await resolvePhotoUrl(u.photoUrl), domainId: null })),
+    )
+  ).sort((a, b) => a.name.localeCompare(b.name));
 
   const options: TaskBoardOptions = {
     members,
+    owners: members.map((m) => ({ id: m.id, name: m.name, image: m.photoUrl })),
     domains: [],
     repoUrls: [],
     termSpans: [],
-    epics: extras.initiatives.map((i) => ({ id: i.id, title: i.title, termIds: [] })),
-    stories: extras.initiatives.flatMap((i) => i.roles.map((r) => ({ id: r.id, title: r.title, epicId: i.id }))),
+    epics: extras.initiatives.map((i) => ({ id: i.id, title: i.title, termIds: [], archived: !!i.archived })),
+    stories: extras.initiatives.flatMap((i) =>
+      i.roles.map((r) => ({ id: r.id, title: r.title, epicId: i.id, archived: !!r.archived })),
+    ),
     projectFiles: [],
     terms: [],
     currentTermId: null,

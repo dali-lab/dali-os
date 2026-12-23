@@ -49,7 +49,7 @@ describe("captureProjectBlueprint", () => {
 
   it("assigns epic and story refs and remaps task links", async () => {
     prismaMock.epic.findMany.mockResolvedValue([
-      { id: "epicA", title: "A", description: "da", stories: [{ id: "storyA", title: "S", notes: null, successMetric: null, acceptanceCriteria: null, category: null, priority: null }] },
+      { id: "epicA", title: "A", description: "da", stories: [{ id: "storyA", title: "S", notes: null, successMetric: null, acceptanceCriteria: null, category: null }] },
     ]);
     prismaMock.task.findMany.mockResolvedValue([
       { id: "t1", title: "Task", description: null, status: "Done", priority: "Normal", checklist: [{ text: "x", done: false }], epicId: "epicA", storyId: "storyA", domainId: "d1", startsAt: null, dueAt: null },
@@ -65,6 +65,30 @@ describe("captureProjectBlueprint", () => {
     expect(bp.epics[0].stories[0]).not.toHaveProperty("status");
     expect(bp.tasks[0]).toMatchObject({ epicRef: "e0", storyRef: "s0", domainId: "d1" });
     expect(bp.tasks[0].checklist).toEqual([{ text: "x", done: false }]);
+  });
+
+  it("captures the story checklist next to its acceptance criteria", async () => {
+    const checklist = [{ text: "Loads", done: true }];
+    prismaMock.epic.findMany.mockResolvedValue([
+      { id: "e", title: "A", description: null, stories: [{ id: "s", title: "S", notes: null, successMetric: null, acceptanceCriteria: "Old", checklist, category: null, priority: null }] },
+      { id: "f", title: "B", description: null, stories: [{ id: "t", title: "T", notes: null, successMetric: null, acceptanceCriteria: null, checklist: null, category: null, priority: null }] },
+    ]);
+    prismaMock.task.findMany.mockResolvedValue([]);
+    const bp = await captureProjectBlueprint("proj");
+    expect(bp.epics[0].stories[0]).toMatchObject({ acceptanceCriteria: "Old", checklist });
+    expect(bp.epics[1].stories[0].checklist).toBeNull();
+  });
+
+  it("leaves archived epics and stories out of the capture", async () => {
+    prismaMock.epic.findMany.mockResolvedValue([]);
+    prismaMock.task.findMany.mockResolvedValue([]);
+    await captureProjectBlueprint("proj");
+    expect(prismaMock.epic.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { projectId: "proj", archivedAt: null },
+        include: { stories: expect.objectContaining({ where: { archivedAt: null } }) },
+      }),
+    );
   });
 
   it("keeps task dates as day offsets from the earliest dated task", async () => {
@@ -86,7 +110,10 @@ describe("instantiateProjectTemplate", () => {
     const created: { epic: any[]; story: any[]; task: any[] } = { epic: [], story: [], task: [] };
     const tx = {
       project: { create: vi.fn(async () => ({ id: "newProj", name: "New", kind: "Standard", status: "Active" })) },
-      epic: { create: vi.fn(async ({ data }: any) => { created.epic.push(data); return { id: `epic_${created.epic.length}` }; }) },
+      epic: {
+        create: vi.fn(async ({ data }: any) => { created.epic.push(data); return { id: `epic_${created.epic.length}` }; }),
+        findUnique: vi.fn(async () => ({ archivedAt: null })),
+      },
       userStory: { create: vi.fn(async ({ data }: any) => { created.story.push(data); return { id: `story_${created.story.length}` }; }) },
       task: { create: vi.fn(async ({ data }: any) => { created.task.push(data); return { id: `task_${created.task.length}` }; }) },
     };
@@ -94,7 +121,7 @@ describe("instantiateProjectTemplate", () => {
     return created;
   }
 
-  const storyBase = { notes: null, successMetric: null, acceptanceCriteria: null, category: null, priority: null };
+  const storyBase = { notes: null, successMetric: null, acceptanceCriteria: null, category: null };
   const taskBase = { description: null, priority: "High" as const, checklist: null, domainId: null };
 
   it("rebuilds epics, stories and tasks, remapping epic and story links", async () => {
@@ -108,6 +135,57 @@ describe("instantiateProjectTemplate", () => {
     expect(created.story[0]).toMatchObject({ epicId: "epic_1" });
     expect(created.task[0]).toMatchObject({ epicId: "epic_1", storyId: "story_1", createdById: "u1" });
     expect(created.task[0].checklist).toEqual([{ text: "c", done: true }]);
+  });
+
+  it("does not write a story priority from an older blueprint", async () => {
+    const created = setup({
+      version: 2,
+      epics: [{ ref: "e0", title: "Epic", description: null, stories: [{ ref: "s0", title: "Story", ...storyBase, ...{ priority: "Must" } }] }],
+      tasks: [],
+    });
+    await instantiateProjectTemplate({ templateId: "tpl", name: "New", createdBy: "u1" });
+    expect(created.story[0]).not.toHaveProperty("priority");
+  });
+
+  it("restores the story checklist and folds acceptance criteria into it", async () => {
+    const created = setup({
+      version: 2,
+      epics: [
+        {
+          ref: "e0",
+          title: "Epic",
+          description: null,
+          stories: [
+            { ref: "s0", title: "Kept", ...storyBase, acceptanceCriteria: "loads\nSaves", checklist: [{ text: "Loads", done: true }] },
+            { ref: "s1", title: "Old template", ...storyBase, acceptanceCriteria: "- Works" },
+            { ref: "s2", title: "Bare", ...storyBase },
+          ],
+        },
+      ],
+      tasks: [],
+    });
+    await instantiateProjectTemplate({ templateId: "tpl", name: "New", createdBy: "u1" });
+    expect(created.story[0].checklist).toEqual([
+      { text: "Loads", done: true },
+      { text: "Saves", done: false },
+    ]);
+    expect(created.story[1].checklist).toEqual([{ text: "Works", done: false }]);
+    expect(created.story[2]).not.toHaveProperty("checklist");
+  });
+
+  it("keeps the story checklist through a capture and restore round trip", async () => {
+    const checklist = [
+      { text: "Card order survives refresh", done: false },
+      { text: "Keyboard reordering works", done: true },
+    ];
+    prismaMock.epic.findMany.mockResolvedValue([
+      { id: "e", title: "Epic", description: null, stories: [{ id: "s", title: "S", notes: null, successMetric: null, acceptanceCriteria: "Card order survives refresh", checklist, category: null, priority: null }] },
+    ]);
+    prismaMock.task.findMany.mockResolvedValue([]);
+    const blueprint = JSON.parse(JSON.stringify(await captureProjectBlueprint("proj")));
+    const created = setup(blueprint);
+    await instantiateProjectTemplate({ templateId: "tpl", name: "New", createdBy: "u1" });
+    expect(created.story[0].checklist).toEqual(checklist);
   });
 
   it("resets status to Backlog for undated tasks and Todo for dated ones", async () => {

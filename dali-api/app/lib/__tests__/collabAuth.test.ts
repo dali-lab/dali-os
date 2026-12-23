@@ -540,14 +540,44 @@ describe("authorizeCollabDoc", () => {
       expect(await authorizeCollabDoc("user1", "doc:p1:body")).toMatchObject(denied());
     });
 
-    it("rejects an enrolled student once the offering is closed out", async () => {
+    it("gives an enrolled student read-only access once the offering is closed out", async () => {
       mockPrisma.page.findUnique.mockResolvedValue(eduPage({ studentEditable: true }));
       mockPrisma.educationOffering.findUnique.mockResolvedValue({
         status: "Published",
         closedOutAt: new Date(),
       });
       mockPrisma.educationApplication.findFirst.mockResolvedValue({ id: "app1" });
+      expect(await authorizeCollabDoc("user1", "doc:p1:body")).toEqual({ allowed: true, readOnly: true });
+    });
+
+    it("gives an enrolled student read-only access once the offering is archived", async () => {
+      mockPrisma.page.findUnique.mockResolvedValue(eduPage({ studentEditable: true }));
+      mockPrisma.educationOffering.findUnique.mockResolvedValue({
+        status: "Archived",
+        closedOutAt: null,
+      });
+      mockPrisma.educationApplication.findFirst.mockResolvedValue({ id: "app1" });
+      expect(await authorizeCollabDoc("user1", "doc:p1:body")).toEqual({ allowed: true, readOnly: true });
+    });
+
+    it("still rejects a non-enrolled user after close-out", async () => {
+      mockPrisma.page.findUnique.mockResolvedValue(eduPage({ studentEditable: true }));
+      mockPrisma.educationOffering.findUnique.mockResolvedValue({
+        status: "Published",
+        closedOutAt: new Date(),
+      });
+      mockPrisma.educationApplication.findFirst.mockResolvedValue(null);
       expect(await authorizeCollabDoc("user1", "doc:p1:body")).toMatchObject(denied());
+    });
+
+    it("gives an enrolled student a read-only shared whiteboard once the offering is closed out", async () => {
+      mockPrisma.page.findUnique.mockResolvedValue({ ...eduPage({ studentEditable: true }), kind: "Whiteboard" });
+      mockPrisma.educationOffering.findUnique.mockResolvedValue({
+        status: "Published",
+        closedOutAt: new Date(),
+      });
+      mockPrisma.educationApplication.findFirst.mockResolvedValue({ id: "app1" });
+      expect(await authorizeCollabDoc("user1", "whiteboard:p1:canvas")).toEqual({ allowed: true, readOnly: true });
     });
   });
 
@@ -568,6 +598,35 @@ describe("authorizeCollabDoc", () => {
       mockPrisma.instructorAssignment.findFirst.mockResolvedValue(null);
       expect(await authorizeCollabDoc("user1", submissionDocRoom("s1"))).toMatchObject(allowed());
       expect(mockPrisma.educationSubmission.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "s1" } }));
+    });
+
+    it("makes the student's content doc read-only once the assignment is past due", async () => {
+      mockPrisma.educationSubmission.findUnique.mockResolvedValue({
+        studentId: "user1",
+        assignment: { offeringId: "off1", dueAt: new Date(Date.now() - 60_000), session: null },
+      });
+      mockPrisma.instructorAssignment.findFirst.mockResolvedValue(null);
+      expect(await authorizeCollabDoc("user1", "edusubmission:s1:content")).toEqual({ allowed: true, readOnly: true });
+    });
+
+    it("keeps the content doc writable before the due date and with no due date", async () => {
+      mockPrisma.instructorAssignment.findFirst.mockResolvedValue(null);
+      for (const dueAt of [new Date(Date.now() + 60_000), null]) {
+        mockPrisma.educationSubmission.findUnique.mockResolvedValue({
+          studentId: "user1",
+          assignment: { offeringId: "off1", dueAt, session: null },
+        });
+        expect(await authorizeCollabDoc("user1", "edusubmission:s1:content")).toEqual({ allowed: true, readOnly: false });
+      }
+    });
+
+    it("keeps an instructor's access to a past-due content doc", async () => {
+      mockPrisma.educationSubmission.findUnique.mockResolvedValue({
+        studentId: "student1",
+        assignment: { offeringId: "off1", dueAt: new Date(Date.now() - 60_000), session: null },
+      });
+      mockPrisma.instructorAssignment.findFirst.mockResolvedValue({ id: "ia1" });
+      expect(await authorizeCollabDoc("instr1", "edusubmission:s1:content")).toMatchObject({ allowed: true });
     });
 
     it("rejects a different student on someone else's content doc", async () => {

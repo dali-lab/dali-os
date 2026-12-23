@@ -236,6 +236,20 @@ export type BoardEpic = {
   // to cover its stories and tasks) overlaps. The board's term filter prunes
   // epic pills whose termIds miss the selected term.
   termIds: string[];
+  archived?: boolean;
+  owner?: BoardStoryOwner | null;
+  startsAt?: string | null;
+  endsAt?: string | null;
+};
+
+export type BoardStoryOwner = { id: string; name: string; image: string | null };
+
+export type BoardStory = {
+  id: string;
+  title: string;
+  epicId: string;
+  archived?: boolean;
+  owner?: BoardStoryOwner | null;
 };
 
 // Choices the TaskModal needs to populate its assignee + domain dropdowns.
@@ -246,6 +260,7 @@ export type TaskBoardOptions = {
   // assigned. Null when they hold no staffing row (e.g. a folded-in carryover
   // assignee).
   members: { id: string; name: string; photoUrl: string | null; domainId: string | null }[];
+  owners: BoardStoryOwner[];
   domains: { id: string; name: string }[];
   // Project.repoUrls — surfaced in the TaskModal's "Create GitHub issue"
   // picker. Empty array hides the picker entirely.
@@ -257,7 +272,7 @@ export type TaskBoardOptions = {
   epics: BoardEpic[];
   // The project's user stories, for the modal's story picker. Ordered by epic
   // then position; `epicId` drives the same Epic → child cascade as sprints.
-  stories: { id: string; title: string; epicId: string }[];
+  stories: BoardStory[];
   // Live project files for the modal's "attach existing artifact" picker.
   projectFiles: { id: string; title: string }[];
   // Term filter options: the project's planned terms plus any term a sprint

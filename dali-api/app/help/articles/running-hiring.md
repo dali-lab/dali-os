@@ -29,7 +29,7 @@ The cycle page has a tab per phase: Setup, Review, any Interviews and delib roun
 - **Confidentiality agreement**: bind an agreement so reviewers must sign before seeing applicants. Once anyone has signed, you can switch to another version but can't remove the agreement.
 - **Decision emails** and **Notification emails**: the email each decision or notice sends. A decision can't be released until its email is written.
 
-When the close date is set, every domain is ready and the application form is added, click **Open applications** at the top. To stop taking submissions, click **Close applications**, which moves the cycle to Under Review. Extend the close date later with **Deadline extension** on the Setup tab.
+When the close date is set, every domain is ready and the application form is added, click **Open applications** at the top. To stop taking submissions, click **Close applications**, which moves the cycle to under review. Extend the close date later with **Deadline extension** on the Setup tab.
 
 ## Staff the cycle
 
@@ -46,6 +46,10 @@ Domain leads run deliberations from their own pages. The delib tab shows each do
    - When the cycle offers more than one start term and the applicant didn't pick one, the row shows **No start term** and can't be released until you set one.
 4. Confirm. This emails applicants straight away and can't be undone. Accepting someone who still has an open application in another domain also closes that one, and the confirmation names it.
 5. When every decision is out, click **Complete cycle** under **Complete the cycle**.
+
+## Feedback requests
+
+Applicants who weren't accepted can ask for feedback on each role they applied to, once per role. You and the role's domain leads get a notification. Every request for the cycle is listed under **Feedback requests** on the **Decisions** tab. Reply by email, then click **Mark answered**.
 
 ## Waitlists
 

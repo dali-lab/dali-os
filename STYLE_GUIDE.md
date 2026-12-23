@@ -113,10 +113,9 @@ blue (`#8fb6f2` tint, `#2f5fb5` ink).
 | `os-focus` (and `--color-ring`)      | Same as `--os-accent-ink`                                                     | Focus rings: `focus-visible:ring-os-focus`, no opacity            |
 
 The fill is pastel in both modes, so a label on it is never `os-bg`,
-`os-card` or white: it is always `text-os-on-accent`. `<Button>`,
-`.os-btn-primary`, `chrome.actionBtnPrimary` and the checked `Checkbox` all
-print it. A primary action is a `<Button>` (or `buttonClasses("primary")`);
-`.os-btn-primary` and `actionBtnPrimary` are on their way out.
+`os-card` or white: it is always `text-os-on-accent`. `<Button>` and the
+checked `Checkbox` print it. A primary action is always a `<Button>` (or
+`buttonClasses("primary")`); there is no other primary button class.
 
 Outside the shell (auth screens, the partner portal) `os-accent` is the older
 solid accent: `#0f6e7d` in light, `#a8d3de` in dark.
@@ -131,9 +130,8 @@ solid accent: `#0f6e7d` in light, `#a8d3de` in dark.
   `border-os-accent-ink/40`, `bg-os-accent-ink/10` and so on; `os-accent` is
   the **fill**. A patch at the end of `app.css` still points the older
   `text-os-accent`, `text-os-accent/80`, `border-os-accent` (and `/30`, `/35`,
-  `/40`, `/50`, `/60`) and `bg-os-accent/5` to `/25` at the ink, and labels
-  `bg-os-accent text-os-bg` with `os-on-accent`, until those call sites move
-  to the ink utilities.
+  `/40`, `/50`, `/60`) and `bg-os-accent/5` to `/25` at the ink until those
+  call sites move to the ink utilities.
 
 ### 2.4 Category palettes
 
@@ -387,15 +385,14 @@ Buttons are 13px with an 8px corner.
 
 | Button | Class | Look |
 |---|---|---|
-| Primary | `.os-btn-primary` (`--sm` inline) | Pastel accent fill, near-black label |
+| Primary | `<Button>` / `buttonClasses("primary", size)` | Pastel accent fill, `os-on-accent` label |
 | Solid primary | `<Button solid>` (`.dali-btn--solid`) | Solid accent fill (`--os-accent-ink`) with the page background as its label, for the one decisive action on an auth or onboarding screen; pastel is for everything else |
 | Ghost | `.os-btn-ghost` | Grey text, container fill on hover |
 | Add | `.os-add-btn` (`--sm`, or `chrome.quietBtn`) | Bordered, heavy plus, for "make a new one" |
 | Mode toggle | `.os-edit-btn` + `aria-pressed` | Outlined; fills with the accent when pressed |
 | Page action | `chrome.actionBtn(active)` + `chrome.actionIcon` | 30px (`h-8`), bordered, `rounded-lg`; accent ink and wash when active |
-| Page lead action | `chrome.actionBtnPrimary` | `actionBtn` filled with the accent |
-| Page bar | `PAGE_BAR_BUTTON` | 30px icon square, borderless |
-| Page bar, labelled | `pageBarTextButton(active)` | 30px, 13px grey label (Help, Ask) |
+| Page bar | `PAGE_BAR_BUTTON` | 32px icon square, borderless |
+| Page bar, labelled | `pageBarTextButton(active)` | 32px, 13px grey label (Help, Ask) |
 | Icon only | `IconButton` (`ui/IconButton.tsx`) | Label becomes the tooltip and accessible name; `tone="destructive"`, `shortcut`, `tooltipSide` |
 
 `<Button>` from `ui/Button.tsx` is restyled inside the shell (`.dali-btn`):
@@ -406,9 +403,8 @@ secondary or ghost label to the danger ink (`--color-os-red`) without filling
 it. For a `<Link>` or a bare submit button, `buttonClasses(variant, size,
 className, solid, tone)` gives the same dress. Use it freely.
 
-`.os-btn-tint` (a half-strength tint with the area ink as the label) and the
-`.os-edit-btn--sm` / `--strong` modifiers exist but have one or two users each;
-don't reach for them in new code.
+The `.os-edit-btn--sm` / `--strong` modifiers exist but have one or two users
+each; don't reach for them in new code.
 
 Secondary actions on cards and list rows ("Open", "Mark as read") are
 icon-only `IconButton`s in the card's top right. Choices the user must make
@@ -603,6 +599,9 @@ that opens a panel is `FiltersPopover` from `ui/filter-panel.tsx`, filled with
   progress edge, `success` the done edge, `warning` the review edge, `danger`
   `os-red`. `outline` is for applicant-facing pages. Don't tint the whole chip. Existing tinted chips use
   `tone={tone}` on the same `Pill` until the look is decided.
+- Task, story and epic status has six colors, more than the pill tones hold.
+  Use `StatusDot`, `StatusPill`, `StatusText` or `TASK_STATUS_OPTIONS` from
+  `app/projects/progress/PropertyChip.tsx`, never a tone or a new color list.
 - Tones: `success` (accepted, submitted, completed, open), `accent` (invited,
   scheduled, in review), `warning` (waitlisted, in progress, awaiting),
   `danger` (rejected, cancelled), `neutral` (draft, unknown).

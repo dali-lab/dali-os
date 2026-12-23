@@ -248,7 +248,7 @@ export function RolesDomainsPage({ data }: { data: Data }) {
                           className={cn(
                             "whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs",
                             d.leadAssignmentId ? "bg-os-accent/15 text-os-accent" : "bg-os-well text-os-grey",
-                            domainId === d.domainId && "ring-1 ring-os-accent/60",
+                            domainId === d.domainId && "ring-1 ring-os-accent-ink/60",
                           )}
                         >
                           {domainName(d.domainId)}

@@ -6,11 +6,11 @@ import { withEvents } from "~/lib/events/emit.server";
 import { cancelInterview } from "~/hiring/lib/interviews.server";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { idSchema, parseJson } from "~/lib/validate";
-// import { deprovisionZoomMeeting } from "~/lib/zoom.server"; // S2S Zoom not configured yet
 import { deprovisionInterviewMeet } from "~/hiring/lib/interview-meet";
 import { getInterviewerRecipients, sendInterviewCancelEmails } from "~/hiring/lib/interview-emails";
 import { getActiveInterviewerUserIds, notifyInterviewCancelled } from "~/hiring/lib/interview-notifications";
 import { interviewChangeDeadlines } from "~/hiring/lib/interview-time";
+import { loadApplicantInterview } from "~/hiring/lib/applicant-interview.server";
 
 const CancelSchema = z.object({
   domainApplicationId: idSchema,
@@ -59,21 +59,15 @@ export async function action({ request }: Route.ActionArgs) {
     ));
   }
 
-  const { updated, interviewers, interviewerUserIds } = await withEvents(async (tx) => {
+  const { interviewers, interviewerUserIds } = await withEvents(async (tx) => {
     const interviewers = await getInterviewerRecipients(interview.id, tx);
     const interviewerUserIds = await getActiveInterviewerUserIds(interview.id, tx);
-    const interviewUpdate = await cancelInterview(
-      { interview, by: "applicant", actorId: auth.user.sub, request },
-      tx,
-    );
-    return { updated: interviewUpdate, interviewers, interviewerUserIds };
+    await cancelInterview({ interview, by: "applicant", actorId: auth.user.sub, request }, tx);
+    return { interviewers, interviewerUserIds };
   });
 
-  // Tear down the Google Meet link / hiring-calendar event. Best-effort no-op
-  // when the interview never had one. Zoom S2S (app/lib/zoom.ts) stays dormant.
   await deprovisionInterviewMeet({ id: interview.id, calendarEventId: interview.calendarEventId });
 
-  // Best-effort: send cancellation ICS to applicant + interviewers
   sendInterviewCancelEmails(interview.id, domainApplicationId, interviewers).catch(() => {});
   notifyInterviewCancelled({
     interviewId: interview.id,
@@ -82,5 +76,5 @@ export async function action({ request }: Route.ActionArgs) {
     createdByUserId: auth.user.sub,
   }).catch(() => {});
 
-  return withCors(request, Response.json(updated));
+  return withCors(request, Response.json(await loadApplicantInterview(interview.id)));
 }

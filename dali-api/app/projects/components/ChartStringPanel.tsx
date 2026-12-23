@@ -13,8 +13,19 @@ import { useState } from "react";
 import { useFetcher } from "react-router";
 import { Info, Plus, History, AlertTriangle } from "lucide-react";
 import { cn } from "~/lib/cn";
-import { Select } from "~/components/ui/floating";
+import { Pill } from "~/components/ui/Pill";
+import { InfoTip, Select } from "~/components/ui/floating";
 import { TextInput } from "~/components/ui/TextInput";
+import { LAB_GL_PREFIX } from "~/lib/chart-string-ledger";
+import {
+  GrantPicker,
+  LedgerCard,
+  LedgerRowStatus,
+  PaysForSelect,
+  useLabLines,
+  useLedgerCheck,
+  type LedgerRowView,
+} from "~/projects/components/ChartStringLedger";
 import {
   GL_SUBACTIVITIES,
   PROJECT_FUNDING_TYPES,
@@ -42,7 +53,39 @@ export type ChartStringRowView = {
   note: string | null;
   createdAt: string;
   createdBy: string | null;
+  ledger?: LedgerRowView;
 };
+
+type TermOption = { id: string; code: string };
+
+/** Terms where a missing string matters now: the current one and the next.
+ *  `termOptions` is newest first, so the next term sits just before current. */
+export function upcomingTermIds(termOptions: TermOption[], currentTermId: string | null): string[] {
+  const i = termOptions.findIndex((t) => t.id === currentTermId);
+  if (i < 0) return [];
+  return [termOptions[i].id, ...(i > 0 ? [termOptions[i - 1].id] : [])];
+}
+
+/** Upcoming terms with no string of their own, for a sponsored project that had
+ *  a PTAEO in an earlier term. Payroll would charge it the lab GL. */
+export function missingTerms(
+  rows: Pick<ChartStringRowView, "termId" | "termCode" | "isCurrent" | "type">[],
+  termOptions: TermOption[],
+  currentTermId: string | null,
+): { termId: string; termCode: string; lastCode: string }[] {
+  const index = new Map(termOptions.map((t, i) => [t.id, i]));
+  const current = rows.filter((r) => r.isCurrent);
+  const out: { termId: string; termCode: string; lastCode: string }[] = [];
+  for (const id of upcomingTermIds(termOptions, currentTermId)) {
+    const at = index.get(id) as number;
+    if (current.some((r) => r.termId === id)) continue;
+    const earlier = current
+      .filter((r) => r.type === "PTAEO" && (index.get(r.termId) ?? -1) > at)
+      .sort((a, b) => (index.get(a.termId) as number) - (index.get(b.termId) as number))[0];
+    if (earlier) out.push({ termId: id, termCode: termOptions[at].code, lastCode: earlier.termCode });
+  }
+  return out;
+}
 
 /** A chart string, dot-separated, with the segment that identifies the project
  *  picked out — GL puts it fourth (Activity), PTAEO first (Project). Seeing
@@ -79,7 +122,7 @@ function RowSummary({ row }: { row: ChartStringRowView }) {
   return (
     <span className="text-xs text-os-grey">
       {bits.join(" · ")}
-      {row.createdBy ? ` — ${row.createdBy}` : ""}
+      {row.createdBy ? ` · ${row.createdBy}` : ""}
     </span>
   );
 }
@@ -103,11 +146,20 @@ export function ChartStringPanel({
   // Controlled so choosing a GL project type can fill the string in.
   const [fundingType, setFundingType] = useState("");
   const [chartString, setChartString] = useState("");
+  const [termId, setTermId] = useState(currentTermId ?? termOptions[0]?.id ?? "");
+  const [rapportName, setRapportName] = useState("");
   const isGlType = fundingType === "DALI_GL" || fundingType === "TRANSFER_GL";
+  const isPtaeoType = fundingType === "DALI_PTAEO" || fundingType === "OTHER_PTAEO";
+  const labLines = useLabLines(adding && isGlType);
+  const check = useLedgerCheck(chartString, adding);
+  const paysFor = chartString.toUpperCase().startsWith(LAB_GL_PREFIX) ? chartString.slice(LAB_GL_PREFIX.length) : "";
+  const loudTerms = new Set(upcomingTermIds(termOptions, currentTermId));
 
-  const openForm = () => {
+  const openForm = (prefill: { termId?: string; chartString?: string } = {}) => {
     setFundingType("");
-    setChartString("");
+    setChartString(prefill.chartString ?? "");
+    setTermId(prefill.termId ?? currentTermId ?? termOptions[0]?.id ?? "");
+    setRapportName("");
     setAdding(true);
   };
 
@@ -145,8 +197,37 @@ export function ChartStringPanel({
           </div>
           <RowSummary row={row} />
           {row.note && <span className="text-xs text-os-grey">{row.note}</span>}
+          <LedgerRowStatus
+            ledger={row.ledger}
+            normalized={row.normalized}
+            loud={loudTerms.has(row.termId)}
+            onUse={(value) => openForm({ termId: row.termId, chartString: value })}
+          />
         </div>
       ))}
+
+      {missingTerms(chartStrings, termOptions, currentTermId).map((m) => (
+          <div key={m.termId} className="flex flex-col gap-1 border-b border-os-container pb-3 last:border-0">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-sm font-medium text-foreground">{m.termCode}</span>
+            </div>
+            <span className="text-xs text-os-grey">
+              No {m.termCode} string. This project had its own in {m.lastCode}.
+            </span>
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <Pill size="sm" dot="warning">
+                Charges the lab GL
+              </Pill>
+              <button
+                type="button"
+                className="font-semibold text-os-accent-ink hover:underline"
+                onClick={() => openForm({ termId: m.termId })}
+              >
+                Add {m.termCode} string
+              </button>
+            </div>
+          </div>
+        ))}
 
       {superseded.length > 0 && (
         <div>
@@ -199,7 +280,7 @@ export function ChartStringPanel({
       {!adding ? (
         <button
           type="button"
-          onClick={openForm}
+          onClick={() => openForm()}
           className="flex items-center gap-1.5 self-start text-xs text-os-grey hover:text-foreground touch:min-h-[40px]"
         >
           <Plus className="h-3.5 w-3.5" />
@@ -213,7 +294,8 @@ export function ChartStringPanel({
             <span className="text-xs text-os-grey">Term</span>
             <Select
               name="termId"
-              defaultValue={currentTermId ?? termOptions[0]?.id}
+              value={termId}
+              onChange={setTermId}
               options={termOptions.map((t) => ({ value: t.id, label: t.code }))}
               required
             />
@@ -240,8 +322,34 @@ export function ChartStringPanel({
             />
           </label>
 
+          {isPtaeoType && (
+            <div className="flex flex-col gap-1">
+              <span className="text-xs text-os-grey">Grant</span>
+              <GrantPicker
+                onPick={(g) => {
+                  setChartString(`${g.pta}.XXXXX.${g.org}`);
+                  setRapportName((cur) => cur || g.projectName);
+                }}
+              />
+            </div>
+          )}
+
+          {isGlType && labLines.length > 0 && (
+            <div className="flex flex-col gap-1">
+              <span className="text-xs text-os-grey">Pays for</span>
+              <PaysForSelect
+                lines={labLines}
+                value={paysFor}
+                onChange={(code) => setChartString(`${LAB_GL_PREFIX}${code}`)}
+              />
+            </div>
+          )}
+
           <label className="flex flex-col gap-1">
-            <span className="text-xs text-os-grey">Chart string</span>
+            <span className="flex items-center gap-1.5 text-xs text-os-grey">
+              Chart string
+              <InfoTip content="GL is entity.org.funding.activity.subactivity. PTAEO is project.task.award.expenditure-type.org, and XXXXX in the expenditure type is expected because each charge sets its own." />
+            </span>
             <TextInput
               name="chartString"
               value={chartString}
@@ -250,12 +358,9 @@ export function ChartStringPanel({
               placeholder="523241.5000.B04662.XXXXX.330"
               required
             />
-            <span className="text-xs text-os-grey">
-              {isGlType
-                ? "The lab's projects GL. Programs charge .3000 instead — edit the last segment."
-                : "GL is entity.org.funding.activity.subactivity. PTAEO is project.task.award.expenditure-type.org — XXXXX in the expenditure type is expected."}
-            </span>
           </label>
+
+          {check && <LedgerCard check={check} onUse={setChartString} />}
 
           <div className="grid gap-2 sm:grid-cols-2">
             <TextInput name="fpNumber" placeholder="FP number" />
@@ -263,6 +368,8 @@ export function ChartStringPanel({
           </div>
           <TextInput
             name="rapportName"
+            value={rapportName}
+            onChange={(e) => setRapportName(e.target.value)}
             placeholder="RAPPORT title, if it differs from the project name"
           />
           {current.length > 0 && (
@@ -277,7 +384,7 @@ export function ChartStringPanel({
             <button
               type="submit"
               disabled={busy}
-              className="rounded-os-input bg-os-accent px-3 py-2 text-sm text-os-bg disabled:opacity-50"
+              className="rounded-os-input bg-os-accent px-3 py-2 text-sm text-os-on-accent disabled:opacity-50"
             >
               {busy ? "Saving…" : "Save"}
             </button>

@@ -6,7 +6,7 @@ export type OutreachContextValue = OutreachBoardExtras & {
   rows: RosterRow[];
   alumni: Map<string, RosterRow>;
   currentUserId: string;
-  owners: { id: string; name: string }[];
+  owners: { id: string; name: string; photoUrl?: string | null }[];
 };
 
 const OutreachContext = createContext<OutreachContextValue | null>(null);
@@ -21,7 +21,7 @@ export function OutreachProvider({
   rows: RosterRow[];
   extras: OutreachBoardExtras;
   currentUserId: string;
-  owners: { id: string; name: string }[];
+  owners: { id: string; name: string; photoUrl?: string | null }[];
   children: ReactNode;
 }) {
   const value = useMemo(

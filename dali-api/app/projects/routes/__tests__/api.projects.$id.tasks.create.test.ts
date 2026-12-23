@@ -19,11 +19,14 @@ vi.mock("~/projects/lib/task-sprint.server", async (orig) => ({
   loadBoardSprintContext: vi.fn().mockResolvedValue(null),
 }));
 
-vi.mock("~/projects/lib/project-team.server", () => ({ resolveProjectTeam: vi.fn() }));
+vi.mock("~/projects/lib/project-team.server", async (orig) => ({
+  ...(await orig<typeof import("~/projects/lib/project-team.server")>()),
+  offTeamUserIds: vi.fn(async (_projectId: string, ids: string[]) => ids.filter((id) => !["u1", "u2"].includes(id))),
+}));
 vi.mock("~/projects/lib/task-notifications.server", () => ({ notifyTaskAssigned: vi.fn().mockResolvedValue(undefined) }));
 
 import { requireProjectEditAccess } from "~/lib/auth";
-import { resolveProjectTeam } from "~/projects/lib/project-team.server";
+import { offTeamUserIds } from "~/projects/lib/project-team.server";
 import { prisma } from "~/lib/db.server";
 import { createIssueForTask } from "~/projects/lib/github-task-sync";
 import { nextColumnPosition } from "~/projects/lib/task-position.server";
@@ -111,7 +114,6 @@ describe("POST /api/projects/:id/tasks — access and shape", () => {
 
 describe("POST /api/projects/:id/tasks — assigneeIds", () => {
   beforeEach(() => {
-    vi.mocked(resolveProjectTeam).mockResolvedValue({ kind: "Standard", memberIds: new Set(["u1", "u2"]), source: "term" });
     db.taskAssignee.createMany.mockResolvedValue({ count: 2 });
   });
 
@@ -128,11 +130,11 @@ describe("POST /api/projects/:id/tasks — assigneeIds", () => {
     });
   });
 
-  it("rejects an assignee who is not on the project team and creates nothing", async () => {
+  it("rejects an assignee who is not on the project team and assigns no one", async () => {
     const res = await post({ title: "T", dueAt: DUE, assigneeIds: ["u1", "stranger"] });
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: "Assignees must be on the project team." });
-    expect(db.task.create).not.toHaveBeenCalled();
+    expect(db.taskAssignee.createMany).not.toHaveBeenCalled();
   });
 
   it("rejects malformed assigneeIds", async () => {
@@ -141,9 +143,13 @@ describe("POST /api/projects/:id/tasks — assigneeIds", () => {
     expect((await post({ title: "T", dueAt: DUE, assigneeIds: [""] })).status).toBe(400);
   });
 
-  it("skips the team lookup when no assignees are sent", async () => {
+  it("checks the deduped assignees against the project team", async () => {
+    await post({ title: "T", dueAt: DUE, assigneeIds: ["u1", "u2", "u1"] });
+    expect(offTeamUserIds).toHaveBeenCalledWith("p1", ["u1", "u2"], { request: expect.any(Request) });
+  });
+
+  it("adds no assignees when none are sent", async () => {
     await post({ title: "T", dueAt: DUE });
-    expect(resolveProjectTeam).not.toHaveBeenCalled();
     expect(db.taskAssignee.createMany).not.toHaveBeenCalled();
   });
 });

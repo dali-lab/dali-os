@@ -14,6 +14,7 @@ import {
   type SlotSuggestions,
 } from "~/calendar/components/scheduling";
 import { RoomLocationField } from "~/rooms/components/RoomLocationField";
+import { OptionalGuestsField } from "~/calendar/components/OptionalGuestsField";
 import { getZonedYMD, zonedDayStartUtc } from "~/lib/timezone";
 import { weekStartIsoForDay, weekWindow } from "~/calendar/lib/view-window";
 import { eventTitleOrDefault } from "~/calendar/lib/event-title";
@@ -30,6 +31,7 @@ import { TextArea } from "~/components/ui/TextArea";
 import { confirmGuestChange } from "~/calendar/components/NotesConfirmBody";
 import { guestChanges, RESCHEDULE_NOTES_LINE } from "~/calendar/lib/notes-audience";
 import { fullName } from "~/lib/display";
+import { Button } from "~/components/ui/Button";
 
 // Shape of GET /api/scheduled-meetings/:id/edit-context.
 export type EditContext = {
@@ -55,6 +57,7 @@ export type EditContext = {
     scopeType: "None" | "Group" | "UserList" | "Project";
     groupId: string | null;
     participantUserIds: string[];
+    optionalUserIds?: string[];
     guestEmails: string[];
     googleSynced: boolean;
     organizerId: string;
@@ -98,7 +101,7 @@ function timeToMinutes(t: string): number {
 }
 
 const fieldClass =
-  "w-full px-3.5 py-2.5 text-sm border border-border rounded-[10px] bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-os-accent/40";
+  "w-full px-3.5 py-2.5 text-sm border border-border rounded-[10px] bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-os-focus";
 const labelClass =
   "block text-[11px] font-bold text-muted-foreground uppercase tracking-[0.08em] mb-2";
 
@@ -153,6 +156,7 @@ export function EditMeetingModal({
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
   const [guestEmails, setGuestEmails] = useState<string[]>([]);
+  const [optionalUserIds, setOptionalUserIds] = useState<string[]>([]);
   const [recurrenceRule, setRecurrenceRule] = useState<string | null>(null);
 
   const [saving, setSaving] = useState(false);
@@ -201,6 +205,7 @@ export function EditMeetingModal({
         setRoomIds(data.meeting.roomIds ?? []);
         setDescription(data.meeting.description ?? "");
         setGuestEmails(data.meeting.guestEmails);
+        setOptionalUserIds(data.meeting.optionalUserIds ?? []);
         if (data.meeting.scopeType === "Group" && data.meeting.groupId) {
           // Anyone on the meeting who isn't in the group was invited on top of
           // it; select them too so saving doesn't drop them.
@@ -381,6 +386,10 @@ export function EditMeetingModal({
         guestEmails,
       };
       payload.roomIds = roomIds;
+      if (ctx?.meeting.optionalUserIds) {
+        const invited = new Set(resolvedParticipantIds);
+        payload.optionalUserIds = optionalUserIds.filter((id) => invited.has(id));
+      }
       const local = new Date(`${date}T${startTime}`);
       if (!isNaN(local.getTime())) payload.startTime = local.toISOString();
       if (recurrenceRule) payload.recurrenceRule = recurrenceRule;
@@ -501,6 +510,18 @@ export function EditMeetingModal({
               onChangeGuestEmails={ctx.meeting.googleSynced ? setGuestEmails : undefined}
             />
           </FieldRow>
+          {ctx.meeting.optionalUserIds && (
+            <OptionalGuestsField
+              guests={resolvedParticipantIds
+                .filter((id) => id !== ctx.meeting.organizerId)
+                .map((id) => {
+                  const u = usersById.get(id);
+                  return { id, name: (u && fullName(u)) || u?.daliEmail || "Unnamed member", photoUrl: u?.photoUrl };
+                })}
+              optionalIds={optionalUserIds}
+              onChange={setOptionalUserIds}
+            />
+          )}
 
           {/* Date & Time */}
           <div>
@@ -605,14 +626,13 @@ export function EditMeetingModal({
 
       {ctx && !loadError && !ctx.meeting.editLockedReason && (
         <ModalFooter onCancel={onClose} cancelLabel="Cancel">
-          <button
+          <Button variant="primary" size="md"
             type="button"
             onClick={save}
             disabled={!canSave}
-            className="os-btn-primary disabled:opacity-50"
           >
             {saving ? "Saving…" : "Save changes"}
-          </button>
+          </Button>
         </ModalFooter>
       )}
     </Modal>,

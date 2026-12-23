@@ -15,7 +15,7 @@ If you only have view access, you read the same page but can't edit. Who can ope
 
 Click the title to rename the document, or click its name in the breadcrumb at the top. Above the title you can add an icon and a cover image. Core members can also add tags to project and General documents.
 
-Type `/` on an empty line to open the slash menu, then keep typing to filter it. It offers headings, bullet, numbered and check lists, quotes, code, dividers, toggle lists, tables, images, files, videos, callouts, bookmarks, a page break and two or three column layouts. Press Enter to insert the one you highlighted.
+Type `/` on an empty line to open the slash menu, then keep typing to filter it. It offers headings, bullet, numbered and check lists, quotes, code, dividers, toggle lists, tables, images, files, videos, callouts, bookmarks, a page break and two or three column layouts. At the end of the menu are components: quick links, pinned cards, a timeline, a resource list, stats, a bar chart, a gallery, a feature, a collection, a spacer and custom code. Press Enter to insert the one you highlighted.
 
 To add an image or file without the menu, paste it (⌘V or Ctrl+V) or drag it onto the page from your computer or another site. It uploads where you drop it, or below the line you're on. A table cell can't hold an image, so one pasted or dropped in a table goes below the table.
 
@@ -41,8 +41,8 @@ Choose **Version history** from the menu, or press Cmd-Option-Shift-H. The panel
 
 When the lab's AI is switched on, the slash menu has **Ask AI**, and selecting text shows an **Edit with AI** button. The AI bar offers:
 
-- With text selected: **Improve Writing**, **Fix Spelling & Grammar**, **Translate…** and **Simplify**.
-- With nothing selected: **Continue Writing**, **Summarize**, **Add Action Items** and **Write Anything…**.
+- With text selected: **Improve writing**, **Fix spelling and grammar**, **Translate…** and **Simplify**.
+- With nothing selected: **Continue writing**, **Summarize**, **Add action items** and **Write anything…**.
 
 The result appears in the document first. Click **Accept** to keep it or **Revert** to undo it. Each person has a daily limit on AI requests.
 
@@ -51,14 +51,14 @@ The result appears in the document first. Click **Accept** to keep it or **Rever
 Type `/task` to add a task from inside the document. You need a title and a board. In a project's document the task files on that project and the board isn't shown. In any other document, pick a board from the list. The list starts with the lab boards, then your projects, then all projects, and the search box above it narrows every group.
 
 - **Lab boards**: the **Core taskboard**, for Core, and the **Education taskboard**, for Core and this term's instructors.
-- **Your projects**: active projects you're staffed on.
-- **All projects**: every other active project. Only Core can add to these.
+- **Your projects**: projects you're staffed on, except archived ones.
+- **All projects**: every other project that isn't archived. Only Core can add to these.
 
-A new task starts in **To do** and has an owner, which is you if you're on that board's team. You can change the status, the owner and the due date before you add it. The due date is never required. It starts as the board's suggestion, and a line under the fields says where it comes from.
+A new task starts in **To do** and is assigned to you if you're on that board's team. You can change the status, the assignees and the due date before you add it. Only people on the board's team can be assigned. On a project, **Part of** files the task under an epic or story. The due date is never required. It starts as the board's suggestion, and a line under the fields says where it comes from.
 
-- **Projects**: Status, Sprint, Owner, Parent story and Due. The task goes in the current sprint and is due on its last day.
-- **Core taskboard**: Status, Sprint, Owner and Due, with the same sprint and due date.
-- **Education taskboard**: Status, Owner, Offering and Due. There's no sprint. The task is due the day before the offering's next session, or on Sunday of this week with no offering. In an offering's own document the offering is already filled in.
+- **Projects**: Status, Sprint, Assignee, Part of and Due. The task goes in the current sprint and is due on its last day.
+- **Core taskboard**: Status, Sprint, Assignee and Due, with the same sprint and due date.
+- **Education taskboard**: Status, Assignee, Offering and Due. There's no sprint. The task is due the day before the offering's next session, or on Sunday of this week with no offering. In an offering's own document the offering is already filled in.
 
 Choosing **Backlog** hides the sprint and the due date. Once added, the task shows in the document with its status, owner and date, and its title opens the task on its board. Next to the title it names where the task lives: the project, **Core taskboard**, or the offering. The option only appears if you can edit the document and can add tasks to at least one board.
 

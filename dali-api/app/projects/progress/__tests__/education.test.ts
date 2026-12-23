@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { deadlineSuggestions, deadlineValueFor, educationDefaultMs, nextSessionCaption, type DeadlineContext } from "../deadline";
 import { buildDeadlineContext } from "../DeadlinePicker";
 import { NO_OFFERING, nextSessionMs, offeringPickerOptions, sessionCounts } from "../offerings";
-import { DEFAULT_DUE, applyDue, applyDueToParams, parseDue, usesDueFilter, parseFilters, filterFields, listColumns, groupOptions } from "../state";
+import { DEFAULT_DUE, applyDue, defaultDisplayPrefs, applyDueToParams, parseDue, usesDueFilter, parseFilters, filterFields, listColumns, groupOptions } from "../state";
 import { applyZoomToParams, parseZoom, applyOfferingToBoardParams } from "../timeline/params";
 import { NO_OFFERING_ROW, buildOfferingRows, yearTimelineColumns } from "../timeline/offerings";
 import { defaultDeadline, initialForm, withOffering, withStatus, createBody, type SeedContext } from "../new-task/form";
@@ -106,10 +106,15 @@ describe("Due filter", () => {
 describe("Education board shape", () => {
   it("groups, filters and list columns follow the spec", () => {
     expect(groupOptions("EducationBoard")).toEqual(["status", "offering", "owner"]);
-    expect(filterFields("EducationBoard")).toEqual(["owner", "offering", "overdue"]);
-    expect(listColumns("EducationBoard")).toEqual(["offering", "status", "deadline", "owner"]);
+    expect(filterFields("EducationBoard")).toEqual(["owner", "offering", "overdue", "dependencies"]);
+    expect(listColumns("EducationBoard")).toEqual(["offering", "status", "deadline", "owner", "blockedBy"]);
     expect(listColumns("EducationBoard")).not.toContain("sprint");
     expect(cardFieldOptions("EducationBoard").map((f) => f.key)).toEqual(["parent", "owner", "deadline"]);
+  });
+
+  it("filters to blocked tasks and keeps the Blocked by column off until asked for", () => {
+    expect(parseFilters(new URLSearchParams("deps=blocked"), "EducationBoard").dependencies).toBe("blocked");
+    expect(defaultDisplayPrefs("EducationBoard").columns.blockedBy).toBe(false);
   });
 
   it("reads the offering filter from the URL", () => {

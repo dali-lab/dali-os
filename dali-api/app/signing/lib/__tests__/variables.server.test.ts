@@ -37,6 +37,25 @@ describe("resolveSigningVariablesForSigner — menteeName", () => {
     expect(v.menteeName).toBe("");
   });
 
+  it("falls back to 'your mentee' for a mentor with no mentees this term", async () => {
+    const v = await resolveSigningVariablesForSigner("u-mentor", {
+      termCode: "26F",
+      role: "member",
+      termId: "t1",
+    });
+    expect(v.menteeName).toBe("your mentee");
+  });
+
+  it("falls back when every paired mentee's name is blank", async () => {
+    h.mentees = [{ mentee: { firstName: "", lastName: "" } }];
+    const v = await resolveSigningVariablesForSigner("u-mentor", {
+      termCode: "26F",
+      role: "member",
+      termId: "t1",
+    });
+    expect(v.menteeName).toBe("your mentee");
+  });
+
   it("names the two mentees a mentor mentors this term", async () => {
     h.mentees = [
       { mentee: { firstName: "Alex", lastName: "One" } },

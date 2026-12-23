@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { buttonClasses } from "~/components/ui/Button";
 import { useFetcher } from "react-router";
 import { RotateCcw, Wallet } from "lucide-react";
 import { useConfirmSubmit } from "~/components/ui/dialog";
@@ -13,7 +14,7 @@ export function WalletSettingsBlock({
 }: {
   wallet: { apple: boolean; google: boolean };
 }) {
-  const { actionBtn, actionBtnPrimary } = useOsChrome();
+  const { actionBtn } = useOsChrome();
   const revokeFetcher = useFetcher<{ error?: string } | null>();
   const [googleBusy, setGoogleBusy] = useState(false);
   const confirmSubmit = useConfirmSubmit();
@@ -59,7 +60,7 @@ export function WalletSettingsBlock({
         {(wallet.apple || wallet.google) && (
           <div className="flex flex-wrap gap-2">
             {wallet.apple && (
-              <a href="/api/wallet/apple/pass" className={actionBtnPrimary}>
+              <a href="/api/wallet/apple/pass" className={buttonClasses("primary", "sm")}>
                 Add to Apple Wallet
               </a>
             )}

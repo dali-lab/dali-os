@@ -38,6 +38,7 @@ import {
 import type { BannerDTO } from "~/core/lib/banners.server";
 import { TextInput } from "~/components/ui/TextInput";
 import { TextArea } from "~/components/ui/TextArea";
+import { Button } from "~/components/ui/Button";
 
 type EditorData = {
   banner: BannerDTO | null;
@@ -188,9 +189,9 @@ export function BannerEditor({ data }: { data: EditorData }) {
           <button type="button" className={os.actionBtn()} disabled={busy} onClick={() => persist(false)}>
             {existing?.published ? "Unpublish" : "Save draft"}
           </button>
-          <button type="button" className={os.actionBtnPrimary} disabled={busy} onClick={() => persist(true)}>
+          <Button variant="primary" size="sm" type="button" disabled={busy} onClick={() => persist(true)}>
             {existing?.published ? "Save changes" : startsLater ? "Schedule" : "Publish now"}
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -563,10 +564,10 @@ function BannerPreview({ banner }: { banner: Parameters<typeof BannerContent>[0]
       <div
         ref={cardRef}
         inert
-        className="absolute left-1/2 top-6 overflow-hidden rounded-os-card border border-os-container bg-os-card"
+        className="absolute left-1/2 top-6 isolate overflow-hidden rounded-os-card border border-os-container bg-os-card"
         style={{ width: cardWidth, transform: `translateX(-50%) scale(${scale})`, transformOrigin: "top center" }}
       >
-        <span className="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-black/50 text-white">
+        <span className="absolute right-4 top-4 z-[1] flex h-9 w-9 items-center justify-center rounded-full bg-[var(--os-on-art-chip)] text-[var(--os-on-art-ink)]">
           <X className="h-4 w-4" />
         </span>
         <BannerContent banner={banner} inert />

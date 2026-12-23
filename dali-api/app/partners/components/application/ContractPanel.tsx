@@ -10,6 +10,7 @@ import { FileSignature, FileCheck2, Download } from "lucide-react";
 import { Select } from "~/components/ui/floating";
 import { Button } from "~/components/ui/Button";
 import { Pill, type PillTone } from "~/components/ui/Pill";
+import { useDialog } from "~/components/ui/dialog";
 import { postPartnerApplicationIntent } from "../../lib/partner-detail-fetch";
 import type { PartnerContractStatus } from "../../lib/partner-contract.server";
 import { RAIL_CONTROL, RAIL_LINK } from "./rail";
@@ -45,6 +46,7 @@ export function ContractPanel({
 }) {
   const [documentId, setDocumentId] = useState(documents[0]?.id ?? "");
   const [sending, setSending] = useState(false);
+  const dialog = useDialog();
   const [error, setError] = useState<string | null>(null);
 
   async function send() {
@@ -62,6 +64,32 @@ export function ContractPanel({
     }
     onChanged?.();
   }
+
+  async function withdraw() {
+    const ok = await dialog.confirm({
+      title: "Withdraw this contract?",
+      description:
+        "The partner can no longer sign it and is emailed that it was withdrawn. You can then send a corrected contract.",
+      tone: "destructive",
+      confirmLabel: "Withdraw",
+    });
+    if (!ok) return;
+    setSending(true);
+    setError(null);
+    const res = await postPartnerApplicationIntent(applicationId, "contract-withdraw", {});
+    setSending(false);
+    if (!res.ok) {
+      setError(res.error ?? "Couldn't withdraw the contract.");
+      return;
+    }
+    onChanged?.();
+  }
+
+  const withdrawButton = status.state === "Sent" && canSend && (
+    <Button variant="secondary" size="xs" onClick={() => void withdraw()} disabled={sending} className="self-start">
+      Withdraw contract
+    </Button>
+  );
 
   if (compact) {
     return (
@@ -82,6 +110,7 @@ export function ContractPanel({
         {status.state === "Sent" && (
           <span className="text-xs text-os-grey">Waiting on the partner's signature.</span>
         )}
+        {withdrawButton}
         {status.state === "NotSent" && canSend && (
           documents.length === 0 ? (
             <p className="text-xs text-os-grey">No contract templates yet.</p>
@@ -147,6 +176,7 @@ export function ContractPanel({
           Waiting on the partner's signature.
         </p>
       )}
+      {withdrawButton}
 
       {status.state === "NotSent" && canSend && (
         <div className="flex flex-col gap-2">

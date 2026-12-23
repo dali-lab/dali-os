@@ -4,17 +4,11 @@ const db = vi.hoisted(() => ({
   project: { findFirst: vi.fn(), create: vi.fn() },
   task: { findMany: vi.fn() },
   taskView: { findMany: vi.fn() },
-  user: { findMany: vi.fn() },
 }));
 vi.mock("~/lib/db.server", () => ({ prisma: db }));
-const refs = vi.hoisted(() => ({ domains: vi.fn(), members: vi.fn() }));
-vi.mock("~/lib/reference-cache.server", () => ({
-  activeDomainOptions: refs.domains,
-}));
 vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: async (v: string | null) => (v ? `signed:${v}` : null) }));
-vi.mock("~/lib/core-members.server", () => ({
-  listActiveCoreMembers: refs.members,
-}));
+const team = vi.hoisted(() => ({ resolve: vi.fn(), people: vi.fn() }));
+vi.mock("~/projects/lib/project-team.server", () => ({ resolveProjectTeam: team.resolve, teamPeople: team.people }));
 
 import { loadCoreTaskboard } from "~/core/lib/taskboard.server";
 
@@ -22,9 +16,13 @@ const CORE = { id: "core1", name: "Core" };
 
 beforeEach(() => {
   vi.resetAllMocks();
-  refs.domains.mockResolvedValue([{ id: "d1", displayName: "Design" }]);
-  refs.members.mockResolvedValue([{ userId: "u1", name: "Ada Lovelace" }]);
-  db.user.findMany.mockResolvedValue([{ id: "u1", photoUrl: "uploads/ada.png" }]);
+  team.resolve.mockResolvedValue({ kind: "CoreBoard", memberIds: new Set(["u1", "admin1"]), source: "core" });
+  team.people.mockImplementation(async (ids: Iterable<string>) =>
+    [
+      { id: "u1", name: "Ada Lovelace", image: "signed:ada" },
+      { id: "admin1", name: "Grace Hopper", image: null },
+    ].filter((p) => [...ids].includes(p.id)),
+  );
 });
 
 describe("loadCoreTaskboard", () => {
@@ -70,9 +68,20 @@ describe("loadCoreTaskboard", () => {
       assignees: [{ id: "u1", name: "Ada Lovelace" }],
       hasUnread: true,
     });
-    expect(out.options.members).toEqual([{ id: "u1", name: "Ada Lovelace", photoUrl: "signed:uploads/ada.png", domainId: null }]);
-    expect(out.options.domains).toEqual([{ id: "d1", name: "Design" }]);
     expect(out.options.epics).toEqual([]);
+  });
+
+  it("lists everyone the board accepts as an assignee, admins outside Core included", async () => {
+    db.project.findFirst.mockResolvedValue(CORE);
+    db.task.findMany.mockResolvedValue([]);
+    const out = await loadCoreTaskboard("admin1", new Request("http://x/core"));
+    expect(team.resolve).toHaveBeenCalledWith("core1", { request: expect.any(Request) });
+    expect(out.options.members).toEqual([
+      { id: "u1", name: "Ada Lovelace", photoUrl: "signed:ada", domainId: null },
+      { id: "admin1", name: "Grace Hopper", photoUrl: null, domainId: null },
+    ]);
+    expect(out.options.owners.map((o) => o.id)).toEqual(["u1", "admin1"]);
+    expect(out.options.domains).toEqual([]);
   });
 
   it("skips the views lookup on an empty board", async () => {

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { personOption } from "~/components/ui/PersonPicker";
 import { useFetcher } from "react-router";
 import { UserMinus } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
@@ -75,7 +76,7 @@ function AddPeopleForm({ journeyId, people }: { journeyId: string; people: Journ
   const fetcher = useFetcher<{ ok: boolean; error?: string }>();
   const [userId, setUserId] = useState("");
   const [role, setRole] = useState<JourneyRole>("editor");
-  const options = useMemo(() => people.map((p) => ({ value: p.id, label: p.name, description: p.email })), [people]);
+  const options = useMemo(() => people.map((p) => personOption({ ...p, secondary: p.email })), [people]);
 
   const add = () => {
     if (!userId) return;

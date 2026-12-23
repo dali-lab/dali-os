@@ -1,4 +1,6 @@
 import { useRef, useState } from "react";
+import { cn } from "~/lib/cn";
+import { Z } from "~/components/ui/z";
 import { Form as RRForm } from "react-router";
 import { ArrowDown } from "lucide-react";
 import { DocEditor } from "~/components/doc";
@@ -112,7 +114,7 @@ export function SigningFillView({
       </RRForm>
 
       {showFollowAlong && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-6 z-40 flex justify-center px-4">
+        <div className={cn("pointer-events-none fixed inset-x-0 bottom-6 flex justify-center px-4", Z.chromeTop)}>
           <div className="pointer-events-auto flex items-center gap-3 rounded-full border border-border bg-card/95 px-4 py-2 shadow-lg backdrop-blur">
             <div className="flex items-center gap-2">
               <ProgressBar pct={pct} className="w-24" />

@@ -1,3 +1,4 @@
+import { useOsChrome } from "~/components/os-chrome";
 import { useState } from "react";
 import { Link, useActionData, useLoaderData, useNavigation, useSubmit } from "react-router";
 import { Coffee, FileText } from "lucide-react";
@@ -8,6 +9,7 @@ import { Button, buttonClasses } from "~/components/ui/Button";
 import { loadCoffeeChat, respondToCoffeeChat } from "~/members/lib/coffee-chat.server";
 import { inviteCopy, KIND_HEADINGS, parseDeclineReason } from "~/members/lib/coffee-chat";
 import { DeclineReasonModal } from "~/members/components/CoffeeChatDecline";
+import { CoinBadge } from "~/components/alumni-game/CoinBadge";
 
 const heading = (data: unknown) =>
   KIND_HEADINGS[(data as { chat?: { kind?: keyof typeof KIND_HEADINGS } } | undefined)?.chat?.kind ?? "CoffeeChat"];
@@ -51,6 +53,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 
 export default function CoffeeChat() {
   const { chat } = useLoaderData<typeof loader>();
+  const { pageTitle } = useOsChrome();
   const actionData = useActionData<typeof action>();
   const busy = useNavigation().state !== "idle";
   const submit = useSubmit();
@@ -62,7 +65,7 @@ export default function CoffeeChat() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="font-heading text-4xl font-medium text-foreground">{KIND_HEADINGS[chat.kind]}</h1>
+      <h1 className={pageTitle}>{KIND_HEADINGS[chat.kind]}</h1>
       <article className="flex flex-col gap-4 rounded-os-card bg-os-card p-5">
         <div className="flex items-start gap-3">
           <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] bg-os-accent/15 text-os-accent">
@@ -82,10 +85,11 @@ export default function CoffeeChat() {
         )}
 
         {chat.role === "recipient" && chat.status === "Pending" && (
-          <div className="flex gap-2">
+          <div className="flex items-center gap-2">
             <Button onClick={() => submit({ answer: "accept" }, { method: "post" })} disabled={busy}>
               Accept
             </Button>
+            <CoinBadge reason={chat.kind === "ResumeReview" ? "resume_review" : "coffee_chat"} />
             <Button variant="secondary" onClick={() => setDeclining(true)} disabled={busy}>
               Decline
             </Button>

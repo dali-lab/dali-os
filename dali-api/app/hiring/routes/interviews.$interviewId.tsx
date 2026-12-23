@@ -445,7 +445,7 @@ export default function InterviewDetailPage() {
   })
   const editorClass = cn(
     'rounded-lg border border-transparent bg-os-well',
-    isCompleted ? 'opacity-75' : 'focus-within:ring-2 focus-within:ring-os-accent/40',
+    isCompleted ? 'opacity-75' : 'focus-within:ring-2 focus-within:ring-os-focus',
   )
   const sessionExpired = (
     <p className="rounded-os-item bg-os-amber/10 px-3 py-2 text-sm text-os-amber">
@@ -524,7 +524,7 @@ export default function InterviewDetailPage() {
                   features="notes"
                   density="compact"
                   placeholder="If we reject this candidate, what feedback should we provide?"
-                  className="rounded-lg border border-transparent bg-os-well focus-within:ring-2 focus-within:ring-os-accent/40"
+                  className="rounded-lg border border-transparent bg-os-well focus-within:ring-2 focus-within:ring-os-focus"
                   collab={{
                     documentName: `review:${review.id}:rejectionRationale`,
                     token: collabToken,

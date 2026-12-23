@@ -3,37 +3,33 @@ import { prisma } from "~/lib/db.server";
 import { requireLabMemberSession, requireProjectEditAccess } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { isTaskStatus } from "../lib/task-board";
-import { InvalidDependencyTargetError } from "../lib/epics.server";
+import { archiveOwnerFields, InvalidDependencyTargetError } from "../lib/epics.server";
+import { OffTeamError, personSummary } from "../lib/project-team.server";
+import { fullName } from "~/lib/display";
+import { USER_NAME_PHOTO_SELECT, USER_NAME_SELECT } from "~/lib/prisma-shapes";
 import {
   deleteStory,
-  isStoryPriority,
   normStoryText,
   parseStoryDay,
+  StoryMoveError,
   updateStory,
   type StoryFields,
 } from "../lib/stories.server";
 import { canReadBoardProject } from "../lib/board-access.server";
 
-// POST   /api/stories/:id  — edit. Body: { title?, notes?, startsAt?,
-//                            endsAt?, dependsOn? }
-// DELETE /api/stories/:id  — delete the story.
-//
-// Same permission model as epic edit (isCore === Admin || Core).
-
 type EditBody = {
   title?: string;
   notes?: string | null;
-  // Date-only strings (YYYY-MM-DD) or null to clear. Stored as UTC midnight so
-  // the timeline's UTC day math lands on the column the user picked.
   startsAt?: string | null;
   endsAt?: string | null;
-  // Full replacement set of story ids this story depends on (waits for).
   dependsOn?: string[];
   successMetric?: string | null;
   acceptanceCriteria?: string | null;
   category?: string | null;
-  priority?: string | null;
   statusOverride?: string | null;
+  epicId?: string;
+  ownerId?: string | null;
+  archived?: boolean;
 };
 
 function isNullableString(v: unknown): boolean {
@@ -48,9 +44,11 @@ function isEditBody(x: unknown): x is EditBody {
   if (!isNullableString(o.successMetric)) return false;
   if (!isNullableString(o.acceptanceCriteria)) return false;
   if (!isNullableString(o.category)) return false;
-  if (!isNullableString(o.priority)) return false;
   if (!isNullableString(o.statusOverride)) return false;
   if (!isNullableString(o.startsAt)) return false;
+  if (o.epicId !== undefined && (typeof o.epicId !== "string" || !o.epicId)) return false;
+  if (!isNullableString(o.ownerId)) return false;
+  if (o.archived !== undefined && typeof o.archived !== "boolean") return false;
   if (!isNullableString(o.endsAt)) return false;
   if (
     o.dependsOn !== undefined &&
@@ -72,10 +70,14 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       id: true,
       title: true,
       notes: true,
-      priority: true,
       checklist: true,
       statusOverride: true,
       epicId: true,
+      successMetric: true,
+      ownerId: true,
+      archivedAt: true,
+      owner: { select: USER_NAME_PHOTO_SELECT },
+      archivedBy: { select: USER_NAME_SELECT },
       epic: { select: { title: true, projectId: true } },
       dependencies: { select: { dependsOnStoryId: true } },
       blocking: { select: { storyId: true } },
@@ -90,13 +92,17 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       id: story.id,
       title: story.title,
       notes: story.notes,
-      priority: story.priority,
       checklist: story.checklist ?? [],
       statusOverride: story.statusOverride,
       epicId: story.epicId,
       dependsOn: story.dependencies.map((d) => d.dependsOnStoryId),
       blocks: story.blocking.map((d) => d.storyId),
       epicTitle: story.epic.title,
+      successMetric: story.successMetric,
+      ownerId: story.ownerId,
+      owner: await personSummary(story.owner),
+      archivedAt: story.archivedAt ? story.archivedAt.toISOString() : null,
+      archivedBy: story.archivedBy ? { id: story.archivedBy.id, name: fullName(story.archivedBy) } : null,
     }),
   );
 }
@@ -111,7 +117,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   const storyId = params.id!;
   const story = await prisma.userStory.findUnique({
     where: { id: storyId },
-    select: { id: true, epic: { select: { projectId: true } } },
+    select: { id: true, archivedAt: true, epic: { select: { projectId: true } } },
   });
   if (!story) {
     return withCors(request, Response.json({ error: "Story not found" }, { status: 404 }));
@@ -139,7 +145,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     return withCors(request, Response.json({ error: "Invalid body" }, { status: 400 }));
   }
 
-  const data: StoryFields = {};
+  const data: StoryFields = archiveOwnerFields(body, story.archivedAt);
 
   if (body.title !== undefined) {
     const title = body.title.trim();
@@ -156,15 +162,6 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (body.acceptanceCriteria !== undefined)
     data.acceptanceCriteria = normStoryText(body.acceptanceCriteria);
   if (body.category !== undefined) data.category = normStoryText(body.category);
-  if (body.priority !== undefined) {
-    if (body.priority === null || body.priority === "") {
-      data.priority = null;
-    } else if (isStoryPriority(body.priority)) {
-      data.priority = body.priority;
-    } else {
-      return withCors(request, Response.json({ error: "Invalid priority" }, { status: 400 }));
-    }
-  }
 
   if (body.statusOverride !== undefined) {
     if (body.statusOverride === null || body.statusOverride === "") {
@@ -175,6 +172,8 @@ export async function action({ request, params }: Route.ActionArgs) {
       return withCors(request, Response.json({ error: "Invalid statusOverride" }, { status: 400 }));
     }
   }
+
+  if (body.epicId !== undefined) data.epicId = body.epicId;
 
   for (const key of ["startsAt", "endsAt"] as const) {
     const raw = body[key];
@@ -202,6 +201,9 @@ export async function action({ request, params }: Route.ActionArgs) {
   } catch (err) {
     if (err instanceof InvalidDependencyTargetError) {
       return withCors(request, Response.json({ error: "Invalid dependency target" }, { status: 400 }));
+    }
+    if (err instanceof OffTeamError || err instanceof StoryMoveError) {
+      return withCors(request, Response.json({ error: err.message }, { status: 400 }));
     }
     throw err;
   }

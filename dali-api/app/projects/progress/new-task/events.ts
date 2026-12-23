@@ -1,3 +1,6 @@
+import { boardBasePath } from "~/lib/task-href";
+import { boardPolicy } from "~/projects/lib/board-policy";
+
 export const NEW_TASK_EVENT = "dali:new-task";
 export const NEW_TASK_ANYWHERE_EVENT = "dali:new-task-anywhere";
 
@@ -9,6 +12,7 @@ export function requestNewTask(): void {
 
 export const NEW_TASK_PARAM = "new";
 
-export function boardNewTaskHref(target: { kind: "project"; id: string } | { kind: "core" }): string {
-  return target.kind === "core" ? `/core?${NEW_TASK_PARAM}=1` : `/projects/${target.id}?tab=progress&${NEW_TASK_PARAM}=1`;
+export function newTaskHref(projectId: string, kind?: string | null): string {
+  const tab = boardPolicy(kind).kind === "Standard" ? "tab=progress&" : "";
+  return `${boardBasePath(projectId, kind)}?${tab}${NEW_TASK_PARAM}=1`;
 }

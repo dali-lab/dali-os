@@ -1,11 +1,12 @@
-import { redirect, useLoaderData } from "react-router";
+import { redirect, useLoaderData, type ShouldRevalidateFunctionArgs } from "react-router";
 import type { Route } from "./+types/education.taskboard";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { getUserRoles } from "~/lib/roles";
-import { redirectDartmouthToPortal } from "~/education/lib/access.server";
+import { redirectNonMemberToPortalEducation } from "~/education/lib/access.server";
 import { loadEducationProgress } from "~/education/lib/taskboard/progress.server";
 import { isCurrentTermInstructor } from "~/projects/lib/education-board.server";
+import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
 import { ProgressTab } from "~/projects/progress/ProgressTab";
 
 export const meta: Route.MetaFunction = () => [{ title: "Taskboard · DALI OS" }];
@@ -13,7 +14,7 @@ export const meta: Route.MetaFunction = () => [{ title: "Taskboard · DALI OS" }
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const portalRedirect = redirectDartmouthToPortal(auth);
+  const portalRedirect = await redirectNonMemberToPortalEducation(auth, request);
   if (portalRedirect) return portalRedirect;
   const roles = await getUserRoles(auth.user.sub, request);
   const allowed = roles.isCore || (await isCurrentTermInstructor(auth.user.sub, request));
@@ -23,6 +24,10 @@ export async function loader({ request }: Route.LoaderArgs) {
   const page = await loadEducationProgress({ userId: auth.user.sub, request, currentUserName });
   if (!page) return redirect("/education");
   return { ...page, currentUserId: auth.user.sub, currentUserName };
+}
+
+export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
+  return skipClientOnlySearchChange(args, []);
 }
 
 export default function EducationTaskboard() {

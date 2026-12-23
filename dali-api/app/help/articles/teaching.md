@@ -27,7 +27,7 @@ On the **Details** tab you can edit the course details and description (**Save d
 
 ## Sessions
 
-The **Sessions** tab shows your sessions on a calendar. Switch between **Month**, **Week** and **List**. Click a day or **Add session** to add one. A new session starts with the time and location of your last one. To add a run of sessions, pick a repeat such as weekly on Monday and Wednesday until the end of the term. Each repeat becomes its own session, up to 60, that you can rename or move afterward. Click a session to edit it, take attendance or see its materials. Each session has a topic, date, start and end times, location, recording URL and notes for students. Deleting a session also deletes its attendance.
+The **Sessions** tab shows your sessions on a calendar. Switch between **Month**, **Week** and **List**. Click a day or **Add session** to add one. A new session starts with the time and location of your last one. To add a run of sessions, pick a repeat such as weekly on Monday and Wednesday until the end of the term. Each repeat becomes its own session, up to 60, that you can rename or move afterward. Click a session to edit it, take attendance or see its materials. Each session has a topic, date, start and end times, location, recording URL and notes for students. Every session needs an end time. Deleting a session also deletes its attendance.
 
 When Core turns on session invites, each approved student gets a calendar invite for every upcoming session, sent from the Education email. Invites update when you change a session and are cancelled when you delete one or unpublish the course.
 
@@ -62,7 +62,7 @@ On the **Applications** tab, filter by status and open an application to read th
 
 Open the **Roster** tab. Click **Take attendance**, mark each student **Present**, **Absent** or **Excused**, then **Done**. A Present mark also earns the student a CE credit.
 
-To let students mark themselves, pick the session and click **Open self check-in**. A QR code and link appear to project in class. Click **Close check-in** when you are done. It also closes on its own about 30 minutes after the session ends. The roster also has a **Performance** view of grades per assignment.
+To let students mark themselves, pick the session and click **Open self check-in**. A QR code and link appear to project in class. Click **Close check-in** when you are done. It also closes on its own about 30 minutes after the session ends. The roster also has a **Performance** view of grades per assignment, where a submission turned in again after you graded it shows **Needs regrade** until you grade it again.
 
 ## Assignments and grading
 
@@ -72,7 +72,7 @@ Open an assignment to see each student's submission. Enter a score if the assign
 
 ## Announcements and discussion
 
-The **Discussion** tab has **New post** for the class discussion and **New announcement**, which notifies every approved student in the app and by email, depending on their notification settings. Students can also post and reply here.
+The **Discussion** tab has two parts. Under **Announcements**, **New announcement** notifies every approved student in the app and by email, depending on their notification settings, and you can reply to an announcement. The **Discussion board** below is the same board students see in their course: read and answer their questions, start a conversation, and delete posts that don't belong.
 
 ## Feedback
 

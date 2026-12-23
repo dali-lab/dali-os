@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Form } from "react-router";
+import { Pill } from "~/components/ui/Pill";
 import { Check, Minus, X } from "lucide-react";
 import { Button } from "~/components/ui/Button";
 import { Segmented } from "~/components/ui/Segmented";
@@ -22,7 +23,7 @@ export type MatrixSession = {
   id: string;
   sequence: number;
   datetime: string | Date;
-  endsAt?: string | Date | null;
+  endsAt: string | Date;
 };
 export type MatrixStudent = {
   applicationId: string;
@@ -36,7 +37,7 @@ export type PerformanceAssignment = { id: string; title: string; points: number 
 /** Per-student per-assignment grade/score for the Performance view. */
 export type PerformanceSubmissions = Record<
   string,
-  Record<string, { grade: string | null; score: number | null }>
+  Record<string, { grade: string | null; score: number | null; needsRegrade?: boolean }>
 >;
 
 // The three answers an instructor gives. "Unmarked" isn't one of them: it's
@@ -120,7 +121,7 @@ export function RosterMatrix({
               className={cn(
                 "rounded-os-item px-4 py-1.5 font-medium transition-colors",
                 view === v
-                  ? "bg-os-accent text-os-card"
+                  ? "bg-os-accent text-os-on-accent"
                   : "text-os-grey hover:text-foreground",
               )}
             >
@@ -380,11 +381,16 @@ function PerformanceTable({
                       display = "—";
                     }
                     return (
-                      <Tooltip key={a.id} content={display === "—" ? "No submission" : display}>
+                      <Tooltip key={a.id} content={display === "—" ? "No submission" : sub?.needsRegrade ? `${display}, needs regrade` : display}>
                         <td
                           className="px-3 py-2.5 text-center tabular-nums text-os-grey"
                         >
                           {display}
+                          {sub?.needsRegrade && (
+                            <Pill tone="warning" size="xs" className="ml-1">
+                              Needs regrade
+                            </Pill>
+                          )}
                         </td>
                       </Tooltip>
                     );

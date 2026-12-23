@@ -1,21 +1,12 @@
-// Continued interest: a returning waitlister reuses the application they were
-// waitlisted on instead of applying from scratch, and answers the cycle's short
-// continued interest form on top of it.
-//
-// Reuse is copy-and-freeze, not a live reference. The new DomainApplication
-// takes the waitlisted one's challenge answers and pinned form version, and the
-// new Application takes its general answers and pinned form version, so review,
-// delibs and interviews read it like any other application. The link
-// (`continuedFromId`) is what marks those answers as frozen and hangs the
-// continued interest form off the DA.
-//
-// Students cycles only, and only on cycles that bind a continued interest form.
+// Reuse copies the waitlisted challenge answers onto a frozen DomainApplication
+// (`continuedFromId` marks them frozen) and only fills empty general answers.
 
 import { prisma, Prisma } from "~/lib/db.server";
 import { withEvents } from "~/lib/events/emit.server";
 import { createDomainApplication, updateDomainApplication } from "~/hiring/lib/domain-application-write.server";
 import type { Question } from "~/types";
 import { presignAnswers } from "~/hiring/lib/presign";
+import { answersForQuestions } from "~/hiring/lib/form-version-answers";
 
 export type WaitlistedApplicationOption = {
   domainApplicationId: string;
@@ -80,15 +71,21 @@ async function latestFormVersionId(formId: string): Promise<string | null> {
   return version?.id ?? null;
 }
 
-/**
- * Point the applicant's application for `cycle` at one of their waitlisted
- * domain applications, creating the draft if there isn't one yet. Overwrites
- * the draft's general answers and that domain's answers with the waitlisted
- * ones.
- */
+function isEmptyAnswer(value: unknown): boolean {
+  return value == null || (typeof value === "string" && value.trim() === "");
+}
+
+export function fillEmptyAnswers(current: unknown, reused: Record<string, unknown>): Record<string, unknown> {
+  const merged: Record<string, unknown> = { ...((current && typeof current === "object" ? current : {}) as Record<string, unknown>) };
+  for (const [key, value] of Object.entries(reused)) {
+    if (isEmptyAnswer(merged[key]) && !isEmptyAnswer(value)) merged[key] = value;
+  }
+  return merged;
+}
+
 export async function reuseWaitlistedApplication(args: {
   userId: string;
-  cycle: { id: string; continuedInterestFormId: string | null };
+  cycle: { id: string; continuedInterestFormId: string | null; applicationFormId: string | null };
   waitlistedDomainApplicationId: string;
   /** Recorded only when this call creates the draft. */
   startTermId: string | null;
@@ -110,23 +107,35 @@ export async function reuseWaitlistedApplication(args: {
       domainId: true,
       answers: true,
       challengeFormVersionId: true,
-      application: { select: { answers: true, applicationFormVersionId: true } },
+      application: { select: { answers: true } },
     },
   });
-  const general = {
-    answers: source.application.answers as Prisma.InputJsonValue,
-    applicationFormVersionId: source.application.applicationFormVersionId,
-  };
+  const generalVersion = cycle.applicationFormId
+    ? await prisma.formVersion.findFirst({
+        where: { formId: cycle.applicationFormId },
+        orderBy: { versionNumber: "desc" },
+        select: { id: true, questions: true },
+      })
+    : null;
+  const reusedGeneral = answersForQuestions(
+    source.application.answers,
+    (generalVersion?.questions ?? []) as unknown as Question[],
+  );
 
   await withEvents(async (tx) => {
+    const current = await tx.application.findUnique({
+      where: { userId_applicationCycleId: { userId, applicationCycleId: cycle.id } },
+      select: { answers: true },
+    });
     const application = await tx.application.upsert({
       where: { userId_applicationCycleId: { userId, applicationCycleId: cycle.id } },
-      update: general,
+      update: { answers: fillEmptyAnswers(current?.answers, reusedGeneral) as Prisma.InputJsonValue },
       create: {
         userId,
         applicationCycleId: cycle.id,
         startTermId,
-        ...general,
+        answers: reusedGeneral as Prisma.InputJsonValue,
+        applicationFormVersionId: generalVersion?.id ?? null,
         statusUpdates: { create: { newStatus: "Draft", userId } },
       },
       select: { id: true },
@@ -172,11 +181,6 @@ export async function reuseWaitlistedApplication(args: {
   return null;
 }
 
-/**
- * Undo `reuseWaitlistedApplication` for one domain: the DA goes back to a blank
- * answer to one of this cycle's own challenges. Once no domain reuses a
- * waitlisted application, the general form goes back to the cycle's own too.
- */
 export async function stopUsingWaitlistedApplication(args: {
   applicationId: string;
   domainId: string;
@@ -199,9 +203,6 @@ export async function stopUsingWaitlistedApplication(args: {
       })
     : null;
   const challengeFormVersionId = challenge ? await latestFormVersionId(challenge.formId) : null;
-  const applicationFormVersionId = cycle.applicationFormId
-    ? await latestFormVersionId(cycle.applicationFormId)
-    : null;
 
   await withEvents(async (tx) => {
     await updateDomainApplication(
@@ -221,15 +222,6 @@ export async function stopUsingWaitlistedApplication(args: {
       },
       tx,
     );
-    const stillContinued = await tx.domainApplication.count({
-      where: { applicationId, continuedFromId: { not: null } },
-    });
-    if (stillContinued === 0) {
-      await tx.application.update({
-        where: { id: applicationId },
-        data: { answers: {}, applicationFormVersionId },
-      });
-    }
   });
 }
 

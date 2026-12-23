@@ -41,6 +41,8 @@ export async function browseOfferings(
       locations: o.locations,
       signUpsOpen: registrationOpen(o, now),
       signedUp: o.myStatus != null && SIGNED_UP.has(o.myStatus),
+      myStatus: o.myStatus,
+      opensAt: o.status === "Published" && o.registrationOpensAt > now ? o.registrationOpensAt : null,
       canManage: viewer.isCore || o.instructors.some((i) => i.userId === viewer.userId),
     }))
     .filter((o) => !viewer.onlyManaged || o.canManage)

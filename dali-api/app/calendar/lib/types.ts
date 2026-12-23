@@ -131,6 +131,8 @@ export type MemberClassDTO = {
   pendingChange: ClassPendingChangeDTO | null;
   /** True when the class differs from the current section and the member chose to keep theirs. */
   kept: boolean;
+  /** The X-hour this class can have, whether or not it's on the calendar; null when it has none. */
+  xHour: ClassMeetingDTO | null;
   level: OfferingLevel | null;
   sectionType: string | null;
   /** The section's own dates (YYYY-MM-DD, Eastern) when they differ from the term's. */
@@ -542,6 +544,14 @@ export type EventBlock = {
     /** Same convention as EventMeetingDTO.actionPath: unset posts to the
      *  current route, which is right on the calendar page. */
     actionPath?: string;
+  };
+  /** Set on a Google event with no video link that the viewer may add one to. */
+  addMeet?: {
+    eventId: string;
+    recurringEventId: string | null;
+    iCalUID: string | null;
+    linkId: string;
+    calendarId: string;
   };
   /** Set when the viewer is a guest: the detail popover offers Going / Maybe /
    *  Can't go. Carries the identity the write needs — see EventRsvpTarget. */

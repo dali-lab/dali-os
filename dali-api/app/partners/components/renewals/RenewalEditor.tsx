@@ -20,6 +20,7 @@ import {
   type RenewalRole,
 } from "../../lib/partner-renewals";
 import { TextInput } from "~/components/ui/TextInput";
+import { Button } from "~/components/ui/Button";
 
 export type TermOption = { id: string; code: string };
 export type DomainOption = { id: string; name: string };
@@ -220,10 +221,10 @@ export function RenewalEditorFields({
         <button type="button" className="os-btn-ghost" onClick={onCancel}>
           Cancel
         </button>
-        <button
+        <Button
           type="button"
+          variant="primary"
           disabled={!canSave}
-          className="os-btn-primary disabled:opacity-60"
           onClick={() =>
             onSave({
               intent: INTENT[decision],
@@ -239,7 +240,7 @@ export function RenewalEditorFields({
           }
         >
           Save
-        </button>
+        </Button>
       </div>
     </div>
   );

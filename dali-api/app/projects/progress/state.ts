@@ -2,6 +2,7 @@ import type { BoardKind, ProgressTask } from "./types";
 import type { FlatSprint } from "./sprints";
 import { DAY_MS, firstWeekdayOnOrAfter, utcDayMs } from "~/lib/lab-weeks.shared";
 import { isTaskFinished } from "~/projects/lib/task-board";
+import { isBlocked, isBlocking, type DependencyIndex } from "~/projects/lib/blocked";
 import { boardPolicy, type PolicyGroup, type PolicyListColumn } from "~/projects/lib/board-policy";
 
 export const PARAMS = {
@@ -10,24 +11,64 @@ export const PARAMS = {
   group: "group",
   owner: "owner",
   story: "story",
+  epic: "epic",
   offering: "offering",
   initiative: "initiative",
   query: "q",
   overdue: "overdue",
+  dependencies: "deps",
+  attention: "attn",
   due: "due",
   side: "side",
   taskAlias: "task",
 } as const;
 
-export type ProgressView = "board" | "list" | "timeline";
+export type ProgressView = "board" | "list" | "timeline" | "outline";
+export type ProgressSide = "tasks" | "plan";
+export type TaskLayout = Extract<ProgressView, "board" | "list">;
+export type PlanLayout = Extract<ProgressView, "timeline" | "outline">;
 
-export function availableViews(kind: BoardKind): ProgressView[] {
-  return [...boardPolicy(kind).views];
+export const SIDE_LAYOUTS: Record<ProgressSide, readonly ProgressView[]> = {
+  tasks: ["board", "list"],
+  plan: ["timeline", "outline"],
+};
+
+export const SIDE_LABELS: Record<ProgressSide, string> = { tasks: "Tasks", plan: "Plan" };
+
+export function sideOf(view: ProgressView): ProgressSide {
+  return view === "timeline" || view === "outline" ? "plan" : "tasks";
 }
 
-export function parseView(value: string | null | undefined, kind: BoardKind): ProgressView {
-  const views = availableViews(kind);
-  return views.find((v) => v === value) ?? "board";
+export function availableViews(kind: BoardKind, epicFlag = false): ProgressView[] {
+  const policy = boardPolicy(kind);
+  return policy.views.filter((v) => v !== "outline" || (epicFlag && policy.epicManagement));
+}
+
+export function availableSides(kind: BoardKind, epicFlag: boolean): ProgressSide[] {
+  const views = availableViews(kind, epicFlag);
+  return (["tasks", "plan"] as const).filter((side) => views.some((v) => sideOf(v) === side));
+}
+
+export function layoutsFor(side: ProgressSide, kind: BoardKind, epicFlag: boolean): ProgressView[] {
+  return availableViews(kind, epicFlag).filter((v) => sideOf(v) === side);
+}
+
+export function parseView(value: string | null | undefined, kind: BoardKind, epicFlag = false): ProgressView {
+  return availableViews(kind, epicFlag).find((v) => v === value) ?? "board";
+}
+
+export type RememberedLayouts = { tasks: TaskLayout; plan: PlanLayout };
+
+export const DEFAULT_LAYOUTS: RememberedLayouts = { tasks: "board", plan: "timeline" };
+
+export function layoutForSide(
+  side: ProgressSide,
+  remembered: RememberedLayouts,
+  kind: BoardKind,
+  epicFlag: boolean,
+): ProgressView {
+  const options = layoutsFor(side, kind, epicFlag);
+  return options.find((v) => v === remembered[side]) ?? options[0] ?? "board";
 }
 
 export const SPRINT_ALL = "all";
@@ -79,42 +120,54 @@ export function parseGroup(value: string | null | undefined, kind: BoardKind): G
   return groupOptions(kind).find((g) => g === value) ?? null;
 }
 
+export const NO_STORY = "none";
+
 export type BoardFilters = {
   owners: string[];
   story: string | null;
+  epic: string | null;
   offering: string | null;
   initiative: string | null;
   query: string;
   overdue: boolean;
+  dependencies: DependencyFilter | null;
+  attention?: boolean;
 };
 
-export const NO_FILTERS: BoardFilters = { owners: [], story: null, offering: null, initiative: null, query: "", overdue: false };
+export type DependencyFilter = "blocked" | "blocking";
 
-export type FilterField = "owner" | "story" | "offering" | "initiative" | "query" | "overdue";
+export const DEPENDENCY_FILTERS: readonly DependencyFilter[] = ["blocked", "blocking"];
+
+export const NO_FILTERS: BoardFilters = { owners: [], story: null, epic: null, offering: null, initiative: null, query: "", overdue: false, dependencies: null };
+
+export type FilterField = "owner" | "story" | "epic" | "offering" | "initiative" | "query" | "overdue" | "dependencies" | "attention";
 
 export function filterFields(kind: BoardKind): FilterField[] {
   switch (kind) {
     case "CoreBoard":
-      return ["owner", "overdue"];
+      return ["owner", "overdue", "dependencies"];
     case "EducationBoard":
-      return ["owner", "offering", "overdue"];
+      return ["owner", "offering", "overdue", "dependencies"];
     case "AlumniOutreach":
       return ["owner", "initiative", "query"];
     default:
-      return ["owner", "story", "overdue"];
+      return ["owner", "epic", "story", "overdue", "dependencies"];
   }
 }
 
-export function parseFilters(params: URLSearchParams, kind: BoardKind): BoardFilters {
+export function parseFilters(params: URLSearchParams, kind: BoardKind, attentionOn = false): BoardFilters {
   const fields = filterFields(kind);
   const has = (f: FilterField) => fields.includes(f);
   return {
     owners: has("owner") ? (params.get(PARAMS.owner) ?? "").split(",").filter(Boolean) : [],
     story: has("story") ? params.get(PARAMS.story) || null : null,
+    epic: has("epic") ? params.get(PARAMS.epic) || null : null,
     offering: has("offering") ? params.get(PARAMS.offering) || null : null,
     initiative: has("initiative") ? params.get(PARAMS.initiative) || null : null,
     query: has("query") ? (params.get(PARAMS.query) ?? "").trim() : "",
     overdue: has("overdue") && params.get(PARAMS.overdue) === "1",
+    dependencies: has("dependencies") ? (DEPENDENCY_FILTERS.find((d) => d === params.get(PARAMS.dependencies)) ?? null) : null,
+    ...(attentionOn && kind === "Standard" && params.get(PARAMS.attention) === "1" ? { attention: true } : {}),
   };
 }
 
@@ -125,14 +178,21 @@ export function applyFiltersToParams(params: URLSearchParams, next: BoardFilters
   };
   set(PARAMS.owner, next.owners.length ? next.owners.join(",") : null);
   set(PARAMS.story, next.story);
+  set(PARAMS.epic, next.epic);
   set(PARAMS.offering, next.offering);
   set(PARAMS.initiative, next.initiative);
   set(PARAMS.query, next.query.trim() || null);
   set(PARAMS.overdue, next.overdue ? "1" : null);
+  set(PARAMS.dependencies, next.dependencies);
+  set(PARAMS.attention, next.attention ? "1" : null);
+}
+
+export function hasActiveFilters(filters: BoardFilters): boolean {
+  return activeFilterCount(filters) > 0 || filters.initiative !== null || filters.query !== "";
 }
 
 export function activeFilterCount(filters: BoardFilters): number {
-  return (filters.owners.length ? 1 : 0) + (filters.story ? 1 : 0) + (filters.offering ? 1 : 0) + (filters.overdue ? 1 : 0);
+  return (filters.owners.length ? 1 : 0) + (filters.story ? 1 : 0) + (filters.epic ? 1 : 0) + (filters.offering ? 1 : 0) + (filters.overdue ? 1 : 0) + (filters.dependencies ? 1 : 0) + (filters.attention ? 1 : 0);
 }
 
 export function isOverdue(task: Pick<ProgressTask, "dueAt" | "status">, todayMs: number): boolean {
@@ -140,15 +200,60 @@ export function isOverdue(task: Pick<ProgressTask, "dueAt" | "status">, todayMs:
   return utcDayMs(new Date(task.dueAt).getTime()) < utcDayMs(todayMs);
 }
 
-export function applyFilters(tasks: readonly ProgressTask[], filters: BoardFilters, todayMs: number): ProgressTask[] {
+export function matchesDependencies(id: string, filter: DependencyFilter | null, index: DependencyIndex): boolean {
+  if (!filter) return true;
+  const node = index.get(id);
+  if (!node) return false;
+  return filter === "blocked" ? isBlocked(node, index) : isBlocking(id, index);
+}
+
+export function applyFilters(
+  tasks: readonly ProgressTask[],
+  filters: BoardFilters,
+  todayMs: number,
+  dependencyIndex: DependencyIndex = new Map(),
+  attentionIds?: ReadonlySet<string>,
+): ProgressTask[] {
   return tasks.filter((t) => {
+    if (filters.attention && attentionIds && !attentionIds.has(t.id)) return false;
     if (filters.owners.length && !t.assignees.some((a) => filters.owners.includes(a.id))) return false;
-    if (filters.story && t.storyId !== filters.story) return false;
+    if (filters.story === NO_STORY ? t.storyId !== null : filters.story && t.storyId !== filters.story) return false;
+    if (filters.epic && t.epicId !== filters.epic) return false;
     if (filters.offering && t.offeringId !== filters.offering) return false;
     if (filters.initiative && t.epicId !== filters.initiative) return false;
     if (filters.query && !t.title.toLowerCase().includes(filters.query.toLowerCase())) return false;
     if (filters.overdue && !isOverdue(t, todayMs)) return false;
+    if (!matchesDependencies(t.id, filters.dependencies, dependencyIndex)) return false;
     return true;
+  });
+}
+
+export function applyPlanFilters<S extends { id: string }, E extends { id: string; stories: readonly S[] }>(
+  epics: readonly E[],
+  tasks: readonly ProgressTask[],
+  filters: BoardFilters,
+  todayMs: number,
+): E[] {
+  const byTask = filters.owners.length > 0 || filters.overdue;
+  const story = filters.story && filters.story !== NO_STORY ? filters.story : null;
+  if (!byTask && !filters.epic && !story) return [...epics];
+  const matching = byTask
+    ? tasks.filter(
+        (t) =>
+          (!filters.owners.length || t.assignees.some((a) => filters.owners.includes(a.id))) &&
+          (!filters.overdue || isOverdue(t, todayMs)),
+      )
+    : tasks;
+  const storyIds = new Set(matching.map((t) => t.storyId).filter((id): id is string => !!id));
+  const epicIds = new Set(matching.map((t) => t.epicId).filter((id): id is string => !!id));
+  return epics.flatMap((e) => {
+    if (filters.epic && e.id !== filters.epic) return [];
+    let stories = e.stories;
+    if (story) stories = stories.filter((s) => s.id === story);
+    if (byTask) stories = stories.filter((s) => storyIds.has(s.id));
+    if (story && stories.length === 0) return [];
+    if (byTask && stories.length === 0 && !epicIds.has(e.id)) return [];
+    return [stories === e.stories ? e : { ...e, stories }];
   });
 }
 
@@ -239,6 +344,7 @@ export const LIST_COLUMN_LABELS: Record<ListColumn, string> = {
   deadline: "Deadline",
   owner: "Owner",
   moved: "Moved count",
+  blockedBy: "Blocked by",
   alum: "Alum",
   initiative: "Initiative",
   role: "Role",
@@ -249,24 +355,67 @@ export function listColumns(kind: BoardKind): ListColumn[] {
   return [...boardPolicy(kind).display.listColumns];
 }
 
+export const PLAN_COLUMNS = ["status", "sprints", "done", "owner"] as const;
+export type PlanColumn = (typeof PLAN_COLUMNS)[number];
+
+export const PLAN_COLUMN_LABELS: Record<PlanColumn, string> = {
+  status: "Status",
+  sprints: "Sprints",
+  done: "Tasks done",
+  owner: "Owner",
+};
+
 export type DisplayPrefs = {
   group: GroupBy;
   cardFields: CardFields;
   showEmptyGroups: boolean;
   showDone: boolean;
   columns: Partial<Record<ListColumn, boolean>>;
+  layouts: RememberedLayouts;
+  collapsedEpics: Record<string, boolean>;
+  showArchived: boolean;
+  planColumns: Record<PlanColumn, boolean>;
+  expandStories: boolean;
+  showMilestones: boolean;
 };
 
 export function defaultDisplayPrefs(kind: BoardKind): DisplayPrefs {
   const columns: Partial<Record<ListColumn, boolean>> = {};
-  for (const c of listColumns(kind)) columns[c] = c !== "epic";
+  for (const c of listColumns(kind)) columns[c] = c !== "epic" && c !== "blockedBy";
   return {
     group: "status",
     cardFields: { parent: true, owner: true, deadline: true, carry: true, status: true, email: true },
     showEmptyGroups: false,
     showDone: true,
     columns,
+    layouts: { ...DEFAULT_LAYOUTS },
+    collapsedEpics: {},
+    showArchived: false,
+    planColumns: { status: true, sprints: true, done: true, owner: true },
+    expandStories: false,
+    showMilestones: true,
   };
+}
+
+function sanitizeLayouts(raw: Record<string, unknown>): RememberedLayouts {
+  const stored = (raw.layouts && typeof raw.layouts === "object" ? raw.layouts : {}) as Record<string, unknown>;
+  const migratedPlan: PlanLayout = raw.listMode === "plan" ? "outline" : DEFAULT_LAYOUTS.plan;
+  return {
+    tasks: stored.tasks === "list" ? "list" : "board",
+    plan: stored.plan === "timeline" || stored.plan === "outline" ? stored.plan : migratedPlan,
+  };
+}
+
+function sanitizePlanColumns(raw: unknown): Record<PlanColumn, boolean> {
+  const source = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  return Object.fromEntries(PLAN_COLUMNS.map((c) => [c, typeof source[c] === "boolean" ? source[c] : true])) as Record<PlanColumn, boolean>;
+}
+
+function sanitizeCollapsed(raw: unknown): Record<string, boolean> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out: Record<string, boolean> = {};
+  for (const [id, v] of Object.entries(raw)) if (typeof v === "boolean" && /^[\w-]+$/.test(id)) out[id] = v;
+  return out;
 }
 
 export function sanitizeDisplayPrefs(raw: unknown, kind: BoardKind): DisplayPrefs {
@@ -291,6 +440,12 @@ export function sanitizeDisplayPrefs(raw: unknown, kind: BoardKind): DisplayPref
     showEmptyGroups: bool(r.showEmptyGroups, base.showEmptyGroups),
     showDone: bool(r.showDone, base.showDone),
     columns,
+    layouts: sanitizeLayouts(r),
+    collapsedEpics: sanitizeCollapsed(r.collapsedEpics),
+    showArchived: bool(r.showArchived, base.showArchived),
+    planColumns: sanitizePlanColumns(r.planColumns),
+    expandStories: bool(r.expandStories, base.expandStories),
+    showMilestones: bool(r.showMilestones, base.showMilestones),
   };
 }
 

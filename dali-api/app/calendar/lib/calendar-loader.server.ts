@@ -21,6 +21,7 @@ import { eventPeopleEmails, loadAttendeePeople, organizerDisplayName } from "~/c
 import { GOOGLE_RSVP_LABEL, externalAttendees, externalLinks, fetchCachedCalendarList, meetingsForExternalEvents, viewerOnEvent } from "~/calendar/lib/calendar-external.server";
 import { buildCalendarLinkDTO } from "~/calendar/lib/calendar-participants.server";
 import { loadSidebarBookingLinks } from "~/calendar/lib/booking-links-sidebar.server";
+import { loadDaliScheduleEvents, withoutInvitedCopies } from "~/lib/dali-schedule-events.server";
 
 /** Read a single cookie value from the request's Cookie header. */
 function readCookie(request: Request, name: string): string | null {
@@ -200,6 +201,9 @@ export async function loadCalendarData(
   const timeEntryRowsP = windowsP.then(({ weekStart, weekEnd }) =>
     prisma.timeEntry.findMany(timeEntryQueryFor(userId, weekStart, weekEnd)),
   );
+  const scheduleP = windowsP.then(({ fetchStart, fetchEnd }) =>
+    loadDaliScheduleEvents(userId, { start: fetchStart, end: fetchEnd }, { portal: Boolean(opts.portal) }),
+  );
 
   // An admin impersonating this member sees the lab-native layers (meetings,
   // attendance, logged time) but none of their Google calendar: no event bodies,
@@ -281,6 +285,7 @@ export async function loadCalendarData(
     { weekStart, weekEnd, rangeStart, rangeEnd, fetchStart, fetchEnd, view },
     { calendarLinks },
     { crudEvents, eventMeetings, attendeePeople },
+    schedule,
   ] = await Promise.all([
     labMemberP,
     termP,
@@ -294,6 +299,7 @@ export async function loadCalendarData(
     windowsP,
     googleP,
     externalP,
+    scheduleP,
   ]);
   const userRow = await userRowP;
   const bookingLinks = await bookingLinksP;
@@ -303,13 +309,11 @@ export async function loadCalendarData(
   // Group persisted rows by day-of-week (multiple segments allowed per day).
   const { workingHours, hasPersisted: hasAnyPersisted } = assembleWorkingHours(whRows);
 
-  // Derived from the calendar lists already fetched above — no extra Google
-  // round-trip.
-  const generalCalendar = generalCalendarState(calendarLinks);
+  const generalCalendar = labMember ? generalCalendarState(calendarLinks) : "not-configured";
 
   // Map the external read to display DTOs, with edit identity
   // (eventId/linkId/writable/allDay).
-  const externalEvents: ExternalEventDTO[] = crudEvents.map((e) => ({
+  const googleEvents: ExternalEventDTO[] = crudEvents.map((e) => ({
     startIso: e.startIso,
     endIso: e.endIso,
     title: e.title || "Busy",
@@ -338,6 +342,7 @@ export async function loadCalendarData(
       ((canMarkCoreMeeting && isGeneralCalendarEvent(e.calendarId)) ||
         (labMember && viewerOnEvent(e))),
   }));
+  const externalEvents = [...googleEvents, ...withoutInvitedCopies(schedule, crudEvents)];
 
   // Classes: load all current+upcoming terms for the modal picker.
   let memberClasses: MemberClassDTO[] = [];

@@ -9,7 +9,7 @@ vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { currentTerm, isCore, isCurrentMember } from "~/lib/roles";
-import { LAB_WIDE_HUB, hubDomainOptions, loadHubAccess, resourcesViewer } from "../resources.server";
+import { LAB_WIDE_HUB, checkHubMove, hubDomainOptions, loadHubAccess, resourcesViewer } from "../resources.server";
 
 const db = vi.mocked(prisma, true);
 const row = (id: string, displayName: string, hub: boolean) => ({ id, displayName, resourcesPage: hub ? { id: `p-${id}` } : null });
@@ -49,6 +49,27 @@ describe("hubDomainOptions", () => {
     db.domainLeadAssignment.findMany.mockResolvedValue([]);
     expect(await hubDomainOptions("u1", false)).toEqual([]);
     expect(db.domain.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("checkHubMove", () => {
+  beforeEach(() => db.domain.findMany.mockResolvedValue([row("d1", "Design", true), row("d2", "Fullstack", false)] as any));
+
+  it("lets Core move a hub to a free domain or make it lab-wide", async () => {
+    expect(await checkHubMove("u1", true, "d2")).toEqual({ domainId: "d2" });
+    expect(await checkHubMove("u1", true, LAB_WIDE_HUB)).toEqual({ domainId: null });
+  });
+
+  it("answers 409 for a domain that already has a hub", async () => {
+    expect(await checkHubMove("u1", true, "d1")).toEqual({ error: "That domain already has a hub.", status: 409 });
+  });
+
+  it("answers 403 for a domain the caller can't pick", async () => {
+    db.domainLeadAssignment.findMany.mockResolvedValue([{ domainId: "d2" }] as any);
+    db.domain.findMany.mockResolvedValue([row("d2", "Fullstack", false)] as any);
+    expect(await checkHubMove("u1", false, "d9")).toMatchObject({ status: 403 });
+    expect(await checkHubMove("u1", false, LAB_WIDE_HUB)).toMatchObject({ status: 403 });
+    expect(await checkHubMove("u1", false, "d2")).toEqual({ domainId: "d2" });
   });
 });
 

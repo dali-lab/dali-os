@@ -997,3 +997,44 @@ describe("role highlight", () => {
     expect(highlightRole(byDay, null)).toBe(byDay);
   });
 });
+
+describe("buildExternalLayer addMeet", () => {
+  const addMeetFor = (extra: Record<string, unknown>) =>
+    buildExternalLayer(
+      fixture({
+        externalEvents: [
+          {
+            startIso: "2026-08-16T09:00:00.000Z", endIso: "2026-08-16T10:00:00.000Z", title: "Sync", color: null,
+            eventId: "ev1", linkId: "link1", calendarId: "cal-a", ...extra,
+          },
+        ] as LoaderData["externalEvents"],
+      }),
+      buildGridDays(WEEK, 7),
+    )[0][0].addMeet;
+
+  it("is offered on an editable event with no video link", () => {
+    expect(addMeetFor({ writable: true, links: [{ label: "Open", href: "x", kind: "source" }] })).toEqual({
+      eventId: "ev1", recurringEventId: null, iCalUID: null, linkId: "link1", calendarId: "cal-a",
+    });
+  });
+
+  it("is not offered when a video link exists, the event is read-only, or it is still saving", () => {
+    expect(addMeetFor({ writable: true, links: [{ label: "Join", href: "x", kind: "video" }] })).toBeUndefined();
+    expect(addMeetFor({ writable: false })).toBeUndefined();
+    expect(addMeetFor({ writable: true, pending: true })).toBeUndefined();
+  });
+
+  it("follows who can manage a DALI meeting, not whose calendar it is on", () => {
+    expect(addMeetFor({ writable: false, meeting: { canInvite: true } })).toBeDefined();
+    expect(addMeetFor({ writable: true, meeting: { canInvite: false } })).toBeUndefined();
+  });
+
+  it("is offered on a tracked meeting only when edits pass through to Google", () => {
+    const tracked = (passThrough: boolean) => ({
+      writable: true,
+      meeting: { canInvite: true, googleEventOrigin: "Tracked", trackedEdit: { message: "blocked", passThrough } },
+    });
+    expect(addMeetFor(tracked(false))).toBeUndefined();
+    expect(addMeetFor(tracked(true))).toBeDefined();
+  });
+});

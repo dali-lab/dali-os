@@ -8,6 +8,8 @@
         "projects",
         "tasks",
         "project-progress",
+        "plan-epics-and-stories",
+        "progress-attention",
         "project-files",
         "infrastructure",
         "working-with-partners",
@@ -108,7 +110,8 @@
         "accept-after-cycle",
         "domain-leads",
         "staffing",
-        "running-staffing"
+        "running-staffing",
+        "payroll-chart-strings"
       ]
     },
     {

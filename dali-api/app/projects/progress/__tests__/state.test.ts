@@ -24,6 +24,13 @@ import {
   isAllSprintsParam,
   sanitizeDisplayPrefs,
   writeStoredDisplayPrefs,
+  applyPlanFilters,
+  availableSides,
+  hasActiveFilters,
+  layoutForSide,
+  layoutsFor,
+  NO_STORY,
+  sideOf,
 } from "../state";
 import type { FlatSprint } from "../sprints";
 import type { ProgressTask } from "../types";
@@ -116,14 +123,47 @@ describe("group by", () => {
 describe("filters", () => {
   it("parses owners, story and overdue", () => {
     const f = parseFilters(params("owner=a,b&story=s1&overdue=1"), "Standard");
-    expect(f).toEqual({ owners: ["a", "b"], story: "s1", offering: null, initiative: null, query: "", overdue: true });
+    expect(f).toEqual({ owners: ["a", "b"], story: "s1", epic: null, offering: null, initiative: null, query: "", overdue: true, dependencies: null });
     expect(activeFilterCount(f)).toBe(3);
   });
 
   it("drops fields the board kind does not have", () => {
     const f = parseFilters(params("owner=a&story=s1&offering=o1"), "CoreBoard");
-    expect(f).toEqual({ owners: ["a"], story: null, offering: null, initiative: null, query: "", overdue: false });
-    expect(filterFields("EducationBoard")).toEqual(["owner", "offering", "overdue"]);
+    expect(f).toEqual({ owners: ["a"], story: null, epic: null, offering: null, initiative: null, query: "", overdue: false, dependencies: null });
+    expect(filterFields("EducationBoard")).toEqual(["owner", "offering", "overdue", "dependencies"]);
+  });
+
+  it("parses, writes and counts the epic filter and the No story value on standard boards", () => {
+    const f = parseFilters(params("epic=e1&story=none"), "Standard");
+    expect(f).toMatchObject({ epic: "e1", story: NO_STORY });
+    expect(activeFilterCount(f)).toBe(2);
+    expect(parseFilters(params("epic=e1"), "CoreBoard").epic).toBeNull();
+    expect(filterFields("Standard")).toEqual(["owner", "epic", "story", "overdue", "dependencies"]);
+    const p = params("view=list&epic=e1&story=none");
+    applyFiltersToParams(p, NO_FILTERS);
+    expect(p.get("epic")).toBeNull();
+    expect(p.get("story")).toBeNull();
+  });
+
+  it("narrows to an epic's tasks with no story", () => {
+    const tasks = [
+      task({ id: "a", epicId: "e1", storyId: "s1" }),
+      task({ id: "b", epicId: "e1", storyId: null }),
+      task({ id: "c", epicId: "e2", storyId: null }),
+      task({ id: "d", epicId: null, storyId: null }),
+    ];
+    const today = Date.UTC(2026, 10, 10);
+    expect(applyFilters(tasks, { ...NO_FILTERS, epic: "e1" }, today).map((t) => t.id)).toEqual(["a", "b"]);
+    expect(applyFilters(tasks, { ...NO_FILTERS, story: NO_STORY }, today).map((t) => t.id)).toEqual(["b", "c", "d"]);
+    expect(applyFilters(tasks, { ...NO_FILTERS, epic: "e1", story: NO_STORY }, today).map((t) => t.id)).toEqual(["b"]);
+  });
+
+  it("knows when any filter or search is on", () => {
+    expect(hasActiveFilters(NO_FILTERS)).toBe(false);
+    expect(hasActiveFilters({ ...NO_FILTERS, owners: ["u1"] })).toBe(true);
+    expect(hasActiveFilters({ ...NO_FILTERS, epic: "e1" })).toBe(true);
+    expect(hasActiveFilters({ ...NO_FILTERS, query: "x" })).toBe(true);
+    expect(hasActiveFilters({ ...NO_FILTERS, initiative: "e1" })).toBe(true);
   });
 
   it("writes and clears params", () => {
@@ -178,6 +218,107 @@ describe("side panel", () => {
     applySideToParams(p, null);
     expect(p.get("side")).toBeNull();
     expect(p.get("view")).toBe("list");
+  });
+});
+
+describe("views by side", () => {
+  const KINDS = ["Standard", "EducationBoard", "CoreBoard", "AlumniOutreach"] as const;
+
+  it("derives the side from the view", () => {
+    expect(["board", "list", "timeline", "outline"].map((v) => sideOf(v as never))).toEqual(["tasks", "tasks", "plan", "plan"]);
+  });
+
+  it("offers Outline only on Standard boards with the epic flag on", () => {
+    expect(availableViews("Standard", true)).toEqual(["board", "list", "timeline", "outline"]);
+    expect(availableViews("Standard", false)).toEqual(["board", "list", "timeline"]);
+    expect(availableViews("Standard")).toEqual(["board", "list", "timeline"]);
+    expect(availableViews("EducationBoard", true)).toEqual(["board", "list", "timeline"]);
+    for (const kind of ["CoreBoard", "AlumniOutreach"] as const) expect(availableViews(kind, true)).toEqual(["board", "list"]);
+  });
+
+  it("gives Standard and Education both sides and Core and Outreach only Tasks", () => {
+    expect(availableSides("Standard", true)).toEqual(["tasks", "plan"]);
+    expect(availableSides("EducationBoard", true)).toEqual(["tasks", "plan"]);
+    expect(availableSides("CoreBoard", true)).toEqual(["tasks"]);
+    expect(availableSides("AlumniOutreach", true)).toEqual(["tasks"]);
+  });
+
+  it("lists the layouts of each side per kind", () => {
+    expect(layoutsFor("tasks", "Standard", true)).toEqual(["board", "list"]);
+    expect(layoutsFor("plan", "Standard", true)).toEqual(["timeline", "outline"]);
+    expect(layoutsFor("plan", "Standard", false)).toEqual(["timeline"]);
+    expect(layoutsFor("plan", "EducationBoard", true)).toEqual(["timeline"]);
+    expect(layoutsFor("plan", "CoreBoard", true)).toEqual([]);
+  });
+
+  it("parses old links and new values for every kind", () => {
+    expect(parseView("timeline", "Standard", true)).toBe("timeline");
+    expect(parseView("list", "Standard", true)).toBe("list");
+    expect(parseView("outline", "Standard", true)).toBe("outline");
+    expect(parseView("outline", "Standard", false)).toBe("board");
+    expect(parseView("outline", "EducationBoard", true)).toBe("board");
+    expect(parseView("timeline", "EducationBoard", true)).toBe("timeline");
+    for (const kind of ["CoreBoard", "AlumniOutreach"] as const) {
+      expect(parseView("timeline", kind, true)).toBe("board");
+      expect(parseView("outline", kind, true)).toBe("board");
+      expect(parseView("list", kind, true)).toBe("list");
+    }
+    for (const kind of KINDS) expect(parseView("nope", kind, true)).toBe("board");
+  });
+
+  it("returns to the remembered layout of a side, falling back to the first available one", () => {
+    expect(layoutForSide("plan", { tasks: "list", plan: "outline" }, "Standard", true)).toBe("outline");
+    expect(layoutForSide("tasks", { tasks: "list", plan: "outline" }, "Standard", true)).toBe("list");
+    expect(layoutForSide("plan", { tasks: "board", plan: "outline" }, "Standard", false)).toBe("timeline");
+    expect(layoutForSide("plan", { tasks: "board", plan: "outline" }, "EducationBoard", true)).toBe("timeline");
+  });
+});
+
+describe("display prefs layouts", () => {
+  it("defaults to Board for Tasks and Timeline for Plan with no collapsed epics", () => {
+    const d = defaultDisplayPrefs("Standard");
+    expect(d.layouts).toEqual({ tasks: "board", plan: "timeline" });
+    expect(d.collapsedEpics).toEqual({});
+  });
+
+  it("maps a stored listMode of plan to Outline once and drops the key", () => {
+    const migrated = sanitizeDisplayPrefs({ listMode: "plan", showDone: false }, "Standard");
+    expect(migrated.layouts.plan).toBe("outline");
+    expect(migrated.showDone).toBe(false);
+    expect("listMode" in migrated).toBe(false);
+    const later = sanitizeDisplayPrefs({ listMode: "plan", layouts: { plan: "timeline", tasks: "list" } }, "Standard");
+    expect(later.layouts).toEqual({ tasks: "list", plan: "timeline" });
+  });
+
+  it("ignores other listMode values and invalid layouts", () => {
+    expect(sanitizeDisplayPrefs({ listMode: "tasks" }, "Standard").layouts).toEqual({ tasks: "board", plan: "timeline" });
+    expect(sanitizeDisplayPrefs({ layouts: { tasks: "timeline", plan: "list" } }, "Standard").layouts).toEqual({ tasks: "board", plan: "timeline" });
+  });
+
+  it("sanitizes collapsed epics, plan columns and the timeline display options", () => {
+    const stored = sanitizeDisplayPrefs(
+      { collapsedEpics: { e1: true, e2: false, e3: "yes", "bad id": true }, planColumns: { owner: false, status: "no" }, expandStories: true, showMilestones: "x" },
+      "Standard",
+    );
+    expect(stored.collapsedEpics).toEqual({ e1: true, e2: false });
+    expect(stored.planColumns).toEqual({ status: true, sprints: true, done: true, owner: false });
+    expect(stored.expandStories).toBe(true);
+    expect(stored.showMilestones).toBe(true);
+    expect(sanitizeDisplayPrefs({ collapsedEpics: ["e1"] }, "Standard").collapsedEpics).toEqual({});
+  });
+
+  it("hides archived epics and stories by default and keeps the stored choice", () => {
+    expect(defaultDisplayPrefs("Standard").showArchived).toBe(false);
+    expect(sanitizeDisplayPrefs({ showArchived: true }, "Standard").showArchived).toBe(true);
+    expect(sanitizeDisplayPrefs({ showArchived: "yes" }, "Standard").showArchived).toBe(false);
+  });
+
+  it("keeps collapsed epics per board in storage", () => {
+    const data = new Map<string, string>();
+    const storage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
+    writeStoredDisplayPrefs("p1", { ...defaultDisplayPrefs("Standard"), collapsedEpics: { e1: true } }, storage);
+    expect(readStoredDisplayPrefs("p1", "Standard", storage).collapsedEpics).toEqual({ e1: true });
+    expect(readStoredDisplayPrefs("p2", "Standard", storage).collapsedEpics).toEqual({});
   });
 });
 
@@ -273,5 +414,52 @@ describe("outreach filters", () => {
     const today = Date.UTC(2026, 10, 10);
     expect(applyFilters(tasks, { ...NO_FILTERS, initiative: "e2" }, today).map((t) => t.id)).toEqual(["b"]);
     expect(applyFilters(tasks, { ...NO_FILTERS, query: "LOVE" }, today).map((t) => t.id)).toEqual(["a"]);
+  });
+});
+
+
+describe("applyPlanFilters", () => {
+  const epics = [
+    { id: "e1", stories: [{ id: "s1" }, { id: "s2" }] },
+    { id: "e2", stories: [{ id: "s3" }] },
+    { id: "e3", stories: [] },
+  ];
+  const tasks = [
+    task({ id: "a", storyId: "s1", epicId: "e1", assignees: [{ id: "u1", name: "Ada" }] }),
+    task({ id: "b", storyId: "s3", epicId: "e2", assignees: [{ id: "u2", name: "Alan" }] }),
+    task({ id: "c", storyId: null, epicId: "e3", assignees: [{ id: "u1", name: "Ada" }] }),
+    task({ id: "d", storyId: "s2", epicId: "e1", dueAt: "2020-01-01T00:00:00.000Z" }),
+  ];
+  const ids = (list: readonly { id: string }[]) => list.map((e) => e.id);
+  const NOW = Date.UTC(2026, 9, 26);
+
+  it("returns every epic with no filters", () => {
+    expect(ids(applyPlanFilters(epics, tasks, NO_FILTERS, NOW))).toEqual(["e1", "e2", "e3"]);
+  });
+
+  it("filters by epic", () => {
+    expect(ids(applyPlanFilters(epics, tasks, { ...NO_FILTERS, epic: "e2" }, NOW))).toEqual(["e2"]);
+  });
+
+  it("filters by story and keeps only that story under its epic", () => {
+    const out = applyPlanFilters(epics, tasks, { ...NO_FILTERS, story: "s2" }, NOW);
+    expect(ids(out)).toEqual(["e1"]);
+    expect(ids(out[0]!.stories)).toEqual(["s2"]);
+  });
+
+  it("leaves rows alone for the No story filter", () => {
+    expect(ids(applyPlanFilters(epics, tasks, { ...NO_FILTERS, story: NO_STORY }, NOW))).toEqual(["e1", "e2", "e3"]);
+  });
+
+  it("filters by owner, keeping epics with loose owned tasks and dropping empty ones", () => {
+    const out = applyPlanFilters(epics, tasks, { ...NO_FILTERS, owners: ["u1"] }, NOW);
+    expect(ids(out)).toEqual(["e1", "e3"]);
+    expect(ids(out[0]!.stories)).toEqual(["s1"]);
+  });
+
+  it("filters to overdue tasks", () => {
+    const out = applyPlanFilters(epics, tasks, { ...NO_FILTERS, overdue: true }, NOW);
+    expect(ids(out)).toEqual(["e1"]);
+    expect(ids(out[0]!.stories)).toEqual(["s2"]);
   });
 });

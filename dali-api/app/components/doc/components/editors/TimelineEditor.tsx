@@ -4,6 +4,7 @@ import { useDialog } from "~/components/ui/dialog";
 import { useOutsideDismiss } from "~/components/ui/floating";
 import { TONES, type ComponentData } from "../kinds";
 import { startItemDrag, reorderDirection, focusGrip } from "./reorder";
+import { buttonClasses } from "~/components/ui/Button";
 
 function followCurrent(d: ComponentData, items: ComponentData["items"]): ComponentData {
   const step = d.items[Number.parseInt(d.fields.current ?? "", 10) - 1];
@@ -247,7 +248,7 @@ export function TimelineEditor({
         <button type="button" className="dali-cmp-mini dali-cmp-cancel" onClick={onClose}>
           Cancel
         </button>
-        <button type="button" className="os-btn-primary os-btn-primary--sm dali-cmp-done" onClick={() => onSave(followCurrent(draft, draft.items.filter((it) => (it.label ?? "").trim() || (it.details ?? "").trim())))}>
+        <button type="button" className={buttonClasses("primary", "sm", "dali-cmp-done")} onClick={() => onSave(followCurrent(draft, draft.items.filter((it) => (it.label ?? "").trim() || (it.details ?? "").trim())))}>
           Done
         </button>
       </div>

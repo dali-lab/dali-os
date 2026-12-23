@@ -1,10 +1,11 @@
 import { redirect, useLoaderData, Link } from "react-router";
+import { useOsChrome } from "~/components/os-chrome";
 import { applicantPortalPath } from "~/hiring/lib/applicant-groups";
 import { Pill } from "~/components/ui/Pill";
 import { HIRING_STATUS } from "~/hiring/lib/portal-cycle-card";
 import type { Route } from "./+types/portal.applications";
 import { prisma } from "~/lib/db.server";
-import { requireAuth } from "~/lib/auth";
+import { isLabMemberSession, requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import {
   inferDomainApplicationStatus,
@@ -16,8 +17,10 @@ import { APPLICATION_TZ, formatInTimeZone } from "~/lib/timezone";
 import { listMyApplications } from "~/education/lib/offerings.server";
 import { MyStatusChip } from "~/education/components/OfferingCard";
 import { ApplicantErrorBoundary } from "~/components/ApplicantErrorBoundary";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { buttonClasses } from "~/components/ui/Button";
 
-export const meta: Route.MetaFunction = () => [{ title: "My applications · DALI" }];
+export const meta: Route.MetaFunction = () => [{ title: "My applications · DALI OS" }];
 
 // Compact hiring summary, one per application across every cycle the student
 // applied to (newest first): the cycle name, the applicant's overall status,
@@ -104,7 +107,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
   // Lab members use the member surfaces (education hub + /hiring), not the portal.
-  if (auth.user.type === "member") return redirect("/education");
+  if (await isLabMemberSession(auth, request)) return redirect("/education");
 
   const [educationApps, hiring] = await Promise.all([
     listMyApplications(auth.user.sub),
@@ -137,13 +140,14 @@ const ROW_LINK =
   "block truncate text-sm font-medium text-foreground after:absolute after:inset-0";
 
 export default function PortalApplications() {
+  const chrome = useOsChrome();
   const { educationApps, hiring } = useLoaderData<typeof loader>();
   const isEmpty = hiring.length === 0 && educationApps.length === 0;
 
   return (
     <div className="px-4 sm:px-6 py-10 flex flex-col gap-8">
       <header>
-        <h1 className="font-heading text-4xl font-medium text-foreground">
+        <h1 className={chrome.pageTitle}>
           My applications
         </h1>
         <p className="text-sm text-muted-foreground mt-2 max-w-xl">
@@ -152,15 +156,23 @@ export default function PortalApplications() {
       </header>
 
       {isEmpty ? (
-        <div className="rounded-os-card bg-os-card p-8 text-center">
-          <p className="font-heading font-semibold text-foreground">
-            You haven&apos;t applied to anything yet
-          </p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Apply to join the lab or register for a workshop or miniseries — your
-            applications will show up here.
-          </p>
-        </div>
+        <EmptyState
+          art="application-stack"
+          title="You haven't applied to anything yet"
+          className="rounded-os-card bg-os-card py-12"
+          actions={
+            <>
+              <Link to="/portal/hiring" className={buttonClasses("primary", "md")}>
+                Apply to DALI
+              </Link>
+              <Link to="/portal/education?tab=browse" className={buttonClasses("secondary", "md")}>
+                Browse courses
+              </Link>
+            </>
+          }
+        >
+          Apply to join the lab or register for a workshop or miniseries. Your applications show up here.
+        </EmptyState>
       ) : (
         <>
           {hiring.length > 0 && (

@@ -87,6 +87,15 @@ describe("updateEpic", () => {
     });
   });
 
+  it("records the actor as the archiver and clears it on restore, emitting only archivedAt", async () => {
+    const at = new Date("2026-11-30T12:00:00.000Z");
+    await updateEpic({ epicId: "e1", projectId: "p1", fields: { archivedAt: at }, actorId: "u1" });
+    expect(db.epic.update).toHaveBeenLastCalledWith({ where: { id: "e1" }, data: { archivedAt: at, archivedById: "u1" } });
+    expect(vi.mocked(emit).mock.calls[0]![1]).toMatchObject({ data: { fields: ["archivedAt"] } });
+    await updateEpic({ epicId: "e1", projectId: "p1", fields: { archivedAt: null }, actorId: "u1" });
+    expect(db.epic.update).toHaveBeenLastCalledWith({ where: { id: "e1" }, data: { archivedAt: null, archivedById: null } });
+  });
+
   it("does nothing and emits nothing when there is nothing to change", async () => {
     expect(await updateEpic({ epicId: "e1", projectId: "p1", fields: {}, actorId: "u1" })).toEqual({ changed: false });
     expect(db.$transaction).not.toHaveBeenCalled();

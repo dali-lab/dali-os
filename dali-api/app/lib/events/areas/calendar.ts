@@ -22,7 +22,7 @@ export const CALENDAR_EVENTS = {
     entity: "ScheduledMeeting",
     data: z.object({
       scope: z.enum(["all", "this", "following", "fields"]),
-      field: z.enum(["record_prompt", "attendance_mode", "project", "rooms"]).nullable(),
+      field: z.enum(["record_prompt", "attendance_mode", "project", "rooms", "video_link"]).nullable(),
     }),
     visibility: "calendar-meeting",
     audit: false,
@@ -44,6 +44,7 @@ export const CALENDAR_EVENTS = {
       occurrenceStart: z.string(),
       userId: z.string(),
       present: z.boolean(),
+      status: z.enum(["Here", "Absent", "Excused"]).nullable(),
     }),
     visibility: "calendar-attendance",
     audit: false,

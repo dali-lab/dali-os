@@ -1012,7 +1012,7 @@ export function DriveBrowser({
               data-drive-pane
               onKeyDown={onPaneKeyDown}
               className={cn(
-                "min-w-0 overflow-x-auto rounded-os-item border border-border focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-os-accent/30",
+                "min-w-0 overflow-x-auto rounded-os-item border border-border focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-os-focus",
                 // Room under the columns for the floating selection bar.
                 showBulk && "pb-14",
               )}

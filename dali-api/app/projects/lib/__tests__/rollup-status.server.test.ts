@@ -53,4 +53,19 @@ describe("loadProjectRollups", () => {
     expect(epics.get("e1")!.effective).toBe("InProgress");
     expect(epics.get("e2")).toEqual({ computed: "Backlog", override: "Cancelled", effective: "Cancelled" });
   });
+
+  it("still rolls up an archived story but leaves it out of its epic", async () => {
+    db.task.groupBy.mockResolvedValue([
+      { epicId: "e1", storyId: "live", status: "Done" },
+      { epicId: "e1", storyId: "shelved", status: "InProgress" },
+    ]);
+    db.userStory.findMany.mockResolvedValue([
+      { id: "live", epicId: "e1", statusOverride: null, archivedAt: null },
+      { id: "shelved", epicId: "e1", statusOverride: null, archivedAt: new Date("2026-12-01") },
+    ]);
+    db.epic.findMany.mockResolvedValue([{ id: "e1", statusOverride: null }]);
+    const { stories, epics } = await loadProjectRollups("p1");
+    expect(stories.get("shelved")!.effective).toBe("InProgress");
+    expect(epics.get("e1")!.effective).toBe("Done");
+  });
 });

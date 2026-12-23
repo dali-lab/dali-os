@@ -6,6 +6,7 @@ import { requestInstructorExitSurveys } from "./feedback.server";
 import { lockOffering } from "./apply.server";
 import { resolveCertificateTemplateId } from "./certificate-templates.server";
 import { isMultiSession, type OfferingType } from "~/education/lib/offering-type";
+import { APPLICATION_TZ, formatDateShortInZone } from "~/lib/timezone";
 
 // Completion certificates. Pure derived data — the HTML page and PDF are
 // generated on demand from the EducationCertificate row; nothing is stored in
@@ -90,7 +91,7 @@ export async function closeOutOffering(args: {
     offering.endsAt.getTime() > Date.now()
   ) {
     return {
-      error: `This course runs until ${offering.endsAt.toISOString().slice(0, 10)} and hasn't finished yet. Close-out issues certificates and marks it complete — pass allowEarly to close it out early.`,
+      error: `This course runs until ${formatDateShortInZone(offering.endsAt, APPLICATION_TZ)} and hasn't finished yet. Closing it out issues certificates and marks it complete, so confirm you want to close it out early.`,
       status: 409,
     };
   }

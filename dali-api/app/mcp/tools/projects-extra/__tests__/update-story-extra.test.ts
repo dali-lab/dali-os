@@ -1,4 +1,4 @@
-// Tests for newly added fields on update_story (startsAt, endsAt, priority,
+// Tests for newly added fields on update_story (startsAt, endsAt,
 // successMetric, acceptanceCriteria, category, dependsOn).
 // The existing epics-stories.test.ts covers the core contract; this file
 // covers the new fields only.
@@ -70,31 +70,11 @@ describe("update_story schema additions", () => {
     const props = UPDATE_STORY_PROPERTIES;
     expect(props).toHaveProperty("startsAt");
     expect(props).toHaveProperty("endsAt");
-    expect(props).toHaveProperty("priority");
+    expect(props).not.toHaveProperty("priority");
     expect(props).toHaveProperty("successMetric");
     expect(props).toHaveProperty("acceptanceCriteria");
     expect(props).toHaveProperty("category");
     expect(props).toHaveProperty("dependsOn");
-  });
-
-  it("sets priority to Must", async () => {
-    await runUpdateStory("u1", { storyId: "s1", priority: "Must" });
-    expect(mockPrisma.userStory.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ priority: "Must" }) }),
-    );
-  });
-
-  it("clears priority with empty string", async () => {
-    await runUpdateStory("u1", { storyId: "s1", priority: "" });
-    expect(mockPrisma.userStory.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ priority: null }) }),
-    );
-  });
-
-  it("rejects invalid priority", async () => {
-    await expect(
-      runUpdateStory("u1", { storyId: "s1", priority: "Blocker" }),
-    ).rejects.toMatchObject({ status: 400 });
   });
 
   it("sets startsAt from date-only string (UTC midnight)", async () => {
@@ -121,20 +101,28 @@ describe("update_story schema additions", () => {
     ).rejects.toMatchObject({ status: 400 });
   });
 
-  it("sets successMetric and acceptanceCriteria", async () => {
+  it("sets successMetric and appends acceptanceCriteria to the checklist", async () => {
+    mockPrisma.userStory.findUnique
+      .mockResolvedValueOnce(STORY)
+      .mockResolvedValueOnce({ checklist: [{ text: "Docs updated", done: true }] });
     await runUpdateStory("u1", {
       storyId: "s1",
       successMetric: "10% faster",
-      acceptanceCriteria: "All tests pass",
+      acceptanceCriteria: "- All tests pass\n- docs updated",
     });
-    expect(mockPrisma.userStory.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          successMetric: "10% faster",
-          acceptanceCriteria: "All tests pass",
-        }),
-      }),
-    );
+    expect(mockPrisma.userStory.update.mock.calls[0][0].data).toEqual({
+      successMetric: "10% faster",
+      checklist: [
+        { text: "Docs updated", done: true },
+        { text: "All tests pass", done: false },
+      ],
+    });
+  });
+
+  it("treats empty acceptanceCriteria as no change instead of clearing", async () => {
+    const res = await runUpdateStory("u1", { storyId: "s1", acceptanceCriteria: "  " });
+    expect(res).toEqual({ ok: true, storyId: "s1", noop: true });
+    expect(mockPrisma.userStory.update).not.toHaveBeenCalled();
   });
 
   it("clears successMetric with empty string", async () => {

@@ -1,4 +1,5 @@
 import { seedTaskLinks, type OfferingOption, type TaskBoardOptions, type TaskStatus } from "~/projects/lib/task-board";
+import { boardPolicy } from "~/projects/lib/board-policy";
 import { buildDeadlineContext } from "../DeadlinePicker";
 import { deadlineSuggestions, deadlineValueFor, type DeadlineValue } from "../deadline";
 import type { NewTaskSeed } from "../new-task";
@@ -49,7 +50,7 @@ export function defaultDeadline(
 }
 
 export function initialForm(seed: NewTaskSeed, ctx: SeedContext): NewTaskForm {
-  const hasStories = ctx.data.boardKind === "Standard";
+  const hasStories = boardPolicy(ctx.data.boardKind).parent;
   const status = seed.status ?? "Todo";
   const sprintStartsOn =
     status === "Backlog" ? null : seed.sprintStartsOn !== undefined ? seed.sprintStartsOn : ctx.selectedSprintStart;

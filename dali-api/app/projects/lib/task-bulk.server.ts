@@ -140,11 +140,12 @@ export async function bulkEditTasks(args: {
   if (op.op === "story" && op.storyId) {
     const story = await prisma.userStory.findUnique({
       where: { id: op.storyId },
-      select: { epic: { select: { projectId: true } } },
+      select: { archivedAt: true, epic: { select: { projectId: true, archivedAt: true } } },
     });
     if (!story || story.epic.projectId !== projectId) {
       throw new BulkRequestError("Story is not part of this project", 400);
     }
+    if (story.archivedAt || story.epic.archivedAt) throw new BulkRequestError("Story is archived", 400);
   }
 
   const needsSprintCtx = op.op === "deadline";

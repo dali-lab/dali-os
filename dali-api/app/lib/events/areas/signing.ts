@@ -82,6 +82,14 @@ export const SIGNING_EVENTS = {
     visibility: "signing-binding",
     audit: { action: "signing.bind" },
   },
+  "signing.binding.rescinded": {
+    label: "Agreement rescinded",
+    area: "signing",
+    entity: "SigningBinding",
+    data: z.object({ documentId: z.string(), versionId: z.string(), scopeKey: z.string() }),
+    visibility: "signing-binding",
+    audit: { action: "signing.rescind" },
+  },
   "signing.binding.removed": {
     label: "Agreement taken out of force",
     area: "signing",

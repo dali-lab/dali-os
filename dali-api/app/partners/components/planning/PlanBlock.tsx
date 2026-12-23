@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { personOption } from "~/components/ui/PersonPicker";
 import { useFetcher } from "react-router";
 import { Select } from "~/components/ui/floating";
 import { Button } from "~/components/ui/Button";
@@ -6,7 +7,7 @@ import type { RenewalRole } from "../../lib/partner-renewals";
 import { SpotsStepper } from "../SpotsStepper";
 import { fetcherError, PLANNING_ACTION } from "./SavedTextField";
 
-export type CoreMember = { userId: string; name: string };
+export type CoreMember = { userId: string; name: string; photoUrl?: string | null };
 export type DomainOption = { id: string; name: string };
 
 export function sameSpots(a: RenewalRole[], b: RenewalRole[]): boolean {
@@ -59,7 +60,7 @@ export function PlanBlock({
   const piOptions = [
     { value: "", label: "No PI" },
     ...(pi && !coreMembers.some((m) => m.userId === pi.userId) ? [{ value: pi.userId, label: pi.name }] : []),
-    ...coreMembers.map((m) => ({ value: m.userId, label: m.name })),
+    ...coreMembers.map((m) => personOption({ id: m.userId, name: m.name, photoUrl: m.photoUrl })),
   ];
 
   const post = (fetcher: typeof piFetcher, fields: Record<string, string>, extra: Record<string, string>) => {

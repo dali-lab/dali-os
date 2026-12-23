@@ -15,6 +15,10 @@ vi.mock("~/lib/cors", () => ({
   handlePreflight: () => null,
 }));
 vi.mock("~/projects/lib/github-task-sync", () => ({ closeIssueForTask: vi.fn(), syncIssueForTask: vi.fn() }));
+vi.mock("~/projects/lib/project-team.server", async (orig) => ({
+  ...(await orig<typeof import("~/projects/lib/project-team.server")>()),
+  offTeamUserIds: vi.fn(async (_projectId: string, ids: readonly string[]) => ids.filter((id) => id.startsWith("off"))),
+}));
 vi.mock("~/projects/lib/task-notifications.server", () => ({
   notifyTaskStatusChanged: vi.fn().mockResolvedValue(undefined),
 }));
@@ -128,5 +132,24 @@ describe("POST /api/tasks/:id/move access and auto-assign", () => {
     });
     const body = await (await move({ status: "InProgress" })).json();
     expect(body).toEqual({ ok: true, autoAssignedUserId: "u1" });
+  });
+
+  it("moves the task but reports no one auto-assigned when the mover is off the project team", async () => {
+    vi.mocked(requireProjectEditAccess).mockResolvedValue({ ok: true, auth: { user: { sub: "off-admin" } } } as never);
+    mockPrisma.taskAssignee.createMany = vi.fn().mockResolvedValue({ count: 0 });
+    mockTask.findUnique = vi.fn().mockResolvedValue({
+      id: "t1",
+      githubIssueNumber: null,
+      projectId: "p1",
+      status: "Todo",
+      sprintStartsOn: new Date("2026-10-05"),
+      dueAt: new Date("2026-10-11"),
+      dueAtDefault: false,
+      project: { kind: "Standard" },
+      assignees: [],
+    });
+    const body = await (await move({ status: "InProgress" })).json();
+    expect(body).toEqual({ ok: true, autoAssignedUserId: null });
+    expect(mockPrisma.taskAssignee.createMany).not.toHaveBeenCalled();
   });
 });

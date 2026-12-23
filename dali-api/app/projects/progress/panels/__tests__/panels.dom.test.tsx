@@ -17,6 +17,7 @@ import {
   type,
   type FetchCall,
 } from "../../__tests__/harness";
+import { dotOf, menuDots } from "../../__tests__/status-dots";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -45,6 +46,8 @@ afterEach(() => {
 
 const fieldButton = (label: string) =>
   [...document.querySelectorAll<HTMLElement>("[aria-label='Add a field'] button")].find((b) => b.textContent === label);
+
+const startsField = () => q("[data-panel-body=task] [aria-label^='Starts:']");
 
 const writes = () => calls.filter((c) => c.method !== "GET" && !c.url.endsWith("/view"));
 
@@ -116,6 +119,19 @@ describe("TaskPanel autosave", () => {
     expect(writes()).toEqual([{ url: "/api/tasks/t1/move", method: "POST", body: { status: "InReview" } }]);
   });
 
+  it("shows each status's color in the status menu", async () => {
+    await render({ url: "/?side=task:t1" });
+    await click(byLabel("Status"));
+    expect(menuDots()).toEqual({
+      Backlog: "backlog",
+      "To do": "todo",
+      "In progress": "progress",
+      "In review": "review",
+      Done: "done",
+      Cancelled: "cancelled",
+    });
+  });
+
   it("toasts the auto-assignment from a status change and undoes it", async () => {
     calls = mockFetch({
       "POST /api/tasks/t1/move": { ok: true, autoAssignedUserId: "u1" },
@@ -174,6 +190,25 @@ describe("TaskPanel autosave", () => {
     expect(byLabel("Part of")!.textContent).toBe("Login storyin Accounts");
   });
 
+  it("tags the parent under Part of when its epic is archived", async () => {
+    const archived = {
+      ...defaultOptions,
+      epics: [{ id: "e1", title: "Accounts", termIds: [], archived: true }],
+      stories: [{ id: "s1", title: "Login story", epicId: "e1", archived: true }],
+    } as unknown as typeof defaultOptions;
+    await render({ url: "/?side=task:t1", options: archived });
+    expect(byLabel("Part of")!.textContent).toBe("Login storyin AccountsArchived");
+  });
+
+  it("tags an epic-only task's archived epic under Part of", async () => {
+    const archived = {
+      ...defaultOptions,
+      epics: [{ id: "e1", title: "Accounts", termIds: [], archived: true }],
+    } as unknown as typeof defaultOptions;
+    await render({ url: "/?side=task:t3", tasks: [task({ id: "t3", title: "Epic only", epicId: "e1" })], options: archived });
+    expect(byLabel("Part of")!.textContent).toBe("AccountsArchived");
+  });
+
   it("shows an epic-only task's epic under Part of", async () => {
     await render({ url: "/?side=task:t3", tasks: [task({ id: "t3", title: "Epic only", epicId: "e1" })] });
     expect(byLabel("Part of")!.textContent).toBe("Accounts");
@@ -181,10 +216,10 @@ describe("TaskPanel autosave", () => {
 
   it("adds an unset field from its button and drops the button", async () => {
     await render({ url: "/?side=task:t1" });
-    expect(byLabel("Starts")).toBeNull();
+    expect(startsField()).toBeNull();
     expect(byLabel("Domain")).toBeNull();
     await click(fieldButton("Start date")!);
-    expect(byLabel("Starts")).not.toBeNull();
+    expect(startsField()).not.toBeNull();
     expect(fieldButton("Start date")).toBeUndefined();
     await click(fieldButton("Domain")!);
     expect(byLabel("Domain")).not.toBeNull();
@@ -197,17 +232,51 @@ describe("TaskPanel autosave", () => {
     expect(q("[data-side-panel=task]")!.textContent).not.toContain("Not blocked");
   });
 
+  it("colors blocker links by the blocker's own status", async () => {
+    await render({
+      url: "/?side=task:t4",
+      tasks: [
+        task({ id: "t4", title: "Launch", dependsOn: ["b1", "b2", "b3"] }),
+        task({ id: "b1", title: "Copy", status: "Todo" }),
+        task({ id: "b2", title: "Review", status: "InReview" }),
+        task({ id: "b3", title: "Setup", status: "Done" }),
+        task({ id: "t5", title: "Party", status: "Backlog", dependsOn: ["t4"] }),
+      ],
+    });
+    const links = [...document.querySelectorAll("[data-panel-body=task] li")].filter((li) => dotOf(li));
+    expect(Object.fromEntries(links.map((li) => [li.textContent, dotOf(li)]))).toEqual({
+      Copy: "todo",
+      Review: "review",
+      Setup: "done",
+      Party: "backlog",
+    });
+  });
+
   it("shows fields that are already set without their add button", async () => {
     await render({
       url: "/?side=task:t4",
       tasks: [task({ id: "t4", title: "Set up", startsAt: "2026-10-01T00:00:00.000Z", dependsOn: ["t1"], domain: { id: "d1", name: "Design" } }), ...defaultTasks.slice(0, 1)],
     });
-    expect(byLabel("Starts")).not.toBeNull();
+    expect(startsField()).not.toBeNull();
     expect(byLabel("Blocked by")).not.toBeNull();
     expect(byLabel("Domain")).not.toBeNull();
     expect(fieldButton("Start date")).toBeUndefined();
     expect(fieldButton("Blocked by")).toBeUndefined();
+    expect(fieldButton("GitHub")).toBeUndefined();
+  });
+
+  it("offers GitHub only on a project board with a repo, and always shows an existing issue", async () => {
+    const options = { ...defaultOptions, repoUrls: ["dali-lab/x"] };
+    await render({ url: "/?side=task:t1", options });
     expect(fieldButton("GitHub")).toBeDefined();
+    cleanup();
+    for (const kind of ["CoreBoard", "EducationBoard"] as const) {
+      await render({ kind, url: "/?side=task:t1", options });
+      expect(fieldButton("GitHub")).toBeUndefined();
+      cleanup();
+    }
+    await render({ kind: "CoreBoard", url: "/?side=task:t9", tasks: [task({ id: "t9", githubIssueNumber: 12 })] });
+    expect(q("[data-panel-body=task]")!.textContent).toContain("Issue #12");
   });
 
   it("shows the sprint with its dates and the carried-over chip", async () => {
@@ -241,7 +310,7 @@ describe("TaskPanel autosave", () => {
     expect(byLabel("Part of")).toBeNull();
     expect(fieldButton("Domain")).toBeUndefined();
     await click(fieldButton("Start date")!);
-    expect(byLabel("Starts")).not.toBeNull();
+    expect(startsField()).not.toBeNull();
   });
 
   it("opens the task's own board when it is not on this one", async () => {
@@ -257,6 +326,92 @@ describe("TaskPanel autosave", () => {
     await render({ url: "/?task=zz" });
     await flush();
     expect(q("[data-side-panel=task]")!.textContent).toContain("This task is not on this board.");
+  });
+});
+
+describe("TaskPanel pickers", () => {
+  const optionTexts = () => [...document.querySelectorAll("[role=option]")].map((o) => o.textContent);
+
+  it("lists this sprint and next sprint before No sprint and the other sprints", async () => {
+    await render({ url: "/?side=task:t1" });
+    await click(q("[data-panel-body=task] [aria-label=Sprint]"));
+    expect(optionTexts()).toEqual([
+      "This sprintSprint 6 · Nov 2 – Nov 8",
+      "Next sprintSprint 7 · Nov 9 – Nov 15",
+      "No sprint",
+      "Sprint 5Oct 26 – Nov 1",
+    ]);
+  });
+
+  it("searches the Part of picker by story or epic name", async () => {
+    await render({ url: "/?side=task:t1" });
+    await click(byLabel("Part of"));
+    const search = q<HTMLInputElement>("input[aria-label='Search epics and stories']")!;
+    expect(search).not.toBeNull();
+    await type(search, "accounts");
+    expect(optionTexts()).toEqual(["AccountsEpic", "Login storyStory in Accounts"]);
+    await type(search, "login");
+    expect(optionTexts()).toEqual(["Login storyStory in Accounts"]);
+  });
+
+  it("offers Today, the next sprint and the blocker's end for the start date", async () => {
+    const blocker = task({ id: "b1", title: "Design review", status: "InProgress", dueAt: "2026-11-10T00:00:00.000Z" });
+    await render({
+      url: "/?side=task:t4",
+      tasks: [task({ id: "t4", title: "Build", startsAt: "2026-10-01T00:00:00.000Z", dependsOn: ["b1"] }), blocker],
+    });
+    await click(startsField());
+    const rows = [...document.querySelectorAll("[aria-label='Start suggestions'] button")].map((b) => b.textContent);
+    expect(rows).toEqual(["TodayNov 3", "Start of next sprintNov 9", 'After "Design review" is doneNov 11']);
+  });
+
+  it("writes the picked start suggestion as a day", async () => {
+    await render({ url: "/?side=task:t1" });
+    await click(fieldButton("Start date")!);
+    await click(startsField());
+    await click(document.querySelectorAll("[aria-label='Start suggestions'] button")[1]!);
+    expect(writes()).toEqual([{ url: "/api/tasks/t1", method: "PATCH", body: { startsAt: "2026-11-09T00:00:00.000Z" } }]);
+  });
+
+  it("clears the start date", async () => {
+    await render({
+      url: "/?side=task:t4",
+      tasks: [task({ id: "t4", title: "Build", startsAt: "2026-10-01T00:00:00.000Z" })],
+    });
+    await click(startsField());
+    await click([...document.querySelectorAll("button")].find((b) => b.textContent === "Clear start date")!);
+    expect(writes()).toEqual([{ url: "/api/tasks/t4", method: "PATCH", body: { startsAt: null } }]);
+  });
+
+  it("opens a calendar from Other date", async () => {
+    await render({ url: "/?side=task:t1" });
+    await click(fieldButton("Start date")!);
+    await click(startsField());
+    await click([...document.querySelectorAll("button")].find((b) => b.textContent === "Other date…")!);
+    expect(document.querySelector("[aria-label='Next month']")).not.toBeNull();
+  });
+
+  it("orders Blocked by with the same story first and hides finished tasks", async () => {
+    const tasks = [
+      task({ id: "t1", title: "Mine", storyId: "s1", epicId: "e1" }),
+      task({ id: "a", title: "Elsewhere" }),
+      task({ id: "b", title: "Same epic", epicId: "e1" }),
+      task({ id: "c", title: "Same story", storyId: "s1", epicId: "e1" }),
+      task({ id: "d", title: "Finished", storyId: "s1", epicId: "e1", status: "Done" }),
+    ];
+    await render({ url: "/?side=task:t1", tasks });
+    await click(byLabel("Blocked by"));
+    expect(optionTexts().map((t) => t!.replace(/In this (story|epic)$/, ""))).toEqual(["Same story", "Same epic", "Elsewhere"]);
+  });
+
+  it("keeps a finished blocker that is already selected", async () => {
+    const tasks = [
+      task({ id: "t1", title: "Mine", storyId: "s1", epicId: "e1", dependsOn: ["d"] }),
+      task({ id: "d", title: "Finished", status: "Done" }),
+    ];
+    await render({ url: "/?side=task:t1", tasks });
+    await click(byLabel("Blocked by"));
+    expect(optionTexts()).toEqual(["Finished"]);
   });
 });
 
@@ -284,6 +439,25 @@ describe("StoryPanel", () => {
     expect(writes()).toEqual([]);
   });
 
+  it.each([
+    ["story:s1", "Status: In progress", "progress"],
+    ["epic:e1", "Status: Done", "done"],
+  ])("shows status colors on the %s status button and menu, with none for From its tasks", async (side, label, dot) => {
+    await render({ url: `/?side=${side}` });
+    const trigger = q(`[aria-label='${label}']`);
+    expect(dotOf(trigger)).toBe(dot);
+    await click(trigger);
+    expect(menuDots()).toEqual({
+      "From its tasks": null,
+      Backlog: "backlog",
+      "To do": "todo",
+      "In progress": "progress",
+      "In review": "review",
+      Done: "done",
+      Cancelled: "cancelled",
+    });
+  });
+
   it("sets and clears the status override", async () => {
     await render({ url: "/?side=story:s1" });
     await pick(q("[aria-label='Status: In progress']"), "Done");
@@ -293,11 +467,30 @@ describe("StoryPanel", () => {
     expect(writes()).toEqual([{ url: "/api/stories/s1", method: "POST", body: { statusOverride: null } }]);
   });
 
-  it("saves priority, the done-when checklist and the description", async () => {
+  it("colors the status of each task in a story", async () => {
     await render({ url: "/?side=story:s1" });
-    await pick(byLabel("Priority"), "Must");
-    expect(writes()).toEqual([{ url: "/api/stories/s1", method: "POST", body: { priority: "Must" } }]);
-    calls.length = 0;
+    const rows = [...document.querySelectorAll("li")].filter((li) => /thing|Second task/.test(li.textContent ?? ""));
+    expect(rows.map(dotOf)).toEqual(["todo", "done"]);
+  });
+
+  it("colors the status of each story and loose task in an epic", async () => {
+    await render({
+      url: "/?side=epic:e1",
+      tasks: [...defaultTasks, task({ id: "t9", title: "Loose task", epicId: "e1", status: "InReview" })],
+    });
+    const row = (title: string) => [...document.querySelectorAll("li")].find((li) => li.textContent?.startsWith(title))!;
+    expect(dotOf(row("Login story"))).toBe("progress");
+    expect(dotOf(row("Loose task"))).toBe("review");
+  });
+
+  it("has no priority picker", async () => {
+    await render({ url: "/?side=story:s1" });
+    expect(byLabel("Priority")).toBeNull();
+    expect(q("[data-panel-body=story]")!.textContent).not.toContain("Priority");
+  });
+
+  it("saves the done-when checklist and the description", async () => {
+    await render({ url: "/?side=story:s1" });
     const add = byLabel<HTMLInputElement>("Add checklist item")!;
     await type(add, "Fast");
     await act2(() => add.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));

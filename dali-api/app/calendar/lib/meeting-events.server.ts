@@ -2,7 +2,7 @@ import type { Prisma } from "~/generated/prisma/client";
 import { emit, memberActor, withEventsTx, type ActorInput, type EventTx } from "~/lib/events/emit.server";
 
 export type MeetingUpdateScope = "all" | "this" | "following" | "fields";
-export type MeetingUpdatedField = "record_prompt" | "attendance_mode" | "project" | "rooms";
+export type MeetingUpdatedField = "record_prompt" | "attendance_mode" | "project" | "rooms" | "video_link";
 
 export function recordMeetingCreated(
   tx: EventTx,

@@ -1,5 +1,6 @@
 import type { MouseEvent } from "react";
-import { TaskStatusDot, updateTaskCard, useFreshTaskCard, type CardTask } from "../schema/TaskMentionHoverCard";
+import { StatusDot } from "~/projects/progress/PropertyChip";
+import { updateTaskCard, useFreshTaskCard, type CardTask } from "../schema/TaskMentionHoverCard";
 import { useToast } from "~/components/ui/toast";
 import { TaskDueChip, TaskOwnerChip, TaskStatusChip } from "~/components/tasks/TaskFieldChips";
 import { Avatar } from "~/components/ui/Avatar";
@@ -84,6 +85,7 @@ function EditableFields({ task, projectId }: { task: CardTask; projectId: string
           name={task.assignees[0]?.name ?? ""}
           roster={team}
           rosterLabel="On this project"
+          rosterOnly
           onChange={(id, name) => {
             const assignees = [{ id, name }];
             void apply({ assignees, assignee: { name } }, () => patchTask(task.id, { assigneeIds: [id] }));
@@ -116,7 +118,7 @@ function StatusField({ task, editable }: { task: CardTask; editable: boolean }) 
   if (!editable) {
     return (
       <span className="flex w-[104px] shrink-0 items-center gap-1.5 pl-2.5 text-[13px] leading-6 text-muted-foreground">
-        <TaskStatusDot status={task.status} className="h-2 w-2" />
+        <StatusDot status={task.status} />
         {TASK_STATUS_LABELS[task.status]}
       </span>
     );
@@ -172,7 +174,7 @@ export function TaskBlockView({
     return (
       <div className="dali-task group/task flex items-start gap-2.5 rounded-lg py-1.5" contentEditable={false}>
         <span className="flex h-6 w-[104px] shrink-0 items-center pl-2.5">
-          <TaskStatusDot status={null} className="h-2 w-2" />
+          <StatusDot status={null} />
         </span>
         <span className="text-[15px] font-medium leading-6 text-muted-foreground">{title}</span>
       </div>

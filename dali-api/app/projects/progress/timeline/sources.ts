@@ -4,6 +4,8 @@ import { termLabWeeks } from "~/projects/lib/timeline-days";
 import type { TimelineEpic } from "~/projects/lib/timeline-types";
 import type { TaskStatus } from "~/projects/lib/task-board";
 import { formatDay } from "../sprints";
+import type { DependencyIndex } from "~/projects/lib/blocked";
+import { matchesDependencies, type DependencyFilter } from "../state";
 import type { LabMilestone, ProgressRollup } from "../types";
 import { checklistState, formatDueOn, type ChecklistState, type ProjectChecklistItem } from "~/core/lib/milestones";
 import type { TimelineColumn } from "./layout";
@@ -96,7 +98,7 @@ export function pickTerm(terms: readonly TermInput[], todayMs: number, requested
 type EpicSpanInput = {
   startsAt: string | null;
   endsAt: string | null;
-  stories: readonly { startsAt: string; endsAt: string }[];
+  stories: readonly { startsAt: string | null; endsAt: string | null }[];
 };
 
 /**
@@ -116,6 +118,14 @@ export function epicsInTerm<E extends EpicSpanInput>(epics: readonly E[], term: 
     const end = Math.max(...(ends.length ? ends : starts));
     return end >= termStart && start <= termEnd;
   });
+}
+
+export function isUnscheduled(row: Pick<TimelineRow, "startMs" | "endMs">): boolean {
+  return row.startMs === null && row.endMs === null;
+}
+
+export function unscheduledLast<R extends Pick<TimelineRow, "startMs" | "endMs">>(rows: readonly R[]): R[] {
+  return [...rows.filter((r) => !isUnscheduled(r)), ...rows.filter(isUnscheduled)];
 }
 
 export type TimelineMilestone = {
@@ -198,7 +208,7 @@ export function countTasks(
     if (viaStory) {
       bump(out.stories[t.storyId!]!, t);
       bump(out.epics[viaStory]!, t);
-    } else if (t.epicId && out.epics[t.epicId]) {
+    } else if (!t.storyId && t.epicId && out.epics[t.epicId]) {
       bump(out.epics[t.epicId]!, t);
       bump(out.unstoried[t.epicId]!, t);
     }
@@ -217,6 +227,7 @@ export type TimelineRow = {
   done: number;
   total: number;
   muted: boolean;
+  dependsOn?: string[];
   children: TimelineRow[];
   hover: HoverModel;
 };
@@ -237,18 +248,10 @@ export type EpicRowsInput = {
   counts: TaskCounts;
   rollups: { stories: Record<string, ProgressRollup>; epics: Record<string, ProgressRollup> };
   sprints: readonly SprintLite[];
-  priorities: Record<string, string | null>;
   tasks: readonly RowTask[];
   audience: Audience;
   canEdit: boolean;
   mutedBeforeMs: number | null;
-};
-
-const PRIORITY_LABELS: Record<string, string> = {
-  Must: "Must have",
-  Should: "Should have",
-  Could: "Could have",
-  Wont: "Won't have",
 };
 
 function firstName(name: string | null): string | null {
@@ -283,11 +286,10 @@ export function buildEpicRows(input: EpicRowsInput): TimelineRow[] {
 
       const children = e.stories.map((s): TimelineRow => {
         const sStatus = rollups.stories[s.id]?.effective ?? "Backlog";
-        const sStart = Date.parse(s.startsAt);
-        const sEnd = Date.parse(s.endsAt);
+        const sStart = s.startsAt ? Date.parse(s.startsAt) : null;
+        const sEnd = s.endsAt ? Date.parse(s.endsAt) : null;
         const sCount = counts.stories[s.id] ?? { done: 0, total: 0 };
         const sprintsLabel = sprintRangeLabel(sStart, sEnd, sprints);
-        const priority = input.priorities[s.id];
         const hoverTasks: StoryHoverTask[] = team
           ? (tasksByStory.get(s.id) ?? []).map((t) => ({
               title: t.title,
@@ -307,6 +309,7 @@ export function buildEpicRows(input: EpicRowsInput): TimelineRow[] {
           done: sCount.done,
           total: sCount.total,
           muted: false,
+          ...(s.dependsOn ? { dependsOn: s.dependsOn } : {}),
           children: [],
           hover: {
             kind: "story",
@@ -314,7 +317,7 @@ export function buildEpicRows(input: EpicRowsInput): TimelineRow[] {
             title: s.title,
             line: s.description ?? null,
             status: { tone: toneOf(sStatus), label: statusLabel(sStatus) },
-            meta: [statusLabel(sStatus), sprintsLabel, priority ? (PRIORITY_LABELS[priority] ?? priority) : null]
+            meta: [statusLabel(sStatus), sprintsLabel]
               .filter(Boolean)
               .join(" · "),
             tasks: hoverTasks,
@@ -337,6 +340,7 @@ export function buildEpicRows(input: EpicRowsInput): TimelineRow[] {
         done: epicCount.done,
         total: epicCount.total,
         muted: input.mutedBeforeMs !== null && epicEnd !== null && epicEnd < input.mutedBeforeMs,
+        ...(e.dependsOn ? { dependsOn: e.dependsOn } : {}),
         children,
         hover: {
           kind: "epic",
@@ -399,4 +403,17 @@ export function withChecks(milestones: readonly LabMilestone[], checks: Record<s
       ? { ...m, checklist: m.checklist.map((c) => (c.id in checks ? { ...c, done: checks[c.id]! } : c)) }
       : m,
   );
+}
+
+export function filterRowsByDependencies(
+  rows: readonly TimelineRow[],
+  filter: DependencyFilter | null,
+  index: DependencyIndex,
+): TimelineRow[] {
+  if (!filter) return [...rows];
+  return rows.flatMap((epic) => {
+    const epicMatches = matchesDependencies(epic.id, filter, index);
+    const children = epicMatches ? epic.children : epic.children.filter((c) => matchesDependencies(c.id, filter, index));
+    return epicMatches || children.length > 0 ? [{ ...epic, children }] : [];
+  });
 }

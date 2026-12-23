@@ -14,7 +14,7 @@ import type { Route } from "./+types/integrations.calendar.google.callback";
 import { prisma } from "~/lib/db.server";
 import { markCalendarChanged } from "~/calendar/lib/external-cache.server";
 import { buildEncryptedTokens } from "~/calendar/lib/google-calendar.server";
-import { requireAuth, isLabMemberSession } from "~/lib/auth";
+import { requireAuth, isLabMemberSession, redirectPartnerToPortal } from "~/lib/auth";
 import { CAL_STATE_COOKIE } from "~/routes/oauth.calendar.google.start";
 import { getApiBaseUrl } from "~/lib/app-env";
 import { exchangeGoogleCode, GOOGLE_CALENDAR_SCOPE, GoogleOAuthError, resolveGoogleEmail } from "~/lib/google-oauth";
@@ -35,14 +35,15 @@ function clearCookieHeader() {
   return `${CAL_STATE_COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax`;
 }
 
-function redirectToCalendar(qs: string) {
-  return new Response(null, {
-    status: 302,
-    headers: {
-      "Set-Cookie": clearCookieHeader(),
-      Location: `/calendar?${qs}`,
-    },
-  });
+function calendarRedirector(calendarPath: string) {
+  return (qs: string) =>
+    new Response(null, {
+      status: 302,
+      headers: {
+        "Set-Cookie": clearCookieHeader(),
+        Location: `${calendarPath}?${qs}`,
+      },
+    });
 }
 
 export async function action() {
@@ -56,9 +57,11 @@ export async function loader({ request }: Route.LoaderArgs) {
   if (!auth.ok) {
     return new Response(null, { status: 302, headers: { Location: "/login" } });
   }
-  if (!(await isLabMemberSession(auth, request))) {
-    return new Response(null, { status: 302, headers: { Location: "/portal" } });
-  }
+  const partnerRedirect = await redirectPartnerToPortal(auth);
+  if (partnerRedirect) return partnerRedirect;
+  const redirectToCalendar = calendarRedirector(
+    (await isLabMemberSession(auth, request)) ? "/calendar" : "/portal/calendar",
+  );
 
   const url = new URL(request.url);
   const code = url.searchParams.get("code");

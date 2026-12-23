@@ -122,11 +122,6 @@ describe("POST validation", () => {
     expect(await res.json()).toEqual({ error: "Title is required" });
   });
 
-  it("rejects an unknown priority", async () => {
-    const res = await call("POST", { priority: "Urgent" });
-    expect(await res.json()).toEqual({ error: "Invalid priority" });
-  });
-
   it("rejects an unparseable date", async () => {
     const res = await call("POST", { startsAt: "garbage" });
     expect(res.status).toBe(400);
@@ -159,19 +154,14 @@ describe("POST update data", () => {
         title: "Ship it",
         notes: null,
         successMetric: "80%",
-        acceptanceCriteria: null,
         category: null,
       },
     });
   });
 
-  it("accepts a valid priority and clears it with null or empty string", async () => {
-    await call("POST", { priority: "Must" });
-    expect(m.userStory.update.mock.calls[0][0].data).toEqual({ priority: "Must" });
-    await call("POST", { priority: null });
-    expect(m.userStory.update.mock.calls[1][0].data).toEqual({ priority: null });
-    await call("POST", { priority: "" });
-    expect(m.userStory.update.mock.calls[2][0].data).toEqual({ priority: null });
+  it("ignores a priority in the body and leaves the stored one alone", async () => {
+    await call("POST", { priority: "Must", title: "Kept" });
+    expect(m.userStory.update.mock.calls[0][0].data).toEqual({ title: "Kept" });
   });
 
   it("stores dates at UTC midnight and clears them with null or empty string", async () => {
@@ -201,12 +191,11 @@ describe("POST update data", () => {
 
 describe("POST dependsOn", () => {
   it("replaces dependencies wholesale, deduping and dropping self-references", async () => {
+    m.userStory.findUnique.mockResolvedValue({ id: STORY_ID, epicId: "e1", epic: { projectId: PROJECT_ID } });
     m.userStory.count.mockResolvedValue(2);
     const res = await call("POST", { dependsOn: ["a", "b", "a", STORY_ID, ""] });
     expect(res.status).toBe(200);
-    expect(m.userStory.count).toHaveBeenCalledWith({
-      where: { id: { in: ["a", "b"] }, epic: { projectId: PROJECT_ID } },
-    });
+    expect(m.userStory.count).toHaveBeenCalledWith({ where: { id: { in: ["a", "b"] }, epicId: "e1" } });
     expect(m.userStoryDependency.deleteMany).toHaveBeenCalledWith({ where: { storyId: STORY_ID } });
     expect(m.userStoryDependency.createMany).toHaveBeenCalledWith({
       data: [
@@ -216,7 +205,7 @@ describe("POST dependsOn", () => {
     });
   });
 
-  it("rejects targets outside the project and writes nothing", async () => {
+  it("rejects targets outside the story's epic and writes nothing", async () => {
     m.userStory.count.mockResolvedValue(1);
     const res = await call("POST", { dependsOn: ["a", "other-project"] });
     expect(res.status).toBe(400);

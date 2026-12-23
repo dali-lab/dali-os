@@ -9,26 +9,38 @@ import { ProgressSidePanel } from "./ProgressSidePanel";
 import { TaskOrderProvider } from "./task-order";
 import { NewTaskProvider } from "./new-task";
 import { NewTaskDialog } from "./new-task/NewTaskDialog";
-import { useBoardFilters, useDisplayPrefs, useProgressView, useSidePanel, useSprintSelection } from "./hooks";
+import { useDependencyIndex } from "./dependencies";
+import { useAttention } from "./attention";
+import { useBoardFilters, useDisplayPrefs, useProgressView, useRememberLayout, useSidePanel, useSprintSelection } from "./hooks";
 import { useProgress } from "./context";
-import { applyFilters } from "./state";
+import { applyFilters, hasActiveFilters, sideOf } from "./state";
 import type { ProgressShellProps } from "./types";
 import { BoardView } from "./views/BoardView";
 import { ListView } from "./views/ListView";
+import { OutlineView } from "./views/OutlineView";
 import { TimelineView } from "./views/TimelineView";
 
 function ProgressBody() {
   const { tasks, data, boardKind } = useProgress();
   const outreach = boardKind === "AlumniOutreach";
   const { view } = useProgressView();
+  useRememberLayout();
   const sprint = useSprintSelection();
   const { filters } = useBoardFilters();
   const { prefs } = useDisplayPrefs();
   const { openTask } = useSidePanel();
-  const filtered = useMemo(() => applyFilters(tasks, filters, data.todayMs), [tasks, filters, data.todayMs]);
+  const dependencyIndex = useDependencyIndex();
+  const attention = useAttention();
+  const planRows = sideOf(view) === "plan";
+  const taskFilters = useMemo(() => (planRows ? { ...filters, dependencies: null } : filters), [planRows, filters]);
+  const filtered = useMemo(
+    () => applyFilters(tasks, taskFilters, data.todayMs, dependencyIndex, attention?.attentionIds),
+    [tasks, taskFilters, data.todayMs, dependencyIndex, attention],
+  );
   const outreachData = useOutreachOptional();
   const listed = view === "board" || view === "list";
-  const noInitiatives = outreach && listed && outreachData?.initiatives.length === 0;
+  const noInitiatives =
+    outreach && listed && !!outreachData?.initiatives.every((i) => i.archived && !tasks.some((t) => t.epicId === i.id));
   const noMatches = outreach && listed && !noInitiatives && tasks.length > 0 && filtered.length === 0;
 
   return (
@@ -39,15 +51,16 @@ function ProgressBody() {
           {noInitiatives && <NoInitiatives />}
           {noMatches && <NoMatches />}
           {view === "board" && outreach && !noInitiatives && !noMatches && (
-            <OutreachBoardView tasks={filtered} allTasks={tasks} sprint={sprint} filters={filters} display={prefs} openTask={openTask} />
+            <OutreachBoardView tasks={filtered} allTasks={tasks} sprint={sprint} filters={taskFilters} display={prefs} openTask={openTask} />
           )}
           {view === "board" && !outreach && (
-            <BoardView tasks={filtered} allTasks={tasks} sprint={sprint} filters={filters} display={prefs} openTask={openTask} />
+            <BoardView tasks={filtered} allTasks={tasks} sprint={sprint} filters={taskFilters} display={prefs} openTask={openTask} />
           )}
           {view === "list" && !noInitiatives && !noMatches && (
-            <ListView tasks={filtered} allTasks={tasks} sprint={sprint} filters={filters} display={prefs} openTask={openTask} />
+            <ListView tasks={filtered} allTasks={tasks} sprint={sprint} filters={taskFilters} display={prefs} openTask={openTask} />
           )}
           {view === "timeline" && <TimelineView openTask={openTask} />}
+          {view === "outline" && <OutlineView tasks={filtered} filtered={hasActiveFilters(taskFilters)} />}
         </div>
         <ProgressSidePanel />
         {outreach ? <AddAlumHost /> : <NewTaskDialog />}

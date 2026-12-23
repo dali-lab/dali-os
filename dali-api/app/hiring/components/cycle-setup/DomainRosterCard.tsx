@@ -2,7 +2,8 @@ import { useState, type ReactNode } from "react";
 import { Form } from "react-router";
 import { Users, X } from "lucide-react";
 import { buttonClasses } from "~/components/ui/Button";
-import { Combobox, Select, Tooltip } from "~/components/ui/floating";
+import { Select, Tooltip } from "~/components/ui/floating";
+import { PersonPicker } from "~/components/ui/PersonPicker";
 import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
@@ -126,13 +127,13 @@ export function DomainRosterCard({
       </div>
 
       <div>
-        <Combobox
+        <PersonPicker
           ariaLabel={`Add a ${role} to ${domainName}`}
-          value=""
+          value={null}
           placeholder="Add person"
-          emptyLabel={candidates.length === 0 ? `Everyone is on ${domainName}` : "No matches"}
+          noMatchesLabel={candidates.length === 0 ? `Everyone is on ${domainName}` : "No matches"}
           onChange={(userId) => userId && onAdd(userId, selected)}
-          options={candidates.map((m) => ({ value: m.id, label: m.name }))}
+          people={candidates.map((m) => ({ id: m.id, name: m.name }))}
           className={rowTrigger(formTrigger)}
         />
       </div>

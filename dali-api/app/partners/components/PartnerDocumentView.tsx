@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useOsChrome } from "~/components/os-chrome";
 import { History } from "lucide-react";
 import { DocEditor } from "~/components/doc";
 import { pageDocName } from "~/collab/roomName";
@@ -31,11 +32,12 @@ export function PartnerDocumentView({
   userName: string;
   currentUserId: string;
 }) {
+  const chrome = useOsChrome();
   const documentName = pageDocName(pageId);
   const [historyOpen, setHistoryOpen] = useState(false);
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="font-heading text-4xl font-medium text-foreground">{title}</h1>
+      <h1 className={chrome.pageTitle}>{title}</h1>
       {collabToken ? (
         <PresenceProvider pageId={pageId} token={collabToken} userName={userName}>
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start">

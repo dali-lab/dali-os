@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
+import { Button } from "~/components/ui/Button";
 import { useFetcher, useRevalidator } from "react-router";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { FormField } from "~/components/ui/FormField";
 import { Combobox } from "~/components/ui/floating";
 import { useToast } from "~/components/ui/toast";
-import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { matchProjectToOrg } from "~/lib/infra/infra-scope";
 import { plural } from "./format";
@@ -31,7 +31,6 @@ export function LinkFlyOrgDialog({
   const fetcher = useFetcher<Result>();
   const revalidator = useRevalidator();
   const toast = useToast();
-  const { actionBtnPrimary } = useOsChrome();
   const [org, setOrg] = useState("");
   const [token, setToken] = useState("");
   const [projectId, setProjectId] = useState("");
@@ -130,13 +129,9 @@ export function LinkFlyOrgDialog({
         </div>
         {error && <p className="text-sm text-destructive">{error}</p>}
         <ModalFooter onCancel={onClose} cancelDisabled={busy}>
-          <button
-            type="submit"
-            disabled={busy || !orgValid || !token.trim()}
-            className={cn(actionBtnPrimary, "disabled:opacity-50")}
-          >
+          <Button type="submit" variant="primary" size="sm" disabled={busy || !orgValid || !token.trim()}>
             {busy ? "Checking…" : projectId ? "Link" : "Save token"}
-          </button>
+          </Button>
         </ModalFooter>
       </form>
     </Modal>

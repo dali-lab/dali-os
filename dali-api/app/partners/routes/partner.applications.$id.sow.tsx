@@ -1,4 +1,5 @@
 import { redirect, useLoaderData } from "react-router";
+import { useOsChrome } from "~/components/os-chrome";
 import { FileText, Home, ScrollText } from "lucide-react";
 import type { Route } from "./+types/partner.applications.$id.sow";
 import { prisma } from "~/lib/db.server";
@@ -81,6 +82,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 }
 
 export default function PartnerSowPage() {
+  const chrome = useOsChrome();
   const { application, isApplicant, submittedBy, approval, metaLine, session } = useLoaderData<typeof loader>();
   const status = sowStatus(application.sowState, approval);
 
@@ -96,7 +98,7 @@ export default function PartnerSowPage() {
         above={
           <div className="mb-2 flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">
-              <h1 className="font-heading text-4xl font-medium text-foreground">Statement of work</h1>
+              <h1 className={chrome.pageTitle}>Statement of work</h1>
               {metaLine && <p className="mt-1 text-sm text-os-grey">{metaLine}</p>}
             </div>
             <div className="flex items-center gap-3">

@@ -1,5 +1,5 @@
 import { prisma } from "~/lib/db.server";
-import { afterCommit, emit, memberActor, SYSTEM, withEventsTx, type EventTx } from "~/lib/events/emit.server";
+import { afterCommit, emit, emitMany, memberActor, SYSTEM, withEvents, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import type { TaskStatus } from "./task-board";
 import { closeIssueForTask, syncIssueForTask } from "./github-task-sync";
 import { boardPolicy, rejectedStatusMessage } from "./board-policy";
@@ -85,6 +85,7 @@ export async function moveTask(args: MoveTaskArgs, tx?: EventTx): Promise<MoveTa
       : (args.position ?? (await nextColumnPosition(task.projectId, status)));
   const planned = changed ? await planPlanningSideEffects(task, task.project.kind, status, actorId !== null) : null;
 
+  let autoAssignedUserId: string | null = null;
   await withEventsTx(tx, async (db) => {
     if (orderedIds !== undefined) {
       const draggedData = changed ? { status, activityAt: new Date() } : {};
@@ -105,14 +106,16 @@ export async function moveTask(args: MoveTaskArgs, tx?: EventTx): Promise<MoveTa
     const actor = actorId === null ? SYSTEM : memberActor(actorId);
     const assignActorId = planned.assignActor ? actorId : null;
     if (assignActorId !== null) {
-      await applyTaskAssignees(db, {
+      const { added } = await applyTaskAssignees(db, {
         taskId,
         projectId: task.projectId,
         actor,
         request: args.request,
         add: [assignActorId],
         prior: [],
+        offTeam: "skip",
       });
+      autoAssignedUserId = added[0] ?? null;
     }
     await emit(db, {
       type: "task.status.changed",
@@ -139,7 +142,7 @@ export async function moveTask(args: MoveTaskArgs, tx?: EventTx): Promise<MoveTa
     previousStatus: task.status as TaskStatus,
     newStatus: status,
     position,
-    autoAssignedUserId: planned?.assignActor ? actorId : null,
+    autoAssignedUserId,
   };
 }
 
@@ -198,4 +201,27 @@ async function planPlanningSideEffects(
     }
   }
   return { data, assignActor: canAssign && status === "InProgress" && task.assignees.length === 0 };
+}
+
+export async function autoCloseStaleBacklog(
+  rows: { id: string; projectId: string }[],
+  untouchedBefore: Date,
+  now: Date,
+): Promise<number> {
+  return withEvents(async (tx) => {
+    const res = await tx.task.updateMany({
+      where: { id: { in: rows.map((r) => r.id) }, status: "Backlog", activityAt: { lt: untouchedBefore } },
+      data: { status: "Cancelled", autoClosedAt: now },
+    });
+    await emitMany(
+      tx,
+      rows.map((r) => ({
+        type: "task.status.changed" as const,
+        entityId: r.id,
+        actor: SYSTEM,
+        data: { from: "Backlog", to: "Cancelled", projectId: r.projectId },
+      })),
+    );
+    return res.count;
+  });
 }

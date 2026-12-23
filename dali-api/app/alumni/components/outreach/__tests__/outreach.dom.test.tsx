@@ -11,6 +11,14 @@ import { AddAlumDialog } from "../AddAlumDialog";
 import { ComposeDialog } from "../ComposeDialog";
 import { OpenRoleCard } from "../OpenRoleCard";
 import { OutreachProvider } from "../outreach-context";
+import { OutreachCard, OutreachStatusChip } from "../OutreachCard";
+import { AlumPanel } from "../AlumPanel";
+import { OutreachBulkBar } from "../OutreachBulkBar";
+import { ProgressProvider } from "~/projects/progress/context";
+import { boardPolicy } from "~/projects/lib/board-policy";
+import { TASK_STATUSES } from "~/projects/lib/task-board";
+import { dotOf, menuDots } from "~/projects/progress/__tests__/status-dots";
+import type { ProgressShellProps, ProgressTask } from "~/projects/progress/types";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -51,11 +59,16 @@ const EXTRAS: OutreachBoardExtras = {
   meetingOptions: [],
 };
 
+const OTHERS = [
+  { id: "o1", initiative: "Career panel", role: "Speaker", status: "Done", archived: false },
+  { id: "o2", initiative: "Old dinner", role: null, status: "InReview", archived: true },
+];
+
 let container: HTMLDivElement;
 let root: Root;
 let calls: { url: string; body: Record<string, unknown> }[];
 
-async function mount(node: ReactNode) {
+async function mount(node: ReactNode, extras: OutreachBoardExtras = EXTRAS) {
   const router = createMemoryRouter(
     [
       {
@@ -63,7 +76,7 @@ async function mount(node: ReactNode) {
         element: (
           <ToastProvider>
             <DialogProvider>
-              <OutreachProvider rows={ROWS} extras={EXTRAS} currentUserId="u1" owners={[{ id: "u1", name: "Grace Hopper" }]}>
+              <OutreachProvider rows={ROWS} extras={extras} currentUserId="u1" owners={[{ id: "u1", name: "Grace Hopper" }]}>
                 {node}
               </OutreachProvider>
             </DialogProvider>
@@ -96,6 +109,8 @@ beforeEach(() => {
           ? { subject: "Winter meetup: Panelist", body: "Hi Ada,", address: "ada@example.edu", dartmouthOnly: false, alumName: "Ada" }
           : body.intent === "emailSend"
             ? { results: [{ taskId: "t1", ok: true }], sent: 1, failed: 0 }
+            : body.intent === "history"
+            ? { statusChanges: [], others: OTHERS }
             : { created: 1, skipped: 0, failed: 0, taskIds: ["t1"] };
       return { ok: true, status: 200, json: async () => json } as Response;
     }),
@@ -148,6 +163,24 @@ describe("AddAlumDialog", () => {
     expect(calls[0]!.body).toEqual({ intent: "addAlums", alumIds: ["Alan"], storyId: "r1", ownerId: "u1" });
   });
 
+  it("offers only live initiatives and roles", async () => {
+    const live = EXTRAS.initiatives[0]!;
+    const extras: OutreachBoardExtras = {
+      ...EXTRAS,
+      initiatives: [
+        { ...live, roles: [...live.roles, { id: "r2", epicId: "e1", title: "Shelved role", slots: 1, done: 0, checklist: null, archived: true }] },
+        { ...live, id: "e2", title: "Old meetup", archived: true, roles: [{ id: "r3", epicId: "e2", title: "Old role", slots: 1, done: 0, checklist: null, archived: true }] },
+      ],
+    };
+    await mount(<AddAlumDialog seed={{ epicId: "e1" }} fixedAlumIds={["Alan"]} ownerOptions={[]} currentUserId="u1" onClose={() => undefined} />, extras);
+    const options = () => [...document.querySelectorAll<HTMLElement>("[role=option]")].map((o) => o.textContent?.trim());
+    await act(async () => document.querySelector<HTMLElement>('[aria-label="Initiative"]')!.click());
+    expect(options()).toEqual(["Choose an initiative", "Winter meetup"]);
+    await act(async () => document.querySelector<HTMLElement>('[aria-label="Initiative"]')!.click());
+    await act(async () => document.querySelector<HTMLElement>('[aria-label="Role"]')!.click());
+    expect(options()).toEqual(["Choose a role", "Panelist"]);
+  });
+
   it("does not post without a role", async () => {
     await mount(<AddAlumDialog seed={{}} fixedAlumIds={["Alan"]} ownerOptions={[]} currentUserId="u1" onClose={() => undefined} />);
     expect((byText("button", "Add alum") as HTMLButtonElement).disabled).toBe(true);
@@ -178,5 +211,92 @@ describe("ComposeDialog", () => {
     await act(async () => byText("button", "Send 2 emails")!.click());
     await flush();
     expect(calls.find((c) => c.body.intent === "emailSend")!.body.taskIds).toEqual(["t1", "t2"]);
+  });
+});
+
+describe("OutreachCard", () => {
+  const fields = { parent: true, owner: true, deadline: true, carry: true, status: true, email: true };
+  const card = { id: "t1", title: "Ada · Panelist", status: "Todo", assignees: [], outreach: null } as unknown as ProgressTask;
+  const render = (parentArchived: boolean) =>
+    mount(
+      <OutreachCard
+        task={card}
+        alum={null}
+        alumName="Ada"
+        parentLabel="Winter meetup · Panelist"
+        parentArchived={parentArchived}
+        fields={fields}
+        groupedByStatus
+        todayMs={0}
+        members={[]}
+        editable={false}
+        isDragging={false}
+        dragHandleProps={{}}
+        onOpen={() => undefined}
+        onStatusChange={() => undefined}
+      />,
+    );
+
+  it("tags the initiative line when the parent is archived", async () => {
+    await render(true);
+    expect(container.textContent).toContain("Winter meetup · PanelistArchived");
+  });
+
+  it("shows no tag for a live parent", async () => {
+    await render(false);
+    expect(container.textContent).toContain("Winter meetup · Panelist");
+    expect(container.textContent).not.toContain("Archived");
+  });
+});
+
+describe("status menus", () => {
+  const TOKENS = { Backlog: "backlog", Todo: "todo", InProgress: "progress", InReview: "review", Done: "done", Cancelled: "cancelled" };
+  const policy = boardPolicy("AlumniOutreach");
+  const expected = Object.fromEntries(
+    TASK_STATUSES.filter((s) => !policy.rejectedStatuses.includes(s)).map((s) => [policy.statusLabels[s], TOKENS[s]]),
+  );
+  const shell = {
+    data: { boardKind: "AlumniOutreach", projectId: "p1", todayMs: 0, members: [], taskFields: {} },
+    tasks: [{ id: "t1", title: "Ada", status: "Todo", assignees: [], epicId: null, storyId: null }],
+    options: { members: [] },
+    canEdit: true,
+    currentUserId: "u1",
+    currentUserName: "Grace Hopper",
+    timeline: null,
+  } as unknown as ProgressShellProps;
+  const open = (el: Element | null | undefined) => act(async () => (el as HTMLElement).click());
+
+  it("shows status colors on the alum panel's status button and menu", async () => {
+    await mount(<ProgressProvider value={shell}><AlumPanel id="t1" onClose={() => undefined} /></ProgressProvider>);
+    await flush();
+    const trigger = document.querySelector('button[aria-label="Status"]');
+    expect(dotOf(trigger)).toBe("todo");
+    await open(trigger);
+    expect(menuDots()).toEqual(expected);
+  });
+
+  it("shows status colors in the card's status menu", async () => {
+    await mount(<OutreachStatusChip status="Todo" editable onChange={() => undefined} />);
+    expect(dotOf(document.querySelector('button[aria-label^="Status:"]'))).toBe("todo");
+    await open(document.querySelector('button[aria-label^="Status:"]'));
+    expect(menuDots()).toEqual(expected);
+  });
+
+  it("colors the status of the alum's other initiatives", async () => {
+    await mount(<ProgressProvider value={shell}><AlumPanel id="t1" onClose={() => undefined} /></ProgressProvider>);
+    await flush();
+    const rows = [...document.querySelectorAll("li")].filter((li) => /Career panel|Old dinner/.test(li.textContent ?? ""));
+    expect(rows.map(dotOf)).toEqual(["done", "review"]);
+    expect(rows[1]!.textContent).toContain("· archived");
+  });
+
+  it("shows status colors in the bulk bar's status menu", async () => {
+    await mount(
+      <ProgressProvider value={shell}>
+        <OutreachBulkBar count={1} busy={false} taskIds={["t1"]} onApply={() => undefined} onClear={() => undefined} />
+      </ProgressProvider>,
+    );
+    await open(byText("button", "Status"));
+    expect(menuDots()).toEqual(expected);
   });
 });

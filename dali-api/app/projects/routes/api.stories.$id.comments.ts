@@ -1,7 +1,7 @@
 import type { Route } from "./+types/api.stories.$id.comments";
 import { prisma } from "~/lib/db.server";
 import { withCors, handlePreflight } from "~/lib/cors";
-import { requireStoryEditAccess } from "../lib/story-access.server";
+import { requireStoryEditAccess, requireStoryReadAccess } from "../lib/story-access.server";
 import {
   createStoryComment,
   shapeStoryComment,
@@ -9,13 +9,10 @@ import {
   parseCommentBody,
 } from "../lib/story-comments.server";
 
-// GET  /api/stories/:id/comments — comments, oldest first.
-// POST /api/stories/:id/comments — body { body }. Same access as story editing.
-
 export async function loader({ request, params }: Route.LoaderArgs) {
   const preflight = handlePreflight(request);
   if (preflight) return preflight;
-  const gate = await requireStoryEditAccess(request, params.id!);
+  const gate = await requireStoryReadAccess(request, params.id!);
   if (!gate.ok) return gate.response;
   const rows = await prisma.storyComment.findMany({
     where: { storyId: gate.storyId },

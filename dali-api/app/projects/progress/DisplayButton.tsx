@@ -9,9 +9,9 @@ import type { GroupBy } from "./state";
 
 export function DisplayButton() {
   const { boardKind } = useProgress();
-  const { view } = useProgressView();
+  const { view, unified } = useProgressView();
   const { prefs, setPrefs, setGroup } = useDisplayPrefs();
-  const controls = displayControls(boardKind, view);
+  const controls = displayControls(boardKind, view, { unified });
   if (!controls) return null;
 
   return (
@@ -60,6 +60,20 @@ export function DisplayButton() {
                 label={c.label}
                 checked={prefs.columns[c.key] ?? true}
                 onChange={(e) => setPrefs({ columns: { ...prefs.columns, [c.key]: e.target.checked } })}
+              />
+            ))}
+          </fieldset>
+        )}
+        {controls.planColumns.length > 0 && (
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-1 text-xs font-medium text-muted-foreground">Columns</legend>
+            {controls.planColumns.map((c) => (
+              <Toggle
+                key={c.key}
+                tone="os"
+                label={c.label}
+                checked={prefs.planColumns[c.key]}
+                onChange={(e) => setPrefs({ planColumns: { ...prefs.planColumns, [c.key]: e.target.checked } })}
               />
             ))}
           </fieldset>

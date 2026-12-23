@@ -4,6 +4,8 @@ import {
   codeHeight,
   codeSrcDoc,
   blankComponentData,
+  isEmptyComponent,
+  kindDef,
   collectionCategories,
   filterCollection,
   parseComponentData,
@@ -13,9 +15,12 @@ import {
 import { resolveFeatures } from "../features";
 
 describe("component library", () => {
-  it("is on for resource surfaces only, so plain documents can't author one", () => {
+  it("is on for documents and resource hubs, and off for simpler surfaces", () => {
     expect(resolveFeatures("resource").components).toBe(true);
-    expect(resolveFeatures("document").components).toBeUndefined();
+    expect(resolveFeatures("document").components).toBe(true);
+    for (const preset of ["field", "notes", "agreement", "slide", "sow"] as const) {
+      expect(resolveFeatures(preset).components).toBeUndefined();
+    }
   });
 
   it("reads bad or empty data as the kind's defaults", () => {
@@ -51,6 +56,14 @@ describe("component library", () => {
     }
     expect(safeHref("//evil.example")).toBeUndefined();
     expect(safeHref("")).toBeUndefined();
+  });
+
+  it("counts a list component as empty until it holds more than settings", () => {
+    const gallery = kindDef("gallery")!;
+    for (const def of COMPONENT_KINDS) expect(isEmptyComponent(def, blankComponentData(def))).toBe(!!def.itemFields);
+    expect(isEmptyComponent(gallery, { fields: {}, items: [{ tone: "accent", title: " " }] })).toBe(true);
+    expect(isEmptyComponent(gallery, { fields: {}, items: [{ image: "/a.png" }] })).toBe(false);
+    expect(isEmptyComponent(gallery, { fields: { title: "Work" }, items: [] })).toBe(false);
   });
 
   it("starts a new component empty but keeps its settings", () => {

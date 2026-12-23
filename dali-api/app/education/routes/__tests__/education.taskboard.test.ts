@@ -5,16 +5,16 @@ vi.mock("~/lib/login-next", () => ({
   redirectToLogin: () => new Response(null, { status: 302, headers: { Location: "/login" } }),
 }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn() }));
-vi.mock("~/education/lib/access.server", () => ({ redirectDartmouthToPortal: vi.fn() }));
+vi.mock("~/education/lib/access.server", () => ({ redirectNonMemberToPortalEducation: vi.fn() }));
 vi.mock("~/projects/lib/education-board.server", () => ({ isCurrentTermInstructor: vi.fn() }));
 vi.mock("~/education/lib/taskboard/progress.server", () => ({ loadEducationProgress: vi.fn() }));
 
 import { requireAuth } from "~/lib/auth";
 import { getUserRoles } from "~/lib/roles";
-import { redirectDartmouthToPortal } from "~/education/lib/access.server";
+import { redirectNonMemberToPortalEducation } from "~/education/lib/access.server";
 import { isCurrentTermInstructor } from "~/projects/lib/education-board.server";
 import { loadEducationProgress } from "~/education/lib/taskboard/progress.server";
-import { loader } from "../education.taskboard";
+import { loader, shouldRevalidate } from "../education.taskboard";
 
 const asLoader = () =>
   (loader as unknown as (a: { request: Request }) => Promise<unknown>)({
@@ -26,7 +26,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "me", type: "member", email: "ada@example.edu" } } as never);
   vi.mocked(getUserRoles).mockResolvedValue({ isCore: true } as never);
-  vi.mocked(redirectDartmouthToPortal).mockReturnValue(null as never);
+  vi.mocked(redirectNonMemberToPortalEducation).mockResolvedValue(null as never);
   vi.mocked(isCurrentTermInstructor).mockResolvedValue(false);
   vi.mocked(loadEducationProgress).mockResolvedValue({ projectId: "edu", tasks: [] } as never);
 });
@@ -39,7 +39,7 @@ describe("loader", () => {
   });
 
   it("sends non-members to the portal", async () => {
-    vi.mocked(redirectDartmouthToPortal).mockReturnValue(new Response(null, { status: 302, headers: { Location: "/portal" } }) as never);
+    vi.mocked(redirectNonMemberToPortalEducation).mockResolvedValue(new Response(null, { status: 302, headers: { Location: "/portal" } }) as never);
     expect(location(await asLoader())).toBe("/portal");
     expect(loadEducationProgress).not.toHaveBeenCalled();
   });
@@ -65,5 +65,21 @@ describe("loader", () => {
   it("sends members back to Education when the board has no data", async () => {
     vi.mocked(loadEducationProgress).mockResolvedValue(null);
     expect(location(await asLoader())).toBe("/education");
+  });
+});
+
+describe("shouldRevalidate", () => {
+  const run = (next: string, over: object = {}) =>
+    shouldRevalidate({
+      currentUrl: new URL("http://x/education/taskboard"),
+      nextUrl: new URL(next),
+      defaultShouldRevalidate: true,
+      ...over,
+    } as never);
+
+  it("skips filter and open-task changes but not an explicit refresh", () => {
+    expect(run("http://x/education/taskboard?owner=u1")).toBe(false);
+    expect(run("http://x/education/taskboard?side=task:t1")).toBe(false);
+    expect(run("http://x/education/taskboard")).toBe(true);
   });
 });

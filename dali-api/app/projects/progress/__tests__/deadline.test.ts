@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deadlineSuggestions, deadlineValueFor, dueChipLabel, parseTypedDate, type DeadlineContext } from "../deadline";
+import { deadlineSuggestions, deadlineValueFor, dueChipLabel, epicSpanOptions, parseTypedDate, startSuggestions, type DeadlineContext } from "../deadline";
 import type { FlatSprint } from "../sprints";
 
 const DAY = 86_400_000;
@@ -114,5 +114,102 @@ describe("dueChipLabel", () => {
   it("reads Due with the weekday and day, or No deadline", () => {
     expect(dueChipLabel("2026-11-05T00:00:00.000Z")).toBe("Due Thu, Nov 5");
     expect(dueChipLabel(null)).toBe("No deadline");
+  });
+});
+
+describe("startSuggestions", () => {
+  const next = sprint(6, d(2026, 11, 9), d(2026, 11, 15));
+  const blocker = (over: Partial<{ title: string; dueAt: string | null; status: string }> = {}) => ({
+    title: "Design review",
+    dueAt: "2026-11-10T00:00:00.000Z",
+    status: "InProgress",
+    ...over,
+  });
+
+  it("lists today, the next sprint and the day after an open blocker's deadline", () => {
+    const out = startSuggestions({ todayMs: wednesday, nextSprint: next }, [blocker()]);
+    expect(out.map((s) => [s.id, s.label, s.dateMs])).toEqual([
+      ["today", "Today", d(2026, 11, 4)],
+      ["next-sprint", "Start of next sprint", d(2026, 11, 9)],
+      ["after-blocker", 'After "Design review" is done', d(2026, 11, 11)],
+    ]);
+  });
+
+  it("leaves out the next sprint when the board has no sprints", () => {
+    expect(startSuggestions({ todayMs: wednesday, nextSprint: null }, []).map((s) => s.id)).toEqual(["today"]);
+  });
+
+  it("ignores a blocker without a deadline and a finished blocker", () => {
+    const out = startSuggestions({ todayMs: wednesday, nextSprint: next }, [blocker({ dueAt: null }), blocker({ status: "Done" }), blocker({ status: "Cancelled" })]);
+    expect(out.map((s) => s.id)).toEqual(["today", "next-sprint"]);
+  });
+
+  it("waits for the blocker that finishes last", () => {
+    const out = startSuggestions({ todayMs: wednesday, nextSprint: next }, [
+      blocker({ title: "Early", dueAt: "2026-11-06T00:00:00.000Z" }),
+      blocker({ title: "Late", dueAt: "2026-11-20T00:00:00.000Z" }),
+    ]);
+    expect(out.at(-1)).toMatchObject({ label: 'After "Late" is done', dateMs: d(2026, 11, 21) });
+  });
+
+  it("drops a start that is already in the past and a duplicate day", () => {
+    const overdue = startSuggestions({ todayMs: wednesday, nextSprint: next }, [blocker({ dueAt: "2026-10-01T00:00:00.000Z" })]);
+    expect(overdue.map((s) => s.id)).toEqual(["today", "next-sprint"]);
+    const same = startSuggestions({ todayMs: d(2026, 11, 9), nextSprint: next }, []);
+    expect(same.map((s) => s.id)).toEqual(["today"]);
+  });
+});
+
+describe("epicSpanOptions", () => {
+  const s5 = sprint(5, d(2026, 10, 26), d(2026, 11, 1));
+  const s6 = sprint(6, d(2026, 11, 2), d(2026, 11, 8));
+  const s7 = sprint(7, d(2026, 11, 9), d(2026, 11, 15));
+  const s8 = sprint(8, d(2026, 11, 16), d(2026, 11, 22));
+  const s9 = sprint(9, d(2026, 11, 23), d(2026, 11, 29));
+  const all = [s5, s6, s7, s8, s9];
+  const milestone = { title: "Final demo", startsOn: d(2026, 11, 20) };
+
+  const ranges = (out: ReturnType<typeof epicSpanOptions>) => out.map((o) => [o.id, o.startMs, o.endMs]);
+
+  it("lists this sprint, the next two, the milestone and the rest of the term", () => {
+    const out = epicSpanOptions(all, [milestone], wednesday);
+    expect(out.map((o) => o.label)).toEqual(["This sprint", "Next 2 sprints", "Until Final demo", "Rest of term"]);
+    expect(ranges(out)).toEqual([
+      ["this-sprint", s6.startsOn, s6.endsOn],
+      ["next-two", s6.startsOn, s7.endsOn],
+      ["milestone", s6.startsOn, s8.endsOn],
+      ["rest-of-term", s6.startsOn, s9.endsOn],
+    ]);
+    expect(out[0]!.hint).toBe("Sprint 6 · Nov 2 – Nov 8");
+    expect(out[1]!.hint).toBe("Sprints 6 – 7 · Nov 2 – Nov 15");
+  });
+
+  it("leaves out the milestone option when no lab milestone is coming", () => {
+    expect(epicSpanOptions(all, [], wednesday).map((o) => o.id)).toEqual(["this-sprint", "next-two", "rest-of-term"]);
+    expect(epicSpanOptions(all, [{ title: "Kickoff", startsOn: d(2026, 10, 1) }], wednesday).map((o) => o.id)).not.toContain("milestone");
+  });
+
+  it("ends the milestone range in the sprint before it starts", () => {
+    const out = epicSpanOptions(all, [{ title: "Midterm", startsOn: d(2026, 11, 23) }], wednesday);
+    expect(out.find((o) => o.id === "milestone")).toMatchObject({ endMs: s8.endsOn });
+  });
+
+  it("drops options that repeat another range in the last sprint of the term", () => {
+    expect(epicSpanOptions(all, [milestone], d(2026, 11, 25)).map((o) => o.id)).toEqual(["this-sprint"]);
+  });
+
+  it("uses the next sprint to come when today falls between sprints", () => {
+    expect(epicSpanOptions(all, [], d(2026, 10, 20))[0]).toMatchObject({ id: "this-sprint", startMs: s5.startsOn });
+  });
+
+  it("returns nothing without sprints or after the last one", () => {
+    expect(epicSpanOptions([], [milestone], wednesday)).toEqual([]);
+    expect(epicSpanOptions(all, [], d(2026, 12, 20))).toEqual([]);
+  });
+
+  it("stops the rest of term at the end of this sprint's term", () => {
+    const other = { ...s9, termId: "t2", termCode: "27W" };
+    const out = epicSpanOptions([s6, s7, s8, other], [], wednesday);
+    expect(out.find((o) => o.id === "rest-of-term")).toMatchObject({ endMs: s8.endsOn });
   });
 });

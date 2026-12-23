@@ -2,6 +2,9 @@
 import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { NO_PANEL } from "./attendance/panel-rows";
+import type { MeetingAttendance } from "./attendance/useMeetingAttendance";
+import type { AttendancePanelData, PanelRow } from "./attendance/types";
 
 vi.mock("~/components/AttendeeScanner", () => ({
   AttendeeScanner: () => createElement("div", { "data-testid": "scanner" }),
@@ -11,32 +14,68 @@ const { AttendanceDrawer } = await import("./AttendanceDrawer");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const ROWS = [
-  { userId: "b", name: "Bo Diddley", present: false },
-  { userId: "a", name: "Ada Lovelace", present: true },
-];
+const row = (userId: string, name: string, status: PanelRow["status"]): PanelRow => ({
+  userId,
+  name,
+  photoUrl: null,
+  optional: false,
+  status,
+  late: false,
+  reason: null,
+  source: status ? "Marker" : null,
+  markedByUserId: null,
+  markedByName: null,
+  markedAfterMeeting: false,
+  checkedInAt: null,
+  arrivedAt: null,
+  markedAt: null,
+  lastChange: null,
+  before: null,
+});
+
+const DATA: AttendancePanelData = {
+  ...NO_PANEL,
+  meetingId: "m1",
+  meetingTitle: "Design sync",
+  occurrenceStart: "2026-12-17T20:00:00.000Z",
+  startIso: "2026-12-17T20:00:00.000Z",
+  endIso: "2026-12-17T21:00:00.000Z",
+  viewerId: "a",
+  canMark: true,
+  canChangeNow: true,
+  rows: [row("b", "Bo Diddley", null), row("a", "Ada Lovelace", "Here")],
+};
 
 let container: HTMLDivElement;
 let root: Root;
-let onToggle: Mock<(userId: string, next: boolean) => void>;
 let onClose: Mock<() => void>;
 
-function mount(over: Partial<Parameters<typeof AttendanceDrawer>[0]> = {}) {
-  onToggle = vi.fn();
+function mount(
+  over: { data?: AttendancePanelData; canScan?: boolean; checkInQrSvg?: string; renderRequest?: (q: { id: string; name: string }) => unknown } = {},
+) {
   onClose = vi.fn();
+  const data = over.data ?? DATA;
+  const att: MeetingAttendance = {
+    rows: data.rows,
+    pendingIds: new Set(),
+    pick: vi.fn(async () => {}),
+    change: vi.fn(async () => true),
+    setHere: vi.fn(),
+    markScanned: vi.fn(),
+    modal: null,
+  };
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
   act(() =>
     root.render(
       createElement(AttendanceDrawer, {
-        rows: ROWS,
-        canMark: true,
-        meetingId: "m1",
-        onToggle,
-        onMarkScanned: vi.fn(),
+        data,
+        att,
+        canScan: over.canScan,
+        checkInQrSvg: over.checkInQrSvg,
+        renderRequest: over.renderRequest as never,
         onClose,
-        ...over,
       }),
     ),
   );
@@ -46,38 +85,36 @@ afterEach(() => {
   container.remove();
 });
 
-const boxes = () => [...container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
-
 describe("AttendanceDrawer", () => {
-  it("shows the tally, a presence segment per person, and name-sorted rows", () => {
+  it("shows the attendance panel for the sitting", () => {
     mount();
-    expect(container.textContent).toContain("1");
-    expect(container.textContent).toContain("/ 2 here");
-    expect([...container.querySelectorAll('[aria-hidden] > span, [aria-hidden] span')].length).toBeGreaterThanOrEqual(2);
-    const names = [...container.querySelectorAll("li")].map((li) => li.textContent);
-    expect(names[0]).toContain("Ada");
-    expect(names[1]).toContain("Bo");
+    expect(container.textContent).toContain("1 of 2 here");
+    expect(container.textContent).toContain("Here · 1");
+    expect(container.textContent).toContain("Not marked · 1");
   });
 
-  it("marks through the checkbox rows", () => {
-    mount();
-    act(() => boxes()[1].click());
-    expect(onToggle).toHaveBeenCalledWith("b", true);
-  });
+  it("offers the scanner only to someone who can still change attendance, and closes", () => {
+    mount({ canScan: true, data: { ...DATA, canChangeNow: false } });
+    expect(container.querySelector('[aria-label="Scan passes"]')).toBeNull();
+    act(() => root.unmount());
+    container.remove();
 
-  it("disables marking for a viewer who cannot", () => {
-    mount({ canMark: false });
-    expect(boxes().every((b) => b.disabled)).toBe(true);
-    expect(container.textContent).toContain("Only the organizer or a project editor can mark attendance.");
-  });
-
-  it("offers the scanner only when the viewer can scan, and closes", () => {
     mount({ canScan: true });
-    const scan = container.querySelector<HTMLButtonElement>('[aria-label="Scan passes"]')!;
-    act(() => scan.click());
+    act(() => container.querySelector<HTMLButtonElement>('[aria-label="Scan passes"]')!.click());
     expect(container.querySelector("[data-testid=scanner]")).not.toBeNull();
     act(() => container.querySelector<HTMLButtonElement>('[aria-label="Close attendance"]')!.click());
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows pending Can’t make it requests, through the organizer's row when given one", () => {
+    const data = { ...DATA, pendingRequests: [{ id: "q1", userId: "c", name: "Cy Twombly", reason: "Exam" }] };
+    mount({ data });
+    expect(container.textContent).toContain("Can’t make it · 1");
+    expect(container.textContent).toContain("“Exam”");
+    act(() => root.unmount());
+    container.remove();
+    mount({ data, renderRequest: (q) => createElement("div", { "data-testid": "decide" }, `Decide ${q.name}`) });
+    expect(container.querySelector("[data-testid=decide]")?.textContent).toBe("Decide Cy Twombly");
   });
 
   it("shows the check-in QR behind its button when provided", () => {

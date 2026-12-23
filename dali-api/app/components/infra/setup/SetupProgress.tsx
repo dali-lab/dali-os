@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { AlertTriangle, CheckCircle2, Circle, CircleSlash, Loader2 } from "lucide-react";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
-import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import {
   SETUP_STEP_KEYS,
@@ -85,7 +84,6 @@ export function SetupProgress({
   const act = useFetcher<Reply>();
   const dialog = useDialog();
   const toast = useToast();
-  const { actionBtnPrimary } = useOsChrome();
   const [run, setRun] = useState<SetupRunView | null | undefined>(initialRun);
   const [now, setNow] = useState(() => Date.now());
   const seen = useRef<unknown>(null);
@@ -251,19 +249,19 @@ export function SetupProgress({
           </Button>
         )}
         {canManage && run.status === "cancelled" && (
-          <button type="button" disabled={busy} className={cn(actionBtnPrimary, "disabled:opacity-50")} onClick={() => send({ intent: "resume" })}>
+          <Button variant="primary" size="sm" disabled={busy} onClick={() => send({ intent: "resume" })}>
             Resume setup
-          </button>
+          </Button>
         )}
         {run.status === "finished" &&
           (infrastructureHref ? (
-            <a href={infrastructureHref} className={actionBtnPrimary}>
+            <a href={infrastructureHref} className={buttonClasses("primary", "sm")}>
               View infrastructure
             </a>
           ) : (
-            <button type="button" className={actionBtnPrimary} onClick={onViewInfrastructure}>
+            <Button variant="primary" size="sm" onClick={onViewInfrastructure}>
               View infrastructure
-            </button>
+            </Button>
           ))}
       </div>
     </section>

@@ -1,6 +1,7 @@
 import { prisma } from "~/lib/db.server";
-import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
+import { emit, memberActor, SYSTEM, withEvents, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import type { TaskStatus } from "./task-board";
+import { assertOwnerOnTeam } from "./project-team.server";
 
 export class InvalidDependencyTargetError extends Error {
   constructor() {
@@ -15,9 +16,29 @@ export type EpicFields = {
   startsAt?: Date | null;
   endsAt?: Date | null;
   statusOverride?: TaskStatus | null;
+  ownerId?: string | null;
+  successMetric?: string | null;
+  archivedAt?: Date | null;
 };
 
 type Ctx = { actorId: string; request?: Request };
+
+export function archiveOwnerFields(
+  input: { ownerId?: string | null; archived?: boolean },
+  currentArchivedAt: Date | null,
+): { ownerId?: string | null; archivedAt?: Date | null } {
+  const out: { ownerId?: string | null; archivedAt?: Date | null } = {};
+  if (input.ownerId !== undefined) out.ownerId = input.ownerId || null;
+  if (input.archived !== undefined && input.archived !== Boolean(currentArchivedAt)) {
+    out.archivedAt = input.archived ? new Date() : null;
+  }
+  return out;
+}
+
+export function archivedByData(fields: { archivedAt?: Date | null }, actorId: string): { archivedById?: string | null } {
+  if (fields.archivedAt === undefined) return {};
+  return { archivedById: fields.archivedAt ? actorId : null };
+}
 
 export async function createEpic(
   a: Ctx & { projectId: string; fields: EpicFields & { title: string }; position?: number },
@@ -41,6 +62,7 @@ export async function createEpic(
         description: a.fields.description ?? null,
         startsAt: a.fields.startsAt ?? null,
         endsAt: a.fields.endsAt ?? null,
+        ...(a.fields.ownerId ? { ownerId: a.fields.ownerId } : {}),
         ...(a.fields.statusOverride ? { statusOverride: a.fields.statusOverride } : {}),
       },
       select: { id: true },
@@ -61,6 +83,10 @@ export async function updateEpic(
   tx?: EventTx,
 ): Promise<{ changed: boolean }> {
   const fieldNames: string[] = Object.keys(a.fields);
+  if (a.fields.ownerId) {
+    const current = await prisma.epic.findUnique({ where: { id: a.epicId }, select: { ownerId: true } });
+    await assertOwnerOnTeam(a.projectId, a.fields.ownerId, { request: a.request, currentOwnerId: current?.ownerId });
+  }
   let depIds: string[] | undefined;
   if (a.dependsOn !== undefined) {
     depIds = [...new Set(a.dependsOn)].filter((x) => x && x !== a.epicId);
@@ -74,7 +100,7 @@ export async function updateEpic(
 
   await withEventsTx(tx, async (db) => {
     if (Object.keys(a.fields).length > 0) {
-      await db.epic.update({ where: { id: a.epicId }, data: a.fields });
+      await db.epic.update({ where: { id: a.epicId }, data: { ...a.fields, ...archivedByData(a.fields, a.actorId) } });
     }
     if (depIds !== undefined) {
       await db.epicDependency.deleteMany({ where: { epicId: a.epicId } });
@@ -134,5 +160,23 @@ export async function deleteEpic(
       request: a.request,
     });
     return counts;
+  });
+}
+
+export async function archiveEpicsAsSystem(projectId: string, epicIds: string[], now: Date): Promise<number> {
+  return withEvents(async (tx) => {
+    const res = await tx.epic.updateMany({
+      where: { id: { in: epicIds }, archivedAt: null },
+      data: { archivedAt: now, archivedById: null },
+    });
+    for (const id of epicIds) {
+      await emit(tx, {
+        type: "epic.updated",
+        entityId: id,
+        actor: SYSTEM,
+        data: { projectId, fields: ["archivedAt"] },
+      });
+    }
+    return res.count;
   });
 }

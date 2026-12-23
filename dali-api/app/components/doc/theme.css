@@ -80,6 +80,22 @@
   .dali-doc:not(.dali-doc--compact) .bn-editor {
     padding-inline: 0.75rem;
   }
+  /* BlockNote sets display:flex inline on the column list, so the stack needs !important. */
+  .dali-doc .bn-block-column-list {
+    flex-direction: column !important;
+  }
+  .dali-doc .bn-block-column {
+    padding-inline: 0;
+  }
+  .dali-doc [data-content-type="heading"] {
+    --level: 2em;
+  }
+  .dali-doc [data-content-type="heading"][data-level="2"] {
+    --level: 1.5em;
+  }
+  .dali-doc [data-content-type="heading"][data-level="3"] {
+    --level: 1.2em;
+  }
 }
 
 /* Side panel: the column is narrow, and the panel's own padding gives the side
@@ -447,6 +463,13 @@ html:root .doc-canvas--small .dali-doc .bn-editor {
 }
 html:root .doc-canvas--small .doc-title {
   font-size: 20px;
+}
+
+.dali-doc--page .bn-block-content:is([data-content-type="paragraph"], [data-content-type="bulletListItem"], [data-content-type="numberedListItem"]) {
+  line-height: 1.65;
+}
+.dali-doc--page .bn-block-content[data-content-type="paragraph"] {
+  padding-block: 5px;
 }
 
 /* iOS zooms the page when a focused field's text is under 16px. */
@@ -961,6 +984,9 @@ html.dark .dali-find-match--current {
 }
 .dali-cmp a { color: inherit; text-decoration: none; }
 .dali-doc .dali-cmp a[href], .dali-doc .dali-cmp a[href]:hover { color: inherit; text-decoration: none; }
+.dali-cmp-empty { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; padding: 16px; border: 1px dashed var(--cmp-border); border-radius: 10px; background: transparent; color: var(--color-os-grey); font: inherit; font-size: 0.9em; font-weight: 500; cursor: pointer; }
+.dali-cmp-empty:hover { background: var(--color-os-hover); }
+.dali-cmp-empty:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--os-accent-ink); }
 .dali-cmp--unknown { padding: 12px; border: 1px dashed var(--cmp-border); border-radius: 10px; opacity: 0.7; }
 
 .dali-cmp-tone--neutral { --cmp-tone: var(--os-status-backlog-edge); --cmp-solid: var(--os-status-backlog-fill); --cmp-on: var(--os-status-backlog-ink); }
@@ -1295,7 +1321,7 @@ body[data-modal-open] .bn-side-menu {
 
 /* Cancel / Done sit where Edit does. */
 .dali-cmp-foot { position: absolute; right: 0; z-index: 3; display: flex; align-items: center; gap: 6px; }
-.dali-cmp-foot .os-btn-primary--sm, .dali-cmp-cancel { height: 28px; padding: 0 14px; font-size: 13px; line-height: 1; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; }
+.dali-cmp-foot .dali-btn--primary, .dali-cmp-cancel { height: 28px; padding: 0 14px; font-size: 13px; line-height: 1; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; }
 .dali-cmp-cancel { font-weight: 500; }
 
 /* Vertical / Horizontal toggle. */
@@ -1379,7 +1405,7 @@ svg.lucide-plus.dali-cmp-ico { width: 11px; height: 11px; }
 .dali-cmp-toggle button svg { fill: none; }
 .dali-cmp-pop-error { font-size: 11px; font-weight: 400; }
 .dali-cmp-cancel, .dali-cmp-cancel:hover { height: 28px; padding: 0 14px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; line-height: 1; }
-.dali-cmp .os-btn-primary--sm.dali-cmp-done { height: 28px; padding: 0 14px; line-height: 1; border-radius: 999px; }
+.dali-cmp .dali-btn--primary.dali-cmp-done { height: 28px; padding: 0 14px; line-height: 1; border-radius: 999px; }
 .dali-cmp-timeline-edit { padding: 16px; }
 .dali-cmp-steps--edit { scrollbar-width: thin; padding-top: 10px; }
 .dali-cmp-step__numwrap { display: flex; }
@@ -1424,7 +1450,7 @@ svg.lucide-plus.dali-cmp-ico { width: 11px; height: 11px; }
 .dali-doc .bn-block-content.ProseMirror-selectednode > .dali-cmp::before, .dali-doc .ProseMirror-selectednode > .bn-block-content > .dali-cmp::before,
 .bn-editor[contenteditable="true"] .dali-cmp:hover::before { border-radius: 13px; }
 /* Buttons in the component editors: rounded rectangles, not pills. */
-.dali-cmp .dali-cmp-cancel, .dali-cmp .dali-cmp-cancel:hover, .dali-cmp .os-btn-primary--sm.dali-cmp-done { border-radius: 8px; }
+.dali-cmp .dali-cmp-cancel, .dali-cmp .dali-cmp-cancel:hover, .dali-cmp .dali-btn--primary.dali-cmp-done { border-radius: 8px; }
 
 /* One hover shade for every component kind: same reach (12px), radius and tint. */
 .dali-cmp[data-component="timeline"]:hover::before { border-radius: 13px; }

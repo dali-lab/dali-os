@@ -1,15 +1,20 @@
 import { FloatingPortal, autoUpdate, offset, size, useFloating } from "@floating-ui/react";
+import { Z } from "~/components/ui/z";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { buttonClasses } from "~/components/ui/Button";
-import { Calendar, GraduationCap } from "lucide-react";
-import { Select, isInFloatingLayer } from "~/components/ui/floating";
+import { Avatar } from "~/components/ui/Avatar";
+import { Calendar, GraduationCap, User } from "lucide-react";
+import { MultiSelect, Select, isInFloatingLayer } from "~/components/ui/floating";
 import { useToast } from "~/components/ui/toast";
-import { TASK_PROPERTY_CHIP, TaskDueChip, TaskOwnerChip } from "~/components/tasks/TaskFieldChips";
+import { TASK_PROPERTY_CHIP, TaskDueChip } from "~/components/tasks/TaskFieldChips";
 import { cn } from "~/lib/cn";
 import { dueChipLabel } from "~/projects/progress/deadline";
 import { NO_OFFERING, offeringPickerOptions } from "~/projects/progress/offerings";
-import { PROPERTY_CHIP, ParentChipLabel, StatusChipLabel, StatusDot } from "~/projects/progress/PropertyChip";
-import { TASK_STATUSES, TASK_STATUS_LABELS, type TaskStatus } from "~/projects/lib/task-board";
+import { autoDomain, ownerLabel } from "~/projects/progress/new-task/form";
+import { NO_PARENT, parentIds, parentOptions, parentValue } from "~/projects/progress/panels/parent";
+import { PROPERTY_CHIP, ParentChipLabel, StatusChipLabel, TASK_STATUS_OPTIONS } from "~/projects/progress/PropertyChip";
+import { boardPolicy } from "~/projects/lib/board-policy";
+import { type TaskStatus } from "~/projects/lib/task-board";
 import { primeTaskCard } from "../schema/TaskMentionHoverCard";
 import type { DocEditorInstance } from "../schema/build";
 import { BoardPicker } from "./BoardPicker";
@@ -26,12 +31,6 @@ import {
 } from "./task-composer-state";
 import { TextInput } from "~/components/ui/TextInput";
 
-const NO_PARENT = "none";
-const STATUS_OPTIONS = TASK_STATUSES.map((value) => ({
-  value,
-  label: TASK_STATUS_LABELS[value],
-  icon: <StatusDot status={value} />,
-}));
 const OFFERING_ICON = <GraduationCap className="h-[13px] w-[13px] shrink-0 text-os-grey" aria-hidden />;
 
 /** The /task composer, floated over the line it was typed on. It lives outside
@@ -50,9 +49,9 @@ export function TaskComposer({
   const toast = useToast();
   const [title, setTitle] = useState("");
   const [status, setStatus] = useState<TaskStatus>("Todo");
-  const [ownerPicked, setOwnerPicked] = useState<{ id: string; name: string } | null>(null);
+  const [ownersPicked, setOwnersPicked] = useState<string[] | null>(null);
   const [duePicked, setDuePicked] = useState<string | null>(null);
-  const [storyId, setStoryId] = useState("");
+  const [parent, setParent] = useState({ storyId: "", epicId: "" });
   const [projectId, setProjectId] = useState(config.projectId ?? config.defaultProjectId);
   const [offeringId, setOfferingId] = useState<string | null>(config.offeringId);
   const [busy, setBusy] = useState(false);
@@ -65,27 +64,32 @@ export function TaskComposer({
   const kind = boardKindOf(config.projects, projectId);
   const fields = composerFields(kind);
   const team = useMemo(() => options?.members ?? [], [options]);
-  const viewer = team.find((p) => p.userId === options?.viewerId);
-  const owner = ownerPicked ?? (viewer ? { id: viewer.userId, name: viewer.name } : { id: "", name: "" });
+  const members = useMemo(() => team.map((p) => ({ id: p.userId, name: p.name, domainId: p.domainId ?? null })), [team]);
+  const viewerId = options?.viewerId ?? "";
+  const ownerIds = ownersPicked ?? (members.some((m) => m.id === viewerId) ? [viewerId] : []);
+  const firstOwner = members.find((m) => m.id === ownerIds[0]);
   const dueDate = duePicked ?? defaultDueDate(options, offeringKey);
   const dated = status !== "Backlog";
   const canSubmit = composerCanSubmit({ title, projectId }) && Boolean(options) && !busy;
-  const selectedStory = options?.stories.find((st) => st.id === storyId) ?? null;
+  const storyTitle = options?.stories.find((s) => s.id === parent.storyId)?.title ?? null;
+  const epicTitle = options?.epics.find((e) => e.id === parent.epicId)?.title ?? null;
 
-  const roster = useMemo(
-    () => team.map((p) => (p.userId === options?.viewerId ? { ...p, name: `${p.name} (you)` } : p)),
-    [team, options],
+  const memberOptions = useMemo(
+    () =>
+      members.map((m) => ({
+        value: m.id,
+        label: m.id === viewerId ? `${m.name} (you)` : m.name,
+        icon: <Avatar name={m.name} size="xs" />,
+      })),
+    [members, viewerId],
   );
   const offeringOptions = useMemo(
     () =>
       offeringPickerOptions(options?.offerings, offeringKey).map((o) => (o.value === NO_OFFERING ? o : { ...o, icon: OFFERING_ICON })),
     [options, offeringKey],
   );
-  const parentOptions = useMemo(
-    () => [
-      { value: NO_PARENT, label: "No parent" },
-      ...(options?.stories ?? []).map((st) => ({ value: st.id, label: st.title, description: st.epicTitle })),
-    ],
+  const partOfOptions = useMemo(
+    () => parentOptions({ epics: options?.epics ?? [], stories: options?.stories ?? [] }),
     [options],
   );
 
@@ -132,9 +136,9 @@ export function TaskComposer({
   function pickBoard(next: string) {
     if (next === projectId) return;
     setProjectId(next);
-    setOwnerPicked(null);
+    setOwnersPicked(null);
     setDuePicked(null);
-    setStoryId("");
+    setParent({ storyId: "", epicId: "" });
     setOfferingId(boardKindOf(config.projects, next) === "EducationBoard" ? config.offeringId : null);
   }
 
@@ -151,12 +155,12 @@ export function TaskComposer({
         title: label,
         status,
         dueDate: day,
-        assigneeId: owner.id,
-        storyId: fields.parent ? storyId : "",
+        assigneeIds: ownerIds,
+        ...(fields.parent ? parent : {}),
         offeringId: fields.offering && offeringKey ? offeringKey : "",
         sprintStartsOn: fields.sprint && dated ? options.sprint?.startsOn : undefined,
       });
-      const assignees = owner.id ? [{ id: owner.id, name: team.find((p) => p.userId === owner.id)?.name ?? owner.name }] : [];
+      const assignees = ownerIds.flatMap((ownerId) => members.filter((m) => m.id === ownerId).map(({ id: userId, name }) => ({ id: userId, name })));
       primeTaskCard({
         id,
         title: label,
@@ -172,7 +176,7 @@ export function TaskComposer({
       });
       placeTaskBlock(editor, anchorId, { taskId: id, projectId, label });
       onClose();
-      const domainId = kind === "Standard" ? domainOf(team, owner.id) : null;
+      const domainId = boardPolicy(kind).domain ? autoDomain(ownerIds, members) : "";
       if (domainId) {
         await patchTask(id, { domainId }).catch(() => toast.error("Task added, but the domain wasn't saved."));
       }
@@ -192,7 +196,7 @@ export function TaskComposer({
         role="group"
         aria-label="New task"
         data-task-composer
-        className="z-50 flex flex-col gap-3 rounded-os-card border border-os-container bg-os-bg p-3 shadow-lg"
+        className={cn(Z.modal, "flex flex-col gap-3 rounded-os-card border border-os-container bg-os-bg p-3 shadow-lg")}
         onKeyDown={(e) => {
           if (e.key === "Escape" && e.currentTarget.contains(e.target as Node) && !e.defaultPrevented) {
             e.preventDefault();
@@ -220,7 +224,7 @@ export function TaskComposer({
           <Select
             ariaLabel="Status"
             value={status}
-            options={STATUS_OPTIONS}
+            options={TASK_STATUS_OPTIONS}
             buttonClassName={PROPERTY_CHIP}
             trigger={<StatusChipLabel status={status} />}
             onChange={setStatus}
@@ -232,15 +236,20 @@ export function TaskComposer({
               Sprint {options.sprint.number}
             </span>
           )}
-          <TaskOwnerChip
-            value={owner.id}
-            name={owner.name}
-            roster={roster}
-            rosterLabel="On this board"
-            onChange={(id, name) => setOwnerPicked({ id, name: team.find((p) => p.userId === id)?.name ?? name })}
-            ariaLabel="Owner"
-            placeholder="Unassigned"
-            className={cn("w-44", TASK_PROPERTY_CHIP)}
+          <MultiSelect
+            ariaLabel="Assignee"
+            values={ownerIds}
+            options={memberOptions}
+            chips={false}
+            buttonClassName={cn(PROPERTY_CHIP, "pl-2")}
+            renderTrigger={() => (
+              <>
+                {firstOwner ? <Avatar name={firstOwner.name} size="xs" /> : <User className="h-3.5 w-3.5 text-os-grey" aria-hidden />}
+                {ownerLabel(ownerIds, members, viewerId)}
+              </>
+            )}
+            onChange={setOwnersPicked}
+            insideEditor
           />
           {fields.offering && (
             <Select
@@ -262,12 +271,14 @@ export function TaskComposer({
           )}
           {fields.parent && (
             <Select
-              ariaLabel="Parent"
-              value={storyId || NO_PARENT}
-              options={parentOptions}
+              ariaLabel="Part of"
+              searchable
+              searchPlaceholder="Search epics and stories"
+              value={parentValue(parent)}
+              options={partOfOptions}
               buttonClassName={cn(PROPERTY_CHIP, "max-w-full")}
-              trigger={<ParentChipLabel story={selectedStory?.title ?? null} epic={selectedStory?.epicTitle ?? null} />}
-              onChange={(next) => setStoryId(next === NO_PARENT ? "" : next)}
+              trigger={<ParentChipLabel story={storyTitle} epic={epicTitle} />}
+              onChange={(next) => setParent(parentIds(next === NO_PARENT ? "" : next, options?.stories ?? []))}
               insideEditor
             />
           )}
@@ -294,8 +305,4 @@ export function TaskComposer({
       </div>
     </FloatingPortal>
   );
-}
-
-function domainOf(team: { userId: string; domainId?: string | null }[], ownerId: string): string | null {
-  return team.find((p) => p.userId === ownerId)?.domainId ?? null;
 }

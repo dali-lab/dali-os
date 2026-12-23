@@ -39,7 +39,11 @@ In **Calendar settings**, open **Working hours** and switch on **Working hours e
 
 Your free time is your working hours minus your busy events. If working hours are off, you count as free any time you are not busy. DALI OS pads 15 minutes on each side of every busy event, so nobody is booked straight up against one. There is no setting for the buffer in the app today.
 
-The **Classes** section lists your classes this term so nobody books over them. Search the Dartmouth timetable for undergraduate and graduate sections, and DALI OS fills in the title, meeting times, x-hour and rooms. The timetable does not show how full a class is.
+The **Classes** section lists your classes this term so nobody books over them. Type a course in the search box, for example COSC 52, and choose **Add** next to your section. DALI OS fills in the title, meeting times and rooms, and adds the class to the calendar shown under **Classes go to**. Open a section with the arrow to see its description and times first. The timetable does not show how full a class is.
+
+The X-hour is added with the class unless you untick it in the section's details. Each class in your list has an **X-hour** checkbox, so you can add or remove the X-hour later without touching the class itself. On Google the X-hour is its own event, named like "COSC 52 · X-hour".
+
+If your class isn't in the timetable, or Dartmouth lists it with no set time, choose **Add it yourself** and pick a period or a custom day and time. Removing a class deletes its events from your Google calendar, including any notes you added to them there.
 
 When Dartmouth changes the time or room of a class you added, you get a notification and the class shows a notice in **Classes**. Choose **Update calendar** to match Dartmouth, or **Keep mine** to leave your version alone. You hear about the next change after that. Both buttons also work right on the notification.
 
@@ -48,7 +52,7 @@ A week before a term starts, three days before, and on the first day of classes,
 ## What DALI OS writes to Google
 
 - Events you create with **Add event** are saved to your main calendar.
-- Meetings you schedule are saved to the calendar you pick under **Send invite from**, and the guests get a Google invite. Adding a Google Meet link puts it on that event.
+- Meetings you schedule are saved to the calendar you pick under **Send invite from**, and the guests get a Google invite. Adding a Google Meet link puts it on that event. If an event you can edit has no video link, open it and click **Add Google Meet**.
 - Changes you make to an event you can edit, and deleting it, are sent to Google.
 - Your **Going**, **Maybe** or **Can't make it** answers on events are sent to Google.
 - **Track in DALI OS** (on a Google event that is not yet a DALI OS meeting) does not change the Google event. It gives the event a DALI OS meeting page for notes and attendance. You can track an event you are on, and Core can track any event. **Stop tracking** removes that, and the Google event stays on everyone's calendar. Tracking the same event again re-opens the meeting you stopped, with its notes and history. Tracking one occurrence of a repeating Google event tracks the whole series, so every week gets its reminders and notes. Dates the organizer removed from the series show as cancelled. Repeating events that are all-day, use extra dates, or are not on Eastern time are still tracked one occurrence at a time.

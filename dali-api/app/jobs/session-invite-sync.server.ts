@@ -8,7 +8,8 @@ import {
   patchGoogleCalendarEvent,
 } from "~/calendar/lib/google-calendar.server";
 import { recipientEmail } from "~/education/lib/notifications.server";
-import { planSessionInvite, sessionEnd, type InviteEvent } from "~/education/lib/session-invites";
+import { planSessionInvite, type InviteEvent } from "~/education/lib/session-invites";
+import { sessionEnd } from "~/education/lib/session-time";
 import { jobFailures } from "~/lib/job-failures.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
 

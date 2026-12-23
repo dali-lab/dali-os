@@ -111,6 +111,35 @@ export async function notifyApplicationStatus(
   });
 }
 
+export async function notifyApplicationReceived(applicationId: string): Promise<void> {
+  const application = await prisma.educationApplication.findUnique({
+    where: { id: applicationId },
+    select: {
+      status: true,
+      applicant: { select: { id: true, daliEmail: true } },
+      offering: { select: { id: true, title: true } },
+    },
+  });
+  if (application?.status !== "Submitted") return;
+  const { applicant, offering } = application;
+  try {
+    await notify({
+      eventType: "education.application_received",
+      message: {
+        copyKey: "education.application_received",
+        vars: { itemTitle: offering.title },
+        link: educationLink(applicant, offering.id),
+      },
+      recipients: [{ userId: applicant.id }],
+    });
+  } catch (err) {
+    console.error("application receipt notification failed", {
+      applicationId,
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+}
+
 /**
  * Tell every approved enrollee a new assignment exists, deep-linked to the
  * assignment on their surface. Best-effort.

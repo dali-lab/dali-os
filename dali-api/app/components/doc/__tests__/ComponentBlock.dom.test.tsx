@@ -13,7 +13,7 @@ let root: Root;
 const onSave = vi.fn();
 const onRemove = vi.fn();
 
-function mount(blockId: string, data: object, editable = true) {
+function mount(blockId: string, data: object, editable = true, kind = "spacer") {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -22,7 +22,7 @@ function mount(blockId: string, data: object, editable = true) {
       createElement(
         ToastProvider,
         null,
-        createElement(ComponentBlock, { blockId, kind: "spacer", data: JSON.stringify(data), editable, onSave, onRemove }),
+        createElement(ComponentBlock, { blockId, kind, data: JSON.stringify(data), editable, onSave, onRemove }),
       ),
     ),
   );
@@ -91,5 +91,24 @@ describe("ComponentBlock", () => {
     markFreshComponent("b7");
     mount("b7", data, false);
     expect(inEditor()).toBe(false);
+  });
+
+  const blank = { fields: { title: "", subtitle: "" }, items: [] };
+
+  it.each(["gallery", "cards", "links", "stats", "chips"])("lets a member open an empty %s from a visible button", (kind) => {
+    mount(`empty-${kind}`, blank, true, kind);
+    click(container.querySelector(".dali-cmp-empty")!);
+    expect(container.querySelector(".dali-cmp-done")).not.toBeNull();
+  });
+
+  it("shows a read-only viewer nothing for an empty gallery", () => {
+    mount("b8", blank, false, "gallery");
+    expect(container.querySelector("button")).toBeNull();
+  });
+
+  it("shows the gallery itself once it has a title or a piece", () => {
+    mount("b9", { fields: { title: "Work" }, items: [] }, true, "gallery");
+    expect(container.querySelector(".dali-cmp-empty")).toBeNull();
+    expect(container.querySelector(".dali-cmp-edit")).not.toBeNull();
   });
 });

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useOsChrome } from "~/components/os-chrome";
 import {
   Form,
   Link,
@@ -64,6 +65,7 @@ import {
   partnerContractStatus,
   listPartnerContractDocuments,
   handleContractIntent,
+  withdrawPartnerContract,
 } from "../lib/partner-contract.server";
 import { handleSowIntent } from "../lib/partner-finance.server";
 import { PropertyRail } from "../components/application/PropertyRail";
@@ -486,6 +488,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     intent === "deal-terms" ||
     intent === "summary" ||
     intent === "contract-send" ||
+    intent === "contract-withdraw" ||
     intent === "sow-state"
   ) {
     if (intent === "offer-meeting") {
@@ -786,6 +789,14 @@ export async function action({ request, params }: Route.ActionArgs) {
       });
       if ("error" in result) return { error: result.error };
 
+    } else if (intent === "contract-withdraw") {
+      const result = await withdrawPartnerContract({
+        applicationId: params.id,
+        actorUserId: auth.user.sub,
+        request,
+      });
+      if ("error" in result) return { error: result.error };
+
     } else if (intent === "sow-state") {
       const result = await handleSowIntent(form, {
         applicationId: params.id,
@@ -1034,6 +1045,7 @@ function Header({
   application: LoaderData["application"];
   canEdit: boolean;
 }) {
+  const chrome = useOsChrome();
   const revalidator = useRevalidator();
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
@@ -1080,7 +1092,7 @@ function Header({
             ) : (
               application.iconEmoji && <ProjectIcon iconEmoji={application.iconEmoji} size="lg" />
             )}
-            <h1 className="font-heading text-4xl text-foreground">{application.title}</h1>
+            <h1 className={chrome.pageTitle}>{application.title}</h1>
             {canEdit && (
               <IconButton label="Edit title" icon={Pencil} onClick={() => setEditing(true)} />
             )}

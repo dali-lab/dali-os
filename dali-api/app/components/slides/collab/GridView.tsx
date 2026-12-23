@@ -49,7 +49,7 @@ function Cell({
       aria-selected={selected || undefined}
       className={cn(
         "block w-full overflow-hidden rounded-lg ring-2 transition-shadow",
-        active ? "ring-os-accent" : selected ? "ring-os-accent/50" : "ring-transparent hover:ring-os-container",
+        active ? "ring-os-accent-ink" : selected ? "ring-os-accent-ink/50" : "ring-transparent hover:ring-os-container",
         slide.skipped && "opacity-50",
       )}
       {...(editable ? { ...attributes, ...listeners } : {})}

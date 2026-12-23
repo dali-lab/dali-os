@@ -227,6 +227,7 @@ export function MultiSelect<T extends string = string>({
   renderTrigger,
   chips = true,
   clearLabel,
+  insideEditor = false,
 }: {
   values: T[];
   options: MultiSelectOption<T>[];
@@ -251,6 +252,8 @@ export function MultiSelect<T extends string = string>({
   chips?: boolean;
   /** Adds a footer row that empties the selection. */
   clearLabel?: string;
+  /** See Select's insideEditor. */
+  insideEditor?: boolean;
 }) {
   const panelClass = usePanelClass();
   const triggerClass = useSelectTriggerClass();
@@ -382,7 +385,7 @@ export function MultiSelect<T extends string = string>({
 
       {open && (
         <FloatingPortal>
-          <FloatingFocusManager context={context} modal={false}>
+          <FloatingFocusManager context={context} modal={false} disabled={insideEditor}>
             {withSearch ? (
               <div
                 ref={refs.setFloating}
@@ -399,6 +402,7 @@ export function MultiSelect<T extends string = string>({
                   ariaLabel={ariaLabel}
                   searchPlaceholder={searchPlaceholder}
                   noMatchesLabel={noMatchesLabel}
+                  autoFocus={insideEditor}
                 />
               </div>
             ) : (

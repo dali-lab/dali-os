@@ -12,10 +12,11 @@ import { TextInput } from "~/components/ui/TextInput";
 import { Toggle } from "~/components/ui/Toggle";
 import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
-import { TASK_STATUSES, TASK_STATUS_LABELS, type TaskStatus } from "~/projects/lib/task-board";
+import { boardPolicy } from "~/projects/lib/board-policy";
+import { type TaskStatus } from "~/projects/lib/task-board";
 import { useProgress } from "../context";
 import { DeadlinePicker, buildDeadlineContext } from "../DeadlinePicker";
-import { PROPERTY_CHIP, ParentChipLabel, StatusChipLabel, StatusDot } from "../PropertyChip";
+import { PROPERTY_CHIP, ParentChipLabel, StatusChipLabel, TASK_STATUS_OPTIONS } from "../PropertyChip";
 import { useBoardFilters, useSidePanel, useSprintSelection } from "../hooks";
 import { NO_OFFERING, offeringPickerOptions, thisTermOfferings } from "../offerings";
 import { useNewTask } from "../new-task";
@@ -25,7 +26,8 @@ import { createProjectTask } from "../task-client";
 import { dayOf, sendJson, toDayIso } from "../panels/autosave";
 import { DescriptionField } from "../DescriptionField";
 import { NO_PARENT, parentIds, parentOptions, parentValue } from "../panels/parent";
-import { flattenSprints, sprintCaption, sprintTitle } from "../sprints";
+import { flattenSprints, sprintPickerOptions, sprintTitle } from "../sprints";
+import { blockedByOptions } from "../dependencies";
 import { NEW_TASK_EVENT, NEW_TASK_PARAM } from "./events";
 import {
   autoDomain,
@@ -47,7 +49,6 @@ import {
 
 const MORE_BUTTON = "inline-flex h-7 items-center gap-1 px-1 text-[13px] font-semibold text-os-grey hover:text-os-fg";
 const NO_SPRINT = "none";
-const STATUS_OPTIONS = TASK_STATUSES.map((value) => ({ value, label: TASK_STATUS_LABELS[value], icon: <StatusDot status={value} /> }));
 const OFFERING_ICON = <GraduationCap className="h-[13px] w-[13px] shrink-0 text-os-grey" aria-hidden />;
 export const CREATE_MORE_KEY = "dali:new-task:create-more";
 
@@ -133,9 +134,7 @@ function NewTaskForm() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
-  const hasParent = boardKind === "Standard";
-  const hasDomain = boardKind !== "CoreBoard";
-  const hasOffering = boardKind === "EducationBoard";
+  const { parent: hasParent, domain: hasDomain, offering: hasOffering, sprints: hasSprints, githubMirror } = boardPolicy(boardKind);
   const [form, setForm] = useState<NewTaskForm>(() => {
     const filterOffering = filters.offering && thisTermOfferings(options.offerings).some((o) => o.id === filters.offering) ? filters.offering : null;
     const seed = hasOffering && state.seed.offeringId === undefined && filterOffering ? { ...state.seed, offeringId: filterOffering } : state.seed;
@@ -161,11 +160,19 @@ function NewTaskForm() {
   const crumb = useMemo(() => crumbName(boardKind, data.projectName), [boardKind, data.projectName]);
 
   const sprintOptions = useMemo(
-    () => [
-      { value: NO_SPRINT, label: "No sprint" },
-      ...sprints.map((s) => ({ value: String(s.startsOn), label: sprintCaption(s, data.currentSprintStart, data.todayMs) })),
-    ],
-    [sprints, data.currentSprintStart],
+    () => sprintPickerOptions(sprints, data.currentSprintStart, data.todayMs, NO_SPRINT),
+    [sprints, data.currentSprintStart, data.todayMs],
+  );
+  const blockOptions = useMemo(
+    () =>
+      blockedByOptions({
+        tasks,
+        stories: options.stories,
+        storyId: form.storyId || null,
+        epicId: form.epicId || null,
+        selected: form.dependsOn,
+      }),
+    [tasks, options.stories, form.storyId, form.epicId, form.dependsOn],
   );
   const memberPhotos = useMemo(() => new Map(data.members.map((m) => [m.id, m.photoUrl])), [data.members]);
   const memberOptions = useMemo(
@@ -282,12 +289,12 @@ function NewTaskForm() {
           <Select
             ariaLabel="Status"
             value={form.status}
-            options={STATUS_OPTIONS}
+            options={TASK_STATUS_OPTIONS}
             buttonClassName={PROPERTY_CHIP}
             trigger={<StatusChipLabel status={form.status} />}
             onChange={(next: TaskStatus) => setForm((f) => withStatus(f, next, seedCtx))}
           />
-          {!hasOffering && sprints.length > 0 && form.status !== "Backlog" && (
+          {hasSprints && sprints.length > 0 && form.status !== "Backlog" && (
             <Select
               ariaLabel="Sprint"
               value={form.sprintStartsOn === null ? NO_SPRINT : String(form.sprintStartsOn)}
@@ -345,6 +352,8 @@ function NewTaskForm() {
           {hasParent && (
             <Select
               ariaLabel="Part of"
+              searchable
+              searchPlaceholder="Search epics and stories"
               value={parentValue(form)}
               options={parentOptions(options)}
               buttonClassName={cn(PROPERTY_CHIP, "max-w-full")}
@@ -384,12 +393,12 @@ function NewTaskForm() {
               <MultiSelect
                 ariaLabel="Blocked by"
                 values={form.dependsOn}
-                options={tasks.map((t) => ({ value: t.id, label: t.title }))}
+                options={blockOptions}
                 placeholder="Nothing"
                 onChange={(dependsOn) => patchForm({ dependsOn })}
               />
             </div>
-            {options.repoUrls.length > 0 && (
+            {githubMirror && options.repoUrls.length > 0 && (
               <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-2 text-sm">
                 <span className="text-xs text-muted-foreground">GitHub</span>
                 <Select

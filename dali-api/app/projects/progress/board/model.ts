@@ -1,6 +1,6 @@
 import { DAY_MS, utcDayMs } from "~/lib/lab-weeks.shared";
 import { TASK_STATUS_LABELS, isTaskFinished, type TaskStatus } from "~/projects/lib/task-board";
-import { DEFAULT_HIDDEN_WHEN_OFF } from "~/projects/lib/board-policy";
+import { DEFAULT_HIDDEN_WHEN_OFF, boardPolicy } from "~/projects/lib/board-policy";
 import type { GroupBy } from "../state";
 import { formatDay, type FlatSprint } from "../sprints";
 import type { BoardKind, ProgressTask } from "../types";
@@ -17,13 +17,15 @@ export type BoardGroup = {
   label: string;
   status: TaskStatus | null;
   value: string | null;
+  archived?: boolean;
   cards: ProgressTask[];
 };
 
 export function effectiveGroup(group: GroupBy, boardKind: BoardKind): BoardGroupKind {
+  const policy = boardPolicy(boardKind);
   if (group === "owner") return "owner";
-  if (group === "story" && boardKind === "Standard") return "story";
-  if (group === "offering" && boardKind === "EducationBoard") return "offering";
+  if (group === "story" && policy.parent) return "story";
+  if (group === "offering" && policy.offering) return "offering";
   return "status";
 }
 
@@ -44,7 +46,7 @@ export type BuildGroupsInput = {
   showEmpty: boolean;
   showDone: boolean;
   hiddenWhenOff?: readonly TaskStatus[];
-  stories: readonly { id: string; title: string }[];
+  stories: readonly { id: string; title: string; archived?: boolean }[];
   offerings?: readonly { id: string; name: string }[];
   members: readonly { id: string; name: string }[];
 };
@@ -77,13 +79,14 @@ export function buildGroups({
   if (kind === "story") {
     const used = new Set(visible.map((t) => t.storyId).filter((id): id is string => !!id));
     const groups: BoardGroup[] = stories
-      .filter((s) => showEmpty || used.has(s.id))
+      .filter((s) => used.has(s.id) || (showEmpty && !s.archived))
       .map((s) => ({
         key: groupKey(kind, s.id),
         kind,
         label: s.title,
         status: null,
         value: s.id,
+        ...(s.archived ? { archived: true } : {}),
         cards: visible.filter((t) => t.storyId === s.id).sort(byPosition),
       }));
     groups.push({

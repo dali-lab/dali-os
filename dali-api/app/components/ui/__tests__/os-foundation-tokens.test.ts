@@ -17,7 +17,7 @@ function block(selector: string): string {
 function sources(dir: string): string[] {
   return readdirSync(join(APP, dir)).flatMap((name) => {
     const rel = join(dir, name);
-    if (name === "__tests__" || /\.test\.tsx?$/.test(name)) return [];
+    if (name === "__tests__" || name === "generated" || /\.test\.tsx?$/.test(name)) return [];
     if (statSync(join(APP, rel)).isDirectory()) return sources(rel);
     return /\.tsx?$/.test(name) ? [rel] : [];
   });
@@ -51,15 +51,13 @@ describe("accent ink, on-accent label and focus ring", () => {
     expect(light).toContain("--color-os-focus: #2f5fb5;");
   });
 
-  it.each([".os-shell .dali-btn--primary", ".os-btn-primary", ".os-btn-tint", "html:root .bg-os-accent.text-os-bg"])(
-    "%s labels the accent fill with the on-accent token",
-    (selector) => {
-      expect(block(selector)).toContain("color: var(--color-os-on-accent);");
-    },
-  );
+  it("labels the primary button with the on-accent token", () => {
+    expect(block(".os-shell .dali-btn--primary")).toContain("color: var(--color-os-on-accent);");
+  });
 
-  it("leaves no other label recipe on an accent fill", () => {
-    expect(css).not.toMatch(/html\.light \.os-btn-primary\b/);
+  it("leaves no other primary button class or label patch", () => {
+    expect(css).not.toMatch(/\.os-btn-primary\b|\.os-btn-tint\b/);
+    expect(css).not.toMatch(/\.bg-os-accent\.text-os-bg/);
     expect(css).not.toContain("70%, black)");
   });
 
@@ -68,8 +66,13 @@ describe("accent ink, on-accent label and focus ring", () => {
   });
 });
 
-describe("shared primitives", () => {
-  const files = [...sources("components/ui"), ...sources("components/shell"), "components/os-chrome.ts"];
+describe("app sources", () => {
+  const files = sources(".");
+
+  it("build primary actions from Button, not the retired classes", () => {
+    const offenders = files.filter((f) => /\bos-btn-primary\b|\bos-btn-tint\b|\bactionBtnPrimary\b/.test(read(f)));
+    expect(offenders).toEqual([]);
+  });
 
   it("never draw focus with the accent fill", () => {
     const offenders = files.filter((f) => /focus(?:-visible|-within)?:ring-os-accent/.test(read(f)));

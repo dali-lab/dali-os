@@ -1,7 +1,7 @@
 import type { Route } from "./+types/api.notifications.$id.class-action";
 import { z } from "zod";
 import { prisma } from "~/lib/db.server";
-import { requireAuth, forbidden } from "~/lib/auth";
+import { requireAuth, forbidden, isLabMemberSession } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { parseJson } from "~/lib/validate";
 import { publishNotificationChange } from "~/lib/notify-stream.server";
@@ -29,6 +29,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 
   const auth = await requireAuth(request);
   if (!auth.ok) return withCors(request, auth.response);
+  if (!(await isLabMemberSession(auth, request))) return forbidden(request);
 
   if (request.method !== "POST") {
     return withCors(request, Response.json({ error: "Method not allowed" }, { status: 405 }));
@@ -59,7 +60,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       }
       const cls = await prisma.memberClass.findFirst({
         where: { id: notif.memberClassId, userId },
-        select: { id: true, termId: true, offeringCrn: true, meetings: true, keptOfferingFingerprint: true },
+        select: { id: true, termId: true, periodCode: true, offeringCrn: true, meetings: true, keptOfferingFingerprint: true },
       });
       if (!cls) return bad("That class is no longer on your calendar.");
 

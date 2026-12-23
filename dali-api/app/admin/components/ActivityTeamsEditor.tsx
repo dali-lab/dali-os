@@ -10,7 +10,8 @@
 
 import { useMemo } from "react";
 import { Shuffle, Trash2, UserPlus, Users, X } from "lucide-react";
-import { Select, Combobox, Tooltip } from "~/components/ui/floating";
+import { Select, Tooltip } from "~/components/ui/floating";
+import { PersonPicker } from "~/components/ui/PersonPicker";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { useDialog } from "~/components/ui/dialog";
@@ -67,7 +68,7 @@ export function ActivityTeamsEditor({
   // The search offers only people who are free — someone already paired up has
   // to be taken off their team first, which keeps "who is on two teams?" from
   // ever being a question.
-  const addOptions = unassigned.map((m) => ({ value: m.id, label: m.name }));
+  const addPeople = unassigned.map((m) => ({ id: m.id, name: m.name }));
 
   const addMember = (teamIndex: number, userId: string) => {
     const cleared = removeFromTeams(teams, userId);
@@ -265,16 +266,13 @@ export function ActivityTeamsEditor({
                         </button>
                       </span>
                     ))}
-                    <Combobox
-                      value=""
-                      options={addOptions}
-                      onChange={(userId) => addMember(i, userId)}
+                    <PersonPicker
+                      value={null}
+                      people={addPeople}
+                      onChange={(userId) => userId && addMember(i, userId)}
                       ariaLabel={`Add a member to ${team.name || `team ${i + 1}`}`}
                       placeholder="Search people…"
-                      emptyLabel={
-                        addOptions.length === 0 ? "Everyone is assigned" : "No matches"
-                      }
-                      className="rounded-full border border-dashed border-os-container px-3 py-1 text-sm"
+                      noMatchesLabel={addPeople.length === 0 ? "Everyone is assigned" : "No matches"}
                     />
                   </div>
                 </div>

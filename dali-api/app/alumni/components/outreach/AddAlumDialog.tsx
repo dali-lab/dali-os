@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { personOption } from "~/components/ui/PersonPicker";
 import { useRevalidator } from "react-router";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
@@ -9,7 +10,7 @@ import { useProgress } from "~/projects/progress/context";
 import { useNewTask } from "~/projects/progress/new-task";
 import { NEW_TASK_EVENT } from "~/projects/progress/new-task/events";
 import { addAlumsSummary, postOutreachAction, type AddAlumsResponse } from "~/alumni/lib/outreach-client";
-import { declineWarning, pickerOptions, sortInitiatives } from "~/alumni/lib/outreach-model";
+import { declineWarning, liveInitiatives, pickerOptions, sortInitiatives } from "~/alumni/lib/outreach-model";
 import { useOutreach } from "./outreach-context";
 
 const NONE = "";
@@ -24,7 +25,7 @@ export function AddAlumDialog({
 }: {
   seed: { storyId?: string | null; epicId?: string | null; ownerId?: string | null };
   fixedAlumIds?: string[];
-  ownerOptions: { id: string; name: string }[];
+  ownerOptions: { id: string; name: string; photoUrl?: string | null }[];
   currentUserId: string;
   onClose: () => void;
   onDone?: (result: AddAlumsResponse) => void;
@@ -33,7 +34,7 @@ export function AddAlumDialog({
   const toast = useToast();
   const { revalidate } = useRevalidator();
   const { initiatives, rows, declines } = useOutreach();
-  const sorted = useMemo(() => sortInitiatives(initiatives), [initiatives]);
+  const sorted = useMemo(() => sortInitiatives(liveInitiatives(initiatives)), [initiatives]);
   const seedEpic = seed.epicId ?? sorted.find((i) => i.roles.some((r) => r.id === seed.storyId))?.id ?? NONE;
   const [epicId, setEpicId] = useState<string>(seedEpic);
   const [storyId, setStoryId] = useState<string>(seed.storyId ?? NONE);
@@ -129,7 +130,7 @@ export function AddAlumDialog({
           <Select
             ariaLabel="Owner"
             value={ownerId}
-            options={[{ value: NONE, label: "Unassigned" }, ...ownerOptions.map((m) => ({ value: m.id, label: m.name }))]}
+            options={[{ value: NONE, label: "Unassigned" }, ...ownerOptions.map(personOption)]}
             onChange={setOwnerId}
           />
         </label>

@@ -16,9 +16,11 @@ export function BoardCard({
   isDragging,
   onOpen,
   testId,
+  attention = false,
   children,
 }: {
   accentEdge?: string;
+  attention?: boolean;
   selected?: boolean;
   dragHandleProps?: Record<string, unknown>;
   isDragging: boolean;
@@ -31,11 +33,14 @@ export function BoardCard({
       {...dragHandleProps}
       data-testid={testId}
       data-selected={selected || undefined}
-      style={selected ? { borderColor: "var(--color-os-accent)" } : accentEdge ? { borderLeftColor: accentEdge } : undefined}
+      data-attention={attention || undefined}
+      style={{
+        ...(selected ? { borderColor: "var(--color-os-accent)" } : accentEdge ? { borderLeftColor: accentEdge } : {}),
+        ...(attention ? { boxShadow: "inset 0 0 0 1.5px color-mix(in srgb, var(--color-os-amber) 55%, transparent)" } : {}),
+      }}
       className={cn(
-        "relative flex rounded-os-item border border-transparent bg-os-bg text-[15px] transition-[background-color,box-shadow,transform,opacity] duration-150 focus-within:ring-2 focus-within:ring-os-accent/40",
+        "relative flex rounded-os-item border border-transparent bg-os-bg text-[15px] transition-[background-color,box-shadow,transform,opacity] duration-150 focus-within:ring-2 focus-within:ring-os-focus",
         accentEdge && !selected && "border-l-4",
-        !accentEdge && "shadow-[0_1px_2px_var(--color-os-shadow)]",
         isDragging
           ? "opacity-40"
           : "hover:bg-os-card-hover motion-safe:hover:-translate-y-px motion-safe:hover:shadow-[0_2px_8px_var(--color-os-shadow)]",

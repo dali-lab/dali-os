@@ -16,6 +16,7 @@ import {
   Circle,
   Zap,
   Archive,
+  Undo2,
   Eye,
   PenLine,
   Trash2,
@@ -52,6 +53,7 @@ import {
   AUDIENCE_SHORT,
   CADENCE_SHORT,
 } from "~/signing/lib/document-config";
+import { RESCIND_NOTE_MAX, isMemberScope } from "~/signing/lib/closed";
 import { recipientSummary } from "~/signing/lib/recipient-summary";
 import type { loader } from "~/signing/routes/core.agreements.$id";
 
@@ -245,14 +247,15 @@ function SigningInsertControls({
 }
 
 export function SigningDocumentDetail() {
-  const { document, variablePreview, currentTermCode, lockedVersionIds, pendingRecipients, collabToken, collabRoomName, collabUserName, currentUserId } =
+  const { document, variablePreview, currentTermCode, activateScopeKey, lockedVersionIds, pendingRecipients, collabToken, collabRoomName, collabUserName, currentUserId } =
     useLoaderData<typeof loader>();
   const actionData = useActionData<{ error?: string }>();
   const tz = useUserTimeZone();
   const confirmSubmit = useConfirmSubmit();
   const submit = useSubmit();
   const dialog = useDialog();
-  const boundCount = document.bindings.length;
+  const liveBindings = document.bindings.filter((b) => !b.rescindedAt);
+  const boundCount = liveBindings.length;
   const chrome = useOsChrome();
 
   const isEditableDraft = (v: { id: string; publishedAt: string | Date | null }) =>
@@ -299,7 +302,7 @@ export function SigningDocumentDetail() {
   const selectedVersion =
     document.versions.find((v) => v.id === selectedVersionId) ?? null;
 
-  const inForceVersionIds = new Set(document.bindings.map((b) => b.version.id));
+  const inForceVersionIds = new Set(liveBindings.map((b) => b.version.id));
 
   const latestVersionBody = document.versions[0]?.body ?? null;
 
@@ -499,6 +502,28 @@ export function SigningDocumentDetail() {
         }`
       : undefined;
 
+  const replacedBinding = document.bindings.find((b) => b.scopeKey === activateScopeKey);
+
+  async function putInForce(versionId: string) {
+    const title = "Put in force and send sign requests?";
+    const description = `"${document.name}" will be put in force and a sign request will be sent to ${recipientSummary(pendingRecipients)}.`;
+    if (!replacedBinding || replacedBinding.version.id === versionId) {
+      const ok = await dialog.confirm({ title, description, confirmLabel: "Send" });
+      if (ok) submit({ intent: "activate", versionId }, { method: "post" });
+      return;
+    }
+    const note = await dialog.prompt({
+      title,
+      description: `${description} It replaces v${replacedBinding.version.versionNumber}, so anyone who signed that version is asked to sign again.`,
+      label: "What changed (optional)",
+      placeholder: "The stipend amount had a typo.",
+      multiline: true,
+      confirmLabel: "Send",
+      validate: noteError,
+    });
+    if (note !== null) submit({ intent: "activate", versionId, note }, { method: "post" });
+  }
+
   async function archiveAgreement() {
     const ok = await dialog.confirm({
       title: "Archive this agreement?",
@@ -675,22 +700,11 @@ export function SigningDocumentDetail() {
                     );
                   }
                   return (
-                    <Form
-                      method="post"
-                      onSubmit={confirmSubmit({
-                        title: "Put in force and send sign requests?",
-                        description: `"${document.name}" will be put in force and a sign request will be sent to ${recipientSummary(pendingRecipients)}.`,
-                        confirmLabel: "Send",
-                      })}
-                    >
-                      <input type="hidden" name="intent" value="activate" />
-                      <input type="hidden" name="versionId" value={selectedVersion.id} />
-                      <Tooltip content="Put this version in force: send sign requests to everyone in the configured audience and start tracking completion." variant="rich">
-                        <Button type="submit" size="sm">
-                          <Zap className="w-4 h-4" /> Put in force
-                        </Button>
-                      </Tooltip>
-                    </Form>
+                    <Tooltip content="Put this version in force: send sign requests to everyone in the configured audience and start tracking completion." variant="rich">
+                      <Button size="sm" onClick={() => void putInForce(selectedVersion.id)}>
+                        <Zap className="w-4 h-4" /> Put in force
+                      </Button>
+                    </Tooltip>
                   );
                 })()}
                 {isEditableDraft(selectedVersion) && (
@@ -762,9 +776,31 @@ function ConfigPill({
   );
 }
 
-function BindingsPanel() {
+const noteError = (note: string) =>
+  note.trim().length > RESCIND_NOTE_MAX ? `Keep it under ${RESCIND_NOTE_MAX} characters.` : null;
+
+export function BindingsPanel() {
   const { document, rosters } = useLoaderData<typeof loader>();
+  const actionData = useActionData<{ error?: string }>();
   const chrome = useOsChrome();
+  const dialog = useDialog();
+  const submit = useSubmit();
+  const tz = useUserTimeZone();
+
+  async function rescind(bindingId: string, context: string) {
+    const note = await dialog.prompt({
+      title: "Rescind this agreement?",
+      description: `"${document.name}" (${context}) stops accepting signatures. Everyone who was asked to sign is told it was withdrawn. Signed copies are kept. To fix a typo, you can put a corrected version in force instead.`,
+      label: "Reason (optional, included in the message)",
+      placeholder: "The stipend amount had a typo.",
+      multiline: true,
+      tone: "destructive",
+      confirmLabel: "Rescind",
+      validate: noteError,
+    });
+    if (note !== null) submit({ intent: "rescind", bindingId, note }, { method: "post" });
+  }
+
   if (document.bindings.length === 0) {
     return (
       <div className={`${chrome.card} ${chrome.panelPad}`}>
@@ -776,6 +812,7 @@ function BindingsPanel() {
   return (
     <div className={`${chrome.card} ${chrome.panelPad} space-y-4`}>
       <h3 className={chrome.heading}>In force and signatories</h3>
+      {actionData?.error && <p className="text-xs text-os-red">{actionData.error}</p>}
       {document.bindings.map((b) => {
         const context =
           b.cycle?.name ? `cycle: ${b.cycle.name}` : b.term?.code ? `term: ${b.term.code}` : "app-wide";
@@ -793,7 +830,20 @@ function BindingsPanel() {
               <p className="text-sm font-medium text-foreground">
                 {context} · v{b.version.versionNumber}
               </p>
+              {b.rescindedAt ? (
+                <Pill size="xs" tone="warning">Rescinded</Pill>
+              ) : isMemberScope(b.scopeKey) && !document.archivedAt ? (
+                <Button variant="secondary" size="xs" onClick={() => void rescind(b.id, context)}>
+                  <Undo2 className="w-3.5 h-3.5" /> Rescind
+                </Button>
+              ) : null}
             </div>
+            {b.rescindedAt && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                Rescinded {formatDateTime(b.rescindedAt, tz)}
+                {b.rescindNote ? `. Reason: ${b.rescindNote}` : ""}
+              </p>
+            )}
             <p className="mt-2 text-xs text-muted-foreground">
               {counterSigners.length > 0
                 ? `Counter-signed by ${counterSigners.join(", ")}`
@@ -844,7 +894,7 @@ function BindingsPanel() {
                   )}
                 </ul>
               </div>
-              {roster.outstanding !== null && (
+              {roster.outstanding !== null && !b.rescindedAt && (
                 <div>
                   <p className="text-xs font-semibold text-os-amber mb-1">
                     Outstanding ({roster.outstanding.length})

@@ -173,6 +173,24 @@ describe("cancelScheduledMeeting", () => {
     ]);
   });
 
+  it("withdraws pending can't-make-it requests on the cancelled meeting", async () => {
+    mockPrisma.scheduledMeeting.findUnique.mockResolvedValue({
+      id: "m1",
+      organizerId: "org-1",
+      status: "Confirmed",
+      title: "Sprint sync",
+      participantUserIds: ["u2"],
+    });
+    mockPrisma.scheduledMeeting.update.mockResolvedValue({});
+
+    await cancelScheduledMeeting("m1", "org-1");
+
+    expect(prisma.meetingExcuseRequest.updateMany).toHaveBeenCalledWith({
+      where: { scheduledMeetingId: "m1", state: "Pending" },
+      data: { state: "Withdrawn" },
+    });
+  });
+
   it("attaches a per-recipient CANCEL ics when the invite ICS was ours", async () => {
     mockPrisma.scheduledMeeting.findUnique.mockResolvedValue({
       id: "m1",
@@ -370,6 +388,10 @@ describe("cancelScheduledMeeting", () => {
       scope: "this",
       occurrenceStart: "2026-09-17T15:00:00.000Z",
       occurrenceEventId: "gcal-instance-123",
+    });
+    expect(prisma.meetingExcuseRequest.updateMany).toHaveBeenCalledWith({
+      where: { scheduledMeetingId: "m1", state: "Pending", occurrenceStart: new Date("2026-09-17T15:00:00.000Z") },
+      data: { state: "Withdrawn" },
     });
 
     expect(res).toEqual({ ok: true, alreadyCancelled: false });
@@ -1214,6 +1236,40 @@ describe("createScheduledMeeting — recordPrompt default", () => {
       expect.objectContaining({ data: expect.objectContaining({ recordPrompt: true }) }),
     );
   });
+
+  it("starts the self check-in clock when the meeting is created with self check-in on", async () => {
+    await createScheduledMeeting({
+      organizerId: "org-1",
+      organizerEmail: "org@dali.dartmouth.edu",
+      title: "All-lab",
+      durationMinutes: 60,
+      scope: { type: "UserList", participantUserIds: manyIds(3) },
+      attendanceMode: "SelfCheckIn",
+    });
+    await createScheduledMeeting({
+      organizerId: "org-1",
+      organizerEmail: "org@dali.dartmouth.edu",
+      title: "Standup",
+      durationMinutes: 15,
+      scope: { type: "UserList", participantUserIds: manyIds(3) },
+    });
+
+    expect(p.scheduledMeeting.create.mock.calls[0][0].data.selfCheckInSince).toBeInstanceOf(Date);
+    expect(p.scheduledMeeting.create.mock.calls[1][0].data.selfCheckInSince).toBeNull();
+  });
+
+  it("stores optional guests, keeping only invited people other than the organizer", async () => {
+    await createScheduledMeeting({
+      organizerId: "org-1",
+      organizerEmail: "org@dali.dartmouth.edu",
+      title: "Design sync",
+      durationMinutes: 30,
+      scope: { type: "UserList", participantUserIds: ["u1", "u2", "org-1"] },
+      optionalUserIds: ["u2", "org-1", "stranger"],
+    });
+
+    expect(p.scheduledMeeting.create.mock.calls[0][0].data.optionalUserIds).toEqual(["u2"]);
+  });
 });
 
 // The regression this covers: the invite form collected a location and a
@@ -1508,6 +1564,36 @@ describe("updateScheduledMeeting", () => {
     const events = mockNotify.mock.calls.map((c) => c[0].eventType);
     expect(events).toContain("meeting.invite");
     expect(events).toContain("meeting.cancelled");
+  });
+
+  it("marks optional guests optional on the Google event", async () => {
+    p.scheduledMeeting.findUnique.mockResolvedValue(
+      meetingRow({
+        externalEventId: "gcal-1",
+        organizerCalendarLinkId: "link-1",
+        organizerCalendarId: "cal-1",
+        optionalUserIds: ["u2"],
+      }),
+    );
+    p.meetingAttendance.findMany.mockResolvedValue([]);
+    p.userCalendarLink.findUnique.mockResolvedValue({ id: "link-1", enabled: true });
+    p.user.findMany.mockResolvedValue([
+      { id: "u2", firstName: "Bee", lastName: "Two", daliEmail: "u2@dali.dartmouth.edu", dartmouthEmail: null },
+      { id: "u3", firstName: "Cee", lastName: "Three", daliEmail: "u3@dali.dartmouth.edu", dartmouthEmail: null },
+    ]);
+    p.user.findUnique.mockResolvedValue({ timeZone: "America/New_York" });
+
+    await updateScheduledMeeting("m1", "org-1", {
+      title: "Old title",
+      durationMinutes: 30,
+      scope: { type: "UserList", participantUserIds: ["u2", "u3"] },
+      startTime: "2026-09-10T15:00:00.000Z",
+    });
+
+    expect(mockPatch.mock.calls[0][0].attendees).toEqual([
+      { email: "u2@dali.dartmouth.edu", displayName: "Bee Two", optional: true },
+      { email: "u3@dali.dartmouth.edu", displayName: "Cee Three" },
+    ]);
   });
 
   describe("Google sync bookkeeping", () => {
@@ -2007,6 +2093,30 @@ describe("updateScheduledMeeting", () => {
       expect(prisma.meetingException.deleteMany).toHaveBeenCalledWith({ where: { scheduledMeetingId: "m1" } });
     });
 
+    it("removing a guest drops them from Optional and withdraws their pending requests", async () => {
+      p.scheduledMeeting.findUnique.mockResolvedValue(
+        series({ participantUserIds: ["u2", "u3"], optionalUserIds: ["u2", "u3"] }),
+      );
+      p.meetingAttendance.findMany.mockResolvedValue([]);
+
+      await edit();
+
+      expect(p.scheduledMeeting.update.mock.calls[0][0].data.optionalUserIds).toEqual(["u2"]);
+      expect(prisma.meetingExcuseRequest.updateMany).toHaveBeenCalledWith({
+        where: { scheduledMeetingId: "m1", userId: { in: ["u3"] }, state: "Pending" },
+        data: { state: "Withdrawn" },
+      });
+    });
+
+    it("saves the optional guests an edit sends", async () => {
+      p.scheduledMeeting.findUnique.mockResolvedValue(series({ participantUserIds: ["u2", "u3"], optionalUserIds: [] }));
+
+      await edit({ scope: { type: "UserList", participantUserIds: ["u2", "u3"] }, optionalUserIds: ["u3", "nobody"] });
+
+      expect(p.scheduledMeeting.update.mock.calls[0][0].data.optionalUserIds).toEqual(["u3"]);
+      expect(prisma.meetingExcuseRequest.updateMany).not.toHaveBeenCalled();
+    });
+
     it("removing a guest deletes only their rows from now on", async () => {
       p.scheduledMeeting.findUnique.mockResolvedValue(series({ participantUserIds: ["u2", "u3"] }));
       p.meetingAttendance.findMany.mockResolvedValue([
@@ -2342,6 +2452,8 @@ describe("updateScheduledMeeting", () => {
       const moved = raw().map(([sql]) => String(sql).match(/UPDATE "(\w+)"/)![1]);
       expect(moved).toEqual([
         "MeetingAttendance",
+        "MeetingAttendanceChange",
+        "MeetingExcuseRequest",
         "TimeEntry",
         "MeetingRecording",
         "MeetingReminderLog",
@@ -2533,6 +2645,7 @@ describe("trackExternalEventAsMeeting", () => {
     guestsCanModify: false,
     continuation: null,
     attendeeEmails: null,
+    optionalAttendeeEmails: null,
     ...over,
   });
 

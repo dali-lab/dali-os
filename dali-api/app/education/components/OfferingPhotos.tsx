@@ -126,7 +126,7 @@ export function OfferingPhotoGallery({ photos }: { photos: OfferingPhoto[] }) {
             key={p.key}
             type="button"
             onClick={() => setOpen(p)}
-            className="mb-3 block w-full overflow-hidden rounded-os-card bg-os-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/60"
+            className="mb-3 block w-full overflow-hidden rounded-os-card bg-os-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
           >
             <img src={p.src} alt="" className="w-full object-cover transition-transform duration-300 hover:scale-[1.02]" />
           </button>

@@ -1,3 +1,4 @@
+import { modalCardClass } from "~/components/os-chrome";
 import { useEffect, useId, useState } from "react";
 import { useFetcher } from "react-router";
 import { Modal, ModalHeader } from "~/components/Modal";
@@ -30,7 +31,7 @@ const DOT = { success: "bg-[var(--os-status-done-edge)]", warning: "bg-[var(--os
 function DeliveryDetail({ delivery, onClose }: { delivery: DeliveryRowDTO; onClose: () => void }) {
   const titleId = useId();
   return (
-    <Modal open onClose={onClose} labelledBy={titleId} containerClassName="os-modal-card w-full max-w-[480px]">
+    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("max-w-[480px]")}>
       <ModalHeader titleId={titleId} title={delivery.eventLabel} subtitle={`${delivery.entityType} ${delivery.entityId}`} onClose={onClose} />
       <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
         <dt className="text-os-muted">Reply</dt>

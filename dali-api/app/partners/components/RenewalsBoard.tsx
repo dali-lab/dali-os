@@ -51,7 +51,7 @@ export function RenewalsBoard({
   decisionTerm: { id: string; code: string };
   termOptions: TermOption[];
   domains: DomainOption[];
-  coreMembers: { userId: string; name: string }[];
+  coreMembers: { userId: string; name: string; photoUrl?: string | null }[];
   pickedTermId: string;
   maintenancePrices: MaintenancePrices;
 }) {

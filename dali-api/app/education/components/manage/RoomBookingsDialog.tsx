@@ -13,7 +13,7 @@ export type RoomBookingSession = {
   id: string;
   label: string;
   datetime: string | Date;
-  endsAt: string | Date | null;
+  endsAt: string | Date;
   location: string | null;
 };
 

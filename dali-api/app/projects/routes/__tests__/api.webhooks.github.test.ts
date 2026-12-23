@@ -245,6 +245,7 @@ describe("issues events", () => {
       taskId: "t1",
       projectId: "p1",
       actor: { kind: "system" },
+      offTeam: "skip",
       add: ["u-ada"],
     });
     expect(notifyTaskAssigned).toHaveBeenCalledWith({ taskId: "t1", addedUserIds: ["u-ada"] });
@@ -261,6 +262,7 @@ describe("issues events", () => {
       taskId: "t1",
       projectId: "p1",
       actor: { kind: "system" },
+      offTeam: "skip",
       remove: ["u-ada"],
     });
     expect(notifyTaskAssigned).not.toHaveBeenCalled();

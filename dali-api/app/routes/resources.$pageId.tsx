@@ -16,6 +16,8 @@ import {
 import { getCollabToken } from "~/lib/collab-token.server";
 import { isAiEnabled } from "~/lib/ai.server";
 import { loadHubShell } from "~/resources/lib/resources.server";
+import { extractHubDocIds, rewriteHubDocLinks } from "~/resources/lib/hub-doc-links";
+import { HubDocLinkScope } from "~/components/resources/HubDocLinks";
 import { PageRowControls, type PageRowControl } from "~/components/os-page";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
@@ -34,6 +36,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       published: page.publishedAt !== null,
       contentJson: content?.contentJson ?? null,
     },
+    docIds: extractHubDocIds(content?.contentJson),
     canEdit,
     aiEnabled: isAiEnabled(),
     collabToken: canEdit ? await getCollabToken(request) : null,
@@ -71,7 +74,7 @@ const SYNC_LABEL: Record<DocSyncState, string> = {
 };
 
 export default function ResourcesPage() {
-  const { page, canEdit, aiEnabled, collabToken, currentUserId, userName } =
+  const { page, docIds, canEdit, aiEnabled, collabToken, currentUserId, userName } =
     useLoaderData<typeof loader>();
   const fetcher = useFetcher<{ error?: string; ok?: boolean }>();
   const dialog = useDialog();
@@ -154,6 +157,7 @@ export default function ResourcesPage() {
   return (
     <div onClick={focusEnd} style={{ "--hub-delay": "200ms" } as CSSProperties} className={`hub-rise flex-1 ${editing ? "pb-[55vh]" : ""}`}>
       <PageRowControls controls={controls} />
+      <HubDocLinkScope hubId={page.id} docIds={docIds} editing={editing}>
       {editing ? (
         <DocEditor
           key={page.id}
@@ -176,9 +180,10 @@ export default function ResourcesPage() {
           features="resource"
           editable={false}
           className="min-h-[70vh] [&_.bn-editor]:!px-0"
-          initialContent={((preview && snapshot) || page.contentJson || []) as never}
+          initialContent={rewriteHubDocLinks((preview && snapshot) || page.contentJson || [], page.id, new Set(docIds)) as never}
         />
       )}
+      </HubDocLinkScope>
     </div>
   );
 }

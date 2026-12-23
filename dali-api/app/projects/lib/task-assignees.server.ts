@@ -1,4 +1,5 @@
 import { emit, withEventsTx, type ActorInput, type EventTx } from "~/lib/events/emit.server";
+import { OffTeamError, offTeamUserIds } from "./project-team.server";
 
 export async function applyTaskAssignees(
   db: EventTx,
@@ -11,14 +12,22 @@ export async function applyTaskAssignees(
     add?: string[];
     remove?: string[];
     prior?: string[];
+    offTeam?: "reject" | "skip";
   },
 ): Promise<{ added: string[]; removed: string[] }> {
   const prior =
     args.prior ??
     (await db.taskAssignee.findMany({ where: { taskId: args.taskId }, select: { userId: true } })).map((r) => r.userId);
-  const next = args.set
+  const wanted = args.set
     ? [...new Set(args.set)]
     : [...new Set([...prior.filter((id) => !args.remove?.includes(id)), ...(args.add ?? [])])];
+  const offTeam = await offTeamUserIds(
+    args.projectId,
+    wanted.filter((id) => !prior.includes(id)),
+    { request: args.request },
+  );
+  if (offTeam.length > 0 && args.offTeam !== "skip") throw new OffTeamError("assignee");
+  const next = wanted.filter((id) => !offTeam.includes(id));
   const added = next.filter((id) => !prior.includes(id));
   const removed = prior.filter((id) => !next.includes(id));
   if (removed.length > 0) {

@@ -431,7 +431,8 @@ describe("list_agreements", () => {
           publishedCount: 1,
           draftPending: false,
           latestPublishedVersionId: "v1",
-          needsActivation: false,
+          rescinded: false,
+      needsActivation: false,
           pendingRecipients: null,
           bindings: [
             {
@@ -970,7 +971,6 @@ describe("agreement tool consolidation", () => {
     await expect(
       runManageAgreement(ctx(), { action: "remind", bindingId: "b1" } as never),
     ).rejects.toMatchObject({ name: "McpInvalidError" });
-    expect(MANAGE_AGREEMENT_TOOL.inputSchema.properties).not.toHaveProperty("bindingId");
     expect(MANAGE_AGREEMENT_TOOL.inputSchema.properties).not.toHaveProperty("force");
   });
 

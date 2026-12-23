@@ -1,3 +1,4 @@
+import { useOsChrome } from "~/components/os-chrome";
 import { Link } from "react-router";
 import { Compass } from "lucide-react";
 import { requireHelpPage } from "~/help/nav.server";
@@ -15,12 +16,13 @@ export async function loader({ request }: Route.LoaderArgs) {
 
 export default function HelpIndex({ loaderData }: Route.ComponentProps) {
   const { nav } = loaderData;
+  const { pageTitle } = useOsChrome();
   const areas = [...nav.sections, ...nav.core];
   const hasGettingStarted = areas.some((a) => a.groups.some((g) => g.pages.some((p) => p.slug === "getting-started")));
   return (
     <HelpLayout nav={nav}>
       <main className="min-w-0 max-w-[760px] flex-1">
-        <h1 className="font-heading text-4xl font-medium tracking-tight text-os-fg">Help</h1>
+        <h1 className={pageTitle}>Help</h1>
         <p className="mt-3 text-base leading-relaxed text-os-grey">
           How to find your way around DALI OS and get things done in it.{" "}
           {hasGettingStarted ? (

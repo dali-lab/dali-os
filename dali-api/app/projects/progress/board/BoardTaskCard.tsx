@@ -1,14 +1,21 @@
 import { CalendarDays } from "lucide-react";
-import { Menu, MenuItem, Tooltip } from "~/components/ui/floating";
+import { Menu, Tooltip } from "~/components/ui/floating";
 import { Avatar } from "~/components/ui/Avatar";
 import { BoardCard, BoardCardChip, BoardCardMeta, BoardCardMetaRow } from "~/components/board/BoardCard";
 import { osStatusAccent, type OsStatusToken } from "~/components/board/status-accent";
 import { TASK_STATUS_LABELS, type TaskStatus } from "~/projects/lib/task-board";
 import { cn } from "~/lib/cn";
+import type { TaskReason } from "~/projects/lib/attention";
+import { AttentionChip } from "../AttentionChip";
 import type { CardFields } from "../state";
 import type { FlatSprint } from "../sprints";
 import type { ProgressMember, ProgressTask } from "../types";
 import { carryLabel, deadlineChip, type BoardGroupKind } from "./model";
+import { ArchivedTag } from "../ArchivedTag";
+import { BlockedMark } from "../BlockedMark";
+import { StatusDot } from "../PropertyChip";
+import { StatusMenuItem } from "../StatusMenuItem";
+import { useBlockers } from "../dependencies";
 
 const TOKENS: Record<TaskStatus, OsStatusToken> = {
   Backlog: "backlog",
@@ -35,7 +42,7 @@ export function StatusChip({
   const label = TASK_STATUS_LABELS[status];
   const body = (
     <span className="inline-flex items-center gap-1.5">
-      <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: statusAccentFor(status).dot }} />
+      <StatusDot status={status} />
       {label}
     </span>
   );
@@ -56,9 +63,7 @@ export function StatusChip({
         }
       >
         {CHIP_STATUSES.map((s) => (
-          <MenuItem key={s} checked={s === status} onSelect={() => onChange(s)}>
-            {TASK_STATUS_LABELS[s]}
-          </MenuItem>
+          <StatusMenuItem key={s} status={s} label={TASK_STATUS_LABELS[s]} checked={s === status} onSelect={() => onChange(s)} />
         ))}
       </Menu>
     </span>
@@ -71,6 +76,7 @@ export function BoardTaskCard({
   fields,
   todayMs,
   parentTitle,
+  parentArchived = false,
   parentIsOffering = false,
   emptyParentLabel = null,
   selected = false,
@@ -82,12 +88,15 @@ export function BoardTaskCard({
   dragHandleProps,
   onOpen,
   onStatusChange,
+  attention = null,
 }: {
+  attention?: { reason: TaskReason; nowMs: number } | null;
   task: ProgressTask;
   groupKind: BoardGroupKind;
   fields: CardFields;
   todayMs: number;
   parentTitle: string | null;
+  parentArchived?: boolean;
   parentIsOffering?: boolean;
   emptyParentLabel?: string | null;
   selected?: boolean;
@@ -100,6 +109,7 @@ export function BoardTaskCard({
   onOpen: () => void;
   onStatusChange: (status: TaskStatus) => void;
 }) {
+  const blockers = useBlockers()(task.id);
   const chip = <StatusChip status={task.status} editable={editable} onChange={onStatusChange} />;
   const parentGrouped = groupKind === "story" || groupKind === "offering";
   const statusInParent = parentGrouped && fields.parent;
@@ -117,8 +127,14 @@ export function BoardTaskCard({
       isDragging={isDragging}
       onOpen={onOpen}
       testId="progress-card"
+      attention={!!attention}
     >
       <div className={cn("text-sm leading-snug text-foreground [overflow-wrap:anywhere]", task.status === "Done" && "text-os-grey")}>{task.title}</div>
+      {blockers.length > 0 && (
+        <div className="mt-1.5 flex">
+          <BlockedMark blockers={blockers} />
+        </div>
+      )}
       <BoardCardMetaRow>
         {parent && (
           <span
@@ -137,11 +153,15 @@ export function BoardTaskCard({
             {parent}
           </span>
         )}
+        {parent && !statusInParent && !parentEmpty && parentArchived && <ArchivedTag />}
         {showStatusChip && !statusInParent && chip}
         {carry && (
           <BoardCardChip tone={carry.heavy ? "warn" : "neutral"} title="Moved from an earlier sprint">
             {carry.label}
           </BoardCardChip>
+        )}
+        {attention && attention.reason !== "carried" && (
+          <AttentionChip reason={attention.reason} task={task} nowMs={attention.nowMs} />
         )}
         {deadline && (
           <BoardCardMeta

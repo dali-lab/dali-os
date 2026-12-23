@@ -84,7 +84,7 @@ export type CategoryOption = {
   archived: boolean;
 };
 
-export type PersonRow = { id: string; name: string };
+export type PersonRow = { id: string; name: string; photoUrl?: string | null };
 
 export type GroupRow = { id: string; name: string; memberCount: number };
 

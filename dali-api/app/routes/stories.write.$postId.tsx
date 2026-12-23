@@ -1,3 +1,4 @@
+import { Button } from "~/components/ui/Button";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, redirect, useFetcher, useLoaderData } from "react-router";
 import { ArrowLeft, ImagePlus, SlidersHorizontal, Trash2, X } from "lucide-react";
@@ -34,6 +35,7 @@ import { Toggle } from "~/components/ui/Toggle";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { TextArea } from "~/components/ui/TextArea";
+import { CoinBadge } from "~/components/alumni-game/CoinBadge";
 
 export const meta: Route.MetaFunction = () => [{ title: "Write · DALI OS" }];
 
@@ -270,8 +272,10 @@ export default function BlogWritePage() {
         {aiEnabled && <BlogAiMenu editor={editor} />}
         <IconButton label="Post details" icon={SlidersHorizontal} onClick={() => setDetailsOpen(true)} />
         <IconButton label="Delete" icon={Trash2} tone="destructive" onClick={remove} />
-        <button
-          type="button"
+        {post.status !== "published" && publishLabel !== "Withdraw" ? <CoinBadge reason="story" /> : null}
+        <Button
+          variant="primary"
+          size="sm"
           disabled={fetcher.state !== "idle"}
           onClick={() =>
             submit({
@@ -279,10 +283,9 @@ export default function BlogWritePage() {
               published: post.status === "published" || publishLabel === "Withdraw" ? "0" : "1",
             })
           }
-          className="os-btn-primary os-btn-primary--sm"
         >
           {publishLabel}
-        </button>
+        </Button>
       </div>
 
       <div className={`${chrome.panel} ${chrome.panelPad} min-w-0`}>

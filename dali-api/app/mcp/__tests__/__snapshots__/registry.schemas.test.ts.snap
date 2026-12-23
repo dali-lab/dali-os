@@ -528,7 +528,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "list_my_tasks",
-  "description": "List project tasks the authenticated DALI OS member is assigned to. Defaults to open work (excludes Done and Cancelled). Each task carries its sprint fields (sprintStartsOn, carryCount, completedAt, dueAtDefault, offeringId). Excludes archived tasks and archived projects. Filter by status or projectId. Pass page.nextCursor as cursor to read the next page until page.hasMore is false.",
+  "description": "List project tasks the authenticated DALI OS member is assigned to. Defaults to open work (excludes Done and Cancelled). Each task carries its sprint fields (sprintStartsOn, carryCount, completedAt, dueAtDefault, offeringId). Excludes archived tasks and archived projects. Each task names its epic; epicArchived is true when that epic is archived. Each task carries blocked (true while it waits on a task that is not Done or Cancelled). Filter by status, projectId, dependencies (blocked or blocking) or attention (true: only tasks that have gone quiet or been moved sprint after sprint). With the Progress attention flag on each task also carries attention, a list of reasons it needs a look. Pass page.nextCursor as cursor to read the next page until page.hasMore is false.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -553,6 +553,18 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
         "minLength": 1,
         "description": "Restrict to a single project."
       },
+      "dependencies": {
+        "type": "string",
+        "enum": [
+          "blocked",
+          "blocking"
+        ],
+        "description": "blocked: only tasks that wait on something not yet Done or Cancelled. blocking: only open tasks that an open task waits on."
+      },
+      "attention": {
+        "type": "boolean",
+        "description": "true: only tasks that need attention (quiet In progress or In review, moved sprint after sprint, or in the current sprint with nobody on them). Needs the Progress attention flag."
+      },
       "limit": {
         "type": "integer",
         "minimum": 1,
@@ -570,7 +582,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "get_task",
-  "description": "Get a task's full detail: description, checklist, comments, assignees, GitHub link, linked files, and its sprint fields (sprintStartsOn, sprintNumber, carryCount, completedAt, dueAtDefault, offeringId). Core board tasks are readable by Core members only. Read-only. Comments are the newest page, shown oldest first, with commentCount as the total. When commentsPage.hasMore is true, pass commentsPage.nextCursor as cursor (with the same limit) to read the next older comments.",
+  "description": "Get a task's full detail: description, checklist, its epic and story (each with an archived flag), comments, assignees, GitHub link, linked files, and its sprint fields (sprintStartsOn, sprintNumber, carryCount, completedAt, dueAtDefault, offeringId). With the Progress attention flag on it also carries attention, the reasons it needs a look (quiet-in-progress, quiet-in-review, carried, unassigned-in-sprint). blockedBy lists the tasks it waits on and blocks the tasks waiting on it, each as { id, title, status }; blocked is true while any blockedBy task is not Done or Cancelled. Core board tasks are readable by Core members only. Read-only. Comments are the newest page, shown oldest first, with commentCount as the total. When commentsPage.hasMore is true, pass commentsPage.nextCursor as cursor (with the same limit) to read the next older comments.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -703,7 +715,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "list_epics",
-  "description": "List a project's epics with their user stories. Ordered by position. Each epic and story carries status (the effective status: the pinned statusOverride if set, else computedStatus rolled up from its tasks), computedStatus and statusOverride. The status filter matches the effective status. Stories also carry their checklist and commentCount. Pass page.nextCursor as cursor to read the next page of epics until page.hasMore is false. Each epic carries all of its stories.",
+  "description": "List a project's epics with their user stories. Ordered by position. Each epic and story carries status (the effective status: the pinned statusOverride if set, else computedStatus rolled up from its tasks), computedStatus and statusOverride. The status filter matches the effective status. Stories also carry their checklist and commentCount. Pass page.nextCursor as cursor to read the next page of epics until page.hasMore is false. Each epic and story also carries dependsOn (ids of what it waits on), blocked (true while any of them is not Done or Cancelled) and dateConflicts ([{ blockerId, startsBeforeBlockerEnds: true }] for each one it is scheduled to start before it ends, using the dates the Timeline draws). Each epic carries all of its stories, plus its owner, successMetric and archivedAt. An epic with no weeks set is still listed, with startsAt and endsAt null (the Not scheduled group on the Timeline). Archived epics, and archived stories, are left out unless includeArchived is true. With the Progress attention flag on, each epic also carries attention: a list of past-end (its end date has passed with tasks still open) and no-tasks (running for a week with no tasks).",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -725,6 +737,10 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
           ]
         },
         "maxItems": 6
+      },
+      "includeArchived": {
+        "type": "boolean",
+        "default": false
       },
       "limit": {
         "type": "integer",
@@ -1642,7 +1658,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       },
       "endsAt": {
         "type": "string",
-        "description": "Optional ISO datetime end (create and update). Must be after datetime. On update, moving datetime without endsAt keeps the session's length."
+        "description": "ISO datetime end. Required for create; must be after datetime. On update, moving datetime without endsAt keeps the session's length."
       },
       "title": {
         "type": "string",
@@ -1679,7 +1695,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       },
       "endTime": {
         "type": "string",
-        "description": "generate_series weekday mode: optional HH:MM end time for each session."
+        "description": "generate_series weekday mode: HH:MM end time for each session. Required; must be after startTime."
       },
       "weeks": {
         "type": "number",
@@ -1696,6 +1712,10 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       "intervalDays": {
         "type": "number",
         "description": "generate_series interval mode: days between sessions (max 30, default 7)."
+      },
+      "durationMinutes": {
+        "type": "number",
+        "description": "generate_series interval mode: length of each session in minutes. Required in interval mode."
       },
       "open": {
         "type": "boolean",
@@ -3063,7 +3083,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "list_comments",
-  "description": "List comment threads on a document (Page) or project file. With targetType story, lists a user story's comments (flat, oldest first; same read access as the story's board). Pages by root comment, oldest first, and each root is followed by all of its replies. limit counts root comments. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Permissions: docs require view access; files require Core or project membership.",
+  "description": "List comment threads on a document (Page) or project file. With targetType story or epic, lists a user story's or epic's comments (flat, oldest first; same read access as its board). Pages by root comment, oldest first, and each root is followed by all of its replies. limit counts root comments. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Permissions: docs require view access; files require Core or project membership.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -3072,9 +3092,10 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
         "enum": [
           "doc",
           "file",
-          "story"
+          "story",
+          "epic"
         ],
-        "description": "The kind of target: 'doc' (Page), 'file' (ProjectFile), or 'story' (UserStory)."
+        "description": "The kind of target: 'doc' (Page), 'file' (ProjectFile), 'story' (UserStory) or 'epic' (Epic)."
       },
       "targetId": {
         "type": "string",
@@ -5354,7 +5375,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "get_meeting_attendance",
-  "description": "Get the attendance roster for a scheduled meeting. A recurring meeting keeps a roster per occurrence; pass occurrenceStart to pick one (default: the first). Caller must be the organizer, Core, or a project member for project-scoped meetings.",
+  "description": "Get the attendance roster for a scheduled meeting. A recurring meeting keeps a roster per occurrence; pass occurrenceStart to pick one (default: the first). Each attendee has a status (Here, Absent, Excused, or null when not marked), late, optional and the reason everyone invited sees. summary counts the sitting the way the app does: attendanceRate is here divided by invited minus excused and optional people, with optional people who came counted on both sides. Times (checkedInAt, arrivedAt, markedAt) are returned only to the organizer, P3 mentors on the meeting's project this term, and Core, plus your own. Caller must be the organizer, Core, or a project member for project-scoped meetings.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -5666,7 +5687,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "mark_meeting_attendance",
-  "description": "Mark a participant present or absent for a meeting, by userId or by scanning their wallet-pass barcode (memberToken, which marks present and returns the member). Allowed for the meeting organizer, Core members, or project members of the meeting's project. Without a token, only meetings with an attendance roster (a type, a notebook, self check-in or invited people) can be marked.",
+  "description": "Mark a participant's attendance for a meeting, by userId or by scanning their wallet-pass barcode (memberToken, which marks them Here and returns the member). With userId, set status (Here, Absent, Excused, or null for not marked), late, arrivedAt and a note (the reason everyone invited sees); the older present flag still works. Allowed for the meeting organizer, Core members, or project members of the meeting's project, until 7 days after the sitting ends; after that only Core and Admin. Returns the row, with times only if you can see attendance times (organizer, P3 mentors on the project this term, Core) or it's your own. Without a token, only meetings with an attendance roster (a type, a notebook, self check-in or invited people) can be marked.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -5685,9 +5706,46 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
         "minLength": 1,
         "description": "Signed wallet-pass member token from the scanned barcode. Use this or userId."
       },
+      "status": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "Here",
+          "Absent",
+          "Excused",
+          null
+        ],
+        "description": "Here, Absent or Excused; null clears the mark (not marked). Use with userId."
+      },
       "present": {
         "type": "boolean",
-        "description": "true = present, false = absent. Required with userId; with memberToken it is always present."
+        "description": "Older form of status: true = Here, false = not marked. Ignored when status is given."
+      },
+      "late": {
+        "type": "boolean",
+        "description": "Whether the person arrived late. Only applies to Here."
+      },
+      "arrivedAt": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "When a late person arrived (ISO 8601). Defaults to now during the meeting."
+      },
+      "note": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "maxLength": 280,
+        "description": "Reason shown to everyone invited, e.g. why someone is excused. Empty or null clears it."
+      },
+      "reason": {
+        "type": "string",
+        "maxLength": 280,
+        "description": "Why you're changing an earlier mark. Kept in the attendance history."
       },
       "occurrenceStart": {
         "type": "string",
@@ -5851,7 +5909,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "manage_class",
-  "description": "Create, update, or delete a Dartmouth class for yourself. Classes appear in the DALI calendar. Use 'create' or 'update' with a periodCode (e.g. '2A') for scheduled classes, or omit it and provide customMeetings for irregular schedules. A class from search_timetable_courses can pass just offeringCrn: its meeting times and rooms (x-hour included when includeXHour is true) come from the section. The destination controls where events live — use 'local' for DALI-only.",
+  "description": "Create, update, or delete a Dartmouth class for yourself. Classes appear in the DALI calendar. Use 'create' or 'update' with a periodCode (e.g. '2A') for scheduled classes, or omit it and provide customMeetings for irregular schedules. A class from search_timetable_courses can pass just offeringCrn: its meeting times and rooms come from the section, X-hour included unless includeXHour is false. The destination controls where events live — use 'local' for DALI-only.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -5892,7 +5950,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       },
       "includeXHour": {
         "type": "boolean",
-        "description": "Include the x-hour meeting for this period (default false)."
+        "description": "Put the X-hour on the calendar too. Defaults to true on create; on update, leaving it out keeps the class's current choice."
       },
       "customMeetings": {
         "type": "array",
@@ -6428,7 +6486,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "get_my_agreement",
-  "description": "Read one agreement binding as the caller. view to_sign (default) returns the body, signing fields and merge variables, so you can inspect it before sign_document; it needs the caller to be in the audience or to have signed already. view signed returns the caller's own signed copy: signature id, version, typed name and signing time.",
+  "description": "Read one agreement binding as the caller. view to_sign (default) returns the body, signing fields and merge variables, so you can inspect it before sign_document; it needs the caller to be in the audience or to have signed already. closed is rescinded or archived when it can't be signed any more, otherwise null. view signed returns the caller's own signed copy: signature id, version, typed name and signing time.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -6546,7 +6604,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "manage_agreement",
-  "description": "Core-only. Create, rename, publish, activate, update, delete_version, or archive a signing document/agreement. Actions: create · rename · publish · activate · update · delete_version · archive. Putting a version in force (activate) records the pre-signed admin-signature counter-signatures placed in the body. Update edits the config facets (gate scope / audience / cadence). delete_version removes an unpublished/unsigned draft version. archive toggles the archivedAt timestamp on the document. Reminders go through remind_agreement_signers.",
+  "description": "Core-only. Create, rename, publish, activate, rescind, update, delete_version, or archive a signing document/agreement. Actions: create · rename · publish · activate · rescind · update · delete_version · archive. Putting a version in force (activate) records the pre-signed admin-signature counter-signatures placed in the body and sends sign requests; when it replaces an earlier version, people are told it was updated, with the optional note. rescind takes one binding out of force: it stops taking signatures and everyone who was asked to sign is told it was withdrawn, with the optional note. Update edits the config facets (gate scope / audience / cadence). delete_version removes an unpublished/unsigned draft version. archive toggles the archivedAt timestamp on the document. Reminders go through remind_agreement_signers.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -6557,6 +6615,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
           "rename",
           "publish",
           "activate",
+          "rescind",
           "update",
           "delete_version",
           "archive"
@@ -6564,11 +6623,20 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       },
       "documentId": {
         "type": "string",
-        "description": "Required for rename, publish, activate, update."
+        "description": "Required for rename, publish, activate, rescind, update."
       },
       "versionId": {
         "type": "string",
         "description": "Required for publish, activate."
+      },
+      "bindingId": {
+        "type": "string",
+        "description": "Required for rescind. A bindingId from list_agreements."
+      },
+      "note": {
+        "type": "string",
+        "maxLength": 300,
+        "description": "Optional for activate and rescind: the reason, shown to the people notified."
       },
       "name": {
         "type": "string",
@@ -7713,7 +7781,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "get_attendance_overview",
-  "description": "Admin view of self check-in attendance across all meetings, with optional term filter. Returns meetings newest first (undated meetings last) with per-meeting invited/checkedIn counts and, by default, attendee lists. Pass includeAttendees false for counts only. Pass page.nextCursor as cursor to read the next page until page.hasMore is false; page.total is the number of matching meetings. Core leads only.",
+  "description": "Admin view of self check-in attendance across all meetings, with optional term filter. Returns meetings newest first (undated meetings last) with per-meeting invited/checkedIn counts and, by default, attendee lists. summary counts every recorded sitting the way the app does: attendanceRate is here divided by invited minus excused and optional people, with optional people who came counted on both sides. Attendees carry status (Here, Absent, Excused, or null when not marked), late, optional and reason. Pass includeAttendees false for counts only. Pass page.nextCursor as cursor to read the next page until page.hasMore is false; page.total is the number of matching meetings. Core leads only.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -7935,7 +8003,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "list_board_tasks",
-  "description": "List the tasks on the Core or Education taskboard. Core: Core members only. Education: current-term instructors and Core. Defaults to open work (Backlog, Todo, InProgress, InReview); pass status to include Done or Cancelled. Filter by ownerUserId (assignee), offeringId (the Education offering a task is linked to) and dueBefore (YYYY-MM-DD, inclusive). Soonest deadline first. Excludes archived tasks. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Read-only.",
+  "description": "List the tasks on the Core or Education taskboard. Core: Core members only. Education: current-term instructors and Core. Defaults to open work (Backlog, Todo, InProgress, InReview); pass status to include Done or Cancelled. Filter by ownerUserId (assignee), offeringId (the Education offering a task is linked to) and dueBefore (YYYY-MM-DD, inclusive). Soonest deadline first. Each task carries blocked (true while it waits on a task that is not Done or Cancelled); filter with dependencies (blocked or blocking). Filter with attention true for tasks that have gone quiet, been moved sprint after sprint, or sit in the current sprint with nobody on them; with the Progress attention flag on each task also carries attention, a list of reasons. Excludes archived tasks. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Read-only.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -7976,6 +8044,18 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       "dueBefore": {
         "type": "string",
         "description": "Only tasks due on or before this day (YYYY-MM-DD)."
+      },
+      "dependencies": {
+        "type": "string",
+        "enum": [
+          "blocked",
+          "blocking"
+        ],
+        "description": "blocked: only tasks that wait on something not yet Done or Cancelled. blocking: only open tasks that an open task waits on."
+      },
+      "attention": {
+        "type": "boolean",
+        "description": "true: only tasks that need attention (quiet In progress or In review, moved sprint after sprint, or in the current sprint with nobody on them). Needs the Progress attention flag."
       },
       "limit": {
         "type": "integer",
@@ -8654,7 +8734,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "manage_epic",
-  "description": "Manage project epics. Pass \`action\` to select the operation:\\n- \`create\`: create an epic. Requires: projectId, title. Optional statusOverride.\\n- \`update\`: edit an epic's title, description, dates or statusOverride. Requires: epicId. An epic's status is computed from its stories and loose tasks (returned as status, with computedStatus and statusOverride); set statusOverride to pin it, null to follow the tasks again.\\n- \`delete\`: delete an epic and all of its stories; their tasks stay but lose the epic and story link. Requires: epicId.\\n- \`provision_description_doc\`: get (creating if needed) the collab doc ID for the epic's rich description, seeded from its plain-text description when empty. Returns { descriptionDocId }. Requires: epicId.",
+  "description": "Manage project epics. Pass \`action\` to select the operation:\\n- \`create\`: create an epic. Requires: projectId, title. Optional statusOverride.\\n- \`update\`: edit an epic's title, description, dates, owner, success metric, dependsOn (epic ids in the same project; full replacement set) or statusOverride, or archive and restore it. Requires: epicId. ownerId must be on the project team; archived true hides the epic and false restores it. An epic's status is computed from its stories and loose tasks (returned as status, with computedStatus and statusOverride); set statusOverride to pin it, null to follow the tasks again.\\n- \`delete\`: delete an epic and all of its stories; their tasks stay but lose the epic and story link. Requires: epicId.\\n- \`provision_description_doc\`: get (creating if needed) the collab doc ID for the epic's rich description, seeded from its plain-text description when empty. Returns { descriptionDocId }. Requires: epicId.\\n- \`comment\`: add a comment to the epic. Requires: epicId, body. Read comments with list_comments (targetType epic).",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -8664,7 +8744,8 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
           "create",
           "update",
           "delete",
-          "provision_description_doc"
+          "provision_description_doc",
+          "comment"
         ],
         "description": "Operation to perform."
       },
@@ -8708,6 +8789,38 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       "epicId": {
         "type": "string",
         "minLength": 1
+      },
+      "ownerId": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "User id of the epic's owner, who must be on the project team. Null or empty string clears."
+      },
+      "successMetric": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "maxLength": 5000,
+        "description": "How the team will know the epic worked. Null or empty string clears."
+      },
+      "dependsOn": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Full replacement set of epic ids this epic depends on (waits for), all in the same project. The epic's own id is dropped. Omit to leave unchanged; empty array clears all dependencies."
+      },
+      "archived": {
+        "type": "boolean",
+        "description": "True archives the epic (hidden from lists and the board by default), false restores it."
+      },
+      "body": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 10000,
+        "description": "comment: the comment text."
       }
     },
     "required": [
@@ -8719,7 +8832,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "manage_story",
-  "description": "Manage user stories under epics. Pass \`action\` to select the operation:\\n- \`create\`: create a user story. Requires: epicId, title. Optional statusOverride.\\n- \`update\`: edit a story's title, notes, dates, priority, PRD fields, dependencies or statusOverride. Requires: storyId. A story's status is computed from its tasks (returned as status, with computedStatus and statusOverride); set statusOverride to pin it, null to follow the tasks again.\\n- \`set_checklist\`: replace the story's checklist. Requires: storyId, items (empty array clears).\\n- \`comment\`: add a comment to the story. Requires: storyId, body. Read comments with list_comments (targetType story).\\n- \`delete\`: delete a user story; its tasks stay and lose the story link. Requires: storyId.",
+  "description": "Manage user stories under epics. Pass \`action\` to select the operation:\\n- \`create\`: create a user story. Requires: epicId, title. Optional statusOverride.\\n- \`update\`: edit a story's title, notes, dates, PRD fields, dependencies, owner or statusOverride, move it to another epic, or archive and restore it. Requires: storyId. epicId moves the story and its tasks to another epic in the same project that is not archived. ownerId must be on the project team; archived true hides the story and false restores it. acceptanceCriteria adds each line to the checklist, checked when it starts with [x]. dependsOn takes stories in the same epic only. A story's status is computed from its tasks (returned as status, with computedStatus and statusOverride); set statusOverride to pin it, null to follow the tasks again.\\n- \`set_checklist\`: replace the story's checklist. Requires: storyId, items (empty array clears).\\n- \`comment\`: add a comment to the story. Requires: storyId, body. Read comments with list_comments (targetType story).\\n- \`delete\`: delete a user story; its tasks stay and lose the story link. Requires: storyId.\\n- \`reorder\`: set the order of an epic's stories. Requires: epicId, storyIds (every story in the epic that is not archived, in order).",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -8730,13 +8843,15 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
           "update",
           "delete",
           "set_checklist",
-          "comment"
+          "comment",
+          "reorder"
         ],
         "description": "Operation to perform."
       },
       "epicId": {
         "type": "string",
-        "minLength": 1
+        "minLength": 1,
+        "description": "create, reorder: the epic. update: move the story to this epic."
       },
       "title": {
         "type": "string",
@@ -8775,24 +8890,13 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
         "type": "string",
         "description": "Date-only string (YYYY-MM-DD) or empty string to clear."
       },
-      "priority": {
-        "type": "string",
-        "enum": [
-          "Must",
-          "Should",
-          "Could",
-          "Wont",
-          ""
-        ],
-        "description": "Story priority (Must/Should/Could/Wont). Empty string clears."
-      },
       "successMetric": {
         "type": "string",
         "description": "Success metric text. Empty string clears."
       },
       "acceptanceCriteria": {
         "type": "string",
-        "description": "Acceptance criteria text. Empty string clears."
+        "description": "Acceptance criteria, one per line. Each line is added to the story's checklist, skipping lines already on it; a line starting [x] comes in checked. Never removes items; use set_checklist to edit or clear the checklist."
       },
       "category": {
         "type": "string",
@@ -8803,7 +8907,18 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
         "items": {
           "type": "string"
         },
-        "description": "Full replacement set of story ids this story depends on (waits for). Omit to leave unchanged; empty array clears all dependencies."
+        "description": "Full replacement set of story ids this story depends on (waits for), all in the same epic as the story. Omit to leave unchanged; empty array clears all dependencies."
+      },
+      "ownerId": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "description": "User id of the story's owner, who must be on the project team. Null or empty string clears."
+      },
+      "archived": {
+        "type": "boolean",
+        "description": "True archives the story (hidden from lists and the board by default), false restores it."
       },
       "items": {
         "type": "array",
@@ -8832,6 +8947,14 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
         "minLength": 1,
         "maxLength": 10000,
         "description": "comment: the comment text."
+      },
+      "storyIds": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": "reorder: every story in the epic that is not archived, in the new order."
       }
     },
     "required": [
@@ -9134,7 +9257,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "manage_task",
-  "description": "Create and edit project or Core tasks. Pass \`action\`:\\n- \`create\`: file a task at the end of its column. Requires title, plus projectId unless board is set. With no status, no dueAt and no sprint it goes to Backlog. Outside Backlog it is planned in sprintStartsOn (or sprintNumber), else the sprint containing its dueAt, else the board's current sprint; with no dueAt it gets that sprint's default deadline (dueAtDefault true). Optional offeringId and mirrorToGithubRepo (one of the project's repoUrls).\\n- \`update\`: edit title, description, priority, startsAt, dueAt, epicId, storyId, domainId, offeringId, assigneeUserIds, or move it with sprintStartsOn (YYYY-MM-DD from list_sprints) or sprintNumber; empty sprintStartsOn sends it to Backlog. Requires taskId. Omit a field to keep it; empty string clears it. A default deadline moves with the task's sprint; a dueAt you set stays. A story pins its epic.\\n- \`set_status\`: move a task to another column, e.g. Done. Requires taskId, status. Assignees can do this too. With product tracking on, moving an unassigned task to InProgress assigns the caller (autoAssigned in the result).\\n- \`set_checklist\`: replace the whole checklist. Requires taskId, items (empty array clears). Assignees can do this too.\\n- \`delete\`: hard-delete a task with its assignees and comments. Requires taskId. Prefer status Cancelled to keep history.\\n- \`link_github\`: mirror a task to a new GitHub issue. Requires taskId, repo (one of the project's repoUrls).\\n- \`unlink_github\`: stop mirroring; the GitHub issue stays. Requires taskId.\\n- \`comment\`: add a comment. Requires taskId, body. Assignees can do this too.\\n- \`link_file\`: attach a project file to the task (idempotent). Requires taskId, fileId.\\n- \`unlink_file\`: detach the file; the file itself stays. Requires taskId, fileId.\\nEverything except set_status, set_checklist and comment needs Core or project-member access.",
+  "description": "Create and edit project or Core tasks. Pass \`action\`:\\n- \`create\`: file a task at the end of its column. Requires title, plus projectId unless board is set. With no status, no dueAt and no sprint it goes to Backlog. Outside Backlog it is planned in sprintStartsOn (or sprintNumber), else the sprint containing its dueAt, else the board's current sprint; with no dueAt it gets that sprint's default deadline (dueAtDefault true). Optional offeringId, dependsOn (task ids in the same project it waits on) and mirrorToGithubRepo (one of the project's repoUrls).\\n- \`update\`: edit title, description, priority, startsAt, dueAt, epicId, storyId, domainId, offeringId, assigneeUserIds, dependsOn (task ids in the same project; full replacement set), or move it with sprintStartsOn (YYYY-MM-DD from list_sprints) or sprintNumber; empty sprintStartsOn sends it to Backlog. Requires taskId. Omit a field to keep it; empty string clears it. A default deadline moves with the task's sprint; a dueAt you set stays. A story pins its epic.\\n- \`set_status\`: move a task to another column, e.g. Done. Requires taskId, status. Assignees can do this too. With product tracking on, moving an unassigned task to InProgress assigns the caller (autoAssigned in the result).\\n- \`set_checklist\`: replace the whole checklist. Requires taskId, items (empty array clears). Assignees can do this too.\\n- \`delete\`: hard-delete a task with its assignees and comments. Requires taskId. Prefer status Cancelled to keep history.\\n- \`link_github\`: mirror a task to a new GitHub issue. Requires taskId, repo (one of the project's repoUrls).\\n- \`unlink_github\`: stop mirroring; the GitHub issue stays. Requires taskId.\\n- \`comment\`: add a comment. Requires taskId, body. Assignees can do this too.\\n- \`link_file\`: attach a project file to the task (idempotent). Requires taskId, fileId.\\n- \`unlink_file\`: detach the file; the file itself stays. Requires taskId, fileId.\\nEverything except set_status, set_checklist, comment and acknowledge_attention needs Core or project-member access.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -9150,7 +9273,8 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
           "unlink_github",
           "comment",
           "link_file",
-          "unlink_file"
+          "unlink_file",
+          "acknowledge_attention"
         ],
         "description": "Operation to perform."
       },
@@ -9236,6 +9360,13 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
           "type": "string"
         },
         "description": "Full replacement set. Empty array unassigns everyone."
+      },
+      "dependsOn": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "create: ids of tasks in the same project it waits on. update: the full replacement set (empty array clears; omit to keep). A task is blocked while any of them is not Done or Cancelled."
       },
       "mirrorToGithubRepo": {
         "type": "string",
@@ -10543,7 +10674,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "manage_resources_page",
-  "description": "Change a Resources hub's details. Actions: rename (title, up to 120 characters), publish (all members see it), unpublish (back to a draft only its editors see). Only Core, the hub's creator and the leads of its domain this term can change a hub. To edit the page itself, use edit_content with target { type: 'resourcesPage', id: hubId }.",
+  "description": "Change a Resources hub's details. Actions: rename (title, up to 120 characters), publish (all members see it), unpublish (back to a draft only its editors see), move (to toDomainId, a domain id from list_domains, or 'lab-wide'; Core can pick any domain without a hub or lab-wide, a lead only domains they lead; the new domain's leads can then edit it). Only Core, the hub's creator and the leads of its domain this term can change a hub. To edit the page itself, use edit_content with target { type: 'resourcesPage', id: hubId }.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -10552,7 +10683,8 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
         "enum": [
           "rename",
           "publish",
-          "unpublish"
+          "unpublish",
+          "move"
         ]
       },
       "hubId": {
@@ -10570,6 +10702,11 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
         "minLength": 1,
         "maxLength": 120,
         "description": "For rename."
+      },
+      "toDomainId": {
+        "type": "string",
+        "minLength": 1,
+        "description": "For move: a domain id from list_domains, or 'lab-wide'."
       }
     },
     "required": [

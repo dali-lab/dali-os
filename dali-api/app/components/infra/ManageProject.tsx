@@ -6,6 +6,7 @@ import { Tooltip } from "~/components/ui/floating";
 import { TextInput } from "~/components/ui/TextInput";
 import { useDialog } from "~/components/ui/dialog";
 import { cn } from "~/lib/cn";
+import { buttonClasses } from "~/components/ui/Button";
 import type { ProjectFleet } from "~/lib/infra/dashboard.server";
 import type { FlyApp, FlyMachine, NeonProject, NeonEndpoint } from "~/lib/infra/types";
 import {
@@ -502,8 +503,7 @@ function QuotaSummary({ np }: { np: NeonProject }) {
 
 function QuotaEditor({ project: p, np, infra, onClose }: { project: ProjectFleet; np: NeonProject; infra: InfraApi; onClose: () => void }) {
   const dialog = useDialog();
-  const { actionBtnPrimary } = useOsChrome();
-  const [computeHours, setComputeHours] = useState(np.quota.computeTimeSeconds ? String(np.quota.computeTimeSeconds / 3600) : "");
+    const [computeHours, setComputeHours] = useState(np.quota.computeTimeSeconds ? String(np.quota.computeTimeSeconds / 3600) : "");
   const [transferGb, setTransferGb] = useState(np.quota.dataTransferBytes ? String(np.quota.dataTransferBytes / 1e9) : "");
   const [sizeGb, setSizeGb] = useState(np.quota.logicalSizeBytes ? String(np.quota.logicalSizeBytes / 1e9) : "");
 
@@ -540,7 +540,7 @@ function QuotaEditor({ project: p, np, infra, onClose }: { project: ProjectFleet
         Branch size (GB)
         <NumInput value={sizeGb} onChange={setSizeGb} width="w-20" />
       </label>
-      <button type="button" disabled={infra.busy} onClick={save} className={cn(actionBtnPrimary, "disabled:opacity-50")}>
+      <button type="button" disabled={infra.busy} onClick={save} className={buttonClasses("primary", "sm")}>
         Save limits
       </button>
       <span className="text-xs text-os-muted">0 or blank means unlimited</span>

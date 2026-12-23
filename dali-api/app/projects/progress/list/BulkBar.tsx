@@ -4,6 +4,7 @@ import { BAR_TRIGGER, BarButton, BarMenu, BulkBarShell } from "./bulk-bar-parts"
 import { TASK_STATUSES } from "~/projects/lib/task-board";
 import { buildDeadlineContext, DeadlineMenu } from "../DeadlinePicker";
 import { useProgress } from "../context";
+import { StatusMenuItem } from "../StatusMenuItem";
 import { flattenSprints, sprintCaption } from "../sprints";
 import type { BulkRequest } from "./bulk-client";
 
@@ -19,18 +20,16 @@ export function BulkBar({
   onClear: () => void;
 }) {
   const { data, options, boardKind } = useProgress();
-  const sprints = flattenSprints(data.terms);
-  const hasSprints = data.anchor !== "None" && sprints.length > 0;
-  const deadlineContext = buildDeadlineContext(data, null);
   const policy = boardPolicy(boardKind);
+  const sprints = flattenSprints(data.terms);
+  const hasSprints = policy.sprints && data.anchor !== "None" && sprints.length > 0;
+  const deadlineContext = buildDeadlineContext(data, null);
 
   return (
     <BulkBarShell count={count} busy={busy} ariaLabel="Edit selected tasks" testId="list-bulk-bar" onClear={onClear}>
       <BarMenu label="Status">
         {TASK_STATUSES.filter((s) => !policy.rejectedStatuses.includes(s)).map((s) => (
-          <MenuItem key={s} onSelect={() => onApply({ op: "status", value: s })}>
-            {policy.statusLabels[s]}
-          </MenuItem>
+          <StatusMenuItem key={s} status={s} label={policy.statusLabels[s]} onSelect={() => onApply({ op: "status", value: s })} />
         ))}
       </BarMenu>
       {hasSprints && (
@@ -92,9 +91,9 @@ export function BulkBar({
         <MenuSeparator />
         <MenuItem onSelect={() => onApply({ op: "owner", value: null })}>Unassigned</MenuItem>
       </BarMenu>
-      {boardKind === "Standard" && (
+      {policy.parent && (
         <BarMenu label="Story">
-          {options.stories.map((s) => (
+          {options.stories.filter((s) => !s.archived).map((s) => (
             <MenuItem key={s.id} onSelect={() => onApply({ op: "story", value: s.id })}>
               {s.title}
             </MenuItem>

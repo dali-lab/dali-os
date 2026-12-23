@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { boardData, byLabel, click, cleanup, flush, mockFetch, pick, q, render, type, type FetchCall } from "../../__tests__/harness";
+import { boardData, byLabel, click, cleanup, defaultOptions, flush, mockFetch, pick, q, render, task, type, type FetchCall } from "../../__tests__/harness";
 import { NEW_TASK_ANYWHERE_EVENT, requestNewTask } from "../events";
 import { CREATE_MORE_KEY } from "../NewTaskDialog";
 import { NewTaskAnywhere, hrefForChoice, pickerOptions } from "../NewTaskAnywhere";
@@ -231,6 +231,38 @@ describe("New task dialog", () => {
     expect(creates()[0]!.body).toMatchObject({ status: "Backlog", sprintStartsOn: null });
   });
 
+  it("searches the Part of picker and lists epics with their stories under them", async () => {
+    await render({});
+    await openDialog();
+    await click(byLabel("Part of"));
+    const rows = () => [...document.querySelectorAll("[role=option]")].map((o) => o.textContent);
+    expect(rows()).toEqual(["None", "AccountsEpic", "Login story"]);
+    await type(q<HTMLInputElement>("input[aria-label='Search epics and stories']")!, "login");
+    expect(rows()).toEqual(["Login storyStory in Accounts"]);
+  });
+
+  it("lists this sprint and next sprint before No sprint", async () => {
+    await render({});
+    await openDialog();
+    await click(q("[role=dialog] [aria-label=Sprint]"));
+    const rows = [...document.querySelectorAll("[role=option]")].map((o) => o.textContent);
+    expect(rows.slice(0, 3)).toEqual(["This sprintSprint 6 · Nov 2 – Nov 8", "Next sprintSprint 7 · Nov 9 – Nov 15", "No sprint"]);
+  });
+
+  it("puts open tasks from the chosen story first in Blocked by and hides finished ones", async () => {
+    const tasks = [
+      task({ id: "a", title: "Elsewhere" }),
+      task({ id: "b", title: "In the story", storyId: "s1", epicId: "e1" }),
+      task({ id: "c", title: "Finished", storyId: "s1", epicId: "e1", status: "Done" }),
+    ];
+    await render({ tasks });
+    await openDialog();
+    await pick(byLabel("Part of"), "Login story");
+    await click([...document.querySelectorAll<HTMLElement>("[role=dialog] button")].find((b) => b.textContent?.trim() === "More")!);
+    await click(byLabel("Blocked by"));
+    expect([...document.querySelectorAll("[role=option]")].map((o) => o.textContent)).toEqual(["In the storyIn this story", "Elsewhere"]);
+  });
+
   it("shows the parent and domain on a project board and hides them on the Core board", async () => {
     await render({});
     await openDialog();
@@ -250,6 +282,16 @@ describe("New task dialog", () => {
     await press(title(), { key: "Enter" });
     expect(creates()[0]!.body).toMatchObject({ title: "Core work", assigneeIds: ["u1"] });
     expect(calls.find((c) => c.method === "PATCH")).toBeUndefined();
+  });
+
+  it("hides the parent, domain, sprint and GitHub fields on the Education board and shows the offering", async () => {
+    const options = { ...defaultOptions, repoUrls: ["dali-lab/x"], offerings: [] };
+    await render({ kind: "EducationBoard", options });
+    await openDialog();
+    await click([...document.querySelectorAll<HTMLElement>("[role=dialog] button")].find((b) => b.textContent?.trim() === "More")!);
+    expect(byLabel("Offering")).not.toBeNull();
+    for (const label of ["Part of", "Domain", "GitHub repository"]) expect(byLabel(label)).toBeNull();
+    expect(q("[role=dialog] [aria-label=Sprint]")).toBeNull();
   });
 
   it("seeds the epic from the epic panel's Add task", async () => {
@@ -299,7 +341,7 @@ describe("NewTaskAnywhere project picker", () => {
   };
 
   it("lists the projects and sends the pick to that board with the dialog requested", async () => {
-    const { router } = await mountAnywhere({ projects: [{ id: "p7", name: "Dali OS" }], core: false });
+    const { router } = await mountAnywhere({ projects: [{ id: "p7", name: "Dali OS", kind: "Standard", section: "yours" }] });
     await fire();
     expect(dialog()!.textContent).toContain("Choose where the task goes.");
     await pick(byLabel("Project"), "Dali OS");
@@ -307,14 +349,22 @@ describe("NewTaskAnywhere project picker", () => {
   });
 
   it("offers the Core taskboard to Core members", async () => {
-    const { router } = await mountAnywhere({ projects: [{ id: "p7", name: "Dali OS" }], core: true });
+    const { router } = await mountAnywhere({ projects: [{ id: "c1", name: "Core taskboard", kind: "CoreBoard", section: "lab" }] });
     await fire();
     await pick(byLabel("Project"), "Core taskboard");
     expect(router.state.location.pathname + router.state.location.search).toBe("/core?new=1");
   });
 
+  it("offers the Education taskboard to an instructor with no project", async () => {
+    const { router } = await mountAnywhere({ projects: [{ id: "e1", name: "Education taskboard", kind: "EducationBoard", section: "lab" }] });
+    await fire();
+    expect(dialog()!.textContent).not.toContain("You are not on a project yet.");
+    await pick(byLabel("Project"), "Education taskboard");
+    expect(router.state.location.pathname + router.state.location.search).toBe("/education/taskboard?new=1");
+  });
+
   it("explains an empty list and a failed load", async () => {
-    await mountAnywhere({ projects: [], core: false });
+    await mountAnywhere({ projects: [] });
     await fire();
     expect(dialog()!.textContent).toContain("You are not on a project yet.");
     act(() => extraRoots.splice(0).forEach((r) => r.unmount()));
@@ -325,10 +375,13 @@ describe("NewTaskAnywhere project picker", () => {
   });
 
   it("builds the options and links", () => {
-    expect(pickerOptions({ projects: [{ id: "a", name: "A" }], core: true })).toEqual([
-      { value: "core", label: "Core taskboard" },
-      { value: "a", label: "A" },
-    ]);
-    expect(hrefForChoice("a")).toBe("/projects/a?tab=progress&new=1");
+    const projects = [
+      { id: "z", name: "Z", kind: "Standard" as const, section: "all" as const },
+      { id: "a", name: "A", kind: "Standard" as const, section: "yours" as const },
+      { id: "c", name: "Core taskboard", kind: "CoreBoard" as const, section: "lab" as const },
+    ];
+    expect(pickerOptions(projects).map((o) => o.value)).toEqual(["c", "a", "z"]);
+    expect(hrefForChoice(projects, "a")).toBe("/projects/a?tab=progress&new=1");
+    expect(hrefForChoice(projects, "c")).toBe("/core?new=1");
   });
 });

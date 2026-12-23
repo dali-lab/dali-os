@@ -28,15 +28,15 @@ const COMMENT_SELECT = {
 export const LIST_COMMENTS_TOOL = {
   name: "list_comments",
   description:
-    "List comment threads on a document (Page) or project file. With targetType story, lists a user story's comments (flat, oldest first; same read access as the story's board). Pages by root comment, oldest first, and each root is followed by all of its replies. limit counts root comments. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Permissions: docs require view access; files require Core or project membership.",
+    "List comment threads on a document (Page) or project file. With targetType story or epic, lists a user story's or epic's comments (flat, oldest first; same read access as its board). Pages by root comment, oldest first, and each root is followed by all of its replies. limit counts root comments. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Permissions: docs require view access; files require Core or project membership.",
   inputSchema: {
     type: "object" as const,
     properties: {
       targetType: {
         type: "string",
-        enum: ["doc", "file", "story"],
+        enum: ["doc", "file", "story", "epic"],
         description:
-          "The kind of target: 'doc' (Page), 'file' (ProjectFile), or 'story' (UserStory).",
+          "The kind of target: 'doc' (Page), 'file' (ProjectFile), 'story' (UserStory) or 'epic' (Epic).",
       },
       targetId: { type: "string", minLength: 1, description: "ID of the target." },
       slideId: {
@@ -52,7 +52,7 @@ export const LIST_COMMENTS_TOOL = {
   requiredScope: "mcp:read" as const,
 };
 
-type CommentTarget = "doc" | "file" | "story";
+type CommentTarget = "doc" | "file" | "story" | "epic";
 
 type Input = PageArgs & { targetType: CommentTarget; targetId: string; slideId?: string };
 
@@ -81,24 +81,40 @@ async function canRead(
   return isProjectMember(callerId, file.projectId);
 }
 
-async function listStoryComments(callerId: string, input: Input) {
-  const story = await prisma.userStory.findUnique({
-    where: { id: input.targetId },
-    select: { id: true, epic: { select: { project: { select: { kind: true } } } } },
+const BOARD_COMMENT_SELECT = { id: true, authorId: true, body: true, createdAt: true } as const;
+
+async function boardKind(targetType: "story" | "epic", targetId: string) {
+  if (targetType === "story") {
+    const story = await prisma.userStory.findUnique({
+      where: { id: targetId },
+      select: { id: true, epic: { select: { project: { select: { kind: true } } } } },
+    });
+    if (!story) throw new ListCommentsError("Story not found", 404);
+    return story.epic.project.kind;
+  }
+  const epic = await prisma.epic.findUnique({
+    where: { id: targetId },
+    select: { id: true, project: { select: { kind: true } } },
   });
-  if (!story) throw new ListCommentsError("Story not found", 404);
-  await requireBoardRead(callerId, story.epic.project.kind);
+  if (!epic) throw new ListCommentsError("Epic not found", 404);
+  return epic.project.kind;
+}
+
+async function listBoardComments(callerId: string, input: Input & { targetType: "story" | "epic" }) {
+  await requireBoardRead(callerId, await boardKind(input.targetType, input.targetId));
 
   const window = keysetWindow(input, PAGE_LIMITS, [{ field: "createdAt", direction: "asc", type: "date" }], "asc");
-  const [fetched, total] = await Promise.all([
-    prisma.storyComment.findMany({
-      where: { AND: [{ storyId: input.targetId }, window.where] },
-      orderBy: window.orderBy,
-      take: window.take,
-      select: { id: true, authorId: true, body: true, createdAt: true },
-    }),
-    prisma.storyComment.count({ where: { storyId: input.targetId } }),
-  ]);
+  const query = { orderBy: window.orderBy, take: window.take, select: BOARD_COMMENT_SELECT };
+  const [fetched, total] =
+    input.targetType === "story"
+      ? await Promise.all([
+          prisma.storyComment.findMany({ where: { AND: [{ storyId: input.targetId }, window.where] }, ...query }),
+          prisma.storyComment.count({ where: { storyId: input.targetId } }),
+        ])
+      : await Promise.all([
+          prisma.epicComment.findMany({ where: { AND: [{ epicId: input.targetId }, window.where] }, ...query }),
+          prisma.epicComment.count({ where: { epicId: input.targetId } }),
+        ]);
   const { rows, page } = keysetPage(fetched, window, total);
   const authors = await hydrateAuthors([...new Set(rows.map((r) => r.authorId))]);
   const nameById = new Map(authors.map((a) => [a.id, a.name]));
@@ -115,7 +131,9 @@ async function listStoryComments(callerId: string, input: Input) {
 }
 
 export async function runListComments(callerId: string, input: Input) {
-  if (input.targetType === "story") return listStoryComments(callerId, input);
+  if (input.targetType === "story" || input.targetType === "epic") {
+    return listBoardComments(callerId, { ...input, targetType: input.targetType });
+  }
   if (!(await canRead(callerId, input.targetType, input.targetId))) {
     throw new ListCommentsError("Forbidden", 403);
   }

@@ -1,4 +1,5 @@
 import { Link, useLoaderData } from "react-router";
+import { useOsChrome } from "~/components/os-chrome";
 import { FileText, Home } from "lucide-react";
 import type { Route } from "./+types/partner.documents";
 import { requirePartnerAccount } from "~/partners/lib/partner-auth.server";
@@ -98,10 +99,11 @@ function AgreementRows({ agreements }: { agreements: Data["agreements"] }) {
 }
 
 export default function PartnerDocuments() {
+  const chrome = useOsChrome();
   const { invoices, agreements, dueCents } = useLoaderData<typeof loader>();
   return (
     <div className="flex max-w-5xl flex-col gap-8">
-      <h1 className="font-heading text-4xl font-medium text-foreground">Documents</h1>
+      <h1 className={chrome.pageTitle}>Documents</h1>
       <section>
         <SectionHeading
           aside={dueCents > 0 ? <span className="text-sm text-os-grey">{formatCents(dueCents)} due</span> : undefined}

@@ -1,35 +1,37 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { personOption } from "~/components/ui/PersonPicker";
 import { Link, useNavigate, useRevalidator } from "react-router";
-import { ChevronDown, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, Trash2 } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
 import { BoardCardChip } from "~/components/board/BoardCard";
 import { cn } from "~/lib/cn";
 import { Button } from "~/components/ui/Button";
-import { DateField } from "~/components/ui/DateField";
 import { useDialog } from "~/components/ui/dialog";
 import { Combobox, MultiSelect, Select } from "~/components/ui/floating";
 import { boardBasePath } from "~/lib/task-href";
 import { uploadFileToS3 } from "~/lib/upload-client";
 import { summarizeFailures, uploadAll } from "~/lib/upload-batch";
 import { DependencyLinks } from "~/projects/components/DependencyLinks";
-import { TASK_STATUSES, TASK_STATUS_LABELS, type TaskStatus } from "~/projects/lib/task-board";
+import { boardPolicy } from "~/projects/lib/board-policy";
+import { type TaskStatus } from "~/projects/lib/task-board";
 import { useToast } from "~/components/ui/toast";
 import { useMoveTaskStatus } from "../task-client";
 import { useProgress } from "../context";
 import { DeadlinePicker, useDeadlineContext } from "../DeadlinePicker";
 import { useSidePanel } from "../hooks";
 import { NO_OFFERING, offeringPickerOptions } from "../offerings";
-import { flattenSprints, formatRange, sprintCaption, sprintTitle } from "../sprints";
+import { flattenSprints, formatRange, sprintPickerOptions, sprintTitle } from "../sprints";
+import { blockedByOptions } from "../dependencies";
 import { carryLabel } from "../board/model";
-import { ParentChipLabel, StatusChipLabel } from "../PropertyChip";
-import { dayOf, sendJson, toDayIso, useDraft, useSave } from "./autosave";
-import { ChecklistField, CommentThread, PANEL_VALUE, PanelEyebrow, PanelRow, PanelSection, TextAreaField, TitleField } from "./fields";
-import { parentIds, parentOptions, parentValue } from "./parent";
+import { ParentChipLabel, StatusChipLabel, TASK_STATUS_OPTIONS } from "../PropertyChip";
+import { sendJson, useDraft, useSave } from "./autosave";
+import { AddFieldRow, ChecklistField, CommentThread, PANEL_VALUE, PanelEyebrow, PanelRow, PanelSection, TextAreaField, TitleField } from "./fields";
+import { parentArchived, parentIds, parentOptions, parentValue } from "./parent";
+import { StartsPicker } from "./StartsPicker";
 import type { TaskPanelProps } from "./props";
 
 const NO_SPRINT = "none";
 type OptionalField = "starts" | "domain" | "github" | "files";
-const STATUS_OPTIONS = TASK_STATUSES.map((value) => ({ value, label: TASK_STATUS_LABELS[value] }));
 
 export function TaskPanel({ id, onClose }: TaskPanelProps) {
   const { tasks } = useProgress();
@@ -84,9 +86,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
   const sprints = useMemo(() => flattenSprints(data.terms), [data.terms]);
   const linkedOffering = (options.offerings ?? []).find((o) => o.id === task.offeringId) ?? null;
   const deadlineContext = useDeadlineContext(task.sprintStartsOn, linkedOffering);
-  const hasOffering = boardKind === "EducationBoard";
-  const hasParent = boardKind === "Standard";
-  const hasDomain = boardKind !== "CoreBoard";
+  const { parent: hasParent, domain: hasDomain, offering: hasOffering, sprints: hasSprints, githubMirror } = boardPolicy(boardKind);
 
   const [status, setStatus] = useDraft<TaskStatus>(task.status);
   const [sprint, setSprint] = useDraft(task.sprintStartsOn === null ? NO_SPRINT : String(task.sprintStartsOn));
@@ -97,20 +97,25 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
   const [domain, setDomain] = useDraft(task.domain?.id ?? "");
 
   const memberOptions = useMemo(
-    () => options.members.map((m) => ({ value: m.id, label: m.name })),
+    () => options.members.map(personOption),
     [options.members],
   );
   const memberPhotos = useMemo(() => new Map(data.members.map((m) => [m.id, m.photoUrl])), [data.members]);
   const sprintOptions = useMemo(
-    () => [
-      { value: NO_SPRINT, label: "No sprint" },
-      ...sprints.map((s) => ({ value: String(s.startsOn), label: sprintCaption(s, data.currentSprintStart, data.todayMs) })),
-    ],
-    [sprints, data.currentSprintStart],
+    () => sprintPickerOptions(sprints, data.currentSprintStart, data.todayMs, NO_SPRINT),
+    [sprints, data.currentSprintStart, data.todayMs],
   );
   const blockOptions = useMemo(
-    () => tasks.filter((t) => t.id !== id).map((t) => ({ value: t.id, label: t.title })),
-    [tasks, id],
+    () =>
+      blockedByOptions({
+        tasks,
+        stories: options.stories,
+        selfId: id,
+        storyId: task.storyId,
+        epicId: task.epicId,
+        selected: blockedBy,
+      }),
+    [tasks, options.stories, id, task.storyId, task.epicId, blockedBy],
   );
   const blocks = tasks.filter((t) => t.dependsOn.includes(id));
   const blockedByLinks = tasks.filter((t) => task.dependsOn.includes(t.id));
@@ -122,10 +127,11 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
   const parentEpic = options.epics.find((e) => e.id === parentEpicId)?.title ?? null;
   const chosen = memberOptions.filter((m) => assignees.includes(m.value));
   const domainOn = hasDomain && options.domains.length > 0;
+  const hasIssue = task.githubIssueNumber !== null;
   const optional: { key: OptionalField; label: string; set: boolean; shown: boolean }[] = [
     { key: "starts", label: "Start date", set: !!task.startsAt, shown: true },
     { key: "domain", label: "Domain", set: !!task.domain, shown: domainOn },
-    { key: "github", label: "GitHub", set: task.githubIssueNumber !== null, shown: true },
+    { key: "github", label: "GitHub", set: hasIssue, shown: hasIssue || (githubMirror && options.repoUrls.length > 0) },
     { key: "files", label: "Files", set: task.files.length > 0, shown: true },
   ];
   const visible = (key: OptionalField) => optional.some((o) => o.key === key && o.shown && (o.set || added.includes(key)));
@@ -143,7 +149,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
           <Select
             ariaLabel="Status"
             value={status}
-            options={STATUS_OPTIONS}
+            options={TASK_STATUS_OPTIONS}
             disabled={!canEdit}
             buttonClassName={cn(PANEL_VALUE, "mx-0 bg-os-card hover:bg-os-well")}
             trigger={
@@ -160,7 +166,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
             }}
           />
         </PanelRow>
-        {sprints.length > 0 && (
+        {hasSprints && sprints.length > 0 && (
           <PanelRow label="Sprint">
             <Select
               ariaLabel="Sprint"
@@ -253,13 +259,19 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
           <PanelRow label="Part of">
             <Select
               ariaLabel="Part of"
+              searchable
+              searchPlaceholder="Search epics and stories"
               value={parent}
               options={parentOptions(options)}
               disabled={!canEdit}
               buttonClassName={PANEL_VALUE}
               trigger={
                 storyTitle || parentEpic ? (
-                  <ParentChipLabel story={storyTitle} epic={parentEpic} />
+                  <ParentChipLabel
+                    story={storyTitle}
+                    epic={parentEpic}
+                    archived={parentArchived({ storyId: task.storyId ?? "", epicId: task.epicId ?? "" }, options)}
+                  />
                 ) : (
                   <span className="font-normal text-muted-foreground">None</span>
                 )
@@ -274,12 +286,12 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
         )}
         {visible("starts") && (
           <PanelRow label="Starts">
-            <DateField
-              mode="date"
-              ariaLabel="Starts"
-              value={dayOf(task.startsAt)}
+            <StartsPicker
+              value={task.startsAt}
+              context={deadlineContext}
+              blockers={blockedByLinks}
               disabled={!canEdit}
-              onChange={(next) => void patch({ startsAt: toDayIso(next) })}
+              onChange={(startsAt) => void patch({ startsAt })}
             />
           </PanelRow>
         )}
@@ -300,7 +312,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
             />
             {blockedByLinks.length > 0 && (
 <DependencyLinks
-              items={blockedByLinks.map((t) => ({ id: t.id, label: t.title, open: t.status !== "Done" && t.status !== "Cancelled" }))}
+              items={blockedByLinks.map((t) => ({ id: t.id, label: t.title, status: t.status }))}
               onSelect={openTask}
              
             />
@@ -310,7 +322,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
         {blocks.length > 0 && (
           <PanelRow label="Blocks">
             <DependencyLinks
-              items={blocks.map((t) => ({ id: t.id, label: t.title, open: t.status !== "Done" && t.status !== "Cancelled" }))}
+              items={blocks.map((t) => ({ id: t.id, label: t.title, status: t.status }))}
               onSelect={openTask}
             />
           </PanelRow>
@@ -342,21 +354,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
         )}
       </div>
 
-      {addable.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5" aria-label="Add a field" role="group">
-          {addable.map((o) => (
-            <button
-              key={o.key}
-              type="button"
-              onClick={() => setAdded((cur) => [...cur, o.key])}
-              className="inline-flex h-[26px] items-center gap-1 rounded-md border border-os-well px-2 text-xs font-semibold text-os-grey transition-colors hover:bg-os-hover hover:text-foreground"
-            >
-              <Plus className="h-3 w-3 text-muted-foreground" aria-hidden />
-              {o.label}
-            </button>
-          ))}
-        </div>
-      )}
+      <AddFieldRow fields={addable} onAdd={(key) => setAdded((cur) => [...cur, key])} />
 
       <div className="flex flex-col gap-3 rounded-[10px] bg-os-card px-4 py-3.5">
         <TextAreaField

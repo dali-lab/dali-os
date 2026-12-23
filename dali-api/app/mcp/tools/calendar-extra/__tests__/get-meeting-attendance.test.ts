@@ -25,7 +25,7 @@ vi.mock("~/mcp/registry", () => {
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
-  return { ...real, isCore: vi.fn(), isProjectMember: vi.fn() };
+  return { ...real, isCore: vi.fn(), isProjectMember: vi.fn(), currentTerm: vi.fn(async () => null) };
 });
 
 import { prisma } from "~/lib/db.server";
@@ -91,7 +91,13 @@ describe("get_meeting_attendance", () => {
         occurrenceStart: new Date("2026-08-10T14:00:00Z"),
         userId: "u2",
         present: true,
-        markedAt: new Date("2026-08-10T14:05:00Z"),
+        status: "Here",
+        late: false,
+        arrivedAt: null,
+        checkedInAt: new Date("2026-08-10T14:05:00Z"),
+        markedAt: new Date("2026-08-10T14:30:00Z"),
+        absenceNote: null,
+        source: "SelfCheckIn",
         user: {
           id: "u2",
           firstName: "Alice",
@@ -111,6 +117,8 @@ describe("get_meeting_attendance", () => {
       durationMinutes: 60,
       recurrenceRule: null,
       externalEventId: null,
+      participantUserIds: ["u2"],
+      optionalUserIds: [],
       attendance: mockAttendance,
     });
     vi.mocked(isCore).mockResolvedValue(true);
@@ -123,7 +131,85 @@ describe("get_meeting_attendance", () => {
       userId: "u2",
       firstName: "Alice",
       present: true,
+      status: "Here",
       checkedInAt: "2026-08-10T14:05:00.000Z",
+      markedAt: "2026-08-10T14:30:00.000Z",
+    });
+  });
+
+  describe("statuses and times", () => {
+    const at = (min: number) => new Date(Date.UTC(2026, 7, 10, 14, min));
+    const person = (userId: string, status: string | null, over: Record<string, unknown> = {}) => ({
+      occurrenceStart: at(0),
+      userId,
+      present: status === "Here",
+      status,
+      late: false,
+      arrivedAt: null,
+      checkedInAt: status === "Here" ? at(2) : null,
+      markedAt: at(3),
+      absenceNote: null,
+      source: "Marker",
+      user: { id: userId, firstName: userId, lastName: "L", daliEmail: null },
+      ...over,
+    });
+    const meeting = {
+      id: "m1",
+      title: "Studio",
+      organizerId: "u-org",
+      projectId: "p1",
+      meetingType: "Project",
+      selectedAt: at(0),
+      createdAt: at(0),
+      durationMinutes: 60,
+      recurrenceRule: null,
+      externalEventId: null,
+      participantUserIds: ["late", "absent", "excused", "opt-came", "opt-away", "unmarked", "u-member"],
+      optionalUserIds: ["opt-came", "opt-away"],
+      attendance: [
+        person("late", "Here", { late: true, arrivedAt: at(14), checkedInAt: at(14) }),
+        person("absent", "Absent"),
+        person("excused", "Excused", { absenceNote: "Doctor" }),
+        person("opt-came", "Here"),
+        person("u-member", "Here"),
+      ],
+    };
+
+    beforeEach(() => {
+      mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(meeting);
+      vi.mocked(isCore).mockResolvedValue(false);
+      vi.mocked(isProjectMember).mockResolvedValue(true);
+    });
+
+    it("returns status, late, optional and reason, and counts the sitting like the app", async () => {
+      const out = await runGetMeetingAttendance("u-org", { meetingId: "m1" });
+      expect(out.summary).toEqual({
+        here: 3,
+        late: 1,
+        absent: 1,
+        excused: 1,
+        notMarked: 2,
+        optionalNotCounted: 1,
+        expected: 6,
+        attendanceRate: 50,
+      });
+      const byId = Object.fromEntries(out.attendees.map((a) => [a.userId, a]));
+      expect(byId.late).toMatchObject({ status: "Here", late: true, optional: false, arrivedAt: "2026-08-10T14:14:00.000Z" });
+      expect(byId.excused).toMatchObject({ status: "Excused", reason: "Doctor", present: false });
+      expect(byId["opt-came"]).toMatchObject({ optional: true, status: "Here" });
+    });
+
+    it("shows a project member's own time but nobody else's", async () => {
+      const out = await runGetMeetingAttendance("u-member", { meetingId: "m1" });
+      const byId = Object.fromEntries(out.attendees.map((a) => [a.userId, a]));
+      expect(byId.late).toMatchObject({ late: true, checkedInAt: null, arrivedAt: null, markedAt: null });
+      expect(byId["u-member"].checkedInAt).toBe("2026-08-10T14:02:00.000Z");
+      expect(byId.excused.reason).toBe("Doctor");
+    });
+
+    it("shows every time to the organizer", async () => {
+      const out = await runGetMeetingAttendance("u-org", { meetingId: "m1" });
+      expect(out.attendees.every((a) => a.markedAt !== null)).toBe(true);
     });
   });
 });

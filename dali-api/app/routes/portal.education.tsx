@@ -1,6 +1,7 @@
 import { redirect, useLoaderData, useSearchParams } from "react-router";
+import { useOsChrome } from "~/components/os-chrome";
 import type { Route } from "./+types/portal.education";
-import { requireAuth } from "~/lib/auth";
+import { isLabMemberSession, requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { browseOfferings } from "~/education/lib/offerings-browse.server";
 import { getStudentDashboard } from "~/education/lib/lms.server";
@@ -9,16 +10,19 @@ import { StudentDashboard } from "~/education/components/StudentDashboard";
 import { BookOpen, Compass } from "lucide-react";
 import { PageTabRow } from "~/components/os-page";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { Button } from "~/components/ui/Button";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { ApplicantErrorBoundary } from "~/components/ApplicantErrorBoundary";
 
 export const meta: Route.MetaFunction = () => [
-  { title: "Education · DALI" },
+  { title: "Education · DALI OS" },
 ];
 
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
   // Lab members use the member-shell education surface instead.
-  if (auth.user.type === "member") return redirect("/education");
+  if (await isLabMemberSession(auth, request)) return redirect("/education");
 
   const [browse, dashboard] = await Promise.all([
     browseOfferings(request, { userId: auth.user.sub, isCore: false }),
@@ -34,6 +38,7 @@ const TABS = [
 ] as const;
 
 export default function PortalEducation() {
+  const chrome = useOsChrome();
   const { browse, dashboard } = useLoaderData<typeof loader>();
   const tz = useUserTimeZone();
   const hasCourses = dashboard.myCourses.some((c) => !c.isPast);
@@ -51,7 +56,7 @@ export default function PortalEducation() {
   return (
     <div className="px-6 py-10 flex flex-col gap-8">
       <header>
-        <h1 className="font-heading text-4xl font-medium text-foreground">
+        <h1 className={chrome.pageTitle}>
           Education at DALI
         </h1>
       </header>
@@ -79,13 +84,18 @@ export default function PortalEducation() {
             }}
           />
         ) : (
-          <div className="bg-os-card rounded-os-card p-8 text-center">
-            <p className="font-heading font-semibold text-foreground">
-              You are not in a course yet
-            </p>
-            <p className="text-sm text-muted-foreground mt-1">
-              Browse offerings to apply or RSVP.
-            </p>
+          <div className="bg-os-card rounded-os-card">
+            <EmptyState
+              art="grad-cap"
+              title="You're not in a course yet"
+              actions={
+                <Button variant="primary" size="sm" onClick={() => setSearchParams({ tab: "browse" }, { replace: true })}>
+                  Browse offerings
+                </Button>
+              }
+            >
+              Courses you sign up for show up here.
+            </EmptyState>
           </div>
         ))}
 
@@ -94,4 +104,8 @@ export default function PortalEducation() {
       )}
     </div>
   );
+}
+
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  return <ApplicantErrorBoundary error={error} />;
 }

@@ -22,7 +22,9 @@ export async function loader({ request }: Route.LoaderArgs) {
       take: 20,
       select: {
         id: true,
+        status: true,
         markedAt: true,
+        checkedInAt: true,
         occurrenceStart: true,
         meeting: { select: { title: true, location: true, rooms: { select: { name: true } } } },
       },
@@ -36,10 +38,15 @@ export async function loader({ request }: Route.LoaderArgs) {
     memberSince: fields.memberSinceTerm,
     accessLevel: passAccessLevel(fields),
     validThrough: term ? formatPassDate(term.endDate) : null,
-    checkIns: attendance.map((a) => ({
-      id: a.id,
-      location: checkInLocation(a.meeting),
-      at: (a.markedAt ?? a.occurrenceStart).toISOString(),
-    })),
+    checkIns: attendance
+      .map((a) => ({ a, at: a.checkedInAt ?? a.markedAt ?? a.occurrenceStart }))
+      .sort((x, y) => y.at.getTime() - x.at.getTime())
+      .map(({ a, at }) => ({
+        id: a.id,
+        location: checkInLocation(a.meeting),
+        at: at.toISOString(),
+        status: a.status,
+        checkedInAt: a.checkedInAt?.toISOString() ?? null,
+      })),
   });
 }

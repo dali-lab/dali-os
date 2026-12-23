@@ -9,6 +9,7 @@ import { runManageOfferingAction } from "~/education/lib/manage-offering-actions
 import { ApplicationsReview, WaitlistOrder } from "~/education/components/ApplicationsReview";
 import { RosterMatrix } from "~/education/components/RosterMatrix";
 import { OfferingDiscussion } from "~/education/components/OfferingDiscussion";
+import { DiscussionBoard } from "~/education/components/CourseHub";
 import { ManageMaterials, ManageAssignments } from "~/education/components/ManageCourseContent";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { useConfirmSubmit } from "~/components/ui/dialog";
@@ -73,6 +74,7 @@ export default function ManageOffering() {
     favoriteIds,
     assignments,
     announcements,
+    threads,
     collabToken,
     userName,
     currentUserId,
@@ -291,7 +293,7 @@ export default function ManageOffering() {
                           onClick={() => setAppFilter(s)}
                           className={cn(
                             "rounded-full px-4 py-1.5 text-sm font-medium transition-colors",
-                            appFilter === s ? "bg-os-accent text-os-card" : "bg-os-well text-os-grey hover:text-foreground",
+                            appFilter === s ? "bg-os-accent text-os-on-accent" : "bg-os-well text-os-grey hover:text-foreground",
                           )}
                         >
                           {s === "all" ? `All ${applications.length}` : `${s} ${appCounts[s] ?? 0}`}
@@ -390,7 +392,19 @@ export default function ManageOffering() {
           {section === "journey" && <JourneyProgressTab data={data} />}
 
           {section === "discussion" && (
-            <OfferingDiscussion posts={announcements} currentUserId={currentUserId} canAnnounce />
+            <div className="flex flex-col gap-8">
+              <section className="flex flex-col gap-3">
+                <h2 className="font-heading text-[19px] font-semibold text-foreground">Announcements</h2>
+                <OfferingDiscussion posts={announcements} currentUserId={currentUserId} canAnnounce />
+              </section>
+              <section className="flex flex-col gap-3">
+                <h2 className="font-heading text-[19px] font-semibold text-foreground">Discussion board</h2>
+                <p className="text-sm text-os-grey">
+                  Students and instructors post here. Answer questions and start conversations with the class.
+                </p>
+                <DiscussionBoard threads={threads} currentUserId={currentUserId} isManager />
+              </section>
+            </div>
           )}
 
           {section === "feedback" && <FeedbackTab data={data} />}

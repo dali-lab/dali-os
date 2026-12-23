@@ -73,7 +73,7 @@ export function MeetingsTab({
             Meetings
           </h3>
           {canEdit && onScheduleMeeting && (
-            <button type="button" onClick={onScheduleMeeting} className="text-xs font-medium text-accent-coral hover:underline">
+            <button type="button" onClick={onScheduleMeeting} className="text-xs font-medium text-os-accent-ink hover:underline">
               Schedule meeting
             </button>
           )}
@@ -90,7 +90,7 @@ export function MeetingsTab({
         )}
 
         {truncated && viewAllHref && (
-          <Link to={viewAllHref} className="self-start text-xs font-medium text-accent-coral hover:underline">
+          <Link to={viewAllHref} className="self-start text-xs font-medium text-os-accent-ink hover:underline">
             View all {meetings.length} meetings →
           </Link>
         )}
@@ -338,7 +338,7 @@ function MeetingRow({
               href={meeting.scheduledMeeting.meetingUrl}
               target="_blank"
               rel="noreferrer noopener"
-              className="inline-flex items-center gap-1 text-xs text-accent-coral hover:underline"
+              className="inline-flex items-center gap-1 text-xs text-os-accent-ink hover:underline"
             >
               Join <ExternalLink className="h-3 w-3" aria-hidden />
             </a>

@@ -26,6 +26,8 @@ import { SigningFillView } from "~/signing/components/SigningFillView";
 import { SignedCopy } from "~/signing/components/SignedCopy";
 import { signedCopyView, type SignedCopyView } from "~/signing/lib/signed-copy.server";
 import { buttonClasses } from "~/components/ui/Button";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { closedReason } from "~/signing/lib/closed";
 
 async function resolveSigning(
   userId: string,
@@ -73,7 +75,18 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       id: true,
       versionId: true,
       termId: true,
-      document: { select: { name: true, audience: true, audienceGroupId: true, requiresMenteeCountersign: true } },
+      scopeKey: true,
+      rescindedAt: true,
+      rescindNote: true,
+      document: {
+        select: {
+          name: true,
+          audience: true,
+          audienceGroupId: true,
+          requiresMenteeCountersign: true,
+          archivedAt: true,
+        },
+      },
       version: { select: { body: true } },
       term: { select: { code: true } },
       signatures: {
@@ -91,6 +104,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const signing = await resolveSigning(userId, bindingId, binding, request);
   if (!signing) return redirect("/");
   const { role: signerRole, status } = signing;
+  const closed = closedReason(binding);
+  if (closed && status === "unsigned") {
+    return { status: "closed" as const, name: binding.document.name, closed, note: binding.rescindNote };
+  }
 
   // Drives the mentor's "signed" screen copy. A mentor's receipt is deferred (see
   // the sign action's deferReceipt) ONLY when they actually have mentees — so only
@@ -177,6 +194,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     status,
     signerRole,
     coSigned,
+    rescinded: closed === "rescinded",
+    note: binding.rescindNote,
     next,
   };
 }
@@ -265,6 +284,28 @@ export default function SignBindingPage() {
   const data = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
 
+  if (data.status === "closed") {
+    return (
+      <div className="max-w-3xl mx-auto py-10">
+        <h1 className="sr-only">{data.name}</h1>
+        <EmptyState
+          art="page-seal"
+          title={data.closed === "rescinded" ? `${data.name} was withdrawn` : `${data.name} is closed`}
+          actions={
+            <Link to="/sign" className={buttonClasses("secondary", "sm")}>
+              Documents to sign
+            </Link>
+          }
+        >
+          {data.closed === "rescinded"
+            ? "You don't need to sign it. If a corrected version is needed, you'll get a new request."
+            : "This agreement is no longer accepting signatures."}
+          {data.note ? ` Reason: ${data.note}` : ""}
+        </EmptyState>
+      </div>
+    );
+  }
+
   if (data.status === "signed") {
     return (
       <div className="max-w-3xl mx-auto py-10 space-y-6">
@@ -276,11 +317,13 @@ export default function SignBindingPage() {
             </h1>
           </div>
           <p className="text-sm text-muted-foreground">
-            {data.signerRole === "mentee"
-              ? "Thanks for countersigning. A co-signed copy has been emailed to you and is available to download below."
-              : data.coSigned
-                ? "Thanks for signing. As each mentee you mentor countersigns, you're emailed their co-signed copy. It's always available to download below."
-                : "Thanks for signing. A copy has been emailed to you and is available to download below."}
+            {data.rescinded
+              ? `This agreement was withdrawn and is no longer in force. Your signed copy is kept here.${data.note ? ` Reason: ${data.note}` : ""}`
+              : data.signerRole === "mentee"
+                ? "Thanks for countersigning. A co-signed copy has been emailed to you and is available to download below."
+                : data.coSigned
+                  ? "Thanks for signing. As each mentee you mentor countersigns, you're emailed their co-signed copy. It's always available to download below."
+                  : "Thanks for signing. A copy has been emailed to you and is available to download below."}
           </p>
         </div>
         <SignedCopy legacyHtml={data.signedLegacyHtml} blocks={data.signedBlocks} />

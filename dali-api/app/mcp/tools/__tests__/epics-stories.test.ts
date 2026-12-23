@@ -56,6 +56,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockPrisma.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(prisma));
   vi.mocked(loadProjectRollups).mockResolvedValue({ epics: new Map(), stories: new Map() });
+  (prisma as unknown as { task: { findMany: ReturnType<typeof vi.fn> } }).task.findMany.mockResolvedValue([]);
 });
 
 describe("epic + story tools", () => {
@@ -74,7 +75,10 @@ describe("epic + story tools", () => {
     description: null,
     startsAt: null,
     endsAt: null,
-    stories: [{ id: `${id}-s`, title: "S", notes: "n", checklist: [{ text: "a", done: true }], _count: { comments: 2 } }],
+    dependencies: [],
+    stories: [
+      { id: `${id}-s`, title: "S", notes: "n", checklist: [{ text: "a", done: true }], startsAt: null, endsAt: null, dependencies: [], _count: { comments: 2 } },
+    ],
   });
 
   it("list_epics 404s on a missing project", async () => {

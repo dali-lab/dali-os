@@ -11,6 +11,7 @@ import {
   ClipboardCheck,
   ClipboardList,
   FileCheck2,
+  FileX2,
   FilePlus2,
   FileSignature,
   Link2,
@@ -170,6 +171,8 @@ function render(a: PartnerActivity): Rendered {
     }
     case "ContractSent":
       return { icon: FileSignature, title: "Contract sent to the partner" };
+    case "ContractWithdrawn":
+      return { icon: FileX2, title: "Contract withdrawn" };
     case "ContractSigned":
       return { icon: FileCheck2, title: "Contract signed" };
     case "InvoiceIssued": {

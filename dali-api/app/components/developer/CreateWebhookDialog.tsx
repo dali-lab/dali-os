@@ -3,7 +3,7 @@ import { useFetcher } from "react-router";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { Button } from "~/components/ui/Button";
 import { FormField } from "~/components/ui/FormField";
-import { useOsChrome } from "~/components/os-chrome";
+import { useOsChrome, modalCardClass } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import type { DeveloperActionResult } from "~/lib/developer-intents.server";
 import type { EventGroup } from "~/lib/webhooks/event-catalog.server";
@@ -37,7 +37,7 @@ export function CreateWebhookDialog({
   }, [created, onCreated]);
 
   return (
-    <Modal open onClose={onClose} labelledBy={titleId} disableEscape={busy} placement="top" containerClassName="os-modal-card w-full max-w-[480px]">
+    <Modal open onClose={onClose} labelledBy={titleId} disableEscape={busy} placement="top" containerClassName={modalCardClass("max-w-[480px]")}>
       <ModalHeader titleId={titleId} title="Add a webhook" subtitle="DALI OS calls this address when one of the events you pick happens." onClose={onClose} />
       {!configured && (
         <p role="alert" className="mb-4 rounded-os-item bg-os-amber/15 px-3 py-2 text-sm text-os-amber">

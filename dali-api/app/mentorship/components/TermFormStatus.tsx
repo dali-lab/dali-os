@@ -83,7 +83,7 @@ export function FormStateBadge({ done, label, size = "md" }: { done: boolean; la
         className={cn(
           "flex shrink-0 items-center justify-center rounded-full",
           size === "sm" ? "h-3 w-3" : "h-4 w-4",
-          done ? "bg-[#9fe0a8]" : "bg-white ring-1 ring-os-container",
+          done ? "bg-os-green" : "bg-white ring-1 ring-os-container",
         )}
       >
         {done ? (

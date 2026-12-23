@@ -31,7 +31,7 @@ In **Reviews**, click **Auto-assign reviewers** to spread applications across yo
 
 ## Run deliberations
 
-Deliberations appear once the cycle is Under Review. Each round is a separate board.
+Deliberations appear once the cycle is under review. Each round is a separate board.
 
 1. In **Deliberations**, click **Start** for the round. The board opens with every qualifying application in the first column.
 2. Drag applications between columns. The columns depend on the round: a round that leads to interviews has **No Decision**, **Interview** and **Reject**, a middle round has **No Decision**, **Advance** and **Reject**, and the final round has **No Decision**, **Accept**, **Waitlist** and **Reject**. Everyone starts in **No Decision**, so move each person you want to accept, waitlist or reject. Changes save as you go, and reviewers watch a live read-only copy.
@@ -45,6 +45,10 @@ A closed round can be reopened from the same row.
 Draft decisions from a round that leads to interviews become interview invites. The hiring lead (Core) releases invites and sends the emails, and applicants then book a time. In **Interviews** you can follow who has booked and who has not.
 
 After the final round, drafts need a second step from you. Under **Interviews** or in the **Reviews** table, use the **Needs finalization** filter and click **Finalize all**, or finalize one applicant at a time. Finalizing locks the decision and hands it to the hiring lead, who releases it to the applicant. Nothing is emailed until Core releases it.
+
+## Feedback requests
+
+An applicant who wasn't accepted can ask for feedback on your domain once. You get a notification, and the request shows under **Feedback requests** on your domain page with their name, email and the date they asked. Reply to them by email, then click **Mark answered** so the applicant sees it was answered. The hiring lead sees the same requests.
 
 ## Blind review
 

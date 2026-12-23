@@ -124,6 +124,14 @@ export const PARTNERS_EVENTS = {
     visibility: "partner-application",
     audit: { action: "partner.contract.send" },
   },
+  "partner.contract.withdrawn": {
+    label: "Partner contract withdrawn",
+    area: "partners",
+    entity: "PartnerApplication",
+    data: z.object({ bindingId: z.string() }),
+    visibility: "partner-application",
+    audit: { action: "partner.contract.withdraw" },
+  },
   "partner.meeting.logged": {
     label: "Partner meeting logged",
     area: "partners",

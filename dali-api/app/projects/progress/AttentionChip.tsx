@@ -1,0 +1,19 @@
+import { Clock } from "lucide-react";
+import { BoardCardChip } from "~/components/board/BoardCard";
+import { attentionChip, type AttentionTask, type TaskReason } from "~/projects/lib/attention";
+
+export function AttentionChip({
+  reason,
+  task,
+  nowMs,
+}: {
+  reason: TaskReason;
+  task: Pick<AttentionTask, "activityAt" | "attentionAckAt" | "carryCount">;
+  nowMs: number;
+}) {
+  return (
+    <BoardCardChip tone="warn" icon={<Clock aria-hidden className="h-3 w-3" />} title="Needs a look">
+      {attentionChip(reason, task, nowMs)}
+    </BoardCardChip>
+  );
+}

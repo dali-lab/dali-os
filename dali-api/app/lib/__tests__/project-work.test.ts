@@ -28,6 +28,22 @@ describe("projectWorkMeta", () => {
     expect(m).toMatchObject({ kind: "stale", warn: true, text: "No updates in 23 days" });
   });
 
+  it("flags in-progress work at exactly 10 days, not at 9", () => {
+    const at = (days: number) =>
+      projectWorkMeta(
+        { ...base, status: "InProgress", activityAt: new Date(now.getTime() - days * 86_400_000).toISOString() },
+        now,
+      ).kind;
+    expect(at(9)).toBe("none");
+    expect(at(10)).toBe("stale");
+  });
+
+  it("takes the stale threshold from the setting", () => {
+    const item = { ...base, status: "InProgress" as const, activityAt: "2026-09-19T12:00:00.000Z" };
+    expect(projectWorkMeta(item, now).kind).toBe("none");
+    expect(projectWorkMeta(item, now, 5).kind).toBe("stale");
+  });
+
   it("does not call a to-do stale", () => {
     const m = projectWorkMeta({ ...base, activityAt: "2026-09-01T12:00:00.000Z" }, now);
     expect(m.kind).toBe("none");

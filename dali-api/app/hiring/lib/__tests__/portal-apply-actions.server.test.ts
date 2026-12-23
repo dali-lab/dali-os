@@ -55,13 +55,13 @@ beforeEach(() => {
 describe("portal apply dispatch", () => {
   it("registers each intent", () => {
     expect(Object.keys(PORTAL_APPLY_ACTIONS).sort()).toEqual(
-      ["create-draft", "save-draft", "stop-using-waitlisted", "submit", "update-domains", "use-waitlisted"].sort(),
+      ["create-draft", "reopen", "save-draft", "stop-using-waitlisted", "submit", "update-domains", "use-waitlisted"].sort(),
     );
   });
 
   it("splits the intents into those that start an application and those that act on one", () => {
     expect(Object.keys(NEW_APPLICATION_ACTIONS).sort()).toEqual(["create-draft", "use-waitlisted"]);
-    expect(Object.keys(OWNED_APPLICATION_ACTIONS).sort()).toEqual(["save-draft", "stop-using-waitlisted", "submit", "update-domains"]);
+    expect(Object.keys(OWNED_APPLICATION_ACTIONS).sort()).toEqual(["reopen", "save-draft", "stop-using-waitlisted", "submit", "update-domains"]);
   });
 
   it("answers an unknown intent on an owned open application", async () => {
@@ -82,9 +82,13 @@ describe("resolveApplyTarget", () => {
     const t = await resolveApplyTarget("save-draft", new URLSearchParams({ applicationId: "app-1" }) as never as FormData, "user-1");
     expect(db.application.findFirst).toHaveBeenCalledWith({
       where: { id: "app-1", userId: "user-1" },
-      select: { id: true, applicationCycleId: true },
+      select: {
+        id: true,
+        applicationCycleId: true,
+        statusUpdates: { orderBy: { createdAt: "desc" }, take: 1, select: { newStatus: true } },
+      },
     });
-    expect(t).toEqual({ cycle: OPEN, applicationId: "app-1" });
+    expect(t).toEqual({ cycle: OPEN, applicationId: "app-1", withdrawn: false });
   });
 
   it("returns null for someone else's application", async () => {
@@ -97,11 +101,16 @@ describe("resolveApplyTarget", () => {
   it("uses the posted cycle for the intents that start an application", async () => {
     const fd = new FormData();
     fd.set("cycleId", "cycle-1");
+    db.application.findFirst.mockResolvedValue(null);
     expect(await resolveApplyTarget("use-waitlisted", fd, "user-1")).toEqual({
       cycle: OPEN,
       applicationId: null,
+      withdrawn: false,
     });
-    expect(db.application.findFirst).not.toHaveBeenCalled();
+    expect(db.application.findFirst).toHaveBeenCalledWith({
+      where: { userId: "user-1", applicationCycleId: "cycle-1" },
+      select: { statusUpdates: { orderBy: { createdAt: "desc" }, take: 1, select: { newStatus: true } } },
+    });
   });
 });
 
@@ -224,9 +233,9 @@ describe("loadPortalApply", () => {
     expect(data.choose.map((c: any) => c.id)).toEqual(["c1", "c2"]);
   });
 
-  it("redirects to the portal when no cycle is open", async () => {
+  it("shows an empty chooser rather than redirecting when no cycle is open", async () => {
     vi.mocked(getOpenCycles).mockResolvedValue([] as never);
-    const res = (await loadPortalApply(new Request("http://localhost/portal/apply"), undefined)) as Response;
-    expect(res.headers.get("Location")).toBe("/portal");
+    const data = (await loadPortalApply(new Request("http://localhost/portal/apply"), undefined)) as any;
+    expect(data).toMatchObject({ kind: "choose", requested: null, choose: [] });
   });
 });

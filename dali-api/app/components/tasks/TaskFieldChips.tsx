@@ -1,13 +1,12 @@
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Avatar } from "~/components/ui/Avatar";
 import { DateField } from "~/components/ui/DateField";
 import { Combobox, Select, type SelectOption } from "~/components/ui/floating";
 import { isSearchableQuery, useLabMemberSearch } from "~/components/meeting-recorder/member-search";
 import { DUR, POP_FRAMES, animate } from "~/components/meeting-recorder/motion";
-import { TaskStatusDot } from "~/components/doc/schema/TaskMentionHoverCard";
 import { cn } from "~/lib/cn";
-import { PROPERTY_CHIP } from "~/projects/progress/PropertyChip";
-import { TASK_STATUSES, TASK_STATUS_LABELS, type TaskStatus } from "~/projects/lib/task-board";
+import { PROPERTY_CHIP, StatusDot, TASK_STATUS_OPTIONS } from "~/projects/progress/PropertyChip";
+import type { TaskStatus } from "~/projects/lib/task-board";
 
 export const TASK_CHIP_BASE = "h-7 rounded-full border px-2.5 text-xs font-medium";
 export const TASK_CHIP_CLASS = cn(TASK_CHIP_BASE, "border-border bg-card text-foreground");
@@ -25,6 +24,7 @@ export function TaskOwnerChip({
   ariaLabel,
   placeholder = "Add owner",
   className,
+  rosterOnly = false,
 }: {
   value: string;
   name: string;
@@ -35,6 +35,8 @@ export function TaskOwnerChip({
   ariaLabel: string;
   placeholder?: string;
   className?: string;
+  /** The task takes only people on the roster, so don't search the lab. */
+  rosterOnly?: boolean;
 }) {
   const swap = useRef<HTMLDivElement>(null);
   const lastOwner = useRef(value);
@@ -65,10 +67,10 @@ export function TaskOwnerChip({
         value={value}
         options={options}
         onChange={(next) => onChange(next, options.find((o) => o.value === next)?.label ?? "")}
-        onQueryChange={setQuery}
+        onQueryChange={rosterOnly ? undefined : setQuery}
         ariaLabel={ariaLabel}
         placeholder={placeholder}
-        emptyLabel={isSearchableQuery(query) ? "No matches" : "Type to search lab members"}
+        emptyLabel={rosterOnly || isSearchableQuery(query) ? "No matches" : "Type to search lab members"}
         icon={selectedName ? <Avatar name={selectedName} size="xs" /> : undefined}
         className={className ?? cn("w-48", TASK_CHIP_CLASS)}
       />
@@ -106,12 +108,6 @@ export function TaskDueChip({
   );
 }
 
-const STATUS_OPTIONS: SelectOption<TaskStatus>[] = TASK_STATUSES.map((status) => ({
-  value: status,
-  label: TASK_STATUS_LABELS[status],
-  icon: <TaskStatusDot status={status} className="h-2 w-2" />,
-}));
-
 export function TaskStatusChip({
   value,
   onChange,
@@ -123,14 +119,13 @@ export function TaskStatusChip({
   ariaLabel: string;
   className?: string;
 }) {
-  const icon: ReactNode = <TaskStatusDot status={value} className="h-2 w-2" />;
   return (
     <Select<TaskStatus>
       value={value}
-      options={STATUS_OPTIONS}
+      options={TASK_STATUS_OPTIONS}
       onChange={onChange}
       ariaLabel={ariaLabel}
-      triggerIcon={icon}
+      triggerIcon={<StatusDot status={value} />}
       insideEditor
       buttonClassName={className}
     />

@@ -134,7 +134,7 @@ describe("sendOutreachEmail", () => {
     await sendOutreachEmail(args);
     expect(moveTask).not.toHaveBeenCalled();
     expect(changeTaskAssignees).toHaveBeenCalledWith(
-      { taskId: "t1", projectId: "p1", actor: { kind: "member", userId: "u9" }, add: ["u9"] },
+      { taskId: "t1", projectId: "p1", actor: { kind: "member", userId: "u9" }, add: ["u9"], offTeam: "skip" },
       db.tx,
     );
   });

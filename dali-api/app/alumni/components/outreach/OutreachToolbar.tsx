@@ -13,6 +13,7 @@ export function InitiativeFilter() {
   const { filters, setFilters } = useBoardFilters();
   const [dialog, setDialog] = useState<"new" | "edit" | null>(null);
   const current = initiatives.find((i) => i.id === filters.initiative) ?? null;
+  const listed = initiatives.filter((i) => !i.archived || i.id === current?.id);
 
   return (
     <div className="inline-flex items-center" role="group" aria-label="Initiative">
@@ -23,7 +24,7 @@ export function InitiativeFilter() {
             type="button"
             className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted/60"
           >
-            {current ? current.title : initiatives.length === 0 ? "None yet" : "All initiatives"}
+            {current ? current.title : listed.length === 0 ? "None yet" : "All initiatives"}
             <ChevronDown className="h-3.5 w-3.5" aria-hidden />
           </button>
         }
@@ -31,13 +32,13 @@ export function InitiativeFilter() {
         <MenuItem checked={!current} onSelect={() => setFilters({ initiative: null })}>
           All initiatives
         </MenuItem>
-        {initiatives.map((i) => (
+        {listed.map((i) => (
           <MenuItem key={i.id} checked={i.id === current?.id} onSelect={() => setFilters({ initiative: i.id })}>
             {i.title}
           </MenuItem>
         ))}
         {canEdit && <MenuSeparator />}
-        {canEdit && current && (
+        {canEdit && current && !current.archived && (
           <MenuItem icon={<Pencil className="h-4 w-4" aria-hidden />} onSelect={() => setDialog("edit")}>
             Edit initiative
           </MenuItem>

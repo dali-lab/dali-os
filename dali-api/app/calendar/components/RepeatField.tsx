@@ -326,7 +326,7 @@ export function RepeatField({
                           className={cn(
                             "flex aspect-square min-w-0 items-center justify-center rounded-full text-[11px] font-semibold transition-colors",
                             on
-                              ? "bg-os-accent text-os-bg"
+                              ? "bg-os-accent text-os-on-accent"
                               : "border border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
                           )}
                         >

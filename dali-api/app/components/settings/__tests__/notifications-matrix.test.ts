@@ -73,6 +73,7 @@ describe("audiences", () => {
     expect(all("portal")).toEqual([
       "education.announcement",
       "education.decision",
+      "education.application_received",
       "education.assignment",
       "education.discussion",
       "education.feedback_request",
@@ -87,6 +88,7 @@ describe("audiences", () => {
       "collab.comment_reply",
       "partner.sow_shared",
       "partner.contract_sent",
+      "partner.contract_withdrawn",
       "partner.decision",
       "partner.more_info_requested",
       "partner.meeting_request_accepted",
@@ -97,7 +99,7 @@ describe("audiences", () => {
 
   it("never shows partner-audience events to members, and keeps partner emails off the preference layer", () => {
     const keys = Object.keys(EVENT_TYPES).filter((k) => def(k as keyof typeof EVENT_TYPES).audiences?.join() === "partner");
-    expect(keys).toHaveLength(7);
+    expect(keys).toHaveLength(8);
     for (const k of keys) {
       expect(all("member")).not.toContain(k);
       expect(def(k as keyof typeof EVENT_TYPES).externalEmail).toBe(true);

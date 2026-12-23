@@ -21,7 +21,6 @@ import { isCore } from "~/lib/roles";
 import { canReadBoardProject } from "~/projects/lib/board-access.server";
 import { listMyProjects } from "~/projects/lib/my-projects.server";
 import { action as epicAction, loader as epicLoader } from "~/projects/routes/api.epics.$id";
-import { loader as projectsLoader } from "~/projects/routes/api.new-task.projects";
 import { action as storyAction, loader as storyLoader } from "~/projects/routes/api.stories.$id";
 
 const m = prisma as any;
@@ -83,10 +82,13 @@ describe("panel read routes", () => {
       id: "s1",
       title: "Login",
       notes: "As a pm",
-      priority: "Must",
       checklist: null,
       statusOverride: "Done",
       epicId: "e1",
+      successMetric: null,
+      ownerId: null,
+      archivedAt: null,
+      owner: null,
       epic: { title: "Accounts", projectId: "p1" },
       dependencies: [{ dependsOnStoryId: "s0" }],
       blocking: [{ storyId: "s2" }, { storyId: "s3" }],
@@ -96,13 +98,17 @@ describe("panel read routes", () => {
       id: "s1",
       title: "Login",
       notes: "As a pm",
-      priority: "Must",
       checklist: [],
       statusOverride: "Done",
       epicId: "e1",
       epicTitle: "Accounts",
       dependsOn: ["s0"],
       blocks: ["s2", "s3"],
+      successMetric: null,
+      ownerId: null,
+      owner: null,
+      archivedAt: null,
+      archivedBy: null,
     });
   });
 
@@ -120,41 +126,16 @@ describe("panel read routes", () => {
       description: "Why",
       statusOverride: null,
       projectId: "p1",
+      ownerId: null,
+      successMetric: null,
+      archivedAt: null,
+      owner: null,
       dependencies: [{ dependsOnEpicId: "e0" }],
       blocking: [],
     });
     const res = (await epicLoader({ request: new Request("http://x"), params: { id: "e1" } } as any)) as Response;
-    expect(await res.json()).toEqual({ id: "e1", title: "E", description: "Why", statusOverride: null, dependsOn: ["e0"], blocks: [] });
+    expect(await res.json()).toEqual({ id: "e1", title: "E", description: "Why", statusOverride: null, dependsOn: ["e0"], blocks: [], startsAt: null, endsAt: null, ownerId: null, owner: null, successMetric: null, archivedAt: null, archivedBy: null });
     vi.mocked(canReadBoardProject).mockResolvedValue(false);
     expect(((await epicLoader({ request: new Request("http://x"), params: { id: "e1" } } as any)) as Response).status).toBe(404);
-  });
-});
-
-describe("GET /api/new-task/projects", () => {
-  const run = () => projectsLoader({ request: new Request("http://x/api/new-task/projects") } as any) as Promise<Response>;
-
-  it("gives Core every live project and the Core board", async () => {
-    vi.mocked(isCore).mockResolvedValue(true);
-    m.project = { findMany: vi.fn().mockResolvedValue([{ id: "p1", name: "A" }]) };
-    const res = await run();
-    expect(await res.json()).toEqual({ projects: [{ id: "p1", name: "A" }], core: true });
-    expect(m.project.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { kind: "Standard", status: { not: "Archived" } } }));
-  });
-
-  it("gives everyone else only the projects they are staffed on", async () => {
-    vi.mocked(isCore).mockResolvedValue(false);
-    vi.mocked(listMyProjects).mockResolvedValue({
-      projects: [
-        { id: "p2", name: "B", status: "Active" },
-        { id: "p3", name: "Old", status: "Archived" },
-      ],
-    } as any);
-    const res = await run();
-    expect(await res.json()).toEqual({ projects: [{ id: "p2", name: "B" }], core: false });
-  });
-
-  it("returns the session's refusal to non-members", async () => {
-    vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: false, response: Response.json({}, { status: 403 }) } as any);
-    expect((await run()).status).toBe(403);
   });
 });

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ExternalLink, Settings } from "lucide-react";
 import { useFetcher, useRevalidator } from "react-router";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
-import { useOsChrome } from "~/components/os-chrome";
+import { useOsChrome, modalCardClass } from "~/components/os-chrome";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { useToast } from "~/components/ui/toast";
 import type { InfraPageData } from "~/lib/infra/infra-page-types";
@@ -44,7 +44,7 @@ function ConfigDialog({ data, open, onClose }: { data: InfraPageData; open: bool
   if (!data.config || !data.knownOrgs) return null;
   const { config, knownOrgs } = data;
   return (
-    <Modal open={open} onClose={onClose} labelledBy={CONFIG_TITLE} disableEscape={busy} containerClassName="os-modal-card w-full my-auto max-h-[85vh] overflow-y-auto max-w-2xl">
+    <Modal open={open} onClose={onClose} labelledBy={CONFIG_TITLE} disableEscape={busy} containerClassName={modalCardClass("max-w-2xl")}>
       <ModalHeader titleId={CONFIG_TITLE} title="Infrastructure settings" subtitle={data.project.name} onClose={onClose} />
       <fetcher.Form
         method="post"

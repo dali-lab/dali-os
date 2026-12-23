@@ -14,6 +14,7 @@ import { pendingForm } from "~/calendar/lib/fetcher-pending";
 import { DAY_LABELS } from "~/calendar/lib/event-block";
 import type { CalendarLinkDTO, WhDay } from "~/calendar/lib/types";
 import { TextInput } from "~/components/ui/TextInput";
+import { Button } from "~/components/ui/Button";
 
 /* ------------------------------------------------------------------ */
 /* SectionHeader                                                       */
@@ -91,14 +92,12 @@ export function GeneralCalendarPrompt({ links, calendarName }: { links: Calendar
           ))}
         </div>
       ) : (
-        <button
-          type="button"
+        <Button
+          variant="primary"
+          size="sm"
           disabled={busy}
           onClick={() => (accounts.length === 1 ? subscribe(accounts[0].id) : setPicking(true))}
-          className={cn(
-            "self-start inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold bg-os-accent text-os-bg hover:bg-os-accent-hover transition-colors disabled:opacity-60",
-            "rounded-full",
-          )}
+          className="self-start"
         >
           <Plus className="w-3.5 h-3.5" />
           {busy
@@ -106,7 +105,7 @@ export function GeneralCalendarPrompt({ links, calendarName }: { links: Calendar
             : accounts.length === 1
               ? `Add to ${accounts[0].externalEmail}`
               : "Add DALI calendar"}
-        </button>
+        </Button>
       )}
       {error && <div className="text-[11px] text-destructive">{error}</div>}
     </div>
@@ -368,7 +367,7 @@ function DayRow({ day, locked }: { day: WhDay; locked: boolean }) {
         onClick={toggleEnabled}
         disabled={busy}
         className={`mt-1.5 w-4 h-4 rounded border flex items-center justify-center transition-colors flex-shrink-0 ${
-          enabled ? "bg-os-accent border-os-accent text-os-bg" : "border-border bg-background"
+          enabled ? "bg-os-accent border-os-accent text-os-on-accent" : "border-border bg-background"
         }`}
         aria-label={`${DAY_LABELS[day.dayOfWeek]} enabled`}
       >

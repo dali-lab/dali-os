@@ -5,6 +5,7 @@ vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
   isLabMemberSession: vi.fn(async () => true),
 }));
+vi.mock("~/calendar/lib/attendance-write.server", () => ({ setAttendanceStatus: vi.fn() }));
 vi.mock("~/lib/roles", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/lib/roles")>()),
   isCore: vi.fn(),
@@ -14,6 +15,7 @@ vi.mock("~/lib/roles", async (importOriginal) => ({
 import { prisma } from "~/lib/db.server";
 import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { isCore, isProjectMember } from "~/lib/roles";
+import { setAttendanceStatus } from "~/calendar/lib/attendance-write.server";
 import { action, loader } from "~/routes/attendance";
 
 const mockPrisma = prisma as unknown as Record<
@@ -34,6 +36,8 @@ function post(fields: Record<string, string>) {
   return action({ request, params: {}, context: {} } as never) as Promise<Response>;
 }
 
+const OCC = new Date("2026-10-01T15:00:00Z");
+
 function saveNote(note: string) {
   return post({
     intent: "set-absence-note",
@@ -53,26 +57,43 @@ beforeEach(() => {
     organizerId: "viewer-1",
     projectId: null,
   });
-  mockPrisma.meetingAttendance.updateMany.mockResolvedValue({ count: 1 });
+  mockPrisma.meetingAttendance.findFirst.mockResolvedValue({ occurrenceStart: OCC });
+  vi.mocked(setAttendanceStatus).mockResolvedValue({ kind: "ok", changed: true } as never);
 });
 
 describe("POST /attendance — set-absence-note", () => {
-  it("saves a trimmed note for the organizer", async () => {
-    const res = await saveNote("  Excused — class conflict  ");
+  it("saves a trimmed note through the attendance write path, as a marker", async () => {
+    const res = await saveNote("  Class conflict  ");
     expect(res.status).toBe(200);
-    expect(mockPrisma.meetingAttendance.updateMany).toHaveBeenCalledWith({
-      where: { scheduledMeetingId: "meeting-1", userId: "absentee-1" },
-      data: { absenceNote: "Excused — class conflict" },
+    expect(setAttendanceStatus).toHaveBeenCalledWith({
+      meetingId: "meeting-1",
+      occurrenceStart: OCC,
+      userId: "absentee-1",
+      note: "Class conflict",
+      actorId: "viewer-1",
+      actorIsCoreOrAdmin: false,
+      source: "Marker",
     });
+  });
+
+  it("writes to the occurrence it is given", async () => {
+    await post({ intent: "set-absence-note", meetingId: "meeting-1", userId: "absentee-1", note: "x", occurrenceStart: OCC.toISOString() });
+    expect(mockPrisma.meetingAttendance.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { scheduledMeetingId: "meeting-1", userId: "absentee-1", occurrenceStart: OCC } }),
+    );
   });
 
   it("clears the note when the text is emptied", async () => {
     const res = await saveNote("   ");
     expect(res.status).toBe(200);
-    expect(mockPrisma.meetingAttendance.updateMany).toHaveBeenCalledWith({
-      where: { scheduledMeetingId: "meeting-1", userId: "absentee-1" },
-      data: { absenceNote: null },
-    });
+    expect(setAttendanceStatus).toHaveBeenCalledWith(expect.objectContaining({ note: null }));
+  });
+
+  it("403s with the deadline once changes have closed", async () => {
+    vi.mocked(setAttendanceStatus).mockResolvedValue({ kind: "window_closed", endsAt: new Date("2026-10-08T16:00:00Z") });
+    const res = await saveNote("Late note");
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "change_window_closed", endsAt: "2026-10-08T16:00:00.000Z" });
   });
 
   it("lets Core annotate a meeting they don't organize", async () => {
@@ -109,7 +130,7 @@ describe("POST /attendance — set-absence-note", () => {
 
     const res = await saveNote("Excused");
     expect(res.status).toBe(403);
-    expect(mockPrisma.meetingAttendance.updateMany).not.toHaveBeenCalled();
+    expect(setAttendanceStatus).not.toHaveBeenCalled();
   });
 
   it("rejects non-members outright", async () => {
@@ -122,13 +143,14 @@ describe("POST /attendance — set-absence-note", () => {
   it("rejects a note longer than the cap", async () => {
     const res = await saveNote("x".repeat(281));
     expect(res.status).toBe(400);
-    expect(mockPrisma.meetingAttendance.updateMany).not.toHaveBeenCalled();
+    expect(setAttendanceStatus).not.toHaveBeenCalled();
   });
 
   it("404s when the person isn't on the roster", async () => {
-    mockPrisma.meetingAttendance.updateMany.mockResolvedValue({ count: 0 });
+    mockPrisma.meetingAttendance.findFirst.mockResolvedValue(null);
 
     expect((await saveNote("Excused")).status).toBe(404);
+    expect(setAttendanceStatus).not.toHaveBeenCalled();
   });
 
   it("404s on an unknown meeting", async () => {
@@ -179,6 +201,9 @@ describe("GET /attendance - scope label", () => {
     ]);
     mockPrisma.projectAssignment.findMany.mockResolvedValue([]);
     mockPrisma.meetingException.findMany.mockResolvedValue([]);
+    mockPrisma.meetingAttendanceChange.findMany.mockResolvedValue([]);
+    mockPrisma.meetingExcuseRequest.findMany.mockResolvedValue([]);
+    mockPrisma.user.findMany.mockResolvedValue([]);
     mockPrisma.meetingAttendance.groupBy.mockImplementation(async (args: { by: string[] }) =>
       args.by.length === 1
         ? ["flagged", "unflagged-with-notebook", "project", "plain"].map((scheduledMeetingId) => ({ scheduledMeetingId }))

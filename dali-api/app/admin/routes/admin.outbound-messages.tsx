@@ -26,6 +26,7 @@ import { redirectToLogin } from "~/lib/login-next";
 import { isCore, isAdmin } from "~/lib/roles";
 import { outboxSearchWhere, subjectForViewer } from "~/lib/outbound-keys.server";
 import { formatMonthDayTime, fullName } from "~/lib/display";
+import { Button } from "~/components/ui/Button";
 
 export const handle = adminHandle("outbox");
 
@@ -209,7 +210,7 @@ function MessageItem({ msg, open, onToggle }: { msg: MessageRow; open: boolean; 
   const timeZone = useUserTimeZone();
   const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
   const dialog = useDialog();
-  const { actionBtn, actionBtnPrimary } = useOsChrome();
+  const { actionBtn } = useOsChrome();
   const busy = fetcher.state !== "idle";
   const pendingIntent = fetcher.formData?.get("intent");
   const view = statusView(msg.status);
@@ -301,15 +302,13 @@ function MessageItem({ msg, open, onToggle }: { msg: MessageRow; open: boolean; 
             {(msg.status === "Dead" || msg.status === "Pending") && (
               <div className="flex flex-wrap gap-2">
                 {msg.status === "Dead" && (
-                  <button
-                    type="button"
+                  <Button variant="primary" size="sm" type="button"
                     disabled={busy}
                     onClick={() => fetcher.submit({ intent: "retry", id: msg.id }, { method: "post" })}
-                    className={cn(actionBtnPrimary, "disabled:opacity-50")}
-                  >
+                   >
                     <RotateCw className="h-4 w-4" />
                     {pendingIntent === "retry" ? "Retrying…" : "Retry"}
-                  </button>
+                  </Button>
                 )}
                 <button
                   type="button"
@@ -333,7 +332,6 @@ function RetryAllButton({ count, q }: { count: number; q: string }) {
   const fetcher = useFetcher<{ ok?: boolean; count?: number; error?: string }>();
   const dialog = useDialog();
   const toast = useToast();
-  const { actionBtnPrimary } = useOsChrome();
 
   useEffect(() => {
     if (fetcher.state !== "idle" || !fetcher.data) return;
@@ -357,15 +355,13 @@ function RetryAllButton({ count, q }: { count: number; q: string }) {
   }
 
   return (
-    <button
-      type="button"
+    <Button variant="primary" size="sm" type="button"
       disabled={fetcher.state !== "idle"}
       onClick={() => void retryAll()}
-      className={cn(actionBtnPrimary, "disabled:opacity-50")}
-    >
+     >
       <RotateCw className="h-4 w-4" />
       {fetcher.state !== "idle" ? "Retrying…" : "Retry all failed"}
-    </button>
+    </Button>
   );
 }
 

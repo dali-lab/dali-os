@@ -227,7 +227,7 @@ export function CertificateTemplateEditor({
             aria-label="Certificate layout"
             onKeyDown={onKeyDown}
             onPointerDownCapture={refocus}
-            className="relative w-full overflow-hidden rounded-lg border border-border bg-muted [container-type:inline-size] focus:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
+            className="relative w-full overflow-hidden rounded-lg border border-border bg-muted [container-type:inline-size] focus:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
             style={{ aspectRatio: `${bgWidth} / ${bgHeight}` }}
           >
             {bgUrl ? (

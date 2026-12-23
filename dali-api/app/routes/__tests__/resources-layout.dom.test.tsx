@@ -18,20 +18,20 @@ vi.mock("~/components/ui/toast", () => ({ useToast: () => toast }));
 import Layout from "../resources-layout";
 import Resources from "../resources.$pageId";
 
-const hub = { id: "p1", title: "Design", coverUrl: "pattern:petal-ledger?d=frame,seal&c=plum", published: true, domainName: "Design" };
-const resources = { page: { id: "p1", title: "Design", published: true, contentJson: [] }, canEdit: true, aiEnabled: false, collabToken: "t", currentUserId: "u1", userName: "Ada" };
+const hub = { id: "p1", title: "Design", coverUrl: "pattern:petal-ledger?d=frame,seal&c=plum", published: true, domainId: "d1" };
+const resources = { docIds: [] as string[], page: { id: "p1", title: "Design", published: true, contentJson: [] }, canEdit: true, aiEnabled: false, collabToken: "t", currentUserId: "u1", userName: "Ada" };
 
 type Result = Record<string, unknown>;
 function mount(
   path: string,
-  over: { pageData?: Partial<typeof resources.page>; canEdit?: boolean; hub?: Partial<typeof hub>; collabToken?: string | null; layoutAction?: () => Result; pageAction?: () => Result } = {},
+  over: { pageData?: Partial<typeof resources.page>; canEdit?: boolean; hub?: Partial<typeof hub>; collabToken?: string | null; domains?: { id: string; name: string; taken: boolean }[] | null; layoutAction?: (args: { request: Request }) => Result | Promise<Result>; pageAction?: () => Result } = {},
 ) {
   const router = createMemoryRouter(
     [
       {
         path: "/resources/:pageId",
         Component: Layout,
-        loader: () => ({ hub: { ...hub, ...over.hub }, canEdit: over.canEdit ?? true }),
+        loader: () => ({ hub: { ...hub, ...over.hub }, canEdit: over.canEdit ?? true, domains: over.domains ?? null }),
         action: over.layoutAction,
         children: [
           { index: true, Component: Resources, action: over.pageAction, loader: () => ({ ...resources, page: { ...resources.page, ...over.pageData }, canEdit: over.canEdit ?? true, collabToken: over.collabToken === undefined ? "t" : over.collabToken }) },
@@ -54,7 +54,7 @@ beforeEach(() => {
 });
 
 describe("Resources layout", () => {
-  it("puts the title, domain and cover in the band", async () => {
+  it("puts the title and cover in the band", async () => {
     const { container } = mount("/resources/p1");
     await settle();
     const band = container.querySelector('[data-testid="hub-band"]')!;
@@ -109,6 +109,38 @@ describe("Resources layout", () => {
     click(container.querySelector('[aria-label="Edit hub details"]')!);
     expect((document.body.querySelector("input") as HTMLInputElement).value).toBe("Design");
     expect(document.body.textContent).toContain("Edit hub details");
+  });
+
+  it("lets an editor move the hub to another domain from the details editor", async () => {
+    let sent: FormData | null = null;
+    const { container } = mount("/resources/p1", {
+      domains: [
+        { id: "d1", name: "Design", taken: false },
+        { id: "d2", name: "Dev", taken: true },
+        { id: "d3", name: "Product", taken: false },
+      ],
+      layoutAction: async ({ request }) => {
+        sent = await request.formData();
+        return { ok: true };
+      },
+    });
+    await settle();
+    click(container.querySelector('[aria-label="Edit hub details"]')!);
+    const picker = document.body.querySelector<HTMLElement>('[aria-label="Domain"]')!;
+    expect(picker.textContent).toContain("Design");
+    click(picker);
+    await settle();
+    click([...document.body.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent?.includes("Product"))!);
+    click([...document.body.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Save")!);
+    await settle();
+    expect(sent!.get("domainId")).toBe("d3");
+  });
+
+  it("shows no domain picker when the editor can't move the hub", async () => {
+    const { container } = mount("/resources/p1");
+    await settle();
+    click(container.querySelector('[aria-label="Edit hub details"]')!);
+    expect(document.body.querySelector('[aria-label="Domain"]')).toBeNull();
   });
 
   it("marks a draft hub in the band", async () => {

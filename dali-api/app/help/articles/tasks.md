@@ -2,11 +2,11 @@
 title: Tasks and the project board
 summary: Who can change tasks, how a task's panel works, linking a GitHub issue, archiving finished work, and seeing your own tasks on My Tasks.
 paths: [/projects/:id, /notifications]
-keywords: [task, board, kanban, status, checklist, subtask, comment, epic, story, user story, sprint, timeline, archive, github, issue, deadline, assignee, blocked, my tasks, backlog]
+keywords: [task, board, kanban, start date, starts, part of, search, status, checklist, subtask, comment, epic, story, user story, sprint, timeline, archive, github, issue, deadline, assignee, blocked, my tasks, backlog]
 questions: ["Who can change tasks on a project?","How do I link a GitHub issue to a task?","How do I archive finished tasks?"]
 ---
 
-Each project has a task board and a plan, both on the **Progress** tab of the project page. Tasks are the work, stories and epics group the work, and sprints are the weeks it lands in. The Board, List and Timeline views, sprints, deadlines and filters are covered in [Project progress, sprints and the board](/help/articles/project-progress). Your own assigned tasks from every project are collected on [My Tasks](/notifications).
+Each project has a task board and a plan, both on the **Progress** tab of the project page. Tasks are the work, stories and epics group the work, and sprints are the weeks it lands in. The Tasks and Plan views with their Board, List, Timeline and Outline layouts, sprints, deadlines and filters are covered in [Project progress, sprints and the board](/help/articles/project-progress). Your own assigned tasks from every project are collected on [My Tasks](/notifications).
 
 ## Who can change tasks
 
@@ -16,7 +16,7 @@ Core and anyone staffed on the project, in any term, can create, move, edit and 
 
 Press **C** or choose **New task** to open the new task dialog. Only the title is required. Tasks outside Backlog get a default deadline when you leave it empty, and a task moved to **In progress** with nobody assigned is assigned to you.
 
-Select a card to open the task in a panel beside the page. Every field saves as you change it, including status, assignees, deadline, epic, story, **Blocked by** and the description. Inside a task:
+Select a card to open the task in a panel beside the page. Every field saves as you change it, including status, assignees, deadline, epic, story, **Blocked by** and the description. You can assign anyone on the project team. Someone already assigned stays on the task after they leave the team, until you remove them. The **Part of** list has a search box, and typing shows matching epics and stories. **Starts** offers **Today**, **Start of next sprint** and, when a task it waits on has a deadline, **After** that task is done, or **Other date…** for a calendar. **Sprint** lists **This sprint** and **Next sprint** first, then **No sprint**, then the other sprints. **Blocked by** lists open tasks in the same story first, then the same epic, and leaves out Done and Cancelled tasks unless they are already picked. Inside a task:
 
 - **Checklist**: type an item and press Enter. Tick items off as you go. A task holds up to 100 items.
 - **Work files**: **Upload files** to add new files to the project, or **Attach existing** to link a file that is already in the project's Drive. **Unlink** detaches a file without deleting it. See [Project files and sharing](/help/articles/project-files).

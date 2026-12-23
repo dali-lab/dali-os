@@ -5,6 +5,7 @@ import { assignInterviewers, releaseInterviewRoom } from "~/hiring/lib/schedulin
 import { interviewChangeDeadlines } from "~/hiring/lib/interview-time";
 import { getInterviewerRecipients } from "~/hiring/lib/interview-emails";
 import { getActiveInterviewerUserIds } from "~/hiring/lib/interview-notifications";
+import { modeOfInterview } from "~/hiring/lib/applicant-interview.server";
 
 export type InterviewCancelBy = "admin" | "applicant" | "withdrawal" | "rescheduled";
 
@@ -267,8 +268,6 @@ export async function rescheduleInterview(args: {
   domainApplicationId: string;
   applicantUserId: string;
   newStart: Date;
-  newEnd: Date;
-  mode: "in-person" | "online";
   request?: Request;
 }) {
   return withEvents(
@@ -302,6 +301,12 @@ export async function rescheduleInterview(args: {
       const earliestBookable = new Date(Date.now() + bookingNoticeHours * 60 * 60_000);
       if (args.newStart < earliestBookable) throw new Error(TOO_SOON_TO_BOOK);
 
+      const durationMs = config
+        ? config.slotDurationMinutes * 60_000
+        : current.endTime.getTime() - current.startTime.getTime();
+      const newEnd = new Date(args.newStart.getTime() + durationMs);
+      const mode = modeOfInterview(current);
+
       const oldInterviewers = await getInterviewerRecipients(current.id, tx);
       const oldInterviewerUserIds = await getActiveInterviewerUserIds(current.id, tx);
 
@@ -316,9 +321,9 @@ export async function rescheduleInterview(args: {
         current.domainApplicationId,
         [current.domainApplication.domainId],
         args.newStart,
-        args.newEnd,
+        newEnd,
         tx,
-        args.mode,
+        mode,
         { userId: args.applicantUserId, request: args.request },
       );
 
@@ -331,7 +336,7 @@ export async function rescheduleInterview(args: {
           domainApplicationId: args.domainApplicationId,
           previousInterviewId: current.id,
         },
-        auditMetadata: { startTime: args.newStart.toISOString(), mode: args.mode },
+        auditMetadata: { startTime: args.newStart.toISOString(), mode },
         request: args.request,
       });
 

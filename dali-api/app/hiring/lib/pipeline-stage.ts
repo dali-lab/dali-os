@@ -9,7 +9,7 @@ export type PipelineStage = DomainApplicationStatus | "InProgress";
 
 export const PIPELINE_STAGE_LABELS: Record<PipelineStage, string> = {
   ApplicationOpen: "Application Open",
-  InProgress: "In Progress",
+  InProgress: "In progress",
   Pending: "Pending",
   InvitedToInterview: "Invited to Interview",
   InterviewScheduled: "Interview Scheduled",

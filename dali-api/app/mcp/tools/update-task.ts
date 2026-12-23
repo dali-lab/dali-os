@@ -59,6 +59,12 @@ export const UPDATE_TASK_PROPERTIES = {
     items: { type: "string" },
     description: "Full replacement set. Empty array unassigns everyone.",
   },
+  dependsOn: {
+    type: "array",
+    items: { type: "string" },
+    description:
+      "Full replacement set of task ids this task waits on, all in the same project. The task's own id is dropped. Omit to leave unchanged; empty array clears all dependencies. The task counts as blocked while any of them is not Done or Cancelled.",
+  },
 };
 
 type Input = {
@@ -75,6 +81,7 @@ type Input = {
   sprintNumber?: number;
   offeringId?: string;
   assigneeUserIds?: string[];
+  dependsOn?: string[];
 };
 
 export class UpdateTaskError extends Error {
@@ -112,6 +119,7 @@ export async function runUpdateTask(callerId: string, input: Input) {
   if (input.storyId !== undefined) patch.storyId = input.storyId === "" ? null : input.storyId;
   if (input.domainId !== undefined) patch.domainId = input.domainId === "" ? null : input.domainId;
   if (Array.isArray(input.assigneeUserIds)) patch.assigneeUserIds = input.assigneeUserIds;
+  if (Array.isArray(input.dependsOn)) patch.dependsOnTaskIds = input.dependsOn;
 
   if (input.offeringId !== undefined) patch.offeringId = input.offeringId === "" ? null : input.offeringId;
 

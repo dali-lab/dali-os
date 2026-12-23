@@ -90,11 +90,14 @@ import { runRetentionJanitor } from "~/jobs/retention-janitor.server";
 import { runFormWindows } from "~/jobs/form-windows.server";
 import { runFormReminders } from "~/jobs/form-reminders.server";
 import { runInterviewReminders } from "~/jobs/interview-reminders.server";
+import { runExtensionNotices } from "~/jobs/extension-notices.server";
 import { runStandupPrompts } from "~/jobs/standup-prompts.server";
 import { runTimesheetDueReminders } from "~/jobs/timesheet-due-reminders.server";
 import { runTaskAutoArchive } from "~/jobs/task-auto-archive.server";
 import { runTaskSprints } from "~/jobs/task-sprints.server";
+import { ATTENTION_SETTING_DEFS } from "~/projects/lib/attention";
 import { runMembershipStatusSync } from "~/jobs/membership-status-sync.server";
+import { runChartStringLedgerCheck } from "~/jobs/chart-string-ledger-check.server";
 import { runSigningIssuance } from "~/jobs/signing-issuance.server";
 import { runSlackIdentitySync } from "~/jobs/slack-identity-sync.server";
 import { runOutboundDrain } from "~/lib/outbound.server";
@@ -115,6 +118,8 @@ import { runPartnerSurveySend } from "~/jobs/partner-survey-send.server";
 import { runRecordingFinalizer } from "~/jobs/recording-finalizer.server";
 import { runMeetingRecordPrompts } from "~/jobs/meeting-record-prompts.server";
 import { runMeetingNotesNudge } from "~/jobs/meeting-notes-nudge.server";
+import { runMeetingCheckInCloseOut } from "~/jobs/meeting-check-in-close-out.server";
+import { runMeetingAttendanceWrapUp } from "~/jobs/meeting-attendance-wrap-up.server";
 import { runOpportunitiesFreshness } from "~/jobs/opportunities-freshness.server";
 import { runAlumniOutreachNudge } from "~/jobs/alumni-outreach-nudge.server";
 import { runFilerNudges, runReviewReminders, runStatementReminders, runUnpaidExpenseReminders } from "~/expenses/lib/reminders.server";
@@ -122,6 +127,7 @@ import { EVENTS_DISPATCH_SETTINGS, registerFanOut, runEventsDispatch } from "~/l
 import { webhookFanOut } from "~/lib/webhooks/fan-out.server";
 import { WEBHOOK_DELIVER_SETTINGS, runWebhookDeliver } from "~/jobs/webhook-deliver.server";
 import { runDeveloperAccessSweep } from "~/jobs/developer-access.server";
+import { runCoinEarnings } from "~/lib/coin-earnings.server";
 import {
   DRIVE_TRASH_PURGE_JOB,
   TRASH_RETENTION_DEFAULT_DAYS,
@@ -279,6 +285,13 @@ export const JOBS: JobDefinition[] = [
     handler: runInterviewReminders,
   },
   {
+    name: "extension-notices",
+    description:
+      "Emails applicants with an unsubmitted draft once a cycle's original deadline passes and an extension is in effect.",
+    intervalMinutes: 15,
+    handler: runExtensionNotices,
+  },
+  {
     name: "form-windows",
     description:
       "Publishes and unpublishes forms whose scheduled open/close time has passed.",
@@ -370,9 +383,10 @@ export const JOBS: JobDefinition[] = [
   {
     name: "task-sprints",
     description:
-      "Places dated tasks in their board's sprint, then rolls unfinished tasks into the current sprint when a sprint ends, adding to their carry count and moving only default deadlines. Boards with no sprints are skipped.",
+      "Places dated tasks in their board's sprint, then rolls unfinished tasks into the current sprint when a sprint ends, adding to their carry count and moving only default deadlines. Boards with no sprints are skipped. Its settings also set when the Progress tab flags quiet In progress and In review tasks and repeat carry-overs, and with the Progress attention flag on it closes untouched Backlog tasks and archives finished epics when a term ends.",
     intervalMinutes: 60,
     enabledByDefault: false,
+    settings: ATTENTION_SETTING_DEFS,
     handler: runTaskSprints,
   },
   {
@@ -549,7 +563,7 @@ export const JOBS: JobDefinition[] = [
   {
     name: "timetable-sync",
     description:
-      "Pre-syncs Dartmouth's Undergrad and Grad sections (Academic Sections and Courses APIs) into CourseOffering so the class composer can autofill title, times and rooms. Each current and upcoming term is replaced at once (adds, drops cancelled sections). Fails when every term fails. Off by default; turn it on so members can find their courses.",
+      "Pre-syncs Dartmouth's Undergrad and Grad sections (Academic Sections and Courses APIs) into CourseOffering so the class composer can autofill title, times and rooms. Each current and upcoming term is replaced at once (adds, drops cancelled sections). The current term syncs first on every run. Upcoming terms Dartmouth hasn't published yet are noted, not failed. Fails when no term syncs and one has an error. Off by default; turn it on so members can find their courses.",
     intervalMinutes: 360,
     enabledByDefault: false,
     settings: [
@@ -571,6 +585,14 @@ export const JOBS: JobDefinition[] = [
       },
     ],
     handler: runTimetableSync,
+  },
+  {
+    name: "chart-string-ledger-check",
+    description:
+      "Checks payroll chart strings for the current and next term, and expense category strings, against Dartmouth's ledger, and records what it says. Admins get a notification when a string's status changes, and two weeks before a term when a sponsored project has no string for it. Fails when the Dartmouth API key is missing.",
+    intervalMinutes: 1440,
+    settings: [{ key: "maxPerRun", label: "Max project strings checked per run", unit: "", min: 10, max: 1000, default: 150 }],
+    handler: runChartStringLedgerCheck,
   },
   {
     name: "class-reminders",
@@ -775,6 +797,26 @@ export const JOBS: JobDefinition[] = [
     handler: runMeetingNotesNudge,
   },
   {
+    name: "meeting-check-in-close-out",
+    description:
+      "When self check-in closes (15 min after a sitting ends), marks required people who didn't check in absent, tells each of them, and sends the organizer a summary. Skips optional people, anyone excused or with a pending request, cancelled sittings, and sittings that opened before self check-in was turned on. A sitting moved back into the future is reopened.",
+    intervalMinutes: 5,
+    settings: [
+      { key: "lookbackHours", label: "Catch up on sittings closed in the last", unit: "hours", min: 1, max: 168, default: 24 },
+    ],
+    handler: runMeetingCheckInCloseOut,
+  },
+  {
+    name: "meeting-attendance-wrap-up",
+    description:
+      "For meetings with notes and self check-in off: tells the organizer at the end when people aren't marked, and again the next morning. The next morning it also tells anyone a marker set absent. For any meeting, it reminds the organizer once about Can't make it requests still undecided 48 hours after the end.",
+    intervalMinutes: 5,
+    settings: [
+      { key: "morningHour", label: "Next-morning send hour (Eastern)", unit: "hour", min: 5, max: 12, default: 9 },
+    ],
+    handler: runMeetingAttendanceWrapUp,
+  },
+  {
     name: "opportunities-freshness",
     description:
       "Asks whoever shared a job in Community > Opportunities whether it's still open, closes it when they don't answer or its link stops working, and closes coffee chat asks after a month.",
@@ -816,6 +858,13 @@ export const JOBS: JobDefinition[] = [
       "Reminds owners a week before an API key expires, records keys that expired, and turns off service accounts and webhooks whose owner left the lab.",
     intervalMinutes: 15,
     handler: runDeveloperAccessSweep,
+  },
+  {
+    name: "coin-earnings",
+    description:
+      "Pays pixel lab coins for stories, gallery photos, accepted coffee chats and resume reviews, workshops, journey steps and job posts. Each activity pays once.",
+    intervalMinutes: 5,
+    handler: runCoinEarnings,
   },
 ];
 

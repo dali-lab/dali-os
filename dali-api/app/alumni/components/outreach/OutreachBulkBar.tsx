@@ -3,9 +3,10 @@ import { MenuItem, MenuSeparator } from "~/components/ui/floating";
 import { TASK_STATUSES } from "~/projects/lib/task-board";
 import { boardPolicy } from "~/projects/lib/board-policy";
 import { useProgress } from "~/projects/progress/context";
+import { StatusMenuItem } from "~/projects/progress/StatusMenuItem";
 import { BarButton, BarMenu, BulkBarShell } from "~/projects/progress/list/bulk-bar-parts";
 import type { BulkRequest } from "~/projects/progress/list/bulk-client";
-import { sortInitiatives } from "~/alumni/lib/outreach-model";
+import { liveInitiatives, sortInitiatives } from "~/alumni/lib/outreach-model";
 import { ComposeDialog } from "./ComposeDialog";
 import { useOutreach } from "./outreach-context";
 
@@ -34,9 +35,7 @@ export function OutreachBulkBar({
       <BulkBarShell count={count} busy={busy} ariaLabel="Edit selected alumni" testId="list-bulk-bar" onClear={onClear}>
         <BarMenu label="Status">
           {TASK_STATUSES.filter((s) => !POLICY.rejectedStatuses.includes(s)).map((s) => (
-            <MenuItem key={s} onSelect={() => onApply({ op: "status", value: s })}>
-              {POLICY.statusLabels[s]}
-            </MenuItem>
+            <StatusMenuItem key={s} status={s} label={POLICY.statusLabels[s]} onSelect={() => onApply({ op: "status", value: s })} />
           ))}
         </BarMenu>
         <BarMenu label="Owner">
@@ -49,7 +48,7 @@ export function OutreachBulkBar({
           <MenuItem onSelect={() => onApply({ op: "owner", value: null })}>Unassigned</MenuItem>
         </BarMenu>
         <BarMenu label="Initiative">
-          {sortInitiatives(initiatives).flatMap((i) =>
+          {sortInitiatives(liveInitiatives(initiatives)).flatMap((i) =>
             i.roles.map((r) => (
               <MenuItem key={r.id} onSelect={() => onApply({ op: "story", value: r.id })}>
                 {i.title} · {r.title}

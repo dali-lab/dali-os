@@ -11,7 +11,7 @@ import { redirectToLogin } from "~/lib/login-next";
 import { coreBoardPathFor } from "~/projects/lib/task-board";
 import { boardPathFor } from "~/lib/task-href";
 import { fullName, UNKNOWN_LABEL } from "~/lib/display";
-import { USER_NAME_SELECT } from "~/lib/prisma-shapes";
+import { USER_NAME_PHOTO_SELECT, USER_NAME_SELECT } from "~/lib/prisma-shapes";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { getCollabToken } from "~/lib/collab-token.server";
 import {
@@ -26,6 +26,7 @@ import { listActiveCoreMembers, personName } from "~/lib/core-members.server";
 import { getPresenceUser } from "~/lib/presence-user.server";
 import { type TimelineEpic } from "~/projects/lib/timeline-types";
 import { buildTimelineEpics } from "~/projects/lib/timeline-epics";
+import { resolveProjectTeam, teamPeople } from "~/projects/lib/project-team.server";
 import {
   assignableAssignments,
   taskTermIds,
@@ -41,6 +42,8 @@ import {
   type ProjectWorkStatus,
 } from "~/projects/lib/project-status";
 import { loadProgressBoardData } from "~/projects/lib/progress-board.server";
+import { attentionSettings } from "~/projects/lib/attention-settings.server";
+import { ATTENTION_FLAG } from "~/projects/lib/attention";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { loadProjectDriveScope } from "~/drive/lib/drive-scopes.server";
 import { PROJECT_PAGE_SELECT, PROJECT_FILE_SELECT } from "~/drive/lib/drive.server";
@@ -173,6 +176,9 @@ export async function loadProjectDetail({
           description: true,
           startsAt: true,
           endsAt: true,
+          archivedAt: true,
+          dependencies: { select: { dependsOnEpicId: true } },
+          owner: { select: USER_NAME_PHOTO_SELECT },
           stories: {
             orderBy: { position: "asc" },
             select: {
@@ -182,6 +188,9 @@ export async function loadProjectDetail({
               startsAt: true,
               endsAt: true,
               priority: true,
+              archivedAt: true,
+              dependencies: { select: { dependsOnStoryId: true } },
+              owner: { select: USER_NAME_PHOTO_SELECT },
             },
           },
         },
@@ -417,7 +426,11 @@ export async function loadProjectDetail({
   // so a bar never disappears out from under its children. The span resolution
   // itself lives in ../lib/timeline-epics — the partner hub draws the same bars.
   const epics: TimelineEpic[] = buildTimelineEpics({
-    epics: project.epics,
+    epics: project.epics.map((e) => ({
+      ...e,
+      dependsOn: e.dependencies.map((d) => d.dependsOnEpicId),
+      stories: e.stories.map((st) => ({ ...st, dependsOn: st.dependencies.map((d) => d.dependsOnStoryId) })),
+    })),
     tasks: project.tasks.map((t) => ({
       id: t.id,
       epicId: t.epicId,
@@ -431,10 +444,6 @@ export async function loadProjectDetail({
       fileCount: t.files.length,
     })),
   });
-
-  const storyPriorities = Object.fromEntries(
-    project.epics.flatMap((e) => e.stories.map((st) => [st.id, st.priority] as const)),
-  );
 
   // Viewer's "last opened" stamp per task — fetched in Stage 2, now indexed.
   const viewedAtByTaskId = new Map(taskViews.map((v) => [v.taskId, v.viewedAt]));
@@ -588,7 +597,14 @@ export async function loadProjectDetail({
     const start = span?.startsAt ? new Date(span.startsAt) : null;
     const end = span?.endsAt ? new Date(span.endsAt) : null;
     for (const tid of termIdsInRange(allTerms, start, end)) ids.add(tid);
-    return { id: e.id, title: e.title, termIds: [...ids] };
+    return {
+      id: e.id,
+      title: e.title,
+      termIds: [...ids],
+      archived: e.archivedAt != null,
+      startsAt: e.startsAt?.toISOString() ?? null,
+      endsAt: e.endsAt?.toISOString() ?? null,
+    };
   });
   // Term filter options: the project's planned terms (settings) always appear.
   // Work *derived* into an unplanned term earns that term a filter option too —
@@ -651,20 +667,46 @@ export async function loadProjectDetail({
       startsAt: t.startDate.toISOString(),
       endsAt: t.endDate.toISOString(),
     }));
+  const ownerPhotos = new Map<string, string | null>();
+  const ownerRows = new Map(
+    project.epics.flatMap((e) =>
+      [e.owner, ...e.stories.map((st) => st.owner)].flatMap((o) => (o ? [[o.id, o.photoUrl] as const] : [])),
+    ),
+  );
+  await Promise.all(
+    [...ownerRows].map(async ([id, photoUrl]) => {
+      ownerPhotos.set(id, await resolvePhotoUrl(photoUrl));
+    }),
+  );
+  const ownerOf = (o: { id: string; firstName: string | null; lastName: string | null } | null) =>
+    o ? { id: o.id, name: fullName(o), image: ownerPhotos.get(o.id) ?? null } : null;
+  const members = [...memberMap.entries()]
+    .map(([id, name]) => ({
+      id,
+      name,
+      photoUrl: photoByUserId.get(id) ?? null,
+      domainId: domainByUserId.get(id) ?? null,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const team = await resolveProjectTeam(project.id, { request });
+  const owners =
+    team.source === "none"
+      ? members.map((m) => ({ id: m.id, name: m.name, image: m.photoUrl }))
+      : await teamPeople(team.memberIds);
   const boardOptions: TaskBoardOptions = {
-    members: [...memberMap.entries()]
-      .map(([id, name]) => ({
-        id,
-        name,
-        photoUrl: photoByUserId.get(id) ?? null,
-        domainId: domainByUserId.get(id) ?? null,
-      }))
-      .sort((a, b) => a.name.localeCompare(b.name)),
+    members,
+    owners,
     domains: allDomains.map((d) => ({ id: d.id, name: d.displayName })),
     repoUrls: project.repoUrls,
-    epics: boardEpics,
+    epics: boardEpics.map((be, i) => ({ ...be, owner: ownerOf(project.epics[i].owner) })),
     stories: project.epics.flatMap((e) =>
-      e.stories.map((st) => ({ id: st.id, title: st.title, epicId: e.id })),
+      e.stories.map((st) => ({
+        id: st.id,
+        title: st.title,
+        epicId: e.id,
+        archived: st.archivedAt != null || e.archivedAt != null,
+        owner: ownerOf(st.owner),
+      })),
     ),
     projectFiles: fileRows.map((f) => ({ id: f.id, title: f.title })),
     termSpans,
@@ -803,6 +845,8 @@ export async function loadProjectDetail({
   // the same task rows the board already loaded (the current sprint is derived
   // from term spans), so the bar costs no extra query.
   const statusNow = new Date();
+  const settings = await attentionSettings();
+  const attentionOn = await isFeatureEnabled(ATTENTION_FLAG, auth.user.sub, roles, request);
   const statusFacts = computeProjectStatus(
     {
       projectStatus: project.status as ProjectWorkStatus,
@@ -814,6 +858,7 @@ export async function loadProjectDetail({
         activityAt: t.activityAt,
       })),
       terms: termSpans,
+      staleDays: settings.inProgressQuietDays,
     },
     statusNow,
   );
@@ -831,9 +876,11 @@ export async function loadProjectDetail({
       activityAt: t.activityAt,
     })),
     statusNow,
+    settings.inProgressQuietDays,
   );
 
   const progress = await loadProgressBoardData({
+    attentionSettings: attentionOn ? settings : null,
     projectId: project.id,
     userId: auth.user.sub,
     request,
@@ -931,7 +978,6 @@ export async function loadProjectDetail({
     projectCalendar,
     recentActivity,
     epics,
-    storyPriorities,
     timelineTerms: termSpans,
     tasks,
     boardOptions,

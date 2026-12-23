@@ -1,5 +1,6 @@
 import { prisma } from "~/lib/db.server";
-import { canManageMeeting, canViewMeeting } from "~/calendar/lib/meeting-access.server";
+import { canViewMeeting } from "~/calendar/lib/meeting-access.server";
+import { getAttendanceCaps } from "~/calendar/lib/attendance-access.server";
 import { canReadRecording } from "~/calendar/lib/meeting-recording.server";
 import type { VisibilityRule } from "../types";
 import { keyedBy } from "../visibility-keys";
@@ -22,7 +23,8 @@ export const CALENDAR_VISIBILITY = {
       where: { id: data.meetingId },
       select: MEETING_ACCESS_SELECT,
     });
-    return meeting !== null && canManageMeeting(viewer.userId, meeting, request);
+    if (!meeting) return false;
+    return (await getAttendanceCaps({ user: { sub: viewer.userId } }, meeting, { request })).canSeeTimes;
   }),
   "calendar-recording": keyedBy(["ownerId"], async (event, viewer) => {
     const recording = await prisma.meetingRecording.findUnique({

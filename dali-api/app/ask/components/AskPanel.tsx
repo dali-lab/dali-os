@@ -354,7 +354,7 @@ function Composer({
               onClick={send}
               disabled={!canSend}
               aria-label="Ask"
-              className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-os-item bg-os-accent text-os-bg transition-colors hover:bg-os-accent-hover disabled:bg-os-well disabled:text-os-container-hi"
+              className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-os-item bg-os-accent text-os-on-accent transition-colors hover:bg-os-accent-hover disabled:bg-os-well disabled:text-os-container-hi"
             >
               <ArrowUp className="h-4 w-4" aria-hidden />
             </button>

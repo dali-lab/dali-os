@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { NO_PARENT, panelCrumbs, parentIds, parentLabel, parentOptions, parentValue } from "../parent";
-import { notesToSave, sprintSpan, statusCaption, taskProgress } from "../model";
+import { matchesQuery } from "~/components/ui/floating/search";
+import { NO_PARENT, epicOptions, panelCrumbs, parentArchived, parentIds, parentLabel, parentOptions, parentValue } from "../parent";
+import { archivedNote, notesToSave, sprintSpan, statusCaption, taskProgress } from "../model";
 
 const sprints = [5, 6, 7].map((n, i) => ({
   number: n,
@@ -52,12 +53,61 @@ describe("parent picker", () => {
     stories: [{ id: "s1", title: "Login", epicId: "e1" }],
     epics: [{ id: "e1", title: "Accounts", termIds: [] }],
   };
-  it("offers stories with their epic and epics themselves", () => {
-    expect(parentOptions(options)).toEqual([
-      { value: NO_PARENT, label: "None" },
-      { value: "story:s1", label: "Login", description: "in Accounts" },
-      { value: "epic:e1", label: "Accounts", description: "Epic" },
+  it("groups each epic with its stories under it", () => {
+    const grouped = {
+      stories: [
+        { id: "s1", title: "Login", epicId: "e1" },
+        { id: "s2", title: "Reports", epicId: "e2" },
+        { id: "s3", title: "Signup", epicId: "e1" },
+      ],
+      epics: [
+        { id: "e1", title: "Accounts", termIds: [] },
+        { id: "e2", title: "Billing", termIds: [] },
+      ],
+    };
+    expect(parentOptions(grouped).map((o) => [o.value, o.indent ?? 0])).toEqual([
+      [NO_PARENT, 0],
+      ["epic:e1", 0],
+      ["story:s1", 1],
+      ["story:s3", 1],
+      ["epic:e2", 0],
+      ["story:s2", 1],
     ]);
+  });
+  it("marks epics and stories with their edges and flattened descriptions", () => {
+    const [none, epic, story] = parentOptions(options);
+    expect(none).toEqual({ value: NO_PARENT, label: "None" });
+    expect(epic).toMatchObject({ value: "epic:e1", edge: "epic", hint: "Epic", context: { text: "Epic" } });
+    expect(story).toMatchObject({ value: "story:s1", edge: "story", indent: 1, context: { text: "Story in ", accent: "Accounts" } });
+  });
+  it("matches a search on either the story title or its epic", () => {
+    const found = (q: string) => parentOptions(options).filter((o) => matchesQuery(o, q)).map((o) => o.value);
+    expect(found("login")).toEqual(["story:s1"]);
+    expect(found("accounts")).toEqual(["epic:e1", "story:s1"]);
+  });
+  it("leaves archived stories and epics out of the picker but still labels them", () => {
+    const withArchived = {
+      stories: [...options.stories, { id: "s2", title: "Old login", epicId: "e2", archived: true }],
+      epics: [...options.epics, { id: "e2", title: "Legacy", termIds: [], archived: true }],
+    };
+    expect(parentOptions(withArchived).map((o) => o.value)).toEqual([NO_PARENT, "epic:e1", "story:s1"]);
+    expect(parentLabel({ storyId: "s2", epicId: "e2" }, withArchived)).toBe("Old login in Legacy");
+  });
+  it("lists epics with edges, keeping an archived one that is selected", () => {
+    const epics = [{ id: "e1", title: "Accounts" }, { id: "e2", title: "Legacy", archived: true }];
+    expect(epicOptions(epics).map((o) => o.value)).toEqual(["e1"]);
+    expect(epicOptions(epics, "e2").map((o) => o.value)).toEqual(["e1", "e2"]);
+    expect(epicOptions(epics)[0]).toMatchObject({ edge: "epic" });
+  });
+  it("says whether the current parent is archived", () => {
+    const withArchived = {
+      stories: [...options.stories, { id: "s2", title: "Old login", epicId: "e2", archived: true }],
+      epics: [...options.epics, { id: "e2", title: "Legacy", termIds: [], archived: true }],
+    };
+    expect(parentArchived({ storyId: "s2", epicId: "e2" }, withArchived)).toBe(true);
+    expect(parentArchived({ storyId: "", epicId: "e2" }, withArchived)).toBe(true);
+    expect(parentArchived({ storyId: "s1", epicId: "e1" }, withArchived)).toBe(false);
+    expect(parentArchived({ storyId: "", epicId: "" }, withArchived)).toBe(false);
   });
   it("resolves a story to its epic and clears both for no parent", () => {
     expect(parentIds("story:s1", options.stories)).toEqual({ storyId: "s1", epicId: "e1" });
@@ -97,5 +147,23 @@ describe("panel breadcrumb", () => {
       { kind: "story", id: "s1", title: "Login", current: true },
     ]);
     expect(panelCrumbs({ type: "epic", id: "e1" }, tasks, options)).toEqual([{ kind: "epic", id: "e1", title: "Accounts", current: true }]);
+  });
+});
+
+describe("archivedNote", () => {
+  it("says when an item was archived", () => {
+    expect(archivedNote("2026-12-01T15:00:00.000Z")).toBe("It was archived Dec 1. It's hidden from views until restored.");
+  });
+  it("names who archived it by first name, and falls back when nobody is recorded", () => {
+    expect(archivedNote("2026-11-30T15:00:00.000Z", { id: "u", name: "Grace Hopper" })).toBe(
+      "Grace archived it Nov 30. It's hidden from views until restored.",
+    );
+    expect(archivedNote("2026-11-30T15:00:00.000Z", null)).toBe("It was archived Nov 30. It's hidden from views until restored.");
+    expect(archivedNote("2026-11-30T15:00:00.000Z", { id: "u", name: "" })).toBe(
+      "It was archived Nov 30. It's hidden from views until restored.",
+    );
+  });
+  it("names the lab's day, not the UTC day, for an evening archive", () => {
+    expect(archivedNote("2026-12-02T03:30:00.000Z")).toBe("It was archived Dec 1. It's hidden from views until restored.");
   });
 });

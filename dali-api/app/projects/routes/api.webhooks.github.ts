@@ -135,6 +135,7 @@ async function handleIssues(payload: Record<string, unknown>): Promise<void> {
         taskId: task.id,
         projectId: task.projectId,
         actor: SYSTEM,
+        offTeam: "skip",
         ...(action === "assigned" ? { add: [user.id] } : { remove: [user.id] }),
       });
       if (added.length > 0) {

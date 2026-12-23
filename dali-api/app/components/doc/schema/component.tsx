@@ -7,7 +7,8 @@ import { createReactBlockSpec } from "@blocknote/react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { IconButton } from "~/components/ui/IconButton";
-import { kindDef, parseComponentData, type ComponentData, type KindDef } from "../components/kinds";
+import { buttonClasses } from "~/components/ui/Button";
+import { isEmptyComponent, kindDef, parseComponentData, type ComponentData, type KindDef } from "../components/kinds";
 import { ComponentView } from "../components/views";
 import { CardsEditor } from "../components/editors/CardsEditor";
 import { ChipsEditor } from "../components/editors/ChipsEditor";
@@ -20,6 +21,7 @@ import { StatsEditor } from "../components/editors/StatsEditor";
 import { TimelineEditor } from "../components/editors/TimelineEditor";
 import { startItemDrag } from "../components/editors/reorder";
 import { componentConfig } from "./configs";
+import { parseComponent } from "./html-parse";
 import { onFreshComponent, takeFreshComponent } from "./fresh-components";
 
 function ComponentForm({
@@ -136,7 +138,7 @@ function ComponentForm({
           <button type="button" className="dali-cmp-mini dali-cmp-cancel" onClick={onClose}>
             Cancel
           </button>
-          <button type="submit" className="os-btn-primary os-btn-primary--sm dali-cmp-done">
+          <button type="submit" className={buttonClasses("primary", "sm", "dali-cmp-done")}>
             Done
           </button>
         </div>
@@ -255,6 +257,16 @@ export function ComponentBlock({
             setEditing(false);
           }}
         />
+      ) : editable && isEmptyComponent(def, parsed) ? (
+        <button
+          type="button"
+          className="dali-cmp-empty"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => setEditing(true)}
+        >
+          <Plus size={14} strokeWidth={1.5} aria-hidden />
+          Add to {def.title.toLowerCase()}
+        </button>
       ) : (
         <>
           <ComponentView kind={kind} data={parsed} />
@@ -276,6 +288,7 @@ export function ComponentBlock({
 }
 
 const createComponentBlock = createReactBlockSpec(componentConfig, {
+  parse: parseComponent,
   render: (props) => (
     <ComponentBlock
       blockId={props.block.id}

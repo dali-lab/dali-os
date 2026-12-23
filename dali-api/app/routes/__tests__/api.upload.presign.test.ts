@@ -5,6 +5,7 @@ vi.mock("~/lib/auth", () => ({
 }));
 // Factory mock: the real roles module reaches ~/lib/db.
 vi.mock("~/lib/roles", () => ({ isLabMember: vi.fn() }));
+vi.mock("~/education/lib/submission-files.server", () => ({ canUploadSubmissionFile: vi.fn() }));
 vi.mock("~/lib/s3.server", () => ({
   getUploadPost: vi.fn(),
   getDownloadUrl: vi.fn(),
@@ -15,6 +16,7 @@ vi.mock("~/lib/s3.server", () => ({
 import { requireAuth } from "~/lib/auth";
 import { getUploadPost, isS3Configured } from "~/lib/s3.server";
 import { isLabMember } from "~/lib/roles";
+import { canUploadSubmissionFile } from "~/education/lib/submission-files.server";
 import { _resetForTests } from "~/lib/rate-limit";
 import { MAX_FILE_STORE_BYTES, MAX_FORM_UPLOAD_BYTES, MAX_UPLOAD_BYTES } from "~/lib/file-validation";
 import { action } from "~/routes/api.upload.presign";
@@ -531,5 +533,18 @@ describe("POST /api/upload/presign rate limiting", () => {
       const res = await action({ request: makeRequest() } as any);
       expect(res.status).toBe(401);
     }
+  });
+
+  it("signs a submission upload only for a student enrolled for that assignment", async () => {
+    const body = { key: "education/submissions/a1/essay.pdf", contentType: "application/pdf" };
+    vi.mocked(canUploadSubmissionFile).mockResolvedValue(false);
+    expect((await action({ request: makeRequest(body) } as any)).status).toBe(403);
+    expect(getUploadPost).not.toHaveBeenCalled();
+    expect(canUploadSubmissionFile).toHaveBeenCalledWith(USER_ID, "a1");
+
+    vi.mocked(canUploadSubmissionFile).mockResolvedValue(true);
+    const res = await action({ request: makeRequest(body) } as any);
+    expect(res.status).toBe(200);
+    expect(lastSignedKey()).toEqual(minted("education/submissions/a1", `-${TAG}_essay.pdf`));
   });
 });

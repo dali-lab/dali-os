@@ -312,3 +312,44 @@ describe("PlanTimeline", () => {
     expect(document.querySelector('[data-empty-state-art="timeline-bars"]')).not.toBeNull();
   });
 });
+
+describe("PlanTimeline Not scheduled group", () => {
+  const unscheduled = row({ id: "e2", title: "Someday", startMs: null, endMs: null, children: [] });
+
+  it("puts a Not scheduled header before the first epic without weeks when grouping is on", () => {
+    setup({ rows: [row(), unscheduled], groupUnscheduled: true });
+    const groups = host!.querySelectorAll('[data-group="unscheduled"]');
+    expect(groups).toHaveLength(1);
+    expect(groups[0]!.textContent).toBe("Not scheduled");
+    const order = Array.from(host!.querySelectorAll("[data-label]")).map((el) => el.getAttribute("data-label"));
+    expect(order).toEqual(["e1", "e2"]);
+    expect(groups[0]!.nextElementSibling?.getAttribute("data-label")).toBe("e2");
+  });
+
+  it("shows no header without grouping or when every epic is scheduled", () => {
+    setup({ rows: [row(), unscheduled] });
+    expect(host!.querySelector('[data-group="unscheduled"]')).toBeNull();
+    cleanup();
+    setup({ rows: [row()], groupUnscheduled: true });
+    expect(host!.querySelector('[data-group="unscheduled"]')).toBeNull();
+  });
+
+  it("keeps grid rows as tall as label rows so the two columns stay aligned", () => {
+    setup({ rows: [row(), unscheduled], groupUnscheduled: true });
+    expect(host!.querySelectorAll("[data-row]")).toHaveLength(2);
+  });
+});
+
+describe("PlanTimeline expand all", () => {
+  it("opens every epic's stories when expandAll is on and lets one be collapsed", () => {
+    setup({ expandAll: true });
+    expect(screen.getByText("Sign up")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("Collapse Onboarding"));
+    expect(screen.queryByText("Sign up")).toBeNull();
+  });
+
+  it("starts collapsed when expandAll is off", () => {
+    setup({ expandAll: false });
+    expect(screen.queryByText("Sign up")).toBeNull();
+  });
+});

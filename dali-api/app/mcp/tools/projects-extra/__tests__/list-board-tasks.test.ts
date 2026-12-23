@@ -27,6 +27,7 @@ const row = (over: Record<string, unknown> = {}) => ({
   completedAt: null,
   offeringId: "o1",
   createdAt: new Date("2026-10-01T12:00:00Z"),
+  dependencies: [],
   assignees: [{ userId: "u2" }],
   ...over,
 });
@@ -84,6 +85,7 @@ describe("list_board_tasks", () => {
         offeringId: "o1",
         createdAt: "2026-10-01T12:00:00.000Z",
         assigneeUserIds: ["u2"],
+        blocked: false,
       },
     ]);
     await runListBoardTasks("u1", { board: "core" });

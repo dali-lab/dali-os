@@ -34,6 +34,7 @@ import { revealInDriveHref } from "~/drive/lib/drive-crumbs";
 import { useOsChrome } from "~/components/os-chrome";
 import { Spinner } from "~/components/ui/Spinner";
 import { cn } from "~/lib/cn";
+import { Z } from "~/components/ui/z";
 import { ShareDialog } from "~/components/sharing/ShareDialog";
 import { FolderPicker } from "~/components/drive/FolderPicker";
 import { useDriveDestinations } from "~/components/drive/use-drive-destinations";
@@ -1009,7 +1010,7 @@ export function DocumentEditor({
           <MoreHorizontal className={actionIcon} />
         </button>
         {moreMenuOpen && (
-          <div className={cn("absolute right-0 z-30 mt-1 w-56 max-w-[calc(100vw-1rem)] p-1 text-sm", popover)}>
+          <div className={cn("absolute right-0 mt-1 w-56 max-w-[calc(100vw-1rem)] p-1 text-sm", Z.chrome, popover)}>
             {overflowRows}
           </div>
         )}
@@ -1070,7 +1071,7 @@ export function DocumentEditor({
       >
         {belowTabs && (
           <div
-            className={cn("sticky z-10 overflow-hidden rounded-t-xl", flat ? "bg-[var(--color-page)]" : "bg-card")}
+            className={cn("sticky overflow-hidden rounded-t-xl", Z.sticky, flat ? "bg-[var(--color-page)]" : "bg-card")}
             style={{ top: stickyTop }}
           >
             {belowTabs}
@@ -1195,7 +1196,7 @@ export function DocumentEditor({
                   {backlinks.length} backlink{backlinks.length === 1 ? "" : "s"}
                 </button>
                 {backlinksOpen && (
-                  <div className={cn("absolute left-0 top-full z-30 mt-1 w-64 p-1 text-sm", OS_SURFACE_CLASS)}>
+                  <div className={cn("absolute left-0 top-full mt-1 w-64 p-1 text-sm", Z.chrome, OS_SURFACE_CLASS)}>
                     {backlinks.map((bl) => (
                       <a
                         key={bl.id}
@@ -1378,7 +1379,7 @@ export function DocumentEditor({
 
   const dockLayer = dock && dockSpan && (
     <div
-      className="pointer-events-none fixed bottom-5 z-30 flex justify-center px-4"
+      className={`pointer-events-none fixed bottom-5 ${Z.chrome} flex justify-center px-4`}
       style={{ left: dockSpan.left, width: dockSpan.width }}
     >
       {dock}

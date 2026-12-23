@@ -29,6 +29,7 @@ import { CompleteConfirmModal } from "~/hiring/components/lead-cycle/LeadCycleMo
 import { CloseDateNotice } from "~/hiring/components/lead-cycle/CloseDateCard";
 import { useLeadCycleData, STATUS_FLOW } from "~/hiring/components/lead-cycle/use-lead-cycle-data";
 import { SetupTab } from "~/hiring/components/lead-cycle/SetupTab";
+import { FeedbackRequestsPanel } from "~/hiring/components/FeedbackRequestsPanel";
 import { ReviewTab, InterviewersSection } from "~/hiring/components/lead-cycle/ReviewTab";
 import { InterviewsTab } from "~/hiring/components/lead-cycle/InterviewsTab";
 import { DecisionsTab, DecisionList, usePendingDecisions, type DecisionListContext } from "~/hiring/components/lead-cycle/DecisionsTab";
@@ -169,7 +170,7 @@ export default function HiringLeadCycleDetails() {
       !(await dialog.confirm({
         title: 'Close applications?',
         description:
-          "This stops accepting new applications and moves the cycle to Under Review. Applicants who haven't submitted won't be able to submit.",
+          "This stops accepting new applications and moves the cycle to under review. Applicants who haven't submitted won't be able to submit.",
         confirmLabel: 'Close applications',
         tone: 'destructive',
       }))
@@ -325,6 +326,11 @@ export default function HiringLeadCycleDetails() {
           onComplete={() => setShowCompleteConfirm(true)}
           acceptAfterCycle={canAcceptAfterCycle({ applicants: cycle.applicants, status: cycleStatus }) ? loaderData.addedAfterCycle : null}
         />
+      )}
+      {tab === 'decisions' && !decisionCtx.confidentialityRequired && (
+        <NavSection id="feedback-requests" title="Feedback requests">
+          <FeedbackRequestsPanel cycleId={cycle.id} />
+        </NavSection>
       )}
       </SectionNavLayout>
     </div>

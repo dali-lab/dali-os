@@ -282,7 +282,7 @@ export function RubricDetail() {
       versionSidebar={versionSidebar}
     >
       {isCreatingVersion ? (
-        <div className="bg-card rounded-xl border border-border shadow-sm overflow-hidden flex flex-col min-h-[500px]">
+        <div className="bg-card rounded-xl border border-border overflow-hidden flex flex-col min-h-[500px]">
           {/* Editor toolbar */}
           <div className="p-4 border-b border-border bg-muted/50 flex justify-between items-center flex-wrap gap-2">
             <div className="flex items-center gap-3">
@@ -375,7 +375,7 @@ export function RubricDetail() {
                                 />
                               </div>
                               <div className="col-span-1">
-                                <label className="block text-xs font-medium text-foreground/70 mb-1">Max Score</label>
+                                <label className="block text-xs font-medium text-foreground/70 mb-1">Max score</label>
                                 <TextInput
                                   size="sm"
                                   type="number"
@@ -470,7 +470,7 @@ export function RubricDetail() {
 
               {/* Add-criterion form */}
               <div className="bg-card border border-border rounded-lg p-4">
-                <h4 className="text-sm font-bold text-foreground mb-3">Add Criterion</h4>
+                <h4 className="text-sm font-bold text-foreground mb-3">Add criterion</h4>
                 <div className="space-y-3">
                   <div className="grid grid-cols-4 gap-3">
                     <div className="col-span-3">
@@ -488,7 +488,7 @@ export function RubricDetail() {
                         type="number"
                         min="1"
                         max="100"
-                        placeholder="Max Score"
+                        placeholder="Max score"
                         value={newMaxScore}
                         onChange={(e) => setNewMaxScore(parseInt(e.target.value) || 5)}
                       />
@@ -517,7 +517,7 @@ export function RubricDetail() {
         </div>
       ) : selectedVersion ? (
         // Read-only view of a saved version
-        <div className="bg-card rounded-xl border border-border shadow-sm overflow-hidden min-h-[500px]">
+        <div className="bg-card rounded-xl border border-border overflow-hidden min-h-[500px]">
           <div className="p-6 border-b border-border flex justify-between items-start">
             <div>
               <h2 className="text-xl font-bold text-foreground mb-2">
@@ -567,7 +567,7 @@ export function RubricDetail() {
           </div>
         </div>
       ) : (
-        <div className="bg-card rounded-xl border border-border shadow-sm flex items-center justify-center min-h-[500px] text-muted-foreground">
+        <div className="bg-card rounded-xl border border-border flex items-center justify-center min-h-[500px] text-muted-foreground">
           Select a version to view details
         </div>
       )}

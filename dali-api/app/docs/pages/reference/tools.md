@@ -797,7 +797,7 @@ Get the full context for a domain application: answers, reviews, decisions, ever
 
 ### `get_attendance_overview`
 
-Admin view of self check-in attendance across all meetings, with optional term filter. Returns meetings newest first (undated meetings last) with per-meeting invited/checkedIn counts and, by default, attendee lists. Pass includeAttendees false for counts only. Pass page.nextCursor as cursor to read the next page until page.hasMore is false; page.total is the number of matching meetings. Core leads only.
+Admin view of self check-in attendance across all meetings, with optional term filter. Returns meetings newest first (undated meetings last) with per-meeting invited/checkedIn counts and, by default, attendee lists. summary counts every recorded sitting the way the app does: attendanceRate is here divided by invited minus excused and optional people, with optional people who came counted on both sides. Attendees carry status (Here, Absent, Excused, or null when not marked), late, optional and reason. Pass includeAttendees false for counts only. Pass page.nextCursor as cursor to read the next page until page.hasMore is false; page.total is the number of matching meetings. Core leads only.
 
 - **Scope:** `mcp:admin`
 - **Who can use it:** Core members
@@ -1065,7 +1065,7 @@ Fetch full detail for a scheduled meeting: time, duration, URL, meeting type, Co
 
 ### `get_meeting_attendance`
 
-Get the attendance roster for a scheduled meeting. A recurring meeting keeps a roster per occurrence; pass occurrenceStart to pick one (default: the first). Caller must be the organizer, Core, or a project member for project-scoped meetings.
+Get the attendance roster for a scheduled meeting. A recurring meeting keeps a roster per occurrence; pass occurrenceStart to pick one (default: the first). Each attendee has a status (Here, Absent, Excused, or null when not marked), late, optional and the reason everyone invited sees. summary counts the sitting the way the app does: attendanceRate is here divided by invited minus excused and optional people, with optional people who came counted on both sides. Times (checkedInAt, arrivedAt, markedAt) are returned only to the organizer, P3 mentors on the meeting's project this term, and Core, plus your own. Caller must be the organizer, Core, or a project member for project-scoped meetings.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -1125,7 +1125,7 @@ Read a single mentor note by id. Returns normalized block JSON content, vibe, an
 
 ### `get_my_agreement`
 
-Read one agreement binding as the caller. view to_sign (default) returns the body, signing fields and merge variables, so you can inspect it before sign_document; it needs the caller to be in the audience or to have signed already. view signed returns the caller's own signed copy: signature id, version, typed name and signing time.
+Read one agreement binding as the caller. view to_sign (default) returns the body, signing fields and merge variables, so you can inspect it before sign_document; it needs the caller to be in the audience or to have signed already. closed is rescinded or archived when it can't be signed any more, otherwise null. view signed returns the caller's own signed copy: signature id, version, typed name and signing time.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -1325,7 +1325,7 @@ Read a staffing cycle's board: every proposed and confirmed assignment grouped b
 
 ### `get_task`
 
-Get a task's full detail: description, checklist, comments, assignees, GitHub link, linked files, and its sprint fields (sprintStartsOn, sprintNumber, carryCount, completedAt, dueAtDefault, offeringId). Core board tasks are readable by Core members only. Read-only. Comments are the newest page, shown oldest first, with commentCount as the total. When commentsPage.hasMore is true, pass commentsPage.nextCursor as cursor (with the same limit) to read the next older comments.
+Get a task's full detail: description, checklist, its epic and story (each with an archived flag), comments, assignees, GitHub link, linked files, and its sprint fields (sprintStartsOn, sprintNumber, carryCount, completedAt, dueAtDefault, offeringId). With the Progress attention flag on it also carries attention, the reasons it needs a look (quiet-in-progress, quiet-in-review, carried, unassigned-in-sprint). blockedBy lists the tasks it waits on and blocks the tasks waiting on it, each as { id, title, status }; blocked is true while any blockedBy task is not Done or Cancelled. Core board tasks are readable by Core members only. Read-only. Comments are the newest page, shown oldest first, with commentCount as the total. When commentsPage.hasMore is true, pass commentsPage.nextCursor as cursor (with the same limit) to read the next older comments.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -1608,7 +1608,7 @@ List stories (blog posts) on the Stories front page: every published post, the c
 
 ### `list_board_tasks`
 
-List the tasks on the Core or Education taskboard. Core: Core members only. Education: current-term instructors and Core. Defaults to open work (Backlog, Todo, InProgress, InReview); pass status to include Done or Cancelled. Filter by ownerUserId (assignee), offeringId (the Education offering a task is linked to) and dueBefore (YYYY-MM-DD, inclusive). Soonest deadline first. Excludes archived tasks. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Read-only.
+List the tasks on the Core or Education taskboard. Core: Core members only. Education: current-term instructors and Core. Defaults to open work (Backlog, Todo, InProgress, InReview); pass status to include Done or Cancelled. Filter by ownerUserId (assignee), offeringId (the Education offering a task is linked to) and dueBefore (YYYY-MM-DD, inclusive). Soonest deadline first. Each task carries blocked (true while it waits on a task that is not Done or Cancelled); filter with dependencies (blocked or blocking). Filter with attention true for tasks that have gone quiet, been moved sprint after sprint, or sit in the current sprint with nobody on them; with the Progress attention flag on each task also carries attention, a list of reasons. Excludes archived tasks. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Read-only.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -1617,8 +1617,10 @@ List the tasks on the Core or Education taskboard. Core: Core members only. Educ
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
+| `attention` | boolean | No | true: only tasks that need attention (quiet In progress or In review, moved sprint after sprint, or in the current sprint with nobody on them). Needs the Progress attention flag. |
 | `board` | enum | Yes | Which taskboard to read. One of `"core"`, `"education"`. |
 | `cursor` | string | No | Pass page.nextCursor from the previous response to get the next page. |
+| `dependencies` | enum | No | blocked: only tasks that wait on something not yet Done or Cancelled. blocking: only open tasks that an open task waits on. One of `"blocked"`, `"blocking"`. |
 | `dueBefore` | string | No | Only tasks due on or before this day (YYYY-MM-DD). |
 | `limit` | integer | No | Page size (default 50, max 100). Minimum 1. Maximum 100. |
 | `offeringId` | string | No | Only tasks linked to this Education offering. Minimum length 1. |
@@ -1672,7 +1674,7 @@ List version history snapshots for a collaborative document. Access is gated by 
 
 ### `list_comments`
 
-List comment threads on a document (Page) or project file. With targetType story, lists a user story's comments (flat, oldest first; same read access as the story's board). Pages by root comment, oldest first, and each root is followed by all of its replies. limit counts root comments. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Permissions: docs require view access; files require Core or project membership.
+List comment threads on a document (Page) or project file. With targetType story or epic, lists a user story's or epic's comments (flat, oldest first; same read access as its board). Pages by root comment, oldest first, and each root is followed by all of its replies. limit counts root comments. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Permissions: docs require view access; files require Core or project membership.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -1685,7 +1687,7 @@ List comment threads on a document (Page) or project file. With targetType story
 | `limit` | integer | No | Page size (default 50, max 200). Minimum 1. Maximum 200. |
 | `slideId` | string | No | Slide decks only: return only the threads anchored to this slide (slide, element and text comments). Minimum length 1. |
 | `targetId` | string | Yes | ID of the target. Minimum length 1. |
-| `targetType` | enum | Yes | The kind of target: 'doc' (Page), 'file' (ProjectFile), or 'story' (UserStory). One of `"doc"`, `"file"`, `"story"`. |
+| `targetType` | enum | Yes | The kind of target: 'doc' (Page), 'file' (ProjectFile), 'story' (UserStory) or 'epic' (Epic). One of `"doc"`, `"file"`, `"story"`, `"epic"`. |
 
 ### `list_core_milestones`
 
@@ -1800,7 +1802,7 @@ List every operator-editable email: its key, area, what sends it, which {{variab
 
 ### `list_epics`
 
-List a project's epics with their user stories. Ordered by position. Each epic and story carries status (the effective status: the pinned statusOverride if set, else computedStatus rolled up from its tasks), computedStatus and statusOverride. The status filter matches the effective status. Stories also carry their checklist and commentCount. Pass page.nextCursor as cursor to read the next page of epics until page.hasMore is false. Each epic carries all of its stories.
+List a project's epics with their user stories. Ordered by position. Each epic and story carries status (the effective status: the pinned statusOverride if set, else computedStatus rolled up from its tasks), computedStatus and statusOverride. The status filter matches the effective status. Stories also carry their checklist and commentCount. Pass page.nextCursor as cursor to read the next page of epics until page.hasMore is false. Each epic and story also carries dependsOn (ids of what it waits on), blocked (true while any of them is not Done or Cancelled) and dateConflicts ([{ blockerId, startsBeforeBlockerEnds: true }] for each one it is scheduled to start before it ends, using the dates the Timeline draws). Each epic carries all of its stories, plus its owner, successMetric and archivedAt. An epic with no weeks set is still listed, with startsAt and endsAt null (the Not scheduled group on the Timeline). Archived epics, and archived stories, are left out unless includeArchived is true. With the Progress attention flag on, each epic also carries attention: a list of past-end (its end date has passed with tasks still open) and no-tasks (running for a week with no tasks).
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -1810,6 +1812,7 @@ List a project's epics with their user stories. Ordered by position. Each epic a
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `cursor` | string | No | Pass page.nextCursor from the previous response to get the next page. |
+| `includeArchived` | boolean | No |  |
 | `limit` | integer | No | Page size (default 50, max 200). Minimum 1. Maximum 200. |
 | `projectId` | string | Yes | Minimum length 1. |
 | `status` | enum[] | No | One of `"Backlog"`, `"Todo"`, `"InProgress"`, `"InReview"`, `"Done"`, `"Cancelled"`. Maximum 6 items. |
@@ -2197,7 +2200,7 @@ Return the authenticated DALI OS member's in-app notifications. By default retur
 
 ### `list_my_tasks`
 
-List project tasks the authenticated DALI OS member is assigned to. Defaults to open work (excludes Done and Cancelled). Each task carries its sprint fields (sprintStartsOn, carryCount, completedAt, dueAtDefault, offeringId). Excludes archived tasks and archived projects. Filter by status or projectId. Pass page.nextCursor as cursor to read the next page until page.hasMore is false.
+List project tasks the authenticated DALI OS member is assigned to. Defaults to open work (excludes Done and Cancelled). Each task carries its sprint fields (sprintStartsOn, carryCount, completedAt, dueAtDefault, offeringId). Excludes archived tasks and archived projects. Each task names its epic; epicArchived is true when that epic is archived. Each task carries blocked (true while it waits on a task that is not Done or Cancelled). Filter by status, projectId, dependencies (blocked or blocking) or attention (true: only tasks that have gone quiet or been moved sprint after sprint). With the Progress attention flag on each task also carries attention, a list of reasons it needs a look. Pass page.nextCursor as cursor to read the next page until page.hasMore is false.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -2206,7 +2209,9 @@ List project tasks the authenticated DALI OS member is assigned to. Defaults to 
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
+| `attention` | boolean | No | true: only tasks that need attention (quiet In progress or In review, moved sprint after sprint, or in the current sprint with nobody on them). Needs the Progress attention flag. |
 | `cursor` | string | No | Pass page.nextCursor from the previous response to get the next page. |
+| `dependencies` | enum | No | blocked: only tasks that wait on something not yet Done or Cancelled. blocking: only open tasks that an open task waits on. One of `"blocked"`, `"blocking"`. |
 | `limit` | integer | No | Page size (default 50, max 100). Minimum 1. Maximum 100. |
 | `projectId` | string | No | Restrict to a single project. Minimum length 1. |
 | `status` | enum[] | No | Restrict to these task statuses. Default ['Todo','InProgress','InReview'] — pass explicit list to include Done/Cancelled. One of `"Backlog"`, `"Todo"`, `"InProgress"`, `"InReview"`, `"Done"`, `"Cancelled"`. Maximum 6 items. |
@@ -2556,7 +2561,7 @@ Manage time-boxed Activities (onboarding hunts and site modes). action=create: c
 
 ### `manage_agreement`
 
-Core-only. Create, rename, publish, activate, update, delete_version, or archive a signing document/agreement. Actions: create · rename · publish · activate · update · delete_version · archive. Putting a version in force (activate) records the pre-signed admin-signature counter-signatures placed in the body. Update edits the config facets (gate scope / audience / cadence). delete_version removes an unpublished/unsigned draft version. archive toggles the archivedAt timestamp on the document. Reminders go through remind_agreement_signers.
+Core-only. Create, rename, publish, activate, rescind, update, delete_version, or archive a signing document/agreement. Actions: create · rename · publish · activate · rescind · update · delete_version · archive. Putting a version in force (activate) records the pre-signed admin-signature counter-signatures placed in the body and sends sign requests; when it replaces an earlier version, people are told it was updated, with the optional note. rescind takes one binding out of force: it stops taking signatures and everyone who was asked to sign is told it was withdrawn, with the optional note. Update edits the config facets (gate scope / audience / cadence). delete_version removes an unpublished/unsigned draft version. archive toggles the archivedAt timestamp on the document. Reminders go through remind_agreement_signers.
 
 - **Scope:** `mcp:admin`
 - **Who can use it:** Core members
@@ -2565,13 +2570,15 @@ Core-only. Create, rename, publish, activate, update, delete_version, or archive
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `action` | enum | Yes | One of `"create"`, `"rename"`, `"publish"`, `"activate"`, `"update"`, `"delete_version"`, `"archive"`. |
+| `action` | enum | Yes | One of `"create"`, `"rename"`, `"publish"`, `"activate"`, `"rescind"`, `"update"`, `"delete_version"`, `"archive"`. |
 | `audience` | enum | No | Target audience. NewMembers = this cycle's General/Fellowship hires; Members = returning active members (not new); Mentors = all mentors; Group = a user group (see audienceGroupId). Set on create (defaults to Manual) or update. One of `"Manual"`, `"NewMembers"`, `"Members"`, `"Mentors"`, `"HiringParticipants"`, `"Group"`. |
 | `audienceGroupId` | string | No | Only for audience=Group. A GroupDefinition id to target a fixed group; omit (or pass empty) to target the binding's term group — everyone active/staffed that term, so a per-term agreement auto-rolls each term. Ignored for other audiences (cleared). |
+| `bindingId` | string | No | Required for rescind. A bindingId from list_agreements. |
 | `cadence` | enum | No | Signing cadence. Set on create (defaults to Once) or update. One of `"Once"`, `"PerTerm"`, `"PerCycle"`. |
-| `documentId` | string | No | Required for rename, publish, activate, update. |
+| `documentId` | string | No | Required for rename, publish, activate, rescind, update. |
 | `gateScope` | enum | No | Gate scope. Set on create (defaults to None) or update. One of `"None"`, `"App"`, `"HiringCycle"`. |
 | `name` | string | No | Document name. Required for create; used by rename. |
+| `note` | string | No | Optional for activate and rescind: the reason, shown to the people notified. Maximum length 300. |
 | `termId` | string | No | Optional for activate on a per-term agreement: the term to issue it for, such as an upcoming term. Defaults to the current term. |
 | `versionId` | string | No | Required for publish, activate. |
 
@@ -2638,7 +2645,7 @@ Remove a connected calendar account link, or toggle a sub-calendar's visibility 
 
 ### `manage_class`
 
-Create, update, or delete a Dartmouth class for yourself. Classes appear in the DALI calendar. Use 'create' or 'update' with a periodCode (e.g. '2A') for scheduled classes, or omit it and provide customMeetings for irregular schedules. A class from search_timetable_courses can pass just offeringCrn: its meeting times and rooms (x-hour included when includeXHour is true) come from the section. The destination controls where events live — use 'local' for DALI-only.
+Create, update, or delete a Dartmouth class for yourself. Classes appear in the DALI calendar. Use 'create' or 'update' with a periodCode (e.g. '2A') for scheduled classes, or omit it and provide customMeetings for irregular schedules. A class from search_timetable_courses can pass just offeringCrn: its meeting times and rooms come from the section, X-hour included unless includeXHour is false. The destination controls where events live — use 'local' for DALI-only.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow
@@ -2655,7 +2662,7 @@ Create, update, or delete a Dartmouth class for yourself. Classes appear in the 
 | `customMeetings[].endMin` | integer | No | Minimum 0. Maximum 1439. |
 | `customMeetings[].startMin` | integer | No | Minimum 0. Maximum 1439. |
 | `destination` | string | No | Where to store the class events. 'local' = DALI-only layer; 'google-dedicated:&lt;linkId&gt;' = dedicated Classes calendar on a Google account; 'google-primary:&lt;linkId&gt;' = primary calendar; 'google-calendar:&lt;linkId&gt;:&lt;calendarId&gt;' = specific sub-calendar. Use list_my_calendar_links to find linkIds. |
-| `includeXHour` | boolean | No | Include the x-hour meeting for this period (default false). |
+| `includeXHour` | boolean | No | Put the X-hour on the calendar too. Defaults to true on create; on update, leaving it out keeps the class's current choice. |
 | `location` | string | No | Classroom or location string (optional). Maximum length 200. |
 | `offeringCrn` | string | No | CourseOffering CRN from the timetable (optional). |
 | `periodCode` | string | No | Dartmouth period code (e.g. '2A', '10'). Provide periodCode, customMeetings or offeringCrn for create/update. Maximum length 10. |
@@ -2827,8 +2834,9 @@ Create, update, delete or bulk-generate sessions for an education offering, or o
 | `action` | enum | Yes | One of `"create"`, `"update"`, `"delete"`, `"generate_series"`, `"set_check_in_open"`. |
 | `count` | number | No | generate_series interval mode: number of sessions (max 30). |
 | `datetime` | string | No | ISO datetime start. Required for create. |
-| `endTime` | string | No | generate_series weekday mode: optional HH:MM end time for each session. |
-| `endsAt` | string | No | Optional ISO datetime end (create and update). Must be after datetime. On update, moving datetime without endsAt keeps the session's length. |
+| `durationMinutes` | number | No | generate_series interval mode: length of each session in minutes. Required in interval mode. |
+| `endTime` | string | No | generate_series weekday mode: HH:MM end time for each session. Required; must be after startTime. |
+| `endsAt` | string | No | ISO datetime end. Required for create; must be after datetime. On update, moving datetime without endsAt keeps the session's length. |
 | `intervalDays` | number | No | generate_series interval mode: days between sessions (max 30, default 7). |
 | `location` | string | No | Optional location. |
 | `notes` | string | No | Optional notes. |
@@ -2879,9 +2887,10 @@ Edit one operator-editable email, identified by its registry key (see list_email
 
 Manage project epics. Pass `action` to select the operation:
 - `create`: create an epic. Requires: projectId, title. Optional statusOverride.
-- `update`: edit an epic's title, description, dates or statusOverride. Requires: epicId. An epic's status is computed from its stories and loose tasks (returned as status, with computedStatus and statusOverride); set statusOverride to pin it, null to follow the tasks again.
+- `update`: edit an epic's title, description, dates, owner, success metric, dependsOn (epic ids in the same project; full replacement set) or statusOverride, or archive and restore it. Requires: epicId. ownerId must be on the project team; archived true hides the epic and false restores it. An epic's status is computed from its stories and loose tasks (returned as status, with computedStatus and statusOverride); set statusOverride to pin it, null to follow the tasks again.
 - `delete`: delete an epic and all of its stories; their tasks stay but lose the epic and story link. Requires: epicId.
 - `provision_description_doc`: get (creating if needed) the collab doc ID for the epic's rich description, seeded from its plain-text description when empty. Returns { descriptionDocId }. Requires: epicId.
+- `comment`: add a comment to the epic. Requires: epicId, body. Read comments with list_comments (targetType epic).
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow
@@ -2890,13 +2899,18 @@ Manage project epics. Pass `action` to select the operation:
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `action` | enum | Yes | Operation to perform. One of `"create"`, `"update"`, `"delete"`, `"provision_description_doc"`. |
+| `action` | enum | Yes | Operation to perform. One of `"create"`, `"update"`, `"delete"`, `"provision_description_doc"`, `"comment"`. |
+| `archived` | boolean | No | True archives the epic (hidden from lists and the board by default), false restores it. |
+| `body` | string | No | comment: the comment text. Minimum length 1. Maximum length 10000. |
+| `dependsOn` | string[] | No | Full replacement set of epic ids this epic depends on (waits for), all in the same project. The epic's own id is dropped. Omit to leave unchanged; empty array clears all dependencies. |
 | `description` | string | No | Maximum length 5000. |
 | `endsAt` | string | No | Empty string clears. |
 | `epicId` | string | No | Minimum length 1. |
+| `ownerId` | string or null | No | User id of the epic's owner, who must be on the project team. Null or empty string clears. |
 | `projectId` | string | No | Minimum length 1. |
 | `startsAt` | string | No | Empty string clears. |
 | `statusOverride` | enum | No | Pin the displayed status to a task status (Backlog, Todo, InProgress, InReview, Done, Cancelled). Null clears the pin so the status follows the tasks again. One of `"Backlog"`, `"Todo"`, `"InProgress"`, `"InReview"`, `"Done"`, `"Cancelled"`, `null`. |
+| `successMetric` | string or null | No | How the team will know the epic worked. Null or empty string clears. Maximum length 5000. |
 | `title` | string | No | Minimum length 1. Maximum length 200. |
 
 ### `manage_expense`
@@ -3630,7 +3644,7 @@ Manage project templates (Core only). Pass `action`:
 
 ### `manage_resources_page`
 
-Change a Resources hub's details. Actions: rename (title, up to 120 characters), publish (all members see it), unpublish (back to a draft only its editors see). Only Core, the hub's creator and the leads of its domain this term can change a hub. To edit the page itself, use edit_content with target { type: 'resourcesPage', id: hubId }.
+Change a Resources hub's details. Actions: rename (title, up to 120 characters), publish (all members see it), unpublish (back to a draft only its editors see), move (to toDomainId, a domain id from list_domains, or 'lab-wide'; Core can pick any domain without a hub or lab-wide, a lead only domains they lead; the new domain's leads can then edit it). Only Core, the hub's creator and the leads of its domain this term can change a hub. To edit the page itself, use edit_content with target { type: 'resourcesPage', id: hubId }.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow
@@ -3639,10 +3653,11 @@ Change a Resources hub's details. Actions: rename (title, up to 120 characters),
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `action` | enum | Yes | One of `"rename"`, `"publish"`, `"unpublish"`. |
+| `action` | enum | Yes | One of `"rename"`, `"publish"`, `"unpublish"`, `"move"`. |
 | `domainId` | string | No | A domain id from list_domains. Used when hubId is not given. Minimum length 1. |
 | `hubId` | string | No | A hub id from list_resources_pages. Minimum length 1. |
 | `title` | string | No | For rename. Minimum length 1. Maximum length 120. |
+| `toDomainId` | string | No | For move: a domain id from list_domains, or 'lab-wide'. Minimum length 1. |
 
 ### `manage_slide_deck`
 
@@ -3837,10 +3852,11 @@ Manage staffing. Actions: assign (propose a member's placement on a project; Pro
 
 Manage user stories under epics. Pass `action` to select the operation:
 - `create`: create a user story. Requires: epicId, title. Optional statusOverride.
-- `update`: edit a story's title, notes, dates, priority, PRD fields, dependencies or statusOverride. Requires: storyId. A story's status is computed from its tasks (returned as status, with computedStatus and statusOverride); set statusOverride to pin it, null to follow the tasks again.
+- `update`: edit a story's title, notes, dates, PRD fields, dependencies, owner or statusOverride, move it to another epic, or archive and restore it. Requires: storyId. epicId moves the story and its tasks to another epic in the same project that is not archived. ownerId must be on the project team; archived true hides the story and false restores it. acceptanceCriteria adds each line to the checklist, checked when it starts with [x]. dependsOn takes stories in the same epic only. A story's status is computed from its tasks (returned as status, with computedStatus and statusOverride); set statusOverride to pin it, null to follow the tasks again.
 - `set_checklist`: replace the story's checklist. Requires: storyId, items (empty array clears).
 - `comment`: add a comment to the story. Requires: storyId, body. Read comments with list_comments (targetType story).
 - `delete`: delete a user story; its tasks stay and lose the story link. Requires: storyId.
+- `reorder`: set the order of an epic's stories. Requires: epicId, storyIds (every story in the epic that is not archived, in order).
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow
@@ -3849,29 +3865,31 @@ Manage user stories under epics. Pass `action` to select the operation:
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `acceptanceCriteria` | string | No | Acceptance criteria text. Empty string clears. |
-| `action` | enum | Yes | Operation to perform. One of `"create"`, `"update"`, `"delete"`, `"set_checklist"`, `"comment"`. |
+| `acceptanceCriteria` | string | No | Acceptance criteria, one per line. Each line is added to the story's checklist, skipping lines already on it; a line starting [x] comes in checked. Never removes items; use set_checklist to edit or clear the checklist. |
+| `action` | enum | Yes | Operation to perform. One of `"create"`, `"update"`, `"delete"`, `"set_checklist"`, `"comment"`, `"reorder"`. |
+| `archived` | boolean | No | True archives the story (hidden from lists and the board by default), false restores it. |
 | `body` | string | No | comment: the comment text. Minimum length 1. Maximum length 10000. |
 | `category` | string | No | Category label. Empty string clears. |
-| `dependsOn` | string[] | No | Full replacement set of story ids this story depends on (waits for). Omit to leave unchanged; empty array clears all dependencies. |
+| `dependsOn` | string[] | No | Full replacement set of story ids this story depends on (waits for), all in the same epic as the story. Omit to leave unchanged; empty array clears all dependencies. |
 | `endsAt` | string | No | Date-only string (YYYY-MM-DD) or empty string to clear. |
-| `epicId` | string | No | Minimum length 1. |
+| `epicId` | string | No | create, reorder: the epic. update: move the story to this epic. Minimum length 1. |
 | `items[]` | object[] | No | set_checklist: the whole checklist. Maximum 100 items. |
 | `items[].done` | boolean | No |  |
 | `items[].text` | string | No | Minimum length 1. Maximum length 500. |
 | `notes` | string | No | Maximum length 5000. |
-| `priority` | enum | No | Story priority (Must/Should/Could/Wont). Empty string clears. One of `"Must"`, `"Should"`, `"Could"`, `"Wont"`, `""`. |
+| `ownerId` | string or null | No | User id of the story's owner, who must be on the project team. Null or empty string clears. |
 | `startsAt` | string | No | Date-only string (YYYY-MM-DD) or empty string to clear. Stored as UTC midnight. |
 | `statusOverride` | enum | No | Pin the displayed status to a task status (Backlog, Todo, InProgress, InReview, Done, Cancelled). Null clears the pin so the status follows the tasks again. One of `"Backlog"`, `"Todo"`, `"InProgress"`, `"InReview"`, `"Done"`, `"Cancelled"`, `null`. |
 | `storyId` | string | No | Minimum length 1. |
+| `storyIds` | string[] | No | reorder: every story in the epic that is not archived, in the new order. |
 | `successMetric` | string | No | Success metric text. Empty string clears. |
 | `title` | string | No | Minimum length 1. Maximum length 500. |
 
 ### `manage_task`
 
 Create and edit project or Core tasks. Pass `action`:
-- `create`: file a task at the end of its column. Requires title, plus projectId unless board is set. With no status, no dueAt and no sprint it goes to Backlog. Outside Backlog it is planned in sprintStartsOn (or sprintNumber), else the sprint containing its dueAt, else the board's current sprint; with no dueAt it gets that sprint's default deadline (dueAtDefault true). Optional offeringId and mirrorToGithubRepo (one of the project's repoUrls).
-- `update`: edit title, description, priority, startsAt, dueAt, epicId, storyId, domainId, offeringId, assigneeUserIds, or move it with sprintStartsOn (YYYY-MM-DD from list_sprints) or sprintNumber; empty sprintStartsOn sends it to Backlog. Requires taskId. Omit a field to keep it; empty string clears it. A default deadline moves with the task's sprint; a dueAt you set stays. A story pins its epic.
+- `create`: file a task at the end of its column. Requires title, plus projectId unless board is set. With no status, no dueAt and no sprint it goes to Backlog. Outside Backlog it is planned in sprintStartsOn (or sprintNumber), else the sprint containing its dueAt, else the board's current sprint; with no dueAt it gets that sprint's default deadline (dueAtDefault true). Optional offeringId, dependsOn (task ids in the same project it waits on) and mirrorToGithubRepo (one of the project's repoUrls).
+- `update`: edit title, description, priority, startsAt, dueAt, epicId, storyId, domainId, offeringId, assigneeUserIds, dependsOn (task ids in the same project; full replacement set), or move it with sprintStartsOn (YYYY-MM-DD from list_sprints) or sprintNumber; empty sprintStartsOn sends it to Backlog. Requires taskId. Omit a field to keep it; empty string clears it. A default deadline moves with the task's sprint; a dueAt you set stays. A story pins its epic.
 - `set_status`: move a task to another column, e.g. Done. Requires taskId, status. Assignees can do this too. With product tracking on, moving an unassigned task to InProgress assigns the caller (autoAssigned in the result).
 - `set_checklist`: replace the whole checklist. Requires taskId, items (empty array clears). Assignees can do this too.
 - `delete`: hard-delete a task with its assignees and comments. Requires taskId. Prefer status Cancelled to keep history.
@@ -3880,7 +3898,7 @@ Create and edit project or Core tasks. Pass `action`:
 - `comment`: add a comment. Requires taskId, body. Assignees can do this too.
 - `link_file`: attach a project file to the task (idempotent). Requires taskId, fileId.
 - `unlink_file`: detach the file; the file itself stays. Requires taskId, fileId.
-Everything except set_status, set_checklist and comment needs Core or project-member access.
+Everything except set_status, set_checklist, comment and acknowledge_attention needs Core or project-member access.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow
@@ -3889,10 +3907,11 @@ Everything except set_status, set_checklist and comment needs Core or project-me
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `action` | enum | Yes | Operation to perform. One of `"create"`, `"update"`, `"set_status"`, `"set_checklist"`, `"delete"`, `"link_github"`, `"unlink_github"`, `"comment"`, `"link_file"`, `"unlink_file"`. |
+| `action` | enum | Yes | Operation to perform. One of `"create"`, `"update"`, `"set_status"`, `"set_checklist"`, `"delete"`, `"link_github"`, `"unlink_github"`, `"comment"`, `"link_file"`, `"unlink_file"`, `"acknowledge_attention"`. |
 | `assigneeUserIds` | string[] | No | Full replacement set. Empty array unassigns everyone. |
 | `board` | enum | No | File the task on the Core taskboard (Core members only) or the Education taskboard (current-term instructors and Core) instead of a project. projectId is ignored. One of `"core"`, `"education"`. |
 | `body` | string | No | comment: the comment text. Minimum length 1. Maximum length 10000. |
+| `dependsOn` | string[] | No | create: ids of tasks in the same project it waits on. update: the full replacement set (empty array clears; omit to keep). A task is blocked while any of them is not Done or Cancelled. |
 | `description` | string | No | Plain-text / Markdown description. Empty string clears. |
 | `domainId` | string | No | Domain chip. Empty string = no domain. |
 | `dueAt` | string | No | ISO timestamp. Empty string clears. |
@@ -3941,7 +3960,7 @@ Manage the authenticated member's time entries (Manual and Meeting). Pass `actio
 
 ### `mark_meeting_attendance`
 
-Mark a participant present or absent for a meeting, by userId or by scanning their wallet-pass barcode (memberToken, which marks present and returns the member). Allowed for the meeting organizer, Core members, or project members of the meeting's project. Without a token, only meetings with an attendance roster (a type, a notebook, self check-in or invited people) can be marked.
+Mark a participant's attendance for a meeting, by userId or by scanning their wallet-pass barcode (memberToken, which marks them Here and returns the member). With userId, set status (Here, Absent, Excused, or null for not marked), late, arrivedAt and a note (the reason everyone invited sees); the older present flag still works. Allowed for the meeting organizer, Core members, or project members of the meeting's project, until 7 days after the sitting ends; after that only Core and Admin. Returns the row, with times only if you can see attendance times (organizer, P3 mentors on the project this term, Core) or it's your own. Without a token, only meetings with an attendance roster (a type, a notebook, self check-in or invited people) can be marked.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow
@@ -3950,10 +3969,15 @@ Mark a participant present or absent for a meeting, by userId or by scanning the
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
+| `arrivedAt` | string or null | No | When a late person arrived (ISO 8601). Defaults to now during the meeting. |
+| `late` | boolean | No | Whether the person arrived late. Only applies to Here. |
 | `meetingId` | string | Yes | ScheduledMeeting.id. Minimum length 1. |
 | `memberToken` | string | No | Signed wallet-pass member token from the scanned barcode. Use this or userId. Minimum length 1. |
+| `note` | string or null | No | Reason shown to everyone invited, e.g. why someone is excused. Empty or null clears it. Maximum length 280. |
 | `occurrenceStart` | string | No | For a recurring meeting, when the occurrence to mark starts (ISO 8601). Omit for a one-off meeting or its first occurrence; with memberToken, omitting it scans into the occurrence happening now. |
-| `present` | boolean | No | true = present, false = absent. Required with userId; with memberToken it is always present. |
+| `present` | boolean | No | Older form of status: true = Here, false = not marked. Ignored when status is given. |
+| `reason` | string | No | Why you're changing an earlier mark. Kept in the attendance history. Maximum length 280. |
+| `status` | enum | No | Here, Absent or Excused; null clears the mark (not marked). Use with userId. One of `"Here"`, `"Absent"`, `"Excused"`, `null`. |
 | `userId` | string | No | User.id of the participant to mark. Use this or memberToken. Minimum length 1. |
 
 ### `mark_notification_read`

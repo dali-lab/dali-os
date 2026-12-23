@@ -26,6 +26,7 @@ const Base = {
   roomIds: z.array(z.string().min(1)).max(10).optional(),
   // People with no DALI profile, invited by address through the Google event.
   guestEmails: z.array(z.string().trim().email().max(320)).max(MAX_GUEST_EMAILS).optional(),
+  optionalUserIds: z.array(z.string().min(1)).max(500).optional(),
 } as const;
 
 const UpdateSchema = z.discriminatedUnion("scopeType", [
@@ -102,6 +103,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     description: body.description,
     roomIds,
     guestEmails: body.guestEmails,
+    optionalUserIds: body.optionalUserIds,
   });
 
   if (!result.ok) {

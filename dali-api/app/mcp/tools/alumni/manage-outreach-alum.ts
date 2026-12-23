@@ -3,7 +3,7 @@ import { isCore } from "~/lib/roles";
 import { addAlumsToRole } from "~/alumni/lib/outreach-initiatives.server";
 import { addTaskComment } from "~/projects/lib/task-comments.server";
 import { moveTask } from "~/projects/lib/task-status.server";
-import { updateTask } from "~/projects/lib/task-update.server";
+import { TaskUpdateError, updateTask } from "~/projects/lib/task-update.server";
 import { McpForbiddenError, McpInvalidError, McpNotFoundError, requireForAction } from "../../errors";
 import type { McpCtx, McpTool } from "../../registry";
 import { OUTREACH_STATUS_KEYS, OUTREACH_STATUS_TO_TASK, outreachStatusLabel } from "./outreach-status";
@@ -116,12 +116,17 @@ export async function runManageOutreachAlum(ctx: McpCtx, args: Args) {
     case "set_owner": {
       await requireOutreachCard(args.cardId!);
       if (args.ownerId) await requireUser(args.ownerId, "Owner");
-      await updateTask({
-        taskId: args.cardId!,
-        actorId,
-        patch: { assigneeUserIds: args.ownerId ? [args.ownerId] : [] },
-        request: ctx.request,
-      });
+      try {
+        await updateTask({
+          taskId: args.cardId!,
+          actorId,
+          patch: { assigneeUserIds: args.ownerId ? [args.ownerId] : [] },
+          request: ctx.request,
+        });
+      } catch (err) {
+        if (err instanceof TaskUpdateError) throw new McpInvalidError(err.message);
+        throw err;
+      }
       return { ok: true, cardId: args.cardId, ownerId: args.ownerId ?? null };
     }
     case "add_note": {

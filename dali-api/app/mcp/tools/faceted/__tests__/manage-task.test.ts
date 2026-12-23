@@ -35,7 +35,7 @@ describe("manage_task", () => {
   it("is one write tool with every task action", () => {
     expect(MANAGE_TASK_TOOL.def.name).toBe("manage_task");
     expect(MANAGE_TASK_TOOL.def.requiredScope).toBe("mcp:write");
-    expect(props.action.enum).toEqual(["create", "update", "set_status", "set_checklist", "delete", "link_github", "unlink_github", "comment", "link_file", "unlink_file"]);
+    expect(props.action.enum).toEqual(["create", "update", "set_status", "set_checklist", "delete", "link_github", "unlink_github", "comment", "link_file", "unlink_file", "acknowledge_attention"]);
     expect(MANAGE_TASK_TOOL.def.inputSchema.required).toEqual(["action"]);
   });
 

@@ -143,6 +143,10 @@ function expectedWhere(userId: string) {
             { eventType: "meeting.time_proposed", createdAt: { lte: expect.any(Date) } },
             { eventType: "meeting.record_prompt", createdAt: { lte: expect.any(Date) } },
             { eventType: "meeting.transcript_ready", createdAt: { lte: expect.any(Date) } },
+            { eventType: "meeting.check_in_closed", createdAt: { lte: expect.any(Date) } },
+            { eventType: "meeting.attendance_wrap_up", createdAt: { lte: expect.any(Date) } },
+            { eventType: "meeting.attendance_not_taken", createdAt: { lte: expect.any(Date) } },
+            { eventType: "meeting.marked_absent", createdAt: { lte: expect.any(Date) } },
             { eventType: "task.status_changed", createdAt: { lte: expect.any(Date) } },
             { eventType: "blog.reaction", createdAt: { lte: expect.any(Date) } },
             { eventType: "gallery.reaction", createdAt: { lte: expect.any(Date) } },
@@ -215,6 +219,20 @@ describe("listOpenTasks", () => {
       source: "general",
       hasAction: false,
     });
+  });
+
+  it("dates a meeting notice by its own sitting, not the series' first one", async () => {
+    mockPrisma.notification.findMany.mockResolvedValue([
+      notifRow(1, {
+        kind: "General",
+        eventType: "meeting.marked_absent",
+        scheduledMeetingId: "m1",
+        occurrenceStart: new Date("2026-12-17T12:30:00Z"),
+        scheduledMeeting: { selectedAt: new Date("2026-12-10T12:30:00Z"), status: "Confirmed" },
+      }),
+    ]);
+    const tasks = await listOpenTasks("user-1");
+    expect(tasks[0]!.dueAt).toBe("2026-12-17T12:30:00.000Z");
   });
 
   it("treats MeetingReminder as dismissible (hasAction false) even with scheduledMeetingId", async () => {
@@ -373,6 +391,10 @@ describe("resolveNotificationState", () => {
     ["meeting.time_proposed", 7 * 24],
     ["meeting.record_prompt", 3],
     ["meeting.transcript_ready", 7 * 24],
+    ["meeting.check_in_closed", 7 * 24],
+    ["meeting.attendance_wrap_up", 2 * 24],
+    ["meeting.attendance_not_taken", 7 * 24],
+    ["meeting.marked_absent", 7 * 24],
     ["task.status_changed", 7 * 24],
     ["blog.reaction", 7 * 24],
     ["gallery.reaction", 7 * 24],
@@ -632,6 +654,7 @@ describe("countOpenGeneralTasks", () => {
     expect([...where.AND[1].eventType.notIn].sort()).toEqual([
       "alumni.outreach_no_reply",
       "task.assigned",
+      "task.attention",
       "task.comment",
       "task.due_reminder",
       "task.github_update",

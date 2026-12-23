@@ -78,6 +78,12 @@ describe("loader", () => {
     expect(data.page).toEqual({ id: "p1", title: "Design", published: true, contentJson: [{ id: "b" }] });
   });
 
+  it("hands the page the doc ids the hub links to", async () => {
+    const content = [{ type: "paragraph", content: [{ type: "link", href: "/documents/d1", content: [{ type: "text", text: "A", styles: {} }] }] }];
+    db.resourcesPage.findUnique.mockResolvedValueOnce(page() as never).mockResolvedValueOnce({ contentJson: content } as never);
+    expect((await get()).docIds).toEqual(["d1"]);
+  });
+
   it("gives an editor a collab token", async () => {
     asEditor();
     expect((await get()).collabToken).toBe("tok");

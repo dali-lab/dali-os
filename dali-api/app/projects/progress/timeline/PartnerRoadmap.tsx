@@ -64,7 +64,6 @@ export function PartnerRoadmap({
         counts: { ...progress.counts, unstoried: {} },
         rollups: progress.rollups,
         sprints: progress.sprints,
-        priorities: {},
         tasks: [],
         audience: "partner",
         canEdit: false,

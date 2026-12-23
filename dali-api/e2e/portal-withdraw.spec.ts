@@ -29,6 +29,6 @@ test.describe('portal: withdraw application', () => {
     await page.getByRole('link', { name: /back to portal/i }).click();
     // The tracker link carries ?cycle= now that a portal can list several cycles.
     await page.waitForURL(/\/portal\/hiring(\?|$)/);
-    await expect(page.getByText(/application withdrawn/i)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Application withdrawn' })).toBeVisible();
   });
 });

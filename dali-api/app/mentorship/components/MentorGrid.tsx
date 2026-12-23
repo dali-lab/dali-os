@@ -391,8 +391,8 @@ function FormBubble({
         aria-label={ariaLabel}
         className="relative inline-flex h-6 w-6 items-center justify-center overflow-hidden rounded-full border border-border transition hover:ring-2 hover:ring-border hover:ring-offset-1"
       >
-        <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1/2", mentor && "bg-[#9fe0a8]")} />
-        <span aria-hidden className={cn("absolute inset-y-0 right-0 w-1/2", mentee && "bg-[#9fe0a8]")} />
+        <span aria-hidden className={cn("absolute inset-y-0 left-0 w-1/2", mentor && "bg-os-green")} />
+        <span aria-hidden className={cn("absolute inset-y-0 right-0 w-1/2", mentee && "bg-os-green")} />
         <FileText aria-hidden className="relative h-3 w-3 text-black/40" />
       </button>
     </Tooltip>

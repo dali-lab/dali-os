@@ -17,10 +17,6 @@ export function meetingPlaceLabel({ location, roomNames }: Pick<MeetingStripSour
   return location?.trim() || null;
 }
 
-export function attendanceLabel(rows: { present: boolean }[]): string {
-  return `${rows.filter((r) => r.present).length} of ${rows.length}`;
-}
-
 export function meetingSubtitle({
   startIso,
   place,

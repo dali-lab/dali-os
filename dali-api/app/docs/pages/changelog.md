@@ -17,14 +17,46 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 - The `project.pi.changed` event fires when a project's PI for a term is set or cleared, with the old and new PI.
 - `manage_resources_page` renames, publishes and unpublishes a Resources hub.
 - `list_api_key_usage` shows daily request counts for every API key, by route and by day, with when it was last used. Admins only.
+- `manage_epic` has a `comment` action that adds a comment to an epic (`epicId`, `body`).
+- Events `epic.comment.created`, `epic.comment.updated` and `epic.comment.deleted`, and `story.reordered` when an epic's stories change order.
+- `manage_story` has a `reorder` action that sets the order of an epic's stories (`epicId` and `storyIds`, listing every story in the epic that is not archived).
+- `get_task`, `list_my_tasks`, `list_board_tasks` and `list_epics` return `attention`, the reasons a task or epic needs a look, for members who have Progress attention turned on. `list_my_tasks` and `list_board_tasks` take `attention: true` to return only those tasks.
+- `manage_task` has an `acknowledge_attention` action that marks a quiet task as still being worked on (`taskId`).
+- `manage_agreement` has a `rescind` action that takes an agreement out of force and tells the people asked to sign (`documentId`, `bindingId`, optional `note`).
+- Events `signing.binding.rescinded` and `partner.contract.withdrawn`.
 
 ### Changed
 
+- `manage_agreement` `activate` takes an optional `note`, shown to people who were asked to sign the version it replaces. `list_agreements` returns `rescinded` on each agreement and leaves rescinded bindings out of `bindings`, and `get_my_agreement` returns `closed` (`rescinded`, `archived` or null). `sign_document` refuses a rescinded or archived agreement.
+- `manage_story` (`update`) no longer takes `priority`. A story's order within its epic is its priority, and `manage_story` `reorder` sets it.
+- `manage_task` (`create` and `update`) and `manage_epic` (`update`) take `dependsOn`, the ids a task or epic waits on in the same project. `get_task` returns `blockedBy`, `blocks` and `blocked`; `list_epics` returns `dependsOn`, `blocked` and `dateConflicts` on each epic and story; `list_my_tasks`, `list_board_tasks` and the project backlog resource return `blocked` on each task and take a `dependencies` filter (`blocked` or `blocking`).
+- `create_task`, `manage_task` (`create` and `update`) and `manage_outreach_alum` (`set_owner`) refuse to add an assignee who is not on the project team, with "Assignees must be on the project team." People already assigned can stay after they leave the team, and removing an assignee always works. The team is the project's staffed members and external mentors for the current or latest staffed term; on the Core, alumni outreach and Education boards it is Core and Admins (plus this term's instructors on Education). A project nobody has been staffed on accepts anyone.
+- The `meeting.updated` event can carry `field: "video_link"`, when Google Meet is added to an existing meeting.
+- The `meeting.attendance_marked` event carries `status`: `Here`, `Absent`, `Excused`, or null when someone is no longer marked. `mark_meeting_attendance` can change a sitting's attendance until 7 days after it ends; after that only Core and Admin can.
+- `meeting.attendance_marked` events, in `list_events` and webhooks, reach the person marked, the organizer, P3 mentors on the meeting's project this term, and Core. Other project members no longer get them.
+- `mark_meeting_attendance` takes `status` (`Here`, `Absent`, `Excused`, or null to clear), `late`, `arrivedAt`, `note` and `reason`; `present` still works. It returns `changed` and the `attendance` row, with times only if you can see them.
+- `get_meeting_attendance` returns each attendee's `status`, `late`, `optional`, `reason`, `source`, `arrivedAt` and `markedAt`, and a `summary` with the counts and `attendanceRate`. `checkedInAt` is now when the person first checked in, not their last mark. Other people's times come back only to the organizer, P3 mentors on the project this term, and Core.
+- `get_attendance_overview` returns each meeting's `summary` with `attendanceRate`, which leaves out excused and optional guests and counts optional guests who came, and each attendee's `status`, `late`, `optional`, `reason` and `checkedInAt`. `checkInRate` stays.
 - The [public website routes](/building/public-api) are at `/api/v1/public/*` and take a `public_site` service account key in an `Authorization: Bearer` header.
 - An OAuth access token is accepted on `/mcp` only. Web routes, `/api/auth/*` and the live editing socket answer `401` to it.
 - An API key, a webhook and `GET /api/v1/events` act as an ordinary lab member: domain lead, instructor, lab mentor, reviewer and interviewer roles and the Core, Hiring and Mentors groups no longer apply, as Core, Admin and Staff already did not. See [API keys](/building/api-keys#what-keys-cannot-reach).
 - `outline_content`, `get_content_blocks`, `edit_content` and `point_at_content` accept a Resources hub as `target`: `{ type: 'resourcesPage', id: hubId }`.
 - The Resources, booking link, alumni outreach and expense tools no longer need a feature flag.
+- `resources_page.updated` lists `domainId` in `fields` when a hub moves to another domain or becomes lab-wide.
+- `manage_resources_page` has a `move` action: pass `toDomainId` (a domain id or `lab-wide`) to move a hub to another domain.
+- `manage_class` puts the X-hour on the calendar unless `includeXHour` is `false`, keeps a class's X-hour choice on update when it's left out, and returns the new `classId` on create.
+- `manage_education_session` needs `endsAt` to create a session, `endTime` for a weekday-mode `generate_series`, and the new `durationMinutes` for an interval-mode `generate_series`. Every education session now has an end time.
+- `get_education_assignment` returns `needsRegrade` on the submission, true when it was turned in again after being graded.
+- `manage_epic` `update` accepts `ownerId` (must be on the project team; null clears), `successMetric` and `archived` (true archives, false restores).
+- `manage_story` `update` accepts `epicId` to move a story and its tasks to another epic in the same project that is not archived, `ownerId` (must be on the project team; null clears) and `archived`.
+- `list_comments` accepts `targetType` `epic` and lists an epic's comments oldest first, with the same board read access as story comments.
+- `list_epics` takes `includeArchived` (default false). Archived epics and stories are left out unless it is set. Each epic returns its `owner`, `successMetric` and `archivedAt`, and each story its `archivedAt`.
+- `get_task` returns `story` (id, title, archived) and an `archived` flag on `epic`. `list_my_tasks` returns `epicArchived` on each task.
+- `manage_story` (update): `acceptanceCriteria` adds each line to the story's checklist, skipping lines already there. A line starting `[x]` comes in checked, any other line unchecked. When every line is already on the checklist the call changes nothing. An empty string no longer clears anything; use `set_checklist` to edit or clear the checklist.
+- `manage_story` (update) `dependsOn` only takes stories in the same epic as the story (the destination epic when `epicId` moves it in the same call). Any other id fails with "Invalid dependency target".
+- `manage_story` (create) refuses an archived epic with "Epic is archived".
+- `get_project_overview` skips archived epics when it picks the current epic.
+- `manage_alumni_initiative` (`list`) leaves out archived initiatives and archived roles.
 
 ## November 2026
 

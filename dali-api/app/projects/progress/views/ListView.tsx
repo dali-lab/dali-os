@@ -2,18 +2,19 @@ import { boardPolicy } from "~/projects/lib/board-policy";
 import { OutreachBulkBar } from "~/alumni/components/outreach/OutreachBulkBar";
 import { useOutreachOptional } from "~/alumni/components/outreach/outreach-context";
 import { alumNameOf, classYearLabel, daysSince } from "~/alumni/lib/outreach-model";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useRevalidator } from "react-router";
 import { Avatar } from "~/components/ui/Avatar";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { useRowSelection } from "~/hooks/useRowSelection";
-import { Pill, type PillTone } from "~/components/ui/Pill";
+import { Pill } from "~/components/ui/Pill";
 import { SortableTh } from "~/components/ui/SortableTh";
 import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
 import { type TaskStatus } from "~/projects/lib/task-board";
+import type { DependencyNode } from "~/projects/lib/blocked";
 import { useProgress } from "../context";
-import { flattenSprints, formatDay } from "../sprints";
+import { flattenSprints, formatDay, type FlatSprint } from "../sprints";
 import { useDueFilter } from "../hooks";
 import { useRegisterTaskOrder } from "../task-order";
 import { LIST_COLUMN_LABELS, type ListColumn } from "../state";
@@ -32,24 +33,38 @@ import {
   type ListSort,
 } from "../list/list-model";
 import type { ListViewProps } from "./props";
+import { TD, TH } from "../list/table-styles";
+import { carryLabel } from "../board/model";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { ArchivedTag } from "../ArchivedTag";
+import { StatusPill } from "../PropertyChip";
+import { BlockedMark } from "../BlockedMark";
+import { useBlockers } from "../dependencies";
+import { useAttention } from "../attention";
+import { AttentionChip } from "../AttentionChip";
 
-const TH = "whitespace-nowrap px-3 py-2.5 text-left text-xs font-semibold text-os-muted first:pl-4 last:pr-4";
-const TD = "px-3 py-2.5 text-sm first:pl-4 last:pr-4";
+function ParentName({ id, names, archived, dash }: {
+  id: string | null;
+  names: Map<string, string>;
+  archived: Set<string>;
+  dash: ReactNode;
+}) {
+  const name = id ? names.get(id) : undefined;
+  if (!id || !name) return <>{dash}</>;
+  return (
+    <span className="flex max-w-[14rem] items-center gap-1.5">
+      <span className="min-w-0 truncate">{name}</span>
+      {archived.has(id) && <ArchivedTag />}
+    </span>
+  );
+}
 
-const STATUS_TONES: Record<TaskStatus, PillTone> = {
-  Backlog: "neutral",
-  Todo: "neutral",
-  InProgress: "accent",
-  InReview: "warning",
-  Done: "success",
-  Cancelled: "neutral",
-};
-
-function Cell({ task, column, lookups, todayMs, memberPhotos, statusLabels, alumName, classYear, onOpen }: {
+function Cell({ task, column, blockers, lookups, sprints, todayMs, memberPhotos, statusLabels, alumName, classYear, onOpen }: {
   task: ProgressTask;
   column: ListColumn;
+  blockers: DependencyNode[];
   lookups: ListLookups;
+  sprints: readonly FlatSprint[];
   todayMs: number;
   memberPhotos: Map<string, string | null>;
   statusLabels: Record<TaskStatus, string>;
@@ -60,17 +75,13 @@ function Cell({ task, column, lookups, todayMs, memberPhotos, statusLabels, alum
   const dash = <span className="text-muted-foreground">—</span>;
   switch (column) {
     case "story":
-      return task.storyId ? <span className="block max-w-[14rem] truncate">{lookups.stories.get(task.storyId) ?? dash}</span> : dash;
+      return <ParentName id={task.storyId} names={lookups.stories} archived={lookups.archivedStories} dash={dash} />;
     case "epic":
-      return task.epicId ? <span className="block max-w-[14rem] truncate">{lookups.epics.get(task.epicId) ?? dash}</span> : dash;
+      return <ParentName id={task.epicId} names={lookups.epics} archived={lookups.archivedEpics} dash={dash} />;
     case "offering":
       return task.offeringId ? <span className="block max-w-[14rem] truncate">{lookups.offerings.get(task.offeringId) ?? dash}</span> : dash;
     case "status":
-      return (
-        <Pill size="sm" dot={STATUS_TONES[task.status]}>
-          {statusLabels[task.status]}
-        </Pill>
-      );
+      return <StatusPill status={task.status} label={statusLabels[task.status]} />;
     case "sprint": {
       const n = task.sprintStartsOn !== null ? lookups.sprintNumbers.get(task.sprintStartsOn) : undefined;
       return n !== undefined ? <span className="whitespace-nowrap">Sprint {n}</span> : dash;
@@ -103,25 +114,27 @@ function Cell({ task, column, lookups, todayMs, memberPhotos, statusLabels, alum
         <button
           type="button"
           onClick={onOpen}
-          className="block max-w-[20rem] truncate text-left font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
+          className="block max-w-[20rem] truncate text-left font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
         >
           {alumName}
           {classYear && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{classYear}</span>}
         </button>
       );
     case "initiative":
-      return task.epicId ? <span className="block max-w-[14rem] truncate">{lookups.epics.get(task.epicId) ?? dash}</span> : dash;
+      return <ParentName id={task.epicId} names={lookups.epics} archived={lookups.archivedEpics} dash={dash} />;
     case "role":
-      return task.storyId ? <span className="block max-w-[14rem] truncate">{lookups.stories.get(task.storyId) ?? dash}</span> : dash;
+      return <ParentName id={task.storyId} names={lookups.stories} archived={lookups.archivedStories} dash={dash} />;
     case "lastEmail": {
       const days = daysSince(task.outreach?.lastContactedAt, todayMs);
       if (days === null) return dash;
       return <span className="whitespace-nowrap tabular-nums">{days === 0 ? "Today" : `${days}d ago`}</span>;
     }
-    case "moved":
-      return task.carryCount > 0 ? (
-        <Pill size="xs">Moved {task.carryCount}×</Pill>
-      ) : null;
+    case "blockedBy":
+      return blockers.length > 0 ? <span className="block max-w-[16rem] truncate">{blockers.map((b) => b.title).join(", ")}</span> : dash;
+    case "moved": {
+      const carry = carryLabel(task, task.sprintStartsOn, sprints);
+      return carry ? <Pill size="xs">{carry.label}</Pill> : null;
+    }
     default:
       return dash;
   }
@@ -134,6 +147,8 @@ export function ListView({ tasks, allTasks, sprint, display, openTask }: ListVie
   const outreach = useOutreachOptional();
   const isOutreach = boardKind === "AlumniOutreach";
   const statusLabels = boardPolicy(boardKind).statusLabels;
+  const blockersFor = useBlockers();
+  const attention = useAttention();
   const [sort, setSort] = useState<ListSort>(() => defaultListSort(boardKind));
   const [busy, setBusy] = useState(false);
 
@@ -212,21 +227,30 @@ export function ListView({ tasks, allTasks, sprint, display, openTask }: ListVie
                 </th>
               )}
               {!isOutreach && <SortableTh className={TH} label="Task" sortKey="task" sort={sort} onSort={onSort} />}
-              {columns.map((c) => (
-                <SortableTh key={c} className={TH} label={LIST_COLUMN_LABELS[c]} sortKey={c} sort={sort} onSort={onSort} />
-              ))}
+              {columns.map((c) =>
+                c === "blockedBy" ? (
+                  <th key={c} scope="col" className={TH}>
+                    {LIST_COLUMN_LABELS[c]}
+                  </th>
+                ) : (
+                  <SortableTh key={c} className={TH} label={LIST_COLUMN_LABELS[c]} sortKey={c} sort={sort} onSort={onSort} />
+                ),
+              )}
             </tr>
           </thead>
           <tbody>
             {rows.map((t) => {
               const isSelected = selected.has(t.id);
+              const reason = attention?.reasons.get(t.id)?.[0];
               return (
                 <tr
                   key={t.id}
                   data-selected={isSelected || undefined}
+                  data-attention={reason || undefined}
                   className={cn(
                     "border-b border-border transition-colors duration-150 last:border-b-0 hover:bg-muted/40",
                     isSelected && "bg-os-accent/10",
+                    reason && "[box-shadow:inset_0_0_0_1.5px_color-mix(in_srgb,var(--color-os-amber)_55%,transparent)]",
                   )}
                 >
                   {canEdit && (
@@ -235,20 +259,28 @@ export function ListView({ tasks, allTasks, sprint, display, openTask }: ListVie
                     </td>
                   )}
                   {!isOutreach && <td className={cn(TD, "min-w-[14rem]")}>
-                    <button
-                      type="button"
-                      onClick={() => openTask(t.id)}
-                      className="block max-w-[28rem] truncate text-left font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
-                    >
-                      {t.title}
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openTask(t.id)}
+                        className="block max-w-[28rem] truncate text-left font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
+                      >
+                        {t.title}
+                      </button>
+                      <BlockedMark blockers={blockersFor(t.id)} />
+                      {attention && reason && reason !== "carried" && (
+                        <AttentionChip reason={reason} task={t} nowMs={attention.nowMs} />
+                      )}
+                    </div>
                   </td>}
                   {columns.map((c) => (
                     <td key={c} className={TD}>
                       <Cell
                         task={t}
                         column={c}
+                        blockers={blockersFor(t.id)}
                         lookups={lookups}
+                        sprints={sprints}
                         todayMs={data.todayMs}
                         memberPhotos={memberPhotos}
                         statusLabels={statusLabels}

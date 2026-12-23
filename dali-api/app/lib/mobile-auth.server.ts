@@ -23,3 +23,7 @@ export async function requireMobileUser(request: Request): Promise<MobileAuthRes
   if (!roles.isLabMember) return { ok: false, response: mobileError("Not found", 404) };
   return { ok: true, auth, userId: auth.user.sub };
 }
+
+export function isMobilePairingLabel(deviceLabel: string): boolean {
+  return deviceLabel.startsWith("DALI OS Mobile");
+}

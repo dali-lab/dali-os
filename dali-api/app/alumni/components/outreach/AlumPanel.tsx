@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { personOption } from "~/components/ui/PersonPicker";
 import { Link, useRevalidator } from "react-router";
 import { Mail } from "lucide-react";
 import { Button } from "~/components/ui/Button";
@@ -18,11 +19,14 @@ import { postOutreachAction } from "~/alumni/lib/outreach-client";
 import { ROSTER_STAGE_LABELS } from "~/alumni/lib/roster-stage";
 import { ComposeDialog } from "./ComposeDialog";
 import { useOutreach } from "./outreach-context";
+import { ArchivedTag } from "~/projects/progress/ArchivedTag";
+import { StatusDot, StatusText } from "~/projects/progress/PropertyChip";
 
 const POLICY = boardPolicy("AlumniOutreach");
 const STATUS_OPTIONS = TASK_STATUSES.filter((s) => !POLICY.rejectedStatuses.includes(s)).map((value) => ({
   value,
   label: POLICY.statusLabels[value],
+  icon: <StatusDot status={value} />,
 }));
 const NO_OWNER = "";
 
@@ -54,7 +58,7 @@ function AlumPanelBody({ id }: { id: string }) {
   const role = initiative?.roles.find((r) => r.id === task.storyId) ?? null;
   const days = daysSince(task.outreach?.lastContactedAt, data.todayMs);
   const ownerOptions = useMemo(
-    () => [{ value: NO_OWNER, label: "Unassigned" }, ...data.members.map((m) => ({ value: m.id, label: m.name }))],
+    () => [{ value: NO_OWNER, label: "Unassigned" }, ...data.members.map(personOption)],
     [data.members],
   );
   const activityKey = `${task.activityAt}:${task.status}`;
@@ -75,9 +79,12 @@ function AlumPanelBody({ id }: { id: string }) {
     <div className="flex min-w-0 flex-col gap-4" data-panel-body="alum">
       <div className="flex flex-col gap-1">
         {initiative && (
-          <p className="text-xs text-muted-foreground">
-            {initiative.title}
-            {role && <> › {role.title}</>}
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <span className="min-w-0 truncate">
+              {initiative.title}
+              {role && <> › {role.title}</>}
+            </span>
+            {(initiative.archived || role?.archived) && <ArchivedTag />}
           </p>
         )}
         <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Alum</p>
@@ -93,6 +100,7 @@ function AlumPanelBody({ id }: { id: string }) {
             ariaLabel="Status"
             value={status}
             options={STATUS_OPTIONS}
+            triggerIcon={<StatusDot status={status} />}
             disabled={!canEdit}
             onChange={(next) => {
               setStatus(next);
@@ -163,10 +171,7 @@ function AlumPanelBody({ id }: { id: string }) {
               <button type="button" className="min-w-0 truncate text-left text-foreground hover:underline" onClick={() => !o.archived && openTask(o.id)}>
                 {[o.initiative, o.role].filter(Boolean).join(" · ") || "Initiative"}
               </button>
-              <span className="shrink-0 text-xs text-muted-foreground">
-                {POLICY.statusLabels[o.status]}
-                {o.archived ? " · archived" : ""}
-              </span>
+              <StatusText status={o.status} label={`${POLICY.statusLabels[o.status]}${o.archived ? " · archived" : ""}`} />
             </li>
           ))}
         </ul>

@@ -1,4 +1,5 @@
 import { Link, useLoaderData } from "react-router";
+import { useOsChrome } from "~/components/os-chrome";
 import { Building2, ExternalLink } from "lucide-react";
 import type { Route } from "./+types/projects.$id.showcase";
 import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
@@ -39,6 +40,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
 export default function ProjectShowcase() {
   const { showcase, canSwitchViews } = useLoaderData<typeof loader>();
+  const { pageTitle } = useOsChrome();
   const tags = [...showcase.products, ...showcase.sectors, ...showcase.techStack];
 
   return (
@@ -53,7 +55,7 @@ export default function ProjectShowcase() {
 
       <header className="flex flex-col gap-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <h1 className="font-heading text-4xl font-medium text-foreground">{showcase.name}</h1>
+          <h1 className={pageTitle}>{showcase.name}</h1>
           {canSwitchViews && (
             <Link to={`/projects/${showcase.id}`} className="os-edit-btn shrink-0">
               <Building2 className="h-4 w-4" />

@@ -10,12 +10,16 @@ export type TimelineEpicRow = {
   description: string | null;
   startsAt: Date | null;
   endsAt: Date | null;
+  archivedAt?: Date | null;
+  dependsOn?: string[];
   stories: {
     id: string;
     title: string;
     notes: string | null;
     startsAt: Date | null;
     endsAt: Date | null;
+    archivedAt?: Date | null;
+    dependsOn?: string[];
   }[];
 };
 
@@ -41,6 +45,10 @@ export type TimelineTaskRow = {
   commentCount?: number;
   fileCount?: number;
 };
+
+function deps(row: { dependsOn?: string[] }): { dependsOn?: string[] } {
+  return row.dependsOn ? { dependsOn: row.dependsOn } : {};
+}
 
 /**
  * Resolve every epic, story and task onto the day grid the timeline draws.
@@ -83,12 +91,13 @@ export function buildTimelineEpics({
     }
   }
 
-  return epics.map((e) => {
+  return epics.filter((e) => !e.archivedAt).map((e) => {
     let startMs = e.startsAt?.getTime() ?? null;
     let endMs = e.endsAt?.getTime() ?? null;
 
     const stories: TimelineStory[] = [];
     for (const st of e.stories) {
+      if (st.archivedAt) continue;
       const storyTasks = tasksByStoryId.get(st.id) ?? [];
 
       // A task is "self-dated" only when it carries enough to place itself.
@@ -112,8 +121,19 @@ export function buildTimelineEpics({
       }
       storyStartMs ??= startMs;
       storyEndMs ??= endMs;
-      // Nothing anywhere up the chain has a date — the story can't be placed.
-      if (storyStartMs == null || storyEndMs == null) continue;
+      if (storyStartMs == null || storyEndMs == null) {
+        stories.push({
+          id: st.id,
+          title: st.title,
+          description: st.notes,
+          incomplete: !st.notes,
+          ...deps(st),
+          startsAt: null,
+          endsAt: null,
+          tasks: [],
+        });
+        continue;
+      }
       if (storyEndMs < storyStartMs) storyEndMs = storyStartMs;
 
       const sStart = storyStartMs;
@@ -123,6 +143,7 @@ export function buildTimelineEpics({
         title: st.title,
         description: st.notes,
         incomplete: !st.notes && !st.startsAt && !st.endsAt,
+        ...deps(st),
         startsAt: new Date(sStart).toISOString(),
         endsAt: new Date(sEnd).toISOString(),
         tasks: includeTasks
@@ -149,6 +170,7 @@ export function buildTimelineEpics({
 
     // Widen the epic bar to contain every story bar drawn inside it.
     for (const st of stories) {
+      if (st.startsAt == null || st.endsAt == null) continue;
       const ss = Date.parse(st.startsAt);
       const se = Date.parse(st.endsAt);
       startMs = startMs == null ? ss : Math.min(startMs, ss);
@@ -190,6 +212,7 @@ export function buildTimelineEpics({
       id: e.id,
       title: e.title,
       description: e.description,
+      ...deps(e),
       startsAt: startMs != null ? new Date(startMs).toISOString() : null,
       endsAt: endMs != null ? new Date(endMs).toISOString() : null,
       stories,

@@ -4,14 +4,24 @@ vi.mock("~/lib/db.server", () => ({ prisma: { task: { findUnique: vi.fn() }, use
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
 vi.mock("~/alumni/lib/outreach-initiatives.server", () => ({ addAlumsToRole: vi.fn() }));
 vi.mock("~/projects/lib/task-status.server", () => ({ moveTask: vi.fn() }));
-vi.mock("~/projects/lib/task-update.server", () => ({ updateTask: vi.fn() }));
+vi.mock("~/projects/lib/task-update.server", () => {
+  class TaskUpdateError extends Error {
+    constructor(
+      message: string,
+      public status: number,
+    ) {
+      super(message);
+    }
+  }
+  return { updateTask: vi.fn(), TaskUpdateError };
+});
 vi.mock("~/projects/lib/task-comments.server", () => ({ addTaskComment: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
 import { addAlumsToRole } from "~/alumni/lib/outreach-initiatives.server";
 import { moveTask } from "~/projects/lib/task-status.server";
-import { updateTask } from "~/projects/lib/task-update.server";
+import { TaskUpdateError, updateTask } from "~/projects/lib/task-update.server";
 import { addTaskComment } from "~/projects/lib/task-comments.server";
 import { McpForbiddenError, McpInvalidError, McpNotFoundError } from "../../../errors";
 import { audienceAllows, toolAnnotations } from "../../../tool-policy";
@@ -152,6 +162,14 @@ describe("manage_outreach_alum", () => {
     it("clears the owner with null", async () => {
       await runManageOutreachAlum(ctx, { action: "set_owner", cardId: "t1", ownerId: null });
       expect(vi.mocked(updateTask).mock.calls[0]![0].patch).toEqual({ assigneeUserIds: [] });
+    });
+
+    it("rejects an owner who is not on the Core team as invalid input", async () => {
+      userFind.mockResolvedValue({ id: "u9" });
+      vi.mocked(updateTask).mockRejectedValue(new TaskUpdateError("Assignees must be on the project team.", 400));
+      const err = await runManageOutreachAlum(ctx, { action: "set_owner", cardId: "t1", ownerId: "u9" }).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(McpInvalidError);
+      expect((err as Error).message).toBe("Assignees must be on the project team.");
     });
 
     it("rejects an owner who does not exist", async () => {

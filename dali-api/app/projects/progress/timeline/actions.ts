@@ -1,6 +1,8 @@
 import { sendOrThrow } from "../task-client";
 import type { Span } from "./layout";
 
+export type PlanKind = "epic" | "story";
+
 export function epicDatesBody(span: Span): { startsAt: string; endsAt: string } {
   return { startsAt: new Date(span.startMs).toISOString(), endsAt: new Date(span.endMs).toISOString() };
 }
@@ -9,12 +11,55 @@ async function post(url: string, body: unknown): Promise<void> {
   await sendOrThrow(url, "POST", body);
 }
 
+function itemUrl(kind: PlanKind, id: string): string {
+  return kind === "epic" ? `/api/epics/${id}` : `/api/stories/${id}`;
+}
+
 export function rescheduleEpic(id: string, span: Span): Promise<void> {
   return post(`/api/epics/${id}`, epicDatesBody(span));
 }
 
 export function createStory(epicId: string, title: string): Promise<void> {
   return post(`/api/epics/${epicId}/stories`, { title });
+}
+
+export function createEpic(projectId: string, title: string): Promise<void> {
+  return post(`/api/projects/${projectId}/epics`, { title });
+}
+
+export function renameItem(kind: PlanKind, id: string, title: string): Promise<void> {
+  return post(itemUrl(kind, id), { title });
+}
+
+export function setArchived(kind: PlanKind, id: string, archived: boolean): Promise<void> {
+  return post(itemUrl(kind, id), { archived });
+}
+
+export async function deleteItem(kind: PlanKind, id: string): Promise<void> {
+  await sendOrThrow(itemUrl(kind, id), "DELETE");
+}
+
+export function moveStoryToEpic(storyId: string, epicId: string): Promise<void> {
+  return post(`/api/stories/${storyId}`, { epicId });
+}
+
+export function reorderEpics(projectId: string, epicIds: string[]): Promise<void> {
+  return post(`/api/projects/${projectId}/epics/reorder`, { epicIds });
+}
+
+export function reorderStories(epicId: string, ids: string[]): Promise<void> {
+  return post(`/api/epics/${epicId}/stories/reorder`, { ids });
+}
+
+export function movedOrder(order: readonly string[], visible: readonly string[], id: string, dir: -1 | 1): string[] | null {
+  const at = visible.indexOf(id);
+  const neighbor = visible[at + dir];
+  if (at < 0 || !neighbor) return null;
+  const rest = order.filter((x) => x !== id);
+  const anchor = rest.indexOf(neighbor);
+  if (anchor < 0) return null;
+  rest.splice(dir === -1 ? anchor : anchor + 1, 0, id);
+  return rest;
 }
 
 export function setMilestoneCheck(projectId: string, itemId: string, done: boolean): Promise<void> {

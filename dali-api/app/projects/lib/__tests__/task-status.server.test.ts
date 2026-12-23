@@ -2,6 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("../github-task-sync", () => ({ closeIssueForTask: vi.fn().mockResolvedValue(undefined), syncIssueForTask: vi.fn().mockResolvedValue(undefined) }));
+vi.mock("../project-team.server", async (orig) => ({
+  ...(await orig<typeof import("../project-team.server")>()),
+  offTeamUserIds: vi.fn(async (_projectId: string, ids: readonly string[]) => ids.filter((id) => id.startsWith("off"))),
+}));
 vi.mock("../task-notifications.server", () => ({ notifyTaskStatusChanged: vi.fn().mockResolvedValue(undefined) }));
 
 vi.mock("~/lib/events/emit.server", async (orig) => ({
@@ -246,6 +250,15 @@ describe("moveTask planning side effects", () => {
       skipDuplicates: true,
     });
     expect(out.autoAssignedUserId).toBe("u1");
+  });
+
+  it("still moves the task but assigns no one when the mover is off the project team", async () => {
+    db.task.findUnique.mockResolvedValue(taskRow({ assignees: [] }));
+    const out = await moveTask({ taskId: "t1", actorId: "off-admin", status: "InProgress" });
+    expect(out.newStatus).toBe("InProgress");
+    expect(out.autoAssignedUserId).toBeNull();
+    expect(db.taskAssignee.createMany).not.toHaveBeenCalled();
+    expect(vi.mocked(emit).mock.calls.map((c) => c[1].type)).not.toContain("task.assignees.changed");
   });
 
   it("does not assign when the task has an assignee, or the move is not to In progress", async () => {

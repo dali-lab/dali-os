@@ -3,6 +3,7 @@ import { fullName } from "~/lib/display";
 import { outreachTitle } from "~/alumni/lib/outreach-model";
 import { afterCommit, emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { applyTaskAssignees } from "./task-assignees.server";
+import { OffTeamError } from "./project-team.server";
 import { isLinkableOffering } from "./education-board.server";
 import { syncIssueForTask } from "./github-task-sync";
 import { notifyTaskAssigned } from "./task-notifications.server";
@@ -168,10 +169,13 @@ export async function updateTask(a: {
     if (nextStoryId !== null) {
       const story = await prisma.userStory.findUnique({
         where: { id: nextStoryId },
-        select: { epicId: true, epic: { select: { projectId: true } } },
+        select: { epicId: true, archivedAt: true, epic: { select: { projectId: true, archivedAt: true } } },
       });
       if (!story || story.epic.projectId !== task.projectId) {
         throw new TaskUpdateError("Story is not part of this project", 400);
+      }
+      if (nextStoryId !== currentStoryId && (story.archivedAt || story.epic.archivedAt)) {
+        throw new TaskUpdateError("Story is archived", 400);
       }
       if (storyInPatch) {
         nextEpicId = story.epicId;
@@ -183,11 +187,12 @@ export async function updateTask(a: {
     if (nextStoryId === null && nextEpicId !== null && nextEpicId !== currentEpicId) {
       const epic = await prisma.epic.findUnique({
         where: { id: nextEpicId },
-        select: { projectId: true },
+        select: { projectId: true, archivedAt: true },
       });
       if (!epic || epic.projectId !== task.projectId) {
         throw new TaskUpdateError("Epic is not part of this project", 400);
       }
+      if (epic.archivedAt) throw new TaskUpdateError("Epic is archived", 400);
     }
 
     if (nextEpicId !== currentEpicId) data.epicId = nextEpicId;
@@ -259,6 +264,9 @@ export async function updateTask(a: {
         request: a.request,
       });
     }
+  }).catch((err: unknown) => {
+    if (err instanceof OffTeamError) throw new TaskUpdateError(err.message, 400);
+    throw err;
   });
 
   afterCommit(() => {

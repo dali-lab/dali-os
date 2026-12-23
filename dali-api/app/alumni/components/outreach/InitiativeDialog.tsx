@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { personOption } from "~/components/ui/PersonPicker";
 import { Plus, Trash2 } from "lucide-react";
 import { useRevalidator } from "react-router";
 import { Modal, ModalHeader } from "~/components/Modal";
@@ -50,7 +51,7 @@ export function InitiativeDialog({
   onSaved,
 }: {
   initiative: OutreachInitiative | null;
-  owners: { id: string; name: string }[];
+  owners: { id: string; name: string; photoUrl?: string | null }[];
   onClose: () => void;
   onSaved?: (id: string) => void;
 }) {
@@ -65,7 +66,7 @@ export function InitiativeDialog({
   const [link, setLink] = useState<LinkKind>(initiative?.communityEventId ? "event" : initiative?.scheduledMeetingId ? "meeting" : "none");
   const [linkId, setLinkId] = useState(initiative?.communityEventId ?? initiative?.scheduledMeetingId ?? NONE);
   const [roles, setRoles] = useState<RoleDraft[]>(
-    initiative?.roles.map((r) => ({ id: r.id, title: r.title, slots: r.slots ? String(r.slots) : "" })) ?? [{ title: "", slots: "" }],
+    initiative?.roles.filter((r) => !r.archived).map((r) => ({ id: r.id, title: r.title, slots: r.slots ? String(r.slots) : "" })) ?? [{ title: "", slots: "" }],
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -145,7 +146,7 @@ export function InitiativeDialog({
           <Select
             ariaLabel="Owner"
             value={ownerId}
-            options={[{ value: NONE, label: "No owner" }, ...owners.map((o) => ({ value: o.id, label: o.name }))]}
+            options={[{ value: NONE, label: "No owner" }, ...owners.map(personOption)]}
             onChange={setOwnerId}
           />
         </label>

@@ -79,7 +79,7 @@ export const RESERVED_UPLOAD_PREFIXES = [
   DRIVE_DOWNLOAD_PREFIX,
 ];
 
-function resolveKeySegments(key: string): string {
+export function resolveKeySegments(key: string): string {
   const out: string[] = [];
   for (const seg of key.split("/")) {
     if (seg === "" || seg === ".") continue;

@@ -39,6 +39,11 @@ vi.mock("../../delete-story", () => ({
   runDeleteStory: vi.fn(),
 }));
 
+vi.mock("../../reorder-stories", () => ({
+  REORDER_STORIES_PROPERTIES: {},
+  runReorderStories: vi.fn(),
+}));
+
 vi.mock("../../time-entries", () => ({
   ADD_TIME_ENTRY_PROPERTIES: {},
   ADD_TIME_ENTRY_REQUIRED: ["date", "hours", "assignmentType", "roleRefId"],
@@ -69,6 +74,7 @@ import { runProvisionEpicDescriptionDoc } from "../../projects-extra/provision-e
 import { runCreateStory } from "../../create-story";
 import { runUpdateStory } from "../../update-story";
 import { runDeleteStory } from "../../delete-story";
+import { runReorderStories } from "../../reorder-stories";
 
 import { runAddTimeEntry, runUpdateTimeEntry, runDeleteTimeEntry } from "../../time-entries";
 import { McpInvalidError } from "../../../errors";
@@ -179,6 +185,23 @@ describe("manage_story", () => {
     await expect(
       MANAGE_STORY_TOOL.run(ctx, { action: "create", epicId: "e1" }),
     ).rejects.toBeInstanceOf(McpInvalidError);
+  });
+
+  it("update passes epicId, ownerId and archived through to runUpdateStory", async () => {
+    vi.mocked(runUpdateStory).mockResolvedValue({ ok: true, storyId: "st1" } as any);
+    await MANAGE_STORY_TOOL.run(ctx, { action: "update", storyId: "st1", epicId: "e2", ownerId: null, archived: true });
+    expect(runUpdateStory).toHaveBeenCalledWith("user-1", { storyId: "st1", epicId: "e2", ownerId: null, archived: true });
+  });
+
+  it("reorder routes to runReorderStories", async () => {
+    vi.mocked(runReorderStories).mockResolvedValue({ ok: true } as any);
+    await MANAGE_STORY_TOOL.run(ctx, { action: "reorder", epicId: "e1", storyIds: ["b", "a"] });
+    expect(runReorderStories).toHaveBeenCalledWith("user-1", { epicId: "e1", storyIds: ["b", "a"] });
+  });
+
+  it("reorder without storyIds throws McpInvalidError", async () => {
+    await expect(MANAGE_STORY_TOOL.run(ctx, { action: "reorder", epicId: "e1" })).rejects.toBeInstanceOf(McpInvalidError);
+    expect(runReorderStories).not.toHaveBeenCalled();
   });
 });
 

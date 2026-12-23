@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { personOption } from "~/components/ui/PersonPicker";
 import { Form, Link } from "react-router";
 import { ChevronDown, ChevronRight, Figma, Github, Globe, Plus, Slack, type LucideIcon } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
@@ -377,7 +378,7 @@ function ChangePiDialog({
   const options = [
     { value: "", label: "No principal investigator" },
     ...(pi && !coreMembers.some((m) => m.userId === pi.userId) ? [{ value: pi.userId, label: pi.name }] : []),
-    ...coreMembers.map((m) => ({ value: m.userId, label: m.name })),
+    ...coreMembers.map((m) => personOption({ id: m.userId, name: m.name, photoUrl: m.photoUrl })),
   ];
   return (
     <Modal open onClose={onClose} labelledBy="overview-pi-title" containerClassName={modalCardClass("max-w-md")}>

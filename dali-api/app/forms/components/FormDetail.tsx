@@ -647,7 +647,7 @@ export function FormDetail() {
                         startEditing();
                       }
                     }}
-                    className="relative p-4 rounded-os-item border border-os-container cursor-pointer transition-colors hover:border-os-container-hi hover:bg-os-well/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent"
+                    className="relative p-4 rounded-os-item border border-os-container cursor-pointer transition-colors hover:border-os-container-hi hover:bg-os-well/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
                     style={nestingStyle(selectedVersion.questions, q)}
                   >
                     {nestingStyle(selectedVersion.questions, q) && (

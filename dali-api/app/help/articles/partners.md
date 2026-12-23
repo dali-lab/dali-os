@@ -51,6 +51,8 @@ In the side panel, set a **Next step** with a due date, or pause the application
 
 The side panel's **Contract** section lets you choose a template and click **Send**. The section shows Not sent, Sent or Signed. The partner signs from their portal, and once signed the section shows the date and a **PDF** link. Only published agreements marked as a partner contract template are listed. If none are listed, open an agreement in [Drive](/drive), choose **Partner contract template** from its **Type** menu, and publish a version. See [Agreements](/help/articles/agreements).
 
+If a contract went out with a mistake, click **Withdraw contract** while it still shows Sent. The partner can no longer sign it and is emailed that it was withdrawn, and you can send a corrected one. A signed contract can't be withdrawn.
+
 **Deal terms** records the funding type, fee, legal entity name and address, and payment schedule. These fill in the contract, and the organization's **Finance** tab lists them.
 
 On the **Statement of work** tab, you and the partner draft the SOW in a shared editor. **Share with partner** emails it to them to review, and the state moves from Draft to Shared. When they accept it in their portal, the state becomes Accepted. **Mark accepted** records it yourself.

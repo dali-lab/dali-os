@@ -25,7 +25,9 @@ import { SearchInput } from "~/components/ui/SearchInput";
 import { Toggle } from "~/components/ui/Toggle";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { Radio } from "~/components/ui/Radio";
-import { Combobox, InfoTip, Tooltip } from "~/components/ui/floating";
+import { InfoTip, Tooltip } from "~/components/ui/floating";
+import { PersonPicker } from "~/components/ui/PersonPicker";
+import { Button } from "~/components/ui/Button";
 
 export const handle = adminHandle("flags");
 
@@ -152,7 +154,7 @@ function FlagRow({
   updatedAt: string | undefined;
   first: boolean;
 }) {
-  const { actionBtnPrimary, bodyText } = useOsChrome();
+  const { bodyText } = useOsChrome();
   const toggle = usePersistFlag(flag, members.length);
   const save = usePersistFlag(flag, members.length);
   const busy = toggle.fetcher.state !== "idle" || save.fetcher.state !== "idle";
@@ -168,11 +170,11 @@ function FlagRow({
     toggle.fetcher.state !== "idle" && pending?.enabled != null ? pending.enabled : flag.enabled;
 
   const memberById = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
-  const addOptions = useMemo(
+  const addPeople = useMemo(
     () =>
       members
         .filter((m) => !userIds.includes(m.id))
-        .map((m) => ({ value: m.id, label: m.email ? `${m.name} · ${m.email}` : m.name })),
+        .map((m) => ({ id: m.id, name: m.name, secondary: m.email })),
     [members, userIds],
   );
 
@@ -341,27 +343,25 @@ function FlagRow({
                   </span>
                 );
               })}
-              <Combobox
-                value=""
-                options={addOptions}
-                onChange={(id) => setUserIds((prev) => (prev.includes(id) ? prev : [...prev, id]))}
+              <PersonPicker
+                value={null}
+                people={addPeople}
+                onChange={(id) => id && setUserIds((prev) => (prev.includes(id) ? prev : [...prev, id]))}
                 ariaLabel={`Add a person to ${flag.key}`}
                 placeholder="Add a person by name or email"
-                emptyLabel={addOptions.length === 0 ? "Everyone is added" : "No matches"}
-                className="min-w-64 rounded-full border border-dashed border-os-container px-3 py-1 text-sm"
+                noMatchesLabel={addPeople.length === 0 ? "Everyone is added" : "No matches"}
+                className="min-w-64"
               />
             </div>
           </div>
 
           <div className="flex items-center gap-3">
-            <button
-              type="button"
+            <Button variant="primary" size="sm" type="button"
               disabled={busy || !dirty}
               onClick={saveDraft}
-              className={cn(actionBtnPrimary, "disabled:cursor-not-allowed disabled:opacity-50")}
-            >
+              className="disabled:cursor-not-allowed disabled:opacity-50">
               {save.fetcher.state !== "idle" ? "Saving…" : "Save"}
-            </button>
+            </Button>
             {error && <span className="text-xs text-destructive">{error}</span>}
             {justSaved && <span className="text-xs text-os-green">Saved</span>}
           </div>
