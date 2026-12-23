@@ -207,7 +207,7 @@ async function main() {
       type: "github_url",
       required: false,
       data: {
-        label: "Submit a Github link to your AR/VR Developer Challenge here!",
+        label: "Submit a Github link to your Game Dev Challenge here!",
         description: "Please double check that the repository is publicly viewable and that you have an in-depth README that explains your code.",
       },
     },

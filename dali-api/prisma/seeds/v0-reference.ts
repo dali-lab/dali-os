@@ -50,7 +50,7 @@ type DomainSeed = {
 const DOMAINS: DomainSeed[] = [
   { code: "Fullstack", displayName: "Fullstack Dev", isInternProgram: false, legacyNames: ["Fullstack Development"] },
   { code: "UIUX", displayName: "UI/UX Design", isInternProgram: false, legacyNames: ["UI/UX Design"] },
-  { code: "ARVR", displayName: "AR/VR Dev", isInternProgram: false, legacyNames: ["AR/VR Development"] },
+  { code: "GameDev", displayName: "Game Dev", isInternProgram: false, legacyNames: ["AR/VR Development", "Game Development"] },
   { code: "Data", displayName: "Data Dev", isInternProgram: false, legacyNames: ["Data Development"] },
   { code: "Engineering", displayName: "Engineering", isInternProgram: false, legacyNames: ["Engineering"] },
   { code: "ThreeDModeling", displayName: "3D Modeling", isInternProgram: false, legacyNames: ["3D Modeling"] },
