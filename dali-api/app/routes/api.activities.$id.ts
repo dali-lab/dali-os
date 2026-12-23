@@ -27,11 +27,12 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const mech = mechanicServer(activity.kind);
   if (!mech) throw new Response("Not found", { status: 404 });
 
-  const [userEvents, allEvents, viewerIsCore, teams] = await Promise.all([
+  const [userEvents, allEvents, viewerIsCore, teams, unlocks] = await Promise.all([
     prisma.activityEvent.findMany({ where: { activityId: activity.id, userId } }),
     prisma.activityEvent.findMany({ where: { activityId: activity.id } }),
     isCore(userId),
     activity.scoring === "Team" ? listActivityTeams(activity.id) : [],
+    active && mech.unlocks ? mech.unlocks(activity, userId) : {},
   ]);
 
   const { progress, results } = mech.summarize({
@@ -67,6 +68,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     nameByUserId,
     progress,
     results,
+    unlocks,
   };
 }
 

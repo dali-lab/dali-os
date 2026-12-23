@@ -28,3 +28,11 @@ export function ActivitiesProvider({
 export function useActiveActivities(): ActiveActivity[] {
   return useContext(ActivitiesContext);
 }
+
+export const OPEN_ACTIVITY_EVENT = "dali:open-activity";
+export type OpenActivityDetail = { id: string; prefill?: string };
+
+/** Open an activity's modal from anywhere on the page, optionally with a code typed in. */
+export function openActivity(detail: OpenActivityDetail) {
+  window.dispatchEvent(new CustomEvent<OpenActivityDetail>(OPEN_ACTIVITY_EVENT, { detail }));
+}

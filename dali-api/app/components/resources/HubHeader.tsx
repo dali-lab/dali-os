@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { HuntSpot } from "~/components/activities/HuntSpot";
 import { CoverTile, cardColorHex, coverGround, parseCover } from "~/components/cover/CoverPattern";
 import { GeneratedArt } from "~/components/cover/GeneratedArt";
 import { PANE_BLEED_TOP_CLASS } from "~/components/shell/pane-gutter";
@@ -29,6 +30,7 @@ export function HubHeader({
         <div className="flex flex-col gap-1.5">
           <h1 style={{ viewTransitionName: HUB_TRANSITION.title }} className="w-fit font-heading text-[26px] font-semibold md:text-[32px] tracking-[-0.02em] text-os-on-band [overflow-wrap:anywhere]">{title}</h1>
           {description && <p style={delay(120)} className="hub-rise max-w-[60ch] text-[15px] text-os-on-band [overflow-wrap:anywhere]">{description}</p>}
+          <HuntSpot spot="resources-hub" tone="onBand" />
         </div>
         {!published && (
           <div style={delay(220)} className="hub-rise flex flex-wrap items-center gap-2">

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { HuntSpot } from "~/components/activities/HuntSpot";
 import { Z } from "~/components/ui/z";
 import { cn } from "~/lib/cn";
 import { Link, redirect, useFetcher, useLoaderData, useNavigate, useRevalidator } from "react-router";
@@ -208,16 +209,20 @@ export default function CommunityGallery() {
             onPost={() => setComposing(true)}
           />
           {query.q && data.total !== null && tiles.length > 0 && <SearchCount total={data.total} />}
+          <HuntSpot spot="gallery-react" className="self-start" />
         </div>
 
         {view === "albums" ? (
-          albums.length === 0 ? (
-            <EmptyState title="No albums yet" className="py-16">
-              Albums you add photos to show up here.
-            </EmptyState>
-          ) : (
-            <AlbumsGrid albums={albums} />
-          )
+          <>
+            {albums.length === 0 ? (
+              <EmptyState title="No albums yet" className="py-16">
+                Albums you add photos to show up here.
+              </EmptyState>
+            ) : (
+              <AlbumsGrid albums={albums} />
+            )}
+            <HuntSpot spot="gallery-albums" className="self-end" />
+          </>
         ) : (
           <>
             {data.yearAgo && <YearAgoStrip yearAgo={data.yearAgo} />}

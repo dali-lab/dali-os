@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { Modal } from "~/components/Modal";
+import { HuntSpotCard } from "~/components/activities/HuntSpot";
 import { buttonClasses } from "~/components/ui/Button";
 import { moduleTitle } from "~/journeys/lib/journey";
 import type { JourneyModule } from "~/journeys/lib/types";
@@ -57,6 +58,7 @@ export function CompletionDialog({
             : "Other modules in this journey are still waiting for you."}
         </p>
       )}
+      {open && <HuntSpotCard spot="journeys-module" onEnter={onClose} className="mt-6" />}
       <div className="mt-8 flex flex-wrap gap-3">
         <Link to={basePath} className={buttonClasses("primary", "md")}>
           Back to journey

@@ -10,6 +10,7 @@
 
 import type { ActivityScoring, ActivityStatus } from "~/generated/prisma/client";
 import type { UserRoles } from "~/lib/roles";
+import type { HuntSpotKey } from "~/activities/hunt-spots";
 
 // Registry of mechanics (metadata only — the actual behavior is in the
 // client/server mechanic registries). Adding an entry here + the two mechanic
@@ -42,6 +43,9 @@ export type HuntCode = {
   label: string; // shown when found / clue name
   points: number;
   hint?: string; // optional nudge toward where this code hides
+  description?: string; // the clue members always see under the label
+  targetId?: string; // what a spot's task points at, e.g. the kickoff meeting
+  spot?: HuntSpotKey; // where on the site the code shows (hunt-spots.ts)
 };
 
 export type HuntLeaderboard = "public" | "core" | "off";

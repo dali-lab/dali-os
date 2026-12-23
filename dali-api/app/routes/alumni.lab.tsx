@@ -11,6 +11,8 @@ import { pendingContactCode } from "~/members/lib/contact-email.server";
 import { loadWorthALook } from "~/alumni/lib/alumni-onboarding.server";
 import { DEFAULT_AVATAR, storedAvatar, wornItems, type AvatarConfig } from "~/components/alumni-game/pixel-avatar";
 import { LabSceneView } from "~/components/alumni-game/LabSceneView";
+import { resolveActiveActivitiesForUser } from "~/lib/activities.server";
+import { ActivitiesProvider } from "~/components/activities/ActivitiesProvider";
 
 const CHAT_LOG_LIMIT = 200;
 
@@ -56,7 +58,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     avatar = DEFAULT_AVATAR;
   }
 
-  const [{ profile, ctx }, pendingEmailCode, chatLog, worthALook] = await Promise.all([
+  const [{ profile, ctx }, pendingEmailCode, chatLog, worthALook, activeActivities] = await Promise.all([
     loadQuestState(userId),
     pendingContactCode(userId),
     prisma.alumniChatMessage.findMany({
@@ -66,6 +68,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       select: { from: true, text: true },
     }),
     roles.hasAlumniView ? loadWorthALook(userId) : Promise.resolve(null),
+    resolveActiveActivitiesForUser(userId, roles, new Date(), "/alumni/lab"),
   ]);
   return {
     avatar,
@@ -79,27 +82,30 @@ export async function loader({ request }: Route.LoaderArgs) {
     worthALook,
     next,
     openBoard,
+    activeActivities,
     chatLog: chatLog.reverse().map((m) => ({ from: m.from as "tim" | "you", text: m.text })),
   };
 }
 
 export default function AlumniLab() {
-  const { avatar, playerName, profile, questCtx, questAccepted, alumni, guideDone, userId, chatLog, next, worthALook, openBoard } =
+  const { avatar, playerName, profile, questCtx, questAccepted, alumni, guideDone, userId, chatLog, next, worthALook, openBoard, activeActivities } =
     useLoaderData<typeof loader>();
   return (
-    <LabSceneView
-      openBoard={openBoard}
-      avatar={avatar}
-      playerName={playerName}
-      profile={profile}
-      questCtx={questCtx}
-      questAccepted={questAccepted}
-      alumni={alumni}
-      guideDone={guideDone}
-      userId={userId}
-      chatLog={chatLog}
-      next={next}
-      worthALook={worthALook}
-    />
+    <ActivitiesProvider activities={activeActivities}>
+      <LabSceneView
+        openBoard={openBoard}
+        avatar={avatar}
+        playerName={playerName}
+        profile={profile}
+        questCtx={questCtx}
+        questAccepted={questAccepted}
+        alumni={alumni}
+        guideDone={guideDone}
+        userId={userId}
+        chatLog={chatLog}
+        next={next}
+        worthALook={worthALook}
+      />
+    </ActivitiesProvider>
   );
 }

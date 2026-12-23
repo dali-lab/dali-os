@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
+import { HuntSpot } from "~/components/activities/HuntSpot";
 import { useFetcher, useNavigate, useSearchParams } from "react-router";
 import { ChevronDown, Coffee, FileText } from "lucide-react";
 import { Popover } from "~/components/ui/floating";
@@ -251,6 +252,9 @@ export function CommunityView({ data }: { data: CommunityViewData }) {
           <span className="flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-sm bg-accent-pink" aria-hidden />
             DALI events
+          </span>
+          <span className="pointer-events-auto empty:hidden">
+            <HuntSpot spot="community-legend" />
           </span>
         </div>
         {viewer.isAlum && (

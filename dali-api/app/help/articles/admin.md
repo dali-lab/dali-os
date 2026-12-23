@@ -55,7 +55,7 @@ Failing, partial failures and overdue jobs are listed first and show up on the A
 
 - **Payroll** (admins only): **Hire setup** builds the term's payroll export, and **Reconcile** compares TimesheetX hours to staffing.
 - **Rooms**: bookable rooms and the iPad displays outside them.
-- **Onboarding**: author and run time-boxed onboarding activities, like the scavenger hunt.
+- **Onboarding**: author and run time-boxed onboarding activities, like the scavenger hunt. Each hunt code can show on a page: pick a spot under **Shows on**. A hidden spot always shows its code there. A task spot shows it only after the member does the task during the hunt, like reacting to a gallery photo or starting a recording. A check-in code can name a meeting: anyone marked here for it gets the code, even if they scanned in before the hunt started.
 
 ## Who can do what
 

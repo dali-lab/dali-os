@@ -91,7 +91,7 @@ export type LabSceneCallbacks = {
   // Clicking a person: Tim, Lorie, another alum or yourself. At is the click in page pixels.
   onSelect?: (target: SelectTarget, at: { x: number; y: number }) => void;
   // A one-off flavor line after opening an interactable.
-  onFlavor: (text: string) => void;
+  onFlavor: (text: string, interactableId?: string) => void;
 };
 
 export type RemotePlayerState = {
@@ -387,7 +387,7 @@ export function createLabScene(
     clickTarget = null;
     keys.clear();
     insidePod = it.id;
-    cb.onFlavor(it.flavor);
+    cb.onFlavor(it.flavor, it.id);
     cb.onPod?.(it.id);
   }
 
@@ -484,7 +484,7 @@ export function createLabScene(
         open.delete(id);
       } else {
         open.add(id);
-        cb.onFlavor(spot.target.flavor);
+        cb.onFlavor(spot.target.flavor, spot.target.id);
       }
     } else if (spot.kind === "seat") {
       sitOn(spot.target);

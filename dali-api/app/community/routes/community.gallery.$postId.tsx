@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { HuntSpot } from "~/components/activities/HuntSpot";
 import {
   Link,
   useFetcher,
@@ -183,7 +184,10 @@ function PostCloseup({ post }: { post: GalleryPostDetail }) {
           </Link>
         )}
 
-        <ReactionBar reactions={reactions} palette={GALLERY_EMOJI} onReact={react} />
+        <div className="flex flex-wrap items-center gap-2">
+          <ReactionBar reactions={reactions} palette={GALLERY_EMOJI} onReact={react} />
+          <HuntSpot spot="gallery-react" />
+        </div>
 
         <PostComments
           postId={post.id}

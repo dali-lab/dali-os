@@ -26,6 +26,7 @@ export const TOOL_AUDIENCE: Record<string, McpAudience> = {
     "create_project",
     "evaluate_partner_application",
     "finalize_staffing",
+    "get_activity",
     "get_attendance_overview",
     "get_partner_application",
     "get_partner_org",

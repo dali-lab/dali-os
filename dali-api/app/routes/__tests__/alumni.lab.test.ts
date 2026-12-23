@@ -8,6 +8,7 @@ vi.mock("~/alumni/lib/alumni-game.server", () => ({ loadQuestState: vi.fn() }));
 vi.mock("~/alumni/lib/alumni-onboarding.server", () => ({ loadWorthALook: vi.fn() }));
 vi.mock("~/members/lib/contact-email.server", () => ({ pendingContactCode: vi.fn(async () => null) }));
 vi.mock("~/components/alumni-game/LabSceneView", () => ({ LabSceneView: () => null }));
+vi.mock("~/lib/activities.server", () => ({ resolveActiveActivitiesForUser: vi.fn(async () => []) }));
 
 import { requireAuth } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
@@ -17,6 +18,7 @@ import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { loadQuestState } from "~/alumni/lib/alumni-game.server";
 import { loadWorthALook } from "~/alumni/lib/alumni-onboarding.server";
 import { DEFAULT_AVATAR } from "~/components/alumni-game/pixel-avatar";
+import { resolveActiveActivitiesForUser } from "~/lib/activities.server";
 import { loader } from "../alumni.lab";
 
 const db = prisma as any;
@@ -39,6 +41,15 @@ beforeEach(() => {
 const load = () => loader({ request: new Request("https://os.example/alumni/lab") } as never) as Promise<any>;
 
 describe("alumni lab loader", () => {
+  it("hands the lab the hunts live for this member, resolved for the lab's path", async () => {
+    const roles = { isLabMember: true, hasAlumniView: true };
+    vi.mocked(readOnlyRoles).mockResolvedValue(roles as never);
+    const hunt = { id: "h1", kind: "scavenger_hunt", overlay: { spots: ["pixel-fridge"] } };
+    vi.mocked(resolveActiveActivitiesForUser).mockResolvedValueOnce([hunt] as never);
+    expect((await load()).activeActivities).toEqual([hunt]);
+    expect(resolveActiveActivitiesForUser).toHaveBeenCalledWith("u1", roles, expect.any(Date), "/alumni/lab");
+  });
+
   it("loads the saved face, and the default face for one no longer sold", async () => {
     vi.mocked(readOnlyRoles).mockResolvedValue({ isLabMember: true, hasAlumniView: true } as never);
     const row = { skinTone: "tan", eyeColor: "green", hairColor: "blonde", hairstyle: "wavy", outfit: "dali", item: "none", questAcceptedAt: null };

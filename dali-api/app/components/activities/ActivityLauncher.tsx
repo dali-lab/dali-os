@@ -19,7 +19,11 @@ import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { buttonClasses } from "~/components/ui/Button";
 import { activityKindLabel } from "~/lib/activities";
-import { useActiveActivities } from "./ActivitiesProvider";
+import {
+  OPEN_ACTIVITY_EVENT,
+  useActiveActivities,
+  type OpenActivityDetail,
+} from "./ActivitiesProvider";
 import { mechanicClient } from "~/activities/mechanics/registry";
 
 // Mirrors the /api/activities/:id loader return.
@@ -32,9 +36,13 @@ type ActivityData = {
   nameByUserId: Record<string, string>;
   progress: unknown;
   results: unknown;
+  unlocks?: Record<string, string>;
 };
 
-type View = { mode: "closed" } | { mode: "picker" } | { mode: "surface"; id: string };
+type View =
+  | { mode: "closed" }
+  | { mode: "picker" }
+  | { mode: "surface"; id: string; prefill?: string };
 
 const TITLE_ID = "activity-modal-title";
 
@@ -53,12 +61,24 @@ export function ActivityLauncher() {
     if (view.mode === "surface") load(`/api/activities/${view.id}`);
   }, [load, view]);
 
-  if (activities.length === 0) return null;
+  const openSurface = useCallback(
+    (id: string, prefill?: string) => {
+      setView({ mode: "surface", id, prefill });
+      load(`/api/activities/${id}`);
+    },
+    [load],
+  );
 
-  const openSurface = (id: string) => {
-    setView({ mode: "surface", id });
-    data.load(`/api/activities/${id}`);
-  };
+  useEffect(() => {
+    const onOpenEvent = (e: Event) => {
+      const { id, prefill } = (e as CustomEvent<OpenActivityDetail>).detail;
+      openSurface(id, prefill);
+    };
+    window.addEventListener(OPEN_ACTIVITY_EVENT, onOpenEvent);
+    return () => window.removeEventListener(OPEN_ACTIVITY_EVENT, onOpenEvent);
+  }, [openSurface]);
+
+  if (activities.length === 0) return null;
   const close = () => setView({ mode: "closed" });
 
   const single = activities.length === 1 ? activities[0] : null;
@@ -123,7 +143,9 @@ export function ActivityLauncher() {
             </>
           ) : (
             <SurfaceView
+              key={`${view.id}:${view.prefill ?? ""}`}
               id={view.id}
+              prefill={view.prefill}
               data={data.data?.activityId === view.id ? data.data : null}
               loading={data.state === "loading"}
               onClose={close}
@@ -138,12 +160,14 @@ export function ActivityLauncher() {
 
 function SurfaceView({
   id,
+  prefill,
   data,
   loading,
   onClose,
   onChanged,
 }: {
   id: string;
+  prefill?: string;
   data: ActivityData | null;
   loading: boolean;
   onClose: () => void;
@@ -190,6 +214,8 @@ function SurfaceView({
           results={data.results}
           submitAction={`/api/activities/${id}`}
           onChanged={onChanged}
+          initialCode={prefill}
+          unlocks={data.unlocks}
         />
       ) : (
         <p className="py-10 text-center text-sm text-muted-foreground">
