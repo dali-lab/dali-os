@@ -50,6 +50,7 @@ describe("HiringOnboarding", () => {
           selectedTermId: null,
           profileForm: null,
           selectableForms: [],
+          currentTermId: null,
         }),
       },
     ]);

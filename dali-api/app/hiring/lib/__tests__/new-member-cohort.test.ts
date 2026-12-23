@@ -5,7 +5,7 @@ vi.mock("~/lib/roles", () => ({ currentTerm: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { currentTerm } from "~/lib/roles";
-import { getNewMemberCohortIds, isNewMemberCohort } from "~/hiring/lib/new-member-cohort.server";
+import { getNewMemberCohortIds, getNewMemberIdsForTerm, isNewMemberCohort } from "~/hiring/lib/new-member-cohort.server";
 
 const mockPrisma = prisma as unknown as Record<string, Record<string, ReturnType<typeof vi.fn>>>;
 
@@ -97,6 +97,58 @@ describe("getNewMemberCohortIds", () => {
 
     expect(await getNewMemberCohortIds("t-26F")).toEqual(new Set());
     expect(mockPrisma.user!.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("getNewMemberIdsForTerm", () => {
+  const app = (userId: string, startTermId: string | null, termId: string | null = "t-26S", startTermIds: string[] = []) => ({
+    userId,
+    startTermId,
+    applicationCycle: { termId, startTermIds },
+  });
+
+  it("takes new hires who start in the term or are staffed in it, once each", async () => {
+    mockPrisma.application!.findMany.mockResolvedValue([
+      app("picked", "t-26F"),
+      app("picked", "t-26F"),
+      app("cycle-term", null, "t-26F"),
+      app("only-option", null, "t-26S", ["t-26F"]),
+      app("deferred", "t-27W", "t-26F"),
+      app("staffed-early", "t-27W"),
+      app("core", null),
+    ]);
+    mockPrisma.user!.findMany.mockResolvedValue([]);
+    mockPrisma.projectAssignment!.findMany.mockResolvedValue([{ userId: "staffed-early" }, { userId: "picked" }]);
+    mockPrisma.coreAssignment!.findMany.mockResolvedValue([{ userId: "core" }]);
+
+    expect((await getNewMemberIdsForTerm("t-26F")).sort()).toEqual([
+      "core",
+      "cycle-term",
+      "only-option",
+      "picked",
+      "staffed-early",
+    ]);
+  });
+
+  it("only looks at people in the new member cohort", async () => {
+    mockPrisma.application!.findMany
+      .mockResolvedValueOnce([{ userId: "new" }, { userId: "returning" }])
+      .mockResolvedValueOnce([app("new", "t-26F")]);
+    mockPrisma.user!.findMany.mockResolvedValue([{ id: "returning" }]);
+    mockPrisma.projectAssignment!.findMany.mockResolvedValue([]);
+    mockPrisma.coreAssignment!.findMany.mockResolvedValue([]);
+
+    expect(await getNewMemberIdsForTerm("t-26F")).toEqual(["new"]);
+    const userId = { in: ["new"] };
+    expect(mockPrisma.application!.findMany.mock.calls[1]![0].where).toEqual({ userId, ...ACCEPTED });
+    expect(mockPrisma.projectAssignment!.findMany.mock.calls[0]![0].where).toEqual({ termId: "t-26F", userId });
+    expect(mockPrisma.coreAssignment!.findMany.mock.calls[0]![0].where).toEqual({ termId: "t-26F", userId });
+  });
+
+  it("is empty when nobody is new", async () => {
+    mockPrisma.application!.findMany.mockResolvedValue([]);
+    expect(await getNewMemberIdsForTerm("t-26F")).toEqual([]);
+    expect(mockPrisma.projectAssignment!.findMany).not.toHaveBeenCalled();
   });
 });
 
