@@ -40,7 +40,7 @@
     "@blocknote/code-block": "0.52.1",
     "@blocknote/core": "0.52.1",
     "@blocknote/react": "0.52.1",
-    "@blocknote/server-util": "0.52.1",
+    "@blocknote/server-util": "0.59.0",
     "@blocknote/shadcn": "0.52.1",
     "@blocknote/xl-ai": "0.52.1",
     "@blocknote/xl-multi-column": "0.52.1",
