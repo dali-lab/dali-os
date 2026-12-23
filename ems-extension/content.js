@@ -810,13 +810,6 @@
         ),
         ...book.problems.map((p) => el("span", { class: "warn" }, p)),
         book.error ? el("span", { class: "err" }, book.error) : null,
-        !BK.recurrenceFor(entries).known
-          ? el(
-              "span",
-              { class: "warn" },
-              "EMS hasn't been captured booking one date, or more than one room or time, in a single reservation yet, so only a dry run is available for this cart.",
-            )
-          : null,
       ),
     );
     return out;
@@ -922,7 +915,6 @@
     }
     const entries = bookedEntries();
     const ready = book.phase === "review" && entries.length && !book.signedOut;
-    const realAllowed = ready && BK.recurrenceFor(entries).known;
     return el(
       "div",
       { class: "foot" },
@@ -930,7 +922,7 @@
       el("span", { class: "summary" }, state.dryRun ? "Dry run is on" : ""),
       el(
         "button",
-        { type: "button", class: "primary", disabled: !(state.dryRun ? ready : realAllowed), onclick: createReservation },
+        { type: "button", class: "primary", disabled: !ready, onclick: createReservation },
         book.phase === "saving" ? "Creating..." : state.dryRun ? `Dry run: build the request` : `Create reservation · ${plural(entries.length, "session")}`,
       ),
     );

@@ -67,11 +67,39 @@
     return { ok: !unavailableDates.length && !messages.length, bookings, unavailableDates, messages, holidays };
   }
 
-  // Only one room at one time across several dates matches a captured SaveReservation (Random recurrence).
-  function recurrenceFor(bookings) {
+  function gmtMidnight(entry) {
+    if (!entry.GmtStart) return null;
+    const offset = Date.parse(`${entry.GmtStart.replace(" ", "T")}Z`) - Date.parse(`${entry.Start.replace(" ", "T")}Z`);
+    return new Date(Date.parse(`${entry.Date.slice(0, 10)}T00:00:00Z`) + offset).toISOString();
+  }
+
+  // EMS's form default when the last cart step had no recurrence; cartBookings carries every date.
+  function noRecurrence(entries, now) {
+    return {
+      RecurrenceType: "daily",
+      Recurrences: [],
+      RandomDates: [],
+      EndDate: gmtMidnight(entries[0]),
+      DateType: "enddate",
+      DailyCount: 1,
+      DailyType: "everydays",
+      DateCount: 1,
+      WeeklyCount: 1,
+      WeeklyDays: [],
+      MonthlyType: "everymonths",
+      MonthlyDay: now.getDate(),
+      MonthlyCount: 1,
+      MonthlyWeek: "1",
+      MonthlyWeekDay: "0",
+      MonthlyWeekDayCount: 1,
+      IsoStartOfWeek: 7,
+    };
+  }
+
+  function recurrenceFor(bookings, now = new Date()) {
     const entries = bookings.map((b) => b.entry);
     const rooms = new Set(entries.map((e) => `${e.RoomId}|${e.Start.slice(11)}|${e.End.slice(11)}`));
-    if (entries.length < 2 || rooms.size !== 1) return { known: false, value: null };
+    if (entries.length < 2 || rooms.size !== 1) return { known: true, value: entries.length ? noRecurrence(entries, now) : null };
     const last = entries[entries.length - 1];
     return {
       known: true,

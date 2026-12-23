@@ -790,6 +790,7 @@ export default [
     "education/routes/api.education.sessions.$sessionId.check-in.ts",
   ),
   // EMS room booking extension (ems-extension/): bookable records by source kind
+  route("api/ems/extension.zip", "ems/routes/api.ems.extension-zip.ts"),
   route("api/ems/sources/:kind", "ems/routes/api.ems.sources.$kind.ts"),
   route("api/ems/sources/:kind/:id", "ems/routes/api.ems.sources.$kind.$id.ts"),
   route("api/ems/sources/:kind/:id/bookings", "ems/routes/api.ems.sources.$kind.$id.bookings.ts"),

@@ -140,7 +140,7 @@ The extension sends the same two calls the EMS page sends, and the person review
 - [x] **Create reservation**: one `SaveReservation` built from the cart checks' `cartBookings`; reads the reservation ID and summary link, and shows EMS's conflict and email or calendar warnings
 - [x] Save back to DALI OS (PATCH bookings); if it fails, the extension keeps it and retries the next time it opens
 - [x] Dry run (on by default, toolbar popup): builds the exact `SaveReservation` request and shows it without sending
-- [ ] Real booking only for one room at one time across several dates, the only captured `recurrences` shape. Capture a one-date save and a two-room save to allow the rest
+- [x] Real booking for any cart in one reservation: Random recurrence for one room at one time on several dates, EMS's no-recurrence default for everything else (captured Dec 18)
 - [x] One real booking (Dec 14: two sessions, one room, saved to DALI OS as Confirmed with the summary link)
 - [ ] Room taken since the search: offer the next best room for those dates, and **Retry failed**
 - [x] **Room bookings** pop-up on the Sessions tab: every session's room, status and EMS link, with a pending count on the button. Its **Book rooms in EMS** (Core, while an upcoming session needs a room) links to `/web/RoomRequest.aspx`; you pick a template there, open the panel and choose the course

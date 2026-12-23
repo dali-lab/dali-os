@@ -40,6 +40,7 @@ COPY --from=build /app/build ./build
 COPY --from=build /app/prisma ./prisma
 COPY --from=build /app/prisma.config.ts ./prisma.config.ts
 COPY --from=build /app/app/lib/places/cities5000.tsv.gz ./app/lib/places/cities5000.tsv.gz
+COPY --from=build /app/app/ems/extension/ems-extension.zip ./app/ems/extension/ems-extension.zip
 EXPOSE 3000
 CMD ["npm", "run", "start"]
 
