@@ -98,6 +98,7 @@ type ChipCard = {
   name: string;
   clock: string;
   quote: string;
+  label: string;
 };
 
 export function TranscriptChipHoverLayer({
@@ -211,6 +212,7 @@ export function TranscriptChipHoverLayer({
           name: "",
           clock: formatClock(parsed.at),
           quote: "",
+          label: target.textContent?.trim() ?? "",
         };
         setCard({ ...base, state: "loading" });
         void loadLines(parsed.recordingId).then((loaded) => {
@@ -263,7 +265,12 @@ export function TranscriptChipHoverLayer({
             className={cn("p-3 text-[13.5px] leading-5 text-foreground", OS_SURFACE_CLASS, Z.popover)}
           >
             {card.state === "loading" && <Spinner label="Loading" />}
-            {card.state === "unavailable" && <p>Transcript unavailable.</p>}
+            {card.state === "unavailable" && (
+              <>
+                <div className="mb-1.5 font-bold">{card.label || card.clock}</div>
+                <p>Transcript unavailable.</p>
+              </>
+            )}
             {card.state === "ready" && (
               <>
                 <div className="mb-1.5 flex items-center gap-2 font-bold">

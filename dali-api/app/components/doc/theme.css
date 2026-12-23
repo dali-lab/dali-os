@@ -1080,26 +1080,29 @@ a.dali-cmp-piece:hover .dali-cmp-row__title { text-decoration: underline; }
 
 .dali-cmp-code { display: block; width: 100%; border: 0; border-radius: 14px; background: transparent; }
 
-/* ── Enhance citation chips (specs/meeting-notes-model.md §3) ────────────────
- * Ordinary BlockNote links whose href carries `?transcript=` — styled as a
- * compact pill instead of the default underlined link. The hover card itself
- * is TranscriptChipHoverLayer (app/components/meeting-recorder/), which reads
- * this same href pattern via event delegation. */
-.bn-root a[href*="?transcript="] {
+/* ── Enhance citations ──────────────────────────────────────────────────────
+ * Links whose href carries `?transcript=`. Zero-size text keeps "Ada · 5:40"
+ * readable by screen readers while only the icon shows. */
+.dali-doc .bn-inline-content a[href*="?transcript="] {
   display: inline-flex;
   align-items: center;
-  border-radius: 999px;
-  padding: 0 6px;
-  margin-inline: 1px;
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 0.75em;
-  font-weight: 600;
+  padding: 3px;
+  border-radius: 6px;
+  font-size: 0;
   text-decoration: none;
-  color: var(--color-os-accent, #3b6cf6);
-  background: color-mix(in srgb, var(--color-os-accent, #3b6cf6) 12%, transparent);
+  vertical-align: middle;
+  color: var(--color-os-grey);
 }
-.bn-root a[href*="?transcript="]:hover {
-  background: color-mix(in srgb, var(--color-os-accent, #3b6cf6) 20%, transparent);
+.dali-doc .bn-inline-content a[href*="?transcript="]::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 14a2 2 0 0 0 2-2V8h-2'/%3E%3Cpath d='M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z'/%3E%3Cpath d='M8 14a2 2 0 0 0 2-2V8H8'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.dali-doc .bn-inline-content a[href*="?transcript="]:is(:hover, :focus-visible) {
+  color: var(--color-os-accent);
+  background: color-mix(in srgb, var(--color-os-accent) 14%, transparent);
 }
 
 /* ── Enhance marks (specs/archive/meeting-recording-rail.md Step 2) ──────────────────
