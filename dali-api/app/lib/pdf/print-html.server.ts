@@ -139,7 +139,7 @@ const PRINT_CSS = `
   }
 `;
 
-function escapeHtml(s: string): string {
+export function escapeHtml(s: string): string {
   return s
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -181,12 +181,17 @@ export async function inlineUploadImages(html: string): Promise<string> {
   });
 }
 
-function typographyClasses(t: PageTypography | undefined): string {
+export function typographyClasses(t: PageTypography | undefined): string {
   if (!t) return "";
   const classes: string[] = [];
   if (t.font !== "default") classes.push(`doc-font-${t.font}`);
   if (t.smallText) classes.push("doc-small");
   return classes.join(" ");
+}
+
+/** The editor's stylesheet and print look, as <style> tags. */
+export function printStyles(): string {
+  return `<style>${blocknoteCss()}</style>\n<style>${PRINT_CSS}</style>`;
 }
 
 // Full standalone HTML document for `blocks`, titled `title`, honoring the
@@ -202,8 +207,7 @@ export async function documentToPrintHtml(
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<style>${blocknoteCss()}</style>
-<style>${PRINT_CSS}</style>
+${printStyles()}
 </head>
 <body class="${typographyClasses(typography)}">
 <h1 class="pdf-title">${escapeHtml(title)}</h1>

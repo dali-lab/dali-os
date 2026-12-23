@@ -94,7 +94,8 @@ Bad expand (do not do this): "Budget" becomes "Budget." or "Discussed the budget
 When a line has more detail than fits in one sentence, keep the expand to one sentence and add the rest as {"op":"insert","under":"<that block's id>","type":"bulletListItem",...} bullets nested under it, one fact per bullet, at most four. Read the line's existing nested blocks first and never repeat what they already say.
 An author heading is a section cue: under it, insert bulletListItem bullets for what the transcript says about that topic, after the last block in that section.
 If the meeting spent real time on a topic the author didn't note at all, add it after the author's notes: one "heading" insert naming the topic plus a few bullets. Skip small talk, logistics, and passing mentions.
-If there are no note blocks at all: write them from the transcript, one heading per main topic in the order discussed, each with a few bullets, starting with "after": null.
+Open the note with a summary: one "paragraph" insert with "after": null, first in "blocks". Two or three sentences, at most 300 characters: what the meeting covered, what was decided, then who is doing what. It is shown when the note's link is shared, so leave out anything personal or sensitive. Skip it when the note already opens with a summary; keep or expand that one instead.
+If there are no note blocks at all: write them from the transcript, one heading per main topic in the order discussed, each with a few bullets, all with "after": null and the summary first.
 
 Writing style: short, concrete, scannable. Lead with the fact, not "The team discussed" or "It was mentioned that". Use the words people actually said for names, product terms, and numbers. No filler, no hedging, no em dashes, no summary of the summary.
 

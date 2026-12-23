@@ -348,3 +348,20 @@ describe("regular meeting notes", () => {
     expect(prisma.interview.findUnique).not.toHaveBeenCalled();
   });
 });
+
+describe("the opening summary", () => {
+  it("is asked for on meeting notes but not interviews", async () => {
+    vi.mocked(prisma.task.findMany).mockResolvedValue([] as never);
+    await run(BODY);
+    expect(vi.mocked(generateShortText).mock.calls[0]![0].system).toContain("Open the note with a summary");
+    vi.mocked(prisma.meetingRecording.findUnique).mockResolvedValue({
+      id: "rec1",
+      userId: "u1",
+      documentName: "interview:iv1:notes",
+      createdAt: new Date("2026-10-10T00:00:00Z"),
+    } as never);
+    vi.mocked(prisma.interview.findUnique).mockResolvedValue(null);
+    await run(BODY);
+    expect(vi.mocked(generateShortText).mock.calls[1]![0].system).not.toContain("Open the note with a summary");
+  });
+});

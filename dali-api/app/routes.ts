@@ -886,6 +886,7 @@ export default [
   // OUTSIDE the app-shell layout so an unauthenticated visitor can read it. The
   // shell gate routes anon visitors of /documents/:pageId here for public docs.
   route("documents/:pageId/public", "routes/documents.$pageId.public.tsx"),
+  route("documents/:pageId/preview.png", "routes/documents.$pageId.preview-image.ts"),
 
   // Payroll CSV export (resource route — registered OUTSIDE the app layout so
   // the Response streams as a bare CSV body, not wrapped in an HTML shell).
