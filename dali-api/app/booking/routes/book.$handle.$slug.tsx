@@ -1,6 +1,7 @@
 import { redirect, useLoaderData, useLocation } from "react-router";
 import type { Route } from "./+types/book.$handle.$slug";
 import { loadLinkPage } from "~/booking/lib/guest-page.server";
+import { linkPreviewTags } from "~/lib/preview-image/link-preview-tags";
 import { bookingPageUrl } from "~/lib/booking-urls.server";
 import { BookingFlow } from "~/booking/components/guest/BookingFlow";
 import { UnavailablePage } from "~/booking/components/guest/Unavailable";
@@ -18,18 +19,8 @@ export const meta: Route.MetaFunction = ({ data }) => {
   const { link } = data;
   const description =
     link.description ?? `Pick a time with ${link.host.name}. Booking sends a calendar invite to you and ${link.host.name}.`;
-  return [
-    { title: `${link.title} with ${link.host.name}` },
-    { name: "description", content: description },
-    { property: "og:title", content: `${link.title} with ${link.host.name}` },
-    { property: "og:description", content: description },
-    { property: "og:type", content: "website" },
-    { property: "og:image", content: data.imageUrl },
-    { property: "og:image:width", content: "1200" },
-    { property: "og:image:height", content: "630" },
-    { name: "twitter:card", content: "summary_large_image" },
-    { name: "robots", content: "noindex" },
-  ];
+  const title = `${link.title} with ${link.host.name}`;
+  return linkPreviewTags({ title, description, image: { url: data.imageUrl, alt: title }, noindex: true });
 };
 
 export default function BookLinkPage() {

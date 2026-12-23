@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/lib/pdf/render.server", () => ({ renderHtmlToPng: vi.fn() }));
-vi.mock("~/lib/s3.server", () => ({ getObjectBytes: vi.fn() }));
+vi.mock("~/lib/s3.server", () => ({ getObjectBytes: vi.fn(), isS3Configured: () => false }));
 
 import { renderHtmlToPng } from "~/lib/pdf/render.server";
 import { notePreviewMarkup, notePreviewVersion, renderNotePreview, type NotePreview } from "~/drive/lib/note-preview-image.server";
@@ -53,15 +53,15 @@ describe("notePreviewMarkup", () => {
 describe("renderNotePreview", () => {
   it("renders once for requests that arrive together or later", async () => {
     const n = note({ title: "cache-1" });
-    expect(await Promise.all([renderNotePreview(n), renderNotePreview(n)])).toEqual([PNG, PNG]);
-    expect(await renderNotePreview(n)).toEqual(PNG);
+    expect(await Promise.all([renderNotePreview("p1", n), renderNotePreview("p1", n)])).toEqual([PNG, PNG]);
+    expect(await renderNotePreview("p1", n)).toEqual(PNG);
     expect(renderHtmlToPng).toHaveBeenCalledTimes(1);
     expect(vi.mocked(renderHtmlToPng).mock.calls[0]![1]).toEqual({ w: 1200, h: 630 });
   });
 
   it("renders again after an edit, under a new version", async () => {
-    await renderNotePreview(note({ title: "cache-2" }));
-    await renderNotePreview(note({ title: "cache-2 edited" }));
+    await renderNotePreview("p1", note({ title: "cache-2" }));
+    await renderNotePreview("p1", note({ title: "cache-2 edited" }));
     expect(renderHtmlToPng).toHaveBeenCalledTimes(2);
     expect(notePreviewVersion(note())).toBe(notePreviewVersion(note()));
     expect(notePreviewVersion(note({ blocks: [] }))).not.toBe(notePreviewVersion(note()));
@@ -70,8 +70,8 @@ describe("renderNotePreview", () => {
   it("keeps nothing when a render fails", async () => {
     const n = note({ title: "cache-3" });
     vi.mocked(renderHtmlToPng).mockResolvedValueOnce(null).mockRejectedValueOnce(new Error("no browser"));
-    expect(await renderNotePreview(n)).toBeNull();
-    expect(await renderNotePreview(n)).toBeNull();
-    expect(await renderNotePreview(n)).toEqual(PNG);
+    expect(await renderNotePreview("p1", n)).toBeNull();
+    expect(await renderNotePreview("p1", n)).toBeNull();
+    expect(await renderNotePreview("p1", n)).toEqual(PNG);
   });
 });

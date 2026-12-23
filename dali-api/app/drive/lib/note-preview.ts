@@ -1,9 +1,6 @@
 import { blockOwnText } from "~/components/doc/schema/configs";
 import { markOfProps, withoutCitations } from "~/components/meeting-recorder/enhance-plan";
 
-export const NOTE_PREVIEW_WIDTH = 1200;
-export const NOTE_PREVIEW_HEIGHT = 630;
-
 const MAX_DESCRIPTION = 300;
 const MAX_BLOCKS = 14;
 const TEXT_BLOCKS = new Set([

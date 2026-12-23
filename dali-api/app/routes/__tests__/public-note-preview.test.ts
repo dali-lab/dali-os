@@ -69,7 +69,7 @@ describe("GET /documents/:pageId/preview.png", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Type")).toBe("image/png");
     expect(res.headers.get("Cache-Control")).toBe("public, max-age=300");
-    expect(h.render).toHaveBeenCalledWith(expect.objectContaining({ title: "Winter scope", date: "Dec 22, 2026" }));
+    expect(h.render).toHaveBeenCalledWith("p1", expect.objectContaining({ title: "Winter scope", date: "Dec 22, 2026" }));
   });
 
   it.each([
@@ -85,6 +85,6 @@ describe("GET /documents/:pageId/preview.png", () => {
     h.findUnique.mockResolvedValue({ ...page, title: " ", meetingOccurrenceStart: null });
     h.render.mockResolvedValue(null);
     expect((await imageLoader(args)).status).toBe(503);
-    expect(h.render).toHaveBeenCalledWith(expect.objectContaining({ title: "Untitled", date: null }));
+    expect(h.render).toHaveBeenCalledWith("p1", expect.objectContaining({ title: "Untitled", date: null }));
   });
 });

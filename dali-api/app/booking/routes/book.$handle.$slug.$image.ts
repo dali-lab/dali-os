@@ -1,6 +1,7 @@
 import type { Route } from "./+types/book.$handle.$slug.$image";
 import { resolveGuestLink } from "~/booking/lib/route-helpers.server";
 import { ownerName } from "~/booking/lib/links.server";
+import { previewImageResponse } from "~/lib/preview-image/preview-image.server";
 import { renderLinkImage, type LinkImageKind } from "~/booking/lib/link-image.server";
 
 const KINDS: Record<string, LinkImageKind> = { "preview.png": "preview", "art-strip.png": "strip" };
@@ -17,8 +18,5 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     title: link.title,
     hostName: ownerName(link.owner),
   });
-  if (!png) return new Response("Image unavailable", { status: 503 });
-  return new Response(new Uint8Array(png), {
-    headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" },
-  });
+  return previewImageResponse(png, 86400);
 }

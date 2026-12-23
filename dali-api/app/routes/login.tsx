@@ -4,6 +4,7 @@ import { ArrowLeft, KeyRound, Mail } from "lucide-react";
 import type { Route } from "./+types/login";
 import { humanDuration, EMAIL_OTP_TTL_SECONDS } from "~/email/lib/auth-email";
 import { requireAuth } from "~/lib/auth";
+import { linkPreviewTags } from "~/lib/preview-image/link-preview-tags";
 import { prisma } from "~/lib/db.server";
 import {
   loginLandingUrl,
@@ -20,7 +21,8 @@ import { CodeInput } from "~/components/ui/CodeInput";
 import { AuthInput, AuthNotice, AuthShellV2 } from "~/components/auth/v2";
 import { cn } from "~/lib/cn";
 
-export const meta: Route.MetaFunction = () => [{ title: "DALI OS · Sign in" }];
+export const meta: Route.MetaFunction = () =>
+  linkPreviewTags({ title: "DALI OS", pageTitle: "DALI OS · Sign in", description: "Sign in to DALI OS to open this link." });
 
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);

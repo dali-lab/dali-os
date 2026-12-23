@@ -4,6 +4,8 @@ import { pageDocName } from "~/collab/roomName";
 import { emit, memberActor, SYSTEM, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import type { Prisma } from "~/generated/prisma/client";
 import { isRoot, ROOT_DELETE_ERROR } from "~/drive/lib/drive-roots";
+import { previewImageKey } from "~/lib/preview-image/preview-key";
+import { deleteObject } from "~/lib/s3.server";
 import { purgeFile } from "~/drive/lib/file-lifecycle.server";
 
 type Meta = Record<string, Prisma.InputJsonValue>;
@@ -147,6 +149,9 @@ export async function purgePage(args: Common & { personalNote?: boolean }, tx?: 
       },
     });
   });
+  await deleteObject(previewImageKey("document", args.pageId)).catch(() =>
+    console.error("document purge: stored link preview was not deleted", args.pageId),
+  );
 }
 
 export type PurgeSubtreeResult = { ok: true; pages: number; files: number } | { ok: false; status: number; error: string };
