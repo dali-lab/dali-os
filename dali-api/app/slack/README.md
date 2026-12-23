@@ -1,15 +1,20 @@
-# Slack bug-report bot
+# Slack app
+
+Two features: a bug-report bot, and cards for DALI OS links posted in Slack (see [Link cards](#link-cards)).
+
+## Bug-report bot
 
 Webhook receiver embedded in `dali-api`. A teammate `@dali-os-bot` with the word "bug" in the message → bot files the message (or the whole thread, if the mention is inside one) as a GitHub issue on `dali-lab/dali-os` and replies with the issue URL.
 
 ## Files
 
-- `routes/api.slack.events.ts` — Events API webhook (`POST /api/slack/events`). Verifies signature, dispatches `app_mention`.
+- `routes/api.slack.events.ts` — Events API webhook (`POST /api/slack/events`). Verifies signature, dispatches `app_mention`, `link_shared` and `entity_details_requested`.
 - `routes/api.slack.interactivity.ts` — Stub for buttons/modals later (`POST /api/slack/interactivity`). Currently just signature-verifies.
 - `lib/verify-signature.ts` — Slack v0 HMAC-SHA256 signature check + 5-minute replay window.
 - `lib/slack-client.ts` — Thin `@slack/web-api` wrapper.
 - `lib/handle-mention.ts` — Reacts to `@bot … bug …`; files an issue immediately and posts the URL in-thread.
 - `lib/format-issue.ts` — Pure function: Slack thread → GitHub issue title/body. Attachments are noted by name and linked back to the Slack thread (no upload to GitHub).
+- `~/lib/slack-link-cards/`: cards and side panels for DALI OS links.
 - GitHub primitives live in `~/lib/github.ts` (shared with the projects/tasks integration).
 
 ## How the trigger works
@@ -42,7 +47,7 @@ Slack retries are de-duped — if Slack re-delivers the same `app_mention` event
    - local: a tunnel (for example ngrok) to `http://localhost:3001`, then `https://<tunnel-host>/api/slack/events`
    - staging: `https://os-staging.dali.dartmouth.edu/api/slack/events`
    - prod: `https://os.dali.dartmouth.edu/api/slack/events`
-   Subscribed bot events: `app_mention` (only — no reactions needed).
+   Subscribed bot events: `app_mention`, plus the two under [Link cards](#link-cards).
 4. **Interactivity & Shortcuts** → enable. Request URL: `…/api/slack/interactivity` (same hosts, or your tunnel). Just reserves the slot for v2 features.
 5. Install to workspace. Invite the bot to your bug-report channel.
 
@@ -63,6 +68,32 @@ Slack will verify the request URL once on save — the route returns the `challe
 2. Reply in-thread: `@dali-os-bot bug` (or any message that mentions the bot AND contains "bug").
 3. Within ~5s the bot replies in the thread with the new GitHub issue URL, which Slack unfurls into a rich preview card.
 4. The issue exists on `GITHUB_ISSUES_REPO` with the whole thread quoted in the body.
+
+## Link cards
+
+Behind the `slack-link-previews` feature flag. Posting a link to a document, meeting, project or task:
+
+1. Slack sends `link_shared`. If every lab member can open the item, and the person posting can too, the app replies with a card: title, date and project. Everyone in the conversation sees it, so it never carries text from the item. Anything limited to some people gets no card.
+2. Clicking the card sends `entity_details_requested`. The side panel (summary, decisions, tasks) is built for the person who clicked, from their own DALI OS access. Slack accounts are matched by `User.slackUserId`.
+
+No cards in channels shared with another organization, for message drafts, or for other pages (hiring, expenses, mentor notes, agreements). Like Slack DMs, it only sends in prod unless `NOTIFY_SLACK_DM_OVERRIDE=1`.
+
+### Setup
+
+1. **OAuth & Permissions** → add bot scopes `links:read` and `links:write`.
+2. **Event Subscriptions** → subscribe to bot events `link_shared` and `entity_details_requested`. Under **App unfurl domains**, add `os.dali.dartmouth.edu`.
+3. **Work Object Previews** → turn it on and choose the Item type.
+4. Reinstall the app to the workspace.
+5. Admin → Feature Flags → turn on **Slack link previews** for yourself, then check the list below before turning it on for everyone.
+
+### Check before launch
+
+- A lab-wide project note gets a card, and the panel shows its summary.
+- A private document gets no card.
+- A public document and a booking link still show their pictures.
+- Someone without a linked Slack account sees the "Connect Slack" message in the panel.
+- A channel with guests: guests see the card's title, date and project like everyone else there. Decide whether that is acceptable.
+- A channel shared with another organization gets no card.
 
 ## What's not done
 

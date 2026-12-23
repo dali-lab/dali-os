@@ -1,10 +1,17 @@
 import type { Route } from "./+types/api.slack.events";
 import { verifySlackSignature } from "../lib/verify-signature";
 import { handleAppMention, type AppMentionEvent } from "../lib/handle-mention";
+import {
+  handleEntityDetailsRequested,
+  handleLinkShared,
+  type EntityDetailsRequestedEvent,
+  type LinkSharedEvent,
+} from "~/lib/slack-link-cards/handle-link-events.server";
+import { slackErrorMessage } from "../lib/slack-client";
 
 // Slack Events API webhook. Two responsibilities:
 // 1. Respond to Slack's URL verification challenge during app setup.
-// 2. Verify signatures and dispatch app_mention events.
+// 2. Verify signatures and dispatch events.
 //
 // Slack expects a 2xx within 3 seconds or it retries; the heavy lifting
 // (Slack API calls, GitHub API calls) is fired off after we've already
@@ -47,7 +54,7 @@ export async function action({ request }: Route.ActionArgs) {
 
   // 2. Event callback. Ack synchronously, dispatch async.
   if (payload.type === "event_callback" && payload.event) {
-    dispatchEvent(payload.event);
+    dispatchEvent(payload.event, payload.is_ext_shared_channel);
   }
 
   return Response.json({ ok: true });
@@ -57,9 +64,10 @@ type SlackEventEnvelope = {
   type: "url_verification" | "event_callback";
   challenge?: string;
   event?: { type: string } & Record<string, unknown>;
+  is_ext_shared_channel?: boolean;
 };
 
-function dispatchEvent(event: { type: string } & Record<string, unknown>): void {
+function dispatchEvent(event: { type: string } & Record<string, unknown>, isExtShared?: boolean): void {
   // We intentionally do NOT await — Slack must get a response within 3s.
   // Errors inside handlers are logged but never propagated to Slack so it
   // doesn't retry against an already-processed event.
@@ -67,6 +75,16 @@ function dispatchEvent(event: { type: string } & Record<string, unknown>): void 
     case "app_mention":
       void handleAppMention(event as unknown as AppMentionEvent).catch((err) => {
         console.error("slack: handleAppMention failed", err);
+      });
+      break;
+    case "link_shared":
+      void handleLinkShared(event as unknown as LinkSharedEvent, isExtShared).catch((err) => {
+        console.error("slack: link_shared failed", slackErrorMessage(err));
+      });
+      break;
+    case "entity_details_requested":
+      void handleEntityDetailsRequested(event as unknown as EntityDetailsRequestedEvent).catch((err) => {
+        console.error("slack: entity_details_requested failed", slackErrorMessage(err));
       });
       break;
     default:

@@ -141,6 +141,12 @@ export const FEATURE_FLAGS = [
     description:
       "On project progress boards, flags In progress and In review tasks that have gone quiet, repeat carry-overs, unassigned sprint tasks and epics that ran past their end. Adds a sprint check-in with one-click fixes, a Needs attention filter, nudges to the people on a stuck task, and a term-end clean-up that closes untouched Backlog tasks and archives finished epics. Standard project boards only. Ships off.",
   },
+  {
+    key: "slack-link-previews",
+    label: "Slack link previews",
+    description:
+      "Posting a DALI OS link to a lab-wide document, meeting, project or task in Slack shows a card with its title, date and project. Clicking the card opens a panel with the summary, decisions and tasks, only for people who can open the item in DALI OS. Items limited to some people get no card. Needs the Slack app setup in app/slack/README.md. Ships off.",
+  },
 ] as const satisfies readonly FeatureFlagDef[];
 
 export type FeatureFlagKey = (typeof FEATURE_FLAGS)[number]["key"];

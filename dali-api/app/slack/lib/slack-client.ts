@@ -1,4 +1,4 @@
-import { WebClient, type KnownBlock } from "@slack/web-api";
+import { WebClient, type EntityMetadata, type EntityPresentDetailsArguments, type KnownBlock } from "@slack/web-api";
 import { sanitizeChannelName } from "./channel-name";
 import { getEnv } from "~/lib/env.server";
 export { sanitizeChannelName };
@@ -65,6 +65,24 @@ export async function postReply(
   const res = await client().chat.postMessage({ channel, thread_ts: threadTs, text });
   if (!res.ts) throw new Error("chat.postMessage returned no ts");
   return { ts: res.ts };
+}
+
+export async function unfurlEntities(channel: string, ts: string, entities: EntityMetadata[]): Promise<void> {
+  await client().chat.unfurl({ channel, ts, metadata: { entities } });
+}
+
+export async function presentEntityDetails(args: EntityPresentDetailsArguments): Promise<void> {
+  await client().entity.presentDetails(args);
+}
+
+/** False when the conversation is shared with another organization, or Slack won't say. */
+export async function isInternalConversation(channel: string): Promise<boolean> {
+  try {
+    const { channel: info } = await client().conversations.info({ channel });
+    return Boolean(info) && !info?.is_ext_shared && !info?.is_pending_ext_shared;
+  } catch {
+    return false;
+  }
 }
 
 // Top-level (non-thread) channel message. Used by the staffing finalize

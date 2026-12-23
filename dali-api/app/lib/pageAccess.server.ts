@@ -627,6 +627,16 @@ export async function admittedByOwnSharing(userSub: string, page: PageShape, req
   return (await linkTier(layer, userSub, request, new Map())) !== null;
 }
 
+/** Whether every lab member can open the page, with no named share or role needed. */
+export async function labMembersCanView(page: PageShape): Promise<boolean> {
+  if (page.archivedAt != null) return false;
+  const chain = (await loadAccessChains([page])).get(page.id) ?? [toLayer(page)];
+  if (isLimited(chain[chain.length - 1])) return false;
+  if ((page.workspaceType === "Project" || page.workspaceType === "EducationOffering") && page.workspaceId) return true;
+  const { linkAccess } = resolveGeneralAccess(chain, page.workspaceType);
+  return linkAccess === "LabMembers" || linkAccess === "SignedIn" || linkAccess === "Public";
+}
+
 /** The general access in force for a page with Inherit resolved, and Restricted inside a limited folder. */
 export async function resolvePageGeneralAccess(page: PageShape): Promise<GeneralAccess> {
   const chain = (await loadAccessChains([page])).get(page.id) ?? [toLayer(page)];

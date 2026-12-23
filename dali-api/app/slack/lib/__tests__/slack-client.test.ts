@@ -38,6 +38,9 @@ import {
   slackErrorMessage,
   slackMissingScopeMsg,
   __setSlackClientForTests,
+  isInternalConversation,
+  presentEntityDetails,
+  unfurlEntities,
 } from "../slack-client";
 
 function fakeClient() {
@@ -130,6 +133,33 @@ describe("the bot client", () => {
     __setSlackClientForTests(null);
     delete process.env.SLACK_BOT_TOKEN;
     await expect(postMessage("C1", "x")).rejects.toThrow("SLACK_BOT_TOKEN is not set");
+  });
+});
+
+describe("link cards", () => {
+  it("attaches entities to the message and answers a panel request", async () => {
+    const unfurl = vi.fn().mockResolvedValue({ ok: true });
+    const presentDetails = vi.fn().mockResolvedValue({ ok: true });
+    __setSlackClientForTests({ chat: { unfurl }, entity: { presentDetails } } as never);
+    await unfurlEntities("C1", "1.2", [{ url: "u" } as never]);
+    expect(unfurl).toHaveBeenCalledWith({ channel: "C1", ts: "1.2", metadata: { entities: [{ url: "u" }] } });
+    await presentEntityDetails({ trigger_id: "tr" });
+    expect(presentDetails).toHaveBeenCalledWith({ trigger_id: "tr" });
+  });
+
+  it.each([
+    [{ channel: { id: "C1" } }, true],
+    [{ channel: { id: "C1", is_ext_shared: true } }, false],
+    [{ channel: { id: "C1", is_pending_ext_shared: true } }, false],
+    [{}, false],
+  ])("reads %j as internal: %s", async (res, internal) => {
+    __setSlackClientForTests({ conversations: { info: vi.fn().mockResolvedValue(res) } } as never);
+    expect(await isInternalConversation("C1")).toBe(internal);
+  });
+
+  it("treats a channel Slack won't describe as not internal", async () => {
+    __setSlackClientForTests({ conversations: { info: vi.fn().mockRejectedValue(new Error("channel_not_found")) } } as never);
+    expect(await isInternalConversation("C1")).toBe(false);
   });
 });
 
