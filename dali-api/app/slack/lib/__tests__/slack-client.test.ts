@@ -48,6 +48,7 @@ function fakeClient() {
       list: vi.fn(),
       unarchive: vi.fn(),
       invite: vi.fn(),
+      members: vi.fn(),
     },
     chat: { postMessage: vi.fn(), getPermalink: vi.fn(), update: vi.fn() },
     users: { lookupByEmail: vi.fn() },
@@ -293,9 +294,20 @@ describe("inviteUsersToChannel", () => {
 
   it("reports everyone as skipped when all are already in the channel, and rethrows other errors", async () => {
     c.conversations.invite.mockRejectedValue(new Error("already_in_channel"));
+    c.conversations.members.mockResolvedValue({ members: ["U1", "U2"] });
     expect(await inviteUsersToChannel("C1", ["U1", "U2"])).toEqual({ invited: 0, skipped: 2 });
+    expect(c.conversations.invite).toHaveBeenCalledTimes(1);
     c.conversations.invite.mockRejectedValue(new Error("channel_not_found"));
     await expect(inviteUsersToChannel("C1", ["U1"])).rejects.toThrow("channel_not_found");
+  });
+
+  it("still invites the rest when only some are already in the channel", async () => {
+    c.conversations.invite.mockRejectedValueOnce(new Error("already_in_channel")).mockResolvedValueOnce({ ok: true });
+    c.conversations.members
+      .mockResolvedValueOnce({ members: ["U1"], response_metadata: { next_cursor: "p2" } })
+      .mockResolvedValueOnce({ members: ["U3"] });
+    expect(await inviteUsersToChannel("C1", ["U1", "U2", "U3", "U4"])).toEqual({ invited: 2, skipped: 2 });
+    expect(c.conversations.invite).toHaveBeenLastCalledWith({ channel: "C1", users: "U2,U4" });
   });
 });
 

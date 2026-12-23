@@ -23,6 +23,7 @@ import { memberActor } from "~/lib/events/actor";
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
 import { canEditProject } from "~/lib/project-access.server";
+import { projectForRecording } from "~/calendar/lib/meeting-known-terms.server";
 import { deletePrefix } from "~/lib/transcription/chunks.server";
 import { parseCaptureReport } from "~/lib/transcription/capture-report";
 import {
@@ -92,19 +93,6 @@ function parseCreateTasksItems(raw: unknown): CreateTasksItem[] | null {
     });
   }
   return items;
-}
-
-/** The note's project, from its documentName ("doc:<pageId>:body") — null
- *  when the note isn't a Drive page on a project (ad-hoc docs, other rooms). */
-async function projectForRecording(documentName: string): Promise<string | null> {
-  const [entity, pageId] = documentName.split(":");
-  if (entity !== "doc" || !pageId) return null;
-  const page = await prisma.page.findUnique({
-    where: { id: pageId },
-    select: { workspaceType: true, workspaceId: true },
-  });
-  if (!page || page.workspaceType !== "Project" || !page.workspaceId) return null;
-  return page.workspaceId;
 }
 
 export async function loader({ request, params }: Route.LoaderArgs) {

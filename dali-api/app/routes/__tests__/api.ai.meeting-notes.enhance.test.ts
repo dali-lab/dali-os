@@ -1,6 +1,6 @@
 // Gating + plan verification wiring for POST /api/ai/meeting-notes/enhance.
 
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { afterEach, describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/db.server");
@@ -346,5 +346,68 @@ describe("regular meeting notes", () => {
     expect(prompt).toContain('Recorder (speaks as "You")');
     expect((await res.json()).plan.actionItems).toHaveLength(1);
     expect(prisma.interview.findUnique).not.toHaveBeenCalled();
+  });
+});
+
+describe("known names and terms", () => {
+  const user = (id: string, firstName: string, lastName: string) => ({ id, firstName, lastName, daliEmail: null });
+
+  beforeEach(() => {
+    vi.mocked(prisma.task.findMany).mockResolvedValue([] as never);
+    vi.mocked(prisma.page.findUnique).mockResolvedValue({ workspaceType: "Project", workspaceId: "proj1" } as never);
+    vi.mocked(prisma.term.findFirst).mockResolvedValue({ id: "t1" } as never);
+    vi.mocked(prisma.project.findUnique).mockResolvedValue({
+      name: "Lanternfish",
+      description: "Milo is a study companion.",
+      domainScopes: [],
+    } as never);
+    vi.mocked(prisma.projectAssignment.findMany).mockResolvedValue([{ user: user("u-ra", "Katharine", "Lowe") }] as never);
+    vi.mocked(prisma.projectTerm.findMany).mockResolvedValue([{ pi: user("u-gh", "Grace", "Hopper") }] as never);
+  });
+
+  afterEach(() => {
+    vi.mocked(prisma.page.findUnique).mockReset();
+    vi.mocked(prisma.term.findFirst).mockReset().mockResolvedValue(null);
+    vi.mocked(prisma.project.findUnique).mockReset();
+    vi.mocked(prisma.projectAssignment.findMany).mockReset().mockResolvedValue([]);
+    vi.mocked(prisma.projectTerm.findMany).mockReset().mockResolvedValue([]);
+  });
+
+  it("sends the project's people and terms with the transcript", async () => {
+    expect((await run(BODY)).status).toBe(200);
+    const { system, prompt } = vi.mocked(generateShortText).mock.calls[0]![0];
+    expect(prompt).toContain("Roster:\nKatharine Lowe\nGrace Hopper (project PI, may not have been there)");
+    expect(prompt).toContain("Known names and terms:\nProject: Lanternfish. Milo is a study companion.\nLab terms: DALI,");
+    expect(system).toContain("The transcript is speech-to-text, so names and unusual words are often misheard");
+  });
+
+  it("assigns an owner whose misheard name the model corrected", async () => {
+    vi.mocked(storedLines).mockReturnValue([{ at: 1, end: 3, text: "Katherine will ship it", channel: "call" }] as never);
+    vi.mocked(generateShortText).mockResolvedValue({
+      text: JSON.stringify({
+        blocks: [{ id: "b1", op: "keep" }],
+        actionItems: [{ text: "Ship it", ownerName: "Katharine", ownerHeard: "Katherine", cites: [1] }],
+      }),
+      inputTokens: 1,
+      outputTokens: 1,
+    });
+    const json = await (await run(BODY)).json();
+    expect(json.plan.actionItems[0]).toMatchObject({ ownerName: "Katharine", ownerUserId: "u-ra" });
+    expect(json.roster).toEqual([
+      { userId: "u-ra", name: "Katharine Lowe" },
+      { userId: "u-gh", name: "Grace Hopper" },
+    ]);
+  });
+
+  it("sends none of it with an interview", async () => {
+    vi.mocked(prisma.meetingRecording.findUnique).mockResolvedValue({
+      id: "rec1",
+      userId: "u1",
+      documentName: "interview:iv1:notes",
+      createdAt: new Date("2026-10-10T00:00:00Z"),
+    } as never);
+    vi.mocked(prisma.interview.findUnique).mockResolvedValue(null);
+    expect((await run(BODY)).status).toBe(200);
+    expect(vi.mocked(generateShortText).mock.calls[0]![0].prompt).not.toContain("Known names and terms");
   });
 });

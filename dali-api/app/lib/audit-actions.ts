@@ -103,6 +103,7 @@ export const AUDIT_ACTIONS = [
   // Application events (help hours, socials, info sessions) on a cycle.
   "hiring.onboarding-form.set",
   "hiring.onboarding-form.clear",
+  "hiring.new_member_channel",
   "hiring.event.create",
   "hiring.event.update",
   "hiring.event.delete",

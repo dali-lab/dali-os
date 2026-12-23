@@ -839,8 +839,7 @@ export type TermPhase =
   | { state: "break"; previous: TermRow | null; next: TermRow | null }
   | { state: "no-terms" };
 
-async function computeCurrentTermPhase(): Promise<TermPhase> {
-  const now = new Date();
+export async function termPhaseAt(now: Date): Promise<TermPhase> {
   const active = await prisma.term.findFirst({
     where: { startDate: { lte: now }, endDate: { gte: now } },
     orderBy: { sortKey: "desc" },
@@ -861,9 +860,9 @@ async function computeCurrentTermPhase(): Promise<TermPhase> {
 }
 
 export async function currentTermPhase(request?: Request): Promise<TermPhase> {
-  if (!request) return computeCurrentTermPhase();
+  if (!request) return termPhaseAt(new Date());
   return cachedForRequest(request, "currentTermPhase", () =>
-    computeCurrentTermPhase(),
+    termPhaseAt(new Date()),
   );
 }
 

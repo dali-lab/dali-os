@@ -13,6 +13,7 @@ import type {
   EnhanceVerified,
   SnapshotBlock,
 } from "~/components/meeting-recorder/enhance-plan";
+import { firstNameOf, isNearName, normalizeName } from "~/calendar/lib/meeting-terms";
 
 export type VerifyTranscriptLine = { at: number; text: string; channel?: "mic" | "call" };
 export type VerifyRosterUser = { userId: string; name: string };
@@ -172,17 +173,27 @@ function ownerNameHasEvidence(
   matchedLines: VerifyTranscriptLine[],
   allLines: VerifyTranscriptLine[],
 ): boolean {
-  const needle = firstName.toLowerCase();
+  const needle = normalizeName(firstName);
   if (!needle) return false;
   for (const line of matchedLines) {
     const idx = allLines.indexOf(line);
     const start = Math.max(0, idx - OWNER_EVIDENCE_WINDOW);
     const end = Math.min(allLines.length, idx + OWNER_EVIDENCE_WINDOW + 1);
     for (let i = start; i < end; i++) {
-      if (allLines[i]!.text.toLowerCase().includes(needle)) return true;
+      if (normalizeName(allLines[i]!.text).includes(needle)) return true;
     }
   }
   return false;
+}
+
+/** Whether `heard` is somebody else's actual name, on the roster or among the known names. */
+function namesSomeoneElse(heard: string, owner: string, roster: VerifyRosterUser[], knownNames: readonly string[]): boolean {
+  return heard !== owner && [...roster.map((r) => r.name), ...knownNames].some((name) => firstNameOf(name) === heard);
+}
+
+/** Whether `heard` sounds like `owner` and like nobody else on the roster. */
+function soundsOnlyLike(heard: string, owner: string, roster: VerifyRosterUser[]): boolean {
+  return isNearName(heard, owner) && roster.every((r) => firstNameOf(r.name) === owner || !isNearName(heard, firstNameOf(r.name)));
 }
 
 /**
@@ -191,7 +202,8 @@ function ownerNameHasEvidence(
  * with the wrong roster member, specs/meeting-notes-model.md §6): either the
  * owner's first name appears near one of the item's cited lines, or every
  * cited line is on the "mic" channel (the recorder's own mic) and the
- * matched user is the recorder. Without either, the match is dropped —
+ * matched user is the recorder. A corrected spelling also counts when the
+ * name as heard is near a cited line. Without any of these, the match is dropped —
  * `ownerUserId` stays null but `ownerName` is kept for the "no match on the
  * roster" helper text.
  */
@@ -200,6 +212,7 @@ function verifyActionItem(
   lines: VerifyTranscriptLine[],
   roster: VerifyRosterUser[],
   recorderUserId: string | null,
+  knownNames: readonly string[],
 ): { item: EnhanceActionItem; droppedCites: number; unmatchedOwner: boolean } {
   const { cites, dropped, matchedLines } = filterCites(item.cites, lines);
   let ownerUserId: string | null = null;
@@ -211,8 +224,13 @@ function verifyActionItem(
     } else {
       const firstName = item.ownerName.trim().split(/\s+/)[0] ?? "";
       const allMic = matchedLines.length > 0 && matchedLines.every((l) => l.channel === "mic");
+      const heard = firstNameOf(item.ownerHeard ?? "");
+      const owner = firstNameOf(item.ownerName);
       const hasEvidence =
-        ownerNameHasEvidence(firstName, matchedLines, lines) || (allMic && candidate === recorderUserId);
+        !(heard && namesSomeoneElse(heard, owner, roster, knownNames)) &&
+        (ownerNameHasEvidence(firstName, matchedLines, lines) ||
+          (allMic && candidate === recorderUserId) ||
+          (soundsOnlyLike(heard, owner, roster) && ownerNameHasEvidence(heard, matchedLines, lines)));
       if (hasEvidence) {
         ownerUserId = candidate;
       } else {
@@ -241,6 +259,7 @@ export function verifyEnhancePlan(
   roster: VerifyRosterUser[],
   recorderUserId: string | null = null,
   snapshot: readonly SnapshotBlock[] = [],
+  knownNames: readonly string[] = [],
 ): { plan: EnhancePlan; verified: EnhanceVerified } {
   let droppedCites = 0;
   let droppedBlocks = 0;
@@ -293,6 +312,7 @@ export function verifyEnhancePlan(
       lines,
       roster,
       recorderUserId,
+      knownNames,
     );
     droppedCites += itemDropped;
     if (unmatchedOwner) unmatchedOwners++;

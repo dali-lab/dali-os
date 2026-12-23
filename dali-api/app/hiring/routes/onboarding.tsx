@@ -13,7 +13,7 @@ import { Bell, Check } from "lucide-react";
 import type { Route } from "./+types/onboarding";
 import { requireAuth, unauthorized, forbidden } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
-import { isCore, getUserRoles } from "~/lib/roles";
+import { currentTerm, isCore, getUserRoles } from "~/lib/roles";
 import { IconButton } from "~/components/ui/IconButton";
 import { useDialog } from "~/components/ui/dialog";
 import { Avatar } from "~/components/ui/Avatar";
@@ -22,6 +22,8 @@ import { prisma } from "~/lib/db.server";
 import { setFigmaInvited } from "~/members/lib/member-onboarding.server";
 import { effectiveStartTermId, eligibleStartTerms } from "~/hiring/lib/start-terms";
 import { setApplicationStartTerm } from "~/hiring/lib/start-terms.server";
+import { setUpNewMemberChannel } from "~/hiring/lib/new-member-channel.server";
+import { NewMemberChannelRow } from "~/hiring/components/NewMemberChannelRow";
 import { resolvePhotoUrl } from "~/lib/photo";
 import {
   sendOnboardingReminders,
@@ -328,7 +330,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 
   const url = new URL(request.url);
   const requested = url.searchParams.get("cycle");
-  const [data, profileForm, selectableForms] = await Promise.all([
+  const [data, profileForm, selectableForms, term] = await Promise.all([
     loadOnboardingRows({
       cycleId: requested === "all" ? "all" : requested,
       domainKey: url.searchParams.get("domain"),
@@ -336,9 +338,10 @@ export async function loader({ request }: Route.LoaderArgs) {
     }),
     getOnboardingFormBinding(),
     listSelectableForms(),
+    currentTerm(request),
   ]);
 
-  return { ...data, pillRoles, profileForm, selectableForms };
+  return { ...data, pillRoles, profileForm, selectableForms, currentTermId: term?.id ?? null };
 }
 
 // Toggle Figma invite, or blast a reminder to members incomplete on a step.
@@ -411,6 +414,16 @@ export async function action({ request }: Route.ActionArgs) {
       const message = err instanceof Error ? err.message : "Failed to send reminders";
       return Response.json({ error: message }, { status: 500 });
     }
+  }
+
+  if (intent === "new-member-channel") {
+    const result = await setUpNewMemberChannel({
+      termId: String(form.get("termId") ?? ""),
+      actorId: auth.user.sub,
+      request,
+    });
+    if (!result.ok) return Response.json({ error: result.error }, { status: result.status });
+    return Response.json({ ok: true, message: result.message });
   }
 
   if (intent === "bind-profile-form") {
@@ -698,6 +711,7 @@ export default function HiringOnboarding() {
     selectedTermId,
     profileForm,
     selectableForms,
+    currentTermId,
   } = useLoaderData<typeof loader>();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -742,6 +756,19 @@ export default function HiringOnboarding() {
           unpublishedNote="New members won't be asked to fill it in."
         />
       </div>
+
+      {terms.length > 0 && (
+        <div className={cn(panel, "p-4")}>
+          <NewMemberChannelRow
+            key={selectedTermId}
+            terms={terms}
+            defaultTermId={
+              [selectedTermId, currentTermId].find((id) => terms.some((t) => t.id === id)) ??
+              terms[0]!.id
+            }
+          />
+        </div>
+      )}
 
       {cycles.length > 0 && (
         <div className="flex flex-wrap items-center gap-3">

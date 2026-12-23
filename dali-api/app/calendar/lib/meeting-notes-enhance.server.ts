@@ -13,8 +13,9 @@ import { generateShortText, resolveAiProvider, stripJsonFences } from "~/lib/ai.
 import { recordTokenUsage } from "~/lib/ai-usage.server";
 import { formatRecordingTranscript, storedLines } from "~/calendar/lib/meeting-recording.server";
 import { verifyEnhancePlan, type VerifyRosterUser } from "~/calendar/lib/meeting-notes-verify";
+import { knownTermsForPrompt, projectForRecording, resolveKnownTerms } from "~/calendar/lib/meeting-known-terms.server";
 import { fullName } from "~/lib/display";
-import { currentTerm } from "~/lib/roles";
+import { termPhaseAt } from "~/lib/roles";
 import { prisma } from "~/lib/db.server";
 import { claimAiQuota } from "~/lib/ai-quota.server";
 import type { MeetingRecording, Prisma } from "~/generated/prisma/client";
@@ -63,6 +64,7 @@ const EnhanceBlockOpSchema = z.union([
 const EnhanceActionItemSchema = z.object({
   text: z.string(),
   ownerName: z.string().nullable().optional(),
+  ownerHeard: z.string().nullable().optional(),
   due: z.string().nullable().optional(),
   dueSource: z.string().nullable().optional(),
   cites: z.array(z.number()).optional(),
@@ -73,7 +75,7 @@ const EnhancePlanSchema = z.object({
   actionItems: z.array(EnhanceActionItemSchema),
 });
 
-const SYSTEM_PROMPT = `You enhance meeting notes for a university software lab. You are given the note's current blocks (each with an id), a raw speech-to-text transcript with timestamps, the occurrence's roster, the meeting type, the occurrence date, and who the recorder was. \
+const SYSTEM_PROMPT = `You enhance meeting notes for a university software lab. You are given the note's current blocks (each with an id), a raw speech-to-text transcript with timestamps, a roster of lab members who may have been there or been mentioned, known names and terms, the meeting type, the occurrence date, and who the recorder was. \
 "You" in the transcript is the recorder (their microphone, named below as "Recorder") and "Others" is everyone else on the call; renamed speakers use their roster name.
 
 How to enhance:
@@ -96,7 +98,19 @@ An author heading is a section cue: under it, insert bulletListItem bullets for 
 If the meeting spent real time on a topic the author didn't note at all, add it after the author's notes: one "heading" insert naming the topic plus a few bullets. Skip small talk, logistics, and passing mentions.
 If there are no note blocks at all: write them from the transcript, one heading per main topic in the order discussed, each with a few bullets, starting with "after": null.
 
-Writing style: short, concrete, scannable. Lead with the fact, not "The team discussed" or "It was mentioned that". Use the words people actually said for names, product terms, and numbers. No filler, no hedging, no em dashes, no summary of the summary.
+Writing style: short, concrete, scannable. Lead with the fact, not "The team discussed" or "It was mentioned that". Use the words people actually said for product terms and numbers, spelled per the names rules below. No filler, no hedging, no em dashes, no summary of the summary.
+
+Names and terms:
+The transcript is speech-to-text, so names and unusual words are often misheard as something that sounds similar ("Dolly" for "DALI").
+- When a word sounds like an entry on the roster or the known names and terms, and what is being said fits that entry, write the entry's spelling.
+- If entries conflict, trust the roster and partner contacts first, then lab terms and project features, then words from the project's documents.
+- Two different people can have similar names. Never turn one listed person into another, and never pick between two entries the context doesn't separate.
+- If nothing listed clearly fits, keep the word as heard; when it is a person's name that seems misheard, add "(name unclear)" after it. Never swap in a name or product from your own knowledge.
+- The lists only help with spelling. Being listed doesn't mean someone attended, spoke or agreed to anything, so never add a listed name or term the transcript doesn't contain in some form.
+
+Accuracy:
+- Keep the speaker's certainty. "Might", "can become" and "I'm not sure I have access" must not turn into "will", "is" and "has access".
+- Keep who said, asked for or offered something, and for whom. If the speaker isn't named, leave the person out instead of guessing.
 
 Rules, all mandatory:
 - Every existing block appears exactly once, in order, as a keep or expand.
@@ -104,9 +118,9 @@ Rules, all mandatory:
 - Never insert an "Action items" or "Tasks" heading or checklist items: "actionItems" below become suggested tasks the author reviews, and the note's Tasks section is built from them.
 - If there is no "Decisions" heading among the given blocks and the meeting made decisions, insert one (type "heading") with a bullet per decision.
 - A heading the transcript doesn't support (most often "Agenda" on an unused template) gets no inserts under it and stays "keep". Never invent content to fill it.
-- Never invent names, dates, numbers, or facts the transcript doesn't support. Every word you add must come from the transcript.
+- Never invent names, dates, numbers, or facts the transcript doesn't support. Everything you add must come from the transcript, apart from corrected spellings.
 - Every "expand" or "insert" must cite the transcript second(s) (the line's leading [mm:ss], converted to seconds) it drew from in "cites".
-- List action items separately in "actionItems": [{"text","ownerName": the name as spoken in the transcript — a first name alone is fine, and when "You"/the Recorder says "I'll ..." or similar use the Recorder's own name — NEVER substitute a different roster member's name and never invent one (omit ownerName if no owner is stated), "due": an ISO date resolved against the given occurrence date (omit if none), "dueSource": the phrase it came from, e.g. "by Friday" (omit if no due), "cites":[seconds,...]}].
+- List action items separately in "actionItems": [{"text","ownerName": the owner's name, corrected by the names rules above — a first name alone is fine, and when "You"/the Recorder says "I'll ..." or similar use the Recorder's own name — NEVER substitute a different roster member and never invent one (omit ownerName if no owner is stated), "ownerHeard": the name exactly as the transcript has it, only when you corrected its spelling (omit otherwise), "due": an ISO date resolved against the given occurrence date (omit if none), "dueSource": the phrase it came from, e.g. "by Friday" (omit if no due), "cites":[seconds,...]}].
 - Respond with ONLY a single JSON object shaped exactly like: {"blocks":[...],"actionItems":[...]}. No markdown code fences, no commentary, no preamble.`;
 
 const INTERVIEW_SYSTEM_PROMPT = `You enhance a hiring interview's notes for a university software lab. You are given the note's current blocks (each with an id), a raw speech-to-text transcript with timestamps, the interviewers' names, and the interview date.
@@ -157,25 +171,30 @@ export function interviewIdFromDocumentName(documentName: string): string | null
   return INTERVIEW_NOTES_ROOM.exec(documentName)?.[1] ?? null;
 }
 
-type PromptSetup = { system: string; prompt: string; roster: VerifyRosterUser[] };
+type PromptSetup = { system: string; prompt: string; roster: VerifyRosterUser[]; knownNames: string[] };
 
 async function meetingPromptSetup(
-  rec: Pick<MeetingRecording, "scheduledMeetingId" | "occurrenceStart" | "createdAt" | "userId">,
+  rec: ContextRecording,
   blocks: SnapshotBlock[],
   untouchedTemplate: boolean,
   transcript: string,
 ): Promise<PromptSetup> {
-  const { roster, meetingTypeLabel, occurrenceDate, recorderName } = await resolveMeetingEnhanceContext(rec);
+  const { roster, piUserIds, projectId, meetingTypeLabel, occurrenceDate, recorderName } =
+    await resolveMeetingEnhanceContext(rec);
+  const known = await resolveKnownTerms(projectId, roster.map((r) => r.name));
+  const rosterLine = (r: VerifyRosterUser) =>
+    piUserIds.has(r.userId) ? `${r.name} (project PI, may not have been there)` : r.name;
   const prompt = [
     `Meeting type: ${meetingTypeLabel}`,
     `Occurrence date: ${occurrenceDate}`,
     `Recorder (speaks as "You"): ${recorderName}`,
     `Note was an untouched template: ${untouchedTemplate ? "yes" : "no"}`,
-    roster.length ? `Roster:\n${roster.map((r) => r.name).join("\n")}` : "Roster: (none on record)",
+    roster.length ? `Roster:\n${roster.map(rosterLine).join("\n")}` : "Roster: (none on record)",
+    `Known names and terms:\n${knownTermsForPrompt(known)}`,
     blocks.length ? `Current note blocks:\n${blocksForPrompt(blocks)}` : "Current note blocks: (none, the author took no notes)",
     `Transcript:\n${transcript}`,
   ].join("\n\n");
-  return { system: SYSTEM_PROMPT, prompt, roster };
+  return { system: SYSTEM_PROMPT, prompt, roster, knownNames: [...known.partners, ...known.docTerms] };
 }
 
 async function interviewPromptSetup(
@@ -210,7 +229,7 @@ async function interviewPromptSetup(
       : "Current note blocks: (none, the interviewers took no notes)",
     `Transcript:\n${transcript}`,
   ].join("\n\n");
-  return { system: INTERVIEW_SYSTEM_PROMPT, prompt, roster };
+  return { system: INTERVIEW_SYSTEM_PROMPT, prompt, roster, knownNames: [] };
 }
 
 export function blocksForPrompt(blocks: readonly SnapshotBlock[]): string {
@@ -230,8 +249,16 @@ export type EnhanceGenerationResult =
   | { ok: false; status: number; error: string; retryAfterSeconds?: number }
   | { ok: false; aiEnabled: false };
 
+type ContextRecording = Pick<
+  MeetingRecording,
+  "documentName" | "scheduledMeetingId" | "occurrenceStart" | "createdAt" | "userId"
+>;
+
 export type MeetingEnhanceContext = {
   roster: VerifyRosterUser[];
+  /** On the roster only as the project's PI, not as a guest or team member. */
+  piUserIds: ReadonlySet<string>;
+  projectId: string | null;
   meetingTypeLabel: string;
   occurrenceDate: string;
   /** The recording owner's display name — told to the model as "Recorder" so
@@ -241,19 +268,28 @@ export type MeetingEnhanceContext = {
   recorderName: string;
 };
 
+const PERSON_SELECT = { id: true, firstName: true, lastName: true, daliEmail: true } as const;
+
+/** The term a date falls in, or the ones on either side of a break. */
+async function termIdsAround(date: Date): Promise<string[]> {
+  const phase = await termPhaseAt(date);
+  if (phase.state === "in-term") return [phase.term.id];
+  if (phase.state === "break") return [phase.previous, phase.next].flatMap((t) => (t ? [t.id] : []));
+  return [];
+}
+
 /** The roster, meeting-type label, occurrence date, and recorder name for a
  *  recording's meeting — shared by generation (the prompt) and MCP apply
  *  (resolving speaker names for the transcript toggle it inserts). The
- *  roster is the occurrence's organizer + attendance rows, plus — when the
- *  meeting is scoped to a project — that project's current-term members
- *  (specs/meeting-notes-model.md §6: attendance alone was missing people the
- *  model still heard speak). A recording with no scheduledMeetingId (an
- *  ad-hoc note) has an empty roster. */
+ *  roster is the occurrence's organizer + attendance rows, plus the members
+ *  and PIs of the meeting's project, or of the note's when no project meeting
+ *  is linked (attendance alone was missing people the model still heard). */
 export async function resolveMeetingEnhanceContext(
-  rec: Pick<MeetingRecording, "scheduledMeetingId" | "occurrenceStart" | "createdAt" | "userId">,
+  rec: ContextRecording,
 ): Promise<MeetingEnhanceContext> {
   let meetingTypeLabel = "Meeting";
-  let occurrenceDate = (rec.occurrenceStart ?? rec.createdAt).toISOString().slice(0, 10);
+  let heldAt = rec.occurrenceStart ?? rec.createdAt;
+  let projectId: string | null = null;
   const byId = new Map<string, VerifyRosterUser>();
 
   if (rec.scheduledMeetingId) {
@@ -272,7 +308,8 @@ export async function resolveMeetingEnhanceContext(
     });
     if (meeting) {
       const occurrenceStart = rec.occurrenceStart ?? meeting.selectedAt ?? meeting.createdAt;
-      occurrenceDate = occurrenceStart.toISOString().slice(0, 10);
+      heldAt = occurrenceStart;
+      if (meeting.scopeType === "Project") projectId = meeting.scopeId;
       meetingTypeLabel =
         meeting.meetingType === "Other" ? meeting.meetingTypeLabel || "Other" : meeting.meetingType ?? "Meeting";
       const attendance = await prisma.meetingAttendance.findMany({
@@ -286,22 +323,27 @@ export async function resolveMeetingEnhanceContext(
       for (const a of attendance) {
         byId.set(a.userId, { userId: a.userId, name: fullName(a.user) || a.user.daliEmail || a.userId });
       }
-
-      if (meeting.scopeType === "Project" && meeting.scopeId) {
-        const term = await currentTerm();
-        if (term) {
-          const assignments = await prisma.projectAssignment.findMany({
-            where: { projectId: meeting.scopeId, termId: term.id },
-            select: { user: { select: { id: true, firstName: true, lastName: true, daliEmail: true } } },
-          });
-          for (const a of assignments) {
-            if (!byId.has(a.user.id)) {
-              byId.set(a.user.id, { userId: a.user.id, name: fullName(a.user) || a.user.daliEmail || a.user.id });
-            }
-          }
-        }
-      }
     }
+  }
+
+  projectId ??= await projectForRecording(rec.documentName);
+  const piUserIds = new Set<string>();
+  if (projectId) {
+    const termId = { in: await termIdsAround(heldAt) };
+    const [assignments, terms] = await Promise.all([
+      prisma.projectAssignment.findMany({ where: { projectId, termId }, select: { user: { select: PERSON_SELECT } } }),
+      prisma.projectTerm.findMany({
+        where: { projectId, termId, piUserId: { not: null } },
+        select: { pi: { select: PERSON_SELECT } },
+      }),
+    ]);
+    const add = (user: { id: string; firstName: string; lastName: string; daliEmail: string | null }) => {
+      if (byId.has(user.id)) return false;
+      byId.set(user.id, { userId: user.id, name: fullName(user) || user.daliEmail || user.id });
+      return true;
+    };
+    for (const a of assignments) add(a.user);
+    for (const { pi } of terms) if (pi && add(pi)) piUserIds.add(pi.id);
   }
 
   const recorder = await prisma.user.findUnique({
@@ -310,7 +352,14 @@ export async function resolveMeetingEnhanceContext(
   });
   const recorderName = (recorder ? fullName(recorder) || recorder.daliEmail : null) || rec.userId;
 
-  return { roster: Array.from(byId.values()), meetingTypeLabel, occurrenceDate, recorderName };
+  return {
+    roster: Array.from(byId.values()),
+    piUserIds,
+    projectId,
+    meetingTypeLabel,
+    occurrenceDate: heldAt.toISOString().slice(0, 10),
+    recorderName,
+  };
 }
 
 /**
@@ -343,7 +392,7 @@ export async function generateAndVerifyEnhancePlan(params: {
   const transcript = (await formatRecordingTranscript(rec)).slice(-TRANSCRIPT_MAX);
 
   const interviewId = interviewIdFromDocumentName(rec.documentName);
-  const { system, prompt, roster } = interviewId
+  const { system, prompt, roster, knownNames } = interviewId
     ? await interviewPromptSetup(interviewId, rec, blocks, transcript)
     : await meetingPromptSetup(rec, blocks, untouchedTemplate, transcript);
 
@@ -378,7 +427,7 @@ export async function generateAndVerifyEnhancePlan(params: {
   if (!parsedPlan) return { ok: false, status: 502, error: "AI response could not be parsed" };
   const modelPlan: EnhancePlan = interviewId ? { ...parsedPlan, actionItems: [] } : parsedPlan;
 
-  const { plan, verified } = verifyEnhancePlan(modelPlan, lines, roster, rec.userId, blocks);
+  const { plan, verified } = verifyEnhancePlan(modelPlan, lines, roster, rec.userId, blocks, knownNames);
   const actionItems = await carryOverTaskIds(plan.actionItems, rec);
   const snapshotAt = new Date().toISOString();
   const notes: StoredEnhanceNotes = {
