@@ -883,7 +883,7 @@ export async function ensureFirstTermGroup() {
     where: { systemKey: "first_term" },
     update: {},
     create: {
-      name: "First-term members",
+      name: "New members",
       type: "Dynamic",
       dynamicQuery: "first_term",
       systemKey: "first_term",

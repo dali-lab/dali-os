@@ -24,7 +24,7 @@ Click a group's name or the arrow to open it and see its roster. Each person lin
 
 **Custom groups** are the ones members make. The person who made it, anyone in it, and Core and Admin can change who is in it.
 
-**Auto groups** carry an **Auto** badge. They fill in by themselves from assignments: Core, the hiring team, mentors, alumni, first-term members, and one group per project, domain, term and offering. You can't edit or delete them. **First-term members** holds everyone staffed this term who was hired through a student or intern hiring round and has never been staffed before. Time as an intern doesn't count as being staffed. These are the same people who get the new-member agreement. Project and domain groups have an **Open in People directory** button that opens the directory filtered to the same people.
+**Auto groups** carry an **Auto** badge. They fill in by themselves from assignments: Core, the hiring team, mentors, alumni, new members, and one group per project, domain, term and offering. You can't edit or delete them. **New members** holds everyone staffed this term who was hired through a student or intern hiring round and has never been staffed before. Time as an intern doesn't count as being staffed. These are the same people who get the new-member agreement. Project and domain groups have an **Open in People directory** button that opens the directory filtered to the same people.
 
 ## Create a group
 

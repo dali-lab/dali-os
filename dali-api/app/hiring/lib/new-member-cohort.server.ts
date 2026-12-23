@@ -5,6 +5,7 @@
 
 import { prisma } from "~/lib/db.server";
 import { currentTerm } from "~/lib/roles";
+import { effectiveStartTermId } from "~/hiring/lib/start-terms";
 import type { CycleApplicants } from "~/generated/prisma/enums";
 
 const NEW_MEMBER_GROUPS: CycleApplicants[] = ["Students", "Interns"];
@@ -51,6 +52,27 @@ export async function getNewMemberCohortIds(termId?: string): Promise<Set<string
   });
   const returningIds = new Set(returning.map((u) => u.id));
   return new Set(apps.map((a) => a.userId).filter((id) => !returningIds.has(id)));
+}
+
+// The cohort members who belong to `termId` itself: they start in it or are staffed in it.
+export async function getNewMemberIdsForTerm(termId: string): Promise<string[]> {
+  const cohort = await getNewMemberCohortIds(termId);
+  if (cohort.size === 0) return [];
+  const userId = { in: [...cohort] };
+  const [apps, project, core] = await Promise.all([
+    prisma.application.findMany({
+      where: { userId, ...ACCEPTED_APPLICATION },
+      select: {
+        userId: true,
+        startTermId: true,
+        applicationCycle: { select: { termId: true, startTermIds: true } },
+      },
+    }),
+    prisma.projectAssignment.findMany({ where: { termId, userId }, select: { userId: true } }),
+    prisma.coreAssignment.findMany({ where: { termId, userId }, select: { userId: true } }),
+  ]);
+  const starting = apps.filter((a) => effectiveStartTermId(a, a.applicationCycle) === termId);
+  return [...new Set([...starting, ...project, ...core].map((r) => r.userId))];
 }
 
 export async function isNewMemberCohort(userId: string, termId?: string): Promise<boolean> {

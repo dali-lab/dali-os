@@ -19,7 +19,7 @@ vi.mock("~/lib/auth", () => ({
   ),
   redirectToPortalUnlessLabMember: vi.fn(async () => null),
 }));
-vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), getUserRoles: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), getUserRoles: vi.fn(), currentTerm: vi.fn() }));
 vi.mock("~/lib/notify.server", () => ({
   notify: vi.fn(),
 }));
@@ -49,6 +49,7 @@ vi.mock("~/members/lib/onboarding-form.server", () => ({
   setOnboardingFormBinding: vi.fn(),
   clearOnboardingFormBinding: vi.fn(),
 }));
+vi.mock("~/hiring/lib/new-member-channel.server", () => ({ setUpNewMemberChannel: vi.fn() }));
 vi.mock("~/members/lib/member-onboarding.server", () => ({ setFigmaInvited: vi.fn() }));
 vi.mock("~/projects/lib/form-slots", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/projects/lib/form-slots")>()),
@@ -65,12 +66,13 @@ vi.mock("~/lib/photo", () => ({
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { isCore, getUserRoles } from "~/lib/roles";
+import { currentTerm, isCore, getUserRoles } from "~/lib/roles";
 import { notify } from "~/lib/notify.server";
 import { sendEmail } from "~/lib/gmail";
 import { enqueueOutbound } from "~/lib/outbound.server";
 import { sendDm } from "~/slack/lib/slack-client";
 import { loader, action } from "~/hiring/routes/onboarding";
+import { setUpNewMemberChannel } from "~/hiring/lib/new-member-channel.server";
 import { setFigmaInvited } from "~/members/lib/member-onboarding.server";
 import {
   clearOnboardingFormBinding,
@@ -1043,4 +1045,46 @@ describe("hiring/onboarding profile form", () => {
       expect(setFormPublished).not.toHaveBeenCalled();
     },
   );
+});
+
+describe("hiring/onboarding new member channel", () => {
+  function post(termId: string) {
+    return action({
+      request: new Request("http://localhost/hiring/onboarding", {
+        method: "POST",
+        body: new URLSearchParams({ intent: "new-member-channel", termId }),
+      }),
+      params: {},
+      context: {},
+    } as any) as Promise<Response>;
+  }
+
+  it("loads the current term so the channel can default to it", async () => {
+    vi.mocked(currentTerm).mockResolvedValueOnce({ id: "t-26f" } as any);
+    expect(((await call()) as any).currentTermId).toBe("t-26f");
+  });
+
+  it("sets up the channel for the chosen term", async () => {
+    vi.mocked(setUpNewMemberChannel).mockResolvedValue({ ok: true, message: "Created #new-membs-26f." });
+    const res = await post("t-26f");
+    expect(await res.json()).toEqual({ ok: true, message: "Created #new-membs-26f." });
+    expect(setUpNewMemberChannel).toHaveBeenCalledExactlyOnceWith({
+      termId: "t-26f",
+      actorId: CORE_ID,
+      request: expect.any(Request),
+    });
+  });
+
+  it("passes on a failure with its status", async () => {
+    vi.mocked(setUpNewMemberChannel).mockResolvedValue({ ok: false, status: 404, error: "Term not found." });
+    const res = await post("gone");
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "Term not found." });
+  });
+
+  it("403s for non-core users", async () => {
+    vi.mocked(isCore).mockResolvedValueOnce(false);
+    expect((await post("t-26f")).status).toBe(403);
+    expect(setUpNewMemberChannel).not.toHaveBeenCalled();
+  });
 });

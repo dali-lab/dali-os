@@ -10,6 +10,7 @@ import {
   slackConfigured,
   SLACK_NOT_CONFIGURED_MESSAGE,
 } from "~/slack/lib/slack-client";
+import { coreAndAdminCandidates, SLACK_INVITE_SELECT } from "~/slack/lib/channel-audience.server";
 import { resolveSlackIdsForInvite } from "~/slack/lib/slack-sync.server";
 import { logAuditEvent } from "~/lib/audit";
 
@@ -72,31 +73,14 @@ export async function action({ request }: Route.ActionArgs) {
     // ProjectAssignment this term. resolveSlackIdsForInvite uses each user's
     // stored slackUserId, OR looks it up by email and persists it for next time —
     // so members who never linked Slack still get invited.
-    const userSelect = {
-      id: true,
-      slackUserId: true,
-      daliEmail: true,
-      dartmouthEmail: true,
-      personalEmail: true,
-    } as const;
-    const [coreRows, adminRows, assignmentRows] = await Promise.all([
-      prisma.coreAssignment.findMany({
-        where: { termId: term.id },
-        select: { user: { select: userSelect } },
-      }),
-      prisma.adminMembership.findMany({
-        select: { user: { select: userSelect } },
-      }),
+    const [coreAndAdmins, assignmentRows] = await Promise.all([
+      coreAndAdminCandidates(term.id),
       prisma.projectAssignment.findMany({
         where: { termId: term.id },
-        select: { user: { select: userSelect } },
+        select: { user: { select: SLACK_INVITE_SELECT } },
       }),
     ]);
-    const candidates = [
-      ...coreRows.map((r) => r.user),
-      ...adminRows.map((r) => r.user),
-      ...assignmentRows.map((r) => r.user),
-    ];
+    const candidates = [...coreAndAdmins, ...assignmentRows.map((r) => r.user)];
     const { slackIds, unresolvedUserIds } = await resolveSlackIdsForInvite(candidates);
 
     const desiredName = body.channel?.trim() || term.code;

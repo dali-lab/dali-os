@@ -65,6 +65,8 @@ Applicants who weren't accepted can ask for feedback on each role they applied t
 
 **Profile form**, at the top of the page, picks the form new members fill in to finish onboarding. Their answers fill in their profile. Choose a form and select **Use form**, or **Change** to swap it. **Open for responses** turns it on or off. While no form is chosen or it's closed, new members aren't asked to fill one in.
 
+**New member Slack channel** makes a public Slack channel for the people starting in a term, named like `#new-membs-27w`. Pick the term and select **Create + invite**. It invites every new member who starts or is staffed that term, plus that term's Core and all Admins. Other returning members are left out. Anyone who isn't on Slack yet is skipped, so run it again once they join; people already in the channel aren't affected. This only works in production.
+
 ## Library and Drive folders
 
 [Library](/hiring/library) opens the Hiring folders in Drive: rubrics, application templates and hiring forms. Open a rubric to edit its criteria (label, max score, description) and save a new version. A cycle uses the version you picked for it, so a new version does not change a cycle that is already using an older one. Agreements live here too; open one to see who has signed. [Drive folders](/hiring/drive-folders) sets where new hiring forms and application templates are saved.

@@ -228,9 +228,18 @@ export async function ensureChannel(
   }
 }
 
-// Invite Slack user ids to a channel. Slack's conversations.invite takes up to
-// ~1000 users per call; we pass them comma-joined. already_in_channel and
-// not_in_channel-type errors for some users are benign and don't fail the rest.
+async function channelMemberIds(channelId: string): Promise<Set<string>> {
+  const ids = new Set<string>();
+  let cursor: string | undefined;
+  do {
+    const res = await client().conversations.members({ channel: channelId, limit: 1000, cursor });
+    for (const id of res.members ?? []) ids.add(id);
+    cursor = res.response_metadata?.next_cursor || undefined;
+  } while (cursor);
+  return ids;
+}
+
+// Slack rejects the whole batch with already_in_channel when any one user is in it.
 export async function inviteUsersToChannel(
   channelId: string,
   userIds: string[],
@@ -242,9 +251,13 @@ export async function inviteUsersToChannel(
     return { invited: unique.length, skipped: 0 };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    // If everyone's already in, that's success; otherwise surface the count.
-    if (/already_in_channel/.test(msg)) return { invited: 0, skipped: unique.length };
-    throw err;
+    if (!/already_in_channel/.test(msg)) throw err;
+    const present = await channelMemberIds(channelId);
+    const missing = unique.filter((id) => !present.has(id));
+    if (missing.length > 0) {
+      await client().conversations.invite({ channel: channelId, users: missing.join(",") });
+    }
+    return { invited: missing.length, skipped: unique.length - missing.length };
   }
 }
 
