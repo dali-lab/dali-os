@@ -56,7 +56,7 @@ export async function handleLinkShared(event: LinkSharedEvent, sharedWithOtherOr
     const path = linkTargetPath(target);
     if (seen.has(path) || entities.length === MAX_CARDS) continue;
     seen.add(path);
-    const card = await loadLinkCard(target, posterId, event.channel, origin);
+    const card = await loadLinkCard(target, posterId, origin);
     if (card) entities.push(buildEntity({ target, card, origin, postedUrl: url }));
   }
   if (entities.length > 0) await unfurlEntities(event.channel, event.message_ts, entities);

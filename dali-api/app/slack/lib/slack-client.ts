@@ -75,16 +75,6 @@ export async function presentEntityDetails(args: EntityPresentDetailsArguments):
   await client().entity.presentDetails(args);
 }
 
-/** Null for a DM, or a private channel the bot isn't in. */
-export async function channelName(channel: string): Promise<string | null> {
-  try {
-    const { channel: info } = await client().conversations.info({ channel });
-    return info?.name ?? null;
-  } catch {
-    return null;
-  }
-}
-
 /** False when the conversation is shared with another organization, or Slack won't say. */
 export async function isInternalConversation(channel: string): Promise<boolean> {
   try {

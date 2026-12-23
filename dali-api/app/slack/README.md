@@ -73,7 +73,7 @@ Slack will verify the request URL once on save — the route returns the `challe
 
 Behind the `slack-link-previews` feature flag. Posting a link to a document, meeting, project or task:
 
-1. Slack sends `link_shared`. If every lab member can open the item, and the person posting can too, the app replies with a card: title, date and project. Everyone in the conversation sees it, so it never carries text from the item. A project's meetings get a card only in that project's own channel (`Project.slackChannelId`), and Core meetings and their notes only in the channel named `core`. Anything else limited to some people gets no card.
+1. Slack sends `link_shared`. If the item belongs to the lab, a project or Core as a group, and the person posting can open it, the app replies with a card: title, date and project. Everyone in the conversation sees it, so it never carries text from the item. Personal notes, invite-only meetings, limited folders and Core documents other than meeting notes get no card.
 2. Clicking the card sends `entity_details_requested`. The side panel (summary, decisions, tasks) is built for the person who clicked, from their own DALI OS access. Slack accounts are matched by `User.slackUserId`.
 
 No cards in channels shared with another organization, for message drafts, or for other pages (hiring, expenses, mentor notes, agreements). Like Slack DMs, it only sends in prod unless `NOTIFY_SLACK_DM_OVERRIDE=1`.
@@ -83,15 +83,13 @@ No cards in channels shared with another organization, for message drafts, or fo
 1. **OAuth & Permissions** → add bot scopes `links:read` and `links:write`.
 2. **Event Subscriptions** → subscribe to bot events `link_shared` and `entity_details_requested`. Under **App unfurl domains**, add `os.dali.dartmouth.edu`.
 3. **Work Object Previews** → turn it on and choose the Item type.
-4. For Core meetings: if `#core` is private, add the `groups:read` scope and invite the bot to it, or it can't read the channel's name. A public `#core` needs `channels:read`.
-5. Reinstall the app to the workspace.
-6. Admin → Feature Flags → turn on **Slack link previews** for yourself, then check the list below before turning it on for everyone.
+4. Reinstall the app to the workspace.
+5. Admin → Feature Flags → turn on **Slack link previews** for yourself, then check the list below before turning it on for everyone.
 
 ### Check before launch
 
 - A lab-wide project note gets a card, and the panel shows its summary.
-- A project meeting gets a card in the project's channel and none in another channel.
-- A Core meeting gets a card in `#core` and none in another channel.
+- A project meeting and a Core meeting get a card, and the panel shows notes only to people who can open them.
 - A private document gets no card.
 - A public document and a booking link still show their pictures.
 - Someone without a linked Slack account sees the "Connect Slack" message in the panel.

@@ -10,15 +10,13 @@ Post a link to a document, meeting, project or task in Slack and a card appears 
 
 ## What the card shows
 
-The title, a date and the project. Everyone in the conversation sees the card, including guests, so it never includes text from the item. A document open to **Anyone with the link** also shows its picture.
+The title, a date and the project. Everyone in the conversation sees the card, including guests, so it never includes text from the item. The title does show, even to people who can't open the link. A document open to **Anyone with the link** also shows its picture.
 
 Click the card to open a panel with more: the summary, decisions and tasks from a meeting note, or the status and assignees of a task. The panel is only for you. It shows what you can open in DALI OS, so someone without access sees a short message instead.
 
 ## Why a link shows no card
 
-- The item is limited to some people, such as a personal note, an invite-only meeting or a Core document.
-- It's a project meeting and you posted it outside that project's channel.
-- It's a Core meeting or its notes and you posted it outside the core channel.
+- The item is limited to some people, such as a personal note, an invite-only meeting, or a Core document that isn't meeting notes.
 - Your Slack account isn't connected. Go to [Settings](/settings) and click **Connect Slack**.
 - The channel is shared with another organization.
 - The link goes to another kind of page, such as hiring or expenses.

@@ -12,21 +12,15 @@ import { PAGE_ACCESS_SELECT, getPageAccess, pageAudience } from "~/lib/pageAcces
 import { isCurrentMember, isLabMember } from "~/lib/roles";
 import { boardTaskReadFilter, canReadBoardKind } from "~/projects/lib/board-access.server";
 import { TASK_STATUS_LABELS } from "~/projects/lib/task-board";
-import { channelName } from "~/slack/lib/slack-client";
 import type { LinkCard, LinkDetails } from "./entity";
 import type { LinkTarget } from "./link-target";
 
 const MAX_LISTED = 10;
-const CORE_CHANNEL = "core";
 
 type Loaded = {
   card: LinkCard;
-  /** Every lab member can open the item, so its card may be shown to a whole conversation. */
-  labWide: boolean;
-  /** Everyone on this project can open the item, so its card may be shown in the project's own channel. */
-  projectWide?: string | null;
-  /** A Core meeting or its notes, whose card may be shown in Core's channel. */
-  coreMeeting?: boolean;
+  /** Belongs to the lab, a project or Core as a group, so its title may be shown to a whole conversation. */
+  shareable: boolean;
   canView: (userId: string) => Promise<boolean>;
   details: (userId: string) => Promise<LinkDetails>;
 };
@@ -93,8 +87,9 @@ async function loadDocument(id: string, origin: string): Promise<Loaded | null> 
       project: project?.name,
       imageUrl,
     },
-    labWide: audience === "lab" && (!project || project.kind === "Standard"),
-    coreMeeting: audience === "core" && page.meetingOccurrenceStart !== null,
+    shareable:
+      (audience === "lab" && (!project || project.kind === "Standard")) ||
+      (audience === "core" && page.meetingOccurrenceStart !== null),
     canView: async (userId) => (await getPageAccess(userId, page)).canView,
     details: async () => ({
       facts: [{ label: "Created by", value: fullName(page.createdBy) }],
@@ -135,16 +130,13 @@ async function loadMeeting(id: string, occurrenceAt: Date | null): Promise<Loade
     meeting.exceptions,
     occurrenceAt ?? (meeting.recurrenceRule ? new Date() : null),
   );
-  const labWide = meeting.scopeType === "None" && !meeting.isCoreMeeting;
   return {
     card: {
       title: meeting.title,
       date: meeting.selectedAt ? { label: "When", at: occurrence.start } : null,
       project: meeting.project?.name,
     },
-    labWide,
-    projectWide: meeting.projectId,
-    coreMeeting: meeting.isCoreMeeting,
+    shareable: meeting.scopeType === "None" || meeting.projectId !== null || meeting.isCoreMeeting,
     canView: async (userId) =>
       (meeting.scopeType === "None" && (await isCurrentMember(userId))) || canViewMeeting(userId, meeting),
     details: async (userId) => {
@@ -169,7 +161,7 @@ async function loadProject(id: string): Promise<Loaded | null> {
   if (!project) return null;
   return {
     card: { title: project.name },
-    labWide: project.kind === "Standard",
+    shareable: project.kind === "Standard",
     canView: async (userId) => (await isLabMember(userId)) && canReadBoardKind(userId, project.kind),
     details: async () => ({ summary: project.description, facts: [{ label: "Status", value: project.status }] }),
   };
@@ -195,7 +187,7 @@ async function loadTask(id: string): Promise<Loaded | null> {
       date: task.dueAt ? { label: "Due", at: task.dueAt } : null,
       project: task.project.name,
     },
-    labWide: task.project.kind === "Standard",
+    shareable: task.project.kind === "Standard",
     canView: async (userId) => (await isLabMember(userId)) && canReadBoardKind(userId, task.project.kind),
     details: async () => ({
       summary: task.description,
@@ -220,28 +212,10 @@ function load(target: LinkTarget, origin: string): Promise<Loaded | null> {
   }
 }
 
-async function isProjectChannel(projectId: string, channel: string): Promise<boolean> {
-  const project = await prisma.project.findFirst({
-    where: { id: projectId, slackChannelId: channel, kind: "Standard" },
-    select: { id: true },
-  });
-  return project !== null;
-}
-
-/** The card for a whole conversation, or null unless the person posting and everyone it's meant for can open the item: the lab, a project's team in that project's channel, or Core in Core's. */
-export async function loadLinkCard(
-  target: LinkTarget,
-  posterId: string,
-  channel: string,
-  origin: string,
-): Promise<LinkCard | null> {
+/** The card for a whole conversation, or null when the item is private or the person posting can't open it. */
+export async function loadLinkCard(target: LinkTarget, posterId: string, origin: string): Promise<LinkCard | null> {
   const item = await load(target, origin);
-  if (!item) return null;
-  const allowedHere =
-    item.labWide ||
-    (item.projectWide && (await isProjectChannel(item.projectWide, channel))) ||
-    (item.coreMeeting && (await channelName(channel)) === CORE_CHANNEL);
-  return allowedHere && (await item.canView(posterId)) ? item.card : null;
+  return item?.shareable && (await item.canView(posterId)) ? item.card : null;
 }
 
 /** The side panel for one person, or null when they can't open the item or it's gone. */

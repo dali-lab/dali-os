@@ -38,7 +38,6 @@ import {
   slackErrorMessage,
   slackMissingScopeMsg,
   __setSlackClientForTests,
-  channelName,
   isInternalConversation,
   presentEntityDetails,
   unfurlEntities,
@@ -156,13 +155,6 @@ describe("link cards", () => {
   ])("reads %j as internal: %s", async (res, internal) => {
     __setSlackClientForTests({ conversations: { info: vi.fn().mockResolvedValue(res) } } as never);
     expect(await isInternalConversation("C1")).toBe(internal);
-  });
-
-  it("reads a channel's name, or null when Slack won't say", async () => {
-    const info = vi.fn().mockResolvedValueOnce({ channel: { id: "C1", name: "core" } }).mockRejectedValue(new Error("channel_not_found"));
-    __setSlackClientForTests({ conversations: { info } } as never);
-    expect(await channelName("C1")).toBe("core");
-    expect(await channelName("C1")).toBeNull();
   });
 
   it("treats a channel Slack won't describe as not internal", async () => {
