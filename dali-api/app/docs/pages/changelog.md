@@ -28,6 +28,7 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 
 ### Changed
 
+- `enhance_meeting_notes` corrects misheard names and terms against the project's team, PI, partner contacts, epics, stories and shared documents. An action item can carry `ownerHeard`, the owner's name as the transcript had it.
 - `manage_agreement` `activate` takes an optional `note`, shown to people who were asked to sign the version it replaces. `list_agreements` returns `rescinded` on each agreement and leaves rescinded bindings out of `bindings`, and `get_my_agreement` returns `closed` (`rescinded`, `archived` or null). `sign_document` refuses a rescinded or archived agreement.
 - `manage_activity` (`update`) sets a scavenger hunt's `codes` (value, label, clue `description`, hint, points, `spot`, and for a `calendar-checkin` code the `targetId` meeting), `leaderboard`, `hintMode`, `hintPenalty`, `hintDelayMinutes` and `instructionsUrl`. Passing `codes` replaces the list; a code keeps members' finds when you pass its `id` or the same value.
 - `manage_story` (`update`) no longer takes `priority`. A story's order within its epic is its priority, and `manage_story` `reorder` sets it.
