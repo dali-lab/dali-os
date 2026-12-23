@@ -33,7 +33,7 @@ const mapData = (over: Partial<JourneyMapData> = {}): JourneyMapData => ({
   updateAvailable: false,
   ...over,
 });
-const moduleData = { journey, module: journey.modules[0], started: true, completed: [], submission: null, preview: false };
+const moduleData = { journey, module: journey.modules[0], started: true, completed: [], submission: null, labSite: null, preview: false };
 
 const PORTAL: LearnerJourneyLinks = {
   base: "/portal/education/off1/journey",

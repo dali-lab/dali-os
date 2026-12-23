@@ -181,3 +181,16 @@ describe("buildLabDocument", () => {
     expect(doc).not.toContain("'</script>'.length");
   });
 });
+
+describe("a site page", () => {
+  const files = { "index.html": "<p>home</p>", "pages/about.html": '<link rel="stylesheet" href="../a.css"><p>about</p>', "a.css": "a{}" };
+  it("builds the page asked for, with its links resolved from its own folder", () => {
+    const doc = buildLabDocument(files, { runId: 0, mode: "site", entry: "pages/about.html" });
+    expect(doc).toContain("<p>about</p>");
+    expect(doc).toContain('<style data-file="a.css">a{}</style>');
+    expect(doc).not.toContain("home");
+  });
+  it("sends no console or check messages", () => {
+    expect(buildLabDocument(files, { runId: 0, mode: "site" })).not.toContain(LAB_MESSAGE_SOURCE);
+  });
+});

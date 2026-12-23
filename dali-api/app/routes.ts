@@ -1085,5 +1085,8 @@ export default [
   route("api/meeting-recordings/:id/chunks", "routes/api.meeting-recordings.$id.chunks.ts"),
   route("api/meeting-recordings/:id/result", "routes/api.meeting-recordings.$id.result.ts"),
 
+  // A learner's own journey lab, on its own page.
+  route("lab-site/:siteId/*", "journeys/routes/lab-site.$siteId.ts"),
+
   ...LEGACY_REDIRECTS.map((r) => route(r.path, "routes/legacy-redirect.ts", { id: `legacy:${r.path}` })),
 ] satisfies RouteConfig;

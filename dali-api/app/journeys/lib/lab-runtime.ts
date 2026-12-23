@@ -31,12 +31,12 @@ export function resolvePath(fromFile: string, spec: string): string {
   return out.join("/");
 }
 
-function findFile(files: LabFiles, path: string): string | null {
+export function findFile(files: LabFiles, path: string): string | null {
   const candidates = [path, `${path}.js`, `${path}.mjs`, `${path}/index.js`];
   return candidates.find((c) => c in files) ?? null;
 }
 
-function isExternal(spec: string): boolean {
+export function isExternal(spec: string): boolean {
   return /^(https?:|data:|blob:|\/\/)/i.test(spec);
 }
 
@@ -72,8 +72,11 @@ function checkRunner(runId: number, steps: LabStep[]): string {
 
 interface BuildOptions {
   runId: number;
-  mode: "preview" | "test";
+  /** "site" is the page on its own, with nothing listening for its messages. */
+  mode: "preview" | "test" | "site";
   steps?: LabStep[];
+  /** The HTML file to build; index.html unless the site has more pages. */
+  entry?: string;
 }
 
 /**
@@ -82,8 +85,8 @@ interface BuildOptions {
  * load from esm.sh. A fragment index.html with no links or scripts gets every
  * .css and .js file included automatically.
  */
-export function buildLabDocument(files: LabFiles, { runId, mode, steps = [] }: BuildOptions): string {
-  const html = files[ENTRY_FILE] ?? "<p>Add an index.html file to see a preview.</p>";
+export function buildLabDocument(files: LabFiles, { runId, mode, steps = [], entry = ENTRY_FILE }: BuildOptions): string {
+  const html = files[entry] ?? "<p>Add an index.html file to see a preview.</p>";
   const cache = new Map<string, string>();
   const paths = Object.keys(files).sort();
 
@@ -91,7 +94,7 @@ export function buildLabDocument(files: LabFiles, { runId, mode, steps = [] }: B
     if (!/rel=["']?stylesheet/i.test(tag)) return tag;
     const href = /href=["']([^"']+)["']/i.exec(tag)?.[1];
     if (!href || isExternal(href)) return tag;
-    const target = resolvePath(ENTRY_FILE, href);
+    const target = resolvePath(entry, href);
     if (!(target in files)) return tag;
     return `<style data-file="${target}">${escapeTag(files[target], "style")}</style>`;
   });
@@ -100,7 +103,7 @@ export function buildLabDocument(files: LabFiles, { runId, mode, steps = [] }: B
     /<script\b([^>]*)\bsrc=["']([^"']+)["']([^>]*)>\s*<\/script>/gi,
     (tag, before: string, src: string, after: string) => {
       if (isExternal(src)) return tag;
-      const target = findFile(files, resolvePath(ENTRY_FILE, src));
+      const target = findFile(files, resolvePath(entry, src));
       if (!target) return `<script>console.error(${JSON.stringify(`Couldn't find ${src}`)})</script>`;
       if (/type=["']?module/i.test(before + after)) {
         try {

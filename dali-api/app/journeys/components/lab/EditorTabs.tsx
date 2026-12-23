@@ -6,11 +6,13 @@ export function EditorTabs({
   activePath,
   onSelect,
   onClose,
+  withErrors,
 }: {
   tabs: string[];
   activePath: string | null;
   onSelect: (path: string) => void;
   onClose: (path: string) => void;
+  withErrors?: Set<string>;
 }) {
   return (
     <div role="tablist" aria-label="Open files" className="flex h-10 shrink-0 overflow-x-auto border-b border-os-container bg-os-bg">
@@ -33,6 +35,9 @@ export function EditorTabs({
               className="h-full pl-3 pr-1.5 font-mono text-xs"
             >
               {path.split("/").pop()}
+              {withErrors?.has(path) && (
+                <span role="img" aria-label="has errors" className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-destructive align-middle" />
+              )}
             </button>
             <button
               type="button"

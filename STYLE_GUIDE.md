@@ -149,6 +149,10 @@ the variables, not new hues:
 - Smaller sets read only from `app.css`: `--os-partner-{fill,fill-hover,ink}`
   (the partner type badge), `--os-incomplete-{fill,ink}`, `os-add-bg` /
   `os-add-bg-hover` (the Add button), `os-sprint-band` and `os-sprint-ink`.
+- Code colors: `--os-code-{keyword,control,function,variable,parameter,type,constant,number,string,comment}`
+  and `--os-code-bracket-{1,2,3}`, which repeat by nesting depth. Each is at
+  least 4.5:1 on `os-well`. The journey code lab reads them through
+  `labEditorTheme` (`app/journeys/components/lab/editor/theme.ts`).
 - Calendar events wear `.event-pastel` on a `.cal-surface`; don't restyle them
   per view.
 

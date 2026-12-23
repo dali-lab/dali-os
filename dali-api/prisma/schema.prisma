@@ -456,6 +456,7 @@ model User {
   journeyCollaborations OnboardingJourneyCollaborator[]
   journeyProgress       OnboardingJourneyProgress[]
   labSubmissions        OnboardingLabSubmission[]       @relation("LabSubmissionLearner")
+  labSites              OnboardingLabSite[]
   labReviews            OnboardingLabSubmission[]       @relation("LabSubmissionReviewer")
   planningNotesEdited   PlanningNote[]
 
@@ -8809,6 +8810,7 @@ model OnboardingJourney {
   collaborators OnboardingJourneyCollaborator[]
   progress      OnboardingJourneyProgress[]
   submissions   OnboardingLabSubmission[]
+  labSites      OnboardingLabSite[]
   versions      OnboardingJourneyVersion[]
   revisions     OnboardingJourneyRevision[]
   offering      EducationOffering?
@@ -8987,6 +8989,25 @@ model OnboardingLabSubmission {
 
   @@unique([journeyId, moduleId, userId])
   @@index([journeyId, status])
+}
+
+// A learner's files for a code lab, served as a page at /lab-site/<id>/.
+// One row per learner per module; only the learner can open it.
+model OnboardingLabSite {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  journeyId String
+  moduleId  String
+  userId    String
+  // LabFiles (app/journeys/lib/types.ts): path to file text.
+  files     Json
+
+  journey OnboardingJourney @relation(fields: [journeyId], references: [id], onDelete: Cascade)
+  user    User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([journeyId, moduleId, userId])
+  @@index([userId])
 }
 
 // ─── Communications: listserv and banners ────────────────────────────────────

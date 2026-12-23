@@ -15,5 +15,5 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (!found) throw redirect(editPath(slug, params.journeyId));
   const mod = getModule(found.journey, params.moduleId);
   if (!mod) throw redirect(previewPath(slug, found.journey.id));
-  return { domain: toDomain(domain), ...found, module: mod, submission: null };
+  return { domain: toDomain(domain), ...found, module: mod, submission: null, labSite: null };
 }
