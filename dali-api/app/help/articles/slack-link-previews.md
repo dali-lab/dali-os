@@ -17,6 +17,7 @@ Click the card to open a panel with more: the summary, decisions and tasks from 
 ## Why a link shows no card
 
 - The item is limited to some people, such as a personal note, an invite-only meeting or a Core document.
+- It's a project meeting and you posted it outside that project's channel.
 - Your Slack account isn't connected. Go to [Settings](/settings) and click **Connect Slack**.
 - The channel is shared with another organization.
 - The link goes to another kind of page, such as hiring or expenses.

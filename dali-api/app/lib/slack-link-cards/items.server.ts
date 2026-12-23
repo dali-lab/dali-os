@@ -21,6 +21,8 @@ type Loaded = {
   card: LinkCard;
   /** Every lab member can open the item, so its card may be shown to a whole conversation. */
   labWide: boolean;
+  /** Everyone on this project can open the item, so its card may be shown in the project's own channel. */
+  projectWide?: string | null;
   canView: (userId: string) => Promise<boolean>;
   details: (userId: string) => Promise<LinkDetails>;
 };
@@ -136,6 +138,7 @@ async function loadMeeting(id: string, occurrenceAt: Date | null): Promise<Loade
       project: meeting.project?.name,
     },
     labWide,
+    projectWide: meeting.isCoreMeeting ? null : meeting.projectId,
     canView: async (userId) =>
       (meeting.scopeType === "None" && (await isCurrentMember(userId))) || canViewMeeting(userId, meeting),
     details: async (userId) => {
@@ -211,10 +214,25 @@ function load(target: LinkTarget, origin: string): Promise<Loaded | null> {
   }
 }
 
-/** The card for a whole conversation, or null unless every lab member and the person posting can open the item. */
-export async function loadLinkCard(target: LinkTarget, posterId: string, origin: string): Promise<LinkCard | null> {
+async function isProjectChannel(projectId: string, channel: string): Promise<boolean> {
+  const project = await prisma.project.findFirst({
+    where: { id: projectId, slackChannelId: channel, kind: "Standard" },
+    select: { id: true },
+  });
+  return project !== null;
+}
+
+/** The card for a whole conversation, or null unless the person posting and everyone it's meant for can open the item: the lab, or a project's team in that project's channel. */
+export async function loadLinkCard(
+  target: LinkTarget,
+  posterId: string,
+  channel: string,
+  origin: string,
+): Promise<LinkCard | null> {
   const item = await load(target, origin);
-  return item?.labWide && (await item.canView(posterId)) ? item.card : null;
+  if (!item) return null;
+  const allowedHere = item.labWide || (item.projectWide ? await isProjectChannel(item.projectWide, channel) : false);
+  return allowedHere && (await item.canView(posterId)) ? item.card : null;
 }
 
 /** The side panel for one person, or null when they can't open the item or it's gone. */

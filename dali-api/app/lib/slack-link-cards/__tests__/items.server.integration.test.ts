@@ -29,7 +29,7 @@ async function write(pageId: string, blocks: DocBlock[]) {
   });
 }
 
-const cardFor = (kind: "document" | "project", id: string, poster = member) => loadLinkCard({ kind, id }, poster.id, ORIGIN);
+const cardFor = (kind: "document" | "project", id: string, poster = member) => loadLinkCard({ kind, id }, poster.id, "C1", ORIGIN);
 const meetingTarget = (id: string) => ({ kind: "meeting" as const, id, occurrence: null });
 
 beforeEach(async () => {
@@ -130,7 +130,7 @@ describe("meetings", () => {
       prisma.scheduledMeeting.update({ where: { id: (await makeMeeting(owner.id)).id }, data });
     const at = new Date("2026-12-22T17:00:00Z");
     const labWide = await make({ selectedAt: at });
-    expect(await loadLinkCard(meetingTarget(labWide.id), member.id, ORIGIN)).toEqual({
+    expect(await loadLinkCard(meetingTarget(labWide.id), member.id, "C1", ORIGIN)).toEqual({
       title: "Lab night",
       date: { label: "When", at },
       project: undefined,
@@ -140,8 +140,25 @@ describe("meetings", () => {
       { scopeType: "UserList" as const, participantUserIds: [member.id] },
       { status: "Cancelled" as const },
     ]) {
-      expect(await loadLinkCard(meetingTarget((await make(data)).id), owner.id, ORIGIN)).toBeNull();
+      expect(await loadLinkCard(meetingTarget((await make(data)).id), owner.id, "C1", ORIGIN)).toBeNull();
     }
+  });
+
+  it("gives a project meeting a card only in that project's own channel", async () => {
+    await prisma.project.update({ where: { id: project.id }, data: { slackChannelId: "CTEAM" } });
+    await prisma.project.create({ data: { name: "Other", slackChannelId: "COTHER" } });
+    const { id } = await makeMeeting(owner.id);
+    const set = (data: Prisma.ScheduledMeetingUncheckedUpdateInput) =>
+      prisma.scheduledMeeting.update({ where: { id }, data });
+    await set({ scopeType: "UserList", projectId: project.id });
+    const post = (channel: string, poster = owner) => loadLinkCard(meetingTarget(id), poster.id, channel, ORIGIN);
+
+    expect(await post("CTEAM")).toMatchObject({ title: "Lab night", project: "Lanternfish" });
+    expect(await post("COTHER")).toBeNull();
+    expect(await post("C1")).toBeNull();
+    expect(await post("CTEAM", member)).toBeNull();
+    await set({ isCoreMeeting: true });
+    expect(await post("CTEAM")).toBeNull();
   });
 
   it("shows a meeting's notes in the panel only to people who can open the note", async () => {
@@ -171,15 +188,15 @@ describe("projects and tasks", () => {
     expect(await cardFor("project", project.id)).toEqual({ title: "Lanternfish" });
     const task = await taskOn(project.id);
     const target = { kind: "task" as const, id: task.id, projectId: project.id };
-    expect(await loadLinkCard(target, member.id, ORIGIN)).toMatchObject({ title: "Write spec", project: "Lanternfish" });
-    expect(await loadLinkCard(target, outsider.id, ORIGIN)).toBeNull();
+    expect(await loadLinkCard(target, member.id, "C1", ORIGIN)).toMatchObject({ title: "Write spec", project: "Lanternfish" });
+    expect(await loadLinkCard(target, outsider.id, "C1", ORIGIN)).toBeNull();
 
     for (const kind of ["CoreBoard", "EducationBoard", "AlumniOutreach"] as const) {
       const board = await prisma.project.create({ data: { name: kind, kind } });
       const hidden = await taskOn(board.id);
       expect(await cardFor("project", board.id)).toBeNull();
       // The posted URL can name any project; the task's own board decides.
-      expect(await loadLinkCard({ ...target, id: hidden.id }, member.id, ORIGIN)).toBeNull();
+      expect(await loadLinkCard({ ...target, id: hidden.id }, member.id, "C1", ORIGIN)).toBeNull();
       expect(await loadLinkDetails({ ...target, id: hidden.id }, member.id, ORIGIN)).toBeNull();
     }
   });

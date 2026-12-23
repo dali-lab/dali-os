@@ -50,7 +50,7 @@ describe("handleLinkShared", () => {
   it("answers with a card for the posted URL", async () => {
     await handleLinkShared(shared(), false);
     expect(h.findUser).toHaveBeenCalledWith({ where: { slackUserId: "U1" }, select: { id: true } });
-    expect(h.card).toHaveBeenCalledWith({ kind: "document", id: "d1" }, "u1", "https://os.example.edu");
+    expect(h.card).toHaveBeenCalledWith({ kind: "document", id: "d1" }, "u1", "C1", "https://os.example.edu");
     const [channel, ts, entities] = h.unfurl.mock.calls[0];
     expect([channel, ts]).toEqual(["C1", "1.2"]);
     expect(entities).toHaveLength(1);

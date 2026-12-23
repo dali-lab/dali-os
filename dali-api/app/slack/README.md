@@ -73,7 +73,7 @@ Slack will verify the request URL once on save — the route returns the `challe
 
 Behind the `slack-link-previews` feature flag. Posting a link to a document, meeting, project or task:
 
-1. Slack sends `link_shared`. If every lab member can open the item, and the person posting can too, the app replies with a card: title, date and project. Everyone in the conversation sees it, so it never carries text from the item. Anything limited to some people gets no card.
+1. Slack sends `link_shared`. If every lab member can open the item, and the person posting can too, the app replies with a card: title, date and project. Everyone in the conversation sees it, so it never carries text from the item. A project's meetings get a card only in that project's own channel (`Project.slackChannelId`). Anything else limited to some people gets no card.
 2. Clicking the card sends `entity_details_requested`. The side panel (summary, decisions, tasks) is built for the person who clicked, from their own DALI OS access. Slack accounts are matched by `User.slackUserId`.
 
 No cards in channels shared with another organization, for message drafts, or for other pages (hiring, expenses, mentor notes, agreements). Like Slack DMs, it only sends in prod unless `NOTIFY_SLACK_DM_OVERRIDE=1`.
@@ -89,6 +89,7 @@ No cards in channels shared with another organization, for message drafts, or fo
 ### Check before launch
 
 - A lab-wide project note gets a card, and the panel shows its summary.
+- A project meeting gets a card in the project's channel and none in another channel.
 - A private document gets no card.
 - A public document and a booking link still show their pictures.
 - Someone without a linked Slack account sees the "Connect Slack" message in the panel.
