@@ -139,6 +139,8 @@ describe("loader slot selection", () => {
       termCode: "26F",
       role: "member",
       termId: "t1",
+      bindingId: "b1",
+      versionId: "v1",
     });
   });
 

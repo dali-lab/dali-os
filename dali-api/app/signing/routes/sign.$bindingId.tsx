@@ -19,7 +19,7 @@ import {
 } from "~/signing/lib/state.server";
 import type { SigningAudience } from "~/generated/prisma/enums";
 import { recordSignature } from "~/signing/lib/sign.server";
-import { menteesOf, mentorsOf } from "~/signing/lib/mentorship.server";
+import { firstSignedMentorSignature, menteesOf } from "~/signing/lib/mentorship.server";
 import { notifyCountersignRequest, sendCoSignedReceipts } from "~/signing/lib/notify.server";
 import { resolveSigningVariablesForSigner } from "~/signing/lib/variables.server";
 import { SigningFillView } from "~/signing/components/SigningFillView";
@@ -143,6 +143,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     termCode: binding.term?.code ?? undefined,
     role: signerRole,
     termId: binding.termId ?? undefined,
+    bindingId,
+    versionId: binding.versionId,
   });
 
   // Convert-on-read: the fill surface and field validation walk block JSON;
@@ -151,26 +153,17 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   // Mentee countersigning: bake their mentor's captured member fields into the
   // body so the mentor's completed signature renders read-only while the mentee
-  // fills their own "mentee" fields. Use the EARLIEST-signed mentor when the
-  // mentee has more than one (deterministic; the mentee owes a single ack).
+  // fills their own "mentee" fields.
   if (signerRole === "mentee" && binding.termId) {
-    const mentorIds = await mentorsOf(userId, binding.termId);
-    if (mentorIds.length > 0) {
-      const mentorSig = await prisma.signingSignature.findFirst({
-        where: {
-          bindingId,
-          roleKey: "member",
-          versionId: binding.versionId,
-          signerUserId: { in: mentorIds },
-        },
-        orderBy: { signedAt: "asc" },
-        select: { fieldValues: true },
-      });
-      if (mentorSig?.fieldValues && typeof mentorSig.fieldValues === "object") {
-        body = bakeSigningBody(body, {
-          fieldValues: mentorSig.fieldValues as Record<string, unknown>,
-        }) as DocBlock[];
-      }
+    const mentorSig = await firstSignedMentorSignature(userId, {
+      bindingId,
+      versionId: binding.versionId,
+      termId: binding.termId,
+    });
+    if (mentorSig?.fieldValues && typeof mentorSig.fieldValues === "object") {
+      body = bakeSigningBody(body, {
+        fieldValues: mentorSig.fieldValues as Record<string, unknown>,
+      }) as DocBlock[];
     }
   }
 

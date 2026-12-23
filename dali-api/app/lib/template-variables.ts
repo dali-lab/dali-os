@@ -171,7 +171,11 @@ export const TEMPLATE_VARIABLES_REGISTRY = {
     contexts: ["signing"],
   },
   today: { description: "The date the document is signed (Eastern Time).", contexts: ["signing"] },
-  memberName: { description: "The signer's full name.", contexts: ["signing"] },
+  memberName: {
+    description:
+      "The signer's full name. On a mentee's copy of a mentor agreement this is their mentor, so the mentor's and mentee's copies name the same two people.",
+    contexts: ["signing"],
+  },
   supervisorName: { description: "The DALI staff supervisor's name.", contexts: ["signing"] },
   menteeName: {
     description:

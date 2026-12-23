@@ -98,6 +98,8 @@ export async function recordSignature(
     termCode: binding.term?.code ?? undefined,
     role: roleKey === "mentee" ? "mentee" : "member",
     termId: binding.termId ?? undefined,
+    bindingId: binding.id,
+    versionId: binding.versionId,
   });
   const variables = { ...resolvedVariables, ...(args.variables ?? {}) };
   const frozenBody = bakeSigningBody(body, {
