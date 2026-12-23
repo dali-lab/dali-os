@@ -258,6 +258,23 @@ describe("carrying a taskId forward across a re-run", () => {
   });
 });
 
+describe("the opening summary", () => {
+  it("is asked for on meeting notes but not interviews", async () => {
+    vi.mocked(prisma.task.findMany).mockResolvedValue([] as never);
+    await run(BODY);
+    expect(vi.mocked(generateShortText).mock.calls[0]![0].system).toContain("Open the note with a summary");
+    vi.mocked(prisma.meetingRecording.findUnique).mockResolvedValue({
+      id: "rec1",
+      userId: "u1",
+      documentName: "interview:iv1:notes",
+      createdAt: new Date("2026-10-10T00:00:00Z"),
+    } as never);
+    vi.mocked(prisma.interview.findUnique).mockResolvedValue(null);
+    await run(BODY);
+    expect(vi.mocked(generateShortText).mock.calls[1]![0].system).not.toContain("Open the note with a summary");
+  });
+});
+
 describe("interview notes", () => {
   const INTERVIEW_DOC = "interview:iv1:notes";
   const WITH_ACTION_ITEM = JSON.stringify({
@@ -346,22 +363,5 @@ describe("regular meeting notes", () => {
     expect(prompt).toContain('Recorder (speaks as "You")');
     expect((await res.json()).plan.actionItems).toHaveLength(1);
     expect(prisma.interview.findUnique).not.toHaveBeenCalled();
-  });
-});
-
-describe("the opening summary", () => {
-  it("is asked for on meeting notes but not interviews", async () => {
-    vi.mocked(prisma.task.findMany).mockResolvedValue([] as never);
-    await run(BODY);
-    expect(vi.mocked(generateShortText).mock.calls[0]![0].system).toContain("Open the note with a summary");
-    vi.mocked(prisma.meetingRecording.findUnique).mockResolvedValue({
-      id: "rec1",
-      userId: "u1",
-      documentName: "interview:iv1:notes",
-      createdAt: new Date("2026-10-10T00:00:00Z"),
-    } as never);
-    vi.mocked(prisma.interview.findUnique).mockResolvedValue(null);
-    await run(BODY);
-    expect(vi.mocked(generateShortText).mock.calls[1]![0].system).not.toContain("Open the note with a summary");
   });
 });
