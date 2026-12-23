@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { ChevronDown, ExternalLink, Paperclip, Upload } from "lucide-react";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { TextInput } from "~/components/ui/TextInput";
@@ -680,6 +680,52 @@ function FileUploadField({
   );
 }
 
+function numberRangeHint(min?: number, max?: number): string | null {
+  if (min !== undefined && max !== undefined) return `Enter a number from ${min} to ${max}`;
+  if (min !== undefined) return `Enter ${min} or more`;
+  if (max !== undefined) return `Enter ${max} or less`;
+  return null;
+}
+
+function NumberAnswerField({
+  question,
+  value,
+  onChange,
+  disabled,
+}: {
+  question: Question;
+  value: string;
+  onChange: (v: string) => void;
+  disabled: boolean;
+}) {
+  const hintId = useId();
+  const { min, max } = question.data;
+  const hint = numberRangeHint(min, max);
+  const n = value.trim() === "" ? NaN : Number(value);
+  const outOfRange = (min !== undefined && n < min) || (max !== undefined && n > max);
+  return (
+    <div>
+      <TextInput
+        size="lg"
+        inputMode="decimal"
+        autoComplete="off"
+        value={value}
+        onChange={e => onChange(e.target.value)}
+        disabled={disabled}
+        aria-disabled={disabled || undefined}
+        aria-describedby={hint ? hintId : undefined}
+        aria-invalid={outOfRange || undefined}
+        placeholder="Your answer"
+      />
+      {hint && (
+        <p id={hintId} className={`text-xs mt-1 ${outOfRange ? "text-os-red" : "text-muted-foreground"}`}>
+          {hint}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export interface FormQuestionFieldProps {
   question: Question;
   value: string;
@@ -794,18 +840,21 @@ export function FormQuestionField({
     );
   }
 
-  if (question.type === "number" || question.type === "email") {
-    const isEmail = question.type === "email";
+  if (question.type === "number") {
+    return <NumberAnswerField question={question} value={value} onChange={onChange} disabled={disabled} />;
+  }
+
+  if (question.type === "email") {
     return (
       <TextInput
         size="lg"
-        inputMode={isEmail ? "email" : "decimal"}
-        autoComplete={isEmail ? "email" : "off"}
+        inputMode="email"
+        autoComplete="email"
         value={value}
         onChange={e => onChange(e.target.value)}
         disabled={disabled}
         aria-disabled={disabled || undefined}
-        placeholder={isEmail ? "name@example.com" : "Your answer"}
+        placeholder="name@example.com"
       />
     );
   }
