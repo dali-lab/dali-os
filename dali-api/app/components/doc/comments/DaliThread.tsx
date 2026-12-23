@@ -8,6 +8,7 @@ import { Button } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { Menu } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
+import { useToast } from "~/components/ui/toast";
 import { ReactionBar, ReactionPicker } from "~/components/ReactionBar";
 import { FEEDBACK_EMOJI } from "~/lib/feedback";
 import type { DaliThreadStore } from "./DaliThreadStore";
@@ -42,6 +43,7 @@ function CommentBody({
 }) {
   const Components = useComponentsContext()!;
   const { comments, store } = useStore();
+  const toast = useToast();
   const editor = useCreateBlockNote({
     initialContent: comment.body,
     trailingBlock: false,
@@ -53,8 +55,12 @@ function CommentBody({
   }, [editing, editor]);
 
   async function save() {
-    await store.updateComment({ commentId: comment.id, threadId, comment: { body: editor.document } });
-    onDone();
+    try {
+      await store.updateComment({ commentId: comment.id, threadId, comment: { body: editor.document } });
+      onDone();
+    } catch {
+      toast.error("Couldn't save your comment. Try again.");
+    }
   }
   function cancel() {
     editor.replaceBlocks(editor.document, comment.body);
@@ -154,10 +160,15 @@ export function DaliComment({ comment, thread, isRoot }: { comment: CommentData;
 function ReplyComposer({ thread, editor }: { thread: ThreadData; editor: BlockNoteEditor<any, any, any> }) {
   const Components = useComponentsContext()!;
   const { store } = useStore();
+  const toast = useToast();
   const empty = useEditorState({ editor, selector: ({ editor: e }) => e.isEmpty });
   async function save() {
-    await store.addComment({ threadId: thread.id, comment: { body: editor.document } });
-    editor.removeBlocks(editor.document);
+    try {
+      await store.addComment({ threadId: thread.id, comment: { body: editor.document } });
+      editor.removeBlocks(editor.document);
+    } catch {
+      toast.error("Couldn't save your comment. Try again.");
+    }
   }
   return (
     <>
