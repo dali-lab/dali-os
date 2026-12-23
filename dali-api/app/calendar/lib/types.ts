@@ -545,6 +545,14 @@ export type EventBlock = {
      *  current route, which is right on the calendar page. */
     actionPath?: string;
   };
+  /** Set on a Google event with no video link that the viewer may add one to. */
+  addMeet?: {
+    eventId: string;
+    recurringEventId: string | null;
+    iCalUID: string | null;
+    linkId: string;
+    calendarId: string;
+  };
   /** Set when the viewer is a guest: the detail popover offers Going / Maybe /
    *  Can't go. Carries the identity the write needs — see EventRsvpTarget. */
   rsvp?: EventRsvpTarget;

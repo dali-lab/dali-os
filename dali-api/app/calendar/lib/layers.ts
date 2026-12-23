@@ -244,6 +244,24 @@ export function linkedEventFor(t: TimeEntryDTO, events: ExternalEventDTO[]): Ext
   );
 }
 
+function addMeetTarget(e: ExternalEventDTO): EventBlock["addMeet"] {
+  if (e.pending || !e.eventId || !e.linkId || !e.calendarId) return undefined;
+  if (e.links?.some((l) => l.kind === "video")) return undefined;
+  const allowed = isTrackedMeeting(e.meeting)
+    ? e.writable && e.meeting?.trackedEdit?.passThrough
+    : e.meeting
+      ? e.meeting.canInvite
+      : e.writable;
+  if (!allowed) return undefined;
+  return {
+    eventId: e.eventId,
+    recurringEventId: e.recurringEventId ?? null,
+    iCalUID: e.iCalUID ?? null,
+    linkId: e.linkId,
+    calendarId: e.calendarId,
+  };
+}
+
 /** External (Google/Outlook) events — real titles + per-calendar colour.
  *  `hiddenCalendarIds` hides individual calendars on the grid (display only —
  *  the events are still fetched; disabling a calendar entirely is a Settings
@@ -297,6 +315,7 @@ export function buildExternalLayer(
                 calendarId: e.calendarId,
               }
             : undefined,
+        addMeet: addMeetTarget(e),
         // The RSVP control needs the event's identity to write back to Google;
         // an event the viewer isn't a guest on carries no rsvp and gets none.
         rsvp:

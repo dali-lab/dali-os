@@ -241,6 +241,7 @@ export const CALENDAR_ACTION_HANDLERS: Record<string, CalendarActionHandler> = {
   "event-delete": eventAction("event-delete"),
   "event-move": eventAction("event-move"),
   "event-rsvp": eventAction("event-rsvp"),
+  "event-add-meet": eventAction("event-add-meet"),
   "cal-create": calendarAction("cal-create"),
   "cal-rename": calendarAction("cal-rename"),
   "cal-recolor": calendarAction("cal-recolor"),
