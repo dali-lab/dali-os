@@ -72,6 +72,8 @@ export type EnhanceBlockOp = EnhanceBlockKeepOp | EnhanceBlockExpandOp | Enhance
 export type EnhanceActionItem = {
   text: string;
   ownerName?: string | null;
+  /** The owner's name as the transcript has it, when speech-to-text misheard it. */
+  ownerHeard?: string | null;
   ownerUserId?: string | null;
   due?: string | null;
   dueSource?: string | null;
@@ -149,8 +151,7 @@ export type StoredEnhanceNotes = {
    *  round-tripped through storage so a page reload doesn't lose it. */
   snapshot: SnapshotBlock[];
   /** The roster resolveMeetingEnhanceContext used for this plan (occurrence
-   *  attendance + the note's project current-term members, specs/meeting-
-   *  notes-model.md §6) — the EnhanceSheet's owner picker prefers this over
+   *  attendance + the project's members and PIs around the meeting date) — the EnhanceSheet's owner picker prefers this over
    *  the page's own occurrence-only roster prop. Optional: absent on plans
    *  stored before this field existed. */
   roster?: { userId: string; name: string }[];

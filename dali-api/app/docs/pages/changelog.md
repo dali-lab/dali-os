@@ -27,6 +27,7 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 
 ### Changed
 
+- `enhance_meeting_notes` corrects misheard names and terms against the project's team, PI, partner contacts, epics, stories and shared documents. An action item can carry `ownerHeard`, the owner's name as the transcript had it.
 - `manage_agreement` `activate` takes an optional `note`, shown to people who were asked to sign the version it replaces. `list_agreements` returns `rescinded` on each agreement and leaves rescinded bindings out of `bindings`, and `get_my_agreement` returns `closed` (`rescinded`, `archived` or null). `sign_document` refuses a rescinded or archived agreement.
 - `manage_story` (`update`) no longer takes `priority`. A story's order within its epic is its priority, and `manage_story` `reorder` sets it.
 - `manage_task` (`create` and `update`) and `manage_epic` (`update`) take `dependsOn`, the ids a task or epic waits on in the same project. `get_task` returns `blockedBy`, `blocks` and `blocked`; `list_epics` returns `dependsOn`, `blocked` and `dateConflicts` on each epic and story; `list_my_tasks`, `list_board_tasks` and the project backlog resource return `blocked` on each task and take a `dependencies` filter (`blocked` or `blocking`).

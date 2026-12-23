@@ -258,3 +258,64 @@ describe("matchRosterOwner", () => {
     expect(matchRosterOwner("ada lovelace", [{ userId: "u1", name: "Ada Lovelace" }])).toBe("u1");
   });
 });
+
+describe("an owner whose misheard name the model corrected", () => {
+  const roster = [
+    { userId: "u-kat", name: "Katharine Lowe" },
+    { userId: "u-markus", name: "Markus Vane" },
+  ];
+  const ownerFor = (
+    said: string,
+    item: { ownerName: string; ownerHeard?: string },
+    opts: { roster?: typeof roster; knownNames?: string[]; recorder?: string; channel?: "mic" | "call" } = {},
+  ) =>
+    verifyEnhancePlan(
+      { blocks: [], actionItems: [{ text: "Ship the design fixes", cites: [10], ...item }] },
+      [{ at: 10, text: said, channel: opts.channel ?? "call" }],
+      opts.roster ?? roster,
+      opts.recorder ?? null,
+      [],
+      opts.knownNames ?? [],
+    ).plan.actionItems[0]!.ownerUserId;
+
+  it("is assigned when the heard name is near the cited line", () => {
+    expect(ownerFor("Katherine will ship those", { ownerName: "Katharine", ownerHeard: "Katherine" })).toBe("u-kat");
+  });
+
+  it("is not assigned without the heard name", () => {
+    expect(ownerFor("Katherine will ship those", { ownerName: "Katharine" })).toBeNull();
+  });
+
+  it("is not assigned when the heard name isn't in the transcript there", () => {
+    expect(ownerFor("someone will ship those", { ownerName: "Katharine", ownerHeard: "Katherine" })).toBeNull();
+  });
+
+  it("is not assigned when the names don't sound alike", () => {
+    expect(ownerFor("Ignatius will ship those", { ownerName: "Katharine", ownerHeard: "Ignatius" })).toBeNull();
+  });
+
+  it("is not assigned when the heard name belongs to a known partner", () => {
+    const item = { ownerName: "Markus", ownerHeard: "Marcus" };
+    expect(ownerFor("Marcus will follow up", item, { knownNames: ["Marcus Webb"] })).toBeNull();
+    expect(
+      ownerFor("Marcus will follow up", item, { knownNames: ["Marcus"], recorder: "u-markus", channel: "mic" }),
+    ).toBeNull();
+  });
+
+  it("is not assigned when the heard name fits two people on the roster", () => {
+    const twins = [...roster, { userId: "u-kath", name: "Katherin Ortiz" }];
+    expect(ownerFor("Katherine will ship those", { ownerName: "Katharine", ownerHeard: "Katherine" }, { roster: twins })).toBeNull();
+  });
+
+  it("still credits the recorder's own mic when the model reports a pronoun as heard", () => {
+    expect(
+      ownerFor("I'll ship those", { ownerName: "Katharine", ownerHeard: "I" }, { recorder: "u-kat", channel: "mic" }),
+    ).toBe("u-kat");
+  });
+
+  it("ignores accents the transcript adds or drops", () => {
+    expect(
+      ownerFor("Jose will ship those", { ownerName: "José" }, { roster: [{ userId: "u-jose", name: "José Díaz" }] }),
+    ).toBe("u-jose");
+  });
+});
