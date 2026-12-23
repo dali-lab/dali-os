@@ -78,8 +78,8 @@ export const PUBLIC_HANDLERS: AllowedGroup[] = [
     handlers: ["routes/api.v1.events.ts#action", "routes/api.v1.tools.$name.ts#loader", "routes/api.v1.tools.ts#action"],
   },
   {
-    reason: "Published documents. Serves only a page its owner shared with anyone on the web.",
-    handlers: ["routes/documents.$pageId.public.tsx#loader"],
+    reason: "Published documents and their link preview images. Serves only a page its owner shared with anyone on the web.",
+    handlers: ["routes/documents.$pageId.preview-image.ts#loader", "routes/documents.$pageId.public.tsx#loader"],
   },
   {
     reason: "Old addresses. Redirects to the new address and reads nothing.",

@@ -1,21 +1,37 @@
 import { useLoaderData } from "react-router";
 import type { Route } from "./+types/documents.$pageId.public";
-import { prisma } from "~/lib/db.server";
-import { PAGE_ACCESS_SELECT } from "~/lib/pageAccess.server";
-import { isPublicDoc } from "~/lib/public-doc.server";
+import { getFrontendUrl } from "~/lib/app-env";
+import { NOTE_PREVIEW_HEIGHT, NOTE_PREVIEW_WIDTH, previewDescription } from "~/drive/lib/note-preview";
+import { notePreviewVersion } from "~/drive/lib/note-preview-image.server";
+import { loadPublicNote } from "~/drive/lib/public-note.server";
 import { cn } from "~/lib/cn";
-import { normalizePageTypography } from "~/drive/lib/page-typography";
 import { DocEditor } from "~/components/doc";
 import { PageCover } from "~/components/doc-chrome/PageCover";
 import { PageIconPicker } from "~/components/doc-chrome/PageIconPicker";
 import { useOsChrome } from "~/components/os-chrome";
 import { useOsShellRoot } from "~/lib/os-shell";
-import { readDocAsBlocks } from "~/collab/read";
-import { pageDocName } from "~/collab/roomName";
 
 export const meta: Route.MetaFunction = ({ data }) => {
-  const t = (data as { title?: string } | undefined)?.title;
-  return [{ title: t ? `${t} · DALI OS` : "Shared document · DALI OS" }];
+  if (!data) return [{ title: "Shared document · DALI OS" }];
+  const { title, description, url, imageUrl } = data.share;
+  return [
+    { title: `${title} · DALI OS` },
+    ...(description
+      ? [
+          { name: "description", content: description },
+          { property: "og:description", content: description },
+        ]
+      : []),
+    { property: "og:site_name", content: "DALI OS" },
+    { property: "og:title", content: title },
+    { property: "og:type", content: "article" },
+    { property: "og:url", content: url },
+    { property: "og:image", content: imageUrl },
+    { property: "og:image:width", content: String(NOTE_PREVIEW_WIDTH) },
+    { property: "og:image:height", content: String(NOTE_PREVIEW_HEIGHT) },
+    { property: "og:image:alt", content: `Preview of ${title}` },
+    { name: "twitter:card", content: "summary_large_image" },
+  ];
 };
 
 // GET /documents/:pageId/public — the read-only render served to anyone with an
@@ -26,31 +42,25 @@ export const meta: Route.MetaFunction = ({ data }) => {
 // socket — the body is rendered from a server-side snapshot, so there is no
 // write surface to gate.
 export async function loader({ params }: Route.LoaderArgs) {
-  const page = await prisma.page.findUnique({
-    where: { id: params.pageId },
-    select: {
-      title: true,
-      iconEmoji: true,
-      coverImageUrl: true,
-      typography: true,
-      updatedAt: true,
-      ...PAGE_ACCESS_SELECT,
-    },
-  });
-  // Only genuinely-public, live documents render here. Anything else is a 404
-  // that reveals nothing about whether the page exists.
-  if (!page || !(await isPublicDoc(page))) {
-    throw new Response("Not found", { status: 404 });
-  }
+  const note = await loadPublicNote(params.pageId);
+  // A 404 that reveals nothing about whether the page exists.
+  if (!note) throw new Response("Not found", { status: 404 });
 
-  const blocks = await readDocAsBlocks(pageDocName(page.id));
+  const { page, preview } = note;
+  const url = `${getFrontendUrl()}/documents/${page.id}`;
   return {
     title: page.title,
     iconEmoji: page.iconEmoji,
     coverImageUrl: page.coverImageUrl,
-    typography: normalizePageTypography(page.typography),
-    blocks,
+    typography: note.typography,
+    blocks: note.blocks,
     updatedAt: page.updatedAt.toISOString(),
+    share: {
+      title: preview.title,
+      description: previewDescription(note.blocks),
+      url,
+      imageUrl: `${url}/preview.png?v=${notePreviewVersion(preview)}`,
+    },
   };
 }
 

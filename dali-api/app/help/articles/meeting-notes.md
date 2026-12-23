@@ -58,6 +58,8 @@ Everyone else sees the bar with **Transcript ready**:
 - **Insert transcript** adds the transcript to the note as it is.
 - **Write notes** (or **Enhance notes**, if you already typed something) has AI write the notes from the transcript and whatever you typed. It sends your typed notes and the transcript to the AI provider. If AI notes are not available, the button reads **Insert transcript**.
 
+The note opens with a short summary: what the meeting covered, what was decided and who is doing what. If you share the note with anyone who has the link, its link preview shows this summary once you keep it. See [Sharing](/help/articles/sharing).
+
 Enhanced lines are shown as a preview. Edit any line to keep it, or use **Keep all** to accept everything and **Revert all** to undo it. Lines you typed yourself stay as typed. In the **More** menu, **Enhance again** rebuilds the notes from the current text and the transcript.
 
 Enhance also finds action items and lists them as suggested tasks under a **Tasks** heading, or under your own **Tasks** or **Action items** heading if the note has one. Once you keep the notes, each suggestion shows a status, owner and due date, plus **Add** and a dismiss button. A task that is not in Backlog needs a due date. If the note is not on a project, pick the project for each suggestion. **Add** turns the line into a task block and puts the task on the project board. **Add all** adds every suggestion that is ready, **Not now** hides the bar, and dismissing a suggestion removes its line.
