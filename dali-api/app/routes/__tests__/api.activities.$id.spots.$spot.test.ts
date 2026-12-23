@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isLabMemberSession: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn() }));
 vi.mock("~/lib/activities.server", () => ({ getActivityForMember: vi.fn() }));
 vi.mock("~/activities/mechanics/scavenger-hunt.server", () => ({ resolveSpotCode: vi.fn() }));
 
-import { requireAuth } from "~/lib/auth";
+import { isLabMemberSession, requireAuth } from "~/lib/auth";
 import { getUserRoles } from "~/lib/roles";
 import { getActivityForMember } from "~/lib/activities.server";
 import { resolveSpotCode } from "~/activities/mechanics/scavenger-hunt.server";
@@ -28,6 +28,7 @@ async function status(res: unknown) {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
+  vi.mocked(isLabMemberSession).mockResolvedValue(true);
   vi.mocked(getUserRoles).mockResolvedValue({} as never);
   vi.mocked(getActivityForMember).mockResolvedValue({ activity, assigned: true, active: true, team: null } as never);
   vi.mocked(resolveSpotCode).mockResolvedValue("SMILE");
@@ -47,6 +48,13 @@ describe("GET /api/activities/:id/spots/:spot", () => {
   it("401s a signed-out caller", async () => {
     vi.mocked(requireAuth).mockResolvedValue({ ok: false } as never);
     expect(await status(await load())).toBe(401);
+    expect(resolveSpotCode).not.toHaveBeenCalled();
+  });
+
+  it("403s an account that isn't a lab member", async () => {
+    vi.mocked(isLabMemberSession).mockResolvedValue(false);
+    expect(await status(await load())).toBe(403);
+    expect(getActivityForMember).not.toHaveBeenCalled();
     expect(resolveSpotCode).not.toHaveBeenCalled();
   });
 
