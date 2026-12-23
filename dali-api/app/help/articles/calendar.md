@@ -52,7 +52,7 @@ A week before a term starts, three days before, and on the first day of classes,
 ## What DALI OS writes to Google
 
 - Events you create with **Add event** are saved to your main calendar.
-- Meetings you schedule are saved to the calendar you pick under **Send invite from**, and the guests get a Google invite. Adding a Google Meet link puts it on that event.
+- Meetings you schedule are saved to the calendar you pick under **Send invite from**, and the guests get a Google invite. Adding a Google Meet link puts it on that event. If an event you can edit has no video link, open it and click **Add Google Meet**.
 - Changes you make to an event you can edit, and deleting it, are sent to Google.
 - Your **Going**, **Maybe** or **Can't make it** answers on events are sent to Google.
 - **Track in DALI OS** (on a Google event that is not yet a DALI OS meeting) does not change the Google event. It gives the event a DALI OS meeting page for notes and attendance. You can track an event you are on, and Core can track any event. **Stop tracking** removes that, and the Google event stays on everyone's calendar. Tracking the same event again re-opens the meeting you stopped, with its notes and history. Tracking one occurrence of a repeating Google event tracks the whole series, so every week gets its reminders and notes. Dates the organizer removed from the series show as cancelled. Repeating events that are all-day, use extra dates, or are not on Eastern time are still tracked one occurrence at a time.

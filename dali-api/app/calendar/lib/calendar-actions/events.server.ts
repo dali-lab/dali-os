@@ -1,8 +1,9 @@
 import { prisma } from "~/lib/db.server";
-import { NotAGuestError, createGoogleCalendarEvent, deleteGoogleCalendarEvent, getGoogleEvent, patchGoogleCalendarEvent, respondToGoogleEventAsSelf } from "~/calendar/lib/google-calendar.server";
+import { NotAGuestError, createGoogleCalendarEvent, deleteGoogleCalendarEvent, getGoogleEvent, getGoogleEventMeetUrl, patchGoogleCalendarEvent, respondToGoogleEventAsSelf } from "~/calendar/lib/google-calendar.server";
 import { publishNotificationChange } from "~/lib/notify-stream.server";
 import {
   type ScheduledMeetingScope,
+  canCancelMeeting,
   cancelScheduledMeeting,
   updateScheduledMeeting,
 } from "~/calendar/lib/scheduled-meeting.server";
@@ -15,6 +16,8 @@ import {
   ownsGoogleEvent,
   rruleWithUntil,
 } from "~/calendar/lib/meeting-occurrences";
+import { patchScheduledMeeting } from "~/calendar/lib/meeting-events.server";
+import { markCalendarChanged } from "~/calendar/lib/external-cache.server";
 import { UNLINKED_SERIES_MESSAGE } from "~/calendar/lib/stop-tracking";
 import { trackedEditAccess } from "~/calendar/lib/tracked-edit.server";
 import { cancelsInGoogle } from "~/calendar/lib/tracked-cancel.server";
@@ -345,6 +348,88 @@ async function maybeCancelMeetingFromComposer(
   return null;
 }
 
+type MeetTarget = { linkId: string; calendarId?: string; eventId: string };
+
+async function meetTargetForMeeting(
+  { meeting, exact }: FoundMeeting,
+  userId: string,
+  identity: EventIdentity,
+): Promise<{ target: MeetTarget; guestIds: string[] } | Response> {
+  if (!exact) return Response.json({ error: UNLINKED_SERIES_MESSAGE }, { status: 409 });
+  if (!ownsGoogleEvent(meeting)) {
+    const access = await trackedEditAccess(meeting.id, userId);
+    if (!access.editable) return Response.json({ error: access.message }, { status: 409 });
+    return {
+      target: {
+        linkId: access.linkId,
+        calendarId: access.calendarId,
+        eventId: identity.recurringEventId ?? identity.eventId,
+      },
+      guestIds: [],
+    };
+  }
+  const row = await prisma.scheduledMeeting.findUnique({
+    where: { id: meeting.id },
+    select: { organizerId: true, participantUserIds: true, organizerCalendarLinkId: true, organizerCalendarId: true },
+  });
+  if (!row || !(await canCancelMeeting(row.organizerId, userId, true))) {
+    return Response.json({ error: "Only the organizer or Core can add Google Meet." }, { status: 403 });
+  }
+  const link = row.organizerCalendarLinkId
+    ? await prisma.userCalendarLink.findUnique({
+        where: { id: row.organizerCalendarLinkId },
+        select: { id: true, enabled: true },
+      })
+    : null;
+  if (!link?.enabled || !meeting.externalEventId) {
+    return Response.json({ error: "The organizer's Google Calendar isn't connected." }, { status: 409 });
+  }
+  return {
+    target: { linkId: link.id, calendarId: row.organizerCalendarId ?? undefined, eventId: meeting.externalEventId },
+    guestIds: [row.organizerId, ...row.participantUserIds],
+  };
+}
+
+async function handleAddMeet(userId: string, get: (k: string) => string): Promise<Response> {
+  const identity = meetingEventIdentity(get);
+  if (!identity.eventId) return Response.json({ error: "Missing event id" }, { status: 400 });
+  try {
+    const found = await findMeetingForEvent(identity);
+    let target: MeetTarget;
+    let guestIds: string[] = [];
+    if (found) {
+      const resolved = await meetTargetForMeeting(found, userId, identity);
+      if (resolved instanceof Response) return resolved;
+      ({ target, guestIds } = resolved);
+    } else {
+      const [linkId, calendarId] = get("destination").split(":");
+      if (!linkId) return Response.json({ error: "Pick a calendar." }, { status: 400 });
+      await assertLinkOwned(userId, linkId);
+      target = {
+        linkId,
+        calendarId: calendarId || undefined,
+        eventId: identity.recurringEventId ?? identity.eventId,
+      };
+    }
+    await patchGoogleCalendarEvent({ ...target, addMeet: true });
+    if (found) {
+      const meetingUrl = await getGoogleEventMeetUrl(target).catch(() => null);
+      await patchScheduledMeeting(
+        found.meeting.id,
+        { videoProvider: "GoogleMeet", ...(meetingUrl ? { meetingUrl } : {}) },
+        "video_link",
+        userId,
+      );
+      await markCalendarChanged(userId, guestIds);
+    }
+    return Response.json({ ok: true });
+  } catch (err) {
+    console.error("event-add-meet failed", err);
+    const msg = err instanceof Error && err.message.includes("connected") ? err.message : "Couldn't add Google Meet.";
+    return Response.json({ error: msg }, { status: 500 });
+  }
+}
+
 export async function handleEventAction(
   intent: string,
   raw: Record<string, FormDataEntryValue>,
@@ -363,6 +448,7 @@ export async function handleEventAction(
     const handled = await maybeCancelMeetingFromComposer(userId, get);
     if (handled !== "passthrough") return handled;
   }
+  if (intent === "event-add-meet") return handleAddMeet(userId, get);
   const dest = get("destination");
   const [linkId, calRaw] = dest.split(":");
   const calendarId = calRaw || undefined;

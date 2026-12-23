@@ -64,6 +64,7 @@ vi.mock("~/calendar/lib/google-calendar.server", () => ({
   patchGoogleCalendarEvent: vi.fn(),
   deleteGoogleCalendarEvent: vi.fn(),
   getGoogleEvent: vi.fn(),
+  getGoogleEventMeetUrl: vi.fn(),
   createCalendar: vi.fn(),
   patchCalendar: vi.fn(),
   deleteCalendar: vi.fn(),
@@ -80,10 +81,12 @@ vi.mock("~/calendar/lib/general-calendar", () => ({
 }));
 vi.mock("~/lib/notify-stream.server", () => ({ publishNotificationChange: vi.fn() }));
 vi.mock("~/calendar/lib/scheduled-meeting.server", () => ({
+  canCancelMeeting: vi.fn(),
   cancelScheduledMeeting: vi.fn(),
   trackExternalEventAsMeeting: vi.fn(),
   updateScheduledMeeting: vi.fn(),
 }));
+vi.mock("~/calendar/lib/meeting-events.server", () => ({ patchScheduledMeeting: vi.fn() }));
 vi.mock("~/calendar/lib/meeting-artifacts.server", () => ({
   attachMeetingNote: vi.fn(),
   attachMeetingWhiteboard: vi.fn(),
@@ -118,11 +121,15 @@ import {
   patchGoogleCalendarEvent,
   deleteGoogleCalendarEvent,
   getGoogleEvent,
+  getGoogleEventMeetUrl,
   respondToGoogleEventAsSelf,
   NotAGuestError,
 } from "~/calendar/lib/google-calendar.server";
+import { patchScheduledMeeting } from "~/calendar/lib/meeting-events.server";
+import { markCalendarChanged } from "~/calendar/lib/external-cache.server";
 import { publishNotificationChange } from "~/lib/notify-stream.server";
 import {
+  canCancelMeeting,
   cancelScheduledMeeting,
   updateScheduledMeeting,
 } from "~/calendar/lib/scheduled-meeting.server";
@@ -1131,5 +1138,99 @@ describe("event-update on a DALI meeting (composer)", () => {
 
       expect(deleteTimeEntriesWhere).toHaveBeenCalledWith({ userId: "u1", sourceEventId: "ev1" });
     });
+  });
+});
+
+describe("event-add-meet", () => {
+  const add = { intent: "event-add-meet", eventId: "ev1", destination: "l1:cal1" };
+  const MEET = "https://meet.google.com/abc";
+
+  beforeEach(() => {
+    vi.mocked(getGoogleEventMeetUrl).mockResolvedValue(MEET);
+    vi.mocked(canCancelMeeting).mockResolvedValue(true);
+    db.scheduledMeeting!.findUnique!.mockResolvedValue({
+      organizerId: "org",
+      participantUserIds: ["u2"],
+      organizerCalendarLinkId: "org-link",
+      organizerCalendarId: "org-cal",
+    });
+    db.userCalendarLink!.findUnique!.mockResolvedValue({ id: "org-link", enabled: true });
+  });
+
+  it("adds Meet to a plain event on the viewer's own calendar", async () => {
+    expect(await (await post(add))!.json()).toEqual({ ok: true });
+    expect(patchGoogleCalendarEvent).toHaveBeenCalledWith({
+      linkId: "l1", calendarId: "cal1", eventId: "ev1", addMeet: true,
+    });
+    expect(patchScheduledMeeting).not.toHaveBeenCalled();
+  });
+
+  it("adds Meet to the series master of a repeating event", async () => {
+    await post({ ...add, eventId: "ev1_20261109T140000Z", recurringEventId: "ev1" });
+    expect(patchGoogleCalendarEvent).toHaveBeenCalledWith(expect.objectContaining({ eventId: "ev1" }));
+  });
+
+  it("needs an event id, a calendar, and a link the viewer owns", async () => {
+    expect((await post({ ...add, eventId: "" }))!.status).toBe(400);
+    expect((await post({ ...add, destination: "" }))!.status).toBe(400);
+    db.userCalendarLink!.findFirst!.mockResolvedValue(null);
+    expect((await post(add))!.status).toBe(500);
+    expect(patchGoogleCalendarEvent).not.toHaveBeenCalled();
+  });
+
+  it("adds Meet to a DALI meeting through the organizer's calendar and saves the link", async () => {
+    meetingRow();
+    await post(add);
+    expect(canCancelMeeting).toHaveBeenCalledWith("org", "u1", true);
+    expect(patchGoogleCalendarEvent).toHaveBeenCalledWith({
+      linkId: "org-link", calendarId: "org-cal", eventId: "ev1", addMeet: true,
+    });
+    expect(patchScheduledMeeting).toHaveBeenCalledWith(
+      "m1", { videoProvider: "GoogleMeet", meetingUrl: MEET }, "video_link", "u1",
+    );
+    expect(markCalendarChanged).toHaveBeenCalledWith("u1", ["org", "u2"]);
+  });
+
+  it("succeeds when Google has not made the link yet", async () => {
+    meetingRow();
+    vi.mocked(getGoogleEventMeetUrl).mockResolvedValue(null);
+    expect((await post(add))!.status).toBe(200);
+    expect(patchScheduledMeeting).toHaveBeenCalledWith("m1", { videoProvider: "GoogleMeet" }, "video_link", "u1");
+  });
+
+  it("refuses a guest who is not the organizer or Core", async () => {
+    meetingRow();
+    vi.mocked(canCancelMeeting).mockResolvedValue(false);
+    expect((await post(add))!.status).toBe(403);
+    expect(patchGoogleCalendarEvent).not.toHaveBeenCalled();
+  });
+
+  it("refuses when the organizer's calendar is disconnected", async () => {
+    meetingRow();
+    db.userCalendarLink!.findUnique!.mockResolvedValue({ id: "org-link", enabled: false });
+    expect((await post(add))!.status).toBe(409);
+    expect(patchGoogleCalendarEvent).not.toHaveBeenCalled();
+  });
+
+  it("follows the tracked-event edit rule", async () => {
+    meetingRow({ googleEventOrigin: "Tracked" });
+    vi.mocked(trackedEditAccess).mockResolvedValue({ editable: false, message: "blocked" });
+    expect((await post(add))!.status).toBe(409);
+    expect(patchGoogleCalendarEvent).not.toHaveBeenCalled();
+
+    vi.mocked(trackedEditAccess).mockResolvedValue({ editable: true, linkId: "l2", calendarId: "primary", stored: false });
+    expect((await post(add))!.status).toBe(200);
+    expect(patchGoogleCalendarEvent).toHaveBeenCalledWith({
+      linkId: "l2", calendarId: "primary", eventId: "ev1", addMeet: true,
+    });
+  });
+
+  it("leaves the meeting alone and hides the detail when Google refuses", async () => {
+    meetingRow();
+    vi.mocked(patchGoogleCalendarEvent).mockRejectedValue(new Error("secret token detail"));
+    const res = await post(add);
+    expect(res!.status).toBe(500);
+    expect(await res!.json()).toEqual({ error: "Couldn't add Google Meet." });
+    expect(patchScheduledMeeting).not.toHaveBeenCalled();
   });
 });

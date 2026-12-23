@@ -24,6 +24,7 @@ import { AddMeetingNoteButton, OpenMeetingNoteButton } from "~/calendar/componen
 import { meetingOccurrenceHref } from "~/calendar/lib/meeting-href";
 import { isTrackedMeeting, STOP_TRACKING_DESCRIPTION, STOP_TRACKING_LABEL } from "~/calendar/lib/stop-tracking";
 import { AddMeetingWhiteboardButton } from "~/calendar/components/AddMeetingWhiteboardModal";
+import { AddGoogleMeetButton } from "~/calendar/components/AddGoogleMeetButton";
 import { TrackEventButton } from "~/calendar/components/TrackEventButton";
 import { IssueIcon } from "~/calendar/components/IssueIcon";
 import { BookingPopoverInfo } from "~/calendar/components/BookingPopoverInfo";
@@ -847,6 +848,7 @@ export function WeekGridEvent({
     (isMeeting ||
       hasDetails ||
       Boolean(e.rsvp) ||
+      Boolean(e.addMeet) ||
       Boolean(e.onEdit) ||
       Boolean(e.onDuplicate) ||
       Boolean(e.onDelete));
@@ -1310,6 +1312,13 @@ export function WeekGridEvent({
                       className={popoverRowBtn}
                     />
                   ) : null}
+                  {e.addMeet && (
+                    <AddGoogleMeetButton
+                      target={e.addMeet}
+                      actionPath={e.meeting.actionPath}
+                      className={popoverRowBtn}
+                    />
+                  )}
                   <Link
                     to={meetingOccurrenceHref(e.meeting.meetingId, e.meeting.occurrenceStart)}
                     className={popoverRowBtn}
@@ -1331,14 +1340,15 @@ export function WeekGridEvent({
                   ) : null}
                 </div>
               )}
-              {!e.meeting && e.trackable && (
+              {!e.meeting && (e.trackable || e.addMeet) && (
                 // An external event with nothing behind it yet. Tracking it is
                 // what gives the popover the note + attendance rows.
                 <div
                   className="mt-3 border-t border-os-container pt-2"
                   onPointerDown={(ev) => ev.stopPropagation()}
                 >
-                  <TrackEventButton trackable={e.trackable} className={popoverRowBtn} />
+                  {e.trackable && <TrackEventButton trackable={e.trackable} className={popoverRowBtn} />}
+                  {e.addMeet && <AddGoogleMeetButton target={e.addMeet} className={popoverRowBtn} />}
                 </div>
               )}
             </>

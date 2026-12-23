@@ -40,6 +40,7 @@ describe("calendar action handler map", () => {
       "event-delete",
       "event-move",
       "event-rsvp",
+      "event-add-meet",
       "cal-create",
       "cal-rename",
       "cal-recolor",
@@ -55,7 +56,7 @@ describe("calendar action handler map", () => {
       (k) => !schemaIntents.has(k) && !/^(class|event|cal)-/.test(k),
     );
     expect(extra).toEqual([]);
-    expect(Object.keys(CALENDAR_ACTION_HANDLERS)).toHaveLength(schemaIntents.size + 16);
+    expect(Object.keys(CALENDAR_ACTION_HANDLERS)).toHaveLength(schemaIntents.size + 17);
   });
 });
 
