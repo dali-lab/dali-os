@@ -1,9 +1,6 @@
 import { blockOwnText } from "~/components/doc/schema/configs";
 import { markOfProps, withoutCitations } from "~/components/meeting-recorder/enhance-plan";
 
-export const NOTE_PREVIEW_WIDTH = 1200;
-export const NOTE_PREVIEW_HEIGHT = 630;
-
 const MAX_DESCRIPTION = 300;
 const MAX_BLOCKS = 14;
 const TEXT_BLOCKS = new Set([
@@ -32,11 +29,11 @@ function keepBlock<B extends PreviewBlock>(block: B): B[] {
 }
 
 /** The note's opening text for a link preview: no media, transcript citations, toggles (the transcript is one) or Enhance suggestions nobody has kept. */
-export function previewBlocks<B extends PreviewBlock>(blocks: readonly B[]): B[] {
+export function previewBlocks<B extends PreviewBlock>(blocks: readonly B[], limit = MAX_BLOCKS): B[] {
   return blocks
     .flatMap(keepBlock)
     .filter((block) => blockOwnText(block as never).trim() || (block.children?.length ?? 0) > 0)
-    .slice(0, MAX_BLOCKS);
+    .slice(0, limit);
 }
 
 /** The paragraph the note opens with, headings aside, cut at a word. Null when it opens with anything else. */

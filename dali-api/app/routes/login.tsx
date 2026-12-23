@@ -4,6 +4,8 @@ import { ArrowLeft, KeyRound, Mail } from "lucide-react";
 import type { Route } from "./+types/login";
 import { humanDuration, EMAIL_OTP_TTL_SECONDS } from "~/email/lib/auth-email";
 import { requireAuth } from "~/lib/auth";
+import { offeringPreviewFor } from "~/education/lib/offering-preview.server";
+import { linkPreviewTags, type LinkPreviewTags } from "~/lib/preview-image/link-preview-tags";
 import { prisma } from "~/lib/db.server";
 import {
   loginLandingUrl,
@@ -20,7 +22,13 @@ import { CodeInput } from "~/components/ui/CodeInput";
 import { AuthInput, AuthNotice, AuthShellV2 } from "~/components/auth/v2";
 import { cn } from "~/lib/cn";
 
-export const meta: Route.MetaFunction = () => [{ title: "DALI OS · Sign in" }];
+const PRIVATE_PAGE = { title: "Sign in to DALI OS", description: "This page is private. Sign in to open it." };
+
+export const meta: Route.MetaFunction = ({ data }) =>
+  linkPreviewTags({
+    ...((data as { preview?: LinkPreviewTags } | null | undefined)?.preview ?? PRIVATE_PAGE),
+    pageTitle: "DALI OS · Sign in",
+  });
 
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
@@ -41,7 +49,11 @@ export async function loader({ request }: Route.LoaderArgs) {
     return redirect(next && !next.startsWith("/login") ? next : "/portal");
   }
 
-  return redirectRestoringAdmin(request, pickSafeLoginNext(new URL(request.url).searchParams.get("next")) ?? "/");
+  const next = pickSafeLoginNext(new URL(request.url).searchParams.get("next"));
+  const restored = await redirectRestoringAdmin(request, next ?? "/");
+  if (restored) return restored;
+  const preview = await offeringPreviewFor(next);
+  return preview ? { preview } : null;
 }
 
 export async function action({ request }: Route.ActionArgs) {

@@ -1,4 +1,4 @@
-import { ClipboardCheck, FolderCog, GalleryHorizontal, Mail, Mails, Megaphone, Shield } from "lucide-react";
+import { ClipboardCheck, FolderCog, GalleryHorizontal, Hash, Mail, Mails, Megaphone, Shield } from "lucide-react";
 import { ClusterHub } from "~/components/ClusterHub";
 import {
   clusterTrail,
@@ -73,6 +73,7 @@ export const CORE_SETTINGS_CLUSTER: NavCluster = {
     { key: "access", label: "Roles & domains", to: "/core/access", icon: Shield, description: "Who holds which role in each domain." },
     { key: "drive-folders", label: "Drive folders", to: "/core/drive-folders", icon: FolderCog, description: "Where Core files meeting notes, agreements and templates." },
     { key: "email", label: "Email templates", to: "/core/communications/email", icon: Mail, description: "The words in every email the app sends." },
+    { key: "slack", label: "Slack", to: "/core/slack", icon: Hash, flag: "slack-link-previews", description: "Where links to Core meeting notes show their text." },
   ],
 };
 
@@ -91,6 +92,7 @@ const STANDALONE_LABELS: Record<string, string> = {
   "term-forms": "Term forms",
   settings: "Core settings",
   "drive-folders": "Drive folders",
+  slack: "Slack",
   partners: "Partners",
   alumni: "Alumni",
   milestones: "Milestones",

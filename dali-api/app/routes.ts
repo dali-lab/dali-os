@@ -123,6 +123,7 @@ export default [
     route("core/settings", "core/routes/core.settings.tsx"),
     route("core/access", "core/routes/core.access.tsx"),
     route("core/drive-folders", "core/routes/core.drive-folders.tsx"),
+    route("core/slack", "core/routes/core.slack.tsx"),
     route("rooms", "rooms/routes/rooms.tsx"),
     route("core/communications", "core/routes/core.communications.tsx", [
       index("core/routes/core.communications._index.tsx"),
@@ -419,6 +420,7 @@ export default [
 
   // Education certificates (no layout — portal users open these too; the PDF
   // is a resource route that streams a bare body).
+  route("education/:offeringId/preview.png", "education/routes/education.$offeringId.preview-image.ts"),
   route("education/certificates/:certificateId", "education/routes/certificates.$certificateId.tsx"),
   route("education/certificates/:certificateId/pdf", "education/routes/certificates.$certificateId.pdf.ts"),
 

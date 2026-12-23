@@ -25,11 +25,13 @@ vi.mock("~/lib/db.server", () => {
   prisma.$transaction = h.transaction;
   return { prisma };
 });
+vi.mock("~/lib/s3.server", () => ({ deleteObject: vi.fn() }));
 vi.mock("~/lib/pages.server", () => ({ MAX_PAGE_DEPTH: 6, collectSubtree: h.collectSubtree }));
 
 import { prisma } from "~/lib/db.server";
 import { emit } from "~/lib/events/emit.server";
 import { pageDocName } from "~/collab/roomName";
+import { deleteObject } from "~/lib/s3.server";
 import { trashPage, restorePageSubtree, purgePage } from "../page-trash.server";
 
 const db = prisma as never;
@@ -39,6 +41,7 @@ const pageRow = { kind: "FreeForm", title: "Notes", workspaceType: "Project", wo
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(emit).mockResolvedValue(undefined as never);
+  vi.mocked(deleteObject).mockResolvedValue(undefined);
   h.transaction.mockImplementation((arg: unknown) =>
     typeof arg === "function" ? (arg as (d: unknown) => unknown)(db) : Promise.all(arg as unknown[]),
   );
@@ -148,6 +151,7 @@ describe("trashPage", () => {
 
     await expect(trashPage({ pageId: "root", actorId: "u1" })).rejects.toThrow("boom");
     expect(emit).not.toHaveBeenCalled();
+    expect(deleteObject).not.toHaveBeenCalled();
   });
 
   it("uses a passed transaction instead of opening one", async () => {
@@ -311,6 +315,13 @@ describe("purgePage", () => {
       data: {},
       request: undefined,
     });
+  });
+
+  it("deletes the stored link preview, and a storage failure doesn't fail the purge", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(deleteObject).mockRejectedValue(new Error("down"));
+    await purgePage({ pageId: "root", actorId: "u1" });
+    expect(deleteObject).toHaveBeenCalledWith("link-previews/document/root.png");
   });
 
   it("does nothing for a page that does not exist", async () => {

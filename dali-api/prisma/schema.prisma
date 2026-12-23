@@ -9025,6 +9025,14 @@ model ListservSubmission {
   @@index([submittedById])
 }
 
+// Singleton (id "default"). `slackChannelId` is Core's private channel, the only
+// one where a Core meeting note's link shows its text.
+model CoreSettings {
+  id             String   @id @default("default")
+  slackChannelId String?
+  updatedAt      DateTime @updatedAt
+}
+
 // Singleton (id "default"): who reviews listserv submissions and the address
 // they send from.
 model ListservConfig {

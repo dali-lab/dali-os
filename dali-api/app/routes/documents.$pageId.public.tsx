@@ -1,7 +1,8 @@
 import { useLoaderData } from "react-router";
 import type { Route } from "./+types/documents.$pageId.public";
 import { getFrontendUrl } from "~/lib/app-env";
-import { NOTE_PREVIEW_HEIGHT, NOTE_PREVIEW_WIDTH, previewDescription } from "~/drive/lib/note-preview";
+import { linkPreviewTags } from "~/lib/preview-image/link-preview-tags";
+import { previewDescription } from "~/drive/lib/note-preview";
 import { notePreviewVersion } from "~/drive/lib/note-preview-image.server";
 import { loadPublicNote } from "~/drive/lib/public-note.server";
 import { cn } from "~/lib/cn";
@@ -14,24 +15,14 @@ import { useOsShellRoot } from "~/lib/os-shell";
 export const meta: Route.MetaFunction = ({ data }) => {
   if (!data) return [{ title: "Shared document · DALI OS" }];
   const { title, description, url, imageUrl } = data.share;
-  return [
-    { title: `${title} · DALI OS` },
-    ...(description
-      ? [
-          { name: "description", content: description },
-          { property: "og:description", content: description },
-        ]
-      : []),
-    { property: "og:site_name", content: "DALI OS" },
-    { property: "og:title", content: title },
-    { property: "og:type", content: "article" },
-    { property: "og:url", content: url },
-    { property: "og:image", content: imageUrl },
-    { property: "og:image:width", content: String(NOTE_PREVIEW_WIDTH) },
-    { property: "og:image:height", content: String(NOTE_PREVIEW_HEIGHT) },
-    { property: "og:image:alt", content: `Preview of ${title}` },
-    { name: "twitter:card", content: "summary_large_image" },
-  ];
+  return linkPreviewTags({
+    title,
+    pageTitle: `${title} · DALI OS`,
+    description,
+    type: "article",
+    url,
+    image: { url: imageUrl, alt: `Preview of ${title}` },
+  });
 };
 
 // GET /documents/:pageId/public — the read-only render served to anyone with an

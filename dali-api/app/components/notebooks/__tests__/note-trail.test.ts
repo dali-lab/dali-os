@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { noteTabLabel, noteTrail, tabWeekLabels } from "~/components/notebooks/note-trail";
+import { noteTabLabel, noteTrail, tabWeekLabels, openingTab, standaloneNoteTitle } from "~/components/notebooks/note-trail";
 
 const location = {
   scopeId: "projects",
@@ -98,5 +98,32 @@ describe("tabWeekLabels", () => {
 
   it("calls everything Break when no term is known", () => {
     expect(tabWeekLabels([at("2026-09-14T14:00:00Z")], [], ET)).toEqual(["Break"]);
+  });
+});
+
+describe("standaloneNoteTitle", () => {
+  const parent = { kind: "Notebook", title: "Sprint planning" };
+  it.each([
+    ["Dec 22, 2026", parent, "Sprint planning"],
+    ["", parent, "Sprint planning"],
+    ["Core weekly", parent, "Core weekly"],
+    ["Dec 22, 2026 retro", parent, "Dec 22, 2026 retro"],
+    ["Dec 22, 2026", { kind: "Folder", title: "Notes" }, "Dec 22, 2026"],
+    ["Dec 22, 2026", { kind: "Notebook", title: " " }, "Dec 22, 2026"],
+    ["Dec 22, 2026", undefined, "Dec 22, 2026"],
+    [" ", null, "Untitled"],
+  ])("names %j in %j as %j", (title, inside, expected) => {
+    expect(standaloneNoteTitle({ title, parent: inside })).toBe(expected);
+  });
+});
+
+describe("openingTab", () => {
+  const tab = (iso: string | null) => ({ meetingOccurrenceStart: iso ? new Date(iso) : null });
+  const now = new Date("2026-06-01T00:00:00Z");
+  it("picks the latest started note, else the first one coming up", () => {
+    const [far, soon, past] = [tab("2026-08-01"), tab("2026-07-01"), tab("2026-05-01")];
+    expect(openingTab([far, soon, past], now)).toBe(past);
+    expect(openingTab([far, soon], now)).toBe(soon);
+    expect(openingTab([], now)).toBeUndefined();
   });
 });

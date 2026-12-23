@@ -38,6 +38,8 @@ import {
   slackErrorMessage,
   slackMissingScopeMsg,
   __setSlackClientForTests,
+  conversationInfo,
+  unfurlLinks,
 } from "../slack-client";
 
 function fakeClient() {
@@ -130,6 +132,35 @@ describe("the bot client", () => {
     __setSlackClientForTests(null);
     delete process.env.SLACK_BOT_TOKEN;
     await expect(postMessage("C1", "x")).rejects.toThrow("SLACK_BOT_TOKEN is not set");
+  });
+});
+
+describe("link cards", () => {
+  it("attaches each preview to its link", async () => {
+    const unfurl = vi.fn().mockResolvedValue({ ok: true });
+    __setSlackClientForTests({ chat: { unfurl } } as never);
+    await unfurlLinks("C1", "1.2", { "https://x.test/a": [{ type: "divider" }] });
+    expect(unfurl).toHaveBeenCalledWith({
+      channel: "C1",
+      ts: "1.2",
+      unfurls: { "https://x.test/a": { blocks: [{ type: "divider" }] } },
+    });
+  });
+
+  it.each([
+    [{ channel: { id: "C1" } }, { isPrivate: false, isShared: false }],
+    [{ channel: { id: "C1", is_private: true } }, { isPrivate: true, isShared: false }],
+    [{ channel: { id: "C1", is_ext_shared: true } }, { isPrivate: false, isShared: true }],
+    [{ channel: { id: "C1", is_pending_ext_shared: true } }, { isPrivate: false, isShared: true }],
+    [{}, null],
+  ])("reads %j as %j", async (res, expected) => {
+    __setSlackClientForTests({ conversations: { info: vi.fn().mockResolvedValue(res) } } as never);
+    expect(await conversationInfo("C1")).toEqual(expected);
+  });
+
+  it("knows nothing about a channel Slack won't describe", async () => {
+    __setSlackClientForTests({ conversations: { info: vi.fn().mockRejectedValue(new Error("channel_not_found")) } } as never);
+    expect(await conversationInfo("C1")).toBeNull();
   });
 });
 

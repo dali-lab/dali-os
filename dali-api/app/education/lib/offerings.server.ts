@@ -1,3 +1,4 @@
+import { isUploadedCover } from "~/education/lib/offering-cover.server";
 import { prisma } from "~/lib/db.server";
 import { termCodeOnOrAfter, termWindows, type TermWindow } from "~/lib/terms";
 import { currentTerm, isCore } from "~/lib/roles";
@@ -425,14 +426,13 @@ export function registrationOpen(
 
 // ─── Mutations (form-intent dispatch, mirrors forms-data.ts) ────────────────
 
-export const OFFERING_COVER_PREFIX = "uploads/offering-covers/";
 export const OFFERING_PHOTO_PREFIX = "uploads/offering-photos/";
 export const MAX_OFFERING_PHOTOS = 20;
 
 function parseCoverUrl(formData: FormData): string | null | false {
   const value = String(formData.get("coverUrl") ?? "").trim();
   if (!value) return null;
-  if (value.startsWith("pattern:") || value.startsWith(OFFERING_COVER_PREFIX)) return value;
+  if (value.startsWith("pattern:") || isUploadedCover(value)) return value;
   return false;
 }
 

@@ -435,6 +435,7 @@ export async function ordinaryFillBlock(
 export type FormAccessMeta = {
   id: string;
   name: string;
+  closesAt?: Date | null;
 };
 
 export async function formAccessMeta(
@@ -445,7 +446,7 @@ export async function formAccessMeta(
     select: { id: true, name: true, published: true, closesAt: true },
   });
   if (!form || !isFormOpen(form)) return null;
-  return { id: form.id, name: form.name };
+  return { id: form.id, name: form.name, closesAt: form.closesAt };
 }
 
 export type ClosedFormMeta = FormAccessMeta & { closedAt: Date | null };

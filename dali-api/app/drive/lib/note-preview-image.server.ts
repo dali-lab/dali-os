@@ -1,23 +1,18 @@
 import { createHash } from "node:crypto";
 import iconSvg from "../../../public/icon-blue.svg?raw";
-import mulishLatin from "~/lib/preview-image/fonts/mulish-latin.woff2?inline";
-import mulishLatinExt from "~/lib/preview-image/fonts/mulish-latin-ext.woff2?inline";
 import { blocksToFullHtml, type DocBlock } from "~/collab/blocknote-server";
-import { NOTE_PREVIEW_HEIGHT, NOTE_PREVIEW_WIDTH } from "~/drive/lib/note-preview";
 import type { PageTypography } from "~/drive/lib/page-typography";
 import { escapeHtml, printStyles, typographyClasses } from "~/lib/pdf/print-html.server";
-import { renderHtmlToPng } from "~/lib/pdf/render.server";
+import { LINK_PREVIEW_SIZE as SIZE } from "~/lib/preview-image/link-preview-tags";
+import { MULISH_CSS } from "~/lib/preview-image/preview-fonts.server";
+import { getPreviewImage } from "~/lib/preview-image/preview-image.server";
 
 export type NotePreview = { title: string; date: string | null; blocks: DocBlock[]; typography: PageTypography };
-
-const SIZE = { w: NOTE_PREVIEW_WIDTH, h: NOTE_PREVIEW_HEIGHT };
 
 const CALENDAR_ICON =
   '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4M16 2v4M3 10h18"/><rect width="18" height="18" x="3" y="4" rx="2"/></svg>';
 
-const FRAME_CSS = `
-  @font-face { font-family: Mulish; font-weight: 400 800; src: url(${mulishLatinExt}) format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+1E00-1EFF, U+20A0-20C0; }
-  @font-face { font-family: Mulish; font-weight: 400 800; src: url(${mulishLatin}) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+const FRAME_CSS = `${MULISH_CSS}
   html, body { width: ${SIZE.w}px; height: ${SIZE.h}px; overflow: hidden; }
   body { position: relative; background: #80D5CD; }
   .tiles { position: absolute; inset: 0; }
@@ -58,22 +53,12 @@ export function notePreviewVersion(note: NotePreview): string {
   return createHash("sha256").update(JSON.stringify(note)).digest("hex").slice(0, 16);
 }
 
-const CACHE_LIMIT = 100;
-const cache = new Map<string, Promise<Buffer | null>>();
-
-async function render(note: NotePreview): Promise<Buffer | null> {
-  const dataUrl = await renderHtmlToPng(await notePreviewMarkup(note), SIZE);
-  return dataUrl ? Buffer.from(dataUrl.slice(dataUrl.indexOf(",") + 1), "base64") : null;
-}
-
-export async function renderNotePreview(note: NotePreview): Promise<Buffer | null> {
-  const key = notePreviewVersion(note);
-  const hit = cache.get(key);
-  if (hit) return hit;
-  const work = render(note).catch(() => null);
-  if (cache.size >= CACHE_LIMIT) cache.delete(cache.keys().next().value!);
-  cache.set(key, work);
-  const png = await work;
-  if (!png) cache.delete(key);
-  return png;
+export function renderNotePreview(pageId: string, note: NotePreview): Promise<Buffer | null> {
+  return getPreviewImage({
+    kind: "document",
+    id: pageId,
+    version: notePreviewVersion(note),
+    size: SIZE,
+    markup: () => notePreviewMarkup(note),
+  });
 }

@@ -1,5 +1,7 @@
-import { renderHtmlToPng } from "~/lib/pdf/render.server";
+import { createHash } from "node:crypto";
 import { escapeAttr } from "~/email/lib/layout";
+import { LINK_PREVIEW_SIZE } from "~/lib/preview-image/link-preview-tags";
+import { getPreviewImage } from "~/lib/preview-image/preview-image.server";
 import { ART_CELL, PANEL_ROWS, linkArt, tilesToSvg, type ArtTile } from "~/lib/link-art";
 
 export type LinkImageKind = "preview" | "strip";
@@ -14,7 +16,7 @@ export type LinkImageSubject = {
 const NAVY = "#1E5779";
 const TEAL_LIGHT = "#80D5CD";
 
-export const PREVIEW_SIZE = { w: 1200, h: 630 } as const;
+export const PREVIEW_SIZE = LINK_PREVIEW_SIZE;
 // Drawn at twice the size it shows in the email (536 by 28) so it stays sharp on retina screens.
 export const STRIP_SIZE = { w: 1072, h: 56 } as const;
 
@@ -44,23 +46,14 @@ export function previewMarkup(subject: LinkImageSubject): string {
 </body></html>`;
 }
 
-const cache = new Map<string, Buffer>();
-const CACHE_LIMIT = 200;
-
-export const linkImageCacheKey = (kind: LinkImageKind, s: LinkImageSubject) =>
-  JSON.stringify([kind, s.id, s.artSalt, kind === "preview" ? s.title : "", kind === "preview" ? s.hostName : ""]);
-
 export async function renderLinkImage(kind: LinkImageKind, subject: LinkImageSubject): Promise<Buffer | null> {
-  const key = linkImageCacheKey(kind, subject);
-  const hit = cache.get(key);
-  if (hit) return hit;
-  const dataUrl = await renderHtmlToPng(
-    kind === "preview" ? previewMarkup(subject) : stripMarkup(subject),
-    kind === "preview" ? PREVIEW_SIZE : STRIP_SIZE,
-  );
-  if (!dataUrl) return null;
-  const png = Buffer.from(dataUrl.slice(dataUrl.indexOf(",") + 1), "base64");
-  if (cache.size >= CACHE_LIMIT) cache.delete(cache.keys().next().value!);
-  cache.set(key, png);
-  return png;
+  const preview = kind === "preview";
+  const markup = preview ? previewMarkup(subject) : stripMarkup(subject);
+  return getPreviewImage({
+    kind: preview ? "booking" : "booking-strip",
+    id: subject.id,
+    version: createHash("sha256").update(markup).digest("hex").slice(0, 16),
+    size: preview ? PREVIEW_SIZE : STRIP_SIZE,
+    markup: () => markup,
+  });
 }

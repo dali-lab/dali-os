@@ -67,6 +67,25 @@ export async function postReply(
   return { ts: res.ts };
 }
 
+export async function unfurlLinks(channel: string, ts: string, cards: Record<string, KnownBlock[]>): Promise<void> {
+  const unfurls = Object.fromEntries(Object.entries(cards).map(([url, blocks]) => [url, { blocks }]));
+  await client().chat.unfurl({ channel, ts, unfurls });
+}
+
+/** Null when Slack won't describe the conversation, such as a private channel the app isn't in. */
+export async function conversationInfo(channel: string): Promise<{ isPrivate: boolean; isShared: boolean } | null> {
+  try {
+    const { channel: info } = await client().conversations.info({ channel });
+    if (!info) return null;
+    return {
+      isPrivate: info.is_private === true,
+      isShared: Boolean(info.is_ext_shared || info.is_pending_ext_shared),
+    };
+  } catch {
+    return null;
+  }
+}
+
 // Top-level (non-thread) channel message. Used by the staffing finalize
 // automation to announce a project's confirmed roster.
 export async function postMessage(

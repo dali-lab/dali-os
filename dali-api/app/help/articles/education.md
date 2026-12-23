@@ -30,6 +30,8 @@ Open [Offerings](/education/offerings). It opens on **Current & upcoming**: this
 
 Each offering shows **Sign-ups open**, **Opens** with the date sign-ups open, or **Sign-ups closed**, and open ones come first. The button on each one tells you where you stand: **Sign up**, **Under review** while your application waits for a decision, **On the waitlist**, **Open course** once you are enrolled, or **View** once sign-ups have closed.
 
+Share a published offering by sending its link. The preview shows its cover, title, dates, location and sign-up deadline to anyone who gets the link, but they still sign in to open it.
+
 Open an offering to see its cover, dates, location, description, posters and photos, its sessions and who teaches it. Past sessions fade so the next one stands out.
 
 ## Apply or RSVP
