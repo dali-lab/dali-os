@@ -12,7 +12,7 @@ const MOD = /Mac/.test(navigator.platform) ? { metaKey: true } : { ctrlKey: true
 
 function open(path: string, marked: string) {
   const pos = marked.indexOf("|");
-  const code = marked.replace("|", "");
+  const code = marked.slice(0, pos) + marked.slice(pos + 1);
   const onChange = vi.fn();
   const state = labEditorState(path, code, { files: () => ({}), onChange, onCursor: vi.fn() });
   ensureSyntaxTree(state, code.length, 5000);

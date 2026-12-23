@@ -6,6 +6,7 @@ import { createRoutesStub } from "react-router";
 
 vi.mock("~/journeys/lib/journeys.server", () => ({}));
 vi.mock("~/journeys/lib/progress-action.server", () => ({}));
+vi.mock("~/journeys/lib/lab-site.server", () => ({}));
 vi.mock("~/journeys/lib/studio.server", () => ({}));
 vi.mock("~/journeys/components/graph/JourneyGraph", () => ({ JourneyGraph: () => null }));
 vi.mock("~/journeys/components/LessonView", () => ({
