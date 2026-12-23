@@ -34,12 +34,16 @@ export function isCitationHref(href: unknown): boolean {
   return typeof href === "string" && /[?&]transcript=[^&#]+&at=\d+$/.test(href);
 }
 
+export function withoutCitations<T extends { type?: string; href?: unknown }>(content: readonly T[]): T[] {
+  return content.filter((n) => !(n.type === "link" && isCitationHref(n.href)));
+}
+
 // Citation chips are links Enhance appends, not the author's words: left in,
 // their labels end up in task titles and read as author text to Enhance again.
 export function ownTextWithoutCitations(b: TreeBlock): string {
   const block = b as Parameters<typeof blockOwnText>[0];
   if (!Array.isArray(b.content)) return blockOwnText(block);
-  const content = (b.content as { type?: string; href?: unknown }[]).filter((n) => !(n.type === "link" && isCitationHref(n.href)));
+  const content = withoutCitations(b.content);
   if (content.length === b.content.length) return blockOwnText(block);
   return blockOwnText({ ...block, content } as typeof block).trimEnd();
 }

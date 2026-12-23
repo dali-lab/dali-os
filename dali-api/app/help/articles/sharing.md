@@ -44,7 +44,7 @@ The **General access** row sets the default audience. Inside a folder, the first
 - **Anyone in the lab**: any lab member with the link. Partners and applicants don't count. A role menu next to it sets what they can do: **Can view**, **Can comment** or **Can edit**.
 - **Anyone with the link**: anyone on the internet can read it without an account. They can't edit or comment.
 
-When you paste the link to a document that is open to **Anyone with the link** into Slack, a text or an email, the preview shows its title, its first paragraph and a picture of the top of the page. A meeting note also shows its date. For any other document the preview shows only the DALI OS sign-in page, never the title or text.
+When you paste the link to a document that is open to **Anyone with the link** into Slack, a text or an email, the preview shows its title and a picture of the top of the page, plus the opening paragraph if the document starts with one. A meeting note also shows its date. For any other document the preview shows only the DALI OS sign-in page, never the title or text.
 
 For documents in General, the labels read **Only people you add**, **Everyone in the lab** (new ones start as **Can edit**) and **Anyone with the link**.
 

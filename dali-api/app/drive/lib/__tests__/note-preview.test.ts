@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { buildInlineContent } from "~/components/doc/enhance-render";
 import { previewBlocks, previewDescription } from "~/drive/lib/note-preview";
 
 const block = (type: string, text: string, props: Record<string, unknown> = {}, children: unknown[] = []) => ({
@@ -7,6 +8,10 @@ const block = (type: string, text: string, props: Record<string, unknown> = {}, 
   content: [{ type: "text", text }],
   children,
 });
+const citedContent = (text: string) =>
+  (buildInlineContent(text, [12, 340], "/documents/p1", "rec1", () => "Ada") as { type: string; content?: unknown }[]).map((part) =>
+    part.type === "link" ? { ...part, content: [{ type: "text", text: part.content, styles: {} }] } : part,
+  );
 const texts = (blocks: ReturnType<typeof block>[]) => blocks.map((b) => b.content[0]!.text);
 
 describe("previewBlocks", () => {
@@ -31,16 +36,40 @@ describe("previewBlocks", () => {
     expect(texts(out)).toEqual(["Hi"]);
   });
 
+  it("leaves out transcript citations but keeps ordinary links, at any depth", () => {
+    const link = { type: "link", href: "https://example.com", content: [{ type: "text", text: "spec" }] };
+    const cited = (text: string) => ({
+      type: "bulletListItem",
+      props: {},
+      content: [...citedContent(text), link],
+      children: [] as unknown[],
+    });
+    const out = JSON.stringify(previewBlocks([{ ...cited("Parent"), children: [cited("Child")] }]));
+    expect(out).not.toMatch(/transcript=|Ada/);
+    expect(out.match(/example\.com/g)).toHaveLength(2);
+    expect(out).toMatch(/Parent.*Child/);
+  });
+
   it("stops after the lines that fit", () => {
     expect(previewBlocks(Array.from({ length: 50 }, (_, i) => block("paragraph", `Line ${i}`)))).toHaveLength(14);
   });
 });
 
 describe("previewDescription", () => {
-  it("is the first paragraph, on one line", () => {
+  it("is the opening paragraph, on one line", () => {
     expect(previewDescription([block("heading", "Scope"), block("paragraph", "Widgets\n ship  first."), block("paragraph", "Later")])).toBe(
       "Widgets ship first.",
     );
+  });
+
+  it("carries no transcript citations", () => {
+    expect(previewDescription([{ type: "paragraph", props: {}, content: citedContent("Widgets ship first."), children: [] }])).toBe("Widgets ship first.");
+  });
+
+  it("is null rather than a later paragraph when the note opens with something else", () => {
+    const rest = [block("heading", "Decisions"), block("bulletListItem", "Ship"), block("heading", "Tasks"), block("paragraph", "Email the partner")];
+    expect(previewDescription(rest)).toBeNull();
+    expect(previewDescription([block("paragraph", "Expanded summary", { backgroundColor: "enhance-added" }), ...rest])).toBeNull();
   });
 
   it("is null without a kept paragraph", () => {
