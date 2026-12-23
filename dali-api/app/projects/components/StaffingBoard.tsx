@@ -11,10 +11,11 @@ import {
   countStaffed,
   listNames,
   matchesBoardSearch,
-  possibleHireNames,
+  columnRoster,
   projectFinalizeState,
   projectsInView,
   resolveAssignmentDomains,
+  takeOffConfirm,
   UNASSIGNED,
   waitlistMembersInView,
   type BoardWaitlistEntry,
@@ -81,6 +82,8 @@ type Props = {
   projectNames: Record<string, string>;
   domainNames: Record<string, string>;
   waitlist: BoardWaitlistEntry[];
+  /** Everyone placed who isn't a member yet, whatever the domain filter hides. */
+  possibleHires: Pick<MemberInput, "userId" | "firstName" | "lastName" | "possibleHire">[];
   /** Staffing leads can drag. Members get a read-only board. */
   canManage: boolean;
   pisByProject: Record<string, PiPerson>;
@@ -106,6 +109,7 @@ export function StaffingBoard({
   projectNames,
   domainNames,
   waitlist,
+  possibleHires: placedPossibleHires,
   canManage,
   pisByProject,
   coreMembers,
@@ -455,10 +459,10 @@ export function StaffingBoard({
     if (!overId || typeof overId !== "string") return;
     const data = event.active.data.current as { userId?: string; fromColumn?: string } | undefined;
     if (!data?.userId) return;
-    moveMember(data.userId, data.fromColumn ?? UNASSIGNED, overId);
+    void moveMember(data.userId, data.fromColumn ?? UNASSIGNED, overId);
   }
 
-  function moveMember(userId: string, fromColumn: string, overId: string) {
+  async function moveMember(userId: string, fromColumn: string, overId: string) {
     if (!canManage) return;
     const member = memberById.get(userId);
     if (!member) return;
@@ -508,31 +512,36 @@ export function StaffingBoard({
       }
     }
 
+    if (!movedWithinColumn && sourceProjectId && isFinalizedOn(userId, sourceProjectId)) {
+      const ok = await dialog.confirm(
+        takeOffConfirm({
+          name: cardName(member),
+          projectName: projectNames[sourceProjectId] ?? "this project",
+          toProjectName: targetProjectId ? projectNames[targetProjectId] ?? "another project" : null,
+          finalized: true,
+        }),
+      );
+      if (!ok) return;
+    }
+
     const prevAssignments = assignments;
     const prevOrder = order;
 
     // Optimistic assignment update: drop the member's rows on the SOURCE project
     // only (their other projects stay put), then add the target rows.
     if (!movedWithinColumn) {
-      const withoutSource = sourceProjectId
-        ? assignments.filter(
-            (a) => !(a.userId === userId && a.projectId === sourceProjectId),
-          )
-        : assignments;
-      setAssignments(
-        targetProjectId === null
-          ? withoutSource
-          : [
-              ...withoutSource,
-              ...assignmentDomains!.map((d): Assignment => ({
-                userId,
-                projectId: targetProjectId,
-                domainId: d.domainId,
-                level: d.level,
-                status: "Proposed",
-              })),
-            ],
-      );
+      setAssignments((list) => [
+        ...list.filter((a) => !(a.userId === userId && a.projectId === sourceProjectId)),
+        ...(targetProjectId === null
+          ? []
+          : assignmentDomains!.map((d): Assignment => ({
+              userId,
+              projectId: targetProjectId,
+              domainId: d.domainId,
+              level: d.level,
+              status: "Proposed",
+            }))),
+      ]);
     }
 
     // Optimistic order update for the destination column. Other users' rows are
@@ -563,6 +572,10 @@ export function StaffingBoard({
       .finally(() => {
         pendingSaves.current = Math.max(0, pendingSaves.current - 1);
       });
+  }
+
+  function isFinalizedOn(userId: string, projectId: string): boolean {
+    return assignments.some((a) => a.userId === userId && a.projectId === projectId && a.status === "Confirmed");
   }
 
   async function acceptPossibleHire(card: MemberCardModel) {
@@ -628,13 +641,14 @@ export function StaffingBoard({
   // Remove a member from ONE project (× on a project-column card). Their rows on
   // other projects are untouched.
   async function removeFromProject(userId: string, projectId: string, name: string) {
-    const ok = await dialog.confirm({
-      title: `Take ${name} off ${projectNames[projectId] ?? "this project"}?`,
-      description:
-        "Their staffing assignment on this project is removed. Other projects they're staffed on are untouched.",
-      confirmLabel: "Remove",
-      tone: "destructive",
-    });
+    const ok = await dialog.confirm(
+      takeOffConfirm({
+        name,
+        projectName: projectNames[projectId] ?? "this project",
+        toProjectName: null,
+        finalized: isFinalizedOn(userId, projectId),
+      }),
+    );
     if (!ok) return;
     const prevAssignments = assignments;
     setAssignments((list) =>
@@ -778,8 +792,11 @@ export function StaffingBoard({
         ...(board[p.id] ?? []),
         ...(externalCardsByProject.get(p.id) ?? []).filter(externalCardVisible),
       ];
-      const possibleHires = possibleHireNames(membersForBoard, assignments, p.id);
-      const assignedCount = (board[p.id]?.length ?? 0) - possibleHires.length;
+      const { assigned: assignedCount, possibleHires } = columnRoster(
+        [...placedPossibleHires, ...membersForBoard],
+        assignments,
+        p.id,
+      );
       const { state: finalizeState, pending } = projectFinalizeState(assignments, p.id);
       const subtitle = (
         <StaffingPlanSubtitle
@@ -1085,7 +1102,7 @@ export function StaffingBoard({
                   ].filter((t) => t.key !== card.columnKey)
                 : undefined
             }
-            onMove={(to) => moveMember(card.userId, card.columnKey, to)}
+            onMove={(to) => void moveMember(card.userId, card.columnKey, to)}
             dragHandleProps={dragHandleProps}
             isDragging={isDragging}
             mentorSlot={(() => {

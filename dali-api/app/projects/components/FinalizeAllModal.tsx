@@ -5,6 +5,7 @@ import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { Button } from "~/components/ui/Button";
+import { useDialog } from "~/components/ui/dialog";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { PairingReviewPanel } from "~/mentorship/components/PairingReviewPanel";
 import { PromoteMentorsNotice, useNonP3Mentors } from "./PromoteMentorsNotice";
@@ -65,6 +66,7 @@ export function FinalizeAllModal({
   termId: string;
   projects: { id: string; name: string }[];
 }) {
+  const dialog = useDialog();
   const revalidator = useRevalidator();
   const [selected, setSelected] = useState<Set<Automation>>(() => new Set<Automation>(["assignments"]));
   const nonP3Mentors = useNonP3Mentors(open, cycleId);
@@ -103,6 +105,15 @@ export function FinalizeAllModal({
       setError("Select at least one automation.");
       return;
     }
+    const count = `${projects.length} project${projects.length === 1 ? "" : "s"}`;
+    const ok = await dialog.confirm({
+      title: `Finalize ${count}?`,
+      description: `This runs for every project on the board: ${AUTOMATIONS.filter((a) => selected.has(a.id))
+        .map((a) => a.label)
+        .join(", ")}.`,
+      confirmLabel: `Finalize ${count}`,
+    });
+    if (!ok) return;
     setRunning(true);
     setError(null);
     setOutcomes(null);

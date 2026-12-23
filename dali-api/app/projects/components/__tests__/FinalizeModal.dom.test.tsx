@@ -4,8 +4,6 @@ import { act } from "react";
 
 const revalidate = vi.fn();
 vi.mock("react-router", () => ({ useRevalidator: () => ({ revalidate, state: "idle" }) }));
-const confirm = vi.fn();
-vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm }) }));
 vi.mock("~/components/Modal", () => ({
   Modal: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   ModalHeader: () => null,
@@ -26,8 +24,6 @@ const postBody = (i = 0) => JSON.parse(posts()[i][1].body);
 beforeEach(() => {
   fetchMock.mockReset();
   revalidate.mockReset();
-  confirm.mockReset();
-  confirm.mockResolvedValue(true);
   postResponse = () => json({ saved: true });
   slackWelcome = null;
   fetchMock.mockImplementation(async (_url: string, init?: RequestInit) =>
