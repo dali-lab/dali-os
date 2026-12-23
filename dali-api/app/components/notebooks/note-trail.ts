@@ -34,6 +34,11 @@ export function noteTabLabel(tab: { title: string; meetingOccurrenceStart: Date 
   return formatDateShort(tab.meetingOccurrenceStart);
 }
 
+/** The note a notebook opens on: the latest that has started, or the first one coming up. Takes tabs newest first. */
+export function openingTab<T extends { meetingOccurrenceStart: Date | null }>(tabs: T[], now = new Date()): T | undefined {
+  return tabs.find((tab) => (tab.meetingOccurrenceStart ?? now) <= now) ?? tabs.at(-1);
+}
+
 type TermSpan = { code: string; startDate: Date; endDate: Date };
 
 const utcDay = (d: Date) => Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());

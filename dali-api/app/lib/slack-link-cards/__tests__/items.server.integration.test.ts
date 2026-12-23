@@ -4,6 +4,7 @@ import type { Prisma } from "~/generated/prisma/client";
 import { BLOCKNOTE_FRAGMENT, blocksToFragment, type DocBlock } from "~/collab/blocknote-server";
 import { pageDocName } from "~/collab/roomName";
 import { prisma } from "~/lib/db.server";
+import { createNotebookTab } from "~/lib/pages.server";
 import { loader as imageLoader } from "~/routes/documents.$pageId.preview-image";
 import { loadLinkCard } from "../items.server";
 import type { LinkTarget } from "../link-target";
@@ -73,7 +74,7 @@ describe("documents", () => {
     expect(await card(doc(page.id))).toEqual({
       kind: "Meeting notes",
       title: "Winter scope",
-      lines: [[{ at, dayOnly: true }, "Lanternfish"]],
+      lines: [[{ at, dayOnly: true }, null, "Lanternfish"]],
       imageUrl: expect.stringContaining(`${ORIGIN}/documents/${page.id}/preview.png?`),
     });
   });
@@ -124,6 +125,71 @@ describe("documents", () => {
   it("gives none when the poster can't open it, or it's gone", async () => {
     expect(await card(doc((await makePage()).id), outsider)).toBeNull();
     expect(await card(doc("nope"))).toBeNull();
+  });
+});
+
+describe("notebooks", () => {
+  const earlier = new Date("2025-01-07T17:00:00Z");
+  const notebookWith = async (over: Partial<Prisma.PageUncheckedCreateInput>, notes: Array<{ title: string; at: Date }>) => {
+    const notebook = await makePage({ kind: "Notebook", title: "Weekly sync", ...over });
+    const tabs = [];
+    for (const note of notes) {
+      const tab = await createNotebookTab({
+        notebookId: notebook.id,
+        title: note.title,
+        createdById: owner.id,
+        meetingOccurrenceStart: note.at,
+      });
+      await write(tab.id, [block("paragraph", "Widgets ship first.")]);
+      tabs.push(tab);
+    }
+    return { notebook, tabs };
+  };
+
+  it("shows a note's picture and names the notebook it is in", async () => {
+    const { tabs } = await notebookWith({}, [
+      { title: "Jan 7, 2025", at: earlier },
+      { title: "", at },
+      { title: "Weekly sync", at },
+    ]);
+    const [dated, untitled, same] = await Promise.all(tabs.map((t) => card(doc(t.id))));
+    expect(dated).toMatchObject({
+      kind: "Meeting notes",
+      title: "Jan 7, 2025",
+      lines: [[{ at: earlier, dayOnly: true }, "Weekly sync", "Lanternfish"]],
+      imageUrl: expect.stringContaining("/preview.png?"),
+    });
+    for (const shown of [untitled, same]) {
+      expect(shown).toMatchObject({ title: "Weekly sync", lines: [[{ at, dayOnly: true }, null, "Lanternfish"]] });
+    }
+  });
+
+  it("shows the notebook's own link as text, with the note it opens on", async () => {
+    const { notebook } = await notebookWith({}, [
+      { title: "Kickoff", at: earlier },
+      { title: "Far off", at: new Date("2999-01-01T00:00:00Z") },
+    ]);
+    expect(await card(doc(notebook.id))).toEqual({
+      kind: "Notebook",
+      title: "Weekly sync",
+      lines: [["Lanternfish"], ["Latest note: Kickoff"]],
+    });
+    const { notebook: empty } = await notebookWith({}, []);
+    expect(await card(doc(empty.id))).toMatchObject({ kind: "Notebook", lines: [["Lanternfish"], [null]] });
+  });
+
+  it("keeps a Core notebook's note text to Core's channel", async () => {
+    const { notebook, tabs } = await notebookWith(core, [{ title: "Core weekly", at: earlier }]);
+    expect(await card(doc(notebook.id), owner)).toMatchObject({ kind: "Notebook", title: "Weekly sync" });
+    expect((await card(doc(tabs[0].id), owner))?.imageUrl).toBeNull();
+    expect((await card(doc(tabs[0].id), owner, true))?.imageUrl).toContain("/preview.png?");
+    expect(await card(doc(notebook.id), member)).toBeNull();
+    expect(await card(doc((await notebookWith(core, [])).notebook.id), owner)).toBeNull();
+  });
+
+  it("gives a restricted notebook, such as a mentor's, and its notes no card", async () => {
+    const { notebook, tabs } = await notebookWith({ ...lab, linkAccess: "Restricted" }, [{ title: "Week 1", at: earlier }]);
+    for (const id of [notebook.id, tabs[0].id]) expect(await card(doc(id), owner, true)).toBeNull();
   });
 });
 

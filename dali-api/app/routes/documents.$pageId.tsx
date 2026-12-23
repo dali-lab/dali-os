@@ -60,7 +60,7 @@ import { whoCanOpen } from "~/drive/lib/notebook-who.server";
 import { nextNoteTargets } from "~/calendar/lib/notebook-series.server";
 import { NotebookRail, NotebookRailToggle, NoteLocationLine, type NotebookView } from "~/components/notebooks/NotebookRail";
 import { useNotebookRailState } from "~/components/notebooks/use-rail-collapsed";
-import { itemTrail, noteTabLabel, noteTrail, tabWeekLabels, withLeafEmoji } from "~/components/notebooks/note-trail";
+import { itemTrail, noteTabLabel, openingTab, noteTrail, tabWeekLabels, withLeafEmoji } from "~/components/notebooks/note-trail";
 import { termWindows } from "~/lib/terms";
 import { APPLICATION_TZ, getZonedYMD } from "~/lib/timezone";
 import { EmptyNotebook } from "~/components/notebooks/EmptyNotebook";
@@ -221,16 +221,13 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     return redirect(`/forms/edit/${page.id}`);
   }
 
-  // A meeting notebook has no body of its own: it opens on the note for the
-  // latest meeting that has started, or the first one coming up.
   if (page.kind === "Notebook") {
     const tabs = await prisma.page.findMany({
       where: { parentPageId: page.id, archivedAt: null },
       orderBy: { meetingOccurrenceStart: "desc" },
       select: { id: true, meetingOccurrenceStart: true },
     });
-    const now = new Date();
-    const tab = tabs.find((t) => (t.meetingOccurrenceStart ?? now) <= now) ?? tabs.at(-1);
+    const tab = openingTab(tabs);
     if (tab) return redirect(`/documents/${tab.id}${new URL(request.url).search}`);
     const [nextNotes, manager] = await Promise.all([
       nextNoteTargets(page.id),

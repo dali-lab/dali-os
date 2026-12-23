@@ -8,7 +8,7 @@ export type CardTime = { at: Date; end?: Date; dayOnly?: boolean };
 export type CardPart = string | CardTime | null | undefined;
 
 export type LinkCard = {
-  kind: "Document" | "Meeting notes" | "Meeting" | "Project" | "Task";
+  kind: "Document" | "Meeting notes" | "Notebook" | "Meeting" | "Project" | "Task";
   title: string;
   lines: CardPart[][];
   link?: { text: string; url: string } | null;

@@ -76,6 +76,7 @@ Behind the `slack-link-previews` feature flag. When someone posts a link to a do
 | Link | Preview |
 |---|---|
 | Lab or project document, meeting notes included | Title, date, project, and a picture of the start of the text |
+| Notebook | Project and latest note, no picture. Its notes preview like any other document, with the notebook's name |
 | Core meeting notes | Title and date. The picture shows only in the private channel saved at Core settings, Slack (`/core/slack`) |
 | Lab or project meeting | Title, time, room, project, who's invited, first line of the description, and **Open notes** |
 | Core meeting | Title, time and room |

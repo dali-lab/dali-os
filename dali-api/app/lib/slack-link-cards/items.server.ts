@@ -1,5 +1,6 @@
 import { canViewMeeting } from "~/calendar/lib/meeting-access.server";
 import { noteForOccurrence, resolveOccurrence } from "~/calendar/lib/meeting-occurrences";
+import { noteTabLabel, openingTab } from "~/components/notebooks/note-trail";
 import { createNoteImageUrl } from "~/drive/lib/note-image-link.server";
 import { NOTE_PREVIEW_SELECT } from "~/drive/lib/public-note.server";
 import { prisma } from "~/lib/db.server";
@@ -29,15 +30,32 @@ function nameList(names: string[], total: number): string | null {
   return shown.join(", ");
 }
 
+async function latestNoteIn(notebookId: string) {
+  const tabs = await prisma.page.findMany({
+    where: { parentPageId: notebookId, archivedAt: null },
+    orderBy: { meetingOccurrenceStart: "desc" },
+    select: { ...PAGE_ACCESS_SELECT, title: true, meetingOccurrenceStart: true },
+  });
+  const latest = openingTab(tabs);
+  return latest && (await pageAudience(latest)) ? latest : null;
+}
+
 async function documentCard(id: string, { posterId, origin, inCoreChannel }: Place): Promise<LinkCard | null> {
   const page = await prisma.page.findUnique({
     where: { id },
-    select: { ...NOTE_PREVIEW_SELECT, kind: true, updatedAt: true, mentorNote: { select: { id: true } } },
+    select: {
+      ...NOTE_PREVIEW_SELECT,
+      kind: true,
+      mentorNote: { select: { id: true } },
+      parent: { select: { kind: true, title: true } },
+    },
   });
   if (!page || page.mentorNote || (page.kind !== "FreeForm" && page.kind !== "Notebook")) return null;
-  const meetingAt = page.meetingOccurrenceStart;
   const audience = await pageAudience(page);
-  if (!audience || (audience === "core" && !meetingAt)) return null;
+  if (!audience) return null;
+  const latest = page.kind === "Notebook" ? await latestNoteIn(page.id) : null;
+  const meetingAt = page.meetingOccurrenceStart;
+  if (audience === "core" && !(meetingAt ?? latest?.meetingOccurrenceStart)) return null;
   const project =
     page.workspaceType === "Project" && page.workspaceId
       ? await prisma.project.findUnique({ where: { id: page.workspaceId }, select: { name: true, kind: true } })
@@ -45,12 +63,16 @@ async function documentCard(id: string, { posterId, origin, inCoreChannel }: Pla
   if (project && project.kind !== "Standard") return null;
   if (!(await getPageAccess(posterId, page)).canView) return null;
 
-  const showText = page.kind === "FreeForm" && (audience === "lab" || inCoreChannel);
+  const notebook = page.parent?.kind === "Notebook" ? page.parent.title.trim() : "";
+  const title = page.title.trim() || notebook || "Untitled";
+  if (page.kind === "Notebook") {
+    return { kind: "Notebook", title, lines: [[project?.name], [latest && `Latest note: ${noteTabLabel(latest) || "Untitled"}`]] };
+  }
   return {
     kind: meetingAt ? "Meeting notes" : "Document",
-    title: page.title.trim() || "Untitled",
-    lines: [[meetingAt && { at: meetingAt, dayOnly: true }, project?.name]],
-    imageUrl: showText ? await createNoteImageUrl(page, audience, origin) : null,
+    title,
+    lines: [[meetingAt && { at: meetingAt, dayOnly: true }, notebook === title ? null : notebook || null, project?.name]],
+    imageUrl: audience === "lab" || inCoreChannel ? await createNoteImageUrl(page, audience, origin) : null,
   };
 }
 

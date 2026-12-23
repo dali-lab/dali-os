@@ -12,6 +12,7 @@ Post a link to a document, meeting, project or task in Slack and a preview appea
 ## What the preview shows
 
 - **Meeting notes and documents** the whole lab can open: the title, date and project, with a picture of the start of the text.
+- **Notebooks**: the name, project and latest note. To show a picture, post the link to one of its notes.
 - **Core meeting notes**: the title and date. The picture shows only in Core's own channel.
 - **Meetings**: the time, room, project, who's invited, the first line of the description, and **Open notes** if the whole lab can open the notes. Core meetings show only the title, time and room.
 - **Projects**: the first line of the description.
