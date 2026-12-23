@@ -1,4 +1,4 @@
-import { WebClient, type EntityMetadata, type EntityPresentDetailsArguments, type KnownBlock } from "@slack/web-api";
+import { WebClient, type KnownBlock } from "@slack/web-api";
 import { sanitizeChannelName } from "./channel-name";
 import { getEnv } from "~/lib/env.server";
 export { sanitizeChannelName };
@@ -67,21 +67,22 @@ export async function postReply(
   return { ts: res.ts };
 }
 
-export async function unfurlEntities(channel: string, ts: string, entities: EntityMetadata[]): Promise<void> {
-  await client().chat.unfurl({ channel, ts, metadata: { entities } });
+export async function unfurlLinks(channel: string, ts: string, cards: Record<string, KnownBlock[]>): Promise<void> {
+  const unfurls = Object.fromEntries(Object.entries(cards).map(([url, blocks]) => [url, { blocks }]));
+  await client().chat.unfurl({ channel, ts, unfurls });
 }
 
-export async function presentEntityDetails(args: EntityPresentDetailsArguments): Promise<void> {
-  await client().entity.presentDetails(args);
-}
-
-/** False when the conversation is shared with another organization, or Slack won't say. */
-export async function isInternalConversation(channel: string): Promise<boolean> {
+/** Null when Slack won't describe the conversation, such as a private channel the app isn't in. */
+export async function conversationInfo(channel: string): Promise<{ isPrivate: boolean; isShared: boolean } | null> {
   try {
     const { channel: info } = await client().conversations.info({ channel });
-    return Boolean(info) && !info?.is_ext_shared && !info?.is_pending_ext_shared;
+    if (!info) return null;
+    return {
+      isPrivate: info.is_private === true,
+      isShared: Boolean(info.is_ext_shared || info.is_pending_ext_shared),
+    };
   } catch {
-    return false;
+    return null;
   }
 }
 

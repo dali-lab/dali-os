@@ -4,7 +4,7 @@ vi.mock("~/lib/pdf/render.server", () => ({ renderHtmlToPng: vi.fn() }));
 vi.mock("~/lib/s3.server", () => ({ isS3Configured: vi.fn(), getObjectWithMetadata: vi.fn(), putObject: vi.fn() }));
 
 import { renderHtmlToPng } from "~/lib/pdf/render.server";
-import { getPreviewImage, previewImageResponse, type PreviewImage } from "~/lib/preview-image/preview-image.server";
+import { getPreviewImage, previewImageResponse, readPreviewImage, type PreviewImage } from "~/lib/preview-image/preview-image.server";
 import { getObjectWithMetadata, isS3Configured, putObject } from "~/lib/s3.server";
 
 const PNG = Buffer.from("fresh");
@@ -93,5 +93,25 @@ describe("previewImageResponse", () => {
     const missing = previewImageResponse(null, 300);
     expect(missing.status).toBe(503);
     expect(missing.headers.get("Cache-Control")).toBeNull();
+  });
+});
+
+describe("readPreviewImage", () => {
+  beforeEach(() => vi.resetAllMocks());
+
+  it("returns a drawn picture only for the version asked for, and never draws one", async () => {
+    vi.mocked(isS3Configured).mockReturnValue(true);
+    vi.mocked(getObjectWithMetadata).mockResolvedValue({ body: STORED, metadata: { v: "v1" } } as never);
+    expect(await readPreviewImage("document", "read1", "v1")).toBe(STORED);
+    expect(await readPreviewImage("document", "read1", "v2")).toBeNull();
+    vi.mocked(isS3Configured).mockReturnValue(false);
+    expect(await readPreviewImage("document", "read1", "v1")).toBeNull();
+    expect(renderHtmlToPng).not.toHaveBeenCalled();
+  });
+
+  it("finds one drawn on this machine without storage", async () => {
+    vi.mocked(renderHtmlToPng).mockResolvedValue(`data:image/png;base64,${PNG.toString("base64")}`);
+    await getPreviewImage(image({ id: "read2" }));
+    expect(await readPreviewImage("document", "read2", "v1")).toEqual(PNG);
   });
 });

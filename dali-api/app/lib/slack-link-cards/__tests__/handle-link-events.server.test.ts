@@ -4,11 +4,10 @@ const h = vi.hoisted(() => ({
   findUser: vi.fn(),
   enabled: vi.fn(),
   allowed: vi.fn(),
-  internal: vi.fn(),
+  info: vi.fn(),
+  core: vi.fn(),
   unfurl: vi.fn(),
-  present: vi.fn(),
   card: vi.fn(),
-  details: vi.fn(),
 }));
 
 vi.mock("~/lib/app-env", () => ({ getFrontendUrl: () => "https://os.example.edu" }));
@@ -17,13 +16,13 @@ vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: h.enabled }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn(async () => ({})) }));
 vi.mock("~/slack/lib/send-gate", () => ({ slackSendAllowed: h.allowed }));
 vi.mock("~/slack/lib/slack-client", () => ({
-  isInternalConversation: h.internal,
-  unfurlEntities: h.unfurl,
-  presentEntityDetails: h.present,
+  conversationInfo: h.info,
+  unfurlLinks: h.unfurl,
 }));
-vi.mock("../items.server", () => ({ loadLinkCard: h.card, loadLinkDetails: h.details }));
+vi.mock("../items.server", () => ({ loadLinkCard: h.card }));
+vi.mock("~/core/lib/core-channel.server", () => ({ isPrivateCoreChannel: h.core }));
 
-import { handleEntityDetailsRequested, handleLinkShared } from "../handle-link-events.server";
+import { handleLinkShared } from "../handle-link-events.server";
 
 const DOC = "https://os.example.edu/documents/d1";
 const shared = (urls = [DOC], over = {}) => ({
@@ -34,28 +33,42 @@ const shared = (urls = [DOC], over = {}) => ({
   links: urls.map((url) => ({ url })),
   ...over,
 });
-const requested = { user: "U1", trigger_id: "tr", entity_url: DOC, app_unfurl_url: DOC };
+const card = (title: string) => ({ kind: "Document", title, lines: [] });
 
 beforeEach(() => {
   vi.resetAllMocks();
   h.findUser.mockResolvedValue({ id: "u1" });
   h.enabled.mockResolvedValue(true);
   h.allowed.mockReturnValue(true);
-  h.internal.mockResolvedValue(true);
-  h.card.mockResolvedValue({ title: "Winter scope" });
-  h.details.mockResolvedValue({ card: { title: "Winter scope" }, details: { summary: "Widgets first." } });
+  h.info.mockResolvedValue({ isPrivate: false, isShared: false });
+  h.core.mockResolvedValue(false);
+  h.card.mockResolvedValue(card("Winter scope"));
 });
 
 describe("handleLinkShared", () => {
   it("answers with a card for the posted URL", async () => {
     await handleLinkShared(shared(), false);
     expect(h.findUser).toHaveBeenCalledWith({ where: { slackUserId: "U1" }, select: { id: true } });
-    expect(h.card).toHaveBeenCalledWith({ kind: "document", id: "d1" }, "u1", "https://os.example.edu");
-    const [channel, ts, entities] = h.unfurl.mock.calls[0];
+    expect(h.card).toHaveBeenCalledWith({ kind: "document", id: "d1" }, {
+      posterId: "u1",
+      origin: "https://os.example.edu",
+      inCoreChannel: false,
+    });
+    const [channel, ts, cards] = h.unfurl.mock.calls[0];
     expect([channel, ts]).toEqual(["C1", "1.2"]);
-    expect(entities).toHaveLength(1);
-    expect(entities[0].app_unfurl_url).toBe(DOC);
-    expect(h.internal).not.toHaveBeenCalled();
+    expect(Object.keys(cards)).toEqual([DOC]);
+    expect(JSON.stringify(cards[DOC])).toContain("Winter scope");
+    expect(h.info).not.toHaveBeenCalled();
+  });
+
+  it("says when the message is in Core's channel, and only checks for documents", async () => {
+    h.core.mockResolvedValue(true);
+    await handleLinkShared(shared(), false);
+    expect(h.core).toHaveBeenCalledWith("C1");
+    expect(h.card.mock.calls[0][1].inCoreChannel).toBe(true);
+    h.core.mockClear();
+    await handleLinkShared(shared(["https://os.example.edu/projects/p1"]), false);
+    expect(h.core).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -64,7 +77,8 @@ describe("handleLinkShared", () => {
     ["the flag is off for the poster", () => h.enabled.mockResolvedValue(false), shared(), false],
     ["the item gets no card", () => h.card.mockResolvedValue(null), shared(), false],
     ["the channel is shared with another organization", () => {}, shared(), true],
-    ["Slack can't confirm the channel is internal", () => h.internal.mockResolvedValue(false), shared(), undefined],
+    ["Slack says the channel is shared", () => h.info.mockResolvedValue({ isPrivate: true, isShared: true }), shared(), undefined],
+    ["Slack won't describe the channel", () => h.info.mockResolvedValue(null), shared(), undefined],
     ["the message is still a draft", () => {}, shared([DOC], { source: "composer" }), false],
     ["there is no message to attach to", () => {}, shared([DOC], { message_ts: undefined }), false],
     ["the link is to a page without cards", () => {}, shared(["https://os.example.edu/hiring/x"]), false],
@@ -76,50 +90,16 @@ describe("handleLinkShared", () => {
 
   it("asks Slack about the channel when the event doesn't say", async () => {
     await handleLinkShared(shared(), undefined);
-    expect(h.internal).toHaveBeenCalledWith("C1");
+    expect(h.info).toHaveBeenCalledWith("C1");
     expect(h.unfurl).toHaveBeenCalledTimes(1);
   });
 
   it("shows one card per item, five at most, and skips only the ones that can't have one", async () => {
     const urls = ["d0", "d1", "d1/public", "d2", "d3", "d4", "d5", "d6"].map((p) => `https://os.example.edu/documents/${p}`);
-    h.card.mockImplementation(async (t: { id: string }) => (t.id === "d0" ? null : { title: t.id }));
+    h.card.mockImplementation(async (t: { id: string }) => (t.id === "d0" ? null : card(t.id)));
     await handleLinkShared(shared(urls), false);
-    expect(h.unfurl.mock.calls[0][2].map((e: { external_ref: { id: string } }) => e.external_ref.id)).toEqual([
-      "document:d1",
-      "document:d2",
-      "document:d3",
-      "document:d4",
-      "document:d5",
-    ]);
-  });
-});
-
-describe("handleEntityDetailsRequested", () => {
-  it("loads the panel as the person who clicked", async () => {
-    h.findUser.mockResolvedValue({ id: "viewer" });
-    await handleEntityDetailsRequested(requested);
-    expect(h.details).toHaveBeenCalledWith({ kind: "document", id: "d1" }, "viewer", "https://os.example.edu");
-    const [args] = h.present.mock.calls[0];
-    expect(args.trigger_id).toBe("tr");
-    expect(JSON.stringify(args.metadata)).toContain("Widgets first.");
-  });
-
-  it.each([
-    ["has no linked account", () => h.findUser.mockResolvedValue(null), "Connect Slack to DALI OS"],
-    ["has the flag off", () => h.enabled.mockResolvedValue(false), "Preview not available"],
-    ["can't open the item", () => h.details.mockResolvedValue(null), "You can't open this"],
-  ])("explains instead of showing content when the person %s", async (_, arrange, title) => {
-    arrange();
-    await handleEntityDetailsRequested(requested);
-    const [args] = h.present.mock.calls[0];
-    expect(args.metadata).toBeUndefined();
-    expect(args.error).toMatchObject({ status: "custom", custom_title: title });
-    expect(JSON.stringify(args)).not.toContain("Winter scope");
-  });
-
-  it("does nothing where Slack sending is off", async () => {
-    h.allowed.mockReturnValue(false);
-    await handleEntityDetailsRequested(requested);
-    expect(h.present).not.toHaveBeenCalled();
+    expect(Object.keys(h.unfurl.mock.calls[0][2])).toEqual(
+      ["d1", "d2", "d3", "d4", "d5"].map((id) => `https://os.example.edu/documents/${id}`),
+    );
   });
 });

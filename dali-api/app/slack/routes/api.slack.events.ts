@@ -1,12 +1,7 @@
 import type { Route } from "./+types/api.slack.events";
 import { verifySlackSignature } from "../lib/verify-signature";
 import { handleAppMention, type AppMentionEvent } from "../lib/handle-mention";
-import {
-  handleEntityDetailsRequested,
-  handleLinkShared,
-  type EntityDetailsRequestedEvent,
-  type LinkSharedEvent,
-} from "~/lib/slack-link-cards/handle-link-events.server";
+import { handleLinkShared, type LinkSharedEvent } from "~/lib/slack-link-cards/handle-link-events.server";
 import { slackErrorMessage } from "../lib/slack-client";
 
 // Slack Events API webhook. Two responsibilities:
@@ -80,11 +75,6 @@ function dispatchEvent(event: { type: string } & Record<string, unknown>, isExtS
     case "link_shared":
       void handleLinkShared(event as unknown as LinkSharedEvent, isExtShared).catch((err) => {
         console.error("slack: link_shared failed", slackErrorMessage(err));
-      });
-      break;
-    case "entity_details_requested":
-      void handleEntityDetailsRequested(event as unknown as EntityDetailsRequestedEvent).catch((err) => {
-        console.error("slack: entity_details_requested failed", slackErrorMessage(err));
       });
       break;
     default:

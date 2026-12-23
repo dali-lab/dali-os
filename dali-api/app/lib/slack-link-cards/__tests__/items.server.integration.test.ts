@@ -1,11 +1,23 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as Y from "yjs";
 import type { Prisma } from "~/generated/prisma/client";
 import { BLOCKNOTE_FRAGMENT, blocksToFragment, type DocBlock } from "~/collab/blocknote-server";
 import { pageDocName } from "~/collab/roomName";
 import { prisma } from "~/lib/db.server";
-import { loadLinkCard, loadLinkDetails } from "../items.server";
+import { loader as imageLoader } from "~/routes/documents.$pageId.preview-image";
+import { loadLinkCard } from "../items.server";
+import type { LinkTarget } from "../link-target";
 import { makeMeeting, makeUser } from "../../../../integration/factories-misc";
+
+const render = vi.hoisted(() => {
+  process.env.BETTER_AUTH_SECRET ||= "test-only-secret";
+  return vi.fn();
+});
+vi.mock("~/lib/pdf/render.server", () => ({ renderHtmlToPng: render }));
+vi.mock("~/lib/s3.server", async (original) => ({
+  ...(await original<typeof import("~/lib/s3.server")>()),
+  isS3Configured: () => false,
+}));
 
 const ORIGIN = "https://os.example.edu";
 let owner: { id: string };
@@ -29,187 +41,228 @@ async function write(pageId: string, blocks: DocBlock[]) {
   });
 }
 
-const cardFor = (kind: "document" | "project", id: string, poster = member) => loadLinkCard({ kind, id }, poster.id, ORIGIN);
+const card = (target: LinkTarget, poster = member, inCoreChannel = false) =>
+  loadLinkCard(target, { posterId: poster.id, origin: ORIGIN, inCoreChannel });
+const doc = (id: string) => ({ kind: "document" as const, id });
 const meetingTarget = (id: string) => ({ kind: "meeting" as const, id, occurrence: null });
+const at = new Date("2026-12-22T17:00:00Z");
+const lab = { workspaceType: "Lab" as const, workspaceId: null };
+const core = { workspaceType: "Core" as const, workspaceId: null };
+
+const fetchImage = async (url: string) => {
+  const pageId = /documents\/([^/]+)\//.exec(url)![1];
+  return ((await imageLoader({ params: { pageId }, request: new Request(url) } as never)) as Response).status;
+};
 
 beforeEach(async () => {
-  [owner, member, outsider] = await Promise.all([makeUser({ lastName: "Owner" }), makeUser(), makeUser()]);
+  render.mockReset().mockResolvedValue("data:image/png;base64,cG5n");
+  [owner, member, outsider] = await Promise.all([
+    makeUser({ firstName: "Grace" }),
+    makeUser({ firstName: "Ada" }),
+    makeUser({ firstName: "Alan" }),
+  ]);
   await prisma.dALIMember.createMany({ data: [{ userId: owner.id }, { userId: member.id }] });
-  project = await prisma.project.create({ data: { name: "Lanternfish", description: "A study companion." } });
+  await prisma.adminMembership.create({ data: { userId: owner.id } });
+  project = await prisma.project.create({ data: { name: "Lanternfish", description: "A study companion.\nMore." } });
 });
 
 describe("documents", () => {
-  it("gives a project note a card with its title, meeting date and project, and nothing from its text", async () => {
-    const at = new Date("2026-12-22T17:00:00Z");
+  it("shows a picture of project meeting notes in any channel", async () => {
     const page = await makePage({ meetingOccurrenceStart: at });
     await write(page.id, [block("paragraph", "Widgets ship first.")]);
-    expect(await cardFor("document", page.id)).toEqual({
+    expect(await card(doc(page.id))).toEqual({
+      kind: "Meeting notes",
       title: "Winter scope",
-      date: { label: "Meeting", at },
-      project: "Lanternfish",
-      imageUrl: null,
+      lines: [[{ at, dayOnly: true }, "Lanternfish"]],
+      imageUrl: expect.stringContaining(`${ORIGIN}/documents/${page.id}/preview.png?`),
     });
   });
 
-  it("gives a lab document one, following the folder it inherits from", async () => {
-    const open = await makePage({ workspaceType: "Lab", workspaceId: null, kind: "Folder", linkAccess: "LabMembers" });
-    const closed = await makePage({ workspaceType: "Lab", workspaceId: null, kind: "Folder", linkAccess: "Restricted" });
-    const inside = (parentPageId: string) =>
-      makePage({ workspaceType: "Lab", workspaceId: null, parentPageId, linkAccess: "Inherit" });
-    expect(await cardFor("document", (await inside(open.id)).id)).toMatchObject({ title: "Winter scope" });
-    expect(await cardFor("document", (await inside(closed.id)).id)).toBeNull();
+  it("shows a picture of Core meeting notes only in Core's channel", async () => {
+    const page = await makePage({ ...core, meetingOccurrenceStart: at });
+    await write(page.id, [block("paragraph", "Budget talk.")]);
+    expect(await card(doc(page.id), owner)).toMatchObject({ title: "Winter scope", imageUrl: null });
+    expect(render).not.toHaveBeenCalled();
+    expect((await card(doc(page.id), owner, true))?.imageUrl).toContain("/preview.png?");
+    expect(await card(doc(page.id), member, true)).toBeNull();
   });
 
-  it("gives none to a private one, even when its owner posts it", async () => {
+  it("leaves the picture out for empty notes and when it can't be drawn", async () => {
+    const empty = await makePage();
+    expect(await card(doc(empty.id))).toMatchObject({ kind: "Document", imageUrl: null });
+    const page = await makePage();
+    await write(page.id, [block("paragraph", "Hello.")]);
+    render.mockResolvedValue(null);
+    expect((await card(doc(page.id)))?.imageUrl).toBeNull();
+  });
+
+  it("gives a lab document a card, following the folder it inherits from", async () => {
+    const open = await makePage({ ...lab, kind: "Folder", linkAccess: "LabMembers" });
+    const closed = await makePage({ ...lab, kind: "Folder", linkAccess: "Restricted" });
+    const inside = (parentPageId: string) => makePage({ ...lab, parentPageId, linkAccess: "Inherit" });
+    expect(await card(doc((await inside(open.id)).id))).toMatchObject({ title: "Winter scope" });
+    expect(await card(doc((await inside(closed.id)).id))).toBeNull();
+  });
+
+  it("gives none to a private one, even when its owner posts it in Core's channel", async () => {
+    const folder = await makePage({ kind: "Folder", scopeKind: "Private" });
+    const coreFolder = await makePage({ ...core, kind: "Folder", scopeKind: "Private" });
+    const board = await prisma.project.create({ data: { name: "Core", kind: "CoreBoard" } });
     const rows = await Promise.all([
-      makePage({ workspaceType: "Lab", workspaceId: null, linkAccess: "Restricted" }),
+      makePage({ ...lab, linkAccess: "Restricted" }),
       makePage({ workspaceType: "Member", workspaceId: owner.id }),
-      makePage({ workspaceType: "Core", workspaceId: null }),
+      makePage(core),
       makePage({ archivedAt: new Date() }),
       makePage({ kind: "Form" }),
+      makePage({ workspaceId: board.id }),
+      makePage({ parentPageId: folder.id }),
+      makePage({ ...core, meetingOccurrenceStart: at, parentPageId: coreFolder.id }),
     ]);
-    for (const page of rows) expect(await cardFor("document", page.id, owner)).toBeNull();
+    for (const page of rows) expect(await card(doc(page.id), owner, true)).toBeNull();
   });
 
-  it("gives none inside a folder limited to some people", async () => {
-    const folder = await makePage({ kind: "Folder", scopeKind: "Private" });
-    const page = await makePage({ parentPageId: folder.id });
-    expect(await cardFor("document", page.id, owner)).toBeNull();
+  it("gives none when the poster can't open it, or it's gone", async () => {
+    expect(await card(doc((await makePage()).id), outsider)).toBeNull();
+    expect(await card(doc("nope"))).toBeNull();
+  });
+});
+
+describe("the picture's address", () => {
+  const imageUrlFor = async (over: Partial<Prisma.PageUncheckedCreateInput> = {}) => {
+    const page = await makePage({ meetingOccurrenceStart: at, ...over });
+    await write(page.id, [block("paragraph", "Widgets ship first.")]);
+    return { id: page.id, url: (await card(doc(page.id), owner, true))!.imageUrl! };
+  };
+
+  it("opens without signing in, but only exactly as it was given out", async () => {
+    const [a, b] = [await imageUrlFor(), await imageUrlFor()];
+    expect(await fetchImage(a.url)).toBe(200);
+    expect(await fetchImage(a.url.replace(a.id, b.id))).toBe(404);
+    expect(await fetchImage(a.url.replace(/v=[^&]+/, "v=other"))).toBe(404);
+    expect(await fetchImage(a.url.replace(/s=[^&]+/, "s=guess"))).toBe(404);
+    expect(await fetchImage(a.url.replace(/[?].*/, ""))).toBe(404);
   });
 
-  it("gives none when the poster can't open it", async () => {
-    expect(await cardFor("document", (await makePage()).id, outsider)).toBeNull();
+  it("stops working when the notes are limited, moved to Core or deleted", async () => {
+    for (const data of [{ scopeKind: "Private" as const }, core, { archivedAt: new Date() }]) {
+      const { id, url } = await imageUrlFor();
+      await prisma.page.update({ where: { id }, data });
+      expect(await fetchImage(url)).toBe(404);
+    }
   });
 
-  it("adds the picture only for a document that is already public", async () => {
-    const page = await makePage({ workspaceType: "Lab", workspaceId: null, linkAccess: "Public" });
-    await write(page.id, [block("paragraph", "Hello.")]);
-    expect((await cardFor("document", page.id))?.imageUrl).toMatch(
-      new RegExp(`^${ORIGIN}/documents/${page.id}/preview\\.png\\?v=`),
-    );
-  });
-
-  it("fills the panel with the summary, decisions and tasks for someone who can open it", async () => {
-    const page = await makePage();
-    await write(page.id, [
-      block("paragraph", "Widgets ship first."),
-      block("heading", "Decisions"),
-      block("bulletListItem", "Drop search"),
-      block("heading", "Next"),
-      block("bulletListItem", "Not a decision"),
-    ]);
-    const rec = await prisma.meetingRecording.create({ data: { userId: owner.id, documentName: pageDocName(page.id) } });
-    const task = { projectId: project.id, createdById: owner.id };
-    const core = await prisma.project.create({ data: { name: "Core", kind: "CoreBoard" } });
-    await prisma.task.createMany({
-      data: [
-        { ...task, title: "Write spec", sourceRecordingId: rec.id },
-        { ...task, title: "Unrelated" },
-        { ...task, projectId: core.id, title: "Core only", sourceRecordingId: rec.id },
-      ],
-    });
-    const loaded = await loadLinkDetails({ kind: "document", id: page.id }, member.id, ORIGIN);
-    expect(loaded?.details).toMatchObject({
-      summary: "Widgets ship first.",
-      decisions: ["Drop search"],
-      tasks: ["Write spec"],
-    });
-  });
-
-  it("checks the person who clicked, not the document's audience", async () => {
-    const page = await makePage({ workspaceType: "Member", workspaceId: owner.id });
-    const target = { kind: "document" as const, id: page.id };
-    expect(await loadLinkDetails(target, owner.id, ORIGIN)).not.toBeNull();
-    expect(await loadLinkDetails(target, member.id, ORIGIN)).toBeNull();
+  it("keeps serving the picture that was posted after an edit, never the new text", async () => {
+    const { id, url } = await imageUrlFor(core);
+    await prisma.page.update({ where: { id }, data: { title: "Renamed" } });
+    render.mockClear();
+    expect(await fetchImage(url)).toBe(200);
+    expect(render).not.toHaveBeenCalled();
   });
 });
 
 describe("meetings", () => {
-  it("gives a lab-wide meeting a card, but not an invite-only or cancelled one", async () => {
-    const make = async (data: Prisma.ScheduledMeetingUncheckedUpdateInput) =>
-      prisma.scheduledMeeting.update({ where: { id: (await makeMeeting(owner.id)).id }, data });
-    const at = new Date("2026-12-22T17:00:00Z");
-    const labWide = await make({ selectedAt: at });
-    expect(await loadLinkCard(meetingTarget(labWide.id), member.id, ORIGIN)).toEqual({
+  const make = async (data: Prisma.ScheduledMeetingUncheckedUpdateInput = {}) =>
+    prisma.scheduledMeeting.update({ where: { id: (await makeMeeting(owner.id)).id }, data: { selectedAt: at, ...data } });
+
+  it("shows when, where, who and what for a project meeting", async () => {
+    const room = await prisma.room.create({ data: { name: "Room 1" } });
+    const extra = await Promise.all([makeUser({ firstName: "Zed" }), makeUser({ firstName: "Yao" })]);
+    const meeting = await make({
+      scopeType: "UserList",
+      projectId: project.id,
+      durationMinutes: 60,
+      rooms: { connect: { id: room.id } },
+      participantUserIds: [owner.id, member.id, outsider.id, ...extra.map((u) => u.id)],
+      description: "Join: https://zoom.example/j/1?pwd=x\nMap scope and search\nMore",
+    });
+    expect(await card(meetingTarget(meeting.id), owner)).toEqual({
+      kind: "Meeting",
       title: "Lab night",
-      date: { label: "When", at },
-      project: undefined,
+      lines: [
+        [{ at, end: new Date("2026-12-22T18:00:00Z") }, "Room 1"],
+        ["Lanternfish", "Ada, Alan, Grace and 2 others"],
+        ["Map scope and search"],
+      ],
+      link: null,
     });
-    for (const data of [
-      { scopeType: "UserList" as const, participantUserIds: [member.id] },
-      { status: "Cancelled" as const },
-    ]) {
-      expect(await loadLinkCard(meetingTarget((await make(data)).id), owner.id, ORIGIN)).toBeNull();
-    }
+    expect(await card(meetingTarget(meeting.id), outsider)).not.toBeNull();
   });
 
-  it("gives project and Core meetings and Core meeting notes a card, when the poster can open them", async () => {
-    const make = async (data: Prisma.ScheduledMeetingUncheckedUpdateInput) =>
-      prisma.scheduledMeeting.update({
-        where: { id: (await makeMeeting(owner.id)).id },
-        data: { scopeType: "UserList", ...data },
-      });
-    await prisma.adminMembership.create({ data: { userId: owner.id } });
-    const core = { workspaceType: "Core" as const, workspaceId: null };
-    const at = new Date("2026-12-22T17:00:00Z");
-    const folder = await makePage({ ...core, kind: "Folder", scopeKind: "Private" });
-    const note = await makePage({ ...core, meetingOccurrenceStart: at });
-    const limited = await makePage({ ...core, meetingOccurrenceStart: at, parentPageId: folder.id });
-
-    const targets = [
-      meetingTarget((await make({ projectId: project.id })).id),
-      meetingTarget((await make({ isCoreMeeting: true })).id),
-      { kind: "document" as const, id: note.id },
-    ];
-    for (const target of targets) {
-      expect(await loadLinkCard(target, owner.id, ORIGIN)).not.toBeNull();
-      expect(await loadLinkCard(target, member.id, ORIGIN)).toBeNull();
-    }
-    expect(await cardFor("document", limited.id, owner)).toBeNull();
+  it("never shows a video call's address", async () => {
+    const meeting = await make({
+      location: "https://zoom.example/j/1",
+      description: "https://zoom.example/j/1",
+      meetingUrl: "https://zoom.example/j/1",
+    });
+    expect(JSON.stringify(await card(meetingTarget(meeting.id)))).not.toContain("zoom");
   });
 
-  it("shows a meeting's notes in the panel only to people who can open the note", async () => {
-    const at = new Date("2026-12-22T17:00:00Z");
-    const meeting = await makeMeeting(owner.id);
-    await prisma.scheduledMeeting.update({ where: { id: meeting.id }, data: { selectedAt: at, location: "Room 1" } });
-    const note = await makePage({
-      workspaceType: "Member",
-      workspaceId: owner.id,
-      meetingNoteId: meeting.id,
-      meetingOccurrenceStart: at,
+  it("links the notes only when the whole lab can open them", async () => {
+    const [open, closed] = [await make(), await make()];
+    const note = await makePage({ meetingNoteId: open.id, meetingOccurrenceStart: at });
+    await makePage({ workspaceType: "Member", workspaceId: owner.id, meetingNoteId: closed.id, meetingOccurrenceStart: at });
+    expect((await card(meetingTarget(open.id)))?.link).toEqual({ text: "Open notes", url: `${ORIGIN}/documents/${note.id}` });
+    expect((await card(meetingTarget(closed.id)))?.link).toBeNull();
+  });
+
+  it("shows only the title, time and room for a Core meeting, even in Core's channel", async () => {
+    const meeting = await make({
+      scopeType: "UserList",
+      isCoreMeeting: true,
+      location: "Room 2",
+      description: "Budget",
+      participantUserIds: [owner.id],
     });
-    await write(note.id, [block("paragraph", "Private recap.")]);
-    const load = (userId: string) => loadLinkDetails(meetingTarget(meeting.id), userId, ORIGIN);
-    expect((await load(owner.id))?.details.summary).toBe("Private recap.");
-    const forMember = await load(member.id);
-    expect(forMember?.details.facts).toContainEqual({ label: "Location", value: "Room 1" });
-    expect(forMember?.details.summary).toBeUndefined();
-    expect(await load(outsider.id)).toBeNull();
+    expect(await card(meetingTarget(meeting.id), owner, true)).toEqual({
+      kind: "Meeting",
+      title: "Lab night",
+      lines: [[{ at, end: expect.any(Date) }, "Room 2"]],
+    });
+    expect(await card(meetingTarget(meeting.id), member)).toBeNull();
+  });
+
+  it("gives an invite-only or cancelled one no card", async () => {
+    for (const data of [{ scopeType: "UserList" as const, participantUserIds: [owner.id] }, { status: "Cancelled" as const }]) {
+      expect(await card(meetingTarget((await make(data)).id), owner)).toBeNull();
+    }
   });
 });
 
 describe("projects and tasks", () => {
-  it("gives standard boards cards and hides Core, education and outreach boards", async () => {
-    const taskOn = (projectId: string) =>
-      prisma.task.create({ data: { projectId, title: "Write spec", createdById: owner.id } });
-    expect(await cardFor("project", project.id)).toEqual({ title: "Lanternfish" });
-    const task = await taskOn(project.id);
+  it("shows a project's first line and a task's status, deadline and people", async () => {
+    expect(await card({ kind: "project", id: project.id })).toEqual({
+      kind: "Project",
+      title: "Lanternfish",
+      lines: [["A study companion."]],
+    });
+    const task = await prisma.task.create({
+      data: {
+        projectId: project.id,
+        title: "Write spec",
+        createdById: owner.id,
+        dueAt: new Date("2027-01-08T00:00:00Z"),
+        assignees: { create: [{ userId: owner.id }, { userId: member.id }] },
+      },
+    });
     const target = { kind: "task" as const, id: task.id, projectId: project.id };
-    expect(await loadLinkCard(target, member.id, ORIGIN)).toMatchObject({ title: "Write spec", project: "Lanternfish" });
-    expect(await loadLinkCard(target, outsider.id, ORIGIN)).toBeNull();
+    const shown = await card(target);
+    expect(shown).toMatchObject({ kind: "Task", title: "Write spec" });
+    expect(shown?.lines).toEqual([[expect.any(String), expect.stringMatching(/^Due .*Jan 8/), "Ada, Grace"], ["Lanternfish"]]);
+    expect(await card(target, outsider)).toBeNull();
+    await prisma.task.update({ where: { id: task.id }, data: { archivedAt: new Date() } });
+    expect(await card(target)).toBeNull();
+  });
 
+  it("hides Core, education and outreach boards, whatever project the link names", async () => {
     for (const kind of ["CoreBoard", "EducationBoard", "AlumniOutreach"] as const) {
       const board = await prisma.project.create({ data: { name: kind, kind } });
-      const hidden = await taskOn(board.id);
-      expect(await cardFor("project", board.id)).toBeNull();
-      // The posted URL can name any project; the task's own board decides.
-      expect(await loadLinkCard({ ...target, id: hidden.id }, member.id, ORIGIN)).toBeNull();
-      expect(await loadLinkDetails({ ...target, id: hidden.id }, member.id, ORIGIN)).toBeNull();
+      const task = await prisma.task.create({ data: { projectId: board.id, title: "Hidden", createdById: owner.id } });
+      expect(await card({ kind: "project", id: board.id }, owner)).toBeNull();
+      expect(await card({ kind: "task", id: task.id, projectId: project.id }, owner)).toBeNull();
     }
   });
 
   it("gives no card to an item that is gone", async () => {
-    expect(await cardFor("project", "nope")).toBeNull();
-    expect(await cardFor("document", "nope")).toBeNull();
+    expect(await card({ kind: "project", id: "nope" })).toBeNull();
   });
 });

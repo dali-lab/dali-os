@@ -330,7 +330,7 @@ const CORE_SETTINGS_NAV_ITEM: SubTab = {
   label: "Core settings",
   href: "/core/settings",
   icon: Settings,
-  claims: ["/core/access", "/core/drive-folders"],
+  claims: ["/core/access", "/core/drive-folders", "/core/slack"],
 };
 const CORE_ALUMNI_NAV_ITEM: SubTab = {
   label: "Alumni",

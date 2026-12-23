@@ -30,6 +30,11 @@ describe("Core settings", () => {
       "/core/access",
       "/core/drive-folders",
       "/core/communications/email",
+      "/core/slack",
     ]);
+  });
+
+  it("shows the Slack page only once Slack previews are on", () => {
+    expect(CORE_SETTINGS_CLUSTER.sections.find((s) => s.key === "slack")?.flag).toBe("slack-link-previews");
   });
 });

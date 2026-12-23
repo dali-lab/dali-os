@@ -1,113 +1,73 @@
-import { readDocAsBlocks } from "~/collab/read";
-import { pageDocName } from "~/collab/roomName";
 import { canViewMeeting } from "~/calendar/lib/meeting-access.server";
 import { noteForOccurrence, resolveOccurrence } from "~/calendar/lib/meeting-occurrences";
-import { blockOwnText } from "~/components/doc/schema/configs";
-import { previewBlocks, previewDescription } from "~/drive/lib/note-preview";
-import { notePreviewVersion } from "~/drive/lib/note-preview-image.server";
-import { loadPublicNote } from "~/drive/lib/public-note.server";
+import { createNoteImageUrl } from "~/drive/lib/note-image-link.server";
+import { NOTE_PREVIEW_SELECT } from "~/drive/lib/public-note.server";
 import { prisma } from "~/lib/db.server";
-import { fullName } from "~/lib/display";
-import { PAGE_ACCESS_SELECT, getPageAccess, pageAudience } from "~/lib/pageAccess.server";
+import { getPageAccess, PAGE_ACCESS_SELECT, pageAudience } from "~/lib/pageAccess.server";
 import { isCurrentMember, isLabMember } from "~/lib/roles";
-import { boardTaskReadFilter, canReadBoardKind } from "~/projects/lib/board-access.server";
+import { canReadBoardKind } from "~/projects/lib/board-access.server";
 import { TASK_STATUS_LABELS } from "~/projects/lib/task-board";
-import type { LinkCard, LinkDetails } from "./entity";
-import type { LinkTarget } from "./link-target";
+import { dueChipLabel } from "~/projects/progress/deadline";
+import type { LinkCard } from "./card-blocks";
+import { linkTargetPath, type LinkTarget } from "./link-target";
 
-const MAX_LISTED = 10;
+const MAX_NAMES = 3;
 
-type Loaded = {
-  card: LinkCard;
-  /** Belongs to the lab, a project or Core as a group, so its title may be shown to a whole conversation. */
-  shareable: boolean;
-  canView: (userId: string) => Promise<boolean>;
-  details: (userId: string) => Promise<LinkDetails>;
-};
+type Place = { posterId: string; origin: string; inCoreChannel: boolean };
 
-type Block = { type?: string; content?: unknown; children?: unknown[] };
+const hasUrl = (text: string) => /https?:\/\/|www\./i.test(text);
 
-const textOf = (block: Block) => blockOwnText(block as never).replace(/\s+/g, " ").trim();
+/** The first line of a description that isn't a link, so a video call's address never reaches the channel. */
+const firstLine = (text: string | null) =>
+  text?.split("\n").map((line) => line.trim()).find((line) => line && !hasUrl(line)) ?? null;
 
-function decisionsIn(blocks: readonly Block[]): string[] {
-  const start = blocks.findIndex((b) => b.type === "heading" && /^decisions\W*$/i.test(textOf(b)));
-  if (start < 0) return [];
-  const rest = blocks.slice(start + 1);
-  const end = rest.findIndex((b) => b.type === "heading");
-  return (end < 0 ? rest : rest.slice(0, end)).map(textOf).filter(Boolean).slice(0, MAX_LISTED);
+function nameList(names: string[], total: number): string | null {
+  const shown = names.slice(0, MAX_NAMES);
+  if (shown.length === 0) return null;
+  const others = total - shown.length;
+  if (others > 0) return `${shown.join(", ")} and ${others} ${others === 1 ? "other" : "others"}`;
+  return shown.join(", ");
 }
 
-async function noteDetails(pageId: string): Promise<LinkDetails> {
-  const blocks = await readDocAsBlocks(pageDocName(pageId));
-  const tasks = await prisma.task.findMany({
-    where: { archivedAt: null, sourceRecording: { documentName: pageDocName(pageId) }, ...boardTaskReadFilter(false) },
-    select: { title: true },
-    orderBy: { createdAt: "asc" },
-    take: MAX_LISTED,
-  });
-  return {
-    summary: previewDescription(blocks),
-    decisions: decisionsIn(previewBlocks(blocks, Infinity)),
-    tasks: tasks.map((t) => t.title),
-  };
-}
-
-async function publicImageUrl(pageId: string, origin: string): Promise<string | null> {
-  const note = await loadPublicNote(pageId);
-  return note ? `${origin}/documents/${pageId}/preview.png?v=${notePreviewVersion(note.preview)}` : null;
-}
-
-async function loadDocument(id: string, origin: string): Promise<Loaded | null> {
+async function documentCard(id: string, { posterId, origin, inCoreChannel }: Place): Promise<LinkCard | null> {
   const page = await prisma.page.findUnique({
     where: { id },
-    select: {
-      ...PAGE_ACCESS_SELECT,
-      title: true,
-      kind: true,
-      updatedAt: true,
-      meetingOccurrenceStart: true,
-      mentorNote: { select: { id: true } },
-      createdBy: { select: { firstName: true, lastName: true } },
-    },
+    select: { ...NOTE_PREVIEW_SELECT, kind: true, updatedAt: true, mentorNote: { select: { id: true } } },
   });
-  if (!page || page.archivedAt || page.mentorNote || (page.kind !== "FreeForm" && page.kind !== "Notebook")) return null;
-  const [project, audience, imageUrl] = await Promise.all([
+  if (!page || page.mentorNote || (page.kind !== "FreeForm" && page.kind !== "Notebook")) return null;
+  const meetingAt = page.meetingOccurrenceStart;
+  const audience = await pageAudience(page);
+  if (!audience || (audience === "core" && !meetingAt)) return null;
+  const project =
     page.workspaceType === "Project" && page.workspaceId
-      ? prisma.project.findUnique({ where: { id: page.workspaceId }, select: { name: true, kind: true } })
-      : null,
-    pageAudience(page),
-    page.kind === "FreeForm" ? publicImageUrl(page.id, origin) : null,
-  ]);
+      ? await prisma.project.findUnique({ where: { id: page.workspaceId }, select: { name: true, kind: true } })
+      : null;
+  if (project && project.kind !== "Standard") return null;
+  if (!(await getPageAccess(posterId, page)).canView) return null;
+
+  const showText = page.kind === "FreeForm" && (audience === "lab" || inCoreChannel);
   return {
-    card: {
-      title: page.title.trim() || "Untitled",
-      date: page.meetingOccurrenceStart
-        ? { label: "Meeting", at: page.meetingOccurrenceStart }
-        : { label: "Updated", at: page.updatedAt },
-      project: project?.name,
-      imageUrl,
-    },
-    shareable:
-      (audience === "lab" && (!project || project.kind === "Standard")) ||
-      (audience === "core" && page.meetingOccurrenceStart !== null),
-    canView: async (userId) => (await getPageAccess(userId, page)).canView,
-    details: async () => ({
-      facts: [{ label: "Created by", value: fullName(page.createdBy) }],
-      ...(page.kind === "FreeForm" ? await noteDetails(page.id) : {}),
-    }),
+    kind: meetingAt ? "Meeting notes" : "Document",
+    title: page.title.trim() || "Untitled",
+    lines: [[meetingAt && { at: meetingAt, dayOnly: true }, project?.name]],
+    imageUrl: showText ? await createNoteImageUrl(page, audience, origin) : null,
   };
 }
 
-async function loadMeeting(id: string, occurrenceAt: Date | null): Promise<Loaded | null> {
+async function meetingCard(
+  target: Extract<LinkTarget, { kind: "meeting" }>,
+  { posterId, origin }: Place,
+): Promise<LinkCard | null> {
   const meeting = await prisma.scheduledMeeting.findUnique({
-    where: { id },
+    where: { id: target.id },
     select: {
       id: true,
       title: true,
+      description: true,
       organizerId: true,
       projectId: true,
       project: { select: { name: true } },
-      organizer: { select: { firstName: true, lastName: true } },
+      rooms: { select: { name: true }, orderBy: { name: "asc" } },
       selectedAt: true,
       createdAt: true,
       durationMinutes: true,
@@ -121,110 +81,104 @@ async function loadMeeting(id: string, occurrenceAt: Date | null): Promise<Loade
       exceptions: {
         select: { originalStart: true, overrideStart: true, overrideDurationMin: true, cancelled: true },
       },
-      notePages: { where: { archivedAt: null }, select: { id: true, meetingOccurrenceStart: true } },
+      notePages: {
+        where: { archivedAt: null },
+        select: { ...PAGE_ACCESS_SELECT, meetingOccurrenceStart: true },
+      },
     },
   });
   if (!meeting || meeting.status === "Cancelled") return null;
+  const labWide = meeting.scopeType === "None";
+  if (!labWide && !meeting.projectId && !meeting.isCoreMeeting) return null;
+  if (!(labWide && (await isCurrentMember(posterId))) && !(await canViewMeeting(posterId, meeting))) return null;
+
   const occurrence = resolveOccurrence(
     meeting,
     meeting.exceptions,
-    occurrenceAt ?? (meeting.recurrenceRule ? new Date() : null),
+    target.occurrence ?? (meeting.recurrenceRule ? new Date() : null),
   );
+  const location = meeting.location && !hasUrl(meeting.location) ? meeting.location : null;
+  const card: LinkCard = {
+    kind: "Meeting",
+    title: meeting.title,
+    lines: [
+      [
+        meeting.selectedAt && { at: occurrence.start, end: occurrence.end },
+        meeting.rooms.map((room) => room.name).join(", ") || location,
+      ],
+    ],
+  };
+  if (meeting.isCoreMeeting) return card;
+
+  const invited = [...new Set(meeting.participantUserIds)];
+  const people = await prisma.user.findMany({
+    where: { id: { in: invited.slice(0, MAX_NAMES) } },
+    select: { firstName: true },
+    orderBy: { firstName: "asc" },
+  });
+  const note = noteForOccurrence(meeting.notePages, occurrence.originalStart);
+  const openNote = note && (await pageAudience(note)) === "lab" ? note : null;
   return {
-    card: {
-      title: meeting.title,
-      date: meeting.selectedAt ? { label: "When", at: occurrence.start } : null,
-      project: meeting.project?.name,
-    },
-    shareable: meeting.scopeType === "None" || meeting.projectId !== null || meeting.isCoreMeeting,
-    canView: async (userId) =>
-      (meeting.scopeType === "None" && (await isCurrentMember(userId))) || canViewMeeting(userId, meeting),
-    details: async (userId) => {
-      const note = noteForOccurrence(meeting.notePages, occurrence.originalStart);
-      const readable = note ? (await getPageAccess(userId, note.id)).canView : false;
-      return {
-        facts: [
-          { label: "Organizer", value: fullName(meeting.organizer) },
-          { label: "Location", value: meeting.location },
-        ],
-        ...(note && readable ? await noteDetails(note.id) : {}),
-      };
-    },
+    ...card,
+    lines: [
+      ...card.lines,
+      [meeting.project?.name, nameList(people.map((p) => p.firstName), invited.length)],
+      [firstLine(meeting.description)],
+    ],
+    link: openNote && { text: "Open notes", url: `${origin}${linkTargetPath({ kind: "document", id: openNote.id })}` },
   };
 }
 
-async function loadProject(id: string): Promise<Loaded | null> {
+const canReadBoard = async (userId: string, kind: Parameters<typeof canReadBoardKind>[1]) =>
+  kind === "Standard" && (await isLabMember(userId)) && (await canReadBoardKind(userId, kind));
+
+async function projectCard(id: string, { posterId }: Place): Promise<LinkCard | null> {
   const project = await prisma.project.findUnique({
     where: { id },
-    select: { name: true, kind: true, status: true, description: true },
+    select: { name: true, kind: true, description: true },
   });
-  if (!project) return null;
-  return {
-    card: { title: project.name },
-    shareable: project.kind === "Standard",
-    canView: async (userId) => (await isLabMember(userId)) && canReadBoardKind(userId, project.kind),
-    details: async () => ({ summary: project.description, facts: [{ label: "Status", value: project.status }] }),
-  };
+  if (!project || !(await canReadBoard(posterId, project.kind))) return null;
+  return { kind: "Project", title: project.name, lines: [[firstLine(project.description)]] };
 }
 
-async function loadTask(id: string): Promise<Loaded | null> {
+async function taskCard(id: string, { posterId }: Place): Promise<LinkCard | null> {
   const task = await prisma.task.findUnique({
     where: { id },
     select: {
       title: true,
-      description: true,
       status: true,
       dueAt: true,
       archivedAt: true,
       project: { select: { name: true, kind: true } },
-      assignees: { select: { user: { select: { firstName: true, lastName: true } } } },
+      assignees: { select: { user: { select: { firstName: true } } }, orderBy: { user: { firstName: "asc" } } },
     },
   });
-  if (!task || task.archivedAt) return null;
+  if (!task || task.archivedAt || !(await canReadBoard(posterId, task.project.kind))) return null;
+  const names = task.assignees.map((a) => a.user.firstName);
   return {
-    card: {
-      title: task.title,
-      date: task.dueAt ? { label: "Due", at: task.dueAt } : null,
-      project: task.project.name,
-    },
-    shareable: task.project.kind === "Standard",
-    canView: async (userId) => (await isLabMember(userId)) && canReadBoardKind(userId, task.project.kind),
-    details: async () => ({
-      summary: task.description,
-      facts: [
-        { label: "Status", value: TASK_STATUS_LABELS[task.status] },
-        { label: "Assigned to", value: task.assignees.map((a) => fullName(a.user)).join(", ") },
+    kind: "Task",
+    title: task.title,
+    lines: [
+      [
+        TASK_STATUS_LABELS[task.status],
+        task.dueAt && dueChipLabel(task.dueAt.toISOString()),
+        nameList(names, names.length),
       ],
-    }),
+      [task.project.name],
+    ],
   };
 }
 
-function load(target: LinkTarget, origin: string): Promise<Loaded | null> {
+/** What a whole conversation may see, or null when the item is private or the person posting can't open it. */
+export async function loadLinkCard(target: LinkTarget, place: Place): Promise<LinkCard | null> {
   switch (target.kind) {
     case "document":
-      return loadDocument(target.id, origin);
+      return documentCard(target.id, place);
     case "meeting":
-      return loadMeeting(target.id, target.occurrence);
+      return meetingCard(target, place);
     case "project":
-      return loadProject(target.id);
+      return projectCard(target.id, place);
     case "task":
-      return loadTask(target.id);
+      return taskCard(target.id, place);
   }
-}
-
-/** The card for a whole conversation, or null when the item is private or the person posting can't open it. */
-export async function loadLinkCard(target: LinkTarget, posterId: string, origin: string): Promise<LinkCard | null> {
-  const item = await load(target, origin);
-  return item?.shareable && (await item.canView(posterId)) ? item.card : null;
-}
-
-/** The side panel for one person, or null when they can't open the item or it's gone. */
-export async function loadLinkDetails(
-  target: LinkTarget,
-  viewerId: string,
-  origin: string,
-): Promise<{ card: LinkCard; details: LinkDetails } | null> {
-  const item = await load(target, origin);
-  if (!item || !(await item.canView(viewerId))) return null;
-  return { card: item.card, details: await item.details(viewerId) };
 }

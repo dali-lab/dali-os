@@ -145,7 +145,7 @@ export const FEATURE_FLAGS = [
     key: "slack-link-previews",
     label: "Slack link previews",
     description:
-      "Posting a DALI OS link to a document, meeting, project or task in Slack shows a card with its title, date and project. Clicking the card opens a panel with the summary, decisions and tasks, only for people who can open the item in DALI OS. Personal notes, invite-only meetings and limited folders get no card. Needs the Slack app setup in app/slack/README.md. Ships off.",
+      "Posting a DALI OS link to a document, meeting, project or task in Slack shows a short preview, and documents the whole lab can open also show a picture of their text. Core meeting notes show the picture only in the channel set in Core settings, Slack. Personal notes, invite-only meetings and limited folders get no preview. Needs the Slack app setup in app/slack/README.md. Ships off.",
   },
 ] as const satisfies readonly FeatureFlagDef[];
 

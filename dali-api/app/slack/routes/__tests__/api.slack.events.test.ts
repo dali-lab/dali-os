@@ -1,12 +1,9 @@
 import crypto from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const h = vi.hoisted(() => ({ mention: vi.fn(), shared: vi.fn(), details: vi.fn() }));
+const h = vi.hoisted(() => ({ mention: vi.fn(), shared: vi.fn() }));
 vi.mock("../../lib/handle-mention", () => ({ handleAppMention: h.mention }));
-vi.mock("~/lib/slack-link-cards/handle-link-events.server", () => ({
-  handleLinkShared: h.shared,
-  handleEntityDetailsRequested: h.details,
-}));
+vi.mock("~/lib/slack-link-cards/handle-link-events.server", () => ({ handleLinkShared: h.shared }));
 
 import { action } from "../api.slack.events";
 
@@ -42,9 +39,7 @@ describe("Slack events", () => {
     expect(h.shared).toHaveBeenCalledWith({ type: "link_shared", user: "U1" }, true);
   });
 
-  it("hands over a panel request and a mention", async () => {
-    await send(event("entity_details_requested"));
-    expect(h.details).toHaveBeenCalledWith({ type: "entity_details_requested", user: "U1" });
+  it("hands over a mention", async () => {
     await send(event("app_mention"));
     expect(h.mention).toHaveBeenCalledTimes(1);
   });

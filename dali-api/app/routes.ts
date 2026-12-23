@@ -123,6 +123,7 @@ export default [
     route("core/settings", "core/routes/core.settings.tsx"),
     route("core/access", "core/routes/core.access.tsx"),
     route("core/drive-folders", "core/routes/core.drive-folders.tsx"),
+    route("core/slack", "core/routes/core.slack.tsx"),
     route("rooms", "rooms/routes/rooms.tsx"),
     route("core/communications", "core/routes/core.communications.tsx", [
       index("core/routes/core.communications._index.tsx"),

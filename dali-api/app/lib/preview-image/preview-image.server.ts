@@ -48,6 +48,14 @@ export async function getPreviewImage(image: PreviewImage): Promise<Buffer | nul
   return png;
 }
 
+/** A picture that was already drawn, without drawing a new one. */
+export async function readPreviewImage(kind: PreviewKind, id: string, version: string): Promise<Buffer | null> {
+  const key = previewImageKey(kind, id);
+  const cached = await cache.get(`${key}@${version}`);
+  if (cached) return cached;
+  return isS3Configured() ? readStored(key, version).catch(logStorageError("read")) : null;
+}
+
 export function previewImageResponse(png: Buffer | null, maxAgeSeconds: number): Response {
   if (!png) return new Response("Image unavailable", { status: 503 });
   return new Response(new Uint8Array(png), {

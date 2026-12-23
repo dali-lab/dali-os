@@ -22,7 +22,7 @@ import { AuthInput, AuthNotice, AuthShellV2 } from "~/components/auth/v2";
 import { cn } from "~/lib/cn";
 
 export const meta: Route.MetaFunction = () =>
-  linkPreviewTags({ title: "DALI OS", pageTitle: "DALI OS · Sign in", description: "Sign in to DALI OS to open this link." });
+  linkPreviewTags({ title: "Sign in to DALI OS", pageTitle: "DALI OS · Sign in", description: "This page is private. Sign in to open it." });
 
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);

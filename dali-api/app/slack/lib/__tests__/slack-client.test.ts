@@ -38,9 +38,8 @@ import {
   slackErrorMessage,
   slackMissingScopeMsg,
   __setSlackClientForTests,
-  isInternalConversation,
-  presentEntityDetails,
-  unfurlEntities,
+  conversationInfo,
+  unfurlLinks,
 } from "../slack-client";
 
 function fakeClient() {
@@ -137,29 +136,31 @@ describe("the bot client", () => {
 });
 
 describe("link cards", () => {
-  it("attaches entities to the message and answers a panel request", async () => {
+  it("attaches each preview to its link", async () => {
     const unfurl = vi.fn().mockResolvedValue({ ok: true });
-    const presentDetails = vi.fn().mockResolvedValue({ ok: true });
-    __setSlackClientForTests({ chat: { unfurl }, entity: { presentDetails } } as never);
-    await unfurlEntities("C1", "1.2", [{ url: "u" } as never]);
-    expect(unfurl).toHaveBeenCalledWith({ channel: "C1", ts: "1.2", metadata: { entities: [{ url: "u" }] } });
-    await presentEntityDetails({ trigger_id: "tr" });
-    expect(presentDetails).toHaveBeenCalledWith({ trigger_id: "tr" });
+    __setSlackClientForTests({ chat: { unfurl } } as never);
+    await unfurlLinks("C1", "1.2", { "https://x.test/a": [{ type: "divider" }] });
+    expect(unfurl).toHaveBeenCalledWith({
+      channel: "C1",
+      ts: "1.2",
+      unfurls: { "https://x.test/a": { blocks: [{ type: "divider" }] } },
+    });
   });
 
   it.each([
-    [{ channel: { id: "C1" } }, true],
-    [{ channel: { id: "C1", is_ext_shared: true } }, false],
-    [{ channel: { id: "C1", is_pending_ext_shared: true } }, false],
-    [{}, false],
-  ])("reads %j as internal: %s", async (res, internal) => {
+    [{ channel: { id: "C1" } }, { isPrivate: false, isShared: false }],
+    [{ channel: { id: "C1", is_private: true } }, { isPrivate: true, isShared: false }],
+    [{ channel: { id: "C1", is_ext_shared: true } }, { isPrivate: false, isShared: true }],
+    [{ channel: { id: "C1", is_pending_ext_shared: true } }, { isPrivate: false, isShared: true }],
+    [{}, null],
+  ])("reads %j as %j", async (res, expected) => {
     __setSlackClientForTests({ conversations: { info: vi.fn().mockResolvedValue(res) } } as never);
-    expect(await isInternalConversation("C1")).toBe(internal);
+    expect(await conversationInfo("C1")).toEqual(expected);
   });
 
-  it("treats a channel Slack won't describe as not internal", async () => {
+  it("knows nothing about a channel Slack won't describe", async () => {
     __setSlackClientForTests({ conversations: { info: vi.fn().mockRejectedValue(new Error("channel_not_found")) } } as never);
-    expect(await isInternalConversation("C1")).toBe(false);
+    expect(await conversationInfo("C1")).toBeNull();
   });
 });
 
