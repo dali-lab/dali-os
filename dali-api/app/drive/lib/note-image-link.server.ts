@@ -35,7 +35,7 @@ export async function createNoteImageUrl(page: NotePreviewPage, audience: Audien
 
 /** The picture behind a signed address, or null once the note's access has changed. */
 export async function loadSignedNoteImage(pageId: string, version: string, signature: string): Promise<Buffer | null> {
-  const page = await prisma.page.findUnique({ where: { id: pageId }, select: NOTE_PREVIEW_SELECT });
+  const page = await prisma.page.findUnique({ where: { id: pageId }, select: { ...NOTE_PREVIEW_SELECT, parent: { select: { kind: true, title: true } } } });
   const audience = page && (await pageAudience(page));
   if (!page || !audience || !matches(signature, sign(pageId, version, audience))) return null;
   const stored = await readPreviewImage("document", pageId, version);

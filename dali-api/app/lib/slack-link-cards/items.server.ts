@@ -1,6 +1,6 @@
 import { canViewMeeting } from "~/calendar/lib/meeting-access.server";
 import { noteForOccurrence, resolveOccurrence } from "~/calendar/lib/meeting-occurrences";
-import { noteTabLabel, openingTab } from "~/components/notebooks/note-trail";
+import { noteTabLabel, openingTab, standaloneNoteTitle } from "~/components/notebooks/note-trail";
 import { createNoteImageUrl } from "~/drive/lib/note-image-link.server";
 import { NOTE_PREVIEW_SELECT } from "~/drive/lib/public-note.server";
 import { prisma } from "~/lib/db.server";
@@ -64,7 +64,7 @@ async function documentCard(id: string, { posterId, origin, inCoreChannel }: Pla
   if (!(await getPageAccess(posterId, page)).canView) return null;
 
   const notebook = page.parent?.kind === "Notebook" ? page.parent.title.trim() : "";
-  const title = page.title.trim() || notebook || "Untitled";
+  const title = standaloneNoteTitle(page);
   if (page.kind === "Notebook") {
     return { kind: "Notebook", title, lines: [[project?.name], [latest && `Latest note: ${noteTabLabel(latest) || "Untitled"}`]] };
   }

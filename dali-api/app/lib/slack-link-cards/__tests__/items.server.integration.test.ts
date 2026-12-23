@@ -148,20 +148,23 @@ describe("notebooks", () => {
 
   it("shows a note's picture and names the notebook it is in", async () => {
     const { tabs } = await notebookWith({}, [
-      { title: "Jan 7, 2025", at: earlier },
+      { title: "Kickoff", at: earlier },
+      { title: "Dec 22, 2026", at },
       { title: "", at },
       { title: "Weekly sync", at },
     ]);
-    const [dated, untitled, same] = await Promise.all(tabs.map((t) => card(doc(t.id))));
-    expect(dated).toMatchObject({
+    const [named, ...rest] = await Promise.all(tabs.map((t) => card(doc(t.id))));
+    expect(named).toMatchObject({
       kind: "Meeting notes",
-      title: "Jan 7, 2025",
+      title: "Kickoff",
       lines: [[{ at: earlier, dayOnly: true }, "Weekly sync", "Lanternfish"]],
       imageUrl: expect.stringContaining("/preview.png?"),
     });
-    for (const shown of [untitled, same]) {
+    for (const shown of rest) {
       expect(shown).toMatchObject({ title: "Weekly sync", lines: [[{ at, dayOnly: true }, null, "Lanternfish"]] });
     }
+    expect(render.mock.calls.filter(([html]) => html.includes("<h1>Weekly sync</h1>"))).toHaveLength(3);
+    expect(await fetchImage(rest[0]!.imageUrl!)).toBe(200);
   });
 
   it("shows the notebook's own link as text, with the note it opens on", async () => {

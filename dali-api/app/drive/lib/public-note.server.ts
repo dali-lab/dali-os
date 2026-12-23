@@ -1,3 +1,4 @@
+import { standaloneNoteTitle } from "~/components/notebooks/note-trail";
 import { prisma } from "~/lib/db.server";
 import { PAGE_ACCESS_SELECT } from "~/lib/pageAccess.server";
 import { isPublicDoc } from "~/lib/public-doc.server";
@@ -15,13 +16,20 @@ export const NOTE_PREVIEW_SELECT = {
   meetingOccurrenceStart: true,
 } as const;
 
-export type NotePreviewPage = { id: string; title: string; typography: unknown; meetingOccurrenceStart: Date | null };
+export type NotePreviewPage = {
+  id: string;
+  title: string;
+  typography: unknown;
+  meetingOccurrenceStart: Date | null;
+  /** Left out for a public page, whose notebook's name isn't public. */
+  parent?: { kind: string; title: string } | null;
+};
 
 export async function loadNotePreview(page: NotePreviewPage) {
   const blocks = await readDocAsBlocks(pageDocName(page.id));
   const typography = normalizePageTypography(page.typography);
   const preview: NotePreview = {
-    title: page.title.trim() || "Untitled",
+    title: standaloneNoteTitle(page),
     date: page.meetingOccurrenceStart ? formatDateShort(page.meetingOccurrenceStart) : null,
     blocks: previewBlocks(blocks),
     typography,
