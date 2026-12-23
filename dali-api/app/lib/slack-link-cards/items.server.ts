@@ -3,7 +3,9 @@ import { noteForOccurrence, resolveOccurrence } from "~/calendar/lib/meeting-occ
 import { noteTabLabel, openingTab, standaloneNoteTitle } from "~/components/notebooks/note-trail";
 import { createNoteImageUrl } from "~/drive/lib/note-image-link.server";
 import { NOTE_PREVIEW_SELECT } from "~/drive/lib/public-note.server";
+import type { PageKind } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
+import { canViewFile } from "~/lib/fileAccess.server";
 import { getPageAccess, PAGE_ACCESS_SELECT, pageAudience } from "~/lib/pageAccess.server";
 import { isCurrentMember, isLabMember } from "~/lib/roles";
 import { canReadBoardKind } from "~/projects/lib/board-access.server";
@@ -15,6 +17,13 @@ import { linkTargetPath, type LinkTarget } from "./link-target";
 const MAX_NAMES = 3;
 
 type Place = { posterId: string; origin: string; inCoreChannel: boolean };
+
+const PAGE_KINDS: Partial<Record<PageKind, LinkCard["kind"]>> = {
+  FreeForm: "Document",
+  Notebook: "Notebook",
+  Whiteboard: "Whiteboard",
+  Slides: "Slides",
+};
 
 const hasUrl = (text: string) => /https?:\/\/|www\./i.test(text);
 
@@ -50,7 +59,8 @@ async function documentCard(id: string, { posterId, origin, inCoreChannel }: Pla
       parent: { select: { kind: true, title: true } },
     },
   });
-  if (!page || page.mentorNote || (page.kind !== "FreeForm" && page.kind !== "Notebook")) return null;
+  const shown = page && PAGE_KINDS[page.kind];
+  if (!shown || page.mentorNote) return null;
   const audience = await pageAudience(page);
   if (!audience) return null;
   const latest = page.kind === "Notebook" ? await latestNoteIn(page.id) : null;
@@ -69,11 +79,38 @@ async function documentCard(id: string, { posterId, origin, inCoreChannel }: Pla
     return { kind: "Notebook", title, lines: [[project?.name], [latest && `Latest note: ${noteTabLabel(latest) || "Untitled"}`]] };
   }
   return {
-    kind: meetingAt ? "Meeting notes" : "Document",
+    kind: shown === "Document" && meetingAt ? "Meeting notes" : shown,
     title,
     lines: [[meetingAt && { at: meetingAt, dayOnly: true }, notebook === title ? null : notebook || null, project?.name]],
-    imageUrl: audience === "lab" || inCoreChannel ? await createNoteImageUrl(page, audience, origin) : null,
+    imageUrl:
+      shown === "Document" && (audience === "lab" || inCoreChannel) ? await createNoteImageUrl(page, audience, origin) : null,
   };
+}
+
+async function fileCard(id: string, { posterId }: Place): Promise<LinkCard | null> {
+  const file = await prisma.projectFile.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      title: true,
+      projectId: true,
+      project: { select: { name: true, kind: true } },
+      workspaceType: true,
+      workspaceId: true,
+      folderPageId: true,
+      linkAccess: true,
+      linkPermission: true,
+      archivedAt: true,
+    },
+  });
+  if (!file || file.archivedAt) return null;
+  if (file.project ? file.project.kind !== "Standard" : file.workspaceType !== "Lab") return null;
+  if (file.folderPageId) {
+    const folder = await prisma.page.findUnique({ where: { id: file.folderPageId }, select: PAGE_ACCESS_SELECT });
+    if (!folder || (await pageAudience(folder)) !== "lab") return null;
+  }
+  if (!(await canViewFile(posterId, file))) return null;
+  return { kind: "File", title: file.title, lines: [[file.project?.name]] };
 }
 
 async function meetingCard(
@@ -195,7 +232,11 @@ async function taskCard(id: string, { posterId }: Place): Promise<LinkCard | nul
 export async function loadLinkCard(target: LinkTarget, place: Place): Promise<LinkCard | null> {
   switch (target.kind) {
     case "document":
+    case "whiteboard":
+    case "slides":
       return documentCard(target.id, place);
+    case "file":
+      return fileCard(target.id, place);
     case "meeting":
       return meetingCard(target, place);
     case "project":

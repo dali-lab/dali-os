@@ -7,7 +7,7 @@ keywords: [slack, link, preview, card, unfurl, picture, share]
 questions: ["What do people see when I post a DALI OS link in Slack?", "Why doesn't my link show a preview in Slack?", "Who can read the picture of my meeting notes in Slack?"]
 ---
 
-Post a link to a document, meeting, project or task in Slack and a preview appears under your message.
+Post a link to a document, whiteboard, slides, file, meeting, project or task in Slack and a preview appears under your message.
 
 ## What the preview shows
 
@@ -16,6 +16,7 @@ Post a link to a document, meeting, project or task in Slack and a preview appea
 - **Core meeting notes**: the title and date. The picture shows only in Core's own channel.
 - **Meetings**: the time, room, project, who's invited, the first line of the description, and **Open notes** if the whole lab can open the notes. Core meetings show only the title, time and room.
 - **Projects**: the first line of the description.
+- **Whiteboards, slides and files** the whole lab can open: the name and project.
 - **Tasks**: the status, due date, who it's assigned to and the project.
 
 Everyone in the conversation sees the preview, including guests and people who can't open the link. It stays as it was when you posted it, even if the item changes later.

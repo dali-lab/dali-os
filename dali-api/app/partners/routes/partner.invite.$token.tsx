@@ -7,12 +7,17 @@ import {
   acceptPartnerInvite,
   peekPartnerInvite,
 } from "~/partners/lib/invites.server";
+import { linkPreviewTags } from "~/lib/preview-image/link-preview-tags";
 import { useOsShellRoot } from "~/lib/os-shell";
 import { buttonClasses } from "~/components/ui/Button";
 
-export const meta: Route.MetaFunction = () => [
-  { title: "DALI OS · Partner invitation" },
-];
+export const meta: Route.MetaFunction = () =>
+  linkPreviewTags({
+    title: "You're invited to DALI OS",
+    pageTitle: "DALI OS · Partner invitation",
+    description: "Accept the invitation to work with DALI Lab in the partner portal.",
+    noindex: true,
+  });
 
 // Same GET-landing / POST-consume shape as the magic-link verify route —
 // scanners must not be able to burn the invite.

@@ -128,6 +128,48 @@ describe("documents", () => {
   });
 });
 
+describe("whiteboards, slides and files", () => {
+  it("names a project whiteboard and deck, without a picture", async () => {
+    for (const [kind, target, label] of [
+      ["Whiteboard", "whiteboard", "Whiteboard"],
+      ["Slides", "slides", "Slides"],
+    ] as const) {
+      const page = await makePage({ kind });
+      const shown = await card({ kind: target, id: page.id });
+      expect(shown).toMatchObject({ kind: label, title: "Winter scope", imageUrl: null });
+      expect(shown!.lines[0]).toContain("Lanternfish");
+      expect(await card({ kind: target, id: page.id }, outsider)).toBeNull();
+      const personal = await makePage({ kind, workspaceType: "Member", workspaceId: owner.id });
+      expect(await card({ kind: target, id: personal.id }, owner)).toBeNull();
+    }
+    expect(render).not.toHaveBeenCalled();
+  });
+
+  it("names a file only when the whole lab can open it", async () => {
+    const make = (data: Partial<Prisma.ProjectFileUncheckedCreateInput>) =>
+      prisma.projectFile.create({ data: { title: "Budget.pdf", ...data } as Prisma.ProjectFileUncheckedCreateInput });
+    const limited = await makePage({ kind: "Folder", scopeKind: "Private" });
+    const open = await makePage({ kind: "Folder" });
+    const board = await prisma.project.create({ data: { name: "Core", kind: "CoreBoard" } });
+    for (const data of [{ projectId: project.id }, { projectId: project.id, folderPageId: open.id }]) {
+      const file = await make(data);
+      expect(await card({ kind: "file", id: file.id })).toEqual({ kind: "File", title: "Budget.pdf", lines: [["Lanternfish"]] });
+      expect(await card({ kind: "file", id: file.id }, outsider)).toBeNull();
+    }
+    expect(await card({ kind: "file", id: (await make({ workspaceType: "Lab" })).id })).toMatchObject({ kind: "File" });
+    for (const data of [
+      { workspaceType: "Member" as const, workspaceId: owner.id },
+      { workspaceType: "Core" as const },
+      { projectId: board.id },
+      { projectId: project.id, folderPageId: limited.id },
+      { projectId: project.id, archivedAt: new Date() },
+    ]) {
+      expect(await card({ kind: "file", id: (await make(data)).id }, owner, true)).toBeNull();
+    }
+    expect(await card({ kind: "file", id: "nope" }, owner)).toBeNull();
+  });
+});
+
 describe("notebooks", () => {
   const earlier = new Date("2025-01-07T17:00:00Z");
   const notebookWith = async (over: Partial<Prisma.PageUncheckedCreateInput>, notes: Array<{ title: string; at: Date }>) => {

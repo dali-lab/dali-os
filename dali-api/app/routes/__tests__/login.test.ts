@@ -24,13 +24,16 @@ vi.mock("~/lib/betterauth.server", () => ({
 const mockAlumniLandingFor = vi.hoisted(() => vi.fn());
 vi.mock("~/alumni/lib/alumni-onboarding.server", () => ({ alumniLandingFor: mockAlumniLandingFor }));
 
+vi.mock("~/education/lib/offering-preview.server", () => ({ offeringPreviewFor: vi.fn() }));
+
 const mockRedirectRestoringAdmin = vi.hoisted(() => vi.fn());
 vi.mock("~/lib/impersonation-restore.server", () => ({ redirectRestoringAdmin: mockRedirectRestoringAdmin }));
 
 import { _resetForTests } from "~/lib/rate-limit";
 import { requireAuth } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
-import { action, loader } from "~/routes/login";
+import { offeringPreviewFor } from "~/education/lib/offering-preview.server";
+import { action, loader, meta } from "~/routes/login";
 
 const mockRequireAuth = vi.mocked(requireAuth);
 const mockMemberFind = vi.mocked(prisma.dALIMember.findUnique);
@@ -498,5 +501,32 @@ describe("POST /login rate-limit scoping", () => {
       expect(res.status).toBe(302);
     }
     expect(mockSignInEmailOTP).toHaveBeenCalledTimes(6);
+  });
+});
+
+describe("sign-in page link preview", () => {
+  const tags = (data: unknown) =>
+    Object.fromEntries((meta({ data } as never) as Record<string, string>[]).map((t) => [t.property ?? t.name ?? "title", t.content ?? t.title]));
+
+  it("says only that the page is private, for any link that isn't a public offering", async () => {
+    mockRequireAuth.mockResolvedValue({ ok: false } as any);
+    mockRedirectRestoringAdmin.mockResolvedValue(null);
+    vi.mocked(offeringPreviewFor).mockResolvedValue(null);
+    const data = await loader({ request: new Request("http://localhost/login?next=%2Fprojects%2Fp1") } as any);
+    expect(offeringPreviewFor).toHaveBeenCalledWith("/projects/p1");
+    expect(tags(data)).toMatchObject({
+      title: "DALI OS · Sign in",
+      "og:title": "Sign in to DALI OS",
+      "og:description": "This page is private. Sign in to open it.",
+    });
+    expect(tags(data)["og:image"]).toBeUndefined();
+  });
+
+  it("describes the offering a visitor was headed for", async () => {
+    mockRequireAuth.mockResolvedValue({ ok: false } as any);
+    mockRedirectRestoringAdmin.mockResolvedValue(null);
+    vi.mocked(offeringPreviewFor).mockResolvedValue({ title: "Intro to Figma", description: "Workshop", image: { url: "https://x.test/p.png", alt: "a" } });
+    const data = await loader({ request: new Request("http://localhost/login?next=%2Feducation%2Fo1") } as any);
+    expect(tags(data)).toMatchObject({ title: "DALI OS · Sign in", "og:title": "Intro to Figma", "og:image": "https://x.test/p.png" });
   });
 });

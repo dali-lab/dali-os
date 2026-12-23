@@ -81,6 +81,7 @@ Behind the `slack-link-previews` feature flag. When someone posts a link to a do
 | Lab or project meeting | Title, time, room, project, who's invited, first line of the description, and **Open notes** |
 | Core meeting | Title, time and room |
 | Project | First line of its description |
+| Whiteboard, slides or file | Project |
 | Task | Status, due date, assignees and project |
 
 Nothing for personal notes, invite-only meetings, limited folders, other Core documents, other kinds of page, message drafts, or channels shared with another organization. Those links show the sign-in page's text. Like Slack DMs, it only sends in prod unless `NOTIFY_SLACK_DM_OVERRIDE=1`.

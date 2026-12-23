@@ -82,6 +82,10 @@ export const PUBLIC_HANDLERS: AllowedGroup[] = [
     handlers: ["routes/documents.$pageId.preview-image.ts#loader", "routes/documents.$pageId.public.tsx#loader"],
   },
   {
+    reason: "Link preview image for an education offering. Serves only published offerings, which dali.website already lists.",
+    handlers: ["education/routes/education.$offeringId.preview-image.ts#loader"],
+  },
+  {
     reason: "Old addresses. Redirects to the new address and reads nothing.",
     handlers: ["routes/legacy-redirect.ts#loader"],
   },

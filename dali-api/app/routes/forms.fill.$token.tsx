@@ -22,12 +22,16 @@ import {
   MemberFormShell,
 } from "~/forms/components/MemberFormFillView";
 import { buttonClasses } from "~/components/ui/Button";
+import { formPreviewText } from "~/forms/lib/form-preview";
+import { linkPreviewTags } from "~/lib/preview-image/link-preview-tags";
 import { useOsShellRoot } from "~/lib/os-shell";
 import { formatApplicationDateTime } from "~/lib/timezone";
 
-export const meta: Route.MetaFunction = ({ data }) => [
-  { title: `${(data as { name?: string })?.name ?? "Form"} · DALI OS` },
-];
+export const meta: Route.MetaFunction = ({ data }) => {
+  const form = data as { name?: string; previewText?: string } | undefined;
+  const title = form?.name ?? "Form";
+  return linkPreviewTags({ title, pageTitle: `${title} · DALI OS`, description: form?.previewText, noindex: true });
+};
 
 // Token-addressed fill route. Who may fill is the form's audience setting
 // (Members / SignedIn / Groups / Public), gated by formFillAccess — the same
@@ -56,6 +60,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       accessDenied: false as const,
       closed: true as const,
       name: closed.name,
+      previewText: "This form is closed.",
       closedAt: closed.closedAt ? formatApplicationDateTime(closed.closedAt) : null,
       submittedAt: block ? formatApplicationDateTime(block.at) : null,
       editFormHref:
@@ -173,6 +178,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   return {
     accessDenied: false as const,
     ...form,
+    previewText: formPreviewText(form.description, meta.closesAt),
     token: params.token!,
     educationSessionId,
     educationOfferingId,

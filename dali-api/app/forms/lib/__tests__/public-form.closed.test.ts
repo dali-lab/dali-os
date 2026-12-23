@@ -88,7 +88,7 @@ describe("a published form with a future close time", () => {
   });
 
   it("is fillable", async () => {
-    expect(await formAccessMeta("tok")).toEqual({ id: "form-1", name: "Showcase registration" });
+    expect(await formAccessMeta("tok")).toEqual({ id: "form-1", name: "Showcase registration", closesAt: expect.any(Date) });
     expect(await closedFormMeta("tok")).toBeNull();
   });
 

@@ -9,6 +9,10 @@ describe("parseLinkTarget", () => {
   it.each([
     ["/documents/d1", { kind: "document", id: "d1" }],
     ["/documents/d1/public", { kind: "document", id: "d1" }],
+    ["/whiteboard/w1", { kind: "whiteboard", id: "w1" }],
+    ["/slides/s1", { kind: "slides", id: "s1" }],
+    ["/slides/s1/present", { kind: "slides", id: "s1" }],
+    ["/documents/file/f1", { kind: "file", id: "f1" }],
     ["/projects/p1", { kind: "project", id: "p1" }],
     ["/projects/p1?tab=meetings", { kind: "project", id: "p1" }],
     ["/projects/p1?tab=board&task=t1", { kind: "task", id: "t1", projectId: "p1" }],
@@ -38,7 +42,7 @@ describe("parseLinkTarget", () => {
 });
 
 describe("linkTargetPath", () => {
-  it.each(["/documents/d1", "/projects/p1", "/projects/p1?tab=progress&task=t1", "/calendar/meeting/m1",
+  it.each(["/documents/d1", "/documents/file/f1", "/whiteboard/w1", "/slides/s1", "/projects/p1", "/projects/p1?tab=progress&task=t1", "/calendar/meeting/m1",
     `/calendar/meeting/m1?occurrence=${encodeURIComponent(AT)}`,
   ])("round-trips %s", (path) => expect(linkTargetPath(parse(path)!)).toBe(path));
 });

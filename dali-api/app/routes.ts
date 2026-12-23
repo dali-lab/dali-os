@@ -420,6 +420,7 @@ export default [
 
   // Education certificates (no layout — portal users open these too; the PDF
   // is a resource route that streams a bare body).
+  route("education/:offeringId/preview.png", "education/routes/education.$offeringId.preview-image.ts"),
   route("education/certificates/:certificateId", "education/routes/certificates.$certificateId.tsx"),
   route("education/certificates/:certificateId/pdf", "education/routes/certificates.$certificateId.pdf.ts"),
 

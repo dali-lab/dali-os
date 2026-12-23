@@ -1,6 +1,7 @@
 import { redirect, useActionData, useLoaderData, useNavigation } from "react-router";
 import type { Route } from "./+types/alumni.invite.$token";
 import { requireAuth } from "~/lib/auth";
+import { linkPreviewTags } from "~/lib/preview-image/link-preview-tags";
 import { logAuditEvent } from "~/lib/audit";
 import { getClientIp } from "~/lib/rate-limit";
 import { clearSessionCookie } from "~/lib/cookies";
@@ -11,7 +12,13 @@ import { alumniLandingFor } from "~/alumni/lib/alumni-onboarding.server";
 import { adoptInviteAddress } from "~/members/lib/contact-email.server";
 import { InviteLanding } from "~/components/alumni-onboarding/InviteLanding";
 
-export const meta: Route.MetaFunction = () => [{ title: "DALI OS · Welcome back" }];
+export const meta: Route.MetaFunction = () =>
+  linkPreviewTags({
+    title: "Welcome back to DALI",
+    pageTitle: "DALI OS · Welcome back",
+    description: "Open your invitation to join DALI OS as an alum.",
+    noindex: true,
+  });
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const invite = await lookupAlumniInvite(params.token);

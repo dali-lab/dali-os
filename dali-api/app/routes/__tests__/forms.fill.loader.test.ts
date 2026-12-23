@@ -39,7 +39,7 @@ import { applicantFillRedirect } from "~/forms/lib/form-usages.server";
 import { canFillEducationForm, educationFillBlock } from "~/education/lib/feedback.server";
 import { canBuildForm } from "~/forms/lib/form-access.server";
 import { loadEditableResponse, loadResponseForEditing } from "~/forms/lib/form-response.server";
-import { loader } from "~/routes/forms.fill.$token";
+import { loader, meta } from "~/routes/forms.fill.$token";
 
 const FORM = { formId: "f1", name: "Feedback", questions: [], versionId: "v1" };
 
@@ -183,6 +183,7 @@ describe("forms.fill loader on a closed form", () => {
       accessDenied: false,
       closed: true,
       name: "Bids",
+      previewText: "This form is closed.",
       closedAt: "Mon, Dec 14, 11:59 PM ET",
       submittedAt: null,
       editFormHref: null,
@@ -230,5 +231,46 @@ describe("forms.fill loader on a closed form", () => {
   it("still 404s a token no form has", async () => {
     vi.mocked(closedFormMeta).mockResolvedValue(null);
     await expect(run("http://os.test/forms/fill/tok")).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("form link preview", () => {
+  const tagsFor = async () =>
+    Object.fromEntries(
+      (meta({ data: await run("https://os.test/forms/fill/tok") } as never) as Record<string, string>[]).map((t) => [
+        t.property ?? t.name ?? "title",
+        t.content ?? t.title,
+      ]),
+    );
+
+  beforeEach(() => {
+    vi.mocked(requireAuth).mockResolvedValue({ ok: false } as never);
+    vi.mocked(formFillAccess).mockResolvedValue("ok");
+  });
+
+  it("shows a public form's name, closing date and opening line", async () => {
+    vi.mocked(formAccessMeta).mockResolvedValue({ id: "f1", name: "Feedback", closesAt: new Date("2027-01-08T17:00:00Z") });
+    vi.mocked(loadPublicForm).mockResolvedValue({
+      ...FORM,
+      description: [{ id: "a", type: "paragraph", props: {}, content: [{ type: "text", text: "Tell us how it went.", styles: {} }], children: [] }],
+    } as never);
+    expect(await tagsFor()).toMatchObject({
+      title: "Feedback · DALI OS",
+      "og:title": "Feedback",
+      "og:description": "Open until Jan 8, 2027. Tell us how it went.",
+      robots: "noindex",
+    });
+  });
+
+  it("still says something when the form has no description, or is closed", async () => {
+    expect((await tagsFor())["og:description"]).toBe("Fill out this form for DALI Lab.");
+    vi.mocked(formAccessMeta).mockResolvedValue(null);
+    vi.mocked(closedFormMeta).mockResolvedValue({ id: "f1", name: "Feedback", closedAt: null });
+    expect((await tagsFor())["og:description"]).toBe("This form is closed.");
+  });
+
+  it("sends a form that needs sign-in to the sign-in page, so its name never shows", async () => {
+    vi.mocked(formFillAccess).mockResolvedValue("login");
+    expect(((await run("https://os.test/forms/fill/tok")) as Response).headers.get("Location")).toBe("/login");
   });
 });
