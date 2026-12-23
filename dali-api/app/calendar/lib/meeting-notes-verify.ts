@@ -7,6 +7,7 @@
 
 import type {
   EnhanceActionItem,
+  EnhanceBlockInsertOp,
   EnhanceBlockOp,
   EnhancePlan,
   EnhanceVerified,
@@ -79,6 +80,23 @@ function contentWords(text: string): Set<string> {
   const words = text.toLowerCase().match(CONTENT_WORD_RE) ?? [];
   return new Set(words.filter((w) => !STOPWORDS.has(w)));
 }
+
+function termsOf(text: string): Set<string> {
+  return new Set([...contentWords(text), ...(text.match(NUMBER_RE) ?? [])]);
+}
+
+/** The one cite worth showing: its line shares the most words and numbers with `terms`. Ties go to the earlier cite in the list. */
+function bestCite(terms: Set<string>, cites: number[], matchedLines: VerifyTranscriptLine[]): number[] {
+  let best = -1;
+  let bestScore = -1;
+  matchedLines.forEach((line, i) => {
+    const score = [...termsOf(line.text)].filter((t) => terms.has(t)).length;
+    if (score > bestScore) [best, bestScore] = [i, score];
+  });
+  return best < 0 ? [] : [cites[best]!];
+}
+
+const isOpeningSummary = (block: EnhanceBlockInsertOp) => block.type === "paragraph" && block.after === null && !block.under;
 
 function hasOverlap(a: Set<string>, b: Set<string>): boolean {
   for (const w of a) if (b.has(w)) return true;
@@ -203,7 +221,7 @@ function verifyActionItem(
     }
   }
   return {
-    item: { ...item, cites, ownerUserId },
+    item: { ...item, cites: bestCite(termsOf(item.text), cites, matchedLines), ownerUserId },
     droppedCites: dropped,
     unmatchedOwner,
   };
@@ -236,7 +254,7 @@ export function verifyEnhancePlan(
       const { cites, dropped, matchedLines } = filterCites(block.cites, lines);
       droppedCites += dropped;
       const original = originalText.get(block.id);
-      if (original === undefined) return [{ ...block, cites }];
+      if (original === undefined) return [{ ...block, cites: bestCite(termsOf(block.text), cites, matchedLines) }];
 
       const added = addedTerms(block.text, original);
       if (added.size === 0) return [{ id: block.id, op: "keep" }];
@@ -249,7 +267,7 @@ export function verifyEnhancePlan(
         droppedBlocks++;
         return [{ id: block.id, op: "keep" }];
       }
-      return [{ ...block, cites }];
+      return [{ ...block, cites: bestCite(added, cites, matchedLines) }];
     }
 
     // op === "insert"
@@ -266,7 +284,7 @@ export function verifyEnhancePlan(
       droppedBlocks++;
       return [];
     }
-    return [{ ...block, cites }];
+    return [{ ...block, cites: isOpeningSummary(block) ? [] : bestCite(termsOf(block.text), cites, matchedLines) }];
   });
 
   const actionItems = plan.actionItems.map((item) => {

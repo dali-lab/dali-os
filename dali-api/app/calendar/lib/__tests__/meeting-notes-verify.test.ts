@@ -258,3 +258,59 @@ describe("matchRosterOwner", () => {
     expect(matchRosterOwner("ada lovelace", [{ userId: "u1", name: "Ada Lovelace" }])).toBe("u1");
   });
 });
+
+describe("citations kept per line", () => {
+  const cited = (blocks: EnhancePlan["blocks"], snapshot: Parameters<typeof verifyEnhancePlan>[4] = []) =>
+    verifyEnhancePlan({ blocks, actionItems: [] }, lines, [], null, snapshot).plan.blocks;
+
+  it("is the one whose transcript line best matches an inserted line", () => {
+    const text = "Ada sends the partner the revised scope after the dashboard decision";
+    expect(cited([{ op: "insert", after: "b1", type: "bulletListItem", text, cites: [100, 200] }])).toEqual([
+      { op: "insert", after: "b1", type: "bulletListItem", text, cites: [200] },
+    ]);
+  });
+
+  it("goes by what an expand added, not by the author's words", () => {
+    const text = "dashboard admin decided: partner gets the revised scope Friday";
+    const snapshot = [{ id: "b1", type: "paragraph", text: "dashboard admin decided" }];
+    expect(cited([{ id: "b1", op: "expand", text, cites: [100, 200] }], snapshot)).toEqual([
+      { id: "b1", op: "expand", text, cites: [200] },
+    ]);
+  });
+
+  it("is the first listed when two match equally", () => {
+    expect(cited([{ op: "insert", after: "b1", type: "bulletListItem", text: "dashboard partner", cites: [200, 100] }])).toMatchObject([
+      { cites: [200] },
+    ]);
+  });
+
+  it("is one for an action item, with every cite still counting as owner evidence", () => {
+    const roster = [{ userId: "u1", name: "Ada Lovelace" }];
+    const far = [lines[0]!, { at: 120, text: "Next topic." }, { at: 140, text: "And another." }, lines[1]!];
+    const { plan } = verifyEnhancePlan(
+      { blocks: [], actionItems: [{ text: "Drop the admin dashboard", ownerName: "Ada", cites: [100, 200] }] },
+      far,
+      roster,
+    );
+    expect(plan.actionItems).toMatchObject([{ cites: [100], ownerUserId: "u1" }]);
+  });
+
+  it("is none for a supported opening summary", () => {
+    const text = "Dropped the dashboard. Ada sends the revised scope.";
+    expect(cited([{ op: "insert", after: null, type: "paragraph", text, cites: [100, 200] }])).toEqual([
+      { op: "insert", after: null, type: "paragraph", text, cites: [] },
+    ]);
+  });
+
+  it("still drops an opening summary the transcript doesn't support", () => {
+    const summary = (text: string, cites: number[]) => cited([{ op: "insert", after: null, type: "paragraph", text, cites }]);
+    expect(summary("Dropped the dashboard.", [])).toEqual([]);
+    expect(summary("Unrelated weather talk.", [100])).toEqual([]);
+  });
+
+  it("stays on other lines at the top of a note", () => {
+    expect(cited([{ op: "insert", after: null, type: "bulletListItem", text: "Dropped the dashboard", cites: [100] }])).toMatchObject([
+      { cites: [100] },
+    ]);
+  });
+});
