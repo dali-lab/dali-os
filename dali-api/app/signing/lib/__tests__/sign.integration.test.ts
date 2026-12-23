@@ -230,4 +230,24 @@ describe("recordSignature mentee gates (real database)", () => {
     await settle();
     expect(invalidateLayoutCache).not.toHaveBeenCalled();
   });
+
+  it("keeps the mentor's and the mentee's names on both saved copies", async () => {
+    const { ada, alan, binding } = await seedCountersign(true);
+    const variable = (name: string) => ({ type: "variable", props: { name, value: "" } });
+    await prisma.signingDocumentVersion.updateMany({
+      data: {
+        body: [{ id: "p1", type: "paragraph", props: {}, content: [variable("memberName"), variable("menteeName")], children: [] }],
+      },
+    });
+
+    await recordSignature({ bindingId: binding.id, signerUserId: ada.id, fieldValues: {}, request });
+    await recordSignature({ bindingId: binding.id, signerUserId: alan.id, roleKey: "mentee", fieldValues: {}, request });
+
+    const rows = await prisma.signingSignature.findMany({ orderBy: { signedAt: "asc" } });
+    expect(rows.map((r) => r.roleKey)).toEqual(["member", "mentee"]);
+    for (const row of rows) {
+      const [block] = row.frozenBody as { content: { props: { value: string } }[] }[];
+      expect(block.content.map((c) => c.props.value)).toEqual(["Ada Lovelace", "Alan Turing"]);
+    }
+  });
 });

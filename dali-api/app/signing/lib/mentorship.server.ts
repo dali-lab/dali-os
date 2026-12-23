@@ -15,3 +15,22 @@ export async function menteesOf(mentorUserId: string, termId: string): Promise<s
   });
   return [...new Set(pairs.map((p) => p.menteeUserId))];
 }
+
+// A mentee can have several mentors but countersigns once, so the first mentor to sign is the counterpart.
+export async function firstSignedMentorSignature(
+  menteeUserId: string,
+  binding: { bindingId: string; versionId: string; termId: string },
+) {
+  const mentorIds = await mentorsOf(menteeUserId, binding.termId);
+  if (mentorIds.length === 0) return null;
+  return prisma.signingSignature.findFirst({
+    where: {
+      bindingId: binding.bindingId,
+      roleKey: "member",
+      versionId: binding.versionId,
+      signerUserId: { in: mentorIds },
+    },
+    orderBy: { signedAt: "asc" },
+    select: { fieldValues: true, signer: { select: { firstName: true, lastName: true } } },
+  });
+}
