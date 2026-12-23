@@ -8,14 +8,16 @@ import { notePreviewVersion } from "~/drive/lib/note-preview-image.server";
 import { loadPublicNote } from "~/drive/lib/public-note.server";
 import { prisma } from "~/lib/db.server";
 import { fullName } from "~/lib/display";
-import { PAGE_ACCESS_SELECT, getPageAccess, labMembersCanView } from "~/lib/pageAccess.server";
+import { PAGE_ACCESS_SELECT, getPageAccess, pageAudience } from "~/lib/pageAccess.server";
 import { isCurrentMember, isLabMember } from "~/lib/roles";
 import { boardTaskReadFilter, canReadBoardKind } from "~/projects/lib/board-access.server";
 import { TASK_STATUS_LABELS } from "~/projects/lib/task-board";
+import { channelName } from "~/slack/lib/slack-client";
 import type { LinkCard, LinkDetails } from "./entity";
 import type { LinkTarget } from "./link-target";
 
 const MAX_LISTED = 10;
+const CORE_CHANNEL = "core";
 
 type Loaded = {
   card: LinkCard;
@@ -23,6 +25,8 @@ type Loaded = {
   labWide: boolean;
   /** Everyone on this project can open the item, so its card may be shown in the project's own channel. */
   projectWide?: string | null;
+  /** A Core meeting or its notes, whose card may be shown in Core's channel. */
+  coreMeeting?: boolean;
   canView: (userId: string) => Promise<boolean>;
   details: (userId: string) => Promise<LinkDetails>;
 };
@@ -73,11 +77,11 @@ async function loadDocument(id: string, origin: string): Promise<Loaded | null> 
     },
   });
   if (!page || page.archivedAt || page.mentorNote || (page.kind !== "FreeForm" && page.kind !== "Notebook")) return null;
-  const [project, labWide, imageUrl] = await Promise.all([
+  const [project, audience, imageUrl] = await Promise.all([
     page.workspaceType === "Project" && page.workspaceId
       ? prisma.project.findUnique({ where: { id: page.workspaceId }, select: { name: true, kind: true } })
       : null,
-    labMembersCanView(page),
+    pageAudience(page),
     page.kind === "FreeForm" ? publicImageUrl(page.id, origin) : null,
   ]);
   return {
@@ -89,7 +93,8 @@ async function loadDocument(id: string, origin: string): Promise<Loaded | null> 
       project: project?.name,
       imageUrl,
     },
-    labWide: labWide && (!project || project.kind === "Standard"),
+    labWide: audience === "lab" && (!project || project.kind === "Standard"),
+    coreMeeting: audience === "core" && page.meetingOccurrenceStart !== null,
     canView: async (userId) => (await getPageAccess(userId, page)).canView,
     details: async () => ({
       facts: [{ label: "Created by", value: fullName(page.createdBy) }],
@@ -138,7 +143,8 @@ async function loadMeeting(id: string, occurrenceAt: Date | null): Promise<Loade
       project: meeting.project?.name,
     },
     labWide,
-    projectWide: meeting.isCoreMeeting ? null : meeting.projectId,
+    projectWide: meeting.projectId,
+    coreMeeting: meeting.isCoreMeeting,
     canView: async (userId) =>
       (meeting.scopeType === "None" && (await isCurrentMember(userId))) || canViewMeeting(userId, meeting),
     details: async (userId) => {
@@ -222,7 +228,7 @@ async function isProjectChannel(projectId: string, channel: string): Promise<boo
   return project !== null;
 }
 
-/** The card for a whole conversation, or null unless the person posting and everyone it's meant for can open the item: the lab, or a project's team in that project's channel. */
+/** The card for a whole conversation, or null unless the person posting and everyone it's meant for can open the item: the lab, a project's team in that project's channel, or Core in Core's. */
 export async function loadLinkCard(
   target: LinkTarget,
   posterId: string,
@@ -231,7 +237,10 @@ export async function loadLinkCard(
 ): Promise<LinkCard | null> {
   const item = await load(target, origin);
   if (!item) return null;
-  const allowedHere = item.labWide || (item.projectWide ? await isProjectChannel(item.projectWide, channel) : false);
+  const allowedHere =
+    item.labWide ||
+    (item.projectWide && (await isProjectChannel(item.projectWide, channel))) ||
+    (item.coreMeeting && (await channelName(channel)) === CORE_CHANNEL);
   return allowedHere && (await item.canView(posterId)) ? item.card : null;
 }
 
