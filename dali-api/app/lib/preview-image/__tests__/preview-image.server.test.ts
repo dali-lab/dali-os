@@ -40,7 +40,7 @@ describe("getPreviewImage", () => {
   it("renders and overwrites the same key when the stored version is old", async () => {
     vi.mocked(getObjectWithMetadata).mockResolvedValue({ body: STORED, metadata: { v: "v0" } });
     expect(await getPreviewImage(image({ id: "same" }))).toEqual(PNG);
-    expect(renderHtmlToPng).toHaveBeenCalledWith("<p>hi</p>", { w: 1200, h: 630 });
+    expect(renderHtmlToPng).toHaveBeenCalledWith("<p>hi</p>", { w: 1200, h: 630 }, { waitUntil: "load" });
     expect(putObject).toHaveBeenCalledWith("link-previews/document/same.png", PNG, "image/png", { v: "v1" });
   });
 

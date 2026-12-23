@@ -29,7 +29,7 @@ const CSS = `
   * { box-sizing: border-box; }
   body { margin: 0; width: ${SIZE.w}px; height: ${SIZE.h}px; overflow: hidden; position: relative; background: #f3f6f9; color: #13293a; font-family: Mulish, "Noto Sans", sans-serif; }
   .cover { position: relative; height: 290px; }
-  .cover > div:first-child { height: 100%; }
+  .cover > :first-child { display: block; width: 100%; height: 100%; object-fit: cover; }
   .chip { position: absolute; top: 32px; display: flex; align-items: center; gap: 12px; padding: 10px 24px; border-radius: 99px; background: #fff; font-size: 26px; line-height: 34px; font-weight: 700; }
   .chip i { width: 14px; height: 14px; border-radius: 50%; background: #78899a; }
   .chip i.open { background: #0f7a4d; }
@@ -45,11 +45,11 @@ const CSS = `
 
 const LONG_TITLE = 34;
 
-/** The offering's card from the education pages. A built-in cover shows as chosen; without one, a pattern picked by its id. */
-export function offeringPreviewMarkup(card: OfferingPreviewCard): string {
-  const cover = isPatternCover(card.coverUrl) ? card.coverUrl : patternCoverUrl(PATTERN_IDS[hashSeed(card.id) % PATTERN_IDS.length]!);
+/** The offering's card from the education pages. Shows the uploaded photo or chosen pattern; without either, a pattern picked by its id. */
+export function offeringPreviewMarkup(card: OfferingPreviewCard, photo: string | null): string {
+  const pattern = isPatternCover(card.coverUrl) ? card.coverUrl : patternCoverUrl(PATTERN_IDS[hashSeed(card.id) % PATTERN_IDS.length]!);
   return `<!doctype html><html lang="en"><head><meta charset="utf-8" /><style>${MULISH_CSS}${CSS}</style></head><body>
-<div class="cover">${renderToStaticMarkup(createElement(CoverThumb, { url: cover }))}
+<div class="cover">${photo ? `<img src="${photo}" alt="" />` : renderToStaticMarkup(createElement(CoverThumb, { url: pattern }))}
 <div class="chip" style="left:64px"><i${card.signUpsOpen ? ' class="open"' : ""}></i>${escapeHtml(card.signUp)}</div>
 <div class="chip" style="right:64px">${escapeHtml(card.type)}</div></div>
 <div class="body"><h1${card.title.length > LONG_TITLE ? ' class="long"' : ""}>${escapeHtml(card.title)}</h1><p>${escapeHtml(card.when)}</p></div>

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const h = vi.hoisted(() => ({ find: vi.fn(), render: vi.fn() }));
+const h = vi.hoisted(() => ({ find: vi.fn(), render: vi.fn(), getObject: vi.fn(), s3: vi.fn() }));
+vi.mock("~/lib/s3.server", () => ({ getObjectWithMetadata: h.getObject, isS3Configured: h.s3 }));
 vi.mock("~/lib/db.server", () => ({ prisma: { educationOffering: { findUnique: h.find } } }));
 vi.mock("~/lib/app-env", () => ({ getFrontendUrl: () => "https://os.test" }));
 vi.mock("~/lib/preview-image/preview-image.server", async () => ({
@@ -35,6 +36,7 @@ beforeEach(() => {
   vi.useFakeTimers({ now: new Date("2026-12-23T17:00:00Z") });
   h.find.mockResolvedValue(offering);
   h.render.mockResolvedValue(Buffer.from("png"));
+  h.s3.mockReturnValue(true);
 });
 afterEach(() => vi.useRealTimers());
 
@@ -89,7 +91,7 @@ describe("the picture", () => {
     expect(await image()).toBe(200);
     const { markup, version, kind } = h.render.mock.lastCall![0];
     expect(kind).toBe("offering");
-    return { html: markup() as string, version };
+    return { html: (await markup()) as string, version };
   };
 
   it("draws the offering's details, escaped, and gets a new address when they change", async () => {
@@ -110,10 +112,33 @@ describe("the picture", () => {
     for (const [, name] of html.matchAll(/var\((--[\w-]+)\)/g)) expect(defined).toContain(name);
   });
 
-  it("draws a pattern, never the photo, for an uploaded cover", async () => {
-    const { html } = await draw({ coverUrl: "offering-covers/poster.webp" });
-    expect(html).not.toContain("offering-covers");
+  const photoKey = "uploads/offering-covers/poster.webp";
+
+  it("shows the uploaded cover photo", async () => {
+    h.getObject.mockResolvedValue({ body: Buffer.from("photo"), metadata: {} });
+    const { html } = await draw({ coverUrl: photoKey });
+    expect(h.getObject).toHaveBeenCalledWith(photoKey);
+    expect(html).toContain(`<img src="data:image/webp;base64,${Buffer.from("photo").toString("base64")}"`);
+  });
+
+  it.each([
+    ["the photo is gone", photoKey, true],
+    ["storage isn't set up", photoKey, false],
+    ["the cover isn't an offering's own image", "uploads/receipts/r1.png", true],
+    ["the file isn't an image", "uploads/offering-covers/a.svg", true],
+  ])("draws a pattern when %s", async (_, coverUrl, configured) => {
+    h.s3.mockReturnValue(configured);
+    h.getObject.mockResolvedValue(null);
+    const { html } = await draw({ coverUrl });
     expect(COVER_PATTERNS.some((p) => html.includes(p.ground))).toBe(true);
+    if (coverUrl !== photoKey || !configured) expect(h.getObject).not.toHaveBeenCalled();
+  });
+
+  it("doesn't settle for a pattern when storage fails, so the photo shows next time", async () => {
+    h.getObject.mockRejectedValue(new Error("storage down"));
+    h.find.mockResolvedValue({ ...offering, coverUrl: photoKey });
+    await image();
+    await expect(h.render.mock.lastCall![0].markup()).rejects.toThrow("storage down");
   });
 
   it("answers 503 when it can't be drawn", async () => {

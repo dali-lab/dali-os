@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { getFrontendUrl } from "~/lib/app-env";
 import { prisma } from "~/lib/db.server";
 import { APPLICATION_TZ } from "~/lib/timezone";
+import { uploadedCoverDataUri } from "~/education/lib/offering-cover.server";
 import { offeringPreviewMarkup } from "~/education/lib/offering-preview-markup.server";
 import { scheduleSummary, sessionDay } from "~/education/lib/offering-schedule";
 import { LINK_PREVIEW_SIZE, type LinkPreviewTags } from "~/lib/preview-image/link-preview-tags";
@@ -79,6 +80,6 @@ export async function renderOfferingPreview(id: string): Promise<Buffer | null |
     id: offering.card.id,
     version: offering.version,
     size: LINK_PREVIEW_SIZE,
-    markup: () => offeringPreviewMarkup(offering.card),
+    markup: async () => offeringPreviewMarkup(offering.card, await uploadedCoverDataUri(offering.card.coverUrl)),
   });
 }

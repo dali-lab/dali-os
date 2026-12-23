@@ -28,7 +28,7 @@ async function load(image: PreviewImage): Promise<Buffer | null> {
   const key = previewImageKey(image.kind, image.id);
   const stored = isS3Configured() ? await readStored(key, image.version).catch(logStorageError("read")) : null;
   if (stored) return stored;
-  const dataUrl = await renderHtmlToPng(await image.markup(), image.size);
+  const dataUrl = await renderHtmlToPng(await image.markup(), image.size, { waitUntil: "load" });
   if (!dataUrl) return null;
   const png = Buffer.from(dataUrl.slice(dataUrl.indexOf(",") + 1), "base64");
   if (isS3Configured()) await putObject(key, png, "image/png", { v: image.version }).catch(logStorageError("write"));
