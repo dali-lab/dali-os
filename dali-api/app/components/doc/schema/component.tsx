@@ -8,7 +8,7 @@ import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { IconButton } from "~/components/ui/IconButton";
 import { buttonClasses } from "~/components/ui/Button";
-import { kindDef, parseComponentData, type ComponentData, type KindDef } from "../components/kinds";
+import { isEmptyComponent, kindDef, parseComponentData, type ComponentData, type KindDef } from "../components/kinds";
 import { ComponentView } from "../components/views";
 import { CardsEditor } from "../components/editors/CardsEditor";
 import { ChipsEditor } from "../components/editors/ChipsEditor";
@@ -257,6 +257,16 @@ export function ComponentBlock({
             setEditing(false);
           }}
         />
+      ) : editable && isEmptyComponent(def, parsed) ? (
+        <button
+          type="button"
+          className="dali-cmp-empty"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => setEditing(true)}
+        >
+          <Plus size={14} strokeWidth={1.5} aria-hidden />
+          Add to {def.title.toLowerCase()}
+        </button>
       ) : (
         <>
           <ComponentView kind={kind} data={parsed} />

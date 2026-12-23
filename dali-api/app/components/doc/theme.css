@@ -465,6 +465,13 @@ html:root .doc-canvas--small .doc-title {
   font-size: 20px;
 }
 
+.dali-doc--page .bn-block-content:is([data-content-type="paragraph"], [data-content-type="bulletListItem"], [data-content-type="numberedListItem"]) {
+  line-height: 1.65;
+}
+.dali-doc--page .bn-block-content[data-content-type="paragraph"] {
+  padding-block: 5px;
+}
+
 /* iOS zooms the page when a focused field's text is under 16px. */
 @media (hover: none) and (pointer: coarse) {
   html:root .dali-doc .bn-editor,
@@ -977,6 +984,9 @@ html.dark .dali-find-match--current {
 }
 .dali-cmp a { color: inherit; text-decoration: none; }
 .dali-doc .dali-cmp a[href], .dali-doc .dali-cmp a[href]:hover { color: inherit; text-decoration: none; }
+.dali-cmp-empty { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; padding: 16px; border: 1px dashed var(--cmp-border); border-radius: 10px; background: transparent; color: var(--color-os-grey); font: inherit; font-size: 0.9em; font-weight: 500; cursor: pointer; }
+.dali-cmp-empty:hover { background: var(--color-os-hover); }
+.dali-cmp-empty:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--os-accent-ink); }
 .dali-cmp--unknown { padding: 12px; border: 1px dashed var(--cmp-border); border-radius: 10px; opacity: 0.7; }
 
 .dali-cmp-tone--neutral { --cmp-tone: var(--os-status-backlog-edge); --cmp-solid: var(--os-status-backlog-fill); --cmp-on: var(--os-status-backlog-ink); }
