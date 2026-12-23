@@ -16,4 +16,16 @@ export type OfferingEmsBooking = {
   approvalStatus: EmsApprovalStatus;
 };
 
+export type EmsCancellationReminderItem = {
+  id: string;
+  emsReservationId: number;
+  summaryUrl: string | null;
+  roomName: string;
+  sessionTitle: string;
+  datetime: string | Date;
+  endsAt: string | Date;
+};
+
+export const emsSummaryUrl = (link: string | null) => (link ? `${EMS_ORIGIN}${link}` : null);
+
 export const EMS_ROOM_REQUEST_URL = `${EMS_ORIGIN}/web/RoomRequest.aspx`;

@@ -2,7 +2,7 @@ import { prisma } from "~/lib/db.server";
 import { termCodeOnOrAfter, termWindows, type TermWindow } from "~/lib/terms";
 import { currentTerm, isCore } from "~/lib/roles";
 import { afterCommit, emit, emitMany, memberActor, withEvents, withEventsTx, type EventTx } from "~/lib/events/emit.server";
-import { emitOfferingUpdated, emitSessionUpdated } from "./offering-events.server";
+import { emitOfferingUpdated, emitSessionUpdated } from "~/lib/offering-events.server";
 import { notifyAdminsOfPromotion } from "~/lib/promotion-notify.server";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { resolveProjectCover } from "~/projects/lib/project-cover.server";
@@ -15,6 +15,8 @@ import { termForOffering } from "./ce-credits.server";
 import { isMultiSession, isOfferingType } from "./offering-type";
 import { parseCompletionRule } from "./completion-rule";
 import { expandSessionRepeat } from "./session-repeat";
+import { deleteAssignmentRow } from "./assignments.server";
+import { remindToCancelRoom } from "./ems-booking.server";
 import { checkSessionJourneyModules } from "./journey-link.server";
 import { APPLICATION_TZ, shiftWallClock, toWallClock, zonedDateTimeLocalToUtc } from "~/lib/timezone";
 
@@ -473,7 +475,7 @@ async function queueInviteCancellations(db: EventTx, eventIds: (string | null)[]
 }
 
 export async function recomputeOfferingDates(offeringId: string, tx?: EventTx): Promise<void> {
-  const sessions = await prisma.educationSession.findMany({
+  const sessions = await (tx ?? prisma).educationSession.findMany({
     where: { offeringId },
     // Ties (same start) fall back to id for a stable, deterministic order.
     orderBy: [{ datetime: "asc" }, { id: "asc" }],
@@ -996,14 +998,34 @@ export async function runOfferingAction(
       const sessionId = String(formData.get("sessionId") ?? "");
       const session = await prisma.educationSession.findUnique({
         where: { id: sessionId },
-        select: { offeringId: true, inviteEventId: true, _count: { select: { attendances: true } } },
+        select: {
+          offeringId: true,
+          inviteEventId: true,
+          sequence: true,
+          title: true,
+          datetime: true,
+          endsAt: true,
+          emsBooking: {
+            select: { emsReservationId: true, emsSummaryLink: true, roomName: true, approvalStatus: true },
+          },
+          _count: { select: { attendances: true } },
+          assignments: { select: { id: true, _count: { select: { submissions: true } } } },
+        },
       });
       if (!session || session.offeringId !== offeringId)
         return bad("Session not found", 404);
       if (session._count.attendances > 0)
         return bad("This session has attendance records and can't be deleted");
+      if (session.assignments.some((a) => a._count.submissions > 0))
+        return bad("Students have already submitted work for this session's assignments, so it can't be deleted");
       await withEvents(async (db) => {
         await queueInviteCancellations(db, [session.inviteEventId]);
+        await remindToCancelRoom(db, session);
+        for (const { id } of session.assignments) {
+          await deleteAssignmentRow(db, { assignmentId: id, offeringId, actorId, request });
+        }
+        await db.page.updateMany({ where: { sessionId }, data: { sessionId: null } });
+        await db.projectFile.updateMany({ where: { sessionId }, data: { sessionId: null } });
         await db.educationSession.delete({ where: { id: sessionId } });
         await emit(db, {
           type: "education.session.deleted",

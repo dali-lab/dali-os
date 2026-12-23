@@ -19,6 +19,7 @@ import {
   setJourneyPublicized,
   setSessionJourneyModules,
   unpairJourney,
+  withCurrentModuleLinks,
 } from "../journey-link.server";
 
 const db = vi.mocked(prisma, true);
@@ -26,6 +27,22 @@ const db = vi.mocked(prisma, true);
 beforeEach(() => {
   vi.clearAllMocks();
   db.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(db)) as never;
+  db.educationSession.findMany.mockResolvedValue([]);
+});
+
+describe("withCurrentModuleLinks", () => {
+  const sessions = [{ id: "s1", journeyModuleIds: ["gone", "a"] }, { id: "s2", journeyModuleIds: [] }];
+
+  it("leaves out modules that are no longer in the journey", () => {
+    expect(withCurrentModuleLinks(sessions, { modules: [{ id: "a", title: "A" }] })).toEqual([
+      { id: "s1", journeyModuleIds: ["a"] },
+      { id: "s2", journeyModuleIds: [] },
+    ]);
+  });
+
+  it("leaves out every link without a paired journey", () => {
+    expect(withCurrentModuleLinks(sessions, null).flatMap((s) => s.journeyModuleIds)).toEqual([]);
+  });
 });
 
 describe("getOfferingJourney", () => {

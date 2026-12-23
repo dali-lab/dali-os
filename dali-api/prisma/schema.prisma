@@ -5379,6 +5379,7 @@ model EducationOffering {
   formBindings         EducationFormBinding[]
   formSubmissions      FormSubmission[]
   tasks                Task[]
+  emsReminders         EmsCancellationReminder[]
 
   createdAt DateTime @default(now())
 }
@@ -5469,6 +5470,23 @@ model EmsBooking {
   updatedAt          DateTime          @updatedAt
 
   @@index([emsReservationId])
+}
+
+// A room still reserved in EMS after its session was deleted. Core clears it
+// once the reservation is cancelled in EMS.
+model EmsCancellationReminder {
+  id               String            @id @default(cuid())
+  offeringId       String
+  offering         EducationOffering @relation(fields: [offeringId], references: [id], onDelete: Cascade)
+  emsReservationId Int
+  emsSummaryLink   String?
+  roomName         String
+  sessionTitle     String
+  datetime         DateTime
+  endsAt           DateTime
+  createdAt        DateTime          @default(now())
+
+  @@index([offeringId])
 }
 
 // Invite events whose session or offering was deleted. The session-invite-sync

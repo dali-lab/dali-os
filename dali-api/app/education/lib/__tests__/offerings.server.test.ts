@@ -120,14 +120,13 @@ describe("recomputeOfferingDates", () => {
     expect(call.data.endsAt).toBe(datetime);
   });
 
-  it("writes through a passed tx instead of opening a transaction", async () => {
-    mockPrisma.educationSession = {
-      findMany: vi.fn().mockResolvedValue([session("s1", 2, new Date("2026-10-05T10:00:00Z"))]),
-      update: vi.fn(),
-    };
-    const tx = { educationSession: { update: vi.fn() }, educationOffering: { update: vi.fn() } };
+  it("reads and writes through a passed tx instead of opening a transaction", async () => {
+    mockPrisma.educationSession = { findMany: vi.fn(), update: vi.fn() };
+    const findMany = vi.fn().mockResolvedValue([session("s1", 2, new Date("2026-10-05T10:00:00Z"))]);
+    const tx = { educationSession: { findMany, update: vi.fn() }, educationOffering: { update: vi.fn() } };
     await recomputeOfferingDates("off-1", tx as never);
     expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+    expect(mockPrisma.educationSession.findMany).not.toHaveBeenCalled();
     expect(tx.educationSession.update).toHaveBeenCalledWith({ where: { id: "s1" }, data: { sequence: 1 } });
     expect(tx.educationOffering.update).toHaveBeenCalled();
     expect(mockPrisma.educationOffering.update).not.toHaveBeenCalled();

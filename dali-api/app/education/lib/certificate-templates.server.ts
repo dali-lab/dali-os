@@ -6,7 +6,7 @@
 
 import { prisma } from "~/lib/db.server";
 import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
-import { emitOfferingUpdated } from "./offering-events.server";
+import { emitOfferingUpdated } from "~/lib/offering-events.server";
 import { getObjectBytes, getDownloadUrl } from "~/lib/s3.server";
 import { createFileWithVersion } from "~/drive/lib/file-lifecycle.server";
 import { resolveFilingFolder, singletonSlot } from "~/drive/lib/drive-receivers.server";

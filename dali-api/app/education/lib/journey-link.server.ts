@@ -4,7 +4,8 @@ import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit
 import { activityKey, hasLab } from "~/journeys/lib/journey";
 import type { JourneyModule } from "~/journeys/lib/types";
 import type { OnboardingLabSubmissionStatus } from "~/generated/prisma/client";
-import { emitOfferingUpdated, emitSessionUpdated } from "./offering-events.server";
+import { emitOfferingUpdated, emitSessionUpdated } from "~/lib/offering-events.server";
+import { pruneModuleLinks } from "~/lib/session-module-links.server";
 
 type Result = { ok: true } | { error: string; status: number };
 
@@ -65,6 +66,15 @@ export async function getOfferingJourney(offeringId: string): Promise<OfferingJo
   };
 }
 
+/** Sessions with links to modules that are no longer in the paired journey left out. */
+export function withCurrentModuleLinks<S extends { journeyModuleIds: string[] }>(
+  sessions: S[],
+  journey: Pick<OfferingJourney, "modules"> | null,
+): S[] {
+  const current = new Set(journey?.modules.map((m) => m.id));
+  return sessions.map((s) => ({ ...s, journeyModuleIds: s.journeyModuleIds.filter((id) => current.has(id)) }));
+}
+
 export interface PairableJourney {
   id: string;
   title: string;
@@ -99,7 +109,7 @@ export async function pairJourney(
 ): Promise<Result> {
   const journey = await prisma.onboardingJourney.findUnique({
     where: { id: journeyId },
-    select: { id: true, offering: { select: { id: true } }, collaborators: { where: { userId: actorId }, select: { id: true } } },
+    select: { id: true, draft: true, published: true, offering: { select: { id: true } }, collaborators: { where: { userId: actorId }, select: { id: true } } },
   });
   if (!journey) return { error: "Journey not found.", status: 404 };
   if (journey.collaborators.length === 0 && !(await isCore(actorId, request))) {
@@ -111,6 +121,7 @@ export async function pairJourney(
   await withEventsTx(tx, async (db) => {
     await db.educationOffering.update({ where: { id: offeringId }, data: { journeyId } });
     await emitOfferingUpdated(db, { offeringId, fields: ["journeyId"], actorId, request });
+    await pruneModuleLinks({ offeringId }, modulesOf(journey), actorId, request, db);
   });
   return { ok: true };
 }
@@ -124,6 +135,7 @@ export async function unpairJourney(
   await withEventsTx(tx, async (db) => {
     await db.educationOffering.update({ where: { id: offeringId }, data: { journeyId: null } });
     await emitOfferingUpdated(db, { offeringId, fields: ["journeyId"], actorId, request });
+    await pruneModuleLinks({ offeringId }, [], actorId, request, db);
   });
   return { ok: true };
 }

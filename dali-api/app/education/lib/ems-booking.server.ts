@@ -1,6 +1,8 @@
 import { prisma } from "~/lib/db.server";
 import type { EmsApprovalStatus } from "~/generated/prisma/enums";
-import { EMS_ORIGIN, type OfferingEmsBooking } from "./ems-booking";
+import type { EventTx } from "~/lib/events/emit.server";
+import { emsSummaryUrl, type EmsCancellationReminderItem, type OfferingEmsBooking } from "./ems-booking";
+import { sessionEnd } from "./session-time";
 
 export async function listOfferingEmsBookings(offeringId: string): Promise<Record<string, OfferingEmsBooking>> {
   const rows = await prisma.emsBooking.findMany({
@@ -22,7 +24,7 @@ export async function listOfferingEmsBookings(offeringId: string): Promise<Recor
         {
           id: r.id,
           emsReservationId: r.emsReservationId,
-          summaryUrl: r.emsSummaryLink ? `${EMS_ORIGIN}${r.emsSummaryLink}` : null,
+          summaryUrl: emsSummaryUrl(r.emsSummaryLink),
           roomName: r.roomName,
           approvalStatus: r.approvalStatus,
         },
@@ -58,4 +60,58 @@ export async function removeEducationEmsBooking(offeringId: string, bookingId: s
     }
     return true;
   });
+}
+
+/** Leaves a reminder that a deleted session's room is still reserved in EMS. Past sessions and denied rooms have nothing to cancel. */
+export async function remindToCancelRoom(
+  db: EventTx,
+  session: {
+    offeringId: string;
+    sequence: number;
+    title: string | null;
+    datetime: Date;
+    endsAt: Date;
+    emsBooking: {
+      emsReservationId: number;
+      emsSummaryLink: string | null;
+      roomName: string;
+      approvalStatus: EmsApprovalStatus;
+    } | null;
+  },
+): Promise<void> {
+  const booking = session.emsBooking;
+  if (!booking || booking.approvalStatus === "Denied" || sessionEnd(session) <= new Date()) return;
+  await db.emsCancellationReminder.create({
+    data: {
+      offeringId: session.offeringId,
+      emsReservationId: booking.emsReservationId,
+      emsSummaryLink: booking.emsSummaryLink,
+      roomName: booking.roomName,
+      sessionTitle: session.title ?? `Session ${session.sequence}`,
+      datetime: session.datetime,
+      endsAt: session.endsAt,
+    },
+  });
+}
+
+export async function listEmsCancellationReminders(offeringId: string): Promise<EmsCancellationReminderItem[]> {
+  const rows = await prisma.emsCancellationReminder.findMany({
+    where: { offeringId },
+    orderBy: { datetime: "asc" },
+    select: {
+      id: true,
+      emsReservationId: true,
+      emsSummaryLink: true,
+      roomName: true,
+      sessionTitle: true,
+      datetime: true,
+      endsAt: true,
+    },
+  });
+  return rows.map(({ emsSummaryLink, ...r }) => ({ ...r, summaryUrl: emsSummaryUrl(emsSummaryLink) }));
+}
+
+export async function clearEmsCancellationReminder(offeringId: string, reminderId: string): Promise<boolean> {
+  const { count } = await prisma.emsCancellationReminder.deleteMany({ where: { id: reminderId, offeringId } });
+  return count > 0;
 }

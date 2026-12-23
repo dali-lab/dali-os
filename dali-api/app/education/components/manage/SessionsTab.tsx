@@ -12,6 +12,7 @@ import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { formatSessionWhen } from "~/lib/display";
 import type { ManageOfferingLoaderData } from "~/education/routes/education.manage.$offeringId";
 import { SessionEmsTag } from "./SessionEmsTag";
+import { RoomCancellationReminders } from "./RoomCancellationReminders";
 import { RoomBookingsDialog, roomBookingCounts } from "./RoomBookingsDialog";
 import { SessionMaterials } from "./SessionMaterials";
 import { SessionModules } from "./SessionModules";
@@ -36,7 +37,7 @@ const sessionLabel = (s: Session) => (s.title ? `${s.sequence}. ${s.title}` : `S
 
 export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
   const chrome = useOsChrome();
-  const { offering, materials, offeringFiles, assignments, attendanceMatrix, journey, journeyActivity, repeatTerms, emsBookings, isCore } = data;
+  const { offering, materials, offeringFiles, assignments, attendanceMatrix, journey, journeyActivity, repeatTerms, emsBookings, emsReminders, isCore } = data;
   const tz = useUserTimeZone();
   const [, setSearchParams] = useSearchParams();
   const today = toDatetimeLocal(new Date()).slice(0, 10);
@@ -167,6 +168,8 @@ export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
           </Button>
         </div>
       </div>
+
+      <RoomCancellationReminders reminders={emsReminders} isCore={isCore} tz={tz} />
 
       {offering.sessions.length === 0 && (
         <p className="rounded-os-card bg-os-card px-6 py-4 text-sm text-os-grey">

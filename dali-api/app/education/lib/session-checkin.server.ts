@@ -1,7 +1,7 @@
 import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
 import { withEventsTx, type EventTx } from "~/lib/events/emit.server";
-import { emitSessionUpdated } from "./offering-events.server";
+import { emitSessionUpdated } from "~/lib/offering-events.server";
 import { isManualCheckInOpen } from "~/lib/check-in-window";
 import { isOfferingManager } from "./access.server";
 import { saveAttendance } from "./attendance.server";

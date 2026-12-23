@@ -47,7 +47,7 @@ export function SessionDialog({
   const formId = useId();
   const confirmDelete = useConfirmSubmit()({
     title: "Delete this session?",
-    description: "Students won't see it on the course page anymore.",
+    description: "Its assignments are deleted and its calendar invite is cancelled. Materials stay with the course.",
     confirmLabel: "Delete",
     tone: "destructive",
   });
