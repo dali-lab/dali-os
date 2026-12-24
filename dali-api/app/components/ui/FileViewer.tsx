@@ -158,7 +158,7 @@ export function FileViewer({ files, index, onIndexChange, open, onClose }: Props
       className={`fixed inset-0 ${Z.modal} flex bg-os-overlay p-4 sm:p-6`}
       containerClassName="os-modal-card flex min-h-0 w-full flex-col"
     >
-      <ModalHeader titleId={titleId} title={file.title} onClose={onClose} actions={controls} className="mb-3" />
+      <ModalHeader titleId={titleId} title={file.title} onClose={onClose} actions={controls} />
       <div
         ref={setStage}
         data-testid="file-viewer-stage"

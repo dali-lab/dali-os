@@ -111,7 +111,7 @@ function TrackerModal({ formId, onClose }: { formId: string; onClose: () => void
   }
 
   return (
-    <Modal open onClose={onClose} labelledBy={TITLE_ID} containerClassName={modalCardClass("max-w-[480px]")}>
+    <Modal open onClose={onClose} labelledBy={TITLE_ID} containerClassName={modalCardClass("medium")}>
       {!list ? (
         <>
           <ModalHeader titleId={TITLE_ID} title="Not responded" onClose={onClose} />

@@ -113,7 +113,7 @@ export function ActivityLauncher() {
           open
           onClose={close}
           labelledBy={TITLE_ID}
-          containerClassName={modalCardClass("max-w-lg")}
+          containerClassName={modalCardClass("medium")}
         >
           {view.mode === "picker" ? (
             <>

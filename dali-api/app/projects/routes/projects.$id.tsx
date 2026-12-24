@@ -1,10 +1,6 @@
+import { Notice } from "~/components/ui/Notice";
 import { useMemo } from "react";
-import {
-  redirect,
-  useActionData,
-  useSearchParams,
-  type ShouldRevalidateFunctionArgs,
-} from "react-router";
+import { useActionData, useSearchParams, type ShouldRevalidateFunctionArgs } from "react-router";
 import { PageRowControlsScope, PageTabRow } from "~/components/os-page";
 import { useFeatureFlag } from "~/components/FeatureFlags";
 import { cn } from "~/lib/cn";
@@ -17,7 +13,6 @@ import { ProjectViewSwitch } from "../components/ProjectViewSwitch";
 import { ProjectIcon } from "~/components/ProjectIcon";
 import { isCore, isProjectMember } from "~/lib/roles";
 import { ProjectMentorshipTab } from "~/mentorship/components/ProjectMentorshipTab";
-import { DriveBrowser } from "~/components/drive/DriveBrowser";
 import { LEGACY_TAB_TO_TAB } from "../lib/project-tabs";
 import { loadProjectDetail } from "../lib/project-detail.server";
 import { runProjectDetailAction } from "../lib/project-detail-actions.server";
@@ -235,9 +230,9 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
           (e.g. the header form) is visible from any tab. The settings modal
           keeps its own inline copy. */}
       {actionError && (
-        <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-lg px-3 py-2">
+        <Notice tone="danger">
           {actionError}
-        </div>
+        </Notice>
       )}
 
       {!settingsOpen && (tab === "overview" || tab === "details") && (

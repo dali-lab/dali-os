@@ -73,7 +73,7 @@ export function TimeZonePrompt({
 
   return (
     <div className={`fixed bottom-4 left-4 ${Z.modal} w-80 max-w-[calc(100vw-2rem)] pointer-events-auto`}>
-      <div className="cal-surface flex flex-col gap-3 rounded-os-card border border-border bg-card p-4">
+      <div className="flex flex-col gap-3 rounded-os-card border border-border bg-card p-4">
         <div className="flex items-start gap-2.5">
           <span className="mt-0.5 text-muted-foreground">
             <Clock className="w-4 h-4" />

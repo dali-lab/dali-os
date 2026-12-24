@@ -48,7 +48,6 @@ export function JourneyRowActions({
       )}
       {canManage && (
         <>
-          <Menu.Separator />
           <Menu.Item
             destructive
             icon={<Trash2 className="h-4 w-4" />}

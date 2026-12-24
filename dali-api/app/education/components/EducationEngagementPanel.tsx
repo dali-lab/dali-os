@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { formatDateShort } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { TypeBadge, MyStatusChip } from "./OfferingCard";
@@ -66,13 +67,13 @@ export function EducationEngagementPanel({
               </p>
             )}
             {e.internalNote && (
-              <p className="text-sm text-foreground mt-2 bg-os-amber/10 rounded-os-item px-3 py-2">
-                <span className="text-xs font-semibold text-os-amber flex items-center gap-1">
+              <Notice tone="warning" className="mt-2">
+                <span className="text-xs font-semibold flex items-center gap-1">
                   Internal instructor note. Never shown to the student
                   <InfoTip content="This note is only visible to instructors and Core members. It's separate from the shared feedback and used for hiring context." />
                 </span>
                 {e.internalNote}
-              </p>
+              </Notice>
             )}
           </li>
         ))}

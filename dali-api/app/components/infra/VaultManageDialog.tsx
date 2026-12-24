@@ -76,7 +76,7 @@ export function VaultManageDialog({
   const inVault = (path: string) => (data.orgUrl ? `${data.orgUrl}${path}` : null);
 
   return (
-    <Modal open={open} onClose={onClose} labelledBy={TITLE_ID} containerClassName={modalCardClass("max-w-3xl")}>
+    <Modal open={open} onClose={onClose} labelledBy={TITLE_ID} containerClassName={modalCardClass("wide")}>
       <ModalHeader
         titleId={TITLE_ID}
         title={projectName}

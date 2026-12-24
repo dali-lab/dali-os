@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { redirect, useLoaderData, useSearchParams } from "react-router";
 import { applicationReferenceLabels } from "~/hiring/lib/application-reference-labels.server";
 import { setApplicationHiringNote } from "~/hiring/lib/application-status.server";
@@ -738,11 +739,11 @@ function InterviewsSection({
       {(hasPrepNote || interviews.length > 0) && (
         <div className="flex flex-col gap-3 px-6 pb-6">
           {hasPrepNote && (
-            <div className="rounded-os-item bg-os-amber/10 px-4 py-3">
+            <Notice tone="warning">
               <div className="text-xs font-bold uppercase tracking-[1px] text-os-amber">Interview prep note</div>
               <p className="mt-1 text-sm text-foreground whitespace-pre-wrap">{interviewPrepNote}</p>
               <p className="mt-1 text-xs text-muted-foreground">Set by leads during Initial delibs.</p>
-            </div>
+            </Notice>
           )}
           {rounds.map((round) => {
             const inRound = interviews.filter((iv) => iv.interviewRoundId === round.roundId);

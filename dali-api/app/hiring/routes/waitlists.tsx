@@ -206,7 +206,7 @@ function RemoveAllModal({
       onClose={onClose}
       labelledBy={REMOVE_ALL_TITLE_ID}
       disableEscape={busy}
-      containerClassName={modalCardClass("max-w-2xl")}
+      containerClassName={modalCardClass("large")}
     >
       <ModalHeader
         titleId={REMOVE_ALL_TITLE_ID}

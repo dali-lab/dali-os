@@ -310,7 +310,7 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
       onClose={onClose}
       labelledBy="version-history-title"
       disableEscape={restoring}
-      containerClassName="bg-popover rounded-xl shadow-2xl border border-border w-[min(900px,92vw)] h-[min(640px,86dvh)] flex overflow-hidden flex-col sm:flex-row"
+      containerClassName="os-surface w-[min(960px,92vw)] h-[min(640px,86dvh)] flex overflow-hidden flex-col sm:flex-row"
     >
       <>
         {/* Left: version list */}

@@ -98,7 +98,7 @@ function StatusAnswersDialog({
 }) {
   const [statusMap, setStatusMap] = useState(column.status?.statusMap ?? {});
   return (
-    <Modal open onClose={onClose} labelledBy="status-answers-title" containerClassName={modalCardClass("max-w-lg")}>
+    <Modal open onClose={onClose} labelledBy="status-answers-title" containerClassName={modalCardClass("medium")}>
       <ModalHeader
         titleId="status-answers-title"
         title="Status answers"

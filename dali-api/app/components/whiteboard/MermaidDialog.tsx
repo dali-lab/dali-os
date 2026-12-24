@@ -108,7 +108,7 @@ export function MermaidDialog({
       onClose={onClose}
       labelledBy={titleId}
       initialFocusRef={textareaRef}
-      containerClassName={modalCardClass("max-w-3xl")}
+      containerClassName={modalCardClass("wide")}
     >
       <ModalHeader
         titleId={titleId}

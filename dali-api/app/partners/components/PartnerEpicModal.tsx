@@ -19,7 +19,7 @@ export function PartnerEpicModal({ epic, onClose }: { epic: PartnerEpicDetail | 
       open={epic != null}
       onClose={onClose}
       labelledBy="epic-detail-title"
-      containerClassName={modalCardClass("max-w-[560px]")}
+      containerClassName={modalCardClass("large")}
     >
       {epic && (
         <div className="max-h-[80vh] overflow-y-auto">

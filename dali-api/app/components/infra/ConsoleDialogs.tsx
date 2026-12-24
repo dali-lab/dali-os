@@ -9,7 +9,7 @@ import { bulkDeleteOutcome } from "~/lib/infra/console-messages";
 import type { AppCandidate, DbMatch, NeedsAction, OrgLink, StalePerson } from "~/lib/infra/console-model";
 import { useInfraAction } from "./useInfraAction";
 
-const WIDE = modalCardClass("max-w-2xl");
+const WIDE = modalCardClass("large");
 const ROW = "flex items-center justify-between gap-3 border-t border-border py-3 first:border-t-0";
 const CHUNK = 5;
 

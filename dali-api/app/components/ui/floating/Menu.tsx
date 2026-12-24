@@ -8,6 +8,8 @@ import {
   useMemo,
   useRef,
   useState,
+  type ButtonHTMLAttributes,
+  type MouseEvent,
   type ReactElement,
   type ReactNode,
 } from "react";
@@ -56,6 +58,8 @@ function MenuRoot({
   trigger,
   children,
   align = "left",
+  side = "bottom",
+  matchWidth = false,
   ariaLabel,
 }: {
   /**
@@ -65,6 +69,10 @@ function MenuRoot({
   trigger: ReactElement | ((open: boolean) => ReactElement);
   children: ReactNode;
   align?: "left" | "right";
+  /** Where it opens first; it flips when there is no room. */
+  side?: "bottom" | "top";
+  /** At least as wide as the trigger. */
+  matchWidth?: boolean;
   ariaLabel?: string;
 }) {
   const panelClass = usePanelClass();
@@ -79,7 +87,7 @@ function MenuRoot({
       setOpen(o);
       if (!o) setActiveIndex(null);
     },
-    placement: align === "right" ? "bottom-end" : "bottom-start",
+    placement: `${side}-${align === "right" ? "end" : "start"}`,
     whileElementsMounted: autoUpdate,
     middleware: [
       offset(4),
@@ -87,8 +95,9 @@ function MenuRoot({
       shift({ padding: 8 }),
       size({
         padding: 8,
-        apply({ elements, availableHeight }) {
+        apply({ elements, rects, availableHeight }) {
           Object.assign(elements.floating.style, {
+            minWidth: matchWidth ? `${rects.reference.width}px` : "",
             maxHeight: `${Math.min(availableHeight, 360)}px`,
           });
         },
@@ -165,15 +174,12 @@ function MenuRoot({
   );
 }
 
+const ICON_CLASS = "flex h-4 w-4 shrink-0 items-center justify-center [&>svg]:h-4 [&>svg]:w-4";
+
 function itemClass(active: boolean, destructive?: boolean, override?: string) {
   if (override) return override;
-  // A destructive row sits on its own pastel red plate (ink and icon in the
-  // danger red) so it never reads as one more neutral action.
-  if (destructive) {
-    return `${OS_MENU_ITEM_CLASS} my-1 first:mt-0 last:mb-0 text-destructive ${
-      active ? "bg-destructive/20" : "bg-destructive/10 hover:bg-destructive/20"
-    }`;
-  }
+  if (destructive)
+    return `${OS_MENU_ITEM_CLASS} os-menu-danger text-destructive ${active ? "bg-destructive/10" : "hover:bg-destructive/10"}`;
   return `${OS_MENU_ITEM_CLASS} text-foreground ${active ? "bg-muted" : "hover:bg-muted"}`;
 }
 
@@ -187,6 +193,8 @@ export function MenuItem({
   disabled,
   destructive,
   className,
+  selected,
+  itemProps,
 }: {
   children: ReactNode;
   /** Type-ahead text; defaults to `children` when it's a string. */
@@ -200,6 +208,10 @@ export function MenuItem({
   disabled?: boolean;
   destructive?: boolean;
   className?: string;
+  /** One of a set, such as the open section: the picked row keeps its icon and gets a check at the end. */
+  selected?: boolean;
+  /** Handlers a caller needs on the row itself, such as opening in a new window tab. */
+  itemProps?: ButtonHTMLAttributes<HTMLButtonElement>;
 }) {
   const menu = useMenuContext("<Menu.Item>");
   const item = useListItem({ label: disabled ? null : label ?? (typeof children === "string" ? children : undefined) });
@@ -207,23 +219,26 @@ export function MenuItem({
   return (
     <button
       type="button"
-      role={checked === undefined ? "menuitem" : "menuitemcheckbox"}
-      aria-checked={checked}
+      role={selected !== undefined ? "menuitemradio" : checked === undefined ? "menuitem" : "menuitemcheckbox"}
+      aria-checked={selected ?? checked}
       ref={item.ref}
       disabled={disabled}
       tabIndex={active ? 0 : -1}
       className={itemClass(active, destructive, className)}
       {...menu.getItemProps({
-        onClick: () => {
+        ...itemProps,
+        onClick: (e: MouseEvent<HTMLButtonElement>) => {
           if (disabled) return;
+          itemProps?.onClick?.(e);
           onSelect?.();
           menu.close();
         },
       })}
     >
-      {checked ? <Check className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden /> : icon && <span className={destructive ? "shrink-0 text-destructive" : "shrink-0 text-muted-foreground"}>{icon}</span>}
+      {checked ? <Check className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden /> : icon && <span className={`${ICON_CLASS} ${destructive ? "text-destructive" : "text-muted-foreground"}`}>{icon}</span>}
       {shortcut ? <span className="min-w-0 flex-1">{children}</span> : children}
       {shortcut && <span className="ml-4 shrink-0 text-xs text-muted-foreground touch:hidden">{shortcut}</span>}
+      {selected && <Check className="ml-auto h-4 w-4 shrink-0 text-os-accent-ink" aria-hidden />}
     </button>
   );
 }
@@ -265,7 +280,7 @@ export function MenuLinkItem({
         },
       })}
     >
-      {icon && <span className="shrink-0 text-muted-foreground">{icon}</span>}
+      {icon && <span className={`${ICON_CLASS} text-muted-foreground`}>{icon}</span>}
       {children}
     </Link>
   );
@@ -350,7 +365,7 @@ export function MenuSub({
           },
         })}
       >
-        {icon && <span className="shrink-0 text-muted-foreground">{icon}</span>}
+        {icon && <span className={`${ICON_CLASS} text-muted-foreground`}>{icon}</span>}
         <span className="min-w-0 flex-1">{label}</span>
         <ChevronRight className="ml-4 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
       </button>

@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
 import { useOsChrome } from "~/components/os-chrome";
 import { useState } from "react";
@@ -80,9 +81,9 @@ export default function CoffeeChat() {
         </div>
 
         {actionData && "error" in actionData && actionData.error && (
-          <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          <Notice tone="danger">
             {actionData.error}
-          </p>
+          </Notice>
         )}
 
         {chat.role === "recipient" && chat.status === "Pending" && (

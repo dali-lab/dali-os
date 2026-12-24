@@ -19,7 +19,7 @@ export function RubricPreviewModal({ rv, onClose }: {
   const headingId = `rubric-preview-heading-${rv.id}`;
   const criteria = (Array.isArray(rv.criteria) ? rv.criteria : []) as PreviewCriterion[];
   return (
-    <Modal open onClose={onClose} labelledBy={headingId} containerClassName={modalCardClass("max-w-lg")}>
+    <Modal open onClose={onClose} labelledBy={headingId} containerClassName={modalCardClass("medium")}>
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 id={headingId} className="text-lg font-bold text-foreground">

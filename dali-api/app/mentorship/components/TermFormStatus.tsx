@@ -116,7 +116,7 @@ export function WeekFormsDialog({
       open={open}
       onClose={onClose}
       labelledBy={titleId}
-      containerClassName={modalCardClass(sides.length > 2 ? "max-w-6xl" : sides.length > 1 ? "max-w-4xl" : "max-w-lg")}
+      containerClassName={modalCardClass(sides.length > 2 ? "full" : sides.length > 1 ? "wide" : "medium")}
     >
       <ModalHeader titleId={titleId} title={`Week ${week} Forms`} onClose={onClose} />
       <div
@@ -195,7 +195,7 @@ export function LinkFormsModal({
       open={open}
       onClose={onClose}
       labelledBy={titleId}
-      containerClassName={modalCardClass("max-w-2xl")}
+      containerClassName={modalCardClass("large")}
     >
       <ModalHeader
         titleId={titleId}

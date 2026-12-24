@@ -97,7 +97,7 @@ function AddMeetingWhiteboardModal({
       onClose={onClose}
       labelledBy={titleId}
       layer={Z.popover}
-      containerClassName="relative flex w-full max-w-md flex-col overflow-hidden rounded-xl cal-surface max-h-[90vh]"
+      containerClassName="relative flex w-full max-w-[480px] flex-col overflow-hidden os-surface max-h-[90vh]"
     >
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
           <h2 id={titleId} className="text-base font-semibold text-foreground">Add whiteboard</h2>

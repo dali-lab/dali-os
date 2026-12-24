@@ -5,8 +5,8 @@ import { isMac, keysOf, SHORTCUT_GROUPS, SHORTCUTS } from "./shortcuts";
 export function ShortcutsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const mac = isMac();
   return (
-    <Modal open={open} onClose={onClose} labelledBy="slide-shortcuts-title" containerClassName={modalCardClass("max-w-2xl")}>
-      <ModalHeader titleId="slide-shortcuts-title" title="Keyboard shortcuts" onClose={onClose} className="mb-3" />
+    <Modal open={open} onClose={onClose} labelledBy="slide-shortcuts-title" containerClassName={modalCardClass("large")}>
+      <ModalHeader titleId="slide-shortcuts-title" title="Keyboard shortcuts" onClose={onClose} />
       <div className="grid max-h-[70vh] gap-6 overflow-y-auto sm:grid-cols-2">
         {SHORTCUT_GROUPS.map((group) => (
           <section key={group} aria-label={group} className="flex flex-col gap-1.5">

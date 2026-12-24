@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
 import { useState } from "react";
 import { Link, useFetcher, useLoaderData } from "react-router";
@@ -10,16 +11,7 @@ import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { relativeTime } from "~/lib/relative-time";
-import {
-  FileSignature,
-  Zap,
-  Send,
-  Clock,
-  CheckCircle2,
-  AlertTriangle,
-  ChevronRight,
-  PenLine,
-} from "lucide-react";
+import { FileSignature, Zap, Send, Clock, CheckCircle2, ChevronRight, PenLine } from "lucide-react";
 import type { loader } from "~/signing/routes/core.agreements";
 import {
   SCOPE_SHORT,
@@ -228,10 +220,7 @@ function NeedsAttentionCard({
   const scopeSuffix =
     agreement.cadence === "PerTerm" && termCode ? ` for ${termCode}` : "";
   return (
-    <div className="rounded-xl border border-os-amber/30 bg-os-amber/10 p-4">
-      <div className="flex items-start gap-2">
-        <AlertTriangle className="w-4 h-4 text-os-amber shrink-0 mt-0.5" />
-        <div className="min-w-0 flex-1">
+    <Notice tone="warning">
           <Link
             to={driveHref(agreement.id)}
             className="font-medium text-foreground hover:text-os-accent-ink truncate block"
@@ -290,9 +279,7 @@ function NeedsAttentionCard({
           {fetcher.data?.error && (
             <p className="mt-1.5 text-xs text-destructive">{fetcher.data.error}</p>
           )}
-        </div>
-      </div>
-    </div>
+    </Notice>
   );
 }
 

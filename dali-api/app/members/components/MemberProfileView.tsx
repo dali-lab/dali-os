@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
@@ -241,9 +242,9 @@ export function MemberProfileView({
       />
 
       {actionError && (
-        <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-lg px-3 py-2">
+        <Notice tone="danger">
           {actionError}
-        </div>
+        </Notice>
       )}
 
       {/* One well for every tab, with a floor under it so a short tab doesn't
@@ -1344,7 +1345,7 @@ function WorkExperienceModal({
       onClose={onClose}
       labelledBy="work-experience-title"
       disableEscape={busy}
-      containerClassName={modalCardClass("max-w-lg")}
+      containerClassName={modalCardClass("medium")}
     >
       <ModalHeader
         titleId="work-experience-title"
@@ -1355,9 +1356,9 @@ function WorkExperienceModal({
         <input type="hidden" name="intent" value="save-experience" />
         {experience && <input type="hidden" name="experienceId" value={experience.id} />}
         {fetcher.data?.error && (
-          <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          <Notice tone="danger">
             {fetcher.data.error}
-          </p>
+          </Notice>
         )}
 
         <WorkExperienceFields

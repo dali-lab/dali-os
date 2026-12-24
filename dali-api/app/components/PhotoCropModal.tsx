@@ -154,14 +154,14 @@ export function PhotoCropModal({
       onClose={onCancel}
       labelledBy="photo-crop-title"
       disableEscape={processing}
-      containerClassName={modalCardClass("max-w-md")}
+      containerClassName={modalCardClass("small")}
     >
       <ModalHeader
         titleId="photo-crop-title"
         title={title}
         onClose={onCancel}
         hideClose={processing}
-        className="mb-3"
+       
       />
 
       <div className="relative w-full h-72 bg-black rounded-lg overflow-hidden">

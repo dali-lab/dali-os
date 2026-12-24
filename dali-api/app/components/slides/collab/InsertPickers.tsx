@@ -21,8 +21,8 @@ export function IconPickerModal({ open, current, onPick, onClose }: { open: bool
   const input = useRef<HTMLInputElement>(null);
   const names = useMemo(() => iconMatches(query), [query]);
   return (
-    <Modal open={open} onClose={onClose} labelledBy="slide-icon-title" initialFocusRef={input} containerClassName={modalCardClass("max-w-lg")}>
-      <ModalHeader titleId="slide-icon-title" title="Choose an icon" onClose={onClose} className="mb-3" />
+    <Modal open={open} onClose={onClose} labelledBy="slide-icon-title" initialFocusRef={input} containerClassName={modalCardClass("medium")}>
+      <ModalHeader titleId="slide-icon-title" title="Choose an icon" onClose={onClose} />
       <SearchInput ref={input} size="sm" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search icons" aria-label="Search icons" />
       <div role="listbox" aria-label="Icons" className="mt-3 grid h-72 grid-cols-8 content-start gap-1 overflow-y-auto">
         {names.map((name) => {
@@ -50,8 +50,8 @@ export function IconPickerModal({ open, current, onPick, onClose }: { open: bool
 
 export function EmojiPickerModal({ open, onPick, onClose }: { open: boolean; onPick: (emoji: string) => void; onClose: () => void }) {
   return (
-    <Modal open={open} onClose={onClose} labelledBy="slide-emoji-title" containerClassName={modalCardClass("max-w-sm")}>
-      <ModalHeader titleId="slide-emoji-title" title="Choose an emoji" onClose={onClose} className="mb-3" />
+    <Modal open={open} onClose={onClose} labelledBy="slide-emoji-title" containerClassName={modalCardClass("small")}>
+      <ModalHeader titleId="slide-emoji-title" title="Choose an emoji" onClose={onClose} />
       <EmojiPicker quick={QUICK_EMOJI} onPick={(emoji, imageUrl) => !imageUrl && onPick(emoji)} onClose={onClose} />
     </Modal>
   );
@@ -62,8 +62,8 @@ export function VideoUrlModal({ open, current = "", title = "Add a video", confi
   const valid = cleanVideoUrl(value) !== null;
   const touched = value.trim() !== "";
   return (
-    <Modal open={open} onClose={onClose} labelledBy="slide-video-title" containerClassName={modalCardClass("max-w-md")}>
-      <ModalHeader titleId="slide-video-title" title={title} onClose={onClose} className="mb-3" />
+    <Modal open={open} onClose={onClose} labelledBy="slide-video-title" containerClassName={modalCardClass("small")}>
+      <ModalHeader titleId="slide-video-title" title={title} onClose={onClose} />
       <form
         className="os-form"
         onSubmit={(e) => {

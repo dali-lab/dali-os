@@ -1,5 +1,5 @@
-import type { StatusMeaning } from "~/lib/status-meaning";
-import { useState, useEffect, useCallback } from "react";
+import { Notice } from "~/components/ui/Notice";
+import { useState, useEffect } from "react";
 import { Pill } from "~/components/ui/Pill";
 import { Link } from "react-router";
 import type { DomainApplicationStatus } from "~/types";
@@ -485,9 +485,9 @@ export function InvitedToInterviewView({
       </div>
 
       {error && (
-        <div className="mb-6 bg-destructive/10 border border-destructive/35 rounded-lg p-4 text-sm text-destructive">
+        <Notice tone="danger" className="mb-6">
           {error}
-        </div>
+        </Notice>
       )}
 
       {available.status !== "ready" || slots.length === 0 ? (
@@ -643,9 +643,9 @@ export function InterviewScheduledView({
         </p>
 
         {rescheduleError && (
-          <div className="mb-6 bg-destructive/10 border border-destructive/35 rounded-lg p-4 text-sm text-destructive">
+          <Notice tone="danger" className="mb-6">
             {rescheduleError}
-          </div>
+          </Notice>
         )}
 
         {rescheduleAvailable.status !== "ready" || rescheduleSlots.length === 0 ? (

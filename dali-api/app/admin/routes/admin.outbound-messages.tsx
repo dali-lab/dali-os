@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 // Transactional outbox viewer: recent OutboundMessage rows with status filter
 // and text search. Heavy columns (bodyHtml, attachments) are left out: the
 // retention janitor zeroes them after send and they don't help triage.
@@ -294,9 +295,9 @@ function MessageItem({ msg, open, onToggle }: { msg: MessageRow; open: boolean; 
               <Detail term="Sent" value={formatMonthDayTime(msg.sentAt, timeZone)} />
             </dl>
             {msg.lastError && (
-              <p className="break-all rounded-lg bg-destructive/10 px-3 py-2 font-mono text-xs text-destructive">
+              <Notice tone="danger">
                 {msg.lastError}
-              </p>
+              </Notice>
             )}
             {fetcher.data?.error && <p className="text-xs text-destructive">{fetcher.data.error}</p>}
             {(msg.status === "Dead" || msg.status === "Pending") && (

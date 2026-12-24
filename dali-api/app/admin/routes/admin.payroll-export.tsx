@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { Table } from "~/components/ui/Table";
 import { ChartNoAxesColumnIncreasing, Layers, Users } from "lucide-react";
 import { FilterBar, choiceFilter, filterCountText, listFilter } from "~/components/FilterBar";
@@ -24,7 +25,7 @@ import { isAdmin, currentTermMemberWhere } from "~/lib/roles";
 import { MEMBER_LIST_ORDER_BY } from "~/lib/prisma-shapes";
 import { fullName } from "~/lib/display";
 import { logAuditEvent } from "~/lib/audit";
-import { AlertTriangle, Download, Plus, Trash2 } from "lucide-react";
+import { Download, Plus, Trash2 } from "lucide-react";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { useDialog } from "~/components/ui/dialog";
 import { Popover, Tooltip, InfoTip } from "~/components/ui/floating";
@@ -498,11 +499,8 @@ export default function PayrollExport() {
       </div>
 
       {flagged.length > 0 && (
-        <div
-          role="alert"
-          className="flex items-start gap-3 rounded-os-item bg-os-amber/10 px-4 py-3 text-sm text-os-amber"
-        >
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+        <Notice tone="warning" role="alert">
+          
           <p>
             {flagged.length} {flagged.length === 1 ? "row" : "rows"} with missing data. Export still works, but
             check {flagged.length === 1 ? "it" : "them"} first:{" "}
@@ -512,7 +510,7 @@ export default function PayrollExport() {
               .join(", ")}
             {flagged.length > 6 ? `, and ${flagged.length - 6} more` : ""}.
           </p>
-        </div>
+        </Notice>
       )}
 
       <div className="flex flex-col gap-3">

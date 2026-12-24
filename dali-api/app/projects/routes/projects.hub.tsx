@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { Table } from "~/components/ui/Table";
 import { PageTitle } from "~/components/PageTitle";
 import { ProjectsEmpty } from "~/projects/components/ProjectsEmptyStates";
@@ -420,9 +421,9 @@ export default function ProjectsListPage() {
       <PageTitle hidden>Projects</PageTitle>
 
       {actionData?.error && (
-        <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-lg px-3 py-2">
+        <Notice tone="danger">
           {actionData.error}
-        </div>
+        </Notice>
       )}
 
       <Modal
@@ -432,7 +433,7 @@ export default function ProjectsListPage() {
           setCreating(false);
         }}
         labelledBy="new-project-title"
-        containerClassName={modalCardClass("max-w-xl")}
+        containerClassName={modalCardClass("large")}
       >
         <ModalHeader
           titleId="new-project-title"

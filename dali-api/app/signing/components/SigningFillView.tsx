@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { useRef, useState } from "react";
 import { cn } from "~/lib/cn";
 import { Z } from "~/components/ui/z";
@@ -87,12 +88,9 @@ export function SigningFillView({
         {next && <input type="hidden" name="next" value={next} />}
         <input type="hidden" name="fieldValues" value={JSON.stringify(values)} />
         {error && (
-          <p
-            role="alert"
-            className="w-full rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-          >
+          <Notice tone="danger" className="w-full">
             {error}
-          </p>
+          </Notice>
         )}
         {!allRequiredFilled && (
           <span className="text-sm text-muted-foreground">

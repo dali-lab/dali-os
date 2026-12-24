@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
 import { useEffect } from "react";
 import { Form, useLoaderData, useNavigation } from "react-router";
@@ -146,7 +147,7 @@ export default function PortalSettings({ actionData }: Route.ComponentProps) {
       <PageTitle hidden>Settings</PageTitle>
 
       {error && !(errorField && INLINE_ERROR_FIELDS.includes(errorField)) && (
-        <p role="alert" className="text-sm text-destructive bg-destructive/10 rounded-lg px-4 py-3">{error}</p>
+        <Notice tone="danger">{error}</Notice>
       )}
 
       <section className="rounded-os-card bg-card p-5 border border-border">

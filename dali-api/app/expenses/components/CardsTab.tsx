@@ -281,7 +281,7 @@ export function CardsTab({
         />
       )}
       {filing && selected && (
-        <Modal open onClose={() => setFiling(null)} labelledBy="file-no-receipt-title" containerClassName={modalCardClass("max-w-xl")}>
+        <Modal open onClose={() => setFiling(null)} labelledBy="file-no-receipt-title" containerClassName={modalCardClass("large")}>
           <h2 id="file-no-receipt-title" className="mb-4 text-lg font-semibold text-foreground">
             File without receipt
           </h2>

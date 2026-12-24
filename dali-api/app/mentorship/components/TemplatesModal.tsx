@@ -128,9 +128,7 @@ export function TemplatesModal({
       onClose={onClose}
       labelledBy={TITLE_ID}
       disableEscape={busy}
-      containerClassName={modalCardClass(
-        "max-w-3xl h-[80vh] max-h-[calc(100vh-3rem)] flex flex-col overflow-hidden !p-0",
-      )}
+      containerClassName={modalCardClass("wide", "h-[80vh] max-h-[calc(100vh-3rem)] flex flex-col overflow-hidden os-modal-card--flush")}
     >
       <div className="flex items-start justify-between gap-4 px-5 sm:px-6 py-4 border-b border-border">
         <div>

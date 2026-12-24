@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { useState } from "react";
 import { AlertTriangle, Check as CheckIcon } from "lucide-react";
 import { Button } from "~/components/ui/Button";
@@ -147,9 +148,9 @@ export function ExpenseCard({
         </div>
 
         {expense.status === "RETURNED" && expense.decisionNote && (
-          <p role="status" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-foreground">
+          <Notice tone="danger" role="status">
             Returned{expense.approverName ? ` by ${expense.approverName}` : ""}: {expense.decisionNote}
-          </p>
+          </Notice>
         )}
         {expense.status === "SUBMITTED" && expense.decisionNote && !perms.isFiler && (
           <p role="status" className="rounded-lg bg-popover px-3 py-2 text-sm text-foreground border border-border">

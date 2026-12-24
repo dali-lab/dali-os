@@ -53,7 +53,7 @@ export function ApplyReviewModal({
       onClose={onClose}
       labelledBy="review-modal-title"
       disableEscape={submitting}
-      containerClassName={modalCardClass("max-w-2xl")}
+      containerClassName={modalCardClass("large")}
     >
       <h3 id="review-modal-title" className="text-base font-bold text-foreground mb-1">
         {isAlreadySubmitted ? "Review your changes" : "Review your application"}

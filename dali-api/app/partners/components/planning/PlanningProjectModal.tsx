@@ -24,7 +24,7 @@ type PlanningProjectProps = {
 export function PlanningProjectModal({ onClose, ...props }: PlanningProjectProps & { onClose: () => void }) {
   const { project, info } = props;
   return (
-    <Modal open onClose={onClose} labelledBy="planning-project-title" containerClassName={modalCardClass("max-w-2xl")}>
+    <Modal open onClose={onClose} labelledBy="planning-project-title" containerClassName={modalCardClass("large")}>
       <ModalHeader
         titleId="planning-project-title"
         title={

@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { useState, useEffect } from "react";
 import { cn } from "~/lib/cn";
 import { renderEmail } from "~/lib/email";
@@ -6,7 +7,6 @@ import type { RoomHoldConflict, RoomHoldConflictItem } from "~/hiring/lib/lead-c
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { type DecisionEmailDates } from "~/hiring/lib/decision-email-vars";
-import { AlertTriangle } from "lucide-react";
 import { buttonClasses } from "~/components/ui/Button";
 import { formatInTimeZone } from "~/lib/timezone";
 import { decisionEmailVars } from "~/hiring/lib/decision-email-vars";
@@ -14,11 +14,8 @@ import type { PendingDecision } from "~/hiring/lib/lead-cycle-types";
 
 export function PreviewLintWarning({ unknown, unfilled }: { unknown: string[]; unfilled: string[] }) {
   return (
-    <div className="rounded-lg border border-os-amber/40 bg-os-amber/10 px-3 py-2 text-xs text-os-amber space-y-1">
-      <div className="flex items-center gap-1.5 font-semibold">
-        <AlertTriangle className="w-3.5 h-3.5" />
-        Template warnings
-      </div>
+    <Notice tone="warning">
+      <p className="font-semibold">Template warnings</p>
       {unknown.length > 0 && (
         <p>
           Unknown placeholder{unknown.length > 1 ? 's' : ''}:{' '}
@@ -43,7 +40,7 @@ export function PreviewLintWarning({ unknown, unfilled }: { unknown: string[]; u
           . Will render as empty.
         </p>
       )}
-    </div>
+    </Notice>
   );
 }
 
@@ -89,7 +86,7 @@ export function DecisionEmailPreviewModal({ recipient, type, email, slot, dates,
       open
       onClose={onClose}
       labelledBy="email-preview-title"
-      containerClassName={modalCardClass("max-w-2xl")}
+      containerClassName={modalCardClass("large")}
     >
       <>
         <ModalHeader
@@ -267,7 +264,7 @@ export function CompleteConfirmModal({ cycleId, onClose, onCompleted, onError }:
       onClose={onClose}
       labelledBy="complete-confirm-title"
       disableEscape={submitting}
-      containerClassName={cn(modalCardClass("max-w-md"), "space-y-4")}
+      containerClassName={cn(modalCardClass("small"), "space-y-4")}
     >
       <>
         {checking ? (
@@ -279,16 +276,16 @@ export function CompleteConfirmModal({ cycleId, onClose, onCompleted, onError }:
             <h2 id="complete-confirm-title" className="text-lg font-semibold text-foreground">Cycle has unfinished work</h2>
             <div className="space-y-2">
               {pendingInterviews > 0 && (
-                <div className="flex items-center gap-2 text-sm bg-os-amber/10 border border-os-amber/40 rounded-lg px-4 py-3">
+                <Notice tone="warning">
                   <span className="font-semibold text-os-amber">{pendingInterviews}</span>
                   <span className="text-os-amber">interview{pendingInterviews !== 1 ? 's' : ''} not yet completed</span>
-                </div>
+                </Notice>
               )}
               {undecidedApps > 0 && (
-                <div className="flex items-center gap-2 text-sm bg-os-amber/10 border border-os-amber/40 rounded-lg px-4 py-3">
+                <Notice tone="warning">
                   <span className="font-semibold text-os-amber">{undecidedApps}</span>
                   <span className="text-os-amber">applicant{undecidedApps !== 1 ? 's' : ''} without a released decision</span>
-                </div>
+                </Notice>
               )}
             </div>
             <p className="text-sm text-muted-foreground">

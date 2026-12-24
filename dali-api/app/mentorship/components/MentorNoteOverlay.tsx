@@ -36,7 +36,7 @@ export function MentorNoteOverlay({
       open={noteId != null}
       onClose={onClose}
       labelledBy={TITLE_ID}
-      containerClassName={modalCardClass("max-w-3xl !p-6 sm:!p-8")}
+      containerClassName={modalCardClass("wide")}
     >
       <div className="relative isolate">
         <IconButton

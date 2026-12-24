@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { SortableTh, type SortDir } from "~/components/ui/SortableTh";
 import { Table } from "~/components/ui/Table";
 import { PageTabRow } from "~/components/os-page";
@@ -17,23 +18,7 @@ import {
   ResponsiveContainer,
   CartesianGrid,
 } from "recharts";
-import {
-  Building2,
-  ChartColumn,
-  FolderKanban,
-  Hash,
-  Table2,
-  TriangleAlert,
-  Wallet,
-  type LucideIcon,
-  Download,
-  Upload,
-  ChevronRight,
-  StickyNote,
-  AlertTriangle,
-  Info,
-  X,
-} from "lucide-react";
+import { Building2, ChartColumn, FolderKanban, Hash, Table2, TriangleAlert, Wallet, type LucideIcon, Download, Upload, ChevronRight, StickyNote, Info, X } from "lucide-react";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isAdmin } from "~/lib/roles";
@@ -432,9 +417,18 @@ function ChartStringWarning({
 }) {
   const { iconBtn } = useOsChrome();
   return (
-    <div role="alert" className="flex items-start gap-3 rounded-os-item bg-os-amber/10 px-4 py-3 text-sm text-os-amber">
-      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-      <div className="min-w-0 flex-1">
+    <Notice
+      tone="warning"
+      role="alert"
+      className="items-start"
+      action={
+        <UiTooltip content="Dismiss">
+          <button type="button" onClick={onDismiss} aria-label="Dismiss chart string warning" className={iconBtn}>
+            <X className="h-4 w-4" />
+          </button>
+        </UiTooltip>
+      }
+    >
         <p className="font-semibold">
           {projects.length} staffed project{projects.length === 1 ? "" : "s"} with no chart string this term
         </p>
@@ -452,18 +446,7 @@ function ChartStringWarning({
             </li>
           ))}
         </ul>
-      </div>
-      <UiTooltip content="Dismiss">
-        <button
-          type="button"
-          onClick={onDismiss}
-          aria-label="Dismiss chart string warning"
-          className={cn(iconBtn, "text-os-amber hover:text-os-amber")}
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </UiTooltip>
-    </div>
+    </Notice>
   );
 }
 

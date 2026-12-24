@@ -49,9 +49,8 @@ describe("CrumbSwitcher", () => {
     const rows = [...document.body.querySelectorAll<HTMLElement>("[role='menuitem']")];
     expect(rows).toHaveLength(2);
     for (const row of rows) {
-      expect(row.classList.contains("px-3")).toBe(true);
-      expect(row.classList.contains("py-2")).toBe(true);
-      expect(row.classList.contains("rounded-lg")).toBe(true);
+      expect(row.classList.contains("rounded-md")).toBe(true);
+      expect(row.classList.contains("min-h-[32px]")).toBe(true);
       expect(row.classList.contains("hover:bg-muted")).toBe(true);
     }
     expect(rows[0].classList.contains("text-foreground")).toBe(true);

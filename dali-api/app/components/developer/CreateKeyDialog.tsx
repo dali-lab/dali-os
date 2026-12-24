@@ -75,7 +75,7 @@ export function CreateKeyDialog({
   );
 
   return (
-    <Modal open onClose={onClose} labelledBy={titleId} disableEscape={busy} containerClassName={modalCardClass("max-w-[420px]")}>
+    <Modal open onClose={onClose} labelledBy={titleId} disableEscape={busy} containerClassName={modalCardClass("small")}>
       <ModalHeader titleId={titleId} title="Create an API key" subtitle="It acts as you, so it can only reach what you can." onClose={onClose} />
       <fetcher.Form method="post" action={action} className={cn(chrome.formClass, "flex flex-col gap-5")}>
         <input type="hidden" name="intent" value="create-key" />
@@ -112,7 +112,7 @@ export function CreateKeyDialog({
             {error}
           </p>
         )}
-        <ModalFooter onCancel={onClose} cancelDisabled={busy} className="mt-1">
+        <ModalFooter onCancel={onClose} cancelDisabled={busy}>
           <Button type="submit" disabled={busy}>
             Create key
           </Button>

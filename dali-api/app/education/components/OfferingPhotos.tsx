@@ -136,7 +136,7 @@ export function OfferingPhotoGallery({ photos }: { photos: OfferingPhoto[] }) {
         open={open !== null}
         onClose={() => setOpen(null)}
         labelledBy="offering-photo"
-        containerClassName={modalCardClass("max-w-4xl")}
+        containerClassName={modalCardClass("wide")}
       >
         <h2 id="offering-photo" className="sr-only">
           Photo

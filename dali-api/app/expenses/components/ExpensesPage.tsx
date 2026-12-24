@@ -232,7 +232,7 @@ export function ExpensesPage({ data }: { data: ExpensesLoaderData }) {
         />
       )}
 
-      <Modal open={modalOpen} onClose={close} labelledBy="expense-title" containerClassName={modalCardClass("max-w-5xl")}>
+      <Modal open={modalOpen} onClose={close} labelledBy="expense-title" containerClassName={modalCardClass("full")}>
         <div className="mb-4 flex items-center justify-between">
           <h2 id="expense-title" className="text-lg font-semibold text-foreground">
             {data.expense?.merchant ?? "Expense"}
@@ -242,7 +242,7 @@ export function ExpensesPage({ data }: { data: ExpensesLoaderData }) {
         {modalOpen && card}
       </Modal>
 
-      <Modal open={noReceiptOpen} onClose={() => setNoReceiptOpen(false)} labelledBy="no-receipt-title" containerClassName={modalCardClass("max-w-xl")}>
+      <Modal open={noReceiptOpen} onClose={() => setNoReceiptOpen(false)} labelledBy="no-receipt-title" containerClassName={modalCardClass("large")}>
         <h2 id="no-receipt-title" className="mb-4 text-lg font-semibold text-foreground">
           No receipt
         </h2>

@@ -1,7 +1,8 @@
+import { Notice } from "~/components/ui/Notice";
 import { useState } from "react";
 import { buttonClasses } from "~/components/ui/Button";
 import { useFetcher } from "react-router";
-import { AlertTriangle, ChevronDown, Plus } from "lucide-react";
+import { ChevronDown, Plus } from "lucide-react";
 import type { CalendarLinkDTO } from "~/lib/settings-page.server";
 import { cn } from "~/lib/cn";
 import { useConfirmSubmit } from "~/components/ui/dialog";
@@ -96,12 +97,9 @@ function LinkedAccountRow({ link }: { link: CalendarLinkDTO }) {
         </removeFetcher.Form>
       </div>
       {syncError && (
-        <p
-          className="mx-6 mb-4 flex items-center gap-2 rounded-lg bg-os-amber/10 px-3 py-2 text-sm text-os-amber"
-          title={syncError.raw}
-        >
-          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden /> {syncError.message}
-        </p>
+        <Notice tone="warning" title={syncError.raw} className="mx-6 mb-4">
+          {syncError.message}
+        </Notice>
       )}
       {open && (
         <ul className="mx-6 mb-4 flex flex-wrap gap-2">

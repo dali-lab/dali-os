@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { useRef, useState } from "react";
 import { Form, Link, useFetcher, useRevalidator } from "react-router";
 import {
@@ -306,9 +307,9 @@ export function ManageMaterials({
         </div>
       </div>
       {uploadError && (
-        <p className="rounded-os-item bg-destructive/10 px-4 py-3 text-sm text-destructive">
+        <Notice tone="danger">
           {uploadError}
-        </p>
+        </Notice>
       )}
 
       {empty ? (
@@ -652,7 +653,7 @@ function RowMenu({
         </Menu.Sub>
       )}
       {onDelete && (
-        <Menu.Item icon={<Trash2 className="h-3.5 w-3.5" />} onSelect={onDelete}>
+        <Menu.Item destructive icon={<Trash2 className="h-3.5 w-3.5" />} onSelect={onDelete}>
           Delete
         </Menu.Item>
       )}

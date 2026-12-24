@@ -216,7 +216,7 @@ export function HostEventModal({
 
         <p className="text-xs text-os-muted">It goes on the map when you post. You can edit or cancel it anytime.</p>
 
-        <ModalFooter onCancel={onClose} cancelDisabled={busy} className="mt-2">
+        <ModalFooter onCancel={onClose} cancelDisabled={busy}>
           <Button type="submit" disabled={busy}>
             {event ? "Save changes" : "Post event"}
           </Button>

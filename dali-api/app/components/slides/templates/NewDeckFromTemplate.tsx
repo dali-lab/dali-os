@@ -22,8 +22,8 @@ export function NewDeckFromTemplate({ open, projectId, core = false, onPick, onC
     };
   }, [open, projectId, core]);
   return (
-    <Modal open={open} onClose={onClose} labelledBy="deck-template-title" containerClassName={modalCardClass("max-w-md")}>
-      <ModalHeader titleId="deck-template-title" title="New deck from template" onClose={onClose} className="mb-3" />
+    <Modal open={open} onClose={onClose} labelledBy="deck-template-title" containerClassName={modalCardClass("small")}>
+      <ModalHeader titleId="deck-template-title" title="New deck from template" onClose={onClose} />
       <TemplateLibrary templates={templates} loaded={loaded} kind="Deck" onPick={onPick} />
     </Modal>
   );

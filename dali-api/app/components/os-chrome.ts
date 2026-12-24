@@ -7,7 +7,17 @@ import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
 // dressed form — so a page's settings rail can repeat them four times over and
 // read from one source.
 
-export function modalCardClass(size?: string) {
+/** Dialog widths: a confirm or one field, a form, a longer form, a picker or two columns, a workspace. */
+const MODAL_WIDTH = {
+  small: "max-w-[420px]",
+  medium: "max-w-[480px]",
+  large: "max-w-[640px]",
+  wide: "max-w-[840px]",
+  full: "max-w-[960px]",
+} as const;
+export type ModalSize = keyof typeof MODAL_WIDTH;
+
+export function modalCardClass(size: ModalSize = "small", className?: string) {
   return cn(
     "os-modal-card",
     // Cap the card to the viewport and let it scroll inside: a tall dialog (a
@@ -15,7 +25,8 @@ export function modalCardClass(size?: string) {
     // and Save button were unreachable. The Select menus portal out, so an
     // overflow here doesn't clip their dropdowns.
     "w-full my-auto max-h-[85vh] overflow-y-auto max-md:max-h-[85dvh]",
-    size,
+    MODAL_WIDTH[size],
+    className,
   );
 }
 

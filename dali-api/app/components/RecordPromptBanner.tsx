@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { MoreHorizontal, Radio as RadioIcon } from "lucide-react";
@@ -83,12 +84,11 @@ export function RecordPromptBanner({
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-os-card border border-os-accent-ink/30 bg-os-accent-ink/10 px-4 py-2.5">
-      <p className="flex items-center gap-2 text-sm text-foreground">
-        <RadioIcon className="h-4 w-4 shrink-0 text-os-accent-ink" aria-hidden />
-        This meeting is starting. Record it?
-      </p>
-      <div className="flex items-center gap-1.5">
+    <Notice
+      icon={RadioIcon}
+      className="flex-wrap"
+      action={
+      <>
         {recordHref ? (
           <Link to={recordHref} className={buttonClasses("primary", "md")}>
             Record
@@ -98,13 +98,9 @@ export function RecordPromptBanner({
             Record
           </Button>
         )}
-        <button
-          type="button"
-          onClick={notNow}
-          className="rounded-full px-3 py-1.5 text-sm text-muted-foreground hover:bg-muted"
-        >
+        <Button variant="ghost" onClick={notNow}>
           Not now
-        </button>
+        </Button>
         {canDontSuggest && (
           <Menu
             align="right"
@@ -113,7 +109,7 @@ export function RecordPromptBanner({
               <button
                 type="button"
                 aria-label="More options"
-                className="rounded-full p-1.5 text-muted-foreground hover:bg-muted"
+                className="os-icon-btn"
               >
                 <MoreHorizontal className="h-4 w-4" />
               </button>
@@ -127,7 +123,10 @@ export function RecordPromptBanner({
             >Don't suggest recording this meeting</Menu.Item>
           </Menu>
         )}
-      </div>
-    </div>
+      </>
+      }
+    >
+      This meeting is starting. Record it?
+    </Notice>
   );
 }

@@ -437,7 +437,7 @@ export function EditMeetingModal({
       open
       onClose={onClose}
       labelledBy="edit-meeting-title"
-      containerClassName={modalCardClass(ctx && hasGuests ? "max-w-[80rem]" : "max-w-lg")}
+      containerClassName={modalCardClass(ctx && hasGuests ? "full" : "medium")}
       disableEscape={saving}
     >
       <ModalHeader titleId="edit-meeting-title" title="Edit event" onClose={onClose} />

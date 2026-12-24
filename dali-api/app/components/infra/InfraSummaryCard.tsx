@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { Link } from "react-router";
 import { Check, OctagonAlert } from "lucide-react";
 import { fmtUsd } from "./format";
@@ -64,13 +65,13 @@ export function InfraSummaryCard({
 
 function SetupErrors({ errors }: { errors: string[] }) {
   return (
-    <div className="rounded-lg bg-os-amber/10 px-3 py-2 text-xs text-os-amber">
+    <Notice tone="warning">
       <p className="font-medium">Some starting infrastructure wasn't created:</p>
       <ul className="mt-1 list-disc pl-4">
         {errors.map((e) => (
           <li key={e}>{e}</li>
         ))}
       </ul>
-    </div>
+    </Notice>
   );
 }

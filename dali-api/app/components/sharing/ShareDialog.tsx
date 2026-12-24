@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { useEffect, useRef, useState } from "react";
 import { Link2, Folder, User, Users, X } from "lucide-react";
 import { Checkbox } from "~/components/ui/Checkbox";
@@ -361,14 +362,14 @@ export function ShareDialog({
       onClose={onClose}
       labelledBy="share-dialog-title"
       initialFocusRef={searchRef}
-      containerClassName={modalCardClass("max-w-lg")}
+      containerClassName={modalCardClass("medium")}
     >
       <ModalHeader titleId="share-dialog-title" title={`Share “${page.title}”`} onClose={onClose} />
 
       {error && (
-        <p className="mb-3 text-sm text-destructive bg-destructive/10 border border-destructive/30 rounded-lg px-3 py-2">
+        <Notice tone="danger" className="mb-3">
           {error}
-        </p>
+        </Notice>
       )}
 
       {/* Add people / groups */}

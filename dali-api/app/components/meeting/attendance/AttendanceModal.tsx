@@ -208,7 +208,7 @@ export function AttendanceModal({
       onClose={onClose}
       labelledBy={titleId}
       initialFocusRef={summaryRef}
-      containerClassName={modalCardClass("max-w-[560px]")}
+      containerClassName={modalCardClass("large")}
     >
       <ModalHeader
         titleId={titleId}
@@ -217,7 +217,7 @@ export function AttendanceModal({
           canScan ? "Scan passes or tap names, whichever is faster." : "Tap the people who are here."
         }`}
         onClose={onClose}
-        className="mb-4"
+       
       />
 
       <div className="flex items-center justify-between gap-3">

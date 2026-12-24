@@ -80,7 +80,7 @@ export function AddAlumDialog({
   }
 
   return (
-    <Modal open onClose={onClose} labelledBy={titleId} disableEscape={busy} containerClassName={modalCardClass("max-w-[520px]")}>
+    <Modal open onClose={onClose} labelledBy={titleId} disableEscape={busy} containerClassName={modalCardClass("medium")}>
       <ModalHeader titleId={titleId} title="Add alum" onClose={onClose} />
       <div className="os-form flex flex-col gap-4">
         <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">

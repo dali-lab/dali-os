@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
 import { useState } from "react";
 import { approveAllConfirm } from "~/education/lib/approve-all-copy";
@@ -207,7 +208,7 @@ export default function ManageOffering() {
       </div>
 
       {actionData?.error && (
-        <p className="shrink-0 rounded-os-item bg-destructive/10 px-4 py-3 text-sm text-destructive">{actionData.error}</p>
+        <Notice tone="danger" className="shrink-0">{actionData.error}</Notice>
       )}
       {actionData?.closeOut && (
         <p className={cn(NOTICE_CLASS, "shrink-0")}>

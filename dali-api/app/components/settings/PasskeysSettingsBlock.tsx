@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { useCallback, useEffect, useState } from "react";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { KeyRound, Pencil, Plus } from "lucide-react";
@@ -197,7 +198,7 @@ export function PasskeysList({ state }: { state: PasskeysState }) {
   return (
     <div className="flex flex-col gap-3">
       {error && (
-        <p className="rounded-os-item bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</p>
+        <Notice tone="danger">{error}</Notice>
       )}
       <ul className={settingsList}>
         {passkeys === null && <SettingsEmptyRow>Loading…</SettingsEmptyRow>}

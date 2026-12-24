@@ -398,7 +398,7 @@ export default function AdminConsoleGroups() {
         open={creating}
         onClose={() => setCreating(false)}
         labelledBy="create-group-title"
-        containerClassName={modalCardClass("max-w-lg")}
+        containerClassName={modalCardClass("medium")}
       >
         <CreateGroupForm
           members={members}
@@ -444,7 +444,7 @@ function CreateGroupForm({
         title="New group"
         onClose={onDone}
         closeLabel="Cancel"
-        className="mb-0"
+       
       />
       <fetcher.Form
         method="post"

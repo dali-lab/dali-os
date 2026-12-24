@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -345,9 +346,9 @@ export default function MembersList() {
       <PageTitle hidden>People</PageTitle>
 
       {actionData?.error && (
-        <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-lg px-3 py-2">
+        <Notice tone="danger">
           {actionData.error}
-        </div>
+        </Notice>
       )}
 
       {creating && canEdit && (

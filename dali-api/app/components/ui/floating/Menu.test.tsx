@@ -40,9 +40,8 @@ describe("Menu rows", () => {
     const rows = openMenu();
     expect(rows).toHaveLength(5);
     for (const row of rows) {
-      expect(row.classList.contains("rounded-lg")).toBe(true);
-      expect(row.classList.contains("px-3")).toBe(true);
-      expect(row.classList.contains("py-2")).toBe(true);
+      expect(row.classList.contains("rounded-md")).toBe(true);
+      expect(row.classList.contains("min-h-[32px]")).toBe(true);
     }
   });
 
@@ -53,12 +52,11 @@ describe("Menu rows", () => {
     expect(del.className).not.toContain("red-600");
   });
 
-  it("sets a destructive row's tinted plate apart from the rows beside it", () => {
+  it("sets a destructive row apart with a line, not a tint at rest", () => {
     const rows = openMenu();
-    expect(rows[2].classList.contains("my-1")).toBe(true);
-    expect(rows[2].classList.contains("first:mt-0")).toBe(true);
-    expect(rows[2].classList.contains("last:mb-0")).toBe(true);
-    expect(rows[0].classList.contains("my-1")).toBe(false);
+    expect(rows[2].classList.contains("os-menu-danger")).toBe(true);
+    expect(rows[2].className).not.toMatch(/(?:^|\s)bg-destructive/);
+    expect(rows[0].classList.contains("os-menu-danger")).toBe(false);
   });
 
   it("tints a destructive row's icon red and a plain row's icon grey", () => {

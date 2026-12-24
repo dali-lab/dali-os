@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronRight, Folder, X } from "lucide-react";
+import { ChevronRight, Folder } from "lucide-react";
 import { FolderGlyph } from "~/components/drive/FolderGlyph";
 import { PINK_FOLDER } from "~/components/drive/glyphs";
 import { Modal, ModalHeader } from "~/components/Modal";
@@ -735,7 +735,7 @@ export function FolderPicker(props: FolderPickerProps) {
       // Above Z.popover like NotebookPicker: this opens from hosts (the
       // add-meeting-note modal) that themselves sit above Z.modal.
       layer={Z.tooltip}
-      containerClassName={modalCardClass("max-w-md flex flex-col max-h-[80vh]")}
+      containerClassName={modalCardClass("small", "flex flex-col max-h-[80vh]")}
     >
       <ModalHeader titleId="destination-picker-title" title={heading} onClose={onClose} />
       {body}

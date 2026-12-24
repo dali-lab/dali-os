@@ -61,7 +61,7 @@ export function PartnerSettingsModal({
       open
       onClose={onClose}
       labelledBy="partner-settings-title"
-      containerClassName={cn(modalCardClass("max-w-2xl"), "os-form flex flex-col gap-6 p-6")}
+      containerClassName={cn(modalCardClass("large"), "os-form flex flex-col gap-6 p-6")}
     >
       <div className="flex items-center justify-between gap-3">
         <h2 id="partner-settings-title" className="os-modal-title">

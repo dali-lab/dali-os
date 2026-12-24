@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 // Which Gmail send-as identity backs each outbound email purpose. Purposes
 // with no integration of their own fall back to Hiring, so the page shows both
 // the connected state and what actually happens today. Below them, the
@@ -28,11 +29,7 @@ import {
   handleInboxCategoryAction,
   loadInboxCategories,
 } from "~/email/lib/categories.server";
-import {
-  EMAIL_PURPOSES,
-  EMAIL_PURPOSE_KEYS,
-  type EmailPurposeKey,
-} from "~/lib/email-identities";
+import { EMAIL_PURPOSES, EMAIL_PURPOSE_KEYS } from "~/lib/email-identities";
 import { buttonClasses } from "~/components/ui/Button";
 
 export const handle = adminHandle("senders");
@@ -273,9 +270,9 @@ function SenderRow({ sender: s, canConnect }: { sender: SenderInfo; canConnect: 
           </p>
         )}
         {s.syncError && (
-          <p className="mt-2 break-all rounded-lg bg-destructive/10 px-3 py-2 font-mono text-xs text-destructive">
+          <Notice tone="danger" className="mt-2">
             {s.syncError}
-          </p>
+          </Notice>
         )}
         {s.sendAsEmail && s.purpose === "Hiring" && !s.hostsMeet && (
           <p className="mt-2 text-xs text-muted-foreground">
@@ -342,16 +339,16 @@ export default function EmailSendersAdmin() {
       <AdminSectionHeader section="messaging" />
 
       {justAuthorized && (
-        <p role="status" className="rounded-os-item bg-os-green/10 px-4 py-3 text-sm text-os-green">
+        <Notice tone="success">
           Account connected.
-        </p>
+        </Notice>
       )}
       {gmailError && (
-        <p role="alert" className="rounded-os-item bg-destructive/10 px-4 py-3 text-sm text-destructive">
+        <Notice tone="danger">
           {gmailError === "wrong_account"
             ? "That Google account is not an approved sender. Sign in to Google as one of the lab sender mailboxes and try again."
             : `Connecting failed (${gmailError}). Try again.`}
-        </p>
+        </Notice>
       )}
 
       <section className="flex flex-col gap-3" aria-labelledby="senders-title">

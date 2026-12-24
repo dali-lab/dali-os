@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { useEffect, useMemo } from "react";
 import { useFetcher } from "react-router";
 import { DocEditor } from "~/components/doc";
@@ -178,9 +179,9 @@ export function InterviewPrepNoteSection({
               }}
             />
           ) : (
-            <div className="p-3 bg-os-amber/10 rounded-lg border border-os-amber/40 text-sm text-os-amber">
+            <Notice tone="warning">
               Session expired — please refresh to enable collaborative editing.
-            </div>
+            </Notice>
           )}
         </div>
       </section>
@@ -394,7 +395,7 @@ export function ReviewsSection({
                     Rejection Rationale
                   </div>
                   {review.rejectionRationale ? (
-                    <p className="text-xs text-destructive bg-destructive/10 rounded-lg p-2 whitespace-pre-wrap">
+                    <p className="text-sm text-foreground whitespace-pre-wrap">
                       {review.rejectionRationale}
                     </p>
                   ) : (

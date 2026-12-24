@@ -85,7 +85,7 @@ export function AddResponseDialog({
   }
 
   return (
-    <Modal open onClose={close} labelledBy="add-response-title" containerClassName={modalCardClass("max-w-2xl")}>
+    <Modal open onClose={close} labelledBy="add-response-title" containerClassName={modalCardClass("large")}>
       <ModalHeader
         titleId="add-response-title"
         title={person ? `Add a response for ${person.name}` : `Add a ${slotLabel} response`}

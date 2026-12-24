@@ -50,9 +50,9 @@ export function CoverStudio({
       onClose={onClose}
       labelledBy="cover-studio-title"
       disableEscape={working}
-      containerClassName={modalCardClass("max-w-4xl")}
+      containerClassName={modalCardClass("wide")}
     >
-      <ModalHeader titleId="cover-studio-title" title={heading} subtitle={subtitle} onClose={onClose} className="!mb-4" />
+      <ModalHeader titleId="cover-studio-title" title={heading} subtitle={subtitle} onClose={onClose} />
       <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div>
           <div className="overflow-hidden rounded-os-item border border-border">

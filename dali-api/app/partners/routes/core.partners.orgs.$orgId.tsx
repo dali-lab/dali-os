@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
 import { buttonClasses } from "~/components/ui/Button";
 import { loadPartnerOrgDetail } from "../lib/org-detail.server";
@@ -180,9 +181,9 @@ export default function PartnerOrgDetail() {
       />
 
       {error && (
-        <p className="rounded-os-item bg-destructive/10 px-4 py-3 text-sm text-destructive">
+        <Notice tone="danger">
           {error}
-        </p>
+        </Notice>
       )}
 
       <div className="flex min-h-[25vh] flex-col gap-6">

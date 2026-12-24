@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { useFetcher, useRevalidator } from "react-router";
 import { FileText } from "lucide-react";
@@ -263,7 +264,7 @@ export function ImportWorkHistoryModal({
       onClose={onClose}
       labelledBy="import-work-history-title"
       disableEscape={busy}
-      containerClassName={modalCardClass("max-w-xl")}
+      containerClassName={modalCardClass("large")}
     >
       <ModalHeader
         titleId="import-work-history-title"
@@ -307,9 +308,9 @@ export function ImportWorkHistoryModal({
             />
           </div>
           {error && (
-            <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            <Notice tone="danger">
               {error}
-            </p>
+            </Notice>
           )}
           <ModalFooter onCancel={onClose}>{null}</ModalFooter>
         </div>
@@ -327,9 +328,9 @@ export function ImportWorkHistoryModal({
       {phase === "review" && (
         <div className={cn("flex flex-col gap-3", formClass)}>
           {saveFetcher.data && "error" in saveFetcher.data && saveFetcher.data.error && (
-            <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            <Notice tone="danger">
               {saveFetcher.data.error}
-            </p>
+            </Notice>
           )}
           <ul className="flex max-h-[60vh] flex-col overflow-y-auto">
             {rows.map(({ job, checked, editing }, index) => {

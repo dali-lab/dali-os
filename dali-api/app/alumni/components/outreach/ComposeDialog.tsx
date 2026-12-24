@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { useEffect, useId, useRef, useState } from "react";
 import { useRevalidator } from "react-router";
 import { Modal, ModalHeader } from "~/components/Modal";
@@ -87,7 +88,7 @@ export function ComposeDialog({
   }
 
   return (
-    <Modal open onClose={onClose} labelledBy={titleId} disableEscape={busy} containerClassName={modalCardClass("max-w-[600px]")}>
+    <Modal open onClose={onClose} labelledBy={titleId} disableEscape={busy} containerClassName={modalCardClass("large")}>
       <ModalHeader
         titleId={titleId}
         title={bulk ? "Send follow-up" : "Email alum"}
@@ -96,11 +97,11 @@ export function ComposeDialog({
       />
       <div className="os-form flex flex-col gap-4">
         {dartmouthOnly > 0 && (
-          <p role="status" className="rounded-os-item bg-os-amber/10 p-2.5 text-sm text-os-amber">
+          <Notice tone="warning">
             {bulk
               ? `${plural(dartmouthOnly, "alum has", "alumni have")} only a Dartmouth address, which may stop working after graduation.`
               : "This alum has only a Dartmouth address, which may stop working after graduation."}
-          </p>
+          </Notice>
         )}
         {noAddress > 0 && (
           <p role="status" className="text-sm text-muted-foreground">

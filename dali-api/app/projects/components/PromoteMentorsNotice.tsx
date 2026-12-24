@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { useEffect, useState } from "react";
 import { Checkbox } from "~/components/ui/Checkbox";
 
@@ -56,7 +57,7 @@ export function PromoteMentorsNotice({
     .map((m) => (projectNames ? `${m.name} (${projectNames[m.projectId] ?? "project"})` : m.name))
     .join(", ");
   return (
-    <div className="mb-3 rounded-lg border border-os-amber/40 bg-os-amber/10 px-3 py-2.5">
+    <Notice tone="warning" className="mb-3">
       <Checkbox
         checked={checked}
         disabled={disabled}
@@ -65,6 +66,6 @@ export function PromoteMentorsNotice({
         description={`${names} ${one ? "is" : "are"} set to mentor but not P3 yet. Finalizing promotes them on the project and in their domain so the pairing is valid. Uncheck to pair without promoting.`}
         className="text-sm"
       />
-    </div>
+    </Notice>
   );
 }

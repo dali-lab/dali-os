@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FormFieldList } from "~/forms/components/FormField";
 import { useFormPager, FormPagerNav, FormPageHeading } from "~/forms/components/FormPager";
@@ -115,12 +116,9 @@ export function FormFillBody({
       {header}
 
       {shownError && (
-        <div
-          role="alert"
-          className="mt-4 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-        >
+        <Notice tone="danger" className="mt-4">
           {shownError}
-        </div>
+        </Notice>
       )}
 
       {progress.restored && (

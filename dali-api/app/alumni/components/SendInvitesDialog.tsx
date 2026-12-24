@@ -92,7 +92,7 @@ export function SendInvitesDialog({
   }
 
   return (
-    <Modal open onClose={onClose} labelledBy={titleId} disableEscape={sending} containerClassName={modalCardClass("max-w-[560px]")}>
+    <Modal open onClose={onClose} labelledBy={titleId} disableEscape={sending} containerClassName={modalCardClass("large")}>
       <ModalHeader titleId={titleId} title="Send invites" subtitle={plural(userIds.length, "alum", "alumni") + " in view"} onClose={onClose} />
       <div className="os-form flex flex-col gap-4">
         <FormField label="Batch name" value={batch} onChange={setBatch} maxLength={80} disabled={sending} />

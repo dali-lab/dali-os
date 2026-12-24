@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { useState } from "react";
 import { Link, useFetcher } from "react-router";
 import { Lock, Unlink } from "lucide-react";
@@ -43,7 +44,7 @@ export function FormSettingsDialog({
         open={open}
         onClose={onClose}
         labelledBy="form-settings-title"
-        containerClassName={modalCardClass("max-w-lg os-form")}
+        containerClassName={modalCardClass("medium", "os-form")}
       >
         <ModalHeader
           titleId="form-settings-title"
@@ -52,8 +53,7 @@ export function FormSettingsDialog({
         />
         <div className="flex flex-col gap-6">
           {managing ? (
-            <div className="rounded-os-item bg-os-accent-ink/10 p-4 flex items-start gap-3 text-sm text-foreground">
-              <Lock className="w-4 h-4 text-os-accent-ink shrink-0 mt-0.5" />
+            <Notice tone="info" icon={Lock}>
               <div className="flex flex-col gap-1">
                 <span>
                   Managed by{" "}
@@ -76,7 +76,7 @@ export function FormSettingsDialog({
                   </span>
                 )}
               </div>
-            </div>
+            </Notice>
           ) : (
             <FormSettingsFields {...fields} />
           )}

@@ -1,3 +1,4 @@
+import { ClipboardList, Lock, Unlink } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useFetcher } from "react-router";
 import { ExternalLink, MoreHorizontal, Send } from "lucide-react";
@@ -116,7 +117,7 @@ export function BoardSettings({
           trigger={<IconButton label={`${slotLabel} settings`} icon={MoreHorizontal} />}
         >
           {editable && (
-            <Menu.Sub label={binding ? "Change form" : "Choose a form"}>
+            <Menu.Sub icon={<ClipboardList />} label={binding ? "Change form" : "Choose a form"}>
               {forms.map((f) => (
                 <Menu.Item key={f.id} checked={f.id === binding?.formId} onSelect={() => pickForm(f)}>
                   {f.name + (f.published ? "" : " (unpublished)")}
@@ -128,7 +129,7 @@ export function BoardSettings({
             <>
               {editable && (
                 <>
-                  <Menu.Item onSelect={() => void removeForm()}>Remove form</Menu.Item>
+                  <Menu.Item icon={<Unlink />} onSelect={() => void removeForm()}>Remove form</Menu.Item>
                   {!inTermForm && (
                     <Menu.Item
                       checked={published}
@@ -137,7 +138,7 @@ export function BoardSettings({
                       Open for submissions
                     </Menu.Item>
                   )}
-                  <Menu.Sub label="Lock the app">
+                  <Menu.Sub icon={<Lock />} label="Lock the app">
                     {GATE_OPTIONS.map((o) => (
                       <Menu.Item
                         key={o.value}

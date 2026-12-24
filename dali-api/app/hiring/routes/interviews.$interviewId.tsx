@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { useState, useCallback } from 'react'
 import { applicationReferenceLabels } from "~/hiring/lib/application-reference-labels.server";
 import { useLoaderData, useSearchParams } from 'react-router'
@@ -448,9 +449,9 @@ export default function InterviewDetailPage() {
     isCompleted ? 'opacity-75' : 'focus-within:ring-2 focus-within:ring-ring',
   )
   const sessionExpired = (
-    <p className="rounded-os-item bg-os-amber/10 px-3 py-2 text-sm text-os-amber">
+    <Notice tone="warning">
       Session expired. Refresh to keep editing.
-    </p>
+    </Notice>
   )
   const timeRange = `${startDate.toLocaleDateString(undefined, {
     weekday: 'long',
@@ -567,11 +568,11 @@ export default function InterviewDetailPage() {
           </div>
 
           {prepNote && (
-            <div className="rounded-os-item bg-os-amber/10 px-4 py-3">
+            <Notice tone="warning">
               <div className="text-xs font-bold uppercase tracking-[1px] text-os-amber">Interview prep note</div>
               <p className="mt-1 whitespace-pre-wrap text-sm text-foreground">{prepNote}</p>
               <p className="mt-1 text-xs text-muted-foreground">Set by leads during Initial delibs.</p>
-            </div>
+            </Notice>
           )}
 
           <RecordingMount

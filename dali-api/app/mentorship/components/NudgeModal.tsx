@@ -89,7 +89,7 @@ export function NudgeModal({
       onClose={onClose}
       labelledBy={TITLE_ID}
       disableEscape={busy}
-      containerClassName={modalCardClass("max-w-lg flex flex-col !p-0")}
+      containerClassName={modalCardClass("medium", "flex flex-col os-modal-card--flush")}
     >
       <div className="flex items-start justify-between gap-4 px-5 sm:px-6 py-4 border-b border-border">
         <div>

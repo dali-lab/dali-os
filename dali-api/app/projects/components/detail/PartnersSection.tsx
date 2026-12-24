@@ -1,8 +1,7 @@
 import { buttonClasses } from "~/components/ui/Button";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Form, Link } from "react-router";
-import { Select } from "~/components/ui/floating";
-import { Z } from "~/components/ui/z";
+import { Menu, Select } from "~/components/ui/floating";
 import {
   CalendarX,
   ChevronRight,
@@ -19,7 +18,6 @@ import { Tooltip } from "~/components/ui/floating";
 import { formatDateShort } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { Avatar } from "~/components/ui/Avatar";
-import { DriveBrowser } from "~/components/drive/DriveBrowser";
 import { type LoaderData } from "~/projects/components/detail/types";
 
 // Per-contact "⋯" menu in the os Partners view: email the person, or (Core)
@@ -35,61 +33,31 @@ function PartnerContactMenu({
   orgId: string;
   canManage: boolean;
 }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
-  const itemClass =
-    "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-foreground transition-colors hover:bg-muted";
+  if (!email && !canManage) return null;
   return (
-    <div ref={ref} className="relative flex-shrink-0">
-      <button
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label={`Actions for ${name}`}
-        onClick={() => setOpen((v) => !v)}
-        className="inline-flex items-center justify-center rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-      >
-        <MoreHorizontal className="h-4 w-4" />
-      </button>
-      {open && (
-        <div
-          role="menu"
-          className={`absolute right-0 top-[calc(100%+6px)] ${Z.top} min-w-[184px] rounded-xl border border-border bg-popover p-1.5 shadow-[0_12px_32px_var(--color-os-shadow)]`}
-        >
-          {email && (
-            <a role="menuitem" href={`mailto:${email}`} className={itemClass} onClick={() => setOpen(false)}>
-              <Mail className="h-4 w-4 text-muted-foreground" /> Email
-            </a>
-          )}
-          {canManage && (
-            <Link role="menuitem" to={`/core/partners/orgs/${orgId}`} className={itemClass} onClick={() => setOpen(false)}>
-              <ExternalLink className="h-4 w-4 text-muted-foreground" /> View organization
-            </Link>
-          )}
-          {!email && !canManage && (
-            <span className="block px-2.5 py-2 text-sm text-os-muted">No actions</span>
-          )}
-        </div>
+    <Menu
+      align="right"
+      ariaLabel={`Actions for ${name}`}
+      trigger={
+        <button type="button" aria-label={`Actions for ${name}`} className="os-icon-btn shrink-0">
+          <MoreHorizontal className="h-4 w-4" aria-hidden />
+        </button>
+      }
+    >
+      {email && (
+        <Menu.Item icon={<Mail aria-hidden />} onSelect={() => window.location.assign(`mailto:${email}`)}>
+          Email
+        </Menu.Item>
       )}
-    </div>
+      {canManage && (
+        <Menu.LinkItem to={`/core/partners/orgs/${orgId}`} icon={<ExternalLink aria-hidden />}>
+          View organization
+        </Menu.LinkItem>
+      )}
+    </Menu>
   );
 }
+
 // The os Partners view: the people (contacts across the linked orgs) up front,
 // with org lifecycle management (end / unlink) folded behind a Core-only
 // "Organizations" disclosure so the capability isn't lost.

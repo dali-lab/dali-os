@@ -375,7 +375,7 @@ export function EventComposer({
       placement={editing ? "over" : "right-start"}
       ariaLabel={editing ? "Edit event" : "New event"}
       className={cn(
-        "isolate w-[23rem] max-h-[85vh] overflow-y-auto rounded-xl cal-surface",
+        "isolate w-[23rem] max-h-[85vh] overflow-y-auto os-surface",
         // Steps aside (keeping its state) while the delete confirm is up.
         steppedAside && "invisible",
       )}

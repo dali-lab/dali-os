@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { Button } from "~/components/ui/Button";
 import { useEffect, useId, useRef, useState } from "react";
 import { useFetcher, useLocation } from "react-router";
@@ -86,9 +87,9 @@ export function PasskeyEnrollmentPrompt() {
         your device, no code to type.
       </p>
       {error && (
-        <p className="mt-3 text-sm text-destructive bg-destructive/10 rounded-lg px-3 py-2">
+        <Notice tone="danger" className="mt-3">
           {error}
-        </p>
+        </Notice>
       )}
       <div className="mt-5 flex flex-col gap-2">
         <Button

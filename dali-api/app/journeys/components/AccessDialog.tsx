@@ -38,7 +38,7 @@ function AccessDialog({ journeyId, onClose }: { journeyId: string; onClose: () =
   const loaded = fetcher.data;
 
   return (
-    <Modal open onClose={onClose} labelledBy="journey-access-title" containerClassName={modalCardClass("max-w-2xl")}>
+    <Modal open onClose={onClose} labelledBy="journey-access-title" containerClassName={modalCardClass("large")}>
       <div className="mb-2 flex items-center justify-between">
         <div className="flex items-center gap-1.5">
           <h2 id="journey-access-title" className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">

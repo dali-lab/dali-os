@@ -172,7 +172,7 @@ export function AddApplicantModal({
       labelledBy="add-applicant-title"
       disableEscape={busy}
       placement="top"
-      containerClassName={modalCardClass(step === "edit" ? "max-w-2xl" : "max-w-lg")}
+      containerClassName={modalCardClass(step === "edit" ? "large" : "medium")}
     >
       {step === "edit" ? (
         <>

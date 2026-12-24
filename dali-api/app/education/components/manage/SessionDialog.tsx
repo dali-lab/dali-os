@@ -74,7 +74,7 @@ export function SessionDialog({
   const close = () => queueMicrotask(onClose);
 
   return (
-    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("max-w-xl")}>
+    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("large")}>
       <ModalHeader
         titleId={titleId}
         title={draft.date ? formatDayLabel(draft.date) : "Pick a date"}

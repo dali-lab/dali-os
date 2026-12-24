@@ -1,6 +1,7 @@
+import { Notice } from "~/components/ui/Notice";
 import { useEffect, useRef, useState } from "react";
 import { useFetcher, useRevalidator } from "react-router";
-import { FileSpreadsheet, FileText, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { FileSpreadsheet, FileText, CheckCircle2 } from "lucide-react";
 import { Modal, ModalHeader, ModalFooter } from "~/components/Modal";
 import { cn } from "~/lib/cn";
 import { fileMatchesAccept, MAX_UPLOAD_LABEL } from "~/lib/file-validation";
@@ -110,13 +111,10 @@ export function PayrollUploadModal({
         </p>
 
         {(clientError || serverError) && (
-          <div
-            role="alert"
-            className="mt-4 flex items-start gap-2 rounded-os-item bg-destructive/10 px-3 py-2 text-xs text-destructive"
-          >
-            <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" aria-hidden />
+          <Notice tone="danger" className="mt-4">
+            
             <span>{clientError ?? serverError}</span>
-          </div>
+          </Notice>
         )}
 
         {result && result.ok && <ImportSummary result={result} />}

@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
 import { Link, useLoaderData } from "react-router";
 import { applicationReferenceLabels } from "~/hiring/lib/application-reference-labels.server";
@@ -194,10 +195,10 @@ export default function ReviewerPriorApplicationView() {
         </div>
       </div>
 
-      <div className="rounded-lg border border-os-accent-ink/30 bg-os-accent-ink/10 px-4 py-3 text-sm text-foreground">
+      <Notice tone="info">
         This is a previous application from {priorCycleName}. Reviews, scores and decisions from
         that cycle aren&apos;t shown.
-      </div>
+      </Notice>
 
       <ApplicationViewer application={application} questionLabels={questionLabels} referenceLabels={referenceLabels} readOnly />
     </div>

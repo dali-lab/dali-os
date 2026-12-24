@@ -9,8 +9,8 @@ export function SectionNameModal({ title, initial = "", confirmLabel, onSubmit, 
   const [value, setValue] = useState(initial);
   const name = cleanSection(value);
   return (
-    <Modal open onClose={onClose} labelledBy="slide-section-title" containerClassName={modalCardClass("max-w-sm")}>
-      <ModalHeader titleId="slide-section-title" title={title} onClose={onClose} className="mb-3" />
+    <Modal open onClose={onClose} labelledBy="slide-section-title" containerClassName={modalCardClass("small")}>
+      <ModalHeader titleId="slide-section-title" title={title} onClose={onClose} />
       <form
         className="os-form"
         onSubmit={(e) => {

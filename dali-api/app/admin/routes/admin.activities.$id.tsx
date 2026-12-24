@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 // Admin → Onboarding → <activity> (specs/archive/activities.md §7.8). The mechanic's
 // own config editor comes from the client registry; the teams panel is
 // ActivityTeamsEditor.
@@ -339,7 +340,7 @@ export default function AdminActivityEditor() {
       />
 
       {error && (
-        <p className="rounded-os-item bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</p>
+        <Notice tone="danger">{error}</Notice>
       )}
 
       {/* Save / Publish / Clone submit straight through; the three that take an

@@ -32,7 +32,7 @@ export function ReviewModal({ review, rubricCriteria, onClose }: {
       open
       onClose={onClose}
       labelledBy="reviewer-detail-title"
-      containerClassName={modalCardClass("max-w-2xl")}
+      containerClassName={modalCardClass("large")}
     >
       <>
         <div className="flex items-start justify-between pb-4">

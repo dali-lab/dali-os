@@ -156,7 +156,7 @@ export function useFeedbackComposer({
         labelledBy={titleId}
         initialFocusRef={bodyRef}
         disableEscape={posting}
-        containerClassName={modalCardClass("max-w-lg")}
+        containerClassName={modalCardClass("medium")}
       >
         <form
           className={cn(formClass, "flex flex-col gap-4")}

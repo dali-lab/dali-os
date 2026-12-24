@@ -14,4 +14,4 @@ export const OS_PANEL_CLASS = `${Z.popover} overflow-y-auto ${OS_SURFACE_CLASS} 
 // No text colour: cn() has no tailwind-merge, so a row's own colour
 // (destructive, muted) would race a base text-foreground on stylesheet order.
 export const OS_MENU_ITEM_CLASS =
-  "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors disabled:opacity-50 disabled:hover:bg-transparent";
+  "flex min-h-[32px] w-full items-center gap-2.5 rounded-md px-2.5 py-1 text-left text-sm transition-colors touch:min-h-[40px] disabled:opacity-50 disabled:hover:bg-transparent";

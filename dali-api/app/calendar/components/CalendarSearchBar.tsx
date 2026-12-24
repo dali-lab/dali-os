@@ -115,7 +115,7 @@ export function CalendarSearchBar({
       anchor={anchor}
       onClose={onClose}
       ariaLabel="Search events"
-      className="flex max-h-[70vh] w-[26rem] flex-col overflow-hidden rounded-xl cal-surface"
+      className="flex max-h-[70vh] w-[26rem] flex-col overflow-hidden os-surface"
     >
       <div className="flex items-center gap-2 border-b border-border px-3 py-2.5">
         <Search className="h-4 w-4 shrink-0 text-muted-foreground" />

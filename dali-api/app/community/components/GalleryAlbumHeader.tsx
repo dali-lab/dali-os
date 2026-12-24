@@ -138,7 +138,7 @@ function ChangeCoverDialog({
   const [picked, setPicked] = useState<string | null>(album.coverPostId ?? photos[0]?.id ?? null);
 
   return (
-    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("max-w-[520px]")}>
+    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("medium")}>
       <ModalHeader
         titleId={titleId}
         title="Change cover"

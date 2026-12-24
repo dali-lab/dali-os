@@ -69,7 +69,7 @@ export function AccountsModal({
   const connectBtn = buttonClasses("secondary");
 
   return (
-    <Modal open onClose={onClose} labelledBy="mail-accounts-title" containerClassName={modalCardClass("max-w-lg")}>
+    <Modal open onClose={onClose} labelledBy="mail-accounts-title" containerClassName={modalCardClass("medium")}>
       <ModalHeader titleId="mail-accounts-title" title="Inboxes" onClose={onClose} />
       <div className="flex flex-col gap-6">
         {personalInbox && (

@@ -155,7 +155,7 @@ export function NotebookPicker({
       labelledBy={titleId}
       initialFocusRef={searchRef}
       layer={Z.tooltip}
-      containerClassName={modalCardClass("max-w-md flex flex-col max-h-[80vh]")}
+      containerClassName={modalCardClass("small", "flex flex-col max-h-[80vh]")}
     >
       <ModalHeader titleId={titleId} title={heading} onClose={onClose} />
       {body}

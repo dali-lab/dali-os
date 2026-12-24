@@ -67,9 +67,7 @@ export function CalendarSettingsModal({
       labelledBy={TITLE_ID}
       // `!p-0` + flex column: the split pane owns its own padding, and the
       // rail has to reach the card's edges to read as a rail.
-      containerClassName={modalCardClass(
-        "max-w-5xl h-[80vh] max-h-[calc(100vh-3rem)] flex flex-col overflow-hidden !p-0",
-      )}
+      containerClassName={modalCardClass("full", "h-[80vh] max-h-[calc(100vh-3rem)] flex flex-col overflow-hidden os-modal-card--flush")}
     >
       <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4 sm:px-6">
         <h2 id={TITLE_ID} className="text-lg font-medium text-foreground">

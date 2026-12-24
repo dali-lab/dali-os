@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
 import { Layers } from "lucide-react";
 import { useMemo, useState, type ComponentProps, type ReactNode } from "react";
@@ -112,10 +113,10 @@ function Loaded<R extends Row>({
       )}
 
       {data.mappingWarning && (
-        <div className="rounded-lg border border-os-amber/40 bg-os-amber/10 px-3 py-2 text-sm text-os-amber">
+        <Notice tone="warning">
           {data.mappingWarning} Responses still come in, but those columns stay empty until you match them
           again.
-        </div>
+        </Notice>
       )}
 
       <ColumnFilters

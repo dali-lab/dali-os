@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 // Member-facing hub for the Partner Bounty program. First-time visitors see
 // a short quiz on referral best practices — they must get every answer right
 // to unlock the tier picker. Repeat visitors skip the quiz straight to the
@@ -179,9 +180,9 @@ function Quiz({ actionData }: { actionData: ActionData | undefined }) {
       </header>
 
       {failure && (
-        <div className="rounded-os-card border border-os-amber/40 bg-os-amber/10 px-4 py-3 text-sm text-os-amber">
+        <Notice tone="warning">
           Not quite — review the highlighted questions and try again.
-        </div>
+        </Notice>
       )}
 
       <Form method="post" className="flex flex-col gap-5">

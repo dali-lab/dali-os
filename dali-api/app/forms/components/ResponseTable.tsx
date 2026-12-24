@@ -1,3 +1,4 @@
+import { Settings2, Users } from "lucide-react";
 import { Table } from "~/components/ui/Table";
 import type { ReactNode } from "react";
 import { ArrowLeft, ArrowRight, EyeOff, Pencil, Plus } from "lucide-react";
@@ -238,7 +239,7 @@ function ColumnMenu({
         Move right
       </Menu.Item>
       {roles && (
-        <Menu.Sub label="Feeds staffing as">
+        <Menu.Sub icon={<Users />} label="Feeds staffing as">
           {roles.choices.map((r) => (
             <Menu.Item
               key={r.value}
@@ -251,7 +252,7 @@ function ColumnMenu({
         </Menu.Sub>
       )}
       {controls.extraItems?.(id).map((x) => (
-        <Menu.Item key={x.label} onSelect={x.onSelect}>
+        <Menu.Item key={x.label} icon={<Settings2 />} onSelect={x.onSelect}>
           {x.label}
         </Menu.Item>
       ))}

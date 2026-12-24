@@ -181,7 +181,7 @@ export function TrashPanel({
 
   return (
     <Modal open onClose={onClose} labelledBy={titleId}
-      containerClassName={modalCardClass("max-w-2xl max-h-[80vh] flex flex-col")}
+      containerClassName={modalCardClass("large", "max-h-[80vh] flex flex-col")}
     >
       <div className="flex items-center justify-between mb-4">
         <h2 id={titleId} className="text-base font-semibold text-foreground flex items-center gap-2">

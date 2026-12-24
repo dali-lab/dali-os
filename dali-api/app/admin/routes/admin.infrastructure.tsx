@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 // Admin → Infrastructure. The Core console: what needs a person across every
 // project's Fly apps, Neon databases and Vaultwarden groups, and one row per
 // project. Renders from the cached sweeps, never from live provider calls;
@@ -6,7 +7,7 @@
 import { FilterBar } from "~/components/FilterBar";
 import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData } from "react-router";
-import { AlertTriangle, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import type { Route } from "./+types/admin.infrastructure";
 import { adminHandle } from "~/admin/adminNav";
 import { ConsoleFigures } from "~/components/infra/ConsoleFigures";
@@ -72,14 +73,14 @@ function ConfigWarnings({ warnings }: { warnings: Data["warnings"] }) {
   }
   if (lines.length === 0) return null;
   return (
-    <div className="flex items-start gap-2 rounded-os-item bg-os-amber/10 px-4 py-3 text-sm text-os-amber">
-      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+    <Notice tone="warning">
+      
       <ul className="flex flex-col gap-0.5">
         {lines.map((l) => (
           <li key={l}>{l}</li>
         ))}
       </ul>
-    </div>
+    </Notice>
   );
 }
 

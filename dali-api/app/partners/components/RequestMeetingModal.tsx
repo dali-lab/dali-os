@@ -86,7 +86,7 @@ export function RequestMeetingModal({
       open
       onClose={onClose}
       labelledBy="request-meeting-title"
-      containerClassName={modalCardClass("max-w-3xl")}
+      containerClassName={modalCardClass("wide")}
     >
       <ModalHeader
         titleId="request-meeting-title"

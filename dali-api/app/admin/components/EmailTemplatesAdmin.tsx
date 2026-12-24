@@ -441,7 +441,7 @@ export function EmailEditorModal({
   if (!loader.data) return null;
   const row = loader.data.rows.find((r) => r.key === templateKey) ?? null;
   return (
-    <Modal open onClose={onClose} labelledBy={TITLE_ID} containerClassName={modalCardClass("max-w-3xl")}>
+    <Modal open onClose={onClose} labelledBy={TITLE_ID} containerClassName={modalCardClass("wide")}>
       <TemplatePanel
         key={row?.updatedAt ?? "unedited"}
         templateKey={templateKey}

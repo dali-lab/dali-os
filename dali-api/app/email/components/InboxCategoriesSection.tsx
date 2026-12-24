@@ -74,7 +74,7 @@ function CategoryModal({
   };
 
   return (
-    <Modal open onClose={onClose} labelledBy="mail-category-title" containerClassName={modalCardClass("max-w-lg")}>
+    <Modal open onClose={onClose} labelledBy="mail-category-title" containerClassName={modalCardClass("medium")}>
       <ModalHeader
         titleId="mail-category-title"
         title={category ? `Edit ${category.name}` : "New category"}
@@ -188,7 +188,7 @@ function CategoryModal({
           People in this audience choose to subscribe from their Email tab, then sign in to each inbox themselves.
         </p>
         {fetcher.data?.error && <p className="text-sm text-destructive">{fetcher.data.error}</p>}
-        <ModalFooter onCancel={onClose} className="mt-2">
+        <ModalFooter onCancel={onClose}>
           <Button type="submit" disabled={busy}>
             {category ? "Save" : "Create"}
           </Button>

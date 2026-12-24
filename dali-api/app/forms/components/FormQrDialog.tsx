@@ -38,7 +38,7 @@ export function FormQrDialog({
   }, [open, fillUrl]);
 
   return (
-    <Modal open={open} onClose={onClose} labelledBy="form-qr-title" containerClassName={modalCardClass("max-w-sm")}>
+    <Modal open={open} onClose={onClose} labelledBy="form-qr-title" containerClassName={modalCardClass("small")}>
       <ModalHeader titleId="form-qr-title" title="QR code" onClose={onClose} />
       <div className="flex flex-col gap-4">
         <div className="flex justify-center rounded-os-item bg-os-well p-5">

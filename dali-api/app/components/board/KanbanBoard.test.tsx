@@ -61,7 +61,7 @@ describe("KanbanBoard render output", () => {
   it("renders the destructive error banner when error is set", () => {
     const html = render({ columns: cols(), error: "Boom" });
     expect(html).toContain("Boom");
-    expect(html).toContain("border-destructive/30");
+    expect(html).toContain('data-notice="danger"');
   });
 
   it("renders the default count badge from the card count", () => {

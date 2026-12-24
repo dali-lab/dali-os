@@ -110,7 +110,7 @@ export function OtherBidFormsDialog({
   }
 
   return (
-    <Modal open onClose={onClose} labelledBy={OTHER_TITLE} disableEscape={pending} containerClassName={modalCardClass("max-w-[480px]")}>
+    <Modal open onClose={onClose} labelledBy={OTHER_TITLE} disableEscape={pending} containerClassName={modalCardClass("medium")}>
       <ModalHeader
         titleId={OTHER_TITLE}
         title="Other bid forms"

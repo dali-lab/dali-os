@@ -51,7 +51,7 @@ export function MergeConflictDialog({
   const count = conflicts.length;
 
   return (
-    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("max-w-2xl")}>
+    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("large")}>
       <ModalHeader
         titleId={titleId}
         title="Resolve overlapping changes"

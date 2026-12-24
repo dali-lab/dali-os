@@ -51,7 +51,6 @@ export function SessionEmsTag({ booking, canEdit }: { booking: OfferingEmsBookin
               {STATUS[s].label}
             </Menu.Item>
           ))}
-          <Menu.Separator />
           <Menu.Item destructive onSelect={remove}>
             Remove booking
           </Menu.Item>

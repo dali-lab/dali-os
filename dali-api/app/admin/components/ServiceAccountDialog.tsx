@@ -6,7 +6,7 @@ import { FormField } from "~/components/ui/FormField";
 import { Radio } from "~/components/ui/Radio";
 import { PersonPicker } from "~/components/ui/PersonPicker";
 import { Select } from "~/components/ui/floating";
-import { useOsChrome } from "~/components/os-chrome";
+import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import type { ServiceAccountFormOptions, ServiceAccountRowDTO } from "~/lib/service-account-panel.server";
 
@@ -42,7 +42,7 @@ export function ServiceAccountDialog({
   }, [saved, onClose]);
 
   return (
-    <Modal open onClose={onClose} labelledBy={titleId} disableEscape={busy} containerClassName="os-modal-card w-full max-w-[480px]">
+    <Modal open onClose={onClose} labelledBy={titleId} disableEscape={busy} containerClassName={modalCardClass("medium")}>
       <ModalHeader
         titleId={titleId}
         title={account ? "Edit service account" : "New service account"}
@@ -113,7 +113,7 @@ export function ServiceAccountDialog({
             {fetcher.data.error}
           </p>
         )}
-        <ModalFooter onCancel={onClose} cancelDisabled={busy} className="mt-1">
+        <ModalFooter onCancel={onClose} cancelDisabled={busy}>
           <Button type="submit" disabled={busy}>
             {account ? "Save" : "Create service account"}
           </Button>

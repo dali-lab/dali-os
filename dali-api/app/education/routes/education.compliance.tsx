@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { Table } from "~/components/ui/Table";
 import { PageTitle } from "~/components/PageTitle";
 import { FilterBar, filterCountText } from "~/components/FilterBar";
@@ -192,7 +193,7 @@ function EditCeModal({
   const hasCredit = earnedFrom !== CE_EARNED_NONE || checkedIn;
 
   return (
-    <Modal open onClose={onClose} labelledBy="edit-ce-title" containerClassName={modalCardClass("max-w-lg")}>
+    <Modal open onClose={onClose} labelledBy="edit-ce-title" containerClassName={modalCardClass("medium")}>
       <ModalHeader
         titleId="edit-ce-title"
         onClose={onClose}
@@ -252,7 +253,7 @@ function EditCeModal({
             {error}
           </p>
         )}
-        <ModalFooter onCancel={onClose} className="border-t border-border pt-4">
+        <ModalFooter onCancel={onClose}>
           <Button type="submit" disabled={navigation.state === "submitting"}>
             Save
           </Button>
@@ -268,7 +269,7 @@ function ResponseModal({ row, onClose }: { row: CeStatusRow; onClose: () => void
   const reflection = row.reflection!;
   const session = row.attended.find((a) => a.sessionId === reflection.sessionId);
   return (
-    <Modal open onClose={onClose} labelledBy="ce-response-title" containerClassName={modalCardClass("max-w-lg")}>
+    <Modal open onClose={onClose} labelledBy="ce-response-title" containerClassName={modalCardClass("medium")}>
       <ModalHeader
         titleId="ce-response-title"
         onClose={onClose}
@@ -319,14 +320,14 @@ export default function CECompliance() {
       <PageTitle hidden>CE compliance</PageTitle>
 
       {actionData?.error && !editing && (
-        <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+        <Notice tone="danger">
           {actionData.error}
-        </p>
+        </Notice>
       )}
       {actionData?.reminded !== undefined && (
-        <p className="rounded-lg bg-os-green/10 px-3 py-2 text-sm text-foreground">
+        <Notice tone="success">
           Reminded {actionData.reminded} member{actionData.reminded === 1 ? "" : "s"}.
-        </p>
+        </Notice>
       )}
 
       <FilterBar

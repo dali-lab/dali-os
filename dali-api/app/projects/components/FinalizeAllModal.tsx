@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { type StatusMeaning, STATUS_DOT as STATUS_DOT_CLASS } from "~/lib/status-meaning";
 import { useMemo, useState } from "react";
 import { useRevalidator } from "react-router";
@@ -113,7 +114,7 @@ export function FinalizeAllModal({
       open={open}
       onClose={onClose}
       labelledBy="finalize-all-modal-title"
-      containerClassName={modalCardClass("max-w-xl")}
+      containerClassName={modalCardClass("large")}
       disableEscape={running}
     >
       {outcomes ? (
@@ -128,12 +129,9 @@ export function FinalizeAllModal({
             hideClose={running}
           />
           {error && (
-            <div
-              role="alert"
-              className="mb-3 rounded-os-item border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-            >
+            <Notice tone="danger" className="mb-3">
               {error}
-            </div>
+            </Notice>
           )}
           <ul className="mb-4 flex max-h-[40vh] flex-col overflow-y-auto rounded-os-item bg-popover p-1.5 border border-border">
             {projects.map((p) => (

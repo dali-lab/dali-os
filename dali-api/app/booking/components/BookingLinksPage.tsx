@@ -1,3 +1,4 @@
+import { CalendarDays, Copy, Pause, Pencil, Play, Trash2 } from "lucide-react";
 import { ROW_CLASS, ROWS_CLASS } from "~/components/ui/Table";
 import { PageTitle } from "~/components/PageTitle";
 import { Link } from "react-router";
@@ -5,7 +6,7 @@ import { ExternalLink, MoreHorizontal, Plus } from "lucide-react";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { Pill } from "~/components/ui/Pill";
-import { Menu, MenuLinkItem, MenuSeparator } from "~/components/ui/floating";
+import { Menu, MenuLinkItem } from "~/components/ui/floating";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { formatInTimeZone } from "~/lib/timezone";
@@ -93,15 +94,14 @@ function LinkRow({
         ariaLabel={`Actions for ${link.title}`}
         trigger={<IconButton label={`Actions for ${link.title}`} icon={MoreHorizontal} />}
       >
-        <MenuLinkItem to={editLinkPath(link.id)}>Edit</MenuLinkItem>
+        <MenuLinkItem icon={<Pencil />} to={editLinkPath(link.id)}>Edit</MenuLinkItem>
         <Menu.Item onSelect={() => window.open(link.url, "_blank", "noopener")} icon={<ExternalLink className="h-4 w-4" />}>
           Open booking page
         </Menu.Item>
-        <MenuLinkItem to={`${BOOKING_LINKS_PATH}?link=${link.id}#bookings`}>See bookings</MenuLinkItem>
-        <Menu.Item onSelect={() => actions.duplicate(link.id)}>Duplicate</Menu.Item>
-        <Menu.Item onSelect={() => actions.setPaused(link.id, !paused)}>{paused ? "Resume link" : "Pause link"}</Menu.Item>
-        <MenuSeparator />
-        <Menu.Item destructive onSelect={() => actions.requestDelete(link)}>
+        <MenuLinkItem icon={<CalendarDays />} to={`${BOOKING_LINKS_PATH}?link=${link.id}#bookings`}>See bookings</MenuLinkItem>
+        <Menu.Item icon={<Copy />} onSelect={() => actions.duplicate(link.id)}>Duplicate</Menu.Item>
+        <Menu.Item icon={paused ? <Play /> : <Pause />} onSelect={() => actions.setPaused(link.id, !paused)}>{paused ? "Resume link" : "Pause link"}</Menu.Item>
+        <Menu.Item destructive icon={<Trash2 />} onSelect={() => actions.requestDelete(link)}>
           Delete link
         </Menu.Item>
       </Menu>

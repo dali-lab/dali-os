@@ -106,7 +106,7 @@ describe("FormFillBody", () => {
     await submit();
     expect(onSubmit).not.toHaveBeenCalled();
     expect(alertText()).toBe('"Your name" is required.');
-    expect(container.querySelector('[role="alert"]')!.className).toContain("text-destructive");
+    expect(container.querySelector('[role="alert"]')!.getAttribute("data-notice")).toBe("danger");
     expect(container.innerHTML).not.toContain("os-red");
   });
 

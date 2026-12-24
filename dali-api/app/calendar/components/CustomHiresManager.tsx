@@ -109,7 +109,7 @@ export function CustomHiresManager({
           excludeRef={btnRef}
           onClose={close}
           ariaLabel="Add role"
-          className="flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-xl cal-surface p-3"
+          className="flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2 os-surface p-3"
         >
           <p className="text-xs text-muted-foreground">Jobs outside DALI you log hours against.</p>
 

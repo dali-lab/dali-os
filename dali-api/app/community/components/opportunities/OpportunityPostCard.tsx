@@ -59,7 +59,7 @@ function InterestedDialog({
   const { formClass } = useOsChrome();
   const [note, setNote] = useState("");
   return (
-    <Modal open={open} onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("max-w-md")}>
+    <Modal open={open} onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("small")}>
       <form
         className={cn(formClass, "flex flex-col gap-4")}
         onSubmit={(e) => {

@@ -1,11 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useFetcher } from "react-router";
-import {
-  CHAT_TOPIC_SUGGESTIONS,
-  OPPORTUNITY_BODY_MAX,
-  OPPORTUNITY_FIELD_MAX,
-  OPPORTUNITY_TOPIC_MAX,
-} from "~/community/lib/opportunities";
+import { CHAT_TOPIC_SUGGESTIONS, OPPORTUNITY_BODY_MAX, OPPORTUNITY_TOPIC_MAX } from "~/community/lib/opportunities";
 import { readLogoColor } from "~/community/lib/block-color";
 import { LogoBlock } from "~/community/components/opportunities/LogoBlock";
 import { cn } from "~/lib/cn";
@@ -201,7 +196,7 @@ export function OpportunityComposer({
       : Boolean(fields.topic && fields.body);
 
   return (
-    <Modal open={open} onClose={onClose} labelledBy={titleId} disableEscape={posting} containerClassName={modalCardClass("max-w-lg")}>
+    <Modal open={open} onClose={onClose} labelledBy={titleId} disableEscape={posting} containerClassName={modalCardClass("medium")}>
       <form
         className={cn(formClass, "flex flex-col gap-4")}
         onSubmit={(e) => {

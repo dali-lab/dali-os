@@ -40,7 +40,7 @@ export function AddFormModal({
       open={open}
       onClose={onClose}
       labelledBy={titleId}
-      containerClassName={modalCardClass("max-w-lg")}
+      containerClassName={modalCardClass("medium")}
     >
       <ModalHeader titleId={titleId} title={title} subtitle={subtitle} onClose={onClose} />
       {/* `os-form` dresses every field the caller passes — native inputs and

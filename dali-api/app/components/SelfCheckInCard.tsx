@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { useState, type ReactNode } from "react";
 import { CheckCircle2 } from "lucide-react";
 import { Button } from "~/components/ui/Button";
@@ -54,7 +55,7 @@ export function SelfCheckInCard({
 
         <div className="mt-6">
           {blocked ? (
-            <p className="text-sm text-destructive bg-destructive/10 rounded-lg px-3 py-2">{blocked}</p>
+            <Notice tone="danger">{blocked}</Notice>
           ) : present ? (
             <div className="flex flex-col items-center gap-2 text-os-green">
               <CheckCircle2 className="w-12 h-12" aria-hidden />

@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { useState } from "react";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { Form, useNavigate } from "react-router";
@@ -166,9 +167,9 @@ export function ScopeTab({
   return (
     <div className="flex flex-col gap-4">
       {actionError && (
-        <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-lg px-3 py-2">
+        <Notice tone="danger">
           {actionError}
-        </div>
+        </Notice>
       )}
 
       <StatusSegment status={project.status} canEdit={canEdit} />

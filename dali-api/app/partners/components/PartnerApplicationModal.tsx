@@ -230,7 +230,7 @@ export function PartnerApplicationModal({
         labelledBy="partner-application-modal-title"
         containerClassName={cn(
           // Record mode is wider: content column plus the property sidebar.
-          modalCardClass(isCreate ? "max-w-4xl" : "max-w-5xl"),
+          modalCardClass(isCreate ? "wide" : "full"),
           // A fixed frame, so switching to a short tab doesn't resize the dialog.
           isCreate ? "flex flex-col" : "flex h-[85vh] flex-col",
         )}

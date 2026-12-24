@@ -1,8 +1,8 @@
+import { Notice } from "~/components/ui/Notice";
 import { useState, useEffect, useRef } from "react";
 import { cn } from "~/lib/cn";
 import { Form, useLocation } from "react-router";
 import { Select } from "~/components/ui/floating";
-import { type Timeline } from "~/hiring/lib/cycle-timeline";
 import { Modal } from "~/components/Modal";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { CheckCircle, X } from "lucide-react";
@@ -269,7 +269,7 @@ export function ExtensionSection({
           open
           onClose={() => setShowConfirm(false)}
           labelledBy={headingId}
-          containerClassName={modalCardClass("max-w-md")}
+          containerClassName={modalCardClass("small")}
         >
           <div className="space-y-4">
             <h2 id={headingId} className="text-lg font-bold text-foreground">
@@ -287,16 +287,16 @@ export function ExtensionSection({
                 </div>
               </div>
               {willReopen && (
-                <div className="bg-os-amber/10 border border-os-amber/40 rounded-lg p-3 text-xs text-os-amber">
+                <Notice tone="warning">
                   This cycle is currently <span className="font-semibold">closed</span> (under review). Confirming
                   will <span className="font-semibold">reopen applications</span> to applicants until the new
                   close time.
-                </div>
+                </Notice>
               )}
               {stillInPast && (
-                <div className="bg-destructive/10 border border-destructive/40 rounded-lg p-3 text-xs text-destructive">
+                <Notice tone="danger">
                   The new effective close is still in the past, so applications stay closed.
-                </div>
+                </Notice>
               )}
               <p>
                 Applicants will see a &ldquo;Deadline extended&rdquo; notice on the portal between the original

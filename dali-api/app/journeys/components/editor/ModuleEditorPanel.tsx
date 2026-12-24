@@ -1,5 +1,6 @@
+import { Notice } from "~/components/ui/Notice";
 import { useState } from "react";
-import { AlertTriangle, X } from "lucide-react";
+import { X } from "lucide-react";
 import { Tabs } from "~/components/ui/Tabs";
 import { IconButton } from "~/components/ui/IconButton";
 import { moduleTitle } from "~/journeys/lib/journey";
@@ -60,17 +61,14 @@ export function ModuleEditorPanel({
 
       <div className="os-form p-6">
         {issues.length > 0 && (
-          <div className="mb-5 rounded-os-item bg-os-amber/10 px-4 py-3">
-            <p className="flex items-center gap-2 text-sm font-medium text-os-amber">
-              <AlertTriangle className="h-4 w-4" aria-hidden />
-              Fix before publishing
-            </p>
-            <ul className="mt-1.5 space-y-0.5 pl-6 text-sm text-foreground/85">
+          <Notice tone="warning" className="mb-5">
+            <p className="font-semibold">Fix before publishing</p>
+            <ul className="mt-1.5 space-y-0.5">
               {issues.map((issue) => (
                 <li key={issue.message}>{issue.message}</li>
               ))}
             </ul>
-          </div>
+          </Notice>
         )}
         {tab === "details" && <DetailsTab journey={journey} module={mod} onChange={onChange} onDeleted={onClose} />}
         {tab === "pages" && <PagesTab module={mod} onChange={updateMod} />}

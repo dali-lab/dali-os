@@ -6,7 +6,7 @@ import { Button } from "~/components/ui/Button";
 import { DateField } from "~/components/ui/DateField";
 import { MultiSelectList, Popover, type MultiSelectOption, type SelectOption } from "~/components/ui/floating";
 import { isInFloatingLayer } from "~/components/ui/floating/outside";
-import { OS_PANEL_CLASS, OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
+import { OS_PANEL_CLASS, OS_MENU_ITEM_CLASS, OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { cn } from "~/lib/cn";
 
@@ -244,7 +244,7 @@ export function FilterBar({
                 type="button"
                 role="menuitem"
                 onClick={() => setStageKey(col.key)}
-                className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm text-foreground transition-colors hover:bg-os-hover focus-visible:bg-os-hover focus-visible:outline-none"
+                className={cn(OS_MENU_ITEM_CLASS, "text-foreground hover:bg-os-hover focus-visible:bg-os-hover focus-visible:outline-none")}
               >
                 {col.icon && <col.icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />}
                 {col.prefix && <span className="shrink-0 text-xs text-os-muted">{col.prefix}</span>}

@@ -59,7 +59,7 @@ export function CardFormModal({
 }) {
   const [form, setForm] = useState(() => initialCardForm(card, members, groups));
   return (
-    <Modal open={open} onClose={onClose} labelledBy="card-form-title" containerClassName={modalCardClass("max-w-lg")}>
+    <Modal open={open} onClose={onClose} labelledBy="card-form-title" containerClassName={modalCardClass("medium")}>
       <h2 id="card-form-title" className="mb-4 text-lg font-semibold text-foreground">
         {card ? "Edit card" : "Add a staff card"}
       </h2>
@@ -146,7 +146,7 @@ export function CategoryFormModal({
     hints: category?.hints.join(", ") ?? "",
   });
   return (
-    <Modal open={open} onClose={onClose} labelledBy="category-form-title" containerClassName={modalCardClass("max-w-lg")}>
+    <Modal open={open} onClose={onClose} labelledBy="category-form-title" containerClassName={modalCardClass("medium")}>
       <h2 id="category-form-title" className="mb-4 text-lg font-semibold text-foreground">
         {category ? "Edit category" : "Add a category"}
       </h2>

@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { useState } from "react";
 import { useRevalidator } from "react-router";
 import { Button } from "~/components/ui/Button";
@@ -34,7 +35,7 @@ export function SeriesEndNotice({ meeting }: { meeting: Pick<EventMeetingDTO, "m
     <div className="mt-3" onPointerDown={(ev) => ev.stopPropagation()}>
       <p className="text-sm text-muted-foreground">{meeting.repeatLine}</p>
       {meeting.endNotice && (
-        <div className="mt-2 rounded-os-item border border-os-amber/40 bg-os-amber/10 px-3 py-2">
+        <Notice tone="warning" className="mt-2">
           <p className="text-sm text-os-amber">{meeting.endNotice.message}</p>
           <div className="mt-2 flex items-center gap-2">
             <Button onClick={() => setEnding(true)}>
@@ -44,7 +45,7 @@ export function SeriesEndNotice({ meeting }: { meeting: Pick<EventMeetingDTO, "m
               Keep it going
             </Button>
           </div>
-        </div>
+        </Notice>
       )}
       {ending && <EndSeriesDialog meetingId={meeting.meetingId} onClose={() => setEnding(false)} />}
     </div>

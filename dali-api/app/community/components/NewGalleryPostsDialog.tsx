@@ -223,7 +223,7 @@ export function NewGalleryPostsDialog({
   );
 
   return (
-    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("max-w-[760px]")}>
+    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("wide")}>
       <div
         onDragOver={(e) => {
           e.preventDefault();

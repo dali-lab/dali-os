@@ -206,7 +206,6 @@ function NotebookControls({
             <Menu.Item onSelect={() => setPanel("template")}>Set template…</Menu.Item>
             <Menu.Item onSelect={() => setPanel("merge")}>Merge into…</Menu.Item>
             <Menu.Item onSelect={() => void dissolve()}>Dissolve</Menu.Item>
-            <Menu.Separator />
             <Menu.Item destructive onSelect={() => void trash()}>
               Move to trash
             </Menu.Item>
@@ -297,7 +296,7 @@ function AddDocumentModal({
   if (typeof document === "undefined") return null;
 
   return createPortal(
-    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("max-w-md")}>
+    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("small")}>
       <ModalHeader titleId={titleId} title="Add an existing document" onClose={onClose} />
       <Combobox
         value=""
@@ -334,7 +333,7 @@ function SetTemplateModal({
   if (typeof document === "undefined") return null;
 
   return createPortal(
-    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("max-w-md")}>
+    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("small")}>
       <ModalHeader titleId={titleId} title="Notebook template" onClose={onClose} />
       <p className="mb-3 text-sm text-muted-foreground">New notes in this notebook start from this template.</p>
       <Select
@@ -391,7 +390,7 @@ function SetNoteDateModal({
   }
 
   return createPortal(
-    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("max-w-sm")}>
+    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("small")}>
       <ModalHeader titleId={titleId} title="When did this note happen?" onClose={onClose} />
       <p className="mb-3 text-sm text-muted-foreground">
         Picks the week this note sits under in the rail.
@@ -571,7 +570,6 @@ function TabMenu({
         )}
         {notebook.canEdit && (
           <>
-            <Menu.Separator />
             <Menu.Item destructive onSelect={() => void trashNote()}>
               Move to trash
             </Menu.Item>

@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
 import { STAGE_TONE } from "../lib/partner-home";
 import { useState } from "react";
@@ -239,7 +240,7 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
         </Link>
       )}
 
-      {error && <p className="rounded-lg bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</p>}
+      {error && <Notice tone="danger">{error}</Notice>}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
         <div className="flex min-w-0 flex-col gap-6">

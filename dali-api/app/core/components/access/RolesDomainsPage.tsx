@@ -570,7 +570,7 @@ function ManageDomainsModal({
   };
 
   return (
-    <Modal open={open} onClose={onClose} labelledBy={MANAGE_TITLE} containerClassName={modalCardClass("max-w-lg")}>
+    <Modal open={open} onClose={onClose} labelledBy={MANAGE_TITLE} containerClassName={modalCardClass("medium")}>
       <ModalHeader
         titleId={MANAGE_TITLE}
         title="Manage domains"

@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 // Tier-specific referral submission form. Addressed as /refer/new?tier=Cold,
 // Warm, or FullPitch. Requires that the member has passed the quiz; if not,
 // bounce back to /refer which renders it.
@@ -143,9 +144,9 @@ export default function NewReferral({ actionData }: Route.ComponentProps) {
         <input type="hidden" name="tier" value={tier} />
 
         {error && (
-          <div className="rounded-os-card border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+          <Notice tone="danger">
             {error}
-          </div>
+          </Notice>
         )}
 
         <Field label="Partner name" required>

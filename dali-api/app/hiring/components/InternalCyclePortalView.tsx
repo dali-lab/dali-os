@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
 import { useMemo, useState } from "react";
 import { useFetcher, useRevalidator, Link } from "react-router";
@@ -281,14 +282,14 @@ function FormView({
       </section>
 
       {error && (
-        <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+        <Notice tone="danger">
           {error}
-        </div>
+        </Notice>
       )}
       {justSaved && !error && (
-        <div className="rounded-lg border border-os-green/40 bg-os-green/10 px-4 py-3 text-sm text-os-green">
+        <Notice tone="success">
           Draft saved.
-        </div>
+        </Notice>
       )}
 
       <div className="flex flex-wrap items-center gap-3">

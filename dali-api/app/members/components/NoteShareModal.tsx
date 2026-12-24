@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { useEffect, useState } from "react";
 import { Check, Eye, Lock, Trash2, Users, X } from "lucide-react";
 import { LabAudienceGlyph } from "~/components/drive/AudienceSignal";
@@ -98,7 +99,7 @@ export function NoteShareModal({
       open={open}
       onClose={onClose}
       labelledBy="note-share-title"
-      containerClassName={modalCardClass("max-w-lg")}
+      containerClassName={modalCardClass("medium")}
     >
       <ModalHeader
         titleId="note-share-title"
@@ -107,9 +108,9 @@ export function NoteShareModal({
       />
 
       {error && (
-        <p className="mb-3 text-sm text-destructive bg-destructive/10 border border-destructive/30 rounded-lg px-3 py-2">
+        <Notice tone="danger" className="mb-3">
           {error}
-        </p>
+        </Notice>
       )}
 
       {/* Visibility. Two states, stated as what each one does rather than as

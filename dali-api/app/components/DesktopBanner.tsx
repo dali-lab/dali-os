@@ -1,6 +1,7 @@
+import { Notice } from "~/components/ui/Notice";
 import { useState, useEffect, useRef } from "react";
-import { Download, X } from "lucide-react";
-import { buttonClasses } from "~/components/ui/Button";
+import { Download, Monitor } from "lucide-react";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { isBrowserDesktopCandidate } from "~/lib/desktop-candidate";
 import { currentPagePath, openInDesktopApp } from "~/lib/open-in-desktop";
 
@@ -46,46 +47,31 @@ export function DesktopBanner() {
   if (state === "hidden") return null;
 
   return (
-    <div className="flex-none bg-card border-b border-border px-4 py-2 flex items-center gap-2">
-      <span className="text-sm text-muted-foreground flex-1 min-w-0">
-        {state === "trying"
-          ? "Opening…"
-          : state === "fallback"
-            ? "App not installed?"
-            : "Get the DALI OS desktop app for tabs and native notifications."}
-      </span>
-      {state === "visible" && (
-        <a href="/download" className={buttonClasses("primary")}>
-          <Download className="w-3.5 h-3.5" />
-          Download
-        </a>
-      )}
-      {state === "visible" && (
-        <button
-          type="button"
-          onClick={openInApp}
-          className={buttonClasses("secondary")}
-        >
-          Open in app
-        </button>
-      )}
-      {state === "fallback" && (
-        <a
-          href="/download"
-          className={buttonClasses("primary")}
-        >
-          <Download className="w-3.5 h-3.5" />
-          Download
-        </a>
-      )}
-      <button
-        type="button"
-        onClick={dismiss}
-        className="p-1 text-muted-foreground hover:text-foreground transition"
-        aria-label="Dismiss"
-      >
-        <X className="w-4 h-4" />
-      </button>
-    </div>
+    <Notice
+      icon={Monitor}
+      className="m-2 flex-none"
+      onClose={dismiss}
+      action={
+        <>
+          {state === "visible" && (
+            <Button size="sm" variant="secondary" onClick={openInApp}>
+              Open in app
+            </Button>
+          )}
+          {state !== "trying" && (
+            <a href="/download" className={buttonClasses("secondary", "sm")}>
+              <Download className="h-3.5 w-3.5" aria-hidden />
+              Download
+            </a>
+          )}
+        </>
+      }
+    >
+      {state === "trying"
+        ? "Opening…"
+        : state === "fallback"
+          ? "App not installed?"
+          : "Get the DALI OS desktop app for tabs and native notifications."}
+    </Notice>
   );
 }

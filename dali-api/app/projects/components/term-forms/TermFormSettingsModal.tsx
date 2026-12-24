@@ -101,7 +101,7 @@ export function TermFormSettingsModal(props: TermFormSettingsProps) {
   const missingNote = gate === "Group" ? lockMissingNote(missing) : null;
 
   return (
-    <Modal open onClose={onClose} labelledBy={TITLE_ID} disableEscape={pending !== null} containerClassName={modalCardClass("max-w-[560px]")}>
+    <Modal open onClose={onClose} labelledBy={TITLE_ID} disableEscape={pending !== null} containerClassName={modalCardClass("large")}>
       <ModalHeader titleId={TITLE_ID} title={`${slotLabel} settings`} subtitle={termName} onClose={onClose} />
       <div className="os-form flex flex-col divide-y divide-border">
         <section className="pb-5">

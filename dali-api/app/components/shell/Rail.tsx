@@ -1,27 +1,9 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type MouseEvent as ReactMouseEvent,
-} from 'react'
+import { useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { TOGGLE_SIDEBAR_SHORTCUT } from '~/lib/shortcuts'
-import {
-  Bell,
-  Calendar,
-  Check,
-  ChevronsUpDown,
-  LogOut,
-  Mail,
-  PanelLeft,
-  Search,
-  type LucideIcon,
-} from 'lucide-react'
-import { Tooltip } from '~/components/ui/floating'
+import { Bell, Calendar, ChevronsUpDown, LogOut, Mail, PanelLeft, Search, type LucideIcon } from 'lucide-react';
+import { Menu, Tooltip } from '~/components/ui/floating'
 import { cn } from '~/lib/cn'
 import { FavoritesBar } from '~/components/FavoritesBar'
-import { osMenuClass, osMenuItemClass, useAccountMenuStyle } from '~/components/os-shell-chrome'
 import { AreaTile } from '~/components/shell/AreaTile'
 import { AccountAvatar } from '~/components/shell/AccountMenu'
 import { activeQuickItem, badgeLabel, orderRailAreas, type UserMenuEntry } from '~/components/shell/rail-model'
@@ -174,63 +156,7 @@ export function Rail({
   const singleArea = areas.length === 1
   const orderedAreas = orderRailAreas(areas)
 
-  const [areaMenuOpen, setAreaMenuOpen] = useState(false)
-  const [userMenuOpen, setUserMenuOpen] = useState(false)
-  const areaMenuRef = useRef<HTMLDivElement | null>(null)
-  const areaTriggerRef = useRef<HTMLButtonElement | null>(null)
-  const userMenuRef = useRef<HTMLDivElement | null>(null)
-  const userMenuStyle = useAccountMenuStyle(userMenuRef, userMenuOpen)
-  const [areaMenuRect, setAreaMenuRect] = useState<{ top: number; left: number; width: number } | null>(null)
-
-  useEffect(() => {
-    setAreaMenuOpen(false)
-    setUserMenuOpen(false)
-  }, [path])
-
-  // The menus are fixed-position inside the rail's scroller, so a plain
-  // overlay would cover them and swallow option clicks.
-  useEffect(() => {
-    if (!areaMenuOpen && !userMenuOpen) return
-    const onDown = (e: MouseEvent) => {
-      const t = e.target as Node
-      if (areaMenuRef.current && !areaMenuRef.current.contains(t)) setAreaMenuOpen(false)
-      if (userMenuRef.current && !userMenuRef.current.contains(t)) setUserMenuOpen(false)
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      setAreaMenuOpen(false)
-      setUserMenuOpen(false)
-    }
-    document.addEventListener('mousedown', onDown)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onDown)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [areaMenuOpen, userMenuOpen])
-
-  const measureAreaMenu = useCallback(() => {
-    const rect = areaTriggerRef.current?.getBoundingClientRect()
-    if (!rect) return
-    setAreaMenuRect({ top: rect.bottom + 6, left: rect.left, width: rect.width })
-  }, [])
-
-  const toggleAreaMenu = useCallback(() => {
-    setAreaMenuOpen((v) => {
-      if (!v) measureAreaMenu()
-      return !v
-    })
-  }, [measureAreaMenu])
-
-  useEffect(() => {
-    if (!areaMenuOpen) return
-    window.addEventListener('resize', measureAreaMenu)
-    window.addEventListener('scroll', measureAreaMenu, true)
-    return () => {
-      window.removeEventListener('resize', measureAreaMenu)
-      window.removeEventListener('scroll', measureAreaMenu, true)
-    }
-  }, [areaMenuOpen, measureAreaMenu])
+  const logoutRef = useRef<HTMLFormElement | null>(null)
 
   // The active row's fill is one element shared by the list, positioned over
   // the active row, so a change of page slides it there instead of repainting.
@@ -247,7 +173,7 @@ export function Rail({
       return
     }
     setPill({ top: row.offsetTop, height: row.offsetHeight })
-  }, [activeHref, areaKey, activeSubtabs, areaMenuOpen])
+  }, [activeHref, areaKey, activeSubtabs])
 
   // Entrance animations replay on a section change, never on first paint: the
   // rows carry the animation class only once the shown area differs from the
@@ -386,19 +312,19 @@ export function Rail({
             {!hasAlumniView && <RailDivider />}
             <div className="flex min-h-0 flex-col gap-2">
               {/* Alumni get one flat list, no section header. */}
-              <div ref={areaMenuRef} className={cn('shrink-0', hasAlumniView && 'hidden')}>
+              <div className={cn('shrink-0', hasAlumniView && 'hidden')}>
                 {singleArea ? (
                   <p className="flex h-9 items-center pl-[13px] text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                     {activeArea.label}
                   </p>
                 ) : (
+                  <Menu
+                    ariaLabel="Sections"
+                    matchWidth
+                    trigger={
                   <button
                     type="button"
-                    onClick={toggleAreaMenu}
-                    aria-haspopup="listbox"
-                    aria-expanded={areaMenuOpen}
                     aria-label={`Section: ${activeArea.label}. Switch section`}
-                    ref={areaTriggerRef}
                     className={cn(
                       'group flex h-9 shrink-0 items-center rounded-lg border text-left text-sm font-semibold text-foreground outline-none transition-[background-color,border-color,transform] duration-75 ease-out active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring',
                       'w-full gap-2.5 pl-[9px] pr-2',
@@ -415,48 +341,24 @@ export function Rail({
                       aria-hidden
                     />
                   </button>
-                )}
-                {areaMenuOpen && areaMenuRect && (
-                  <div
-                    role="listbox"
-                    style={{
-                      top: areaMenuRect.top,
-                      left: areaMenuRect.left,
-                      width: areaMenuRect.width,
-                      maxHeight: `calc(100dvh - ${Math.round(areaMenuRect.top) + 16}px)`,
-                    }}
-                    className={cn('fixed z-40 overflow-y-auto motion-safe:animate-area-menu', osMenuClass)}
+                    }
                   >
-                    {orderedAreas.map((a) => {
-                      const selected = a.key === activeArea.key
-                      return (
-                        <button
-                          key={a.key}
-                          type="button"
-                          role="option"
-                          aria-selected={selected}
-                          onClick={(e) => {
-                            setAreaMenuOpen(false)
-                            onSelectArea(a, e)
-                          }}
-                          className={cn(
-                            'group flex h-10 w-full items-center gap-2.5 rounded-lg px-2 text-left text-sm text-foreground transition-colors hover:bg-muted',
-                            selected && 'font-semibold',
-                          )}
-                        >
-                          <span className={cn('flex shrink-0', ICON_MOTION, 'group-hover:scale-105')}>
-                            <AreaTile areaKey={a.key} size={24} icon={a.icon} />
-                          </span>
-                          <span className="min-w-0 truncate">{a.label}</span>
-                          {selected && <Check className="ml-auto h-3.5 w-3.5 flex-shrink-0 text-os-accent-ink" />}
-                        </button>
-                      )
-                    })}
-                  </div>
+                    {orderedAreas.map((a) => (
+                      <Menu.Item
+                        key={a.key}
+                        selected={a.key === activeArea.key}
+                        icon={<AreaTile areaKey={a.key} size={20} icon={a.icon} />}
+                        label={a.label}
+                        itemProps={{ onClick: (e) => onSelectArea(a, e) }}
+                      >
+                        {a.label}
+                      </Menu.Item>
+                    ))}
+                  </Menu>
                 )}
               </div>
 
-              {!areaMenuOpen && activeSubtabs.length > 0 && (
+              {activeSubtabs.length > 0 && (
                 <div
                   key={areaKey}
                   ref={subtabListRef}
@@ -543,39 +445,20 @@ export function Rail({
 
       <div className="flex shrink-0 flex-col gap-2 pt-2">
         <div className="h-px bg-muted" role="separator" />
-        <div ref={userMenuRef} className="relative min-w-0">
-          {userMenuStyle && (
-            <div role="menu" style={userMenuStyle} className={cn('fixed z-40 motion-safe:animate-area-menu', osMenuClass)}>
-              {userMenuItems.map((item) => (
-                <button
-                  key={item.url}
-                  type="button"
-                  role="menuitem"
-                  {...tabClickProps({ url: item.url, label: item.label })}
-                  className={osMenuItemClass}
-                >
-                  <item.icon className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
-                  {item.label}
-                </button>
-              ))}
-              <form method="post" action="/logout" className="contents">
-                <button type="submit" role="menuitem" className={osMenuItemClass}>
-                  <LogOut className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
-                  Log out
-                </button>
-              </form>
-            </div>
-          )}
+        <div className="relative min-w-0">
+          <form ref={logoutRef} method="post" action="/logout" hidden />
+          <Menu
+            ariaLabel="Account"
+            side="top"
+            matchWidth
+            trigger={(open) => (
           <button
             type="button"
-            onClick={() => setUserMenuOpen((v) => !v)}
-            aria-haspopup="menu"
-            aria-expanded={userMenuOpen}
             aria-label={`Account: ${userName}`}
             className={cn(
               'group flex shrink-0 items-center rounded-lg text-left outline-none transition-[background-color,transform] duration-75 ease-out hover:bg-os-hover active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring',
               'h-9 w-full gap-2.5 pl-[10px] pr-2',
-              userMenuOpen && 'bg-os-hover',
+              open && 'bg-os-hover',
             )}
           >
             <span className={cn('relative flex shrink-0', ICON_MOTION, 'group-hover:scale-105')}>
@@ -587,6 +470,22 @@ export function Rail({
               aria-hidden
             />
           </button>
+            )}
+          >
+            {userMenuItems.map((item) => (
+              <Menu.Item
+                key={item.url}
+                icon={<item.icon aria-hidden />}
+                itemProps={tabClickProps({ url: item.url, label: item.label })}
+              >
+                {item.label}
+              </Menu.Item>
+            ))}
+            <Menu.Separator />
+            <Menu.Item icon={<LogOut aria-hidden />} onSelect={() => logoutRef.current?.requestSubmit()}>
+              Log out
+            </Menu.Item>
+          </Menu>
         </div>
       </div>
     </div>

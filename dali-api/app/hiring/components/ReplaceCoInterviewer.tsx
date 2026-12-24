@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useRevalidator } from "react-router";
 import { Repeat2 } from "lucide-react";
@@ -199,9 +200,9 @@ export function ReplaceCoInterviewer({
               interview?
             </p>
             {needsOverride && (
-              <p className="rounded-os-item bg-os-amber/10 px-3 py-2 text-sm text-foreground">
+              <Notice tone="warning">
                 Their calendar doesn't show them free at this time. Replace anyway?
-              </p>
+              </Notice>
             )}
             <ModalFooter onCancel={() => (busy ? undefined : setStep("pick"))} cancelLabel="Back" cancelDisabled={busy}>
               <Button disabled={busy} onClick={() => submit(needsOverride)}>

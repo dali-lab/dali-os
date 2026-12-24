@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 // /link — the device-pairing approval page, opened in a real browser tab (the
 // system browser for the Tauri desktop app; a normal tab for the Relay browser
 // extension). Shows the device label + userCode for the user to eyeball-compare
@@ -262,15 +263,12 @@ export default function LinkPage({ loaderData }: Route.ComponentProps) {
           </dd>
         </div>
       </dl>
-      {/* Security caution gets a coral-tinted callout (the brand's attention
-          color) so it stands out in both themes, rather than a fixed light
-          amber panel that clashed with the dark card. */}
-      <p className="mt-4 rounded-lg border border-os-accent-ink/30 bg-os-accent-ink/10 px-4 py-3 text-xs text-foreground">
-        ⚠️ Confirm this code matches the one shown in the app. Only approve if{" "}
+      <Notice tone="warning" className="mt-4">
+        Confirm this code matches the one shown in the app. Only approve if{" "}
         <em>you</em> just started sign-in from this app on this computer.
         Approving keeps it signed in to your account until you sign out or
         revoke it.
-      </p>
+      </Notice>
       <p className="mt-3 text-xs text-muted-foreground">
         Approving as <strong>{data.email}</strong> —{" "}
         <Link to="/logout" className="underline hover:text-foreground">

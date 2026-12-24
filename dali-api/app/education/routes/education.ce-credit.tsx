@@ -226,7 +226,7 @@ export default function CeCreditPage() {
                   </Button>
                 )}
               </Card>
-              <Modal open={viewing} onClose={() => setViewing(false)} labelledBy="my-reflection-title" containerClassName={modalCardClass("max-w-lg")}>
+              <Modal open={viewing} onClose={() => setViewing(false)} labelledBy="my-reflection-title" containerClassName={modalCardClass("medium")}>
                 <ModalHeader
                   titleId="my-reflection-title"
                   title="Your reflection"

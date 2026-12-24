@@ -24,7 +24,7 @@ export function PersonalInboxConsent({ address, onClose }: { address: string; on
   }, [fetcher.data]);
 
   return (
-    <Modal open onClose={onClose} labelledBy="personal-inbox-title" containerClassName={modalCardClass("max-w-lg")}>
+    <Modal open onClose={onClose} labelledBy="personal-inbox-title" containerClassName={modalCardClass("medium")}>
       <ModalHeader titleId="personal-inbox-title" title="Connect your DALI email" subtitle={address} onClose={onClose} />
       <div
         role="note"

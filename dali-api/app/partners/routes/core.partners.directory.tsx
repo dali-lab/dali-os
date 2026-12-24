@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { buttonClasses } from "~/components/ui/Button";
 import { useId, useMemo, useState } from "react";
 import { PartnerDirectoryEmpty } from "~/partners/components/PartnerEmptyStates";
@@ -169,9 +170,9 @@ function NewOrgModal({
         <input type="hidden" name="intent" value="org-create" />
         {individual && <input type="hidden" name="isIndividual" value="on" />}
         {actionData && "error" in actionData && (
-          <p className="rounded-os-item bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          <Notice tone="danger">
             {actionData.error}
-          </p>
+          </Notice>
         )}
         <label className="flex flex-col gap-1.5">
           <span>
@@ -232,9 +233,9 @@ function NewContactModal({ open, onClose }: { open: boolean; onClose: () => void
       <Form method="post" onSubmit={onClose} className="os-form flex flex-col gap-3">
         <input type="hidden" name="intent" value="contact-create" />
         {actionData && "error" in actionData && (
-          <p className="rounded-os-item bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          <Notice tone="danger">
             {actionData.error}
-          </p>
+          </Notice>
         )}
         <label className="flex flex-col gap-1.5">
           <span>

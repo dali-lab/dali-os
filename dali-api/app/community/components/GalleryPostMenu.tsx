@@ -1,3 +1,4 @@
+import { Download, Eye, EyeOff, Flag, FolderInput, FolderMinus, Link as LinkIcon, Trash2 } from "lucide-react";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { useEffect, useId, useRef, useState } from "react";
 import { useFetcher, useNavigate } from "react-router";
@@ -93,23 +94,23 @@ export function GalleryPostMenu({
           More like this
         </Menu.LinkItem>
       )}
-      <Menu.Item onSelect={copyLink}>Copy link</Menu.Item>
+      <Menu.Item icon={<LinkIcon />} onSelect={copyLink}>Copy link</Menu.Item>
       {/* A document navigation, not a client one: the route redirects to a
           link S3 serves as an attachment, so the browser saves the file. */}
-      <Menu.Item onSelect={() => window.location.assign(galleryDownloadHref(post.id))}>Download</Menu.Item>
-      {post.mine && <Menu.Item onSelect={() => setMoving(true)}>Move to album</Menu.Item>}
+      <Menu.Item icon={<Download />} onSelect={() => window.location.assign(galleryDownloadHref(post.id))}>Download</Menu.Item>
+      {post.mine && <Menu.Item icon={<FolderInput />} onSelect={() => setMoving(true)}>Move to album</Menu.Item>}
       {post.canRemoveFromAlbum && post.albumId && (
-        <Menu.Item onSelect={() => submit({ intent: "move-to-album" })}>Remove from album</Menu.Item>
+        <Menu.Item icon={<FolderMinus />} onSelect={() => submit({ intent: "move-to-album" })}>Remove from album</Menu.Item>
       )}
-      {!post.mine && <Menu.Item onSelect={report}>Report</Menu.Item>}
+      {!post.mine && <Menu.Item icon={<Flag />} onSelect={report}>Report</Menu.Item>}
       {post.canModerate &&
         (post.hidden ? (
-          <Menu.Item onSelect={() => submit({ intent: "restore" })}>Restore post</Menu.Item>
+          <Menu.Item icon={<Eye />} onSelect={() => submit({ intent: "restore" })}>Restore post</Menu.Item>
         ) : (
-          <Menu.Item onSelect={() => submit({ intent: "hide" })}>Hide post</Menu.Item>
+          <Menu.Item icon={<EyeOff />} onSelect={() => submit({ intent: "hide" })}>Hide post</Menu.Item>
         ))}
       {post.mine && (
-        <Menu.Item destructive onSelect={remove}>
+        <Menu.Item destructive icon={<Trash2 />} onSelect={remove}>
           Delete
         </Menu.Item>
       )}
@@ -144,7 +145,7 @@ export function MoveToAlbumDialog({
   const [album, setAlbum] = useState<AlbumSelection | null>(current);
   const changed = album !== null && (album.id ?? album.title) !== (current?.id ?? current?.title);
   return (
-    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("max-w-[420px]")}>
+    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("small")}>
       <ModalHeader titleId={titleId} title="Move to album" onClose={onClose} />
       <div className="os-form flex flex-col gap-1.5">
         <AlbumCombobox value={album} onChange={setAlbum} autoFocus />

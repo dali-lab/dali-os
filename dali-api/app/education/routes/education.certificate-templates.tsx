@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { ROW_CLASS, ROWS_CLASS } from "~/components/ui/Table";
 import { Pill } from "~/components/ui/Pill";
 import { PageTitle } from "~/components/PageTitle";
@@ -209,15 +210,15 @@ export default function CertificateTemplatesPage() {
       </div>
 
       {uploadError && (
-        <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+        <Notice tone="danger">
           {uploadError}
-        </p>
+        </Notice>
       )}
 
       {mutateFetcher.data?.error && (
-        <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+        <Notice tone="danger">
           {mutateFetcher.data.error}
-        </p>
+        </Notice>
       )}
 
       {templates.length === 0 ? (

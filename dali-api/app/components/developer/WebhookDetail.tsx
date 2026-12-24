@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { useEffect, useState } from "react";
 import { useFetcher } from "react-router";
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
@@ -139,9 +140,9 @@ export function WebhookDetail({ detail }: { detail: Detail }) {
         }
       />
       {!configured && (
-        <p role="alert" className="rounded-os-item bg-os-amber/15 px-3 py-2 text-sm text-os-amber">
+        <Notice tone="warning" role="alert">
           Webhooks aren't set up on this server yet, so the signing secret can't be shown or changed.
-        </p>
+        </Notice>
       )}
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
         <div className="flex flex-col gap-6">

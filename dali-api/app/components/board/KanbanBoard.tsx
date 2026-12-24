@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { Fragment, useState, type CSSProperties, type ReactNode } from "react";
 import {
   DndContext,
@@ -191,9 +192,9 @@ export function KanbanBoard<TCard>({
   return (
     <div className={cn("flex flex-col gap-3", fillHeight && "md:min-h-0 md:flex-1")}>
       {error && (
-        <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-lg px-3 py-2">
+        <Notice tone="danger">
           {error}
-        </div>
+        </Notice>
       )}
 
       <DndContext

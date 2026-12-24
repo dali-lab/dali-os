@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRevalidator, useSearchParams } from "react-router";
 import { Calendar, ChevronDown, ChevronRight, GraduationCap, User, X } from "lucide-react";
 import { Modal } from "~/components/Modal";
-import { MentionTextInput } from "~/components/MentionTextInput";
 import { Button } from "~/components/ui/Button";
 import { DateField } from "~/components/ui/DateField";
 import { useDialog } from "~/components/ui/dialog";
@@ -237,7 +236,7 @@ function NewTaskForm() {
       labelledBy="new-task-crumb"
       placement="top"
       initialFocusRef={titleRef}
-      containerClassName="w-full max-w-[680px] my-8 overflow-hidden rounded-xl bg-popover shadow-[0_24px_60px_var(--color-os-shadow)]"
+      containerClassName="w-full max-w-[640px] my-8 overflow-hidden os-surface"
     >
       <div onKeyDown={onKeyDown} className="flex flex-col">
         <div className="flex items-center gap-2 px-5 pb-1 pt-4">

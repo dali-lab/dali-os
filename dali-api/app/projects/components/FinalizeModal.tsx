@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { useEffect, useState } from "react";
 import { useRevalidator } from "react-router";
 import { Modal, ModalHeader } from "~/components/Modal";
@@ -272,7 +273,7 @@ export function FinalizeModal({
       open={open}
       onClose={onClose}
       labelledBy="finalize-modal-title"
-      containerClassName={modalCardClass("max-w-lg")}
+      containerClassName={modalCardClass("medium")}
       disableEscape={running}
     >
       <ModalHeader
@@ -284,9 +285,9 @@ export function FinalizeModal({
       />
 
       {error && (
-        <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-lg px-3 py-2 mb-3">
+        <Notice tone="danger" className="mb-3">
           {error}
-        </div>
+        </Notice>
       )}
 
       <div className="mb-3 flex items-center gap-3 rounded-os-item bg-popover p-3 border border-border">

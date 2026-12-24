@@ -45,7 +45,7 @@ function ConfigDialog({ data, open, onClose }: { data: InfraPageData; open: bool
   if (!data.config || !data.knownOrgs) return null;
   const { config, knownOrgs } = data;
   return (
-    <Modal open={open} onClose={onClose} labelledBy={CONFIG_TITLE} disableEscape={busy} containerClassName={modalCardClass("max-w-2xl")}>
+    <Modal open={open} onClose={onClose} labelledBy={CONFIG_TITLE} disableEscape={busy} containerClassName={modalCardClass("large")}>
       <ModalHeader titleId={CONFIG_TITLE} title="Infrastructure settings" subtitle={data.project.name} onClose={onClose} />
       <fetcher.Form
         method="post"

@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
 import { useState } from "react";
 import { useOsChrome } from "~/components/os-chrome";
@@ -844,9 +845,9 @@ export default function PartnerApplicationDetail() {
   const [showScheduler, setShowScheduler] = useState(false);
 
   const topBar = actionData?.error ? (
-    <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-lg px-3 py-2">
+    <Notice tone="danger">
       {actionData.error}
-    </div>
+    </Notice>
   ) : null;
 
   const header = <Header application={application} canEdit={canEdit} />;

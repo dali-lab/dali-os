@@ -57,8 +57,8 @@ export function LayoutGrid({ value, onPick, themeId, columns = 2 }: { value?: st
 
 export function LayoutGalleryModal({ title, themeId, value, onPick, onClose }: { title: string; themeId: string; value?: string; onPick: (layoutId: string) => void; onClose: () => void }) {
   return (
-    <Modal open onClose={onClose} labelledBy="slide-layouts-title" containerClassName={modalCardClass("max-w-3xl")}>
-      <ModalHeader titleId="slide-layouts-title" title={title} onClose={onClose} className="mb-3" />
+    <Modal open onClose={onClose} labelledBy="slide-layouts-title" containerClassName={modalCardClass("wide")}>
+      <ModalHeader titleId="slide-layouts-title" title={title} onClose={onClose} />
       <div className="max-h-[70vh] overflow-y-auto">
         <LayoutGrid value={value} themeId={themeId} columns={3} onPick={onPick} />
       </div>

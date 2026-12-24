@@ -14,8 +14,6 @@ import {
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { cn } from "~/lib/cn";
 import { isSessionPast, isSessionUpcoming } from "~/education/lib/session-time";
-import { DocEditor } from "~/components/doc";
-import { PresenceProvider } from "~/components/collab/PresenceProvider";
 import { Avatar } from "~/components/ui/Avatar";
 import { CalendarDays, Check, ChevronLeft, ChevronRight, FileText, GraduationCap, LayoutGrid, MessagesSquare, Paperclip, PlayCircle, Users } from "lucide-react";
 import { IconButton } from "~/components/ui/IconButton";
@@ -878,7 +876,7 @@ function SessionTimeline({
       )}
 
       {openSession && (
-        <Modal open onClose={() => setOpenId(null)} labelledBy={titleId} containerClassName={modalCardClass("max-w-xl")}>
+        <Modal open onClose={() => setOpenId(null)} labelledBy={titleId} containerClassName={modalCardClass("large")}>
           <ModalHeader
             titleId={titleId}
             title={calendarSessions.find((c) => c.id === openSession.id)?.label ?? "Session"}

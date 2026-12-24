@@ -42,7 +42,7 @@ export function DeckPicker({ open, onClose, onPick }: { open: boolean; onClose: 
   }, [open]);
 
   return (
-    <Modal open={open} onClose={onClose} labelledBy="deck-picker-title" initialFocusRef={searchRef} containerClassName={modalCardClass("max-w-lg")}>
+    <Modal open={open} onClose={onClose} labelledBy="deck-picker-title" initialFocusRef={searchRef} containerClassName={modalCardClass("medium")}>
       <ModalHeader titleId="deck-picker-title" title="Use a Drive deck" subtitle="Decks you can open in Drive" onClose={onClose} />
       <div className="px-5 pb-5">
         <SearchInput

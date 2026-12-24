@@ -139,7 +139,7 @@ clearable filter drawn as tabs, a tab bar built in a page.
   (`--os-role-*`) come in fill and ink pairs. Don't add hues.
 - On a band (`bg-os-band`), text and chips use the `os-on-band` and `os-band-*`
   tokens. Over cover art, use `--os-on-art-*`. Art keeps its colors in dark.
-- Calendar events wear `.event-pastel` on a `.cal-surface`.
+- Calendar events wear `.event-pastel`.
 - Journey and Drive pages may use `.os-glass` for cards. Nothing else does.
 - `desktop/`, `ios/` and `jobx-extension/` copy these values. Change them
   together.

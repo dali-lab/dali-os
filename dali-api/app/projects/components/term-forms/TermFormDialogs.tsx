@@ -81,7 +81,7 @@ export function OpenDialog(props: OpenDialogProps) {
   }
 
   return (
-    <Modal open onClose={onClose} labelledBy={OPEN_TITLE} disableEscape={pending} containerClassName={modalCardClass("max-w-[480px]")}>
+    <Modal open onClose={onClose} labelledBy={OPEN_TITLE} disableEscape={pending} containerClassName={modalCardClass("medium")}>
       <ModalHeader titleId={OPEN_TITLE} title={title} subtitle={subtitle} onClose={onClose} />
       <div className="os-form flex flex-col gap-4">
         {mode === "open" && (
@@ -159,7 +159,7 @@ export function RemindDialog({ slot, termId, formName, closesAt, published, last
   }
 
   return (
-    <Modal open onClose={onClose} labelledBy={REMIND_TITLE} disableEscape={pending} containerClassName={modalCardClass("max-w-[480px]")}>
+    <Modal open onClose={onClose} labelledBy={REMIND_TITLE} disableEscape={pending} containerClassName={modalCardClass("medium")}>
       <ModalHeader titleId={REMIND_TITLE} title={remindLabel(names.length)} subtitle={nameList(names)} onClose={onClose} />
       <div className="os-form">
         <FormField

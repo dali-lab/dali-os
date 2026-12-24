@@ -29,13 +29,13 @@ export function RecordStartSheet({ rec, consent }: { rec: UseMeetingRecording; c
       open={open}
       onClose={rec.cancelStart}
       labelledBy="record-start-sheet-title"
-      containerClassName={modalCardClass("max-w-lg")}
+      containerClassName={modalCardClass("medium")}
     >
       <ModalHeader
         titleId="record-start-sheet-title"
         title={consent?.title ?? "Record this meeting"}
         onClose={rec.cancelStart}
-        className="mb-4"
+       
       />
 
       <div className="flex flex-col gap-4">

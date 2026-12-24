@@ -93,7 +93,7 @@ export function Modal({
   const overlayClass =
     className ??
     `fixed inset-0 ${layer} flex ${placement === "top" ? "items-start" : "items-center"} justify-center bg-os-overlay p-4 sm:p-6 overflow-y-auto`;
-  const container = containerClassName ?? modalCardClass("max-w-md");
+  const container = containerClassName ?? modalCardClass("small");
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
   const [mounted, setMounted] = useState(false);
@@ -206,7 +206,7 @@ export function ModalHeader({
   className = "",
 }: ModalHeaderProps) {
   return (
-    <div className={cn("flex items-start justify-between gap-4", "mb-6", className)}>
+    <div className={cn("os-modal-header flex items-start justify-between gap-4", className)}>
       <div className="min-w-0">
         <h2
           id={titleId}
@@ -254,7 +254,7 @@ export function ModalFooter({
   className = "",
 }: ModalFooterProps) {
   return (
-    <div className={cn("mt-6 flex items-center justify-end gap-2 max-md:flex-wrap", className)}>
+    <div className={cn("os-modal-footer flex items-center justify-end gap-2 max-md:flex-wrap", className)}>
       <button
         type="button"
         onClick={onCancel}

@@ -530,7 +530,7 @@ function SharedFilePreviewModal({
       open
       onClose={onClose}
       labelledBy="shared-file-preview-title"
-      containerClassName={cn(modalCardClass("max-w-3xl"), "flex flex-col")}
+      containerClassName={cn(modalCardClass("wide"), "flex flex-col")}
     >
       <div className="flex items-start justify-between gap-3 mb-3">
         <h2

@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { Form, redirect, useLoaderData, useNavigation } from "react-router";
 import type { Route } from "./+types/partner.onboarding";
 import { prisma } from "~/lib/db.server";
@@ -69,9 +70,9 @@ export default function PartnerOnboarding({ actionData }: Route.ComponentProps) 
         </p>
 
         {error && (
-          <p className="mb-4 text-sm text-destructive bg-destructive/10 rounded-lg px-4 py-3">
+          <Notice tone="danger" className="mb-4">
             {error}
-          </p>
+          </Notice>
         )}
 
         <Form method="post" className="os-form flex flex-col gap-5">

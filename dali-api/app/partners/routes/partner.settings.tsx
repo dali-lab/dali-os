@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "~/lib/cn";
@@ -308,7 +309,7 @@ function Section({ title, info, action, children }: { title: string; info?: stri
 
 function FormError({ error }: { error: string | null }) {
   if (!error) return null;
-  return <p className="rounded-os-item bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</p>;
+  return <Notice tone="danger">{error}</Notice>;
 }
 
 function ProfileSection({ me, photoPreviewUrl }: Pick<LoaderData, "me" | "photoPreviewUrl">) {

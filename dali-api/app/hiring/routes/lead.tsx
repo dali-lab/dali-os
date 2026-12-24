@@ -151,7 +151,7 @@ export default function HiringLeadDashboard() {
         open={showModal}
         onClose={() => setShowModal(false)}
         labelledBy="new-cycle-title"
-        containerClassName={modalCardClass("max-w-md")}
+        containerClassName={modalCardClass("small")}
       >
         <ModalHeader
           titleId="new-cycle-title"

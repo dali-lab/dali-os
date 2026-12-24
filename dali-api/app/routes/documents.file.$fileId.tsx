@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { useRef, useState } from "react";
 import { useLoaderData, useRevalidator, useSearchParams } from "react-router";
 import { Download, Upload } from "lucide-react";
@@ -322,9 +323,9 @@ export default function FilePage() {
           </div>
 
           {error && (
-            <div className="bg-destructive/10 border border-destructive/30 text-destructive text-xs rounded-lg px-3 py-2 mb-2">
+            <Notice tone="danger" className="mb-2">
               {error}
-            </div>
+            </Notice>
           )}
 
           <ul className="flex flex-col divide-y divide-border border border-border rounded-lg">

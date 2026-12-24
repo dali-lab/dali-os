@@ -121,14 +121,14 @@ function ResourceOverlay({ item, onClose }: { item: Record<string, string>; onCl
       open
       onClose={onClose}
       labelledBy={titleId}
-      containerClassName={modalCardClass("max-w-4xl")}
+      containerClassName={modalCardClass("wide")}
     >
       <ModalHeader
         titleId={titleId}
         title={item.title || "Resource"}
         subtitle={item.description || undefined}
         onClose={onClose}
-        className="!mb-4"
+       
         actions={
           <a
             href={href}

@@ -381,7 +381,7 @@ function ChangePiDialog({
     ...coreMembers.map((m) => personOption({ id: m.userId, name: m.name, photoUrl: m.photoUrl })),
   ];
   return (
-    <Modal open onClose={onClose} labelledBy="overview-pi-title" containerClassName={modalCardClass("max-w-md")}>
+    <Modal open onClose={onClose} labelledBy="overview-pi-title" containerClassName={modalCardClass("small")}>
       <Form method="post" className="os-form" onSubmit={onClose}>
         <ModalHeader titleId="overview-pi-title" title={`Principal investigator for ${termCode}`} onClose={onClose} />
         <input type="hidden" name="intent" value="pi" />
@@ -407,7 +407,7 @@ function AddLinkDialog({
   onClose: () => void;
 }) {
   return (
-    <Modal open onClose={onClose} labelledBy="overview-links-title" containerClassName={modalCardClass("max-w-2xl")}>
+    <Modal open onClose={onClose} labelledBy="overview-links-title" containerClassName={modalCardClass("large")}>
       <Form method="post" className="os-form w-full" onSubmit={onClose}>
         <ModalHeader titleId="overview-links-title" title="Links and details" onClose={onClose} />
         <input type="hidden" name="intent" value="details" />
@@ -525,7 +525,7 @@ export function ProjectOverview({
           open
           onClose={() => setChartOpen(false)}
           labelledBy="overview-chart-title"
-          containerClassName={modalCardClass("max-w-2xl")}
+          containerClassName={modalCardClass("large")}
         >
           <ModalHeader titleId="overview-chart-title" title="Payroll chart strings" onClose={() => setChartOpen(false)} />
           <ChartStringPanel

@@ -1,3 +1,4 @@
+import { Notice } from "~/components/ui/Notice";
 import { PageRowControls } from "~/components/os-page";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { personOption } from "~/components/ui/PersonPicker";
@@ -417,10 +418,10 @@ function SubmissionDetail({
           </div>
 
           {s.feedback && !sent && (
-            <div className="rounded-os-item bg-os-amber/10 px-4 py-3 text-sm text-os-amber">
+            <Notice tone="warning">
               <p className="font-semibold">Changes requested</p>
               <p className="mt-0.5 whitespace-pre-line">{s.feedback}</p>
-            </div>
+            </Notice>
           )}
 
           <article className="overflow-hidden rounded-os-item border border-border bg-os-well">
@@ -546,10 +547,10 @@ function SubmissionComposer({
         }}
       >
         {editing?.feedback && (
-          <div className="rounded-os-item bg-os-amber/10 px-4 py-3 text-sm text-os-amber">
+          <Notice tone="warning">
             <p className="font-semibold">{leadName} asked for changes</p>
             <p className="mt-0.5 whitespace-pre-line">{editing.feedback}</p>
-          </div>
+          </Notice>
         )}
         {editing?.status === "Approved" && (
           <p className="text-sm text-muted-foreground">Saving sends it back to review, since it changed after approval.</p>
@@ -644,7 +645,7 @@ function MarkSentModal({
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
 
   return (
-    <Modal open={open} onClose={onClose} labelledBy={MARK_TITLE} containerClassName={modalCardClass("max-w-lg")}>
+    <Modal open={open} onClose={onClose} labelledBy={MARK_TITLE} containerClassName={modalCardClass("medium")}>
       <ModalHeader titleId={MARK_TITLE} title="Mark emails as sent" onClose={onClose} />
       <div className="flex flex-col gap-5">
         <p className={os.bodyText}>
@@ -708,7 +709,7 @@ function ConfigModal({ open, data, onClose }: { open: boolean; data: ListservDat
     onClose();
   });
   return (
-    <Modal open={open} onClose={onClose} labelledBy={CONFIG_TITLE} containerClassName={modalCardClass("max-w-md")}>
+    <Modal open={open} onClose={onClose} labelledBy={CONFIG_TITLE} containerClassName={modalCardClass("small")}>
       <ModalHeader
         titleId={CONFIG_TITLE}
         title="Listserv settings"

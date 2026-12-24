@@ -95,7 +95,7 @@ export function InitiativeDialog({
   }
 
   return (
-    <Modal open onClose={onClose} labelledBy={titleId} disableEscape={busy} containerClassName={modalCardClass("max-w-[560px]")}>
+    <Modal open onClose={onClose} labelledBy={titleId} disableEscape={busy} containerClassName={modalCardClass("large")}>
       <ModalHeader titleId={titleId} title={initiative ? "Edit initiative" : "New initiative"} onClose={onClose} />
       <div className="os-form flex flex-col gap-4">
         <FormField label="Name" value={title} onChange={setTitle} maxLength={120} autoFocus />
