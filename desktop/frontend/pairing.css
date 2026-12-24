@@ -4,12 +4,12 @@
    scrollbars follow the OS theme; the dark block swaps in the dark ramp. */
 :root {
   color-scheme: light dark;
-  --bg: #e9eef3;
+  --bg: #f1f4f8;
   --card: #ffffff;
   --ink: #13293a;
   --muted: #4d5c69;
   --border: #ccd7e2;
-  --code-bg: #eaeff5;
+  --code-bg: #e3e9f0;
   --shadow: rgba(19, 41, 58, 0.16);
   /* The shell's modeless Lab blue, as a filled dali-btn--primary wears it:
      70% tint over white, near-black ink. */
@@ -21,12 +21,12 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #282830;
-    --card: #2b2b36;
-    --ink: #ffffff;
+    --bg: #1e1e24;
+    --card: #2a2a32;
+    --ink: #ececf0;
     --muted: #bababa;
     --border: #3f3f48;
-    --code-bg: #26262f;
+    --code-bg: #141418;
     --shadow: rgba(0, 0, 0, 0.5);
     --os-accent: #8fb6f2;
   }

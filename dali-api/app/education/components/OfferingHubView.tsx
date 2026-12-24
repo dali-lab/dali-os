@@ -50,7 +50,7 @@ export function OfferingHubView({ surface, hub, collabToken, previewAsStudent }:
       <CourseHub data={hub} basePath={basePath} collabToken={collabToken} />
       {previewAsStudent && (
         <div className={cn("pointer-events-none fixed inset-x-0 bottom-4 flex justify-center px-4", Z.chromeTop)}>
-          <div className="pointer-events-auto flex items-center gap-3 rounded-full border border-os-accent/40 bg-card/95 px-4 py-2 shadow-[0_16px_40px_var(--color-os-shadow)] backdrop-blur">
+          <div className="pointer-events-auto flex items-center gap-3 rounded-full border border-os-accent/40 bg-os-raised/95 px-4 py-2 shadow-[0_16px_40px_var(--color-os-shadow)] backdrop-blur">
             <span className="text-sm font-medium text-foreground">👁 Viewing as a student</span>
             <Link to={`${basePath}/hub`} className={buttonClasses("secondary", "sm")}>
               Exit

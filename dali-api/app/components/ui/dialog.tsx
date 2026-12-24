@@ -388,7 +388,7 @@ function ChoiceDialogView({
             disabled={current}
             aria-current={current ? "true" : undefined}
             onClick={() => onPick(o.value)}
-            className={`w-full rounded-os-item border bg-os-well px-3.5 py-2.5 text-left text-sm text-foreground transition-colors focus-visible:border-os-accent focus-visible:outline-none ${
+            className={`w-full rounded-os-item border bg-os-raised px-3.5 py-2.5 text-left text-sm text-foreground transition-colors focus-visible:border-os-accent focus-visible:outline-none ${
               current ? "cursor-default border-os-accent" : "border-os-container hover:border-os-container-hi"
             }`}
           >

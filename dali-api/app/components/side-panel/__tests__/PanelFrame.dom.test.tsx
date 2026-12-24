@@ -184,10 +184,10 @@ describe("PanelFrame header", () => {
     root = createRoot(container);
   });
 
-  it("is a raised white layer over the page", () => {
+  it("is a raised layer over the page", () => {
     mount();
     const cls = container.querySelector("aside")!.className;
-    expect(cls).toContain("bg-os-bg");
+    expect(cls).toContain("bg-os-raised");
     expect(cls).toContain("md:shadow-[-8px_0_24px_var(--color-os-hover)]");
     expect(cls).toContain("md:border-l");
   });

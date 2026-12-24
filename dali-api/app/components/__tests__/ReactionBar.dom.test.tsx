@@ -112,7 +112,7 @@ describe("ReactionBar", () => {
     openPicker();
     const p = panel()!;
     expect(p).not.toBeNull();
-    for (const cls of ["bg-os-card", "border", "z-[60]"]) expect(p.className).toContain(cls);
+    for (const cls of ["bg-os-raised", "border", "z-[60]"]) expect(p.className).toContain(cls);
     for (const emoji of PALETTE) {
       expect([...p.querySelectorAll("button")].some((b) => b.textContent === emoji)).toBe(true);
     }

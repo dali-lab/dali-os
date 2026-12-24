@@ -838,7 +838,7 @@ function ProfileCard({ data }: { data: OnboardingView }) {
     <div
       data-testid="profile-card"
       className={cn(
-        "absolute inset-x-3 bottom-3 flex items-center gap-3 rounded-os-item border border-os-container bg-os-card p-3 shadow-lg",
+        "absolute inset-x-3 bottom-3 flex items-center gap-3 rounded-os-item border border-os-container bg-os-raised p-3 shadow-lg",
         fadeIn,
       )}
       style={{ "--d": `${FINISH_ROWS_AT_MS}ms` } as CSSProperties}

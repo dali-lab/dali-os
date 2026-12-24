@@ -41,14 +41,16 @@ describe("accent ink, on-accent label and focus ring", () => {
 
   it("derive from the active area inside the shell", () => {
     expect(shellAccent).toContain("--color-os-accent-ink: var(--os-accent-ink);");
-    expect(shellAccent).toContain("--color-os-focus: var(--os-accent-ink);");
     expect(shellAccent).toContain("--color-os-on-accent: color-mix(in srgb, var(--mode-accent-ink, #2f5fb5) 55%, black);");
   });
 
   it("fall back to the on-white ink outside the shell in light mode", () => {
     const light = block("html.light");
     expect(light).toContain("--color-os-accent-ink: #2f5fb5;");
-    expect(light).toContain("--color-os-focus: #2f5fb5;");
+  });
+
+  it("keep focus the same blue in every section", () => {
+    expect([...css.matchAll(/--color-os-focus:\s*([^;]+);/g)].map((m) => m[1])).toEqual(["#8fb6f2", "#2f5fb5"]);
   });
 
   it("labels the primary button with the on-accent token", () => {

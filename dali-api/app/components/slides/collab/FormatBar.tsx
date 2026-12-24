@@ -59,7 +59,7 @@ export function FormatBar({
       aria-label="Format"
       data-format-bar
       onMouseDown={keep}
-      className="flex items-center gap-0.5 whitespace-nowrap rounded-os-card border border-os-container bg-os-card p-1 shadow-[0_8px_24px_var(--color-os-shadow)]"
+      className="flex items-center gap-0.5 whitespace-nowrap rounded-os-card border border-os-container bg-os-raised p-1 shadow-[0_8px_24px_var(--color-os-shadow)]"
     >
       {element?.locked ? (
         <Button variant="ghost" size="xs" onClick={handlers.unlock}>

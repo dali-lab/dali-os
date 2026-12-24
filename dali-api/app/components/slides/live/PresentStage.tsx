@@ -112,7 +112,7 @@ export function PresentStage({ slideIds, index, onIndexChange, step, stepsOf, is
         )}
       </div>
       {touchControls && (
-        <div data-testid="present-touch-controls" className="absolute left-3 top-3 z-10 hidden items-center gap-1 rounded-os-item bg-os-card p-1 shadow-lg touch:flex">
+        <div data-testid="present-touch-controls" className="absolute left-3 top-3 z-10 hidden items-center gap-1 rounded-os-item bg-os-raised p-1 shadow-lg touch:flex">
           {navigable && <IconButton label="Previous slide" icon={ChevronLeft} onClick={() => go("prev")} className="min-h-10 min-w-10" />}
           {navigable && <IconButton label="Next slide" icon={ChevronRight} onClick={() => go("next")} className="min-h-10 min-w-10" />}
           {onExit && <IconButton label="End presentation" icon={X} onClick={() => go("exit")} className="min-h-10 min-w-10" />}

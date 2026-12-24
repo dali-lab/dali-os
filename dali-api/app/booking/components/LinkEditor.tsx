@@ -424,7 +424,7 @@ export function LinkEditor(props: LinkEditorProps) {
                 <span className="os-field-label">Link</span>
                 <span
                   className={cn(
-                    "flex items-center rounded-lg border bg-os-well focus-within:border-os-accent",
+                    "flex items-center rounded-lg border bg-os-field focus-within:border-os-focus",
                     failure?.field === "slug" ? "border-destructive" : "border-os-container",
                   )}
                 >

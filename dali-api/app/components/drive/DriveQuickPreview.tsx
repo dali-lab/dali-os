@@ -52,7 +52,7 @@ export function DriveQuickPreview({ item, onClose }: { item: DriveItem; onClose:
       onClose={onClose}
       labelledBy="drive-quick-preview-title"
       layer={Z.top}
-      containerClassName="relative flex max-h-full w-full max-w-4xl flex-col overflow-hidden rounded-os-card border border-os-container bg-os-card shadow-xl outline-none"
+      containerClassName="relative flex max-h-full w-full max-w-4xl flex-col overflow-hidden rounded-os-card border border-os-container bg-os-raised shadow-xl outline-none"
     >
       <div data-testid="drive-quick-preview" className="flex min-h-0 flex-1 flex-col">
         <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">

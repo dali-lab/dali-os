@@ -211,7 +211,7 @@ export function BannerOverlay({
       labelledBy={titleId}
       layer={Z.popover}
       containerClassName={cn(
-        "relative isolate my-auto w-full overflow-hidden rounded-os-card border border-os-container bg-os-card shadow-[0_24px_64px_var(--color-os-shadow)]",
+        "relative isolate my-auto w-full overflow-hidden rounded-os-card border border-os-container bg-os-raised shadow-[0_24px_64px_var(--color-os-shadow)]",
         bannerCardWidth(banner) === POSTER_CARD_WIDTH ? "max-w-[480px]" : "max-w-[880px]",
       )}
     >

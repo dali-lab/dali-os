@@ -541,13 +541,13 @@ describe("useDialog dress matches Modal", () => {
     cleanup();
   });
 
-  it("choice rows are os wells, not coral-tinted cards", async () => {
+  it("choice rows are raised rows, not coral-tinted cards", async () => {
     const { container, api, cleanup } = setup();
     await act(async () => {
       void api.choice({ title: "Pick", options: [{ value: "a", label: "Alpha" }] });
     });
     const row = Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.includes("Alpha"))!;
-    expect(row.classList.contains("bg-os-well")).toBe(true);
+    expect(row.classList.contains("bg-os-raised")).toBe(true);
     expect(ownCoral(container)).toEqual([]);
     expect(cancelButton(container).classList.contains("os-btn-ghost")).toBe(true);
     cleanup();

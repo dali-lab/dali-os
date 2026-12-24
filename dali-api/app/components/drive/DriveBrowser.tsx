@@ -946,7 +946,7 @@ export function DriveBrowser({
               (search). The page title above no longer has a stray folder name
               hanging under it, and every control that acts on the table now
               sits on the table. */}
-          <div className={cn("relative min-w-0 flex-1 overflow-hidden rounded-os-card bg-os-card border border-os-container", !spacesLayout && "p-3 md:p-5")}>
+          <div className={cn("relative min-w-0 flex-1 overflow-hidden rounded-os-card", !spacesLayout && "p-3 md:p-5")}>
             <div className="mb-3 flex flex-wrap items-center gap-x-1.5 gap-y-2">
               {historyPair}
               <Breadcrumb
@@ -993,7 +993,7 @@ export function DriveBrowser({
               data-drive-pane
               onKeyDown={onPaneKeyDown}
               className={cn(
-                "min-w-0 overflow-x-auto rounded-os-item border border-border focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-os-focus",
+                "min-w-0 overflow-x-auto rounded-os-card border border-border bg-os-card focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-os-focus",
                 // Room under the columns for the floating selection bar.
                 showBulk && "pb-14",
               )}
@@ -1211,7 +1211,7 @@ export function DriveBrowser({
         {activeDrag && (
           <div
             data-testid="drive-drag-ghost"
-            className="flex items-center gap-2 rounded-md border border-border bg-card px-3 py-1.5 shadow-lg text-base"
+            className="flex items-center gap-2 rounded-md border border-border bg-os-raised px-3 py-1.5 shadow-lg text-base"
           >
             {itemIcon(activeDrag.item)}
             <span className="font-medium text-foreground">

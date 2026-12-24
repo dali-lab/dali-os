@@ -596,8 +596,8 @@ export default function ReviewerApplicationReview() {
                     placeholder="Strengths, weaknesses, areas to probe in interview..."
                     className={`rounded-lg border ${
                       isSubmitted
-                        ? 'border-transparent bg-os-well opacity-75'
-                        : 'border-transparent bg-os-well focus-within:ring-2 focus-within:ring-os-focus'
+                        ? 'border-os-field-edge bg-os-field opacity-75'
+                        : 'border-os-field-edge bg-os-field focus-within:ring-2 focus-within:ring-os-focus'
                     }`}
                     collab={{
                       documentName: `review:${existingReview.id}:feedback`,
@@ -628,8 +628,8 @@ export default function ReviewerApplicationReview() {
                     placeholder="If we reject this candidate, what feedback should we provide?"
                     className={`rounded-lg border ${
                       isSubmitted
-                        ? 'border-transparent bg-os-well opacity-75'
-                        : 'border-transparent bg-os-well focus-within:ring-2 focus-within:ring-os-focus'
+                        ? 'border-os-field-edge bg-os-field opacity-75'
+                        : 'border-os-field-edge bg-os-field focus-within:ring-2 focus-within:ring-os-focus'
                     }`}
                     collab={{
                       documentName: `review:${existingReview.id}:rejectionRationale`,
@@ -662,7 +662,7 @@ export default function ReviewerApplicationReview() {
                       checked={overallRecommendation === rec}
                       onChange={() => setOverallRecommendation(rec)}
                       label={rec}
-                      className={`p-3 rounded-os-item transition-colors ${overallRecommendation === rec ? 'bg-os-accent/15 text-foreground' : 'bg-os-well hover:bg-os-container'}`}
+                      className={`p-3 rounded-os-item transition-colors ${overallRecommendation === rec ? 'bg-os-accent/15 text-foreground' : 'bg-os-raised hover:bg-os-hover'}`}
                     />
                   ))}
                 </div>

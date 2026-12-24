@@ -15,7 +15,7 @@ export function FindBar({ find }: { find: DeckFind }) {
   const total = find.matches.length;
   const status = find.query === "" ? "" : total === 0 ? "No matches" : `${find.current + 1} of ${total}`;
   return (
-    <div role="search" aria-label="Find and replace" data-find-bar className="absolute right-4 top-2 z-20 flex w-80 flex-col gap-2 rounded-os-card border border-os-container bg-os-card p-2 shadow-lg">
+    <div role="search" aria-label="Find and replace" data-find-bar className="absolute right-4 top-2 z-20 flex w-80 flex-col gap-2 rounded-os-card border border-os-container bg-os-raised p-2 shadow-lg">
       <div className="flex items-center gap-1">
         <SearchInput
           ref={input}

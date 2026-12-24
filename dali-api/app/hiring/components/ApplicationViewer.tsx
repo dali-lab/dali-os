@@ -326,7 +326,7 @@ function AnnotatableField({
             ref={refs.setFloating}
             role="dialog"
             aria-label={readOnly ? 'Annotation' : popover.annotationId ? 'Edit annotation' : 'Add annotation'}
-            className={cn(Z.modal, 'bg-card rounded-xl shadow-xl border border-border p-3 w-64 max-w-[calc(100vw-2rem)]')}
+            className={cn(Z.modal, 'bg-os-raised rounded-xl shadow-xl border border-border p-3 w-64 max-w-[calc(100vw-2rem)]')}
             style={floatingStyles}
             onClick={(e) => e.stopPropagation()}
           >

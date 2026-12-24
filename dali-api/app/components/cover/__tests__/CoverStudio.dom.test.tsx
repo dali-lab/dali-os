@@ -24,7 +24,7 @@ describe("CoverStudio", () => {
   it("pins Cancel and Save to the bottom of the dialog on phones so they show without scrolling", () => {
     const { q } = setup();
     const footer = q("Save").parentElement!;
-    expect(footer.className.split(" ")).toEqual(expect.arrayContaining(["max-md:sticky", "max-md:-bottom-[20px]", "max-md:bg-os-card"]));
+    expect(footer.className.split(" ")).toEqual(expect.arrayContaining(["max-md:sticky", "max-md:-bottom-[20px]", "max-md:bg-os-raised"]));
     expect(footer.textContent).toContain("Cancel");
   });
 

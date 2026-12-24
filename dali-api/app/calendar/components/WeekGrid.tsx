@@ -1,3 +1,4 @@
+import { Segmented } from "~/components/ui/Segmented";
 import React, { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useFetcher, useRevalidator } from "react-router";
@@ -321,29 +322,16 @@ export function EventRsvpControl({
       <p className="text-[13px] font-semibold text-foreground">
         {status === "Pending" ? "Are you going?" : "Your answer"}
       </p>
-      <div className="mt-2 flex gap-0.5 rounded-os-item bg-os-well p-0.5">
-        {RSVP_CHOICES.map((choice) => {
-          const active = status === choice.status;
-          return (
-            <button
-              key={choice.response}
-              type="button"
-              disabled={busy}
-              aria-pressed={active}
-              onClick={() => answer(choice.response)}
-              className={cn(
-                "flex h-8 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] text-[13px] transition-[background-color,color,transform] duration-100 ease-out disabled:opacity-60 motion-safe:active:scale-[0.97] motion-reduce:transition-none",
-                active
-                  ? "bg-os-card font-semibold text-foreground shadow-[0_0_0_1px_var(--color-os-container)]"
-                  : "text-os-grey hover:bg-os-hover hover:text-foreground",
-              )}
-            >
-              <choice.icon className={cn("h-3.5 w-3.5", active && "text-os-accent")} />
-              {choice.label}
-            </button>
-          );
-        })}
-      </div>
+      <Segmented
+        fullWidth
+        className="mt-2"
+        ariaLabel={status === "Pending" ? "Are you going?" : "Your answer"}
+        activation="manual"
+        disabled={busy}
+        value={RSVP_CHOICES.find((c) => c.status === status)?.response ?? ""}
+        onChange={answer}
+        options={RSVP_CHOICES.map((c) => ({ value: c.response, label: c.label, icon: c.icon }))}
+      />
       {(error ?? fetcher.data?.error) && (
         <p className="mt-1.5 text-[12px] text-os-red">{error ?? fetcher.data?.error}</p>
       )}

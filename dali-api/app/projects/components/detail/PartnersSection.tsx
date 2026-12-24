@@ -69,7 +69,7 @@ function PartnerContactMenu({
       {open && (
         <div
           role="menu"
-          className={`absolute right-0 top-[calc(100%+6px)] ${Z.top} min-w-[184px] rounded-xl border border-os-container bg-os-card p-1.5 shadow-[0_12px_32px_var(--color-os-shadow)]`}
+          className={`absolute right-0 top-[calc(100%+6px)] ${Z.top} min-w-[184px] rounded-xl border border-os-container bg-os-raised p-1.5 shadow-[0_12px_32px_var(--color-os-shadow)]`}
         >
           {email && (
             <a role="menuitem" href={`mailto:${email}`} className={itemClass} onClick={() => setOpen(false)}>

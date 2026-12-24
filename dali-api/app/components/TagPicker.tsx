@@ -134,7 +134,7 @@ export function TagPicker({
       {canEdit && (
         <Popover
           ariaLabel="Add tag"
-          panelClassName={`${Z.popover} w-56 max-h-72 overflow-auto rounded-md border border-border bg-card shadow-lg p-1.5`}
+          panelClassName={`${Z.popover} w-56 max-h-72 overflow-auto rounded-md border border-border bg-os-raised shadow-lg p-1.5`}
           trigger={
             <button
               type="button"

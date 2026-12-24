@@ -79,9 +79,13 @@ describe("a switch with an All option is a filter", () => {
     }).length;
   }
 
+  // "all" here is an answer that is sent, not a filter that is off.
+  const NOT_A_FILTER = new Set(["calendar/components/composer.tsx"]);
+
   it("only shrinks", () => {
     const found = Object.fromEntries(
       matching(/<Segmented\b/)
+        .filter((f) => !NOT_A_FILTER.has(f))
         .map((f) => [f, allSwitches(f)] as const)
         .filter(([, n]) => n > 0),
     );

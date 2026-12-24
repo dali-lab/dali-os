@@ -213,7 +213,7 @@ function HistoryNavButtons({ tabs }: { tabs: boolean }) {
       {historyMenu && entries.length > 0 && (
         <div
           data-floating-menu
-          className={`fixed ${Z.popover} bg-card border border-border rounded-md shadow-lg py-1 min-w-[260px] max-w-[440px] text-xs`}
+          className={`fixed ${Z.popover} bg-os-raised border border-border rounded-md shadow-lg py-1 min-w-[260px] max-w-[440px] text-xs`}
           style={{ left: historyMenu.x, top: historyMenu.y }}
           onClick={(e) => e.stopPropagation()}
         >

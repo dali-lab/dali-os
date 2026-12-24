@@ -59,7 +59,7 @@ export function StudioEditorWorkspace({ studio, onChange }: { studio: StudioLab;
               onHotspotsChange={setHotspots}
               showHotspots
             />
-            <div className="pointer-events-none absolute left-4 top-4 z-10 max-w-xs rounded-os-item bg-os-card/95 p-3 text-xs leading-5 text-os-grey shadow-lg">
+            <div className="pointer-events-none absolute left-4 top-4 z-10 max-w-xs rounded-os-item bg-os-raised/95 p-3 text-xs leading-5 text-os-grey shadow-lg">
               <p className="font-medium text-foreground">Starter board</p>
               <p className="mt-0.5">Every learner starts with a copy of this. Hidden areas never show to learners; use them for "find the problems" checks.</p>
             </div>

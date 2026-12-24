@@ -386,7 +386,7 @@ describe("SpaceHeader", () => {
     expect(list.textContent).toContain("Ada Lovelace");
     expect(list.textContent).toContain("Di Fox");
     expect(list.textContent).toContain("and 2 more");
-    expect(list.parentElement!.className).toContain("bg-os-card");
+    expect(list.parentElement!.className).toContain("bg-os-raised");
   });
 
   it("says Read-only in place of the New menu for a space the viewer cannot change", async () => {

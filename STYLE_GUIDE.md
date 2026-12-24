@@ -65,28 +65,35 @@ onto them (`bg-card`, `text-foreground`, `border-border`,
 
 ### 2.1 Surface ramp
 
-Three visible planes in both modes: the nav is recessed below the page. In
-dark mode the card sits above the page; in light mode the page is pure white
-and a card is a quiet cool step **darker** than it.
-
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `os-nav` | `#eef1f5` | `#24242a` | Rail and mobile top bar |
-| `os-bg` | `#ffffff` | `#282830` | Page ground, page bar |
-| `os-card` | `#f3f6f9` | `#2b2b36` | Cards, menus, dialogs |
-| `os-card-hover` | `#eaf3f8` | `#323240` | Hovered card |
-| `os-band` | `#1b2a47` | `#2f4d7d` | Project band header ground (a pattern cover swaps in its card color) |
-| `os-well` | `#eaeff5` | `#222229` | Inputs, nested rows |
-| `os-container` | `#ccd7e2` | `#3f3f48` | Hairlines, chips, active fill |
-| `os-container-hi` | `#a9b9c9` | `#54545f` | Hover border |
+| `os-bg` | `#f1f4f8` | `#1e1e24` | The page |
+| `os-nav` | `#e7ecf2` | `#19191e` | The sidebar |
+| `os-card` | `#ffffff` | `#2a2a32` | Cards |
+| `os-raised` | `#ffffff` | `#34343e` | Menus, dialogs, panels, and items inside a card |
+| `os-field` | `#ffffff` | `#1e1e24` | Text fields, selects, date and time fields |
+| `os-well` | `#e3e9f0` | `#141418` | The switch box, code blocks and other insets |
+| `os-container` | `#ccd7e2` | `#3f3f48` | Lines |
+| `os-container-hi` | `#a9b9c9` | `#54545f` | Stronger lines |
+| `os-field-edge` | `#8496a8` | `#85858f` | The edge of a field |
+
+- A card is `bg-os-card` with a 1px `os-container` line, 12px corners and no
+  shadow. Menus and dialogs keep theirs.
+- `os-bg` is only ever the page. For something white or raised, use `os-card`
+  or `os-raised`.
+- Every element's border defaults to `border-border` from the base layer, so a
+  border color class always wins. Don't set `border-color` outside a layer.
+- Lines have two weights. Don't thin one with an opacity step.
+- `desktop/`, `ios/` and `jobx-extension/` keep copies of these values. Change
+  them together.
 
 ### 2.2 Ink and accent
 
 | Token             | Light     | Dark      | Use                                 |
 | ----------------- | --------- | --------- | ----------------------------------- |
-| `os-fg`           | `#13293a` | `#ffffff` | Primary text (navy in light)        |
+| `os-fg`           | `#13293a` | `#ececf0` | Primary text (navy in light)        |
 | `os-grey`         | `#4d5c69` | `#bababa` | Secondary text, labels, icons       |
-| `os-muted`        | `#78899a` | `#6a6a73` | Tertiary text, placeholders         |
+| `os-muted`        | `#586a7b` | `#a0a0ac` | Tertiary text, placeholders         |
 | `os-green`        | `#0f7a4d` | `#9fe0a8` | Success, active                     |
 | `os-amber`        | `#8f5400` | `#f2b84b` | Warning, in progress                |
 | `os-red`          | `#c0362f` | `#ff6b6b` | Status red: the danger `Pill` dot, `tone="danger"` buttons |
@@ -109,7 +116,7 @@ blue (`#8fb6f2` tint, `#2f5fb5` ink).
 | `--color-os-accent-hover`            | The area tint mixed 55% over white                                            | Hover on those fills                                              |
 | `--os-accent-ink` (`os-accent-ink`)  | The area tint in dark, the area ink in light (fallback `#8fb6f2` / `#2f5fb5`) | Text, borders, thin selection washes                              |
 | `os-on-accent`                       | The area ink mixed 55% with black, in both modes                              | The label on any `bg-os-accent` fill                              |
-| `os-focus` (and `--color-ring`)      | Same as `--os-accent-ink`                                                     | Focus rings: `focus-visible:ring-os-focus`, no opacity            |
+| `os-focus` (and `--color-ring`)      | `#2f5fb5` light, `#8fb6f2` dark, the same blue in every section              | Focus rings: `focus-visible:ring-os-focus`, no opacity            |
 
 The fill is pastel in both modes, so a label on it is never `os-bg`,
 `os-card` or white: it is always `text-os-on-accent`. `<Button>` and the

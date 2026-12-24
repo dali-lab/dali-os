@@ -90,7 +90,7 @@ export function RecordingDock({ rec, onDismiss }: { rec: UseMeetingRecording; on
     <div
       role="toolbar"
       aria-label="Recording"
-      className="os-enter-rise pointer-events-auto flex max-w-full items-center gap-1 rounded-full border border-os-container bg-os-card p-1 shadow-[0_12px_32px_var(--color-os-shadow)]"
+      className="os-enter-rise pointer-events-auto flex max-w-full items-center gap-1 rounded-full border border-os-container bg-os-raised p-1 shadow-[0_12px_32px_var(--color-os-shadow)]"
     >
       {state === null && rec.canEdit && (
         <button

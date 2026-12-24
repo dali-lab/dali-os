@@ -251,9 +251,9 @@ export function LayoutOS({
   useEffect(() => {
     if (!accentKey) return
     const vars = areaToneVars(accentKey)
-    for (const [name, value] of Object.entries(vars)) document.body.style.setProperty(name, value)
+    for (const [name, value] of Object.entries(vars)) document.documentElement.style.setProperty(name, value)
     return () => {
-      for (const name of Object.keys(vars)) document.body.style.removeProperty(name)
+      for (const name of Object.keys(vars)) document.documentElement.style.removeProperty(name)
     }
   }, [accentKey])
   const adminAttention = useAdminAttention(activeArea?.key === 'admin', path)

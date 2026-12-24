@@ -444,7 +444,7 @@ export default function InterviewDetailPage() {
     }
   })
   const editorClass = cn(
-    'rounded-lg border border-transparent bg-os-well',
+    'rounded-lg border border-os-field-edge bg-os-field',
     isCompleted ? 'opacity-75' : 'focus-within:ring-2 focus-within:ring-os-focus',
   )
   const sessionExpired = (
@@ -524,7 +524,7 @@ export default function InterviewDetailPage() {
                   features="notes"
                   density="compact"
                   placeholder="If we reject this candidate, what feedback should we provide?"
-                  className="rounded-lg border border-transparent bg-os-well focus-within:ring-2 focus-within:ring-os-focus"
+                  className="rounded-lg border border-os-field-edge bg-os-field focus-within:ring-2 focus-within:ring-os-focus"
                   collab={{
                     documentName: `review:${review.id}:rejectionRationale`,
                     token: collabToken,

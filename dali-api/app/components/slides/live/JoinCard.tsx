@@ -19,7 +19,7 @@ export function JoinCard({ url, onHide }: { url: string; onHide?: () => void }) 
   }, [url]);
   return (
     <div
-      className="absolute bottom-3 right-3 z-10 flex max-w-[60%] items-center gap-3 rounded-os-card border border-os-container bg-os-card p-2 pr-3 text-os-fg shadow-lg"
+      className="absolute bottom-3 right-3 z-10 flex max-w-[60%] items-center gap-3 rounded-os-card border border-os-container bg-os-raised p-2 pr-3 text-os-fg shadow-lg"
       data-testid="join-card"
     >
       <div className="h-20 w-20 shrink-0 rounded-os-item bg-white p-1">

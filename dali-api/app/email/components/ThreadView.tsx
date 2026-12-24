@@ -226,7 +226,7 @@ export function ThreadView({
               if (e.key === "Enter") postComment();
             }}
             wrapperClassName="relative min-w-0 flex-1"
-            className="w-full rounded-[10px] bg-os-raised px-3 py-2 text-sm text-foreground outline-none border border-os-container"
+            className="w-full rounded-lg border border-os-field-edge bg-os-field px-3 py-2 text-sm text-foreground outline-none"
           />
           <Button variant="secondary" size="sm" onClick={postComment} disabled={!comment.trim()}>
             Comment

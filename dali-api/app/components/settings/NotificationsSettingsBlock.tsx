@@ -410,7 +410,7 @@ export function NotificationsSettingsBlock({
         <div className={cn("pointer-events-none sticky bottom-6 flex justify-center", Z.sticky)}>
           <div
             role="status"
-            className="pointer-events-auto flex items-center gap-4 rounded-full border border-os-container bg-os-card py-2 pl-5 pr-2 shadow-[0_16px_40px_var(--color-os-shadow)]"
+            className="pointer-events-auto flex items-center gap-4 rounded-full border border-os-container bg-os-raised py-2 pl-5 pr-2 shadow-[0_16px_40px_var(--color-os-shadow)]"
           >
             <span className="text-sm text-foreground">Unsaved changes</span>
             <button type="button" className={actionBtn()} onClick={() => setDraft(saved)}>

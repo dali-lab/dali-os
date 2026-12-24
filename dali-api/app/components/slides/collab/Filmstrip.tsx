@@ -220,7 +220,7 @@ export function Filmstrip({
     onMove(String(active.id), String(over.id));
   };
   return (
-    <nav aria-label="Slides" className="flex min-h-0 w-44 shrink-0 flex-col gap-2 border-r border-os-container p-2 max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:z-30 max-md:bg-os-card max-md:shadow-lg">
+    <nav aria-label="Slides" className="flex min-h-0 w-44 shrink-0 flex-col gap-2 border-r border-os-container p-2 max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:z-30 max-md:bg-os-raised max-md:shadow-lg">
       <div className="min-h-0 flex-1 overflow-y-auto">
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
           <SortableContext items={shown.map((s) => s.id)} strategy={verticalListSortingStrategy}>

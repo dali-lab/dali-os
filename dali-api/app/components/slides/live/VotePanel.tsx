@@ -14,7 +14,7 @@ export function VotePanel({ polls }: { polls: SlidePoll[] }) {
       {polls.map(({ id, poll }) => {
         const result = ctx.results[id] ?? EMPTY_RESULT;
         return (
-          <section key={id} className="flex flex-col gap-2 rounded-os-card border border-os-container bg-os-card p-3 shadow-lg" data-vote-poll={id}>
+          <section key={id} className="flex flex-col gap-2 rounded-os-card border border-os-container bg-os-raised p-3 shadow-lg" data-vote-poll={id}>
             <h3 className="text-sm font-semibold text-os-fg">{poll.question}</h3>
             {result.closed && <p className="text-xs text-os-grey">Voting is closed</p>}
             <div className="flex flex-col gap-1.5">

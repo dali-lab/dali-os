@@ -56,7 +56,7 @@ export function EventPanel({
   return (
     <aside
       aria-label="Event"
-      className="absolute inset-x-3 bottom-3 z-[1] flex max-h-[70%] flex-col overflow-hidden rounded-os-card bg-os-card shadow-xl lg:inset-x-auto lg:bottom-4 lg:right-4 lg:top-4 lg:max-h-none lg:w-[360px]"
+      className="absolute inset-x-3 bottom-3 z-[1] flex max-h-[70%] flex-col overflow-hidden rounded-os-card bg-os-raised shadow-xl lg:inset-x-auto lg:bottom-4 lg:right-4 lg:top-4 lg:max-h-none lg:w-[360px]"
     >
       <div className="flex-1 overflow-y-auto p-4">
         <div className="flex items-start gap-3">

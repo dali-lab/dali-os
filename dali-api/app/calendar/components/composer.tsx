@@ -1,3 +1,4 @@
+import { Segmented } from "~/components/ui/Segmented";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { Calendar as CalendarIcon, Clock, X, GripVertical, Repeat, MapPin, AlignLeft, UsersRound, Video } from "lucide-react";
@@ -626,24 +627,17 @@ export function EventComposer({
                 <Repeat className="mt-0.5 h-4 w-4 shrink-0 text-os-grey" />
                 <div className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
                   <span className="text-os-grey">Repeating event. Apply to</span>
-                  <div className="inline-flex w-fit gap-0.5 rounded-os-item bg-os-well p-0.5 text-xs">
-                    {(["this", "following", "all"] as const).map((s) => (
-                      <button
-                        key={s}
-                        type="button"
-                        aria-pressed={scope === s}
-                        onClick={() => setScope(s)}
-                        className={cn(
-                          "rounded-[8px] px-2 py-1 transition-colors",
-                          scope === s
-                            ? "bg-os-card font-semibold text-foreground shadow-[0_0_0_1px_var(--color-os-container)]"
-                            : "text-os-grey hover:bg-os-hover hover:text-foreground",
-                        )}
-                      >
-                        {s === "this" ? "This event" : s === "following" ? "This & following" : "All events"}
-                      </button>
-                    ))}
-                  </div>
+                  <Segmented
+                    className="w-fit"
+                    ariaLabel="Repeating event. Apply to"
+                    value={scope}
+                    onChange={setScope}
+                    options={[
+                      { value: "this", label: "This event" },
+                      { value: "following", label: "This & following" },
+                      { value: "all", label: "All events" },
+                    ]}
+                  />
                 </div>
               </div>
             ) : !editing ? (

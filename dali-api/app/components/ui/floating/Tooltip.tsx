@@ -47,7 +47,7 @@ const LABEL_CLASS =
   "pointer-events-none whitespace-nowrap rounded-lg bg-foreground px-2 py-1 text-xs font-medium text-background shadow-[0_8px_24px_var(--color-os-shadow)]";
 
 const RICH_CLASS =
-  "max-w-[260px] rounded-os-item border border-os-container bg-os-card px-3 py-2 text-xs leading-relaxed text-foreground shadow-[0_16px_40px_var(--color-os-shadow)]";
+  "max-w-[260px] rounded-os-item border border-os-container bg-os-raised px-3 py-2 text-xs leading-relaxed text-foreground shadow-[0_16px_40px_var(--color-os-shadow)]";
 
 const MIN_RICH_WIDTH = 160;
 
