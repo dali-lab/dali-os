@@ -159,7 +159,7 @@ export function PassTab({ onOpenProfile }: { onOpenProfile: () => void }) {
             onPress={() => setFullscreen(false)}
             style={[tw`flex-1 items-center justify-center bg-white px-8`, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
             <Logo width={96} />
-            <View style={tw`mt-6 rounded-3xl bg-white p-4`}>
+            <View style={tw`mt-6 rounded-3xl border border-brand-navy/20 bg-white p-4`}>
               <QRCode value={data.qrPayload} size={248} color={brand.coolBlack} backgroundColor={brand.white} ecl="M" />
             </View>
             <Text style={tw`mt-5 text-heading font-bold text-brand-navy`}>{data.name}</Text>

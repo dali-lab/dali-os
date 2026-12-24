@@ -22,7 +22,7 @@ export function WeekStrip({ weekStart, selected, events, onSelect, onPrev, onNex
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   return (
     <View style={tw`flex-row items-center border-b border-line bg-page pb-2`}>
-      <IconButton label="Previous week" onPress={onPrev}>
+      <IconButton label="Previous week" onPress={onPrev} hitSlop={4} style={tw`w-10`}>
         <ChevronLeft size={20} color={colors.text} />
       </IconButton>
       <View accessibilityLabel="Choose a day" style={tw`flex-1 flex-row`}>
@@ -56,7 +56,7 @@ export function WeekStrip({ weekStart, selected, events, onSelect, onPrev, onNex
           );
         })}
       </View>
-      <IconButton label="Next week" onPress={onNext}>
+      <IconButton label="Next week" onPress={onNext} hitSlop={4} style={tw`w-10`}>
         <ChevronRight size={20} color={colors.text} />
       </IconButton>
     </View>

@@ -80,7 +80,7 @@ export function LoadingScreen({
       </View>
 
       {footer ? (
-        <View style={tw`absolute bottom-10 left-0 right-0 items-center px-6`}>
+        <View style={tw`absolute bottom-40 left-0 right-0 items-center px-6`}>
           <Text style={tw`text-center text-tag text-brand-pale-teal`}>{footer}</Text>
         </View>
       ) : null}

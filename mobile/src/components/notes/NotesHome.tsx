@@ -57,7 +57,7 @@ function RecordingRow({ note: n, onOpen }: { note: NoteSummary; onOpen: () => vo
         ) : (
           <Tag status={STATUS[n.status].color}>{STATUS[n.status].label}</Tag>
         )}
-        {n.tasksCreated > 0 ? <Text style={tw`text-detail font-semibold text-blue`}>{n.tasksCreated} in DALI OS</Text> : null}
+        {n.tasksCreated > 0 ? <Text style={tw`text-detail font-semibold text-second`}>{n.tasksCreated} in DALI OS</Text> : null}
       </View>
     </Pressable>
   );

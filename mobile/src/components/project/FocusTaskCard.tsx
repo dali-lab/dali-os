@@ -31,7 +31,7 @@ function Meta({ icon: I, children }: { icon: typeof Calendar; children: React.Re
 }
 
 export function FocusTaskCard({ task, epic, onOpen, onChangeStatus }: FocusTaskCardProps) {
-  const { colors, tw } = useTheme();
+  const { tw } = useTheme();
   const { getMember } = useMembers();
   const step = task ? nextStep(task.status) : null;
 
@@ -65,7 +65,7 @@ export function FocusTaskCard({ task, epic, onOpen, onChangeStatus }: FocusTaskC
           </View>
 
           <View style={tw`mt-3 flex-row items-center gap-2`}>
-            <AvatarStack names={task.assigneeIds.map((id) => getMember(id)?.name ?? '?')} overlap={6} />
+            <AvatarStack names={task.assigneeIds.map((id) => getMember(id)?.name ?? '?')} />
             <Text numberOfLines={1} style={tw`flex-1 text-detail text-second`}>
               {task.assigneeIds.map((id) => getMember(id)?.name.split(' ')[0]).join(', ')}
             </Text>

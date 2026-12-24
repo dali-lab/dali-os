@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { ActivityIndicator, Animated, Easing, Pressable, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ExternalLink, FolderKanban, LogIn, Mic, RefreshCw, Ticket, Timer } from 'lucide-react-native';
 import { brand, useTheme } from '../../theme';
@@ -44,7 +44,7 @@ export function LandingScreen() {
         <TilePattern rows={4} columns={6} fill layout="cluster" density={0.62} seed={8} animation={reduced ? 'none' : 'pop'} />
       </View>
 
-      <View style={[tw`flex-1 px-6 pt-6`, { paddingBottom: 32 + insets.bottom }]}>
+      <ScrollView style={tw`flex-1`} contentContainerStyle={[tw`grow px-6 pt-6`, { paddingBottom: 16 + insets.bottom }]}>
         <Rise delay={200}>
           <Text style={tw`font-bold text-[32px] leading-[40px] text-white`}>
             Your lab, <Text style={tw`font-bold text-brand-pale-coral`}>in your pocket.</Text>
@@ -64,7 +64,7 @@ export function LandingScreen() {
           </View>
         </Rise>
 
-        <View style={tw`mt-auto pt-6`}>
+        <View style={tw`mt-auto pt-3`}>
           {pairing ? (
             <PairingPanel code={pairing.userCode} onReopen={reopenPairingPage} onCancel={cancelPairing} />
           ) : (
@@ -84,7 +84,7 @@ export function LandingScreen() {
             </Rise>
           )}
         </View>
-      </View>
+      </ScrollView>
     </View>
   );
 }
@@ -93,20 +93,20 @@ function PairingPanel({ code, onReopen, onCancel }: { code: string; onReopen: ()
   const { tw } = useTheme();
   return (
     <Rise delay={0}>
-      <View style={tw`rounded-xl bg-white/10 p-5`}>
+      <View style={tw`rounded-xl bg-white/10 p-4`}>
         <Text style={tw`text-detail font-semibold text-brand-pale-teal`}>Your sign-in code</Text>
         <Text accessibilityLabel={`Sign-in code ${code.split('').join(' ')}`} style={[tw`mt-2 text-[30px] font-bold leading-[38px] text-white`, { letterSpacing: 4, fontVariant: ['tabular-nums'] }]}>
           {code}
         </Text>
         <Text style={tw`mt-2 text-white/75`}>Check that DALI OS shows this code, then tap Approve.</Text>
-        <View style={tw`mt-4 flex-row items-center gap-2`}>
+        <View style={tw`mt-3 flex-row items-center gap-2`}>
           <ActivityIndicator size="small" color={brand.paleTeal} />
           <Text accessibilityLiveRegion="polite" style={tw`text-white`}>
             Waiting for approval
           </Text>
         </View>
       </View>
-      <View style={tw`mt-4 gap-2`}>
+      <View style={tw`mt-3 gap-1`}>
         <Button fullWidth leftIcon={ExternalLink} onPress={onReopen}>
           Open sign-in page
         </Button>

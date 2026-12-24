@@ -5,7 +5,10 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as ExpoSplash from 'expo-splash-screen';
 import { LucideProvider } from 'lucide-react-native';
 import { useFonts } from 'expo-font';
-import { Mulish_400Regular, Mulish_600SemiBold, Mulish_700Bold } from '@expo-google-fonts/mulish';
+// One import per weight: the package index would bundle every Mulish file.
+import { Mulish_400Regular } from '@expo-google-fonts/mulish/400Regular';
+import { Mulish_600SemiBold } from '@expo-google-fonts/mulish/600SemiBold';
+import { Mulish_700Bold } from '@expo-google-fonts/mulish/700Bold';
 import { useTheme } from './theme';
 import { useReducedMotion } from './hooks/useReducedMotion';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
@@ -29,7 +32,7 @@ import { TimeTab } from './components/time/TimeTab';
 ExpoSplash.preventAutoHideAsync();
 
 /** Every icon's line weight, whatever its size. */
-const ICON_STROKE = 1.75;
+const ICON_STROKE = 1.5;
 
 type Stage = 'landing' | 'syncing' | 'app';
 

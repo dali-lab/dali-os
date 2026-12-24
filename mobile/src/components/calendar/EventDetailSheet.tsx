@@ -137,6 +137,7 @@ export function EventDetailSheet({ event, onClose, onRsvp, onRecord, onTakeNotes
               ) : (
                 <Button
                   fullWidth
+                  variant={shown.meetingUrl ? 'grey' : 'main'}
                   leftIcon={Mic}
                   loading={busy === 'record'}
                   disabled={Boolean(active) && !recordingThis}

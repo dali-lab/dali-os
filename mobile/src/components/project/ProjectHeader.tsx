@@ -78,7 +78,7 @@ export function ProjectHeader({ project, inReviewCount, daysLeft, onStartTimer }
 
         <View style={tw`mt-4 flex-row items-center justify-between gap-3`}>
           <View accessibilityLabel={`${project.memberIds.length} teammates`}>
-            <AvatarStack names={project.memberIds.map((id) => getMember(id)?.name ?? '?')} overlap={8} extra={extra > 0 ? extra : undefined} />
+            <AvatarStack names={project.memberIds.map((id) => getMember(id)?.name ?? '?')} extra={extra > 0 ? extra : undefined} />
           </View>
           <Button variant="grey" leftIcon={timer ? Timer : Play} onPress={onStartTimer}>
             {timer ? 'Timer running' : 'Start timer'}

@@ -16,16 +16,16 @@ export function initials(name: string) {
   return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
 }
 
-/** `ring` separates overlapping avatars, in the color of the card they sit on. */
-export function Avatar({ name, label, size = 'sm', ring = false }: { name: string; label?: string; size?: keyof typeof SIZES; ring?: boolean }) {
-  const { tw } = useTheme();
+/** `ring` separates overlapping avatars, in the color of what they sit on. */
+export function Avatar({ name, label, size = 'sm', ring }: { name: string; label?: string; size?: keyof typeof SIZES; ring?: 'card' | 'page' }) {
+  const { colors, tw } = useTheme();
   const s = SIZES[size];
   const box = ring ? s.box + 4 : s.box;
   return (
     <View
       accessibilityRole="image"
       accessibilityLabel={name}
-      style={[tw`items-center justify-center rounded-full bg-line`, ring && tw`border-2 border-card`, { width: box, height: box }]}>
+      style={[tw`items-center justify-center rounded-full bg-line`, ring && [tw`border-2`, { borderColor: colors[ring] }], { width: box, height: box }]}>
       <Text maxFontSizeMultiplier={1.2} style={[tw`font-bold`, { fontSize: s.text, lineHeight: s.text * 1.4 }]}>
         {label ?? initials(name)}
       </Text>

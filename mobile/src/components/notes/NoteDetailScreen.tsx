@@ -205,8 +205,8 @@ export function NoteDetailScreen({ recordingId, onBack }: { recordingId: string;
               {speakers.length > 0 ? (
                 <View accessibilityLabel={`${speakers.length} speakers`} style={tw`flex-row`}>
                   {speakers.map((name, i) => (
-                    <View key={name} style={i > 0 && { marginLeft: -6 }}>
-                      <Avatar name={name} size="xs" ring />
+                    <View key={name} style={i > 0 && { marginLeft: -4 }}>
+                      <Avatar name={name} size="xs" ring="page" />
                     </View>
                   ))}
                 </View>

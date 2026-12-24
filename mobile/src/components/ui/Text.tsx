@@ -13,11 +13,11 @@ function familyFor(weight: number) {
 export function Text({ style, ...rest }: TextProps) {
   const { tw } = useTheme();
   const nested = useContext(InsideText);
-  const flat = StyleSheet.flatten(style) ?? {};
-  const weight = Number(flat.fontWeight === 'bold' ? 700 : flat.fontWeight ?? 400);
+  const { fontWeight, ...flat } = StyleSheet.flatten(style) ?? {};
+  const weight = Number(fontWeight === 'bold' ? 700 : fontWeight ?? 400);
   return (
     <InsideText.Provider value>
-      <RNText {...rest} style={[!nested && tw`text-body text-text`, flat, { fontFamily: familyFor(weight), fontWeight: undefined }]} />
+      <RNText {...rest} style={[!nested && tw`text-body text-text`, flat, { fontFamily: familyFor(weight) }]} />
     </InsideText.Provider>
   );
 }
