@@ -20,7 +20,7 @@ export function EventRow({ event, onOpen }: { event: CalendarEvent; onOpen: () =
       onPress={onOpen}
       style={({ pressed }) => [tw`flex-row gap-3 rounded-xl border bg-card p-3`, pressed ? tw`border-edge` : tw`border-line`]}>
       <View style={tw`min-w-[62px] items-end`}>
-        <Text style={[tw`font-semibold`, isPast && tw`text-second`]}>{formatClock(event.start).replace(' ', ' ')}</Text>
+        <Text style={[tw`font-semibold`, isPast && tw`text-second`]}>{formatClock(event.start).replace(' ', '\u00a0')}</Text>
         <Text style={tw`text-detail text-second`}>{formatDuration(event.start, event.end)}</Text>
       </View>
       <View style={[tw`w-1 rounded-full`, { backgroundColor: colors[category.color] }]} />
