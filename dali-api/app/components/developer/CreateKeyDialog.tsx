@@ -58,7 +58,7 @@ export function CreateKeyDialog({
     <div
       className={cn(
         "rounded-os-item border px-3 py-2.5",
-        access === value ? "border-os-accent bg-os-accent/5" : "border-transparent bg-os-well",
+        access === value ? "border-os-accent-ink bg-os-accent-ink/5" : "border-transparent bg-os-well",
         disabled && "opacity-60",
       )}
     >

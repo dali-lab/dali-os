@@ -71,7 +71,7 @@ function ReactionChip({
         className={cn(
           CHIP,
           mine
-            ? "border-os-accent bg-os-accent/15 text-os-accent hover:bg-os-accent/25"
+            ? "border-os-accent-ink bg-os-accent-ink/15 text-os-accent-ink hover:bg-os-accent-ink/25"
             : "border-transparent bg-os-container text-os-grey hover:border-os-container-hi hover:text-foreground",
         )}
       >

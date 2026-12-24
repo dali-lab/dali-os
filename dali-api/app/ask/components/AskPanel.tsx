@@ -150,7 +150,7 @@ function StarterRow({ question, onAsk }: { question: string; onAsk: (question: s
       onClick={() => onAsk(question)}
       className="flex items-center gap-2.5 rounded-lg border border-os-container px-3 py-2.5 text-left text-sm leading-[18px] text-foreground transition-colors hover:bg-os-card-hover"
     >
-      <ArrowRight className="h-3.5 w-3.5 shrink-0 text-os-accent" aria-hidden />
+      <ArrowRight className="h-3.5 w-3.5 shrink-0 text-os-accent-ink" aria-hidden />
       <span className="flex-1">{question}</span>
     </button>
   );
@@ -213,7 +213,7 @@ function Turn({ turn, onRetry }: { turn: AskTurn; onRetry: () => void }) {
               key={i}
               className={cn(
                 "flex items-center gap-2 text-sm leading-[18px]",
-                step.done ? "text-os-muted" : "font-semibold text-os-accent",
+                step.done ? "text-os-muted" : "font-semibold text-os-accent-ink",
               )}
             >
               {step.done ? (
@@ -280,7 +280,7 @@ function Sources({ sources }: { sources: CitedSource[] }) {
                 to={source.url}
                 className="flex items-center gap-3 rounded-os-item bg-os-card px-3 py-2.5 transition-colors hover:bg-os-card-hover"
               >
-                <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-md bg-os-raised text-xs font-bold text-os-accent">
+                <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-md bg-os-raised text-xs font-bold text-os-accent-ink">
                   {source.n}
                 </span>
                 <Icon className="h-4 w-4 shrink-0 text-os-grey" aria-hidden />

@@ -314,7 +314,7 @@ function TemplatePanel({
               key={v}
               type="button"
               onClick={() => insert(v)}
-              className="rounded-full bg-os-well px-2.5 py-1 font-mono text-xs text-os-accent transition-colors hover:bg-os-container"
+              className="rounded-full bg-os-well px-2.5 py-1 font-mono text-xs text-os-accent-ink transition-colors hover:bg-os-container"
             >
               {`{{${v}}}`}
             </button>

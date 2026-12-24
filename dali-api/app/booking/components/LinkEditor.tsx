@@ -203,7 +203,7 @@ function GuestPreview({
       <div className="flex items-center justify-between">
         <h2 className="text-xs font-semibold uppercase tracking-widest text-os-grey">What guests see</h2>
         {link && (
-          <a href={link.url} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-os-accent hover:underline">
+          <a href={link.url} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-os-accent-ink hover:underline">
             Open booking page
           </a>
         )}
@@ -241,7 +241,7 @@ function GuestPreview({
                 data-open={cell?.open ? "true" : undefined}
                 className={cn(
                   "mx-auto flex h-9 w-9 items-center justify-center rounded-full",
-                  cell?.open ? "bg-os-accent/15 font-semibold text-os-accent" : "text-os-muted",
+                  cell?.open ? "bg-os-accent-ink/15 font-semibold text-os-accent-ink" : "text-os-muted",
                 )}
               >
                 {cell?.day ?? ""}
@@ -370,7 +370,7 @@ export function LinkEditor(props: LinkEditorProps) {
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-3">
-              <Link to={`${BOOKING_LINKS_PATH}?link=${link.id}#bookings`} className="text-sm font-semibold text-os-accent hover:underline">
+              <Link to={`${BOOKING_LINKS_PATH}?link=${link.id}#bookings`} className="text-sm font-semibold text-os-accent-ink hover:underline">
                 See bookings
               </Link>
               <Button variant="ghost" onClick={() => actions.setPaused(link.id, !paused)}>
@@ -537,7 +537,7 @@ export function LinkEditor(props: LinkEditorProps) {
             description={
               <>
                 {props.hoursSummary} ·{" "}
-                <a href={HOURS_URL} target="_blank" rel="noopener noreferrer" className="font-semibold text-os-accent hover:underline">
+                <a href={HOURS_URL} target="_blank" rel="noopener noreferrer" className="font-semibold text-os-accent-ink hover:underline">
                   Edit hours
                 </a>
               </>
@@ -565,7 +565,7 @@ export function LinkEditor(props: LinkEditorProps) {
                   ]}
                 />
                 <div className="flex gap-4 text-sm font-semibold">
-                  <button type="button" className="text-os-accent hover:underline" onClick={() => set("windows", props.workingWindows)}>
+                  <button type="button" className="text-os-accent-ink hover:underline" onClick={() => set("windows", props.workingWindows)}>
                     Copy working hours
                   </button>
                   <button type="button" className="text-os-grey hover:underline" onClick={() => set("windows", [])}>

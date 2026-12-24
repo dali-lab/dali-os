@@ -39,7 +39,7 @@ export function DropZone({
       onDrop={onDrop}
       className={cn(
         "flex flex-col items-center gap-3 rounded-os-card border-2 border-dashed px-6 py-12 text-center transition-colors",
-        over ? "border-os-accent bg-os-accent/10" : "border-os-container-hi bg-os-card",
+        over ? "border-os-accent-ink bg-os-accent-ink/10" : "border-os-container-hi bg-os-card",
       )}
     >
       <FileUp className="h-8 w-8 text-os-grey" aria-hidden />
@@ -63,7 +63,7 @@ export function DropZone({
         <Button disabled={disabled} onClick={() => input.current?.click()}>
           Choose files
         </Button>
-        <button type="button" onClick={onNoReceipt} className="text-sm font-medium text-os-accent hover:underline">
+        <button type="button" onClick={onNoReceipt} className="text-sm font-medium text-os-accent-ink hover:underline">
           No receipt?
         </button>
       </div>

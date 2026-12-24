@@ -318,7 +318,7 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
                         <span className="text-foreground">{locationLabel(interview.room)}</span>
                       )}
                       {meetUrl && (
-                        <a href={meetUrl} target="_blank" rel="noopener noreferrer" className="text-os-accent hover:underline">
+                        <a href={meetUrl} target="_blank" rel="noopener noreferrer" className="text-os-accent-ink hover:underline">
                           Join Google Meet
                         </a>
                       )}

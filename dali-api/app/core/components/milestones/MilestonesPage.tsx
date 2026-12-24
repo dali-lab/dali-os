@@ -427,7 +427,7 @@ function WeekCard({
         "motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-[0.97] hover:shadow-[inset_0_1px_0_color-mix(in_srgb,white_55%,transparent),0_2px_4px_var(--color-os-shadow),0_14px_28px_-12px_var(--color-os-shadow)]",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus",
         isCurrent
-          ? "border-os-accent"
+          ? "border-os-accent-ink"
           : isSelected
             ? "border-[color-mix(in_srgb,var(--area-tint)_60%,var(--color-os-card))]"
             : "border-os-container",

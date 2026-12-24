@@ -37,7 +37,7 @@ function ThemeCards({ value, onPick }: { value: string; onPick: (id: string) => 
           onClick={() => onPick(t.id)}
           className={cn(
             "flex items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-sm transition-colors",
-            value === t.id ? "border-os-accent bg-os-hover" : "border-os-container hover:bg-os-hover",
+            value === t.id ? "border-os-accent-ink bg-os-hover" : "border-os-container hover:bg-os-hover",
           )}
         >
           <span
@@ -245,7 +245,7 @@ export function Inspector({
                     onClick={() => onTextStyle(textSlot.slot, id === textSlot.style ? null : id)}
                     className={cn(
                       "rounded-lg border px-2 py-1.5 text-left text-sm transition-colors",
-                      activeStyle === id ? "border-os-accent bg-os-hover" : "border-os-container hover:bg-os-hover",
+                      activeStyle === id ? "border-os-accent-ink bg-os-hover" : "border-os-container hover:bg-os-hover",
                     )}
                   >
                     {TEXT_STYLE_LABELS[id]}

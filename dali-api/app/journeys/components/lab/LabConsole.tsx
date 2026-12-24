@@ -4,7 +4,7 @@ import { cn } from "~/lib/cn";
 
 const LEVEL_STYLES: Record<ConsoleEntry["level"], string> = {
   log: "text-foreground/85",
-  info: "text-os-accent",
+  info: "text-os-accent-ink",
   warn: "text-os-amber bg-os-amber/5",
   error: "text-destructive bg-destructive/10",
 };

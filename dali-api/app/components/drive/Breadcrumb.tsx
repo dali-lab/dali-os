@@ -61,7 +61,7 @@ export function Breadcrumb({
             currentScope ? "text-muted-foreground hover:text-foreground" : "font-medium text-foreground"
           }`}
         >
-          <HardDrive className="w-4 h-4 text-os-accent" />
+          <HardDrive className="w-4 h-4 text-os-accent-ink" />
           Drive
         </button>
       )}
@@ -177,7 +177,7 @@ export function Crumb({
         }}
         className={`inline-flex items-center rounded-md px-1.5 py-0.5 truncate max-w-[12rem] ${
           drop.isOver
-            ? `${DROP_RING} text-os-accent`
+            ? `${DROP_RING} text-os-accent-ink`
             : current
               ? "font-medium text-foreground hover:bg-os-hover"
               : "text-muted-foreground hover:bg-os-hover hover:text-foreground"

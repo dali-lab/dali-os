@@ -12,7 +12,7 @@ import { taskPlaceLabel } from "./task-composer-state";
 
 // Chips read as plain text until the row is hovered or a chip has focus.
 const QUIET_CHIP =
-  "h-7 rounded-lg border !border-transparent !bg-transparent px-2.5 text-sm font-semibold text-muted-foreground group-hover/task:!border-border group-hover/task:!bg-card group-hover/task:text-foreground focus-within:!border-os-accent [&_svg]:hidden";
+  "h-7 rounded-lg border !border-transparent !bg-transparent px-2.5 text-sm font-semibold text-muted-foreground group-hover/task:!border-border group-hover/task:!bg-card group-hover/task:text-foreground focus-within:!border-os-accent-ink [&_svg]:hidden";
 
 const SETTLED: TaskStatus[] = ["Done", "Cancelled"];
 

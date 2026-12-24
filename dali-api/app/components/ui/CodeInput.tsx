@@ -4,7 +4,7 @@ import { cn } from "~/lib/cn";
 const TONES = {
   auth: {
     group: "flex justify-between gap-2",
-    box: "w-full min-w-0 text-center outline-none transition-[border-color,box-shadow,background-color] duration-150 motion-safe:animate-auth-digit h-12 rounded-lg border bg-os-well font-os text-lg font-bold tabular-nums text-foreground focus:border-os-accent focus:ring-2 focus:ring-os-focus disabled:opacity-60",
+    box: "w-full min-w-0 text-center outline-none transition-[border-color,box-shadow,background-color] duration-150 motion-safe:animate-auth-digit h-12 rounded-lg border bg-os-well font-os text-lg font-bold tabular-nums text-foreground focus:border-os-accent-ink focus:ring-2 focus:ring-os-focus disabled:opacity-60",
     invalid: "border-[color-mix(in_srgb,var(--os-danger-ink)_60%,transparent)]",
     filled: "border-os-container-hi",
     empty: "border-os-container hover:border-os-container-hi",

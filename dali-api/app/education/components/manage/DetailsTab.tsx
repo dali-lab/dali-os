@@ -190,7 +190,7 @@ export function RegistrationTab({ data }: { data: ManageOfferingLoaderData }) {
           title="Application form"
           description="What applicants answer. Fillers always see the latest saved version."
           action={
-            <Link to={`/forms/edit/${offering.applicationFormId}`} className="text-sm font-medium text-os-accent hover:underline">
+            <Link to={`/forms/edit/${offering.applicationFormId}`} className="text-sm font-medium text-os-accent-ink hover:underline">
               Edit form
             </Link>
           }
@@ -240,7 +240,7 @@ export function CertificateTab({ data }: { data: ManageOfferingLoaderData }) {
       title="Completion certificate"
       description="The design students get when this course is closed out. Leave it on the lab default, or bind a specific template to this offering."
       action={
-        <Link to="/education/certificate-templates" className="text-sm font-medium text-os-accent hover:underline">
+        <Link to="/education/certificate-templates" className="text-sm font-medium text-os-accent-ink hover:underline">
           Manage templates
         </Link>
       }

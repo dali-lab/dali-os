@@ -245,7 +245,7 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
       >
         <div
           className={`w-full text-left px-4 py-3 border-b border-border hover:bg-muted/50 cursor-pointer group ${
-            isSelected ? "bg-os-accent/5 hover:bg-os-accent/5" : ""
+            isSelected ? "bg-os-accent-ink/5 hover:bg-os-accent-ink/5" : ""
           }`}
           onClick={() => {
             if (!isEditingLabel) setSelectedId(v.id);
@@ -254,7 +254,7 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
           <div className="flex items-start justify-between gap-1">
             <div className="flex-1 min-w-0">
               {v.label && (
-                <div className="text-xs font-semibold text-os-accent flex items-center gap-1 mb-0.5 truncate">
+                <div className="text-xs font-semibold text-os-accent-ink flex items-center gap-1 mb-0.5 truncate">
                   <Tag className="w-3 h-3 shrink-0" aria-hidden />
                   {v.label}
                 </div>
@@ -376,7 +376,7 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
               <div className="px-6 py-4 border-b border-border flex items-center justify-between gap-4 shrink-0">
                 <div className="min-w-0">
                   {detail.label && (
-                    <div className="text-xs font-semibold text-os-accent flex items-center gap-1 mb-0.5">
+                    <div className="text-xs font-semibold text-os-accent-ink flex items-center gap-1 mb-0.5">
                       <Tag className="w-3 h-3 shrink-0" aria-hidden />
                       {detail.label}
                     </div>

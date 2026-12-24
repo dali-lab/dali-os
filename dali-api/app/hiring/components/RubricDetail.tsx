@@ -212,9 +212,9 @@ export function RubricDetail() {
         Version History
       </h2>
       {isCreatingVersion && (
-        <button className="w-full text-left rounded-lg border border-os-accent bg-os-accent/5 px-3 py-2">
+        <button className="w-full text-left rounded-lg border border-os-accent-ink bg-os-accent-ink/5 px-3 py-2">
           <span className="font-medium text-foreground">v{nextVersionNumber}</span>
-          <span className="block text-xs text-os-accent mt-0.5">Unsaved draft</span>
+          <span className="block text-xs text-os-accent-ink mt-0.5">Unsaved draft</span>
         </button>
       )}
       {rubric.versions
@@ -233,7 +233,7 @@ export function RubricDetail() {
                 }}
                 className={`w-full text-left rounded-lg border px-3 py-2 transition ${
                   active
-                    ? 'border-os-accent bg-os-accent/5 text-foreground'
+                    ? 'border-os-accent-ink bg-os-accent-ink/5 text-foreground'
                     : 'border-border bg-card hover:bg-muted/40 text-foreground'
                 }`}
               >
@@ -362,7 +362,7 @@ export function RubricDetail() {
                       {(dragHandleProps, isDragging) =>
                         editingKey === c.key ? (
                           // Inline edit form — no separate panel; edits commit on "Done".
-                          <div className="bg-os-accent/5 border border-os-accent/30 rounded-lg p-4 space-y-3">
+                          <div className="bg-os-accent-ink/5 border border-os-accent-ink/30 rounded-lg p-4 space-y-3">
                             <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                               <div className="col-span-3">
                                 <label className="block text-xs font-medium text-foreground/70 mb-1">Label</label>

@@ -315,7 +315,7 @@ type Tile = {
 };
 
 const TINT = {
-  accent: "bg-os-accent/15 text-os-accent",
+  accent: "bg-os-accent-ink/15 text-os-accent-ink",
   green: "bg-os-green/15 text-os-green",
   amber: "bg-os-amber/15 text-os-amber",
   red: "bg-os-red/15 text-os-red",
@@ -432,7 +432,7 @@ function SectionHeader({
       </div>
       <Link
         to={to}
-        className="group inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-semibold text-os-accent transition-colors duration-150 ease-out hover:bg-os-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
+        className="group inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-semibold text-os-accent-ink transition-colors duration-150 ease-out hover:bg-os-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
       >
         {cta}
         <ArrowRight

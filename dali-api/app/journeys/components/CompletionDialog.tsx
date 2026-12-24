@@ -39,7 +39,7 @@ export function CompletionDialog({
                 <Link
                   to={`${basePath}/${m.id}`}
                   onClick={onClose}
-                  className="flex items-center justify-between gap-3 py-3 text-sm transition-colors hover:text-os-accent"
+                  className="flex items-center justify-between gap-3 py-3 text-sm transition-colors hover:text-os-accent-ink"
                 >
                   <span>
                     {moduleTitle(m)}

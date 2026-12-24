@@ -35,7 +35,7 @@ export function NoEditAccess({
               <span className="min-w-0">
                 <span className="block truncate text-sm text-foreground">{o.name}</span>
                 {o.email && (
-                  <a href={`mailto:${o.email}`} className="block truncate text-xs text-os-accent hover:underline">
+                  <a href={`mailto:${o.email}`} className="block truncate text-xs text-os-accent-ink hover:underline">
                     {o.email}
                   </a>
                 )}

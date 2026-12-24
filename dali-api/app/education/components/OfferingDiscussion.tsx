@@ -94,14 +94,14 @@ export function OfferingDiscussion({
             key={p.id}
             className={cn(
               "rounded-os-card p-5",
-              announcement ? "bg-os-accent/10" : "bg-os-card",
+              announcement ? "bg-os-accent-ink/10" : "bg-os-card",
             )}
           >
             <header className="flex flex-wrap items-center gap-2">
               <Avatar name={name(p.author)} size="xs" />
               <span className="text-sm font-medium text-foreground">{name(p.author)}</span>
               {announcement && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-os-accent/20 px-2.5 py-0.5 text-xs font-semibold text-os-accent">
+                <span className="inline-flex items-center gap-1 rounded-full bg-os-accent-ink/20 px-2.5 py-0.5 text-xs font-semibold text-os-accent-ink">
                   <Megaphone className="h-3 w-3" />
                   Announcement
                 </span>

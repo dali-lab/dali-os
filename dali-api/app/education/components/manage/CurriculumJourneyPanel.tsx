@@ -40,7 +40,7 @@ export function CurriculumJourneyPanel({
       {journey ? (
         <div className="mt-4 overflow-hidden rounded-os-card bg-os-card border border-os-container">
           <div className="flex flex-wrap items-center gap-3 px-4 py-4 sm:px-5">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-os-item bg-os-accent/15 text-os-accent">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-os-item bg-os-accent-ink/15 text-os-accent-ink">
               <Map className="h-5 w-5" aria-hidden />
             </span>
             <div className="min-w-0 flex-1">
@@ -168,7 +168,7 @@ function JourneyPairPicker({ journeys }: { journeys: PairableJourney[] }) {
         <ul className="flex flex-col gap-2">
           {pageRows.map((j) => (
             <li key={j.id} className="flex items-center gap-3 rounded-os-item border border-os-container px-3 py-3 sm:px-4">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-os-item bg-os-accent/15 text-os-accent">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-os-item bg-os-accent-ink/15 text-os-accent-ink">
                 <Map className="h-4 w-4" aria-hidden />
               </span>
               <div className="min-w-0 flex-1">

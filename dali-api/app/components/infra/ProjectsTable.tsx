@@ -112,7 +112,7 @@ export function ProjectsTable({
                 type="button"
                 aria-expanded={showEmpty}
                 onClick={() => setShowEmpty((v) => !v)}
-                className="inline-flex items-center gap-1 text-os-accent hover:underline"
+                className="inline-flex items-center gap-1 text-os-accent-ink hover:underline"
               >
                 {showEmpty ? "Hide" : "Show"}
                 <ChevronDown className={cn("h-4 w-4 transition-transform", showEmpty && "rotate-180")} aria-hidden />

@@ -53,7 +53,7 @@ function Row({ row, stepLabel, first, selected, editable, onMode, onDelay, onEff
       className={cn(
         "flex flex-col gap-1.5 rounded-os-item border p-1.5",
         row.mode === "with" && "ml-4",
-        selected ? "border-os-accent bg-os-hover" : "border-os-container",
+        selected ? "border-os-accent-ink bg-os-hover" : "border-os-container",
         isDragging && "opacity-60",
       )}
     >

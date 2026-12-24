@@ -82,7 +82,7 @@ function SideColumn({ data }: { data: OpportunitiesPageData }) {
               <li key={referral.id} className="flex items-baseline justify-between gap-3 text-sm">
                 <span className="min-w-0 truncate text-foreground">{referral.partnerName}</span>
                 {referral.status === "Project" && referral.projectId ? (
-                  <Link to={`/projects/${referral.projectId}`} className="shrink-0 text-xs text-os-accent hover:underline">
+                  <Link to={`/projects/${referral.projectId}`} className="shrink-0 text-xs text-os-accent-ink hover:underline">
                     {REFERRAL_STATUS_LABEL.Project}
                   </Link>
                 ) : (
@@ -91,7 +91,7 @@ function SideColumn({ data }: { data: OpportunitiesPageData }) {
               </li>
             ))}
           </ul>
-          <Link to="/refer" className="text-sm text-os-accent hover:underline">
+          <Link to="/refer" className="text-sm text-os-accent-ink hover:underline">
             Refer a partner
           </Link>
         </section>

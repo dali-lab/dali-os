@@ -375,7 +375,7 @@ export function FreeformLayer({
         );
       })}
       {hoverRect && (
-        <div data-hover-outline aria-hidden className="pointer-events-none absolute border border-os-accent/60" style={outsetStyle(hoverRect, 1, stage)} />
+        <div data-hover-outline aria-hidden className="pointer-events-none absolute border border-os-accent-ink/60" style={outsetStyle(hoverRect, 1, stage)} />
       )}
       {lockedHover && (
         <span
@@ -388,7 +388,7 @@ export function FreeformLayer({
         </span>
       )}
       {frameRect && (
-        <div data-selection-frame style={{ ...outsetStyle(frameRect, 1.5, stage), pointerEvents: "none" }} className="border-[1.5px] border-os-accent">
+        <div data-selection-frame style={{ ...outsetStyle(frameRect, 1.5, stage), pointerEvents: "none" }} className="border-[1.5px] border-os-accent-ink">
           {editingId !== null && singleItem && (
             <>
               {(["top", "bottom"] as const).map((side) => (
@@ -433,7 +433,7 @@ export function FreeformLayer({
                       el.id,
                     );
                   }}
-                  className="pointer-events-auto absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-[2px] border border-os-accent bg-os-card"
+                  className="pointer-events-auto absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-[2px] border border-os-accent-ink bg-os-card"
                   style={{ left: h.left, top: h.top, cursor: h.cursor }}
                 />
               ))}
@@ -449,7 +449,7 @@ export function FreeformLayer({
                   e.preventDefault();
                   startGesture(e, { type: "rotate" }, [singleItem.element.id], singleItem.element.id);
                 }}
-                className="pointer-events-auto absolute h-3 w-3 -translate-x-1/2 cursor-grab rounded-full border border-os-accent bg-os-card"
+                className="pointer-events-auto absolute h-3 w-3 -translate-x-1/2 cursor-grab rounded-full border border-os-accent-ink bg-os-card"
                 style={{ left: "50%", top: -28 }}
               />
               )}
@@ -489,7 +489,7 @@ export function FreeformLayer({
       {frame && altDuplicate && (
         <>
           {[...frame.placed.values()].map((p, i) => (
-            <span key={`d${i}`} data-duplicate-ghost aria-hidden className="pointer-events-none absolute border border-dashed border-os-accent bg-os-accent/10" style={boxStyle(p, stage)} />
+            <span key={`d${i}`} data-duplicate-ghost aria-hidden className="pointer-events-none absolute border border-dashed border-os-accent-ink bg-os-accent-ink/10" style={boxStyle(p, stage)} />
           ))}
         </>
       )}
@@ -514,7 +514,7 @@ export function FreeformLayer({
         </div>
       )}
       {marquee && (
-        <span data-marquee aria-hidden className="pointer-events-none absolute border border-os-accent bg-os-accent/10" style={boxStyle(marquee, stage)} />
+        <span data-marquee aria-hidden className="pointer-events-none absolute border border-os-accent-ink bg-os-accent-ink/10" style={boxStyle(marquee, stage)} />
       )}
     </div>
   );

@@ -62,7 +62,7 @@ export function ReceiptPreview({ receipts, addSlot }: { receipts: ReceiptView[];
                 onClick={() => setIndex(i)}
                 className={cn(
                   "flex w-24 flex-col items-center gap-1 rounded-lg border p-1.5 text-xs",
-                  i === index ? "border-os-accent text-foreground" : "border-os-container text-os-grey hover:text-foreground",
+                  i === index ? "border-os-accent-ink text-foreground" : "border-os-container text-os-grey hover:text-foreground",
                 )}
               >
                 {r.url && !isPdf(r) ? (

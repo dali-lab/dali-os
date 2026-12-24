@@ -199,7 +199,7 @@ export function TemplatesModal({
                         <Star
                           className={cn(
                             "w-3.5 h-3.5 shrink-0 fill-current",
-                            "text-os-accent",
+                            "text-os-accent-ink",
                           )}
                           aria-label="Default"
                         />
@@ -372,7 +372,7 @@ function TemplateDetail({
           }}
           aria-label="Template name"
           placeholder="Template name"
-          className="min-w-0 flex-1 rounded-none border-b border-transparent text-base font-semibold text-foreground focus:border-os-accent"
+          className="min-w-0 flex-1 rounded-none border-b border-transparent text-base font-semibold text-foreground focus:border-os-accent-ink"
         />
         <span className="text-xs text-muted-foreground whitespace-nowrap">
           {status === "saving"
@@ -418,7 +418,7 @@ function TemplateDetail({
             <Star
               className={cn(
                 "w-3.5 h-3.5 fill-current",
-                "text-os-accent",
+                "text-os-accent-ink",
               )}
               aria-hidden
             />
@@ -431,7 +431,7 @@ function TemplateDetail({
             disabled={busy}
             className={cn(
               "text-sm hover:underline disabled:opacity-50",
-              "text-os-accent",
+              "text-os-accent-ink",
             )}
           >
             Make default

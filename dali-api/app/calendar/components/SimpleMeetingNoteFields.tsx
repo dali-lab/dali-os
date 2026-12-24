@@ -38,7 +38,7 @@ function ChangeNotebook({ note, meetingId, meetingTitle, inviteSpace }: ChangePr
     <Popover
       ariaLabel="Where the notes are saved"
       trigger={
-        <button type="button" className="shrink-0 text-sm font-semibold text-os-accent hover:text-os-accent-hover">
+        <button type="button" className="shrink-0 text-sm font-semibold text-os-accent-ink hover:text-os-accent-hover">
           Change
         </button>
       }

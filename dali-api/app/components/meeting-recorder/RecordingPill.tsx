@@ -85,7 +85,7 @@ export function RecordingPill() {
   if (session.status === "stopped") {
     return (
       <div className={cn(SHELL, "border-os-container")}>
-        <Mic aria-hidden className="h-3.5 w-3.5 shrink-0 text-os-accent" />
+        <Mic aria-hidden className="h-3.5 w-3.5 shrink-0 text-os-accent-ink" />
         <Title session={session} className="text-foreground" />
         {session.href ? (
           <Link

@@ -522,7 +522,7 @@ export function EventComposer({
                   <button
                     type="button"
                     onClick={() => onOpenMeetingEditor(meetingId)}
-                    className="self-start text-xs font-medium text-os-accent hover:underline"
+                    className="self-start text-xs font-medium text-os-accent-ink hover:underline"
                   >
                     Pick a time with everyone's availability
                   </button>

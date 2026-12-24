@@ -113,7 +113,7 @@ export function WindowsWeekGrid({
                 aria-label={`${DAY_NAMES[w.dayOfWeek]}, ${formatHourMinute(w.startMinute / 60)} to ${formatHourMinute(w.endMinute / 60)}`}
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={() => setSelected(i)}
-                className="absolute left-0.5 right-0.5 z-[1] flex items-start overflow-hidden rounded-md border-l-[3px] border-os-accent bg-os-accent/20 px-1.5 py-1 text-left text-[11px] font-semibold leading-tight text-foreground"
+                className="absolute left-0.5 right-0.5 z-[1] flex items-start overflow-hidden rounded-md border-l-[3px] border-os-accent-ink bg-os-accent-ink/20 px-1.5 py-1 text-left text-[11px] font-semibold leading-tight text-foreground"
                 style={{ top: (w.startMinute / 60) * HOUR_PX, height: ((w.endMinute - w.startMinute) / 60) * HOUR_PX }}
               >
                 {shortRange(w)}
@@ -153,7 +153,7 @@ export function WindowsWeekGrid({
                   )}
                 </div>
               ) : (
-                <button type="button" onClick={() => setCopying(true)} className="self-start text-sm font-semibold text-os-accent hover:underline">
+                <button type="button" onClick={() => setCopying(true)} className="self-start text-sm font-semibold text-os-accent-ink hover:underline">
                   Copy to other days
                 </button>
               )}

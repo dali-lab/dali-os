@@ -56,7 +56,7 @@ export function QuizQuestionCard({
                       : showWrong
                         ? "border-destructive bg-destructive/10 text-foreground"
                         : selected
-                          ? "border-os-accent/60 bg-os-container text-foreground"
+                          ? "border-os-accent-ink/60 bg-os-container text-foreground"
                           : "border-os-container text-foreground/85",
                     locked ? "cursor-default" : "cursor-pointer hover:border-os-container-hi",
                   )}

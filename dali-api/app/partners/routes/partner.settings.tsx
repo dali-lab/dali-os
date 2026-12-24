@@ -471,7 +471,7 @@ function TeamSection({ org }: { org: OrgData }) {
               <div className="min-w-0 flex-1">
                 <span className="text-sm font-medium text-foreground">{name}</span>
                 {isRowPrimary && (
-                  <span className="ml-2 rounded-full bg-os-accent/15 px-2 py-0.5 text-xs text-os-accent">
+                  <span className="ml-2 rounded-full bg-os-accent-ink/15 px-2 py-0.5 text-xs text-os-accent-ink">
                     Primary contact
                   </span>
                 )}

@@ -637,7 +637,7 @@ export function FolderPicker(props: FolderPickerProps) {
                 className={[
                   "flex cursor-pointer items-center gap-2 px-3 py-2 text-sm",
                   i === active ? "bg-muted/60" : "",
-                  selected ? "bg-os-accent/10 text-foreground" : "text-foreground",
+                  selected ? "bg-os-accent-ink/10 text-foreground" : "text-foreground",
                   "disabled" in row && row.disabled ? "cursor-not-allowed opacity-40" : "",
                 ].join(" ")}
               >

@@ -41,7 +41,7 @@ describe("CrumbSwitcher", () => {
     const trigger = openSwitcher();
     expect(trigger.className).toContain("ring-os-focus");
     expect(document.body.innerHTML).not.toContain("accent-coral");
-    expect(document.body.querySelector("svg.text-os-accent")).not.toBeNull();
+    expect(document.body.querySelector("svg.text-os-accent-ink")).not.toBeNull();
   });
 
   it("draws its rows like every other menu row", () => {

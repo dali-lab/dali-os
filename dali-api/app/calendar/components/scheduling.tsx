@@ -329,7 +329,7 @@ export function ParticipantPicker({
           const g = groupsById.get(gid);
           if (!g) return null;
           return (
-            <span key={`g:${gid}`} className={cn(chip, "bg-os-accent/15 text-os-accent")}>
+            <span key={`g:${gid}`} className={cn(chip, "bg-os-accent-ink/15 text-os-accent-ink")}>
               <UsersRound className="h-3 w-3" />
               {g.name}
               <button
@@ -587,7 +587,7 @@ export function OptimalTimePills({
               className={cn(
                 "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium text-foreground transition-colors",
                 active
-                  ? "border-os-accent bg-os-accent/10 ring-1 ring-os-accent-ink"
+                  ? "border-os-accent-ink bg-os-accent-ink/10 ring-1 ring-os-accent-ink"
                   : "border-border bg-os-field hover:bg-muted/50",
               )}
             >
@@ -1187,7 +1187,7 @@ export function ScheduleWeekGrid({
                   "absolute left-0 right-0 z-[3] rounded-md border-2",
                   aggregateSelected.free
                     ? "border-os-green bg-os-green/15"
-                    : "border-os-accent bg-os-accent/10",
+                    : "border-os-accent-ink bg-os-accent-ink/10",
                 )}
                 style={{
                   top: (aggregateSelected.startHour - HOURS[0]) * HOUR_PX,
@@ -1484,7 +1484,7 @@ export function SelectedSlotBlock({
         "absolute left-0 right-0 z-[3] rounded-md border-2",
         everyoneFree
           ? "border-os-green bg-os-green/15"
-          : "border-os-accent bg-os-accent/10",
+          : "border-os-accent-ink bg-os-accent-ink/10",
       )}
       style={{ top, height }}
     >

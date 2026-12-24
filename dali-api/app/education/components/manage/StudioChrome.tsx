@@ -10,7 +10,7 @@ export function LifecycleBar({ stage }: { stage: OfferingStage }) {
       {OFFERING_STAGES.map((s, i) => (
         <li key={s} className="min-w-[96px] flex-1">
           <div className={cn("h-1 rounded-full", i < at ? "bg-os-grey/60" : i === at ? "bg-os-accent" : "bg-os-container")} />
-          <div className={cn("mt-1.5 whitespace-nowrap text-xs", i === at ? "font-bold text-os-accent" : i < at ? "text-os-grey" : "text-os-muted")}>
+          <div className={cn("mt-1.5 whitespace-nowrap text-xs", i === at ? "font-bold text-os-accent-ink" : i < at ? "text-os-grey" : "text-os-muted")}>
             {s}
           </div>
         </li>
@@ -78,14 +78,14 @@ export function SetupChecklist({ items, onNav }: { items: SetupItem[]; onNav: (s
                 className={cn(
                   "flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition-colors",
                   i.done ? "bg-os-green text-os-bg" : "border-2 border-dashed",
-                  !i.done && (i.optional ? "border-os-container-hi" : "border-os-accent"),
+                  !i.done && (i.optional ? "border-os-container-hi" : "border-os-accent-ink"),
                 )}
               >
                 {i.done && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
               </span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                  {i.key === "journey" && <Map className="h-3.5 w-3.5 text-os-accent" aria-hidden />}
+                  {i.key === "journey" && <Map className="h-3.5 w-3.5 text-os-accent-ink" aria-hidden />}
                   {i.label}
                   {i.optional && <span className="text-xs font-normal text-os-muted">Optional</span>}
                 </span>

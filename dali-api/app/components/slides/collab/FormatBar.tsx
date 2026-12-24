@@ -109,7 +109,7 @@ export function FormatBar({
                   aria-label={FILL_LABELS[id]}
                   aria-pressed={(element.fill ?? "accent") === id}
                   onClick={() => handlers.fill(id)}
-                  className={cn("h-5 w-5 rounded-full border-2 transition-colors", (element.fill ?? "accent") === id ? "border-os-accent" : "border-os-container hover:border-os-grey")}
+                  className={cn("h-5 w-5 rounded-full border-2 transition-colors", (element.fill ?? "accent") === id ? "border-os-accent-ink" : "border-os-container hover:border-os-grey")}
                   style={{ background: theme.colors[id] }}
                 />
               ))}

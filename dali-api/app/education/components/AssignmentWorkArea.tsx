@@ -146,8 +146,8 @@ export function AssignmentWorkArea({
   }
 
   const gradeBlock = submission?.gradedAt != null && (
-    <section className="bg-os-accent/5 border border-os-accent/30 rounded-lg p-4">
-      <p className="text-xs font-semibold text-os-accent">
+    <section className="bg-os-accent-ink/5 border border-os-accent-ink/30 rounded-lg p-4">
+      <p className="text-xs font-semibold text-os-accent-ink">
         {submission.score != null && assignment.points != null
           ? `Grade · ${submission.score}/${assignment.points}${submission.grade ? ` · ${submission.grade}` : ""}`
           : submission.grade

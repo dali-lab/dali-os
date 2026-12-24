@@ -281,7 +281,7 @@ export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
             <button
               type="button"
               onClick={onAttendance ?? (() => setSearchParams({ tab: "roster", session: s.id }))}
-              className="font-medium text-os-accent hover:underline"
+              className="font-medium text-os-accent-ink hover:underline"
             >
               Take attendance
             </button>

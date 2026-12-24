@@ -92,7 +92,7 @@ export function PayrollUploadModal({
           required
           label="Timesheet CSV"
           hint="Required"
-          icon={<FileSpreadsheet className="h-6 w-6 text-os-accent" aria-hidden />}
+          icon={<FileSpreadsheet className="h-6 w-6 text-os-accent-ink" aria-hidden />}
           className="mt-4"
         />
         <DropZone
@@ -201,9 +201,9 @@ function DropZone({
   return (
     <div
       className={cn(
-        "relative flex flex-col items-center gap-1.5 rounded-os-item border border-dashed bg-os-raised px-4 text-center text-sm transition-colors focus-within:border-os-accent",
+        "relative flex flex-col items-center gap-1.5 rounded-os-item border border-dashed bg-os-raised px-4 text-center text-sm transition-colors focus-within:border-os-accent-ink",
         compact ? "py-4" : "py-8",
-        over ? "border-os-accent text-foreground" : "border-os-container-hi text-os-grey hover:border-os-accent hover:text-foreground",
+        over ? "border-os-accent-ink text-foreground" : "border-os-container-hi text-os-grey hover:border-os-accent-ink hover:text-foreground",
         className,
       )}
     >

@@ -126,7 +126,7 @@ describe("help article", () => {
     article("See [Rooms](/rooms).");
     const link = container.querySelector("a")!;
     expect(link.getAttribute("href")).toBe("/rooms");
-    expect(link.className).toContain("text-os-accent");
+    expect(link.className).toContain("text-os-accent-ink");
   });
 
   it("ends with an Open button after a divider when there is an action", () => {

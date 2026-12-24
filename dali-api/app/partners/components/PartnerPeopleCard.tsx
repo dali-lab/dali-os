@@ -16,7 +16,7 @@ export function PartnerPeopleCard({ title, people }: { title: string; people: Pa
             <div className="min-w-0">
               <div className="truncate font-medium text-foreground">{p.name}</div>
               {p.email && (
-                <a href={`mailto:${p.email}`} className="block truncate text-xs text-os-accent hover:underline">
+                <a href={`mailto:${p.email}`} className="block truncate text-xs text-os-accent-ink hover:underline">
                   {p.email}
                 </a>
               )}

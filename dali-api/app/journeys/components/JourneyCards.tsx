@@ -57,7 +57,7 @@ export function JourneyFeatureCard({ journey, href, creator }: { journey: Journe
     <article className="os-glass rounded-os-card p-5 lg:p-8">
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-12">
         <div className="flex flex-col">
-          <p className="text-sm font-medium text-os-accent">Recommended for new members</p>
+          <p className="text-sm font-medium text-os-accent-ink">Recommended for new members</p>
           <h2 className="mt-1 text-2xl font-semibold">{journeyTitle(journey)}</h2>
           {journey.description && <p className="mt-2 max-w-xl leading-7 text-os-grey">{journey.description}</p>}
           <JourneyFacts journey={journey} creator={creator} className="mt-3 text-sm text-os-muted" />
@@ -109,7 +109,7 @@ export function JourneyInProgressCard({
         In progress
       </p>
       <h3 className="mt-2 text-lg font-semibold">
-        <Link to={href} className="transition-colors hover:text-os-accent">
+        <Link to={href} className="transition-colors hover:text-os-accent-ink">
           {journeyTitle(journey)}
         </Link>
       </h3>

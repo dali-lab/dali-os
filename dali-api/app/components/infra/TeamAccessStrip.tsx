@@ -88,7 +88,7 @@ function VaultRow({ a, groupUrl, onManage, projectId }: { a: VaultAccess; groupU
           {groupUrl && (
             <>
               {" · "}
-              <a href={groupUrl} target="_blank" rel="noreferrer" className={`${ext} text-os-accent hover:underline`}>
+              <a href={groupUrl} target="_blank" rel="noreferrer" className={`${ext} text-os-accent-ink hover:underline`}>
                 Open in Vaultwarden <ExternalLink className="h-3 w-3" aria-hidden />
               </a>
             </>

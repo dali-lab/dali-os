@@ -637,7 +637,7 @@ export function FormDetail() {
                     style={nestingStyle(selectedVersion.questions, q)}
                   >
                     {nestingStyle(selectedVersion.questions, q) && (
-                      <CornerDownRight aria-hidden className="absolute -left-7 top-4 w-[18px] h-[18px] text-os-accent" />
+                      <CornerDownRight aria-hidden className="absolute -left-7 top-4 w-[18px] h-[18px] text-os-accent-ink" />
                     )}
                     {q.type === "info" ? (
                       <div className="text-sm text-muted-foreground">
@@ -670,7 +670,7 @@ export function FormDetail() {
                       </p>
                     )}
                     {q.data.showIf && (
-                      <p className="text-sm text-os-accent mb-2">
+                      <p className="text-sm text-os-accent-ink mb-2">
                         Shown when {showIfSentence(q.data.showIf, questionNumbers(selectedVersion.questions), selectedVersion.questions)}
                       </p>
                     )}
@@ -799,7 +799,7 @@ function FormVersionMenu({
   const rowClass = (active: boolean) =>
     cn(
       "w-full text-left px-3 py-2.5 rounded-os-item transition-colors",
-      active ? "bg-os-accent/15" : "hover:bg-os-container",
+      active ? "bg-os-accent-ink/15" : "hover:bg-os-container",
     );
   return (
     <Popover
@@ -828,7 +828,7 @@ function FormVersionMenu({
               className={rowClass(editingDraft)}
             >
               <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                <Pencil className="w-3.5 h-3.5 text-os-accent" />
+                <Pencil className="w-3.5 h-3.5 text-os-accent-ink" />
                 Draft
               </div>
               <div className="text-xs text-os-grey mt-0.5">
@@ -845,7 +845,7 @@ function FormVersionMenu({
                 }}
                 className={cn(rowClass(false), "flex items-center gap-2 text-sm font-semibold text-foreground")}
               >
-                <Plus className="w-4 h-4 text-os-accent" />
+                <Plus className="w-4 h-4 text-os-accent-ink" />
                 New version
               </button>
             )

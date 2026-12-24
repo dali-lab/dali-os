@@ -19,7 +19,7 @@ describe("field and control primitives", () => {
     (file) => {
       const code = src(file);
       expect(code).toContain("ring-os-focus");
-      expect(code).not.toMatch(/focus(?:-visible|-within)?:ring-os-accent/);
+      expect(code).not.toMatch(/focus(?:-visible|-within)?:ring-os-accent-ink/);
     },
   );
 

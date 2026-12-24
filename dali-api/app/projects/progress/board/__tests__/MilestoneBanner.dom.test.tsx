@@ -50,7 +50,7 @@ describe("MilestoneBanner", () => {
 
   it("uses the light blue accent, not amber", () => {
     render(base);
-    expect(banner().className).toContain("bg-os-accent/15");
+    expect(banner().className).toContain("bg-os-accent-ink/15");
     expect(banner().className).not.toContain("amber");
   });
 

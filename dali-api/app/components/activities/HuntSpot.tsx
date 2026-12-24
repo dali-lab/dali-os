@@ -140,12 +140,12 @@ export function HuntSpot({
               className={cn(
                 "inline-flex shrink-0 items-center justify-center rounded-full transition",
                 earned
-                  ? "h-7 gap-1.5 bg-os-accent/10 px-2.5 text-xs font-medium text-os-accent hover:bg-os-accent/20"
+                  ? "h-7 gap-1.5 bg-os-accent-ink/10 px-2.5 text-xs font-medium text-os-accent-ink hover:bg-os-accent-ink/20"
                   : cn(
                       "h-5 w-5 hover:scale-110",
                       tone === "onBand"
                         ? "text-os-on-band/40 hover:text-os-on-band"
-                        : "text-muted-foreground/30 hover:text-os-accent",
+                        : "text-muted-foreground/30 hover:text-os-accent-ink",
                     ),
                 className,
               )}
@@ -226,7 +226,7 @@ export function HuntSpotCard({
   return (
     <SpotLoader huntId={huntId} spot={spot} recheck={recheck}>
       {(code) => (
-        <div className={cn("rounded-os-item bg-os-accent/10 p-3", className)}>
+        <div className={cn("rounded-os-item bg-os-accent-ink/10 p-3", className)}>
           <CodeCard code={code} huntId={huntId} earned={huntSpotKind(spot) === "task"} onEnter={onEnter} />
         </div>
       )}

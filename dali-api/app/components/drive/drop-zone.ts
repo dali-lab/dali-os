@@ -97,10 +97,10 @@ export function useFileDropFolder(item: DriveItem) {
 }
 
 /** What a row, tile, card or crumb looks like while a dragged item hovers it as a drop target; one look in every view. */
-export const DROP_RING = "bg-os-accent/10 ring-2 ring-inset ring-os-accent";
+export const DROP_RING = "bg-os-accent-ink/10 ring-2 ring-inset ring-os-accent-ink";
 
 export const DROP_OVERLAY =
-  "pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-os-card border-2 border-dashed border-os-accent bg-os-accent/10";
+  "pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-os-card border-2 border-dashed border-os-accent-ink bg-os-accent-ink/10";
 
 /** Caption under a grid icon — always smaller than the artwork, even under os. */
 export const GRID_LABEL = "max-w-full truncate rounded-md px-1.5 py-0.5 text-xs font-medium";

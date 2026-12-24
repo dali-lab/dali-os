@@ -38,7 +38,7 @@ export function CodeBlock({ code, language }: { code: string; language: string |
         <button
           type="button"
           onClick={copy}
-          className="flex items-center gap-1.5 text-sm font-semibold text-os-accent hover:text-os-accent-hover"
+          className="flex items-center gap-1.5 text-sm font-semibold text-os-accent-ink hover:text-os-accent-hover"
         >
           <Copy size={14} aria-hidden />
           Copy

@@ -65,7 +65,7 @@ export function ActivityTab({
       <PartnerActivityFeed flat activities={shown} actorNames={actorNames} canEdit={false} />
 
       {truncated && viewAllHref && (
-        <Link to={viewAllHref} className="self-start text-xs font-medium text-os-accent hover:underline">
+        <Link to={viewAllHref} className="self-start text-xs font-medium text-os-accent-ink hover:underline">
           View all {activities.length} activity rows →
         </Link>
       )}
@@ -100,7 +100,7 @@ export function ActivityTab({
             rows={2}
             maxLength={NOTE_MAX}
             placeholder="Add an internal note, @ to mention someone…"
-            className="w-full resize-y rounded-xl border px-3 py-2.5 text-sm text-foreground focus:border-os-accent focus:outline-none"
+            className="w-full resize-y rounded-xl border px-3 py-2.5 text-sm text-foreground focus:border-os-accent-ink focus:outline-none"
           />
           {error && <p className="text-xs text-destructive">{error}</p>}
           <div className="flex justify-end">

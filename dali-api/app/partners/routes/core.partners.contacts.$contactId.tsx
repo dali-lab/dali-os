@@ -285,7 +285,7 @@ function ContactDetailsFields({ contact, editing }: { contact: LoaderContact; ed
             href={contact.linkedinUrl}
             target="_blank"
             rel="noreferrer"
-            className="text-os-accent hover:underline break-all"
+            className="text-os-accent-ink hover:underline break-all"
           >
             {contact.linkedinUrl}
           </a>

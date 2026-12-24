@@ -349,9 +349,9 @@ export function Composer({
       {liveSuggestion && (
         <div
           role="status"
-          className="flex flex-col gap-2 rounded-lg border border-os-accent/40 bg-os-raised p-3 motion-safe:animate-area-menu"
+          className="flex flex-col gap-2 rounded-lg border border-os-accent-ink/40 bg-os-raised p-3 motion-safe:animate-area-menu"
         >
-          <span className="flex items-center gap-1.5 text-xs font-semibold text-os-accent">
+          <span className="flex items-center gap-1.5 text-xs font-semibold text-os-accent-ink">
             <SpellCheck className="h-3.5 w-3.5" />
             Suggested edit
           </span>

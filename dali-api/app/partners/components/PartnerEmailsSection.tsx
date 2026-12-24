@@ -53,7 +53,7 @@ function EmailRow({
           {replyTo && (
             <a
               href={replyHref(replyTo, item.subject)}
-              className="mt-3 inline-block text-sm font-medium text-os-accent hover:underline"
+              className="mt-3 inline-block text-sm font-medium text-os-accent-ink hover:underline"
             >
               Reply by email
             </a>

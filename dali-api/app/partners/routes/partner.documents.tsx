@@ -84,12 +84,12 @@ function AgreementRows({ agreements }: { agreements: Data["agreements"] }) {
             {a.statusLabel}
           </Pill>
           {a.href && a.linkLabel && (
-            <Link to={a.href} className="shrink-0 text-sm font-medium text-os-accent hover:underline">
+            <Link to={a.href} className="shrink-0 text-sm font-medium text-os-accent-ink hover:underline">
               {a.linkLabel}
             </Link>
           )}
           {a.pdfUrl && (
-            <a href={a.pdfUrl} className="shrink-0 text-sm font-medium text-os-accent hover:underline">
+            <a href={a.pdfUrl} className="shrink-0 text-sm font-medium text-os-accent-ink hover:underline">
               PDF
             </a>
           )}

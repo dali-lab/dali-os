@@ -17,7 +17,7 @@ function SessionChip({ s, onOpen, roomy = false }: { s: CalendarSession; onOpen:
       }}
       title={`${s.label} · ${formatTimeRange(s.start, s.end)}`}
       className={cn(
-        "flex w-full min-w-0 flex-col rounded-md bg-os-accent/15 px-2 text-left transition-colors hover:bg-os-accent/25",
+        "flex w-full min-w-0 flex-col rounded-md bg-os-accent-ink/15 px-2 text-left transition-colors hover:bg-os-accent-ink/25",
         roomy ? "gap-0.5 py-2" : "py-1",
       )}
     >

@@ -358,7 +358,7 @@ export default function ManageOffering() {
                           href={sessionCheckIn.checkInUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="mt-2 inline-block break-all text-sm text-os-accent hover:underline"
+                          className="mt-2 inline-block break-all text-sm text-os-accent-ink hover:underline"
                         >
                           {sessionCheckIn.checkInUrl}
                         </a>

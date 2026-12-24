@@ -80,7 +80,7 @@ function RankCard({
         >
           <GripVertical className="h-4 w-4" aria-hidden />
         </button>
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-os-accent/15 text-sm font-semibold text-os-accent">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-os-accent-ink/15 text-sm font-semibold text-os-accent-ink">
           {rank + 1}
         </span>
         <button

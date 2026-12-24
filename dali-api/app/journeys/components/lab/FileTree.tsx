@@ -141,7 +141,7 @@ export function FileTree({
               ) : (
                 <span className="w-3.5 shrink-0" aria-hidden />
               )}
-              <Icon className={cn("h-4 w-4 shrink-0", isFolder ? "text-os-amber/80" : "text-os-accent/80")} aria-hidden />
+              <Icon className={cn("h-4 w-4 shrink-0", isFolder ? "text-os-amber/80" : "text-os-accent-ink/80")} aria-hidden />
               <span className="truncate">{node.name}</span>
               {isEntry && <span className="ml-1 shrink-0 rounded-md bg-os-container px-1.5 text-xs text-os-muted">entry</span>}
             </button>

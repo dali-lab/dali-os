@@ -160,7 +160,7 @@ export function AccountSection({
   return (
     <div className="overflow-hidden rounded-lg border border-border">
       {/* Account header */}
-      <div className="flex items-center justify-between bg-os-accent/10 pr-2">
+      <div className="flex items-center justify-between bg-os-accent-ink/10 pr-2">
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
@@ -320,7 +320,7 @@ function CalendarColorSwatch({ linkId, cal }: { linkId: string; cal: SubCalendar
               }}
               className={cn(
                 "h-5 w-5 rounded-md ring-1 ring-inset ring-black/15",
-                hex === color && "outline outline-2 outline-offset-1 outline-os-accent",
+                hex === color && "outline outline-2 outline-offset-1 outline-os-accent-ink",
               )}
               style={{ backgroundColor: hex }}
             />
@@ -437,7 +437,7 @@ function SubCalendarPanelRow({
             onClick={() => setMain(`${linkId}:${cal.id}`)}
             className={cn(
               "rounded-md p-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus",
-              isMain ? "text-os-accent" : "text-muted-foreground/40 hover:text-muted-foreground",
+              isMain ? "text-os-accent-ink" : "text-muted-foreground/40 hover:text-muted-foreground",
             )}
           >
             <Star className={cn("h-4 w-4", isMain && "fill-current")} />

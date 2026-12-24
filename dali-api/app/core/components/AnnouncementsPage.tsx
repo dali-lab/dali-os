@@ -232,7 +232,7 @@ export function AttachFormField({
             href={`/forms/edit/${formId}`}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1 font-medium text-os-accent hover:underline"
+            className="inline-flex items-center gap-1 font-medium text-os-accent-ink hover:underline"
           >
             <ExternalLink className="h-3.5 w-3.5" />
             Open form
@@ -427,7 +427,7 @@ export function Composer({
             editable
             onChange={setBodyBlocks}
             placeholder="Select text to format it or add a link"
-            className="min-h-[8rem] rounded-lg border border-os-container bg-os-raised px-1 py-1.5 text-sm text-foreground focus-within:border-os-accent"
+            className="min-h-[8rem] rounded-lg border border-os-container bg-os-raised px-1 py-1.5 text-sm text-foreground focus-within:border-os-accent-ink"
           />
           <span className="text-xs text-os-muted">Formatting and links carry through to the email.</span>
         </div>

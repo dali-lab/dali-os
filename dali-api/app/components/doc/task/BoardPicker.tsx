@@ -80,7 +80,7 @@ export function BoardPicker({
                   >
                     <Swatch board={board} />
                     <span className="min-w-0 flex-1 truncate">{board.name}</span>
-                    {board.id === value && <Check className="h-3.5 w-3.5 shrink-0 text-os-accent" aria-hidden />}
+                    {board.id === value && <Check className="h-3.5 w-3.5 shrink-0 text-os-accent-ink" aria-hidden />}
                   </button>
                 ))}
               </div>

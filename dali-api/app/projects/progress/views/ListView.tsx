@@ -249,7 +249,7 @@ export function ListView({ tasks, allTasks, sprint, display, openTask }: ListVie
                   data-attention={reason || undefined}
                   className={cn(
                     "border-b border-border transition-colors duration-150 last:border-b-0 hover:bg-muted/40",
-                    isSelected && "bg-os-accent/10",
+                    isSelected && "bg-os-accent-ink/10",
                     reason && "[box-shadow:inset_0_0_0_1.5px_color-mix(in_srgb,var(--color-os-amber)_55%,transparent)]",
                   )}
                 >

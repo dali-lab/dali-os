@@ -57,7 +57,7 @@ export function StartBadge({ label }: { label: string }) {
 
 const STATUS_ICON = {
   completed: <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-os-green" aria-hidden />,
-  available: <CircleDot className="mt-0.5 h-4 w-4 shrink-0 text-os-accent" aria-hidden />,
+  available: <CircleDot className="mt-0.5 h-4 w-4 shrink-0 text-os-accent-ink" aria-hidden />,
   locked: <Lock className="mt-0.5 h-4 w-4 shrink-0 text-os-muted" aria-hidden />,
 } as const;
 
@@ -92,7 +92,7 @@ export function ModuleNode({
       className={cn(
         "absolute cursor-pointer rounded-os-item border p-4 text-left transition-[border-color,box-shadow] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus focus-visible:ring-offset-2 focus-visible:ring-offset-os-well",
         status === "completed" && "border-os-green/40 bg-os-card hover:border-os-green/70",
-        status === "available" && "border-os-accent/60 bg-os-card hover:border-os-accent",
+        status === "available" && "border-os-accent-ink/60 bg-os-card hover:border-os-accent-ink",
         status === "locked" && "border-os-container bg-os-card hover:border-os-container-hi",
         selected && "ring-2 ring-os-accent-ink ring-offset-4 ring-offset-os-well",
       )}

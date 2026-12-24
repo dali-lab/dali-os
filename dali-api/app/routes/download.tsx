@@ -78,7 +78,7 @@ export default function DownloadPage({ loaderData }: Route.ComponentProps) {
   return (
     <div className="os-shell min-h-screen bg-os-bg text-foreground flex items-center justify-center px-4 py-12">
       <main className="w-full max-w-lg text-center">
-        <span className="font-os-logo text-2xl font-semibold text-os-accent">dali.os</span>
+        <span className="font-os-logo text-2xl font-semibold text-os-accent-ink">dali.os</span>
         <h1 className="mt-8 font-heading text-3xl font-semibold text-foreground">
         A better experience on DALI OS Desktop.
         </h1>

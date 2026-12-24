@@ -52,7 +52,7 @@ function Cell({ value, label, align = "left", disabled, onCommit }: { value: str
         if (e.key === "Enter") (e.currentTarget.blur(), e.preventDefault());
         else if (e.key === "Escape") setDraft(value);
       }}
-      className={`w-full min-w-[3.5rem] rounded-md border border-os-container bg-transparent px-1.5 py-1 text-xs text-foreground focus:border-os-accent focus:outline-none disabled:opacity-60 ${align === "right" ? "text-right tabular-nums" : ""}`}
+      className={`w-full min-w-[3.5rem] rounded-md border border-os-container bg-transparent px-1.5 py-1 text-xs text-foreground focus:border-os-accent-ink focus:outline-none disabled:opacity-60 ${align === "right" ? "text-right tabular-nums" : ""}`}
     />
   );
 }
@@ -269,7 +269,7 @@ function PollText({ value, label, max, disabled, onCommit }: { value: string; la
         if (e.key === "Enter") (e.currentTarget.blur(), e.preventDefault());
         else if (e.key === "Escape") setDraft(value);
       }}
-      className="w-full rounded-md border border-os-container bg-transparent px-1.5 py-1 text-xs text-foreground focus:border-os-accent focus:outline-none disabled:opacity-60"
+      className="w-full rounded-md border border-os-container bg-transparent px-1.5 py-1 text-xs text-foreground focus:border-os-accent-ink focus:outline-none disabled:opacity-60"
     />
   );
 }
@@ -306,7 +306,7 @@ export function HtmlSection({ element, editable, freeform }: { element: RenderEl
         <div className="os-form">
           <FormField label="Source" labelHidden value={draft} multiline mono rows={14} onChange={editable ? commit : () => {}} onKeyDown={onKeyDown} hint="Tab indents. Press Esc, then Tab, to leave the box." />
         </div>
-        {tooLong && <p role="alert" className="text-xs text-os-accent">Custom HTML is limited to {MAX_HTML_CHARS / 1000} KB. The last change was not saved.</p>}
+        {tooLong && <p role="alert" className="text-xs text-os-accent-ink">Custom HTML is limited to {MAX_HTML_CHARS / 1000} KB. The last change was not saved.</p>}
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={() => reloadHtml(element.id)}>
             Reload

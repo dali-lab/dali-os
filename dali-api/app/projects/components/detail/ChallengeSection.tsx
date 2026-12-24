@@ -12,7 +12,7 @@ function ChallengeDomain({ domainName, scope }: { domainName: string; scope: str
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex w-full items-center gap-1.5 text-left text-base font-semibold text-foreground transition-colors hover:text-os-accent"
+        className="flex w-full items-center gap-1.5 text-left text-base font-semibold text-foreground transition-colors hover:text-os-accent-ink"
       >
         {open ? (
           <ChevronDown className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
@@ -64,7 +64,7 @@ export function ChallengeSection({
           <button
             type="button"
             onClick={() => setShowFuture((v) => !v)}
-            className="text-xs font-medium text-os-accent hover:underline"
+            className="text-xs font-medium text-os-accent-ink hover:underline"
           >
             {showFuture ? "Hide upcoming terms" : `Upcoming terms (${futureGroups.length})`}
           </button>

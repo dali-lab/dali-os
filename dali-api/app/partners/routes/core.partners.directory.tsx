@@ -192,7 +192,7 @@ function NewOrgModal({
             An organization named “{duplicate.name}” already exists.{" "}
             <Link
               to={`/core/partners/orgs/${duplicate.id}`}
-              className="text-os-accent hover:underline"
+              className="text-os-accent-ink hover:underline"
             >
               view it
             </Link>

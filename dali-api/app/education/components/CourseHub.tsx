@@ -213,9 +213,9 @@ export function CourseHub({
             </section>
           )}
           {data.myCertificateId && (
-            <section className="flex items-center justify-between gap-4 rounded-os-card bg-os-accent/10 px-5 py-4">
+            <section className="flex items-center justify-between gap-4 rounded-os-card bg-os-accent-ink/10 px-5 py-4">
               <p className="flex items-center gap-2 text-sm text-foreground">
-                <GraduationCap className="h-4 w-4 shrink-0 text-os-accent" aria-hidden />
+                <GraduationCap className="h-4 w-4 shrink-0 text-os-accent-ink" aria-hidden />
                 You completed this course. Your certificate is ready.
               </p>
               <a
@@ -227,8 +227,8 @@ export function CourseHub({
             </section>
           )}
           {data.myFeedback && (
-            <section className="rounded-os-card bg-os-accent/10 p-5">
-              <p className="text-xs font-semibold text-os-accent">
+            <section className="rounded-os-card bg-os-accent-ink/10 p-5">
+              <p className="text-xs font-semibold text-os-accent-ink">
                 Instructor feedback
                 {data.myFeedback.authorName ? ` · ${data.myFeedback.authorName}` : ""}
               </p>
@@ -299,13 +299,13 @@ const RESOURCE_ICON = { material: FileText, shared: Users, file: Paperclip } as 
  *  in a new tab; materials + shared docs open their in-app page. */
 function ResourceChip({ r, basePath }: { r: TimelineResource; basePath: string }) {
   const Icon = RESOURCE_ICON[r.kind];
-  const className = "inline-flex items-center gap-1 text-os-accent hover:underline";
+  const className = "inline-flex items-center gap-1 text-os-accent-ink hover:underline";
   const inner = (
     <>
       <Icon className="h-3 w-3" aria-hidden />
       {r.title}
       {r.kind === "shared" && (
-        <span className="rounded-full bg-os-accent/15 px-1.5 text-xs font-semibold uppercase tracking-wide text-os-accent">
+        <span className="rounded-full bg-os-accent-ink/15 px-1.5 text-xs font-semibold uppercase tracking-wide text-os-accent-ink">
           Shared
         </span>
       )}
@@ -332,14 +332,14 @@ function ResourceCard({ r, basePath }: { r: TimelineResource; basePath: string }
     "group flex items-center gap-3 rounded-os-card bg-os-card px-5 py-3.5 transition-colors hover:bg-os-card-hover border border-os-container";
   const inner = (
     <>
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-os-item bg-os-accent/10 text-os-accent">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-os-item bg-os-accent-ink/10 text-os-accent-ink">
         <Icon className="h-4 w-4" aria-hidden />
       </span>
       <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground group-hover:text-[color:var(--area,var(--color-os-accent))]">
         {r.title}
       </span>
       {r.kind === "shared" && (
-        <span className="shrink-0 rounded-full bg-os-accent/15 px-2 py-0.5 text-xs font-semibold text-os-accent">
+        <span className="shrink-0 rounded-full bg-os-accent-ink/15 px-2 py-0.5 text-xs font-semibold text-os-accent-ink">
           Shared
         </span>
       )}
@@ -389,7 +389,7 @@ function PeopleTab({
             <Avatar photoUrl={p.photoUrl} name={p.name} size="sm" />
             <span className="text-sm font-medium text-foreground">{p.name}</span>
             {p.isMe && (
-              <span className="rounded-full bg-os-accent/10 px-2 py-0.5 text-xs font-semibold uppercase tracking-wide text-os-accent">
+              <span className="rounded-full bg-os-accent-ink/10 px-2 py-0.5 text-xs font-semibold uppercase tracking-wide text-os-accent-ink">
                 You
               </span>
             )}
@@ -622,7 +622,7 @@ function SessionCheckInButton({
   }
 
   if (present) {
-    return <span className="text-xs font-semibold text-os-accent">✓ Checked in</span>;
+    return <span className="text-xs font-semibold text-os-accent-ink">✓ Checked in</span>;
   }
   return (
     <div className="flex flex-col items-end gap-1">
@@ -761,7 +761,7 @@ function SessionTimeline({
                   href={s.recordingUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-os-accent hover:underline"
+                  className="inline-flex items-center gap-1 text-os-accent-ink hover:underline"
                 >
                   <PlayCircle className="h-3 w-3" aria-hidden />
                   Recording
@@ -865,7 +865,7 @@ function SessionTimeline({
           {sessions.map((s) => (
             <li
               key={s.id}
-              className={cn("rounded-os-card bg-os-card p-5 border border-os-container", s.id === nextId ? "ring-2 ring-os-accent/40" : "")}
+              className={cn("rounded-os-card bg-os-card p-5 border border-os-container", s.id === nextId ? "ring-2 ring-os-accent-ink/40" : "")}
             >
               {sessionCard(s)}
             </li>
@@ -928,7 +928,7 @@ function SessionDot({
     <span
       className={cn(
         "mt-0.5 h-5 w-5 shrink-0 rounded-full border-2",
-        isNext ? "border-os-accent" : past ? "border-os-grey/40" : "border-os-container",
+        isNext ? "border-os-accent-ink" : past ? "border-os-grey/40" : "border-os-container",
       )}
       aria-hidden
     />
@@ -977,7 +977,7 @@ function AssignmentRow({
           </span>
           <Link
             to={`${basePath}/assignments/${a.id}`}
-            className="font-semibold text-os-accent hover:underline"
+            className="font-semibold text-os-accent-ink hover:underline"
           >
             Open
           </Link>

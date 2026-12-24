@@ -95,7 +95,7 @@ function render(a: PartnerActivity): Rendered {
         detail: projectId ? (
           <Link
             to={`/projects/${projectId}`}
-            className="text-os-accent hover:underline"
+            className="text-os-accent-ink hover:underline"
           >
             View the project →
           </Link>

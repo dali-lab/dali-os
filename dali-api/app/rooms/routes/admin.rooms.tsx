@@ -336,7 +336,7 @@ function ActiveScanBanner({ scan }: { scan: NonNullable<Awaited<ReturnType<typeo
   return (
     <section className={`${chrome.panel} ${chrome.panelPad} flex flex-wrap items-center justify-between gap-4`}>
       <div className="flex min-w-0 items-start gap-3">
-        <Tablet className="mt-0.5 h-5 w-5 shrink-0 text-os-accent" aria-hidden />
+        <Tablet className="mt-0.5 h-5 w-5 shrink-0 text-os-accent-ink" aria-hidden />
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <Pill dot="done">Scanning on iPads</Pill>

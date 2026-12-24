@@ -70,7 +70,7 @@ export function InterviewSlotPicker({
                       key={slot.id}
                       onClick={() => onSelect(slot)}
                       disabled={disabled}
-                      className="px-3 py-3 text-sm font-medium rounded-lg border border-border bg-card hover:border-os-accent/60 hover:bg-os-accent/10 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="px-3 py-3 text-sm font-medium rounded-lg border border-border bg-card hover:border-os-accent-ink/60 hover:bg-os-accent-ink/10 transition disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {isLoading ? "Booking..." : slot.time}
                     </button>
@@ -83,8 +83,8 @@ export function InterviewSlotPicker({
                     onClick={() => onSelect(slot)}
                     className={`px-4 py-3 rounded-xl text-sm font-medium border-2 transition-all text-left ${
                       isSelected
-                        ? "border-os-accent bg-os-accent/5 text-os-accent"
-                        : "border-border text-foreground hover:border-os-accent/50"
+                        ? "border-os-accent-ink bg-os-accent-ink/5 text-os-accent-ink"
+                        : "border-border text-foreground hover:border-os-accent-ink/50"
                     }`}
                   >
                     {slot.time}

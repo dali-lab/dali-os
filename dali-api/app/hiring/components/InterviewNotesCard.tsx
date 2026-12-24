@@ -157,7 +157,7 @@ export function InterviewNotesCard({
               href={interview.videoUrl ?? interview.zoomJoinUrl ?? ''}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-os-accent hover:text-os-accent-hover ml-1"
+              className="text-os-accent-ink hover:text-os-accent-hover ml-1"
             >
               Join Google Meet
             </a>
@@ -179,7 +179,7 @@ export function InterviewNotesCard({
           {interview.openInInterviewerHref && (
             <Link
               to={interview.openInInterviewerHref}
-              className="text-xs text-os-accent hover:text-os-accent-hover"
+              className="text-xs text-os-accent-ink hover:text-os-accent-hover"
             >
               Open in interviewer view
             </Link>

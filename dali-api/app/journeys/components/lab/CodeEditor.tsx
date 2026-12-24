@@ -48,7 +48,7 @@ export function CodeEditor({ path, value, onChange }: { path: string; value: str
         autoCapitalize="off"
         autoComplete="off"
         autoCorrect="off"
-        className="min-w-0 flex-1 resize-none overflow-auto whitespace-pre bg-transparent pb-40 pl-1 pr-8 pt-4 font-mono text-sm leading-6 text-foreground caret-os-accent outline-none [tab-size:2]"
+        className="min-w-0 flex-1 resize-none overflow-auto whitespace-pre bg-transparent pb-40 pl-1 pr-8 pt-4 font-mono text-sm leading-6 text-foreground caret-os-accent-ink outline-none [tab-size:2]"
       />
     </div>
   );

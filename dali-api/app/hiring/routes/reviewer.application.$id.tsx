@@ -556,7 +556,7 @@ export default function ReviewerApplicationReview() {
                             <div key={criterion.key}>
                               <div className="flex justify-between items-center mb-1">
                                 <label className="text-sm font-medium text-foreground">{criterion.label}</label>
-                                <span className="text-xs font-semibold tabular-nums text-os-accent bg-os-accent/15 px-2 py-0.5 rounded-full">
+                                <span className="text-xs font-semibold tabular-nums text-os-accent-ink bg-os-accent-ink/15 px-2 py-0.5 rounded-full">
                                   {scores[criterion.key] ?? 0} / {criterion.maxScore}
                                 </span>
                               </div>
@@ -663,7 +663,7 @@ export default function ReviewerApplicationReview() {
                       checked={overallRecommendation === rec}
                       onChange={() => setOverallRecommendation(rec)}
                       label={rec}
-                      className={`p-3 rounded-os-item transition-colors ${overallRecommendation === rec ? 'bg-os-accent/15 text-foreground' : 'bg-os-raised hover:bg-os-hover'}`}
+                      className={`p-3 rounded-os-item transition-colors ${overallRecommendation === rec ? 'bg-os-accent-ink/15 text-foreground' : 'bg-os-raised hover:bg-os-hover'}`}
                     />
                   ))}
                 </div>
@@ -685,7 +685,7 @@ export default function ReviewerApplicationReview() {
                 ) : (
                   <div className="space-y-2">
                     <div className="flex items-center justify-center gap-2 py-3 rounded-os-item bg-os-well">
-                      <Check className="w-4 h-4 text-os-accent" />
+                      <Check className="w-4 h-4 text-os-accent-ink" />
                       <span className="text-sm font-medium text-foreground">Review submitted</span>
                     </div>
                     <button
@@ -708,7 +708,7 @@ export default function ReviewerApplicationReview() {
           <button
             onClick={() => setShowRubric(!showRubric)}
             aria-label="Scoring guide"
-            className={`w-14 h-14 rounded-full flex items-center justify-center shadow-lg transition-all ${showRubric ? 'bg-os-accent text-os-on-accent' : 'bg-os-card text-os-accent hover:bg-os-container'}`}
+            className={`w-14 h-14 rounded-full flex items-center justify-center shadow-lg transition-all ${showRubric ? 'bg-os-accent text-os-on-accent' : 'bg-os-card text-os-accent-ink hover:bg-os-container'}`}
           >
             {showRubric ? <X className="w-6 h-6" /> : <HelpCircle className="w-6 h-6" />}
           </button>
@@ -727,7 +727,7 @@ export default function ReviewerApplicationReview() {
               <li key={c.key} className="p-4">
                 <div className="flex justify-between items-start mb-1">
                   <h4 className="font-bold text-foreground">{c.label}</h4>
-                  <span className="text-xs font-semibold tabular-nums text-os-accent bg-os-accent/15 px-2 py-0.5 rounded-full">Max {c.maxScore}</span>
+                  <span className="text-xs font-semibold tabular-nums text-os-accent-ink bg-os-accent-ink/15 px-2 py-0.5 rounded-full">Max {c.maxScore}</span>
                 </div>
                 {c.description && <p className="text-xs text-os-grey">{c.description}</p>}
               </li>

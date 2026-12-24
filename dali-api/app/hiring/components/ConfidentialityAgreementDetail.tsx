@@ -126,7 +126,7 @@ export function ConfidentialityAgreementDetail() {
                 }}
                 className={`w-full text-left rounded-lg border px-3 py-2 transition ${
                   active
-                    ? "border-os-accent bg-os-accent/10 text-foreground"
+                    ? "border-os-accent-ink bg-os-accent-ink/10 text-foreground"
                     : "border-border bg-card hover:bg-muted/40 text-foreground"
                 }`}
               >

@@ -32,7 +32,7 @@ export function GallerySimilarStrip({ strip }: { strip: SimilarStrip }) {
         {strip.kind === "album" && (
           <Link
             to={galleryFeedHref({ album: strip.albumId })}
-            className="flex h-24 w-24 shrink-0 items-center justify-center rounded-os-item bg-os-container px-2 text-center text-sm font-semibold text-os-accent hover:bg-os-container-hi/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus md:h-[120px] md:w-[148px]"
+            className="flex h-24 w-24 shrink-0 items-center justify-center rounded-os-item bg-os-container px-2 text-center text-sm font-semibold text-os-accent-ink hover:bg-os-container-hi/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus md:h-[120px] md:w-[148px]"
           >
             Open album
           </Link>

@@ -110,7 +110,7 @@ export function TagPicker({
       {applied.map((t) => (
         <span
           key={t.id}
-          className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-md bg-os-accent/10 text-os-accent border border-os-accent/20"
+          className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-md bg-os-accent-ink/10 text-os-accent-ink border border-os-accent-ink/20"
         >
           {t.label}
           {canEdit && (

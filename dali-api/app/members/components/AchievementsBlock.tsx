@@ -33,9 +33,9 @@ const MEDAL: Record<
   },
   "first-term": {
     Icon: Rocket,
-    ring: "ring-os-accent/30",
-    fill: "bg-os-accent/15",
-    ink: "text-os-accent",
+    ring: "ring-os-accent-ink/30",
+    fill: "bg-os-accent-ink/15",
+    ink: "text-os-accent-ink",
     // Rounded square.
     shape: "rounded-xl",
   },
@@ -81,9 +81,9 @@ const MEDAL: Record<
   },
   "big-period": {
     Icon: Flame,
-    ring: "ring-os-accent/30",
-    fill: "bg-os-accent/15",
-    ink: "text-os-accent",
+    ring: "ring-os-accent-ink/30",
+    fill: "bg-os-accent-ink/15",
+    ink: "text-os-accent-ink",
     // Diamond.
     shape: "[clip-path:polygon(50%_0%,100%_50%,50%_100%,0%_50%)]",
   },

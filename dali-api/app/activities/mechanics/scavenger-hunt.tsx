@@ -367,7 +367,7 @@ function ClueRow({
           <button
             type="button"
             onClick={() => onUse(unlocked)}
-            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-os-accent/10 px-2 py-0.5 text-xs font-medium text-os-accent hover:bg-os-accent/20"
+            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-os-accent-ink/10 px-2 py-0.5 text-xs font-medium text-os-accent-ink hover:bg-os-accent-ink/20"
           >
             <Sparkles className="h-3 w-3" aria-hidden /> Code unlocked
           </button>

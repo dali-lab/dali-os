@@ -262,7 +262,7 @@ export function NewGalleryPostsDialog({
             onClick={() => fileRef.current?.click()}
             className={cn(
               "flex w-full flex-col items-center justify-center gap-2 rounded-os-card border-2 border-dashed px-6 py-14 text-sm text-os-grey transition-colors hover:border-os-container-hi hover:text-foreground",
-              dragging ? "border-os-accent bg-os-accent/5" : "border-os-container",
+              dragging ? "border-os-accent-ink bg-os-accent-ink/5" : "border-os-container",
             )}
           >
             <ImagePlus className="h-7 w-7" aria-hidden />

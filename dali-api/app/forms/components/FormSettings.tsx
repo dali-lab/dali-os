@@ -52,8 +52,8 @@ export function FormSettingsDialog({
         />
         <div className="flex flex-col gap-6">
           {managing ? (
-            <div className="rounded-os-item bg-os-accent/10 p-4 flex items-start gap-3 text-sm text-foreground">
-              <Lock className="w-4 h-4 text-os-accent shrink-0 mt-0.5" />
+            <div className="rounded-os-item bg-os-accent-ink/10 p-4 flex items-start gap-3 text-sm text-foreground">
+              <Lock className="w-4 h-4 text-os-accent-ink shrink-0 mt-0.5" />
               <div className="flex flex-col gap-1">
                 <span>
                   Managed by{" "}
@@ -87,12 +87,12 @@ export function FormSettingsDialog({
               <div className="flex items-center gap-1.5 flex-wrap text-xs">
                 {usages.map((u) => {
                   const className =
-                    "inline-flex items-center px-2.5 py-1 rounded-full bg-os-accent/15 text-os-accent font-medium";
+                    "inline-flex items-center px-2.5 py-1 rounded-full bg-os-accent-ink/15 text-os-accent-ink font-medium";
                   return u.href ? (
                     <Link
                       key={`${u.kind}:${u.label}`}
                       to={u.href}
-                      className={`${className} hover:bg-os-accent/25 transition-colors`}
+                      className={`${className} hover:bg-os-accent-ink/25 transition-colors`}
                     >
                       {u.label}
                     </Link>

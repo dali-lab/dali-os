@@ -207,7 +207,7 @@ function SectionNav({
               }
               className={`w-full rounded-lg px-3 py-1.5 text-left text-sm transition ${
                 active === s.id
-                  ? "bg-os-accent/15 font-medium text-os-accent"
+                  ? "bg-os-accent-ink/15 font-medium text-os-accent-ink"
                   : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
               }`}
             >
@@ -543,7 +543,7 @@ function SharedFilePreviewModal({
           {saveUrl && (
             <a
               href={saveUrl}
-              className="inline-flex items-center gap-1 text-sm font-medium text-os-accent hover:underline"
+              className="inline-flex items-center gap-1 text-sm font-medium text-os-accent-ink hover:underline"
             >
               <Download className="w-4 h-4" />
               Download
@@ -582,7 +582,7 @@ function SharedFilePreviewModal({
             {saveUrl && (
               <a
                 href={saveUrl}
-                className="mt-3 inline-flex items-center gap-1 text-os-accent hover:underline"
+                className="mt-3 inline-flex items-center gap-1 text-os-accent-ink hover:underline"
               >
                 <Download className="w-3.5 h-3.5" />
                 Download to view

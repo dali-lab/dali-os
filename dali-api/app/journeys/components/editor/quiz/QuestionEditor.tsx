@@ -72,9 +72,9 @@ export function QuestionEditor({
                         options: question.options.map((o) => (o.id === opt.id ? { ...o, text: e.target.value } : o)),
                       })
                     }
-                    className={cn("flex-1", correct && "border-os-accent/60")}
+                    className={cn("flex-1", correct && "border-os-accent-ink/60")}
                   />
-                  <span className={cn("w-14 shrink-0 text-xs", correct ? "text-os-accent" : "invisible")} aria-hidden={!correct}>
+                  <span className={cn("w-14 shrink-0 text-xs", correct ? "text-os-accent-ink" : "invisible")} aria-hidden={!correct}>
                     Correct
                   </span>
                   <IconButton

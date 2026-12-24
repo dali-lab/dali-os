@@ -51,8 +51,8 @@ export function AddReceiptTile({
           void take(e.dataTransfer.files);
         }}
         className={cn(
-          "flex flex-col items-center gap-1 rounded-lg border border-dashed p-1.5 text-xs font-medium text-os-accent disabled:opacity-60",
-          over ? "border-os-accent bg-os-accent/10" : "border-os-accent/70 hover:bg-os-accent/5",
+          "flex flex-col items-center gap-1 rounded-lg border border-dashed p-1.5 text-xs font-medium text-os-accent-ink disabled:opacity-60",
+          over ? "border-os-accent-ink bg-os-accent-ink/10" : "border-os-accent-ink/70 hover:bg-os-accent-ink/5",
         )}
       >
         <span className="grid h-14 w-full place-items-center rounded-lg">

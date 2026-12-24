@@ -122,7 +122,7 @@ function PresenceItems({
             onClick={() => onPick(checked ? null : kind)}
             className={cn(
               "flex h-9 w-full items-center rounded-lg px-2.5 text-left text-sm transition-colors hover:bg-os-hover focus-visible:bg-os-hover focus-visible:outline-none",
-              checked ? "font-semibold text-os-accent" : "text-foreground",
+              checked ? "font-semibold text-os-accent-ink" : "text-foreground",
             )}
           >
             {label}

@@ -194,7 +194,7 @@ export default function ReviewerPriorApplicationView() {
         </div>
       </div>
 
-      <div className="rounded-lg border border-os-accent/30 bg-os-accent/10 px-4 py-3 text-sm text-foreground">
+      <div className="rounded-lg border border-os-accent-ink/30 bg-os-accent-ink/10 px-4 py-3 text-sm text-foreground">
         This is a previous application from {priorCycleName}. Reviews, scores and decisions from
         that cycle aren&apos;t shown.
       </div>

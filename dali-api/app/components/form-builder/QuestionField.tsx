@@ -75,7 +75,7 @@ export function UrlCheckIndicator({ state }: { state: UrlCheckState }) {
   if (state.status === "checking") {
     return (
       <span className="text-xs text-muted-foreground/70 flex items-center gap-1 mt-1">
-        <span className="inline-block w-3 h-3 border-2 border-border border-t-os-accent rounded-full animate-spin" />
+        <span className="inline-block w-3 h-3 border-2 border-border border-t-os-accent-ink rounded-full animate-spin" />
         Checking URL...
       </span>
     );
@@ -313,8 +313,8 @@ function ScaleField({
               onClick={() => onChange(n)}
               className={`h-11 rounded-lg border text-base sm:text-sm font-medium transition-colors ${
                 selected
-                  ? "bg-os-accent/15 border-os-accent text-os-accent"
-                  : "bg-card border-border text-foreground hover:border-os-accent/40"
+                  ? "bg-os-accent-ink/15 border-os-accent-ink text-os-accent-ink"
+                  : "bg-card border-border text-foreground hover:border-os-accent-ink/40"
               } ${disabled ? "cursor-not-allowed" : ""}`}
             >
               {n}
@@ -363,8 +363,8 @@ function ReferenceProjectCard({
     <div
       className={`rounded-lg border transition-colors ${
         selected
-          ? "border-os-accent bg-os-accent/5"
-          : "border-border bg-card hover:border-os-accent/40"
+          ? "border-os-accent-ink bg-os-accent-ink/5"
+          : "border-border bg-card hover:border-os-accent-ink/40"
       }`}
     >
       <Radio
@@ -422,7 +422,7 @@ function ReferenceProjectCard({
             aria-expanded={expanded}
             aria-controls={detailsId}
             onClick={() => setExpanded((x) => !x)}
-            className="inline-flex items-center gap-1 text-xs font-medium text-os-accent hover:text-os-accent/80"
+            className="inline-flex items-center gap-1 text-xs font-medium text-os-accent-ink hover:text-os-accent-ink/80"
           >
             <ChevronDown
               className={`w-3 h-3 transition-transform ${expanded ? "rotate-180" : ""}`}
@@ -637,7 +637,7 @@ function FileUploadField({
     <div className={`flex flex-col gap-2 ${disabled ? "opacity-60" : ""}`}>
       {keys.map((key) => (
         <div key={key} className="flex items-center gap-3 px-4 py-3 rounded-lg border border-border bg-card">
-          <Paperclip className="w-4 h-4 text-os-accent shrink-0" aria-hidden />
+          <Paperclip className="w-4 h-4 text-os-accent-ink shrink-0" aria-hidden />
           <span className="text-sm text-foreground truncate flex-1">{fileAnswerName(key)}</span>
           <button
             type="button"
@@ -651,7 +651,7 @@ function FileUploadField({
       ))}
       {uploading ? (
         <div className="flex items-center gap-2 px-4 py-3 rounded-lg border border-border bg-card text-sm text-muted-foreground">
-          <span className="inline-block w-4 h-4 border-2 border-border border-t-os-accent rounded-full animate-spin" />
+          <span className="inline-block w-4 h-4 border-2 border-border border-t-os-accent-ink rounded-full animate-spin" />
           Uploading...
         </div>
       ) : room > 0 ? (
@@ -660,7 +660,7 @@ function FileUploadField({
           disabled={disabled}
           aria-disabled={disabled || undefined}
           onClick={() => { if (!disabled) fileRef.current?.click(); }}
-          className={`flex items-center gap-2 px-4 py-3 rounded-lg border-2 border-dashed border-border bg-card text-sm text-muted-foreground transition w-full ${disabled ? "cursor-not-allowed" : "hover:border-os-accent hover:text-os-accent"}`}
+          className={`flex items-center gap-2 px-4 py-3 rounded-lg border-2 border-dashed border-border bg-card text-sm text-muted-foreground transition w-full ${disabled ? "cursor-not-allowed" : "hover:border-os-accent-ink hover:text-os-accent-ink"}`}
         >
           <Upload className="w-5 h-5" aria-hidden />
           {fileButtonLabel(keys.length, maxFiles, exact)}

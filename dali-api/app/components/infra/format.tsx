@@ -25,7 +25,7 @@ export function ExternalIconLink({ href, label, className }: { href: string; lab
         target="_blank"
         rel="noreferrer"
         aria-label={label}
-        className={className ?? "inline-flex items-center text-muted-foreground hover:text-os-accent"}
+        className={className ?? "inline-flex items-center text-muted-foreground hover:text-os-accent-ink"}
       >
         <ExternalLink className="h-3.5 w-3.5" />
       </a>
@@ -175,7 +175,7 @@ export function Sparkline({ points }: { points: { at: string; value: number }[] 
     )
     .join(" ");
   return (
-    <svg width={w} height={h} className="text-os-accent">
+    <svg width={w} height={h} className="text-os-accent-ink">
       <path d={d} fill="none" stroke="currentColor" strokeWidth={1.5} />
     </svg>
   );

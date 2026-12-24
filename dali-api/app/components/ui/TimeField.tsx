@@ -309,7 +309,7 @@ export function TimeField({
                   className={cn(
                     "block w-full px-3 py-1.5 text-left text-sm",
                     active ? "bg-muted" : "",
-                    selected ? "font-semibold text-os-accent" : "text-foreground",
+                    selected ? "font-semibold text-os-accent-ink" : "text-foreground",
                   )}
                 >
                   {o.label}

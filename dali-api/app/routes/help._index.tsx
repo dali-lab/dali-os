@@ -29,7 +29,7 @@ export default function HelpIndex({ loaderData }: Route.ComponentProps) {
           {hasGettingStarted ? (
             <>
               New here? Start with{" "}
-              <Link to="/help/articles/getting-started" className="font-semibold text-os-accent hover:underline">
+              <Link to="/help/articles/getting-started" className="font-semibold text-os-accent-ink hover:underline">
                 Getting started
               </Link>
               , or take the guided tour of the sidebar.
@@ -64,7 +64,7 @@ export default function HelpIndex({ loaderData }: Route.ComponentProps) {
                   .flatMap((g) => g.pages)
                   .map((page) => (
                     <li key={page.slug} className="break-inside-avoid py-1">
-                      <Link to={page.href} className="text-sm font-semibold text-os-accent hover:underline">
+                      <Link to={page.href} className="text-sm font-semibold text-os-accent-ink hover:underline">
                         {page.title}
                       </Link>
                     </li>

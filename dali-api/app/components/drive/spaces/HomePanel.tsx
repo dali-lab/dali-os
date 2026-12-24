@@ -76,7 +76,7 @@ function MeetingCard({ meeting, onOpen }: { meeting: HomeMeeting; onOpen: (href:
         {space && <SpaceTile id={space.id} name={space.name} iconEmoji={space.iconEmoji} size="md" />}
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-foreground">{meeting.title}</p>
-          <p className={cn("text-xs", when.today ? "text-os-accent" : "text-muted-foreground")} data-testid="home-meeting-when">
+          <p className={cn("text-xs", when.today ? "text-os-accent-ink" : "text-muted-foreground")} data-testid="home-meeting-when">
             {when.text}
           </p>
         </div>

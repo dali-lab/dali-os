@@ -98,7 +98,7 @@ export function ScopeRow({ scope, focused, dragging, onOpen }: ScopeEntryProps) 
         onOpen(scope.id);
       }}
       className={`group flex items-center ${t.itemRow} ${t.row} cursor-default select-none rounded-lg ${
-        drop.isOver ? DROP_RING : focused ? "bg-os-container text-os-accent" : "hover:bg-os-hover"
+        drop.isOver ? DROP_RING : focused ? "bg-os-container text-os-accent-ink" : "hover:bg-os-hover"
       }`}
     >
       {scopeIcon(scope, "sm")}

@@ -133,7 +133,7 @@ const VARIANTS: Record<
 > = {
   error: { Icon: AlertTriangle, accent: "text-destructive", bar: "bg-destructive", role: "alert" },
   success: { Icon: CheckCircle2, accent: "text-os-green", bar: "bg-os-green", role: "status" },
-  info: { Icon: Info, accent: "text-os-accent", bar: "bg-os-accent", role: "status" },
+  info: { Icon: Info, accent: "text-os-accent-ink", bar: "bg-os-accent", role: "status" },
 };
 
 function useDocumentHidden(): boolean {
@@ -226,7 +226,7 @@ function ToastItem({
                   action.onClick();
                   onDismiss(toast.id);
                 }}
-                className="font-medium text-os-accent underline-offset-2 hover:underline"
+                className="font-medium text-os-accent-ink underline-offset-2 hover:underline"
               >
                 {action.label}
               </button>

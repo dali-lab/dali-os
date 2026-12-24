@@ -244,7 +244,7 @@ export function BookingLinksSection({ links }: { links: LoaderData["bookingLinks
     <div className="flex flex-col gap-1">
       <div className="flex items-baseline justify-between px-1">
         <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Booking links</h2>
-        <Link to="/calendar/booking-links" className="text-xs font-semibold text-os-accent hover:underline">
+        <Link to="/calendar/booking-links" className="text-xs font-semibold text-os-accent-ink hover:underline">
           Manage
         </Link>
       </div>

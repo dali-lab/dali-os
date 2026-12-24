@@ -129,7 +129,7 @@ export function MonthGrid({
                     content={periodStart ? "First day of this pay period" : "Last day of this pay period"}
                     placement="bottom"
                   >
-                    <span className="rounded-full bg-os-accent/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide leading-none text-os-accent-ink">
+                    <span className="rounded-full bg-os-accent-ink/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide leading-none text-os-accent-ink">
                       {periodStart ? "Pay starts" : "Pay ends"}
                     </span>
                   </Tooltip>

@@ -122,7 +122,7 @@ export function ApiKeysSection({
           <Button onClick={() => setCreating(true)} disabled={atLimit}>
             Create key
           </Button>
-          <Link to={DEVELOPER_DOCS.apiKeys} className="text-sm text-os-accent hover:text-os-accent-hover">
+          <Link to={DEVELOPER_DOCS.apiKeys} className="text-sm text-os-accent-ink hover:text-os-accent-hover">
             Developer docs
           </Link>
         </div>

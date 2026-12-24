@@ -68,7 +68,7 @@ function ColorPanel({ value, onChange, onDone }: { value: string; onChange: (hex
               onChange(hex);
               onDone();
             }}
-            className={cn("h-6 w-6 rounded-md border border-os-container", hex === value.toLowerCase() && "ring-2 ring-os-accent")}
+            className={cn("h-6 w-6 rounded-md border border-os-container", hex === value.toLowerCase() && "ring-2 ring-os-accent-ink")}
             style={{ backgroundColor: hex }}
           />
         ))}
@@ -84,7 +84,7 @@ function ColorPanel({ value, onChange, onDone }: { value: string; onChange: (hex
             if (e.key === "Enter") (e.preventDefault(), commit());
             else if (e.key === "Escape") setDraft(value);
           }}
-          className="min-w-0 flex-1 rounded-lg border border-os-container bg-transparent px-2 py-1 text-sm tabular-nums text-foreground focus:border-os-accent focus:outline-none"
+          className="min-w-0 flex-1 rounded-lg border border-os-container bg-transparent px-2 py-1 text-sm tabular-nums text-foreground focus:border-os-accent-ink focus:outline-none"
         />
         <input
           type="color"

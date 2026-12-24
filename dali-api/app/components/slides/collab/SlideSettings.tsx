@@ -57,7 +57,7 @@ export function BackgroundSection({
               aria-label={BACKGROUND_LABELS[token]}
               aria-pressed={active}
               onClick={() => onChange(token === "ground" ? null : { kind: "color", token })}
-              className={cn("h-7 w-7 rounded-full border-2 transition-colors disabled:opacity-60", active ? "border-os-accent" : "border-os-container hover:border-os-grey")}
+              className={cn("h-7 w-7 rounded-full border-2 transition-colors disabled:opacity-60", active ? "border-os-accent-ink" : "border-os-container hover:border-os-grey")}
               style={{ background: theme.colors[token] }}
             />
           );

@@ -31,7 +31,7 @@ function SkillsGrid({ value }: { value: string }) {
   );
 }
 
-const LINK = "break-all text-os-accent underline-offset-2 hover:underline";
+const LINK = "break-all text-os-accent-ink underline-offset-2 hover:underline";
 
 export function AnswerValue({ value, files, kind }: AnswerValueProps) {
   if (files?.length) {
@@ -52,7 +52,7 @@ export function AnswerValue({ value, files, kind }: AnswerValueProps) {
             </a>
           ) : (
             <span key={file.key} className="inline-flex items-center gap-1.5 text-foreground">
-              <FileText className="size-4 shrink-0 text-os-accent" aria-hidden />
+              <FileText className="size-4 shrink-0 text-os-accent-ink" aria-hidden />
               {file.name}
             </span>
           );

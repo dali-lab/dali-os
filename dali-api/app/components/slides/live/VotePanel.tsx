@@ -30,7 +30,7 @@ export function VotePanel({ polls }: { polls: SlidePoll[] }) {
                     onClick={() => vote(id, toggleChoice(result.mine, i, poll.multi === true))}
                     className={cn(
                       "min-h-11 rounded-os-item border px-3 text-left text-sm text-os-fg disabled:opacity-60",
-                      picked ? "border-os-accent bg-os-hover" : "border-os-container hover:bg-os-hover",
+                      picked ? "border-os-accent-ink bg-os-hover" : "border-os-container hover:bg-os-hover",
                     )}
                   >
                     {option}

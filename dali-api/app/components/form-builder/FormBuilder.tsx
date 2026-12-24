@@ -137,7 +137,7 @@ const componentLabel = (type: QuestionType) =>
 // The one pill shape every question/version badge wears, in two tones: the
 // accent for what needs attention (Required, Live), neutral for metadata.
 export const BADGE = {
-  accent: 'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-os-accent/15 text-os-accent',
+  accent: 'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-os-accent-ink/15 text-os-accent-ink',
   neutral: 'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-os-container text-os-grey',
 }
 
@@ -684,7 +684,7 @@ export function FormBuilderTab({
     ).includes("term");
 
     return (
-      <div className="bg-os-accent/5 border border-os-accent/40 rounded-os-item p-5 space-y-4">
+      <div className="bg-os-accent-ink/5 border border-os-accent-ink/40 rounded-os-item p-5 space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="col-span-2">
             <label className="block text-sm font-medium text-foreground/80 mb-1">
@@ -1084,7 +1084,7 @@ export function FormBuilderTab({
                     }
                     className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
                       acceptPresets.has(value)
-                        ? 'bg-os-accent/15 text-os-accent border-os-accent/30'
+                        ? 'bg-os-accent-ink/15 text-os-accent-ink border-os-accent-ink/30'
                         : 'bg-os-well text-os-grey border-os-container hover:border-os-container-hi'
                     }`}
                   >
@@ -1186,7 +1186,7 @@ export function FormBuilderTab({
                       style={(depths.get(q.key) ?? 0) > 0 ? { marginLeft: (depths.get(q.key) ?? 0) * 32 } : undefined}
                     >
                       {(depths.get(q.key) ?? 0) > 0 && (
-                        <CornerDownRight aria-hidden className="absolute -left-7 top-4 w-[18px] h-[18px] text-os-accent" />
+                        <CornerDownRight aria-hidden className="absolute -left-7 top-4 w-[18px] h-[18px] text-os-accent-ink" />
                       )}
                       {dropsAt(q.key, false) && insertionLine}
                       {q.type === 'info' ? (
@@ -1328,7 +1328,7 @@ export function FormBuilderTab({
                             )}
 
                             {q.data.showIf && (
-                              <p className="text-sm text-os-accent mb-2">
+                              <p className="text-sm text-os-accent-ink mb-2">
                                 Shown when {showIfSentence(q.data.showIf, numbers, questions)}
                               </p>
                             )}
@@ -1390,7 +1390,7 @@ export function FormBuilderTab({
               <div
                 className={`py-12 rounded-os-item border-2 border-dashed text-center text-sm transition-colors ${
                   dropTarget === 'end'
-                    ? 'border-os-accent text-os-accent bg-os-accent/5'
+                    ? 'border-os-accent-ink text-os-accent-ink bg-os-accent-ink/5'
                     : 'border-os-container text-os-grey'
                 }`}
               >
@@ -1471,7 +1471,7 @@ export function AddComponentMenu({
         <button
           type="button"
           aria-label="Add a question"
-          className="flex w-full items-center justify-center gap-2 p-3 rounded-os-item border border-dashed border-os-container-hi text-sm font-medium text-os-grey transition-colors hover:border-os-accent/60 hover:bg-os-accent/5 hover:text-foreground"
+          className="flex w-full items-center justify-center gap-2 p-3 rounded-os-item border border-dashed border-os-container-hi text-sm font-medium text-os-grey transition-colors hover:border-os-accent-ink/60 hover:bg-os-accent-ink/5 hover:text-foreground"
         >
           <Plus className="w-4 h-4" />
           Add question
@@ -1484,7 +1484,7 @@ export function AddComponentMenu({
           {g.items.map((c) => (
             <MenuItem key={c.type} onSelect={() => onAdd(c.type)} label={c.label}>
               <span className="flex items-center gap-2">
-                <c.icon className="w-4 h-4 text-os-accent" />
+                <c.icon className="w-4 h-4 text-os-accent-ink" />
                 {c.label}
               </span>
             </MenuItem>
@@ -1557,11 +1557,11 @@ function ComponentTile({
       onClick={() => onAdd?.(type)}
       className={`flex flex-col items-center justify-center gap-2 px-2 py-3 rounded-os-item border text-center text-xs font-medium text-foreground transition-colors touch-none ${
         overlay
-          ? 'bg-os-card border-os-accent shadow-[0_12px_32px_var(--color-os-shadow)] cursor-grabbing'
-          : `bg-os-well border-os-container hover:border-os-accent/60 hover:bg-os-accent/5 cursor-grab ${isDragging ? 'opacity-40' : ''}`
+          ? 'bg-os-card border-os-accent-ink shadow-[0_12px_32px_var(--color-os-shadow)] cursor-grabbing'
+          : `bg-os-well border-os-container hover:border-os-accent-ink/60 hover:bg-os-accent-ink/5 cursor-grab ${isDragging ? 'opacity-40' : ''}`
       }`}
     >
-      <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-os-accent/15 text-os-accent">
+      <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-os-accent-ink/15 text-os-accent-ink">
         <Icon className="w-4 h-4" />
       </span>
       {item.label}

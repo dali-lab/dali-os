@@ -51,7 +51,7 @@ export function DelibsView({
     <>
       <Section
         title="Delibs view"
-        icon={<ListOrdered className="w-4 h-4 text-os-accent" />}
+        icon={<ListOrdered className="w-4 h-4 text-os-accent-ink" />}
         badge={
           (delibsSessions?.length ?? 0) > 0 ? (
             <Pill dot="active">

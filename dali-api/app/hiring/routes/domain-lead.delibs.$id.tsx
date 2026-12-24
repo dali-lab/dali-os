@@ -306,7 +306,7 @@ export default function DelibsKanban() {
       <div className="flex flex-col gap-3">
         <PageTitle>Delibs · {session.domain.name}</PageTitle>
         <p className={os.bodyText}>This board's round was removed from the cycle's timeline.</p>
-        <Link to="/hiring/domain-lead" className="text-sm text-os-accent hover:underline">
+        <Link to="/hiring/domain-lead" className="text-sm text-os-accent-ink hover:underline">
           Back to the domain page
         </Link>
       </div>

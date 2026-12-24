@@ -61,7 +61,7 @@ export function LabGuide({ lab, results, checking }: { lab: Lab; results: Record
                 {done ? (
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-os-green" aria-label="Passed" />
                 ) : i === currentIndex ? (
-                  <span className="mt-0.5 h-4 w-4 shrink-0 rounded-full border-2 border-os-accent" aria-label="Current step" />
+                  <span className="mt-0.5 h-4 w-4 shrink-0 rounded-full border-2 border-os-accent-ink" aria-label="Current step" />
                 ) : (
                   <Circle className="mt-0.5 h-4 w-4 shrink-0 text-os-muted" aria-label="Not passed" />
                 )}
@@ -77,7 +77,7 @@ export function LabGuide({ lab, results, checking }: { lab: Lab; results: Record
                       <button
                         type="button"
                         onClick={() => toggleHint(step.id)}
-                        className="text-xs font-medium text-os-accent hover:underline"
+                        className="text-xs font-medium text-os-accent-ink hover:underline"
                       >
                         {hints.has(step.id) ? "Hide hint" : "Show hint"}
                       </button>

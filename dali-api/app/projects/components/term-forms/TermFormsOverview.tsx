@@ -36,7 +36,7 @@ function ActionCell({ action, row }: { action: RowAction; row: TermFormRow }) {
   if (!action || !row.term) return null;
   if (action.kind === "link") {
     return (
-      <Link to={termFormHref(row.slot, row.term.id)} className="text-sm font-semibold text-os-accent hover:underline">
+      <Link to={termFormHref(row.slot, row.term.id)} className="text-sm font-semibold text-os-accent-ink hover:underline">
         {action.label}
       </Link>
     );
@@ -86,7 +86,7 @@ export function TermFormsOverview({ rows, needsCore, reuse }: TermFormsOverviewP
                 <span
                   className={cn(
                     "flex h-7 w-7 items-center justify-center rounded-full border text-xs font-semibold",
-                    row.state === "closed" ? "border-os-green bg-os-green/15 text-os-green" : "border-os-accent text-os-accent",
+                    row.state === "closed" ? "border-os-green bg-os-green/15 text-os-green" : "border-os-accent-ink text-os-accent-ink",
                   )}
                 >
                   {row.state === "closed" ? <Check className="h-3.5 w-3.5" aria-hidden /> : i + 1}

@@ -502,14 +502,14 @@ describe("NotebookRail tab list", () => {
     expect(linkOf(open).getAttribute("aria-current")).toBe("page");
     expect(open.className).toContain("rounded-os-item");
     expect(open.getAttribute("data-current")).toBe("true");
-    expect(open.className).not.toContain("bg-os-accent/25");
-    expect(document.querySelector('[data-testid="notebook-rail-mark"]')!.className).toContain("bg-os-accent/25");
-    expect(linkOf(open).className).toContain("text-os-accent");
+    expect(open.className).not.toContain("bg-os-accent-ink/25");
+    expect(document.querySelector('[data-testid="notebook-rail-mark"]')!.className).toContain("bg-os-accent-ink/25");
+    expect(linkOf(open).className).toContain("text-os-accent-ink");
     expect(linkOf(open).querySelector("svg")).toBeNull();
     expect(rest).toHaveLength(2);
     for (const li of rest) {
       expect(li.className).toContain("rounded-os-item");
-      expect(li.className).not.toContain("bg-os-accent/25");
+      expect(li.className).not.toContain("bg-os-accent-ink/25");
       expect(linkOf(li).getAttribute("aria-current")).toBeNull();
       expect(linkOf(li).querySelector("svg")).toBeNull();
     }

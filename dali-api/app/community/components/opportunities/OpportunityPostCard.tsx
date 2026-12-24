@@ -140,7 +140,7 @@ function ChatAttachment({ post }: { post: Post }) {
   ].filter(Boolean);
   return (
     <div className="flex items-center gap-3 rounded-os-item border border-os-container bg-os-raised p-3">
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-os-item bg-os-card text-os-accent">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-os-item bg-os-card text-os-accent-ink">
         <Coffee className="h-5 w-5" aria-hidden />
       </span>
       <div className="min-w-0 flex-1">

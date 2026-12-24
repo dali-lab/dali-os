@@ -106,7 +106,7 @@ export function MentionHoverCard({
               className="h-9 w-9 flex-shrink-0 rounded-full object-cover"
             />
           ) : (
-            <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-os-accent/15 text-xs font-semibold text-os-accent">
+            <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-os-accent-ink/15 text-xs font-semibold text-os-accent-ink">
               {member?.name?.trim() ? initialsFromName(member.name) : "·"}
             </span>
           )}
@@ -115,7 +115,7 @@ export function MentionHoverCard({
               {member?.name ?? "Loading…"}
             </span>
             {member?.handle && (
-              <span className="truncate text-xs text-os-accent">@{member.handle}</span>
+              <span className="truncate text-xs text-os-accent-ink">@{member.handle}</span>
             )}
           </span>
         </span>

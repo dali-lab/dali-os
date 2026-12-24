@@ -196,7 +196,7 @@ export function PersonRow({ person, viewer }: { person: CommunityPerson; viewer:
           <ActivityMarker activity={person.activity} />
         </span>
         <span className="block truncate text-xs text-os-grey">{sub}</span>
-        {why && <span className="block truncate text-xs text-os-accent">{why}</span>}
+        {why && <span className="block truncate text-xs text-os-accent-ink">{why}</span>}
       </span>
     </Link>
   );
@@ -284,7 +284,7 @@ function HostRow({ onHost }: { onHost: () => void }) {
       onClick={onHost}
       className="flex items-center gap-3 rounded-os-card border border-dashed border-os-container px-3 py-3 text-left transition-colors hover:bg-os-container"
     >
-      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-os-item bg-accent-yellow/30 text-os-accent">
+      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-os-item bg-accent-yellow/30 text-os-accent-ink">
         <Plus className="h-5 w-5" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">

@@ -16,7 +16,7 @@ export function ContactAvatar({
   const label = contact.name || contact.email || "?";
   return (
     <div
-      className={`${SIZES[size]} bg-os-accent/15 text-os-accent flex items-center justify-center font-bold flex-shrink-0`}
+      className={`${SIZES[size]} bg-os-accent-ink/15 text-os-accent-ink flex items-center justify-center font-bold flex-shrink-0`}
     >
       {label.slice(0, 1).toUpperCase()}
     </div>

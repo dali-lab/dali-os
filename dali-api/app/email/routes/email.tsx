@@ -423,7 +423,7 @@ export default function EmailPage() {
               {searching ? (
                 <Sparkles
                   aria-label="Searching"
-                  className="absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 animate-pulse text-os-accent"
+                  className="absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 animate-pulse text-os-accent-ink"
                 />
               ) : (
                 (data.query || search) && (

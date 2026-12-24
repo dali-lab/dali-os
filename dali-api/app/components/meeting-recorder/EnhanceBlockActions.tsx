@@ -246,7 +246,7 @@ export function EnhanceBlockActions({
             onClick={() => rec.keepBlock(active.id)}
             className={buttonClasses("ghost", "sm")}
           >
-            <Check className="h-3 w-3 text-os-accent" aria-hidden /> Keep
+            <Check className="h-3 w-3 text-os-accent-ink" aria-hidden /> Keep
           </button>
           <button
             type="button"

@@ -7,8 +7,8 @@ const src = (f: string) => readFileSync(resolve(__dirname, "..", f), "utf8");
 
 describe("Drive selection, focus and drop states", () => {
   it("draw drop targets in the os accent", () => {
-    expect(DROP_RING).toContain("ring-os-accent");
-    expect(DROP_OVERLAY).toContain("border-os-accent");
+    expect(DROP_RING).toContain("ring-os-accent-ink");
+    expect(DROP_OVERLAY).toContain("border-os-accent-ink");
   });
 
   // Folder and space glyphs (glyphs.ts, scope-icon.tsx) are tinted by audience

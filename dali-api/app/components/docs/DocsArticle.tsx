@@ -90,11 +90,11 @@ export function DocsArticle({
             a: ({ href, children }) => {
               const target = rewriteDocLink(href, slugs);
               return target?.startsWith("/") ? (
-                <Link to={target} className="text-os-accent hover:underline">
+                <Link to={target} className="text-os-accent-ink hover:underline">
                   {children}
                 </Link>
               ) : (
-                <a href={target} target="_blank" rel="noreferrer" className="text-os-accent hover:underline">
+                <a href={target} target="_blank" rel="noreferrer" className="text-os-accent-ink hover:underline">
                   {children}
                 </a>
               );

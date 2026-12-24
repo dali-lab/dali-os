@@ -62,7 +62,7 @@ function SortablePill({
           {...tabClickProps({ url: page.href, label: page.title || 'Untitled', emoji: page.iconEmoji })}
           className="flex max-w-[180px] items-center gap-1.5 rounded-full bg-os-card px-2.5 py-1 text-xs text-os-grey transition-colors hover:bg-os-card-hover hover:text-foreground"
         >
-          <FavoriteIcon page={page} glyphClassName="text-os-accent" />
+          <FavoriteIcon page={page} glyphClassName="text-os-accent-ink" />
           <span className="truncate">{page.title || 'Untitled'}</span>
         </button>
       </Tooltip>

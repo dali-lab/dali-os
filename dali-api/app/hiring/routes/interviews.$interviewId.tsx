@@ -550,7 +550,7 @@ export default function InterviewDetailPage() {
                 href={interview.videoUrl ?? interview.zoomJoinUrl ?? ''}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-os-accent hover:text-os-accent-hover"
+                className="inline-flex items-center gap-1.5 text-os-accent-ink hover:text-os-accent-hover"
               >
                 <Video className="h-4 w-4" aria-hidden />
                 Join Google Meet
@@ -643,7 +643,7 @@ export default function InterviewDetailPage() {
             {isCompleted ? (
               <div className="flex flex-wrap items-center gap-3">
                 <span className="inline-flex items-center gap-2 rounded-os-item bg-os-raised px-4 py-2 border border-os-container">
-                  <Check className="h-4 w-4 text-os-accent" aria-hidden />
+                  <Check className="h-4 w-4 text-os-accent-ink" aria-hidden />
                   <span className="text-sm font-medium text-foreground">
                     {interview.recommendation ?? recommendation}
                   </span>

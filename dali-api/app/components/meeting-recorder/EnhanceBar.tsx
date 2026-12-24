@@ -32,9 +32,9 @@ function BarShell({
   note?: ReactNode;
 }) {
   return (
-    <div role="region" aria-label="Recording progress" {...{ [BAR_ATTR]: "" }} className="border-b border-os-accent/20 bg-os-accent/5 px-4 py-2.5 sm:px-7">
+    <div role="region" aria-label="Recording progress" {...{ [BAR_ATTR]: "" }} className="border-b border-os-accent-ink/20 bg-os-accent-ink/5 px-4 py-2.5 sm:px-7">
       <div className="flex min-h-9 flex-wrap items-center gap-x-3.5 gap-y-2.5">
-        {icon && <span className="text-os-accent">{icon}</span>}
+        {icon && <span className="text-os-accent-ink">{icon}</span>}
         <div aria-live="polite" className="flex min-w-[170px] flex-col">
           <span className="text-sm font-bold text-foreground">{title}</span>
           {detail && <span className="text-xs tabular-nums text-muted-foreground">{detail}</span>}

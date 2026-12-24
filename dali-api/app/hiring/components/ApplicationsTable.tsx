@@ -84,7 +84,7 @@ export function ApplicationsTable({
                           onClick={() => onSort({ key: col.key, dir })}
                           className={cn(
                             "-my-0.5 rounded-md transition-colors hover:text-foreground",
-                            active ? "text-os-accent" : "text-os-grey/50",
+                            active ? "text-os-accent-ink" : "text-os-grey/50",
                           )}
                         >
                           <Icon className="h-3 w-3" strokeWidth={3} aria-hidden />

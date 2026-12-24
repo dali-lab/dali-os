@@ -67,7 +67,7 @@ export function BookingPopoverInfo({ bookings }: { bookings: EventBookingDTO[] |
         <LinkArtIcon linkId={first.linkId} artSalt={first.artSalt} size={20} />
         <span>
           Booked through your{" "}
-          <Link to={`/calendar/booking-links/${first.linkId}`} className="font-semibold text-os-accent hover:underline">
+          <Link to={`/calendar/booking-links/${first.linkId}`} className="font-semibold text-os-accent-ink hover:underline">
             {first.linkTitle}
           </Link>{" "}
           link

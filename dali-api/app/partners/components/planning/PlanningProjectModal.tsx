@@ -39,7 +39,7 @@ export function PlanningProjectModal({ onClose, ...props }: PlanningProjectProps
       />
       <PlanningProjectPanel {...props} />
       <div className="flex items-center justify-between gap-2 pt-6">
-        <Link to={`/projects/${project.id}`} className="text-sm font-medium text-os-accent hover:underline">
+        <Link to={`/projects/${project.id}`} className="text-sm font-medium text-os-accent-ink hover:underline">
           Open project →
         </Link>
         <Button variant="ghost" onClick={onClose}>
@@ -112,7 +112,7 @@ export function PlanningProjectPanel({ project, info, coreMembers, domains, curr
                   <>
                     {t.code}
                     {currentTermId !== null && t.id === currentTermId && (
-                      <span className="ml-2 rounded-md border border-os-accent/40 bg-os-accent/15 px-1.5 py-0.5 text-xs font-medium text-os-accent">
+                      <span className="ml-2 rounded-md border border-os-accent-ink/40 bg-os-accent-ink/15 px-1.5 py-0.5 text-xs font-medium text-os-accent-ink">
                         Current
                       </span>
                     )}

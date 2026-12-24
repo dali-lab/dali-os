@@ -50,7 +50,7 @@ describe("ReactionBar", () => {
     );
     const chip = button("🔥 2")!;
     expect(chip.getAttribute("aria-pressed")).toBe("true");
-    expect(chip.className).toContain("border-os-accent");
+    expect(chip.className).toContain("border-os-accent-ink");
     act(() => chip.click());
     expect(onReact).toHaveBeenCalledWith("🔥");
   });

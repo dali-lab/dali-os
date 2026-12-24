@@ -96,7 +96,7 @@ export function RestoreVersionButton({
       disabled={disabled}
       onClick={handleClick}
       title="Restore this version into the working draft"
-      className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-os-accent disabled:opacity-40"
+      className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-os-accent-ink disabled:opacity-40"
     >
       <RotateCcw className="w-3 h-3" />
       Restore

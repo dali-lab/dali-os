@@ -550,7 +550,7 @@ function TabMenu({
             aria-label={`Options for ${tab.label}`}
             className={lone ? buttonClasses("ghost", "sm") : cn(
               "shrink-0 rounded-full p-1 transition-opacity hover:bg-os-container-hi focus-visible:opacity-100 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100",
-              current ? "text-os-accent" : "text-os-grey hover:text-foreground lg:opacity-0 lg:touch:opacity-100",
+              current ? "text-os-accent-ink" : "text-os-grey hover:text-foreground lg:opacity-0 lg:touch:opacity-100",
             )}
           >
             {lone ? <MoreHorizontal className="h-4 w-4" aria-hidden /> : <EllipsisVertical className="h-4 w-4" aria-hidden />}
@@ -721,7 +721,7 @@ export function NotebookRail({
               aria-hidden
               data-testid="notebook-rail-mark"
               className={cn(
-                "pointer-events-none absolute rounded-os-item bg-os-accent/25 motion-reduce:transition-none",
+                "pointer-events-none absolute rounded-os-item bg-os-accent-ink/25 motion-reduce:transition-none",
                 markReady && "transition-[top,left,width,height] duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)]",
               )}
               style={{ top: mark.top, left: mark.left, width: mark.width, height: mark.height }}
@@ -756,7 +756,7 @@ export function NotebookRail({
                     aria-current={current ? "page" : undefined}
                     className={cn(
                       "flex min-w-0 flex-1 items-center rounded-os-item py-2 pl-3 pr-2 text-sm",
-                      current ? "font-medium text-os-accent" : "text-foreground",
+                      current ? "font-medium text-os-accent-ink" : "text-foreground",
                     )}
                   >
                     <span className="min-w-0">
@@ -842,7 +842,7 @@ function SeriesRuleLine({ rule }: { rule: NonNullable<NoteMeetingInfo["rule"]> }
         <button
           type="button"
           onClick={() => void unsetNotebook(rule.meetingId)}
-          className="text-os-accent underline underline-offset-2 hover:text-os-accent-hover"
+          className="text-os-accent-ink underline underline-offset-2 hover:text-os-accent-hover"
         >
           Stop
         </button>

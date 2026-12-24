@@ -125,7 +125,7 @@ export function BidPanelBody({
                     <span
                       className={cn(
                         "w-5 flex-shrink-0 text-lg font-bold leading-6",
-                        i === 0 ? "text-os-accent" : "text-muted-foreground",
+                        i === 0 ? "text-os-accent-ink" : "text-muted-foreground",
                       )}
                     >
                       {p.rank}
@@ -234,7 +234,7 @@ function ProjectAnswersCard({
         className="flex w-full items-center gap-2.5 px-4 py-3 text-left disabled:cursor-default"
       >
         {rank !== null && (
-          <span className={cn("w-5 flex-shrink-0 text-lg font-bold", rank === 1 ? "text-os-accent" : "text-muted-foreground")}>
+          <span className={cn("w-5 flex-shrink-0 text-lg font-bold", rank === 1 ? "text-os-accent-ink" : "text-muted-foreground")}>
             {rank}
           </span>
         )}
@@ -272,7 +272,7 @@ function PlaceControl({
   onPlace: () => void;
 }) {
   if (isAssigned) {
-    return <span className="flex-shrink-0 pt-1 text-xs font-medium text-os-accent">✓ Assigned here</span>;
+    return <span className="flex-shrink-0 pt-1 text-xs font-medium text-os-accent-ink">✓ Assigned here</span>;
   }
   if (!canPlace) return null;
   return (

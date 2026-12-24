@@ -102,11 +102,11 @@ export function ColumnScopeRow({
       onClick={(e) => { e.stopPropagation(); onClick(); }}
       className={`group flex items-center rounded-lg ${t.itemRow} ${t.row} cursor-default select-none ${
         drop.isOver
-          ? `${DROP_RING} text-os-accent`
+          ? `${DROP_RING} text-os-accent-ink`
           : isOpen
             ? "bg-os-container text-foreground"
             : "text-foreground hover:bg-os-hover"
-      } ${isFocused && !drop.isOver ? "ring-1 ring-inset ring-os-accent/50" : ""}`}
+      } ${isFocused && !drop.isOver ? "ring-1 ring-inset ring-os-accent-ink/50" : ""}`}
     >
       {scopeIcon(scope, "sm")}
       <span className="min-w-0 flex-1 truncate font-medium">{scopeLabel(scope)}</span>
@@ -190,13 +190,13 @@ export function ColumnItemRow({
         drop.isOver || fileDrop.over ? DROP_RING : ""
       } ${
         isSelected
-          ? "bg-os-container text-os-accent"
+          ? "bg-os-container text-os-accent-ink"
           : isOpen
             ? "bg-os-container text-foreground"
             : besideActive
-              ? "bg-os-accent/10 text-foreground"
+              ? "bg-os-accent-ink/10 text-foreground"
               : "text-foreground hover:bg-os-hover"
-      } ${isFocused && !drop.isOver && !fileDrop.over ? "ring-1 ring-inset ring-os-accent/50" : ""}`}
+      } ${isFocused && !drop.isOver && !fileDrop.over ? "ring-1 ring-inset ring-os-accent-ink/50" : ""}`}
     >
       <ItemGlyphTip item={item} scopeId={scopeId} />
       <ItemTitle item={item} className="flex-1" />

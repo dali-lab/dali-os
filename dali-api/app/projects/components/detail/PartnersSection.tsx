@@ -253,7 +253,7 @@ export function PartnersSection({
           <button
             type="button"
             onClick={() => setLinking((v) => !v)}
-            className="text-xs font-medium text-os-accent hover:underline touch:inline-flex touch:min-h-[40px] touch:items-center"
+            className="text-xs font-medium text-os-accent-ink hover:underline touch:inline-flex touch:min-h-[40px] touch:items-center"
           >
             + Link organization
           </button>

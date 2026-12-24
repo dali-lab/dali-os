@@ -72,7 +72,7 @@ export function SectionNavLayout({ label, children }: { label: string; children:
                     className={cn(
                       "-ml-px w-full border-l-2 px-3 py-1.5 text-left text-sm transition-colors",
                       s.id === current
-                        ? "border-os-accent text-foreground font-medium"
+                        ? "border-os-accent-ink text-foreground font-medium"
                         : "border-transparent text-os-grey hover:text-foreground",
                     )}
                   >

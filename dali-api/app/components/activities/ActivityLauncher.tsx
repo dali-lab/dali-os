@@ -89,7 +89,7 @@ export function ActivityLauncher() {
     <>
       {/* Top-bar bar — matches DesktopBanner's slot + styling. */}
       <div className="flex flex-none items-center gap-2 border-b border-border bg-card px-4 py-2">
-        <Sparkles className="h-4 w-4 shrink-0 text-os-accent" aria-hidden />
+        <Sparkles className="h-4 w-4 shrink-0 text-os-accent-ink" aria-hidden />
         <span className="min-w-0 flex-1 truncate text-sm text-foreground">
           {single ? (
             <>
@@ -126,8 +126,8 @@ export function ActivityLauncher() {
                       onClick={() => openSurface(a.id)}
                       className="flex w-full items-center gap-3 rounded-xl border border-border bg-card p-3 text-left transition-colors hover:bg-muted"
                     >
-                      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-os-accent/10">
-                        <Sparkles className="h-4 w-4 text-os-accent" />
+                      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-os-accent-ink/10">
+                        <Sparkles className="h-4 w-4 text-os-accent-ink" />
                       </span>
                       <span className="flex flex-col">
                         <span className="font-medium text-foreground">{a.name}</span>

@@ -153,7 +153,7 @@ function LoginBetterAuth({ next, actionData }: {
   next: string | null;
   actionData: Awaited<ReturnType<typeof action>> | undefined;
 }) {
-  const link = "font-semibold text-os-accent transition-colors duration-150 hover:text-os-accent-hover";
+  const link = "font-semibold text-os-accent-ink transition-colors duration-150 hover:text-os-accent-hover";
   const navigation = useNavigation();
   const submitting = navigation.state === "submitting";
   const submittingProvider = submitting ? navigation.formData?.get("provider") : null;

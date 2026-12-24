@@ -192,7 +192,7 @@ export default function AdminActivities() {
               >
                 <Link to={`/admin/onboarding/${a.id}`} className="group min-w-0">
                   <span className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-foreground group-hover:text-os-accent">{a.name}</span>
+                    <span className="font-semibold text-foreground group-hover:text-os-accent-ink">{a.name}</span>
                     <Pill tone={STATUS_TONE[a.status] ?? "idle"}>{a.status}</Pill>
                   </span>
                   <span className="mt-0.5 block text-sm text-os-grey">

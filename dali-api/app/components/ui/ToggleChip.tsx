@@ -39,7 +39,7 @@ export function ToggleChip({
           : cn(
               "gap-1.5 rounded-lg border px-3 py-1.5 text-sm",
               on
-                ? "border-os-accent bg-os-accent/15 text-os-accent"
+                ? "border-os-accent-ink bg-os-accent-ink/15 text-os-accent-ink"
                 : "border-os-container text-os-grey hover:border-os-container-hi hover:text-foreground",
             ),
       )}

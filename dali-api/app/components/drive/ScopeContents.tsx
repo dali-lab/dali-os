@@ -286,7 +286,7 @@ export function ListRow({
           : selected
             ? "bg-os-container"
             : besideActive
-              ? "bg-os-accent/10"
+              ? "bg-os-accent-ink/10"
               : focused
                 ? "bg-os-hover"
                 : "hover:bg-os-hover"

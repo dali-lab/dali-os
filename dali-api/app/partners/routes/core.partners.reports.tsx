@@ -185,7 +185,7 @@ function ApplicationList({
         <button
           type="button"
           onClick={() => setShowAll(true)}
-          className="rounded-md px-2 py-1.5 text-left text-sm text-os-accent hover:bg-os-hover"
+          className="rounded-md px-2 py-1.5 text-left text-sm text-os-accent-ink hover:bg-os-hover"
         >
           Show all {rows.length}
         </button>
@@ -291,7 +291,7 @@ export default function PartnerReports() {
                     value={String(row.count)}
                     percent={barPercent(row.count, sourceMax)}
                     hint={
-                      <span className="text-xs text-os-accent opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                      <span className="text-xs text-os-accent-ink opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
                         Open →
                       </span>
                     }

@@ -105,7 +105,7 @@ export function MeetingNotesCard({
         </div>
       )}
       {notebook && (
-        <Link to={`/documents/${notebook.id}`} className="w-fit text-sm text-os-accent hover:underline">
+        <Link to={`/documents/${notebook.id}`} className="w-fit text-sm text-os-accent-ink hover:underline">
           {notebook.path}
         </Link>
       )}
@@ -141,7 +141,7 @@ export function MeetingNotesCard({
         </ul>
       )}
       {earlierHref && stream.earlierCount > 0 && (
-        <Link to={earlierHref} preventScrollReset className="w-fit text-sm font-medium text-os-accent hover:underline">
+        <Link to={earlierHref} preventScrollReset className="w-fit text-sm font-medium text-os-accent-ink hover:underline">
           Show earlier
         </Link>
       )}

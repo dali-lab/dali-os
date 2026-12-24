@@ -119,7 +119,7 @@ export function PresentDriver({ pageId, title, viewerId, deck, startSlideId, vie
             <>
               {hasCustomCode && <PauseCustomCodeButton />}
               {desktop && (
-                <Link to={presentUrl(pageId, slideIds[pos.index])} className="text-xs text-os-accent underline">
+                <Link to={presentUrl(pageId, slideIds[pos.index])} className="text-xs text-os-accent-ink underline">
                   Open slide show
                 </Link>
               )}

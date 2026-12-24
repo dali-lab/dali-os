@@ -147,7 +147,7 @@ export function StudentDashboard({
                     <p className="text-sm text-os-grey">No sessions scheduled yet</p>
                   )}
                   {c.nextSessionAt && (
-                    <p className="text-sm text-os-accent">
+                    <p className="text-sm text-os-accent-ink">
                       Next session {formatDateTime(c.nextSessionAt, tz)}
                     </p>
                   )}

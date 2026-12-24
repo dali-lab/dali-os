@@ -67,7 +67,7 @@ export function MeetingsSection({
             to={`/calendar/meeting/${m.id}`}
             className="py-2.5 flex items-center justify-between gap-3 text-sm group"
           >
-            <span className="truncate font-medium text-foreground group-hover:text-os-accent">
+            <span className="truncate font-medium text-foreground group-hover:text-os-accent-ink">
               {m.title}
             </span>
             <span className="text-xs text-muted-foreground flex-shrink-0">

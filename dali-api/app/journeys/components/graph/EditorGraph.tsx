@@ -229,7 +229,7 @@ export function EditorGraph({
           d={connectionPath(byId.get(connect.sourceId)!, connect.point)}
           fill="none"
           strokeWidth={2}
-          className="stroke-os-accent"
+          className="stroke-os-accent-ink"
         />
       )}
     </>

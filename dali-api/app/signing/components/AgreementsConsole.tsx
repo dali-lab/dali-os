@@ -160,7 +160,7 @@ export function AgreementsConsole() {
               {activity.map((s) => (
                 <li key={s.signatureId} className="text-sm text-muted-foreground">
                   <span className="text-foreground">{s.signerName}</span> signed{" "}
-                  <Link to={driveHref(s.documentId)} className="text-os-accent hover:underline">
+                  <Link to={driveHref(s.documentId)} className="text-os-accent-ink hover:underline">
                     {s.documentName}
                   </Link>{" "}
                   · <Tooltip content={formatDateTime(s.signedAt, tz)}><span>{timeAgo(s.signedAt)}</span></Tooltip>
@@ -183,7 +183,7 @@ export function AgreementsConsole() {
                     className={buttonClasses("secondary", "md", "justify-between")}
                   >
                     <div className="min-w-0">
-                      <p className="font-medium text-foreground truncate group-hover:text-os-accent transition-colors">
+                      <p className="font-medium text-foreground truncate group-hover:text-os-accent-ink transition-colors">
                         {a.name}
                       </p>
                       <div className="mt-1 flex flex-wrap items-center gap-1">
@@ -201,7 +201,7 @@ export function AgreementsConsole() {
                         )}
                       </div>
                     </div>
-                    <ChevronRight className="w-4 h-4 text-muted-foreground/40 group-hover:text-os-accent transition-colors shrink-0" />
+                    <ChevronRight className="w-4 h-4 text-muted-foreground/40 group-hover:text-os-accent-ink transition-colors shrink-0" />
                   </Link>
                 </li>
               ))}
@@ -234,7 +234,7 @@ function NeedsAttentionCard({
         <div className="min-w-0 flex-1">
           <Link
             to={driveHref(agreement.id)}
-            className="font-medium text-foreground hover:text-os-accent truncate block"
+            className="font-medium text-foreground hover:text-os-accent-ink truncate block"
           >
             {agreement.name}
           </Link>
@@ -313,7 +313,7 @@ function BindingRow({
         <div className="min-w-0">
           <Link
             to={driveHref(agreement.id)}
-            className="font-medium text-foreground hover:text-os-accent truncate"
+            className="font-medium text-foreground hover:text-os-accent-ink truncate"
           >
             {agreement.name}
           </Link>

@@ -74,7 +74,7 @@ function OptionRow<T extends string>({
         <Check
           className={cn(
             "mt-0.5 h-3.5 w-3.5 shrink-0",
-            selected ? "text-os-accent" : "opacity-0",
+            selected ? "text-os-accent-ink" : "opacity-0",
           )}
         />
         <span className="flex min-w-0 flex-1 flex-col">

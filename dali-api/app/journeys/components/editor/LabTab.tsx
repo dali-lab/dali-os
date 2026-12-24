@@ -59,7 +59,7 @@ export function LabTab({
                 }}
                 className="flex w-full items-start gap-3 rounded-os-item border border-os-container p-4 text-left transition-colors hover:border-os-container-hi hover:bg-os-hover"
               >
-                <Icon className="mt-0.5 h-5 w-5 shrink-0 text-os-accent" aria-hidden />
+                <Icon className="mt-0.5 h-5 w-5 shrink-0 text-os-accent-ink" aria-hidden />
                 <span className="min-w-0">
                   <span className="block text-sm font-medium text-foreground">{title}</span>
                   <span className="mt-0.5 block text-sm leading-5 text-os-grey">{description}</span>

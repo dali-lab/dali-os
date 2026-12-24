@@ -64,7 +64,7 @@ export function SettingsIconTile({ children, accent = false }: { children: React
     <span
       className={cn(
         "flex h-9 w-9 shrink-0 items-center justify-center rounded-os-item",
-        accent ? "bg-os-accent/15 text-os-accent" : "bg-os-well text-os-grey",
+        accent ? "bg-os-accent-ink/15 text-os-accent-ink" : "bg-os-well text-os-grey",
       )}
       aria-hidden
     >

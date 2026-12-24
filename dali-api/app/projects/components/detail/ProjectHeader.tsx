@@ -169,7 +169,7 @@ export function ProjectHeader({
 
       {project.maintenancePlan && (
         <HeroClusterLabel label="Maintenance">
-          <span className="rounded-full border border-os-accent/40 bg-os-accent/10 px-2.5 py-0.5 text-sm font-medium text-os-accent">
+          <span className="rounded-full border border-os-accent-ink/40 bg-os-accent-ink/10 px-2.5 py-0.5 text-sm font-medium text-os-accent-ink">
             {maintenanceLabel(project.maintenancePlan)}
           </span>
         </HeroClusterLabel>
@@ -224,7 +224,7 @@ export function ProjectHeader({
             nameFont,
             nameColor,
             "max-w-full",
-            band ? "border-b border-os-band-line focus:border-os-on-band" : "border-b border-os-container-hi focus:border-os-accent",
+            band ? "border-b border-os-band-line focus:border-os-on-band" : "border-b border-os-container-hi focus:border-os-accent-ink",
           )}
         />
       ) : (

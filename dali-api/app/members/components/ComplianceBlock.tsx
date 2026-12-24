@@ -68,14 +68,14 @@ export function ComplianceBlock({
                 "Nothing more needed this term."
               ) : ce.credits > 0 && !ce.reflected ? (
                 isSelf ? (
-                  <Link to="/education/ce-credit" className="text-os-accent hover:underline">
+                  <Link to="/education/ce-credit" className="text-os-accent-ink hover:underline">
                     Write your reflection
                   </Link>
                 ) : (
                   "Reflection not submitted"
                 )
               ) : (
-                <a href="/education" className="text-os-accent hover:underline">
+                <a href="/education" className="text-os-accent-ink hover:underline">
                   Find a course or workshop
                 </a>
               )}

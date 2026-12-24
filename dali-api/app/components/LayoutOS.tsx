@@ -327,7 +327,7 @@ export function LayoutOS({
             seeAllProps.onClick(e)
             closeBellPanel()
           }}
-          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold text-os-accent hover:bg-os-container"
+          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold text-os-accent-ink hover:bg-os-container"
         >
           See all
           <ArrowRight strokeWidth={1.5} className="h-[15px] w-[15px]" aria-hidden />
@@ -435,7 +435,7 @@ export function LayoutOS({
           <button
             type="button"
             {...tabClickProps({ url: home.href, label: home.label })}
-            className="font-os-logo text-lg font-semibold text-os-accent"
+            className="font-os-logo text-lg font-semibold text-os-accent-ink"
           >
             dali.os
           </button>

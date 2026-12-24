@@ -258,7 +258,7 @@ export function RoomLocationField({
                     })}
                   >
                     <Check
-                      className={cn("mt-0.5 h-3.5 w-3.5 shrink-0", picked ? "text-os-accent" : "opacity-0")}
+                      className={cn("mt-0.5 h-3.5 w-3.5 shrink-0", picked ? "text-os-accent-ink" : "opacity-0")}
                     />
                     <span className="flex min-w-0 flex-col">
                       <span className="font-medium text-foreground">{room.name}</span>

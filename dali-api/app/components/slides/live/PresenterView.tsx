@@ -173,7 +173,7 @@ export function PresenterView({
                 onClick={() => (onPositionChange ? onPositionChange({ index: i, step: 0 }) : onIndexChange(i))}
                 className={cn(
                   "shrink-0 overflow-hidden rounded-os-item border-2",
-                  i === index ? "border-os-accent" : "border-os-container hover:border-os-container-hi",
+                  i === index ? "border-os-accent-ink" : "border-os-container hover:border-os-container-hi",
                 )}
                 style={{ width: THUMB_WIDTH, aspectRatio: "16 / 9" }}
               >

@@ -63,12 +63,12 @@ export function AppearanceSettingsBlock() {
             }}
             className={cn(
               "flex flex-col gap-3 rounded-os-item border-2 bg-os-card p-3 text-left transition-colors",
-              selected ? "border-os-accent" : "border-transparent hover:border-os-container-hi",
+              selected ? "border-os-accent-ink" : "border-transparent hover:border-os-container-hi",
             )}
           >
             <ThemePreview theme={value} />
             <span className="flex items-center gap-2 text-sm text-foreground">
-              <Icon className={cn("h-4 w-4", selected ? "text-os-accent" : "text-os-grey")} aria-hidden />
+              <Icon className={cn("h-4 w-4", selected ? "text-os-accent-ink" : "text-os-grey")} aria-hidden />
               {label}
             </span>
           </button>

@@ -56,7 +56,7 @@ export function FormTracker({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="font-medium text-os-accent hover:underline"
+          className="font-medium text-os-accent-ink hover:underline"
         >
           {notResponded} not responded
         </button>

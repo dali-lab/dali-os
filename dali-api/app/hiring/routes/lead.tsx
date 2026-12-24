@@ -285,7 +285,7 @@ function ActiveCycles({ cycles }: { cycles: any[] }) {
                   <span className={bodyText}>{cycleMeta(c)}</span>
                 </div>
                 <ChevronRight
-                  className="h-5 w-5 shrink-0 text-os-grey transition-colors group-hover:text-os-accent"
+                  className="h-5 w-5 shrink-0 text-os-grey transition-colors group-hover:text-os-accent-ink"
                   aria-hidden
                 />
               </Link>

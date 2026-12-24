@@ -243,7 +243,7 @@ export function NotificationsSettingsBlock({
               {!slackConnected && (
                 <p className="text-os-muted">
                   Slack DMs need Slack connected.{" "}
-                  <Link to="/settings/connections" className="text-os-accent hover:text-os-accent-hover">
+                  <Link to="/settings/connections" className="text-os-accent-ink hover:text-os-accent-hover">
                     Connect it in Connections
                   </Link>
                   .

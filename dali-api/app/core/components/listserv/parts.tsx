@@ -145,7 +145,7 @@ export function EmailBody({
                 rel="noreferrer"
                 className="flex items-center gap-3 rounded-lg bg-os-card px-3 py-2 transition-colors hover:bg-os-card-hover"
               >
-                <File className="h-4 w-4 shrink-0 text-os-accent" />
+                <File className="h-4 w-4 shrink-0 text-os-accent-ink" />
                 <span className="min-w-0 flex-1 truncate text-sm text-foreground">{a.name}</span>
                 <span className="text-xs tabular-nums text-os-muted">{formatBytes(a.size)}</span>
                 <Download className="h-4 w-4 text-os-grey" />

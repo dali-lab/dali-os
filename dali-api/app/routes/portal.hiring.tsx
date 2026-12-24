@@ -310,7 +310,7 @@ export default function Portal() {
               </EditBanner>
             )}
             <div className="flex justify-end">
-              <Link to={submissionHref} className="text-sm text-os-accent hover:underline">
+              <Link to={submissionHref} className="text-sm text-os-accent-ink hover:underline">
                 View your submission →
               </Link>
             </div>
@@ -362,9 +362,9 @@ function EditBanner({
 }) {
   return (
     <div
-      className={`rounded-os-item border border-os-accent/35 bg-os-accent/15 px-5 py-4 flex items-center justify-between gap-4 ${className ?? ""}`}
+      className={`rounded-os-item border border-os-accent-ink/35 bg-os-accent-ink/15 px-5 py-4 flex items-center justify-between gap-4 ${className ?? ""}`}
     >
-      <p className="text-sm text-os-accent">{children}</p>
+      <p className="text-sm text-os-accent-ink">{children}</p>
       <Link to={href} className={buttonClasses("primary", "md", "shrink-0")}>
         {cta}
       </Link>

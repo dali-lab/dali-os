@@ -112,7 +112,7 @@ function ThisTerm({ heading, label, rows }: { heading: Paperwork["termHeading"];
                   to={row.action.href}
                   className={cn(
                     "ml-auto shrink-0 text-right text-sm font-semibold hover:underline sm:ml-0 sm:w-24",
-                    row.status === "done" ? "text-os-grey" : "text-os-accent",
+                    row.status === "done" ? "text-os-grey" : "text-os-accent-ink",
                   )}
                 >
                   {row.action.label}
@@ -174,7 +174,7 @@ function SetUpOnce({ items }: { items: SetupItem[] }) {
                 {!item.done && <span className="text-sm text-os-grey">{item.detail}</span>}
               </div>
               {!item.done && (
-                <Link to={item.action.href} className="text-sm font-semibold text-os-accent hover:underline">
+                <Link to={item.action.href} className="text-sm font-semibold text-os-accent-ink hover:underline">
                   {item.action.label}
                 </Link>
               )}

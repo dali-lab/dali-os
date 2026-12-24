@@ -720,7 +720,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
   // Calendars, classes and working hours are all "how this page is set up",
   // so they share one pill and one dialog rather than a row of them.
   const iconPill =
-    "inline-flex h-9 w-9 items-center justify-center rounded-full border border-os-accent/35 bg-os-accent/10 text-os-accent transition-colors hover:bg-os-accent/20";
+    "inline-flex h-9 w-9 items-center justify-center rounded-full border border-os-accent-ink/35 bg-os-accent-ink/10 text-os-accent-ink transition-colors hover:bg-os-accent-ink/20";
 
   return (
     <div className="flex w-full min-h-0 flex-1 flex-col gap-3">

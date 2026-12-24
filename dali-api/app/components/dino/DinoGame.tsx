@@ -157,7 +157,7 @@ export function DinoGame() {
         <p className="text-sm tabular-nums text-foreground" aria-live="polite">
           {score}
           {board.personalBest ? (
-            <span className="text-os-accent"> · new best</span>
+            <span className="text-os-accent-ink"> · new best</span>
           ) : (
             highScore > 0 && <span className="text-os-grey"> · best {highScore}</span>
           )}

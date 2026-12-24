@@ -108,7 +108,7 @@ export function CheckInPanel({
           <button
             type="button"
             onClick={() => setQrOpen(true)}
-            className="w-36 h-36 flex-shrink-0 overflow-hidden [&_svg]:w-full [&_svg]:h-full rounded-os-item bg-white p-2 hover:ring-2 hover:ring-os-accent/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
+            className="w-36 h-36 flex-shrink-0 overflow-hidden [&_svg]:w-full [&_svg]:h-full rounded-os-item bg-white p-2 hover:ring-2 hover:ring-os-accent-ink/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
             aria-label="Open QR code fullscreen"
             title="Open fullscreen"
             dangerouslySetInnerHTML={{ __html: checkInQrSvg }}
@@ -125,7 +125,7 @@ export function CheckInPanel({
                 href={checkInUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-1 inline-block text-sm text-os-accent hover:underline break-all"
+                className="mt-1 inline-block text-sm text-os-accent-ink hover:underline break-all"
               >
                 {checkInUrl}
               </a>

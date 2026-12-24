@@ -250,7 +250,7 @@ export function MeetingNoteTemplateSegment({
       {() => (
         <p className="text-sm text-foreground">
           {meetingNoteTemplate ? (
-            <Link to={`/documents/${meetingNoteTemplate.id}`} className="text-os-accent hover:underline">
+            <Link to={`/documents/${meetingNoteTemplate.id}`} className="text-os-accent-ink hover:underline">
               {meetingNoteTemplate.title}
             </Link>
           ) : (
@@ -364,7 +364,7 @@ function DomainsChipsEditor({
               aria-pressed={isOn}
               className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md border text-sm cursor-pointer transition-colors ${
                 isOn
-                  ? "bg-os-accent/15 border-os-accent/40 text-foreground"
+                  ? "bg-os-accent-ink/15 border-os-accent-ink/40 text-foreground"
                   : "bg-os-raised border-border text-muted-foreground hover:text-foreground"
               }`}
             >
@@ -425,7 +425,7 @@ export function TermsSegment({
             {selected.map((t) => (
               <span
                 key={t.id}
-                className="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-md bg-os-accent/10 text-os-accent border border-os-accent/30"
+                className="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-md bg-os-accent-ink/10 text-os-accent-ink border border-os-accent-ink/30"
               >
                 {t.code}
               </span>
@@ -484,7 +484,7 @@ function TermsChipsEditor({
               aria-pressed={isOn}
               className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md border text-sm cursor-pointer transition-colors ${
                 isOn
-                  ? "bg-os-accent/15 border-os-accent/40 text-foreground"
+                  ? "bg-os-accent-ink/15 border-os-accent-ink/40 text-foreground"
                   : "bg-os-raised border-border text-muted-foreground hover:text-foreground"
               }`}
             >
@@ -535,7 +535,7 @@ function DetailsReadOs({
         {project.calendarEmail ? (
           <a
             href={`mailto:${project.calendarEmail}`}
-            className="text-os-accent hover:underline break-all"
+            className="text-os-accent-ink hover:underline break-all"
           >
             {project.calendarEmail}
           </a>
@@ -554,7 +554,7 @@ function DetailsReadOs({
             href={`https://slack.com/app_redirect?channel=${project.slackChannelId}`}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1 text-os-accent hover:underline"
+            className="inline-flex items-center gap-1 text-os-accent-ink hover:underline"
           >
             #{project.slackChannelName}
             <ExternalLink className="h-3.5 w-3.5" />
@@ -575,7 +575,7 @@ function DetailsReadOs({
                 href={url}
                 target="_blank"
                 rel="noreferrer"
-                className="rounded-full bg-os-container px-2.5 py-0.5 text-xs font-medium text-foreground transition-colors hover:text-os-accent"
+                className="rounded-full bg-os-container px-2.5 py-0.5 text-xs font-medium text-foreground transition-colors hover:text-os-accent-ink"
               >
                 {repoName(url)}
               </a>
@@ -595,7 +595,7 @@ function DetailsReadOs({
                 href={url}
                 target="_blank"
                 rel="noreferrer"
-                className="rounded-full bg-os-container px-2.5 py-0.5 text-xs font-medium text-foreground transition-colors hover:text-os-accent"
+                className="rounded-full bg-os-container px-2.5 py-0.5 text-xs font-medium text-foreground transition-colors hover:text-os-accent-ink"
               >
                 {figmaName(url)}
               </a>
@@ -612,7 +612,7 @@ function DetailsReadOs({
             href={project.deploymentUrl}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1 text-os-accent hover:underline break-all"
+            className="inline-flex items-center gap-1 text-os-accent-ink hover:underline break-all"
           >
             {project.deploymentUrl.replace(/^https?:\/\//, "")}
             <ExternalLink className="h-3.5 w-3.5 flex-shrink-0" />
@@ -645,7 +645,7 @@ function DetailsReadOs({
               <DetailRow icon={<Users className={ic} />} label="Team email group">
                 <a
                   href={`mailto:${project.teamGroupEmail}`}
-                  className="text-os-accent hover:underline break-all"
+                  className="text-os-accent-ink hover:underline break-all"
                 >
                   {project.teamGroupEmail}
                 </a>

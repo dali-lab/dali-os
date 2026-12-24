@@ -44,7 +44,7 @@ export function LayoutGrid({ value, onPick, themeId, columns = 2 }: { value?: st
           aria-pressed={value === layout.id}
           className={cn(
             "flex flex-col gap-1.5 rounded-lg border p-1.5 text-left text-xs transition-colors",
-            value === layout.id ? "border-os-accent bg-os-hover" : "border-os-container hover:bg-os-hover",
+            value === layout.id ? "border-os-accent-ink bg-os-hover" : "border-os-container hover:bg-os-hover",
           )}
         >
           {themeId ? <LayoutThumb layout={layout} themeId={themeId} /> : <LayoutGlyph layout={layout} />}

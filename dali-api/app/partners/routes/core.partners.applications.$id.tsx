@@ -1114,7 +1114,7 @@ function Header({
           {application.partner && (
             <>
               {" · "}
-              <Link to={`/core/partners/orgs/${application.partner.id}`} className="text-os-accent hover:underline">
+              <Link to={`/core/partners/orgs/${application.partner.id}`} className="text-os-accent-ink hover:underline">
                 {application.partner.name}
               </Link>
             </>

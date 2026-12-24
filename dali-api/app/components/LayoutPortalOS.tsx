@@ -157,7 +157,7 @@ export function LayoutPortalOS({
             <button
               type="button"
               {...tabClickProps({ url: homeHref, label: 'Home' })}
-              className="font-os-logo text-2xl font-semibold text-os-accent focus:outline-none"
+              className="font-os-logo text-2xl font-semibold text-os-accent-ink focus:outline-none"
             >
               dali.os
             </button>
@@ -368,7 +368,7 @@ export function LayoutPortalOS({
           <button
             type="button"
             {...tabClickProps({ url: homeHref, label: 'Home' })}
-            className="font-os-logo text-lg font-semibold text-os-accent"
+            className="font-os-logo text-lg font-semibold text-os-accent-ink"
           >
             dali.os
           </button>

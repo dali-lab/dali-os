@@ -140,7 +140,7 @@ export function PageBar({
               onClick={() => void star.toggle()}
               aria-label={labels.aria}
               aria-pressed={star.favorited}
-              className={cn(PAGE_BAR_BUTTON, 'max-md:hidden', star.favorited && 'text-os-accent')}
+              className={cn(PAGE_BAR_BUTTON, 'max-md:hidden', star.favorited && 'text-os-accent-ink')}
             >
               <Star className={cn('h-[18px] w-[18px]', star.favorited && 'fill-current')} />
             </button>

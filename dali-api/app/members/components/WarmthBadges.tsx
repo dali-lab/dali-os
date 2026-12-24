@@ -7,7 +7,7 @@ export function NewBadge() {
       content="Joined the lab within the last 30 days."
       variant="rich"
     >
-      <span className="inline-flex items-center rounded-full bg-os-accent/15 text-os-accent px-1.5 py-0.5 text-xs font-semibold flex-shrink-0">
+      <span className="inline-flex items-center rounded-full bg-os-accent-ink/15 text-os-accent-ink px-1.5 py-0.5 text-xs font-semibold flex-shrink-0">
         New
       </span>
     </Tooltip>

@@ -51,7 +51,7 @@ export function InternalCyclePortalView({
             <li key={c.id}>
               <Link
                 to={c.href}
-                className="flex items-center justify-between gap-4 rounded-os-card border border-border bg-card px-5 py-4 hover:border-os-accent/50 transition"
+                className="flex items-center justify-between gap-4 rounded-os-card border border-border bg-card px-5 py-4 hover:border-os-accent-ink/50 transition"
               >
                 <span className="font-medium text-foreground">{c.name}</span>
                 {c.deadline && (
@@ -154,7 +154,7 @@ function Message({ title, children }: { title: string; children: React.ReactNode
     <div className="max-w-2xl mx-auto py-16 px-6 text-center">
       <h2 className="text-lg font-bold text-foreground mb-2">{title}</h2>
       <p className="text-sm text-muted-foreground">{children}</p>
-      <Link to="/" className="mt-6 inline-block text-sm text-os-accent hover:underline">
+      <Link to="/" className="mt-6 inline-block text-sm text-os-accent-ink hover:underline">
         Open home
       </Link>
     </div>
@@ -255,8 +255,8 @@ function FormView({
                   }
                   className={`px-4 py-3 rounded-lg border transition ${
                     checked
-                      ? "border-os-accent bg-os-accent/10"
-                      : "border-border hover:border-os-accent/50"
+                      ? "border-os-accent-ink bg-os-accent-ink/10"
+                      : "border-border hover:border-os-accent-ink/50"
                   }`}
                 />
               );

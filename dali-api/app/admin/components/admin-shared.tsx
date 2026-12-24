@@ -234,7 +234,7 @@ export function AdminToggle({ member, disabled }: { member: Member; disabled?: b
           onClick={() => void handleClick()}
           className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
             isAdminMember
-              ? "border border-os-accent/30 bg-os-accent/10 text-os-accent hover:bg-os-accent/20"
+              ? "border border-os-accent-ink/30 bg-os-accent-ink/10 text-os-accent-ink hover:bg-os-accent-ink/20"
               : "border border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
           } disabled:opacity-60 disabled:cursor-not-allowed`}
         >
@@ -288,7 +288,7 @@ export function StaffToggle({ member, disabled }: { member: Member; disabled?: b
           onClick={() => void handleClick()}
           className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
             isStaffMember
-              ? "border border-os-accent/30 bg-os-accent/10 text-os-accent hover:bg-os-accent/20"
+              ? "border border-os-accent-ink/30 bg-os-accent-ink/10 text-os-accent-ink hover:bg-os-accent-ink/20"
               : "border border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
           } disabled:opacity-60 disabled:cursor-not-allowed`}
         >

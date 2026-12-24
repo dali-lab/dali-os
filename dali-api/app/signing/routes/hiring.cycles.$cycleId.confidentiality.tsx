@@ -117,7 +117,7 @@ export default function CycleConfidentialityPage() {
         </p>
         <Link
           to="/"
-          className="inline-block text-sm font-medium text-os-accent hover:text-os-accent-hover"
+          className="inline-block text-sm font-medium text-os-accent-ink hover:text-os-accent-hover"
         >
           Open home
         </Link>
@@ -156,7 +156,7 @@ export default function CycleConfidentialityPage() {
   return (
     <div className="max-w-3xl mx-auto py-10 space-y-6">
       <div className="flex items-center gap-3">
-        <ShieldCheck className="w-6 h-6 text-os-accent" />
+        <ShieldCheck className="w-6 h-6 text-os-accent-ink" />
         <PageTitle>
           Confidentiality agreement
         </PageTitle>

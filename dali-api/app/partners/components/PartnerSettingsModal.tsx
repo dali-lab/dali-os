@@ -115,7 +115,7 @@ export function PartnerSettingsModal({
             />
             <p className="text-sm text-os-grey">
               Partner emails are edited in{" "}
-              <Link to="/core/communications/email" className="text-os-accent hover:underline">
+              <Link to="/core/communications/email" className="text-os-accent-ink hover:underline">
                 Communications
               </Link>
               .

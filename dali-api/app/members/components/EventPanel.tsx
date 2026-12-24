@@ -90,7 +90,7 @@ export function EventPanel({
             href={event.meetingUrl}
             target="_blank"
             rel="noreferrer"
-            className="mt-3 inline-flex items-center gap-1 text-xs text-os-accent hover:underline"
+            className="mt-3 inline-flex items-center gap-1 text-xs text-os-accent-ink hover:underline"
           >
             <ExternalLink className="h-3.5 w-3.5" aria-hidden />
             Join link
@@ -109,7 +109,7 @@ export function EventPanel({
                 <Link to={`/members/${a.id}`} className="flex items-center gap-2 hover:underline">
                   <Avatar photoUrl={a.photoUrl} name={a.name} size="compact" />
                   <span className="min-w-0 truncate text-sm text-foreground">{a.name}</span>
-                  {a.reason && <span className="truncate text-xs text-os-accent">{a.reason}</span>}
+                  {a.reason && <span className="truncate text-xs text-os-accent-ink">{a.reason}</span>}
                 </Link>
               </li>
             ))}

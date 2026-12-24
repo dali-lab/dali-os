@@ -123,7 +123,7 @@ function Answers({ q, onRead }: { q: QuestionSummary; onRead: () => void }) {
         <button
           type="button"
           onClick={onRead}
-          className="text-sm font-medium text-os-accent hover:underline"
+          className="text-sm font-medium text-os-accent-ink hover:underline"
         >
           Read {q.answered} {plural(q.answered, "answer", "answers")}
         </button>

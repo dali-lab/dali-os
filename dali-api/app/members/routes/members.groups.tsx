@@ -506,7 +506,7 @@ function CreateGroupForm({
                     aria-pressed={on}
                     className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
                       on
-                        ? "bg-os-accent text-os-on-accent border-os-accent"
+                        ? "bg-os-accent text-os-on-accent border-os-accent-ink"
                         : "bg-os-field text-foreground border-border hover:bg-muted/50"
                     }`}
                   >
@@ -614,7 +614,7 @@ function GroupCard({
           className="text-muted-foreground hover:text-foreground flex-shrink-0"
         >
           {expanded ? (
-            <ChevronDown className="w-4 h-4 text-os-accent" />
+            <ChevronDown className="w-4 h-4 text-os-accent-ink" />
           ) : (
             <ChevronRight className="w-4 h-4" />
           )}

@@ -85,7 +85,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     <div className="os-shell min-h-screen bg-os-bg text-foreground flex items-center justify-center px-4 py-10">
       <div className="w-full max-w-md">
         <div className="text-center">
-          <span className="font-os-logo text-2xl font-semibold text-os-accent">dali.os</span>
+          <span className="font-os-logo text-2xl font-semibold text-os-accent-ink">dali.os</span>
         </div>
         <div className="mt-6 rounded-os-card bg-os-card p-8 border border-os-container">
           {children}
@@ -265,7 +265,7 @@ export default function LinkPage({ loaderData }: Route.ComponentProps) {
       {/* Security caution gets a coral-tinted callout (the brand's attention
           color) so it stands out in both themes, rather than a fixed light
           amber panel that clashed with the dark card. */}
-      <p className="mt-4 rounded-lg border border-os-accent/30 bg-os-accent/10 px-4 py-3 text-xs text-foreground">
+      <p className="mt-4 rounded-lg border border-os-accent-ink/30 bg-os-accent-ink/10 px-4 py-3 text-xs text-foreground">
         ⚠️ Confirm this code matches the one shown in the app. Only approve if{" "}
         <em>you</em> just started sign-in from this app on this computer.
         Approving keeps it signed in to your account until you sign out or

@@ -49,7 +49,7 @@ export default function HelpPanel({ panel, onClose }: { panel: SidePanel; onClos
                   key={a.slug}
                   type="button"
                   onClick={() => open({ type: "help", id: a.slug })}
-                  className="text-sm text-os-accent hover:underline"
+                  className="text-sm text-os-accent-ink hover:underline"
                 >
                   {a.title}
                 </button>
@@ -61,7 +61,7 @@ export default function HelpPanel({ panel, onClose }: { panel: SidePanel; onClos
     >
       {!current ? (
         <div className="flex justify-center py-12">
-          <Loader2 className="h-5 w-5 animate-spin text-os-accent motion-reduce:animate-none" />
+          <Loader2 className="h-5 w-5 animate-spin text-os-accent-ink motion-reduce:animate-none" />
         </div>
       ) : article ? (
         <div className="px-3 pt-4">

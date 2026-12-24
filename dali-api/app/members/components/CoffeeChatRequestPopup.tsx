@@ -154,7 +154,7 @@ export function CoffeeChatRequestPopup() {
               <p className="truncate text-sm font-semibold text-foreground">{sender.name}</p>
               {roleLine && <p className="truncate text-xs text-os-grey">{roleLine}</p>}
             </div>
-            <Link to={`/members/${sender.id}`} className="text-xs font-medium text-os-accent hover:underline">
+            <Link to={`/members/${sender.id}`} className="text-xs font-medium text-os-accent-ink hover:underline">
               Profile
             </Link>
           </div>

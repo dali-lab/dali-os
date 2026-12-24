@@ -71,7 +71,7 @@ export function DeleteLinkDialog({
         </div>
         {onPause && (
           <p className="text-sm text-muted-foreground">
-            <button type="button" onClick={onPause} className="font-semibold text-os-accent hover:underline">
+            <button type="button" onClick={onPause} className="font-semibold text-os-accent-ink hover:underline">
               Pausing the link
             </button>{" "}
             instead stops new bookings and keeps the address.

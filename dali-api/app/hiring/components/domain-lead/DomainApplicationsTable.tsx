@@ -325,7 +325,7 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
                   {daId ? (
                     <Link
                       to={`/hiring/domain-lead/application/${daId}`}
-                      className="text-foreground hover:text-os-accent"
+                      className="text-foreground hover:text-os-accent-ink"
                     >
                       {app.user.firstName} {app.user.lastName}
                     </Link>
@@ -413,7 +413,7 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
                 {daId ? (
                   <Link
                     to={`/hiring/domain-lead/application/${daId}`}
-                    className="font-medium text-foreground hover:text-os-accent"
+                    className="font-medium text-foreground hover:text-os-accent-ink"
                   >
                     {app.user.firstName} {app.user.lastName}
                   </Link>

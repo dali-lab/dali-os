@@ -94,7 +94,7 @@ export function MonthCalendarPanel({
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div>
           <h2 className="inline-flex items-center gap-2 font-semibold text-foreground">
-            <CalendarDays className="w-4 h-4 text-os-accent" />
+            <CalendarDays className="w-4 h-4 text-os-accent-ink" />
             {monthLabel}
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">{sourceLabel}</p>

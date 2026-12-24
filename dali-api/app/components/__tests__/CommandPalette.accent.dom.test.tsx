@@ -25,7 +25,7 @@ describe("CommandPalette highlight", () => {
     const rows = document.body.querySelectorAll("button[data-idx]");
     expect(rows.length).toBeGreaterThan(0);
     const active = document.body.querySelector('button[data-idx="0"]')!;
-    expect(active.className).toContain("bg-os-accent/15");
+    expect(active.className).toContain("bg-os-accent-ink/15");
     expect(document.body.innerHTML).not.toContain("accent-coral");
   });
 });

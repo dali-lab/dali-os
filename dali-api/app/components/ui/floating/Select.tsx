@@ -356,7 +356,7 @@ export function Select<T extends string = string>({
                       >
                         <Check
                           className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
-                            isSelected ? "text-os-accent" : "opacity-0"
+                            isSelected ? "text-os-accent-ink" : "opacity-0"
                           }`}
                         />
                         <OptionBody option={o} searching={false} />
@@ -470,7 +470,7 @@ function SearchableList<T extends string>({
                   if (!o.disabled) onChoose(o.value);
                 }}
               >
-                <Check className={cn("mt-0.5 h-3.5 w-3.5 shrink-0", o.value === selected ? "text-os-accent" : "opacity-0")} />
+                <Check className={cn("mt-0.5 h-3.5 w-3.5 shrink-0", o.value === selected ? "text-os-accent-ink" : "opacity-0")} />
                 <OptionBody option={o} searching={searching} />
               </button>
             </li>

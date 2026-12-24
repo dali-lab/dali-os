@@ -29,7 +29,7 @@ function MeetingRow({ meeting, next }: { meeting: PartnerMeetingSummary; next?: 
         <div className="flex items-center gap-2">
           <span className="truncate font-medium text-foreground">{meeting.title}</span>
           {next && (
-            <span className="rounded-full bg-os-accent/15 px-1.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-os-accent">
+            <span className="rounded-full bg-os-accent-ink/15 px-1.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-os-accent-ink">
               Next
             </span>
           )}
@@ -43,7 +43,7 @@ function MeetingRow({ meeting, next }: { meeting: PartnerMeetingSummary; next?: 
           href={meeting.meetingUrl}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-os-accent hover:underline"
+          className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-os-accent-ink hover:underline"
         >
           <Video className="h-3.5 w-3.5" /> Join call
         </a>
@@ -107,7 +107,7 @@ export function PartnerMeetingsSection({
                 <button
                   type="button"
                   onClick={onRequestAnother}
-                  className="shrink-0 text-xs font-medium text-os-accent hover:underline"
+                  className="shrink-0 text-xs font-medium text-os-accent-ink hover:underline"
                 >
                   Request another time
                 </button>
@@ -123,7 +123,7 @@ export function PartnerMeetingsSection({
         <button
           type="button"
           onClick={() => setShowAllPast(true)}
-          className="mt-2 text-xs font-medium text-os-accent hover:underline"
+          className="mt-2 text-xs font-medium text-os-accent-ink hover:underline"
         >
           Show {hiddenPast} earlier {hiddenPast === 1 ? "meeting" : "meetings"}
         </button>

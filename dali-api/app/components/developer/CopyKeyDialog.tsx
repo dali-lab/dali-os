@@ -28,7 +28,7 @@ export function CopyKeyDialog({ raw, onClose }: { raw: string; onClose: () => vo
           <pre className="overflow-x-auto rounded-os-item bg-os-well px-3 py-2.5 font-mono text-xs leading-5 text-os-grey">
             {curlExample(origin)}
           </pre>
-          <Link to={DEVELOPER_DOCS.apiKeys} className="text-sm text-os-accent hover:text-os-accent-hover">
+          <Link to={DEVELOPER_DOCS.apiKeys} className="text-sm text-os-accent-ink hover:text-os-accent-hover">
             More examples in the developer docs
           </Link>
         </div>

@@ -123,7 +123,7 @@ export function RolesDomainsPage({ data }: { data: Data }) {
                 onClick={() => setDomainId(on ? null : d.id)}
                 className={cn(
                   "flex flex-col gap-2 rounded-os-card border bg-os-card px-5 py-4 text-left transition-colors",
-                  on ? "border-os-accent" : "border-transparent hover:bg-os-card-hover",
+                  on ? "border-os-accent-ink" : "border-transparent hover:bg-os-card-hover",
                 )}
               >
                 <span className="flex items-baseline justify-between gap-2">
@@ -249,7 +249,7 @@ export function RolesDomainsPage({ data }: { data: Data }) {
                           key={d.domainId}
                           className={cn(
                             "whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs",
-                            d.leadAssignmentId ? "bg-os-accent/15 text-os-accent" : "bg-os-well text-os-grey",
+                            d.leadAssignmentId ? "bg-os-accent-ink/15 text-os-accent-ink" : "bg-os-well text-os-grey",
                             domainId === d.domainId && "ring-1 ring-os-accent-ink/60",
                           )}
                         >
@@ -424,7 +424,7 @@ function MemberAccessDrawer({
           ) : (
             <ul className="flex flex-wrap gap-2">
               {m.coreTitles.map((t) => (
-                <li key={t.id} className="flex items-center gap-1 rounded-full bg-os-accent/15 py-1 pl-3 pr-1 text-sm text-os-accent">
+                <li key={t.id} className="flex items-center gap-1 rounded-full bg-os-accent-ink/15 py-1 pl-3 pr-1 text-sm text-os-accent-ink">
                   {t.title ?? "Core"}
                   {viewerIsAdmin ? (
                     <button
@@ -432,7 +432,7 @@ function MemberAccessDrawer({
                       disabled={act.busy}
                       onClick={() => act.run({ intent: "remove-core-title", assignmentId: t.id }, `Removed ${t.title ?? "Core"} from ${m.name}`)}
                       aria-label={`Remove ${t.title ?? "Core"}`}
-                      className="rounded-full p-1 transition-colors hover:bg-os-accent/20"
+                      className="rounded-full p-1 transition-colors hover:bg-os-accent-ink/20"
                     >
                       <X className="h-3 w-3" />
                     </button>

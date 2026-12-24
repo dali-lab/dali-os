@@ -322,7 +322,7 @@ export function ManageMaterials({
         <ul
           {...dropProps("root")}
           className={`divide-y divide-os-container rounded-os-card bg-os-card ring-inset ${
-            dropTarget === "root" ? "ring-2 ring-os-accent" : ""
+            dropTarget === "root" ? "ring-2 ring-os-accent-ink" : ""
           }`}
         >
           {materials.map((p) => (
@@ -331,7 +331,7 @@ export function ManageMaterials({
               {...(p.isFolder ? dropProps(p.id) : dragProps(p.id, "page"))}
               className={`px-4 py-3 ${p.isFolder ? "" : "cursor-grab active:cursor-grabbing"} ${
                 dragged?.id === p.id ? "opacity-50" : ""
-              } ${dropTarget === p.id ? "bg-os-accent/10" : ""}`}
+              } ${dropTarget === p.id ? "bg-os-accent-ink/10" : ""}`}
             >
               {p.isFolder ? (
                 // A folder is a container, so it gets no link — only the

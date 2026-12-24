@@ -37,7 +37,7 @@ export function DocsOutline({ items }: { items: OutlineItem[] }) {
           aria-current={item.id === active ? "location" : undefined}
           className={cn(
             "text-sm leading-4",
-            item.id === active ? "font-semibold text-os-accent" : "text-os-grey hover:text-os-fg",
+            item.id === active ? "font-semibold text-os-accent-ink" : "text-os-grey hover:text-os-fg",
           )}
         >
           {item.text}

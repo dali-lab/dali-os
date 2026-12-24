@@ -21,7 +21,7 @@ const SIZES: Record<RolePillSize, string> = {
 const PILL_BASE = "inline-flex items-center rounded-md font-medium";
 // Admin is the one role the brand shell singles out with the accent tone —
 // the pill stands apart from the neutral ones beside it.
-const OS_ADMIN_TONE = "bg-os-accent/15 text-os-accent";
+const OS_ADMIN_TONE = "bg-os-accent-ink/15 text-os-accent-ink";
 const DEFAULT_TONE = "bg-muted text-foreground";
 
 export function RolePills({

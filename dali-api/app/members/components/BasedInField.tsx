@@ -37,7 +37,7 @@ export function BasedInFeedback({ value }: { value: BasedInValue }) {
       .join(", ") || value.currentLocation;
   return (
     <p className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-      <MapPin className="h-3.5 w-3.5 shrink-0 text-os-accent" aria-hidden />
+      <MapPin className="h-3.5 w-3.5 shrink-0 text-os-accent-ink" aria-hidden />
       <span>
         On the map as <strong className="font-semibold text-foreground">{as}</strong>
       </span>

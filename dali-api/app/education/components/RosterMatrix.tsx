@@ -168,7 +168,7 @@ export function RosterMatrix({
                     key={s.id}
                     className={`px-2 py-2.5 text-center font-medium ${
                       s.id === activeSessionId
-                        ? "bg-os-accent/10 text-os-accent"
+                        ? "bg-os-accent-ink/10 text-os-accent-ink"
                         : "text-os-grey"
                     }`}
                   >
@@ -210,7 +210,7 @@ export function RosterMatrix({
                         <td
                           key={s.id}
                           className={`px-2 py-2 text-center ${
-                            s.id === activeSessionId ? "bg-os-accent/5" : ""
+                            s.id === activeSessionId ? "bg-os-accent-ink/5" : ""
                           }`}
                         >
                           {Icon && style ? (
@@ -438,7 +438,7 @@ function MarkingList({
                 el.checked = true;
               });
           }}
-          className="text-sm font-medium text-os-accent hover:underline"
+          className="text-sm font-medium text-os-accent-ink hover:underline"
         >
           Mark all present
         </button>

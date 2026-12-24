@@ -214,10 +214,10 @@ export function BannerEditor({ data }: { data: EditorData }) {
                     onClick={() => patch({ kind: f.value })}
                     className={cn(
                       "flex flex-col gap-1.5 rounded-os-item border bg-os-raised p-3 text-left transition-colors",
-                      on ? "border-os-accent" : "border-os-container hover:border-os-container-hi",
+                      on ? "border-os-accent-ink" : "border-os-container hover:border-os-container-hi",
                     )}
                   >
-                    <f.icon className={cn("h-5 w-5", on ? "text-os-accent" : "text-os-grey")} />
+                    <f.icon className={cn("h-5 w-5", on ? "text-os-accent-ink" : "text-os-grey")} />
                     <span className="text-sm font-semibold text-foreground">{f.label}</span>
                     <span className="text-xs leading-snug text-os-muted">{f.help}</span>
                   </button>
@@ -254,7 +254,7 @@ export function BannerEditor({ data }: { data: EditorData }) {
                         aria-label="Use this image"
                         className={cn(
                           "overflow-hidden rounded-md border-2 transition-colors",
-                          draft.mediaUrl === url ? "border-os-accent" : "border-transparent hover:border-os-container-hi",
+                          draft.mediaUrl === url ? "border-os-accent-ink" : "border-transparent hover:border-os-container-hi",
                         )}
                       >
                         <img src={url} alt="" className="h-10 w-14 object-cover" />
@@ -276,7 +276,7 @@ export function BannerEditor({ data }: { data: EditorData }) {
                       onClick={() => patch({ tone: t.value })}
                       className={cn(
                         "flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors",
-                        draft.tone === t.value ? "border-os-accent text-foreground" : "border-os-container text-os-grey hover:border-os-container-hi",
+                        draft.tone === t.value ? "border-os-accent-ink text-foreground" : "border-os-container text-os-grey hover:border-os-container-hi",
                       )}
                     >
                       <span className={cn("h-3.5 w-3.5 rounded-full", t.swatch)} />

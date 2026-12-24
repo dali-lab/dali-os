@@ -48,7 +48,7 @@ export function AuthShellV2({
     <div className="os-shell flex min-h-screen w-full bg-os-bg font-os text-foreground antialiased">
       <aside className="sticky top-0 isolate hidden h-screen w-1/2 shrink-0 flex-col self-start overflow-hidden bg-os-nav md:flex">
         <div className="relative z-[1] flex min-h-0 flex-1 flex-col justify-center gap-6 px-12 pb-8 pt-12 lg:px-16">
-          <span className="font-os-logo text-2xl font-semibold text-os-accent motion-safe:animate-auth-rise">
+          <span className="font-os-logo text-2xl font-semibold text-os-accent-ink motion-safe:animate-auth-rise">
             dali.os
           </span>
           {brand?.media ?? (
@@ -57,7 +57,7 @@ export function AuthShellV2({
             <span className="block motion-safe:animate-auth-rise" style={{ animationDelay: "80ms" }}>
               {brand?.lines?.[0] ?? "Welcome to"}
             </span>
-            <span className="block text-os-accent motion-safe:animate-auth-rise" style={{ animationDelay: "160ms" }}>
+            <span className="block text-os-accent-ink motion-safe:animate-auth-rise" style={{ animationDelay: "160ms" }}>
               {brand?.lines?.[1] ?? "DALI OS"}
             </span>
           </h2>
@@ -82,7 +82,7 @@ export function AuthShellV2({
       <main className="relative flex min-h-screen w-full min-w-0 flex-col items-center justify-center px-6 py-12 md:w-1/2 md:px-12 lg:px-16">
         {exit ? <div className="absolute right-4 top-4 md:right-6 md:top-6">{exit}</div> : null}
         <div className={cn("w-full", wide ? "max-w-[460px]" : "max-w-sm")}>
-          <span className="mb-8 block font-os-logo text-2xl font-semibold text-os-accent md:hidden">dali.os</span>
+          <span className="mb-8 block font-os-logo text-2xl font-semibold text-os-accent-ink md:hidden">dali.os</span>
 
           <div key={stepKey ?? title} className="motion-safe:animate-auth-rise">
             {header ?? (
@@ -166,7 +166,7 @@ export function AuthFooterLink({ prompt, label, to }: { prompt: string; label: s
   return (
     <p className="mt-6 text-sm text-os-grey">
       {prompt}{" "}
-      <Link to={to} className="font-semibold text-os-accent transition-colors hover:text-os-accent-hover">
+      <Link to={to} className="font-semibold text-os-accent-ink transition-colors hover:text-os-accent-hover">
         {label}
       </Link>
     </p>

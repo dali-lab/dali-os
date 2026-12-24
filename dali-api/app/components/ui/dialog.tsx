@@ -268,7 +268,7 @@ function ConfirmDialogView({
 }
 
 const PROMPT_FIELD_CLASS =
-  "w-full rounded-lg border border-border bg-card px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-os-accent focus:outline-none";
+  "w-full rounded-lg border border-border bg-card px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-os-accent-ink focus:outline-none";
 
 function PromptDialogView({
   opts,
@@ -388,13 +388,13 @@ function ChoiceDialogView({
             disabled={current}
             aria-current={current ? "true" : undefined}
             onClick={() => onPick(o.value)}
-            className={`w-full rounded-os-item border bg-os-raised px-3.5 py-2.5 text-left text-sm text-foreground transition-colors focus-visible:border-os-accent focus-visible:outline-none ${
-              current ? "cursor-default border-os-accent" : "border-os-container hover:border-os-container-hi"
+            className={`w-full rounded-os-item border bg-os-raised px-3.5 py-2.5 text-left text-sm text-foreground transition-colors focus-visible:border-os-accent-ink focus-visible:outline-none ${
+              current ? "cursor-default border-os-accent-ink" : "border-os-container hover:border-os-container-hi"
             }`}
           >
             <span className="flex items-center justify-between gap-2">
               <span className="font-medium">{o.label}</span>
-              {current && <span className="text-xs font-semibold text-os-accent">Current</span>}
+              {current && <span className="text-xs font-semibold text-os-accent-ink">Current</span>}
             </span>
             {o.description && (
               <span className="mt-0.5 block text-xs text-muted-foreground">

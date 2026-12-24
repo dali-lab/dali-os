@@ -34,7 +34,7 @@ function Row({
 }) {
   return (
     <li
-      className={`flex items-center gap-2 ${you ? "font-medium text-os-accent" : "text-foreground"} ${
+      className={`flex items-center gap-2 ${you ? "font-medium text-os-accent-ink" : "text-foreground"} ${
         adrift ? "mt-1 border-t border-border pt-2" : ""
       }`}
     >

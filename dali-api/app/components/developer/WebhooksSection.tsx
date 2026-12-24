@@ -93,7 +93,7 @@ export function WebhooksSection({
           <Button onClick={() => setCreating(true)} disabled={atLimit}>
             Add webhook
           </Button>
-          <Link to={DEVELOPER_DOCS.webhooks} className="text-sm text-os-accent hover:text-os-accent-hover">
+          <Link to={DEVELOPER_DOCS.webhooks} className="text-sm text-os-accent-ink hover:text-os-accent-hover">
             Developer docs
           </Link>
         </div>

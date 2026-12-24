@@ -139,7 +139,7 @@ export function Segmented<T extends string>({
                 cn(
                   "h-7 w-7 rounded-lg border text-xs touch:h-[40px] touch:w-[40px]",
                   checked
-                    ? "border-os-accent bg-os-accent text-os-on-accent"
+                    ? "border-os-accent-ink bg-os-accent text-os-on-accent"
                     : "border-border text-muted-foreground enabled:hover:bg-muted",
                 ),
               track &&

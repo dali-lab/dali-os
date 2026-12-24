@@ -22,7 +22,7 @@ export function PlanningApplicationPanel({
       {info.continues && (
         <p className="rounded-os-card bg-os-container/40 p-3 text-sm text-foreground">
           Return of{" "}
-          <Link to={`/projects/${info.continues.projectId}`} className="font-medium text-os-accent hover:underline">
+          <Link to={`/projects/${info.continues.projectId}`} className="font-medium text-os-accent-ink hover:underline">
             {info.continues.name}
           </Link>
           {info.continues.lastTermCode && <span className="text-muted-foreground"> (last ran {info.continues.lastTermCode})</span>}

@@ -283,7 +283,7 @@ export function ImportWorkHistoryModal({
             onDrop={onDrop}
             className={cn(
               "flex flex-col items-center gap-3 rounded-os-card border border-dashed px-5 py-8 text-center transition-colors",
-              dragging ? "border-os-accent bg-os-container" : "border-os-container-hi",
+              dragging ? "border-os-accent-ink bg-os-container" : "border-os-container-hi",
             )}
           >
             <FileText className="h-6 w-6 text-os-grey" aria-hidden />

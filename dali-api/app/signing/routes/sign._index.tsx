@@ -36,12 +36,12 @@ export default function SignInboxPage() {
                 className={`flex items-center justify-between gap-3 ${chrome.card} ${chrome.cardPad} transition-colors hover:bg-os-card-hover`}
               >
                 <span className="flex items-center gap-3 min-w-0">
-                  <span className="p-2 bg-os-accent/10 text-os-accent rounded-lg shrink-0">
+                  <span className="p-2 bg-os-accent-ink/10 text-os-accent-ink rounded-lg shrink-0">
                     <FileSignature className="w-5 h-5" />
                   </span>
                   <span className="font-medium text-foreground truncate">{o.documentName}</span>
                 </span>
-                <span className="text-sm font-medium text-os-accent shrink-0">
+                <span className="text-sm font-medium text-os-accent-ink shrink-0">
                   {o.role === "mentee" ? "Countersign →" : "Review and sign →"}
                 </span>
               </Link>

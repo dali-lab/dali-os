@@ -40,7 +40,7 @@ export function NeedsCoreList({
             key={item.key}
             className="flex items-center gap-3 rounded-os-card border border-os-container bg-os-raised px-4 py-3"
           >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-os-well text-os-accent">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-os-well text-os-accent-ink">
               {item.icon === "level-up" ? <ArrowUpCircle className="h-4 w-4" aria-hidden /> : <CalendarClock className="h-4 w-4" aria-hidden />}
             </span>
             <span className="min-w-0 flex-1 text-sm font-semibold text-foreground">{item.text}</span>

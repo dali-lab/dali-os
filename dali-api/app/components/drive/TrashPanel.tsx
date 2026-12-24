@@ -170,7 +170,7 @@ export function TrashPanel({
 
   function trashItemIcon(type: TrashItem["type"]) {
     switch (type) {
-      case "folder": return <Folder className="w-4 h-4 text-os-accent/80 shrink-0" />;
+      case "folder": return <Folder className="w-4 h-4 text-os-accent-ink/80 shrink-0" />;
       case "form": return <ClipboardList className="w-4 h-4 text-muted-foreground shrink-0" />;
       case "file": return <Paperclip className="w-4 h-4 text-muted-foreground shrink-0" />;
       default: return <FileText className="w-4 h-4 text-muted-foreground shrink-0" />;

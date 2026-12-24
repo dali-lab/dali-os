@@ -338,7 +338,7 @@ export function AddApplicantModal({
             <button
               type="button"
               onClick={() => setPreviewing(true)}
-              className="flex items-center gap-1.5 self-start text-sm font-semibold text-os-accent hover:underline"
+              className="flex items-center gap-1.5 self-start text-sm font-semibold text-os-accent-ink hover:underline"
             >
               <Eye className="h-4 w-4" aria-hidden />
               Preview the email

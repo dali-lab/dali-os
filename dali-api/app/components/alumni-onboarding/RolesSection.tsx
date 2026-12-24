@@ -157,7 +157,7 @@ export function ReportCorrection({ className }: { className?: string }) {
     <div className={cn("flex flex-col gap-2", className)}>
       <button
         type="button"
-        className="self-start text-sm font-bold text-os-accent hover:text-os-accent-hover"
+        className="self-start text-sm font-bold text-os-accent-ink hover:text-os-accent-hover"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
       >

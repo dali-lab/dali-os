@@ -167,7 +167,7 @@ const DOOR_ICONS: Record<Door, { icon: LucideIcon; className: string }> = {
   partner: { icon: Briefcase, className: "bg-[var(--os-role-sand-fill)] text-[var(--os-role-sand-ink)]" },
 };
 
-const LINK = "font-semibold text-os-accent transition-colors duration-150 hover:text-os-accent-hover";
+const LINK = "font-semibold text-os-accent-ink transition-colors duration-150 hover:text-os-accent-hover";
 
 function DoorPicker({ next }: { next: string | null }) {
   return (

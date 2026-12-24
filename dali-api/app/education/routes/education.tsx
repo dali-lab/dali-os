@@ -120,7 +120,7 @@ export default function EducationHub() {
                   {a.certificateId && (
                     <Link
                       to={`/education/certificates/${a.certificateId}`}
-                      className="text-xs font-semibold text-os-accent hover:underline"
+                      className="text-xs font-semibold text-os-accent-ink hover:underline"
                     >
                       Certificate
                     </Link>

@@ -197,11 +197,11 @@ export function JourneyModuleView({ data, links }: { data: JourneyModuleData; li
           <ul className="mt-5 divide-y divide-os-container">
             {prerequisites.map((p) => (
               <li key={p.id}>
-                <Link to={`${basePath}/${p.id}`} className="flex items-center gap-3 py-3 text-sm transition-colors hover:text-os-accent">
+                <Link to={`${basePath}/${p.id}`} className="flex items-center gap-3 py-3 text-sm transition-colors hover:text-os-accent-ink">
                   {completed.has(p.id) ? (
                     <CheckCircle2 className="h-4 w-4 text-os-green" aria-label="Completed" />
                   ) : (
-                    <span className="h-4 w-4 rounded-full border-2 border-os-accent" aria-label="Not completed" />
+                    <span className="h-4 w-4 rounded-full border-2 border-os-accent-ink" aria-label="Not completed" />
                   )}
                   {moduleTitle(p)}
                 </Link>

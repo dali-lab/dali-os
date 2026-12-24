@@ -74,7 +74,7 @@ function RetryButton({ deliveryId }: { deliveryId: string }) {
     <fetcher.Form method="post">
       <input type="hidden" name="intent" value="retry" />
       <input type="hidden" name="deliveryId" value={deliveryId} />
-      <button type="submit" disabled={fetcher.state !== "idle"} className="text-sm font-medium text-os-accent hover:text-os-accent-hover disabled:opacity-50">
+      <button type="submit" disabled={fetcher.state !== "idle"} className="text-sm font-medium text-os-accent-ink hover:text-os-accent-hover disabled:opacity-50">
         Retry
       </button>
     </fetcher.Form>
@@ -130,7 +130,7 @@ export function DeliveriesTable({ deliveries }: { deliveries: DeliveryRowDTO[] }
                     <td className={cn(adminTable.td, "text-right")}>
                       <div className="flex items-center justify-end gap-4">
                         {retryable && <RetryButton deliveryId={d.id} />}
-                        <button type="button" onClick={() => setViewing(d)} className="text-sm font-medium text-os-accent hover:text-os-accent-hover">
+                        <button type="button" onClick={() => setViewing(d)} className="text-sm font-medium text-os-accent-ink hover:text-os-accent-hover">
                           View
                         </button>
                       </div>

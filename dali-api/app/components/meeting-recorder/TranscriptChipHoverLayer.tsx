@@ -284,7 +284,7 @@ export function TranscriptChipHoverLayer({
             <button
               type="button"
               onClick={() => openInTranscript(card)}
-              className="mt-2 block text-xs font-bold text-os-accent hover:underline"
+              className="mt-2 block text-xs font-bold text-os-accent-ink hover:underline"
             >
               Open in transcript
             </button>

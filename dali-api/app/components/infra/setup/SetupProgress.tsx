@@ -36,7 +36,7 @@ function stepDescription(s: SetupStepState): string {
 function StepIcon({ status }: { status: SetupStepState["status"] }) {
   const base = "h-[18px] w-[18px] shrink-0";
   if (status === "done") return <CheckCircle2 aria-hidden className={cn(base, "text-os-green")} />;
-  if (status === "running") return <Loader2 aria-hidden className={cn(base, "animate-spin text-os-accent")} />;
+  if (status === "running") return <Loader2 aria-hidden className={cn(base, "animate-spin text-os-accent-ink")} />;
   if (status === "failed") return <AlertTriangle aria-hidden className={cn(base, "text-os-amber")} />;
   if (status === "skipped") return <CircleSlash aria-hidden className={cn(base, "text-os-grey")} />;
   return <Circle aria-hidden className={cn(base, "text-os-grey")} />;
@@ -196,7 +196,7 @@ export function SetupProgress({
                 {failed && state.error && <span className="mt-0.5 text-xs text-foreground">{state.error}</span>}
               </div>
               {state.link && (
-                <a href={state.link.href} target="_blank" rel="noreferrer" className="shrink-0 text-xs font-medium text-os-accent">
+                <a href={state.link.href} target="_blank" rel="noreferrer" className="shrink-0 text-xs font-medium text-os-accent-ink">
                   {state.link.label}
                 </a>
               )}
@@ -230,7 +230,7 @@ export function SetupProgress({
               Copy emails
             </Button>
           )}
-          <a href={run.flyInvite.membersUrl} target="_blank" rel="noreferrer" className="font-medium text-os-accent">
+          <a href={run.flyInvite.membersUrl} target="_blank" rel="noreferrer" className="font-medium text-os-accent-ink">
             Invite in Fly ↗
           </a>
         </div>

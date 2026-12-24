@@ -35,14 +35,14 @@ export type CommunitySearchProps = {
 
 function PlaceChip({ name, onClear }: { name: string; onClear: () => void }) {
   return (
-    <span className="inline-flex h-6 min-w-0 max-w-[60%] shrink-0 items-center gap-1 rounded-md bg-os-accent/15 pl-1.5 pr-1 text-xs font-semibold text-os-accent">
+    <span className="inline-flex h-6 min-w-0 max-w-[60%] shrink-0 items-center gap-1 rounded-md bg-os-accent-ink/15 pl-1.5 pr-1 text-xs font-semibold text-os-accent-ink">
       <MapPin className="h-3 w-3 shrink-0" aria-hidden />
       <span className="truncate">{name}</span>
       <button
         type="button"
         onClick={onClear}
         aria-label={`Clear ${name}`}
-        className="flex h-4 w-4 shrink-0 items-center justify-center rounded-md hover:bg-os-accent/20"
+        className="flex h-4 w-4 shrink-0 items-center justify-center rounded-md hover:bg-os-accent-ink/20"
       >
         <X className="h-3 w-3" aria-hidden />
       </button>

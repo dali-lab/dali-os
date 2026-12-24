@@ -42,7 +42,7 @@ export function ModuleContents({
 }) {
   const lab = getLabInfo(mod);
   const at = (query: string) => (locked ? null : `${basePath}/${mod.id}?${query}`);
-  const iconClass = (accent: boolean) => cn("h-4 w-4 shrink-0", accent && !locked ? "text-os-accent" : "text-os-muted");
+  const iconClass = (accent: boolean) => cn("h-4 w-4 shrink-0", accent && !locked ? "text-os-accent-ink" : "text-os-muted");
   return (
     <ol className={cn("-mx-2 space-y-0.5", className)}>
       {mod.pages.map((page, i) => (

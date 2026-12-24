@@ -165,7 +165,7 @@ export function ReviewerAssignmentCell({ domainApplicationId, reviews, cycleRevi
       })}
       {editable && adding ? (
         <div className="inline-flex items-center gap-1">
-          <span className="text-xs uppercase tracking-wide font-bold text-os-accent">
+          <span className="text-xs uppercase tracking-wide font-bold text-os-accent-ink">
             Adding reviewer
           </span>
           <Select
@@ -201,7 +201,7 @@ export function ReviewerAssignmentCell({ domainApplicationId, reviews, cycleRevi
       ) : editable ? (
         <button
           onClick={() => setAdding(true)}
-          className="inline-flex items-center gap-1 rounded-full border border-dashed border-os-container px-2.5 py-1 text-xs text-os-grey transition-colors hover:border-os-accent hover:text-os-accent"
+          className="inline-flex items-center gap-1 rounded-full border border-dashed border-os-container px-2.5 py-1 text-xs text-os-grey transition-colors hover:border-os-accent-ink hover:text-os-accent-ink"
           title="Add reviewer"
         >
           <Plus className="w-3 h-3" /> Add

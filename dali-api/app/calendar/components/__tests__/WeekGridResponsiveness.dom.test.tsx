@@ -122,7 +122,7 @@ describe("WeekGrid selection", () => {
 
   it("draws a new selection with the accent border and accent handles", () => {
     const view = renderDom(createElement(WeekGrid, { days, eventsByDay: {}, selection: sel, onSelectionResize: vi.fn() }));
-    expect(view.container.querySelector('[data-testid="grid-selection"]')!.className).toContain("border-os-accent");
+    expect(view.container.querySelector('[data-testid="grid-selection"]')!.className).toContain("border-os-accent-ink");
     for (const h of view.container.querySelectorAll<HTMLElement>('[data-testid="grid-selection-handle"]')) {
       expect(h.className).toContain("bg-os-accent");
     }
@@ -133,7 +133,7 @@ describe("WeekGrid selection", () => {
       createElement(WeekGrid, { days, eventsByDay: {}, selection: { ...sel, color: "#FFD461" }, onSelectionResize: vi.fn() }),
     );
     const box = view.container.querySelector('[data-testid="grid-selection"]')!;
-    expect(box.className).not.toContain("border-os-accent");
+    expect(box.className).not.toContain("border-os-accent-ink");
     expect(box.className).not.toContain("bg-os-accent");
     const handles = view.container.querySelectorAll<HTMLElement>('[data-testid="grid-selection-handle"]');
     expect(handles).toHaveLength(2);

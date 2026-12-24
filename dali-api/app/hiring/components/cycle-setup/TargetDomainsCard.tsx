@@ -47,7 +47,7 @@ export function TargetDomainsCard({
                 onChange={() => toggle(d.id)}
                 className={cn(
                   "rounded-os-item border px-3 py-2 text-sm",
-                  checked ? "border-os-accent bg-os-accent/15" : "border-os-container",
+                  checked ? "border-os-accent-ink bg-os-accent-ink/15" : "border-os-container",
                   locked ? "opacity-50" : "cursor-pointer",
                 )}
               />

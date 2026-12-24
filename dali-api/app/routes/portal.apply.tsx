@@ -636,7 +636,7 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
                 ? `${color.bg} ${color.pillText} border-transparent`
                 : isClosed
                   ? "bg-muted text-muted-foreground border-border cursor-not-allowed opacity-70"
-                  : "bg-card text-foreground border-border hover:border-os-accent"
+                  : "bg-card text-foreground border-border hover:border-os-accent-ink"
             }`;
             const label = (
               <span className="flex items-center gap-1.5">

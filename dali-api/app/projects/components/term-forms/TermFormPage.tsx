@@ -200,7 +200,7 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
                 </span>
               )}
               {canManage && forms.length > 0 && (
-                <Menu ariaLabel="Change form" trigger={<button type="button" className="font-semibold text-os-accent hover:underline">Change form</button>}>
+                <Menu ariaLabel="Change form" trigger={<button type="button" className="font-semibold text-os-accent-ink hover:underline">Change form</button>}>
                   {forms.map((f) => (
                     <Menu.Item key={f.id} checked={f.id === (formId ?? undefined)} onSelect={() => setFormId(f.id)}>
                       {f.name}
@@ -212,7 +212,7 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
           )}
           {!openingForm && canManage && forms.length > 0 && (
             <div className="mt-4">
-              <Menu ariaLabel="Pick a form" trigger={<button type="button" className="text-sm font-semibold text-os-accent hover:underline">Pick a form</button>}>
+              <Menu ariaLabel="Pick a form" trigger={<button type="button" className="text-sm font-semibold text-os-accent-ink hover:underline">Pick a form</button>}>
                 {forms.map((f) => (
                   <Menu.Item key={f.id} onSelect={() => setFormId(f.id)}>
                     {f.name}

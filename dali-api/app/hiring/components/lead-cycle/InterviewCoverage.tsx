@@ -214,7 +214,7 @@ export function CoverageHeatmap({ coverage }: { coverage: CoverageData | null })
                           {Array.from({ length: Math.min(booked, 3) }).map((_, i) => (
                             <span key={i} className="w-1.5 h-1.5 rounded-full bg-os-accent" />
                           ))}
-                          {booked > 3 && <span className="text-[10px] text-os-accent font-bold leading-none">+</span>}
+                          {booked > 3 && <span className="text-[10px] text-os-accent-ink font-bold leading-none">+</span>}
                         </span>
                       )}
                     </td>

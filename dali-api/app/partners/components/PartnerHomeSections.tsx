@@ -35,14 +35,14 @@ export function WaitingOnYou({ items }: { items: WaitingItem[] }) {
           const Icon = WAITING_ICON[item.kind];
           return (
             <li key={item.key} className="flex items-center gap-4 rounded-os-card bg-os-card p-4 border border-os-container">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-os-item bg-os-accent/15 text-os-accent">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-os-item bg-os-accent-ink/15 text-os-accent-ink">
                 <Icon className="h-5 w-5" aria-hidden />
               </span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-foreground">{item.title}</p>
                 <p className="truncate text-xs text-os-grey">{item.detail}</p>
               </div>
-              <Link to={item.href} className="shrink-0 text-sm font-medium text-os-accent hover:underline">
+              <Link to={item.href} className="shrink-0 text-sm font-medium text-os-accent-ink hover:underline">
                 {item.actionLabel}
               </Link>
             </li>
@@ -66,7 +66,7 @@ export function ProjectCards({ projects }: { projects: HomeProjectCard[] }) {
             className="group flex flex-col gap-1.5 rounded-os-card bg-os-card p-4 transition-colors hover:bg-os-card-hover border border-os-container"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="flex min-w-0 items-center gap-2 font-semibold text-foreground transition-colors group-hover:text-os-accent">
+              <span className="flex min-w-0 items-center gap-2 font-semibold text-foreground transition-colors group-hover:text-os-accent-ink">
                 {p.iconEmoji ? (
                   <span aria-hidden>{p.iconEmoji}</span>
                 ) : (

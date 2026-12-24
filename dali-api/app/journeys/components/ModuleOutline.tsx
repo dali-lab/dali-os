@@ -77,7 +77,7 @@ export function ModuleOutline({
             {activities.map(({ id, icon: Icon, title, meta, done }) => (
               <li key={id}>
                 <button type="button" onClick={() => onOpen(id)} aria-current={view === id ? "page" : undefined} className={rowClass(view === id)}>
-                  <Icon className="mt-0.5 h-4 w-4 shrink-0 text-os-accent" aria-hidden />
+                  <Icon className="mt-0.5 h-4 w-4 shrink-0 text-os-accent-ink" aria-hidden />
                   <span className="min-w-0 flex-1">
                     {title}
                     <span className="mt-0.5 block text-xs text-os-muted">{meta}</span>

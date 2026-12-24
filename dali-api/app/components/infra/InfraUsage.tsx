@@ -26,7 +26,7 @@ function Figure({ value, label }: { value: string; label: string }) {
   );
 }
 
-const link = "inline-flex items-center gap-1 text-sm text-os-accent hover:underline";
+const link = "inline-flex items-center gap-1 text-sm text-os-accent-ink hover:underline";
 
 export function InfraUsage({
   view,

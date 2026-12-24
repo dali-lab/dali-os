@@ -83,9 +83,9 @@ export function RecordPromptBanner({
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-os-card border border-os-accent/30 bg-os-accent/10 px-4 py-2.5">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-os-card border border-os-accent-ink/30 bg-os-accent-ink/10 px-4 py-2.5">
       <p className="flex items-center gap-2 text-sm text-foreground">
-        <RadioIcon className="h-4 w-4 shrink-0 text-os-accent" aria-hidden />
+        <RadioIcon className="h-4 w-4 shrink-0 text-os-accent-ink" aria-hidden />
         This meeting is starting. Record it?
       </p>
       <div className="flex items-center gap-1.5">

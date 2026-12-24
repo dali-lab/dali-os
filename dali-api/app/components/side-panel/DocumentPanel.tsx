@@ -50,7 +50,7 @@ export default function DocumentPanel({ panel, onClose }: { panel: SidePanel; on
       </div>
     ) : (
       <div className="flex justify-center py-12">
-        <Loader2 className="h-5 w-5 animate-spin text-os-accent motion-reduce:animate-none" />
+        <Loader2 className="h-5 w-5 animate-spin text-os-accent-ink motion-reduce:animate-none" />
       </div>
     );
   } else if (doc) {
@@ -88,7 +88,7 @@ export default function DocumentPanel({ panel, onClose }: { panel: SidePanel; on
     body = (
       <p className="py-12 text-center text-sm text-muted-foreground">
         This can&apos;t open in the panel.{" "}
-        <Link to={result.href} className="font-medium text-os-accent hover:underline">
+        <Link to={result.href} className="font-medium text-os-accent-ink hover:underline">
           Open it as a page
         </Link>
       </p>

@@ -389,7 +389,7 @@ function MemberHeader({
         {(isStaff || hasAlumniView || member.gradProgram || showNewBadge || showBirthday || presenceLabel) && (
           <div className="flex flex-wrap items-center gap-2">
             {isStaff && (
-              <span className={cn(HERO_PILL, "bg-os-accent/15 text-os-accent")}>
+              <span className={cn(HERO_PILL, "bg-os-accent-ink/15 text-os-accent-ink")}>
                 Staff
               </span>
             )}
@@ -966,7 +966,7 @@ function ContactCard({
                       <span key={e} className="flex items-center gap-1.5 break-all">
                         {e}
                         {member.preferredEmail?.toLowerCase() === e.toLowerCase() && (
-                          <span className="shrink-0 inline-flex items-center rounded-full bg-os-accent/15 px-2 py-px text-xs font-semibold text-os-accent">
+                          <span className="shrink-0 inline-flex items-center rounded-full bg-os-accent-ink/15 px-2 py-px text-xs font-semibold text-os-accent-ink">
                             Primary
                           </span>
                         )}
@@ -984,7 +984,7 @@ function ContactCard({
                     href={member.personalSite}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-os-accent hover:underline break-all"
+                    className="text-os-accent-ink hover:underline break-all"
                   >
                     {member.personalSite
                       .replace(/^https?:\/\//, "")
@@ -1003,7 +1003,7 @@ function ContactCard({
                     href={`https://github.com/${member.githubUsername}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-os-accent hover:underline break-all"
+                    className="text-os-accent-ink hover:underline break-all"
                   >
                     {member.githubUsername}
                   </a>
@@ -1017,7 +1017,7 @@ function ContactCard({
                     href={member.linkedinUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-os-accent hover:underline break-all"
+                    className="text-os-accent-ink hover:underline break-all"
                   >
                     {member.linkedinUrl
                       .replace(/^https?:\/\//, "")
@@ -1071,7 +1071,7 @@ function DomainsCard({
             {roleLabels.map((r) => (
               <span
                 key={r}
-                className="inline-flex items-center rounded-full bg-os-accent/15 px-3.5 py-[5px] text-sm font-semibold text-os-accent"
+                className="inline-flex items-center rounded-full bg-os-accent-ink/15 px-3.5 py-[5px] text-sm font-semibold text-os-accent-ink"
               >
                 {r}
               </span>
@@ -1407,7 +1407,7 @@ function GroupsCard({
               >
                 {g.name}
                 {g.kind === "lab" && (
-                  <span className="rounded-full border border-os-accent/35 px-2.5 py-0.5 text-xs text-os-accent font-medium uppercase tracking-wide">
+                  <span className="rounded-full border border-os-accent-ink/35 px-2.5 py-0.5 text-xs text-os-accent-ink font-medium uppercase tracking-wide">
                     Auto
                   </span>
                 )}
@@ -1627,7 +1627,7 @@ function ActivitySection({
             {isSelf && (
               <Link
                 to="/hiring?view=reviews"
-                className="ml-auto text-xs font-medium text-os-accent hover:underline"
+                className="ml-auto text-xs font-medium text-os-accent-ink hover:underline"
               >
                 Go to reviews →
               </Link>
@@ -2090,7 +2090,7 @@ function MentorshipPanel({
         data.recentNoteCount > 0 ? (
           <Link
             to={`/mentorship/browse?menteeId=${memberId}`}
-            className="text-sm text-os-accent hover:underline"
+            className="text-sm text-os-accent-ink hover:underline"
           >
             View notes ({data.recentNoteCount})
           </Link>

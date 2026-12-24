@@ -695,7 +695,7 @@ function PayrollDataPanel({ rec }: { rec: ReconciliationResult }) {
         className={cn("inline-flex items-center gap-1 hover:text-foreground", sortKey === k && "text-foreground")}
       >
         {label}
-        {sortKey === k && <span className="text-os-accent">↓</span>}
+        {sortKey === k && <span className="text-os-accent-ink">↓</span>}
       </button>
     </th>
   );
@@ -747,7 +747,7 @@ function PayrollDataPanel({ rec }: { rec: ReconciliationResult }) {
                         type="button"
                         onClick={() => setNotesFor(j)}
                         aria-label={`View notes for ${j.name}`}
-                        className={cn(iconBtn, "inline-flex items-center gap-1", count > 0 ? "text-os-accent" : "text-os-muted")}
+                        className={cn(iconBtn, "inline-flex items-center gap-1", count > 0 ? "text-os-accent-ink" : "text-os-muted")}
                       >
                         <StickyNote className="h-4 w-4" />
                         {count > 0 && <span className="text-xs font-bold tabular-nums">{count}</span>}
@@ -801,7 +801,7 @@ function NotesModal({
                     href={n.linkToTimesheet}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-os-accent underline hover:text-os-accent-hover"
+                    className="text-os-accent-ink underline hover:text-os-accent-hover"
                   >
                     Timesheet
                   </a>

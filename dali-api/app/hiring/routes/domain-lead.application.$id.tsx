@@ -584,7 +584,7 @@ function ReviewCard({
       {(review.feedback || review.rejectionRationale) && (
         <button
           onClick={() => setExpanded(!expanded)}
-          className="mt-2 text-xs text-os-accent hover:text-os-accent-hover flex items-center gap-1"
+          className="mt-2 text-xs text-os-accent-ink hover:text-os-accent-hover flex items-center gap-1"
         >
           {expanded ? "Hide" : "Show"} feedback
           <ChevronDown className={`w-3 h-3 transition-transform ${expanded ? "rotate-180" : ""}`} />

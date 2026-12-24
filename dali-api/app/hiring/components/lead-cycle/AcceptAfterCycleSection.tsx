@@ -37,7 +37,7 @@ export function AcceptAfterCycleSection({ ctx, added }: { ctx: DecisionListConte
               <span className="flex-1 text-muted-foreground">
                 Accepted {formatDateShort(row.acceptedAt)}{row.acceptedBy ? ` by ${row.acceptedBy}` : ""}
               </span>
-              <Link to={`/hiring/applications/${row.domainApplicationId}`} className="font-semibold text-os-accent hover:underline">
+              <Link to={`/hiring/applications/${row.domainApplicationId}`} className="font-semibold text-os-accent-ink hover:underline">
                 View application
               </Link>
             </div>

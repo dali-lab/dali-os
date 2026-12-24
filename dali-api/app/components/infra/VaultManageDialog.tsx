@@ -19,7 +19,7 @@ export const MEMBER_STATUS: Record<VaultManageMember["status"], { label: string;
   [-1]: { label: "Revoked", tone: "unset" },
 };
 
-const link = "inline-flex items-center gap-1 text-os-accent hover:underline";
+const link = "inline-flex items-center gap-1 text-os-accent-ink hover:underline";
 
 export function VaultManageDialog({
   open,

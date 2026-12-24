@@ -16,7 +16,7 @@ export function ProjectsEmpty({
         title={searching ? "No projects match this search" : "No projects match these filters"}
         actions={
           !searching && (
-            <button type="button" onClick={onClearFilters} className="font-medium text-os-accent hover:underline">
+            <button type="button" onClick={onClearFilters} className="font-medium text-os-accent-ink hover:underline">
               Clear the filters
             </button>
           )

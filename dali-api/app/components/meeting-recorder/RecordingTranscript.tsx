@@ -73,7 +73,7 @@ export function RecordingTranscript({ rec }: { rec: UseMeetingRecording }) {
               style={{ animationDelay: `${Math.min(i, 8) * 25}ms` }}
               className={cn(
                 "os-enter-rise -mx-1 rounded-md px-1 py-1.5 text-foreground",
-                l === highlightedLine && "bg-os-accent/15",
+                l === highlightedLine && "bg-os-accent-ink/15",
               )}
             >
               <p

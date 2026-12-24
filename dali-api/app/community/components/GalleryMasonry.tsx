@@ -153,7 +153,7 @@ function GalleryTile({
       {post.albumId && post.albumTitle && !hideAlbum && (
         <Link
           to={galleryFeedHref({ album: post.albumId })}
-          className="inline-flex min-w-0 items-center gap-1 px-0.5 text-xs text-os-accent hover:underline"
+          className="inline-flex min-w-0 items-center gap-1 px-0.5 text-xs text-os-accent-ink hover:underline"
         >
           <Layers className="h-3.5 w-3.5 shrink-0" aria-hidden />
           <span className="truncate">{post.albumTitle}</span>
@@ -178,7 +178,7 @@ function GalleryTile({
             <span
               className={cn(
                 "inline-flex shrink-0 items-center gap-1 tabular-nums",
-                top.mine && "text-os-accent",
+                top.mine && "text-os-accent-ink",
               )}
             >
               <ReactionEmoji emoji={top.emoji} imageUrl={top.imageUrl} /> {top.count}

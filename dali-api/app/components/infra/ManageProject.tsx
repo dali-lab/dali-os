@@ -44,12 +44,12 @@ export function ManageProject({ project: p, data }: { project: ProjectFleet; dat
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap gap-4 text-sm">
         {p.flyOrgSlug && (
-          <a href={`https://fly.io/dashboard/${p.flyOrgSlug}/billing`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-os-accent hover:text-os-accent-hover">
+          <a href={`https://fly.io/dashboard/${p.flyOrgSlug}/billing`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-os-accent-ink hover:text-os-accent-hover">
             Fly billing <ExternalLink className="h-3.5 w-3.5" />
           </a>
         )}
         {p.neonOrgId && (
-          <a href={consoleUrl.neonOrg(p.neonOrgId)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-os-accent hover:text-os-accent-hover">
+          <a href={consoleUrl.neonOrg(p.neonOrgId)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-os-accent-ink hover:text-os-accent-hover">
             Neon billing <ExternalLink className="h-3.5 w-3.5" />
           </a>
         )}
@@ -576,7 +576,7 @@ function IconAction({
           iconBtn,
           "disabled:opacity-50",
           danger && "hover:bg-destructive/10 hover:text-destructive",
-          active && "bg-os-accent/15 text-os-accent",
+          active && "bg-os-accent-ink/15 text-os-accent-ink",
         )}
       >
         {children}

@@ -127,7 +127,7 @@ function FillSwatches({ value, themeId, onPick }: { value: FillId; themeId: stri
             aria-label={FILL_LABELS[id]}
             aria-pressed={value === id}
             onClick={() => onPick(id)}
-            className={cn("h-7 w-7 rounded-full border-2 transition-colors", value === id ? "border-os-accent" : "border-os-container hover:border-os-grey")}
+            className={cn("h-7 w-7 rounded-full border-2 transition-colors", value === id ? "border-os-accent-ink" : "border-os-container hover:border-os-grey")}
             style={{ background: theme.colors[id] }}
           />
         ))}

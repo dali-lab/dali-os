@@ -118,7 +118,7 @@ function displayTarget(
   if (u) return <span className="text-foreground">{auditPersonName(u)}</span>;
   if (resolved?.href) {
     return (
-      <Link to={resolved.href} className="text-foreground hover:text-os-accent hover:underline">
+      <Link to={resolved.href} className="text-foreground hover:text-os-accent-ink hover:underline">
         {resolved.label}
       </Link>
     );

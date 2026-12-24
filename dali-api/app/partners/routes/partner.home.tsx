@@ -60,7 +60,7 @@ function HowItWorks() {
       <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {STEPS.map((s) => (
           <li key={s.n} className="rounded-os-card bg-os-card p-5 border border-os-container">
-            <span className="flex items-center justify-center h-8 w-8 rounded-full bg-os-accent/15 text-os-accent font-bold text-sm">
+            <span className="flex items-center justify-center h-8 w-8 rounded-full bg-os-accent-ink/15 text-os-accent-ink font-bold text-sm">
               {s.n}
             </span>
             <p className="mt-3 font-semibold text-foreground">
@@ -82,8 +82,8 @@ function LearnMoreLink({ muted }: { muted?: boolean }) {
       rel="noreferrer"
       className={`inline-flex items-center gap-1 text-sm font-medium transition ${
         muted
-          ? "text-os-muted hover:text-os-accent"
-          : "text-os-accent hover:underline"
+          ? "text-os-muted hover:text-os-accent-ink"
+          : "text-os-accent-ink hover:underline"
       }`}
     >
       Learn more about partnering with DALI
@@ -130,7 +130,7 @@ export default function PartnerHome() {
         <section>
           <SectionHeading
             aside={
-              <Link to="/partner/apply" className="text-sm font-medium text-os-accent hover:underline">
+              <Link to="/partner/apply" className="text-sm font-medium text-os-accent-ink hover:underline">
                 + Pitch a project
               </Link>
             }

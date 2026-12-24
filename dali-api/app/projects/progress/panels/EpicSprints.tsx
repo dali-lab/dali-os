@@ -139,7 +139,7 @@ function SprintsMenu({
                   className={cn(
                     "flex h-8 min-w-8 shrink-0 items-center justify-center rounded-lg text-sm font-semibold tabular-nums transition-colors",
                     end ? "bg-[var(--os-epic-fill)] text-os-on-accent" : on ? "text-foreground" : "text-muted-foreground hover:bg-muted",
-                    s.startsOn === currentStart && "underline decoration-os-accent decoration-2 underline-offset-4",
+                    s.startsOn === currentStart && "underline decoration-os-accent-ink decoration-2 underline-offset-4",
                   )}
                 >
                   {s.number}

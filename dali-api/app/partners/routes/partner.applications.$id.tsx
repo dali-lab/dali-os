@@ -233,7 +233,7 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
       {application.stage === "Accepted" && application.resultingProjectId && (
         <Link
           to={`/partner/projects/${application.resultingProjectId}`}
-          className="rounded-os-card border border-os-accent/30 bg-os-accent/10 px-5 py-4 text-sm font-medium text-os-accent transition hover:bg-os-accent/15"
+          className="rounded-os-card border border-os-accent-ink/30 bg-os-accent-ink/10 px-5 py-4 text-sm font-medium text-os-accent-ink transition hover:bg-os-accent-ink/15"
         >
           This application became a project. Open the project
         </Link>
@@ -337,7 +337,7 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
               {contractStatus.state === "Sent" && isContractSigner && (
                 <Link
                   to={`/partner/applications/${application.id}/sign-contract`}
-                  className="inline-flex items-center gap-1.5 text-sm font-medium text-os-accent hover:underline"
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-os-accent-ink hover:underline"
                 >
                   <FileSignature className="h-4 w-4" /> Review and sign
                 </Link>
@@ -349,7 +349,7 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
                     Signed{contractStatus.signedAt ? ` ${shortDate(contractStatus.signedAt)}` : ""}
                   </span>
                   {contractStatus.pdfUrl && (
-                    <a href={contractStatus.pdfUrl} className="inline-flex items-center gap-1 text-os-accent hover:underline">
+                    <a href={contractStatus.pdfUrl} className="inline-flex items-center gap-1 text-os-accent-ink hover:underline">
                       <Download className="h-3.5 w-3.5" /> PDF
                     </a>
                   )}

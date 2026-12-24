@@ -24,7 +24,7 @@ export function CycleSelector({
             }}
             className={`px-3 py-1.5 rounded-lg font-medium transition ${
               isActive
-                ? "bg-os-accent/15 text-os-accent"
+                ? "bg-os-accent-ink/15 text-os-accent-ink"
                 : "text-muted-foreground hover:text-foreground"
             }`}
           >

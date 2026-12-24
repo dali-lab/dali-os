@@ -448,7 +448,7 @@ export function Rail({
                             <AreaTile areaKey={a.key} size={24} icon={a.icon} />
                           </span>
                           <span className="min-w-0 truncate">{a.label}</span>
-                          {selected && <Check className="ml-auto h-3.5 w-3.5 flex-shrink-0 text-os-accent" />}
+                          {selected && <Check className="ml-auto h-3.5 w-3.5 flex-shrink-0 text-os-accent-ink" />}
                         </button>
                       )
                     })}

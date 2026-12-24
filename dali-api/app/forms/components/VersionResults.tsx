@@ -53,7 +53,7 @@ function PartnerApplicationLink({ response }: { response: ResponseRow }) {
   return (
     <Link
       to={`/core/partners/applications/${response.partnerApplication.id}`}
-      className="mb-4 inline-block text-xs font-medium text-os-accent hover:underline"
+      className="mb-4 inline-block text-xs font-medium text-os-accent-ink hover:underline"
     >
       Partner application: {response.partnerApplication.title} →
     </Link>
@@ -218,7 +218,7 @@ export function VersionResults({
       {isPartnerApplicationForm && (
         <Link
           to="/core/partners"
-          className="block bg-os-accent/10 rounded-os-item px-4 py-3 text-sm text-os-accent font-medium hover:bg-os-accent/15 transition"
+          className="block bg-os-accent-ink/10 rounded-os-item px-4 py-3 text-sm text-os-accent-ink font-medium hover:bg-os-accent-ink/15 transition"
         >
           These responses are partner applications. Review them on the
           Partner Applications board →
@@ -305,7 +305,7 @@ export function VersionResults({
                             r.partnerApplication ? (
                               <Link
                                 to={`/core/partners/applications/${r.partnerApplication.id}`}
-                                className="text-xs font-medium text-os-accent hover:underline whitespace-nowrap"
+                                className="text-xs font-medium text-os-accent-ink hover:underline whitespace-nowrap"
                               >
                                 {r.partnerApplication.title} →
                               </Link>

@@ -1004,7 +1004,7 @@ export function DriveBrowser({
             >
               {uploadOver && !fileOverFolder && (
                 <div className={DROP_OVERLAY}>
-                  <span className="flex items-center gap-2 text-sm font-medium text-os-accent">
+                  <span className="flex items-center gap-2 text-sm font-medium text-os-accent-ink">
                     <Upload className="w-4 h-4" /> Drop files to upload
                   </span>
                 </div>
@@ -1126,7 +1126,7 @@ export function DriveBrowser({
               >
                 {uploadOver && !fileOverFolder && (
                   <div className={DROP_OVERLAY}>
-                    <span className="flex items-center gap-2 text-sm font-medium text-os-accent">
+                    <span className="flex items-center gap-2 text-sm font-medium text-os-accent-ink">
                       <Upload className="w-4 h-4" /> Drop files to upload
                     </span>
                   </div>

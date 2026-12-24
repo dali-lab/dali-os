@@ -104,7 +104,7 @@ export function PasskeyEnrollmentPrompt() {
           type="button"
           onClick={dismiss}
           disabled={busy}
-          className="w-full rounded-xl border border-border bg-card text-foreground font-semibold py-3 hover:border-os-accent transition disabled:opacity-50"
+          className="w-full rounded-xl border border-border bg-card text-foreground font-semibold py-3 hover:border-os-accent-ink transition disabled:opacity-50"
         >
           Not now
         </button>

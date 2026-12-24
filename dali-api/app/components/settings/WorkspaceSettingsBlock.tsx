@@ -72,7 +72,7 @@ export function WorkspaceSettingsBlock() {
                   }}
                   className={cn(
                     "flex flex-col gap-3 rounded-os-item border-2 bg-os-raised p-3 text-left transition-colors",
-                    active ? "border-os-accent" : "border-transparent hover:border-os-container-hi",
+                    active ? "border-os-accent-ink" : "border-transparent hover:border-os-container-hi",
                   )}
                 >
                   <TabsPreview tabs={m.tabs} />

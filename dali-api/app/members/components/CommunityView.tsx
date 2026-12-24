@@ -70,7 +70,7 @@ function OpenToMenu({ openTo }: { openTo: CommunityViewData["openTo"] }) {
           type="button"
           className="pointer-events-auto flex items-center gap-2 rounded-full bg-os-card py-1.5 pl-1.5 pr-3 text-xs shadow"
         >
-          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-os-accent/15 text-os-accent">
+          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-os-accent-ink/15 text-os-accent-ink">
             <Coffee className="h-3.5 w-3.5" aria-hidden />
           </span>
           <span className="font-bold text-foreground">I'm open to</span>

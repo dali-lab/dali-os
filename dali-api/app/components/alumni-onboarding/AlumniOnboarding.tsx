@@ -321,7 +321,7 @@ function WorkHistory({ data }: { data: OnboardingView }) {
         <span className="flex items-center gap-3">
           <button
             type="button"
-            className="text-sm font-bold text-os-accent hover:text-os-accent-hover"
+            className="text-sm font-bold text-os-accent-ink hover:text-os-accent-hover"
             onClick={() => setImporting(true)}
           >
             Import from resume
@@ -329,7 +329,7 @@ function WorkHistory({ data }: { data: OnboardingView }) {
           {adding ? null : (
             <button
               type="button"
-              className="text-sm font-bold text-os-accent hover:text-os-accent-hover"
+              className="text-sm font-bold text-os-accent-ink hover:text-os-accent-hover"
               onClick={() => setAdding(true)}
             >
               Add a job
@@ -398,7 +398,7 @@ function DetailRow({
         {editor && !editing ? (
           <button
             type="button"
-            className="text-sm font-bold text-os-accent hover:text-os-accent-hover"
+            className="text-sm font-bold text-os-accent-ink hover:text-os-accent-hover"
             onClick={() => setEditing(true)}
             aria-expanded={false}
           >
@@ -803,7 +803,7 @@ function DoneStep({ data }: { data: OnboardingView }) {
             </div>
             <Link
               to={row.to}
-              className="text-sm font-bold text-os-accent hover:text-os-accent-hover"
+              className="text-sm font-bold text-os-accent-ink hover:text-os-accent-hover"
               onClick={
                 row === PIXEL_LAB_ITEM
                   ? (e) => {
@@ -885,8 +885,8 @@ function PathCard({
       disabled={disabled}
       onClick={(e) => onClick(e.currentTarget)}
       className={cn(
-        "flex flex-1 flex-col items-start gap-3 rounded-xl border-[1.5px] bg-os-card p-5 text-left transition-colors hover:border-os-accent disabled:opacity-60",
-        active ? "border-os-accent" : "border-os-container",
+        "flex flex-1 flex-col items-start gap-3 rounded-xl border-[1.5px] bg-os-card p-5 text-left transition-colors hover:border-os-accent-ink disabled:opacity-60",
+        active ? "border-os-accent-ink" : "border-os-container",
       )}
     >
       <div className="flex gap-1.5">
@@ -896,7 +896,7 @@ function PathCard({
       </div>
       <div className="text-base font-bold text-foreground">{title}</div>
       <div className="text-sm leading-[19px] text-os-grey">{description}</div>
-      <div className={cn("mt-auto pt-1 text-sm", active ? "text-os-accent" : "text-os-muted")}>{time}</div>
+      <div className={cn("mt-auto pt-1 text-sm", active ? "text-os-accent-ink" : "text-os-muted")}>{time}</div>
     </button>
   );
 }

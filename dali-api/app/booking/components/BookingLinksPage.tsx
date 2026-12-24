@@ -130,7 +130,7 @@ export function BookedList({
       <div className="flex items-baseline gap-3">
         <h2 className={chrome.heading}>{filterTitle ? `Bookings for ${filterTitle}` : "Booked with you"}</h2>
         {filterTitle ? (
-          <Link to={BOOKING_LINKS_PATH} className="text-sm font-semibold text-os-accent hover:underline">
+          <Link to={BOOKING_LINKS_PATH} className="text-sm font-semibold text-os-accent-ink hover:underline">
             Show all
           </Link>
         ) : (
@@ -161,7 +161,7 @@ export function BookedList({
               </span>
               <span className="hidden truncate text-os-grey md:block">{row.linkTitle}</span>
               {row.meetingId ? (
-                <Link to={`/calendar/meeting/${row.meetingId}`} className="text-right font-semibold text-os-accent hover:underline">
+                <Link to={`/calendar/meeting/${row.meetingId}`} className="text-right font-semibold text-os-accent-ink hover:underline">
                   Open
                 </Link>
               ) : (
@@ -196,7 +196,7 @@ function FirstVisit({
         </p>
         <p className="text-sm text-os-grey">
           Your working hours: {hoursSummary} ·{" "}
-          <Link to={HOURS_PATH} className="font-semibold text-os-accent hover:underline">
+          <Link to={HOURS_PATH} className="font-semibold text-os-accent-ink hover:underline">
             Edit hours
           </Link>
         </p>

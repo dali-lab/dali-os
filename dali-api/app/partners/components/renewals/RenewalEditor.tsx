@@ -213,7 +213,7 @@ export function RenewalEditorFields({
       <div className="flex items-center gap-1.5 pt-0.5">
         <Link
           to={`/projects/${card.projectId}`}
-          className="text-xs text-os-accent hover:underline"
+          className="text-xs text-os-accent-ink hover:underline"
         >
           Open project
         </Link>

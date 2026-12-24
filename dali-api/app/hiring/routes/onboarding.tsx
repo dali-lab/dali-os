@@ -669,7 +669,7 @@ function RemindHeader({
               icon={justSent ? Check : Bell}
               disabled={busy || incompleteCount === 0}
               tooltipSide="top"
-              className="text-os-accent hover:bg-os-accent/15 hover:text-os-accent"
+              className="text-os-accent-ink hover:bg-os-accent-ink/15 hover:text-os-accent-ink"
               iconClassName="h-3.5 w-3.5"
             />
           }

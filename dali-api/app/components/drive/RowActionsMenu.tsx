@@ -77,7 +77,7 @@ export function itemMenuItems(
       )}
       {canFavorite && onToggleFavorite && (
         <Menu.Item
-          icon={<Star className={`h-3.5 w-3.5 ${item.favorited ? "fill-current text-os-accent" : ""}`} />}
+          icon={<Star className={`h-3.5 w-3.5 ${item.favorited ? "fill-current text-os-accent-ink" : ""}`} />}
           onSelect={() => onToggleFavorite(item)}
         >
           {item.favorited ? "Remove from favorites" : "Add to favorites"}

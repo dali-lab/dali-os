@@ -355,7 +355,7 @@ export default function ProjectPublicView() {
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <PageTitle className="inline-flex items-center gap-2">
-            <Globe className="w-5 h-5 text-os-accent" />
+            <Globe className="w-5 h-5 text-os-accent-ink" />
             Public view
           </PageTitle>
           <p className="text-sm text-muted-foreground">
@@ -504,7 +504,7 @@ export default function ProjectPublicView() {
                 ).map(([field, label, value]) => (
                   <label key={field} className="flex items-center gap-2">
                     <span className="text-xs shrink-0 w-28">
-                      <span className="text-os-accent">{label}</span>
+                      <span className="text-os-accent-ink">{label}</span>
                       <span className="text-muted-foreground/60"> (optional)</span>
                     </span>
                     <TextInput

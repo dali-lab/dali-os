@@ -36,7 +36,7 @@ export function InfraSummaryCard({
     <section aria-label="Infrastructure" className="flex flex-col gap-3 rounded-os-card bg-os-card p-5 border border-os-container">
       <div className="flex items-center justify-between">
         <h2 className="text-xs font-semibold uppercase tracking-widest text-os-grey">Infrastructure</h2>
-        <Link to={`/projects/${projectId}/infrastructure`} className="text-sm font-medium text-os-accent hover:underline">
+        <Link to={`/projects/${projectId}/infrastructure`} className="text-sm font-medium text-os-accent-ink hover:underline">
           View →
         </Link>
       </div>

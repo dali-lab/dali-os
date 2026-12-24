@@ -25,7 +25,7 @@ export function MilestoneBanner({
     <div
       data-testid="milestone-banner"
       data-state={state}
-      className="flex flex-col gap-1.5 rounded-os-item border border-os-accent/50 bg-os-accent/15 px-3 py-2.5 text-sm"
+      className="flex flex-col gap-1.5 rounded-os-item border border-os-accent-ink/50 bg-os-accent-ink/15 px-3 py-2.5 text-sm"
     >
       <div className="flex items-center gap-2">
         <MilestoneStateIcon state={state} className="h-4 w-4" />

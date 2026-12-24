@@ -340,7 +340,7 @@ export function SigningDocumentDetail() {
               }}
               className={`w-full text-left rounded-lg border px-3 py-2 transition ${
                 active
-                  ? "border-os-accent bg-os-accent/5 text-foreground"
+                  ? "border-os-accent-ink bg-os-accent-ink/5 text-foreground"
                   : "border-border bg-card hover:bg-muted/40 text-foreground"
               }`}
             >
@@ -348,7 +348,7 @@ export function SigningDocumentDetail() {
                 <span className="font-medium">v{v.versionNumber}</span>
                 <div className="flex items-center gap-1.5">
                   {inForceVersionIds.has(v.id) && (
-                    <span className="text-xs text-os-accent font-medium inline-flex items-center gap-1">
+                    <span className="text-xs text-os-accent-ink font-medium inline-flex items-center gap-1">
                       <Zap className="w-3 h-3" /> In force
                     </span>
                   )}
@@ -861,7 +861,7 @@ export function BindingsPanel() {
                     {i > 0 ? ", " : ""}
                     <Link
                       to={`/documents/agreement/${document.id}/signature/${s.id}`}
-                      className="text-os-accent hover:underline"
+                      className="text-os-accent-ink hover:underline"
                     >
                       {s.name}
                     </Link>
@@ -884,7 +884,7 @@ export function BindingsPanel() {
                         <Tooltip content="View signed copy">
                           <Link
                             to={`/documents/agreement/${document.id}/signature/${s.signatureId}`}
-                            className="block truncate text-xs text-os-accent hover:underline"
+                            className="block truncate text-xs text-os-accent-ink hover:underline"
                           >
                             {s.name}
                           </Link>

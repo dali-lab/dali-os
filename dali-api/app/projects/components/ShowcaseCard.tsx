@@ -26,7 +26,7 @@ export function ShowcaseCard({ showcase }: { showcase: ShowcaseCardData }) {
             className="flex h-full min-h-24 w-full items-center justify-center border-b border-border bg-gradient-to-br from-os-accent/30 via-os-accent/15 to-os-green/20"
             aria-hidden
           >
-            <span className="text-3xl font-bold text-os-accent/70">
+            <span className="text-3xl font-bold text-os-accent-ink/70">
               {showcase.name.trim().charAt(0).toUpperCase() || "?"}
             </span>
           </div>

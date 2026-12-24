@@ -38,7 +38,7 @@ export function ChartRangeControls({ range }: { range: ChartRange }) {
         <button
           type="button"
           onClick={() => range.setZoom(null)}
-          className="inline-flex h-6 items-center gap-1.5 rounded-lg border border-os-accent/40 bg-os-accent/10 px-2.5 text-xs font-medium text-foreground hover:bg-os-accent/15"
+          className="inline-flex h-6 items-center gap-1.5 rounded-lg border border-os-accent-ink/40 bg-os-accent-ink/10 px-2.5 text-xs font-medium text-foreground hover:bg-os-accent-ink/15"
           aria-label={`Clear range ${rangeLabel(zoom.from, zoom.to)}`}
         >
           {rangeLabel(zoom.from, zoom.to)}

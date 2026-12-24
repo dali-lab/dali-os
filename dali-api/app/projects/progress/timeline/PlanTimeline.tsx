@@ -479,7 +479,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
                   style={{ flexGrow: c.weight, flexBasis: 0 }}
                   className={cn(
                     "min-w-0 snap-start border-l border-border px-1 pb-1.5 pt-1 text-center text-xs",
-                    c.current ? "bg-os-accent/15 font-semibold text-foreground" : "text-muted-foreground",
+                    c.current ? "bg-os-accent-ink/15 font-semibold text-foreground" : "text-muted-foreground",
                     c.muted && "opacity-60",
                     props.onColumnClick && "cursor-pointer hover:bg-muted/40",
                   )}

@@ -282,7 +282,7 @@ function BoardColumn<TCard>({
     <div
       key="drop-placeholder"
       aria-hidden
-      className="h-16 shrink-0 border-2 border-dashed rounded-lg border-os-accent/50 bg-os-accent/5"
+      className="h-16 shrink-0 border-2 border-dashed rounded-lg border-os-accent-ink/50 bg-os-accent-ink/5"
     />
   );
 

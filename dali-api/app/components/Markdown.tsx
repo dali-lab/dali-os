@@ -27,7 +27,7 @@ export function Markdown({ children, internalLinks = false }: { children: string
           p: (props) => <p className="my-1.5 first:mt-0 last:mb-0" {...props} />,
           a: ({ href, children: label, ...props }) =>
             internalLinks && href?.startsWith("/") ? (
-              <Link to={href} className="text-os-accent hover:underline">
+              <Link to={href} className="text-os-accent-ink hover:underline">
                 {label}
               </Link>
             ) : (
@@ -35,7 +35,7 @@ export function Markdown({ children, internalLinks = false }: { children: string
                 href={href}
                 target="_blank"
                 rel="noreferrer"
-                className="text-os-accent hover:underline break-all"
+                className="text-os-accent-ink hover:underline break-all"
                 {...props}
               >
                 {label}

@@ -110,7 +110,7 @@ export function FormBindingRow({
           <p className="text-sm text-os-grey">{description}</p>
         </div>
         {binding && (
-          <Link to={`/forms/edit/${binding.formId}`} className="shrink-0 text-sm text-os-accent hover:underline">
+          <Link to={`/forms/edit/${binding.formId}`} className="shrink-0 text-sm text-os-accent-ink hover:underline">
             Open form
           </Link>
         )}

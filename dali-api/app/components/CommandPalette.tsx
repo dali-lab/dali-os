@@ -544,7 +544,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
               aria-live="polite"
             >
               <Loader2
-                className="h-5 w-5 animate-spin motion-reduce:animate-none text-os-accent"
+                className="h-5 w-5 animate-spin motion-reduce:animate-none text-os-accent-ink"
                 aria-hidden
               />
               Searching…
@@ -577,7 +577,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
                     onMouseMove={() => setSelectedIndex(idx)}
                     onClick={(e) => select(item, e.metaKey || e.ctrlKey)}
                     className={`block w-full px-4 py-2 text-left text-sm transition-colors ${
-                      active ? "bg-os-accent/15 text-foreground" : "text-foreground/80 hover:bg-muted/50"
+                      active ? "bg-os-accent-ink/15 text-foreground" : "text-foreground/80 hover:bg-muted/50"
                     }`}
                   >
                     <span className="flex items-center gap-3">
@@ -592,7 +592,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
                       </span>
                     ) : (
                       <Icon
-                        className={`w-4 h-4 shrink-0 ${active ? "text-os-accent" : "text-muted-foreground"}`}
+                        className={`w-4 h-4 shrink-0 ${active ? "text-os-accent-ink" : "text-muted-foreground"}`}
                         aria-hidden
                       />
                     )}

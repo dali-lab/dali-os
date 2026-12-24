@@ -228,7 +228,7 @@ export function RosterTab({ rows }: { rows: RosterRow[] }) {
               </tr>
             )}
             {shown.map((r) => (
-              <tr key={r.id} data-selected={selected.has(r.id) || undefined} className={cn("border-b border-border last:border-b-0 hover:bg-muted/40", selected.has(r.id) && "bg-os-accent/10")}>
+              <tr key={r.id} data-selected={selected.has(r.id) || undefined} className={cn("border-b border-border last:border-b-0 hover:bg-muted/40", selected.has(r.id) && "bg-os-accent-ink/10")}>
                 <td className={cn(TD, "w-10")}>
                   <Checkbox
                     tone="os"

@@ -171,14 +171,14 @@ export function ApplicationsReview({
                 aria-current={active ? "true" : undefined}
                 className={`w-full rounded-os-item border-l-2 px-3 py-2.5 text-left transition-colors ${
                   active
-                    ? "border-l-os-accent bg-os-well"
+                    ? "border-l-os-accent-ink bg-os-well"
                     : "border-l-transparent hover:bg-os-well/60"
                 }`}
               >
                 <span className="flex items-center gap-2 min-w-0">
                   <span
                     className={`truncate text-sm font-medium ${
-                      active ? "text-os-accent" : "text-foreground"
+                      active ? "text-os-accent-ink" : "text-foreground"
                     }`}
                   >
                     {applicantName(a)}

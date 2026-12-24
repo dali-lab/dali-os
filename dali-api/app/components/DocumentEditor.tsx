@@ -814,7 +814,7 @@ export function DocumentEditor({
                   className={cn(
                     "rounded-md border px-1 py-1.5 text-center transition-colors",
                     typo.font === f.key
-                      ? "border-os-accent/40 bg-os-accent/10"
+                      ? "border-os-accent-ink/40 bg-os-accent-ink/10"
                       : "border-border hover:bg-muted",
                   )}
                 >

@@ -57,7 +57,7 @@ export function DescriptionField({ value, onChange, onImagesChange, onUploadingC
   return (
     <div
       data-testid="description-drop"
-      className={cn("rounded-md", over && "outline-dashed outline-2 outline-offset-4 outline-os-accent")}
+      className={cn("rounded-md", over && "outline-dashed outline-2 outline-offset-4 outline-os-accent-ink")}
       onDragOver={(e) => {
         if (!takes(e)) return;
         e.preventDefault();

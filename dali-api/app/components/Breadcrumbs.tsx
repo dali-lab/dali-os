@@ -210,7 +210,7 @@ export function CrumbSwitcher({
           icon={
             <Check
               className={cn(
-                'h-3.5 w-3.5 shrink-0 text-os-accent',
+                'h-3.5 w-3.5 shrink-0 text-os-accent-ink',
                 s.current ? 'opacity-100' : 'opacity-0',
               )}
               aria-hidden

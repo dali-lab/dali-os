@@ -30,7 +30,7 @@ export function AskAnswer({ text, sources }: { text: string; sources: CitedSourc
               <Link
                 to={source.url}
                 title={source.title}
-                className="ml-0.5 align-baseline text-xs font-bold text-os-accent hover:underline"
+                className="ml-0.5 align-baseline text-xs font-bold text-os-accent-ink hover:underline"
               >
                 [{source.n}]
               </Link>

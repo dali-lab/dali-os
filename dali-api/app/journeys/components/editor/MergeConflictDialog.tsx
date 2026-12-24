@@ -26,7 +26,7 @@ function ChoiceCard({ label, text, selected, onSelect }: { label: string; text: 
       onClick={onSelect}
       className={cn(
         "flex min-w-0 flex-1 flex-col gap-1 rounded-os-card border p-3 text-left",
-        selected ? "border-os-accent bg-os-accent/10" : "border-os-container hover:bg-muted",
+        selected ? "border-os-accent-ink bg-os-accent-ink/10" : "border-os-container hover:bg-muted",
       )}
     >
       <span className="text-xs font-semibold uppercase tracking-widest text-os-muted">{label}</span>

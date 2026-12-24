@@ -169,7 +169,7 @@ export function CalendarSearchBar({
           <button
             type="button"
             onClick={() => setScope("all")}
-            className="mt-0.5 w-full rounded-md px-2 py-1.5 text-left text-xs font-medium text-os-accent hover:bg-muted"
+            className="mt-0.5 w-full rounded-md px-2 py-1.5 text-left text-xs font-medium text-os-accent-ink hover:bg-muted"
           >
             Search all Google calendars →
           </button>

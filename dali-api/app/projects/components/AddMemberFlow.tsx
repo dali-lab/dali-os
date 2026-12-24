@@ -398,7 +398,7 @@ function BoardBadge({ onBoard }: { onBoard: boolean }) {
     <span
       className={cn(
         "inline-flex items-center px-1.5 py-0.5 text-xs font-medium rounded-md",
-        onBoard ? "bg-os-accent/15 text-os-accent" : "bg-muted text-muted-foreground",
+        onBoard ? "bg-os-accent-ink/15 text-os-accent-ink" : "bg-muted text-muted-foreground",
       )}
     >
       {onBoard ? "On board" : "Not on board"}

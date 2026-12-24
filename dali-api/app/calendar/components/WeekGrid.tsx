@@ -339,7 +339,7 @@ export function EventRsvpControl({
         <button
           type="button"
           onClick={() => setProposeOpen(true)}
-          className="mt-2 inline-flex items-center gap-1 text-sm text-os-accent hover:underline"
+          className="mt-2 inline-flex items-center gap-1 text-sm text-os-accent-ink hover:underline"
         >
           <Clock className="h-3.5 w-3.5" />
           Propose new time
@@ -510,7 +510,7 @@ export function EventDetailBody({
             target={l.kind === "notes" ? undefined : "_blank"}
             rel="noreferrer noopener"
             onPointerDown={(ev) => ev.stopPropagation()}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-os-accent hover:underline break-all"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-os-accent-ink hover:underline break-all"
           >
             {l.kind === "notes" ? (
               <FileText className="h-3.5 w-3.5 shrink-0" />
@@ -1776,10 +1776,10 @@ export function WeekGrid({
               // the edge has to survive there.
               periodEnd ? "border-r-2 border-r-os-accent-ink" : ""
             } ${periodStart ? "border-l-2 border-l-os-accent-ink" : ""} ${
-              periodStart || periodEnd ? "bg-os-accent/10" : ""
+              periodStart || periodEnd ? "bg-os-accent-ink/10" : ""
             }`}
           >
-            <div className={`mb-0.5 text-[10px] font-semibold tracking-wide ${isToday ? "text-os-accent" : "text-muted-foreground"}`}>{DAY_KEYS[d.dayOfWeek]}</div>
+            <div className={`mb-0.5 text-[10px] font-semibold tracking-wide ${isToday ? "text-os-accent-ink" : "text-muted-foreground"}`}>{DAY_KEYS[d.dayOfWeek]}</div>
             <div className={isToday ? "flex items-center justify-center w-6 h-6 rounded-full bg-os-accent text-sm font-bold text-os-on-accent" : "text-sm font-bold text-foreground"}>{d.num}</div>
             {periodStart && !showProviderRow && (
               <Tooltip content="First day of this pay period" placement="bottom">
@@ -2003,11 +2003,11 @@ export function WeekGrid({
               const captionBelow = top < 16;
               return (
                 <div
-                  className="absolute left-0 right-0 border-2 border-os-accent bg-os-accent/15 pointer-events-none rounded-md z-[3] shadow-md"
+                  className="absolute left-0 right-0 border-2 border-os-accent-ink bg-os-accent-ink/15 pointer-events-none rounded-md z-[3] shadow-md"
                   style={{ top, height: heightHours * HOUR_PX }}
                 >
                   <div
-                    className={`absolute left-0 px-1 py-0.5 rounded-md bg-white/75 text-[11px] font-semibold leading-none whitespace-nowrap text-os-accent ${
+                    className={`absolute left-0 px-1 py-0.5 rounded-md bg-white/75 text-[11px] font-semibold leading-none whitespace-nowrap text-os-accent-ink ${
                       captionBelow ? "top-1" : "bottom-full mb-1"
                     }`}
                   >
@@ -2033,14 +2033,14 @@ export function WeekGrid({
                   // Body drag moves the whole block; the edge handles below
                   // resize it (they stopPropagation so they win over this).
                   onPointerDown={resizable ? startMove : undefined}
-                  className={`absolute left-0 right-0 rounded-md z-[3] ${entryColor ? "" : "border-2 border-os-accent bg-os-accent/15"} ${
+                  className={`absolute left-0 right-0 rounded-md z-[3] ${entryColor ? "" : "border-2 border-os-accent-ink bg-os-accent-ink/15"} ${
                     resizable ? (move ? "cursor-grabbing" : "cursor-grab") : "pointer-events-none"
                   }`}
                   style={{ top, height }}
                 >
                   {/* Caption above the top edge — see drag-preview note. */}
                   <div
-                    className={`absolute left-0 px-1 py-0.5 rounded-md bg-white/75 text-[11px] font-semibold leading-none whitespace-nowrap text-os-accent pointer-events-none ${
+                    className={`absolute left-0 px-1 py-0.5 rounded-md bg-white/75 text-[11px] font-semibold leading-none whitespace-nowrap text-os-accent-ink pointer-events-none ${
                       top < 16 ? "top-1" : "bottom-full mb-1"
                     }`}
                   >

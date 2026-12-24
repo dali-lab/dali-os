@@ -164,7 +164,7 @@ function PostCloseup({ post }: { post: GalleryPostDetail }) {
                 onClick={() =>
                   restore.submit({ intent: "restore", postId: post.id }, { method: "post" })
                 }
-                className="shrink-0 font-semibold text-os-accent hover:underline"
+                className="shrink-0 font-semibold text-os-accent-ink hover:underline"
               >
                 Restore
               </button>
@@ -179,7 +179,7 @@ function PostCloseup({ post }: { post: GalleryPostDetail }) {
         {post.albumId && post.albumTitle && (
           <Link
             to={galleryFeedHref({ album: post.albumId })}
-            className="inline-flex items-center gap-1.5 self-start text-sm text-os-accent hover:underline"
+            className="inline-flex items-center gap-1.5 self-start text-sm text-os-accent-ink hover:underline"
           >
             <Layers className="h-4 w-4" aria-hidden />
             {post.albumTitle}

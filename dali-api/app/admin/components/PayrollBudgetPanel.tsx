@@ -217,7 +217,7 @@ function BudgetRowView({
           {row.adjustedRevenue > 0 || row.revenue > 0 ? (
             <>
               {formatUsd(row.adjustedRevenue)}
-              {row.isPateo && <span className="ml-0.5 text-os-accent">*</span>}
+              {row.isPateo && <span className="ml-0.5 text-os-accent-ink">*</span>}
             </>
           ) : (
             "—"
@@ -235,7 +235,7 @@ function BudgetRowView({
               onClick={() => setNotesOpen((o) => !o)}
               aria-label={`${row.note ? "Edit" : "Add"} note for ${row.chartString}`}
               aria-expanded={notesOpen}
-              className={cn(iconBtn, row.note && "text-os-accent")}
+              className={cn(iconBtn, row.note && "text-os-accent-ink")}
             >
               <StickyNote className="h-4 w-4" />
             </button>

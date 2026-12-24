@@ -215,7 +215,7 @@ export default function PortalApplications() {
                       {a.certificateId && (
                         <Link
                           to={`/education/certificates/${a.certificateId}`}
-                          className="relative z-10 text-xs font-semibold text-os-accent hover:underline"
+                          className="relative z-10 text-xs font-semibold text-os-accent-ink hover:underline"
                         >
                           🎓 Certificate
                         </Link>

@@ -67,7 +67,7 @@ function SidePanelHostInner({ children }: { children: ReactNode }) {
           fallback={
             <PanelFrame panel={panel} title="" onClose={close}>
               <div className="flex justify-center py-12">
-                <Loader2 className="h-5 w-5 animate-spin text-os-accent motion-reduce:animate-none" />
+                <Loader2 className="h-5 w-5 animate-spin text-os-accent-ink motion-reduce:animate-none" />
               </div>
             </PanelFrame>
           }

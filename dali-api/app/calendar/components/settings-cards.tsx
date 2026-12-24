@@ -68,7 +68,7 @@ export function GeneralCalendarPrompt({ links, calendarName }: { links: Calendar
   return (
     <div
       className={cn(
-        "bg-os-accent/10 border border-os-accent/30 px-3 py-2.5 mb-2 flex flex-col gap-2",
+        "bg-os-accent-ink/10 border border-os-accent-ink/30 px-3 py-2.5 mb-2 flex flex-col gap-2",
         "rounded-os-item",
       )}
     >
@@ -366,7 +366,7 @@ function DayRow({ day, locked }: { day: WhDay; locked: boolean }) {
         onClick={toggleEnabled}
         disabled={busy}
         className={`mt-1.5 w-4 h-4 rounded-md border flex items-center justify-center transition-colors flex-shrink-0 ${
-          enabled ? "bg-os-accent border-os-accent text-os-on-accent" : "border-border bg-os-field"
+          enabled ? "bg-os-accent border-os-accent-ink text-os-on-accent" : "border-border bg-os-field"
         }`}
         aria-label={`${DAY_LABELS[day.dayOfWeek]} enabled`}
       >
@@ -509,7 +509,7 @@ function LocButton({ active, onClick, icon }: { active: boolean; onClick: () => 
       type="button"
       onClick={onClick}
       className={`p-1.5 rounded-md transition-colors ${
-        active ? "bg-os-accent/20 text-os-accent" : "text-muted-foreground hover:bg-muted"
+        active ? "bg-os-accent-ink/20 text-os-accent-ink" : "text-muted-foreground hover:bg-muted"
       }`}
     >
       {icon}

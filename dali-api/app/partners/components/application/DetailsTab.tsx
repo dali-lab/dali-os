@@ -101,7 +101,7 @@ export function DetailsTab({
             ))}
           </div>
           {truncated && viewAllHref && (
-            <Link to={viewAllHref} className="inline-block text-sm font-medium text-os-accent hover:underline">
+            <Link to={viewAllHref} className="inline-block text-sm font-medium text-os-accent-ink hover:underline">
               View all {formAnswers.length} answers
             </Link>
           )}

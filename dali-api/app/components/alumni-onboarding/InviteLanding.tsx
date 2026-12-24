@@ -103,7 +103,7 @@ export function InviteLanding({
             <Button type="submit" solid className="w-full" disabled={submitting}>
               {submitting ? "Sending…" : "Email me a new link"}
             </Button>
-            <Link to="/login" className="text-center text-sm font-bold text-os-accent hover:text-os-accent-hover">
+            <Link to="/login" className="text-center text-sm font-bold text-os-accent-ink hover:text-os-accent-hover">
               Sign in
             </Link>
           </Form>
@@ -182,7 +182,7 @@ export function InviteLanding({
             Stay as {signedInAs}
           </Link>
         ) : (
-          <Link to="/login" className="text-center text-sm font-bold text-os-accent hover:text-os-accent-hover">
+          <Link to="/login" className="text-center text-sm font-bold text-os-accent-ink hover:text-os-accent-hover">
             Sign in with a different account
           </Link>
         )}

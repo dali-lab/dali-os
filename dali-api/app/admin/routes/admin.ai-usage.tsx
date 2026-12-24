@@ -194,7 +194,7 @@ export default function AdminConsoleAiUsage() {
                     </td>
                     <td className={cn(adminTable.td, "whitespace-nowrap text-right tabular-nums text-foreground")}>
                       {r.requests.toLocaleString()}
-                      <span className="ml-1.5 text-xs text-os-accent">{share}%</span>
+                      <span className="ml-1.5 text-xs text-os-accent-ink">{share}%</span>
                     </td>
                     <td className={adminTable.td}>
                       <Tooltip

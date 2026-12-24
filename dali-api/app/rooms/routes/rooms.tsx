@@ -497,11 +497,11 @@ function RoomColumn({
                 "absolute flex cursor-pointer flex-col overflow-hidden rounded-lg border px-3 text-left text-sm text-foreground transition-colors hover:z-[1] focus:outline-none focus-visible:z-[1] focus-visible:ring-2 focus-visible:ring-os-focus",
                 short ? "justify-center py-0.5" : "justify-start py-1.5",
                 item.kind === "meeting"
-                  ? "bg-os-accent/15 hover:bg-os-accent/25"
+                  ? "bg-os-accent-ink/15 hover:bg-os-accent-ink/25"
                   : "bg-os-well hover:bg-os-container",
                 selected && "z-[1] ring-2 ring-os-accent-ink",
                 item.kind === "meeting"
-                  ? "border-os-accent/40 hover:border-os-accent"
+                  ? "border-os-accent-ink/40 hover:border-os-accent-ink"
                   : "border-os-container hover:border-os-container-hi",
               )}
               style={{
@@ -527,7 +527,7 @@ function RoomColumn({
 
       {dragging && dragRange && (
         <div
-          className="pointer-events-none absolute inset-x-2 z-[2] rounded-lg border border-os-accent bg-os-accent/15 px-3 py-1.5 text-sm font-medium text-foreground"
+          className="pointer-events-none absolute inset-x-2 z-[2] rounded-lg border border-os-accent-ink bg-os-accent-ink/15 px-3 py-1.5 text-sm font-medium text-foreground"
           style={{ top: (dragRange.from / 60) * HOUR_PX, height: ((dragRange.to - dragRange.from) / 60) * HOUR_PX }}
         >
           {timeLabel(at(dragRange.from).toISOString())} to {timeLabel(at(dragRange.to).toISOString())}

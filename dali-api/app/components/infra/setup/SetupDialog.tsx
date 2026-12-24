@@ -275,11 +275,11 @@ export function SetupDialog({
                   <div className="flex flex-col gap-3 rounded-os-card bg-os-hover p-4">
                     <div className="flex flex-wrap items-center gap-3 text-sm text-os-grey">
                       <span>Create the org linked to the DALI Lab billing org, then create an org token for it.</span>
-                      <a href="https://fly.io/organizations/new" target="_blank" rel="noreferrer" className="font-medium text-os-accent">
+                      <a href="https://fly.io/organizations/new" target="_blank" rel="noreferrer" className="font-medium text-os-accent-ink">
                         New org in Fly ↗
                       </a>
                       {FLY_ORG_SLUG.test(orgSlug) && (
-                        <a href={`https://fly.io/dashboard/${orgSlug}/tokens`} target="_blank" rel="noreferrer" className="font-medium text-os-accent">
+                        <a href={`https://fly.io/dashboard/${orgSlug}/tokens`} target="_blank" rel="noreferrer" className="font-medium text-os-accent-ink">
                           Create token ↗
                         </a>
                       )}
@@ -297,7 +297,7 @@ export function SetupDialog({
                 )}
                 <p className="text-sm text-os-grey">
                   Size: {preset.label} in Virginia · sleeps when idle ·{" "}
-                  <button type="button" className="font-medium text-os-accent" onClick={() => setChangingSize((v) => !v)}>
+                  <button type="button" className="font-medium text-os-accent-ink" onClick={() => setChangingSize((v) => !v)}>
                     Change
                   </button>
                 </p>

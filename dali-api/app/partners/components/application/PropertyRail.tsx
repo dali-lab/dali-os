@@ -521,7 +521,7 @@ function DomainsField({
                 type="button"
                 onClick={() => void addDomain()}
                 disabled={!newDomainId || busy}
-                className="text-sm font-medium text-os-accent hover:underline disabled:opacity-60"
+                className="text-sm font-medium text-os-accent-ink hover:underline disabled:opacity-60"
               >
                 Add
               </button>
@@ -531,7 +531,7 @@ function DomainsField({
             <button
               type="button"
               onClick={() => setAdding(true)}
-              className="inline-flex items-center gap-1 self-start text-sm font-medium text-os-accent hover:underline"
+              className="inline-flex items-center gap-1 self-start text-sm font-medium text-os-accent-ink hover:underline"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden /> Add domain
             </button>

@@ -470,7 +470,7 @@ function WaitlistRow({
       <div className="min-w-0 flex-1">
         <Link
           to={`/hiring/applications/${entry.domainApplicationId}`}
-          className="block truncate text-base font-medium text-foreground hover:text-os-accent"
+          className="block truncate text-base font-medium text-foreground hover:text-os-accent-ink"
         >
           {fullName(entry)}
         </Link>
@@ -505,7 +505,7 @@ function RankBadge({ rank, tied }: { rank: number; tied: boolean }) {
     <span
       className={cn(
         "relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-lg font-semibold tabular-nums",
-        tied ? "bg-os-amber/15 text-os-amber" : "bg-os-accent/15 text-os-accent",
+        tied ? "bg-os-amber/15 text-os-amber" : "bg-os-accent-ink/15 text-os-accent-ink",
       )}
     >
       {rank}
