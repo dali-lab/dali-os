@@ -93,7 +93,7 @@ test.describe('payroll: reconcile', () => {
 
     // Header + empty state before any upload for this term.
     await expect(
-      page.getByRole('heading', { name: 'Payroll' }),
+      page.getByRole('heading', { name: 'Reconcile', level: 1 }),
     ).toBeVisible();
     await expect(
       page.getByText('No timesheet data for this term yet'),
