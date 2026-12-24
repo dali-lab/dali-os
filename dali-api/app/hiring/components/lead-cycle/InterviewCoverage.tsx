@@ -64,7 +64,7 @@ export function BookableSlotsCard({ coverage }: { coverage: CoverageData | null 
       ) : (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {domains.map((d) => (
-            <div key={d.domainId} className="flex flex-col gap-0.5 rounded-os-item bg-os-well px-4 py-3">
+            <div key={d.domainId} className="flex flex-col gap-0.5 rounded-os-item bg-os-raised px-4 py-3 border border-os-container">
               <span className="text-sm font-semibold text-foreground">{d.domainName}</span>
               {d.blocker ? (
                 <span className="text-sm text-os-amber">

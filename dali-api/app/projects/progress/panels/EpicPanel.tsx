@@ -216,7 +216,7 @@ export function EpicPanel({ id }: EpicPanelProps) {
       {managed ? (
         <>
           {(showOutcome || showMetric) && (
-            <div className="flex flex-col gap-3 rounded-lg bg-os-well p-3" data-epic-outcome>
+            <div className="flex flex-col gap-3 rounded-lg bg-os-raised p-3 border border-os-container" data-epic-outcome>
               {showOutcome && (
                 <div className="flex flex-col gap-1.5">
                   <span className={FIELD_CAPTION}>Outcome</span>

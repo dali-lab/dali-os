@@ -105,7 +105,7 @@ export function ReviewerAssignmentCell({ domainApplicationId, reviews, cycleRevi
   }
 
   const cellClass = editable && adding
-    ? "flex flex-wrap items-center gap-1 rounded-os-item bg-os-well p-1.5"
+    ? "flex flex-wrap items-center gap-1 rounded-os-item bg-os-raised p-1.5 border border-os-container"
     : "flex flex-wrap items-center gap-1";
   return (
     <div className={cellClass}>

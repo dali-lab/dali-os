@@ -647,13 +647,13 @@ function railBodyFor(rec: UseMeetingRecording, state: RailState): ReactNode {
     case "starting":
       if (nativeStartStuck(rec)) {
         return (
-          <p className="rounded-xl bg-os-well px-3 py-3 text-sm text-foreground">
+          <p className="rounded-xl bg-os-raised px-3 py-3 text-sm text-foreground border border-os-container">
             If it keeps happening, quit and reopen the DALI OS app.
           </p>
         );
       }
       return appHandoffStuck(rec) ? (
-        <p className="rounded-xl bg-os-well px-3 py-3 text-sm text-foreground">
+        <p className="rounded-xl bg-os-raised px-3 py-3 text-sm text-foreground border border-os-container">
           Update the DALI OS app, or record in this browser.
         </p>
       ) : null;
@@ -663,13 +663,13 @@ function railBodyFor(rec: UseMeetingRecording, state: RailState): ReactNode {
 
     case "stopping":
       return rec.stopStuck ? (
-        <p className="rounded-xl bg-os-well px-3 py-3 text-sm text-foreground">
+        <p className="rounded-xl bg-os-raised px-3 py-3 text-sm text-foreground border border-os-container">
           The app may have quit before it finished uploading.
         </p>
       ) : null;
 
     case "review":
-      return rec.error ? <p className="rounded-xl bg-os-well px-3 py-3 text-sm text-foreground">{rec.error}</p> : null;
+      return rec.error ? <p className="rounded-xl bg-os-raised px-3 py-3 text-sm text-foreground border border-os-container">{rec.error}</p> : null;
 
     case "ready": {
       const unnamed = unassignedSpeakerCount(rec);

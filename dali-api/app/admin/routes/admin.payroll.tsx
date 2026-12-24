@@ -831,7 +831,7 @@ function NotesModal({
       ) : (
         <ul className="flex flex-col gap-3">
           {notes.map((n, i) => (
-            <li key={i} className="rounded-os-item bg-os-well px-3.5 py-3 text-sm">
+            <li key={i} className="rounded-os-item bg-os-raised px-3.5 py-3 text-sm border border-os-container">
               <p className="whitespace-pre-wrap text-foreground">{n.note}</p>
               <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-os-muted">
                 <span className="font-mono">{n.payPeriodName}</span>

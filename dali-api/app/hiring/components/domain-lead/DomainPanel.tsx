@@ -576,7 +576,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                           <li
                             key={row.key}
                             onClick={() => openReview(row)}
-                            className={cn("rounded-os-item bg-os-well p-3 space-y-2", row.daId && "cursor-pointer hover:bg-os-container")}
+                            className={cn("rounded-os-item bg-os-raised p-3 space-y-2 border border-os-container", row.daId && "cursor-pointer hover:bg-os-container")}
                           >
                             <div className="flex items-start justify-between gap-2">
                               <div className="font-medium text-foreground min-w-0 truncate">{row.name}</div>

@@ -10,7 +10,7 @@ export function NotesConfirmBody({ body, notes }: { body?: string | null; notes:
   return (
     <div className="flex flex-col gap-3">
       {body && <p>{body}</p>}
-      <div className="flex items-start gap-2 rounded-os-item bg-os-well px-3 py-2.5 text-sm text-foreground">
+      <div className="flex items-start gap-2 rounded-os-item bg-os-raised px-3 py-2.5 text-sm text-foreground border border-os-container">
         <FileText className="mt-0.5 h-4 w-4 shrink-0 text-os-grey" aria-hidden />
         <p>{notes.join(" ")}</p>
       </div>

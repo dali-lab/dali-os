@@ -182,7 +182,7 @@ export function TimelineCard({
     return (
       <div
         key={blockKey(b)}
-        className="flex flex-wrap items-center justify-between gap-3 rounded-os-item bg-os-well px-3 py-3"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-os-item bg-os-raised px-3 py-3 border border-os-container"
       >
         <span className="flex items-center gap-2">
           {handle && !structureLocked ? (

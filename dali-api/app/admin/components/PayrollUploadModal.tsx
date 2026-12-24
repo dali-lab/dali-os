@@ -141,7 +141,7 @@ function ImportSummary({ result }: { result: PayrollUploadResult }) {
   const rowErrors = timesheet.rowErrors.length + (notes?.rowErrors.length ?? 0);
 
   return (
-    <div className="mt-4 rounded-os-item bg-os-well px-3.5 py-3 text-xs text-foreground">
+    <div className="mt-4 rounded-os-item bg-os-raised px-3.5 py-3 text-xs text-foreground border border-os-container">
       <div className="flex items-center gap-1.5 font-semibold text-os-green">
         <CheckCircle2 className="w-4 h-4" aria-hidden /> Import complete
       </div>
@@ -201,7 +201,7 @@ function DropZone({
   return (
     <div
       className={cn(
-        "relative flex flex-col items-center gap-1.5 rounded-os-item border border-dashed bg-os-well px-4 text-center text-sm transition-colors focus-within:border-os-accent",
+        "relative flex flex-col items-center gap-1.5 rounded-os-item border border-dashed bg-os-raised px-4 text-center text-sm transition-colors focus-within:border-os-accent",
         compact ? "py-4" : "py-8",
         over ? "border-os-accent text-foreground" : "border-os-container-hi text-os-grey hover:border-os-accent hover:text-foreground",
         className,

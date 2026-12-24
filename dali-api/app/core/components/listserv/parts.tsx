@@ -204,7 +204,7 @@ export function EmailBodyEditor({
   return (
     <div
       className={cn(
-        "flex flex-col gap-3 rounded-os-item border bg-os-well p-3",
+        "flex flex-col gap-3 rounded-os-item border bg-os-raised p-3",
         invalid ? "border-destructive/60" : "border-os-container",
       )}
     >
@@ -346,7 +346,7 @@ export function AttachmentsField({
       {attachments.length > 0 && (
         <ul className="flex flex-col gap-1.5">
           {attachments.map((a) => (
-            <li key={a.key} className="flex items-center gap-3 rounded-lg bg-os-well px-3 py-2">
+            <li key={a.key} className="flex items-center gap-3 rounded-lg bg-os-raised px-3 py-2 border border-os-container">
               <File className="h-4 w-4 shrink-0 text-os-grey" />
               <span className="min-w-0 flex-1 truncate text-sm text-foreground">{a.name}</span>
               <span className="text-xs tabular-nums text-os-muted">{formatBytes(a.size)}</span>

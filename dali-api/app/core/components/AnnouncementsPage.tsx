@@ -407,7 +407,7 @@ export function Composer({
             editable
             onChange={setBodyBlocks}
             placeholder="Select text to format it or add a link"
-            className="min-h-[8rem] rounded-[10px] border border-os-container bg-os-well px-1 py-1.5 text-sm text-foreground focus-within:border-os-accent"
+            className="min-h-[8rem] rounded-[10px] border border-os-container bg-os-raised px-1 py-1.5 text-sm text-foreground focus-within:border-os-accent"
           />
           <span className="text-xs text-os-muted">Formatting and links carry through to the email.</span>
         </div>
@@ -466,7 +466,7 @@ export function Composer({
           <DateField mode="datetime-local" value={dueAt} onChange={setDueAt} ariaLabel="Due date" className="sm:w-64" buttonClassName={os.formTrigger} />
         </label>
 
-        <div className="flex flex-col gap-3 rounded-os-item bg-os-well p-4">
+        <div className="flex flex-col gap-3 rounded-os-item bg-os-raised p-4 border border-os-container">
           <div className="flex items-center justify-between gap-4">
             <span className="text-sm text-foreground">Schedule for later</span>
             <Toggle tone="os" checked={sendLater} onChange={(e) => setSendLater(e.target.checked)} aria-label="Schedule for later" />

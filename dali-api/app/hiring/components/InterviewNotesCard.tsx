@@ -92,7 +92,7 @@ export function InterviewNotesCard({
           </div>
         )}
         {interview.recommendationNotes && (
-          <p className="text-xs text-os-grey bg-os-well rounded-os-item p-2">
+          <p className="text-xs text-os-grey bg-os-raised rounded-os-item p-2 border border-os-container">
             {interview.recommendationNotes}
           </p>
         )}

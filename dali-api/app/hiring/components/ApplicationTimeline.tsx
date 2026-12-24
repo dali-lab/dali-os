@@ -23,7 +23,7 @@ export function ApplicationTimeline({ entries }: { entries: TimelineEntry[] }) {
       {entries.map((e) => (
         <li
           key={e.id}
-          className="flex flex-wrap items-center justify-between gap-3 rounded-os-item bg-os-well px-4 py-3"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-os-item bg-os-raised px-4 py-3 border border-os-container"
         >
           <div className="flex min-w-0 flex-col gap-0.5">
             <span className="text-sm font-semibold text-foreground">{e.label}</span>

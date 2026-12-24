@@ -15,7 +15,7 @@ import type { ProfilePageData } from "~/members/lib/profile-page.server";
 // action attached when a requirement is unmet.
 
 const AGREEMENT_ROW =
-  "flex items-baseline justify-between gap-2 rounded-os-item bg-os-well px-2.5 py-1.5";
+  "flex items-baseline justify-between gap-2 rounded-os-item bg-os-raised px-2.5 py-1.5 border border-os-container";
 
 export function ComplianceBlock({
   compliance,
@@ -147,7 +147,7 @@ export function ComplianceBlock({
             {staffingForms.map((f) => (
               <li
                 key={f.slot}
-                className="flex items-baseline justify-between gap-2 rounded-os-item bg-os-well px-2.5 py-1.5"
+                className="flex items-baseline justify-between gap-2 rounded-os-item bg-os-raised px-2.5 py-1.5 border border-os-container"
               >
                 <span className="min-w-0">
                   <span className="block truncate text-sm text-foreground">{f.slotLabel}</span>

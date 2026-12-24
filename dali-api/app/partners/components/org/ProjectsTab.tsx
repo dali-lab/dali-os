@@ -110,7 +110,7 @@ export function ProjectsTab({ org, linkableProjects, canEdit }: Props) {
                 {/* End/Unlink change what the partner can see — kept behind a
                     disclosure + confirm so neither is a stray one-click. */}
                 {canEdit && managingId === pp.id && (
-                  <div className="flex flex-wrap items-center gap-3 rounded-os-item bg-os-well p-3">
+                  <div className="flex flex-wrap items-center gap-3 rounded-os-item bg-os-raised p-3 border border-os-container">
                     <p className="min-w-[220px] flex-1 text-xs text-os-grey">
                       Ending keeps the history and closes the partner's live access.
                       Unlinking deletes the partnership record entirely.

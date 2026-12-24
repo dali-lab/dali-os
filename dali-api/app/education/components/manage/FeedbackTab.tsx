@@ -190,7 +190,7 @@ export function FeedbackResults({
                 return (
                   <li
                     key={s.id}
-                    className="whitespace-pre-wrap rounded-os-item bg-os-well px-3.5 py-2.5 text-sm text-foreground"
+                    className="whitespace-pre-wrap rounded-os-item bg-os-raised px-3.5 py-2.5 text-sm text-foreground border border-os-container"
                   >
                     <AnswerValue value={row.value} files={row.files} kind={row.kind} />
                     {s.submitterName && (

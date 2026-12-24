@@ -332,7 +332,7 @@ function FormSettingsFields({
               setMessageDirty(true);
             }}
             placeholder="Shown after someone submits. Add links or next steps."
-            className="rounded-os-item bg-os-well py-2"
+            className="rounded-os-item bg-os-raised py-2 border border-os-container"
           />
           {messageDirty && (
             <Button

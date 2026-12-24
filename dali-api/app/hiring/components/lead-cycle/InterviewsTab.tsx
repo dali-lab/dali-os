@@ -248,7 +248,7 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
               const u = p.domainApplication.application.user
               const invited = new Date(p.invitedAt)
               return (
-                <div key={`pending-${p.id}`} className="flex flex-wrap items-center justify-between gap-3 rounded-os-item bg-os-well px-4 py-3">
+                <div key={`pending-${p.id}`} className="flex flex-wrap items-center justify-between gap-3 rounded-os-item bg-os-raised px-4 py-3 border border-os-container">
                   <div className="flex min-w-0 flex-col gap-0.5">
                     {applicantLink(p.domainApplication.id, u)}
                     <span className="text-sm text-os-grey">
@@ -292,7 +292,7 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
               const when = `${start.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ${start.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })} to ${end.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`
               const meetUrl = !interview.room ? (interview.videoUrl ?? interview.zoomJoinUrl) : null
               return (
-                <div key={interview.id} className="flex flex-col gap-3 rounded-os-item bg-os-well px-4 py-3">
+                <div key={interview.id} className="flex flex-col gap-3 rounded-os-item bg-os-raised px-4 py-3 border border-os-container">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="flex min-w-0 flex-col gap-0.5">
                       {applicantLink(interview.domainApplication.id, interview.domainApplication.application.user)}
@@ -412,7 +412,7 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
           <SetupCard title="Coverage by domain" description="Interviewers and free hours per domain.">
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {rows.map(([name, e]) => (
-                <div key={name} className="flex flex-col gap-0.5 rounded-os-item bg-os-well px-4 py-3">
+                <div key={name} className="flex flex-col gap-0.5 rounded-os-item bg-os-raised px-4 py-3 border border-os-container">
                   <span className="text-sm font-semibold text-foreground">{name}</span>
                   <span className="text-sm text-os-grey">
                     {e.count} interviewer{e.count === 1 ? '' : 's'} · {e.hours.toFixed(0)}h free

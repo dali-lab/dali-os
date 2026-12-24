@@ -212,7 +212,7 @@ export function ContactsTab({ org, pendingInvites, otherOrgs, allContacts, canEd
                 {canEdit && movingId === m.id && (
                   <Form
                     method="post"
-                    className="flex items-center gap-2 rounded-os-item bg-os-well p-3"
+                    className="flex items-center gap-2 rounded-os-item bg-os-raised p-3 border border-os-container"
                     onSubmit={confirmSubmit({
                       title: `Move ${memberName(m.contact)} to the selected organization?`,
                       description: "Their portal access switches immediately.",

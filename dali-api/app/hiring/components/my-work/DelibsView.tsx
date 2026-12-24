@@ -148,7 +148,7 @@ function DelibsSessionView({
                       key={id}
                       type="button"
                       onClick={() => onSelect(id)}
-                      className="flex w-full cursor-pointer items-center gap-2 rounded-os-item bg-os-well p-3 text-left transition hover:brightness-95"
+                      className="flex w-full cursor-pointer items-center gap-2 rounded-os-item bg-os-raised p-3 text-left transition hover:brightness-95 border border-os-container"
                     >
                       {col === 'Waitlist' && (
                         <span className="w-4 text-xs font-semibold text-os-grey">{i + 1}.</span>

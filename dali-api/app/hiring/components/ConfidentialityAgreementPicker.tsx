@@ -42,7 +42,7 @@ export function ConfidentialityAgreementPicker({
       }
     >
       {currentBinding && !editing ? (
-        <div className="flex flex-col gap-2 rounded-os-item bg-os-well px-4 py-3">
+        <div className="flex flex-col gap-2 rounded-os-item bg-os-raised px-4 py-3 border border-os-container">
           <div className="flex items-center gap-2 text-sm text-foreground">
             <CheckCircle className="w-4 h-4 text-os-green" aria-hidden />
             {currentName ?? "Set"} v{currentVersion}

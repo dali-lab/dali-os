@@ -61,7 +61,7 @@ export function RecordingTranscript({ rec }: { rec: UseMeetingRecording }) {
         placeholder="Search transcript"
         aria-label="Search transcript"
       />
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto rounded-xl bg-os-well px-3 py-2 text-sm leading-relaxed">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto rounded-xl bg-os-raised px-3 py-2 text-sm leading-relaxed border border-os-container">
         {filtered.length === 0 ? (
           <p className="text-muted-foreground">No lines match.</p>
         ) : (

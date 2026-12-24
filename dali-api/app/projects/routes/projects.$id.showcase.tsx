@@ -117,7 +117,7 @@ export default function ProjectShowcase() {
       )}
 
       {(showcase.teamMembers.length > 0 || tags.length > 0) && (
-        <section className="flex flex-col gap-4 rounded-os-card bg-os-well p-6">
+        <section className="flex flex-col gap-4 rounded-os-card bg-os-raised p-6 border border-os-container">
           {showcase.teamMembers.length > 0 && (
             <div className="flex flex-col gap-1">
               <h2 className="text-xs font-semibold uppercase tracking-wider text-os-grey">Team</h2>

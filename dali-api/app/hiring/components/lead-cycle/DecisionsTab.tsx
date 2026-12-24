@@ -357,7 +357,7 @@ export function DecisionList({ kind, decisions, ctx }: { kind: DecisionSlice; de
         {scoped.length > 0 && (
           <div className="flex flex-col gap-2">
             {filteredDecisions.map((d) => (
-              <div key={d.id} className="flex flex-wrap items-center justify-between gap-3 rounded-os-item bg-os-well px-4 py-3">
+              <div key={d.id} className="flex flex-wrap items-center justify-between gap-3 rounded-os-item bg-os-raised px-4 py-3 border border-os-container">
                 <div className="flex min-w-0 flex-col gap-0.5">
                   <span className="truncate text-sm font-semibold text-foreground">
                     {d.domainApplication.application.user.firstName} {d.domainApplication.application.user.lastName}

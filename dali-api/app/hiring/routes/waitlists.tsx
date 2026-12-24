@@ -236,7 +236,7 @@ function RemoveAllModal({
                 })
               : null;
           return (
-            <li key={e.domainApplicationId} className="rounded-os-item bg-os-well px-4 py-3">
+            <li key={e.domainApplicationId} className="rounded-os-item bg-os-raised px-4 py-3 border border-os-container">
               <div className="flex items-center justify-between gap-4">
                 <div className="min-w-0">
                   <div className="truncate text-sm font-medium text-foreground">{fullName(e)}</div>

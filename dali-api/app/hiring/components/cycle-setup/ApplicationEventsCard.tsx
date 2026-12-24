@@ -282,7 +282,7 @@ function EventRow({
   }
 
   return (
-    <li className="flex flex-col gap-3 rounded-os-item bg-os-well px-4 py-3">
+    <li className="flex flex-col gap-3 rounded-os-item bg-os-raised px-4 py-3 border border-os-container">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -477,7 +477,7 @@ function EventForm({
   }
 
   return (
-    <form onSubmit={submit} className={cn(formClass, "flex flex-col gap-3 rounded-os-item bg-os-well p-4")}>
+    <form onSubmit={submit} className={cn(formClass, "flex flex-col gap-3 rounded-os-item bg-os-raised p-4 border border-os-container")}>
       <div className="flex flex-wrap gap-3">
         <label className={cn(fieldLabel, "min-w-[12rem] flex-1")}>
           Title

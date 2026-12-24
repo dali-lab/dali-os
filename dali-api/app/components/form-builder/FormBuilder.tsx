@@ -1171,7 +1171,7 @@ export function FormBuilderTab({
             initialContent={initialDescription ?? undefined}
             onChange={setDescription}
             placeholder="Describe this form…"
-            className="rounded-os-item bg-os-well py-2"
+            className="rounded-os-item bg-os-raised py-2 border border-os-container"
           />
           <div className="space-y-2">
             <SortableContext
@@ -1212,7 +1212,7 @@ export function FormBuilderTab({
                               initialContent={infoBodyToBlocks(q.data.body)}
                               onChange={(blocks) => updateInfoBody(q.key, blocks)}
                               placeholder="Write something for respondents to read…"
-                              className="rounded-os-item bg-os-well py-2"
+                              className="rounded-os-item bg-os-raised py-2 border border-os-container"
                             />
                           </div>
                           <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 touch:opacity-100 focus-within:opacity-100 transition-opacity">

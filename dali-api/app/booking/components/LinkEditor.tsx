@@ -85,7 +85,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 function Notice({ icon, children }: { icon?: ReactNode; children: ReactNode }) {
   return (
-    <p className="flex items-start gap-2.5 rounded-lg bg-os-well px-3 py-2.5 text-sm text-os-grey">
+    <p className="flex items-start gap-2.5 rounded-lg bg-os-raised px-3 py-2.5 text-sm text-os-grey border border-os-container">
       <span className="mt-0.5 shrink-0">{icon ?? <Info className="h-4 w-4" aria-hidden />}</span>
       <span>{children}</span>
     </p>

@@ -438,7 +438,7 @@ export function ArchivedBanner({
   onRestore: () => void;
 }) {
   return (
-    <div role="status" className="flex items-start gap-3 rounded-lg border border-os-container bg-os-well px-3 py-2.5">
+    <div role="status" className="flex items-start gap-3 rounded-lg border border-os-container bg-os-raised px-3 py-2.5">
       <Archive className="mt-0.5 h-4 w-4 shrink-0 text-os-grey" aria-hidden />
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold text-foreground">This {kind} is archived</p>

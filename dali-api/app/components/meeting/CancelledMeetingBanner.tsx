@@ -21,7 +21,7 @@ export function CancelledMeetingBanner({ meeting }: { meeting: CancelledMeeting 
   return (
     <div
       data-testid="cancelled-meeting-banner"
-      className="flex items-center justify-between gap-3 rounded-os-card bg-os-well px-4 py-3"
+      className="flex items-center justify-between gap-3 rounded-os-card bg-os-raised px-4 py-3 border border-os-container"
     >
       <p className="text-sm text-foreground">{cancelledMeetingLine(meeting)}</p>
       <Link

@@ -490,7 +490,7 @@ export function ApplicationViewer({ application, questionLabels, referenceLabels
         </div>
         <div className="px-6 pb-6 pt-3 space-y-6">
           {!isEmptyBlocks(application.generalChallengeVersion?.description) && (
-            <div className="rounded-os-item bg-os-well px-4 py-3">
+            <div className="rounded-os-item bg-os-raised px-4 py-3 border border-os-container">
               <DocEditor
                 key={application.generalChallengeVersion?.id ?? 'general'}
                 features="notes"
@@ -579,7 +579,7 @@ export function ApplicationViewer({ application, questionLabels, referenceLabels
             </div>
             <div className="px-6 pb-6 pt-3 space-y-6">
               {!isEmptyBlocks(cv.description) && (
-                <div className="rounded-os-item bg-os-well px-4 py-3">
+                <div className="rounded-os-item bg-os-raised px-4 py-3 border border-os-container">
                   <DocEditor
                     key={dapp.id}
                     features="notes"

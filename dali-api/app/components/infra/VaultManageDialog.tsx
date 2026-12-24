@@ -200,7 +200,7 @@ export function VaultManageDialog({
         ) : (
           <ul className="flex flex-col gap-2">
             {data.collections.map((c) => (
-              <li key={c.id} className="flex flex-wrap items-center gap-x-2 rounded-os-item bg-os-well px-3 py-2 text-sm">
+              <li key={c.id} className="flex flex-wrap items-center gap-x-2 rounded-os-item bg-os-raised px-3 py-2 text-sm border border-os-container">
                 <span className="font-medium text-foreground">{c.label}</span>
                 <span className="text-xs text-os-grey">
                   {c.items} {c.items === 1 ? "item" : "items"}

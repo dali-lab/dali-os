@@ -272,7 +272,7 @@ export function NewGalleryPostsDialog({
         ) : (
           <ul className={cn("os-form flex flex-col gap-3", dragging && "opacity-60")}>
             {rows.map((r) => (
-              <li key={r.id} className="flex items-start gap-4 rounded-os-item bg-os-well p-3">
+              <li key={r.id} className="flex items-start gap-4 rounded-os-item bg-os-raised p-3 border border-os-container">
                 <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-os-item bg-os-container">
                   <img src={r.previewUrl} alt="" className="h-full w-full object-cover" />
                   {r.status === "uploading" && (

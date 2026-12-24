@@ -341,7 +341,7 @@ function TemplatePanel({
         {viewing && (
           <div
             role="status"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-os-item bg-os-well px-4 py-2.5"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-os-item bg-os-raised px-4 py-2.5 border border-os-container"
           >
             <p className="min-w-0 text-sm text-foreground">
               Showing v{viewing.versionNumber}{" "}

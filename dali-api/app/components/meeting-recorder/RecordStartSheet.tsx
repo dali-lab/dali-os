@@ -50,7 +50,7 @@ export function RecordStartSheet({ rec, consent }: { rec: UseMeetingRecording; c
         )}
 
         {!rec.useDesktopApp && (
-          <div className="flex flex-col gap-3 rounded-xl bg-os-well p-3">
+          <div className="flex flex-col gap-3 rounded-xl bg-os-raised p-3 border border-os-container">
             <div className="flex flex-col gap-1.5">
               <span className="text-xs font-medium text-muted-foreground">Microphone</span>
               {rec.micPreviewError ? (

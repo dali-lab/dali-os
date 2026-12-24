@@ -23,7 +23,7 @@ export function DomainStatusList({
       ) : (
         <ul className="flex flex-col gap-2">
           {rows.map((r) => (
-            <li key={r.domainId} className="flex items-center justify-between gap-3 rounded-os-item bg-os-well px-4 py-3 text-sm">
+            <li key={r.domainId} className="flex items-center justify-between gap-3 rounded-os-item bg-os-raised px-4 py-3 text-sm border border-os-container">
               <span className="flex items-center gap-2 text-foreground">
                 {r.done ? (
                   <CheckCircle2 className="h-4 w-4 text-os-green" aria-hidden />

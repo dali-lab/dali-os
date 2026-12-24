@@ -91,7 +91,7 @@ export function NoReceiptForm({
   return (
     <div className="os-form flex flex-col gap-4">
       {charge && (
-        <div className="flex flex-col gap-0.5 rounded-os-card bg-os-well p-4">
+        <div className="flex flex-col gap-0.5 rounded-os-card bg-os-raised p-4 border border-os-container">
           <p className="font-mono text-sm text-foreground">{charge.merchant}</p>
           <p className="text-xs text-os-grey">
             {formatDay(charge.postedAt)} · {formatCents(charge.amountCents)} · {charge.cardNickname}

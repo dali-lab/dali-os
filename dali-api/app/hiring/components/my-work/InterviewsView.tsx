@@ -123,7 +123,7 @@ export function InterviewsView({
             </h3>
             {domain && <p className="text-sm text-os-grey">{domain}</p>}
           </div>
-          <div className={cn('shrink-0 text-right', !isPast && 'rounded-os-item bg-os-well px-3 py-2')}>
+          <div className={cn('shrink-0 text-right', !isPast && 'rounded-os-item bg-os-raised px-3 py-2 border border-os-container')}>
             <p className={cn('text-sm font-semibold', isPast ? 'text-os-grey' : 'text-foreground')}>
               {formatDay(startDate)}
             </p>

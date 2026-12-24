@@ -122,7 +122,7 @@ export function ExpenseCard({
     <div className="grid gap-6 lg:grid-cols-2">
       <section aria-label="Receipts" className="flex flex-col gap-3">
         {expense.noReceipt ? (
-          <div className="flex flex-col gap-3 rounded-os-card bg-os-well p-5">
+          <div className="flex flex-col gap-3 rounded-os-card bg-os-raised p-5 border border-os-container">
             <Pill tone="warning" size="sm">No receipt</Pill>
             {expense.charge && (
               <div className="flex flex-col gap-0.5">
@@ -152,7 +152,7 @@ export function ExpenseCard({
           </p>
         )}
         {expense.status === "SUBMITTED" && expense.decisionNote && !perms.isFiler && (
-          <p role="status" className="rounded-lg bg-os-well px-3 py-2 text-sm text-foreground">
+          <p role="status" className="rounded-lg bg-os-raised px-3 py-2 text-sm text-foreground border border-os-container">
             <span className="text-os-grey">Resubmitted after this note: </span>
             {expense.decisionNote}
           </p>

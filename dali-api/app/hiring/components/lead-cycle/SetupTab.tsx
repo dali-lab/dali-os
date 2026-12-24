@@ -185,7 +185,7 @@ export function SetupTab({
             title="Continued interest"
             description="Returning waitlisters can reuse their waitlisted application and fill out this form with it. Without a form, reuse isn't offered."
           >
-            <div className="flex flex-col gap-3 rounded-os-item bg-os-well p-4">
+            <div className="flex flex-col gap-3 rounded-os-item bg-os-raised p-4 border border-os-container">
               <CycleFormRow
                 form={cycle.continuedInterestForm ?? null}
                 allForms={data.allForms ?? []}

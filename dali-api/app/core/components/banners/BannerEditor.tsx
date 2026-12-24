@@ -214,7 +214,7 @@ export function BannerEditor({ data }: { data: EditorData }) {
                     aria-checked={on}
                     onClick={() => patch({ kind: f.value })}
                     className={cn(
-                      "flex flex-col gap-1.5 rounded-os-item border bg-os-well p-3 text-left transition-colors",
+                      "flex flex-col gap-1.5 rounded-os-item border bg-os-raised p-3 text-left transition-colors",
                       on ? "border-os-accent" : "border-os-container hover:border-os-container-hi",
                     )}
                   >
@@ -404,7 +404,7 @@ export function BannerEditor({ data }: { data: EditorData }) {
               <p className="text-xs text-os-muted">{FREQUENCY_HELP[draft.frequency]}</p>
             </div>
 
-            <div className="flex items-center justify-between gap-6 rounded-os-item bg-os-well px-4 py-3">
+            <div className="flex items-center justify-between gap-6 rounded-os-item bg-os-raised px-4 py-3 border border-os-container">
               <div>
                 <p className="text-sm text-foreground">Offer "Don't show again today"</p>
                 <p className="text-xs text-os-muted">

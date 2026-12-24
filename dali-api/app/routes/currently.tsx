@@ -471,6 +471,6 @@ function StoryCard({ post, first }: { post: Story; first: boolean }) {
 
 function Empty({ text }: { text: string }) {
   return (
-    <p className="rounded-os-card bg-os-well px-6 py-10 text-center text-sm text-os-grey">{text}</p>
+    <p className="rounded-os-card bg-os-raised px-6 py-10 text-center text-sm text-os-grey border border-os-container">{text}</p>
   );
 }

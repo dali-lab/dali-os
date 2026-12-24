@@ -438,7 +438,7 @@ function TeamSection({ org }: { org: OrgData }) {
       }
     >
       {inviting && (
-        <invite.fetcher.Form method="post" className="os-form flex flex-col gap-3 rounded-os-item bg-os-well p-4">
+        <invite.fetcher.Form method="post" className="os-form flex flex-col gap-3 rounded-os-item bg-os-raised p-4 border border-os-container">
           <input type="hidden" name="intent" value="invite" />
           <input type="hidden" name="orgId" value={org.id} />
           <div className="grid gap-3 sm:grid-cols-2">

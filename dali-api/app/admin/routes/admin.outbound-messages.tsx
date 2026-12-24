@@ -282,7 +282,7 @@ function MessageItem({ msg, open, onToggle }: { msg: MessageRow; open: boolean; 
         )}
       >
         <div className="overflow-hidden">
-          <div className="mx-5 mb-5 flex flex-col gap-4 rounded-os-item bg-os-well p-4 sm:mx-6 sm:ml-[76px]">
+          <div className="mx-5 mb-5 flex flex-col gap-4 rounded-os-item bg-os-raised p-4 sm:mx-6 sm:ml-[76px] border border-os-container">
             <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-4">
               <Detail term="Channel" value={CHANNEL_LABEL[msg.channel] ?? msg.channel} />
               <Detail term="Attempts" value={String(msg.attempts)} />

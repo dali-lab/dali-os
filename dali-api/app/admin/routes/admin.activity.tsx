@@ -216,7 +216,7 @@ function TimelineEntry({ e, areaLabel }: { e: EntryRow; areaLabel: string }) {
         )}
       </div>
       {open && hasDetail && (
-        <div className="mb-2 ml-[60px] mr-4 space-y-2 rounded-os-item bg-os-well p-3">
+        <div className="mb-2 ml-[60px] mr-4 space-y-2 rounded-os-item bg-os-raised p-3 border border-os-container">
           {e.metadata && (
             <pre className="whitespace-pre-wrap break-all font-mono text-[11px] leading-relaxed text-os-grey">
               {JSON.stringify(e.metadata, null, 2)}

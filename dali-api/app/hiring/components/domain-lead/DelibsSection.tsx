@@ -59,7 +59,7 @@ export function DelibsSection({ cycleId, domainId, sessions, rounds }: {
   return (
     <div className="flex flex-col gap-2">
       {rounds.map((round) => (
-        <div key={round.id} className="flex flex-wrap items-center justify-between gap-3 rounded-os-item bg-os-well px-4 py-3">
+        <div key={round.id} className="flex flex-wrap items-center justify-between gap-3 rounded-os-item bg-os-raised px-4 py-3 border border-os-container">
           <div className="flex min-w-0 flex-col gap-0.5">
             <span className="text-sm font-semibold text-foreground">{round.label}</span>
             <span className="text-sm text-os-grey">{roundPurpose(round)}</span>

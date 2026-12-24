@@ -74,7 +74,7 @@ export function WaitlistOrder({ applications }: { applications: ReviewApplicatio
         {waitlisted.map((a, i) => (
           <li
             key={a.id}
-            className="flex items-center gap-3 rounded-os-item bg-os-well px-4 py-3"
+            className="flex items-center gap-3 rounded-os-item bg-os-raised px-4 py-3 border border-os-container"
           >
             <span className="w-7 shrink-0 text-sm font-semibold tabular-nums text-os-grey">
               #{a.waitlistRank}

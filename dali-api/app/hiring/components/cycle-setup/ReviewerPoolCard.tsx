@@ -72,7 +72,7 @@ export function ReviewerPoolCard({
         <>
           <div className="flex flex-col gap-2">
             {reviewers.map((r) => (
-              <div key={r.userId} className="flex items-center justify-between gap-3 rounded-os-item bg-os-well px-4 py-3">
+              <div key={r.userId} className="flex items-center justify-between gap-3 rounded-os-item bg-os-raised px-4 py-3 border border-os-container">
                 <span className="text-sm font-semibold text-foreground">{r.displayName}</span>
                 <Tooltip content="Remove">
                   <button

@@ -602,7 +602,7 @@ export function StaffingBoard({
             This makes them a member, creates their DALI Google account and sends the acceptance email now. You
             can't undo it.
           </p>
-          <dl className="flex flex-col gap-1.5 rounded-os-item bg-os-well p-3 text-[13px]">
+          <dl className="flex flex-col gap-1.5 rounded-os-item bg-os-raised p-3 text-[13px] border border-os-container">
             <div className="flex justify-between gap-3">
               <dt className="text-muted-foreground">Domain</dt>
               <dd className="font-semibold text-foreground">{entry.domainName}, P1</dd>

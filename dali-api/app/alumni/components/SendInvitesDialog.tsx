@@ -97,7 +97,7 @@ export function SendInvitesDialog({
       <div className="os-form flex flex-col gap-4">
         <FormField label="Batch name" value={batch} onChange={setBatch} maxLength={80} disabled={sending} />
 
-        <div className="flex flex-col gap-1.5 rounded-os-item bg-os-well p-3 text-sm" aria-live="polite">
+        <div className="flex flex-col gap-1.5 rounded-os-item bg-os-raised p-3 text-sm border border-os-container" aria-live="polite">
           <Row label="Personal addresses" value={preview?.personal} />
           <Row label="Dartmouth addresses only" value={preview?.dartmouthOnly} />
           <Row label="No address" value={preview?.noAddress} />

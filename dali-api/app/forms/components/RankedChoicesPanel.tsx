@@ -54,7 +54,7 @@ export function RankedChoicesPanel({
       )}
       <ol className="flex flex-col gap-3">
         {blocks.map((block, i) => (
-          <li key={i} className="flex flex-col gap-2 rounded-os-item bg-os-well p-3">
+          <li key={i} className="flex flex-col gap-2 rounded-os-item bg-os-raised p-3 border border-os-container">
             <div className="flex items-center gap-2">
               <span className="text-sm font-semibold text-foreground">Choice {i + 1}</span>
               <IconButton

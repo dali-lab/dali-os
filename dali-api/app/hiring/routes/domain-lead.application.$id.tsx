@@ -542,7 +542,7 @@ function ReviewCard({
   const scores = (review.scores ?? {}) as Record<string, number>;
 
   return (
-    <div className="rounded-os-item bg-os-well px-4 py-3">
+    <div className="rounded-os-item bg-os-raised px-4 py-3 border border-os-container">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Avatar photoUrl={review.reviewerPhotoUrl} name={name} size="sm" className="shrink-0" />

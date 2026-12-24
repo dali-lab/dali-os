@@ -1504,7 +1504,7 @@ function SubHeading({ children }: { children: ReactNode }) {
 
 /** A row in one of those lists — a link or a fact, on the card's well. */
 const LIST_ROW =
-  "flex items-center justify-between gap-2 rounded-os-item bg-os-well px-3 py-2";
+  "flex items-center justify-between gap-2 rounded-os-item bg-os-raised px-3 py-2 border border-os-container";
 
 function ActivitySection({
   isSelf,
@@ -2026,7 +2026,7 @@ function EmailListEdit({
       {locked.map((email, i) => (
         <div
           key={email}
-          className="flex items-center gap-2 rounded-os-item bg-os-well px-3 py-1.5 text-sm text-os-grey"
+          className="flex items-center gap-2 rounded-os-item bg-os-raised px-3 py-1.5 text-sm text-os-grey border border-os-container"
         >
           {primaryRadio(`locked:${i}`, email)}
           <Lock className="w-3 h-3 shrink-0" />

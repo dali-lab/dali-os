@@ -271,7 +271,7 @@ export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
     return (s: Session, onAttendance?: () => void, show: { modules: boolean } = { modules: true }) => {
       const sessionAssignments = assignments.filter((a) => a.sessionId === s.id);
       return (
-        <div className="flex flex-col gap-2 rounded-os-item bg-os-well px-4 py-3 text-sm">
+        <div className="flex flex-col gap-2 rounded-os-item bg-os-raised px-4 py-3 text-sm border border-os-container">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="text-os-grey">
               {totalRosterStudents > 0

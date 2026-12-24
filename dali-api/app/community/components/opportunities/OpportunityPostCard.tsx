@@ -96,7 +96,7 @@ function JobAttachment({ post }: { post: Post }) {
   const responded = post.viewerResponded || respond.formData?.get("intent") === "interested";
   const meta = [job.companyName, job.location, job.jobType, job.willRefer ? "Will refer" : null].filter(Boolean);
   return (
-    <div className="flex items-center gap-3 rounded-os-item border border-os-container bg-os-well p-3">
+    <div className="flex items-center gap-3 rounded-os-item border border-os-container bg-os-raised p-3">
       <LogoBlock name={job.companyName ?? "?"} logoUrl={job.logoUrl} color={job.blockColor} size={40} />
       <div className="min-w-0 flex-1">
         {job.url ? (
@@ -139,7 +139,7 @@ function ChatAttachment({ post }: { post: Post }) {
     post.responseCount > 0 ? `${post.responseCount} offered` : null,
   ].filter(Boolean);
   return (
-    <div className="flex items-center gap-3 rounded-os-item border border-os-container bg-os-well p-3">
+    <div className="flex items-center gap-3 rounded-os-item border border-os-container bg-os-raised p-3">
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-os-item bg-os-card text-os-accent">
         <Coffee className="h-5 w-5" aria-hidden />
       </span>
@@ -198,7 +198,7 @@ function PostMenu({ post }: { post: Post }) {
 function StillOpenPrompt({ post }: { post: Post }) {
   const act = useFetcher();
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-os-item bg-os-well px-3 py-2 text-sm text-foreground">
+    <div className="flex flex-wrap items-center gap-2 rounded-os-item bg-os-raised px-3 py-2 text-sm text-foreground border border-os-container">
       <span className="mr-auto">Is this still open?</span>
       <Button
         size="xs"

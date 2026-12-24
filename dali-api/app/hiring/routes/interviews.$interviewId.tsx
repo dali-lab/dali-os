@@ -642,7 +642,7 @@ export default function InterviewDetailPage() {
             </h3>
             {isCompleted ? (
               <div className="flex flex-wrap items-center gap-3">
-                <span className="inline-flex items-center gap-2 rounded-os-item bg-os-well px-4 py-2">
+                <span className="inline-flex items-center gap-2 rounded-os-item bg-os-raised px-4 py-2 border border-os-container">
                   <Check className="h-4 w-4 text-os-accent" aria-hidden />
                   <span className="text-sm font-medium text-foreground">
                     {interview.recommendation ?? recommendation}

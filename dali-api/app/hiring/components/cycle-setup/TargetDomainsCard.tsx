@@ -59,7 +59,7 @@ export function TargetDomainsCard({
       {cycleDomains.length > 0 && (
         <ul className="flex flex-col gap-2">
           {cycleDomains.map((d) => (
-            <li key={d.domainId} className="flex flex-wrap items-center justify-between gap-3 rounded-os-item bg-os-well px-4 py-3">
+            <li key={d.domainId} className="flex flex-wrap items-center justify-between gap-3 rounded-os-item bg-os-raised px-4 py-3 border border-os-container">
               <span className="flex flex-col gap-1">
                 <span className="flex items-center gap-2 text-sm text-foreground">
                   {!d.isReady && <NotReadyIcon />}
