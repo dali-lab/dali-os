@@ -1,3 +1,4 @@
+import { Table } from "~/components/ui/Table";
 import { boardPolicy } from "~/projects/lib/board-policy";
 import { OutreachBulkBar } from "~/alumni/components/outreach/OutreachBulkBar";
 import { useOutreachOptional } from "~/alumni/components/outreach/outreach-context";
@@ -33,7 +34,6 @@ import {
   type ListSort,
 } from "../list/list-model";
 import type { ListViewProps } from "./props";
-import { TD, TH } from "../list/table-styles";
 import { carryLabel } from "../board/model";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { ArchivedTag } from "../ArchivedTag";
@@ -211,12 +211,11 @@ export function ListView({ tasks, allTasks, sprint, display, openTask }: ListVie
   return (
     <div data-view="list" className="min-w-0">
       <div className="overflow-hidden rounded-lg border border-border bg-card">
-        <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] text-sm">
+        <Table dense card={false} minWidth={640}>
           <thead>
-            <tr className="border-b border-border">
+            <tr>
               {canEdit && (
-                <th className={cn(TH, "w-10")}>
+                <th data-check className="w-10">
                   <Checkbox
                     tone="os"
                     aria-label="Select all tasks"
@@ -226,14 +225,14 @@ export function ListView({ tasks, allTasks, sprint, display, openTask }: ListVie
                   />
                 </th>
               )}
-              {!isOutreach && <SortableTh className={TH} label="Task" sortKey="task" sort={sort} onSort={onSort} />}
+              {!isOutreach && <SortableTh label="Task" sortKey="task" sort={sort} onSort={onSort} />}
               {columns.map((c) =>
                 c === "blockedBy" ? (
-                  <th key={c} scope="col" className={TH}>
+                  <th key={c} scope="col">
                     {LIST_COLUMN_LABELS[c]}
                   </th>
                 ) : (
-                  <SortableTh key={c} className={TH} label={LIST_COLUMN_LABELS[c]} sortKey={c} sort={sort} onSort={onSort} />
+                  <SortableTh key={c} label={LIST_COLUMN_LABELS[c]} sortKey={c} sort={sort} onSort={onSort} />
                 ),
               )}
             </tr>
@@ -245,20 +244,16 @@ export function ListView({ tasks, allTasks, sprint, display, openTask }: ListVie
               return (
                 <tr
                   key={t.id}
-                  data-selected={isSelected || undefined}
                   data-attention={reason || undefined}
-                  className={cn(
-                    "border-b border-border transition-colors duration-150 last:border-b-0 hover:bg-muted/40",
-                    isSelected && "bg-os-accent-ink/10",
-                    reason && "[box-shadow:inset_0_0_0_1.5px_color-mix(in_srgb,var(--color-os-amber)_55%,transparent)]",
-                  )}
+                  data-selected={isSelected || undefined}
+                  className={cn(reason && "[box-shadow:inset_0_0_0_1.5px_color-mix(in_srgb,var(--color-os-amber)_55%,transparent)]")}
                 >
                   {canEdit && (
-                    <td className={cn(TD, "w-10")}>
+                    <td data-check className="w-10">
                       <Checkbox tone="os" aria-label={`Select ${isOutreach ? alumNameOf(t, outreach?.alumni ?? new Map()) : t.title}`} checked={isSelected} onChange={onRowChange(t.id)} />
                     </td>
                   )}
-                  {!isOutreach && <td className={cn(TD, "min-w-[14rem]")}>
+                  {!isOutreach && <td className="min-w-[14rem]">
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
@@ -274,7 +269,7 @@ export function ListView({ tasks, allTasks, sprint, display, openTask }: ListVie
                     </div>
                   </td>}
                   {columns.map((c) => (
-                    <td key={c} className={TD}>
+                    <td key={c}>
                       <Cell
                         task={t}
                         column={c}
@@ -294,8 +289,7 @@ export function ListView({ tasks, allTasks, sprint, display, openTask }: ListVie
               );
             })}
           </tbody>
-        </table>
-        </div>
+        </Table>
         {rows.length === 0 && (
           <div data-testid="list-empty">
             {filtered ? (

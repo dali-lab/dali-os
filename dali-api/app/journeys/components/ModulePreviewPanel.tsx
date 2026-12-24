@@ -123,7 +123,7 @@ export function ModulePreviewPanel({
   return (
     <aside
       aria-label={`${moduleTitle(mod)} details`}
-      className="os-glass rounded-os-card"
+      className="border border-border bg-card rounded-os-card"
     >
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 px-6 pt-5">
         <div className="min-w-0 max-w-2xl">

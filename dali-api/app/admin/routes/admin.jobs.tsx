@@ -1,3 +1,4 @@
+import { Table } from "~/components/ui/Table";
 import { ListChecks } from "lucide-react";
 import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
 import { formatMonthDayTime } from "~/lib/display";
@@ -10,7 +11,7 @@ import { Loader2, Play, RotateCw } from "lucide-react";
 import { IconButton } from "~/components/ui/IconButton";
 import type { Route } from "./+types/admin.jobs";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
-import { Pill, adminTable, type Tone } from "~/admin/components/console-ui";
+import { Pill, type Tone } from "~/admin/components/console-ui";
 import { JobsEmpty } from "~/admin/components/AdminEmptyStates";
 import { useOsChrome } from "~/components/os-chrome";
 import { Toggle } from "~/components/ui/Toggle";
@@ -409,8 +410,8 @@ function JobRow({ job, onOpen }: { job: JobView; onOpen: () => void }) {
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 
   return (
-    <tr className={cn(adminTable.row, "cursor-pointer hover:bg-muted/30")} onClick={onOpen}>
-      <td className={adminTable.td}>
+    <tr className="cursor-pointer" onClick={onOpen}>
+      <td>
         <button
           type="button"
           onClick={(e) => {
@@ -422,21 +423,21 @@ function JobRow({ job, onOpen }: { job: JobView; onOpen: () => void }) {
           {job.name}
         </button>
       </td>
-      <td className={cn(adminTable.td, "whitespace-nowrap")}>
+      <td className="whitespace-nowrap">
         <Pill tone={state.tone}>{state.label}</Pill>
       </td>
-      <td className={adminTable.td}>
+      <td>
         <p className="whitespace-nowrap text-foreground">{formatInterval(job.intervalMinutes)}</p>
         <p className="whitespace-nowrap text-xs text-muted-foreground">
           {job.lockedUntil || !controls.enabled ? "" : "Next: "}
           {nextRunLabel(job, controls, timeZone)}
         </p>
       </td>
-      <td className={adminTable.td}>
+      <td>
         <p className="whitespace-nowrap text-foreground">{formatMonthDayTime(job.lastRunAt, timeZone)}</p>
         {summary && <p className="max-w-[16rem] truncate text-xs text-muted-foreground">{summary}</p>}
       </td>
-      <td className={adminTable.td} onClick={stop}>
+      <td onClick={stop}>
         <div className="flex items-center justify-end gap-2">
           <IconButton
             label={controls.running ? "Running…" : controls.failing ? "Retry now" : "Run now"}
@@ -509,12 +510,11 @@ export default function AdminJobs() {
           <JobsEmpty filtered />
         </div>
       ) : (
-        <div className={cn(adminTable.wrap, "os-scroll")}>
-          <table className="w-full min-w-[720px]">
+        <Table minWidth={720}>
             <thead>
               <tr>
                 {COLUMNS.map((label) => (
-                  <th key={label || "actions"} className={adminTable.th}>
+                  <th key={label || "actions"}>
                     {label}
                   </th>
                 ))}
@@ -525,8 +525,7 @@ export default function AdminJobs() {
                 <JobRow key={job.name} job={job} onOpen={() => openPanel(job.name)} />
               ))}
             </tbody>
-          </table>
-        </div>
+          </Table>
       )}
       {openJobView && (
         <JobPanel

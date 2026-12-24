@@ -1,3 +1,4 @@
+import { CoverCard } from "~/components/ui/CoverCard";
 import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useMemo, useState } from "react";
 import { Clock, Layers, Shapes, User, type LucideIcon } from "lucide-react";
@@ -48,22 +49,13 @@ export function recentMeta(item: HomeItem): string {
 
 function RecentCard({ item, onOpen }: { item: HomeItem; onOpen: (href: string) => void }) {
   return (
-    <button
-      type="button"
+    <CoverCard
       data-testid={`home-recent-${item.id}`}
-      onClick={() => onOpen(item.href)}
-      className="flex min-w-0 flex-col os-glass os-glass-gloss overflow-hidden rounded-xl text-left transition-[background-color,transform,box-shadow] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] hover:-translate-y-0.5 hover:shadow-[0_14px_32px_-12px_var(--color-os-shadow)] active:translate-y-0 active:scale-[0.99] motion-reduce:transition-none motion-reduce:hover:translate-y-0"
-    >
-      <div className="h-[116px] shrink-0 overflow-hidden">
-        <RecentPreview item={item} />
-      </div>
-      <div className="flex min-w-0 flex-col gap-[3px] px-3.5 py-3">
-        <p className="truncate text-sm font-semibold leading-[18px] text-foreground">{item.title || "Untitled"}</p>
-        <p className="truncate text-xs leading-4 text-muted-foreground">
-          {item.spaceLabel} · {recentMeta(item)}
-        </p>
-      </div>
-    </button>
+      onOpen={() => onOpen(item.href)}
+      cover={<RecentPreview item={item} />}
+      title={item.title || "Untitled"}
+      facts={`${item.spaceLabel}, ${recentMeta(item)}`}
+    />
   );
 }
 
@@ -71,7 +63,7 @@ function MeetingCard({ meeting, onOpen }: { meeting: HomeMeeting; onOpen: (href:
   const when = meetingWhen(meeting.startsAt);
   const space: SpaceLink | null = meeting.space;
   return (
-    <div data-testid={`home-meeting-${meeting.id}`} className="os-glass os-glass-gloss flex min-w-0 flex-col gap-3 rounded-xl p-4">
+    <div data-testid={`home-meeting-${meeting.id}`} className="border border-border bg-card flex min-w-0 flex-col gap-3 rounded-xl p-4">
       <div className="flex items-start gap-3">
         {space && <SpaceTile id={space.id} name={space.name} iconEmoji={space.iconEmoji} size="md" />}
         <div className="min-w-0">
@@ -198,7 +190,7 @@ export function HomePanel({ spaces, onOpen }: { spaces: SpaceLink[]; onOpen: (hr
       {data && (
         <Section title="Recent" testid="home-recents">
           {data.recents.length === 0 ? (
-            <EmptyState art="recent" title="Nothing opened yet" className="os-glass os-glass-gloss rounded-xl">
+            <EmptyState art="recent" title="Nothing opened yet" className="border border-border bg-card rounded-xl">
               Documents and files you open or edit show up here.
             </EmptyState>
           ) : (
@@ -213,7 +205,7 @@ export function HomePanel({ spaces, onOpen }: { spaces: SpaceLink[]; onOpen: (hr
       {data && (
         <Section title="Starred" testid="home-starred">
           {data.starred.length === 0 ? (
-            <EmptyState art="starred" title="Nothing starred yet" className="os-glass os-glass-gloss rounded-xl">
+            <EmptyState art="starred" title="Nothing starred yet" className="border border-border bg-card rounded-xl">
               Documents you star from their top bar or the Drive menu show up here.
             </EmptyState>
           ) : (

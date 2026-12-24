@@ -1,3 +1,4 @@
+import { Table } from "~/components/ui/Table";
 import { PageTitle } from "~/components/PageTitle";
 import type { Route } from "./+types/help.shortcuts";
 import { SHORTCUT_SECTIONS, type ShortcutSection } from "~/lib/shortcuts";
@@ -44,18 +45,18 @@ function Section({ section }: { section: ShortcutSection }) {
   return (
     <section className="mt-6">
       <h2 className="text-lg font-semibold text-foreground">{section.title}</h2>
-      <table className="mt-3 w-full text-sm">
+      <Table dense card={false}>
         <tbody>
           {section.rows.map(({ keys, action }) => (
-            <tr key={`${keys} ${action}`} className="border-b border-border last:border-b-0">
-              <td className="w-48 py-2 align-top">
+            <tr key={`${keys} ${action}`} className="last:border-b-0">
+              <td className="w-48">
                 <Kbd>{keys}</Kbd>
               </td>
-              <td className="py-2 text-foreground">{action}</td>
+              <td className="text-foreground">{action}</td>
             </tr>
           ))}
         </tbody>
-      </table>
+      </Table>
     </section>
   );
 }

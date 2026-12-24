@@ -1,3 +1,4 @@
+import { Table } from "~/components/ui/Table";
 import { useState } from "react";
 import { Form } from "react-router";
 import { Pill } from "~/components/ui/Pill";
@@ -5,7 +6,6 @@ import { Check, Minus, X } from "lucide-react";
 import { Button } from "~/components/ui/Button";
 import { Segmented } from "~/components/ui/Segmented";
 import { Select, Tooltip, InfoTip } from "~/components/ui/floating";
-import { cn } from "~/lib/cn";
 import { isSessionPast, summarizeAttendance } from "~/education/lib/session-time";
 
 // The roster answers two questions with one grid: who is falling behind
@@ -156,11 +156,10 @@ export function RosterMatrix({
           onSaved={() => setMarking(false)}
         />
       ) : view === "attendance" ? (
-        <div className="relative overflow-x-auto rounded-os-card bg-card border border-border">
-          <table className="w-full text-sm">
+        <Table dense>
             <thead>
-              <tr className="border-b border-border">
-                <th className="sticky left-0 z-10 bg-card px-5 py-3 text-left font-medium text-muted-foreground">
+              <tr>
+                <th className="sticky left-0 z-10">
                   Student
                 </th>
                 {sessions.map((s) => (
@@ -183,7 +182,7 @@ export function RosterMatrix({
                     </Tooltip>
                   </th>
                 ))}
-                <th className="whitespace-nowrap px-5 py-3 text-right font-medium text-muted-foreground">
+                <th className="text-right">
                   <span className="inline-flex items-center gap-1">
                     Attended
                     <InfoTip
@@ -194,12 +193,12 @@ export function RosterMatrix({
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody>
               {students.map((st) => {
                 const pct = held > 0 ? Math.round((st.attended / held) * 100) : 0;
                 return (
-                  <tr key={st.applicationId} className="hover:bg-os-well/60">
-                    <td className="sticky left-0 z-10 whitespace-nowrap bg-card px-5 py-2.5 font-medium text-foreground">
+                  <tr key={st.applicationId}>
+                    <td className="sticky left-0 z-10 whitespace-nowrap font-medium text-foreground">
                       {st.name}
                     </td>
                     {sessions.map((s) => {
@@ -230,7 +229,7 @@ export function RosterMatrix({
                         </td>
                       );
                     })}
-                    <td className="px-4 py-2 text-right tabular-nums whitespace-nowrap">
+                    <td className="text-right whitespace-nowrap">
                       <span className="text-foreground">
                         {st.attended}/{held}
                       </span>{" "}
@@ -250,8 +249,7 @@ export function RosterMatrix({
                 );
               })}
             </tbody>
-          </table>
-        </div>
+          </Table>
       ) : (
         <PerformanceTable
           sessions={sessions}
@@ -287,14 +285,13 @@ function PerformanceTable({
         Completion is attendance-based — assignment scores are informational only and do not gate
         course completion.
       </p>
-      <div className="relative overflow-x-auto rounded-os-card bg-card border border-border">
-        <table className="w-full text-sm">
+      <Table dense>
           <thead>
-            <tr className="border-b border-border">
-              <th className="sticky left-0 z-10 bg-card px-5 py-3 text-left font-medium text-muted-foreground">
+            <tr>
+              <th className="sticky left-0 z-10">
                 Student
               </th>
-              <th className="whitespace-nowrap px-3 py-3 text-right font-medium text-muted-foreground">
+              <th className="text-right">
                 <span className="inline-flex items-center gap-1">
                   Attendance %
                   <InfoTip
@@ -306,7 +303,7 @@ function PerformanceTable({
               {assignments.map((a) => (
                 <Tooltip key={a.id} content={a.title}>
                   <th
-                    className="max-w-[120px] px-3 py-3 text-center font-medium text-muted-foreground"
+                    className="max-w-[120px] text-center"
                   >
                     <span className="block truncate max-w-[120px]">{a.title}</span>
                     {a.points != null && (
@@ -315,7 +312,7 @@ function PerformanceTable({
                   </th>
                 </Tooltip>
               ))}
-              <th className="whitespace-nowrap px-5 py-3 text-center font-medium text-muted-foreground">
+              <th className="text-center">
                 <span className="inline-flex items-center gap-1">
                   Completion
                   <InfoTip
@@ -326,7 +323,7 @@ function PerformanceTable({
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-border">
+          <tbody>
             {students.map((st) => {
               const summary = summarizeAttendance(
                 sessions,
@@ -337,11 +334,11 @@ function PerformanceTable({
                 held > 0 ? Math.round(((summary.present + summary.excused) / held) * 100) : 0;
               const eligible = completionByApp[st.applicationId] ?? false;
               return (
-                <tr key={st.applicationId} className="hover:bg-os-well/60">
-                  <td className="sticky left-0 z-10 whitespace-nowrap bg-card px-5 py-2.5 font-medium text-foreground">
+                <tr key={st.applicationId}>
+                  <td className="sticky left-0 z-10 whitespace-nowrap font-medium text-foreground">
                     {st.name}
                   </td>
-                  <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">
+                  <td className="text-right whitespace-nowrap">
                     <span
                       className={
                         pct >= 80
@@ -370,7 +367,7 @@ function PerformanceTable({
                     return (
                       <Tooltip key={a.id} content={display === "—" ? "No submission" : sub?.needsRegrade ? `${display}, needs regrade` : display}>
                         <td
-                          className="px-3 py-2.5 text-center tabular-nums text-muted-foreground"
+                          className="text-center tabular-nums text-muted-foreground"
                         >
                           {display}
                           {sub?.needsRegrade && (
@@ -382,7 +379,7 @@ function PerformanceTable({
                       </Tooltip>
                     );
                   })}
-                  <td className="px-4 py-2 text-center">
+                  <td className="text-center">
                     {eligible ? (
                       <span className="inline-flex items-center gap-1 text-os-green text-xs font-semibold">
                         <Check className="h-3.5 w-3.5" aria-hidden />
@@ -396,8 +393,7 @@ function PerformanceTable({
               );
             })}
           </tbody>
-        </table>
-      </div>
+        </Table>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { Table } from "~/components/ui/Table";
 import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
 import { useState } from "react";
 import { Link, useRevalidator } from "react-router";
@@ -256,10 +257,10 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
         }
       />
       <div className="hidden sm:block -mx-6 overflow-x-auto">
-      <table className="w-full text-sm min-w-[640px]">
+      <Table card={false} minWidth={640}>
         <thead className={OS_TABLE_HEAD}>
           <tr>
-            <th className="px-6 py-3 text-left font-medium">
+            <th>
               <button
                 type="button"
                 onClick={() => toggleSort("name")}
@@ -272,7 +273,7 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
                   : <ChevronDown className="w-3 h-3" />)}
               </button>
             </th>
-            <th className="px-6 py-3 text-left font-medium">
+            <th>
               <button
                 type="button"
                 onClick={() => toggleSort("reviewers")}
@@ -285,13 +286,13 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
                   : <ChevronDown className="w-3 h-3" />)}
               </button>
             </th>
-            <th className="px-6 py-3 text-left font-medium">
+            <th>
               <span className="inline-flex items-center gap-1">
                 Decisions
                 <InfoTip content="Pre-pipeline pills show where this application stands before a formal decision — Reviewing, Interview scheduled, or Post-interview. Formal decision pills (Draft → Final → Released) appear once a decision is made." />
               </span>
             </th>
-            <th className="px-6 py-3 text-right font-medium">Actions</th>
+            <th className="text-right">Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -320,7 +321,7 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
             const daId = da?.id as string | undefined;
             return (
               <tr key={app.id} className={OS_TABLE_ROW}>
-                <td className="px-6 py-4 font-medium">
+                <td className="font-medium">
                   <span className="inline-flex items-center gap-2">
                   {daId ? (
                     <Link
@@ -335,7 +336,7 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
                   <ApplicantEngagementChip summary={emailEngagement[app.userId]} />
                   </span>
                 </td>
-                <td className="px-6 py-4">
+                <td>
                   <ReviewerAssignmentCell
                     domainApplicationId={da?.id}
                     reviews={reviews}
@@ -344,7 +345,7 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
                     rubricCriteria={rubricCriteria}
                   />
                 </td>
-                <td className="px-6 py-4">
+                <td>
                   {pills.length > 0 ? (
                     <div className="flex flex-wrap gap-1">
                       {pills.map((pill, i) => (
@@ -357,7 +358,7 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
                     <span className="text-xs text-muted-foreground">—</span>
                   )}
                 </td>
-                <td className="px-6 py-4 text-right">
+                <td className="text-right">
                   <div className="flex flex-wrap items-center justify-end gap-2">
                   {canFinalize && draftToFinalize ? (
                     <button
@@ -376,12 +377,12 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
             );
           })}
           {displayedApps.length === 0 && (
-            <tr><td colSpan={isUnderReview && canAssignReviewers ? 5 : 4} className="px-6 py-8 text-center text-muted-foreground text-sm">
+            <tr><td colSpan={isUnderReview && canAssignReviewers ? 5 : 4} className="text-center text-muted-foreground">
               {filter === "finalize" ? "No applications need finalization." : "No applications."}
             </td></tr>
           )}
         </tbody>
-      </table>
+      </Table>
       </div>
       <ul className="sm:hidden -mx-6 divide-y divide-border border-t border-border">
         {displayedApps.map((app) => {

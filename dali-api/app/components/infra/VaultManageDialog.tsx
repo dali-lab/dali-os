@@ -1,3 +1,4 @@
+import { ROW_CLASS, ROWS_CLASS, ROWS_HEAD_CLASS } from "~/components/ui/Table";
 import type { StatusMeaning } from "~/lib/status-meaning";
 import { modalCardClass } from "~/components/os-chrome";
 import { useState } from "react";
@@ -95,8 +96,8 @@ export function VaultManageDialog({
         onClose={onClose}
       />
 
-      <div className="flex flex-col divide-y divide-border text-sm">
-        <div className="grid grid-cols-[1fr_8rem_4rem_11rem] gap-3 pb-2 text-xs text-muted-foreground">
+      <div className={ROWS_CLASS}>
+        <div className={`${ROWS_HEAD_CLASS} grid grid-cols-[1fr_8rem_4rem_11rem] items-center gap-3`}>
           <span>Member</span>
           <span>Status</span>
           <span>2FA</span>
@@ -105,7 +106,7 @@ export function VaultManageDialog({
         {data.members.map((m) => {
           const status = MEMBER_STATUS[m.status];
           return (
-            <div key={m.id} className="grid grid-cols-[1fr_8rem_4rem_11rem] items-center gap-3 py-2.5">
+            <div key={m.id} className={`${ROW_CLASS} grid grid-cols-[1fr_8rem_4rem_11rem] items-center gap-3`}>
               <div className="min-w-0">
                 <p className={m.status === -1 ? "truncate text-muted-foreground" : "truncate font-medium text-foreground"}>{m.name}</p>
                 <p className={m.staffed ? "truncate text-xs text-muted-foreground" : "truncate text-xs text-os-amber"}>

@@ -1,3 +1,4 @@
+import { Table } from "~/components/ui/Table";
 import type { StatusMeaning } from "~/lib/status-meaning";
 import { useMemo, type ReactNode } from "react";
 import { cn } from "~/lib/cn";
@@ -507,17 +508,17 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                   return (
                     <div>
                       <div className="hidden sm:block -mx-6 overflow-x-auto">
-                        <table className="w-full text-sm min-w-[900px]">
+                        <Table card={false} minWidth={900}>
                           <thead className={OS_TABLE_HEAD}>
                             <tr>
-                              <th className="px-6 py-3 text-left font-medium">Applicant</th>
-                              <th className="px-6 py-3 text-left font-medium">Time</th>
-                              <th className="px-6 py-3 text-left font-medium">Location</th>
-                              <th className="px-6 py-3 text-left font-medium">Status</th>
-                              <th className="px-6 py-3 text-left font-medium">Decisions</th>
-                              <th className="px-6 py-3 text-left font-medium">In-Domain</th>
-                              <th className="px-6 py-3 text-left font-medium">Cross-Domain</th>
-                              <th className="px-6 py-3 text-right font-medium">Actions</th>
+                              <th>Applicant</th>
+                              <th>Time</th>
+                              <th>Location</th>
+                              <th>Status</th>
+                              <th>Decisions</th>
+                              <th>In-Domain</th>
+                              <th>Cross-Domain</th>
+                              <th className="text-right">Actions</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -527,7 +528,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                                 onClick={() => openReview(row)}
                                 className={cn(OS_TABLE_ROW, row.daId && "cursor-pointer")}
                               >
-                                <td className="px-6 py-4 font-medium text-foreground">
+                                <td className="font-medium text-foreground">
                                   {row.daId ? (
                                     <Link
                                       to={`/hiring/domain-lead/application/${row.daId}`}
@@ -540,8 +541,8 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                                     row.name
                                   )}
                                 </td>
-                                <td className="px-6 py-4 text-muted-foreground">{row.time}</td>
-                                <td className="px-6 py-4 text-muted-foreground text-xs">
+                                <td className="text-muted-foreground">{row.time}</td>
+                                <td className="text-muted-foreground">
                                   {row.location}
                                   {(row.videoUrl ?? row.zoomJoinUrl) && (
                                     <a href={row.videoUrl ?? row.zoomJoinUrl ?? ''} target="_blank" rel="noopener noreferrer"
@@ -549,13 +550,13 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                                        className="block text-xs text-os-accent-ink hover:text-os-accent-hover mt-0.5">Join Google meet</a>
                                   )}
                                 </td>
-                                <td className="px-6 py-4">
+                                <td>
                                   <Pill dot={statusTone(row)}>{row.status}</Pill>
                                 </td>
-                                <td className="px-6 py-4">{renderDecisionCell(row.daId)}</td>
-                                <td className="px-6 py-4 text-muted-foreground text-xs">{row.inDomain}</td>
-                                <td className="px-6 py-4 text-muted-foreground text-xs">{row.crossDomain}</td>
-                                <td className="px-6 py-4 text-right">
+                                <td>{renderDecisionCell(row.daId)}</td>
+                                <td className="text-muted-foreground">{row.inDomain}</td>
+                                <td className="text-muted-foreground">{row.crossDomain}</td>
+                                <td className="text-right">
                                   {canFinalize && row.daId && finalizableByDaId.has(row.daId) ? (
                                     <button
                                       onClick={(e) => { e.stopPropagation(); finalizeOne(row.daId); }}
@@ -570,7 +571,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                               </tr>
                             ))}
                           </tbody>
-                        </table>
+                        </Table>
                       </div>
                       <ul className="sm:hidden space-y-2">
                         {rows.map((row) => (

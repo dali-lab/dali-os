@@ -1,3 +1,4 @@
+import { Table } from "~/components/ui/Table";
 import { GraduationCap, ListChecks } from "lucide-react";
 import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
 import type { StatusMeaning } from "~/lib/status-meaning";
@@ -15,7 +16,6 @@ import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { useRowSelection } from "~/hooks/useRowSelection";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
-import { cn } from "~/lib/cn";
 import { BarButton, BulkBarShell } from "~/projects/progress/list/bulk-bar-parts";
 import { AddAlumDialog } from "./outreach/AddAlumDialog";
 import { useOutreachOptional } from "./outreach/outreach-context";
@@ -48,8 +48,6 @@ const STAGE_DOTS: Record<RosterStage, StatusMeaning> = {
   onboarded: "done",
 };
 
-const TH = "px-4 py-2.5 text-left text-xs font-medium text-muted-foreground";
-const TD = "px-4 py-2.5 align-middle";
 
 const DATE: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", year: "numeric" };
 const fmt = (iso: string) => new Date(iso).toLocaleDateString("en-US", DATE);
@@ -183,11 +181,10 @@ export function RosterTab({ rows }: { rows: RosterRow[] }) {
         count={filterCountText(shown.length, rows.length, ["alum", "alumni"])}
       />
 
-      <div className={cn("relative overflow-x-auto", os.panel)}>
-        <table className="w-full min-w-[720px] text-sm">
+      <Table minWidth={720}>
           <thead>
-            <tr className="border-b border-border">
-              <th className={cn(TH, "w-10")}>
+            <tr>
+              <th data-check className="w-10">
                 <Checkbox
                   tone="os"
                   aria-label="Select all alumni"
@@ -196,9 +193,9 @@ export function RosterTab({ rows }: { rows: RosterRow[] }) {
                   onChange={toggleAll}
                 />
               </th>
-              <SortableTh className={TH} label="Name" sortKey="name" sort={sort} onSort={(k) => setSort((c) => nextRosterSort(c, k))} />
+              <SortableTh label="Name" sortKey="name" sort={sort} onSort={(k) => setSort((c) => nextRosterSort(c, k))} />
               {visibleColumns.map((c) => (
-                <SortableTh key={c} className={TH} label={ROSTER_COLUMN_LABELS[c]} sortKey={c} sort={sort} onSort={(k) => setSort((cur) => nextRosterSort(cur, k))} />
+                <SortableTh key={c} label={ROSTER_COLUMN_LABELS[c]} sortKey={c} sort={sort} onSort={(k) => setSort((cur) => nextRosterSort(cur, k))} />
               ))}
             </tr>
           </thead>
@@ -228,8 +225,8 @@ export function RosterTab({ rows }: { rows: RosterRow[] }) {
               </tr>
             )}
             {shown.map((r) => (
-              <tr key={r.id} data-selected={selected.has(r.id) || undefined} className={cn("border-b border-border last:border-b-0 hover:bg-muted/40", selected.has(r.id) && "bg-os-accent-ink/10")}>
-                <td className={cn(TD, "w-10")}>
+              <tr key={r.id} data-selected={selected.has(r.id) || undefined}>
+                <td data-check className="w-10">
                   <Checkbox
                     tone="os"
                     aria-label={`Select ${r.name}`}
@@ -237,7 +234,7 @@ export function RosterTab({ rows }: { rows: RosterRow[] }) {
                     onChange={onRowChange(r.id)}
                   />
                 </td>
-                <td className={TD}>
+                <td>
                   <div className="flex flex-wrap items-center gap-2">
                     <span data-testid="roster-name" className="font-medium text-foreground">{r.name}</span>
                     {r.classYear && <span className="text-xs text-muted-foreground">{r.classYear}</span>}
@@ -245,20 +242,19 @@ export function RosterTab({ rows }: { rows: RosterRow[] }) {
                   </div>
                 </td>
                 {columns.stage && (
-                  <td className={TD}>
+                  <td>
                     <Pill dot={STAGE_DOTS[r.stage]}>{ROSTER_STAGE_LABELS[r.stage]}</Pill>
                   </td>
                 )}
-                {columns.contact && <td className={cn(TD, "text-muted-foreground")}>{r.contactEmail ?? "No address"}</td>}
-                {columns.invite && <td className={cn(TD, "whitespace-nowrap text-muted-foreground")}>{inviteCell(r)}</td>}
+                {columns.contact && <td className="text-muted-foreground">{r.contactEmail ?? "No address"}</td>}
+                {columns.invite && <td className="whitespace-nowrap text-muted-foreground">{inviteCell(r)}</td>}
                 {columns.lastSignIn && (
-                  <td className={cn(TD, "whitespace-nowrap text-muted-foreground")}>{r.lastActiveAt ? fmt(r.lastActiveAt) : "Never"}</td>
+                  <td className="whitespace-nowrap text-muted-foreground">{r.lastActiveAt ? fmt(r.lastActiveAt) : "Never"}</td>
                 )}
               </tr>
             ))}
           </tbody>
-        </table>
-      </div>
+        </Table>
 
       {selectedRows.length > 0 && (
         <BulkBarShell count={selectedRows.length} busy={busy} ariaLabel="Edit selected alumni" testId="roster-bulk-bar" onClear={clear}>

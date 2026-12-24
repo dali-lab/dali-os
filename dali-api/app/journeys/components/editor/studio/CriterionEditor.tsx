@@ -174,7 +174,7 @@ export function CriterionEditor({
       />
 
       {criterion.mode === "auto" && criterion.rule && (
-        <div className="mt-3 space-y-3 os-glass-well rounded-os-item p-3">
+        <div className="mt-3 space-y-3 border border-border bg-os-well rounded-os-item p-3">
           <Labelled label="Check that">
             <Select
               ariaLabel="Check that"

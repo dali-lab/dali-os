@@ -367,7 +367,7 @@ export default function PartnersDirectory() {
         }
       />
 
-      <div className={cn(os.panel, "overflow-hidden pt-2")}>
+      <div className={cn(os.panel, "overflow-hidden")}>
         {filtered.length === 0 ? (
           <PartnerDirectoryEmpty filtered={hasNarrowing} />
         ) : (

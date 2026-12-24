@@ -1,3 +1,4 @@
+import { Table } from "~/components/ui/Table";
 import type { StatusMeaning } from "~/lib/status-meaning";
 import { StatusMark } from "~/components/ui/Pill";
 import { modalCardClass } from "~/components/os-chrome";
@@ -6,7 +7,6 @@ import { useFetcher } from "react-router";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { Button } from "~/components/ui/Button";
 import { useToast } from "~/components/ui/toast";
-import { adminTable } from "~/admin/components/console-ui";
 import { cn } from "~/lib/cn";
 import { relativeTime } from "~/lib/relative-time";
 import type { DeliveryRowDTO } from "~/lib/webhook-detail.server";
@@ -96,14 +96,13 @@ export function DeliveriesTable({ deliveries }: { deliveries: DeliveryRowDTO[] }
           Nothing has been sent yet. Send a test event to see one here.
         </div>
       ) : (
-        <div className={cn(adminTable.wrap, "os-scroll")}>
-          <table className="w-full">
+        <Table dense>
             <thead>
               <tr>
-                <th className={cn(adminTable.th, "uppercase tracking-wider")}>Event</th>
-                <th className={cn(adminTable.th, "uppercase tracking-wider")}>Reply</th>
-                <th className={cn(adminTable.th, "text-right uppercase tracking-wider")}>When</th>
-                <th className={adminTable.th}>
+                <th>Event</th>
+                <th>Reply</th>
+                <th className="text-right">When</th>
+                <th>
                   <span className="sr-only">Actions</span>
                 </th>
               </tr>
@@ -113,8 +112,8 @@ export function DeliveriesTable({ deliveries }: { deliveries: DeliveryRowDTO[] }
                 const tone = deliveryTone(d);
                 const retryable = d.status !== "delivered";
                 return (
-                  <tr key={d.id} className={adminTable.row}>
-                    <td className={adminTable.td}>
+                  <tr key={d.id}>
+                    <td>
                       <div className="flex items-start gap-3">
                         <StatusMark meaning={tone} className="mt-1.5" />
                         <div className="min-w-0">
@@ -123,11 +122,11 @@ export function DeliveriesTable({ deliveries }: { deliveries: DeliveryRowDTO[] }
                         </div>
                       </div>
                     </td>
-                    <td className={cn(adminTable.td, "font-mono", tone === "stopped" ? "font-semibold text-destructive" : "text-muted-foreground")}>
+                    <td className={cn("font-mono", tone === "stopped" ? "font-semibold text-destructive" : "text-muted-foreground")}>
                       {d.lastStatusCode ?? "None"}
                     </td>
-                    <td className={cn(adminTable.td, "whitespace-nowrap text-right text-muted-foreground")}>{relativeTime(d.createdAt)}</td>
-                    <td className={cn(adminTable.td, "text-right")}>
+                    <td className="whitespace-nowrap text-right text-muted-foreground">{relativeTime(d.createdAt)}</td>
+                    <td className="text-right">
                       <div className="flex items-center justify-end gap-4">
                         {retryable && <RetryButton deliveryId={d.id} />}
                         <button type="button" onClick={() => setViewing(d)} className="text-sm font-medium text-os-accent-ink hover:text-os-accent-hover">
@@ -139,8 +138,7 @@ export function DeliveriesTable({ deliveries }: { deliveries: DeliveryRowDTO[] }
                 );
               })}
             </tbody>
-          </table>
-        </div>
+          </Table>
       )}
       {viewing && <DeliveryDetail delivery={viewing} onClose={() => setViewing(null)} />}
     </section>

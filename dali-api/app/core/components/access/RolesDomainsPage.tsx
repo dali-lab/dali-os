@@ -1,3 +1,4 @@
+import { Table } from "~/components/ui/Table";
 import { PageTitle } from "~/components/PageTitle";
 import { Layers, Shield } from "lucide-react";
 import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
@@ -181,15 +182,14 @@ export function RolesDomainsPage({ data }: { data: Data }) {
         count={filterCountText(visible.length, data.members.length, ["person", "people"])}
       />
 
-      <div className={cn(os.panel, "relative no-scrollbar overflow-x-auto")}>
-        <table className="w-full min-w-[820px]">
+      <Table minWidth={820}>
           <thead>
-            <tr className="text-left text-xs font-semibold text-os-muted">
-              <th className="whitespace-nowrap px-4 py-3 pl-6">Member</th>
-              <th className="whitespace-nowrap px-4 py-3">Lab access</th>
-              <th className="whitespace-nowrap px-4 py-3">Core</th>
-              <th className="whitespace-nowrap px-4 py-3">Domains</th>
-              <th className="px-4 py-3 pr-6">
+            <tr>
+              <th>Member</th>
+              <th>Lab access</th>
+              <th>Core</th>
+              <th>Domains</th>
+              <th>
                 <span className="sr-only">Edit</span>
               </th>
             </tr>
@@ -198,10 +198,10 @@ export function RolesDomainsPage({ data }: { data: Data }) {
             {shown.map((m) => (
               <tr
                 key={m.id}
-                className="cursor-pointer border-t border-border transition-colors hover:bg-os-card-hover"
+                className="cursor-pointer"
                 onClick={() => setSelectedId(m.id)}
               >
-                <td className="px-4 py-3.5 pl-6">
+                <td>
                   <div className="flex items-center gap-3">
                     <Avatar photoUrl={m.photoUrl} name={m.name} size="sm" userId={m.id} />
                     <div className="min-w-0">
@@ -223,7 +223,7 @@ export function RolesDomainsPage({ data }: { data: Data }) {
                     </div>
                   </div>
                 </td>
-                <td className="px-4 py-3.5">
+                <td>
                   {m.access === "none" ? (
                     <span className="text-sm text-os-muted">Member</span>
                   ) : (
@@ -232,14 +232,14 @@ export function RolesDomainsPage({ data }: { data: Data }) {
                     </Pill>
                   )}
                 </td>
-                <td className="px-4 py-3.5 text-sm">
+                <td>
                   {m.coreTitles.length ? (
                     <span className="text-foreground">{coreLabel(m.coreTitles)}</span>
                   ) : (
                     <span className="text-os-muted">None</span>
                   )}
                 </td>
-                <td className="px-4 py-3.5">
+                <td>
                   {m.domains.length === 0 ? (
                     <span className="text-sm text-os-muted">None</span>
                   ) : (
@@ -261,21 +261,20 @@ export function RolesDomainsPage({ data }: { data: Data }) {
                     </span>
                   )}
                 </td>
-                <td className="px-4 py-3.5 pr-6 text-right">
+                <td className="text-right">
                   <ChevronRight className="ml-auto h-4 w-4 text-os-muted" aria-hidden />
                 </td>
               </tr>
             ))}
             {visible.length === 0 && (
-              <tr className="border-t border-border">
-                <td colSpan={5} className="px-6 py-12 text-center text-sm text-os-muted">
+              <tr>
+                <td colSpan={5} className="text-center text-os-muted">
                   No one matches these filters.
                 </td>
               </tr>
             )}
           </tbody>
-        </table>
-      </div>
+        </Table>
       <LoadMore {...pager} />
 
       <MemberAccessDrawer

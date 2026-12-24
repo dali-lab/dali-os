@@ -33,16 +33,15 @@ const cardEl = <HubCard cover={null} title="Design hub" description="Figma and c
 describe("hub card", () => {
   it("doesn't name its parts for a view transition while resting", async () => {
     await mount(cardEl);
-    expect(card().style.viewTransitionName).toBe("");
-    expect(host.querySelector("h2")!.style.viewTransitionName).toBe("");
-    expect(card().className).not.toContain("hub-card-launching");
+    expect(host.querySelector("article")!.style.viewTransitionName).toBe("");
+    expect(host.querySelector("h3")!.style.viewTransitionName).toBe("");
+    expect(host.querySelector("article")!.className).not.toContain("hub-card-launching");
   });
 
-  it("launches its arrow on a plain click", async () => {
+  it("presses on a plain click", async () => {
     await mount(<div onClickCapture={(e) => e.preventDefault()}>{cardEl}</div>);
     await act(async () => card().dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 })));
-    expect(card().className).toContain("hub-card-launching");
-    expect(card().querySelector(".hub-card-arrow")).not.toBeNull();
+    expect(host.querySelector("article")!.className).toContain("hub-card-launching");
   });
 
   it("doesn't launch when opening in a new tab", async () => {
@@ -50,7 +49,7 @@ describe("hub card", () => {
     await act(async () =>
       card().dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0, metaKey: true })),
     );
-    expect(card().className).not.toContain("hub-card-launching");
+    expect(host.querySelector("article")!.className).not.toContain("hub-card-launching");
   });
 });
 

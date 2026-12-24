@@ -1,3 +1,5 @@
+import { CoverCard } from "~/components/ui/CoverCard";
+import { Table } from "~/components/ui/Table";
 import { PageTitle } from "~/components/PageTitle";
 import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
 import { useMemo, useState, type ComponentProps } from "react";
@@ -188,42 +190,30 @@ function sessionsLabel(n: number) {
 function OfferingCard({ offering, base }: { offering: BrowseOffering; base: Base }) {
   const tz = useUserTimeZone();
   return (
-    <article className="flex flex-col overflow-hidden rounded-os-card bg-card border border-border">
-      <OfferingCoverArt src={offering.coverSrc} className="h-[150px]">
-        {!offering.coverSrc && (
-          <div className="absolute inset-0 flex items-center justify-center">
-            <OfferingTypeTile type={offering.type} size="lg" />
-          </div>
-        )}
-        <div className="absolute left-3 top-3">
-          <SignUpChip offering={offering} />
-        </div>
-        <span className={cn(CHIP, "absolute right-3 top-3")}>{offering.type}</span>
-      </OfferingCoverArt>
-      <div className="flex flex-1 flex-col gap-3 p-[17px]">
-        <div className="min-w-0">
-          <Link
-            to={`${base}/${offering.id}`}
-            className="block truncate text-lg font-semibold text-foreground hover:underline"
-          >
-            {offering.title}
-          </Link>
-          <p className="mt-0.5 text-sm text-muted-foreground">{whenLabel(offering, tz)}</p>
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {offering.termCode && <Pill>{offering.termCode}</Pill>}
-          <Pill>{sessionsLabel(offering.sessionCount)}</Pill>
-          {offering.locations.slice(0, 1).map((l) => (
-            <Pill key={l}>
-              {l}
-            </Pill>
-          ))}
-        </div>
-        <div className="mt-auto pt-1">
-          <OfferingAction offering={offering} base={base} block />
-        </div>
-      </div>
-    </article>
+    <CoverCard
+      to={`${base}/${offering.id}`}
+      cover={
+        <OfferingCoverArt src={offering.coverSrc} className="h-full">
+          {!offering.coverSrc && (
+            <div className="absolute inset-0 flex items-center justify-center">
+              <OfferingTypeTile type={offering.type} size="lg" />
+            </div>
+          )}
+        </OfferingCoverArt>
+      }
+      title={offering.title}
+      status={<Pill dot={offering.signUpsOpen ? "done" : "unset"}>{signUpStateLabel(offering, tz)}</Pill>}
+      facts={[
+        whenLabel(offering, tz),
+        offering.type,
+        offering.termCode,
+        sessionsLabel(offering.sessionCount),
+        ...offering.locations.slice(0, 1),
+      ]
+        .filter(Boolean)
+        .join(", ")}
+      action={<OfferingAction offering={offering} base={base} block />}
+    />
   );
 }
 
@@ -231,14 +221,13 @@ function OfferingsTable({ offerings, base }: { offerings: BrowseOffering[]; base
   const tz = useUserTimeZone();
   const navigate = useNavigate();
   return (
-    <div className="overflow-x-auto rounded-os-card bg-card border border-border">
-      <table className="w-full min-w-[640px] text-sm">
-        <thead className="text-xs uppercase tracking-wide text-muted-foreground">
+    <Table minWidth={640}>
+        <thead>
           <tr>
-            <th className="px-5 py-3 text-left font-semibold">Course</th>
-            <th className="px-5 py-3 text-left font-semibold">When</th>
-            <th className="px-5 py-3 text-left font-semibold">Status</th>
-            <th className="px-5 py-3">
+            <th>Course</th>
+            <th>When</th>
+            <th>Status</th>
+            <th>
               <span className="sr-only">Action</span>
             </th>
           </tr>
@@ -248,9 +237,9 @@ function OfferingsTable({ offerings, base }: { offerings: BrowseOffering[]; base
             <tr
               key={o.id}
               onClick={() => navigate(`${base}/${o.id}`)}
-              className="cursor-pointer border-t border-border hover:bg-os-hover"
+              className="cursor-pointer"
             >
-              <td className="px-5 py-3">
+              <td>
                 <Link
                   to={`${base}/${o.id}`}
                   onClick={(e) => e.stopPropagation()}
@@ -262,20 +251,19 @@ function OfferingsTable({ offerings, base }: { offerings: BrowseOffering[]; base
                   {[o.termCode, o.type, sessionsLabel(o.sessionCount), ...o.locations.slice(0, 1)].filter(Boolean).join(" · ")}
                 </p>
               </td>
-              <td className="px-5 py-3 text-muted-foreground">{whenLabel(o, tz)}</td>
-              <td className="px-5 py-3">
+              <td className="text-muted-foreground">{whenLabel(o, tz)}</td>
+              <td>
                 <Pill dot={o.signUpsOpen ? "done" : "unset"}>
                   {signUpStateLabel(o, tz)}
                 </Pill>
               </td>
-              <td className="px-5 py-3 text-right" onClick={(e) => e.stopPropagation()}>
+              <td className="text-right" onClick={(e) => e.stopPropagation()}>
                 <OfferingAction offering={o} base={base} />
               </td>
             </tr>
           ))}
         </tbody>
-      </table>
-    </div>
+      </Table>
   );
 }
 

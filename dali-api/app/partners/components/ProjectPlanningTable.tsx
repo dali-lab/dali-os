@@ -1,10 +1,11 @@
+import { ROW_CLASS, ROWS_HEAD_CLASS } from "~/components/ui/Table";
 import { cn } from "~/lib/cn";
 import { planningStateLabel, type PlanningProjectModel, type PlanningProjectRow } from "../lib/planning-gap";
 import { spotsLabel } from "./PlanningTable";
 import { maintenanceLabel } from "../lib/partner-renewals";
 import type { PlanningMaintainingRow } from "../lib/planning-gap.server";
 
-const GRID = "grid grid-cols-[minmax(200px,1.6fr)_minmax(110px,0.7fr)_minmax(120px,0.8fr)_60px_minmax(200px,1.6fr)] items-center gap-4 px-4";
+const GRID = "grid grid-cols-[minmax(200px,1.6fr)_minmax(110px,0.7fr)_minmax(120px,0.8fr)_60px_minmax(200px,1.6fr)] items-center gap-4";
 
 function ProjectRow({
   row,
@@ -15,7 +16,7 @@ function ProjectRow({
 }) {
   const cells = (
     <>
-      <span className="min-w-0 truncate font-medium text-foreground">
+      <span className="min-w-0 truncate font-semibold text-foreground">
         {row.iconEmoji && <span aria-hidden className="mr-1.5">{row.iconEmoji}</span>}
         {row.name}
       </span>
@@ -29,7 +30,7 @@ function ProjectRow({
   );
   const rowClass = cn(
     GRID,
-    "border-t border-border py-2.5 text-left text-sm transition-colors hover:bg-os-card-hover",
+    ROW_CLASS,
     !row.counted && "opacity-45",
   );
   return (
@@ -55,7 +56,7 @@ function Group({
   if (rows.length === 0) return null;
   return (
     <>
-      <div className="flex items-center gap-2 border-t border-border px-4 py-2 text-xs font-medium text-muted-foreground">
+      <div className="flex items-center gap-2 border-t border-border px-5 py-2 text-xs font-semibold text-muted-foreground">
         {label}
         <span className="rounded-full bg-os-accent px-2 py-0.5 font-bold tabular-nums text-os-on-accent">
           {rows.length}
@@ -90,7 +91,7 @@ export function ProjectPlanningTable({
   return (
     <div className="overflow-x-auto rounded-os-card bg-card border border-border">
       <div className="min-w-[840px]">
-        <div className={cn(GRID, "py-2.5 text-xs font-medium text-muted-foreground")}>
+        <div className={cn(GRID, ROWS_HEAD_CLASS)}>
           <span>Project</span>
           <span>State</span>
           <span>PI</span>
@@ -99,7 +100,7 @@ export function ProjectPlanningTable({
         </div>
         <Group label="Renewing" rows={renewing} onRowClick={onRowClick} />
         <Group label="New" rows={fresh} onRowClick={onRowClick} />
-        <div className={cn(GRID, "border-t border-os-container-hi py-3 text-sm font-semibold text-foreground")}>
+        <div className={cn(GRID, ROW_CLASS, "font-semibold text-foreground")}>
           <span>Total</span>
           <span />
           <span />

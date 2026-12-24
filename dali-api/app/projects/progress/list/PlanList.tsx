@@ -1,3 +1,4 @@
+import { Table } from "~/components/ui/Table";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, Plus } from "lucide-react";
 import { useRevalidator } from "react-router";
@@ -24,7 +25,6 @@ import { storyTargetEpic, useCreateRequest } from "../timeline/planning";
 import { createEpic, createStory, setArchived, type PlanKind } from "../timeline/actions";
 import type { ProgressTask } from "../types";
 import { NO_OWNER, buildPlanRows, filterPlanRowsByDependencies, type PlanCounts, type PlanEpicRow, type PlanOwner } from "./plan-model";
-import { TD, TH } from "./table-styles";
 
 const TITLE_COLUMN = "Epic or story";
 const ColumnsContext = createContext<Record<PlanColumn, boolean>>({ status: true, sprints: true, done: true, owner: true });
@@ -90,7 +90,7 @@ function AddRow({
   const colSpan = useColSpan();
   return (
     <tr className={ROW}>
-      <td colSpan={colSpan} className={cn(TD, "py-1.5", indent && "pl-10 first:pl-10")}>
+      <td colSpan={colSpan} className={cn(indent && "pl-10 first:pl-10")}>
         {open ? (
           <div className="flex max-w-sm">
             <NameField
@@ -158,7 +158,7 @@ function Cells({ children }: { children: ReactNode[] }) {
     <>
       {children.map((c, i) =>
         columns[PLAN_COLUMNS[i]!] ? (
-          <td key={i} className={TD}>
+          <td key={i}>
             {c}
           </td>
         ) : null,
@@ -246,15 +246,14 @@ export function PlanList({ tasks, filtered, hiddenEpicIds }: { tasks: ProgressTa
     <ColumnsContext.Provider value={columns}>
     <div data-view="outline" className="min-w-0">
       <div className="overflow-hidden rounded-lg border border-border bg-card">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-sm">
+        <Table dense card={false} minWidth={720}>
             <thead>
-              <tr className="border-b border-border">
-                <th scope="col" className={TH}>
+              <tr>
+                <th scope="col">
                   {TITLE_COLUMN}
                 </th>
                 {shownColumns(columns).map((c) => (
-                  <th key={c} scope="col" className={TH}>
+                  <th key={c} scope="col">
                     {PLAN_COLUMN_LABELS[c]}
                   </th>
                 ))}
@@ -263,7 +262,7 @@ export function PlanList({ tasks, filtered, hiddenEpicIds }: { tasks: ProgressTa
             <tbody>
               {pickingStory && (
                 <tr data-pick-story className={ROW}>
-                  <td colSpan={1 + shownColumns(columns).length} className={cn(TD, "py-1.5")}>
+                  <td colSpan={1 + shownColumns(columns).length}>
                     <div className="flex max-w-xl">
                       <NewStoryRow
                         epics={rows.filter((r) => !r.archived).map((r) => ({ id: r.id, title: r.title }))}
@@ -307,8 +306,7 @@ export function PlanList({ tasks, filtered, hiddenEpicIds }: { tasks: ProgressTa
                 />
               )}
             </tbody>
-          </table>
-        </div>
+          </Table>
         {rows.length === 0 && (
           <div data-testid="plan-empty">
             {isFiltered ? (
@@ -375,8 +373,8 @@ function PlanEpicRows({
   const blockersFor = useBlockers();
   return (
     <>
-      <tr data-row="epic" data-epic-id={epic.id} data-archived={epic.archived || undefined} className={cn(ROW, "bg-os-well/40")}>
-        <td className={cn(TD, "min-w-[16rem]")}>
+      <tr data-row="epic" data-epic-id={epic.id} data-archived={epic.archived || undefined} className={cn(ROW)}>
+        <td className="min-w-[16rem]">
           <span className="flex items-center gap-1">
             <IconButton
               label={epic.collapsed ? `Expand ${epic.title}` : `Collapse ${epic.title}`}
@@ -413,9 +411,9 @@ function PlanEpicRows({
               data-row="story"
               data-story-id={s.id}
               data-archived={s.archived || undefined}
-              className={cn(ROW, "hover:bg-muted/40")}
+              className={cn(ROW)}
             >
-              <td className={cn(TD, "pl-10 first:pl-10")}>
+              <td>
                 <TitleCell
                   title={s.title}
                   archived={s.archived}
@@ -437,7 +435,7 @@ function PlanEpicRows({
           ))}
           {epic.loose.listed > 0 && (
             <tr data-row="loose" className={ROW}>
-              <td className={cn(TD, "pl-10 first:pl-10")}>
+              <td>
                 <button type="button" onClick={onShowLoose} className={cn(LINK, "text-muted-foreground")}>
                   Not in a story · {epic.loose.listed} {epic.loose.listed === 1 ? "task" : "tasks"}
                 </button>

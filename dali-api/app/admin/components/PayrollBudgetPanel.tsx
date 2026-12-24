@@ -1,7 +1,7 @@
+import { Table } from "~/components/ui/Table";
 import { useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { Trash2, StickyNote } from "lucide-react";
-import { adminTable } from "~/admin/components/console-ui";
 import { PayrollEmpty } from "~/admin/components/AdminEmptyStates";
 import { useOsChrome } from "~/components/os-chrome";
 import { useConfirmSubmit } from "~/components/ui/dialog";
@@ -18,10 +18,6 @@ import type {
 import type { BudgetLoaderData } from "~/admin/routes/admin.payroll.budget";
 import { Button } from "~/components/ui/Button";
 
-const TH = adminTable.th;
-const TH_NUM = cn(adminTable.th, "text-right");
-const TD = cn(adminTable.td, "text-muted-foreground");
-const TD_NUM = cn(adminTable.td, "text-right tabular-nums text-foreground");
 
 function PanelMessage({ children }: { children: React.ReactNode }) {
   const { panel } = useOsChrome();
@@ -75,20 +71,19 @@ function BudgetTable({ budget, termId }: { budget: BudgetData; termId: string })
 
   return (
     <div className="flex flex-col gap-3">
-      <div className={adminTable.wrap}>
-        <table className="w-full min-w-[960px]">
+      <Table dense minWidth={960}>
           <thead>
             <tr>
-              <th className={TH}>Project</th>
-              <th className={TH}>Chart string</th>
-              <th className={TH}>Type</th>
-              <th className={TH_NUM}>Revenue</th>
-              <th className={TH_NUM}>Adj. revenue</th>
-              <th className={TH_NUM}>Expense</th>
-              {showPurchases && <th className={TH_NUM}>Purchases</th>}
-              <th className={TH_NUM}>Net</th>
-              <th className={TH}>Notes</th>
-              <th className={TH}>
+              <th>Project</th>
+              <th>Chart string</th>
+              <th>Type</th>
+              <th className="text-right">Revenue</th>
+              <th className="text-right">Adj. revenue</th>
+              <th className="text-right">Expense</th>
+              {showPurchases && <th className="text-right">Purchases</th>}
+              <th className="text-right">Net</th>
+              <th>Notes</th>
+              <th>
                 <span className="sr-only">Actions</span>
               </th>
             </tr>
@@ -97,32 +92,31 @@ function BudgetTable({ budget, termId }: { budget: BudgetData; termId: string })
             {budget.groups.map((g) => (
               <GroupRows key={g.projectId ?? "__none__"} group={g} termId={termId} showPurchases={showPurchases} />
             ))}
-            <tr className="border-t border-border font-semibold text-foreground">
-              <td className={adminTable.td} colSpan={3}>
+            <tr className="font-semibold text-foreground">
+              <td colSpan={3}>
                 Grand total
               </td>
-              <td className={cn(TD_NUM, "font-semibold")}>
+              <td className="text-right font-semibold">
                 {formatUsd(budget.grandTotalRevenue)}
               </td>
-              <td className={cn(TD_NUM, "font-semibold")}>
+              <td className="text-right font-semibold">
                 {formatUsd(budget.grandTotalAdjustedRevenue)}
               </td>
-              <td className={cn(TD_NUM, "font-semibold")}>
+              <td className="text-right font-semibold">
                 {formatUsd(budget.grandTotalExpense)}
               </td>
               {showPurchases && (
-                <td className={cn(TD_NUM, "font-semibold")}>
+                <td className="text-right font-semibold">
                   {formatUsd(budget.grandTotalPurchases)}
                 </td>
               )}
-              <td className={cn(TD_NUM, netClass(budget.grandTotalNet), "font-semibold")}>
+              <td className={cn("text-right", netClass(budget.grandTotalNet), "font-semibold")}>
                 {formatNet(budget.grandTotalNet)}
               </td>
               <td colSpan={2}></td>
             </tr>
           </tbody>
-        </table>
-      </div>
+        </Table>
       {anyPateo && (
         <p className="text-xs text-os-muted">
           * DALI PATEO revenue adjusted at 90.29% (Dartmouth F&amp;A 63.5%, 75%
@@ -138,8 +132,8 @@ function GroupRows({ group, termId, showPurchases }: { group: BudgetGroup; termI
   const isBucket = group.projectId === null;
   return (
     <>
-      <tr className={cn(adminTable.row, "bg-os-well/60")}>
-        <td className="px-6 py-2 text-xs font-semibold text-foreground" colSpan={showPurchases ? 10 : 9}>
+      <tr>
+        <td className="font-semibold text-foreground" colSpan={showPurchases ? 10 : 9}>
           {group.projectName}
         </td>
       </tr>
@@ -152,25 +146,25 @@ function GroupRows({ group, termId, showPurchases }: { group: BudgetGroup; termI
           showPurchases={showPurchases}
         />
       ))}
-      <tr className={cn(adminTable.row, "text-foreground")}>
-        <td className={cn(adminTable.td, "text-xs text-muted-foreground")} colSpan={3}>
+      <tr className="text-foreground">
+        <td className="text-muted-foreground" colSpan={3}>
           {group.projectName} subtotal
         </td>
-        <td className={cn(TD_NUM, "text-xs font-semibold")}>
+        <td className="text-right font-semibold">
           {formatUsd(group.totalRevenue)}
         </td>
-        <td className={cn(TD_NUM, "text-xs font-semibold")}>
+        <td className="text-right font-semibold">
           {formatUsd(group.totalAdjustedRevenue)}
         </td>
-        <td className={cn(TD_NUM, "text-xs font-semibold")}>
+        <td className="text-right font-semibold">
           {formatUsd(group.totalExpense)}
         </td>
         {showPurchases && (
-          <td className={cn(TD_NUM, "text-xs font-semibold")}>
+          <td className="text-right font-semibold">
             {formatUsd(group.totalPurchases)}
           </td>
         )}
-        <td className={cn(TD_NUM, "text-xs font-semibold", netClass(group.totalNet))}>
+        <td className={cn("text-right", "font-semibold", netClass(group.totalNet))}>
           {formatNet(group.totalNet)}
         </td>
         <td colSpan={2}></td>
@@ -202,18 +196,18 @@ function BudgetRowView({
 
   return (
     <>
-      <tr className={adminTable.row}>
-        <td className={cn(TD, isBucket && "text-xs italic")}></td>
-        <td className={cn(adminTable.td, "font-mono text-xs text-foreground")}>
+      <tr>
+        <td className={cn(isBucket && "text-xs italic")}></td>
+        <td className="font-mono text-foreground">
           {row.chartString}
         </td>
-        <td className={adminTable.td}>
+        <td>
           <ProjectTypeSelect row={row} termId={termId} keyInputs={keyInputs} />
         </td>
-        <td className={cn(adminTable.td, "text-right")}>
+        <td className="text-right">
           <RevenueEdit row={row} termId={termId} keyInputs={keyInputs} />
         </td>
-        <td className={TD_NUM}>
+        <td className="text-right">
           {row.adjustedRevenue > 0 || row.revenue > 0 ? (
             <>
               {formatUsd(row.adjustedRevenue)}
@@ -223,12 +217,12 @@ function BudgetRowView({
             "—"
           )}
         </td>
-        <td className={TD_NUM}>{formatUsd(row.expense)}</td>
-        {showPurchases && <td className={TD_NUM}>{formatUsd(row.purchases)}</td>}
-        <td className={cn(TD_NUM, netClass(row.net), "font-semibold")}>
+        <td className="text-right">{formatUsd(row.expense)}</td>
+        {showPurchases && <td className="text-right">{formatUsd(row.purchases)}</td>}
+        <td className={cn("text-right", netClass(row.net), "font-semibold")}>
           {formatNet(row.net)}
         </td>
-        <td className={adminTable.td}>
+        <td>
           <Tooltip content={row.note ? row.note : "Add note"}>
             <button
               type="button"
@@ -241,13 +235,13 @@ function BudgetRowView({
             </button>
           </Tooltip>
         </td>
-        <td className={cn(adminTable.td, "text-right")}>
+        <td className="text-right">
           {row.entryId && <DeleteButton entryId={row.entryId} />}
         </td>
       </tr>
       {notesOpen && (
-        <tr className="bg-os-well/60">
-          <td colSpan={showPurchases ? 10 : 9} className="px-6 py-3">
+        <tr>
+          <td colSpan={showPurchases ? 10 : 9}>
             <NoteEditor
               row={row}
               termId={termId}

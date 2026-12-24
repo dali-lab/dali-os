@@ -93,8 +93,8 @@ describe("ApplicationsTable", () => {
         resetKey: "a",
       }),
     );
-    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Sort by Domain, descending"]')!.click());
-    expect(sorts).toEqual([{ key: "domain", dir: "desc" }]);
+    await act(async () => container.querySelectorAll<HTMLButtonElement>("th button")[1].click());
+    expect(sorts).toEqual([{ key: "domain", dir: "asc" }]);
     await act(async () => bodyRows()[1].dispatchEvent(new MouseEvent("click", { bubbles: true })));
     expect(container.querySelector("#detail")).not.toBeNull();
   });

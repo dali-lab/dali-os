@@ -4,7 +4,7 @@ import { planningStateLabel, type PlanningBreakdownRow } from "../../lib/plannin
 // The planning table's column tracks — shared with the breakdown rows below a
 // domain so a project's count sits in the same Spots column as its domain's.
 export const PLANNING_GRID =
-  "grid grid-cols-[minmax(150px,1.3fr)_minmax(110px,0.9fr)_minmax(90px,0.7fr)_minmax(160px,1.6fr)_minmax(90px,0.7fr)] items-center gap-4 px-4";
+  "grid grid-cols-[minmax(150px,1.3fr)_minmax(110px,0.9fr)_minmax(90px,0.7fr)_minmax(160px,1.6fr)_minmax(90px,0.7fr)] items-center gap-4 px-5";
 
 // Lines project names up under their domain's: the chevron (14px) + its gap (8px).
 const INDENT = "pl-[22px]";

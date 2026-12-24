@@ -1,3 +1,4 @@
+import { ROW_CLASS, ROWS_CLASS, ROWS_HEAD_CLASS } from "~/components/ui/Table";
 import { useState } from "react";
 import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Moon } from "lucide-react";
 import { Link } from "react-router";
@@ -23,7 +24,7 @@ function Row({ row, fleet, manage }: { row: ProjectRow; fleet: ProjectFleet | un
   const icon = ICON[row.icon];
   return (
     <li className="border-t border-border">
-      <div className={cn(COLS, "px-4 py-3 md:px-5")} data-testid="infra-project-row">
+      <div className={cn(COLS, ROW_CLASS)} data-testid="infra-project-row">
         <span title={icon.label} role="img" aria-label={icon.label}>
           {icon.node}
         </span>
@@ -33,7 +34,7 @@ function Row({ row, fleet, manage }: { row: ProjectRow; fleet: ProjectFleet | un
           onClick={() => setOpen((v) => !v)}
           className="flex min-w-0 flex-col text-left"
         >
-          <span className="flex items-center gap-1.5 text-base font-medium text-foreground">
+          <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
             {row.name}
             <ChevronDown className={cn("h-3.5 w-3.5 text-os-muted transition-transform", !open && "-rotate-90")} aria-hidden />
           </span>
@@ -82,12 +83,12 @@ export function ProjectsTable({
   manage: ManageContext;
 }) {
   const [showEmpty, setShowEmpty] = useState(false);
-  const header = "text-xs text-os-muted";
+  const header = "text-xs";
   return (
     <section aria-label="Projects" className="flex flex-col gap-3">
       <h2 className="px-1 text-xs font-semibold uppercase tracking-widest text-muted-foreground">Projects</h2>
-      <div className="rounded-os-card bg-card border border-border">
-        <div className={cn(COLS, "px-4 py-3 md:px-5")}>
+      <div className={ROWS_CLASS}>
+        <div className={cn(COLS, ROWS_HEAD_CLASS)}>
           <span />
           <span className={header}>Project</span>
           <span className={cn(WIDE, header)}>Apps</span>

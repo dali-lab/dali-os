@@ -1,3 +1,4 @@
+import { Table } from "~/components/ui/Table";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { Link, data, redirect, useLoaderData } from "react-router";
@@ -5,7 +6,6 @@ import { Bot } from "lucide-react";
 import type { Route } from "./+types/admin.service-accounts";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
 import { ServiceAccountDialog } from "~/admin/components/ServiceAccountDialog";
-import { adminTable } from "~/admin/components/console-ui";
 import { Pill } from "~/components/ui/Pill";
 import { requireAuth } from "~/lib/auth";
 import { cn } from "~/lib/cn";
@@ -72,12 +72,11 @@ export default function AdminServiceAccounts() {
           <p className="mt-1 text-sm text-os-muted">Add one for a kiosk, a website or a bot that should keep working when people graduate.</p>
         </div>
       ) : (
-        <div className={cn(adminTable.wrap, "os-scroll")}>
-          <table className="w-full min-w-[760px]">
+        <Table minWidth={760}>
             <thead>
               <tr>
                 {["Account", "Can act as", "Responsible", "Keys · webhooks", "Last active"].map((label, i) => (
-                  <th key={label} className={cn(adminTable.th, "uppercase tracking-wider", i === 4 && "text-right")}>
+                  <th key={label} className={cn(i === 4 && "text-right")}>
                     {label}
                   </th>
                 ))}
@@ -85,8 +84,8 @@ export default function AdminServiceAccounts() {
             </thead>
             <tbody>
               {accounts.map((a) => (
-                <tr key={a.id} className={adminTable.row}>
-                  <td className={adminTable.td}>
+                <tr key={a.id}>
+                  <td>
                     <Link to={`/admin/accounts/service-accounts/${a.id}`} className="flex items-center gap-3">
                       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-os-item bg-os-well text-muted-foreground" aria-hidden>
                         <Bot className="h-4 w-4" />
@@ -104,21 +103,20 @@ export default function AdminServiceAccounts() {
                       </span>
                     </Link>
                   </td>
-                  <td className={adminTable.td}>
+                  <td>
                     <Pill>{policyLabel(a.policy, a.projectName)}</Pill>
                   </td>
-                  <td className={cn(adminTable.td, "text-foreground")}>{a.responsibleName}</td>
-                  <td className={cn(adminTable.td, "tabular-nums text-muted-foreground")}>
+                  <td className="text-foreground">{a.responsibleName}</td>
+                  <td className="tabular-nums text-muted-foreground">
                     {a.keyCount} · {a.webhookCount}
                   </td>
-                  <td className={cn(adminTable.td, "whitespace-nowrap text-right text-muted-foreground")}>
+                  <td className="whitespace-nowrap text-right text-muted-foreground">
                     {a.lastActiveAt ? relativeTime(a.lastActiveAt) : "Never"}
                   </td>
                 </tr>
               ))}
             </tbody>
-          </table>
-        </div>
+          </Table>
       )}
       <section aria-labelledby="how-they-work" className="max-w-3xl">
         <h2 id="how-they-work" className="mb-2 text-xs font-semibold uppercase tracking-widest text-os-muted">

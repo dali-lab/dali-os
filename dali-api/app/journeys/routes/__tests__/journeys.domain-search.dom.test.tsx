@@ -8,9 +8,7 @@ vi.mock("~/lib/db.server", () => ({}));
 vi.mock("~/journeys/lib/journeys.server", () => ({}));
 vi.mock("~/journeys/lib/studio.server", () => ({}));
 
-import DomainJourneys, { handle } from "../journeys.$domain";
-import { handle as journeyHandle } from "../journeys.$domain.$journeyId";
-import { handle as editorHandle } from "../journeys.$domain.$journeyId.edit";
+import DomainJourneys from "../journeys.$domain";
 import { DialogProvider } from "~/components/ui/dialog";
 import { ToastProvider } from "~/components/ui/toast";
 
@@ -128,24 +126,10 @@ describe("journeys domain page search", () => {
     expect(p.getAttribute("title")).toBe(long);
   });
 
-  it("asks the journeys layout for a plain background", () => {
-    expect(handle.plainGround).toBe(true);
-  });
-
   it("gives the search bar the full width of the header column", async () => {
     await mount();
     expect(search().parentElement!.className).toContain("w-full");
     expect(search().parentElement!.className).not.toContain("w-72");
-  });
-});
-
-describe("journey page background", () => {
-  it("asks the journeys layout for a plain background in map and list views alike", () => {
-    expect(journeyHandle.plainGround).toBe(true);
-  });
-
-  it("asks for a plain background in the editor too", () => {
-    expect(editorHandle.plainGround).toBe(true);
   });
 });
 

@@ -1,3 +1,4 @@
+import { Table } from "~/components/ui/Table";
 import { UserRound } from "lucide-react";
 import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
 import { useSearchParamChoice, useSearchParamState } from "~/hooks/useSearchParamState";
@@ -6,7 +7,7 @@ import { redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/admin.site-users";
 import type { Prisma } from "~/generated/prisma/client";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
-import { Pill, adminTable } from "~/admin/components/console-ui";
+import { Pill } from "~/admin/components/console-ui";
 import { SiteUsersEmpty } from "~/admin/components/AdminEmptyStates";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
@@ -233,17 +234,17 @@ export default function AdminSiteUsers() {
           </p>
         )}
 
-        <div className={cn(panel, "relative overflow-x-auto")}>
+        <div className={cn(panel, "overflow-hidden")}>
           {users.length === 0 ? (
             <SiteUsersEmpty filtered={Boolean(q || kind)} />
           ) : (
-            <table className="w-full min-w-[720px]">
+            <Table card={false} minWidth={720}>
               <thead>
                 <tr>
-                  <th className={adminTable.th}>Account</th>
-                  <th className={adminTable.th}>Type</th>
-                  <th className={adminTable.th}>Last seen</th>
-                  <th className={adminTable.th}>
+                  <th>Account</th>
+                  <th>Type</th>
+                  <th>Last seen</th>
+                  <th>
                     <span className="sr-only">Actions</span>
                   </th>
                 </tr>
@@ -252,8 +253,8 @@ export default function AdminSiteUsers() {
                 {users.map((u) => {
                   const name = `${u.firstName} ${u.lastName}`.trim();
                   return (
-                    <tr key={u.id} className={adminTable.row}>
-                      <td className={adminTable.td}>
+                    <tr key={u.id}>
+                      <td>
                         <div className="flex items-center gap-3">
                           <Avatar photoUrl={u.photoUrl} name={name} size="sm" userId={u.id} />
                           <div className="min-w-0">
@@ -266,11 +267,11 @@ export default function AdminSiteUsers() {
                           </div>
                         </div>
                       </td>
-                      <td className={cn(adminTable.td, "text-muted-foreground")}>{u.kind}</td>
-                      <td className={cn(adminTable.td, "whitespace-nowrap")}>
+                      <td className="text-muted-foreground">{u.kind}</td>
+                      <td className="whitespace-nowrap">
                         <LastSeen lastSeen={u.lastSeen} />
                       </td>
-                      <td className={cn(adminTable.td, "text-right")}>
+                      <td className="text-right">
                         <ImpersonateButton
                           user={{ id: u.id, firstName: u.firstName, lastName: u.lastName, email: u.email }}
                           disabled={u.id === viewerUserId}
@@ -280,7 +281,7 @@ export default function AdminSiteUsers() {
                   );
                 })}
               </tbody>
-            </table>
+            </Table>
           )}
         </div>
       </div>

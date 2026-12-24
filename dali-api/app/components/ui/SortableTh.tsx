@@ -24,7 +24,7 @@ export function SortableTh<K extends string>({
         type="button"
         onClick={() => onSort(sortKey)}
         className={cn(
-          "group/sort inline-flex items-center gap-1 font-semibold transition-colors",
+          "group/sort inline-flex items-center gap-1 transition-colors",
           active ? "text-foreground" : "hover:text-foreground",
         )}
       >

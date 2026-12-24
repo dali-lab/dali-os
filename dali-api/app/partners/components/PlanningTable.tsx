@@ -1,3 +1,4 @@
+import { ROW_CLASS, ROWS_HEAD_CLASS } from "~/components/ui/Table";
 import { useCallback, useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { Tooltip } from "~/components/ui/floating";
@@ -51,12 +52,12 @@ function DomainRow({
     <div className="border-t border-border first:border-t-0">
       <div
         onClick={onToggle}
-        className={cn(GRID, "cursor-pointer py-3 text-sm transition-colors hover:bg-os-card-hover")}
+        className={cn(GRID, ROW_CLASS, "cursor-pointer")}
       >
         <button
           type="button"
           aria-expanded={isOpen}
-          className="flex min-w-0 items-center gap-2 text-left font-medium text-foreground"
+          className="flex min-w-0 items-center gap-2 text-left font-semibold text-foreground"
         >
           <ChevronRight
             className={cn("h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform", isOpen && "rotate-90")}
@@ -118,7 +119,7 @@ export function PlanningTable({
     <div className="flex flex-col gap-2">
       <div className="overflow-x-auto rounded-os-card bg-card border border-border">
         <div className="min-w-[720px]">
-          <div className={cn(GRID, "py-2.5 text-xs font-medium text-muted-foreground")}>
+          <div className={cn(GRID, ROWS_HEAD_CLASS)}>
             <span>Domain</span>
             <span>Spots</span>
             <span>Intent to work</span>
@@ -155,7 +156,7 @@ export function PlanningTable({
             />
           ))}
 
-          <div className={cn(GRID, "border-t border-os-container-hi py-3 text-sm font-semibold text-foreground")}>
+          <div className={cn(GRID, ROW_CLASS, "font-semibold text-foreground")}>
             <span>Total</span>
             <span className="tabular-nums">{spotsLabel(totals.renewing, totals.fresh)}</span>
             <span className="tabular-nums">
@@ -183,7 +184,7 @@ export function PlanningTable({
                 type="button"
                 aria-expanded={emptyOpen}
                 onClick={() => setEmptyOpen((v) => !v)}
-                className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm text-muted-foreground hover:bg-os-card-hover"
+                className="flex w-full items-center gap-2 px-5 py-3 text-left text-sm text-muted-foreground hover:bg-os-card-hover"
               >
                 <ChevronRight
                   className={cn("h-3.5 w-3.5 shrink-0 transition-transform", emptyOpen && "rotate-90")}
@@ -197,7 +198,7 @@ export function PlanningTable({
               </button>
               {emptyOpen &&
                 empty.map((row) => (
-                  <div key={row.domainId} className={cn(GRID, "border-t border-border py-3 text-sm")}>
+                  <div key={row.domainId} className={cn(GRID, ROW_CLASS)}>
                     <span className="pl-5 text-foreground">{row.name}</span>
                     <span className="tabular-nums text-foreground">0</span>
                     <span className="tabular-nums text-foreground">0</span>

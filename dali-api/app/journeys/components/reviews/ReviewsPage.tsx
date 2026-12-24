@@ -109,7 +109,7 @@ export function ReviewsPage() {
           {selected ? (
             <ReviewDetail key={`${selected.submission.id}:${selected.submission.status}`} entry={selected} />
           ) : (
-            <div className="grid h-full min-h-[320px] place-items-center os-glass rounded-os-card p-5 text-center">
+            <div className="grid h-full min-h-[320px] place-items-center border border-border bg-card rounded-os-card p-5 text-center">
               <div>
                 <Inbox className="mx-auto h-8 w-8 text-os-muted" aria-hidden />
                 <p className="mt-3 text-muted-foreground">Pick a submission to review it.</p>

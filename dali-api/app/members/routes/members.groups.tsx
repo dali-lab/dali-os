@@ -1,3 +1,4 @@
+import { ROWS_CLASS } from "~/components/ui/Table";
 import { PageTitle } from "~/components/PageTitle";
 import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
 import { Pill } from "~/components/ui/Pill";
@@ -361,10 +362,11 @@ export default function AdminConsoleGroups() {
               <h2 className="text-base font-semibold text-foreground">
                 {GROUP_KIND_LABELS[kind]}
               </h2>
+              <div className={ROWS_CLASS}>
               {kindGroups.map((g) => (
                 <div
                   key={g.id}
-                  className="relative after:absolute after:inset-x-3 after:bottom-0 after:h-px after:bg-border/40 last:after:hidden"
+                  className="border-t border-border first:border-t-0"
                 >
                   <GroupCard
                     group={g}
@@ -379,6 +381,7 @@ export default function AdminConsoleGroups() {
                   />
                 </div>
               ))}
+              </div>
             </div>
           );
         })}
@@ -590,7 +593,7 @@ function GroupCard({
   return (
     <div
       className={cn(
-        "rounded-os-card transition-colors",
+        "transition-colors",
         // Open groups take a faint wash of the area accent (the Lab blue on
         // this page); closed rows stay flat with a neutral hover.
         expanded
@@ -600,7 +603,7 @@ function GroupCard({
       )}
     >
       {/* Collapsed header: metadata only. Clicking the row toggles expansion. */}
-      <div className="flex items-center gap-3 px-3 py-2">
+      <div className="flex min-h-[44px] items-center gap-3 px-5 py-1.5">
         <Checkbox
           aria-label={`Select ${group.name}`}
           checked={selected}
@@ -624,7 +627,7 @@ function GroupCard({
           onClick={() => setExpanded((v) => !v)}
           className="flex-1 min-w-0 flex items-center gap-2 flex-wrap text-left"
         >
-          <span className={cn("font-medium text-foreground", "text-base")}>
+          <span className={cn("text-sm font-semibold text-foreground")}>
             {group.name}
           </span>
           {isSystem && (
@@ -723,7 +726,7 @@ function GroupCard({
       </div>
 
       {expanded && (
-        <div className="px-3 pb-3 space-y-3">
+        <div className="space-y-3 px-5 pb-3">
           {group.memberIds.length === 0 && (
             <p className="text-sm text-muted-foreground/70">No members.</p>
           )}

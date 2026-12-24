@@ -1,3 +1,4 @@
+import { Table } from "~/components/ui/Table";
 import { PageTitle } from "~/components/PageTitle";
 import { CalendarDays, Layers, RefreshCw } from "lucide-react";
 import { FilterBar, choiceFilter } from "~/components/FilterBar";
@@ -657,7 +658,7 @@ function RemindHeader({
   }
 
   return (
-    <th className="px-6 py-4 font-medium align-bottom">
+    <th>
       <div className="flex items-center gap-1.5">
         <span>{STEP_HEADERS[step]}</span>
         <Menu
@@ -820,15 +821,13 @@ export default function HiringOnboarding() {
       ) : rows.length === 0 ? (
         <NoAcceptedApplicantsState inDomain={Boolean(selectedDomain)} allCycles={Boolean(allCycles)} />
       ) : (
-        <div className={cn(panel, "overflow-hidden")}>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm min-w-[900px]">
-              <thead className="text-left text-xs text-muted-foreground">
+        <Table minWidth={900}>
+              <thead>
                 <tr>
-                  <th className="px-6 py-4 font-medium">Member</th>
-                  {allCycles && <th className="px-6 py-4 font-medium">Cycle</th>}
-                  <th className="px-6 py-4 font-medium">Starts</th>
-                  <th className="px-6 py-4 font-medium">Role</th>
+                  <th>Member</th>
+                  {allCycles && <th>Cycle</th>}
+                  <th>Starts</th>
+                  <th>Role</th>
                   {REMIND_STEPS.map((step) => (
                     <RemindHeader
                       key={step}
@@ -846,9 +845,9 @@ export default function HiringOnboarding() {
                   <tr
                     key={`${r.userId}-${r.cycleId}-${r.domainKey}`}
                     onClick={() => navigate(`/members/${r.userId}`)}
-                    className="cursor-pointer border-t border-border transition-colors hover:bg-os-card-hover"
+                    className="cursor-pointer"
                   >
-                    <td className="px-6 py-3.5">
+                    <td>
                       <div className="flex min-w-0 items-center gap-3">
                         <Avatar
                           photoUrl={r.photoUrl}
@@ -865,25 +864,25 @@ export default function HiringOnboarding() {
                         </Link>
                       </div>
                     </td>
-                    {allCycles && <td className="px-6 py-3.5 text-muted-foreground">{r.cycleName}</td>}
-                    <td className="px-6 py-3.5">
+                    {allCycles && <td className="text-muted-foreground">{r.cycleName}</td>}
+                    <td>
                       <StartTermCell row={r} candidates={startTermCandidates} />
                     </td>
-                    <td className="px-6 py-3.5 text-foreground">{r.role}</td>
-                    <td className="px-6 py-3.5">
+                    <td className="text-foreground">{r.role}</td>
+                    <td>
                       {r.emailCreated ? (
                         <span className="font-mono text-xs text-foreground">{r.daliEmail}</span>
                       ) : (
                         <StatusPill ok={false} label="Not created" />
                       )}
                     </td>
-                    <td className="px-6 py-3.5">
+                    <td>
                       <StatusPill ok={r.inSlack} label={r.inSlack ? "Joined" : "Not joined"} />
                     </td>
-                    <td className="px-6 py-3.5">
+                    <td>
                       <FigmaCheckbox userId={r.userId} invited={r.figmaInvited} />
                     </td>
-                    <td className="px-6 py-3.5">
+                    <td>
                       <StatusPill
                         ok={r.profileSubmitted}
                         label={r.profileSubmitted ? "Submitted" : "Pending"}
@@ -892,9 +891,7 @@ export default function HiringOnboarding() {
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
-        </div>
+            </Table>
       )}
     </div>
   );

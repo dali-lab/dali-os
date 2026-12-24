@@ -1,3 +1,4 @@
+import { Table } from "~/components/ui/Table";
 import { ChartNoAxesColumnIncreasing, Layers, Users } from "lucide-react";
 import { FilterBar, choiceFilter, filterCountText, listFilter } from "~/components/FilterBar";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -13,7 +14,7 @@ import {
 } from "react-router";
 import type { Route } from "./+types/admin.payroll-export";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
-import { Pill, adminTable } from "~/admin/components/console-ui";
+import { Pill } from "~/admin/components/console-ui";
 import { PayrollEmpty } from "~/admin/components/AdminEmptyStates";
 import type { EmptyStateArt } from "~/components/ui/empty-state/EmptyState";
 import { prisma } from "~/lib/db.server";
@@ -523,26 +524,26 @@ export default function PayrollExport() {
           </p>
         )}
 
-        <div className={adminTable.wrap}>
+        <div className="overflow-hidden rounded-os-card border border-border bg-card">
           {visible.length === 0 ? (
             <PayrollEmpty art={emptyState.art} title={emptyState.title}>{emptyState.body}</PayrollEmpty>
           ) : (
-            <table className="w-full min-w-[960px] [&_td]:px-3 [&_th]:px-3">
+            <Table dense card={false} minWidth={960}>
               <thead>
                 <tr>
-                  <th className={cn(adminTable.th, "w-10")}>
+                  <th className="w-10">
                     <span className="sr-only">Include</span>
                   </th>
-                  <th className={adminTable.th}>Name</th>
-                  <th className={adminTable.th}>Role</th>
-                  <th className={adminTable.th}>Domain, level or title</th>
-                  <th className={adminTable.th}>Job ID</th>
-                  <th className={cn(adminTable.th, "text-right")}>Wage</th>
-                  <th className={adminTable.th}>Hire dates</th>
-                  <th className={adminTable.th}>Chart string</th>
-                  <th className={adminTable.th}>Status</th>
+                  <th>Name</th>
+                  <th>Role</th>
+                  <th>Domain, level or title</th>
+                  <th>Job ID</th>
+                  <th className="text-right">Wage</th>
+                  <th>Hire dates</th>
+                  <th>Chart string</th>
+                  <th>Status</th>
                   {showActions && (
-                    <th className={cn(adminTable.th, "w-12")}>
+                    <th className="w-12">
                       <span className="sr-only">Actions</span>
                     </th>
                   )}
@@ -552,8 +553,8 @@ export default function PayrollExport() {
                 {visible.map((r) => {
                   const included = isIncluded(r);
                   return (
-                    <tr key={r.key} className={cn(adminTable.row, !included && "opacity-50")}>
-                      <td className={adminTable.td}>
+                    <tr key={r.key} className={cn(!included && "opacity-50")}>
+                      <td>
                         {r.role === "Project" ? (
                           <Tooltip content="Project assignments are always included">
                             <span className="inline-flex">
@@ -572,17 +573,17 @@ export default function PayrollExport() {
                           />
                         )}
                       </td>
-                      <td className={adminTable.td}>
+                      <td>
                         <p className="whitespace-nowrap font-semibold text-foreground">{r.name || "—"}</p>
                         <p className="font-mono text-xs text-os-muted">{r.netId || "—"}</p>
                       </td>
-                      <td className={cn(adminTable.td, "text-muted-foreground")}>{ROLE_LABEL[r.role]}</td>
-                      <td className={cn(adminTable.td, "max-w-[14rem] text-muted-foreground")}>{r.detail || "—"}</td>
-                      <td className={cn(adminTable.td, "font-mono text-xs text-foreground")}>{r.jobId || "—"}</td>
-                      <td className={cn(adminTable.td, "text-right tabular-nums text-foreground")}>
+                      <td className="text-muted-foreground">{ROLE_LABEL[r.role]}</td>
+                      <td className="max-w-[14rem] text-muted-foreground">{r.detail || "—"}</td>
+                      <td className="font-mono text-foreground">{r.jobId || "—"}</td>
+                      <td className="text-right text-foreground">
                         {r.wage ? `$${r.wage}` : "—"}
                       </td>
-                      <td className={cn(adminTable.td, "whitespace-nowrap tabular-nums text-muted-foreground")}>
+                      <td className="whitespace-nowrap tabular-nums text-muted-foreground">
                         {r.hireStart ? (
                           <>
                             <span className="block">{r.hireStart}</span>
@@ -592,7 +593,7 @@ export default function PayrollExport() {
                           "—"
                         )}
                       </td>
-                      <td className={adminTable.td}>
+                      <td>
                         {r.chartString ? (
                           <>
                             <p className="whitespace-nowrap font-mono text-xs text-foreground">{r.chartString}</p>
@@ -602,7 +603,7 @@ export default function PayrollExport() {
                           <span className="text-os-muted">—</span>
                         )}
                       </td>
-                      <td className={cn(adminTable.td, "min-w-[10rem]")}>
+                      <td className="min-w-[10rem]">
                         {!included ? (
                           <Pill tone="idle">Skipped</Pill>
                         ) : r.warnings.length > 0 ? (
@@ -622,7 +623,7 @@ export default function PayrollExport() {
                         )}
                       </td>
                       {showActions && (
-                      <td className={cn(adminTable.td, "text-right")}>
+                      <td className="text-right">
                         {r.role === "Technigala" && (
                           <Tooltip content="Remove from Technigala">
                             <button
@@ -641,7 +642,7 @@ export default function PayrollExport() {
                   );
                 })}
               </tbody>
-            </table>
+            </Table>
           )}
         </div>
       </div>

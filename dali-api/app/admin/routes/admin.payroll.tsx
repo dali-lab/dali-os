@@ -1,3 +1,5 @@
+import { SortableTh, type SortDir } from "~/components/ui/SortableTh";
+import { Table } from "~/components/ui/Table";
 import { PageTabRow } from "~/components/os-page";
 import { PageTitle } from "~/components/PageTitle";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
@@ -49,7 +51,7 @@ import {
 } from "~/admin/lib/payroll-reconcile.server";
 import type { JobBreakdown } from "~/admin/lib/payroll-collation";
 import { adminHandle } from "~/admin/adminNav";
-import { Figure, Pill, adminTable } from "~/admin/components/console-ui";
+import { Figure, Pill } from "~/admin/components/console-ui";
 import { PayrollEmpty } from "~/admin/components/AdminEmptyStates";
 import { TermFilter } from "~/components/TermFilter";
 import { Modal, ModalHeader } from "~/components/Modal";
@@ -529,11 +531,6 @@ function ChartStringEntry({
 
 // ─── Shared bits ─────────────────────────────────────────────────────────────
 
-const TH = adminTable.th;
-const TH_NUM = cn(adminTable.th, "text-right");
-const TD = cn(adminTable.td, "text-muted-foreground");
-const TD_NUM = cn(adminTable.td, "text-right tabular-nums text-foreground");
-const TD_PRIMARY = cn(adminTable.td, "font-semibold text-foreground");
 
 function PanelEmpty({ children }: { children: ReactNode }) {
   const { panel } = useOsChrome();
@@ -571,26 +568,26 @@ function SummaryPanel({
     <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
       <section className="flex flex-col gap-3">
         <h2 className={sectionTitle}>Pay periods</h2>
-        <div className={adminTable.wrap}>
+        <div className="overflow-hidden rounded-os-card border border-border bg-card">
           {periods.length === 0 ? (
             <PayrollEmpty title="No pay periods for this term">Hours show up here once members log time against a job.</PayrollEmpty>
           ) : (
-            <table className="w-full">
+            <Table dense card={false}>
               <thead>
                 <tr>
-                  <th className={TH}>Period</th>
-                  <th className={TH}>Term</th>
-                  <th className={TH_NUM}>Entries</th>
-                  <th className={TH}>Imported by</th>
+                  <th>Period</th>
+                  <th>Term</th>
+                  <th className="text-right">Entries</th>
+                  <th>Imported by</th>
                 </tr>
               </thead>
               <tbody>
                 {periods.map((p) => (
-                  <tr key={p.id} className={adminTable.row}>
-                    <td className={cn(TD_PRIMARY, "font-mono text-xs")}>{p.name}</td>
-                    <td className={TD}>{p.termCode ? <Pill>{p.termCode}</Pill> : "—"}</td>
-                    <td className={TD_NUM}>{p.entries.toLocaleString()}</td>
-                    <td className={TD}>
+                  <tr key={p.id}>
+                    <td className="font-semibold font-mono">{p.name}</td>
+                    <td>{p.termCode ? <Pill>{p.termCode}</Pill> : "—"}</td>
+                    <td className="text-right">{p.entries.toLocaleString()}</td>
+                    <td>
                       {p.importedBy ?? "—"}
                       {p.importedAt && (
                         <span className="text-os-muted">
@@ -602,7 +599,7 @@ function SummaryPanel({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           )}
         </div>
       </section>
@@ -651,7 +648,9 @@ type FlatJob = JobBreakdown & { projects: string };
 function PayrollDataPanel({ rec }: { rec: ReconciliationResult }) {
   const { iconBtn } = useOsChrome();
   const [query, setQuery] = useState("");
-  const [sortKey, setSortKey] = useState<SortKey>("hours");
+  const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({ key: "hours", dir: "desc" });
+  const onSort = (key: SortKey) =>
+    setSort((cur) => ({ key, dir: cur.key === key ? (cur.dir === "asc" ? "desc" : "asc") : key === "name" ? "asc" : "desc" }));
   const [notesFor, setNotesFor] = useState<FlatJob | null>(null);
 
   const notesByJobKey = rec.notesByJobKey;
@@ -681,44 +680,29 @@ function PayrollDataPanel({ rec }: { rec: ReconciliationResult }) {
         )
       : jobs;
     return [...filtered].sort((a, b) => {
-      if (sortKey === "name") return a.name.localeCompare(b.name);
-      if (sortKey === "hours") return b.hours - a.hours;
-      return b.pay - a.pay;
+      const by = sort.key === "name" ? a.name.localeCompare(b.name) : sort.key === "hours" ? a.hours - b.hours : a.pay - b.pay;
+      return sort.dir === "asc" ? by : -by;
     });
-  }, [jobs, query, sortKey]);
-
-  const SortableTh = ({ label, k }: { label: string; k: SortKey }) => (
-    <th className={k === "name" ? TH : TH_NUM} aria-sort={sortKey === k ? (k === "name" ? "ascending" : "descending") : undefined}>
-      <button
-        type="button"
-        onClick={() => setSortKey(k)}
-        className={cn("inline-flex items-center gap-1 hover:text-foreground", sortKey === k && "text-foreground")}
-      >
-        {label}
-        {sortKey === k && <span className="text-os-accent-ink">↓</span>}
-      </button>
-    </th>
-  );
+  }, [jobs, query, sort]);
 
   return (
     <div className="flex flex-col gap-3">
       <FilterBar search={{ value: query, onChange: setQuery, placeholder: "Search students" }} columns={[]} />
-      <div className={adminTable.wrap}>
-        <table className="w-full min-w-[760px]">
+      <Table dense minWidth={760}>
           <thead>
             <tr>
-              <SortableTh label="Student" k="name" />
-              <th className={TH}>NetID</th>
-              <th className={TH}>Job</th>
-              <th className={TH}>Project(s)</th>
-              <SortableTh label="Hours" k="hours" />
-              <SortableTh label="Earnings" k="pay" />
-              <th className={TH_NUM}>Notes</th>
+              <SortableTh label="Student" sortKey="name" sort={sort} onSort={onSort} />
+              <th>NetID</th>
+              <th>Job</th>
+              <th>Project(s)</th>
+              <SortableTh label="Hours" sortKey="hours" sort={sort} onSort={onSort} className="text-right" />
+              <SortableTh label="Earnings" sortKey="pay" sort={sort} onSort={onSort} className="text-right" />
+              <th className="text-right">Notes</th>
             </tr>
           </thead>
           <tbody>
             {rows.length === 0 && (
-              <tr className={adminTable.row}>
+              <tr>
                 <td colSpan={7}>
                   <PayrollEmpty art="search" title="No rows match" />
                 </td>
@@ -727,21 +711,21 @@ function PayrollDataPanel({ rec }: { rec: ReconciliationResult }) {
             {rows.map((j, i) => {
               const count = notesForJob(j).length;
               return (
-                <tr key={`${j.netId}-${j.jobId}-${i}`} className={adminTable.row}>
-                  <td className={TD_PRIMARY}>{j.name}</td>
-                  <td className={cn(TD, "font-mono text-xs")}>{j.netId}</td>
-                  <td className={TD}>
+                <tr key={`${j.netId}-${j.jobId}-${i}`}>
+                  <td className="font-semibold">{j.name}</td>
+                  <td className="font-mono">{j.netId}</td>
+                  <td>
                     <span className="font-mono text-xs text-foreground">{j.jobId}</span> {j.jobTitle}
                   </td>
-                  <td className={TD}>
+                  <td>
                     {j.projects}
                     {j.sharedWith.length > 0 && (
                       <Pill className="ml-1.5">Shared: {j.sharedWith.join(", ")}</Pill>
                     )}
                   </td>
-                  <td className={TD_NUM}>{j.hours.toLocaleString()}</td>
-                  <td className={TD_NUM}>{formatUsd(j.pay)}</td>
-                  <td className={cn(adminTable.td, "text-right")}>
+                  <td className="text-right">{j.hours.toLocaleString()}</td>
+                  <td className="text-right">{formatUsd(j.pay)}</td>
+                  <td className="text-right">
                     <UiTooltip content={count > 0 ? `${count} note${count === 1 ? "" : "s"}` : "No notes"}>
                       <button
                         type="button"
@@ -758,8 +742,7 @@ function PayrollDataPanel({ rec }: { rec: ReconciliationResult }) {
               );
             })}
           </tbody>
-        </table>
-      </div>
+        </Table>
       <Footnote>
         Earnings are always the sum of Total_Earnings from the timesheet. The assignment wage is display only.
       </Footnote>
@@ -845,16 +828,15 @@ function ProjectsPanel({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className={adminTable.wrap}>
-        <table className="w-full min-w-[760px]">
+      <Table dense minWidth={760}>
           <thead>
             <tr>
-              <th className={TH}>Project</th>
-              <th className={TH}>Chart string</th>
-              <th className={TH_NUM}>Students</th>
-              <th className={TH_NUM}>Hours</th>
-              <th className={TH_NUM}>Of which shared</th>
-              <th className={TH_NUM}>Earnings</th>
+              <th>Project</th>
+              <th>Chart string</th>
+              <th className="text-right">Students</th>
+              <th className="text-right">Hours</th>
+              <th className="text-right">Of which shared</th>
+              <th className="text-right">Earnings</th>
             </tr>
           </thead>
           <tbody>
@@ -862,9 +844,9 @@ function ProjectsPanel({
               const students = new Set(p.jobs.map((j) => j.netId)).size;
               const cs = chartStrings[p.projectId];
               return (
-                <tr key={p.projectId} className={adminTable.row}>
-                  <td className={TD_PRIMARY}>{p.projectName}</td>
-                  <td className={TD}>
+                <tr key={p.projectId}>
+                  <td className="font-semibold">{p.projectName}</td>
+                  <td>
                     {missingIds.has(p.projectId) && termId ? (
                       <ChartStringEntry projectId={p.projectId} projectName={p.projectName} termId={termId} />
                     ) : cs ? (
@@ -876,27 +858,26 @@ function ProjectsPanel({
                       "—"
                     )}
                   </td>
-                  <td className={TD_NUM}>{students}</td>
-                  <td className={TD_NUM}>{p.totalHours.toLocaleString()}</td>
-                  <td className={TD_NUM}>{p.sharedHours.toLocaleString()}</td>
-                  <td className={TD_NUM}>{formatUsd(p.totalPay)}</td>
+                  <td className="text-right">{students}</td>
+                  <td className="text-right">{p.totalHours.toLocaleString()}</td>
+                  <td className="text-right">{p.sharedHours.toLocaleString()}</td>
+                  <td className="text-right">{formatUsd(p.totalPay)}</td>
                 </tr>
               );
             })}
           </tbody>
           <tfoot>
-            <tr className="border-t border-border">
-              <td className={TD_PRIMARY} colSpan={2}>
+            <tr>
+              <td className="font-semibold" colSpan={2}>
                 Grand total (DALI projects)
               </td>
-              <td className={cn(TD_NUM, "font-semibold")}>{totalStudents}</td>
-              <td className={cn(TD_NUM, "font-semibold")}>{totalHours.toLocaleString()}</td>
-              <td className={cn(TD_NUM, "font-semibold")}>{totalShared.toLocaleString()}</td>
-              <td className={cn(TD_NUM, "font-semibold")}>{formatUsd(totalPay)}</td>
+              <td className="text-right font-semibold">{totalStudents}</td>
+              <td className="text-right font-semibold">{totalHours.toLocaleString()}</td>
+              <td className="text-right font-semibold">{totalShared.toLocaleString()}</td>
+              <td className="text-right font-semibold">{formatUsd(totalPay)}</td>
             </tr>
           </tfoot>
-        </table>
-      </div>
+        </Table>
       <Footnote>
         A person on several projects counts full hours on each, never divided. "Of which shared" counts those hours.
         Core and Instructor hours are not project attributed.
@@ -923,22 +904,21 @@ function ChartStringsPanel({ rec }: { rec: ReconciliationResult }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className={adminTable.wrap}>
-        <table className="w-full min-w-[640px]">
+      <Table dense minWidth={640}>
           <thead>
             <tr>
-              <th className={cn(TH, "w-10")}>
+              <th className="w-10">
                 <span className="sr-only">Expand</span>
               </th>
-              <th className={TH}>
+              <th>
                 <span className="inline-flex items-center gap-1">
                   Chart string
                   <InfoTip content="The Dartmouth financial account code (oracle chart string) that payroll charges are posted to for each project." />
                 </span>
               </th>
-              <th className={TH}>Project</th>
-              <th className={TH_NUM}>Hours</th>
-              <th className={TH_NUM}>Earnings</th>
+              <th>Project</th>
+              <th className="text-right">Hours</th>
+              <th className="text-right">Earnings</th>
             </tr>
           </thead>
           <tbody>
@@ -946,8 +926,8 @@ function ChartStringsPanel({ rec }: { rec: ReconciliationResult }) {
               const isOpen = open.has(cs.chartString);
               return (
                 <Fragment key={cs.chartString}>
-                  <tr className={cn(adminTable.row, "cursor-pointer")} onClick={() => toggle(cs.chartString)}>
-                    <td className={adminTable.td}>
+                  <tr className="cursor-pointer" onClick={() => toggle(cs.chartString)}>
+                    <td>
                       <button
                         type="button"
                         onClick={(e) => {
@@ -961,8 +941,8 @@ function ChartStringsPanel({ rec }: { rec: ReconciliationResult }) {
                         <ChevronRight className={cn("h-4 w-4 transition-transform", isOpen && "rotate-90")} />
                       </button>
                     </td>
-                    <td className={cn(TD_PRIMARY, "font-mono text-xs")}>{cs.chartString}</td>
-                    <td className={TD}>
+                    <td className="font-semibold font-mono">{cs.chartString}</td>
+                    <td>
                       {cs.projects.length === 0 ? (
                         <Pill tone="idle">No project</Pill>
                       ) : (
@@ -976,32 +956,32 @@ function ChartStringsPanel({ rec }: { rec: ReconciliationResult }) {
                         </>
                       )}
                     </td>
-                    <td className={TD_NUM}>{cs.totalHours.toLocaleString()}</td>
-                    <td className={TD_NUM}>{formatUsd(cs.totalPay)}</td>
+                    <td className="text-right">{cs.totalHours.toLocaleString()}</td>
+                    <td className="text-right">{formatUsd(cs.totalPay)}</td>
                   </tr>
                   {isOpen && (
                     <tr>
-                      <td colSpan={5} className="bg-os-well/60 px-6 py-2">
-                        <table className="w-full">
+                      <td colSpan={5}>
+                        <Table dense card={false}>
                           <thead>
                             <tr>
-                              <th className={TH}>Student</th>
-                              <th className={TH}>NetID</th>
-                              <th className={TH_NUM}>Hours</th>
-                              <th className={TH_NUM}>Earnings</th>
+                              <th>Student</th>
+                              <th>NetID</th>
+                              <th className="text-right">Hours</th>
+                              <th className="text-right">Earnings</th>
                             </tr>
                           </thead>
                           <tbody>
                             {cs.students.map((s) => (
-                              <tr key={s.netId} className={adminTable.row}>
-                                <td className={TD_PRIMARY}>{s.name}</td>
-                                <td className={cn(TD, "font-mono text-xs")}>{s.netId}</td>
-                                <td className={TD_NUM}>{s.hours.toLocaleString()}</td>
-                                <td className={TD_NUM}>{formatUsd(s.pay)}</td>
+                              <tr key={s.netId}>
+                                <td className="font-semibold">{s.name}</td>
+                                <td className="font-mono">{s.netId}</td>
+                                <td className="text-right">{s.hours.toLocaleString()}</td>
+                                <td className="text-right">{formatUsd(s.pay)}</td>
                               </tr>
                             ))}
                           </tbody>
-                        </table>
+                        </Table>
                       </td>
                     </tr>
                   )}
@@ -1009,8 +989,7 @@ function ChartStringsPanel({ rec }: { rec: ReconciliationResult }) {
               );
             })}
           </tbody>
-        </table>
-      </div>
+        </Table>
       <Footnote>
         Grouped by the charged chart string. Normalization ignores the drifting first segment, so the same downstream
         account collapses to one project.
@@ -1033,47 +1012,47 @@ function DiscrepanciesPanel({ rec }: { rec: ReconciliationResult }) {
   return (
     <div className="flex flex-col gap-6">
       <DiscCard title="Assigned, but no hours" count={d.assignedNoHours.length}>
-        <table className="w-full">
+        <Table dense card={false}>
           <thead>
             <tr>
-              <th className={TH}>Student</th>
-              <th className={TH}>Project</th>
+              <th>Student</th>
+              <th>Project</th>
             </tr>
           </thead>
           <tbody>
             {d.assignedNoHours.map((x, i) => (
-              <tr key={`${x.netId}-${i}`} className={adminTable.row}>
-                <td className={TD_PRIMARY}>{x.name}</td>
-                <td className={TD}>{x.projectName}</td>
+              <tr key={`${x.netId}-${i}`}>
+                <td className="font-semibold">{x.name}</td>
+                <td>{x.projectName}</td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       </DiscCard>
 
       <DiscCard title="DALI job with no matching assignment" count={d.unassignedJobs.length}>
-        <table className="w-full min-w-[640px]">
+        <Table dense card={false} minWidth={640}>
           <thead>
             <tr>
-              <th className={TH}>Student</th>
-              <th className={TH}>NetID</th>
-              <th className={TH}>Job</th>
-              <th className={TH_NUM}>Hours</th>
-              <th className={TH}>Inferred project</th>
+              <th>Student</th>
+              <th>NetID</th>
+              <th>Job</th>
+              <th className="text-right">Hours</th>
+              <th>Inferred project</th>
             </tr>
           </thead>
           <tbody>
             {d.unassignedJobs.map((x, i) => (
-              <tr key={`${x.netId}-${i}`} className={adminTable.row}>
-                <td className={TD_PRIMARY}>{x.name}</td>
-                <td className={cn(TD, "font-mono text-xs")}>{x.netId}</td>
-                <td className={cn(TD, "font-mono text-xs")}>{x.jobId}</td>
-                <td className={TD_NUM}>{x.hours.toLocaleString()}</td>
-                <td className={TD}>{x.inferredProjectName ?? "—"}</td>
+              <tr key={`${x.netId}-${i}`}>
+                <td className="font-semibold">{x.name}</td>
+                <td className="font-mono">{x.netId}</td>
+                <td className="font-mono">{x.jobId}</td>
+                <td className="text-right">{x.hours.toLocaleString()}</td>
+                <td>{x.inferredProjectName ?? "—"}</td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       </DiscCard>
 
       <DiscCard
@@ -1087,58 +1066,58 @@ function DiscrepanciesPanel({ rec }: { rec: ReconciliationResult }) {
           </>
         }
       >
-        <table className="w-full min-w-[560px]">
+        <Table dense card={false} minWidth={560}>
           <thead>
             <tr>
-              <th className={TH}>Student</th>
-              <th className={TH}>Job</th>
-              <th className={TH_NUM}>Earnings</th>
-              <th className={TH_NUM}>Expected</th>
-              <th className={TH_NUM}>Difference</th>
+              <th>Student</th>
+              <th>Job</th>
+              <th className="text-right">Earnings</th>
+              <th className="text-right">Expected</th>
+              <th className="text-right">Difference</th>
             </tr>
           </thead>
           <tbody>
             {d.rateMismatches.map((x, i) => (
-              <tr key={`${x.netId}-${i}`} className={adminTable.row}>
-                <td className={TD_PRIMARY}>{x.name}</td>
-                <td className={cn(TD, "font-mono text-xs")}>{x.jobId}</td>
-                <td className={TD_NUM}>{formatUsd(x.actualPay)}</td>
-                <td className={TD_NUM}>{formatUsd(x.expectedPay)}</td>
-                <td className={cn(TD_NUM, x.difference < 0 && "font-semibold text-destructive")}>
+              <tr key={`${x.netId}-${i}`}>
+                <td className="font-semibold">{x.name}</td>
+                <td className="font-mono">{x.jobId}</td>
+                <td className="text-right">{formatUsd(x.actualPay)}</td>
+                <td className="text-right">{formatUsd(x.expectedPay)}</td>
+                <td className={cn("text-right", x.difference < 0 && "font-semibold text-destructive")}>
                   {x.difference < 0 ? "−" : "+"}
                   {formatUsd(Math.abs(x.difference))}
                 </td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       </DiscCard>
 
       <DiscCard title="Unknown person" count={d.unknownPersons.length}>
-        <table className="w-full min-w-[640px]">
+        <Table dense card={false} minWidth={640}>
           <thead>
             <tr>
-              <th className={TH}>NetID</th>
-              <th className={TH}>Name on timesheet</th>
-              <th className={TH_NUM}>Hours</th>
-              <th className={TH_NUM}>Earnings</th>
-              <th className={TH}>Status</th>
+              <th>NetID</th>
+              <th>Name on timesheet</th>
+              <th className="text-right">Hours</th>
+              <th className="text-right">Earnings</th>
+              <th>Status</th>
             </tr>
           </thead>
           <tbody>
             {d.unknownPersons.map((x, i) => (
-              <tr key={`${x.netId}-${i}`} className={adminTable.row}>
-                <td className={cn(TD_PRIMARY, "font-mono text-xs")}>{x.netId}</td>
-                <td className={TD}>{x.name}</td>
-                <td className={TD_NUM}>{x.hours.toLocaleString()}</td>
-                <td className={TD_NUM}>{formatUsd(x.pay)}</td>
-                <td className={TD}>
+              <tr key={`${x.netId}-${i}`}>
+                <td className="font-semibold font-mono">{x.netId}</td>
+                <td>{x.name}</td>
+                <td className="text-right">{x.hours.toLocaleString()}</td>
+                <td className="text-right">{formatUsd(x.pay)}</td>
+                <td>
                   <Pill tone="bad">Not in DALI OS, still counted</Pill>
                 </td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       </DiscCard>
     </div>
   );
@@ -1197,32 +1176,30 @@ function ExternalPanel({ rec }: { rec: ReconciliationResult }) {
           </span>
         </button>
         {open && (
-          <div className="relative overflow-x-auto">
-            <table className="w-full min-w-[640px]">
+          <Table dense card={false} minWidth={640}>
               <thead>
                 <tr>
-                  <th className={TH}>NetID</th>
-                  <th className={TH}>Name</th>
-                  <th className={TH}>Job</th>
-                  <th className={TH_NUM}>Hours</th>
-                  <th className={TH_NUM}>Earnings</th>
+                  <th>NetID</th>
+                  <th>Name</th>
+                  <th>Job</th>
+                  <th className="text-right">Hours</th>
+                  <th className="text-right">Earnings</th>
                 </tr>
               </thead>
               <tbody>
                 {ext.jobs.map((j, i) => (
-                  <tr key={`${j.netId}-${j.jobId}-${i}`} className={adminTable.row}>
-                    <td className={cn(TD, "font-mono text-xs")}>{j.netId}</td>
-                    <td className={TD_PRIMARY}>{j.name}</td>
-                    <td className={TD}>
+                  <tr key={`${j.netId}-${j.jobId}-${i}`}>
+                    <td className="font-mono">{j.netId}</td>
+                    <td className="font-semibold">{j.name}</td>
+                    <td>
                       <span className="font-mono text-xs text-foreground">{j.jobId}</span> {j.jobTitle}
                     </td>
-                    <td className={TD_NUM}>{j.hours.toLocaleString()}</td>
-                    <td className={TD_NUM}>{formatUsd(j.pay)}</td>
+                    <td className="text-right">{j.hours.toLocaleString()}</td>
+                    <td className="text-right">{formatUsd(j.pay)}</td>
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+            </Table>
         )}
       </section>
       <Footnote>

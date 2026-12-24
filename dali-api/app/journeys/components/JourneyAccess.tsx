@@ -40,7 +40,7 @@ export function JourneyAccessDetail({ entry, people, viewerId }: { entry: Access
         {canManage ? (
           <AddPeopleForm journeyId={entry.id} people={people.filter((p) => !entry.people.some((c) => c.id === p.id))} />
         ) : (
-          <p className="os-glass-well rounded-os-item px-4 py-3 text-sm leading-6 text-muted-foreground">
+          <p className="border border-border bg-os-well rounded-os-item px-4 py-3 text-sm leading-6 text-muted-foreground">
             {entry.role === "editor" ? "Only owners can change who has access." : "Ask one of its owners below to add you."}
           </p>
         )}

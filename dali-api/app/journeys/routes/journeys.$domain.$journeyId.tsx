@@ -10,7 +10,7 @@ export const meta: Route.MetaFunction = ({ data }) => [
   { title: `${data ? journeyTitle(data.journey) : "Journey"} · DALI OS` },
 ];
 
-export const handle = { hideBreadcrumbs: true, plainGround: true };
+export const handle = { hideBreadcrumbs: true };
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const viewer = await requireJourneyViewer(request);

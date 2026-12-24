@@ -1,3 +1,4 @@
+import { Table } from "~/components/ui/Table";
 import { useState, type ReactNode } from "react";
 import { ExternalLink, Gauge, Play, Plus, RotateCw, Save, SlidersHorizontal, Square, Trash2, X } from "lucide-react";
 import { Pill, type Tone } from "~/admin/components/console-ui";
@@ -75,9 +76,7 @@ const FLY_PRESETS: { label: string; value: string }[] = [
 ];
 
 const subTable = {
-  wrap: "overflow-x-auto rounded-os-item border border-border",
-  th: "whitespace-nowrap px-4 py-2.5 text-left text-xs font-semibold text-os-muted",
-  td: "px-4 py-2.5 text-sm",
+  wrap: "overflow-hidden rounded-os-item border border-border",
   row: "border-t border-border",
 };
 
@@ -168,34 +167,34 @@ function FlySection({ project: p, data, infra }: { project: ProjectFleet; data: 
               </span>
             </div>
             {app.machines.length > 0 && (
-              <table className="w-full min-w-[640px] table-fixed">
+              <Table dense card={false} minWidth={640} fixed>
                 <ColWidths widths={INFRA_COLS.flyConsole} />
                 <thead>
-                  <tr className={subTable.row}>
-                    <th className={subTable.th}>Machine</th>
-                    <th className={subTable.th}>Size</th>
-                    <th className={subTable.th}>Region</th>
-                    <th className={subTable.th}>State</th>
-                    <th className={subTable.th} />
+                  <tr>
+                    <th>Machine</th>
+                    <th>Size</th>
+                    <th>Region</th>
+                    <th>State</th>
+                    <th />
                   </tr>
                 </thead>
                 <tbody>
                   {app.machines.map((m) => (
-                    <tr key={m.id} className={subTable.row}>
-                      <td className={cn(subTable.td, "font-mono text-sm text-foreground")}>
+                    <tr key={m.id}>
+                      <td className="font-mono text-foreground">
                         <span className="flex min-w-0 items-center gap-1.5">
                           <span className="truncate">{m.name || m.id}</span>
                           <ExternalIconLink href={consoleUrl.flyMachine(app.name, m.id)} label="Open machine in Fly" />
                         </span>
                       </td>
-                      <td className={cn(subTable.td, "text-muted-foreground")}>
+                      <td className="text-muted-foreground">
                         {m.cpuKind} {m.cpus}x · {fmtBytes(m.memoryMb * 1024 * 1024)}
                       </td>
-                      <td className={cn(subTable.td, "font-mono text-xs uppercase text-muted-foreground")}>{m.region}</td>
-                      <td className={subTable.td}>
+                      <td className="font-mono text-muted-foreground">{m.region}</td>
+                      <td>
                         <Pill tone={stateTone(m.state)}>{m.state}</Pill>
                       </td>
-                      <td className={cn(subTable.td, "text-right")}>
+                      <td className="text-right">
                         {canWrite ? (
                           <div className="inline-flex justify-end gap-0.5">
                             {m.state === "started" ? (
@@ -226,7 +225,7 @@ function FlySection({ project: p, data, infra }: { project: ProjectFleet; data: 
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </Table>
             )}
           </div>
         );
@@ -352,15 +351,15 @@ function NeonProjectCard({ project: p, np, data, infra }: { project: ProjectFlee
         </span>
       </div>
 
-      <table className="w-full min-w-[640px] table-fixed">
+      <Table dense card={false} minWidth={640} fixed>
         <ColWidths widths={INFRA_COLS.neonConsole} />
         <thead>
-          <tr className={subTable.row}>
-            <th className={subTable.th}>Compute</th>
-            <th className={subTable.th}>Autoscale</th>
-            <th className={subTable.th}>Scale to zero</th>
-            <th className={subTable.th}>State</th>
-            <th className={subTable.th} />
+          <tr>
+            <th>Compute</th>
+            <th>Autoscale</th>
+            <th>Scale to zero</th>
+            <th>State</th>
+            <th />
           </tr>
         </thead>
         <tbody>
@@ -368,7 +367,7 @@ function NeonProjectCard({ project: p, np, data, infra }: { project: ProjectFlee
             <EndpointRow key={e.id} project={p} np={np} e={e} infra={infra} endpointAction={endpoint} />
           ))}
         </tbody>
-      </table>
+      </Table>
 
       {(p.neonBranchUsage[np.id]?.length ?? 0) > 0 && (
         <div className={subTable.row}>
@@ -444,27 +443,27 @@ function EndpointRow({ project: p, np, e, infra, endpointAction }: { project: Pr
   }
 
   return (
-    <tr className={subTable.row}>
-      <td className={cn(subTable.td, "truncate font-mono text-sm text-foreground")}>
+    <tr>
+      <td className="truncate font-mono text-foreground">
         {e.id}
         <span className="ml-1.5 font-sans text-xs text-os-muted">{e.type}</span>
       </td>
-      <td className={subTable.td}>
+      <td>
         <span className="inline-flex items-center gap-1 text-muted-foreground">
           <NumInput value={minCu} onChange={setMinCu} label={`${e.id} minimum CU`} />
           to
           <NumInput value={maxCu} onChange={setMaxCu} label={`${e.id} maximum CU`} /> CU
         </span>
       </td>
-      <td className={subTable.td}>
+      <td>
         <span className="inline-flex items-center gap-1 text-muted-foreground">
           <NumInput value={timeout} onChange={setTimeoutS} width="w-16" label={`${e.id} suspend timeout in seconds`} /> s
         </span>
       </td>
-      <td className={subTable.td}>
+      <td>
         <Pill tone={stateTone(e.currentState)}>{e.currentState}</Pill>
       </td>
-      <td className={cn(subTable.td, "text-right")}>
+      <td className="text-right">
         <div className="inline-flex justify-end gap-0.5">
           {dirty && (
             <IconAction label="Save autoscale" active disabled={infra.busy} onClick={saveAutoscale}>

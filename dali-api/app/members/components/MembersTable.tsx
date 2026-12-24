@@ -1,3 +1,4 @@
+import { Table } from "~/components/ui/Table";
 import { Link, useNavigate } from "react-router";
 import { fullName } from "~/lib/display";
 import { Avatar } from "~/components/ui/Avatar";
@@ -6,7 +7,6 @@ import { useClientSlice } from "~/hooks/useClientSlice";
 import { isNewMember, isBirthdayToday } from "~/members/lib/warmth";
 import { NewDot, BirthdayBadge } from "~/members/components/WarmthBadges";
 import { MoreHorizontal } from "lucide-react";
-import { cn } from "~/lib/cn";
 import { Menu, MenuItem } from "~/components/ui/floating";
 import { Checkbox } from "~/components/ui/Checkbox";
 
@@ -72,8 +72,8 @@ export function MembersTable({
   const showClass = status === "alumni";
   const open = (m: MemberRow) => navigate(`/members/${m.id}`);
   return (
-    <div className="relative max-w-5xl overflow-x-auto">
-      <table className="w-full min-w-[520px] table-fixed text-sm">
+    <div>
+      <Table minWidth={520} fixed>
         <colgroup>
           {selection && <col className="w-10" />}
           <col className="w-[46%]" />
@@ -81,9 +81,9 @@ export function MembersTable({
           <col className="w-12 touch:w-16" />
         </colgroup>
         <thead>
-          <tr className="border-b border-border text-xs font-medium text-muted-foreground/80">
+          <tr>
             {selection && (
-              <th className="px-3 py-2 text-left">
+              <th data-check>
                 <Checkbox
                   aria-label="Select everyone listed"
                   checked={rows.length > 0 && rows.every((r) => selection.ids.has(r.id))}
@@ -91,9 +91,9 @@ export function MembersTable({
                 />
               </th>
             )}
-            <th className="px-3 py-2 text-left font-medium">Member</th>
-            <th className="px-3 py-2 text-left font-medium">{showClass ? "Class" : "Roles"}</th>
-            <th className="px-3 py-2">
+            <th>Member</th>
+            <th>{showClass ? "Class" : "Roles"}</th>
+            <th>
               <span className="sr-only">Actions</span>
             </th>
           </tr>
@@ -114,13 +114,11 @@ export function MembersTable({
               <tr
                 key={m.id}
                 onClick={() => open(m)}
-                className={cn(
-                  "cursor-pointer border-t border-border first:border-t-0 transition-colors hover:bg-muted/30",
-                  selection?.ids.has(m.id) && "bg-muted/40",
-                )}
+                data-selected={selection?.ids.has(m.id)}
+                className="cursor-pointer"
               >
                 {selection && (
-                  <td className="px-3 py-1.5" onClick={(e) => e.stopPropagation()}>
+                  <td data-check onClick={(e) => e.stopPropagation()}>
                     <Checkbox
                       aria-label={`Select ${name}`}
                       checked={selection.ids.has(m.id)}
@@ -129,7 +127,7 @@ export function MembersTable({
                     />
                   </td>
                 )}
-                <td className="px-3 py-1.5">
+                <td>
                   <div className="flex items-center gap-3">
                     <Avatar photoUrl={m.photoUrl} name={name} size="sm" userId={m.id} className="flex-shrink-0" />
                     <div className="flex min-w-0 flex-col leading-tight">
@@ -137,7 +135,7 @@ export function MembersTable({
                         <Link
                           to={`/members/${m.id}`}
                           onClick={(e) => e.stopPropagation()}
-                          className="truncate text-sm font-medium text-foreground hover:underline"
+                          className="truncate text-sm text-foreground hover:underline"
                         >
                           {m.firstName} {m.lastName}
                         </Link>
@@ -149,7 +147,7 @@ export function MembersTable({
                     </div>
                   </div>
                 </td>
-                <td className="px-3 py-1.5">
+                <td>
                   {showClass ? (
                     <span className="text-xs text-muted-foreground">
                       {m.classYear ? `Class of ${m.classYear}` : (m.gradProgram ?? "—")}
@@ -174,7 +172,7 @@ export function MembersTable({
                     </span>
                   )}
                 </td>
-                <td className="px-3 py-1.5 text-right" onClick={(e) => e.stopPropagation()}>
+                <td className="text-right" onClick={(e) => e.stopPropagation()}>
                   <Menu
                     align="right"
                     ariaLabel={`Actions for ${name}`}
@@ -198,7 +196,7 @@ export function MembersTable({
             );
           })}
         </tbody>
-      </table>
+      </Table>
       <LoadMore {...pager} />
     </div>
   );

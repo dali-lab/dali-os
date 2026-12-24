@@ -7,7 +7,7 @@ import { domainPath } from "~/journeys/lib/paths";
 
 export const meta: Route.MetaFunction = () => [{ title: "Journeys · DALI OS" }];
 
-export const handle = { hideBreadcrumbs: true, plainGround: true };
+export const handle = { hideBreadcrumbs: true };
 
 export async function loader({ request }: Route.LoaderArgs) {
   const viewer = await requireJourneyViewer(request);

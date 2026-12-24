@@ -42,7 +42,7 @@ import type { Journey } from "~/journeys/lib/types";
 
 export const meta: Route.MetaFunction = () => [{ title: "Edit journey · DALI OS" }];
 
-export const handle = { hideBreadcrumbs: true, plainGround: true };
+export const handle = { hideBreadcrumbs: true };
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const viewer = await requireJourneyViewer(request);
@@ -168,7 +168,7 @@ function PublishedLockScreen({
         <BackLink to={domainPath(domain.slug)}>{`${domain.name} journeys`}</BackLink>
         <PageTitle className="mt-2">{journeyTitle(journey)}</PageTitle>
       </header>
-      <div className="os-glass max-w-xl rounded-os-card p-6">
+      <div className="border border-border bg-card max-w-xl rounded-os-card p-6">
         <p className="flex items-center gap-2 text-sm font-medium text-os-green">
           <span className="h-2 w-2 rounded-full bg-os-green" aria-hidden />
           Published
@@ -425,7 +425,7 @@ function JourneyEditor({
         </div>
       ) : (
       <div className="flex flex-col gap-4">
-        <div className="relative h-[60vh] min-h-[360px] os-glass-well shrink-0 overflow-hidden rounded-os-card">
+        <div className="relative h-[60vh] min-h-[360px] border border-border bg-os-well shrink-0 overflow-hidden rounded-os-card">
               <EditorGraph
                 journey={draft}
                 selectedId={selectedId}
@@ -456,7 +456,7 @@ function JourneyEditor({
 
         <aside
           aria-label={selected ? "Module editor" : "Journey settings"}
-          className="os-glass flex flex-col rounded-os-card"
+          className="border border-border bg-card flex flex-col rounded-os-card"
         >
           {selected ? (
             <ModuleEditorPanel

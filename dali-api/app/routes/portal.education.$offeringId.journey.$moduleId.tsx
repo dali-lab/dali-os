@@ -18,7 +18,7 @@ export const action = ({ request, params }: Route.ActionArgs) => portalProgressA
 
 export default function PortalJourneyModule({ loaderData }: Route.ComponentProps) {
   return (
-    <div className="os-glass-scope flex min-h-0 w-full flex-1 flex-col px-4 py-6 sm:px-6">
+    <div className="flex min-h-0 w-full flex-1 flex-col px-4 py-6 sm:px-6">
       <JourneyModuleView data={loaderData} links={{ base: portalJourneyPath(loaderData.offering.id), edit: null }} />
     </div>
   );

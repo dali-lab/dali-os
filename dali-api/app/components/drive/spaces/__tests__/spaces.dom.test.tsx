@@ -213,7 +213,7 @@ describe("HomePanel", () => {
         ],
       }),
     );
-    expect(q("home-recent-d1")!.textContent).toContain("Bike Share · edited 1 hour ago");
+    expect(q("home-recent-d1")!.textContent).toContain("Bike Share, edited 1 hour ago");
     expect(q("home-recent-d1")!.querySelector("[data-testid='drawn-preview']")).not.toBeNull();
     const img = q("home-recent-f1")!.querySelector("img")!;
     expect(img.getAttribute("src")).toBe("https://signed.example/thumb.png");
@@ -236,9 +236,9 @@ describe("HomePanel", () => {
         ],
       }),
     );
-    expect(q("home-recent-o1")!.textContent).toContain("Lab · opened 2 hours ago");
-    expect(q("home-recent-u1")!.textContent).toContain("My Drive · added 3 hours ago");
-    expect(q("home-recent-fm1")!.textContent).toContain("Intro to UX · 12 responses");
+    expect(q("home-recent-o1")!.textContent).toContain("Lab, opened 2 hours ago");
+    expect(q("home-recent-u1")!.textContent).toContain("My Drive, added 3 hours ago");
+    expect(q("home-recent-fm1")!.textContent).toContain("Intro to UX, 12 responses");
     expect(q("home-recent-fm2")!.textContent).toContain("Lab · 1 response");
     expect(recentMeta({ id: "z", kind: "form", title: "", href: "", spaceLabel: "", at: hoursAgo(1), responses: 0 })).toBe("No responses yet");
   });

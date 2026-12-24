@@ -48,3 +48,16 @@ describe("one name per color", () => {
       expect(shell).toContain(`--color-${name}: var(--color-os-${os});`);
   });
 });
+
+describe("cards", () => {
+  it("are never glass; only a toolbar over a moving canvas is", () => {
+    expect(offenders(/(?<![\w-])os-glass/).sort()).toEqual([
+      "journeys/components/graph/GraphCanvas.tsx",
+      "journeys/components/studio/canvas/CanvasToolbar.tsx",
+    ]);
+  });
+
+  it("don't zoom their picture on hover", () => {
+    expect(offenders(/group-hover:scale-\[1\.0/)).toEqual([]);
+  });
+});

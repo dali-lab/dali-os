@@ -217,7 +217,7 @@ function ModuleCard({
   };
 
   const panelBody = (p: Panel) => (
-    <div className="os-glass-well mt-2 rounded-os-item p-4">
+    <div className="border border-border bg-os-well mt-2 rounded-os-item p-4">
       {p === "slides" && <SlidesTab module={mod} onChange={update} />}
       {p === "lab" && <LabTab module={mod} onChange={update} />}
       {p === "quiz" && <QuizTab module={mod} onChange={update} />}
@@ -229,7 +229,7 @@ function ModuleCard({
       ref={sortable.setNodeRef}
       style={{ transform: CSS.Translate.toString(sortable.transform), transition: sortable.transition }}
       className={cn(
-        "overflow-hidden os-glass rounded-os-card transition-shadow",
+        "overflow-hidden border border-border bg-card rounded-os-card transition-shadow",
         sortable.isDragging && "opacity-40",
         dropTarget && "ring-2 ring-ring",
       )}
@@ -531,7 +531,7 @@ export function EditorModuleList({
       </SortableContext>
       <DragOverlay dropAnimation={null}>
         {activeId != null && (
-          <div className="flex items-center gap-2 os-glass rounded-os-item px-3 py-2 text-sm font-semibold text-foreground shadow-lg">
+          <div className="flex items-center gap-2 border border-border bg-card rounded-os-item px-3 py-2 text-sm font-semibold text-foreground shadow-lg">
             <GripVertical className="h-3.5 w-3.5 text-os-muted" aria-hidden />
             {name(activeId)}
           </div>

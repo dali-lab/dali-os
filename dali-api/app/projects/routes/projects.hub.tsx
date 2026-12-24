@@ -1,3 +1,4 @@
+import { Table } from "~/components/ui/Table";
 import { PageTitle } from "~/components/PageTitle";
 import { ProjectsEmpty } from "~/projects/components/ProjectsEmptyStates";
 import { useMemo, useState } from "react";
@@ -563,13 +564,12 @@ function ProjectsTable({ rows }: { rows: ProjectRow[] }) {
     navigate(url);
   };
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm min-w-[640px]">
-        <thead className="bg-muted/30 text-muted-foreground text-xs">
+    <Table minWidth={640}>
+        <thead>
           <tr>
-            <th className="text-left font-medium px-4 py-2">Name</th>
-            <th className="text-left font-medium px-4 py-2">Status</th>
-            <th className="text-left font-medium px-4 py-2">Partners</th>
+            <th>Name</th>
+            <th>Status</th>
+            <th>Partners</th>
           </tr>
         </thead>
         <tbody>
@@ -577,9 +577,9 @@ function ProjectsTable({ rows }: { rows: ProjectRow[] }) {
             <tr
               key={p.id}
               onClick={() => open(p)}
-              className="border-t border-border hover:bg-muted/20 cursor-pointer"
+              className="cursor-pointer"
             >
-              <td className="px-4 py-2">
+              <td>
                 <div className="flex items-center gap-3 min-w-0">
                   <ProjectThumb project={p} />
                   <ProjectIcon iconEmoji={p.iconEmoji} />
@@ -600,20 +600,19 @@ function ProjectsTable({ rows }: { rows: ProjectRow[] }) {
                   </Link>
                 </div>
               </td>
-              <td className="px-4 py-2">
+              <td>
                 <div className="flex items-center gap-1.5">
                   <OsStatusTag status={p.status} />
                   <PublicPill status={p.showcaseStatus} />
                 </div>
               </td>
-              <td className="px-4 py-2 text-muted-foreground">
+              <td className="text-muted-foreground">
                 {p.partners.length > 0 ? p.partners.map((pp) => pp.name).join(", ") : "—"}
               </td>
             </tr>
           ))}
         </tbody>
-      </table>
-    </div>
+      </Table>
   );
 }
 

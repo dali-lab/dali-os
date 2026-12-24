@@ -1,3 +1,4 @@
+import { Table } from "~/components/ui/Table";
 import { Check, CircleDot } from "lucide-react";
 import { Tooltip } from "~/components/ui/floating";
 import { moduleCell } from "~/education/lib/journey-activity";
@@ -26,35 +27,34 @@ export function JourneyProgressTab({ data }: { data: ManageOfferingLoaderData })
       <p className="text-sm text-muted-foreground">
         {started} of {activity.students.length} students have started the journey.
       </p>
-      <div className="relative overflow-x-auto rounded-os-card bg-card border border-border">
-        <table className="w-full text-sm">
+      <Table>
           <thead>
-            <tr className="border-b border-border">
-              <th className="sticky left-0 z-10 bg-card px-5 py-3 text-left font-medium text-muted-foreground">Student</th>
+            <tr>
+              <th className="sticky left-0 z-10">Student</th>
               {activity.modules.map((m, i) => {
                 const sessions = sessionsByModule.get(m.id);
                 return (
-                  <th key={m.id} className="px-2 py-2.5 text-center font-medium text-muted-foreground">
+                  <th key={m.id} className="text-center">
                     <Tooltip content={sessions ? `${m.title} · Session ${sessions.join(", ")}` : m.title}>
                       <span className="whitespace-nowrap">M{i + 1}</span>
                     </Tooltip>
                   </th>
                 );
               })}
-              <th className="whitespace-nowrap px-4 py-3 text-right font-medium text-muted-foreground">Done</th>
-              <th className="whitespace-nowrap px-5 py-3 text-right font-medium text-muted-foreground">Last active</th>
+              <th className="text-right">Done</th>
+              <th className="text-right">Last active</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-border">
+          <tbody>
             {activity.students.map((st) => (
-              <tr key={st.applicationId} className="hover:bg-os-well/60">
-                <td className="sticky left-0 z-10 whitespace-nowrap bg-card px-5 py-2.5 font-medium text-foreground">
+              <tr key={st.applicationId}>
+                <td className="sticky left-0 z-10 whitespace-nowrap font-medium text-foreground">
                   {st.name}
                 </td>
                 {activity.modules.map((m) => {
                   const cell = moduleCell(st.modules[m.id], m);
                   return (
-                    <td key={m.id} className="px-2 py-2 text-center">
+                    <td key={m.id} className="text-center">
                       <Tooltip content={`${m.title}: ${cell.detail}`}>
                         <span>
                           {cell.state === "done" ? (
@@ -70,17 +70,16 @@ export function JourneyProgressTab({ data }: { data: ManageOfferingLoaderData })
                     </td>
                   );
                 })}
-                <td className="whitespace-nowrap px-4 py-2 text-right tabular-nums text-foreground">
+                <td className="whitespace-nowrap text-right text-foreground">
                   {st.done}/{activity.modules.length}
                 </td>
-                <td className="whitespace-nowrap px-5 py-2 text-right text-muted-foreground">
+                <td className="whitespace-nowrap text-right text-muted-foreground">
                   {st.lastActiveAt ? formatDateShort(st.lastActiveAt, tz) : "Not started"}
                 </td>
               </tr>
             ))}
           </tbody>
-        </table>
-      </div>
+        </Table>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { Table } from "~/components/ui/Table";
 // Shared, presentational infra formatters + tiny display bits. Client-safe (no
 // server imports) so both the fleet console and the per-project view reuse them.
 // Dollar figures are Neon estimates only (lib/infra/neon-cost.ts); Fly has no
@@ -130,19 +131,19 @@ export function NeonCostLine({ plan, cost }: { plan: string | null; cost: NeonCo
 export function NeonBranchUsageTable({ rows }: { rows: NeonBranchUsage[] }) {
   if (rows.length === 0) return null;
   return (
-    <table className="w-full table-fixed text-left text-xs">
+    <Table dense card={false} fixed>
       <ColWidths widths={INFRA_COLS.branches} />
-      <thead className="text-muted-foreground">
+      <thead>
         <tr>
-          <th className="px-3 py-1 font-medium">Branch (this month)</th>
-          <th className="px-3 py-1 font-medium">Compute</th>
-          <th className="px-3 py-1 font-medium">Storage</th>
+          <th>Branch (this month)</th>
+          <th>Compute</th>
+          <th>Storage</th>
         </tr>
       </thead>
       <tbody>
         {rows.map((b) => (
-          <tr key={b.branchId} className="border-t border-border">
-            <td className="truncate px-3 py-1.5 font-mono text-foreground">
+          <tr key={b.branchId}>
+            <td className="truncate font-mono text-foreground">
               {b.name}
               {b.preview && (
                 <Pill dot="waiting" className="ml-1.5 font-sans">
@@ -150,12 +151,12 @@ export function NeonBranchUsageTable({ rows }: { rows: NeonBranchUsage[] }) {
                 </Pill>
               )}
             </td>
-            <td className="px-3 py-1.5 text-muted-foreground">{metricValue("compute_unit_seconds", b.computeSeconds)}</td>
-            <td className="px-3 py-1.5 text-muted-foreground">{fmtBytes(b.storageByteMonths)}</td>
+            <td className="text-muted-foreground">{metricValue("compute_unit_seconds", b.computeSeconds)}</td>
+            <td className="text-muted-foreground">{fmtBytes(b.storageByteMonths)}</td>
           </tr>
         ))}
       </tbody>
-    </table>
+    </Table>
   );
 }
 

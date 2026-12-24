@@ -1,3 +1,4 @@
+import { Table } from "~/components/ui/Table";
 import { redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/admin.ai-usage";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
@@ -7,7 +8,7 @@ import { redirectToLogin } from "~/lib/login-next";
 import { isCore, isAdmin } from "~/lib/roles";
 import { loadPeopleById } from "~/admin/lib/people.server";
 import { cn } from "~/lib/cn";
-import { Figure, MiniBar, Sparkline, adminTable } from "~/admin/components/console-ui";
+import { Figure, MiniBar, Sparkline } from "~/admin/components/console-ui";
 import { AiUsageEmpty } from "~/admin/components/AdminEmptyStates";
 import { RangeSegmented } from "~/admin/components/RangeSegmented";
 import { resolveWindow, wantsAllTime } from "~/admin/lib/insights-range";
@@ -160,18 +161,18 @@ export default function AdminConsoleAiUsage() {
         </div>
       </section>
 
-      <div className={cn(adminTable.wrap, "os-scroll")}>
+      <div className="overflow-hidden rounded-os-card border border-border bg-card">
         {rows.length === 0 ? (
           <AiUsageEmpty />
         ) : (
-          <table className="w-full min-w-[860px]">
+          <Table dense card={false} minWidth={860}>
             <thead>
               <tr>
-                <th className={adminTable.th}>Member</th>
-                <th className={cn(adminTable.th, "text-right")}>Requests</th>
-                <th className={cn(adminTable.th, "w-[30%]")}>Tokens</th>
-                <th className={cn(adminTable.th, "text-right")}>Est. cost</th>
-                <th className={cn(adminTable.th, "text-right")}>Last used</th>
+                <th>Member</th>
+                <th className="text-right">Requests</th>
+                <th className="w-[30%]">Tokens</th>
+                <th className="text-right">Est. cost</th>
+                <th className="text-right">Last used</th>
               </tr>
             </thead>
             <tbody>
@@ -180,8 +181,8 @@ export default function AdminConsoleAiUsage() {
                 const share =
                   totals.requests > 0 ? Math.round((r.requests / totals.requests) * 100) : 0;
                 return (
-                  <tr key={r.userId} className={adminTable.row}>
-                    <td className={adminTable.td}>
+                  <tr key={r.userId}>
+                    <td>
                       <div className="flex items-center gap-3">
                         <Avatar name={r.name} photoUrl={r.photoUrl} size="sm" />
                         <div className="min-w-0">
@@ -192,33 +193,33 @@ export default function AdminConsoleAiUsage() {
                         </div>
                       </div>
                     </td>
-                    <td className={cn(adminTable.td, "whitespace-nowrap text-right tabular-nums text-foreground")}>
+                    <td className="whitespace-nowrap text-right text-foreground">
                       {r.requests.toLocaleString()}
                       <span className="ml-1.5 text-xs text-os-accent-ink">{share}%</span>
                     </td>
-                    <td className={adminTable.td}>
+                    <td>
                       <Tooltip
                         content={`${r.inputTokens.toLocaleString()} input · ${r.outputTokens.toLocaleString()} output`}
                       >
                         <div className="flex items-center gap-3">
                           <MiniBar fraction={tokens / maxTokens} className="h-1.5 flex-1" />
-                          <span className="w-14 text-right tabular-nums text-foreground">
+                          <span className="w-14 text-right text-foreground">
                             {compact.format(tokens)}
                           </span>
                         </div>
                       </Tooltip>
                     </td>
-                    <td className={cn(adminTable.td, "text-right tabular-nums text-foreground")}>
+                    <td className="text-right text-foreground">
                       {formatUsd(estimateAiCost(r.inputTokens, r.outputTokens))}
                     </td>
-                    <td className={cn(adminTable.td, "whitespace-nowrap text-right text-muted-foreground")}>
+                    <td className="whitespace-nowrap text-right text-muted-foreground">
                       {formatDay(r.lastUsed)}
                     </td>
                   </tr>
                 );
               })}
             </tbody>
-          </table>
+          </Table>
         )}
       </div>
 

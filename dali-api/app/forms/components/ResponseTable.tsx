@@ -1,3 +1,4 @@
+import { Table } from "~/components/ui/Table";
 import type { ReactNode } from "react";
 import { ArrowLeft, ArrowRight, EyeOff, Pencil, Plus } from "lucide-react";
 import { Menu } from "~/components/ui/floating";
@@ -31,7 +32,6 @@ export type ColumnControls = {
   extraItems?: (key: string) => { label: string; onSelect: () => void }[];
 };
 
-const TH = "text-left font-medium px-4 py-3";
 
 // The responses table shared by form results and the staffing boards.
 export function ResponseTable<R>({
@@ -57,17 +57,16 @@ export function ResponseTable<R>({
 }) {
   const span = lead.length + columns.length + trailing.length + (controls ? 1 : 0);
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm min-w-[640px]">
-        <thead className="text-muted-foreground text-xs">
+    <Table card={false} minWidth={640}>
+        <thead>
           <tr>
             {lead.map((c) => (
-              <th key={c.key} className={TH}>
+              <th key={c.key}>
                 {c.label}
               </th>
             ))}
             {columns.map((c, i) => (
-              <th key={c.key} className={TH}>
+              <th key={c.key}>
                 {controls ? (
                   <ColumnMenu
                     column={c}
@@ -83,12 +82,12 @@ export function ResponseTable<R>({
               </th>
             ))}
             {trailing.map((c) => (
-              <th key={c.key} className={TH}>
+              <th key={c.key}>
                 {c.label}
               </th>
             ))}
             {controls && (
-              <th className="w-10 px-2 py-1.5 text-right">
+              <th className="w-10 text-right">
                 <AddColumnMenu
                   available={controls.available}
                   onAdd={(id) => controls.edit({ op: "show", id })}
@@ -99,8 +98,8 @@ export function ResponseTable<R>({
         </thead>
         <tbody>
           {rows.length === 0 && empty != null && (
-            <tr className="border-t border-border">
-              <td colSpan={span} className="px-4 py-8 text-center text-sm text-muted-foreground">
+            <tr>
+              <td colSpan={span} className="text-center text-muted-foreground">
                 {empty}
               </td>
             </tr>
@@ -109,7 +108,7 @@ export function ResponseTable<R>({
             <tr
               key={rowKey(r)}
               onClick={() => onOpen(r)}
-              className="border-t border-border hover:bg-os-card-hover cursor-pointer"
+              className="cursor-pointer"
             >
               {lead.map((c, i) => (
                 <td
@@ -127,7 +126,7 @@ export function ResponseTable<R>({
               {columns.map((c) => {
                 const v = value(r, c.key);
                 return (
-                  <td key={c.key} className="px-4 py-2.5 text-foreground">
+                  <td key={c.key} className="text-foreground">
                     <div className="max-w-[16rem] truncate" title={v || undefined}>
                       {v || "—"}
                     </div>
@@ -147,8 +146,7 @@ export function ResponseTable<R>({
             </tr>
           ))}
         </tbody>
-      </table>
-    </div>
+      </Table>
   );
 }
 

@@ -59,7 +59,7 @@ export function DetailsTab({
         ) : (
           <ul className="mt-2 space-y-1">
             {prerequisites.map((p) => (
-              <li key={p.id} className="flex items-center justify-between gap-2 os-glass-well rounded-os-item py-1.5 pl-3 pr-1.5 text-sm">
+              <li key={p.id} className="flex items-center justify-between gap-2 border border-border bg-os-well rounded-os-item py-1.5 pl-3 pr-1.5 text-sm">
                 <span className="truncate">{moduleTitle(p)}</span>
                 <IconButton
                   label={`Remove ${moduleTitle(p)} as a prerequisite`}

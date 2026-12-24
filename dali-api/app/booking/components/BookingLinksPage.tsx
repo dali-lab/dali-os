@@ -1,3 +1,4 @@
+import { ROW_CLASS, ROWS_CLASS } from "~/components/ui/Table";
 import { PageTitle } from "~/components/PageTitle";
 import { Link } from "react-router";
 import { ExternalLink, MoreHorizontal, Plus } from "lucide-react";
@@ -142,11 +143,11 @@ export function BookedList({
           {filterTitle ? "Nobody has booked this link yet." : "Nobody has booked time with you in the next 7 days."}
         </p>
       ) : (
-        <ul>
+        <ul className={ROWS_CLASS}>
           {rows.map((row) => (
             <li
               key={row.key}
-              className="grid grid-cols-[6rem_5rem_1fr_auto] items-center gap-x-4 border-b border-border py-2.5 text-sm md:grid-cols-[7rem_6rem_1fr_12rem_3rem]"
+              className={cn(ROW_CLASS, "grid grid-cols-[6rem_5rem_1fr_auto] items-center gap-x-4 md:grid-cols-[7rem_6rem_1fr_12rem_3rem]")}
             >
               <span className="font-semibold text-foreground">{bookingDate(row, timezone)}</span>
               <span className="text-foreground">{bookingTime(row, timezone)}</span>

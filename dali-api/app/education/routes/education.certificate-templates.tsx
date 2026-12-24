@@ -1,3 +1,4 @@
+import { ROW_CLASS, ROWS_CLASS } from "~/components/ui/Table";
 import { Pill } from "~/components/ui/Pill";
 import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData, useFetcher, Link } from "react-router";
@@ -222,11 +223,11 @@ export default function CertificateTemplatesPage() {
       {templates.length === 0 ? (
         <NoCertificateTemplatesState uploading={uploading} onUpload={() => fileInputRef.current?.click()} />
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul className={ROWS_CLASS}>
           {templates.map((t) => (
             <li
               key={t.id}
-              className="flex items-center gap-4 rounded-lg border border-border bg-card px-4 py-3"
+              className={`flex items-center gap-4 ${ROW_CLASS}`}
             >
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">

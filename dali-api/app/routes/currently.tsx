@@ -250,7 +250,7 @@ export default function Currently() {
                   loading="lazy"
                   decoding="async"
                   style={{ aspectRatio: `${post.width} / ${post.height}` }}
-                  className="h-48 w-auto object-cover transition-transform duration-300 ease-out motion-safe:group-hover:scale-[1.03] md:h-full"
+                  className="h-48 w-auto object-cover transition-transform duration-300 ease-out md:h-full"
                 />
               </Link>
             ))}

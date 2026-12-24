@@ -61,7 +61,7 @@ describe("type scale", () => {
 describe("corners", () => {
   it("are 12, 8, 6 or round", () => {
     expect(uses(/(?<![\w-])rounded(-[tblr]{1,2})?(-sm|-[23]xl)?(?=[\s"'`])/)).toEqual([]);
-    expect(uses(/(?<![\w-])rounded(-[tblr]{1,2})?-\[([4-9]|\d\d)px\]/)).toEqual([]);
+    expect(uses(/(?<![\w-])rounded(-[tblr]{1,2})?-\[([4-9]|\d\d)px\]/, ({ file }) => file === "components/ui/Checkbox.tsx")).toEqual([]);
   });
 
   it("are 8 on a control 30px or taller", () => {

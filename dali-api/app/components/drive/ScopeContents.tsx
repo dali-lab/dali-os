@@ -72,7 +72,7 @@ export function ScopeContents({
     ) : (
       <EmptyState art="folder-upload" title="This folder is empty"><EmptyFolderLine /></EmptyState>
     );
-    return spaces ? <div className="os-glass os-glass-gloss rounded-xl p-1.5">{empty}</div> : empty;
+    return spaces ? <div className="border border-border bg-card rounded-xl p-1.5">{empty}</div> : empty;
   }
 
   const bandFolders = atScopeTop && !spaces ? listing.filter((item) => item.type === "folder") : [];
@@ -136,7 +136,7 @@ export function ScopeContents({
       {band}
       {filesHeading}
       {files.length > 0 && (
-        <div className={spaces ? "os-glass os-glass-gloss rounded-xl p-1.5" : undefined}>
+        <div className={spaces ? "border border-border bg-card rounded-xl p-1.5" : undefined}>
           {/* Column header (sortable) */}
           <div
             data-testid="drive-list-header"
@@ -498,7 +498,7 @@ export function FolderCard({
       onDoubleClick={(e) => handlers.onDoubleClick(item.id, e)}
       data-selected={selected}
       onContextMenu={() => handlers.onContext(item.id)}
-      className={`group relative flex w-48 shrink-0 flex-col gap-3 rounded-os-card p-3 touch-manipulation cursor-default select-none transition-colors ${spaces ? "os-glass os-glass-gloss" : "border border-border"} ${
+      className={`group relative flex w-48 shrink-0 flex-col gap-3 rounded-os-card p-3 touch-manipulation cursor-default select-none transition-colors ${spaces ? "border border-border bg-card" : "border border-border"} ${
         drag.isDragging ? "opacity-40" : ""
       } ${
         drop.isOver || fileDrop.over

@@ -1,3 +1,4 @@
+import { Table } from "~/components/ui/Table";
 // Core triage view for the Partner Bounty referrals that members submit at
 // /refer. Replaces the old slot-based generic-form submissions database — each
 // row is a PartnerReferral, grouped visually by tier, with an at-a-glance
@@ -71,15 +72,14 @@ export default function PartnerReferralsList() {
       {filtered.length === 0 ? (
         <ReferralsEmpty filtered={referrals.length > 0} />
       ) : (
-        <div className="overflow-hidden rounded-os-card bg-card border border-border">
-          <table className="w-full text-sm">
-            <thead className="border-b border-border text-left text-xs text-muted-foreground">
+        <Table>
+            <thead>
               <tr>
-                <th className="px-4 py-3 font-medium">Tier</th>
-                <th className="px-4 py-3 font-medium">Partner</th>
-                <th className="px-4 py-3 font-medium">Referred by</th>
-                <th className="px-4 py-3 font-medium">Received</th>
-                <th className="px-4 py-3 font-medium">Status</th>
+                <th>Tier</th>
+                <th>Partner</th>
+                <th>Referred by</th>
+                <th>Received</th>
+                <th>Status</th>
               </tr>
             </thead>
             <tbody>
@@ -87,8 +87,7 @@ export default function PartnerReferralsList() {
                 <ReferralRow key={r.id} row={r} />
               ))}
             </tbody>
-          </table>
-        </div>
+          </Table>
       )}
     </div>
   );
@@ -97,8 +96,8 @@ export default function PartnerReferralsList() {
 function ReferralRow({ row }: { row: ReferralListRow }) {
   const Icon = TIER_ICON[row.tier];
   return (
-    <tr className="border-b border-border last:border-0 hover:bg-os-card-hover">
-      <td className="px-4 py-3">
+    <tr>
+      <td>
         <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
           <Icon className="h-3.5 w-3.5" />
           {REFERRAL_TIER_LABEL[row.tier]}
@@ -107,7 +106,7 @@ function ReferralRow({ row }: { row: ReferralListRow }) {
           </span>
         </span>
       </td>
-      <td className="px-4 py-3">
+      <td>
         <Link
           to={`/core/partners/referrals/${row.id}`}
           className="font-medium text-foreground hover:underline"
@@ -123,11 +122,11 @@ function ReferralRow({ row }: { row: ReferralListRow }) {
           <div className="text-xs text-muted-foreground">{row.partnerEmail}</div>
         )}
       </td>
-      <td className="px-4 py-3 text-foreground">{row.referrerName}</td>
-      <td className="px-4 py-3 text-muted-foreground">
+      <td className="text-foreground">{row.referrerName}</td>
+      <td className="text-muted-foreground">
         {relativeTime(row.createdAt)}
       </td>
-      <td className="px-4 py-3">
+      <td>
         <span
           className={cn(
             "inline-flex items-center gap-1 text-xs",

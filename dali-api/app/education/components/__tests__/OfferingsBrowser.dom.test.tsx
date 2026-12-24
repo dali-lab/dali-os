@@ -116,7 +116,7 @@ describe("OfferingsBrowser", () => {
   it("tags each card with its term, and none without one", () => {
     mount([offering("f", { termCode: "25F" }), offering("n")]);
     const card = (id: string) => [...container.querySelectorAll("article")].find((a) => a.textContent?.includes(`Course ${id}`))!;
-    expect([...card("f").querySelectorAll("span")].some((s) => s.textContent === "25F")).toBe(true);
+    expect(card("f").querySelector("p")!.textContent).toContain("25F");
     expect(card("n").textContent).not.toMatch(/\d{2}[WSXF]\b/);
   });
 

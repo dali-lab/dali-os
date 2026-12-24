@@ -1,3 +1,4 @@
+import { Table } from "~/components/ui/Table";
 import { PageTitle } from "~/components/PageTitle";
 import { FilterBar, filterCountText } from "~/components/FilterBar";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
@@ -374,36 +375,36 @@ export default function CECompliance() {
           {data.q ? "Try another name." : "Nobody is on this term's roster yet."}
         </EmptyState>
       ) : (
-        <div className={cn(chrome.panel, "overflow-x-auto")}>
-          <table className="w-full min-w-[820px] text-sm">
+        <div className={cn(chrome.panel, "overflow-hidden")}>
+          <Table card={false} minWidth={820}>
             <thead>
-              <tr className="text-left text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-                <th className="px-4 py-3">Member</th>
-                <th className="px-4 py-3">CE credit</th>
-                <th className="px-4 py-3">Workshop attended</th>
-                <th className="px-4 py-3">Reflection</th>
-                <th className="px-4 py-3">Complete</th>
+              <tr>
+                <th>Member</th>
+                <th>CE credit</th>
+                <th>Workshop attended</th>
+                <th>Reflection</th>
+                <th>Complete</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody>
               {rows.map((r) => {
                 const first = r.attended[0];
                 const grant = r.grants[0];
                 const done = r.state === "auto" || r.state === "override";
                 return (
                   <tr key={r.userId}>
-                    <td className="px-4 py-3">
+                    <td>
                       <span className="flex items-center gap-3">
                         <Avatar name={r.name} photoUrl={r.photoUrl} size="compact" />
                         <span className="font-medium text-foreground">{r.name}</span>
                       </span>
                     </td>
-                    <td className="px-4 py-3">
+                    <td>
                       <Pill dot={r.compliant ? "done" : "stopped"}>
                         {r.compliant ? "Met" : "Not yet"}
                       </Pill>
                     </td>
-                    <td className="px-4 py-3">
+                    <td>
                       {first ? (
                         <>
                           <p className="font-medium text-foreground">{first.offeringTitle}</p>
@@ -426,7 +427,7 @@ export default function CECompliance() {
                         </>
                       )}
                     </td>
-                    <td className="px-4 py-3">
+                    <td>
                       {r.reflection ? (
                         <Link
                           to={hrefWith({ view: r.userId, member: null })}
@@ -441,7 +442,7 @@ export default function CECompliance() {
                         </Pill>
                       )}
                     </td>
-                    <td className="px-4 py-3">
+                    <td data-check>
                       <Checkbox
                         tone={r.state === "override" ? "warning" : "success"}
                         checked={done}
@@ -465,7 +466,7 @@ export default function CECompliance() {
                 );
               })}
             </tbody>
-          </table>
+          </Table>
           <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-3">
             <span className="text-xs text-muted-foreground">
               {(data.page - 1) * PAGE_SIZE + 1} to {(data.page - 1) * PAGE_SIZE + rows.length} of{" "}
