@@ -1,590 +1,106 @@
-# DALI OS Style Guide
+# DALI OS style guide
 
-The design language of the DALI OS app (`dali-api/`): quiet, blue-tinted
-surfaces, compact controls with soft 8px corners, and one accent per page taken
-from the section you're in. This guide describes the **dali.os design system**
-as it lives in code. When the guide and the code disagree, the code wins, so
-update this file.
+How the web app (`dali-api/`) looks, as short rules. **Values come from the
+code. Rules come from this guide. Where they disagree, that is a bug to fix.**
 
+Change a token or a rule and you change this file with it. The tables in
+[section 11](#11-values) are generated from `app.css`: run `npm run docs:style`
+in `dali-api/`. A test fails when they are stale.
 
-Where it lives:
+## 1. The short version
 
-| File                                            | What it holds                                                                                                                                                   |
-| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dali-api/app/app.css`                          | The tokens (`--color-os-*`, `--radius-os-*`, `--font-os`), the light-mode palette, the accent, and the `.os-*` component rules                                  |
-| `dali-api/app/components/os-chrome.ts`          | `useOsChrome()`, the page dress as class strings, and `modalCardClass(size)`                                                                                    |
-| `dali-api/app/components/os-page.tsx`           | Hub-page parts: `PageTabRow`, `PageRowControls`, `DetailRow`, `DetailEditRow`, `OS_DETAIL_CARD`, `HeroClusterLabel`                                             |
-| `dali-api/app/components/ui/floating/styles.ts` | Popover, menu and select dress (`OS_SURFACE_CLASS`, `OS_PANEL_CLASS`)                                                      |
-| `dali-api/app/components/LayoutOS.tsx`          | The member shell: rail, page bar, mobile top bar and drawer, and the per-page accent                                                                            |
-| `dali-api/app/components/shell/`                | `Rail`, `PageBar` (+ `page-bar-slot.tsx`, `OverflowMenu`, `PageBarTitleCrumb`), `AreaTile`, `RailEdgeHandle`, `RoutedPage`, `rail-model.ts`                     |
-| `dali-api/app/lib/nav-areas.ts`                 | The nav sections and their area tones (`AREA_TONES`, `areaTint`, `areaInk`)                                                                                     |
-| `dali-api/app/components/os-shell-chrome.ts`    | Rail menu and partner-portal rail dress (`osMenuClass`, `osMenuItemClass`, `railRowClass`)                                                                      |
-| `dali-api/app/components/Modal.tsx`             | `Modal`, `ModalHeader`, `ModalFooter`, `MODAL_TITLE_CLASS`                                                                                                      |
-| `dali-api/app/components/ui/`                   | Shared primitives (§6.9): `Button`, `IconButton`, `SearchInput`, `Checkbox`, `Radio`, `Toggle`, `DateField`, `TimeField`, `Segmented`, `dialog`, `toast`, `floating/*` |
-| `dali-api/app/components/ui/z.ts`               | The stacking layers (§4.1)                                                                                                                                      |
-| `dali-api/app/lib/theme.ts`                     | The Appearance setting (`html.light` / `html.dark`)                                                                                                             |
+- One look everywhere. No page has its own dress. Sign-in, guest booking,
+  certificates, games, landing scenes, slides and emails are the only
+  exceptions.
+- Use the shared component. If it can't do what you need, extend it.
+- Tokens only. No hex, no raw Tailwind palette color, no `text-[Npx]`.
+- The section color is for the main button, the open tab, the open sidebar row
+  and links. Everything else is neutral.
+- Cards are white, flat, with a 1px line. Only things that float cast a shadow.
+- Look at your page in light, in dark and at 390px wide before you call it done.
 
-Pixel sizes in this guide are what renders. The root is 15px (§1), so a
-rem-based class renders at 15/16 of its nominal size: `h-8` is 30px, `h-11` is
-41px, `text-sm` is 13px. Literal `px` values render as written. Chrome heights
-that must be exact are px tokens: `os-topbar` 56px, `os-pagebar` 44px,
-`os-pagebar-btn` 32px and `os-touch` 44px (`h-os-touch`). The rail is the
-exception: `.os-rail-scale` puts it back on the 16px grid on desktop and in the
-mobile drawer (§6.7).
+## 2. Page titles
 
-`app.css` states each value once. The only `html:root` rules left are the
-utility patches at the end of the file (§2.3, §3); a test
-(`app/__tests__/css-single-layer.test.ts`) fails if one ever shadows another
-`app.css` rule again.
-
----
-
-## 1. Principles
-
-- **Soft, not round.** Cards and dialogs take a 12px corner, controls and
-  fields 8px. Full pills are kept for status pills, avatars and toggles.
-- **Compact.** The app sets the root to 15px, so every rem-based utility
-  renders at 15/16 of its nominal size. Controls are 13px type, 32px tall (36px for `size="md"` buttons).
-- **One accent per page.** The accent is the tone of the page's section
-  (§2.2, §2.6). A page never mixes two section tones, and status colors come
-  from the status palettes, not from another section's tone.
-- **Quiet chrome.** Cards carry no shadow; the ground does the work. Only
-  floating things (popovers, dialogs, the mobile drawer) cast one. Journey
-  pages are the exception: their cards are glass (§4.0).
-- **Reuse, don't restyle.** Draw from `useOsChrome()`, the `.os-*` classes and
-  the shared primitives instead of hand-rolling Tailwind. One-offs drift.
-
----
-
-## 2. Color
-
-All colors are tokens. Use the Tailwind utilities (`bg-os-card`,
-`text-os-grey`, `border-os-container`) or the semantic aliases the shell maps
-onto them (`bg-card`, `text-foreground`, `border-border`,
-`text-muted-foreground`). Never hardcode a hex in a component.
-
-### 2.1 Surface ramp
-
-| Token | Light | Dark | Use |
-|---|---|---|---|
-| `os-bg` | `#f1f4f8` | `#1e1e24` | The page |
-| `os-nav` | `#e7ecf2` | `#19191e` | The sidebar |
-| `os-card` | `#ffffff` | `#2a2a32` | Cards |
-| `os-raised` | `#ffffff` | `#34343e` | Menus, dialogs, panels, and items inside a card |
-| `os-field` | `#ffffff` | `#1e1e24` | Text fields, selects, date and time fields |
-| `os-well` | `#e3e9f0` | `#141418` | The switch box, code blocks and other insets |
-| `os-container` | `#ccd7e2` | `#3f3f48` | Lines |
-| `os-container-hi` | `#a9b9c9` | `#54545f` | Stronger lines |
-| `os-field-edge` | `#8496a8` | `#85858f` | The edge of a field |
-
-- A card is `bg-os-card` with a 1px `os-container` line, 12px corners and no
-  shadow. Menus and dialogs keep theirs.
-- `os-bg` is only ever the page. For something white or raised, use `os-card`
-  or `os-raised`.
-- Every element's border defaults to `border-border` from the base layer, so a
-  border color class always wins. Don't set `border-color` outside a layer.
-- Lines have two weights. Don't thin one with an opacity step.
-- `desktop/`, `ios/` and `jobx-extension/` keep copies of these values. Change
-  them together.
-
-### 2.2 Ink and accent
-
-| Token             | Light     | Dark      | Use                                 |
-| ----------------- | --------- | --------- | ----------------------------------- |
-| `os-fg`           | `#13293a` | `#ececf0` | Primary text (navy in light)        |
-| `os-grey`         | `#4d5c69` | `#bababa` | Secondary text, labels, icons       |
-| `os-muted`        | `#586a7b` | `#a0a0ac` | Tertiary text, placeholders         |
-| `os-green`        | `#0f7a4d` | `#9fe0a8` | Success, active                     |
-| `os-amber`        | `#8f5400` | `#f2b84b` | Warning, in progress                |
-| `os-red`          | `#c0362f` | `#ff6b6b` | Status red: errors and warnings about loss |
-| `--os-danger-ink` | `#c0362f` | `#ff6b6b` | Errors, required marks, destructive (same values as `os-red`) |
-
-Inside the shell `--color-destructive` is remapped to `os-red` (and
-`--color-destructive-foreground` to `os-bg`), so `text-destructive` /
-`bg-destructive` and `os-red` are the same red in both modes. Outside the shell
-destructive keeps the brand `hsl()` red.
-
-**The accent has two halves**, both keyed on the page's section. `LayoutOS`
-sets `--mode-accent` (the area's tint) and `--mode-accent-ink` (its ink) from
-the page's own area, or from the rail's selected section on the shared pages
-(calendar, email, drive). Modeless pages (home) fall back to the Projects
-blue (`#8fb6f2` tint, `#2f5fb5` ink).
-
-| Token                                | Value inside the shell                                                        | Use                                                               |
-| ------------------------------------ | ----------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `--color-os-accent` (`bg-os-accent`) | The area tint mixed 70% over white, in both modes                             | Fills: primary buttons, the pressed edit toggle, checked controls |
-| `--color-os-accent-hover`            | The area tint mixed 55% over white                                            | Hover on those fills                                              |
-| `--os-accent-ink` (`os-accent-ink`)  | The area tint in dark, the area ink in light (fallback `#8fb6f2` / `#2f5fb5`) | Text, borders, thin selection washes                              |
-| `os-on-accent`                       | The area ink mixed 55% with black, in both modes                              | The label on any `bg-os-accent` fill                              |
-| `os-focus` (and `--color-ring`)      | `#2f5fb5` light, `#8fb6f2` dark, the same blue in every section              | Focus rings: `focus-visible:ring-os-focus`, no opacity            |
-
-The fill is pastel in both modes, so a label on it is never `os-bg`,
-`os-card` or white: it is always `text-os-on-accent`. `<Button>` and the
-checked `Checkbox` print it. A primary action is always a `<Button>` (or
-`buttonClasses("primary")`); there is no other primary button class.
-
-Outside the shell (auth screens, the partner portal) `os-accent` is the older
-solid accent: `#0f6e7d` in light, `#a8d3de` in dark.
-
-### 2.3 Washes, overlays and the accent utilities
-
-- `bg-os-hover` (quiet, list rows) and `bg-os-hover-strong` (a lone control)
-  flip with the mode. Don't write `hover:bg-white/5`; it vanishes in light mode.
-- `--color-os-overlay` is the scrim behind a dialog or the mobile nav.
-- `--color-os-shadow` tints every cast shadow.
-- New code that wants the ink writes `text-os-accent-ink`,
-  `border-os-accent-ink/40`, `bg-os-accent-ink/10` and so on; `os-accent` is
-  the **fill**. A patch at the end of `app.css` still points the older
-  `text-os-accent`, `text-os-accent/80`, `border-os-accent` (and `/30`, `/35`,
-  `/40`, `/50`, `/60`) and `bg-os-accent/5` to `/25` at the ink until those
-  call sites move to the ink utilities.
-
-### 2.4 Category palettes
-
-Record types and statuses carry fill/ink/edge sets defined in `app.css`. Use
-the variables, not new hues:
-
-- Levels: `--os-epic-*`, `--os-story-*`, `--os-task-*`, `--os-sprint-*`
-- The task timeline's plates: `--os-status-{backlog,todo,progress,review,done,cancelled}-{fill,ink,edge}`.
-  Nothing else reads them. Statuses and boards use the dots in §6.5.
-- Categorical chips (see `DomainChips`): `--os-role-{amber,teal,violet,pink,blue,green,orange,magenta,slate,cyan,red,lime,indigo,sand}-{fill,ink}`
-- Smaller sets read only from `app.css`: `--os-partner-{fill,fill-hover,ink}`
-  (the partner type badge), `--os-incomplete-{fill,ink}`, `os-add-bg` /
-  `os-add-bg-hover` (the Add button), `os-sprint-band` and `os-sprint-ink`.
-- Calendar events wear `.event-pastel` on a `.cal-surface`; don't restyle them
-  per view.
-
-- Band header: `os-band` is the ground. Everything on it uses the on-band
-  tokens, the same in both modes: `os-on-band` (`#ffffff`, title and chip text,
-  14.3:1 on light, 8.5:1 on dark), `os-on-band-meta` (white at 78%, the
-  partner and terms line, 9.3:1 / 5.9:1), `os-band-line` (white at 28%, chip
-  borders) and `os-band-chip` (`#141822` at 50%, chip fill, 16:1 / 12.8:1
-  under chip text). Avatars on the band ring with `ring-os-band`.
-- Cover art (project and hub covers): `--art-*` hues (`--art-coral`, `-apricot`,
-  `-butter`, `-sage`, `-teal`, `-orchid`, `-mist`, `-navy`), `--art-ground-{lilac,mint,blush,sky,peach,sage}`
-  backgrounds, and `--art-{ink,charcoal,plum,forest,wine,slate}` card colors.
-  Art does not flip with the mode. Hues the brand palette already has
-  (`--color-accent-pink`, `--color-accent-coral-light`, `--color-navy`,
-  `--color-accent-teal-light`) are used directly, not repeated. Over art, use the
-  fixed dark chip `--os-on-art-chip` (hover `--os-on-art-chip-hover`) with
-  `--os-on-art-ink` text and `--os-on-art-line` borders, never `bg-white/*` or
-  `text-white`. Covers live in `app/components/cover/` (`CoverTile`,
-  `buildCoverUrl`, `parseCover`, `CoverStudio`); a pattern cover is the string
-  `pattern:<id>` or `pattern:<id>?c=<card color>`, stored wherever the surface
-  keeps its image.
-
-### 2.5 Light and dark
-
-The design honors the Appearance setting (`html.light` / `html.dark`, see
-`lib/theme.ts`). The light block in `app.css` redefines every `--color-os-*`
-variable (the accent has its own blocks, §2.2), so anything built from tokens
-works in both modes for free. Check
-every new surface in both.
-
-### 2.6 Area tones
-
-Each nav section carries a two-half tone in `AREA_TONES`
-(`app/lib/nav-areas.ts`): a pale **tint** that reads on the dark nav, and a
-deep **ink** for light mode.
-
-| Area      | Tint (dark) | Ink (light) |
-| --------- | ----------- | ----------- |
-| Projects  | `#8FB6F2`   | `#2F5FB5`   |
-| Community | `#80D5CD`   | `#0f6e7d`   |
-| Education | `#FFD461`   | `#8F6500`   |
-| Hiring    | `#C9B2F5`   | `#6B4AC2`   |
-| Core      | `#FF8B81`   | `#C13D33`   |
-| Admin     | `#9FB8D1`   | `#46637F`   |
-
-The shell sets both halves inline (`--area-tint` / `--area-ink`) and `app.css`
-resolves `--area` per mode, so anything inside the shell colors from
-`var(--area)`. `AreaTile` carries its own pair (`--tile-tint` / `--tile-ink` →
-`--tile`) because a tile can show any area, not just the active one.
-
-Washes of the area tone are `color-mix` with a mode-tuned share, never a fixed
-alpha: `--os-rail-pill-mix` (the active rail row, mixed from `--area-tint`:
-16% dark, 55% light) and `--os-area-wash-mix` / `--os-area-wash-mix-hover`
-(the section switcher, mixed from `--area`: 9%/15% dark, 7%/11% light). Never
-hardcode an area hex in a component; read it through `var(--area)`,
-`AreaTile`, or `areaTint()` / `areaInk()`.
-
----
-
-## 3. Typography
-
-Mulish for everything. Plus Jakarta Sans (`font-os-logo`) is only the `dali.os`
-wordmark. Six sizes, in fixed px:
-
-| Size | Class | Use |
-|---|---|---|
-| 12 | `text-xs` | Small text: hints, counts, tags, table headers |
-| 13 | `text-sm` | Body and controls |
-| 15 | `text-base` | Section title |
-| 18 | `text-lg` | Dialog title |
-| 24 | `text-2xl` | Page title |
-| 32 | `text-3xl` | Bands and big numbers |
-
-- Weights are 400, 500, 600 and 700. The rail is 14px.
-- No `text-[Npx]`. Two exceptions: a count in a badge is 10px, and calendar
-  cells, week grids and score grids may use 10 to 11px where 12 cuts a label off.
-- `app/__tests__/guards/type-and-corners.test.ts` lists those grids, and the
-  screens with a dress of their own.
-
----
-
-## 4. Shape and spacing
-
-| Corner | Class | Use |
-|---|---|---|
-| 12px | `rounded-os-card`, `rounded-xl` | Cards, dialogs, menus |
-| 8px | `rounded-os-item`, `rounded-lg` | Controls 30px and taller, wells |
-| 6px | `rounded-md` | Anything smaller or nested |
-| Round | `rounded-full` | People, tags, toggles, count badges |
-
-Padding: panels `p-5` (`chrome.panelPad`), smaller cards `p-4`
-(`chrome.cardPad`), dialogs 20px (built into `.os-modal-card`). Fields sit 20px
-apart, with 8px between a caption and its field.
-
-Elevation: cards are flat. Popovers wear `OS_SURFACE_CLASS`
-(`shadow-[0_16px_40px_var(--color-os-shadow)]`); dialogs wear
-`0 24px 64px var(--color-os-shadow)`.
-
-### 4.0 Glass (journey and Drive pages)
-
-The one place cards are not flat. `.os-glass` (cards, panels, rows) and
-`.os-glass-well` (nested wells) are translucent surfaces that blur the soft
-neutral ground the journeys layout draws (`.os-glass-backdrop`, built from
-`os-container` tokens, never an area tone). A journey route whose `handle` sets
-`plainGround: true` (the journeys list) skips that ground and sits on the plain page. Both live in `@layer components`, so
-a utility class still overrides them, and they turn solid under
-`prefers-reduced-transparency` or where `backdrop-filter` is unsupported. Code
-editors, lab panes and dialogs stay solid so text stays easy to read.
-
-### 4.1 Layers
-
-`Z` in `ui/z.ts` holds the stacking classes. Use it for anything that floats
-above the page instead of typing a `z-[NN]` value. A component that only
-stacks its own pieces (a grid's overlay over its cells) makes itself a stacking
-context with `isolate` and uses a small local `z-*` inside it, so it never
-competes with the app scale.
-
-| Key             | Class     | Use                                                                                      |
-| --------------- | --------- | ---------------------------------------------------------------------------------------- |
-| `Z.sticky`      | `z-10`    | Sticky headers and in-flow lifts                                                         |
-| `Z.shell`       | `z-20`    | The app's own chrome: rail, mobile top bar, the sticky shell header                      |
-| `Z.chrome`      | `z-30`    | Page chrome                                                                              |
-| `Z.chromeTop`   | `z-40`    | Chrome that sits over other chrome                                                       |
-| `Z.takeover`    | `z-[45]`  | Full-screen editors that cover the shell                                                 |
-| `Z.takeoverTop` | `z-[46]`  | A full-screen view opened over a takeover                                                |
-| `Z.modal`       | `z-50`    | `Modal`, `Drawer`, toasts                                                                |
-| `Z.popover`     | `z-[60]`  | Floating panels (`OS_PANEL_CLASS`), date and time pickers, dialogs opened from a popover |
-| `Z.tooltip`     | `z-[70]`  | Tooltips and pickers that must clear a dialog                                            |
-| `Z.top`         | `z-[100]` | Navigation progress, the screenshot selector, lightboxes                                 |
-
----
-
-## 5. The shell
-
-`LayoutOS` lays out every member page: the rail on the left, then a sticky
-header (the tab strip, inside the desktop app only, then the page bar), then
-the page.
-
-### 5.1 Page bar
-
-`shell/PageBar.tsx`. A single row on `os-bg` with a container hairline
-below: 54px tall, 44px (`h-os-pagebar`) under the tab strip.
-
-- **Left:** back/forward (`TablessHistoryNav`, desktop widths only), the
-  section's 22px `AreaTile`, the breadcrumb trail, then the `status` slot. The
-  trail ends in the page's own title, so a page doesn't repeat its name as a
-  big title unless it's a hub.
-- **Right, in this order:** the recording pill, the page's `actions` slot, the
-  `presence` slot, the route's `handle.headerAction` (e.g. the project view
-  switch), **Help** (opens the page's help article in the side panel; only
-  shown when an article matches the path), **Ask** (behind `ask-dali`), the
-  favorite star and the overflow menu. Help and Ask are labelled text buttons
-  (`pageBarTextButton()`).
-- **Overflow menu:** the page's own `PageBarMenuItems`, a separator, the
-  favorite item (mobile only), "Open in desktop app" (desktop-capable browsers)
-  and "Copy link" (⌘⇧C).
-- Pages fill the bar from `page-bar-slot.tsx` rather than a toolbar row of
-  their own: `PageBarPortal slot="status" | "actions" | "presence"`,
-  `PageBarMenuItems`, and `PageBarTitle` (makes the last crumb the title,
-  renameable with `onRename`, optional emoji). Icon buttons use
-  `PAGE_BAR_BUTTON` (`h-os-pagebar-btn`, 32px square, `rounded-lg`, 18px grey icon,
-  `bg-os-hover` on hover, presses to 0.94).
-
-### 5.2 Mobile
-
-Below `md` the rail becomes a 56px (`h-os-topbar`) top bar on `os-nav` (menu,
-wordmark, feedback, search, the My Tasks link with its count badge, and the avatar, which opens the same account menu as the rail's user row) and a 276px drawer that slides over an
-`os-overlay` scrim. The feedback button moves from its floating corner into
-this bar, so nothing floats over the page. The partner portal's bar has its
-own bell.
-
-- **Page bar:** the right cluster scrolls sideways and the overflow menu
-  stays pinned at the end. The favorite star moves into the overflow menu.
-- **Anchored cards** (`AnchoredCard`: event composer, booking details)
-  ignore their anchor and center near the top, capped to the screen.
-- **Hover-only things have a touch path.** `Menu.Sub` opens on mouse hover
-  and toggles on tap; tooltips open from a mouse or focus, never a tap;
-  `ContextMenu` opens on a 500ms long-press (cancelled by moving more than
-  8px), so a right-click menu still needs no extra trigger. Keyboard hints
-  (`⌘K`, menu shortcuts) are hidden on touch.
-- **Wide controls scroll, not overflow:** `Segmented` scrolls sideways below
-  `md`; grids that can't fit (the notification settings matrix) stack into
-  rows with small labels; the project timeline keeps its labels still and
-  scrolls its week grid, at least 30px a week.
-- The page bar's Help and Ask drop to their icons below `md`, so the
-  breadcrumb keeps room.
-- Use `dvh`, not `vh`, for heights that must clear the browser toolbar and
-  keyboard (modal cards, the command palette).
-
-### 5.3 Page layout
-
-**Page titles.** A page about one named thing shows its name; a place you go
-to find things doesn't.
+A page about one named thing shows its name. A place you go to find things
+doesn't.
 
 - **No visible title**: lists, boards, calendars, dashboards, settings and
   every Admin section. `<PageTitle hidden>` keeps the `h1` for screen readers,
   and the name must be in the trail.
 - **Title**: one project, person, organization, application, meeting, cycle,
-  course or album, on all its tabs, with its status and actions beside it. So
-  do a document, a full-page form or agreement, and a page with no sidebar or
-  trail. `<PageTitle>`, or `RecordHeader` with a line and actions.
+  course or album, on all its tabs, with its status and actions beside it. Also
+  a document, a full-page form or agreement, and a page with no sidebar or
+  trail. Use `<PageTitle>`, or `RecordHeader` with a line and actions.
 - Home keeps its greeting. It is the only exception.
-- An Admin page has no description line. If people need the explanation, it
-  goes in an `InfoTip` beside the main action.
-- `app/__tests__/guards/page-titles.table.ts` lists every page; its test fails
-  until a new route is added to it.
+- An Admin page has no description line. If people need the explanation, put it
+  in an `InfoTip` beside the main action.
+- Add a new route to `app/__tests__/guards/page-titles.table.ts`. Its test fails
+  until you do.
 
-**The rows above a list.** Row 1 is the tabs, with the main action at the
-right end (`PageTabRow` with `controls`, or `PageRowControls` from the tab's
-content). Row 2 is `FilterBar`: search (280px), Filter, the applied chips, then
-at the right the count and the List or Board switch. With no tabs there is no
-row 1, and the main action ends row 2.
+## 3. Tabs, switches and filters
 
-- Open with the content. Hub pages (project detail, member profile) put the
-  title on the ground under the bar, then `PageTabRow`,
-  `HeroClusterLabel` for labelled clusters, and `OS_DETAIL_CARD` with
-  `DetailRow` / `DetailEditRow` for facts.
-- Use **a few deliberate cards**, not one per section and not none. Things
-  that are objects (a facts summary, a sidebar list, a table) get a
-  `chrome.panel`; prose sits on the ground. Two blocks on a page read well;
-  four do not.
-- A section that is not a card is `chrome.sectionShell`: a title on the ground
-  with its content below. Don't nest a card inside a boxed section.
-- Boards have no per-column Add buttons.
-- **Sticky sidebars:** the shell clips sideways with `overflow-x-clip`, which
-  is not a scroll container, so page-level `sticky` works. Offset it by the
-  shell header: `md:sticky md:top-[var(--os-shell-header-h)]` (published by
-  `useShellHeaderHeight`; the side panel's `PanelFrame` does this).
-- **Full-height panes:** set `handle.fitViewport = true` on the route (resolved
-  in `shell/RoutedPage.tsx`, used by calendar, booking links and education
-  manage), make the page `flex min-h-0 flex-1 flex-col`, and let one
-  `min-h-0 flex-1 md:overflow-y-auto` child scroll. `flushPane` drops the
-  page's top gutter; `bleedPane` paints edge to edge (the home hero).
+Pick the control by what it does. First match wins.
 
----
-
-## 6. Components
-
-### 6.1 Buttons
-
-`<Button>` (`ui/Button.tsx`), or `buttonClasses(variant, size, className)` on a
-`<Link>`, `<a>` or `<label>`. The look lives in `app.css` under `.dali-btn`, in a
-layer, so a layout class you pass wins. Never build one by hand.
-
-| Kind | Use | Looks like |
+| What it does | Use | Looks like |
 |---|---|---|
-| Main (`primary`) | The one thing this view is for. One per view. The page's create action is a main button with a plus | Pastel section fill, `os-on-accent` label |
-| Grey (`secondary`) | Everything else | `os-btn` fill, no border, full text color |
-| Ghost (`ghost`) | Cancel and other quiet actions | Label only, grey fill on hover |
-| Destructive (`secondary` with `tone="danger"`) | Removes, rejects or withdraws | Grey button, red label |
-| Filled red (`destructive`) | The confirm button inside a destructive dialog, and nowhere else | `os-danger-fill`, white label |
+| Opens different content | **Tabs** (`Tabs`) | On a thin line. Open tab: soft tint of the section color, bold, a 2px mark on the line |
+| Shows the same things another way (list or board, week or month) | **Switch** (`Segmented`) | Small grey box, never the section color |
+| Picks the one record the page is about, from a list that can grow (cycle, domain, term) | **Select** | A field |
+| Picks which set the page lists, with no All (Active or Alumni) | **Switch**, first in the row | Grey box |
+| Narrows a list, and can be cleared (status, role, type, person) | **Filter** (`FilterBar`) | Filter button beside search, applied filters as chips |
+| Sets a value that is saved | **Switch** inside the form | Grey box |
 
-- Two heights: 32px (13px label, 12px side padding, 8px corners), the default,
-  and `size="sm"`, 28px (12px label, 6px corners), inside a row or a card. 40px
-  tall on touch screens. Labels are weight 600.
-- A toggle is a grey button with `aria-pressed`.
-- Focus is a 2px `os-focus` ring with a 2px gap.
-- `solid` is for the one decisive action on an auth or onboarding screen.
-- Icon only: `IconButton`. Its label is the tooltip and the accessible name.
+**Tabs**
 
-### 6.2 Forms and fields
+- 38px tall, 34px in a panel or dialog (`size="sm"`), 40px on touch. The
+  component owns every measurement.
+- One row per page. A second row that narrows a list is a filter. A second row
+  that opens more content means the page needs splitting.
+- Every page tab has its own URL. Refresh returns to it.
+- Tabs in a page's row have a 16px icon; tabs in a panel or dialog have none.
+  No two icons repeat. Labels are one or two words. Aim for seven at most.
+- A count is plain text after the label. Zero is left off.
+- A tab someone can't use is hidden, not greyed out.
+- A row of phases adds a mark after the label: a green tick for done, an amber
+  triangle for overdue, a dot for current. Each has text for screen readers.
+- A row wider than the page scrolls sideways.
 
-- One look for every control: text, area, select, date, time, combobox,
-  multi-select, number and search. `os-field` fill, 1px `os-field-edge`, 8px
-  corners, 13px text. 34px tall in forms, 32px in toolbars (`size="sm"`).
-- Focus: the edge turns `os-focus` with a 3px halo at 25%, in every section.
-  Never the section color, which reads as an error in Core. An error is a red
-  edge with a message.
-- The component owns the look (`ui/field-styles.ts`, `.os-input` in `app.css`).
-  A caller passes layout classes only, such as a width. For a picker drawn as a
-  chip or a plain value, pass `bare` and the whole look.
-- Label: 13px at 600, above the field. "Optional" in faint text beside it. Hint
-  or error in 12px below. `FormField` does all three (`optional`, `hint`,
-  `error`).
-- Checkbox: 16px square, 4px corners, 1.5px edge. Radio: round. The round tick is
-  only for marking work done (tasks, checklists, attendance).
-- `chrome.formClass` (`.os-form`) lays out captions. It does not dress fields.
-  `.os-field-group` stacks a caption and its field, `.os-field-row` sets groups
-  side by side. `.os-form-readonly` shows a record as plain values.
-- On touch screens a field's text is 16px, or iOS zooms the page.
-- Pick the first that fits:
-  - `FormField`: a captioned text field, or `multiline`.
-  - `TextInput` / `TextArea`: the bare control. `variant` is `field`, `quiet`
-    (reads as text until touched) or `bare`. `TextArea` can `autosize`.
-  - `InlineEdit`: saves on Enter or blur, restores on Escape.
-  - `Composer`: a message box. Enter sends, Shift+Enter adds a line.
-  - `NumberField`, `CodeInput`, `SearchInput`.
-  - Choice groups that post with a plain `<Form>`: `Segmented` with `name`
-    (`look` track or tiles), `ToggleChipGroup` with `name` for several
-    values, `Radio` with children when the whole row is the option.
-- Use the shared `SearchInput`, `Select`, `Combobox`, `MultiSelect`,
-  `DateField`, `TimeField`, `Checkbox`, `Radio`, `Toggle`. No native `<select>`
-  or `window.confirm` in new UI.
-  ESLint (`dali-api/eslint.config.js`, `.tsx` outside tests) bans native
-  `<select>`, textareas, checkbox, radio, date, time, month and week inputs,
-  any `<input>` that isn't `hidden`, `file`, `range` or `color`, and
-  `window.confirm` / `alert` / `prompt`, outside `app/components/ui`. Editor
-  node views keep native text fields and are exempt by path: doc editors and
-  schema, slides, the journey canvas and lab, and `MentionTextInput`. The
-  exemption covers text fields only; selects, choices, dates and `window.*`
-  dialogs stay banned there.
+**Switch**
 
-### 6.3 Dialogs
+- 28px, 12px label, two to four choices. Icons only for views such as Board
+  and List.
+- When a pick saves right away, set `activation="manual"` so arrow keys only
+  move focus. `look="tiles"` is for scores from 1 to 5.
 
-- Card: `modalCardClass(size)`, which is `.os-modal-card` (`os-raised`, 12px corner,
-  hairline, cast shadow, 20px padding) capped at 85vh and scrolling inside.
-- Dialogs portal to `<body>` and still get the shell dress: `useOsShellRoot`
-  puts `.os-shell` on `<html>`. Write shell rules as `.os-shell .x` so they
-  reach portals too.
-- Every dialog is `Modal` (`components/Modal.tsx`: `role="dialog"`,
-  `aria-modal`, focus trap, Escape closes the topmost). It takes `labelledBy`
-  (required), `placement` (`center` or `top` for tall cards), `layer`
-  (`Z.popover` to open over a popover), `initialFocusRef`, `disableEscape` and
-  `containerClassName`; the default card is `modalCardClass("max-w-md")`. Pass
-  a width through `modalCardClass(size)`, not a hand-written card. The scrim
-  is `bg-os-overlay`. Don't hand-roll a portal overlay.
-- Furniture: `ModalHeader` (title in `MODAL_TITLE_CLASS`, optional subtitle and
-  `actions`, a `.os-icon-btn` close; `hideClose`, `closeLabel`) and
-  `ModalFooter` (a ghost Cancel then your buttons, `gap-2`, `mt-6`;
-  `cancelLabel`, `cancelDisabled`). The title is 18px, the close button is top
-  right, and the actions sit bottom right. No divider lines; a long dialog is
-  split by `.os-section-header`.
-- A side sheet is `Drawer` (`ui/Drawer.tsx`, built on `Modal`): `title`,
-  `headerActions`, a pinned `footer`, `width` 360 or 480, `side` right
-  (default) or left (mobile nav).
-- A card anchored beside a clicked rect (calendar composer, booking detail)
-  is `AnchoredCard` (`ui/floating/AnchoredCard.tsx`), not a Modal.
-- Confirm, alert, prompt and pick-one (`dialog.choice({ title, options,
-  selected })`) go through `useDialog()` / `useConfirmSubmit()`;
-  feedback through `useToast()`. Never a hand-rolled `<Modal>` confirm, an
-  inline "Delete → Confirm delete" button swap, or a two-click armed button.
+**Never**: an underline without the tint, a colored switch, tabs inside a box, a
+clearable filter drawn as tabs, a tab bar built in a page.
 
-### 6.3.0 Which surface
+## 4. The rows above a list
 
-Ask: does the person need the page behind it while they use it?
-
-| Surface | Use for | Not for |
-| --- | --- | --- |
-| Side panel (`?side=`) | A record opened from a list or board that people read, edit and step through; documents, Help, Ask | Creating; confirms; small read-only cards |
-| `Modal` | Short focused work: a create form of a few fields, a picker, media, consent, a small read-only card. Up to `max-w-2xl` except media | Records worked down a list; long editors with their own list; a modal opened from a modal |
-| `useDialog` / `useConfirmSubmit` | Confirm, alert, prompt, pick one | More than one field or a preview |
-| `Drawer` | Secondary work that needs height but not the page: compose, mobile nav, a rail that doesn't fit | Records |
-| `AnchoredCard` / `Popover` | Quick create or a peek at the click; editing one field | Multi-section content |
-| Page | Long-lived work with its own list or sections | Quick actions |
-
-Record panels: a page renders `SidePanelContent` (`components/side-panel/`)
-while `useRecordPanel(type)` names it in the url; the panel portals into the
-shell's frame. Every panel runs the full height of the main area and its
-header shares the page bar's row. The header carries crumbs, a position
-("3 of 24", "Not in this list"), previous and next (`j` / `k`), Copy link and
-the page's actions. Records open at 480px, documents at 45%, both resizable.
-The panel slides in from the right and slides out on close or Esc; reduced motion skips both.
-One panel shows at a time. A list whose record wants most of the screen (an
-expense with its receipt) keeps its own layout rather than squeezing into the
-panel.
-
-Dismissing never throws away work. Content autosaves, or the surface passes
-`isDirty` and close, Esc, the scrim, previous and next, and navigating away
-ask "Discard changes?".
-
-Names: "panel" is the `?side=` panel, "drawer" is `Drawer`, "pane" or "rail"
-is a fixed column inside a page or editor.
-
-### 6.3.1 Destructive actions
-
-**Every action that deletes data, revokes access, or can't be undone from the
-UI confirms first, with `tone: "destructive"`.** That covers deletes, removals
-from a roster or group, revoking a pass/session/invite, discarding unsaved or
-in-progress work, and clearing a configured binding.
-
-Destructive tone is also right where an action can't be walked back and the
-consequence lands outside the lab — exposing a document or project to the
-public internet, putting an agreement in force, releasing a hiring decision.
-Nothing is deleted, but the red button and the focus-on-Cancel are the point.
-
-- Reversible state moves use the **default** tone: a status change, moving an
-  item, unlink-and-relink, and archive **where an unarchive exists** (a room
-  archives reversibly, so it's default; an agreement doesn't, so it's
-  destructive — check before you pick).
-- Removing a row from an unsaved draft (a form-builder question, a rubric
-  criterion being composed) needs no confirm at all. Removing one that carries
-  written content does.
-- Copy: the title is a question ending in `?`, naming the thing
-  (`Delete "Weekly sync"?`). `confirmLabel` is the verb alone (`Delete`,
-  `Remove`, `Revoke`) — never leave it as the `Confirm` default. `description`
-  says what is lost and whether it comes back.
-- Catastrophic and unrecoverable (a project, a database) escalates to
-  `dialog.prompt` with `tone: "destructive"` and a `validate` that requires
-  typing the name.
-- When the action's failure has nowhere else to land, pass `onConfirm` (on
-  `confirm` only) so the dialog holds open and shows the error inline.
-- The destructive confirm shows a warning icon (override with `icon`) and
-  focuses Cancel.
-
-### 6.4 Popovers and menus
-
-`Select`, `Menu`, `ContextMenu`, `Popover`, `Combobox` and `MultiSelect`
-already wear `OS_PANEL_CLASS` / `OS_MENU_ITEM_CLASS`. A hand-rolled popover
-uses `chrome.popover` (`OS_SURFACE_CLASS`). The rail's area and account menus
-are the one exception: `osMenuClass` / `osMenuItemClass` in
-`os-shell-chrome.ts`.
-
-**People.** Picking a member is `PersonPicker` (`ui/PersonPicker.tsx`): `mode="multi"` is a searchable `MultiSelect` with removable chips, the default single mode is a `Combobox` that shows the chosen person and takes `onQueryChange` with `filterLocally={false}` when `people` comes from a search. Rows are an avatar, the name and a secondary line. Don't hand-roll a member list; mixed pickers that add groups or typed addresses reuse `PersonLabel` for the member row.
-
-**Filters.** The row above a list is one component, `FilterBar`
-(`app/components/FilterBar.tsx`). It draws, in order: `lead` (a switch or
-picker that decides which list this is), search at 280px, the grey Filter
-button, a chip per applied filter, Clear, then at the right end the count and
-`end` (a list or board switch, exports, and the page's action when the page
-has no tabs).
-
-- Build columns with `choiceFilter` (one value), `listFilter` (several) or
-  `dateRangeFilter`. When filters come from the rows themselves, use
-  `ColumnFilters`, which draws the same row.
-- Chips are grey: 32px, 8px corners, a 1px `os-container-hi` line, the name in
-  `os-grey` and the value at 600. Never the section color.
-- Clear removes the filters and the search. A column marked `scope` (a term)
-  says what the page is about, so Clear leaves it.
+- **Row 1**: the tabs, with the main action at the right end. `PageTabRow` with
+  `controls`, or `PageRowControls` from the tab's content inside a
+  `PageRowControlsScope`. The settings gear sits last.
+- **Row 2**: search (280px), Filter, the applied chips, then at the right the
+  count and the List or Board switch. `FilterBar` draws it.
+- With no tabs there is no row 1, and the main action ends row 2.
 - The count comes from `filterCountText`: "18 applications", or "4 of 18
   applications" when filtered.
-- Keep filters in the URL with `useSearchParamChoice`, `useSearchParamState`
-  or `useColumnFilters({ inUrl: true })`, so a filtered page can be linked.
-  Pass `resets: "page"` on a paged list. When a list loads in pages, the
-  search and filters run on the server.
-- A list of things with a status shows it on every row and offers a Status
-  filter. Unsent or active items come first, then newest first.
+- Build filters with `choiceFilter` (one value), `listFilter` (several) or
+  `dateRangeFilter`. Use `ColumnFilters` when the choices come from the rows.
+- Clear removes the filters and the search. A filter marked `scope` (a term)
+  says what the page is about, so Clear leaves it.
+- Filters live in the URL: `useSearchParamChoice`, `useSearchParamState` or
+  `useColumnFilters({ inUrl: true })`. Pass `resets: "page"` on a paged list,
+  and run its search and filters on the server.
+- A list of things with a status shows it on every row and has a Status filter.
+  Unsent or active first, then newest first.
 
-### 6.5 Status badges and chips
+## 5. Status
 
-- **A status is a grey tag with a colored dot and its name**: `Pill` from
-  `app/components/ui/Pill.tsx` with `dot`. 22px, `os-tag`, 8px dot, 12px name
-  in the full text color. Never color alone, and never a colored wash.
-- The dot says what the status means, whatever the page calls it. One map,
-  `StatusMeaning` in `app/lib/status-meaning.ts`, for boards, lists and records:
+- A status is a grey tag with a colored dot and its name: `Pill` with `dot`.
+  Never a colored wash, never color alone.
+- The dot says what the status means, whatever the page calls it. The one map
+  is `StatusMeaning` in `app/lib/status-meaning.ts`.
 
 | Meaning | Dot | Statuses |
 |---|---|---|
@@ -595,250 +111,249 @@ has no tabs).
 | `done` | green | Done, Accepted, Sent, Live, Open for applications |
 | `stopped` | red | Rejected, Cancelled, Overdue |
 
-- "In progress" is teal and "In review" is amber everywhere, hiring included.
 - `Pill` without a dot is a plain label. A domain, term or tag keeps its own
   chip (`DomainChips`, `BoardCardChip`).
-- Task, story and epic status: `StatusDot`, `StatusPill`, `StatusText` or
-  `TASK_STATUS_OPTIONS` from `app/projects/progress/PropertyChip.tsx`.
-- **Board columns** are a card with a 1px line and 12px corners. The header is
-  the dot, the name at 700 and the count in `os-muted`; no colored header.
-  Cards inside use `os-raised`, 8px corners and a 1px line, with no stripe.
-  `KanbanBoard` draws all of it from a column's `title`, `meaning` and `count`;
-  a board that isn't a `KanbanBoard` uses `app/components/board/column.tsx`.
-- Record type badges: `.os-type-badge--{epic,story,task,partner}` (6px corner).
+- **Board columns** are a card: 1px line, 12px corners. The header is the dot,
+  the name and the count. No colored header, no stripe on a card, no Add button
+  per column. Use `KanbanBoard`, or `app/components/board/column.tsx`.
+- Tasks, stories and epics: `StatusDot`, `StatusPill` and `TASK_STATUS_OPTIONS`
+  in `app/projects/progress/PropertyChip.tsx`.
 
-### 6.6 Lists, tabs and switches
+## 6. Color and surfaces
 
-- Linked item rows: `.os-item-list` of `.os-item-row`.
+- One name per color. Where a semantic utility exists, write that: `bg-card`,
+  `text-foreground`, `text-muted-foreground`, `border-border`. `os-*` is for
+  roles with no semantic name, such as `bg-os-well` or `text-os-muted`.
+- `bg-background` is only ever the page. A card is `bg-card` with a 1px
+  `border-border`, 12px corners and no shadow. Something raised is `bg-popover`.
+- Lines have two weights, `border-border` and `border-os-container-hi`. Don't
+  thin one with an opacity step.
+- **The accent has two halves.** `bg-os-accent` is the pastel fill, and its
+  label is always `text-os-on-accent`. `os-accent-ink` is for text, lines and
+  thin washes (`text-os-accent-ink`, `bg-os-accent-ink/10`).
+- The shell sets the accent from the page's section (`AREA_TONES`). Never type a
+  section's color, and never mix two on a page.
+- Hover is `bg-os-hover` on a row and `bg-os-hover-strong` on a lone control.
+- Dialog scrims are `bg-os-overlay`; shadows use `--color-os-shadow`.
+- Levels (`--os-epic-*`, `--os-story-*`, `--os-task-*`) and categories
+  (`--os-role-*`) come in fill and ink pairs. Don't add hues.
+- On a band (`bg-os-band`), text and chips use the `os-on-band` and `os-band-*`
+  tokens. Over cover art, use `--os-on-art-*`. Art keeps its colors in dark.
+- Calendar events wear `.event-pastel` on a `.cal-surface`.
+- Journey and Drive pages may use `.os-glass` for cards. Nothing else does.
+- `desktop/`, `ios/` and `jobx-extension/` copy these values. Change them
+  together.
 
-**Pick the control by what it does. First match wins.**
+## 7. Type, corners and space
 
-| What it does | Use | Looks like |
+Mulish for everything. Plus Jakarta Sans (`font-os-logo`) is only the `dali.os`
+wordmark.
+
+| Size | Class | Use |
 |---|---|---|
-| Opens different content | **Tabs** (`Tabs`) | Sits on a thin line. Open tab: soft tint of the section color, bold, with a 2px mark on the line |
-| Shows the same things another way (list or board, week or month) | **Switch** (`Segmented`) | Grey box, small, never the section color |
-| Picks the one record the page is about, from a list that can grow (cycle, domain, term) | **Select** | Select field |
-| Picks which set the page lists, with no All (Active or Alumni, Waiting or Reviewed) | **Switch**, first in the toolbar | Grey box |
-| Narrows a list, and can be cleared (status, role, type, person) | **Filter** | Filter button beside search, applied filters as chips |
-| Sets a value that is saved | **Switch** inside the form | Grey box |
+| 12 | `text-xs` | Hints, counts, tags, table headers |
+| 13 | `text-sm` | Body and controls |
+| 15 | `text-base` | Section title |
+| 18 | `text-lg` | Dialog title |
+| 24 | `text-2xl` | Page title |
+| 32 | `text-3xl` | Bands and big numbers |
 
-**Page tabs** (not the desktop app's window tabs)
-- Tabs sit on a 1px `os-container` line as wide as the content. The open tab has round top corners, a flat base and a 2px `os-accent-ink` mark on the line.
-- 38px tall, 13px side padding (11px on the icon side), 8px top corners, 4px between tabs. 34px tall in a panel or dialog (`size="sm"`).
-- The page's main button or settings gear sits at the right end of the row, above the line. If the page has a title, its actions sit beside the title instead.
-- Open: background `os-tab`, label `foreground` weight 700, icon `os-accent-ink`. Others: no background, label and icon `os-grey`, weight 500. Hover: 4% of the text color in light, 8% in dark. Keyboard focus: a 2px `os-focus` ring inside the tab.
-- A tab someone cannot use is hidden, not greyed out.
-- `os-tab` is the section color mixed into the page: 36% in light (55% in Education, whose yellow is too faint), 24% in dark, over transparent so it works on cards and dialogs. It is only for the open tab.
-- Icons: every tab in a page's row has one, and tabs in a panel or dialog have none. It is 16px, before the label. A label is always shown. No two tabs in a row share an icon, except tabs built from data such as interview rounds.
-- Counts are plain text after the label. No badge. Zero is left off.
-- Keep labels to one or two words where possible. Aim for seven tabs at most.
-- Every page tab has its own URL: a path or a search param. Refresh returns to it.
-- A row that is a sequence of phases also shows a mark after the label: a green tick for done, an amber triangle for overdue, a dot for current, nothing for not started. Each has text for screen readers.
-- **One row of tabs per page.** A second row that only narrows a list is a filter. A second row that opens more content means the page needs splitting.
-- A row wider than the page scrolls sideways, with the open tab in view. 40px tall on touch screens.
+- Weights are 400, 500, 600 and 700. The sidebar is 14px.
+- Two exceptions: a count in a badge is 10px, and calendar cells, week grids
+  and score grids may use 10 to 11px where 12 cuts a label off.
 
-**Switch**
-- 28px, `os-well` box, 8px corners, 2px padding; 6px thumb in its own token (`os-switch-thumb`, `#ffffff` light, `#40404c` dark) with a 1px `os-container-hi` ring. Label 12px.
-- Two to four choices. Icons only for views such as Board and List or Calendar and Timesheet. An amber option may warn about a consequence, such as a promotion.
-- When a pick saves right away, set `activation="manual"` so arrow keys only move focus. `look="tiles"` is for 1 to 5 scores.
+| Corner | Class | Use |
+|---|---|---|
+| 12px | `rounded-os-card`, `rounded-xl` | Cards, dialogs, menus |
+| 8px | `rounded-os-item`, `rounded-lg` | Controls 30px and taller, wells |
+| 6px | `rounded-md` | Anything smaller or nested |
+| Round | `rounded-full` | People, tags, toggles, count badges |
 
-**Never:** an underline without the tint, a colored switch, tabs inside a box, a clearable filter drawn as tabs or a switch in a page toolbar, a tab bar built in a page.
+- Panels pad 20px, smaller cards 16px, dialogs 20px. Fields sit 20px apart,
+  with 8px between a label and its field.
+- The root is 15px, so a spacing step is 3.75px: `h-8` is 30px. Text and
+  corners are fixed px.
+- A few deliberate cards, not one per section. Objects get a card
+  (`chrome.panel`); prose sits on the page (`chrome.sectionShell`). Don't nest a
+  card in a boxed section.
+- Organizations are rounded squares (`OrgAvatar`). People are circles
+  (`Avatar`).
 
-- **Page row** (`PageTabRow` in `os-page.tsx`): one row under the header. The
-  tabs sit on the left, the open tab's own controls on the right, and,
-  when the page passes `onSettings`, a settings gear (`IconButton`, label from
-  `settingsLabel`) pinned far right after a 1px divider, outside the tablist,
-  on every tab. Controls (button, toggle, search, menu or custom) are
-  secondary (ghost, 26px, `h-7`) and at most one primary (an accent pill that
-  keeps its label at every width).
-  Tab content can hand its own toolbar to the row with `PageRowControls` inside a
-  `PageRowControlsScope`. Nothing above the row changes when the tab changes.
-  The row measures its own width (not the viewport, so a side panel counts)
-  and the controls at each density, then picks the first that fits: full
-  labels, then icons, then a "⋯" `Menu`, and otherwise the controls take their
-  own row under the tabs. There are no fixed breakpoints. The tabs never
-  fold and the gear never moves: the tabs leave room for it, so on a phone
-  the gear stays on their line and a long row scrolls instead.
-- **Band header** (projects, behind `project-band-header`): an `os-band` band
-  (navy) with the emoji, title, partner and terms, outlined role chips and team
-  avatars on the left, and the cover on the right at 342px by 128px with 12px
-  corners, hidden below `md`. A pattern cover paints the band in its card color
-  and draws `CoverTile`; an uploaded image fills the box; no cover shows the
-  generated art. Editors get a "Change cover" button on hover that opens
-  `CoverStudio` (style, card color, upload, remove); below `md` that button is
-  a chip in the band. The compact header stays on Partners and Admin pages.
-- `.os-subtab-active` (container fill with an accent stripe) marks the active
-  row in the partner portal's rail (`railRowClass`). The member rail uses the
-  sliding area pill instead (§6.7).
-- Empty states: `EmptyState` (`ui/empty-state/EmptyState.tsx`, the only one:
-  admin and mentorship use it too), a small dashed illustration drawn in CSS
-  (`art`, from the library in `ui/empty-state/art/`, one file per subject) above an
-  optional bold `title` and one muted line, with optional actions below. Use it for an
-  empty folder, board, list or filter result instead of a bare line of text.
-  Every new or reworked page, list, board, folder, feed or search result ships
-  with one. Pick the `art` from `ui/empty-state/art/` that names
-  the object (pairs for people, search for no
-  matches). Add a variant only when none fits. The title says what is missing ("No
-  rooms yet"), the line says what shows up there, and the page's create action
-  goes in `actions`. Lines inside a panel or card stay plain muted text.
+## 8. Components
 
-### 6.7 Rail
+### Buttons
 
-The desktop sidebar is `Rail` (`app/components/shell/Rail.tsx`) on `os-nav`
-with a container hairline at its edge, tinted by the active section's area
-tone (§2.6).
+`<Button>`, or `buttonClasses(variant, size)` on a link. Never by hand.
 
-- **Geometry.** 264px (the mobile drawer is 276px). It is drawn on the 16px
-  grid the design was made on:
-  `.os-rail-scale` restates Tailwind's spacing, text and radius variables at
-  16px so the rail doesn't shrink with the 15px root. It can be hidden
-  (`⌘\`, the edge handle, or the page-bar button), which leaves the toggle in
-  the page bar or tab strip.
-- **Icons.** 18px lucide at `strokeWidth={1.5}`. The lighter stroke is
-  deliberate and stays inside the rail; everywhere else keeps the default.
-- **Rows.** 32px tall, `rounded-lg`, 14px type. Inactive rows are grey and
-  wash with `bg-os-hover` on hover; active rows carry the foreground ink in
-  semibold.
-- **Quick items** (Calendar, Email, pinned pages) are icon-only until active;
-  the active row's label morphs open with a 0fr↔1fr grid-track animation.
-  Unread state is a 7px accent dot on the icon's top-right corner, ringed in
-  `os-nav`, not a dot floating in the row.
-- **Header.** The wordmark, the bell (with a danger-ink count badge) and the
-  hide toggle (`⌘\`).
-- **Search** is a 36px bordered card button (`os-card` fill, container
-  hairline, `rounded-lg`) with the ⌘K kbd plate at its right edge.
-- **Section switcher.** A card washed with the area tone
-  (`color-mix(var(--area) var(--os-area-wash-mix), var(--color-os-card))`,
-  hover share `--os-area-wash-mix-hover`), bordered in `var(--area)`, led by
-  the section's `AreaTile`.
-- **Subtabs.** One sliding pill marks the active row:
-  `color-mix(var(--area-tint) var(--os-rail-pill-mix), transparent)`, with no
-  stripe, animating between rows at 220ms. Row icons tint to `var(--area)`
-  when active or hovered; labels stay in the ink. Count badges wear the area
-  color.
-- **User row.** The avatar is a circle, like every avatar (§6.8).
-
-### 6.8 Avatars
-
-Organizations are rounded squares (`OrgAvatar`: `rounded-lg` small,
-`rounded-os-card` large), so a partner logo never reads as a person.
-
-People are circles. `Avatar`, `ProfilePhotoAvatar`, the `PhotoUploadField`
-preview and the rail's user row all use `rounded-full`. Never use a rounded
-square for a person. Initials fallbacks keep the same circle with the tinted
-fill. `Avatar` sizes are `xs`, `compact`, `sm`, `md` and `lg`; pass `userId`
-for the presence dot.
-
-### 6.9 Other shared primitives
-
-Reach for these before writing your own (all in `ui/` unless noted):
-
-| Component | Use |
+| Kind | Use |
 |---|---|
-| `Checkbox` | `label`, `description`, `size` md or lg (a 20px round check), `shape` auto or square |
-| `Toggle` | A switch over a checkbox: `label`, `description` |
-| `ToggleChip` / `ToggleChipGroup` | `aria-pressed` pills (`on`, `onToggle`, `locked`, `shape` pill or circle); the group takes `options`, a value array and `name` |
-| `DateField` | `mode` date, datetime-local or time; controlled or `name` + `defaultValue`; `min`, `max`. Popover picker on `MonthGrid` |
-| `TimeField` | A typed 12-hour time (`value`, `onChange`, `step`) |
-| `Combobox` / `MultiSelect` (`floating/`) | Searchable single select (`allowCustom`, `onQueryChange`, `filterLocally`) / multi select (`searchable`, `chips`, `name`) |
-| `Tooltip` / `InfoTip` (`floating/`) | `content`, `placement`, `variant` label or rich, 250ms delay; `InfoTip` is a muted ⓘ with a rich tooltip |
-| `AnchoredCard` (`floating/`) | A card beside a clicked rect (§6.3) |
-| `modal-fields` | `Field`, `FieldPair`, `ModalSection`, `PropRow` for dialog forms |
-| `Pager` | `LoadMore` (load-more button with counts) and `PagerLinks` (prev/next links) |
-| `Spinner` | `Loader2` with a required screen-reader `label`; `size` sm/md/lg |
-| `ProgressBar` | `pct`, `tone` accent or success |
-| `Truncated` | One line that shows a tooltip only when cut |
-| `SortableTh` | A sortable table header |
-| `MetaList` | A label/value grid; values can be muted, urgent or positive |
+| Main (`primary`) | The one thing this view is for. One per view. A create action has a plus |
+| Grey (`secondary`) | Everything else |
+| Ghost (`ghost`) | Cancel and other quiet actions |
+| Destructive (`secondary`, `tone="danger"`) | Removes, rejects or withdraws |
+| Filled red (`destructive`) | The confirm button in a destructive dialog, and nowhere else |
 
-`Card` (`ui/Card.tsx`) is legacy; pages use `chrome.panel`. Other
-`useOsChrome()` keys: `card`, `cardPad`, `iconBtn`, `fieldLabel`,
-`fieldRadius`, `bodyText`. `PageRowControlsBoundary` (`os-page.tsx`) keeps a
-dialog's tab row from showing the page's controls; `Modal` already wraps its
-content in one.
+- 32px, or 28px (`size="sm"`) inside a row or card. 40px on touch.
+- Icon only: `IconButton`. Its label is the tooltip and the accessible name.
+- A toggle is a grey button with `aria-pressed`.
 
----
+### Fields
 
-## 7. Icons
+- One look for text, area, select, date, time, combobox, number and search:
+  34px in forms, 32px in toolbars (`size="sm"`). The component owns the look; a
+  caller passes layout classes only.
+- `FormField` draws the label, "Optional", the hint and the error. An error is a
+  red edge with a message.
+- Pick the first that fits: `FormField`, `TextInput` / `TextArea`, `InlineEdit`,
+  `Composer`, `NumberField`, `SearchInput`, `Select`, `Combobox`,
+  `MultiSelect`, `PersonPicker`, `DateField`, `TimeField`, `Checkbox`, `Radio`,
+  `Toggle`, `ToggleChipGroup`.
+- No native select, checkbox, date input or `window.confirm`. ESLint blocks them
+  outside `app/components/ui` and the editor node views.
+- The round tick only marks work done (tasks, checklists, attendance).
 
-`lucide-react` line icons, sized by class (`h-4` renders 15px): `h-4` in
-controls, `IconButton` and labelled page-bar buttons (`chrome.actionIcon`),
-17px in detail rows (`OS_DETAIL_ICON`), `h-3.5` in eyebrows
-(`chrome.headingIcon`), a literal 18px on page-bar icon buttons (star,
-overflow, share). Icons are monochrome grey (`text-os-grey`) and go to
-`text-foreground` on hover. The rail is the exception twice over: its icons
-run 18px at `strokeWidth={1.5}` (§6.7), and its subtab icons tint to the area
-tone. Never use a colored icon alone to mean a state; pair it with a label or
-a `Pill`.
+### Dialogs and panels
 
----
+Ask: does the person need the page behind it while they use it?
 
-## 8. Motion
+| Surface | Use for | Not for |
+|---|---|---|
+| Side panel (`?side=`) | A record opened from a list or board; documents, Help, Ask | Creating; confirms |
+| `Modal` | Short focused work: a small form, a picker, consent | Records worked down a list; a modal from a modal |
+| `useDialog`, `useConfirmSubmit` | Confirm, alert, prompt, pick one | More than one field |
+| `Drawer` | Secondary work that needs height: compose, mobile nav | Records |
+| `AnchoredCard`, `Popover` | Quick create or a peek at the click | Many sections |
+| Page | Long work with its own list or sections | Quick actions |
 
-Keep it quiet. Hover responses run at 75ms (the default transition duration);
-the `.os-*` buttons and fields keep their 0.15s color and border transitions.
-The Add button and rail rows press to `scale(0.97)`, page-bar buttons to 0.94.
-The rail's pill and label morph at 220ms, the switch's thumb slides in 200ms.
+- `ModalHeader` puts an 18px title with a close button at the right.
+  `ModalFooter` puts a ghost Cancel then your buttons at the bottom right. No
+  divider lines.
+- Pass a width through `modalCardClass(size)`. Don't build an overlay.
+- Closing never throws work away: it autosaves, or `isDirty` asks first.
+- A record panel uses `useRecordPanel` and `SidePanelContent`, with previous and
+  next (`j` / `k`) and Copy link.
+- Feedback is `useToast()`.
 
-Entrances are short and only where content appears in place: floating panels
-(`animate-panel-in`, 120ms), side and detail panels, and the meeting, recorder
-and notebook surfaces (`.os-enter-rise`, `.os-enter-slide`, `.os-pop`,
-220–280ms). No entrance on a page load, with one exception: opening a
-Resources hub. The clicked card presses and launches its arrow, morphs into
-the hub's band through a view transition (`hub-band`, `hub-title`,
-`hub-cover`, 480ms with a slight overshoot), and the hub's parts rise in
-60–220ms apart (`.hub-rise`, `--hub-delay`). Every animation stops under
-`prefers-reduced-motion`.
+### Destructive actions
 
----
+- Anything that deletes, revokes, or can't be undone in the app confirms first
+  with `tone: "destructive"`. So does something that reaches outside the lab and
+  can't be walked back, such as making a document public.
+- A move that can be reversed (a status change, an archive with an unarchive)
+  uses the default tone. Removing an empty row from an unsaved draft needs no
+  confirm.
+- The title is a question that names the thing. The button is the verb alone.
+  The description says what is lost and whether it comes back.
+- For a project or a database, use `dialog.prompt` and have them type the name.
 
-## 9. Copy
+### Menus and other parts
 
-- Short and plain. Label-first; if a control needs explaining, put it in a
-  tooltip, not helper text under the label.
-- **No em dashes** in UI strings. Use a period or comma instead. A bare "—" as
-  an empty table cell is fine.
-- Sentence case for titles, buttons and field captions. Uppercase only comes
-  from the eyebrow and dialog section-header classes.
+- `Menu`, `ContextMenu`, `Popover`, `Tooltip` and `InfoTip` wear the shared
+  floating dress. A hand-made popover uses `chrome.popover`.
+- Stack with `Z` from `ui/z.ts`, never a typed `z-[NN]`. A component that only
+  stacks its own pieces uses `isolate` and a small local `z-*`.
+- Facts lists: `OS_DETAIL_CARD` with `DetailRow` / `DetailEditRow`.
+- Also shared: `Pager`, `Spinner`, `ProgressBar`, `Truncated`, `SortableTh`,
+  `MetaList`, `modal-fields`.
 
----
+### Empty states
 
-## 10. Accessibility
+- Every page, list, board, folder, feed and search result has one:
+  `EmptyState` with an `art` from `ui/empty-state/art/`, a title saying what is
+  missing, one line on what shows up there, and the page's create action.
+- A filtered list has its own "No X match", usually with `art="search"`.
+- A small line inside a card stays plain text.
 
-- Focus: fields show the accent border (`SearchInput` a soft accent ring),
-  buttons a 2px `os-focus` ring with a 2px gap. Never remove focus without a replacement.
-- Icon-only controls need a label (`IconButton` requires one).
-- Clickable cards are real links or buttons.
-- Touch targets are 40px on touch screens. `IconButton`, `Button` `sm`/`xs`,
-  `PAGE_BAR_BUTTON`, `OVERFLOW_BUTTON`, `.os-icon-btn`, `Segmented`, `Tabs`,
-  `FilterBar` pills and the mobile top bar already grow; for a dense control of your own add
-  `touch:min-h-[40px] touch:min-w-[40px]` (not `min-h-10`: the root is 15px,
-  so `10` is 37.5px). Where a glyph can't grow without moving its row (a chip's
-  remove "x"), add `TOUCH_HIT_AREA` (`ui/touch-target.ts`) for an invisible
-  larger hit area.
-- Text fields are at least 16px on touch screens, or iOS zooms the page on
-  focus. One rule at the end of `app.css` does this for every input, textarea
-  and select; don't fight it with a smaller font on touch, and never add
-  `maximum-scale` to the viewport meta.
-- Check contrast in both modes, and on more than one section tone: the accent
-  changes per page. Tokens pass; custom colors might not.
+### The shell
 
----
+- `LayoutOS` draws the rail (264px), the page bar (54px) and the page. The page
+  bar holds the trail and the page's own slots (`page-bar-slot.tsx`): status,
+  actions, presence and menu items. Help, Ask, the star and the menu follow.
+- Dialogs portal to `<body>`. Write shell CSS as `.os-shell .x` so it reaches
+  them.
+- Page-level `sticky` offsets by `var(--os-shell-header-h)`. A page that fills
+  the screen sets `handle.fitViewport`.
+- Below 768px the rail is a 56px bar and a drawer. Nothing floats over the page.
+- Icons are `lucide-react`: 15px in controls, 18px on the page bar and the rail
+  (stroke 1.5 there only). Grey, and full text color on hover.
 
-## 11. Checklist for a new page
+## 9. Motion and copy
 
-1. `const chrome = useOsChrome();`
-2. Put page actions in the page bar (`PageBarPortal slot="actions"`, extra
-   items in `PageBarMenuItems`), not a toolbar of their own. One controls row
-   below it, at most; tabs go through `PageTabRow`, and §6.6 says which control is a tab.
-3. Box only the objects, in `chrome.panel` with `chrome.panelPad`; sections
-   with `chrome.sectionShell` and `chrome.sectionTitle`.
-4. Forms in `chrome.formClass`, every input typed, shared field primitives.
-5. Buttons from §6.1, icon-only secondary actions through `IconButton`.
-6. Status as a grey `Pill` with a dot; empty lists through `EmptyState`.
-7. Dialogs through `Modal` with `ModalHeader` / `ModalFooter`, or
-   `useDialog()`; destructive confirms with a verb label.
-8. Dense controls of your own reach 40px on touch.
-9. Tokens only, no hex. Accent from `bg-os-accent` (fill) or
-   `--os-accent-ink` (text, borders). Check light and dark, and two sections.
-10. Short copy, no em dashes.
+- Hover answers in 75ms. Things that appear in place enter in 120 to 280ms.
+  Pages don't animate in. The one exception is opening a Resources hub.
+  Everything stops under `prefers-reduced-motion`.
+- Short, plain, sentence case, no em dashes, no marketing. Label first. If a
+  control needs explaining, use a tooltip.
+
+## 10. Access
+
+- Focus is a 2px `ring-ring` with a 2px gap on buttons, and a 3px halo on
+  fields. Never the section color, never removed.
+- Icon-only controls have a label. Clickable cards are links or buttons.
+- Touch targets are 40px. For your own dense control add
+  `touch:min-h-[40px] touch:min-w-[40px]`, or `TOUCH_HIT_AREA` where the glyph
+  can't grow.
+- Text fields are 16px on touch, or iOS zooms. One rule in `app.css` does it.
+- What opens on hover has a tap or long-press path too.
+- Check contrast in both modes and in more than one section.
+
+## 11. Values
+
+<!-- generated: npm run docs:style -->
+
+### Colors
+
+| Token | Semantic class | Light | Dark | Use |
+| --- | --- | --- | --- | --- |
+| `os-bg` | `bg-background` | `#f1f4f8` | `#1e1e24` | The page, and nothing else |
+| `os-nav` |  | `#e7ecf2` | `#19191e` | The sidebar |
+| `os-card` | `bg-card` | `#ffffff` | `#2a2a32` | Cards |
+| `os-raised` | `bg-popover` | `#ffffff` | `#34343e` | Menus, dialogs, panels, and items inside a card |
+| `os-field` |  | `#ffffff` | `#1e1e24` | Fields |
+| `os-well` |  | `#e3e9f0` | `#141418` | The switch box, code blocks and other insets |
+| `os-switch-thumb` |  | `#ffffff` | `#40404c` | The picked option in a switch |
+| `os-container` | `border-border`, `bg-muted` | `#ccd7e2` | `#3f3f48` | Lines, and grey fills |
+| `os-container-hi` |  | `#a9b9c9` | `#54545f` | Stronger lines |
+| `os-field-edge` |  | `#8496a8` | `#85858f` | The edge of a field |
+| `os-fg` | `text-foreground` | `#13293a` | `#ececf0` | Text |
+| `os-grey` | `text-muted-foreground` | `#4d5c69` | `#bababa` | Secondary text, labels, icons |
+| `os-muted` |  | `#586a7b` | `#a0a0ac` | Hints, counts, placeholders |
+| `os-focus` | `ring-ring` | `#2f5fb5` | `#8fb6f2` | Focus, the same blue in every section |
+| `os-green` |  | `#0f7a4d` | `#9fe0a8` | Success text |
+| `os-amber` |  | `#8f5400` | `#f2b84b` | Warning text |
+| `os-red` | `text-destructive` | `#c0362f` | `#ff6b6b` | Error text |
+| `os-danger` |  | `#b02e27` | `#ff8f8f` | The label of a button that removes or rejects |
+| `os-danger-fill` |  | `#b02e27` | `#b02e27` | The confirm button in a destructive dialog |
+| `os-band` |  | `#1b2a47` | `#2f4d7d` | The project band |
+| `os-dot-unset` |  | `#6d7f91` | `#9a9aa8` | Status dot: not started |
+| `os-dot-queued` |  | `#7c5ce0` | `#a48bf0` | Status dot: waiting its turn |
+| `os-dot-active` |  | `#00908e` | `#2fc7c4` | Status dot: in progress |
+| `os-dot-waiting` |  | `#a86400` | `#f2b84b` | Status dot: in review |
+| `os-dot-done` |  | `#23875b` | `#6ccb95` | Status dot: done |
+| `os-dot-stopped` |  | `#c0362f` | `#ff6b6b` | Status dot: rejected or cancelled |
+
+### Text contrast
+
+Light / dark. Text needs 4.5. Don't put small green text on `os-well`, or small red text on `os-raised`.
+
+| Text | `os-bg` | `os-nav` | `os-card` | `os-raised` | `os-well` |
+| --- | --- | --- | --- | --- | --- |
+| `os-fg` | 13.5 / 14.1 | 12.6 / 14.9 | 14.9 / 12.1 | 14.9 / 10.4 | 12.2 / 15.6 |
+| `os-grey` | 6.2 / 8.5 | 5.8 / 9.0 | 6.9 / 7.3 | 6.9 / 6.3 | 5.6 / 9.5 |
+| `os-muted` | 5.1 / 6.4 | 4.7 / 6.8 | 5.6 / 5.5 | 5.6 / 4.8 | 4.6 / 7.1 |
+| `os-green` | 4.9 / 10.8 | 4.5 / 11.4 | 5.4 / 9.3 | 5.4 / 8.0 | 4.4 / 12.0 |
+| `os-amber` | 5.5 / 9.3 | 5.1 / 9.8 | 6.1 / 8.0 | 6.1 / 6.9 | 5.0 / 10.3 |
+| `os-red` | 5.0 / 6.0 | 4.6 / 6.3 | 5.5 / 5.1 | 5.5 / 4.4 | 4.5 / 6.6 |
+
+### Section colors
+
+| Section | Tint | Ink |
+| --- | --- | --- |
+| projects | `#8fb6f2` | `#2f5fb5` |
+| community | `#80d5cd` | `#0f6e7d` |
+| education | `#ffd461` | `#8f6500` |
+| hiring | `#c9b2f5` | `#6b4ac2` |
+| core | `#ff8b81` | `#c13d33` |
+| admin | `#9fb8d1` | `#46637f` |
+
+<!-- /generated -->

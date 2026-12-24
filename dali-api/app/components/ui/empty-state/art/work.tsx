@@ -106,7 +106,7 @@ function CheckRow({ box, width, className = "" }: { box: string; width: string; 
 function CheckboxesArt() {
   return (
     <Tile art="checkboxes" className="flex-col items-stretch justify-center gap-1.5 px-3.5">
-      <CheckRow box="border-2 border-os-accent" width="w-11" />
+      <CheckRow box="border-2 border-os-accent-ink" width="w-11" />
       <CheckRow box="border-2 border-os-container-hi" width="w-[34px]" className="opacity-60" />
       <CheckRow box="border-2 border-os-container-hi" width="w-10" className="opacity-40" />
     </Tile>

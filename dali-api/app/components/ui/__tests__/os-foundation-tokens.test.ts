@@ -111,7 +111,7 @@ describe("app sources", () => {
   });
 
   it("never draw focus with the accent fill", () => {
-    const offenders = files.filter((f) => /focus(?:-visible|-within)?:ring-os-accent/.test(read(f)));
+    const offenders = files.filter((f) => /focus(?:-visible|-within)?:ring-os-accent(?:-ink)?/.test(read(f)));
     expect(offenders).toEqual([]);
   });
 

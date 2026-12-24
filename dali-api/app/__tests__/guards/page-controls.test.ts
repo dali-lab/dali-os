@@ -4,7 +4,7 @@ import { AREA_TONES, areaToneVars } from "~/lib/nav-areas";
 import { APP_CSS, contrast, over, rgb, token, type Mode } from "./lib/contrast";
 import { appSourceFiles, parseAppFile, readAppFile } from "./lib/source";
 
-const GUIDE = "See STYLE_GUIDE.md 6.6.";
+const GUIDE = "See STYLE_GUIDE.md section 3.";
 const files = appSourceFiles();
 const matching = (pattern: RegExp) => files.filter((f) => pattern.test(readAppFile(f)));
 

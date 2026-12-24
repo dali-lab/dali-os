@@ -4,7 +4,7 @@ import { APP_CSS, contrast, over, rgb, token, type Mode } from "./lib/contrast";
 import { appSourceFiles, parseAppFile, readAppFile } from "./lib/source";
 import baseline from "./hand-made-buttons.baseline.json";
 
-const GUIDE = "See STYLE_GUIDE.md 6.1 and 6.2.";
+const GUIDE = "See STYLE_GUIDE.md section 8.";
 const files = appSourceFiles();
 
 type Tag = { name: string; attrs: Map<string, string> };

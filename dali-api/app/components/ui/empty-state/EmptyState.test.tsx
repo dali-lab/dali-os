@@ -61,7 +61,7 @@ describe("EmptyState", () => {
   it("draws a card and magnifier for the search art", () => {
     const html = renderToStaticMarkup(<EmptyState art="search" title="None" />);
     expect(html).toContain('data-empty-state-art="search"');
-    expect(html).toContain("border-os-accent");
+    expect(html).toContain("border-os-accent-ink");
     expect(html).toContain("-rotate-45");
   });
 
@@ -69,7 +69,7 @@ describe("EmptyState", () => {
     const html = renderToStaticMarkup(<EmptyState art="pairs" title="None" />);
     expect(html).toContain('data-empty-state-art="pairs"');
     expect(html.match(/rounded-full/g)).toHaveLength(2);
-    expect(html).toContain("border-os-accent");
+    expect(html).toContain("border-os-accent-ink");
     expect(html).toContain("aria-hidden");
   });
 

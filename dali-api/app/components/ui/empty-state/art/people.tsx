@@ -8,7 +8,7 @@ function PairsArt() {
       aria-hidden
     >
       <div className="h-5 w-5 shrink-0 rounded-full bg-os-container-hi" />
-      <div className="flex-1 border-t-2 border-dashed border-os-accent" />
+      <div className="flex-1 border-t-2 border-dashed border-os-accent-ink" />
       <div className="h-5 w-5 shrink-0 rounded-full bg-os-container-hi" />
     </div>
   );

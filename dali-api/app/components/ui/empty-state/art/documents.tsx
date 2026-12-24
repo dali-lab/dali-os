@@ -63,10 +63,10 @@ function TemplateCopyArt() {
         <div className="h-[3px] rounded-[2px] bg-os-bg opacity-70" />
         <div className="h-[3px] rounded-[2px] bg-os-bg opacity-70" />
       </div>
-      <svg viewBox="0 0 14 10" fill="none" className="h-2.5 w-3.5 shrink-0 text-os-accent">
+      <svg viewBox="0 0 14 10" fill="none" className="h-2.5 w-3.5 shrink-0 text-os-accent-ink">
         <path d="M1 5h11M8.5 1.5L12 5l-3.5 3.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
-      <div className="flex h-8 w-6 shrink-0 flex-col gap-[3px] rounded-[3px] border-2 border-dashed border-os-accent px-0.5 py-1">
+      <div className="flex h-8 w-6 shrink-0 flex-col gap-[3px] rounded-[3px] border-2 border-dashed border-os-accent-ink px-0.5 py-1">
         <div className="h-[3px] w-3 rounded-[2px] bg-os-accent" />
         <div className="h-[3px] rounded-[2px] bg-os-accent" />
         <div className="h-[3px] rounded-[2px] bg-os-accent" />
@@ -158,7 +158,7 @@ function GradedSheetArt() {
         <div className="h-[3px] w-[26px] rounded-[2px] bg-os-container" />
         <div className="h-[3px] w-[22px] rounded-[2px] bg-os-container" />
       </div>
-      <svg viewBox="0 0 22 22" fill="none" className="absolute right-5 top-2 h-[22px] w-[22px] text-os-accent">
+      <svg viewBox="0 0 22 22" fill="none" className="absolute right-5 top-2 h-[22px] w-[22px] text-os-accent-ink">
         <circle cx="11" cy="11" r="9" stroke="currentColor" strokeWidth="2" />
         <path d="M7 11.3l2.6 2.6L15 8.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
