@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRevalidator } from "react-router";
-import { ChevronLeft, UserPlus, X } from "lucide-react";
+import { ChevronLeft, X } from "lucide-react";
 import { SearchInput } from "~/components/ui/SearchInput";
-import { OS_SURFACE_CLASS, filterPillClass } from "~/components/ui/floating/styles";
+import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
 import { Select } from "~/components/ui/floating";
 import { ProjectIcon } from "~/components/ProjectIcon";
 import { cn } from "~/lib/cn";
 import { Z } from "~/components/ui/z";
 import type { Assignment, MemberInput } from "../lib/staffing-board";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 
 type ProjectOption = { id: string; name: string; iconEmoji?: string | null };
 
@@ -220,9 +220,8 @@ export function AddMemberFlow({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className={cn(filterPillClass(), "focus:outline-none focus:ring-2 focus:ring-os-focus")}
+        className={buttonClasses("secondary", "sm")}
       >
-        <UserPlus className="w-4 h-4" />
         Add member
       </button>
 

@@ -45,15 +45,15 @@ On [Level Up](/core/level-up), a row with a target domain and level has a **Leve
 
 ## Place people on the board
 
-[Staffing](/core/staffing) is a board with one column per project, plus an **Unassigned** column on the left for people who are not placed yet. Drag a member card between columns to place or move them. On a phone or tablet, tap **Move to** on the card and pick the column instead. Edits show up live for other Core members viewing the same term.
+[Staffing](/core/staffing) is a board with one column per project, plus an **Unassigned** column on the left for people who are not placed yet. Drag a member card between columns to place or move them. You can also open the **⋯** menu on a card and choose **Move to**. **Also place on** in the same menu puts them on a second project and keeps the first. Edits show up live for other Core members viewing the same term.
 
 - Choose a card to open the member's bid in the side panel, beside the board. The panel shows the member's domains and where they're placed, their ranked projects, their general answers, and their answers for each project. Press **Place here** next to a ranked project, or pick any other project from **Place on another project**, which shows how many people each project has. The next bid in that column opens. Use the arrows in the panel header, or **J** and **K**, to move between bids. A card that says **Bid unresolved** means none of their picks matched an open role, so place them yourself.
-- On a card, change a domain's level with the level chip, or add another domain with the add control. These set the member's domain level, which is the highest level they can be staffed at in that domain. The level menu marks their hired level, and flags higher levels with an arrow as promotions. Picking a higher level asks you to confirm, takes effect right away rather than at finalize, and sends Admins a notice.
-- Under each project's name, choose **N planned** to see what [Planning](/core/partners/planning) set for the term: the spots in each domain next to how many are placed so far, the team size, the PI, the partner's funding and fee, and the planning note. Projects with nothing planned show only how many are assigned.
-- On a card in a project column, the Mentor or Mentee badge sets how that person is paired for mentorship. It defaults to mentor at P3.
+- On a card, choose a domain, such as **Data Dev P1**, to open its menu. On a project, tick the domains the member is placed in there. Under **Hired level**, set their level in each domain, which is the highest level they can be staffed at in it. A level with an amber arrow is a promotion: it asks you to confirm, takes effect right away rather than at finalize, and sends Admins a notice. **Add a domain** gives them another one at the level you pick.
+- Beside each project's name, choose the count, such as **3 of 4**, to see what [Planning](/core/partners/planning) set for the term: the spots in each domain next to how many are placed so far, the team size, the PI, the partner's funding and fee, and the planning note. Projects with nothing planned show only how many are placed.
+- On a card in a project column, the **Mentor** or **Mentee** menu sets how that person is paired for mentorship. It defaults to mentor at P3.
 - **Add member** puts someone who did not bid onto the board, in Unassigned. It can also add an external mentor to a project with **Add as external mentor**, choosing the project and domain, then **Add mentor**.
 - Use the search box and the domain picker to narrow the board.
-- Press the remove control on a card to take a member off a project or off the board. You are asked to confirm.
+- Choose **Remove from** in a card's **⋯** menu to take a member off a project, or off the board if they were added by hand. You are asked to confirm.
 - Dragging someone off a project they were already finalized on also asks you to confirm, because they come off its roster right away. DALI OS doesn't remove them from the project's Slack channel, GitHub team or email group, so do that yourself.
 
 Placements on the board are proposed until you finalize.
@@ -63,16 +63,16 @@ Placements on the board are proposed until you finalize.
 If the meeting finds a project can take one more person, you can try someone from the hiring waitlist on the board before deciding.
 
 1. Pick a domain in the domain picker, or search for a name. People on that domain's waitlist who would start this term show at the top of **Unassigned**, in waitlist order, under **Waitlist**. They are not hired yet.
-2. Drag one onto a project. They become a **possible hire** on that project, at P1 in the domain they are waitlisted for. Nothing is sent to them. You can move them, try them on another project, or press the remove control to take them off. Taking them off the board leaves them on the waitlist.
+2. Drag one onto a project. They become a **possible hire** on that project, at P1 in the domain they are waitlisted for. Nothing is sent to them. You can move them, try them on another project, or choose **Remove from** in their **⋯** menu to take them off. Taking them off the board leaves them on the waitlist.
 3. When the room agrees, press **Accept** on their card. This does the same as **Accept** on [Waitlists](/hiring/waitlists): they become a member, get their DALI Google account and receive the acceptance email right away. You can't undo it. If someone ranks higher on that domain's waitlist, the confirm step says so. They stay where you placed them.
 
 A project with a possible hire can't be finalized until you accept or remove them. Finalizing never accepts anyone. If a possible hire is accepted into another domain or removed from the waitlist somewhere else, their card turns amber and says so. Remove them before finalizing.
 
 ## Finalize staffing
 
-Finalizing locks in a project's roster. Each project column has a finalize check icon in its header. Hover it to see the state: not finalized, finalized, or a count of changes made since the last finalize. A banner above the board lists projects with unfinalized changes.
+Finalizing locks in a project's roster. Each project column shows its state under the name: **Not finalized**, **Finalized**, or how many changes there are to finalize. A banner above the board lists projects with unfinalized changes.
 
-1. Choose the icon to open **Finalize** for the project.
+1. Choose **Finalize** in the column. On a finalized project, open the **⋯** menu and choose **Finalize again**.
 2. Check the project's **PI** for the term. Picking someone else saves right away, the same as on the project page.
 3. Pick the steps to run:
    - **Propagate assignments** confirms proposed placements. Members are notified, and any promotions are noted for Admins.
@@ -83,14 +83,14 @@ Finalizing locks in a project's roster. Each project column has a finalize check
 
 The Slack, GitHub and email steps only run in production. On staging they are skipped. If a mentor on the project is not yet P3, the modal names them and offers to promote them, and you can uncheck that. Nobody is promoted unless they are named there.
 
-To do every project at once, choose **Finalize all** at the top of the board. It defaults to propagating assignments only, and you opt in to Slack, GitHub and email for the run. You are asked to confirm before it runs. It also names every mentor it would promote to P3, with their project.
+To do several projects at once, choose **Finalize projects** at the top of the board. Projects with something to finalize are ticked for you, and one with a possible hire can't be ticked until you accept or remove them. Placements are always confirmed. Slack, GitHub and email are optional steps you turn on for the run. It also names every mentor it would promote to P3, with their project. When it's done, you see what happened on each project and can review the mentor pairings.
 
 ## Term Slack channel and agreements
 
-Two banners on the board come after placement:
+**Term setup** at the top of the board has two steps for after placement:
 
-- **Term Slack channel**: enter a channel name and choose **Create + invite**. This creates the channel on Slack and invites all Core, Admins and everyone staffed on a project this term.
-- **Term agreements**: choose **Issue agreements**. It shows what will be sent and to whom, then **Send** puts the term's recurring agreements in force and sends sign requests to the staffed roster. Finalize staffing first, because only staffed people are included. Running it again only reminds people who haven't signed.
+- **Slack channel**: enter a channel name and choose **Create**. This creates the channel on Slack and invites all Core, Admins and everyone staffed on a project this term.
+- **Agreements**: choose **Issue**. It shows what will be sent and to whom, then **Send** puts the term's recurring agreements in force and sends sign requests to the staffed roster. Finalize staffing first, because only finalized people are included. Running it again only reminds people who haven't signed.
 
 ## Domain eligibility
 

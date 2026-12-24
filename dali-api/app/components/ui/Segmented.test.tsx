@@ -158,3 +158,51 @@ describe("Segmented icons", () => {
     expect(radios()[1].querySelector("svg")).toBeNull();
   });
 });
+
+describe("Segmented choices that save right away", () => {
+  function mountManual(onChange: (v: "a" | "b") => void, activation?: "auto" | "manual") {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() =>
+      root.render(
+        createElement(Segmented<"a" | "b">, {
+          value: "a",
+          onChange,
+          ariaLabel: "Pick one",
+          activation,
+          options: [
+            { value: "a", label: "Alpha", tone: "warning" },
+            { value: "b", label: "Beta", tone: "warning", ariaLabel: "Beta, promotion" },
+          ],
+        }),
+      ),
+    );
+  }
+  const arrow = () =>
+    act(() => {
+      radios()[0].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    });
+
+  it("moves focus without picking when activation is manual", () => {
+    const onChange = vi.fn();
+    mountManual(onChange, "manual");
+    arrow();
+    expect(document.activeElement).toBe(radios()[1]);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("picks on arrow keys by default", () => {
+    const onChange = vi.fn();
+    mountManual(onChange);
+    arrow();
+    expect(onChange).toHaveBeenCalledWith("b");
+  });
+
+  it("tones and names only what the option asks for, never the picked one", () => {
+    mountManual(vi.fn());
+    expect(radios()[0].className).not.toContain("text-os-amber");
+    expect(radios()[1].className).toContain("text-os-amber");
+    expect(radios()[1].getAttribute("aria-label")).toBe("Beta, promotion");
+  });
+});

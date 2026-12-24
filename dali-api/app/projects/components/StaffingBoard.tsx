@@ -5,16 +5,19 @@ import { Link, useSearchParams, useRevalidator } from "react-router";
 import { useEventStream } from "~/hooks/useEventStream";
 import type { TermOption } from "~/lib/terms.shared";
 import type { DragEndEvent } from "@dnd-kit/core";
-import { KanbanBoard, type KanbanColumn } from "~/components/board/KanbanBoard";
+import { KanbanBoard, type KanbanCardRenderOpts, type KanbanColumn } from "~/components/board/KanbanBoard";
 import {
   buildBoard,
   countStaffed,
   listNames,
   matchesBoardSearch,
   columnRoster,
+  finalizeStatus,
   projectFinalizeState,
   projectsInView,
   resolveAssignmentDomains,
+  restoreColumnOrder,
+  restoreMemberRows,
   takeOffConfirm,
   UNASSIGNED,
   waitlistMembersInView,
@@ -24,16 +27,15 @@ import {
   type Assignment,
   type Preference,
 } from "../lib/staffing-board";
-import { AlertCircle, CheckCircle2, X, XCircle } from "lucide-react";
+import { AlertCircle, X } from "lucide-react";
 import { Button } from "~/components/ui/Button";
 import { SearchInput } from "~/components/ui/SearchInput";
-import { TextInput } from "~/components/ui/TextInput";
 import { ProjectIcon } from "~/components/ProjectIcon";
 import { filterPillClass } from "~/components/ui/floating/styles";
-import { Tooltip } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
-import { MemberCard, MemberCardPreview } from "./MemberCard";
-import { RoleBadge } from "./RoleBadge";
+import { MemberCard } from "./MemberCard";
+import { ProjectFinalizeRow, StaffingColumnHeader } from "./StaffingColumnHeader";
+import { TermSetup } from "./TermSetup";
 import { BidSidePanel } from "./BidSidePanel";
 import { useRecordPanel } from "~/components/side-panel/use-side-panel";
 import { FinalizeModal } from "./FinalizeModal";
@@ -42,12 +44,11 @@ import { FinalizeAllModal } from "./FinalizeAllModal";
 import { AddMemberFlow } from "./AddMemberFlow";
 import { StaffingFilters } from "./StaffingFilters";
 import { sanitizeChannelName } from "~/slack/lib/channel-name";
-import { IssueTermAgreementsButton } from "~/signing/components/IssueTermAgreementsButton";
 import type { Level } from "~/lib/level";
 import type { DomainLevel } from "../lib/staffing-board";
 import { promotionConfirm } from "../lib/level-rules";
 import { countAssignedByDomain, type StaffingPlan } from "../lib/staffing-plan";
-import { StaffingPlanSubtitle } from "./StaffingPlanCard";
+import { StaffingPlanCount } from "./StaffingPlanCard";
 
 type ProjectMeta = {
   id: string;
@@ -122,7 +123,11 @@ export function StaffingBoard({
   // Optimistic copy of the server card order; drag updates it immediately and
   // the persist+revalidate reconciles. Same lifecycle as `assignments`.
   const [order, setOrder] = useState(cardOrder);
-  const [error, setError] = useState<string | null>(null);
+  // Read after an await (a confirm, a save), where the render's own copy may be stale.
+  const assignmentsRef = useRef(assignments);
+  assignmentsRef.current = assignments;
+  const orderRef = useRef(order);
+  orderRef.current = order;
   // Board text search. Filters visible cards by name/email, eligibility domain,
   // and full application text (bid answers + preference notes) — see
   // matchesBoardSearch. Client-side only; every field is already loaded.
@@ -149,22 +154,18 @@ export function StaffingBoard({
   const loadMentorRolesRef = useRef(loadMentorRoles);
   loadMentorRolesRef.current = loadMentorRoles;
 
-  // Toggle a card's role. Optimistic, then refetch to reconcile.
-  const toggleMentorRole = useCallback(
-    async (userId: string, next: boolean) => {
+  const changeMentorRole = useCallback(
+    async (userId: string, name: string, next: boolean) => {
       setMentorRoles((prev) => ({ ...prev, [userId]: next }));
       try {
-        await fetch(`/api/staffing/mentor-role`, {
-          method: "POST",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ cycleId, userId, isMentor: next }),
-        });
+        await postStaffing("/api/staffing/mentor-role", { cycleId, userId, isMentor: next });
+      } catch (err) {
+        toast.error(saveFailed(`change ${name}'s role`, err));
       } finally {
         loadMentorRolesRef.current();
       }
     },
-    [cycleId],
+    [cycleId, toast],
   );
 
   // Per-member DomainEligibility chips shown on cards. Optimistic local copy
@@ -198,8 +199,9 @@ export function StaffingBoard({
     async (userId: string, domainId: string, level: Level, domainName: string) => {
       const prev = domainLevelsByUser[userId] ?? [];
       const member = members.find((m) => m.userId === userId);
+      const name = member ? cardName(member) : "this member";
       const promotion = promotionConfirm({
-        name: member ? cardName(member) : "this member",
+        name,
         domainName,
         from: prev.find((d) => d.domainId === domainId)?.level ?? null,
         to: level,
@@ -211,8 +213,11 @@ export function StaffingBoard({
       setDomainLevelsByUser((map) => ({ ...map, [userId]: next }));
 
       // Keep live assignment level in sync when editing an assigned domain.
-      const prevAssignments = assignments;
-      if (assignments.some((a) => a.userId === userId && a.domainId === domainId && a.level !== level)) {
+      const before = assignmentsRef.current;
+      const levelProjects = before
+        .filter((a) => a.userId === userId && a.domainId === domainId && a.level !== level)
+        .map((a) => a.projectId);
+      if (levelProjects.length > 0) {
         setAssignments((list) =>
           list.map((a): Assignment =>
             a.userId === userId && a.domainId === domainId
@@ -222,26 +227,16 @@ export function StaffingBoard({
         );
       }
 
-      setError(null);
       try {
-        const res = await fetch("/api/staffing/eligibility", {
-          method: "POST",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ cycleId, userId, domainId, level }),
-        });
-        if (!res.ok) {
-          const json = (await res.json().catch(() => ({}))) as { error?: string };
-          throw new Error(json.error ?? `Failed: ${res.status}`);
-        }
+        await postStaffing("/api/staffing/eligibility", { cycleId, userId, domainId, level });
         revalidator.revalidate();
       } catch (err) {
         setDomainLevelsByUser((map) => ({ ...map, [userId]: prev }));
-        setAssignments(prevAssignments);
-        setError(err instanceof Error ? err.message : "Failed to update domain");
+        setAssignments((list) => restoreMemberRows(list, before, userId, levelProjects));
+        toast.error(saveFailed(`change ${name}'s ${domainName} level`, err));
       }
     },
-    [assignments, cycleId, dialog, domainLevelsByUser, members, revalidator],
+    [cycleId, dialog, domainLevelsByUser, members, revalidator, toast],
   );
 
   const toggleAssignmentDomain = useCallback(
@@ -250,12 +245,14 @@ export function StaffingBoard({
         (a) => a.userId === userId && a.projectId === projectId,
       );
       if (current.length === 0) return;
+      const member = members.find((m) => m.userId === userId);
+      const name = member ? cardName(member) : "this member";
 
       const has = current.some((a) => a.domainId === domainId);
       let next: Assignment[];
       if (has) {
         if (current.length === 1) {
-          setError("Keep at least one domain, or drag the card to Unassigned.");
+          toast.error(`${name} needs at least one domain here. To take them off the project, move them to Unassigned.`);
           return;
         }
         // The server rewrites every live row on this project as Proposed when
@@ -264,10 +261,10 @@ export function StaffingBoard({
           .filter((a) => a.domainId !== domainId)
           .map((a): Assignment => ({ ...a, status: "Proposed" }));
       } else {
-        const levels = domainLevelsByUser[userId] ?? members.find((m) => m.userId === userId)?.domainLevels ?? [];
+        const levels = domainLevelsByUser[userId] ?? member?.domainLevels ?? [];
         const dl = levels.find((d) => d.domainId === domainId);
         if (!dl) {
-          setError("Add that domain to their eligibility first.");
+          toast.error(`Add that domain to ${name} first.`);
           return;
         }
         next = [
@@ -276,12 +273,11 @@ export function StaffingBoard({
         ];
       }
 
-      const prevAssignments = assignments;
+      const before = assignmentsRef.current;
       setAssignments((list) => [
         ...list.filter((a) => !(a.userId === userId && a.projectId === projectId)),
         ...next,
       ]);
-      setError(null);
       try {
         await persist({
           cycleId,
@@ -291,11 +287,11 @@ export function StaffingBoard({
         });
         revalidator.revalidate();
       } catch (err) {
-        setAssignments(prevAssignments);
-        setError(err instanceof Error ? err.message : "Failed to update domains");
+        setAssignments((list) => restoreMemberRows(list, before, userId, [projectId]));
+        toast.error(saveFailed(`change ${name}'s domains`, err));
       }
     },
-    [assignments, cycleId, domainLevelsByUser, members, revalidator],
+    [assignments, cycleId, domainLevelsByUser, members, revalidator, toast],
   );
 
   // Non-roster external mentors placed on project columns. Managers only.
@@ -323,21 +319,24 @@ export function StaffingBoard({
     const ok = await dialog.confirm({
       title: `Remove ${name} from the board?`,
       description:
-        "This drops the external mentor's placement. You can add them back from the project column.",
+        "They come off this project as an external mentor. You can add them back from Add member.",
       confirmLabel: "Remove",
       tone: "destructive",
     });
     if (!ok) return;
     setExternalMentors((prev) => prev.filter((e) => e.id !== id));
     try {
-      await fetch(`/api/staffing/external-mentor?id=${encodeURIComponent(id)}`, {
+      const res = await fetch(`/api/staffing/external-mentor?id=${encodeURIComponent(id)}`, {
         method: "DELETE",
         credentials: "include",
       });
+      if (!res.ok) throw new Error();
+    } catch (err) {
+      toast.error(saveFailed(`remove ${name}`, err));
     } finally {
       loadExternalMentorsRef.current();
     }
-  }, [dialog]);
+  }, [dialog, toast]);
 
   // Number of drag saves currently in flight. While > 0 we hold off adopting
   // server data so a live push from someone else can't revert our own unsaved
@@ -402,8 +401,16 @@ export function StaffingBoard({
 
   const staffedCounts = useMemo(() => countStaffed(assignments), [assignments]);
 
-  // Projects that were finalized and then edited since — surfaced as a banner
-  // above the board so a lead notices without checking every column.
+  const rosterByProject = useMemo(() => {
+    const everyone = [...placedPossibleHires, ...membersForBoard];
+    return new Map(
+      projects.map((p) => {
+        const roster = columnRoster(everyone, assignments, p.id);
+        return [p.id, { ...roster, status: finalizeStatus(assignments, p.id, roster.possibleHires) }];
+      }),
+    );
+  }, [projects, placedPossibleHires, membersForBoard, assignments]);
+
   const driftedProjects = useMemo(
     () => projects.filter((p) => projectFinalizeState(assignments, p.id).state === "drifted"),
     [projects, assignments],
@@ -505,9 +512,7 @@ export function StaffingBoard({
     if (!movedWithinColumn && targetProjectId !== null) {
       assignmentDomains = resolveAssignmentDomains(member, targetProjectId);
       if (!assignmentDomains) {
-        setError(
-          `Can't infer a domain + level for ${member.firstName} ${member.lastName}: they have no bid and no domain eligibility. Add a bid or set their eligibility.`,
-        );
+        toast.error(noDomain(cardName(member)));
         return;
       }
     }
@@ -524,8 +529,8 @@ export function StaffingBoard({
       if (!ok) return;
     }
 
-    const prevAssignments = assignments;
-    const prevOrder = order;
+    const assignmentsBefore = assignmentsRef.current;
+    const orderBefore = orderRef.current;
 
     // Optimistic assignment update: drop the member's rows on the SOURCE project
     // only (their other projects stay put), then add the target rows.
@@ -547,7 +552,6 @@ export function StaffingBoard({
     // Optimistic order update for the destination column. Other users' rows are
     // preserved; the moved card and its new neighbours get fresh indices.
     setOrder((prev) => mergeColumnOrder(prev, toColumn, nextDestIds, userId, fromColumn));
-    setError(null);
 
     pendingSaves.current += 1;
     const save = async () => {
@@ -565,9 +569,11 @@ export function StaffingBoard({
     void save()
       .then(() => revalidator.revalidate())
       .catch((err) => {
-        setAssignments(prevAssignments);
-        setOrder(prevOrder);
-        setError(err instanceof Error ? err.message : "Failed to save");
+        setAssignments((list) =>
+          restoreMemberRows(list, assignmentsBefore, userId, [sourceProjectId, targetProjectId]),
+        );
+        setOrder((list) => restoreColumnOrder(list, orderBefore, userId, fromColumn, toColumn));
+        toast.error(saveFailed(`move ${cardName(member)}`, err));
       })
       .finally(() => {
         pendingSaves.current = Math.max(0, pendingSaves.current - 1);
@@ -650,17 +656,16 @@ export function StaffingBoard({
       }),
     );
     if (!ok) return;
-    const prevAssignments = assignments;
+    const before = assignmentsRef.current;
     setAssignments((list) =>
       list.filter((a) => !(a.userId === userId && a.projectId === projectId)),
     );
-    setError(null);
     try {
       await persist({ cycleId, userId, projectId: null, fromProjectId: projectId });
       revalidator.revalidate();
     } catch (err) {
-      setAssignments(prevAssignments);
-      setError(err instanceof Error ? err.message : "Failed to remove from project");
+      setAssignments((list) => restoreMemberRows(list, before, userId, [projectId]));
+      toast.error(saveFailed(`remove ${name}`, err));
     }
   }
 
@@ -671,12 +676,10 @@ export function StaffingBoard({
     if (!member) return;
     const domains = resolveAssignmentDomains(member, projectId);
     if (!domains) {
-      setError(
-        `Can't infer a domain + level for ${member.firstName} ${member.lastName}: they have no bid and no domain eligibility. Add a bid or set their eligibility.`,
-      );
+      toast.error(noDomain(cardName(member)));
       return;
     }
-    const prevAssignments = assignments;
+    const before = assignmentsRef.current;
     setAssignments((list) => [
       ...list.filter((a) => !(a.userId === userId && a.projectId === projectId)),
       ...domains.map((d): Assignment => ({
@@ -687,13 +690,12 @@ export function StaffingBoard({
         status: "Proposed",
       })),
     ]);
-    setError(null);
     try {
       await persist({ cycleId, userId, projectId, domains });
       revalidator.revalidate();
     } catch (err) {
-      setAssignments(prevAssignments);
-      setError(err instanceof Error ? err.message : "Failed to add member");
+      setAssignments((list) => restoreMemberRows(list, before, userId, [projectId]));
+      toast.error(saveFailed(`place ${cardName(member)}`, err));
     }
   }
 
@@ -706,22 +708,11 @@ export function StaffingBoard({
       tone: "destructive",
     });
     if (!ok) return;
-    setError(null);
     try {
-      const res = await fetch("/api/staffing/board-member", {
-        method: "DELETE",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cycleId, userId }),
-      });
-      if (!res.ok) {
-        const json = (await res.json().catch(() => ({}))) as { error?: string };
-        setError(json.error ?? `Failed to remove member: ${res.status}`);
-        return;
-      }
+      await postStaffing("/api/staffing/board-member", { cycleId, userId }, "DELETE");
       revalidator.revalidate();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to remove member");
+      toast.error(saveFailed(`remove ${name}`, err));
     }
   }
 
@@ -750,9 +741,7 @@ export function StaffingBoard({
   const listClass = "flex flex-col gap-2 p-2 flex-1 min-h-0 overflow-y-auto";
   // An empty column keeps a tall drop target so a card can be dropped into it.
   const emptyDropTarget = () => (
-    <div className="text-xs text-muted-foreground italic text-center py-4 min-h-[12rem]">
-      Empty
-    </div>
+    <div className="min-h-[12rem] py-6 text-center text-xs text-muted-foreground">No one placed yet.</div>
   );
 
   const unassignedCards = board[UNASSIGNED] ?? [];
@@ -761,18 +750,27 @@ export function StaffingBoard({
   const columns: KanbanColumn<MemberCardModel>[] = [
     {
       id: UNASSIGNED,
-      title: "Unassigned",
-      subtitle: `${unassignedCards.length - waitlistCardCount} bidding`,
+      title: null,
       cards: unassignedCards,
       className: shell("muted"),
       listClassName: listClass,
-      headerExtra: <span />,
-      renderEmpty: emptyDropTarget,
+      headerExtra: (
+        <StaffingColumnHeader title="Unassigned">
+          <p className="flex min-h-[26px] items-center text-xs text-muted-foreground">
+            {unassignedCards.length - waitlistCardCount} to place
+          </p>
+        </StaffingColumnHeader>
+      ),
+      renderEmpty: () => (
+        <div className="min-h-[12rem] py-6 text-center text-xs text-muted-foreground">
+          {boardQuery.trim() || selectedDomainId ? "No one matches." : "Everyone is placed."}
+        </div>
+      ),
       listHeader:
         waitlistCardCount > 0 ? (
           <div className="flex flex-col gap-0.5 px-0.5 pt-0.5">
             <div className="flex items-baseline justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--os-role-violet-ink)]">
+              <span className="text-xs font-semibold text-[var(--os-role-violet-ink)]">
                 Waitlist
               </span>
               <span className="text-xs text-muted-foreground">
@@ -780,7 +778,7 @@ export function StaffingBoard({
               </span>
             </div>
             <p className="text-xs text-muted-foreground">
-              {canManage ? "Not hired yet. Drag onto a project to try them out." : "Not hired yet."}
+              {canManage ? "Not hired yet. Place one on a project to try them out." : "Not hired yet."}
             </p>
           </div>
         ) : undefined,
@@ -792,66 +790,15 @@ export function StaffingBoard({
         ...(board[p.id] ?? []),
         ...(externalCardsByProject.get(p.id) ?? []).filter(externalCardVisible),
       ];
-      const { assigned: assignedCount, possibleHires } = columnRoster(
-        [...placedPossibleHires, ...membersForBoard],
-        assignments,
-        p.id,
-      );
-      const { state: finalizeState, pending } = projectFinalizeState(assignments, p.id);
-      const subtitle = (
-        <StaffingPlanSubtitle
-          projectName={p.name}
-          assignedCount={assignedCount}
-          possibleHires={possibleHires.length}
-          assignedByDomain={countAssignedByDomain(assignments, p.id)}
-          plan={plans?.[p.id]}
-        />
-      );
-      const finalizeTooltip =
-        finalizeState === "finalized"
-          ? "Finalized. Re-run to set up Slack, GitHub, or email again."
-          : finalizeState === "drifted"
-            ? `${pending} change${pending === 1 ? "" : "s"} since finalize. Finalize again to apply them.`
-            : "Lock the roster and set up the project's Slack channel and GitHub team. Run this once all members are placed.";
-      const finalizeIconClass = cn(
-        "w-4 h-4",
-        finalizeState === "finalized" && "text-os-green fill-os-green/20",
-        finalizeState === "drifted" && "text-destructive",
-        finalizeState !== "finalized" && finalizeState !== "drifted" && assignedCount > 0 && "text-destructive",
-      );
-      const finalizeIcon =
-        finalizeState === "drifted" ? (
-          <span className="inline-flex items-center gap-1">
-            <AlertCircle className={finalizeIconClass} aria-hidden />
-            <span
-              className={cn(
-                "rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none",
-                "bg-destructive/10 text-destructive",
-              )}
-            >
-              {pending}
-            </span>
-          </span>
-        ) : finalizeState === "finalized" ? (
-          <CheckCircle2 className={finalizeIconClass} />
-        ) : (
-          <XCircle className={finalizeIconClass} />
-        );
-      const finalizeReadOnly =
-        finalizeState === "finalized" || finalizeState === "drifted" ? (
-          <Tooltip variant="rich" content={finalizeTooltip}>
-            <span aria-label={`Finalize ${p.name}`} className="flex-shrink-0 inline-flex">
-              {finalizeIcon}
-            </span>
-          </Tooltip>
-        ) : (
-          <span />
-        );
+      const roster = rosterByProject.get(p.id)!;
       return {
         id: p.id,
-        title: (
-          <span className="flex items-center gap-1.5 min-w-0">
-            <ProjectIcon iconEmoji={p.iconEmoji} />
+        title: null,
+        headerExtra: (
+          <StaffingColumnHeader
+            title={
+              <span className="flex min-w-0 items-center gap-1.5">
+            {p.iconEmoji && <ProjectIcon iconEmoji={p.iconEmoji} />}
             <Link
               to={`/projects/${p.id}`}
               prefetch="intent"
@@ -859,58 +806,104 @@ export function StaffingBoard({
               onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => e.stopPropagation()}
               aria-label={`Open ${p.name}`}
+              title={p.name}
               className="min-w-0 truncate rounded transition-colors hover:text-os-accent hover:underline hover:underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
             >
               {p.name}
             </Link>
           </span>
+            }
+            count={
+              <StaffingPlanCount
+                projectName={p.name}
+                assignedCount={roster.assigned}
+                assignedByDomain={countAssignedByDomain(assignments, p.id)}
+                plan={plans?.[p.id]}
+              />
+            }
+          >
+            <ProjectFinalizeRow
+              projectName={p.name}
+              status={roster.status}
+              onFinalize={canManage ? () => setFinalizeProjectId(p.id) : undefined}
+            />
+          </StaffingColumnHeader>
         ),
-        subtitle,
         cards,
         className: shell(tone),
         listClassName: listClass,
         renderEmpty: emptyDropTarget,
-        headerExtra: canManage && possibleHires.length > 0 ? (
-          <Tooltip
-            variant="rich"
-            content={`Accept or remove ${listNames(possibleHires)} first. Finalizing never accepts anyone off the waitlist.`}
-          >
-            <span
-              role="button"
-              aria-disabled="true"
-              aria-label={`Finalize ${p.name}`}
-              className="flex-shrink-0 inline-flex text-os-muted opacity-60"
-            >
-              <XCircle className="w-4 h-4" aria-hidden />
-            </span>
-          </Tooltip>
-        ) : canManage ? (
-          <Tooltip variant="rich" content={finalizeTooltip}>
-            <button
-              type="button"
-              onClick={() => setFinalizeProjectId(p.id)}
-              aria-label={`Finalize ${p.name}`}
-              className={cn(
-                "flex-shrink-0 transition-colors",
-                finalizeState === "finalized" || finalizeState === "drifted"
-                  ? undefined
-                  : "text-os-muted hover:text-os-accent",
-              )}
-            >
-              {finalizeIcon}
-            </button>
-          </Tooltip>
-        ) : (
-          finalizeReadOnly
-        ),
       };
     }),
   ];
 
+  function removeAction(card: MemberCardModel): (() => void) | undefined {
+    if (!canManage) return undefined;
+    const name = cardName(card);
+    if (card.isExternalMentor) {
+      const id = card.externalMentorId;
+      return id ? () => void removeExternalMentor(id, name) : undefined;
+    }
+    if (card.columnKey !== UNASSIGNED) return () => void removeFromProject(card.userId, card.columnKey, name);
+    // Removing a bidder does nothing: their bid puts them straight back on the board.
+    return card.manuallyAdded ? () => void handleRemoveMember(card.userId, name) : undefined;
+  }
+
+  function renderMemberCard(card: MemberCardModel, { isDragging, dragHandleProps }: KanbanCardRenderOpts) {
+    const placed = card.columnKey !== UNASSIGNED;
+    const movable = canManage && !card.isExternalMentor;
+    const staffed = movable && !card.possibleHire;
+    const staffedOn = new Set(assignments.filter((a) => a.userId === card.userId).map((a) => a.projectId));
+    const saveLevel = (domainId: string, level: Level) => {
+      const domainName = domains.find((d) => d.id === domainId)?.name ?? domainNames[domainId] ?? "?";
+      void upsertDomainLevel(card.userId, domainId, level, domainName);
+    };
+    return (
+      <MemberCard
+        card={card}
+        projectNames={projectNames}
+        onOpenBid={() => bidPanel.open(card.userId)}
+        canManage={canManage}
+        dragHandleProps={dragHandleProps}
+        isDragging={isDragging}
+        onRemove={removeAction(card)}
+        moveTargets={
+          movable
+            ? [{ key: UNASSIGNED, label: "Unassigned" }, ...projects.map((p) => ({ key: p.id, label: p.name }))].filter(
+                (t) => t.key !== card.columnKey && !staffedOn.has(t.key),
+              )
+            : undefined
+        }
+        onMove={(to) => void moveMember(card.userId, card.columnKey, to)}
+        alsoPlaceTargets={
+          movable && placed
+            ? projects.filter((p) => !staffedOn.has(p.id)).map((p) => ({ key: p.id, label: p.name }))
+            : undefined
+        }
+        onAlsoPlace={(projectId) => void addMemberToProject(card.userId, projectId)}
+        allDomains={domains}
+        onChangeDomainLevel={staffed ? saveLevel : undefined}
+        onAddDomain={staffed ? saveLevel : undefined}
+        onToggleAssignmentDomain={
+          staffed && placed
+            ? (domainId) => void toggleAssignmentDomain(card.userId, card.columnKey, domainId)
+            : undefined
+        }
+        isMentor={staffed && placed ? mentorRoles[card.userId] ?? card.level === "P3" : undefined}
+        onChangeRole={(next) => void changeMentorRole(card.userId, cardName(card), next)}
+        onAccept={
+          canManage && card.possibleHire && placed && card.possibleHire.staleDomainIds.length === 0
+            ? () => void acceptPossibleHire(card)
+            : undefined
+        }
+      />
+    );
+  }
+
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
           <div className="relative">
             <SearchInput
               size="sm"
@@ -981,7 +974,8 @@ export function StaffingBoard({
             </button>
           )}
         </div>
-        <div className="flex items-center gap-3 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
+          {canManage && <TermSetup termId={termId} termCode={termCode} />}
           {canManage && (
             <AddMemberFlow
               cycleId={cycleId}
@@ -994,29 +988,12 @@ export function StaffingBoard({
             />
           )}
           {canManage && projects.length > 0 && (
-            <Tooltip
-              variant="rich"
-              content="Finalize every project on the board at once. Defaults to propagating assignments only; opt into Slack/GitHub/email per run."
-            >
-              <button
-                type="button"
-                onClick={() => setFinalizeAllOpen(true)}
-                className={cn(filterPillClass(), "focus:outline-none focus:ring-2 focus:ring-os-focus")}
-              >
-                <CheckCircle2 className="w-4 h-4" aria-hidden />
-                Finalize all
-              </button>
-            </Tooltip>
+            <Button size="sm" onClick={() => setFinalizeAllOpen(true)}>
+              Finalize projects
+            </Button>
           )}
         </div>
       </div>
-
-      {canManage && (
-        <div className="flex flex-col gap-2">
-          <TermChannelBanner termId={termId} termCode={termCode} />
-          <IssueTermAgreementsBanner termId={termId} termCode={termCode} />
-        </div>
-      )}
 
       {driftedProjects.length > 0 && (
         <div
@@ -1026,7 +1003,7 @@ export function StaffingBoard({
           )}
         >
           {driftedProjects.length} project{driftedProjects.length === 1 ? "" : "s"}{" "}
-          {driftedProjects.length === 1 ? "has" : "have"} changes you haven&apos;t finalized:{" "}
+          {driftedProjects.length === 1 ? "has" : "have"} changes to finalize:{" "}
           {driftedProjects.map((p, i) => (
             <span key={p.id}>
               {i > 0 && ", "}
@@ -1061,94 +1038,16 @@ export function StaffingBoard({
         draggable={canManage}
         sortable
         onDragEnd={handleDragEnd}
-        error={error}
-        renderCard={(card, { isDragging, dragHandleProps }) => (
-          <MemberCard
-            card={card}
-            projectNames={projectNames}
-            onOpenBid={() => bidPanel.open(card.userId)}
-            // Remove (×): external-mentor cards remove their placement; a project
-            // column card removes them from just that project (any member, bid or
-            // not); on the Unassigned column the × removes a manual board add —
-            // it's hidden for bidders there, since board-member DELETE never
-            // touches a bid, so a bidder would just reappear.
-            onRemove={
-              card.isExternalMentor
-                ? canManage && card.externalMentorId
-                  ? () => void removeExternalMentor(card.externalMentorId!, cardName(card))
-                  : undefined
-                : !canManage
-                  ? undefined
-                  : card.columnKey === UNASSIGNED
-                    ? card.manuallyAdded
-                      ? () => void handleRemoveMember(card.userId, cardName(card))
-                      : undefined
-                    : () => void removeFromProject(card.userId, card.columnKey, cardName(card))
-            }
-            draggable={canManage}
-            onAccept={
-              canManage &&
-              card.possibleHire &&
-              card.columnKey !== UNASSIGNED &&
-              card.possibleHire.staleDomainIds.length === 0
-                ? () => void acceptPossibleHire(card)
-                : undefined
-            }
-            moveTargets={
-              canManage && !card.isExternalMentor
-                ? [
-                    { key: UNASSIGNED, label: "Unassigned" },
-                    ...projects.map((p) => ({ key: p.id, label: p.name })),
-                  ].filter((t) => t.key !== card.columnKey)
-                : undefined
-            }
-            onMove={(to) => void moveMember(card.userId, card.columnKey, to)}
-            dragHandleProps={dragHandleProps}
-            isDragging={isDragging}
-            mentorSlot={(() => {
-              // Mentor/mentee role badge, on project-column cards for managers.
-              // Default role follows the assignment level (P3 → mentor); the
-              // override flips it. External mentors are inherently mentors.
-              if (!canManage || card.isExternalMentor || card.possibleHire) return undefined;
-              if (card.columnKey === UNASSIGNED) return undefined;
-              const defaultMentor = card.level === "P3";
-              const isMentor = mentorRoles[card.userId] ?? defaultMentor;
-              return (
-                <RoleBadge
-                  isMentor={isMentor}
-                  onToggle={() => void toggleMentorRole(card.userId, !isMentor)}
-                />
-              );
-            })()}
-            canEditDomains={canManage && !card.isExternalMentor && !card.possibleHire}
-            allDomains={domains}
-            assignmentDomainIds={card.assignmentDomainIds}
-            onToggleAssignmentDomain={
-              canManage && !card.isExternalMentor && !card.possibleHire && card.columnKey !== UNASSIGNED
-                ? (domainId) => void toggleAssignmentDomain(card.userId, card.columnKey, domainId)
-                : undefined
-            }
-            onChangeDomainLevel={(domainId, level) => {
-              const name =
-                domains.find((d) => d.id === domainId)?.name ??
-                domainNames[domainId] ??
-                "?";
-              void upsertDomainLevel(card.userId, domainId, level, name);
-            }}
-            onAddDomain={(domainId, level) => {
-              const name =
-                domains.find((d) => d.id === domainId)?.name ??
-                domainNames[domainId] ??
-                "?";
-              void upsertDomainLevel(card.userId, domainId, level, name);
-            }}
-          />
-        )}
+        renderCard={renderMemberCard}
         renderOverlay={(activeId) => {
-          const card = activeId ? cardByCardId.get(activeId) ?? null : null;
-          return card ? (
-            <MemberCardPreview card={card} projectNames={projectNames} />
-          ) : null;
+          const card = activeId ? cardByCardId.get(activeId) : undefined;
+          return (
+            card && (
+              <div className="cursor-grabbing rounded-os-item shadow-lg">
+                {renderMemberCard(card, { isDragging: false, dragHandleProps: {} })}
+              </div>
+            )
+          );
         }}
       />
 
@@ -1189,133 +1088,35 @@ export function StaffingBoard({
           onClose={() => setFinalizeAllOpen(false)}
           cycleId={cycleId}
           termId={termId}
-          projects={projects.map((p) => ({ id: p.id, name: p.name }))}
+          termCode={termCode}
+          projects={projects.map((p) => ({ id: p.id, name: p.name, status: rosterByProject.get(p.id)!.status }))}
         />
       )}
-
     </div>
   );
 }
 
-// Full-width banner: get-or-create a term-wide Slack channel (e.g. #26x) and
-// One preview row from GET /api/agreements/issue (kept in step with
-// IssuablePreview in signing/lib/issue.server.ts — that file is server-only).
-// Core-only, term-level banner beside the term Slack channel setup: put this
-// term's agreements in force and notify the staffed roster (finalize staffing
-// first). The shared IssueTermAgreementsButton owns the preview/confirm/issue
-// flow — the same control the Core ▸ Agreements hub uses.
-function IssueTermAgreementsBanner({ termId, termCode }: { termId: string; termCode: string }) {
-  return (
-    <div className="w-full px-4 py-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-os-card bg-os-card">
-      <div className="min-w-0">
-        <p className="text-sm font-heading font-semibold text-foreground">
-          Term agreements{termCode ? ` for ${termCode}` : ""}
-        </p>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Put this term's agreements in force and notify the staffed roster to sign. Finalize
-          staffing first.
-        </p>
-      </div>
-      <div className="flex items-center gap-2 flex-shrink-0">
-        <IssueTermAgreementsButton
-          termId={termId}
-          variant="primary"
-          label="Issue agreements"
-          className="whitespace-nowrap"
-        />
-      </div>
-    </div>
-  );
+/** The server's reason is shown when it gives one. */
+function saveFailed(action: string, err: unknown): string {
+  const reason = err instanceof Error ? err.message : "";
+  return `Couldn't ${action}. ${reason || "Try again."}`;
 }
 
-// invite all current-term Core + Admin/staff + everyone assigned to a project
-// this term. The channel name is editable, defaulting to the term code.
-function TermChannelBanner({ termId, termCode }: { termId: string; termCode: string }) {
-  const dialog = useDialog();
-  const [channel, setChannel] = useState(sanitizeChannelName(termCode));
-  const [running, setRunning] = useState(false);
-  const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
+function noDomain(name: string): string {
+  return `${name} has no bid and no domain yet, so there's nothing to place them as. Add a domain on their card first.`;
+}
 
-  // Keep the field in sync when the selected term changes.
-  useEffect(() => {
-    setChannel(sanitizeChannelName(termCode));
-    setResult(null);
-  }, [termCode]);
-
-  async function run() {
-    if (!channel.trim()) return;
-    const name = channel.trim();
-    const confirmed = await dialog.confirm({
-      title: `Create #${name}?`,
-      description: `This creates #${name} on Slack and invites all Core members, Admins, and everyone staffed on a project this term. This cannot be undone from here.`,
-      confirmLabel: "Create + invite",
-    });
-    if (!confirmed) return;
-    setRunning(true);
-    setResult(null);
-    try {
-      const res = await fetch("/api/staffing/term-channel", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ termId, channel: channel.trim() }),
-      });
-      const json = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
-      if (!res.ok) {
-        setResult({ ok: false, message: json.error ?? `Failed: ${res.status}` });
-        return;
-      }
-      setResult({ ok: true, message: json.message ?? "Done." });
-    } catch (err) {
-      setResult({ ok: false, message: err instanceof Error ? err.message : "Network error" });
-    } finally {
-      setRunning(false);
-    }
+async function postStaffing(url: string, body: unknown, method: "POST" | "DELETE" = "POST"): Promise<void> {
+  const res = await fetch(url, {
+    method,
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const json = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(json.error ?? "");
   }
-
-  return (
-    <div className="w-full px-4 py-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-os-card bg-os-card">
-      <div className="min-w-0">
-        <p className="text-sm font-heading font-semibold text-foreground">
-          Term Slack channel{termCode ? ` for ${termCode}` : ""}
-        </p>
-        {result && (
-          <p
-            className={cn(
-              "text-xs mt-1",
-              result.ok ? "text-os-green" : "text-destructive",
-            )}
-          >
-            {result.ok ? "✓ " : "✗ "}
-            {result.message}
-          </p>
-        )}
-      </div>
-      <div className="flex items-center gap-2 flex-shrink-0">
-        <span className="text-sm text-muted-foreground">#</span>
-        <TextInput
-          size="sm"
-          value={channel}
-          disabled={running}
-          onChange={(e) => setChannel(e.target.value)}
-          placeholder="26x"
-          aria-label="Term channel name"
-          className="w-32"
-        />
-        <Tooltip content="Creates the Slack channel and invites all Core, Admins, and everyone staffed this term">
-          <Button
-            variant="primary"
-            size="sm"
-            disabled={running || !channel.trim()}
-            onClick={run}
-            className="whitespace-nowrap"
-          >
-            {running ? "Creating…" : "Create + invite"}
-          </Button>
-        </Tooltip>
-      </div>
-    </div>
-  );
 }
 
 async function persist(args: {
@@ -1327,33 +1128,11 @@ async function persist(args: {
   level?: Preference["level"];
   domains?: { domainId: string; level: Preference["level"] }[];
 }): Promise<void> {
-  const res = await fetch("/api/staffing/assign", {
-    method: "POST",
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(args),
-  });
-  if (!res.ok) {
-    const body = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new Error(body.error ?? `Request failed: ${res.status}`);
-  }
+  await postStaffing("/api/staffing/assign", args);
 }
 
-async function persistOrder(args: {
-  cycleId: string;
-  columnKey: string;
-  userIds: string[];
-}): Promise<void> {
-  const res = await fetch("/api/staffing/reorder", {
-    method: "POST",
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(args),
-  });
-  if (!res.ok) {
-    const body = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new Error(body.error ?? `Reorder failed: ${res.status}`);
-  }
+function persistOrder(args: { cycleId: string; columnKey: string; userIds: string[] }): Promise<void> {
+  return postStaffing("/api/staffing/reorder", args);
 }
 
 // Board card identity is (userId, columnKey): a member staffed on multiple

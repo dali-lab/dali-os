@@ -7,6 +7,10 @@ export type SegmentedOption<T extends string> = {
   count?: number;
   disabled?: boolean;
   icon?: ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
+  /** Spoken name when the label alone doesn't say what the option does. */
+  ariaLabel?: string;
+  /** Amber ink on an unpicked option whose choice carries weight, such as a promotion. */
+  tone?: "warning";
 };
 
 /** A short either/or choice drawn as one pill with a thumb that slides to the
@@ -23,6 +27,7 @@ export function Segmented<T extends string>({
   fullWidth = false,
   size = "sm",
   pill = false,
+  activation = "auto",
   className,
 }: {
   /** Omit with `defaultValue` for an uncontrolled group; `""` means nothing picked. */
@@ -41,6 +46,8 @@ export function Segmented<T extends string>({
   size?: "sm" | "md";
   /** Fully rounded capsule instead of the square-cornered switcher. */
   pill?: boolean;
+  /** "manual" makes arrow keys only move focus, for a choice that saves right away. */
+  activation?: "auto" | "manual";
   className?: string;
 }) {
   const [inner, setInner] = useState<T | "">(defaultValue ?? "");
@@ -81,7 +88,7 @@ export function Segmented<T extends string>({
     for (let n = 1; n <= options.length; n++) {
       const target = options[(i + step * n + options.length * n) % options.length];
       if (target.disabled) continue;
-      pick(target.value);
+      if (activation === "auto") pick(target.value);
       groupRef.current?.querySelectorAll<HTMLButtonElement>("[role='radio']")[options.indexOf(target)]?.focus();
       return;
     }
@@ -129,6 +136,7 @@ export function Segmented<T extends string>({
             type="button"
             role="radio"
             aria-checked={checked}
+            aria-label={o.ariaLabel}
             disabled={disabled || o.disabled}
             tabIndex={i === tabbable ? 0 : -1}
             onClick={() => pick(o.value)}
@@ -157,11 +165,13 @@ export function Segmented<T extends string>({
                   fullWidth ? "min-w-0 flex-1 truncate px-1.5" : size === "md" ? "px-4" : "px-3",
                   checked
                     ? cn("text-foreground", !thumb && "bg-background shadow-sm")
-                    : "text-muted-foreground enabled:hover:text-foreground",
+                    : o.tone === "warning"
+                      ? "text-os-amber enabled:hover:bg-os-amber/10"
+                      : "text-muted-foreground enabled:hover:text-foreground",
                 ),
             )}
           >
-            {o.icon && <o.icon className="mr-1.5 h-3.5 w-3.5 shrink-0" aria-hidden />}
+            {o.icon && <o.icon className={o.tone ? "mr-0.5 h-3 w-3 shrink-0" : "mr-1.5 h-3.5 w-3.5 shrink-0"} aria-hidden />}
             {o.label}
             {o.count != null && <span className="ml-1.5 tabular-nums opacity-60">{o.count}</span>}
           </button>

@@ -615,7 +615,10 @@ that opens a panel is `FiltersPopover` from `ui/filter-panel.tsx`, filled with
 - View switches: `Segmented` (`ui/Segmented.tsx`), an 8px track
   (`border-border bg-muted/40`) with a raised `bg-background shadow-sm` thumb
   (6px corner) on the active one; `pill` rounds both fully. `look` is `track`,
-  `pills` or `tiles`; also `size` sm/md, `fullWidth`, `count`.
+  `pills` or `tiles`; also `size` sm/md, `fullWidth`, `count`. When a pick
+  saves right away, set `activation="manual"` so arrow keys only move focus.
+  An option that carries weight (a promotion) takes `tone="warning"`, an icon
+  and an `ariaLabel` that says so; the picked option never wears the tone.
 - **The island** is the one page switcher: `SegmentedTabButtons`
   (`ui/SegmentedTabs.tsx`). A recessed `os-well` track (10px, 2px padding) with a
   raised thumb on the open tab (`os-bg`, a 1px `os-container` ring and a soft
