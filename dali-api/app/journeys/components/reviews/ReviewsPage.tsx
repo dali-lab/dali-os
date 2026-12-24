@@ -46,7 +46,7 @@ export function ReviewsPage() {
         <PageTitle hidden>Reviews</PageTitle>
       </header>
 
-      <div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] gap-6 @3xl:grid-cols-[280px_minmax(0,1fr)] @3xl:grid-rows-1 @5xl:grid-cols-[320px_minmax(0,1fr)]">
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] gap-6 @3xl:grid-cols-[280px_minmax(0,1fr)] @3xl:grid-rows-1 @5xl:grid-cols-[320px_minmax(0,1fr)]">
         <div className="flex min-h-0 flex-col gap-3">
           <Segmented
             ariaLabel="Filter reviews"
