@@ -54,6 +54,7 @@ On [Level Up](/core/level-up), a row with a target domain and level has a **Leve
 - **Add member** puts someone who did not bid onto the board, in Unassigned. It can also add an external mentor to a project with **Add as external mentor**, choosing the project and domain, then **Add mentor**.
 - Use the search box and the domain picker to narrow the board.
 - Press the remove control on a card to take a member off a project or off the board. You are asked to confirm.
+- Dragging someone off a project they were already finalized on also asks you to confirm, because they come off its roster right away. DALI OS doesn't remove them from the project's Slack channel, GitHub team or email group, so do that yourself.
 
 Placements on the board are proposed until you finalize.
 
@@ -78,11 +79,11 @@ Finalizing locks in a project's roster. Each project column has a finalize check
    - **Post roster to Slack**, with a channel name. The welcome post names the PI above the team. If a welcome was already posted for this project, pick **Edit that post** to fix it in place with the current team, or **Post a new one**. A welcome posted before this choice existed can't be edited, so a new one is posted.
    - **Set up GitHub teams**, with a team name.
    - **Create team email group**.
-4. Choose **Finalize** and confirm. It is safe to run again, for example if a placement changes later.
+4. Choose **Finalize**. It is safe to run again, for example if a placement changes later.
 
 The Slack, GitHub and email steps only run in production. On staging they are skipped. If a mentor on the project is not yet P3, the modal names them and offers to promote them, and you can uncheck that. Nobody is promoted unless they are named there.
 
-To do every project at once, choose **Finalize all** at the top of the board. It defaults to propagating assignments only, and you opt in to Slack, GitHub and email for the run. It also names every mentor it would promote to P3, with their project.
+To do every project at once, choose **Finalize all** at the top of the board. It defaults to propagating assignments only, and you opt in to Slack, GitHub and email for the run. You are asked to confirm before it runs. It also names every mentor it would promote to P3, with their project.
 
 ## Term Slack channel and agreements
 

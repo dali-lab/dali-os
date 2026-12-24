@@ -64,12 +64,6 @@ test.describe('Staffing board and finalize', () => {
       (r) => r.url().includes('/api/staffing/finalize') && r.request().method() === 'POST',
     );
     await modal.getByRole('button', { name: 'Finalize (1)' }).click();
-    // Two dialogs are stacked here (the modal and its confirm), so the shared
-    // confirmDialog helper's bare getByRole('dialog') would be ambiguous.
-    await page
-      .getByRole('dialog', { name: `Finalize ${f.projectName}?`, exact: true })
-      .getByRole('button', { name: 'Finalize', exact: true })
-      .click();
     const body = await (await finalize).json();
     expect(body.results.assignments.status).toBe('ok');
     await expect(modal.getByText('Review pairings')).toBeVisible();

@@ -518,6 +518,38 @@ export function possibleHireNames(
     .sort((a, b) => a.localeCompare(b));
 }
 
+type PossibleHirePerson = Pick<MemberInput, "userId" | "firstName" | "lastName" | "possibleHire">;
+
+/** Pass every possible hire, not only the ones the board's search or filter shows. */
+export function columnRoster(
+  possibleHires: PossibleHirePerson[],
+  assignments: Pick<Assignment, "userId" | "projectId">[],
+  projectId: string,
+): { assigned: number; possibleHires: string[] } {
+  const people = [...new Map(possibleHires.map((p) => [p.userId, p])).values()];
+  const names = possibleHireNames(people, assignments, projectId);
+  return { assigned: (countStaffed(assignments)[projectId] ?? 0) - names.length, possibleHires: names };
+}
+
+export function takeOffConfirm(a: {
+  name: string;
+  projectName: string;
+  toProjectName: string | null;
+  finalized: boolean;
+}): { title: string; description: string; confirmLabel: string; tone: "destructive" } {
+  const { name, projectName, toProjectName } = a;
+  return {
+    title: toProjectName
+      ? `Move ${name} from ${projectName} to ${toProjectName}?`
+      : `Take ${name} off ${projectName}?`,
+    description: a.finalized
+      ? `${name} was already finalized on ${projectName}. They come off its roster now. If they were added to its Slack channel, GitHub team or email group, remove them there yourself.`
+      : "Their staffing assignment on this project is removed. Other projects they're staffed on are untouched.",
+    confirmLabel: toProjectName ? "Move" : "Remove",
+    tone: "destructive",
+  };
+}
+
 export function listNames(names: string[]): string {
   if (names.length <= 2) return names.join(" and ");
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;

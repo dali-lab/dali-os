@@ -375,6 +375,9 @@ export async function loader({ request }: Route.LoaderArgs) {
   // Apply the domain filter to the member pool — see matchesDomainFilter for
   // what counts as "in this domain" (hired role, not bids). Ignore an unknown
   // domain id (treat as "all") so a stale ?domain= link doesn't empty the board.
+  const possibleHires = members.flatMap(({ userId, firstName, lastName, possibleHire }) =>
+    possibleHire ? [{ userId, firstName, lastName, possibleHire }] : [],
+  );
   const domainFilterActive =
     selectedDomainId !== null && domains.some((d) => d.id === selectedDomainId);
   if (domainFilterActive) {
@@ -461,6 +464,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     projectNames,
     domainNames,
     waitlist,
+    possibleHires,
     bidsFormBound,
     ...presence,
   };
@@ -510,6 +514,7 @@ export default function StaffingPage() {
         projectNames={data.projectNames}
         domainNames={data.domainNames}
         waitlist={data.waitlist}
+        possibleHires={data.possibleHires}
         canManage={data.canManage}
         pisByProject={data.pisByProject}
         coreMembers={data.coreMembers}

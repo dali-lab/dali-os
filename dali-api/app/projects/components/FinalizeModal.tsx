@@ -7,7 +7,6 @@ import { Button } from "~/components/ui/Button";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { TextInput } from "~/components/ui/TextInput";
 import { Segmented } from "~/components/ui/Segmented";
-import { useDialog } from "~/components/ui/dialog";
 import { PairingReviewPanel } from "~/mentorship/components/PairingReviewPanel";
 import { buttonClasses } from "~/components/ui/Button";
 import { PromoteMentorsNotice, useNonP3Mentors } from "./PromoteMentorsNotice";
@@ -107,7 +106,6 @@ export function FinalizeModal({
   pi: PiPerson | null;
   coreMembers: PiPerson[];
 }) {
-  const dialog = useDialog();
   const revalidator = useRevalidator();
   const [selected, setSelected] = useState<Set<Automation>>(
     () => new Set(AUTOMATIONS.filter((a) => a.configured).map((a) => a.id)),
@@ -225,24 +223,6 @@ export function FinalizeModal({
 
   function unselectAll() {
     setSelected(new Set());
-  }
-
-  async function handleFinalize(ids: Automation[]) {
-    if (ids.length === 0) {
-      setError("Select at least one automation.");
-      return;
-    }
-    const stepLabels = ids
-      .map((id) => AUTOMATIONS.find((a) => a.id === id)?.label ?? id)
-      .join(", ");
-    const confirmed = await dialog.confirm({
-      title: `Finalize ${projectName}?`,
-      description: `This will run: ${stepLabels}. External systems (Slack, GitHub, Google Group) will be updated immediately.`,
-      confirmLabel: "Finalize",
-      tone: "destructive",
-    });
-    if (!confirmed) return;
-    return run(ids);
   }
 
   async function run(ids: Automation[]) {
@@ -510,7 +490,7 @@ export function FinalizeModal({
             variant="primary"
             size="sm"
             disabled={running || savingFields || selected.size === 0}
-            onClick={() => void handleFinalize([...selected])}
+            onClick={() => void run([...selected])}
           >
             {running
               ? "Running…"

@@ -9,7 +9,9 @@ import {
   resolveAssignmentDomains,
   groupWaitlistByUser,
   listNames,
+  columnRoster,
   possibleHireNames,
+  takeOffConfirm,
   POSSIBLE_HIRE_LEVEL,
   UNASSIGNED,
   waitlistMember,
@@ -661,5 +663,49 @@ describe("listNames", () => {
     [["Ada Lovelace", "Alan Turing", "Grace Hopper"], "Ada Lovelace, Alan Turing and Grace Hopper"],
   ])("formats %j", (names, expected) => {
     expect(listNames(names)).toBe(expected);
+  });
+});
+
+describe("columnRoster", () => {
+  const hire = { userId: "h1", firstName: "Ada", lastName: "Lovelace", possibleHire: { entries: [], staleDomainIds: [] } };
+  const assignments = [
+    { userId: "u1", projectId: "p1" },
+    { userId: "u1", projectId: "p1" },
+    { userId: "u2", projectId: "p1" },
+    { userId: "h1", projectId: "p1" },
+    { userId: "u3", projectId: "p2" },
+  ];
+
+  it("counts each person once and leaves possible hires out of the assigned count", () => {
+    expect(columnRoster([hire], assignments, "p1")).toEqual({ assigned: 2, possibleHires: ["Ada Lovelace"] });
+  });
+
+  it("names a possible hire once when they come from both the loader and the board", () => {
+    expect(columnRoster([hire, { ...hire }], assignments, "p1")).toEqual({ assigned: 2, possibleHires: ["Ada Lovelace"] });
+  });
+
+  it("is zero for a project with no one on it", () => {
+    expect(columnRoster([hire], assignments, "p3")).toEqual({ assigned: 0, possibleHires: [] });
+  });
+});
+
+describe("takeOffConfirm", () => {
+  const base = { name: "Ada Lovelace", projectName: "Atlas", toProjectName: null, finalized: false };
+
+  it("says a finalized person comes off now and what to clean up by hand", () => {
+    const c = takeOffConfirm({ ...base, finalized: true });
+    expect(c.title).toBe("Take Ada Lovelace off Atlas?");
+    expect(c.description).toMatch(/come off its roster now.*Slack channel, GitHub team or email group/);
+    expect(c.confirmLabel).toBe("Remove");
+  });
+
+  it("names both projects for a move", () => {
+    const c = takeOffConfirm({ ...base, toProjectName: "Beacon", finalized: true });
+    expect(c.title).toBe("Move Ada Lovelace from Atlas to Beacon?");
+    expect(c.confirmLabel).toBe("Move");
+  });
+
+  it("doesn't mention outside systems for someone only proposed", () => {
+    expect(takeOffConfirm(base).description).not.toContain("Slack");
   });
 });
