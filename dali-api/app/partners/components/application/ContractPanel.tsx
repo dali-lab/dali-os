@@ -114,7 +114,7 @@ export function ContractPanel({
         {withdrawButton}
         {status.state === "NotSent" && canSend && (
           documents.length === 0 ? (
-            <p className="text-xs text-muted-foreground">No contract templates yet.</p>
+            <p className="text-sm text-muted-foreground">No contract templates yet.</p>
           ) : (
             <div className="flex flex-col gap-2">
               <Select

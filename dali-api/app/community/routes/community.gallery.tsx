@@ -1,3 +1,4 @@
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { PageTitle } from "~/components/PageTitle";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { HuntSpot } from "~/components/activities/HuntSpot";
@@ -162,6 +163,7 @@ export default function CommunityGallery() {
   const albums = [...(data.albums ?? []), ...more.albums.filter((a) => !data.albums?.some((x) => x.id === a.id))];
   const loading = pager.state !== "idle";
 
+  const clearSearch = () => navigate(galleryFeedHref({ by: query.by, term: query.term, album: query.album, view }));
   const pageHref = () => galleryFeedHref({ by: query.by, term: query.term, q: query.q, album: query.album, view });
   const loadMore = () => {
     if (pager.state !== "idle" || !more.nextCursor) return;
@@ -229,7 +231,7 @@ export default function CommunityGallery() {
             {data.yearAgo && <YearAgoStrip yearAgo={data.yearAgo} />}
             {tiles.length === 0 ? (
               query.q && person ? (
-                <EmptyState art="search" className="py-16" title="No posts match">{`No posts by ${you ? "you" : person.name} match "${query.q}".`}</EmptyState>
+                <NoResults className="py-16" title="No posts match" onClear={clearSearch}>{`No posts by ${you ? "you" : person.name} match "${query.q}".`}</NoResults>
               ) : query.term && !query.q ? (
                 <NoPhotosInTerm
                   term={query.term}
@@ -244,9 +246,9 @@ export default function CommunityGallery() {
                   <EmptyState art="photo" className="py-16" title={`${person.name} hasn't posted yet`} />
                 )
               ) : album ? (
-                <EmptyAlbum q={query.q} onPost={() => setComposing(true)} />
+                <EmptyAlbum q={query.q} onPost={() => setComposing(true)} onClear={clearSearch} />
               ) : (
-                <EmptyFeed mine={false} q={query.q} contentSearch={data.contentSearch} onPost={() => setComposing(true)} />
+                <EmptyFeed mine={false} q={query.q} contentSearch={data.contentSearch} onPost={() => setComposing(true)} onClear={clearSearch} />
               )
             ) : (
               <GalleryMasonry posts={tiles} hideBylines={person !== null} hideAlbum={album !== null} />

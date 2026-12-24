@@ -27,7 +27,7 @@ export function SideCards({
       <div className={card} data-meeting-notes>
         <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Core meeting notes</h3>
         {notes.length === 0 ? (
-          <p className="text-sm text-os-muted">No Core meeting notes this week.</p>
+          <p className="text-sm text-muted-foreground">No Core meeting notes this week.</p>
         ) : (
           notes.map((n) => (
             <Link
@@ -76,8 +76,8 @@ export function SideCards({
         <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           Same week last term{page.previousTerm ? ` · ${page.previousTerm.label}` : ""}
         </h3>
-        {!page.previousTerm && <p className="text-sm text-os-muted">No earlier term.</p>}
-        {page.previousTerm && previousItems.length === 0 && <p className="text-sm text-os-muted">Nothing planned.</p>}
+        {!page.previousTerm && <p className="text-sm text-muted-foreground">No earlier term.</p>}
+        {page.previousTerm && previousItems.length === 0 && <p className="text-sm text-muted-foreground">Nothing planned.</p>}
         {(["Milestone", "Plan"] as const).map((kind) =>
           previousItems
             .filter((i) => i.kind === kind)

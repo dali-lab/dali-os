@@ -37,13 +37,13 @@ describe("members directory empty states", () => {
   it("shows the search state when the alumni search matches nobody", async () => {
     const row = { id: "u1", firstName: "Ada", lastName: "Lovelace", email: "ada@example.edu" };
     const el = await mount("/members", MembersList, { ...base, rows: [row], status: "alumni" }, "/members?status=alumni&q=zzz");
-    expect(art(el)).toBe("search");
+    expect(el.querySelector("[data-no-results]")).not.toBeNull();
     expect(el.textContent).toContain("No alumni match");
   });
 
   it("shows the search state for the active directory", async () => {
     const el = await mount("/members", MembersList, { ...base, rows: [], status: "active" }, "/members");
-    expect(art(el)).toBe("search");
+    expect(el.querySelector("[data-no-results]")).not.toBeNull();
     expect(el.textContent).toContain("No members match");
   });
 });

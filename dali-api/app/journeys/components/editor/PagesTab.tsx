@@ -53,7 +53,7 @@ export function PagesTab({
           </button>
         </div>
         {mod.pages.length === 0 ? (
-          <p className="mt-2 text-sm text-os-muted">No pages yet. Learners need at least one.</p>
+          <p className="mt-2 text-sm text-muted-foreground">No pages yet. Learners need at least one.</p>
         ) : (
           <ol className="-mx-2 mt-2 space-y-0.5">
             {mod.pages.map((p, i) => (

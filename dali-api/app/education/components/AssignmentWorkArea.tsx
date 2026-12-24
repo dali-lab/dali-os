@@ -171,7 +171,7 @@ export function AssignmentWorkArea({
           {submission.feedbackText}
         </p>
       ) : (
-        <p className="text-sm text-muted-foreground italic mt-1">No written feedback.</p>
+        <p className="mt-1 text-sm text-muted-foreground">No written feedback.</p>
       )}
     </section>
   );
@@ -186,7 +186,7 @@ export function AssignmentWorkArea({
             initialContent={assignment.instructionsContent}
           />
         ) : (
-          <p className="text-sm text-muted-foreground italic">No instructions yet.</p>
+          <p className="text-sm text-muted-foreground">No instructions yet.</p>
         )}
       </section>
 

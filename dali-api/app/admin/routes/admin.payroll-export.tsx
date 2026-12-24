@@ -1,3 +1,4 @@
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { Notice } from "~/components/ui/Notice";
 import { Table } from "~/components/ui/Table";
 import { ChartNoAxesColumnIncreasing, Layers, Users } from "lucide-react";
@@ -17,7 +18,6 @@ import type { Route } from "./+types/admin.payroll-export";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
 import { Pill } from "~/admin/components/console-ui";
 import { PayrollEmpty } from "~/admin/components/AdminEmptyStates";
-import type { EmptyStateArt } from "~/components/ui/empty-state/EmptyState";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
@@ -397,11 +397,9 @@ export default function PayrollExport() {
   const optInIds = (role: Exclude<Role, "Project">) =>
     rows.filter((r) => r.role === role).map((r) => r.userId!);
 
-  const emptyLabel: Record<RoleView, { title: string; body?: string; art?: EmptyStateArt }> = {
+  const emptyLabel: Record<RoleView, { title: string; body?: string }> = {
     all: { title: "No hires for this term" },
-    Project: filterActive
-      ? { title: "No project assignments match this filter", art: "search" }
-      : { title: "No project assignments for this term" },
+    Project: { title: "No project assignments for this term" },
     Core: { title: "No Core assignments for this term" },
     Instructor: { title: "No Instructor assignments for this term" },
     Technigala: {
@@ -523,8 +521,10 @@ export default function PayrollExport() {
         )}
 
         <div className="overflow-hidden rounded-os-card border border-border bg-card">
-          {visible.length === 0 ? (
-            <PayrollEmpty art={emptyState.art} title={emptyState.title}>{emptyState.body}</PayrollEmpty>
+          {visible.length === 0 && view === "Project" && filterActive ? (
+            <NoResults title="No project assignments match" onClear={clearFilters} />
+          ) : visible.length === 0 ? (
+            <PayrollEmpty title={emptyState.title}>{emptyState.body}</PayrollEmpty>
           ) : (
             <Table dense card={false} minWidth={960}>
               <thead>

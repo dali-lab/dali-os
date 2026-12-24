@@ -1,3 +1,4 @@
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { PageRowControls } from "~/components/os-page";
 import { useMemo, useState } from "react";
 import { useSearchParamChoice, useSearchParamState } from "~/hooks/useSearchParamState";
@@ -91,9 +92,12 @@ export function BannersList({
           Banners you make show up here.
         </EmptyState>
       ) : visible.length === 0 ? (
-        <EmptyState art="search" title="No banners match">
-          Banners that match the search and filter show up here.
-        </EmptyState>
+        <NoResults title="No banners match" onClear={() => {
+              setQuery("");
+              setStatus("");
+            }}>
+          Nothing fits the search and filter.
+        </NoResults>
       ) : (
       <ul className={cn(os.panel, "overflow-hidden")}>
         {visible.map((b, i) => (

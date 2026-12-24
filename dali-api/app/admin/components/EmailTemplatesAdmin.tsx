@@ -101,7 +101,7 @@ export function EmailTemplatesAdmin({
       >
         <SearchInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search emails" />
         <div className="-mr-2 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto pr-2">
-        {areas.length === 0 && <p className="px-3 text-sm text-os-muted">No emails match that search.</p>}
+        {areas.length === 0 && <p className="px-3 text-sm text-muted-foreground">No emails match that search.</p>}
         {areas.map(({ area, keys }) => (
           <div key={area} className="flex flex-col gap-1">
             <p className="px-3 text-xs font-semibold text-os-muted">{area}</p>

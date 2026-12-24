@@ -85,7 +85,7 @@ function PartnersContactsOs({
     // list gets its ground.
     <div className={OS_DETAIL_CARD}>
       {contacts.length === 0 ? (
-        <p className="py-4 text-sm text-os-muted italic">No partner contacts yet.</p>
+        <p className="py-4 text-sm text-muted-foreground">No partner contacts yet.</p>
       ) : (
         <div className="flex flex-col divide-y divide-border">
           {contacts.map((c) => (

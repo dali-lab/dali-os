@@ -1,3 +1,4 @@
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { useEffect, useRef, useState } from "react";
 import { Presentation } from "lucide-react";
 import { Modal, ModalHeader } from "~/components/Modal";
@@ -58,9 +59,9 @@ export function DeckPicker({ open, onClose, onPick }: { open: boolean; onClose: 
             <p className="px-2 py-6 text-center text-sm text-muted-foreground">Loading decks…</p>
           ) : decks.length === 0 ? (
             query.trim() ? (
-              <EmptyState art="search" title="No decks match this search">
+              <NoResults title="No decks match" onClear={() => setQuery("")}>
                 Try another word from the deck's title.
-              </EmptyState>
+              </NoResults>
             ) : (
               <EmptyState art="blank-slide" title="No decks yet">
                 Decks you make or can open in Drive show up here.

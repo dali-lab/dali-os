@@ -1,3 +1,4 @@
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { Notice } from "~/components/ui/Notice";
 import { PageRowControls } from "~/components/os-page";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -208,9 +209,12 @@ export function ListservPage({ data }: { data: ListservData }) {
           Emails submitted for the listserv show up here.
         </EmptyState>
       ) : visible.length === 0 ? (
-        <EmptyState art="search" title="No emails match">
-          Emails that match the search and filter show up here.
-        </EmptyState>
+        <NoResults title="No emails match" onClear={() => {
+              setQuery("");
+              setStatus("");
+            }}>
+          Nothing fits the search and filter.
+        </NoResults>
       ) : (
         <SubmissionList submissions={visible} isLead={isLead} viewerId={viewerId} today={today} onOpen={setSelectedId} />
       )}

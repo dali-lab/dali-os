@@ -464,7 +464,7 @@ function InterviewSection({ interview }: { interview: any | null }) {
           {interview.jointNotes ? (
             <p className="text-sm text-foreground whitespace-pre-wrap">{interview.jointNotes}</p>
           ) : (
-            <p className="text-xs text-muted-foreground/70 italic">No interview notes.</p>
+            <p className="text-sm text-muted-foreground">No interview notes.</p>
           )}
         </div>
 

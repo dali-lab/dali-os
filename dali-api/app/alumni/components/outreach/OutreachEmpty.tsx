@@ -1,3 +1,4 @@
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { useState, type ReactNode } from "react";
 import { Button } from "~/components/ui/Button";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
@@ -34,28 +35,10 @@ export function NoInitiatives() {
 }
 
 export function NoMatches() {
-  const { filters, setFilters } = useBoardFilters();
-  const hasFilters = filters.owners.length > 0 || !!filters.initiative || filters.overdue;
+  const { filters, clear } = useBoardFilters();
   return (
     <Panel>
-      <EmptyState
-        art="search"
-        title={noMatchTitle(filters.query)}
-        actions={
-          <>
-            {filters.query && (
-              <Button variant="secondary" onClick={() => setFilters({ query: "" })}>
-                Clear search
-              </Button>
-            )}
-            {hasFilters && (
-              <Button variant="secondary" onClick={() => setFilters({ owners: [], initiative: null, overdue: false })}>
-                Clear filters
-              </Button>
-            )}
-          </>
-        }
-      />
+      <NoResults title={noMatchTitle(filters.query)} onClear={clear} />
     </Panel>
   );
 }

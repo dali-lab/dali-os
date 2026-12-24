@@ -160,7 +160,7 @@ export function TeamSection({
         Team
       </h2>
       {teams.length === 0 ? (
-        <p className="text-sm text-muted-foreground italic">No team assignments yet.</p>
+        <p className="text-sm text-muted-foreground">No team assignments yet.</p>
       ) : (
         <div className="flex flex-col gap-3">
           <TeamTermGroup

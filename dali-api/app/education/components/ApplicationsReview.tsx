@@ -254,7 +254,7 @@ function ApplicationDetail({
         {a.formSubmission ? (
           <ApplicationAnswers rows={a.answerRows} />
         ) : (
-          <p className="text-sm italic text-muted-foreground">No answers recorded.</p>
+          <p className="text-sm text-muted-foreground">No answers recorded.</p>
         )}
       </div>
 

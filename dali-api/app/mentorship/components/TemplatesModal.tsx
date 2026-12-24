@@ -174,7 +174,7 @@ export function TemplatesModal({
                 <Loader2 className="w-4 h-4 animate-spin" aria-hidden />
               </div>
             ) : templates.length === 0 ? (
-              <p className="px-2 py-6 text-center text-xs text-muted-foreground">
+              <p className="px-2 py-6 text-center text-sm text-muted-foreground">
                 No templates yet. The first one you create becomes the default.
               </p>
             ) : (

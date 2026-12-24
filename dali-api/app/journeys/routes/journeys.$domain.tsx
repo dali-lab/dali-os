@@ -166,7 +166,7 @@ export default function DomainJourneys({ loaderData }: Route.ComponentProps) {
           <p className="text-muted-foreground">No journeys have been published for {domain.name} yet.</p>
         )}
 
-        {noMatches && <NoJourneysMatchState />}
+        {noMatches && <NoJourneysMatchState onClear={() => setQuery("")} />}
 
         {inProgress.length > 0 && (
           <section aria-labelledby="in-progress-heading">

@@ -530,7 +530,7 @@ function AdminEditor({ value, onChange }: AdminEditorProps) {
           </button>
         </div>
         {cfg.codes.length === 0 ? (
-          <p className="rounded-md border border-dashed border-border px-3 py-4 text-center text-xs text-muted-foreground">
+          <p className="rounded-md border border-dashed border-border px-3 py-4 text-center text-sm text-muted-foreground">
             No codes yet. Add one for each thing to find.
           </p>
         ) : (

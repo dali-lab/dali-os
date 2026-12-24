@@ -1,15 +1,4 @@
-import { Row, Tile } from "../parts";
-
-function SearchArt() {
-  return (
-    <div data-empty-state-art="search" className="relative flex h-14 w-24 flex-col gap-1.5 rounded-lg border-2 border-dashed border-os-container-hi p-2" aria-hidden>
-      <Row className="opacity-60" />
-      <Row className="opacity-40" />
-      <div className="absolute -bottom-3 -right-3 h-6 w-6 rounded-full border-2 border-os-accent-ink" />
-      <div className="absolute -bottom-4 -right-4 h-2 w-0.5 -rotate-45 rounded-full bg-os-accent" />
-    </div>
-  );
-}
+import { Tile } from "../parts";
 
 function BarChartArt() {
   return (
@@ -19,7 +8,7 @@ function BarChartArt() {
         {[11, 23, 35, 47].map((x) => (
           <rect key={x} x={x} y="27" width="8" height="3" rx="1" className="fill-muted" />
         ))}
-        <path d="M11 18h44" className="stroke-os-accent" strokeWidth="1.8" strokeLinecap="round" strokeDasharray="3 3" />
+        <path d="M11 18h44" className="stroke-os-accent" strokeWidth="1.8" strokeLinecap="round" />
       </svg>
     </Tile>
   );
@@ -79,7 +68,6 @@ function ShieldCheckArt() {
 }
 
 export const dataArt = {
-  search: SearchArt,
   "bar-chart": BarChartArt,
   "repeat-loop": RepeatLoopArt,
   toggles: TogglesArt,

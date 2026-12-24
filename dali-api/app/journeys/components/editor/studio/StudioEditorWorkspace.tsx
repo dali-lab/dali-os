@@ -121,7 +121,7 @@ export function StudioEditorWorkspace({ studio, onChange }: { studio: StudioLab;
               </p>
 
               {studio.criteria.length === 0 ? (
-                <p className="mt-6 text-sm text-os-muted">No criteria yet. Learners need at least one.</p>
+                <p className="mt-6 text-sm text-muted-foreground">No criteria yet. Learners need at least one.</p>
               ) : (
                 <ol className="mt-2 divide-y divide-border">
                   {studio.criteria.map((c, i) => (

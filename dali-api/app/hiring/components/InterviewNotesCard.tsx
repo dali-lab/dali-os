@@ -112,7 +112,7 @@ export function InterviewNotesCard({
               <JointNotesBody interviewId={interview.id} blocks={joint.blocks} />
             </div>
           ) : (
-            <p className="mt-1 text-xs text-muted-foreground/70 italic">No interview notes.</p>
+            <p className="mt-1 text-sm text-muted-foreground">No interview notes.</p>
           )}
         </div>
 
@@ -203,7 +203,7 @@ export function InterviewNotesCard({
             )}
           </>
         ) : (
-          <p className="mt-2 text-xs text-muted-foreground/70 italic">No notes yet.</p>
+          <p className="mt-2 text-sm text-muted-foreground">No notes yet.</p>
         )}
       </div>
       {(interview.recommendation || interview.recommendationNotes) && (

@@ -21,9 +21,8 @@ describe("admin empty states", () => {
     expect(html).toContain("No pageviews in this range");
   });
 
-  it("draws the timesheet on payroll and lets a filtered view use search", () => {
+  it("draws the timesheet on payroll", () => {
     expect(renderToStaticMarkup(<PayrollEmpty title="No pay periods for this term" />)).toContain(art("timesheet"));
-    expect(renderToStaticMarkup(<PayrollEmpty art="search" title="No rows match" />)).toContain(art("search"));
   });
 
   it("draws the repeat loop on jobs", () => {
@@ -34,7 +33,7 @@ describe("admin empty states", () => {
 
   it("shows a search state when no job matches the search or filter", () => {
     const html = renderToStaticMarkup(<JobsEmpty filtered />);
-    expect(html).toContain(art("search"));
+    expect(html).toContain("data-no-results");
     expect(html).toContain("No jobs match");
   });
 
@@ -43,14 +42,14 @@ describe("admin empty states", () => {
     expect(empty).toContain(art("paper-plane"));
     expect(empty).toContain("No failed messages");
     const filtered = renderToStaticMarkup(<OutboundEmpty filtered />);
-    expect(filtered).toContain(art("search"));
-    expect(filtered).toContain("No messages match this filter");
+    expect(filtered).toContain("data-no-results");
+    expect(filtered).toContain("No messages match");
   });
 
   it("separates no flags from no match", () => {
     expect(renderToStaticMarkup(<FeatureFlagsEmpty hasFlags={false} query="" />)).toContain(art("toggles"));
     const html = renderToStaticMarkup(<FeatureFlagsEmpty hasFlags query="wallet" />);
-    expect(html).toContain(art("search"));
+    expect(html).toContain("data-no-results");
     expect(html).toContain("No flags match");
   });
 
@@ -66,11 +65,11 @@ describe("admin empty states", () => {
 
   it("separates activity empty from filtered", () => {
     expect(renderToStaticMarkup(<ActivityEmpty anyFilter={false} />)).toContain(art("recent"));
-    expect(renderToStaticMarkup(<ActivityEmpty anyFilter />)).toContain(art("search"));
+    expect(renderToStaticMarkup(<ActivityEmpty anyFilter />)).toContain("data-no-results");
   });
 
   it("separates site users empty from filtered", () => {
     expect(renderToStaticMarkup(<SiteUsersEmpty filtered={false} />)).toContain(art("people-row"));
-    expect(renderToStaticMarkup(<SiteUsersEmpty filtered />)).toContain(art("search"));
+    expect(renderToStaticMarkup(<SiteUsersEmpty filtered />)).toContain("data-no-results");
   });
 });

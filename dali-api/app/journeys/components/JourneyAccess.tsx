@@ -51,7 +51,7 @@ export function JourneyAccessDetail({ entry, people, viewerId }: { entry: Access
           People with access <span className="tabular-nums">{entry.people.length}</span>
         </h3>
         {entry.people.length === 0 ? (
-          <p className="mt-3 text-sm text-os-muted">Nobody is listed yet. Core can manage it in the meantime.</p>
+          <p className="mt-3 text-sm text-muted-foreground">Nobody is listed yet. Core can manage it in the meantime.</p>
         ) : (
           <ul className="mt-1 divide-y divide-border">
             {entry.people.map((p) => (

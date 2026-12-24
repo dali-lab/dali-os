@@ -90,7 +90,7 @@ export function ComplianceBlock({
           Agreements signed
         </p>
         {agreements.length === 0 ? (
-          <p className="text-sm text-os-muted italic">Nothing signed yet.</p>
+          <p className="text-sm text-muted-foreground">Nothing signed yet.</p>
         ) : (
           <ul className="flex flex-col gap-1">
             {agreements.map((a) => {

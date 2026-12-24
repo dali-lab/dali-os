@@ -553,6 +553,7 @@ export default function MentorshipBrowse() {
           termSelected={data.grid.termSelected}
           hasMentors={data.grid.mentors.length > 0}
           query={query}
+          onClear={() => setQuery("")}
         />
       ) : (
         <MentorGridTable

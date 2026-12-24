@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export const FRAME = "rounded-lg border-2 border-dashed border-os-container-hi";
+export const FRAME = "rounded-lg border-[1.5px] border-os-container-hi";
 
 export function Tile({
   art,

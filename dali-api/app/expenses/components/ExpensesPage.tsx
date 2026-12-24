@@ -1,3 +1,4 @@
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { PageTitle } from "~/components/PageTitle";
 import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
 import { useEffect, useRef, useState } from "react";
@@ -170,7 +171,7 @@ export function ExpensesPage({ data }: { data: ExpensesLoaderData }) {
               onOpen={open}
               empty={
                 data.rows.length > 0 ? (
-                  <EmptyState art="search" title="No expenses match" />
+                  <NoResults title="No expenses match" onClear={() => setPaidFilter("all")} />
                 ) : (
                   <EmptyState art="receipt" title="No expenses yet">
                     Receipts you file or drop on this page show up here with their status.
@@ -201,7 +202,7 @@ export function ExpensesPage({ data }: { data: ExpensesLoaderData }) {
             terms={data.terms}
           />
           <section className={cn(panel, "p-2")}>
-            <ExpenseList rows={data.rows} onOpen={open} showFiler empty={<EmptyState art="search" title="No expenses match" />} />
+            <ExpenseList rows={data.rows} onOpen={open} showFiler empty={<NoResults title="No expenses match" onClear={() => setParams({ tab: "all" }, { preventScrollReset: true })} />} />
           </section>
           {data.allPage && data.allPage.total > 0 && (
             <div className="flex flex-col gap-2">

@@ -110,7 +110,7 @@ export function ConfidentialityAgreementDetail() {
             Versions
           </h2>
           {agreement.versions.length === 0 && (
-            <p className="text-sm text-muted-foreground italic">
+            <p className="text-sm text-muted-foreground">
               No versions yet.
             </p>
           )}

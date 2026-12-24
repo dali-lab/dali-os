@@ -404,7 +404,7 @@ export function CommunityColumn(p: CommunityColumnProps) {
           )}
           <div>
             {p.people.length === 0 ? (
-              <p className="py-6 text-center text-sm text-os-muted">No one matches.</p>
+              <p className="py-6 text-center text-sm text-muted-foreground">No one matches.</p>
             ) : (
               visible.map((person) => <PersonRow key={person.id} person={person} viewer={p.viewer} />)
             )}
@@ -425,7 +425,7 @@ export function CommunityColumn(p: CommunityColumnProps) {
         <>
           {p.canHost && <HostRow onHost={p.onHost} />}
           {p.eventsOnMap.length === 0 && p.eventsOnline.length === 0 ? (
-            <p className="py-6 text-center text-sm text-os-muted">No upcoming events.</p>
+            <p className="py-6 text-center text-sm text-muted-foreground">No upcoming events.</p>
           ) : (
             <>
               {p.eventsOnMap.length > 0 &&

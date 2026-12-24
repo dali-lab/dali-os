@@ -6,7 +6,7 @@ function DefaultArt() {
   return (
     <div
       data-empty-state-art
-      className="relative flex h-14 w-24 flex-col gap-1.5 rounded-lg border-2 border-dashed border-os-container-hi p-2"
+      className="relative flex h-14 w-24 flex-col gap-1.5 rounded-lg border-[1.5px] border-dashed border-os-container-hi p-2"
       aria-hidden
     >
       <Row className="opacity-60" />
@@ -20,7 +20,7 @@ function ColumnsArt() {
   return (
     <div data-empty-state-art="columns" className="relative flex h-14 w-28 gap-1.5" aria-hidden>
       {COLUMN_BARS.map((bar, i) => (
-        <div key={bar} className="flex flex-1 flex-col gap-1.5 rounded-md border-2 border-dashed border-os-container-hi p-1.5">
+        <div key={bar} className="flex flex-1 flex-col gap-1.5 rounded-md border-[1.5px] border-dashed border-os-container-hi p-1.5">
           <div className={`h-1 w-4 rounded-full ${bar}`} />
           <div className="h-1.5 rounded-[2px] bg-muted opacity-60" />
           {i !== 1 && <div className="h-1.5 rounded-[2px] bg-muted opacity-40" />}
@@ -56,7 +56,7 @@ function OpportunityArt({ art }: { art: "job" | "coffee" | "job-coffee" }) {
   return (
     <div
       data-empty-state-art={art}
-      className={`flex h-14 items-center justify-center gap-2.5 rounded-lg border-2 border-dashed border-os-container-hi ${art === "job-coffee" ? "w-28" : "w-24"}`}
+      className={`flex h-14 items-center justify-center gap-2.5 rounded-lg border-[1.5px] border-os-container-hi ${art === "job-coffee" ? "w-28" : "w-24"}`}
       aria-hidden
     >
       {art === "job" && <Briefcase className="h-7 w-9" />}
@@ -82,7 +82,7 @@ function CardGridArt() {
         <div className="h-[3px] w-3 rounded-[2px] bg-os-container-hi" />
         <div className="h-[3px] w-4 rounded-[2px] bg-os-container-hi" />
       </div>
-      <div className="h-8 w-[26px] rounded border-2 border-dashed border-border" />
+      <div className="h-8 w-[26px] rounded border-[1.5px] border-dashed border-os-container-hi" />
       <IconBadge
         icon={
           <svg viewBox="0 0 12 12" fill="none" className="h-3 w-3">
@@ -106,9 +106,9 @@ function CheckRow({ box, width, className = "" }: { box: string; width: string; 
 function CheckboxesArt() {
   return (
     <Tile art="checkboxes" className="flex-col items-stretch justify-center gap-1.5 px-3.5">
-      <CheckRow box="border-2 border-os-accent-ink" width="w-11" />
-      <CheckRow box="border-2 border-os-container-hi" width="w-[34px]" className="opacity-60" />
-      <CheckRow box="border-2 border-os-container-hi" width="w-10" className="opacity-40" />
+      <CheckRow box="border-[1.5px] border-os-accent-ink" width="w-11" />
+      <CheckRow box="border-[1.5px] border-os-container-hi" width="w-[34px]" className="opacity-60" />
+      <CheckRow box="border-[1.5px] border-os-container-hi" width="w-10" className="opacity-40" />
     </Tile>
   );
 }
@@ -119,7 +119,7 @@ function FlagsLineArt() {
       <svg viewBox="0 0 84 36" width="84" height="36" fill="none">
         <path d="M4 30h76" className="stroke-os-container-hi" strokeWidth="2.5" strokeLinecap="round" />
         <circle cx="16" cy="30" r="3.5" className="fill-os-container-hi" />
-        <circle cx="68" cy="30" r="3.5" className="fill-background stroke-os-container-hi" strokeWidth="2" strokeDasharray="2 2" />
+        <circle cx="68" cy="30" r="3.5" className="fill-background stroke-os-container-hi" strokeWidth="2" />
         <path d="M42 30V5" className="stroke-os-container-hi" strokeWidth="2.5" strokeLinecap="round" />
         <path d="M43 5h16l-4 5 4 5H43z" className="fill-os-accent" />
         <circle cx="42" cy="30" r="3.5" className="fill-os-accent" />
@@ -148,7 +148,7 @@ function PathFlagArt() {
     <Tile art="path-flag">
       <svg viewBox="0 0 76 40" width="76" height="40" fill="none">
         <circle cx="8" cy="32" r="4.5" className="fill-os-container-hi" />
-        <path d="M14 32c10 0 10-14 22-14s12 10 22 10" className="stroke-os-container-hi" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="1 5" />
+        <path d="M14 32c10 0 10-14 22-14s12 10 22 10" className="stroke-os-container-hi" strokeWidth="2.5" strokeLinecap="round" />
         <path d="M62 30V6" className="stroke-os-container-hi" strokeWidth="2.5" strokeLinecap="round" />
         <path d="M63 6h11l-3 5 3 5H63z" className="fill-os-accent" />
       </svg>

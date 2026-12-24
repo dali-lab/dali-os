@@ -1,3 +1,4 @@
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import type { ReactNode } from "react";
 import { EmptyState, type EmptyStateArt } from "~/components/ui/empty-state/EmptyState";
 
@@ -25,12 +26,12 @@ export function PayrollEmpty({
   );
 }
 
-export function JobsEmpty({ filtered = false }: { filtered?: boolean } = {}) {
+export function JobsEmpty({ filtered = false, onClear }: { filtered?: boolean; onClear?: () => void } = {}) {
   if (filtered) {
     return (
-      <EmptyState art="search" title="No jobs match">
-        Jobs whose name or description matches, under the picked filter, show up here.
-      </EmptyState>
+      <NoResults title="No jobs match" onClear={onClear}>
+        Nothing fits the search and filter.
+      </NoResults>
     );
   }
   return (
@@ -40,10 +41,10 @@ export function JobsEmpty({ filtered = false }: { filtered?: boolean } = {}) {
   );
 }
 
-export function OutboundEmpty({ filtered, filterLabel }: { filtered: boolean; filterLabel?: string }) {
+export function OutboundEmpty({ filtered, filterLabel, onClear }: { filtered: boolean; filterLabel?: string; onClear?: () => void }) {
   if (filtered) {
     return (
-      <EmptyState art="search" title="No messages match this filter" />
+      <NoResults title="No messages match" onClear={onClear} />
     );
   }
   return (
@@ -53,12 +54,12 @@ export function OutboundEmpty({ filtered, filterLabel }: { filtered: boolean; fi
   );
 }
 
-export function FeatureFlagsEmpty({ hasFlags, query }: { hasFlags: boolean; query: string }) {
+export function FeatureFlagsEmpty({ hasFlags, query, onClear }: { hasFlags: boolean; query: string; onClear?: () => void }) {
   if (hasFlags) {
     return (
-      <EmptyState art="search" title={`No flags match "${query}"`}>
-        Flags whose key or name matches show up here.
-      </EmptyState>
+      <NoResults title={`No flags match "${query}"`} onClear={onClear}>
+        Search looks at a flag's key and name.
+      </NoResults>
     );
   }
   return (
@@ -86,10 +87,10 @@ export function SecurityEmpty({ kind, title }: { kind: "block" | "trust"; title:
   );
 }
 
-export function ActivityEmpty({ anyFilter }: { anyFilter: boolean }) {
+export function ActivityEmpty({ anyFilter, onClear }: { anyFilter: boolean; onClear?: () => void }) {
   if (anyFilter) {
     return (
-      <EmptyState art="search" title="No activity matches these filters" />
+      <NoResults title="No activity matches" onClear={onClear} />
     );
   }
   return (
@@ -99,10 +100,10 @@ export function ActivityEmpty({ anyFilter }: { anyFilter: boolean }) {
   );
 }
 
-export function SiteUsersEmpty({ filtered }: { filtered: boolean }) {
+export function SiteUsersEmpty({ filtered, onClear }: { filtered: boolean; onClear?: () => void }) {
   if (filtered) {
     return (
-      <EmptyState art="search" title="No users match that search" />
+      <NoResults title="No users match" onClear={onClear} />
     );
   }
   return (

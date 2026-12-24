@@ -1,3 +1,4 @@
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { PageRowControls } from "~/components/os-page";
 import { useMemo, useState } from "react";
 import { useSearchParamChoice, useSearchParamState } from "~/hooks/useSearchParamState";
@@ -119,9 +120,12 @@ export function AnnouncementsPage({ data }: { data: AnnouncementsData }) {
             Announcements you send or schedule show up here.
           </EmptyState>
         ) : (
-          <EmptyState art="search" title="No announcements match">
-            Announcements that match the search and filter show up here.
-          </EmptyState>
+          <NoResults title="No announcements match" onClear={() => {
+              setQuery("");
+              setStatus("");
+            }}>
+            Nothing fits the search and filter.
+          </NoResults>
         )
       ) : (
         <ul className={os.panel}>

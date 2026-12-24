@@ -1,3 +1,4 @@
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { ROWS_CLASS } from "~/components/ui/Table";
 import { PageTitle } from "~/components/PageTitle";
 import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
@@ -348,11 +349,14 @@ export default function AdminConsoleGroups() {
           </EmptyState>
         )}
         {groups.length > 0 && visibleGroups.length === 0 && (
-          <EmptyState art="search" title="No groups match">
+          <NoResults title="No groups match" onClear={() => {
+              setQuery("");
+              setStatus(null);
+            }}>
             {q
               ? `No ${status ? `${status} ` : ""}groups match "${query.trim()}".`
               : `No ${status ?? ""} groups.`}
-          </EmptyState>
+          </NoResults>
         )}
         {GROUP_KIND_ORDER.map((kind) => {
           const kindGroups = visibleGroups.filter((g) => groupKind(g) === kind);
@@ -728,7 +732,7 @@ function GroupCard({
       {expanded && (
         <div className="space-y-3 px-5 pb-3">
           {group.memberIds.length === 0 && (
-            <p className="text-sm text-muted-foreground/70">No members.</p>
+            <p className="text-sm text-muted-foreground">No members.</p>
           )}
           <GroupRoster
             memberIds={group.memberIds}

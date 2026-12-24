@@ -100,7 +100,7 @@ function About({
           <Markdown>{project.description}</Markdown>
         </div>
       ) : (
-        <p className="text-sm italic text-muted-foreground">No description.</p>
+        <p className="text-sm text-muted-foreground">No description.</p>
       )}
       {(chips.length > 0 || canEdit) && (
         <ul className="flex flex-wrap gap-2" aria-label="Links">
@@ -231,7 +231,7 @@ function People({
           ))}
         </ul>
       ) : (
-        <p className="text-sm italic text-muted-foreground">No team assignments yet.</p>
+        <p className="text-sm text-muted-foreground">No team assignments yet.</p>
       )}
       {showPast &&
         past.map((t) => (

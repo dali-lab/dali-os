@@ -249,7 +249,7 @@ export function BookingLinksSection({ links }: { links: LoaderData["bookingLinks
         </Link>
       </div>
       {links.length === 0 ? (
-        <p className="px-1 text-xs text-muted-foreground">No booking links yet.</p>
+        <p className="px-1 text-sm text-muted-foreground">No booking links yet.</p>
       ) : (
         <ul className="flex flex-col">
           {links.map((link) => (
@@ -487,7 +487,7 @@ function CalendarSidebarContent({
             My calendars
           </h2>
           {links.length === 0 ? (
-            <p className="px-1 text-xs text-muted-foreground">
+            <p className="px-1 text-sm text-muted-foreground">
               No calendars linked yet.
             </p>
           ) : (

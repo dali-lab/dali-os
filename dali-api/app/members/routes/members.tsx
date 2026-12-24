@@ -1,3 +1,4 @@
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
 import { Button, buttonClasses } from "~/components/ui/Button";
@@ -431,9 +432,12 @@ export default function MembersList() {
             Members who finish their time at DALI show up here.
           </EmptyState>
         ) : (
-          <EmptyState art="search" title={status === "alumni" ? "No alumni match" : "No members match"}>
-            {status === "alumni" ? "Alumni that match the search show up here." : "Members that match the search show up here."}
-          </EmptyState>
+          <NoResults title={status === "alumni" ? "No alumni match" : "No members match"} onClear={() => {
+              setQuery("");
+              columnFilters.setFilters([]);
+            }}>
+            Nothing fits the search and filters.
+          </NoResults>
         )
       ) : (
         <MembersTable

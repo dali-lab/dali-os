@@ -73,7 +73,7 @@ export function FeedbackTab({ data }: { data: ManageOfferingLoaderData }) {
           </div>
 
           {!sessionFeedback ? (
-            <p className="rounded-os-card bg-card px-6 py-5 text-sm italic text-muted-foreground border border-border">
+            <p className="rounded-os-card bg-card px-6 py-5 border border-border text-sm text-muted-foreground">
               No session-feedback form is bound yet. Pick one above.
             </p>
           ) : (

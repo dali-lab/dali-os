@@ -70,7 +70,7 @@ export function StudioLabSummary({
       <section>
         <h4 className="os-field-label">Rubric</h4>
         {byMode.length === 0 ? (
-          <p className="mt-2 text-sm text-os-muted">No criteria yet.</p>
+          <p className="mt-2 text-sm text-muted-foreground">No criteria yet.</p>
         ) : (
           <div className="mt-2 space-y-3">
             {byMode.map(({ mode, items }) => (

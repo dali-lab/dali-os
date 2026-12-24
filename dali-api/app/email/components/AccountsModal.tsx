@@ -140,7 +140,7 @@ export function AccountsModal({
             )}
           </div>
           {data.categories.length === 0 ? (
-            <p className="py-2 text-sm text-os-muted">No shared inboxes are open to you yet.</p>
+            <p className="py-2 text-sm text-muted-foreground">No shared inboxes are open to you yet.</p>
           ) : (
             <div className={section}>
               {data.categories.map((c) => {

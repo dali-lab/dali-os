@@ -426,7 +426,7 @@ export default function AdminOutboundMessages() {
         ))}
         {messages.length === 0 && (
           <li>
-            <OutboundEmpty filtered={Boolean(q)} filterLabel={filterLabel} />
+            <OutboundEmpty filtered={Boolean(q)} filterLabel={filterLabel} onClear={() => setQuery("")} />
           </li>
         )}
       </ul>

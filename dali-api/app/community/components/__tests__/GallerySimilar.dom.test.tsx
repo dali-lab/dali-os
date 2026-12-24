@@ -77,7 +77,7 @@ describe("search results copy", () => {
     act(() => root.render(<NoSearchMatches q="giraffe" contentSearch />));
     expect(container.textContent).toContain('No photos match "giraffe"');
     expect(container.textContent).toContain("Search looks at captions, names and what's in each photo.");
-    expect(container.querySelector("[data-empty-state-art='search']")).not.toBeNull();
+    expect(container.querySelector("[data-no-results]")).not.toBeNull();
   });
 
   it("doesn't promise photo content when that search is off", () => {

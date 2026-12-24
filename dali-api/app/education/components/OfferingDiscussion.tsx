@@ -84,7 +84,7 @@ export function OfferingDiscussion({
       )}
 
       {posts.length === 0 && !readOnly && (
-        <p className="text-sm italic text-muted-foreground">No announcements yet.</p>
+        <p className="text-sm text-muted-foreground">No announcements yet.</p>
       )}
 
       {posts.map((p) => {

@@ -115,27 +115,23 @@ describe("Alumni page", () => {
     expect(names()).toHaveLength(4);
   });
 
-  it("says which stage and search match nobody and clears each on its own", async () => {
+  it("says which stage and search match nobody, and clears both", async () => {
     await render("/core/alumni?tab=roster&stage=linkExpired&q=zzz");
     expect(names()).toEqual([]);
     expect(text()).toContain("No alumni with expired links match “zzz”");
-    expect(container.querySelector("[data-empty-state-art=search]")).not.toBeNull();
-    await click(button("Clear search"));
-    expect(names()).toEqual(["Edsger"]);
-  });
-
-  it("offers Show every stage when only a stage is on and nobody is in it", async () => {
-    await render("/core/alumni?tab=roster&stage=signedIn");
-    expect(text()).toContain("No alumni who signed in");
-    expect(buttonOrNull("Clear search")).toBeNull();
-    await click(button("Show every stage"));
+    expect(container.querySelector("[data-no-results]")).not.toBeNull();
+    await click(button("Clear filters"));
     expect(names()).toHaveLength(4);
   });
 
-  it("offers only Clear search when a query matches nobody and no stage is on", async () => {
-    await render("/core/alumni?tab=roster&q=zzz");
-    expect(text()).toContain("No alumni match “zzz”");
-    expect(buttonOrNull("Show every stage")).toBeNull();
+  it.each([
+    ["stage=signedIn", "No alumni who signed in"],
+    ["q=zzz", "No alumni match “zzz”"],
+  ])("clears from %s alone", async (params, title) => {
+    await render(`/core/alumni?tab=roster&${params}`);
+    expect(text()).toContain(title);
+    await click(button("Clear filters"));
+    expect(names()).toHaveLength(4);
   });
 
   it("shows last sign-in as Never when there is none", async () => {

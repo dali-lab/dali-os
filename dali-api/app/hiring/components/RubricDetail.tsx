@@ -259,7 +259,7 @@ export function RubricDetail() {
           )
         })}
       {rubric.versions.length === 0 && !isCreatingVersion && (
-        <p className="text-sm text-muted-foreground italic">No versions yet.</p>
+        <p className="text-sm text-muted-foreground">No versions yet.</p>
       )}
     </>
   )

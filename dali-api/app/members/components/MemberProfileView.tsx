@@ -1080,7 +1080,7 @@ function DomainsCard({
           </div>
         )}
         {eligibilities.length === 0 && !canManage && (
-          <p className="text-sm text-os-muted italic">
+          <p className="text-sm text-muted-foreground">
             No domain eligibilities yet.
           </p>
         )}
@@ -1166,7 +1166,7 @@ function WorkExperienceCard({
       )}
       <div className="px-5 pb-5">
         {experiences.length === 0 ? (
-          <p className="text-sm text-os-muted italic">No work experience yet.</p>
+          <p className="text-sm text-muted-foreground">No work experience yet.</p>
         ) : (
           experiences.map((w) => (
             <div
@@ -1568,7 +1568,7 @@ function ActivitySection({
           <InfoTip content="P1 = entry level, P2 = intermediate, P3 = senior. Levels are set by Core and reflect eligibility in each domain. Increasing a level requires the member's eligibility to be promoted first." />
         </SubHeading>
         {projectHistory.length === 0 ? (
-          <p className="text-sm text-os-muted italic">
+          <p className="text-sm text-muted-foreground">
             No project assignments yet.
           </p>
         ) : (
@@ -2100,7 +2100,7 @@ function MentorshipPanel({
     >
       <div className={cn(panel, "p-5")}>
         {data.pairs.length === 0 ? (
-          <p className="text-sm text-os-muted italic">
+          <p className="text-sm text-muted-foreground">
             No mentorship pairings on record.
           </p>
         ) : (

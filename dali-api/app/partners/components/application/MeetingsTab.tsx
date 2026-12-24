@@ -80,7 +80,7 @@ export function MeetingsTab({
         </div>
 
         {shownMeetings.length === 0 ? (
-          <p className="text-sm italic text-muted-foreground">No meetings logged yet.</p>
+          <p className="text-sm text-muted-foreground">No meetings logged yet.</p>
         ) : (
           <div className="flex flex-col divide-y divide-border">
             {shownMeetings.map((m) => (

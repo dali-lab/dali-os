@@ -309,7 +309,7 @@ export function CommentThread({ url, canPost }: { url: string; canPost: boolean 
   return (
     <div className="flex flex-col gap-3">
       {comments === null && <p className="text-xs text-muted-foreground">Loading comments</p>}
-      {comments?.length === 0 && <p className="text-xs text-muted-foreground">No comments yet.</p>}
+      {comments?.length === 0 && <p className="text-sm text-muted-foreground">No comments yet.</p>}
       <ul className="flex flex-col gap-3">
         {comments?.map((c) => (
           <li key={c.id} className="flex gap-2">

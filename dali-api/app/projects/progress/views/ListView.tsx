@@ -1,3 +1,4 @@
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { Table } from "~/components/ui/Table";
 import { boardPolicy } from "~/projects/lib/board-policy";
 import { OutreachBulkBar } from "~/alumni/components/outreach/OutreachBulkBar";
@@ -16,7 +17,7 @@ import { type TaskStatus } from "~/projects/lib/task-board";
 import type { DependencyNode } from "~/projects/lib/blocked";
 import { useProgress } from "../context";
 import { flattenSprints, formatDay, type FlatSprint } from "../sprints";
-import { useDueFilter } from "../hooks";
+import { useBoardFilters, useDueFilter } from "../hooks";
 import { useRegisterTaskOrder } from "../task-order";
 import { LIST_COLUMN_LABELS, type ListColumn } from "../state";
 import type { ProgressTask } from "../types";
@@ -179,6 +180,7 @@ export function ListView({ tasks, allTasks, sprint, display, openTask }: ListVie
     [tasks, sprintStart, display.showDone, boardKind, sort, lookups, scopeByDue],
   );
 
+  const { clear: clearFilters } = useBoardFilters();
   const boardHasTasks = allTasks.length > 0;
   const filtered = allTasks.some((t) => sprintStart === null || t.sprintStartsOn === sprintStart);
   const emptySprint = boardHasTasks && !filtered;
@@ -293,9 +295,9 @@ export function ListView({ tasks, allTasks, sprint, display, openTask }: ListVie
         {rows.length === 0 && (
           <div data-testid="list-empty">
             {filtered ? (
-              <EmptyState art="search" title={isOutreach ? "No alumni match" : "No tasks match"}>
-                Try different filters.
-              </EmptyState>
+              <NoResults title={isOutreach ? "No alumni match" : "No tasks match"} onClear={clearFilters}>
+                Nothing fits the filters.
+              </NoResults>
             ) : emptySprint ? (
               <EmptyState art="checkboxes" title={isOutreach ? "No alumni here" : "No tasks here"}>
                 {isOutreach ? "Alumni for this view will show up here." : "Tasks for this sprint will show up here."}

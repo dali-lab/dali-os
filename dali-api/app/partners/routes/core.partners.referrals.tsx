@@ -70,7 +70,7 @@ export default function PartnerReferralsList() {
       />
 
       {filtered.length === 0 ? (
-        <ReferralsEmpty filtered={referrals.length > 0} />
+        <ReferralsEmpty filtered={referrals.length > 0} onClear={() => setSearch("")} />
       ) : (
         <Table>
             <thead>

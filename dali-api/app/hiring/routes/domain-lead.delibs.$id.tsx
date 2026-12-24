@@ -551,7 +551,7 @@ function DelibsCard({
                       )}
                     </div>
                   ) : (
-                    <p className="mt-0.5 text-xs italic text-muted-foreground">
+                    <p className="mt-0.5 text-sm text-muted-foreground">
                       No interview recommendation yet.
                     </p>
                   )}

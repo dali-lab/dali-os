@@ -38,7 +38,7 @@ export function ChallengePreview({ description, questions }: ChallengePreviewPro
       )}
 
       {questions.length === 0 ? (
-        <p className="text-sm text-muted-foreground/70 italic">No questions in this version.</p>
+        <p className="text-sm text-muted-foreground">No questions in this version.</p>
       ) : (
         <div className="space-y-6">
           <FormPageHeading page={page} />

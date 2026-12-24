@@ -58,7 +58,7 @@ export function MaterialPageBody({
   return (
     <div className="rounded-os-card bg-card p-5 border border-border">
       {countWords(content) === 0 ? (
-        <p className="text-sm text-muted-foreground italic">Nothing written here yet.</p>
+        <p className="text-sm text-muted-foreground">Nothing written here yet.</p>
       ) : (
         // "document" so nothing a page-doc can hold gets schema-stripped.
         <DocEditor features="document" editable={false} initialContent={content} />

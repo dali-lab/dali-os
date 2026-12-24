@@ -1,3 +1,4 @@
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { Notice } from "~/components/ui/Notice";
 import { Table } from "~/components/ui/Table";
 import { PageTitle } from "~/components/PageTitle";
@@ -372,9 +373,15 @@ export default function CECompliance() {
       </div>
 
       {rows.length === 0 ? (
-        <EmptyState art="search" title={data.q ? "No matches" : "No members this term"}>
-          {data.q ? "Try another name." : "Nobody is on this term's roster yet."}
-        </EmptyState>
+        data.q ? (
+          <NoResults title="No members match" onClear={() => setQuery("")}>
+            {`Nobody on this term's roster matches "${data.q}".`}
+          </NoResults>
+        ) : (
+          <EmptyState art="grad-cap" title="No members this term">
+            Nobody is on this term's roster yet.
+          </EmptyState>
+        )
       ) : (
         <div className={cn(chrome.panel, "overflow-hidden")}>
           <Table card={false} minWidth={820}>

@@ -330,7 +330,7 @@ export function DocCommentsRail({
       )}
 
       {anchored.length === 0 && unanchored.length === 0 && (
-        <p className="text-xs text-muted-foreground italic px-1 py-2">
+        <p className="px-1 py-2 text-sm text-muted-foreground">
           No comments yet. Select text to add a comment.
         </p>
       )}

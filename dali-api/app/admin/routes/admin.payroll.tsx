@@ -1,3 +1,4 @@
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { Notice } from "~/components/ui/Notice";
 import { SortableTh, type SortDir } from "~/components/ui/SortableTh";
 import { Table } from "~/components/ui/Table";
@@ -687,7 +688,7 @@ function PayrollDataPanel({ rec }: { rec: ReconciliationResult }) {
             {rows.length === 0 && (
               <tr>
                 <td colSpan={7}>
-                  <PayrollEmpty art="search" title="No rows match" />
+                  <NoResults title="No rows match" onClear={() => setQuery("")} />
                 </td>
               </tr>
             )}
@@ -753,7 +754,7 @@ function NotesModal({
         onClose={onClose}
       />
       {notes.length === 0 ? (
-        <p className="text-sm text-os-muted">No notes recorded for this person and job.</p>
+        <p className="text-sm text-muted-foreground">No notes recorded for this person and job.</p>
       ) : (
         <ul className="flex flex-col gap-3">
           {notes.map((n, i) => (

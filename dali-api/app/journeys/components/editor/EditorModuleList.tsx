@@ -478,7 +478,7 @@ export function EditorModuleList({
   const [dropModuleId, setDropModuleId] = useState<string | null>(null);
 
   if (journey.modules.length === 0) {
-    return <p className="px-4 py-3 text-sm text-os-muted">No modules yet. Add the first one.</p>;
+    return <p className="px-4 py-3 text-sm text-muted-foreground">No modules yet. Add the first one.</p>;
   }
 
   const reset = () => {

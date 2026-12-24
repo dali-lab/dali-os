@@ -59,7 +59,7 @@ export interface QuestionListProps {
 export function QuestionList({ questions: allQuestions, answers, presigned = true, referenceLabels }: QuestionListProps) {
   const questions = visibleQuestions(allQuestions, answers).filter((q) => !isLayoutOnly(q.type));
   if (questions.length === 0) {
-    return <p className="text-sm text-muted-foreground italic">No questions in this section.</p>;
+    return <p className="text-sm text-muted-foreground">No questions in this section.</p>;
   }
   return (
     <div className="space-y-5">

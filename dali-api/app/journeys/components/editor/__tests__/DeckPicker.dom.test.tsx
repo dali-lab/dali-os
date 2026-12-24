@@ -68,7 +68,7 @@ describe("DeckPicker", () => {
     fetchMock.mockResolvedValueOnce(reply([deck("d1", "Welcome deck")])).mockResolvedValueOnce(reply([]));
     await mount();
     await type("zzz");
-    expect(text()).toContain("No decks match this search");
+    expect(text()).toContain("No decks match");
   });
 
   it("says what shows up there when you have no decks", async () => {

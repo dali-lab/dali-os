@@ -120,7 +120,7 @@ export function AchievementsBlock({ achievements }: { achievements: Achievement[
 
       <div className={cn(panel, "p-5")}>
         {earned.length === 0 && (
-          <p className="text-sm text-os-muted italic">No achievements yet.</p>
+          <p className="text-sm text-muted-foreground">No achievements yet.</p>
         )}
 
         <ul className="grid grid-cols-4 gap-4 sm:grid-cols-6 lg:grid-cols-8">

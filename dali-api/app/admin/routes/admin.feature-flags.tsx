@@ -399,7 +399,7 @@ export default function AdminFeatureFlags() {
         ))}
         {visible.length === 0 && (
           <li>
-            <FeatureFlagsEmpty hasFlags={flags.length > 0} query={query} />
+            <FeatureFlagsEmpty hasFlags={flags.length > 0} query={query} onClear={() => setQuery("")} />
           </li>
         )}
       </ul>

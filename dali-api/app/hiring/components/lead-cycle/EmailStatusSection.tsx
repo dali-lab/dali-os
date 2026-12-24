@@ -30,7 +30,7 @@ export function RubricPreviewModal({ rv, onClose }: {
           </button>
         </div>
         {criteria.length === 0 ? (
-          <p className="text-sm text-muted-foreground/70 italic">No criteria in this version.</p>
+          <p className="text-sm text-muted-foreground">No criteria in this version.</p>
         ) : (
           <div className="space-y-3">
             {criteria.map((c) => (

@@ -107,8 +107,8 @@ describe("journeys domain page search", () => {
   it("shows the no-match empty state when nothing matches", async () => {
     await mount();
     await type("kubernetes");
-    expect(host.querySelector('[data-empty-state-art="search"]')).not.toBeNull();
-    expect(text()).toContain("No journeys match this search");
+    expect(host.querySelector("[data-no-results]")).not.toBeNull();
+    expect(text()).toContain("No journeys match");
     expect(text()).not.toContain("No journeys have been published");
   });
 

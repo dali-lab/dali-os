@@ -1555,6 +1555,15 @@ html.os-shell > body::-webkit-scrollbar-track {
   box-shadow: 0 24px 64px var(--color-os-shadow);
 }
 /* A hand-made popover: the calendar's event card and pickers. */
+/* Empty-state drawings are drawn at 96 by 56 and shown at about 132 by 80. Their
+   grey is the field edge, which stays 3:1 on a card. */
+.os-empty-art {
+  --color-os-container-hi: var(--color-os-field-edge);
+  zoom: 1.4;
+}
+.os-empty-art svg * {
+  stroke-width: 1.5px;
+}
 .os-surface {
   border: 1px solid var(--color-os-container);
   border-radius: var(--radius-os-card);

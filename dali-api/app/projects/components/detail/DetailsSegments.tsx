@@ -77,7 +77,7 @@ export function DescriptionSegment({
             {description ? (
               <Markdown>{description}</Markdown>
             ) : (
-              <p className="text-sm text-muted-foreground italic">
+              <p className="text-sm text-muted-foreground">
                 No description.
               </p>
             )}
@@ -315,7 +315,7 @@ export function DomainsSegment({
             </p>
           </>
         ) : (
-          <p className="text-sm text-muted-foreground italic">No domains.</p>
+          <p className="text-sm text-muted-foreground">No domains.</p>
         )
       }
     </EditableSection>
@@ -928,7 +928,7 @@ export function DomainScopesSegment({
                             {value}
                           </p>
                         ) : (
-                          <p className="text-sm text-muted-foreground italic">
+                          <p className="text-sm text-muted-foreground">
                             No challenge.
                           </p>
                         )}

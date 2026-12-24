@@ -1,3 +1,4 @@
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { Table } from "~/components/ui/Table";
 import { GraduationCap, ListChecks } from "lucide-react";
 import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
@@ -7,9 +8,7 @@ import { useRevalidator } from "react-router";
 import { Send, SlidersHorizontal } from "lucide-react";
 import { PageRowControls } from "~/components/os-page";
 import { useOsChrome } from "~/components/os-chrome";
-import { Button } from "~/components/ui/Button";
 import { Checkbox } from "~/components/ui/Checkbox";
-import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { Pill } from "~/components/ui/Pill";
 import { SortableTh } from "~/components/ui/SortableTh";
 import { useDialog } from "~/components/ui/dialog";
@@ -203,23 +202,12 @@ export function RosterTab({ rows }: { rows: RosterRow[] }) {
             {shown.length === 0 && (
               <tr>
                 <td colSpan={visibleColumns.length + 2}>
-                  <EmptyState
-                    art="search"
+                  <NoResults
                     title={rosterNoMatchTitle(stage, query)}
-                    actions={
-                      <>
-                        {query.trim() && (
-                          <Button variant="secondary" onClick={() => setQuery("")}>
-                            Clear search
-                          </Button>
-                        )}
-                        {stage && (
-                          <Button variant="ghost" onClick={() => setStageParam("")}>
-                            Show every stage
-                          </Button>
-                        )}
-                      </>
-                    }
+                    onClear={() => {
+                      setQuery("");
+                      setStageParam("");
+                    }}
                   />
                 </td>
               </tr>

@@ -94,7 +94,7 @@ export function RosterMatrix({
     );
   }
   if (students.length === 0) {
-    return <p className="text-sm italic text-muted-foreground">No approved students yet.</p>;
+    return <p className="text-sm text-muted-foreground">No approved students yet.</p>;
   }
 
   return (

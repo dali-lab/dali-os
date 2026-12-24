@@ -106,7 +106,7 @@ export function TemplatePicker({
         <p className="text-sm text-destructive py-2">{error}</p>
       )}
       {!loading && !error && groups.length === 0 && (
-        <p className="text-sm text-muted-foreground italic py-4 text-center">
+        <p className="py-4 text-center text-sm text-muted-foreground">
           No page templates are available yet.
         </p>
       )}

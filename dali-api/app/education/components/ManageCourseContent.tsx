@@ -1018,7 +1018,7 @@ export function ManageAnnouncements({
         </div>
       ))}
       {announcements.length === 0 && (
-        <p className="text-sm italic text-muted-foreground">Nothing sent yet.</p>
+        <p className="text-sm text-muted-foreground">Nothing sent yet.</p>
       )}
     </div>
   );

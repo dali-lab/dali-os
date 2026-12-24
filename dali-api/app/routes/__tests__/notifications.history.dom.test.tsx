@@ -83,7 +83,7 @@ describe("HistoryTab empty states", () => {
   it("shows the search art when a filter is on", async () => {
     mount("open", "?tab=history", empty);
     await flush();
-    expect(container.querySelector('[data-empty-state-art="search"]')).not.toBeNull();
+    expect(container.querySelector("[data-no-results]")).not.toBeNull();
     expect(text()).toContain("No notifications match");
   });
 });

@@ -2034,7 +2034,7 @@ describe("DriveBrowser columns: empty folder", () => {
     const empty = container.querySelector('[data-empty-state-art="folder-upload"]');
     expect(empty).not.toBeNull();
     expect(empty!.getAttribute("aria-hidden")).toBe("true");
-    expect(empty!.parentElement!.textContent).toContain("This folder is empty");
+    expect(empty!.closest(".text-center")!.textContent).toContain("This folder is empty");
   });
 
   it("keeps a full folder's column free of the empty art", async () => {

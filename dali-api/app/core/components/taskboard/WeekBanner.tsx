@@ -27,7 +27,7 @@ export function WeekBanner({ thisWeek }: { thisWeek: ThisWeek | null }) {
             ))}
           </ul>
         ) : (
-          <p className="text-sm opacity-80">No milestone set for this week.</p>
+          <p className="opacity-80 text-sm text-muted-foreground">No milestone set for this week.</p>
         )}
         <Link to="/core/milestones" className="ml-auto text-xs font-semibold underline-offset-2 hover:underline">
           All milestones

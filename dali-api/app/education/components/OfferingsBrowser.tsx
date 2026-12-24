@@ -1,3 +1,4 @@
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { CoverCard } from "~/components/ui/CoverCard";
 import { Table } from "~/components/ui/Table";
 import { PageTitle } from "~/components/PageTitle";
@@ -13,7 +14,7 @@ import { ColumnFilters, type FilterColumn } from "~/projects/components/ColumnFi
 import type { ColumnFilter } from "~/projects/lib/submission-filters";
 import { pickedValue } from "~/projects/components/StaffingFilters";
 import { ViewToggle, useViewPreference } from "~/components/ViewToggle";
-import { Button, buttonClasses } from "~/components/ui/Button";
+import { buttonClasses } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
 import { useOsChrome } from "~/components/os-chrome";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
@@ -337,17 +338,9 @@ export function OfferingsBrowser({
               Pick another term to see what ran then.
             </EmptyState>
           ) : (
-            <EmptyState
-              art="search"
-              title="No offerings match"
-              actions={
-                <Button variant="secondary" onClick={clearAll}>
-                  Clear filters
-                </Button>
-              }
-            >
-              Try a different search or filter.
-            </EmptyState>
+            <NoResults title="No offerings match" onClear={clearAll}>
+              Nothing fits the search and filters.
+            </NoResults>
           )}
         </div>
       ) : view === "list" ? (

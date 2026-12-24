@@ -282,7 +282,7 @@ export default function ManageOffering() {
           {section === "applications" && (
             <div className="flex flex-col gap-3">
               {applications.length === 0 ? (
-                <p className="rounded-os-card bg-card px-6 py-5 text-sm italic text-muted-foreground border border-border">No applications yet.</p>
+                <p className="rounded-os-card bg-card px-6 py-5 border border-border text-sm text-muted-foreground">No applications yet.</p>
               ) : (
                 <>
                   <div className="flex flex-wrap items-center gap-2">
@@ -320,7 +320,7 @@ export default function ManageOffering() {
 
           {section === "waitlist" &&
             (waitlisted.length === 0 ? (
-              <p className="rounded-os-card bg-card px-6 py-5 text-sm italic text-muted-foreground border border-border">
+              <p className="rounded-os-card bg-card px-6 py-5 border border-border text-sm text-muted-foreground">
                 Nobody is waitlisted. When the course fills, new approvals land here in order.
               </p>
             ) : (

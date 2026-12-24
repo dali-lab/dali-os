@@ -213,7 +213,7 @@ export default function AttendancePage() {
             <p className="text-xs text-muted-foreground">{RULE_LINE}</p>
           </div>
           {events.length === 0 ? (
-            <NoAttendanceMatchState />
+            <NoAttendanceMatchState onClear={() => setQuery("")} />
           ) : (
             <>
               <EventSection title="Happening now" events={now} sort={sort} />
@@ -459,7 +459,7 @@ function EventCard({ event: loaded, sort }: { event: AttendanceEvent; sort: Atte
       {open && (
         <div className="border-t border-border bg-muted/15">
           {event.attendees.length === 0 ? (
-            <p className="px-4 py-4 text-sm text-muted-foreground italic">No invitees on this event.</p>
+            <p className="px-4 py-4 text-sm text-muted-foreground">No invitees on this event.</p>
           ) : (
             <>
               {event.changesClosed && event.canManage && event.changesClosedAt && (

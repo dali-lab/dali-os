@@ -236,6 +236,8 @@ export default function AdminConsoleActivity() {
     });
   const areaLabelOf = useMemo(() => new Map(areas.map((a) => [a.value, a.label])), [areas]);
 
+  const clearAll = () => patch({ area: "", action: "", from: "", to: "", mcpReads: "" });
+
   function pageHref(nextPage: number): string {
     const params = activeFilterParams(filters);
     if (nextPage > 1) params.set("page", String(nextPage));
@@ -285,7 +287,7 @@ export default function AdminConsoleActivity() {
             onChange: (next) => patch({ mcpReads: next ?? "" }),
           }),
         ]}
-        onClearAll={() => patch({ area: "", action: "", from: "", to: "", mcpReads: "" })}
+        onClearAll={clearAll}
         count={`Page ${page} · Times in ${APPLICATION_TZ_LABEL}`}
         end={
           <InfoTip content="A person matches as the one who acted or the one it was done to. An IP address matches requests from it; a partial one like 129.170 matches the range." />
@@ -294,7 +296,7 @@ export default function AdminConsoleActivity() {
 
       {entries.length === 0 ? (
         <div className={panel}>
-          <ActivityEmpty anyFilter={Boolean(anyFilter)} />
+          <ActivityEmpty anyFilter={Boolean(anyFilter)} onClear={clearAll} />
         </div>
       ) : (
         <div className="flex flex-col gap-6">

@@ -51,7 +51,7 @@ export function FormPreviewModal({
 
       <div className="p-4 sm:p-8">
         {questions.length === 0 ? (
-          <p className="text-sm text-muted-foreground/70 italic">No questions yet.</p>
+          <p className="text-sm text-muted-foreground">No questions yet.</p>
         ) : (
           <MemberFormCard flush>
             <MemberFormFillView

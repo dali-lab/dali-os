@@ -10,7 +10,7 @@ function TimelineBarsArt() {
         <div className="h-2 w-[50px] rounded-[3px] bg-muted" />
       </div>
       <div className="flex pl-[38px]">
-        <div className="h-2 w-11 rounded-[3px] border-2 border-dashed border-border" />
+        <div className="h-2 w-11 rounded-[3px] border-[1.5px] border-dashed border-os-container-hi" />
       </div>
     </Tile>
   );
@@ -25,8 +25,8 @@ function TermColumnsArt() {
       <div className="flex flex-1 flex-col gap-[3px] rounded bg-os-accent p-1">
         <div className="h-[3px] w-2.5 rounded-[2px] bg-background opacity-60" />
       </div>
-      <div className="flex-1 rounded border-2 border-dashed border-border" />
-      <div className="flex-1 rounded border-2 border-dashed border-border" />
+      <div className="flex-1 rounded border-[1.5px] border-dashed border-os-container-hi" />
+      <div className="flex-1 rounded border-[1.5px] border-dashed border-os-container-hi" />
     </Tile>
   );
 }

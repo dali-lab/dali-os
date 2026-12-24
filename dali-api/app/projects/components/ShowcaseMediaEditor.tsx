@@ -195,7 +195,7 @@ export function ShowcaseMediaEditor({
       )}
 
       {rows.length === 0 && (
-        <p className="text-sm text-muted-foreground italic px-1">
+        <p className="px-1 text-sm text-muted-foreground">
           No media yet.
         </p>
       )}

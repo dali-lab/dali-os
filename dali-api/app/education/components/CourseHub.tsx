@@ -245,7 +245,7 @@ export function CourseHub({
                 dangerouslySetInnerHTML={{ __html: data.offering.descriptionHtml }}
               />
             ) : (
-              <p className="mt-2 text-sm text-muted-foreground italic">
+              <p className="mt-2 text-sm text-muted-foreground">
                 No description yet.
               </p>
             )}
@@ -490,7 +490,7 @@ export function DiscussionBoard({
         </div>
       ))}
       {threads.length === 0 && (
-        <p className="text-sm text-muted-foreground italic">
+        <p className="text-sm text-muted-foreground">
           No posts yet. Start the discussion above.
         </p>
       )}

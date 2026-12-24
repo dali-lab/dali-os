@@ -141,7 +141,7 @@ export default function GradeAssignment() {
       </header>
 
       {submissions.length === 0 ? (
-        <p className="text-sm text-muted-foreground italic">No submissions yet.</p>
+        <p className="text-sm text-muted-foreground">No submissions yet.</p>
       ) : (
         submissions.map((s) => (
           <div key={s.id} className="bg-card border border-border rounded-lg p-4">
@@ -212,7 +212,7 @@ export default function GradeAssignment() {
                     initialContent={s.docContent}
                   />
                 ) : (
-                  <p className="text-sm text-muted-foreground italic">
+                  <p className="text-sm text-muted-foreground">
                     No content written yet.
                   </p>
                 )}

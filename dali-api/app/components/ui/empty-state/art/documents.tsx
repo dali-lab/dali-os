@@ -5,7 +5,7 @@ function StarredArt() {
   return (
     <div
       data-empty-state-art="starred"
-      className="relative flex h-14 w-24 flex-col gap-1.5 rounded-lg border-2 border-dashed border-os-container-hi p-2"
+      className="relative flex h-14 w-24 flex-col gap-1.5 rounded-lg border-[1.5px] border-os-container-hi p-2"
       aria-hidden
     >
       <Row className="opacity-60" />
@@ -19,7 +19,7 @@ function RecentArt() {
   return (
     <div
       data-empty-state-art="recent"
-      className="relative flex h-14 w-24 items-end justify-center gap-1.5 rounded-lg border-2 border-dashed border-os-container-hi px-2"
+      className="relative flex h-14 w-24 items-end justify-center gap-1.5 rounded-lg border-[1.5px] border-os-container-hi px-2"
       aria-hidden
     >
       <Sheet className="h-[34px] opacity-60" />
@@ -66,7 +66,7 @@ function TemplateCopyArt() {
       <svg viewBox="0 0 14 10" fill="none" className="h-2.5 w-3.5 shrink-0 text-os-accent-ink">
         <path d="M1 5h11M8.5 1.5L12 5l-3.5 3.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
-      <div className="flex h-8 w-6 shrink-0 flex-col gap-[3px] rounded-[3px] border-2 border-dashed border-os-accent-ink px-0.5 py-1">
+      <div className="flex h-8 w-6 shrink-0 flex-col gap-[3px] rounded-[3px] border-[1.5px] border-dashed border-os-accent-ink px-0.5 py-1">
         <div className="h-[3px] w-3 rounded-[2px] bg-os-accent" />
         <div className="h-[3px] rounded-[2px] bg-os-accent" />
         <div className="h-[3px] rounded-[2px] bg-os-accent" />
@@ -143,8 +143,8 @@ function PhotoGridArt() {
   return (
     <Tile art="photo-grid" className="gap-1">
       <div className="h-5 w-5 rounded-sm bg-os-container-hi" />
-      <div className="h-5 w-5 rounded-sm border-2 border-dashed border-border" />
-      <div className="h-5 w-5 rounded-sm border-2 border-dashed border-border" />
+      <div className="h-5 w-5 rounded-sm border-[1.5px] border-dashed border-os-container-hi" />
+      <div className="h-5 w-5 rounded-sm border-[1.5px] border-dashed border-os-container-hi" />
       <IconBadge icon={<PlusGlyph />} />
     </Tile>
   );
@@ -185,7 +185,7 @@ function ApplicationStackArt() {
   return (
     <Tile art="application-stack">
       <div className="absolute left-9 top-2.5 h-[34px] w-9 origin-top-left rotate-[8deg] rounded-sm bg-muted" />
-      <div className="relative flex h-9 w-9 flex-col gap-1 rounded-sm border-2 border-os-container-hi bg-card p-[5px]">
+      <div className="relative flex h-9 w-9 flex-col gap-1 rounded-sm border-[1.5px] border-os-container-hi bg-card p-[5px]">
         <div className="flex items-center gap-1">
           <div className="h-[9px] w-[9px] rounded-full bg-os-accent" />
           <div className="h-[3px] w-3 rounded-[2px] bg-os-container-hi" />

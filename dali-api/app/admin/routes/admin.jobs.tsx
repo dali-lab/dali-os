@@ -149,7 +149,7 @@ function JobHistory({ name }: { name: string }) {
   const runs = fetcher.data?.runs;
   if (!runs) return <p className="text-xs text-os-muted">Loading history…</p>;
   if (runs.length === 0) {
-    return <p className="text-xs text-os-muted">No runs recorded yet. Runs that do nothing are not kept.</p>;
+    return <p className="text-sm text-muted-foreground">No runs recorded yet. Runs that do nothing are not kept.</p>;
   }
   return (
     <ul className="flex flex-col divide-y divide-border text-xs">
@@ -507,7 +507,13 @@ export default function AdminJobs() {
         </div>
       ) : visible.length === 0 ? (
         <div className={panel}>
-          <JobsEmpty filtered />
+          <JobsEmpty
+            filtered
+            onClear={() => {
+              setQuery("");
+              setFilter("all");
+            }}
+          />
         </div>
       ) : (
         <Table minWidth={720}>

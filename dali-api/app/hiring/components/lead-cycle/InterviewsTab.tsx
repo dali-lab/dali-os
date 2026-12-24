@@ -379,7 +379,13 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
                 </div>
               )
             })}
-            {tableEmpty && <NoInterviewsState filtered={totalAll > 0} />}
+            {tableEmpty && <NoInterviewsState
+                filtered={totalAll > 0}
+                onClear={() => {
+                  setInterviewDomainFilter('all')
+                  setInterviewStatusFilter('all')
+                }}
+              />}
           </div>
         )}
       </SetupCard>

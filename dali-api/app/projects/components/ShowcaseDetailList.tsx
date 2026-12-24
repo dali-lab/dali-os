@@ -77,7 +77,7 @@ export function ShowcaseDetailList({
       ))}
 
       {rows.length === 0 && (
-        <p className="text-sm text-muted-foreground italic px-1">
+        <p className="px-1 text-sm text-muted-foreground">
           No sections yet — a visitor sees just the card.
         </p>
       )}

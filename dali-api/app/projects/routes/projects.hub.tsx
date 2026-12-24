@@ -549,7 +549,10 @@ export default function ProjectsListPage() {
         <ProjectsEmpty
           searching={Boolean(query)}
           filtered={columnFilters.active.length > 0 && rows.length > 0}
-          onClearFilters={() => columnFilters.setFilters([])}
+          onClearFilters={() => {
+            setQuery("");
+            columnFilters.setFilters([]);
+          }}
         />
       ) : (
         <ProjectsCards rows={filtered} onNew={canEdit ? startCreating : undefined} />

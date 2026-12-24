@@ -1,5 +1,5 @@
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import type { ReactNode } from "react";
-import { Button } from "~/components/ui/Button";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 
 export function ResponsesEmptyState({
@@ -15,20 +15,9 @@ export function ResponsesEmptyState({
 }) {
   if (filtered) {
     return (
-      <EmptyState
-        art="search"
-        title="No responses match"
-        className={className}
-        actions={
-          onClear && (
-            <Button variant="secondary" onClick={onClear}>
-              Clear filters
-            </Button>
-          )
-        }
-      >
+      <NoResults title="No responses match" className={className} onClear={onClear}>
         Nothing fits the current filters.
-      </EmptyState>
+      </NoResults>
     );
   }
   return (

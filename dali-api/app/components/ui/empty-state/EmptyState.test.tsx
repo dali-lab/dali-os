@@ -45,7 +45,7 @@ describe("EmptyState", () => {
     const html = renderToStaticMarkup(<EmptyState>Empty</EmptyState>);
     expect(html).toContain("data-empty-state-art");
     expect(html).not.toContain('data-empty-state-art="columns"');
-    expect(html).not.toContain('data-empty-state-art="search"');
+    expect(html).not.toContain("data-no-results");
     expect(renderToStaticMarkup(<EmptyState art="default">Empty</EmptyState>)).toBe(html);
   });
 
@@ -56,13 +56,6 @@ describe("EmptyState", () => {
     expect(html).toContain("--os-status-progress-edge");
     expect(html).toContain("--os-status-done-edge");
     expect(html).toContain("aria-hidden");
-  });
-
-  it("draws a card and magnifier for the search art", () => {
-    const html = renderToStaticMarkup(<EmptyState art="search" title="None" />);
-    expect(html).toContain('data-empty-state-art="search"');
-    expect(html).toContain("border-os-accent-ink");
-    expect(html).toContain("-rotate-45");
   });
 
   it("draws two people joined by an accent line for the pairs art", () => {

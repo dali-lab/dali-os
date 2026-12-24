@@ -29,7 +29,7 @@ function PaperPlaneArt() {
   return (
     <Tile art="paper-plane">
       <svg viewBox="0 0 70 36" fill="none" className="h-9 w-[70px] text-os-container-hi">
-        <path d="M4 30c10-2 18-8 26-14" className="stroke-os-accent" strokeWidth="1.8" strokeLinecap="round" strokeDasharray="3 4" />
+        <path d="M4 30c10-2 18-8 26-14" className="stroke-os-accent" strokeWidth="1.8" strokeLinecap="round" />
         <path d="M36 14L66 3 58 31l-9-9-13-8z" fill="currentColor" />
         <path d="M49 22l17-19" className="stroke-background" strokeWidth="1.8" opacity="0.7" />
       </svg>

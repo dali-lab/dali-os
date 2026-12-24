@@ -236,7 +236,13 @@ export default function AdminSiteUsers() {
 
         <div className={cn(panel, "overflow-hidden")}>
           {users.length === 0 ? (
-            <SiteUsersEmpty filtered={Boolean(q || kind)} />
+            <SiteUsersEmpty
+              filtered={Boolean(q || kind)}
+              onClear={() => {
+                setQuery("");
+                setKind("");
+              }}
+            />
           ) : (
             <Table card={false} minWidth={720}>
               <thead>

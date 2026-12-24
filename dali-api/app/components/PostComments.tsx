@@ -95,7 +95,7 @@ export function PostComments<C extends PostComment>({
           )}
         >
           {fill && comments.length === 0 && (
-            <p className="text-sm text-os-muted">No comments yet.</p>
+            <p className="text-sm text-muted-foreground">No comments yet.</p>
           )}
           {comments.map((c) => (
             <div key={c.id} className="group flex items-start gap-2.5">

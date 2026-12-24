@@ -1,3 +1,4 @@
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { PageTitle } from "~/components/PageTitle";
 import { ListChecks } from "lucide-react";
 import { FilterBar, choiceFilter } from "~/components/FilterBar";
@@ -286,7 +287,10 @@ export function HistoryTab({
         loading ? (
           <p className="text-sm text-muted-foreground py-8 text-center">Loading…</p>
         ) : filtersOn ? (
-          <EmptyState art="search" title="No notifications match" />
+          <NoResults title="No notifications match" onClear={() => {
+              setQ("");
+              setStatus("all");
+            }} />
         ) : (
           <EmptyState art="bell-check" title="No notifications">
             New notifications will show up here.

@@ -207,7 +207,7 @@ export function AccountSection({
           {link.subCalendars === null ? (
             <p className="text-xs italic text-muted-foreground">Couldn't load calendars.</p>
           ) : link.subCalendars.length === 0 ? (
-            <p className="text-xs italic text-muted-foreground">No calendars found.</p>
+            <p className="text-sm text-muted-foreground">No calendars found.</p>
           ) : (
             <>
               {/* Column headers. The name column is self-evident and its

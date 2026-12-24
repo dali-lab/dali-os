@@ -1,3 +1,4 @@
+import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { Table } from "~/components/ui/Table";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, Plus } from "lucide-react";
@@ -310,17 +311,9 @@ export function PlanList({ tasks, filtered, hiddenEpicIds }: { tasks: ProgressTa
         {rows.length === 0 && (
           <div data-testid="plan-empty">
             {isFiltered ? (
-              <EmptyState
-                art="search"
-                title="No epics match"
-                actions={
-                  <Button variant="secondary" onClick={clearFilters}>
-                    Clear filters
-                  </Button>
-                }
-              >
+              <NoResults title="No epics match" onClear={clearFilters}>
                 Epics show up here when their stories or tasks match the filters.
-              </EmptyState>
+              </NoResults>
             ) : (
               <EmptyState
                 art="columns"

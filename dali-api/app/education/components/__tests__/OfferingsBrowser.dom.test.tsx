@@ -107,7 +107,7 @@ describe("OfferingsBrowser", () => {
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
     expect(container.textContent).toContain("No offerings match");
-    expect(container.querySelector('[data-empty-state-art="search"]')).not.toBeNull();
+    expect(container.querySelector("[data-no-results]")).not.toBeNull();
     const clear = [...container.querySelectorAll("button")].find((b) => b.textContent === "Clear filters")!;
     act(() => clear.click());
     expect(container.textContent).toContain("Intro to React");

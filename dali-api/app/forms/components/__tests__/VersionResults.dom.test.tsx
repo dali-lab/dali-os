@@ -177,7 +177,7 @@ describe("VersionResults", () => {
       results({ matchCount: 0, responses: [], filterQuestions: FILTER_QUESTIONS, page: 2 }),
     );
     expect(container.textContent).toContain("No responses match");
-    expect(container.querySelector("[data-empty-state-art=\"search\"]")).not.toBeNull();
+    expect(container.querySelector("[data-no-results]")).not.toBeNull();
     const clear = [...container.querySelectorAll("button")].find((b) => b.textContent === "Clear filters")!;
     await act(async () => void clear.dispatchEvent(new MouseEvent("click", { bubbles: true })));
     expect(container.querySelector("output")!.textContent).toBe("?view=results&version=2");

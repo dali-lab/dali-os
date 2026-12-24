@@ -4,11 +4,11 @@ function PairsArt() {
   return (
     <div
       data-empty-state-art="pairs"
-      className="flex h-14 w-28 items-center gap-1.5 rounded-lg border-2 border-dashed border-os-container-hi px-2.5"
+      className="flex h-14 w-28 items-center gap-1.5 rounded-lg border-[1.5px] border-os-container-hi px-2.5"
       aria-hidden
     >
       <div className="h-5 w-5 shrink-0 rounded-full bg-os-container-hi" />
-      <div className="flex-1 border-t-2 border-dashed border-os-accent-ink" />
+      <div className="flex-1 border-t-[1.5px] border-os-accent-ink" />
       <div className="h-5 w-5 shrink-0 rounded-full bg-os-container-hi" />
     </div>
   );
@@ -75,7 +75,7 @@ function ReferralArt() {
       <svg width="80" height="36" viewBox="0 0 80 36">
         <circle cx="14" cy="12" r="6" className="fill-os-container-hi" />
         <path d="M3 32a11 11 0 0 1 22 0z" className="fill-os-container-hi" />
-        <path d="M30 20c8-10 16-10 24 0" fill="none" className="stroke-os-accent" strokeWidth="2" strokeLinecap="round" strokeDasharray="3 3" />
+        <path d="M30 20c8-10 16-10 24 0" fill="none" className="stroke-os-accent" strokeWidth="2" strokeLinecap="round" />
         <path d="M50 15l4 5-6 1" fill="none" className="stroke-os-accent" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
         <rect x="58" y="8" width="18" height="24" rx="2" className="fill-os-container-hi" />
         <path d="M62 14h3M69 14h3M62 20h3M69 20h3" fill="none" className="stroke-background opacity-75" strokeWidth="2" strokeLinecap="round" />
