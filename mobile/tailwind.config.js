@@ -1,28 +1,21 @@
-module.exports = {
+/** Built once per color scheme by src/theme.ts, which holds the colors. */
+module.exports = ({ palette, brand }) => ({
   theme: {
     extend: {
       colors: {
-        'cool-white': '#F5F9FF',
-        'cool-black': '#0B1C29',
-        'dark-gray': '#404040',
-        'pale-blue': '#D4EDFF',
-        'medium-gray': '#A7B5C8',
-        navy: '#0C4876',
-        teal: '#24B1B1',
-        coral: '#E45768',
-        yellow: '#FFCF88',
-        'dark-navy': '#083858',
-        'light-teal': '#4CD5C5',
-        'pale-teal': '#8CE0D6',
-        'dark-coral': '#CF4253',
-        'light-coral': '#F97979',
-        'pale-coral': '#FFA89C',
-        'light-yellow': '#FFF3B5',
-        'light-green': '#A2D483',
-        green: '#64B598',
-        'light-purple': '#E68FBE',
-        purple: '#CA60AC',
+        ...palette,
+        'brand-navy': brand.navy,
+        'brand-dark-navy': brand.darkNavy,
+        'brand-pale-teal': brand.paleTeal,
+        'brand-pale-coral': brand.paleCoral,
+      },
+      fontSize: {
+        title: ['24px', { lineHeight: '30px' }],
+        heading: ['18px', { lineHeight: '24px' }],
+        body: ['15px', { lineHeight: '21px' }],
+        detail: ['13px', { lineHeight: '18px' }],
+        tag: ['12px', { lineHeight: '16px' }],
       },
     },
   },
-};
+});

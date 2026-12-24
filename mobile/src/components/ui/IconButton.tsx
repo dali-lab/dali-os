@@ -1,28 +1,29 @@
 import React from 'react';
 import { Pressable, type ViewStyle } from 'react-native';
-import { tw } from '../../theme';
+import { useTheme } from '../../theme';
 
 interface IconButtonProps {
   label: string;
   onPress?: () => void;
-  size?: 'sm' | 'md';
   disabled?: boolean;
+  filled?: boolean;
   style?: ViewStyle;
   children: React.ReactNode;
 }
 
-export function IconButton({ label, onPress, size = 'md', disabled, style, children }: IconButtonProps) {
+export function IconButton({ label, onPress, disabled, filled, style, children }: IconButtonProps) {
+  const { tw } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      hitSlop={6}
       style={({ pressed }) => [
-        tw`items-center justify-center rounded-full`,
-        size === 'sm' ? tw`h-7 w-7` : tw`h-9 w-9`,
-        pressed && tw`bg-slate-100`,
+        tw`h-11 w-11 items-center justify-center rounded-lg`,
+        (filled || pressed) && tw`bg-grey`,
+        filled && pressed && tw`opacity-75`,
         disabled && tw`opacity-40`,
         style,
       ]}>

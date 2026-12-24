@@ -1,6 +1,8 @@
-import React from 'react';
+import React, { createContext, useContext } from 'react';
 import { Text as RNText, StyleSheet, type TextProps } from 'react-native';
-import { fonts } from '../../theme';
+import { fonts, useTheme } from '../../theme';
+
+const InsideText = createContext(false);
 
 // Each weight ships as its own font family, and Android ignores fontWeight on custom fonts.
 function familyFor(weight: number) {
@@ -9,7 +11,13 @@ function familyFor(weight: number) {
 }
 
 export function Text({ style, ...rest }: TextProps) {
+  const { tw } = useTheme();
+  const nested = useContext(InsideText);
   const flat = StyleSheet.flatten(style) ?? {};
   const weight = Number(flat.fontWeight === 'bold' ? 700 : flat.fontWeight ?? 400);
-  return <RNText {...rest} style={[flat, { fontFamily: familyFor(weight), fontWeight: undefined }]} />;
+  return (
+    <InsideText.Provider value>
+      <RNText {...rest} style={[!nested && tw`text-body text-text`, flat, { fontFamily: familyFor(weight), fontWeight: undefined }]} />
+    </InsideText.Provider>
+  );
 }

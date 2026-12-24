@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { isSameDay, startOfWeek } from 'date-fns';
-import { AlertCircle, BookOpen, Clock, ListChecks, MapPin, Mic, PenLine, Plus, RefreshCw } from 'lucide-react-native';
-import { colors, tw } from '../../theme';
-import type { NoteSummary } from '../../api/contract';
+import { BookOpen, Clock, ListChecks, MapPin, Mic, PenLine, Plus, RefreshCw } from 'lucide-react-native';
+import { useTheme, type StatusColor } from '../../theme';
+import type { NoteSummary, RecordingStatus } from '../../api/contract';
 import { useData, weekKey } from '../../contexts/DataContext';
 import { elapsedSeconds, useNotes } from '../../contexts/NotesContext';
 import { useNow } from '../../hooks/useNow';
@@ -15,53 +15,56 @@ import { TopBar } from '../TopBar';
 import { IconButton } from '../ui/IconButton';
 import { Button } from '../ui/Button';
 import { Eyebrow } from '../ui/Eyebrow';
-import { ErrorState, LoadingState } from '../ui/StateViews';
+import { Refresh } from '../ui/Refresh';
+import { EmptyState, ErrorState, LoadingState } from '../ui/StateViews';
+import { Tag } from '../ui/Tag';
 import { Text } from '../ui/Text';
+import { PHASE_COLOR } from './ProcessingSteps';
 import { NoteDestinationSheet } from './NoteDestinationSheet';
 
-const STATUS_LABEL: Record<string, string> = {
-  Pending: 'Starting',
-  Recording: 'Recording',
-  Stopped: 'Paused',
-  Processing: 'Processing',
-  Failed: 'Couldn’t process',
+const STATUS: Record<RecordingStatus, { label: string; color: StatusColor }> = {
+  Pending: { label: 'Starting', color: 'queued' },
+  Recording: { label: 'Recording', color: 'active' },
+  Stopped: { label: 'Paused', color: 'waiting' },
+  Processing: { label: 'Processing', color: 'queued' },
+  Done: { label: 'Done', color: 'done' },
+  Failed: { label: 'Couldn’t process', color: 'stopped' },
 };
 
 function RecordingRow({ note: n, onOpen }: { note: NoteSummary; onOpen: () => void }) {
+  const { colors, tw } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onOpen}
-      style={({ pressed }) => [tw`rounded-2xl border bg-white p-4`, pressed ? tw`border-medium-gray` : tw`border-slate-200`]}>
+      style={({ pressed }) => [tw`rounded-xl border bg-card p-4`, pressed ? tw`border-edge` : tw`border-line`]}>
       <View style={tw`flex-row items-start justify-between gap-3`}>
-        <Text style={tw`flex-1 font-bold text-cool-black`}>{n.title}</Text>
-        <Text style={tw`text-xs text-slate-400`}>{formatDayLabel(n.createdAt)}</Text>
+        <Text style={tw`flex-1 font-semibold`}>{n.title}</Text>
+        <Text style={tw`text-detail text-second`}>{formatDayLabel(n.createdAt)}</Text>
       </View>
       <View style={tw`mt-3 flex-row flex-wrap items-center gap-x-3 gap-y-1`}>
         <View style={tw`flex-row items-center gap-1`}>
-          <Clock size={12} color={colors.slate500} />
-          <Text style={tw`text-xs text-slate-500`}>{formatRecordedLength(n.recordedSeconds)}</Text>
+          <Clock size={14} color={colors.second} />
+          <Text style={tw`text-detail text-second`}>{formatRecordedLength(n.recordedSeconds)}</Text>
         </View>
         {n.status === 'Done' ? (
           <View style={tw`flex-row items-center gap-1`}>
-            <ListChecks size={12} color={colors.slate500} />
-            <Text style={tw`text-xs text-slate-500`}>
+            <ListChecks size={14} color={colors.second} />
+            <Text style={tw`text-detail text-second`}>
               {n.actionItemCount} action item{n.actionItemCount === 1 ? '' : 's'}
             </Text>
           </View>
         ) : (
-          <View style={tw`flex-row items-center gap-1`}>
-            <AlertCircle size={12} color={n.status === 'Failed' ? colors.darkCoral : colors.slate500} />
-            <Text style={[tw`text-xs`, n.status === 'Failed' ? tw`text-dark-coral` : tw`text-slate-500`]}>{STATUS_LABEL[n.status] ?? n.status}</Text>
-          </View>
+          <Tag status={STATUS[n.status].color}>{STATUS[n.status].label}</Tag>
         )}
-        {n.tasksCreated > 0 ? <Text style={tw`text-xs font-bold text-teal`}>{n.tasksCreated} in DALI OS</Text> : null}
+        {n.tasksCreated > 0 ? <Text style={tw`text-detail font-semibold text-blue`}>{n.tasksCreated} in DALI OS</Text> : null}
       </View>
     </Pressable>
   );
 }
 
 export function NotesHome({ onOpenProfile, onError }: { onOpenProfile: () => void; onError: (message: string) => void }) {
+  const { colors, tw } = useTheme();
   const { notes, error, load, loadingMore, loadMore, active, recorderVisible, startRecording, showRecorder, openNote, openEditor } = useNotes();
   const { weeks } = useData();
   const now = useNow(1000, active?.phase === 'recording');
@@ -115,81 +118,84 @@ export function NotesHome({ onOpenProfile, onError }: { onOpenProfile: () => voi
   ].sort((a, b) => b.at.localeCompare(a.at));
 
   return (
-    <View style={tw`flex-1 bg-cool-white`}>
+    <View style={tw`flex-1 bg-page`}>
       <TopBar
         title="Notes"
         onOpenProfile={onOpenProfile}
         actions={
           <IconButton label="New note" disabled={starting !== null} onPress={() => setPicking('note')}>
-            <Plus size={20} color={colors.navy} />
+            <Plus size={20} color={colors.text} />
           </IconButton>
         }
       />
       <ScrollView
         contentContainerStyle={tw`pb-8`}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.teal} colors={[colors.teal]} />}>
+        refreshControl={<Refresh refreshing={refreshing} onRefresh={refresh} />}>
         {!notes && error ? <ErrorState message={error} onRetry={() => void load()} /> : null}
         {!notes && !error ? <LoadingState /> : null}
         {notes ? (
           <>
             <View style={tw`px-4 pt-4`}>
               {active && !recorderVisible ? (
-                <Pressable accessibilityRole="button" onPress={showRecorder} style={tw`flex-row items-center gap-3 rounded-2xl bg-dark-navy p-4`}>
-                  <View style={tw`h-10 w-10 items-center justify-center rounded-full bg-coral`}>
-                    <Mic size={18} color={colors.white} />
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={showRecorder}
+                  style={({ pressed }) => [tw`flex-row items-center gap-3 rounded-xl border bg-card p-4`, pressed ? tw`border-edge` : tw`border-line`]}>
+                  <View style={tw`h-10 w-10 items-center justify-center rounded-full bg-tint`}>
+                    <Mic size={20} color={colors.blue} />
                   </View>
-                  <View style={tw`flex-1`}>
-                    <Text style={tw`text-[10px] uppercase tracking-widest text-pale-coral`}>
+                  <View style={tw`flex-1 gap-1`}>
+                    <Tag status={PHASE_COLOR[active.phase]}>
                       {active.phase === 'recording' ? 'Recording' : active.phase === 'paused' ? 'Paused' : active.phase === 'failed' ? 'Couldn’t process' : 'Processing'}
-                    </Text>
-                    <Text numberOfLines={1} style={tw`text-sm font-bold text-white`}>
+                    </Tag>
+                    <Text numberOfLines={1} style={tw`font-semibold`}>
                       {active.title}
                     </Text>
                   </View>
-                  <Text style={[tw`font-bold text-lg text-white`, { fontVariant: ['tabular-nums'] }]}>{formatElapsed(elapsedSeconds(active, now.getTime()))}</Text>
+                  <Text style={[tw`text-heading font-bold`, { fontVariant: ['tabular-nums'] }]}>{formatElapsed(elapsedSeconds(active, now.getTime()))}</Text>
                 </Pressable>
               ) : !recordingEnabled ? (
-                <View style={tw`rounded-2xl border border-slate-200 bg-white p-4`}>
-                  <Text style={tw`font-bold text-lg text-cool-black`}>Recording isn’t on for you yet</Text>
-                  <Text style={tw`mt-1 text-sm text-slate-500`}>Your meeting notes still show up here.</Text>
+                <View style={tw`rounded-xl border border-line bg-card p-4`}>
+                  <Text style={tw`text-heading font-bold`}>Recording isn’t on for you yet</Text>
+                  <Text style={tw`mt-1 text-second`}>Your meeting notes still show up here.</Text>
                 </View>
               ) : (
                 <View style={tw`gap-3`}>
                   {suggestion ? (
-                    <View style={tw`rounded-2xl border border-slate-200 bg-white p-4`}>
-                      <Text style={tw`text-[11px] uppercase tracking-widest text-teal`}>{formatCountdown(suggestion.start)}</Text>
-                      <Text style={tw`mt-1 font-bold text-lg leading-snug text-cool-black`}>{suggestion.title}</Text>
+                    <View style={tw`rounded-xl border border-line bg-card p-4`}>
+                      <Text style={tw`text-detail font-semibold text-second`}>{formatCountdown(suggestion.start)}</Text>
+                      <Text style={tw`mt-1 text-heading font-bold`}>{suggestion.title}</Text>
                       <View style={tw`mt-1 gap-0.5`}>
                         <View style={tw`flex-row items-center gap-1.5`}>
-                          <Clock size={13} color={colors.slate500} />
-                          <Text style={tw`text-sm text-slate-500`}>{formatTimeRange(suggestion.start, suggestion.end)}</Text>
+                          <Clock size={16} color={colors.second} />
+                          <Text style={tw`flex-1 text-second`}>{formatTimeRange(suggestion.start, suggestion.end)}</Text>
                         </View>
                         {suggestion.location ? (
                           <View style={tw`flex-row items-center gap-1.5`}>
-                            <MapPin size={13} color={colors.slate500} />
-                            <Text style={tw`text-sm text-slate-500`}>{suggestion.location}</Text>
+                            <MapPin size={16} color={colors.second} />
+                            <Text style={tw`flex-1 text-second`}>{suggestion.location}</Text>
                           </View>
                         ) : null}
                       </View>
-                      <Button fullWidth color="coral" leftIcon={Mic} loading={starting === 'meeting'} disabled={starting !== null} style={tw`mt-4`} onPress={() => void recordMeeting()}>
+                      <Button fullWidth leftIcon={Mic} loading={starting === 'meeting'} disabled={starting !== null} style={tw`mt-4`} onPress={() => void recordMeeting()}>
                         Record this meeting
                       </Button>
                     </View>
                   ) : (
-                    <Text style={tw`px-1 text-sm text-slate-500`}>No more meetings today.</Text>
+                    <Text style={tw`px-1 text-second`}>No more meetings today.</Text>
                   )}
                   <Pressable
                     accessibilityRole="button"
                     accessibilityHint="Choose where the notes are filed, then start recording"
                     disabled={starting !== null}
                     onPress={() => setPicking('record')}
-                    style={({ pressed }) => [tw`flex-row items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4`, pressed && tw`bg-slate-50`, starting !== null && tw`opacity-50`]}>
-                    <View style={tw`h-10 w-10 items-center justify-center rounded-full bg-pale-coral/40`}>
-                      {starting === 'elsewhere' ? <ActivityIndicator size="small" color={colors.coral} /> : <Mic size={18} color={colors.darkCoral} />}
+                    style={({ pressed }) => [tw`flex-row items-center gap-3 rounded-xl border border-line bg-card p-4`, pressed && tw`bg-grey`, starting !== null && tw`opacity-50`]}>
+                    <View style={tw`h-10 w-10 items-center justify-center rounded-full bg-tint`}>
+                      {starting === 'elsewhere' ? <ActivityIndicator size="small" color={colors.blue} /> : <Mic size={20} color={colors.blue} />}
                     </View>
                     <View style={tw`flex-1`}>
-                      <Text style={tw`text-sm font-bold text-cool-black`}>Record without a meeting</Text>
-                      <Text style={tw`text-xs text-slate-500`}>File the notes in My notes or a notebook</Text>
+                      <Text style={tw`font-semibold`}>Record without a meeting</Text>
+                      <Text style={tw`text-detail text-second`}>File the notes in My notes or a notebook</Text>
                     </View>
                   </Pressable>
                 </View>
@@ -199,9 +205,7 @@ export function NotesHome({ onOpenProfile, onError }: { onOpenProfile: () => voi
             <View style={tw`px-4 pt-6`}>
               <Eyebrow>Recent notes</Eyebrow>
               {recent.length === 0 ? (
-                <View style={[tw`mt-2 rounded-xl border border-medium-gray bg-white px-4 py-6`, { borderStyle: 'dashed' }]}>
-                  <Text style={tw`text-center text-sm text-slate-500`}>Your meeting notes will show up here.</Text>
-                </View>
+                <EmptyState card message="Your meeting notes will show up here." style={tw`mt-2`} />
               ) : (
                 <View style={tw`mt-2 gap-2`}>
                   {recent.map((item) =>
@@ -211,14 +215,14 @@ export function NotesHome({ onOpenProfile, onError }: { onOpenProfile: () => voi
                         accessibilityRole="button"
                         accessibilityHint="Opens the note to edit"
                         onPress={() => openEditor({ pageId: item.page.id, title: item.page.title })}
-                        style={({ pressed }) => [tw`rounded-2xl border bg-white p-4`, pressed ? tw`border-medium-gray` : tw`border-slate-200`]}>
+                        style={({ pressed }) => [tw`rounded-xl border bg-card p-4`, pressed ? tw`border-edge` : tw`border-line`]}>
                         <View style={tw`flex-row items-start justify-between gap-3`}>
-                          <Text style={tw`flex-1 font-bold text-cool-black`}>{item.page.title}</Text>
-                          <Text style={tw`text-xs text-slate-400`}>{formatDayLabel(item.page.updatedAt)}</Text>
+                          <Text style={tw`flex-1 font-semibold`}>{item.page.title}</Text>
+                          <Text style={tw`text-detail text-second`}>{formatDayLabel(item.page.updatedAt)}</Text>
                         </View>
                         <View style={tw`mt-3 flex-row items-center gap-1`}>
-                          {item.page.notebook ? <BookOpen size={12} color={colors.slate500} /> : <PenLine size={12} color={colors.slate500} />}
-                          <Text numberOfLines={1} style={tw`flex-1 text-xs text-slate-500`}>
+                          {item.page.notebook ? <BookOpen size={14} color={colors.second} /> : <PenLine size={14} color={colors.second} />}
+                          <Text numberOfLines={1} style={tw`flex-1 text-detail text-second`}>
                             {item.page.notebook ?? 'My notes'}
                           </Text>
                         </View>
@@ -230,15 +234,15 @@ export function NotesHome({ onOpenProfile, onError }: { onOpenProfile: () => voi
                 </View>
               )}
               {notes.nextCursor ? (
-                <Button fullWidth variant="secondary" loading={loadingMore} disabled={loadingMore} style={tw`mt-3`} onPress={() => void loadMore().then((message) => message && onError(message))}>
+                <Button fullWidth variant="grey" loading={loadingMore} disabled={loadingMore} style={tw`mt-3`} onPress={() => void loadMore().then((message) => message && onError(message))}>
                   Load more
                 </Button>
               ) : null}
             </View>
 
             <View style={tw`mt-5 flex-row items-center justify-center gap-1.5 px-6`}>
-              <RefreshCw size={12} color={colors.slate500} />
-              <Text style={tw`text-center text-xs text-slate-500`}>Notes save to each meeting’s page in DALI OS</Text>
+              <RefreshCw size={14} color={colors.second} />
+              <Text style={tw`shrink text-center text-detail text-second`}>Notes save to each meeting’s page in DALI OS</Text>
             </View>
           </>
         ) : null}

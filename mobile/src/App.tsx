@@ -3,9 +3,11 @@ import { Animated, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as ExpoSplash from 'expo-splash-screen';
+import { LucideProvider } from 'lucide-react-native';
 import { useFonts } from 'expo-font';
 import { Mulish_400Regular, Mulish_600SemiBold, Mulish_700Bold } from '@expo-google-fonts/mulish';
-import { tw } from './theme';
+import { useTheme } from './theme';
+import { useReducedMotion } from './hooks/useReducedMotion';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { DataProvider, useData } from './contexts/DataContext';
 import { NotesProvider, useNotes, type MeetingTarget } from './contexts/NotesContext';
@@ -26,6 +28,9 @@ import { TimeTab } from './components/time/TimeTab';
 
 ExpoSplash.preventAutoHideAsync();
 
+/** Every icon's line weight, whatever its size. */
+const ICON_STROKE = 1.75;
+
 type Stage = 'landing' | 'syncing' | 'app';
 
 export default function App() {
@@ -34,23 +39,26 @@ export default function App() {
   if (!fontsLoaded) return null;
 
   return (
-    <SafeAreaProvider>
-      <AuthProvider>
-        <DataProvider>
-          <TimeProvider>
-            <NotesProvider>
-              <ExpensesProvider>
-                <Shell />
-              </ExpensesProvider>
-            </NotesProvider>
-          </TimeProvider>
-        </DataProvider>
-      </AuthProvider>
-    </SafeAreaProvider>
+    <LucideProvider strokeWidth={ICON_STROKE} absoluteStrokeWidth>
+      <SafeAreaProvider>
+        <AuthProvider>
+          <DataProvider>
+            <TimeProvider>
+              <NotesProvider>
+                <ExpensesProvider>
+                  <Shell />
+                </ExpensesProvider>
+              </NotesProvider>
+            </TimeProvider>
+          </DataProvider>
+        </AuthProvider>
+      </SafeAreaProvider>
+    </LucideProvider>
   );
 }
 
 function Shell() {
+  const { dark, tw } = useTheme();
   const auth = useAuth();
   const { reset } = useData();
   const time = useTime();
@@ -122,10 +130,10 @@ function Shell() {
   const panel = (id: TabId) => [tw`absolute inset-0`, tab !== id && { display: 'none' as const }];
 
   return (
-    <View style={tw`flex-1 bg-dark-navy`}>
-      <StatusBar style={stage === 'app' && !(tab === 'notes' && notes.active && notes.recorderVisible) ? 'dark' : 'light'} />
+    <View style={tw`flex-1 bg-brand-dark-navy`}>
+      <StatusBar style={stage === 'app' && !dark ? 'dark' : 'light'} />
       {stage === 'app' ? (
-        <View style={tw`flex-1 bg-cool-white`}>
+        <View style={tw`flex-1 bg-page`}>
           <View style={tw`flex-1`}>
             <View style={panel('time')}>
               <TimeTab onOpenProfile={openProfile} />
@@ -164,9 +172,15 @@ function Shell() {
 }
 
 function FadeIn({ children }: { children: React.ReactNode }) {
+  const { tw } = useTheme();
+  const reduced = useReducedMotion();
   const opacity = useRef(new Animated.Value(0)).current;
   useEffect(() => {
+    if (reduced) {
+      opacity.setValue(1);
+      return;
+    }
     Animated.timing(opacity, { toValue: 1, duration: 350, useNativeDriver: true }).start();
-  }, [opacity]);
-  return <Animated.View style={[tw`absolute inset-0 bg-dark-navy`, { opacity }]}>{children}</Animated.View>;
+  }, [opacity, reduced]);
+  return <Animated.View style={[tw`absolute inset-0 bg-brand-dark-navy`, { opacity }]}>{children}</Animated.View>;
 }

@@ -2,7 +2,7 @@ import React from 'react';
 import { Pressable, View } from 'react-native';
 import { addDays, format, isSameDay } from 'date-fns';
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
-import { colors, tw } from '../../theme';
+import { useTheme } from '../../theme';
 import type { CalendarEvent } from '../../types/calendar';
 import { now } from '../../utils/time';
 import { IconButton } from '../ui/IconButton';
@@ -18,13 +18,14 @@ interface WeekStripProps {
 }
 
 export function WeekStrip({ weekStart, selected, events, onSelect, onPrev, onNext }: WeekStripProps) {
+  const { colors, tw } = useTheme();
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   return (
-    <View style={tw`flex-row items-center gap-1 border-b border-slate-200 bg-white px-1 pb-3 pt-2`}>
-      <IconButton label="Previous week" size="sm" onPress={onPrev}>
-        <ChevronLeft size={18} color={colors.navy} />
+    <View style={tw`flex-row items-center border-b border-line bg-page pb-2`}>
+      <IconButton label="Previous week" onPress={onPrev}>
+        <ChevronLeft size={20} color={colors.text} />
       </IconButton>
-      <View accessibilityLabel="Choose a day" style={tw`flex-1 flex-row gap-0.5`}>
+      <View accessibilityLabel="Choose a day" style={tw`flex-1 flex-row`}>
         {days.map((day) => {
           const isSelected = isSameDay(day, selected);
           const isToday = isSameDay(day, now());
@@ -37,26 +38,26 @@ export function WeekStrip({ weekStart, selected, events, onSelect, onPrev, onNex
               accessibilityLabel={`${format(day, 'EEEE, MMMM d')}${count ? `, ${count} events` : ''}`}
               onPress={() => onSelect(day)}
               style={({ pressed }) => [
-                tw`flex-1 items-center gap-1 rounded-xl py-1.5`,
-                isSelected ? tw`bg-navy` : pressed ? tw`bg-slate-100` : null,
+                tw`min-h-14 flex-1 items-center justify-center gap-0.5 rounded-lg py-1.5`,
+                isSelected ? tw`bg-tint` : pressed ? tw`bg-grey` : null,
               ]}>
-              <Text style={[tw`text-[10px] uppercase`, isSelected ? tw`text-pale-blue` : tw`text-slate-400`]}>
+              <Text maxFontSizeMultiplier={1.4} style={[tw`text-tag`, isSelected ? tw`text-text` : tw`text-second`]}>
                 {format(day, 'EEEEE')}
               </Text>
-              <Text style={[tw`text-base font-bold`, isSelected ? tw`text-white` : isToday ? tw`text-teal` : tw`text-cool-black`]}>
+              <Text maxFontSizeMultiplier={1.4} style={[isSelected || isToday ? tw`font-bold` : tw`font-semibold`, isToday && !isSelected && tw`text-blue`]}>
                 {format(day, 'd')}
               </Text>
               <View style={tw`h-1 flex-row gap-0.5`}>
                 {Array.from({ length: Math.min(count, 3) }).map((_, i) => (
-                  <View key={i} style={[tw`h-1 w-1 rounded-full`, isSelected ? tw`bg-pale-teal` : tw`bg-teal`]} />
+                  <View key={i} style={tw`h-1 w-1 rounded-full bg-blue`} />
                 ))}
               </View>
             </Pressable>
           );
         })}
       </View>
-      <IconButton label="Next week" size="sm" onPress={onNext}>
-        <ChevronRight size={18} color={colors.navy} />
+      <IconButton label="Next week" onPress={onNext}>
+        <ChevronRight size={20} color={colors.text} />
       </IconButton>
     </View>
   );

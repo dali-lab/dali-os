@@ -1,15 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { addWeeks, format, isSameDay, startOfWeek } from 'date-fns';
 import { CalendarCheck, Plus } from 'lucide-react-native';
-import { colors, tw } from '../../theme';
+import { useTheme } from '../../theme';
 import { useData, weekKey } from '../../contexts/DataContext';
 import type { MeetingTarget } from '../../contexts/NotesContext';
 import { useNow } from '../../hooks/useNow';
 import { formatClock, formatDayLabel, toMs } from '../../utils/time';
 import { TopBar } from '../TopBar';
 import { Button } from '../ui/Button';
-import { ErrorState, LoadingState } from '../ui/StateViews';
+import { Refresh } from '../ui/Refresh';
+import { EmptyState, ErrorState, LoadingState } from '../ui/StateViews';
 import { IconButton } from '../ui/IconButton';
 import { Text } from '../ui/Text';
 import { Toast } from '../ui/Toast';
@@ -20,11 +21,12 @@ import { UpNextCard } from './UpNextCard';
 import { WeekStrip } from './WeekStrip';
 
 function NowLine({ now }: { now: Date }) {
+  const { tw } = useTheme();
   return (
     <View accessibilityLabel={`Now, ${formatClock(now)}`} style={tw`flex-row items-center gap-2 py-0.5`}>
-      <Text style={tw`w-14 text-right text-[11px] font-bold text-coral`}>{formatClock(now)}</Text>
-      <View style={tw`h-2 w-2 rounded-full bg-coral`} />
-      <View style={tw`h-px flex-1 bg-coral`} />
+      <Text style={tw`text-tag font-bold text-danger`}>{formatClock(now)}</Text>
+      <View style={tw`h-2 w-2 rounded-full bg-danger`} />
+      <View style={tw`h-px flex-1 bg-danger`} />
     </View>
   );
 }
@@ -37,6 +39,7 @@ interface CalendarTabProps {
 }
 
 export function CalendarTab({ onOpenProfile, onRecordMeeting, onTakeNotes, onViewNote }: CalendarTabProps) {
+  const { colors, tw } = useTheme();
   const today = useNow(60_000);
   const { weeks, loadWeek, setRsvp } = useData();
   const [selectedDate, setSelectedDate] = useState<Date>(today);
@@ -77,19 +80,19 @@ export function CalendarTab({ onOpenProfile, onRecordMeeting, onTakeNotes, onVie
   };
 
   return (
-    <View style={tw`flex-1 bg-cool-white`}>
+    <View style={tw`flex-1 bg-page`}>
       <TopBar
         title={format(weekStart, 'MMMM')}
         onOpenProfile={onOpenProfile}
         actions={
           <>
             {!isToday ? (
-              <Button size="sm" variant="ghost" color="navy" onPress={goToday}>
+              <Button variant="plain" onPress={goToday}>
                 Today
               </Button>
             ) : null}
             <IconButton label="New event" onPress={() => setCreating(true)}>
-              <Plus size={20} color={colors.navy} />
+              <Plus size={20} color={colors.text} />
             </IconButton>
           </>
         }
@@ -104,7 +107,7 @@ export function CalendarTab({ onOpenProfile, onRecordMeeting, onTakeNotes, onVie
       />
       <ScrollView
         contentContainerStyle={tw`pb-8`}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.teal} colors={[colors.teal]} />}>
+        refreshControl={<Refresh refreshing={refreshing} onRefresh={refresh} />}>
         {!week?.data && week?.error ? <ErrorState message={week.error} onRetry={() => void loadWeek(weekStart)} /> : null}
         {!week?.data && !week?.error ? <LoadingState /> : null}
         {week?.data ? (
@@ -112,28 +115,24 @@ export function CalendarTab({ onOpenProfile, onRecordMeeting, onTakeNotes, onVie
         {nextEvent ? <UpNextCard event={nextEvent} onOpen={() => setSelectedEventId(nextEvent.id)} /> : null}
 
         <View style={tw`px-4 pt-5`}>
-          <View style={tw`flex-row items-baseline justify-between`}>
-            <Text accessibilityRole="header" style={tw`font-bold text-lg text-navy`}>
+          <View style={tw`flex-row items-baseline justify-between gap-3`}>
+            <Text accessibilityRole="header" style={tw`shrink text-heading font-bold`}>
               {formatDayLabel(selectedDate)}
-              {isToday ? <Text style={tw`text-sm text-slate-500`}>{`  ${format(today, 'EEE, MMM d')}`}</Text> : null}
+              {isToday ? <Text style={tw`text-detail text-second`}>{`  ${format(today, 'EEE, MMM d')}`}</Text> : null}
             </Text>
-            <Text style={tw`text-xs text-slate-400`}>
+            <Text style={tw`text-detail text-second`}>
               {dayEvents.length} meeting{dayEvents.length === 1 ? '' : 's'}
             </Text>
           </View>
 
           {allDay.map((e) => (
-            <View key={e.id} style={tw`mt-2 self-start rounded-full bg-coral px-3 py-1`}>
-              <Text style={tw`text-[11px] uppercase tracking-wider text-white`}>{e.title}</Text>
+            <View key={e.id} style={tw`mt-2 rounded-xl border border-line bg-card px-3 py-2`}>
+              <Text style={tw`text-detail font-semibold`}>{e.title}</Text>
             </View>
           ))}
 
           {dayEvents.length === 0 ? (
-            <View style={[tw`mt-3 items-center rounded-2xl border border-medium-gray bg-white px-6 py-10`, { borderStyle: 'dashed' }]}>
-              <CalendarCheck size={28} color={colors.teal} />
-              <Text style={tw`mt-2 font-bold text-cool-black`}>No meetings</Text>
-              <Text style={tw`text-sm text-slate-500`}>Enjoy the open time.</Text>
-            </View>
+            <EmptyState card icon={CalendarCheck} title="No meetings" message="Enjoy the open time." style={tw`mt-3 py-10`} />
           ) : (
             <View style={tw`mt-3 gap-2`}>
               {dayEvents.map((e, i) => (

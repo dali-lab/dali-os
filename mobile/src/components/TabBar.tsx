@@ -1,10 +1,11 @@
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 import { Animated, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CalendarDays, FolderKanban, Mic, Ticket, Timer, type LucideIcon } from 'lucide-react-native';
-import { colors, tw } from '../theme';
+import { useTheme } from '../theme';
 import { useNotes } from '../contexts/NotesContext';
 import { useTime } from '../contexts/TimeContext';
+import { usePulse } from '../hooks/usePulse';
 import { useNow } from '../hooks/useNow';
 import type { TabId } from '../types/navigation';
 import { formatShortElapsed } from '../utils/hours';
@@ -19,21 +20,13 @@ const TABS: { id: TabId; label: string; icon: LucideIcon }[] = [
 ];
 
 function RecordingDot() {
-  const t = useRef(new Animated.Value(1)).current;
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(t, { toValue: 0.3, duration: 600, useNativeDriver: true }),
-        Animated.timing(t, { toValue: 1, duration: 600, useNativeDriver: true }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [t]);
-  return <Animated.View style={[tw`absolute -right-1 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-coral`, { opacity: t }]} />;
+  const { tw } = useTheme();
+  const opacity = usePulse(0.3);
+  return <Animated.View style={[tw`absolute right-2.5 top-0 h-2.5 w-2.5 rounded-full border-2 border-card bg-active`, { opacity }]} />;
 }
 
 export function TabBar({ active, onChange }: { active: TabId; onChange: (tab: TabId) => void }) {
+  const { colors, tw } = useTheme();
   const insets = useSafeAreaInsets();
   const { timer } = useTime();
   const { active: recording } = useNotes();
@@ -42,10 +35,9 @@ export function TabBar({ active, onChange }: { active: TabId; onChange: (tab: Ta
   const isRecording = recording?.phase === 'recording';
 
   return (
-    <View accessibilityRole="tabbar" style={[tw`flex-row border-t border-slate-200 bg-white`, { paddingBottom: insets.bottom }]}>
+    <View accessibilityRole="tabbar" style={[tw`flex-row border-t border-line bg-card`, { paddingBottom: insets.bottom }]}>
       {TABS.map(({ id, label, icon: I }) => {
         const isActive = id === active;
-        const tint = isActive ? colors.teal : colors.slate400;
         const showTimer = id === 'time' && timerLabel;
         const a11y = showTimer ? `${label}, clocked in` : id === 'notes' && isRecording ? `${label}, recording` : label;
         return (
@@ -55,13 +47,16 @@ export function TabBar({ active, onChange }: { active: TabId; onChange: (tab: Ta
             accessibilityState={{ selected: isActive }}
             accessibilityLabel={a11y}
             onPress={() => onChange(id)}
-            style={tw`h-16 flex-1 items-center justify-center gap-0.5`}>
-            <View>
-              <I size={22} color={tint} strokeWidth={isActive ? 2.4 : 2} />
-              {showTimer ? <View style={tw`absolute -right-1 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-light-green`} /> : null}
+            style={tw`min-h-16 flex-1 items-center justify-center gap-0.5 py-1.5`}>
+            <View style={[tw`h-7 w-12 items-center justify-center rounded-full`, isActive && tw`bg-tint`]}>
+              <I size={22} color={isActive ? colors.blue : colors.second} />
+              {showTimer ? <View style={tw`absolute right-2.5 top-0 h-2.5 w-2.5 rounded-full border-2 border-card bg-active`} /> : null}
               {id === 'notes' && isRecording ? <RecordingDot /> : null}
             </View>
-            <Text style={[tw`text-[11px]`, { color: showTimer ? colors.green : tint, fontVariant: ['tabular-nums'] }, (isActive || showTimer) && tw`font-bold`]}>
+            <Text
+              numberOfLines={1}
+              maxFontSizeMultiplier={1.4}
+              style={[tw`text-tag`, isActive ? tw`font-bold text-text` : tw`text-second`, showTimer && [tw`font-bold`, { fontVariant: ['tabular-nums'] }]]}>
               {showTimer ? timerLabel : label}
             </Text>
           </Pressable>

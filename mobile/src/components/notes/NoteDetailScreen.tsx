@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { format } from 'date-fns';
 import { Check, CheckCircle2, Flag, PenLine, RefreshCw, Sparkles, Timer } from 'lucide-react-native';
-import { colors, tw } from '../../theme';
+import { useTheme } from '../../theme';
 import { api, errorMessage } from '../../api/client';
 import type { NoteDetail, OutlineItem } from '../../api/contract';
 import { useNotes } from '../../contexts/NotesContext';
@@ -18,7 +18,7 @@ import { Tag } from '../ui/Tag';
 import { Text } from '../ui/Text';
 import { Toast } from '../ui/Toast';
 
-const SPEAKER_COLORS = [colors.teal, colors.purple, colors.coral, colors.navy, colors.green];
+const SPEAKER_COLORS = ['active', 'queued', 'waiting', 'blue', 'done'] as const;
 
 const STATUS_MESSAGE: Record<string, string> = {
   Pending: 'This recording hasn’t started yet.',
@@ -28,6 +28,7 @@ const STATUS_MESSAGE: Record<string, string> = {
 };
 
 function Outline({ items }: { items: OutlineItem[] }) {
+  const { colors, tw } = useTheme();
   let section = '';
   return (
     <View>
@@ -43,15 +44,15 @@ function Outline({ items }: { items: OutlineItem[] }) {
         const indent = { marginLeft: item.depth * 14 };
         if (/decision/i.test(section) && item.kind !== 'text') {
           return (
-            <View key={i} style={[tw`mt-1.5 flex-row gap-2 rounded-xl bg-light-yellow/60 px-3 py-2`, indent]}>
-              <Flag size={14} color={colors.darkNavy} style={tw`mt-0.5`} />
-              <Text style={tw`flex-1 text-sm text-cool-black`}>{item.text}</Text>
+            <View key={i} style={[tw`mt-1.5 flex-row gap-2 rounded-lg bg-grey px-3 py-2`, indent]}>
+              <Flag size={16} color={colors.second} style={tw`mt-0.5`} />
+              <Text style={tw`flex-1`}>{item.text}</Text>
             </View>
           );
         }
         if (item.kind === 'text') {
           return (
-            <Text key={i} style={[tw`mt-1.5 text-[15px] leading-relaxed text-dark-gray`, indent]}>
+            <Text key={i} style={[tw`mt-1.5`, indent]}>
               {item.text}
             </Text>
           );
@@ -59,13 +60,13 @@ function Outline({ items }: { items: OutlineItem[] }) {
         return (
           <View key={i} style={[tw`mt-1.5 flex-row gap-2`, indent]}>
             {item.kind === 'check' ? (
-              <View style={[tw`mt-0.5 h-4 w-4 items-center justify-center rounded border`, item.checked ? tw`border-teal bg-teal` : tw`border-slate-300`]}>
-                {item.checked ? <Check size={10} color={colors.white} strokeWidth={3} /> : null}
+              <View style={[tw`mt-0.5 h-[18px] w-[18px] items-center justify-center rounded border-2`, item.checked ? tw`border-blue bg-blue` : tw`border-edge`]}>
+                {item.checked ? <Check size={12} color={colors.card} /> : null}
               </View>
             ) : (
-              <View style={tw`mt-[7px] h-1.5 w-1.5 rounded-full bg-teal`} />
+              <View style={tw`mt-[7px] h-1.5 w-1.5 rounded-full bg-blue`} />
             )}
-            <Text style={tw`flex-1 text-sm text-dark-gray`}>{item.text}</Text>
+            <Text style={tw`flex-1`}>{item.text}</Text>
           </View>
         );
       })}
@@ -74,6 +75,7 @@ function Outline({ items }: { items: OutlineItem[] }) {
 }
 
 export function NoteDetailScreen({ recordingId, onBack }: { recordingId: string; onBack: () => void }) {
+  const { colors, tw } = useTheme();
   const { load: reloadNotes, editing, openEditor } = useNotes();
   const { getRole, logMeeting } = useTime();
   const [note, setNote] = useState<NoteDetail | null>(null);
@@ -122,7 +124,7 @@ export function NoteDetailScreen({ recordingId, onBack }: { recordingId: string;
 
   if (!note) {
     return (
-      <View style={tw`flex-1 bg-white`}>
+      <View style={tw`flex-1 bg-page`}>
         <NavHeader title="Meeting notes" onBack={onBack} />
         {error ? <ErrorState message={error} onRetry={() => void fetchNote()} /> : <LoadingState />}
       </View>
@@ -161,7 +163,7 @@ export function NoteDetailScreen({ recordingId, onBack }: { recordingId: string;
 
 
   return (
-    <View style={tw`flex-1 bg-white`}>
+    <View style={tw`flex-1 bg-page`}>
       <NavHeader
         onBack={onBack}
         title={note.title}
@@ -173,24 +175,24 @@ export function NoteDetailScreen({ recordingId, onBack }: { recordingId: string;
               accessibilityLabel="Edit notes"
               onPress={() => openEditor({ pageId: note.pageId as string, title: note.title })}
               hitSlop={8}
-              style={tw`flex-row items-center gap-1 px-2`}>
-              <PenLine size={16} color={colors.navy} />
-              <Text style={tw`text-sm font-bold text-navy`}>Edit</Text>
+              style={tw`flex-row items-center min-h-11 gap-1.5 px-2`}>
+              <PenLine size={18} color={colors.blue} />
+              <Text style={tw`font-bold text-blue`}>Edit</Text>
             </Pressable>
           ) : undefined
         }
       />
 
-      <View style={tw`border-b border-slate-200 px-4 py-2.5`}>
-        <View accessibilityRole="tablist" style={tw`flex-row gap-1 rounded-xl bg-slate-100 p-1`}>
+      <View style={tw`px-4 pt-3`}>
+        <View accessibilityRole="tablist" style={tw`flex-row rounded-lg bg-well p-1`}>
           {(['notes', 'transcript'] as const).map((v) => (
             <Pressable
               key={v}
               accessibilityRole="tab"
               accessibilityState={{ selected: view === v }}
               onPress={() => setView(v)}
-              style={[tw`flex-1 items-center rounded-lg py-1.5`, view === v && tw`bg-white`]}>
-              <Text style={[tw`text-sm capitalize`, view === v ? tw`font-bold text-navy` : tw`text-slate-500`]}>{v}</Text>
+              style={[tw`min-h-11 flex-1 items-center justify-center rounded-md`, view === v && tw`bg-thumb`]}>
+              <Text style={[tw`capitalize`, view === v ? tw`font-bold` : tw`text-second`]}>{v}</Text>
             </Pressable>
           ))}
         </View>
@@ -209,26 +211,22 @@ export function NoteDetailScreen({ recordingId, onBack }: { recordingId: string;
                   ))}
                 </View>
               ) : null}
-              {note.project ? (
-                <Tag size="sm" tone="green">
-                  {note.project.name}
-                </Tag>
-              ) : null}
+              {note.project ? <Tag>{note.project.name}</Tag> : null}
             </View>
 
             {note.status !== 'Done' ? (
-              <View style={tw`mt-4 rounded-xl bg-cool-white p-3`}>
-                <Text style={[tw`text-sm`, note.status === 'Failed' ? tw`text-dark-coral` : tw`text-dark-gray`]}>
+              <View style={tw`mt-4 rounded-lg bg-grey p-3`}>
+                <Text style={note.status === 'Failed' && tw`text-danger`}>
                   {note.status === 'Failed' ? note.error ?? 'Transcription failed.' : STATUS_MESSAGE[note.status]}
                 </Text>
               </View>
             ) : null}
 
             {note.status === 'Done' && !note.enhancedAt && note.canEdit ? (
-              <View style={tw`mt-4 flex-row items-center gap-3 rounded-xl border border-slate-200 p-3`}>
-                <Sparkles size={18} color={colors.teal} />
-                <Text style={tw`flex-1 text-sm text-dark-gray`}>Turn the transcript into notes on the meeting page.</Text>
-                <Button size="sm" loading={busy === 'enhance'} onPress={() => void writeNotes()}>
+              <View style={tw`mt-4 flex-row items-center gap-3 rounded-xl border border-line bg-card p-3`}>
+                <Sparkles size={20} color={colors.blue} />
+                <Text style={tw`flex-1`}>Turn the transcript into notes on the meeting page.</Text>
+                <Button loading={busy === 'enhance'} onPress={() => void writeNotes()}>
                   Write notes
                 </Button>
               </View>
@@ -239,32 +237,28 @@ export function NoteDetailScreen({ recordingId, onBack }: { recordingId: string;
             {note.actionItems.length > 0 ? (
               <>
                 <Eyebrow style={tw`mt-5`}>Action items</Eyebrow>
-                <View style={tw`mt-1.5 overflow-hidden rounded-xl border border-slate-200`}>
+                <View style={tw`mt-1.5 overflow-hidden rounded-xl border border-line bg-card`}>
                   {note.actionItems.map((a, i) => {
                     const isSelected = selected.includes(a.index);
                     const meta = (
                       <View style={tw`mt-1 flex-row items-center gap-1.5`}>
                         {a.ownerName ? <Avatar name={a.ownerName} size="xs" /> : null}
-                        <Text style={tw`text-xs text-slate-500`}>
+                        <Text style={tw`text-detail text-second`}>
                           {a.ownerName ?? 'Unassigned'}
                           {a.due ? ` · Due ${formatShortDate(a.due)}` : ''}
                         </Text>
                       </View>
                     );
-                    const row = [tw`flex-row items-start gap-3 px-3 py-2.5`, i > 0 && tw`border-t border-slate-100`];
+                    const row = [tw`flex-row items-start min-h-12 gap-3 px-3 py-2.5`, i > 0 && tw`border-t border-line`];
                     if (a.taskId || !canCreateTasks) {
                       return (
                         <View key={a.index} style={row}>
-                          {a.taskId ? <CheckCircle2 size={20} color={colors.teal} /> : <View style={tw`mt-[7px] h-1.5 w-1.5 rounded-full bg-teal`} />}
+                          {a.taskId ? <CheckCircle2 size={20} color={colors.blue} /> : <View style={tw`mt-[7px] h-1.5 w-1.5 rounded-full bg-blue`} />}
                           <View style={tw`flex-1`}>
-                            <Text style={tw`text-sm font-bold text-cool-black`}>{a.text}</Text>
+                            <Text style={tw`font-semibold`}>{a.text}</Text>
                             {meta}
                           </View>
-                          {a.taskId ? (
-                            <Tag size="sm" tone="green">
-                              Task created
-                            </Tag>
-                          ) : null}
+                          {a.taskId ? <Tag status="done">Task created</Tag> : null}
                         </View>
                       );
                     }
@@ -274,12 +268,12 @@ export function NoteDetailScreen({ recordingId, onBack }: { recordingId: string;
                         accessibilityRole="checkbox"
                         accessibilityState={{ checked: isSelected }}
                         onPress={() => setSelected((s) => (s.includes(a.index) ? s.filter((x) => x !== a.index) : [...s, a.index]))}
-                        style={({ pressed }) => [...row, pressed && tw`bg-slate-50`]}>
-                        <View style={[tw`mt-0.5 h-5 w-5 items-center justify-center rounded-md border-2`, isSelected ? tw`border-teal bg-teal` : tw`border-slate-300`]}>
-                          {isSelected ? <Check size={12} color={colors.white} strokeWidth={3} /> : null}
+                        style={({ pressed }) => [...row, pressed && tw`bg-grey`]}>
+                        <View style={[tw`mt-0.5 h-5 w-5 items-center justify-center rounded-md border-2`, isSelected ? tw`border-blue bg-blue` : tw`border-edge`]}>
+                          {isSelected ? <Check size={14} color={colors.card} /> : null}
                         </View>
                         <View style={tw`flex-1`}>
-                          <Text style={tw`text-sm font-bold text-cool-black`}>{a.text}</Text>
+                          <Text style={tw`font-semibold`}>{a.text}</Text>
                           {meta}
                         </View>
                       </Pressable>
@@ -289,8 +283,7 @@ export function NoteDetailScreen({ recordingId, onBack }: { recordingId: string;
                 {canCreateTasks && note.actionItems.some((a) => !a.taskId) ? (
                   <Button
                     fullWidth
-                    variant="secondary"
-                    color="navy"
+                    variant="grey"
                     style={tw`mt-3`}
                     disabled={pending.length === 0}
                     loading={busy === 'tasks'}
@@ -302,22 +295,22 @@ export function NoteDetailScreen({ recordingId, onBack }: { recordingId: string;
             ) : null}
 
             {note.meeting ? (
-              <View style={tw`mt-6 flex-row items-center gap-3 rounded-xl border border-slate-200 p-3`}>
-                <View style={tw`h-9 w-9 items-center justify-center rounded-lg bg-pale-blue`}>
-                  <Timer size={16} color={colors.navy} />
+              <View style={tw`mt-6 flex-row items-center gap-3 rounded-xl border border-line bg-card p-3`}>
+                <View style={tw`h-10 w-10 items-center justify-center rounded-lg bg-tint`}>
+                  <Timer size={20} color={colors.blue} />
                 </View>
                 <View style={tw`flex-1`}>
-                  <Text style={tw`text-sm font-bold text-cool-black`}>{logged ? 'On your timesheet' : 'Log this meeting'}</Text>
-                  <Text style={tw`text-xs text-slate-500`}>
+                  <Text style={tw`font-semibold`}>{logged ? 'On your timesheet' : 'Log this meeting'}</Text>
+                  <Text style={tw`text-detail text-second`}>
                     {logged
                       ? [formatHours(logged.hours), getRole(logged.roleRefId)?.label].filter(Boolean).join(' · ')
                       : `${formatHours(hoursBetween(new Date(note.meeting.start), new Date(note.meeting.end)))} from the calendar`}
                   </Text>
                 </View>
                 {logged ? (
-                  <CheckCircle2 size={20} color={colors.teal} accessibilityLabel="Logged" />
+                  <CheckCircle2 size={20} color={colors.blue} accessibilityLabel="Logged" />
                 ) : (
-                  <Button size="sm" loading={busy === 'log'} onPress={() => void logThisMeeting()}>
+                  <Button loading={busy === 'log'} onPress={() => void logThisMeeting()}>
                     Add
                   </Button>
                 )}
@@ -325,22 +318,25 @@ export function NoteDetailScreen({ recordingId, onBack }: { recordingId: string;
             ) : null}
 
             <View style={tw`mt-5 flex-row items-center gap-1.5`}>
-              <RefreshCw size={12} color={colors.slate500} />
-              <Text style={tw`text-xs text-slate-500`}>Saved to this meeting’s notes page in DALI OS</Text>
+              <RefreshCw size={14} color={colors.second} />
+              <Text style={tw`flex-1 text-detail text-second`}>Saved to this meeting’s notes page in DALI OS</Text>
             </View>
           </>
         ) : note.lines.length === 0 ? (
-          <Text style={tw`py-10 text-center text-sm text-slate-500`}>No transcript was captured.</Text>
+          <Text style={tw`py-10 text-center text-second`}>No transcript was captured.</Text>
         ) : (
           <View style={tw`gap-4`}>
             {note.lines.map((l) => {
               const colorIndex = Math.max(0, speakerKeys.indexOf(l.speaker ?? ''));
               return (
                 <View key={`${l.at}-${l.speaker}`}>
-                  <Text style={[tw`text-xs font-bold`, { color: SPEAKER_COLORS[colorIndex % SPEAKER_COLORS.length] }]}>
-                    {(l.speaker && note.speakerNames[l.speaker]) || 'Speaker'} <Text style={tw`text-slate-400`}>{formatTimestamp(l.at)}</Text>
-                  </Text>
-                  <Text style={tw`mt-0.5 text-[15px] leading-snug text-dark-gray`}>{l.text}</Text>
+                  <View style={tw`flex-row items-center gap-1.5`}>
+                    <View style={[tw`h-2 w-2 rounded-full`, { backgroundColor: colors[SPEAKER_COLORS[colorIndex % SPEAKER_COLORS.length]] }]} />
+                    <Text style={tw`flex-1 text-detail font-semibold`}>
+                      {(l.speaker && note.speakerNames[l.speaker]) || 'Speaker'} <Text style={tw`text-second`}>{formatTimestamp(l.at)}</Text>
+                    </Text>
+                  </View>
+                  <Text style={tw`mt-0.5`}>{l.text}</Text>
                 </View>
               );
             })}

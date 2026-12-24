@@ -1,14 +1,12 @@
 import React from 'react';
 import { View } from 'react-native';
-import { tw } from '../../theme';
+import { useTheme } from '../../theme';
 import { Text } from './Text';
 
 const SIZES = {
   xs: { box: 24, text: 10 },
   sm: { box: 32, text: 12 },
-  md: { box: 48, text: 14 },
   lg: { box: 64, text: 18 },
-  xl: { box: 96, text: 24 },
 };
 
 export function initials(name: string) {
@@ -18,17 +16,19 @@ export function initials(name: string) {
   return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
 }
 
-export function Avatar({ name, size = 'md', ring = false }: { name: string; size?: keyof typeof SIZES; ring?: boolean }) {
+/** `ring` separates overlapping avatars, in the color of the card they sit on. */
+export function Avatar({ name, label, size = 'sm', ring = false }: { name: string; label?: string; size?: keyof typeof SIZES; ring?: boolean }) {
+  const { tw } = useTheme();
   const s = SIZES[size];
+  const box = ring ? s.box + 4 : s.box;
   return (
     <View
       accessibilityRole="image"
       accessibilityLabel={name}
-      style={[
-        tw`items-center justify-center rounded-full bg-[#E5E5E5]`,
-        ring ? { width: s.box + 4, height: s.box + 4, borderWidth: 2, borderColor: 'white' } : { width: s.box, height: s.box },
-      ]}>
-      <Text style={[tw`font-bold text-[#404040]`, { fontSize: s.text }]}>{initials(name)}</Text>
+      style={[tw`items-center justify-center rounded-full bg-line`, ring && tw`border-2 border-card`, { width: box, height: box }]}>
+      <Text maxFontSizeMultiplier={1.2} style={[tw`font-bold`, { fontSize: s.text, lineHeight: s.text * 1.4 }]}>
+        {label ?? initials(name)}
+      </Text>
     </View>
   );
 }
