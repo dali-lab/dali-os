@@ -327,7 +327,7 @@ export function RepeatField({
                             "flex aspect-square min-w-0 items-center justify-center rounded-full text-[11px] font-semibold transition-colors",
                             on
                               ? "bg-os-accent text-os-on-accent"
-                              : "border border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+                              : "border border-border bg-os-field text-muted-foreground hover:bg-muted hover:text-foreground",
                           )}
                         >
                           {chip}
@@ -350,7 +350,7 @@ export function RepeatField({
                   onChange={(v) => onChange({ ...value, monthlyMode: v as MonthlyMode })}
                   options={monthlyOptions}
                   ariaLabel="Which day each month it repeats"
-                  buttonClassName="inline-flex h-8 w-full items-center justify-between gap-1 rounded-md border border-border bg-background px-2 text-sm text-foreground transition-colors hover:bg-muted/40"
+                  buttonClassName="inline-flex h-8 w-full items-center justify-between gap-1 rounded-md border border-border bg-os-field px-2 text-sm text-foreground transition-colors hover:bg-muted/40"
                 />
               </>
             )}
@@ -362,7 +362,7 @@ export function RepeatField({
                 onChange={(v) => pickEnd(v as RepeatEnd["type"])}
                 options={endOptions}
                 ariaLabel="When the repeat ends"
-                buttonClassName="inline-flex h-8 w-full items-center justify-between gap-1 rounded-md border border-border bg-background px-2 text-sm text-foreground transition-colors hover:bg-muted/40"
+                buttonClassName="inline-flex h-8 w-full items-center justify-between gap-1 rounded-md border border-border bg-os-field px-2 text-sm text-foreground transition-colors hover:bg-muted/40"
               />
 
               {hint && <p className={HINT}>{hint}</p>}

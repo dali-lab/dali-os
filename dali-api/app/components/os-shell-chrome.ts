@@ -20,7 +20,7 @@ import { cn } from '~/lib/cn'
 // reads as a different surface from the card it drops out of, which is what
 // made the account menu look out of place against the rail.
 export const osMenuClass =
-  'rounded-[14px] border border-os-container bg-os-card p-1.5 shadow-[0_12px_32px_var(--color-os-shadow)]'
+  'rounded-[14px] border border-os-container bg-os-raised p-1.5 shadow-[0_12px_32px_var(--color-os-shadow)]'
 
 // A row inside one. Full-strength text — a menu's rows are all equally
 // available, so greying them is a state that isn't true of any of them.

@@ -102,7 +102,7 @@ export function DeadlinePicker({
           className={cn(
             chip
               ? PROPERTY_CHIP
-              : "inline-flex h-8 items-center gap-2 rounded-md border border-border bg-background px-2.5 text-sm transition-colors hover:bg-muted/40 disabled:opacity-60",
+              : "inline-flex h-8 items-center gap-2 rounded-md border border-border bg-os-field px-2.5 text-sm transition-colors hover:bg-muted/40 disabled:opacity-60",
             overdue ? "text-destructive" : chip ? "" : "text-foreground",
             buttonClassName,
           )}

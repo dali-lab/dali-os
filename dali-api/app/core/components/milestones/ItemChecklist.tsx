@@ -43,7 +43,7 @@ export function ItemChecklist({
 
   return (
     <div data-checklist className="flex items-start gap-1">
-      <div className="min-w-0 flex-1 rounded-os-item border border-os-container bg-os-bg px-2 py-1">
+      <div className="min-w-0 flex-1 rounded-os-item border border-os-container bg-os-field px-2 py-1">
         <ul className="flex flex-col">
           {items.map((item) => (
             <li key={item.id} className="group/item flex items-center gap-1">

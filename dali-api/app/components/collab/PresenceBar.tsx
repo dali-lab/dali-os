@@ -101,7 +101,7 @@ export function PresenceBar({ className, max }: PresenceBarProps) {
             <span
               className={
                 inPageBar
-                  ? "relative inline-flex h-[26px] items-center justify-center rounded-full bg-os-bg pl-2.5 text-[13px] font-semibold text-os-grey"
+                  ? "relative inline-flex h-[26px] items-center justify-center rounded-full bg-os-raised pl-2.5 text-[13px] font-semibold text-os-grey"
                   : "relative inline-flex items-center justify-center w-6 h-6 rounded-full text-[10px] font-semibold text-muted-foreground bg-muted ring-2 ring-white"
               }
             >

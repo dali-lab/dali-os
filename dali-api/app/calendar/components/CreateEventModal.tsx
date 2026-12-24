@@ -521,11 +521,11 @@ export function CreateEventModal({
   }
 
   const fieldClass =
-    "w-full px-3.5 py-2.5 text-sm border border-border rounded-[10px] bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-os-focus";
+    "w-full px-3.5 py-2.5 text-sm border border-border rounded-[10px] bg-os-field text-foreground focus:outline-none focus:ring-2 focus:ring-os-focus";
   const labelClass = "block text-[11px] font-bold text-muted-foreground uppercase tracking-[0.08em] mb-2";
   const titleClass = "border-b border-border pb-2 text-2xl font-medium focus:border-os-accent";
   const quietFieldClass =
-    "w-full rounded-[10px] border border-transparent bg-transparent px-2.5 py-2 text-sm text-foreground placeholder:text-muted-foreground hover:border-border focus:border-os-accent focus:bg-background focus:outline-none";
+    "w-full rounded-[10px] border border-transparent bg-transparent px-2.5 py-2 text-sm text-foreground placeholder:text-muted-foreground hover:border-border focus:border-os-accent focus:bg-os-field focus:outline-none";
 
   // ── Availability caption ─────────────────────────────────────────────────
   // Show the caption when there are no guests (grid has no availability to show)

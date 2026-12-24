@@ -65,7 +65,7 @@ export function ApplicationStatusNotice({
   const notice = status ? applicationNotice(status, { waitlistRank, canApply }) : null;
   if (!notice) return null;
   return (
-    <div role="status" className="flex flex-col gap-2 rounded-os-item bg-background p-3">
+    <div role="status" className="flex flex-col gap-2 rounded-os-item bg-os-raised p-3">
       <Pill size="sm" dot={notice.dot} className="w-fit">
         {notice.label}
       </Pill>

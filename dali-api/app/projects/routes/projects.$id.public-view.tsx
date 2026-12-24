@@ -368,7 +368,7 @@ export default function ProjectPublicView() {
               name="status"
               defaultValue={s?.status ?? "NotStarted"}
               options={STATUSES.map((v) => ({ value: v, label: STATUS_LABELS[v] }))}
-              buttonClassName="px-2 py-1.5 text-sm border border-border rounded-md bg-background text-foreground inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40"
+              buttonClassName="px-2 py-1.5 text-sm border border-border rounded-md bg-os-field text-foreground inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40"
               onChange={(v) => setPendingStatus(v)}
             />
             <button

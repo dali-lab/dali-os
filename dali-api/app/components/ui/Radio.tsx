@@ -26,7 +26,7 @@ export function Radio({ label, description, className, disabled, children, ...pr
         <input type="radio" disabled={disabled} className="peer sr-only" {...props} />
         <span
           aria-hidden="true"
-          className="dali-radio absolute inset-0 rounded-full border border-border bg-background transition-colors peer-checked:border-accent-coral peer-focus-visible:ring-2 peer-focus-visible:ring-accent-coral/40 peer-focus-visible:ring-offset-1"
+          className="dali-radio absolute inset-0 rounded-full border border-border bg-os-field transition-colors peer-checked:border-accent-coral peer-focus-visible:ring-2 peer-focus-visible:ring-accent-coral/40 peer-focus-visible:ring-offset-1"
         />
         <span
           aria-hidden="true"

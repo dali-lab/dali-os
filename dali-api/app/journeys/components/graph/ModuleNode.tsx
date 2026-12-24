@@ -93,7 +93,7 @@ export function ModuleNode({
         "absolute cursor-pointer rounded-os-item border p-4 text-left transition-[border-color,box-shadow] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus focus-visible:ring-offset-2 focus-visible:ring-offset-os-well",
         status === "completed" && "border-os-green/40 bg-os-card hover:border-os-green/70",
         status === "available" && "border-os-accent/60 bg-os-card hover:border-os-accent",
-        status === "locked" && "border-os-container bg-os-bg hover:border-os-container-hi",
+        status === "locked" && "border-os-container bg-os-card hover:border-os-container-hi",
         selected && "ring-2 ring-os-accent-ink ring-offset-4 ring-offset-os-well",
       )}
     >

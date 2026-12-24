@@ -419,7 +419,7 @@ function MemberHeader({
                     className={`w-1.5 h-1.5 rounded-full ${
                       presenceState === "active"
                         ? "bg-os-green"
-                        : "border border-os-amber bg-background"
+                        : "border border-os-amber bg-os-field"
                     }`}
                   />
                 </Tooltip>

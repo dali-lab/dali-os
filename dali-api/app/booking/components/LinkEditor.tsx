@@ -207,7 +207,7 @@ function GuestPreview({
           </a>
         )}
       </div>
-      <div className="rounded-os-card border border-os-container bg-os-bg">
+      <div className="rounded-os-card border border-os-container bg-os-card">
         <div className="flex items-center gap-3 border-b border-os-container p-4">
           <Avatar name={hostName} photoUrl={hostPhotoUrl} size="md" />
           <div className="min-w-0">

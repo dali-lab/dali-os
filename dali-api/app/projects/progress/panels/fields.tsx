@@ -123,7 +123,7 @@ export function TextAreaField({
   onCommit,
   markdown = false,
   images = false,
-  className = "w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm text-foreground",
+  className = "w-full rounded-md border border-border bg-os-field px-2.5 py-2 text-sm text-foreground",
 }: {
   value: string;
   disabled: boolean;
@@ -335,7 +335,7 @@ export function CommentThread({ url, canPost }: { url: string; canPost: boolean 
             onChange={setDraft}
             maxLength={10_000}
             placeholder="Write a comment. Type @ to mention someone."
-            className="w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm text-foreground"
+            className="w-full rounded-md border border-border bg-os-field px-2.5 py-2 text-sm text-foreground"
           />
           {error && <p className="text-xs text-destructive">{error}</p>}
           <div className="flex justify-end">
@@ -390,7 +390,7 @@ export function OwnerField({
         { value: NO_OWNER, label: "No owner" },
         ...people.map((m) => ({ value: m.id, label: m.name, icon: <Avatar name={m.name} photoUrl={m.image} size="xs" /> })),
       ]}
-      className="h-8 max-w-full self-start rounded-md border border-border bg-background px-2.5 text-sm text-foreground hover:bg-muted/40"
+      className="h-8 max-w-full self-start rounded-md border border-border bg-os-field px-2.5 text-sm text-foreground hover:bg-muted/40"
       onChange={(id) => onChange(people.find((m) => m.id === id) ?? null)}
     />
   );
@@ -413,7 +413,7 @@ export function MetricField({
       rows={2}
       placeholder="How will you know it worked? Add a number to check."
       className={cn(
-        "w-full rounded-md border bg-background px-2.5 py-2 text-sm text-foreground",
+        "w-full rounded-md border bg-os-field px-2.5 py-2 text-sm text-foreground",
         value ? "border-border" : "border-dashed border-os-container-hi",
       )}
       onCommit={(draft) => {

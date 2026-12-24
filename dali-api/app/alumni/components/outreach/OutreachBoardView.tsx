@@ -52,7 +52,7 @@ function InitiativeHeader({ initiative, count }: { initiative: OutreachInitiativ
           <span className="truncate font-medium text-foreground">{initiative.title}</span>
           {initiative.archived && <ArchivedTag />}
         </span>
-        <span className="shrink-0 rounded-full bg-os-bg px-2 py-0.5 text-xs font-medium tabular-nums text-foreground">{count}</span>
+        <span className="shrink-0 rounded-full bg-os-raised px-2 py-0.5 text-xs font-medium tabular-nums text-foreground">{count}</span>
       </div>
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         {dates && <span>{dates}</span>}
@@ -169,7 +169,7 @@ export function OutreachBoardView({ allTasks, filters, display, openTask }: Prog
       headerClassName: "flex items-center justify-between gap-2 px-3 py-2 rounded-t-os-item",
       headerStyle: accent ? { background: accent.fill, color: accent.ink } : undefined,
       headerExtra: group.initiative ? null : (
-        <span className="shrink-0 rounded-full bg-os-bg px-2 py-0.5 text-xs font-medium tabular-nums text-foreground">
+        <span className="shrink-0 rounded-full bg-os-raised px-2 py-0.5 text-xs font-medium tabular-nums text-foreground">
           {group.cards.length}
         </span>
       ),

@@ -150,7 +150,7 @@ function TimePart({
           onCommit(value <= min ? max : value - 1);
         }
       }}
-      className="w-12 min-w-0 rounded-md border border-border bg-background px-1.5 py-1 text-center text-sm tabular-nums text-foreground focus:outline-none focus:ring-1 focus:ring-os-focus"
+      className="w-12 min-w-0 rounded-md border border-border bg-os-field px-1.5 py-1 text-center text-sm tabular-nums text-foreground focus:outline-none focus:ring-1 focus:ring-os-focus"
     />
   );
 }
@@ -413,7 +413,7 @@ export function DateField({
         className={
           buttonClassName
             ? cn("inline-flex w-full items-center justify-between gap-2 disabled:opacity-60", buttonClassName)
-            : "inline-flex h-9 w-full items-center justify-between gap-2 rounded-md border border-border bg-background px-3 text-sm text-foreground transition-colors hover:bg-muted/40 disabled:opacity-60 disabled:hover:bg-transparent"
+            : "inline-flex h-9 w-full items-center justify-between gap-2 rounded-md border border-border bg-os-field px-3 text-sm text-foreground transition-colors hover:bg-muted/40 disabled:opacity-60 disabled:hover:bg-transparent"
         }
       >
         <span className={cn("truncate", display ? "" : "text-muted-foreground")}>

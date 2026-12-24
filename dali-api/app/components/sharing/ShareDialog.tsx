@@ -430,7 +430,7 @@ export function ShareDialog({
                   refresh,
                 );
               }}
-              buttonClassName="px-3 py-2 text-sm border border-border rounded-md bg-background text-foreground inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40"
+              buttonClassName="px-3 py-2 text-sm border border-border rounded-md bg-os-field text-foreground inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40"
             />
           </label>
         )}
@@ -607,7 +607,7 @@ export function ShareDialog({
               options={audienceChoices}
               disabled={busy || !ctx}
               ariaLabel="General access audience"
-              buttonClassName="inline-flex items-center gap-1 self-start rounded-md border border-border bg-background px-2.5 py-1.5 text-sm text-foreground transition-colors hover:bg-muted/40 disabled:opacity-60"
+              buttonClassName="inline-flex items-center gap-1 self-start rounded-md border border-border bg-os-field px-2.5 py-1.5 text-sm text-foreground transition-colors hover:bg-muted/40 disabled:opacity-60"
               onChange={async (linkAccess) => {
                 // Only confirm when moving to a broader audience; downgrades to
                 // Restricted need no confirmation.

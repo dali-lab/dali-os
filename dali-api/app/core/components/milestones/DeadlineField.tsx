@@ -5,7 +5,7 @@ import { cn } from "~/lib/cn";
 import { formatDueOn } from "~/core/lib/milestones";
 
 export const ITEM_CONTROL_CLASS =
-  "h-8 rounded-lg border border-os-container bg-os-bg px-2.5 text-xs transition-colors hover:border-os-container-hi";
+  "h-8 rounded-lg border border-os-container bg-os-field px-2.5 text-xs transition-colors hover:border-os-container-hi";
 
 export const formatDeadline = formatDueOn;
 

@@ -401,7 +401,7 @@ export function PartnerApplicationModal({
                     value={newSource}
                     onChange={setNewSource}
                     options={CREATE_SOURCES}
-                    buttonClassName="w-full px-2 py-1.5 text-sm border border-border rounded-md bg-background text-foreground inline-flex items-center justify-between gap-1"
+                    buttonClassName="w-full px-2 py-1.5 text-sm border border-border rounded-md bg-os-field text-foreground inline-flex items-center justify-between gap-1"
                   />
                 </label>
                 <label className="os-field-group">
@@ -412,7 +412,7 @@ export function PartnerApplicationModal({
                     options={termOptions.map((t) => ({ value: t.id, label: t.code }))}
                     ariaLabel="Target terms"
                     placeholder="None"
-                    buttonClassName="w-full px-2 py-1.5 text-sm border border-border rounded-md bg-background text-foreground inline-flex items-center justify-between gap-1"
+                    buttonClassName="w-full px-2 py-1.5 text-sm border border-border rounded-md bg-os-field text-foreground inline-flex items-center justify-between gap-1"
                   />
                 </label>
               </div>
@@ -424,7 +424,7 @@ export function PartnerApplicationModal({
                   options={domainOptions.map((d) => ({ value: d.id, label: d.name }))}
                   ariaLabel="Domains"
                   placeholder="None"
-                  buttonClassName="w-full px-2 py-1.5 text-sm border border-border rounded-md bg-background text-foreground inline-flex items-center justify-between gap-1"
+                  buttonClassName="w-full px-2 py-1.5 text-sm border border-border rounded-md bg-os-field text-foreground inline-flex items-center justify-between gap-1"
                 />
               </label>
               {createError && <p className="text-sm text-destructive">{createError}</p>}

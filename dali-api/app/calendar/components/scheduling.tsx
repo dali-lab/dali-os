@@ -321,7 +321,7 @@ export function ParticipantPicker({
           inputRef.current?.focus();
         }}
         className={cn(
-          "flex min-h-11 cursor-text flex-wrap items-center gap-1.5 border border-border bg-background px-2.5 py-1.5 text-sm transition-shadow focus-within:ring-2 focus-within:ring-os-focus",
+          "flex min-h-11 cursor-text flex-wrap items-center gap-1.5 border border-border bg-os-field px-2.5 py-1.5 text-sm transition-shadow focus-within:ring-2 focus-within:ring-os-focus",
           fieldRadius,
         )}
       >
@@ -589,7 +589,7 @@ export function OptimalTimePills({
                 "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium text-foreground transition-colors",
                 active
                   ? "border-os-accent bg-os-accent/10 ring-1 ring-os-accent-ink"
-                  : "border-border bg-background hover:bg-muted/50",
+                  : "border-border bg-os-field hover:bg-muted/50",
               )}
             >
               <span
@@ -1275,7 +1275,7 @@ export function ScheduleWeekGrid({
                   ariaLabel="Meeting length"
                   placeholder="e.g. 45"
                   emptyLabel={`Type ${OPTIMAL_MIN_MINUTES}–${OPTIMAL_MAX_MINUTES} min`}
-                  className="w-28 rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground transition-colors hover:bg-muted/40"
+                  className="w-28 rounded-md border border-border bg-os-field px-2 py-1 text-xs text-foreground transition-colors hover:bg-muted/40"
                 />
               </label>
               {knownCount === 0 && !loading && (

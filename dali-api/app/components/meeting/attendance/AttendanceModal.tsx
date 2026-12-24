@@ -276,7 +276,7 @@ export function AttendanceModal({
                 {panel.pendingRequests.map((req) => {
                   const photoUrl = rowById.get(req.userId)?.photoUrl ?? null;
                   return (
-                    <li key={req.id} className="rounded-os-item border border-os-container bg-os-bg px-3">
+                    <li key={req.id} className="rounded-os-item border border-os-container bg-os-raised px-3">
                       {canDecide ? (
                         <PendingRequestRow
                           meetingId={panel.meetingId}
@@ -313,7 +313,7 @@ export function AttendanceModal({
                     "flex h-11 items-center gap-1 rounded-os-item border pr-1 transition-colors",
                     here
                       ? "border-[color-mix(in_srgb,var(--color-os-accent-ink)_55%,transparent)] bg-[color-mix(in_srgb,var(--color-os-accent)_35%,transparent)]"
-                      : "border-os-container bg-os-bg",
+                      : "border-os-container bg-os-raised",
                   )}
                 >
                   <AttendanceHoverCard row={row} startIso={panel.startIso}>

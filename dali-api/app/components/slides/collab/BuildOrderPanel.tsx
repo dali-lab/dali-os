@@ -84,7 +84,7 @@ function Row({ row, stepLabel, first, selected, editable, onMode, onDelay, onEff
                 value={row.delay / 1000}
                 aria-label={`Delay ${row.label}`}
                 onChange={(e) => onDelay(clampDelay(Number(e.target.value) * 1000))}
-                className="w-16 rounded-os-item border border-os-container bg-os-bg px-1.5 py-1 text-right text-sm text-os-fg"
+                className="w-16 rounded-os-item border border-os-container bg-os-field px-1.5 py-1 text-right text-sm text-os-fg"
               />
             </label>
           )}

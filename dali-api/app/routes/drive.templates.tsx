@@ -156,7 +156,7 @@ function TemplateCard({
   );
 
   const cardClass =
-    "w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg border border-border bg-background text-left hover:bg-muted/50 hover:border-muted-foreground/30 transition-colors disabled:opacity-50";
+    "w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg border border-border bg-os-raised text-left hover:bg-muted/50 hover:border-muted-foreground/30 transition-colors disabled:opacity-50";
 
   const cta = item.action === "startProject" ? "Start" : "Use";
   return (

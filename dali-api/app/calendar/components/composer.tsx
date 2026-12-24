@@ -363,7 +363,7 @@ export function EventComposer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startIso, endIso, allDay]);
 
-  const fieldCls = "rounded-md border border-border bg-background px-2.5 py-1.5 text-sm text-foreground";
+  const fieldCls = "rounded-md border border-border bg-os-field px-2.5 py-1.5 text-sm text-foreground";
 
   return (
     <AnchoredCard

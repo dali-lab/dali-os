@@ -84,7 +84,7 @@ export function BannerContent({
             }}
             className={
               onTone
-                ? "inline-flex items-center gap-1.5 rounded-full bg-os-bg px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-os-nav"
+                ? "inline-flex items-center gap-1.5 rounded-full bg-os-raised px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-os-nav"
                 : buttonClasses("primary", "md")
             }
           >

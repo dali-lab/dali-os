@@ -365,7 +365,7 @@ function DomainsChipsEditor({
               className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md border text-sm cursor-pointer transition-colors ${
                 isOn
                   ? "bg-os-accent/15 border-os-accent/40 text-foreground"
-                  : "bg-background border-border text-muted-foreground hover:text-foreground"
+                  : "bg-os-raised border-border text-muted-foreground hover:text-foreground"
               }`}
             >
               {d.name}
@@ -485,7 +485,7 @@ function TermsChipsEditor({
               className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md border text-sm cursor-pointer transition-colors ${
                 isOn
                   ? "bg-os-accent/15 border-os-accent/40 text-foreground"
-                  : "bg-background border-border text-muted-foreground hover:text-foreground"
+                  : "bg-os-raised border-border text-muted-foreground hover:text-foreground"
               }`}
             >
               {t.code}

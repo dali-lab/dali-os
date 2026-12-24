@@ -38,7 +38,7 @@ export function NeedsCoreList({
         {items.map((item) => (
           <li
             key={item.key}
-            className="flex items-center gap-3 rounded-os-card border border-os-container bg-os-bg px-4 py-3"
+            className="flex items-center gap-3 rounded-os-card border border-os-container bg-os-raised px-4 py-3"
           >
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-os-well text-os-accent">
               {item.icon === "level-up" ? <ArrowUpCircle className="h-4 w-4" aria-hidden /> : <CalendarClock className="h-4 w-4" aria-hidden />}

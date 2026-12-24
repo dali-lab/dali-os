@@ -69,7 +69,7 @@ export function TermFormsOverview({ rows, needsCore, reuse }: TermFormsOverviewP
       <NeedsCoreList count={needsCore.count} items={items} emptyNote={status} />
       <section className="flex flex-col gap-3" aria-label="Forms">
         <SectionLabel note={formsSummary(rows)}>Forms</SectionLabel>
-        <ol className="overflow-hidden rounded-os-card border border-os-container bg-os-bg">
+        <ol className="overflow-hidden rounded-os-card border border-os-container bg-os-card">
           {rows.map((row, i) => {
             const progress = rowProgress(row);
             const chip = rowChip(row);

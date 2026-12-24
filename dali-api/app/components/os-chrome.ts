@@ -49,12 +49,12 @@ export function useOsChrome() {
     /** A Select/menu trigger inside such a form. `.os-form` reaches inputs and
      *  textareas; a trigger is a button, so it copies that dress here. */
     formTrigger:
-      "w-full rounded-lg border bg-os-well px-[12px] py-[8px] text-[13px] text-foreground inline-flex items-center justify-between gap-1 transition-colors hover:border-os-container-hi",
+      "w-full rounded-lg border border-os-field-edge bg-os-field px-[12px] py-[8px] text-[13px] text-foreground inline-flex items-center justify-between gap-1 transition-colors hover:border-os-grey",
     /** The same dress for a field that has to keep its tight metrics — a
      *  pinned toolbar row or a table cell, where `.os-form`'s roomier padding
      *  would break the alignment. Pair it with a border colour at the call
      *  site; it sets none, so an error state can't lose a specificity race. */
-    compactField: "rounded-lg bg-os-well text-foreground placeholder:text-os-muted focus:border-os-accent",
+    compactField: "rounded-lg bg-os-field text-foreground placeholder:text-os-muted focus:border-os-focus",
     /** A stacked field label, set at 14px semibold. */
     fieldLabel: "text-sm font-semibold text-os-grey flex flex-col gap-1.5",
     /** Corners for a nested well that isn't a field (a picker's result list). */

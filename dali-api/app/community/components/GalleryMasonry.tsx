@@ -111,7 +111,7 @@ function GalleryTile({
           </Link>
         </GalleryImageMenu>
         {post.hidden && (
-          <span className="pointer-events-none absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-os-bg/90 px-2 py-0.5 text-xs font-semibold text-foreground">
+          <span className="pointer-events-none absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-os-raised/90 px-2 py-0.5 text-xs font-semibold text-foreground">
             <EyeOff className="h-3.5 w-3.5" aria-hidden />
             Hidden
           </span>

@@ -11,7 +11,7 @@ import { cn } from "~/lib/cn";
 import type { ProvisionTargets } from "~/lib/infra/provision.server";
 
 const SELECT_BUTTON =
-  "px-2 py-1.5 text-sm border border-border rounded-md bg-background text-foreground inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40";
+  "px-2 py-1.5 text-sm border border-border rounded-md bg-os-field text-foreground inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40";
 
 export function NewProjectInfraFields({ targets }: { targets: ProvisionTargets }) {
   const [open, setOpen] = useState(false);

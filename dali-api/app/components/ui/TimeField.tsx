@@ -209,7 +209,7 @@ export function TimeField({
       <div
         data-time-field
         className={cn(
-          "flex w-full items-center rounded-md border border-border bg-background focus-within:border-os-accent",
+          "flex w-full items-center rounded-md border border-border bg-os-field focus-within:border-os-accent",
           disabled && "opacity-60",
         )}
       >

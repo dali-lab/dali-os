@@ -49,7 +49,7 @@ export function Checkbox({ label, description, className, disabled, tone = "bran
           aria-hidden="true"
           data-tone={statusTone ? tone : undefined}
           className={cn(
-            "dali-check absolute inset-0 border border-border bg-background transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-offset-1",
+            "dali-check absolute inset-0 border border-border bg-os-field transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-offset-1",
             shape === "square" ? "rounded-[4px]" : size === "lg" ? "rounded-full" : "rounded",
             CHECKED_TONE[tone],
           )}

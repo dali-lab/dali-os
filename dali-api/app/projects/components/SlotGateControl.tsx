@@ -59,7 +59,7 @@ export function SlotGateControl({
               onChange={(v) => setSelected(v)}
               ariaLabel={`${slotLabel} app-lock audience`}
               options={GATE_OPTIONS}
-              buttonClassName="flex-1 px-3 py-1.5 text-sm border border-border rounded-md bg-background text-foreground inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40"
+              buttonClassName="flex-1 px-3 py-1.5 text-sm border border-border rounded-md bg-os-field text-foreground inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40"
             />
             <Button
               type="submit"

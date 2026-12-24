@@ -237,7 +237,7 @@ function NewTaskForm() {
       labelledBy="new-task-crumb"
       placement="top"
       initialFocusRef={titleRef}
-      containerClassName="w-full max-w-[680px] my-8 overflow-hidden rounded-[14px] bg-os-bg shadow-[0_24px_60px_var(--color-os-shadow)]"
+      containerClassName="w-full max-w-[680px] my-8 overflow-hidden rounded-[14px] bg-os-raised shadow-[0_24px_60px_var(--color-os-shadow)]"
     >
       <div onKeyDown={onKeyDown} className="flex flex-col">
         <div className="flex items-center gap-2 px-5 pb-1 pt-4">

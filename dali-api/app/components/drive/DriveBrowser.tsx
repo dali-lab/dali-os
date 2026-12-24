@@ -946,7 +946,7 @@ export function DriveBrowser({
               (search). The page title above no longer has a stray folder name
               hanging under it, and every control that acts on the table now
               sits on the table. */}
-          <div className={cn("relative min-w-0 flex-1 overflow-hidden rounded-os-card bg-background", !spacesLayout && "p-3 md:p-5")}>
+          <div className={cn("relative min-w-0 flex-1 overflow-hidden rounded-os-card bg-os-card border border-os-container", !spacesLayout && "p-3 md:p-5")}>
             <div className="mb-3 flex flex-wrap items-center gap-x-1.5 gap-y-2">
               {historyPair}
               <Breadcrumb

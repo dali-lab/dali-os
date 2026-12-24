@@ -192,7 +192,7 @@ export function ContractPanel({
                 onChange={setDocumentId}
                 options={documents.map((d) => ({ value: d.id, label: d.title }))}
                 placeholder="Choose a contract template…"
-                buttonClassName="w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm inline-flex items-center justify-between gap-1"
+                buttonClassName="w-full rounded-md border border-border bg-os-field px-2 py-1.5 text-sm inline-flex items-center justify-between gap-1"
               />
               <Button
                 variant="primary"

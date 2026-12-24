@@ -15,7 +15,7 @@ import { Z } from "../z";
  *  hand-rolled popovers (the calendar's event and time-entry cards) wear the
  *  same one, so it lives here rather than being re-typed per page. */
 export const OS_SURFACE_CLASS =
-  "rounded-os-card border border-os-container bg-os-card shadow-[0_16px_40px_var(--color-os-shadow)]";
+  "rounded-os-card border border-os-container bg-os-raised shadow-[0_16px_40px_var(--color-os-shadow)]";
 
 export const OS_PANEL_CLASS = `${Z.popover} overflow-y-auto ${OS_SURFACE_CLASS} p-1.5 focus:outline-none motion-safe:animate-panel-in origin-top`;
 
@@ -25,7 +25,7 @@ export const OS_MENU_ITEM_CLASS =
   "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors disabled:opacity-50 disabled:hover:bg-transparent";
 
 export const OS_SELECT_TRIGGER_CLASS =
-  "inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs text-foreground transition-colors hover:bg-muted/40 disabled:opacity-60 disabled:hover:bg-transparent";
+  "inline-flex items-center gap-1.5 rounded-lg border border-os-field-edge bg-os-field px-3 py-1.5 text-xs text-foreground transition-colors hover:bg-muted/40 disabled:opacity-60 disabled:hover:bg-transparent";
 
 /**
  * The roomy toolbar filter pill — the Term / Domain / Website controls that sit
@@ -33,7 +33,7 @@ export const OS_SELECT_TRIGGER_CLASS =
  * a width alongside it (`cn(filterPillClass(), "w-full sm:w-40")`).
  */
 export const OS_FILTER_PILL_CLASS =
-  "inline-flex h-9 items-center justify-between gap-2 rounded-lg border border-border bg-card px-4 text-sm text-foreground transition-[background-color,transform] duration-150 hover:bg-muted/40 active:scale-[0.98]";
+  "inline-flex h-9 items-center justify-between gap-2 rounded-lg border border-os-field-edge bg-os-field px-4 text-sm text-foreground transition-[background-color,transform] duration-150 hover:bg-muted/40 active:scale-[0.98]";
 
 export function filterPillClass() {
   return OS_FILTER_PILL_CLASS;

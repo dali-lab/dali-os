@@ -101,7 +101,7 @@ function timeToMinutes(t: string): number {
 }
 
 const fieldClass =
-  "w-full px-3.5 py-2.5 text-sm border border-border rounded-[10px] bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-os-focus";
+  "w-full px-3.5 py-2.5 text-sm border border-border rounded-[10px] bg-os-field text-foreground focus:outline-none focus:ring-2 focus:ring-os-focus";
 const labelClass =
   "block text-[11px] font-bold text-muted-foreground uppercase tracking-[0.08em] mb-2";
 

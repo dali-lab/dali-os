@@ -37,7 +37,7 @@ export function InlineAdd({
   }
 
   return (
-    <div data-testid="inline-add" className="os-form flex flex-col gap-2 rounded-os-item bg-os-bg p-2">
+    <div data-testid="inline-add" className="os-form flex flex-col gap-2 rounded-os-item bg-os-raised p-2">
       <FormField
         label="Task title"
         labelHidden

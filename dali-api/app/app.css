@@ -178,23 +178,19 @@
    * literal hex and never remapped under html.dark. Everything it styles is
    * namespaced `os-` (bg-os-card, rounded-os-card, font-os) so it can't
    * collide with the brand tokens or the html.dark !important layer. */
-  /* The surface ramp is neutral grey, not blue-grey: at these lightnesses a
-   * hue-240 tint doesn't read as "cool", it reads as a colour cast on what
-   * should be a neutral ground — most visibly on the cards, which are the
-   * lightest and most saturated step. Each value below holds its predecessor's
-   * lightness to within half a point, so every contrast relationship the design
-   * was drawn against (card against page, border against card) is unchanged.
-   * The accent stays blue; it's the one place the palette means to be. */
-  --color-os-bg:           #282830;  /* page */
-  --color-os-nav:          #24242a;  /* sidebar + top bar */
-  --color-os-card:         #2b2b36;  /* cards, wells, menus */
-  --color-os-card-hover:   #323240;
+  --color-os-bg:           #1e1e24;  /* page */
+  --color-os-nav:          #19191e;  /* sidebar + top bar */
+  --color-os-card:         #2a2a32;  /* cards */
+  --color-os-card-hover:   #31313a;
+  --color-os-raised:       #34343e;  /* menus, dialogs, panels, items inside a card */
+  --color-os-field:        #1e1e24;  /* text fields, selects, date and time fields */
+  --color-os-field-edge:   #85858f;
   --color-os-band:         #2f4d7d;  /* project band header: navy lifted so it reads against os-bg */
   --color-os-on-band:      #ffffff;  /* band title and chip text */
   --color-os-on-band-meta: rgba(255, 255, 255, 0.78);  /* band meta line */
   --color-os-band-line:    rgba(255, 255, 255, 0.28);  /* chip borders */
   --color-os-band-chip:    rgba(20, 24, 34, 0.5);  /* chip fill over the band */
-  --color-os-well:         #141418;  /* inputs, nested rows */
+  --color-os-well:         #141418;  /* the switch box, insets */
   --color-os-container:    #3f3f48;  /* borders, chips, active fill */
   --color-os-container-hi: #54545f;  /* hover border */
   /* The page accent follows the mode: the shell sets --mode-accent (the active
@@ -204,16 +200,18 @@
   --color-os-accent-hover: var(--mode-accent-hover, #bfe1e9);
   --color-os-accent-ink:   #8fb6f2;
   --color-os-on-accent:    color-mix(in srgb, #2f5fb5 55%, black);
-  --color-os-focus:        #8fb6f2;
+  --color-os-focus:        #8fb6f2;  /* the same blue in every section */
+  --color-os-btn:          rgba(255, 255, 255, 0.09);
+  --color-os-btn-hover:    rgba(255, 255, 255, 0.15);
   --color-os-grey:         #bababa;  /* secondary text */
-  --color-os-muted:        #6a6a73;  /* tertiary text / placeholders */
+  --color-os-muted:        #a0a0ac;  /* tertiary text / placeholders */
   --color-os-green:        #9fe0a8;  /* "Active" status */
   --color-os-amber:        #f2b84b;
   --color-os-red:          #ff6b6b;  /* status red — same read as --os-danger-ink */
 
   /* Inks & shadow that flip in light mode — see the `.light .os-shell` block.
      Defaults are the design's dark values, so dark mode is unchanged. */
-  --color-os-fg:           #ffffff;  /* primary ink */
+  --color-os-fg:           #ececf0;  /* primary ink */
   --color-os-shadow:       rgba(0, 0, 0, 0.5);
   --color-os-add-bg:       #1e1e1f;  /* the add-pill fill */
   --color-os-add-bg-hover: #2b2b2c;
@@ -352,11 +350,15 @@ html.dark,
   .border-dark-blue { border-color: #1E5779 !important; }
 }
 
-*:not(.os-input) {
-  border-color: var(--color-border);
-}
-
 @layer base {
+  *,
+  ::before,
+  ::after,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-border);
+  }
+
   input, textarea, select {
     background-color: var(--color-card);
     color: var(--color-foreground);
@@ -1385,7 +1387,7 @@ html.os-shell {
   --color-foreground: var(--color-os-fg);
   --color-card: var(--color-os-card);
   --color-card-foreground: var(--color-os-fg);
-  --color-popover: var(--color-os-card);
+  --color-popover: var(--color-os-raised);
   --color-popover-foreground: var(--color-os-fg);
   --color-brand-tint: var(--color-os-card);
   --color-sidebar-bg: var(--color-os-nav);
@@ -1478,31 +1480,36 @@ html.os-shell {
  * a saturation low enough to read as paper rather than as a tint. The ink is
  * the navy, not charcoal.
  *
- * The page ground is pure white and the planes invert: cards sit a quiet cool
- * step DARKER than the page (white cards on a white page were
- * indistinguishable, and tinting the page read as too opinionated). The
- * recessed nav and the container hairlines draw the rest of the structure. */
+ * The page is tinted and the cards on it are white, each with a hairline
+ * container border and no shadow. Dark keeps the same order: a card is lighter
+ * than the page, and a menu or an item inside a card is a step lighter again. */
 html.light,
 /* The shell's wrapper div re-declares the dark status tokens, so the light
    ones have to land on it too or every kanban column keeps its dark fill. */
 html.light .os-shell,
 .light {
 
-  --color-os-bg:           #ffffff;  /* page — pure white */
-  --color-os-nav:          #eef1f5;  /* sidebar + top bar — the recessed frame */
-  --color-os-card:         #f3f6f9;  /* cards, menus — a cool step darker than the page */
-  --color-os-card-hover:   #eaf3f8;  /* a wash toward the accent, not toward grey */
+  --color-os-bg:           #f1f4f8;  /* page */
+  --color-os-nav:          #e7ecf2;  /* sidebar + top bar — the recessed frame */
+  --color-os-card:         #ffffff;  /* cards */
+  --color-os-card-hover:   #f6f8fb;
+  --color-os-raised:       #ffffff;  /* menus, dialogs, panels, items inside a card */
+  --color-os-field:        #ffffff;
+  --color-os-field-edge:   #8496a8;
+  --color-os-focus:        #2f5fb5;
+  --color-os-btn:          rgba(19, 41, 58, 0.08);
+  --color-os-btn-hover:    rgba(19, 41, 58, 0.14);
   --color-os-band:         #1b2a47;  /* project band header: navy */
   --color-os-on-band:      #ffffff;
   --color-os-on-band-meta: rgba(255, 255, 255, 0.78);
   --color-os-band-line:    rgba(255, 255, 255, 0.28);
   --color-os-band-chip:    rgba(20, 24, 34, 0.5);
-  --color-os-well:         #e3e9f0;  /* inputs, nested rows */
+  --color-os-well:         #e3e9f0;  /* the switch box, insets */
   --color-os-container:    #ccd7e2;  /* borders, chips, active fill */
   --color-os-container-hi: #a9b9c9;  /* hover border */
   /* The mode accent again, in each area's on-white ink (see AREA_TONES). */
   --color-os-grey:         #4d5c69;  /* secondary text */
-  --color-os-muted:        #78899a;  /* tertiary text / placeholders */
+  --color-os-muted:        #586a7b;  /* tertiary text / placeholders */
   --color-os-green:        #0f7a4d;  /* "Active" status */
   --color-os-amber:        #8f5400;
   --color-os-red:          #c0362f;  /* status red — same read as --os-danger-ink */
@@ -1639,7 +1646,6 @@ html.light,
 html.light {
   --os-accent-ink: #2f5fb5;
   --color-os-accent-ink: #2f5fb5;
-  --color-os-focus: #2f5fb5;
 }
 .os-shell,
 html.os-shell {
@@ -1647,7 +1653,6 @@ html.os-shell {
   --color-os-accent-hover: color-mix(in srgb, var(--mode-accent, #8fb6f2) 55%, white);
   --os-accent-ink: var(--mode-accent, #8fb6f2);
   --color-os-accent-ink: var(--os-accent-ink);
-  --color-os-focus: var(--os-accent-ink);
   --color-os-on-accent: color-mix(in srgb, var(--mode-accent-ink, #2f5fb5) 55%, black);
   --color-os-tab: color-mix(in srgb, var(--mode-accent, #8fb6f2) 24%, transparent);
   --color-os-tab-hover: color-mix(in srgb, var(--color-os-fg) 8%, transparent);
@@ -1786,23 +1791,11 @@ html.os-shell > body::-webkit-scrollbar-track {
 .os-modal-card {
   border-radius: var(--radius-os-card);
   border: 1px solid var(--color-os-container);
-  background: var(--color-os-card);
+  background: var(--color-os-raised);
   padding: 20px;
   box-shadow: 0 24px 64px var(--color-os-shadow);
 }
 
-/* The calendar's floating surfaces — its dialogs, anchored event / time-entry
-   cards, and dropdown panels. They used `border-border` + `--shadow-3`, and in
-   the light theme both of those are near-white (a 90%-lightness hairline over a
-   198,202,204 shadow), so a card floating over a white page read as a pale halo
-   around its edge rather than a plane lifted off the page. Separation here is
-   elevation instead: a tight contact shadow under a wide ambient one, both
-   tinted with the brand navy so they darken the page rather than glow on it.
-   Dark mode can't lean on a cast shadow over an already-dark page, so it lifts
-   the surface a step as well — but that lift is mixed *out of `--color-card`
-   itself*, never a literal. The card token is a different hue in each shell
-   (navy under the brand theme, the neutral #2b2b36 plane under `.os-shell`), so
-   a hardcoded blue-black read as a foreign colour sitting on the app. */
 /* Pastel event block: the body washes the event colour toward the page, the
    left strip keeps it at full strength, and the ink darkens it for text. The
    dark shell flips the wash toward its own plane instead. Values are computed
@@ -1818,30 +1811,9 @@ html.os-shell > body::-webkit-scrollbar-track {
 }
 
 .cal-surface {
-  border: none;
-  background-color: var(--color-card);
-  /* A faint navy wash (same hue as the shadows) composited over the card, so
-     the panel reads as its own plane on a white page; the dark rule below
-     replaces it with the white lift. */
-  background-image: linear-gradient(rgba(8, 35, 48, 0.04), rgba(8, 35, 48, 0.04));
-  box-shadow:
-    0 1px 2px rgba(8, 35, 48, 0.12),
-    0 8px 16px -6px rgba(8, 35, 48, 0.16),
-    0 24px 48px -12px rgba(8, 35, 48, 0.24);
-}
-
-:where(.dark) .cal-surface {
-  /* The lift is a translucent white plate composited over the card colour, not
-     a second colour value: it raises lightness while keeping whatever hue the
-     active shell put in `--color-card`. `color-mix` would read better here but
-     Lightning CSS compiles a flat `#fff` fallback for it, which turns every
-     dialog white wherever `color-mix` is unsupported. */
-  background-color: var(--color-card);
-  background-image: linear-gradient(rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.055));
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.5),
-    0 12px 28px -8px rgba(0, 0, 0, 0.6),
-    0 32px 64px -16px rgba(0, 0, 0, 0.7);
+  border: 1px solid var(--color-os-container);
+  background: var(--color-os-raised);
+  box-shadow: 0 16px 40px var(--color-os-shadow);
 }
 
 .os-type-badge {
@@ -1899,8 +1871,8 @@ html.os-shell > body::-webkit-scrollbar-track {
 .os-shell .os-form input[type="tel"]:not(.os-input),
 .os-shell .os-form select,
 .os-shell .os-form textarea:not(.os-input) {
-  background: var(--color-os-well);
-  border: 1px solid var(--color-os-container);
+  background: var(--color-os-field);
+  border: 1px solid var(--color-os-field-edge);
   border-radius: 8px;
   padding: 8px 12px;
   font-size: 13px;
@@ -1911,7 +1883,7 @@ html.os-shell > body::-webkit-scrollbar-track {
 .os-shell .os-form select:focus,
 .os-shell .os-form textarea:not(.os-input):focus {
   outline: none;
-  border-color: var(--color-os-accent);
+  border-color: var(--color-os-focus);
 }
 .os-shell .os-form input:not(.os-input)[aria-invalid="true"],
 .os-shell .os-form textarea:not(.os-input)[aria-invalid="true"] {
@@ -1927,8 +1899,8 @@ html.os-shell > body::-webkit-scrollbar-track {
 .os-shell .os-form button[aria-haspopup="listbox"],
 .os-shell .os-form button[aria-haspopup="menu"],
 .os-shell .os-form button[aria-haspopup="dialog"] {
-  background: var(--color-os-well);
-  border: 1px solid var(--color-os-container);
+  background: var(--color-os-field);
+  border: 1px solid var(--color-os-field-edge);
   border-radius: 8px;
   padding: 8px 12px;
   font-size: 13px;
@@ -1936,23 +1908,23 @@ html.os-shell > body::-webkit-scrollbar-track {
   transition: border-color 0.15s ease;
 }
 .os-shell .os-form button[aria-haspopup]:hover {
-  border-color: var(--color-os-container-hi);
-  background: var(--color-os-well);
+  border-color: var(--color-os-grey);
+  background: var(--color-os-field);
 }
 
 /* TimeField is a bordered box around a bare input: the box takes the field
    shape, and the input inside must not draw a second one. */
 .os-shell .os-form [data-time-field] {
-  background: var(--color-os-well);
-  border: 1px solid var(--color-os-container);
+  background: var(--color-os-field);
+  border: 1px solid var(--color-os-field-edge);
   border-radius: 8px;
   transition: border-color 0.15s ease;
 }
 .os-shell .os-form [data-time-field]:hover {
-  border-color: var(--color-os-container-hi);
+  border-color: var(--color-os-grey);
 }
 .os-shell .os-form [data-time-field]:focus-within {
-  border-color: var(--color-os-accent);
+  border-color: var(--color-os-focus);
 }
 .os-shell .os-form [data-time-field] input[type="text"] {
   background: transparent;
@@ -2001,7 +1973,7 @@ html.os-shell > body::-webkit-scrollbar-track {
 .os-shell .os-form button[aria-haspopup]:focus,
 .os-shell .os-form button[aria-haspopup]:focus-visible {
   box-shadow: none;
-  border-color: var(--color-os-accent);
+  border-color: var(--color-os-focus);
 }
 
 .os-shell .os-form textarea:not(.os-input) {
@@ -2106,7 +2078,7 @@ html.os-shell > body::-webkit-scrollbar-track {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  background: var(--color-os-well);
+  background: var(--color-os-raised);
   border: 1px solid var(--color-os-container);
   border-radius: 8px;
   padding: 8px 12px;
@@ -2301,14 +2273,14 @@ html.os-shell > body::-webkit-scrollbar-track {
 }
 .os-shell .os-form-readonly .os-live input[type="text"],
 .os-shell .os-form-readonly .os-live textarea {
-  background: var(--color-os-well) !important;
-  border: 1px solid var(--color-os-container) !important;
+  background: var(--color-os-field) !important;
+  border: 1px solid var(--color-os-field-edge) !important;
   border-radius: 8px;
   padding: 8px 12px !important;
 }
 .os-shell .os-form-readonly .os-live input:focus,
 .os-shell .os-form-readonly .os-live textarea:focus {
-  border-color: var(--color-os-accent) !important;
+  border-color: var(--color-os-focus) !important;
 }
 .os-shell .os-form-readonly .os-live textarea {
   resize: vertical;
@@ -2754,9 +2726,9 @@ html.dark .guest-page {
 
   .os-input--field,
   .os-input--quiet {
-    border: 1px solid var(--color-os-container);
+    border: 1px solid var(--color-os-field-edge);
     border-radius: var(--radius-lg);
-    background-color: var(--color-os-well);
+    background-color: var(--color-os-field);
     color: var(--color-os-fg);
     transition: color 0.15s, background-color 0.15s, border-color 0.15s;
   }
@@ -2766,7 +2738,7 @@ html.dark .guest-page {
   }
   .os-input--field:focus,
   .os-input--quiet:focus {
-    border-color: var(--color-os-accent);
+    border-color: var(--color-os-focus);
   }
   .os-input--field[aria-invalid="true"],
   .os-input--quiet[aria-invalid="true"] {
@@ -2781,7 +2753,7 @@ html.dark .guest-page {
     border-color: var(--color-os-container);
   }
   .os-input--quiet:focus {
-    background-color: var(--color-os-well);
+    background-color: var(--color-os-field);
   }
   .os-input--quiet[aria-invalid="true"] {
     border-color: var(--color-destructive);

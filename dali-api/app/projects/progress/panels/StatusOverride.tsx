@@ -32,7 +32,7 @@ export function StatusOverride({
             <button
               type="button"
               aria-label={`Status: ${label}`}
-              className="inline-flex h-8 items-center gap-2 self-start rounded-md border border-border bg-background px-2.5 text-sm text-foreground hover:bg-muted/40"
+              className="inline-flex h-8 items-center gap-2 self-start rounded-md border border-border bg-os-field px-2.5 text-sm text-foreground hover:bg-muted/40"
             >
               <StatusChipLabel status={effective} />
               <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />

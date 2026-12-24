@@ -25,7 +25,7 @@ export type OsProjectCardProject = {
 // difference between them is visible as a difference: they used to disagree
 // about padding, corner radius and weight all at once.
 const PROJECT_CHIP =
-  "inline-flex items-center gap-1 rounded-full border bg-os-bg/85 px-3 py-[5px] text-xs font-semibold";
+  "inline-flex items-center gap-1 rounded-full border bg-os-raised/85 px-3 py-[5px] text-xs font-semibold";
 
 // The design's status tag: a translucent plate that reads on any photo, tinted
 // per status.

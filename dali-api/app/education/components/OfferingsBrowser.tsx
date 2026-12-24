@@ -42,7 +42,7 @@ const TYPES: { value: OfferingType; label: string }[] = [
 ];
 
 const CHIP =
-  "inline-flex items-center gap-1.5 rounded-full bg-os-bg/85 px-3 py-[5px] text-xs font-semibold text-foreground";
+  "inline-flex items-center gap-1.5 rounded-full bg-os-raised/85 px-3 py-[5px] text-xs font-semibold text-foreground";
 
 export function whenLabel(o: Pick<BrowseOffering, "startsAt" | "endsAt" | "sessionCount">, tz: string) {
   if (!o.startsAt) return "Dates TBD";

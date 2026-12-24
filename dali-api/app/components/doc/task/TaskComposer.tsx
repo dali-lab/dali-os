@@ -196,7 +196,7 @@ export function TaskComposer({
         role="group"
         aria-label="New task"
         data-task-composer
-        className={cn(Z.modal, "flex flex-col gap-3 rounded-os-card border border-os-container bg-os-bg p-3 shadow-lg")}
+        className={cn(Z.modal, "flex flex-col gap-3 rounded-os-card border border-os-container bg-os-raised p-3 shadow-lg")}
         onKeyDown={(e) => {
           if (e.key === "Escape" && e.currentTarget.contains(e.target as Node) && !e.defaultPrevented) {
             e.preventDefault();

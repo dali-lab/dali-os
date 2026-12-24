@@ -213,7 +213,7 @@ export function AddMemberFlow({
   }
 
   const selectClass =
-    "w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40";
+    "w-full rounded-md border border-border bg-os-field px-2 py-1.5 text-sm text-foreground inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40";
 
   return (
     <div className="relative" ref={containerRef}>

@@ -110,7 +110,7 @@ export function MeetingNotesCard({
         </Link>
       )}
       {rows.length > 0 && (
-        <ul className="flex flex-col divide-y divide-os-container overflow-hidden rounded-os-item bg-os-bg">
+        <ul className="flex flex-col divide-y divide-os-container overflow-hidden rounded-os-item bg-os-raised">
           {rows.map((row) => (
             <li key={row.originalStart} className="flex items-center gap-4 px-4 py-2.5">
               <span

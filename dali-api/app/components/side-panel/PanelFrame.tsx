@@ -220,7 +220,7 @@ function PanelFrameInner({
       data-side-panel={panel.type}
       style={{ "--side-panel-w": `${width}px`, "--panel-top": `${bar.top}px` } as React.CSSProperties}
       className={cn(
-        "fixed inset-0 z-40 flex flex-col bg-os-bg motion-safe:animate-side-panel-in",
+        "fixed inset-0 z-40 flex flex-col bg-os-raised motion-safe:animate-side-panel-in",
         record
           ? "lg:inset-auto lg:bottom-0 lg:right-0 lg:top-[var(--panel-top)] lg:z-30 lg:w-[var(--side-panel-w)] lg:border-l lg:border-border lg:shadow-[-8px_0_24px_var(--color-os-hover)]"
           : "md:inset-auto md:bottom-0 md:right-0 md:top-[var(--panel-top)] md:z-30 md:w-[var(--side-panel-w)] md:border-l md:border-border md:shadow-[-8px_0_24px_var(--color-os-hover)]",

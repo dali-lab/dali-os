@@ -31,7 +31,7 @@ function Row({
   children?: ReactNode;
 }) {
   return (
-    <li data-testid={testId} className="flex h-10 items-center gap-3 rounded-lg bg-os-bg pr-2 text-sm">
+    <li data-testid={testId} className="flex h-10 items-center gap-3 rounded-lg bg-os-raised pr-2 text-sm">
       <span aria-hidden className={cn("h-full w-[3px] shrink-0 rounded-l-lg", edge && "bg-[var(--os-epic-edge)]")} />
       <span
         className={cn("w-60 shrink-0 truncate", bold ? "font-bold text-[var(--os-epic-title)]" : "text-foreground")}

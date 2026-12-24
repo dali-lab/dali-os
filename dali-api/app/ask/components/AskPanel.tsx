@@ -280,7 +280,7 @@ function Sources({ sources }: { sources: CitedSource[] }) {
                 to={source.url}
                 className="flex items-center gap-3 rounded-os-item bg-os-card px-3 py-2.5 transition-colors hover:bg-os-card-hover"
               >
-                <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-md bg-os-bg text-[11px] font-extrabold text-os-accent">
+                <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-md bg-os-raised text-[11px] font-extrabold text-os-accent">
                   {source.n}
                 </span>
                 <Icon className="h-4 w-4 shrink-0 text-os-grey" aria-hidden />

@@ -39,7 +39,7 @@ export function BoardCard({
         ...(attention ? { boxShadow: "inset 0 0 0 1.5px color-mix(in srgb, var(--color-os-amber) 55%, transparent)" } : {}),
       }}
       className={cn(
-        "relative flex rounded-os-item border border-transparent bg-os-bg text-[15px] transition-[background-color,box-shadow,transform,opacity] duration-150 focus-within:ring-2 focus-within:ring-os-focus",
+        "relative flex rounded-os-item border border-transparent bg-os-raised text-[15px] transition-[background-color,box-shadow,transform,opacity] duration-150 focus-within:ring-2 focus-within:ring-os-focus",
         accentEdge && !selected && "border-l-4",
         isDragging
           ? "opacity-40"

@@ -67,7 +67,7 @@ export function OfferingPhotosField({ photos }: { photos: OfferingPhoto[] }) {
                   type="button"
                   aria-label="Remove photo"
                   onClick={() => save(keys.filter((k) => k !== key))}
-                  className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-os-bg/85 text-foreground opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+                  className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-os-raised/85 text-foreground opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden />
                 </button>

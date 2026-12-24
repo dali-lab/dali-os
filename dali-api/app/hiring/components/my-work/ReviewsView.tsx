@@ -144,7 +144,7 @@ function ReviewCard({
     // Inline border colour: app.css's unlayered `* { border-color }` outranks
     // Tailwind border-colour utilities (same as the task board's cards).
     <div
-      className="flex flex-col gap-2 rounded-os-item border border-l-4 border-transparent bg-os-bg p-3"
+      className="flex flex-col gap-2 rounded-os-item border border-l-4 border-transparent bg-os-raised p-3"
       style={{ borderLeftColor: edge }}
     >
       <div className="flex items-start justify-between gap-2">

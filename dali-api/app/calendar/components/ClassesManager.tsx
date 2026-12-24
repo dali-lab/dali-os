@@ -30,7 +30,7 @@ import { requirementName } from "~/calendar/lib/distributives";
 import { minToHHMM, CUSTOM_WEEKDAYS, currentDestinationValue } from "~/calendar/lib/composer-fields";
 
 const fieldButton =
-  "w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-left inline-flex items-center justify-between gap-1 hover:bg-muted/40";
+  "w-full rounded-md border border-border bg-os-field px-2.5 py-1.5 text-left inline-flex items-center justify-between gap-1 hover:bg-muted/40";
 
 type ActionResult = { error?: string; classId?: string } | null;
 
@@ -216,7 +216,7 @@ export function ManagedClassRow({
   return (
     <li
       className={cn(
-        "overflow-hidden rounded-os-card border bg-os-bg transition-colors",
+        "overflow-hidden rounded-os-card border bg-os-raised transition-colors",
         highlighted ? "border-os-accent-ink" : "border-os-container",
       )}
     >
@@ -388,7 +388,7 @@ function CourseDetails({
         )}
       </dl>
       {(hit.description || hit.prerequisites) && (
-        <div className="flex flex-col gap-1.5 rounded-os-item border border-os-container bg-os-bg px-3 py-2.5 text-[13px] leading-[19px] text-os-grey">
+        <div className="flex flex-col gap-1.5 rounded-os-item border border-os-container bg-os-raised px-3 py-2.5 text-[13px] leading-[19px] text-os-grey">
           {hit.description && <p>{hit.description}</p>}
           {hit.prerequisites && (
             <p>
@@ -584,7 +584,7 @@ function ClassForm({
   ];
 
   return (
-    <fetcher.Form method="post" className="flex flex-col gap-3 rounded-os-card border border-os-container bg-os-bg p-3.5">
+    <fetcher.Form method="post" className="flex flex-col gap-3 rounded-os-card border border-os-container bg-os-raised p-3.5">
       <input type="hidden" name="intent" value={editing ? "class-update" : "class-add"} />
       {editing && <input type="hidden" name="classId" value={prefill.classId!} />}
       <input type="hidden" name="periodCode" value={isPeriod ? mode : ""} />
@@ -717,7 +717,7 @@ function NotTakingClasses({ termId, termCode, optedOut }: { termId: string; term
     fetcher.submit({ intent: "class-term-optout", termId, ...(undo ? { undo: "1" } : {}) }, { method: "post" });
   if (showOptedOut) {
     return (
-      <div className="flex items-center gap-3.5 rounded-os-item border border-os-container bg-os-bg p-4">
+      <div className="flex items-center gap-3.5 rounded-os-item border border-os-container bg-os-raised p-4">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-foreground">You're not taking classes in {termCode}</p>
           <p className="text-[13px] text-os-grey">We won't remind you to add classes this term.</p>
@@ -847,7 +847,7 @@ export function ClassesManagerBody({ data }: { data: LoaderData }) {
           />
           {termPicker}
           {showResults && trimmedQuery.length >= 2 && (
-            <div className={`absolute left-0 right-0 top-full ${Z.popover} mt-1 flex max-h-[28rem] flex-col overflow-y-auto rounded-[10px] border border-os-container bg-os-bg p-1 shadow-lg`}>
+            <div className={`absolute left-0 right-0 top-full ${Z.popover} mt-1 flex max-h-[28rem] flex-col overflow-y-auto rounded-[10px] border border-os-container bg-os-raised p-1 shadow-lg`}>
               {courseHits.length > 0 ? (
                 <>
                   <div className="flex items-center justify-between px-2.5 pb-2 pt-1.5 text-xs text-os-muted">

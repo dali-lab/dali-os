@@ -109,7 +109,7 @@ function ProgressTracker({ steps }: { steps: TrackStep[] }) {
               "relative flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold",
               step.done
                 ? "bg-[var(--os-status-done-fill)] text-[var(--os-status-done-ink)]"
-                : "border-2 border-os-container bg-background text-os-grey",
+                : "border-2 border-os-container bg-os-raised text-os-grey",
             )}
           >
             {step.done ? <Check className="h-4 w-4" strokeWidth={3} /> : i + 1}
@@ -305,7 +305,7 @@ export default function CeCreditPage() {
         <div className="grid gap-3 sm:grid-cols-2">
           {WHY.map((w, i) => (
             <div key={w.title} className={cn("flex items-start gap-3 rounded-os-card p-4", w.tone)}>
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-background/60 text-xs font-semibold">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-os-raised/60 text-xs font-semibold">
                 {i + 1}
               </span>
               <div>

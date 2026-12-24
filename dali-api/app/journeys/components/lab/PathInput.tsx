@@ -37,7 +37,7 @@ export function PathInput({
 
   return (
     <div style={{ paddingLeft: depth * 12 + 8 }} className="py-1 pr-2">
-      <div className="flex items-center rounded-md border border-os-accent bg-os-bg px-2 font-mono text-xs">
+      <div className="flex items-center rounded-md border border-os-accent bg-os-field px-2 font-mono text-xs">
         {prefix && <span className="shrink-0 text-os-muted">{prefix}</span>}
         <input
           ref={ref}

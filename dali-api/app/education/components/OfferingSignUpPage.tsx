@@ -34,7 +34,7 @@ function FactCard({
 }) {
   return (
     <div className="flex items-center gap-3 rounded-os-card bg-os-card px-4 py-3 border border-os-container">
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-os-item bg-background text-[color:var(--os-accent-ink)]">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-os-item bg-os-raised text-[color:var(--os-accent-ink)]">
         <Icon className="h-4 w-4" aria-hidden />
       </span>
       <div className="min-w-0">
@@ -256,7 +256,7 @@ export function OfferingSignUpPage({
                     key={s.id}
                     className={cn("flex items-center gap-3 py-3", isSessionPast(s, now) && "opacity-60")}
                   >
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-background text-[11px] font-semibold text-os-grey">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-os-raised text-[11px] font-semibold text-os-grey">
                       {s.sequence}
                     </span>
                     <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
@@ -295,7 +295,7 @@ export function OfferingSignUpPage({
             </p>
           </div>
           {n > 0 && (
-            <div className="flex items-center gap-3 rounded-os-item bg-background p-3">
+            <div className="flex items-center gap-3 rounded-os-item bg-os-raised p-3">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-os-item bg-os-well font-semibold text-[color:var(--os-accent-ink)]">
                 {n}
               </span>

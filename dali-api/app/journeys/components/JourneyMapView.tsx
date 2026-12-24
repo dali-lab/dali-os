@@ -209,7 +209,7 @@ export function JourneyMapView({ data, links }: { data: JourneyMapData; links: L
               onClick={() => setFullscreen((f) => !f)}
             />
           </div>
-          <div className="pointer-events-none absolute left-4 top-4 flex flex-wrap items-center gap-4 rounded-full bg-os-bg/90 px-4 py-2 text-xs text-os-grey">
+          <div className="pointer-events-none absolute left-4 top-4 flex flex-wrap items-center gap-4 rounded-full bg-os-raised/90 px-4 py-2 text-xs text-os-grey">
             {LEGEND.map((l) => (
               <span key={l.label} className="flex items-center gap-1.5">
                 <span className={cn("h-2 w-2 rounded-full", l.dot)} aria-hidden />

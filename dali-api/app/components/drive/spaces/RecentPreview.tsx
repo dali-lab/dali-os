@@ -45,7 +45,7 @@ export function extensionLabel(title: string): string {
   return ext && ext.length <= 4 ? ext : "FILE";
 }
 
-const SHEET = "flex h-[100px] w-32 shrink-0 flex-col rounded-t-md bg-os-bg px-3 py-3.5";
+const SHEET = "flex h-[100px] w-32 shrink-0 flex-col rounded-t-md bg-os-raised px-3 py-3.5";
 const LINE = "h-1 rounded-sm bg-os-container";
 const BADGE = "rounded-[3px] px-1 text-[9px] font-extrabold leading-3 tracking-[0.06em]";
 const LIFTED = "shadow-[0_1px_2px_var(--color-os-shadow)]";
@@ -125,7 +125,7 @@ function TextSheet() {
 
 function GridSheet() {
   return (
-    <div className="flex h-[100px] w-32 shrink-0 flex-col rounded-t-md bg-os-bg px-2.5 pt-3">
+    <div className="flex h-[100px] w-32 shrink-0 flex-col rounded-t-md bg-os-raised px-2.5 pt-3">
       <span className="h-3 rounded-t-sm bg-[var(--os-role-green-fill)]" />
       {[0, 1, 2, 3, 4].map((row) => (
         <div key={row} className={cn("flex h-3", row < 4 && "border-b border-os-container")}>
@@ -138,7 +138,7 @@ function GridSheet() {
 
 function SlideFrame({ ink, fill, badge }: { ink: string; fill: string; badge?: string }) {
   return (
-    <div className={cn("flex h-[77px] w-[136px] flex-col gap-1.5 rounded-[4px] bg-os-bg p-3.5", LIFTED)}>
+    <div className={cn("flex h-[77px] w-[136px] flex-col gap-1.5 rounded-[4px] bg-os-raised p-3.5", LIFTED)}>
       {badge ? (
         <div className="flex items-center justify-between">
           <span className={cn("h-2 w-16 rounded-[3px]", ink)} />
@@ -275,7 +275,7 @@ export function RecentPreview({ item }: { item: HomeItem }) {
     case "archive":
       return (
         <Backdrop center fill="bg-[var(--os-role-sand-fill)]">
-          <span className={cn("flex h-[72px] w-16 justify-center rounded-md bg-os-bg", LIFTED)}>
+          <span className={cn("flex h-[72px] w-16 justify-center rounded-md bg-os-raised", LIFTED)}>
             <span className="flex w-2 flex-col gap-[3px] pt-1.5">
               <span className="h-[5px] rounded-[1px] bg-[var(--os-role-sand-ink)]" />
               <span className="h-[5px] rounded-[1px] bg-[var(--os-role-sand-ink)] opacity-50" />
@@ -298,7 +298,7 @@ export function RecentPreview({ item }: { item: HomeItem }) {
     case "other":
       return (
         <Backdrop center fill="bg-[var(--os-role-slate-fill)]">
-          <span className={cn("flex h-[74px] w-[60px] items-end justify-center rounded-md bg-os-bg pb-3", LIFTED)}>
+          <span className={cn("flex h-[74px] w-[60px] items-end justify-center rounded-md bg-os-raised pb-3", LIFTED)}>
             <span className="text-[11px] font-extrabold leading-[14px] tracking-[0.06em] text-[var(--os-role-slate-ink)]">{extensionLabel(item.title)}</span>
           </span>
         </Backdrop>

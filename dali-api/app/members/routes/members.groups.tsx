@@ -537,7 +537,7 @@ function CreateGroupForm({
                     className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
                       on
                         ? "bg-os-accent text-os-on-accent border-os-accent"
-                        : "bg-background text-foreground border-border hover:bg-muted/50"
+                        : "bg-os-field text-foreground border-border hover:bg-muted/50"
                     }`}
                   >
                     {t.code}
@@ -792,7 +792,7 @@ function GroupCard({
           {editable && addingMember && (
             <div
               className={cn(
-                "bg-os-bg dark:bg-os-card p-2 space-y-2",
+                "bg-os-card p-2 space-y-2",
                 "rounded-os-item",
               )}
             >

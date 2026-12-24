@@ -159,7 +159,7 @@ function ResourceOverlay({ item, onClose }: { item: Record<string, string>; onCl
           />
         </div>
       ) : (
-        <div className="flex flex-col gap-4 rounded-xl border border-os-container bg-os-bg p-4 sm:flex-row">
+        <div className="flex flex-col gap-4 rounded-xl border border-os-container bg-os-raised p-4 sm:flex-row">
           {preview === "loading" ? (
             <div className="aspect-video w-full animate-pulse rounded-lg bg-os-hover sm:w-64" aria-hidden />
           ) : preview && preview.image ? (
