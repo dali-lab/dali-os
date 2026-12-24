@@ -2,6 +2,7 @@
 // Warm, or FullPitch. Requires that the member has passed the quiz; if not,
 // bounce back to /refer which renders it.
 
+import { PageTitle } from "~/components/PageTitle";
 import { buttonClasses } from "~/components/ui/Button";
 import { useState } from "react";
 import { Form, Link, redirect, useLoaderData, useNavigation } from "react-router";
@@ -125,9 +126,9 @@ export default function NewReferral({ actionData }: Route.ComponentProps) {
         </div>
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2">
-            <h1 className="text-xl font-semibold text-foreground">
+            <PageTitle>
               {REFERRAL_TIER_LABEL[tier]}
-            </h1>
+            </PageTitle>
             <span className="rounded-full bg-os-container px-2 py-0.5 text-xs text-os-grey">
               ${REFERRAL_TIER_PAYOUT_USD[tier]} on signing
             </span>

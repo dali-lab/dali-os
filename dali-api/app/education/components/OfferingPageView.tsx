@@ -1,5 +1,5 @@
+import { PageTitle } from "~/components/PageTitle";
 import { Link } from "react-router";
-import { cn } from "~/lib/cn";
 import { useOsChrome } from "~/components/os-chrome";
 import { MaterialPageBody } from "~/education/components/MaterialPageBody";
 import { buttonClasses } from "~/components/ui/Button";
@@ -39,7 +39,7 @@ export function OfferingPageView({
       <div className="w-full px-4 sm:px-6 py-8 flex flex-col gap-4">
         <header>
           <BackLink to={`${surface.base}/${offeringId}/hub?tab=sessions`}>Sessions</BackLink>
-          <h1 className={cn(chrome.pageTitle, "mt-1")}>{page.title}</h1>
+          <PageTitle className="mt-1">{page.title}</PageTitle>
         </header>
         {body}
       </div>
@@ -50,7 +50,7 @@ export function OfferingPageView({
     <div className="flex flex-col gap-4 max-w-3xl">
       <header className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="font-heading text-2xl font-bold text-foreground">{page.title}</h1>
+          <PageTitle>{page.title}</PageTitle>
         </div>
         {isManager && (
           <Link to={`/documents/${page.id}`} className={buttonClasses("secondary")}>

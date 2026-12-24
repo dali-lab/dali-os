@@ -390,7 +390,14 @@ export default function AdminOutboundMessages() {
 
   return (
     <div className="flex flex-col gap-6">
-      <AdminSectionHeader section="messaging" />
+      <AdminSectionHeader
+        section="messaging"
+        controls={
+          failed > 0 && (statusFilter === "" || statusFilter === "Dead")
+            ? [{ kind: "custom", key: "retry", label: "Retry all failed", icon: RotateCw, render: () => <RetryAllButton count={failed} q={q} /> }]
+            : []
+        }
+      />
 
       <FilterBar
         search={{ value: query, onChange: setQuery, placeholder: "Search recipient, event or subject", label: "Search messages" }}
@@ -405,7 +412,6 @@ export default function AdminOutboundMessages() {
           }),
         ]}
         count={filterCountText(matching, total, ["message", "messages"])}
-        end={failed > 0 && (statusFilter === "" || statusFilter === "Dead") && <RetryAllButton count={failed} q={q} />}
       />
 
       <ul className={panel}>

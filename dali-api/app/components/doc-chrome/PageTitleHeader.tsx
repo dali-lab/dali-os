@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useState } from "react";
 import { PageIconPicker } from "~/components/doc-chrome/PageIconPicker";
 import { useOsChrome } from "~/components/os-chrome";
@@ -48,7 +49,7 @@ export function PageTitleHeader({
             className={cn(pageTitle, "min-w-0 flex-1")}
           />
         ) : (
-          <h1 className={cn(pageTitle, "min-w-0 truncate")}>{title || "Untitled"}</h1>
+          <PageTitle className="truncate">{title || "Untitled"}</PageTitle>
         )}
       </div>
     </div>

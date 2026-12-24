@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { buttonClasses } from "~/components/ui/Button";
 import { Link, useLoaderData } from "react-router";
 import { useOsChrome } from "~/components/os-chrome";
@@ -56,7 +57,7 @@ export default function ProjectShowcase() {
 
       <header className="flex flex-col gap-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <h1 className={pageTitle}>{showcase.name}</h1>
+          <PageTitle>{showcase.name}</PageTitle>
           {canSwitchViews && (
             <Link to={`/projects/${showcase.id}`} className={buttonClasses("secondary", "md", "shrink-0")}>
               <Building2 className="h-4 w-4" />

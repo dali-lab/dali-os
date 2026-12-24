@@ -78,7 +78,7 @@ export function CheckInPanel({
       {viewerInvited && (
         <section className="rounded-os-card bg-os-container/40 p-5 flex items-center justify-between gap-4">
           <div>
-            <h2 className="font-heading text-lg font-semibold text-foreground">{meetingLabel}</h2>
+            <h2 className="font-heading text-lg font-semibold text-foreground">Your check-in</h2>
             <p className="text-sm text-os-grey mt-1">
               {present
                 ? "You’re checked in."

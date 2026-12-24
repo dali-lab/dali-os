@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { Link } from "react-router";
 import { Check } from "lucide-react";
 import { Pill } from "~/components/ui/Pill";
@@ -65,7 +66,7 @@ export function TermFormsOverview({ rows, needsCore, reuse }: TermFormsOverviewP
 
   return (
     <div className="flex w-full flex-col gap-8">
-      <h1 className="sr-only">Term forms</h1>
+      <PageTitle hidden>Term forms</PageTitle>
       <NeedsCoreList count={needsCore.count} items={items} emptyNote={status} />
       <section className="flex flex-col gap-3" aria-label="Forms">
         <SectionLabel note={formsSummary(rows)}>Forms</SectionLabel>

@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import { useState } from "react";
 import { Link, data, redirect, useLoaderData } from "react-router";
 import { Bot } from "lucide-react";
@@ -5,7 +6,6 @@ import type { Route } from "./+types/admin.service-accounts";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
 import { ServiceAccountDialog } from "~/admin/components/ServiceAccountDialog";
 import { adminTable } from "~/admin/components/console-ui";
-import { Button } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
 import { requireAuth } from "~/lib/auth";
 import { cn } from "~/lib/cn";
@@ -64,7 +64,7 @@ export default function AdminServiceAccounts() {
     <div className="flex flex-col gap-8">
       <AdminSectionHeader
         section="accounts"
-        actions={<Button onClick={() => setCreating(true)}>New service account</Button>}
+        controls={[{ key: "new", label: "New service account", icon: Plus, primary: true, onClick: () => setCreating(true) }]}
       />
       {accounts.length === 0 ? (
         <div className="rounded-os-card bg-os-card px-6 py-9 text-center border border-os-container">

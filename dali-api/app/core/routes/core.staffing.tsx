@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { Link, redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/core.staffing";
 import { coreHandle } from "~/core/coreNav";
@@ -477,7 +478,7 @@ export default function StaffingPage() {
     return (
       <div className="flex flex-col gap-4">
         <header>
-          <h1 className="sr-only">Staffing</h1>
+          <PageTitle hidden>Staffing</PageTitle>
           <p className="text-sm text-muted-foreground mt-1">
             No terms in the database yet — run the v0-reference seed first.
           </p>
@@ -489,7 +490,7 @@ export default function StaffingPage() {
   const page = (
     <div className="flex flex-col gap-4">
       <header className="flex items-start justify-end gap-3">
-        <h1 className="sr-only">Staffing</h1>
+        <PageTitle hidden>Staffing</PageTitle>
         <PresenceBar />
       </header>
 

@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { Link, redirect, useLoaderData } from "react-router";
 import { ChevronRight, Plus } from "lucide-react";
 import type { Route } from "./+types/education.teaching";
@@ -52,7 +53,7 @@ export default function Teaching() {
     <div className="flex flex-col gap-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="sr-only">Teaching</h1>
+          <PageTitle hidden>Teaching</PageTitle>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {isCore && (

@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { Link, useLoaderData } from "react-router";
 import { useOsChrome } from "~/components/os-chrome";
 import { FileText, Home } from "lucide-react";
@@ -103,7 +104,7 @@ export default function PartnerDocuments() {
   const { invoices, agreements, dueCents } = useLoaderData<typeof loader>();
   return (
     <div className="flex max-w-5xl flex-col gap-8">
-      <h1 className={chrome.pageTitle}>Documents</h1>
+      <PageTitle hidden>Documents</PageTitle>
       <section>
         <SectionHeading
           aside={dueCents > 0 ? <span className="text-sm text-os-grey">{formatCents(dueCents)} due</span> : undefined}

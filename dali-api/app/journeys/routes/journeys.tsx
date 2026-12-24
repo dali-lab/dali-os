@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { redirect } from "react-router";
 import type { Route } from "./+types/journeys";
 import { NoJourneysState } from "~/journeys/components/JourneyEmptyStates";
@@ -18,7 +19,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 export default function JourneysIndex() {
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="sr-only">Journeys</h1>
+      <PageTitle hidden>Journeys</PageTitle>
       <NoJourneysState />
     </div>
   );

@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useIsMobile } from "~/hooks/useIsMobile";
 import { Link, useNavigate, useRevalidator } from "react-router";
@@ -342,6 +343,7 @@ export function LinkEditor(props: LinkEditorProps) {
           void save();
         }}
       >
+        <PageTitle>{link ? link.title : "New booking link"}</PageTitle>
         {link && (
           <div className="flex items-center justify-between gap-3 rounded-lg border border-os-container px-4 py-3">
             <div className="flex min-w-0 items-start gap-3">

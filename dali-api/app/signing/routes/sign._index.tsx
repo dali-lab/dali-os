@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { Link, useLoaderData } from "react-router";
 import { FileSignature } from "lucide-react";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
@@ -22,7 +23,7 @@ export default function SignInboxPage() {
 
   return (
     <div className="max-w-2xl mx-auto py-10 space-y-6">
-      <h1 className={chrome.pageTitle}>Documents to sign</h1>
+      <PageTitle hidden>Documents to sign</PageTitle>
 
       {outstanding.length === 0 ? (
         <EmptyState art="signed-page" title="You're all caught up">Agreements waiting for your signature show up here.</EmptyState>

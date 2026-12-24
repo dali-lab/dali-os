@@ -3,6 +3,7 @@
 // row is a PartnerReferral, grouped visually by tier, with an at-a-glance
 // "reached out?" marker so Partner Relations knows what's still untouched.
 
+import { FilterBar, filterCountText } from "~/components/FilterBar";
 import { Link, redirect, useLoaderData } from "react-router";
 import { Check, Handshake, Rocket, Snowflake } from "lucide-react";
 import type { Route } from "./+types/core.partners.referrals";
@@ -11,7 +12,6 @@ import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore } from "~/lib/roles";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
-import { PageRowControls } from "~/components/os-page";
 import {
   REFERRAL_TIER_LABEL,
   REFERRAL_TIER_PAYOUT_USD,
@@ -62,8 +62,10 @@ export default function PartnerReferralsList() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageRowControls
-        controls={[{ kind: "search", key: "search", label: "Search referrals", value: search, onChange: setSearch }]}
+      <FilterBar
+        search={{ value: search, onChange: setSearch, placeholder: "Search referrals" }}
+        columns={[]}
+        count={filterCountText(filtered.length, referrals.length, ["referral", "referrals"])}
       />
 
       {filtered.length === 0 ? (

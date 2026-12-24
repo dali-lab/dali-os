@@ -1,3 +1,4 @@
+import { buttonClasses } from "~/components/ui/Button";
 import { useId, useMemo, useState } from "react";
 import { PartnerDirectoryEmpty } from "~/partners/components/PartnerEmptyStates";
 import {
@@ -20,7 +21,7 @@ import { createPartnerOrg } from "../lib/partner-org-records.server";
 import { isCore } from "~/lib/roles";
 import { createPartnerContact } from "~/partners/lib/partner-contact-records.server";
 import { classifyPartnerEmail, normalizeEmail } from "../lib/magic-link.server";
-import { Building2, CircleDot, Download, ListFilter, Plus, Shapes, Tag, User } from "lucide-react";
+import { Building2, CircleDot, Download, Plus, Shapes, Tag, User } from "lucide-react";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import {
@@ -31,18 +32,7 @@ import {
 import { Modal, ModalHeader, ModalFooter } from "~/components/Modal";
 import { PageRowControls } from "~/components/os-page";
 import { DirectoryTable } from "../components/PartnerDirectoryTables";
-import {
-  DIRECTORY_KIND_OPTIONS,
-  directoryExportHref,
-  directoryRowCells,
-  filterDirectoryRows,
-  directorySortFromParams,
-  writeDirectorySortParams,
-  nextDirectorySort,
-  sortDirectoryRows,
-  type DirectorySortKey,
-  type PartnerDirectoryRow,
-} from "../lib/partner-directory";
+import { DIRECTORY_KIND_OPTIONS, directoryExportHref, directoryRowCells, filterDirectoryRows, directorySortFromParams, writeDirectorySortParams, nextDirectorySort, sortDirectoryRows, type DirectorySortKey } from "../lib/partner-directory";
 import { listPartnerDirectoryRows } from "../lib/partner-directory.server";
 import {
   PARTNER_ORG_TYPES,
@@ -342,29 +332,6 @@ export default function PartnersDirectory() {
 
       <PageRowControls
         controls={[
-          { kind: "search", key: "search", label: "Search the directory", value: query, onChange: setQuery },
-          {
-            kind: "custom",
-            key: "filters",
-            label: "Filters",
-            icon: ListFilter,
-            render: () => (
-              <ColumnFilters
-                columns={FILTER_COLUMNS}
-                rows={filterRows}
-                filters={columnFilters.filters}
-                onChange={columnFilters.setFilters}
-                shownCount={filtered.length}
-                noun={["record", "records"]}
-              />
-            ),
-          },
-          {
-            key: "export",
-            label: "Export CSV",
-            icon: Download,
-            onClick: () => window.location.assign(directoryExportHref(query, columnFilters.active)),
-          },
           {
             kind: "menu",
             key: "new",
@@ -378,6 +345,26 @@ export default function PartnersDirectory() {
             ],
           },
         ]}
+      />
+
+      <ColumnFilters
+        search={{ value: query, onChange: setQuery, placeholder: "Search the directory" }}
+        columns={FILTER_COLUMNS}
+        rows={filterRows}
+        filters={columnFilters.filters}
+        onChange={columnFilters.setFilters}
+        shownCount={filtered.length}
+        noun={["record", "records"]}
+        end={
+          <a
+            href={directoryExportHref(query, columnFilters.active)}
+            download
+            data-discover="false"
+            className={buttonClasses("secondary")}
+          >
+            <Download className="h-4 w-4" aria-hidden /> Export CSV
+          </a>
+        }
       />
 
       <div className={cn(os.panel, "overflow-hidden pt-2")}>

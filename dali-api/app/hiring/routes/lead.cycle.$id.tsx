@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useState, useCallback } from "react";
 import { useParams, useLoaderData, useSearchParams } from "react-router";
 import { Tooltip } from "~/components/ui/floating";
@@ -204,7 +205,7 @@ export default function HiringLeadCycleDetails() {
   const page = (
     <div className="flex flex-col gap-6">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h1 className={os.pageTitle}>{cycle?.name ?? 'Cycle'}</h1>
+        <PageTitle>{cycle?.name ?? 'Cycle'}</PageTitle>
         <Pill dot={STATUS_TONES[cycleStatus] ?? 'unset'}>{STATUS_LABELS[cycleStatus] ?? cycleStatus}</Pill>
         <div className="ml-auto flex items-center gap-3">
           <PresenceBar />

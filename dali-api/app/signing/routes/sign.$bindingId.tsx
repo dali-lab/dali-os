@@ -2,6 +2,7 @@
 // sign page: renders the in-force version with the member's fields interactive,
 // validates + records the signature, and shows the signed copy afterward.
 
+import { PageTitle } from "~/components/PageTitle";
 import { redirect, Link, useLoaderData, useActionData } from "react-router";
 import { ShieldCheck, Download } from "lucide-react";
 import type { Route } from "./+types/sign.$bindingId";
@@ -280,7 +281,7 @@ export default function SignBindingPage() {
   if (data.status === "closed") {
     return (
       <div className="max-w-3xl mx-auto py-10">
-        <h1 className="sr-only">{data.name}</h1>
+        <PageTitle hidden>{data.name}</PageTitle>
         <EmptyState
           art="page-seal"
           title={data.closed === "rescinded" ? `${data.name} was withdrawn` : `${data.name} is closed`}
@@ -305,9 +306,9 @@ export default function SignBindingPage() {
         <div className="space-y-1">
           <div className="flex items-center gap-3">
             <ShieldCheck className="w-6 h-6 text-os-green" />
-            <h1 className="text-2xl font-bold text-foreground">
+            <PageTitle>
               You have {data.signerRole === "mentee" ? "countersigned" : "signed"} {data.name}
-            </h1>
+            </PageTitle>
           </div>
           <p className="text-sm text-muted-foreground">
             {data.rescinded
@@ -340,7 +341,7 @@ export default function SignBindingPage() {
 
   return (
     <div className="max-w-3xl mx-auto py-10 space-y-6">
-      <h1 className="text-2xl font-bold text-foreground">{data.name}</h1>
+      <PageTitle>{data.name}</PageTitle>
       <p className="text-sm text-muted-foreground">
         {data.signerRole === "mentee"
           ? "Your mentor has signed this agreement. Review it below and add your signature to countersign."

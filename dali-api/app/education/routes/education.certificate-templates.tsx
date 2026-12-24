@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData, useFetcher, Link } from "react-router";
 import { useRef, useState } from "react";
 import { requireAuth, forbidden } from "~/lib/auth";
@@ -182,7 +183,7 @@ export default function CertificateTemplatesPage() {
   return (
     <div className="flex flex-col gap-6 px-4 py-6 max-w-4xl mx-auto">
       <div className="flex items-center justify-between gap-4">
-        <h1 className="text-xl font-semibold text-foreground">Certificate templates</h1>
+        <PageTitle hidden>Certificate templates</PageTitle>
         <div className="flex items-center gap-2">
           {uploading && (
             <span className="text-sm text-muted-foreground">Uploading…</span>

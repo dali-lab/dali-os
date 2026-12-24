@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import type { ReactNode } from "react";
 import { HardDrive, Lock, Shield, Users } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
@@ -92,9 +93,9 @@ export function SpaceHeader({ space, actions, readOnly = false }: { space: Heade
         <SpaceTile id={space.id ?? space.name} name={space.name} iconEmoji={space.iconEmoji} size="xl" />
       )}
       <div className="min-w-0 flex-1">
-        <h1 data-testid="space-title" className="truncate text-[30px] font-bold leading-tight tracking-tight text-foreground">
-          {title}
-        </h1>
+        <PageTitle className="truncate">
+          <span data-testid="space-title">{title}</span>
+        </PageTitle>
         <p data-testid="space-subtitle" className="truncate text-[13px] text-muted-foreground">
           {subtitle}
         </p>

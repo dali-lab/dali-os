@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/core.hub";
 import { requireAuth } from "~/lib/auth";
@@ -62,6 +63,7 @@ export default function CoreTaskboardPage() {
   const { tasks, options, thisWeek, progress, currentUserId, currentUserName } = useLoaderData<typeof loader>();
   return (
     <div className="flex flex-col gap-6">
+      <PageTitle hidden>Taskboard</PageTitle>
       <WeekBanner thisWeek={thisWeek} />
       {progress ? (
         <ProgressTab

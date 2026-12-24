@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useActionData, useNavigation, useSubmit } from "react-router";
 import { ChevronLeft, Image as ImageIcon, Maximize2, RectangleVertical, Trash2, Type, Video, X } from "lucide-react";
@@ -179,9 +180,7 @@ export function BannerEditor({ data }: { data: EditorData }) {
           <Link to="/core/communications/banners" className={os.iconBtn} aria-label="Back to banners">
             <ChevronLeft className="h-5 w-5" />
           </Link>
-          <h2 className="truncate font-heading text-2xl font-semibold text-foreground">
-            {draft.name || (existing ? "Untitled banner" : "New banner")}
-          </h2>
+          <PageTitle className="truncate">{draft.name || (existing ? "Untitled banner" : "New banner")}</PageTitle>
           {status && <Pill dot={STATUS_DOT[status]}>{STATUS_LABEL[status]}</Pill>}
         </div>
         <div className="flex flex-wrap items-center gap-2">

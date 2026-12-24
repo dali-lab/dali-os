@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
 import { useMemo } from "react";
 import { NoApplicationCyclesState } from "~/hiring/components/HiringEmptyStates";
@@ -440,7 +441,7 @@ export default function ApplicationsDatabase() {
     ? slices
     : slices.filter((s) => s.status !== "InProgress");
 
-  const title = <h1 className="sr-only">Applications</h1>;
+  const title = <PageTitle hidden>Applications</PageTitle>;
 
   if (data.gate === "empty") {
     return (

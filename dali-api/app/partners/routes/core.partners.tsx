@@ -27,7 +27,7 @@ import {
   useColumnFilters,
   type FilterColumn,
 } from "~/projects/components/ColumnFilters";
-import { Activity, CalendarRange, Inbox, ListFilter, Plus, Shapes } from "lucide-react";
+import { Activity, CalendarRange, Inbox, Plus, Shapes } from "lucide-react";
 
 // fitViewport: the board's columns scroll internally, so the page must never grow the document.
 export const handle = { hideBreadcrumbs: true, areaSubnav: true, fitViewport: true };
@@ -201,25 +201,18 @@ export default function PartnersApplications() {
     <div className="flex min-h-0 flex-1 flex-col gap-4">
       <PageRowControls
         controls={[
-          { kind: "search", key: "search", label: "Search applications", value: query, onChange: setQuery },
-          {
-            kind: "custom",
-            key: "filters",
-            label: "Filters",
-            icon: ListFilter,
-            render: () => (
-              <ColumnFilters
-                columns={columns}
-                rows={filterRows}
-                filters={columnFilters.filters}
-                onChange={columnFilters.setFilters}
-                shownCount={shownCount}
-                noun={["application", "applications"]}
-              />
-            ),
-          },
           { key: "new", label: "New application", icon: Plus, primary: true, onClick: () => setCreating(true) },
         ]}
+      />
+
+      <ColumnFilters
+        search={{ value: query, onChange: setQuery, placeholder: "Search applications" }}
+        columns={columns}
+        rows={filterRows}
+        filters={columnFilters.filters}
+        onChange={columnFilters.setFilters}
+        shownCount={shownCount}
+        noun={["application", "applications"]}
       />
 
       <PartnerBoard

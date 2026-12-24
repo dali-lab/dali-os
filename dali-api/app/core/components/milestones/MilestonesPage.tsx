@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Link, useFetcher, useNavigate, useSearchParams, useSubmit } from "react-router";
 import { useToast } from "~/components/ui/toast";
@@ -16,7 +17,6 @@ import {
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { ChevronLeft, ChevronRight, GripVertical, MoreHorizontal, Plus } from "lucide-react";
-import { OsPageHeader } from "~/components/os-section";
 import { Button } from "~/components/ui/Button";
 import { NoMilestones, NothingForWeek, TermNotSetUp } from "./MilestonesEmptyStates";
 import { AudiencePicker, type Named, type Owner } from "./AudiencePicker";
@@ -121,7 +121,7 @@ function useSend(): Send {
 export function MilestonesPage({ page }: { page: MilestonesPageData }) {
   return (
     <div className="flex flex-col gap-6">
-      <OsPageHeader title="Milestones" />
+      <PageTitle hidden>Milestones</PageTitle>
       <TermToolbar page={page} />
       {page.term ? (
         <TermBody key={page.term.id} page={page} />

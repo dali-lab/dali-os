@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useOsChrome } from "~/components/os-chrome";
 import { isPatternCover } from "~/components/cover/CoverPattern";
 import { HubCard } from "~/components/resources/HubCard";
@@ -89,11 +90,9 @@ export default function ResourcesIndex() {
 
   return (
     <div className="min-h-dvh bg-card px-6 pb-16 sm:px-10">
-      <header className="border-b border-os-container pb-4 pt-8">
-        <h1 className={chrome.pageTitle}>
+      <PageTitle hidden>
           Resources
-        </h1>
-      </header>
+        </PageTitle>
 
       {studio && (
         <HubCoverStudio

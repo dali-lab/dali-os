@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { Button } from "~/components/ui/Button";
 import { useState } from "react";
 import { Outlet, redirect, useFetcher, useRouteLoaderData } from "react-router";
@@ -59,8 +60,9 @@ export default function StoriesLayout() {
 
   return (
     <div className="min-h-dvh bg-card px-6 pb-16 sm:px-10">
-      <header className="relative border-b border-os-container pb-4 pt-8 text-center">
-        <p className="text-xs font-semibold uppercase tracking-widest text-os-grey">
+      <PageTitle hidden>Stories</PageTitle>
+      <div className="flex flex-wrap items-center gap-2 border-b border-os-container py-4">
+        <p className="mr-auto text-xs font-semibold text-os-grey">
           {new Date().toLocaleDateString("en-US", {
             weekday: "long",
             month: "long",
@@ -69,13 +71,9 @@ export default function StoriesLayout() {
             timeZone: "America/New_York",
           })}
         </p>
-        <h1 className="mt-1 font-heading text-5xl font-semibold tracking-tight text-foreground">
-          Everything DALI
-        </h1>
-        <div className="absolute bottom-4 right-0 flex items-center gap-2">
           {canCurate && (
             <Button
-              variant="primary"
+              variant="secondary"
               onClick={() => setEditing((on) => !on)}
               aria-pressed={editing}
             >
@@ -93,8 +91,7 @@ export default function StoriesLayout() {
             <PenLine className="h-4 w-4" />
             Write
           </Button>
-        </div>
-      </header>
+      </div>
       <Outlet context={{ editing } satisfies StoriesOutletContext} />
     </div>
   );

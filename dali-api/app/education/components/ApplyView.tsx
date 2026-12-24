@@ -1,5 +1,5 @@
+import { PageTitle } from "~/components/PageTitle";
 import { Link } from "react-router";
-import { cn } from "~/lib/cn";
 import { useOsChrome } from "~/components/os-chrome";
 import { OfferingApplyForm } from "~/education/components/OfferingApplyForm";
 import { MyStatusChip, TypeBadge } from "~/education/components/OfferingCard";
@@ -52,9 +52,9 @@ export function ApplyView({
           <TypeBadge type={offering.type} />
           <MyStatusChip status={myStatus} />
         </div>
-        <h1 className={cn(chrome.pageTitle, frame.h1)}>
+        <PageTitle className={frame.h1}>
           {offering.requiresReview ? "Apply to" : "RSVP for"} {offering.title}
-        </h1>
+        </PageTitle>
       </header>
 
       {open ? (

@@ -110,6 +110,10 @@ export type PageTabControl = {
   primary?: boolean;
   disabled?: boolean;
   pressed?: boolean;
+  /** Key that does the same thing, shown on the button. */
+  shortcut?: string;
+  /** Other things the button can make, in a menu on its end. */
+  more?: { key: string; label: string; shortcut?: string; onSelect: () => void }[];
 };
 
 export type PageToggleControl = {
@@ -224,6 +228,8 @@ export function PageRowControls({ controls }: { controls: PageRowControl[] }) {
 
 const GLYPH_CLASS =
   "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-os-grey touch:min-h-[40px] touch:min-w-[40px] transition-colors hover:bg-os-hover hover:text-foreground";
+const KBD_CLASS =
+  "touch:hidden rounded-[4px] border border-current/35 px-1 font-mono text-[10px] leading-4 opacity-80";
 const DIVIDER = <span aria-hidden className="mx-1 h-[18px] w-px shrink-0 bg-os-container" />;
 
 /** One row button: the primary pill, a labeled secondary, or an icon-only one. */
@@ -236,16 +242,44 @@ export function PageRowButton({
 }) {
   const Icon = control.icon;
   if (control.primary) {
-    return (
+    const segment = buttonClasses("primary", "md", "shrink-0");
+    const main = (
       <button
         type="button"
         onClick={control.onClick}
         disabled={control.disabled}
-        className={buttonClasses("primary")}
+        aria-keyshortcuts={control.shortcut}
+        className={cn(segment, control.more && "rounded-r-none!")}
       >
         <Icon className="h-3.5 w-3.5" aria-hidden />
         {control.label}
+        {control.shortcut && <kbd className={KBD_CLASS}>{control.shortcut}</kbd>}
       </button>
+    );
+    if (!control.more) return main;
+    return (
+      <div className="inline-flex shrink-0 items-center" data-new-split>
+        {main}
+        <Menu
+          align="right"
+          ariaLabel="New"
+          trigger={
+            <button
+              type="button"
+              aria-label="More to create"
+              className={cn(segment, "rounded-l-none! border-l border-os-on-accent/20 px-1.5!")}
+            >
+              <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+            </button>
+          }
+        >
+          {control.more.map((item) => (
+            <Menu.Item key={item.key} shortcut={item.shortcut} onSelect={item.onSelect}>
+              {item.label}
+            </Menu.Item>
+          ))}
+        </Menu>
+      </div>
     );
   }
   const pressed = control.pressed ? "bg-os-hover-strong text-foreground" : "text-os-grey hover:bg-os-hover";
@@ -517,9 +551,11 @@ export function PageTabRow({
   settingsActive = false,
   settingsLabel = "Settings",
   className,
+  prefetch,
   ...tabs
 }: {
   label: string;
+  prefetch?: "intent";
   /** The open tab's own actions; they swap when the tab does. */
   controls?: PageRowControl[];
   /** Shows the gear, pinned far right on every tab, outside the tablist. */
@@ -590,7 +626,7 @@ export function PageTabRow({
           {tabs.size === "sm" ? (
             <Tabs size="sm" items={tabs.tabs} label={label} line={false} />
           ) : (
-            <Tabs items={tabs.tabs} label={label} line={false} />
+            <Tabs items={tabs.tabs} label={label} line={false} prefetch={prefetch} />
           )}
         </div>
       )}

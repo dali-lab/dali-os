@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, Pencil } from "lucide-react";
 import { Link, useNavigate } from "react-router";
@@ -220,7 +221,7 @@ export function MemberFormFillView({
         <>
           <div className="flex items-center gap-3">
             {data.iconEmoji && <PageIconPicker iconEmoji={data.iconEmoji} canEdit={false} onChange={() => {}} />}
-            <h1 className="min-w-0 font-heading text-2xl font-bold text-foreground">{data.name}</h1>
+            <PageTitle>{data.name}</PageTitle>
           </div>
           {!isEmptyBlocks(data.description) && (
             <div className="mt-2 text-sm text-muted-foreground">

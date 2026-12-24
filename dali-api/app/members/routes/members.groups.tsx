@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
 import { Pill } from "~/components/ui/Pill";
 import { useMemo, useState } from "react";
@@ -307,7 +308,7 @@ export default function AdminConsoleGroups() {
 
   return (
     <div className="space-y-6">
-      <h1 className="sr-only">Groups</h1>
+      <PageTitle hidden>Groups</PageTitle>
 
       {groups.length > 0 && (
         <FilterBar

@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useRef, useState } from "react";
 import { buttonClasses } from "~/components/ui/Button";
 import { Form, redirect, useLoaderData, useNavigation } from "react-router";
@@ -353,10 +354,10 @@ export default function ProjectPublicView() {
     <div className="flex flex-col gap-4 p-4 sm:p-6 w-full">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="font-heading text-xl font-bold text-foreground inline-flex items-center gap-2">
+          <PageTitle className="inline-flex items-center gap-2">
             <Globe className="w-5 h-5 text-os-accent" />
             Public view
-          </h1>
+          </PageTitle>
           <p className="text-sm text-muted-foreground">
             This is the page as dali.website renders it. Edit it in place.
           </p>

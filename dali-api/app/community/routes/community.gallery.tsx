@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { HuntSpot } from "~/components/activities/HuntSpot";
 import { Z } from "~/components/ui/z";
@@ -194,7 +195,7 @@ export default function CommunityGallery() {
           onSlideshow={() => setPlaying(true)}
         />
       ) : (
-        <h1 className="sr-only">Gallery</h1>
+        <PageTitle hidden>Gallery</PageTitle>
       )}
       <NewPostsPill newestAt={data.tiles[0]?.feedAt ?? null} enabled={!filtered && view === "feed"} />
       <section className="flex flex-col gap-6">

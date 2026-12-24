@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { data, redirect } from "react-router";
 import type { Route } from "./+types/journeys.access";
 import { useOsChrome } from "~/components/os-chrome";
@@ -55,7 +56,7 @@ export default function JourneyAccessPage({ loaderData }: Route.ComponentProps) 
   const { pageTitle, panel } = useOsChrome();
   return (
     <div className="flex flex-col gap-6">
-      <h1 className={pageTitle}>Access</h1>
+      <PageTitle hidden>Access</PageTitle>
       <section className={`${panel} p-6 lg:p-8`}>
         <JourneyAccessDetail entry={loaderData.entry} people={loaderData.people} viewerId={loaderData.viewerId} />
       </section>

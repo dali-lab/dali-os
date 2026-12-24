@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useState } from "react";
 import { useLoaderData, useSearchParams } from "react-router";
 import { FileText, Inbox, Presentation } from "lucide-react";
@@ -42,8 +43,7 @@ export function ReviewsPage() {
     <div className="@container flex min-h-0 flex-1 flex-col gap-6">
       <header className="shrink-0">
         <BackLink to={JOURNEYS_HOME}>Journeys</BackLink>
-        <h1 className={cn(pageTitle, "mt-2")}>Reviews</h1>
-        <p className={cn(bodyText, "mt-1")}>Lab work waiting for a mentor on journeys you can edit.</p>
+        <PageTitle hidden>Reviews</PageTitle>
       </header>
 
       <div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] gap-6 @3xl:grid-cols-[280px_minmax(0,1fr)] @3xl:grid-rows-1 @5xl:grid-cols-[320px_minmax(0,1fr)]">

@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { Link } from "react-router";
 import { ExternalLink, MoreHorizontal, Plus } from "lucide-react";
 import { Button, buttonClasses } from "~/components/ui/Button";
@@ -220,6 +221,7 @@ export function BookingLinksPage({ data }: { data: BookingLinksPageData }) {
 
   return (
     <div className="flex w-full flex-col gap-8 px-4 py-6 md:px-6">
+      <PageTitle hidden>Booking links</PageTitle>
       <BookingPageBar url={data.bookingPageUrl} onCopy={() => actions.copyLink(data.bookingPageUrl)} />
       {data.links.length === 0 ? (
         <FirstVisit hoursSummary={data.hoursSummary} onCreateGeneral={actions.createGeneral} creating={actions.creating} />

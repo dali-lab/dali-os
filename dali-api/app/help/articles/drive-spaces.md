@@ -26,7 +26,7 @@ The list shows who owns each item and **Who can see it**: the project team, the 
 
 ## Home
 
-Search from the box at the top of Home, then narrow the results with **Type**, **Space**, **Owner** and **Modified**.
+Search from the box at the top of Home, then narrow the results with **Filter**: **Type**, **Space**, **Owner** or **Modified**.
 
 Under **For your next meetings** you see up to two meetings coming up, with their notes and any documents attached to them. The section is hidden when you have no meetings.
 

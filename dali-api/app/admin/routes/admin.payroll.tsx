@@ -1,7 +1,9 @@
+import { PageTabRow } from "~/components/os-page";
+import { PageTitle } from "~/components/PageTitle";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { redirect, useFetcher, useLoaderData, useSearchParams } from "react-router";
 import { FilterBar } from "~/components/FilterBar";
-import { Tabs, type TabItem } from "~/components/ui/Tabs";
+import { type TabItem } from "~/components/ui/Tabs";
 import { useSearchParamChoice } from "~/hooks/useSearchParamState";
 import type { Route } from "./+types/admin.payroll";
 import {
@@ -286,10 +288,11 @@ export default function PayrollReconcile() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="sr-only">Reconcile</h1>
-      <Tabs
+      <PageTitle hidden>Reconcile</PageTitle>
+      <PageTabRow
         label="Reconcile views"
-        items={[
+        controls={[{ key: "import", label: "Import", icon: Upload, primary: true, onClick: () => setUploadOpen(true) }]}
+        tabs={[
           view("summary", "Summary", ChartColumn),
           view("payroll-data", "Payroll data", Table2),
           view("projects", "Project summaries", FolderKanban),
@@ -310,9 +313,6 @@ export default function PayrollReconcile() {
                 <Download className="h-4 w-4" aria-hidden /> Export CSV
               </a>
             )}
-            <Button onClick={() => setUploadOpen(true)}>
-              <Upload className="h-4 w-4" aria-hidden /> Import TimesheetX
-            </Button>
           </>
         }
       />

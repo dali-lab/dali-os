@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useState } from "react";
 import { redirect, useFetcher, useLoaderData } from "react-router";
 import type { Route } from "./+types/core.slack";
@@ -45,9 +46,9 @@ export default function CoreSlackPage() {
 
   const error = fetcher.state === "idle" && fetcher.data && !fetcher.data.ok ? fetcher.data.error : null;
   return (
-    <div className="mx-auto max-w-2xl px-4 py-6">
-      <h1 className="text-lg font-semibold text-foreground">Slack</h1>
-      <p className="mt-1 text-sm text-muted-foreground">
+    <div className="max-w-2xl">
+      <PageTitle hidden>Slack</PageTitle>
+      <p className="text-sm text-muted-foreground">
         Links to Core meeting notes show a picture of the notes in this channel, and only the title and date anywhere
         else. Everyone in the channel can read the picture, so pick a private channel that only Core is in.
       </p>

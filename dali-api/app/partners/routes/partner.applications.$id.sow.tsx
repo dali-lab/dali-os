@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData } from "react-router";
 import { useOsChrome } from "~/components/os-chrome";
 import { FileText, Home, ScrollText } from "lucide-react";
@@ -98,7 +99,7 @@ export default function PartnerSowPage() {
         above={
           <div className="mb-2 flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">
-              <h1 className={chrome.pageTitle}>Statement of work</h1>
+              <PageTitle>Statement of work</PageTitle>
               {metaLine && <p className="mt-1 text-sm text-os-grey">{metaLine}</p>}
             </div>
             <div className="flex items-center gap-3">

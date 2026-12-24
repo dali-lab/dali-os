@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useLoaderData, Link } from "react-router";
 import { ChevronRight, CircleAlert, CircleCheck } from "lucide-react";
 import type { Route } from "./+types/education";
@@ -50,12 +51,7 @@ export default function EducationHub() {
           tightly so it reads as a line under the title rather than as the
           first section. */}
       <div className="flex flex-col gap-3">
-        <header>
-          <h1 className="sr-only">Education</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Your courses, work, and applications.
-          </p>
-        </header>
+        <PageTitle hidden>Education</PageTitle>
 
         {ceStanding && (
           <Link

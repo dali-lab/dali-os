@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { ListChecks } from "lucide-react";
 import { FilterBar, choiceFilter } from "~/components/FilterBar";
 import { Pill } from "~/components/ui/Pill";
@@ -435,7 +436,7 @@ export default function NotificationsRoute() {
 
   return (
     <div className="w-full flex flex-col gap-6">
-      <h1 className="sr-only">My Tasks ({count})</h1>
+      <PageTitle hidden>My Tasks ({count})</PageTitle>
       {!data.singleFeed && (
         <PageTabRow
           label="Task type"

@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData, useNavigation, useSubmit } from "react-router";
 import type { Route } from "./+types/partner.apply";
 import { withEvents } from "~/lib/events/emit.server";
@@ -14,7 +15,6 @@ import { DocEditor } from "~/components/doc";
 import { isEmptyBlocks } from "~/lib/blocks";
 import type { Question } from "~/types";
 import { sendApplicationReceivedEmail } from "~/partners/lib/partner-emails.server";
-import { buttonClasses } from "~/components/ui/Button";
 import { STALE_FORM_ERROR } from "~/forms/lib/form-errors";
 
 export const meta: Route.MetaFunction = () => [
@@ -168,9 +168,9 @@ export default function PartnerApply({ actionData }: Route.ComponentProps) {
   const submit = useSubmit();
 
   const heading = (
-    <h1 className="font-heading text-3xl font-bold text-foreground mb-2">
+    <PageTitle className="mb-2">
       Apply to partner with DALI
-    </h1>
+    </PageTitle>
   );
 
   if (!applicationForm) {

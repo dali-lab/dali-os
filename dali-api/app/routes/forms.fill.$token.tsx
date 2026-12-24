@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { Link, redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/forms.fill.$token";
 import { requireAuth } from "~/lib/auth";
@@ -201,9 +202,9 @@ export default function MemberFormFill() {
       <div className="os-shell min-h-screen bg-os-bg text-foreground">
         <MemberFormShell allowExit>
           <div className="text-center py-10">
-            <h1 className="font-heading text-xl font-bold text-foreground">
+            <PageTitle>
               You don't have access to this form
-            </h1>
+            </PageTitle>
             <p className="text-sm text-muted-foreground mt-2">
               "{data.name}" is limited to a specific audience. If you think you
               should have access, contact whoever sent you this link.
@@ -218,9 +219,9 @@ export default function MemberFormFill() {
       <div className="os-shell min-h-screen bg-os-bg text-foreground">
         <MemberFormShell allowExit editFormHref={data.editFormHref}>
           <div className="text-center py-10">
-            <h1 className="font-heading text-xl font-bold text-foreground">
+            <PageTitle>
               This form is closed
-            </h1>
+            </PageTitle>
             <p className="text-sm text-muted-foreground mt-2">
               {data.closedAt
                 ? `"${data.name}" closed on ${data.closedAt}.`
@@ -241,9 +242,9 @@ export default function MemberFormFill() {
       <div className="os-shell min-h-screen bg-os-bg text-foreground">
         <MemberFormShell allowExit editFormHref={data.editFormHref}>
           <div className="text-center py-10">
-            <h1 className="font-heading text-xl font-bold text-foreground">
+            <PageTitle>
               You've already filled out this form
-            </h1>
+            </PageTitle>
             <p className="text-sm text-muted-foreground mt-2">
               You submitted "{data.name}" on{" "}
               {new Date(data.alreadySubmitted.at).toLocaleDateString(undefined, {

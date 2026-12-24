@@ -2,11 +2,12 @@
 // own config editor comes from the client registry; the teams panel is
 // ActivityTeamsEditor.
 
+import { RecordHeader } from "~/components/os-section";
 import { useEffect, useState } from "react";
 import { Form, redirect, useActionData, useLoaderData } from "react-router";
 import { Archive, Copy, Trash2 } from "lucide-react";
 import type { Route } from "./+types/admin.activities.$id";
-import { AdminSectionHeader, adminTrail } from "~/admin/adminNav";
+import { adminTrail } from "~/admin/adminNav";
 import { Pill, type Tone } from "~/admin/components/console-ui";
 import { useOsChrome } from "~/components/os-chrome";
 import { Checkbox } from "~/components/ui/Checkbox";
@@ -284,8 +285,7 @@ export default function AdminActivityEditor() {
 
   return (
     <div className="flex flex-col gap-8">
-      <AdminSectionHeader
-        section="onboarding"
+      <RecordHeader
         title={activity.name}
         description={
           <span className="inline-flex flex-wrap items-center gap-2">
@@ -294,7 +294,7 @@ export default function AdminActivityEditor() {
           </span>
         }
         actions={
-          <>
+          <div className="flex flex-wrap items-center gap-2">
             <Tooltip content="Clone">
               <button type="submit" form={FORM_ID} name="intent" value="clone" aria-label="Clone" className={iconBtn}>
                 <Copy className="h-4 w-4" />
@@ -334,7 +334,7 @@ export default function AdminActivityEditor() {
               </button>
             )}
             {saveButton}
-          </>
+          </div>
         }
       />
 

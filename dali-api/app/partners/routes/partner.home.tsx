@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { Link, useLoaderData } from "react-router";
 import { cn } from "~/lib/cn";
 import { useOsChrome } from "~/components/os-chrome";
@@ -100,9 +101,9 @@ export default function PartnerHome() {
 
   return (
     <div className="flex max-w-5xl flex-col gap-8">
-      <h1 className={chrome.pageTitle}>
+      <PageTitle>
         Welcome{firstName ? `, ${firstName}` : ""}
-      </h1>
+      </PageTitle>
 
       {isFresh && (
         <section className="flex flex-col items-center rounded-os-card bg-os-card p-8 text-center sm:p-10 border border-os-container">

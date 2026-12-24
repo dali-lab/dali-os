@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useState } from "react";
 import { Link, useFetcher, useLoaderData } from "react-router";
 import { TermFilter } from "~/components/TermFilter";
@@ -96,7 +97,7 @@ export function AgreementsConsole() {
           }))}
         />
       )}
-      <h1 className="sr-only">Agreements</h1>
+      <PageTitle hidden>Agreements</PageTitle>
 
       {needsAttention.length > 0 && (
         <section className="space-y-3">

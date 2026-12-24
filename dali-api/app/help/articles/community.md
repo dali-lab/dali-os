@@ -1,6 +1,6 @@
 ---
 title: Gallery and stories
-summary: Share photos in the gallery and read or write member stories in Everything DALI.
+summary: Share photos in the gallery and read or write member stories in Stories.
 audience: [alumni]
 paths: [/community/gallery, /community/gallery/:postId, /community/opportunities, /stories, /stories/:postId, /stories/write/:postId]
 keywords: [community, gallery, filter, term, photos, album, albums, slideshow, download, zip, post, story, stories, blog, write, comments, reactions, publish, opportunities, report]
@@ -64,7 +64,7 @@ On a photo in the feed, an album or search results, the **More** menu starts wit
 
 ## Stories
 
-[Stories](/stories) is the lab's front page for member stories. Its masthead reads **Everything DALI**, and the back link on a post returns there. Lab members and Core can read and write. Alumni see the Stories link too.
+[Stories](/stories) is the lab's front page for member stories. The **Stories** link on a post returns there. Lab members and Core can read and write. Alumni see the Stories link too.
 
 ### Read
 

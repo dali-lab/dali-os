@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useState } from "react";
 import { Form, useLoaderData } from "react-router";
 import { Plus, Clock, UserIcon, Pencil } from "lucide-react";
@@ -70,9 +71,9 @@ export function ConfidentialityAgreementDetail() {
             </Form>
           ) : (
             <div className="flex items-center gap-3">
-              <h1 className="text-2xl font-bold text-foreground">
+              <PageTitle>
                 {agreement.name}
-              </h1>
+              </PageTitle>
               {canEdit && (
                 <button
                   type="button"

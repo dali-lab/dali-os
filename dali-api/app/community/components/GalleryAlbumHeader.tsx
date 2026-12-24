@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useId, useState } from "react";
 import { useFetcher } from "react-router";
 import { Check, Download, MoreHorizontal, Play } from "lucide-react";
@@ -72,7 +73,7 @@ export function GalleryAlbumHeader({
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        <h1 className={cn(chrome.pageTitle, "break-words")}>{album.title}</h1>
+        <PageTitle className="break-words">{album.title}</PageTitle>
         <p className="text-sm text-os-grey" suppressHydrationWarning>
           {albumMetaLine(album)}
         </p>

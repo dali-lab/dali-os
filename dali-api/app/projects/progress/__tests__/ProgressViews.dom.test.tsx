@@ -132,7 +132,7 @@ describe("toolbar order", () => {
     await mount(url);
     const toolbar = q("[role=toolbar]")!;
     const period = toolbar.querySelector("[aria-label=Sprint], [data-timeline-controls]")!;
-    const order = [byLabel("Progress area"), byLabel("Layout"), period, button("Filter"), button("Display"), button("New task")];
+    const order = [byLabel("Progress area"), period, button("Filter"), button("Display"), byLabel("Layout"), button("New task")];
     for (const el of order) expect(el).not.toBeNull();
     for (let i = 1; i < order.length; i++) {
       expect(order[i - 1]!.compareDocumentPosition(order[i]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

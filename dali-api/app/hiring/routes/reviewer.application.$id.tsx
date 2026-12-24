@@ -1,10 +1,11 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useState, useEffect, useRef } from 'react'
 import { applicationReferenceLabels } from "~/hiring/lib/application-reference-labels.server";
 import { useOsChrome } from '~/components/os-chrome'
 import { buttonClasses } from '~/components/ui/Button'
 import { cn } from '~/lib/cn'
 import { Z } from '~/components/ui/z'
-import { redirect, useLoaderData, useRevalidator, useSubmit } from 'react-router'
+import { useLoaderData, useRevalidator, useSubmit } from 'react-router';
 import { useToast } from '~/components/ui/toast'
 import { changeReviewSubmission, type SubmissionAction } from '~/hiring/lib/review-submission'
 import { HelpCircle, X, Check } from 'lucide-react'
@@ -491,9 +492,9 @@ export default function ReviewerApplicationReview() {
     <div className="flex flex-col gap-6 pb-12 touch:pb-24 relative">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h1 className={pageTitle}>
+          <PageTitle>
             {application.user.firstName} {application.user.lastName}
-          </h1>
+          </PageTitle>
           <p className={bodyText}>Review · {cycle.name}</p>
         </div>
         <PresenceBar />

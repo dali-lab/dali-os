@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useState } from "react";
 import { Form, useActionData, useLoaderData, useNavigation } from "react-router";
 import { Check } from "lucide-react";
@@ -191,7 +192,7 @@ export default function CeCreditPage() {
               {SEASON_NAMES[term.season]} {term.code}
             </p>
           )}
-          <h1 className="sr-only">CE credit</h1>
+          <PageTitle hidden>CE credit</PageTitle>
         </div>
         <TermFilter terms={terms} selected={selected} includeAll={false} replace />
       </header>

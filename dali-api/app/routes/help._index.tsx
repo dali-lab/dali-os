@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useOsChrome } from "~/components/os-chrome";
 import { Link } from "react-router";
 import { Compass } from "lucide-react";
@@ -22,7 +23,7 @@ export default function HelpIndex({ loaderData }: Route.ComponentProps) {
   return (
     <HelpLayout nav={nav}>
       <main className="min-w-0 max-w-[760px] flex-1">
-        <h1 className={pageTitle}>Help</h1>
+        <PageTitle hidden>Help</PageTitle>
         <p className="mt-3 text-base leading-relaxed text-os-grey">
           How to find your way around DALI OS and get things done in it.{" "}
           {hasGettingStarted ? (

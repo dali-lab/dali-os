@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useSearchParams } from "react-router";
 import { Select } from "~/components/ui/floating";
 import { useOsChrome } from "~/components/os-chrome";
@@ -9,7 +10,7 @@ export function DomainTitle({ domains, currentId }: { domains: DomainOption[]; c
   const [, setSearchParams] = useSearchParams();
   const current = domains.find((d) => d.id === currentId);
 
-  if (domains.length < 2) return <h1 className={os.pageTitle}>{current?.name}</h1>;
+  if (domains.length < 2) return <PageTitle>{current?.name}</PageTitle>;
 
   const setDomain = (domainId: string) =>
     setSearchParams(
@@ -23,7 +24,7 @@ export function DomainTitle({ domains, currentId }: { domains: DomainOption[]; c
     );
 
   return (
-    <h1 className={`${os.pageTitle} min-w-0`}>
+    <PageTitle>
       <Select
         ariaLabel="Domain"
         value={currentId}
@@ -31,6 +32,6 @@ export function DomainTitle({ domains, currentId }: { domains: DomainOption[]; c
         options={domains.map((d) => ({ value: d.id, label: d.name }))}
         buttonClassName="-mx-2 max-w-full rounded-[10px] px-2 py-0.5 text-left hover:bg-os-hover" bare
       />
-    </h1>
+    </PageTitle>
   );
 }

@@ -4,6 +4,7 @@
 // /api/rooms/:id/schedule window the iPad door display uses), so the server's
 // timezone never matters.
 
+import { PageTitle } from "~/components/PageTitle";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { redirect, useLoaderData, useSearchParams } from "react-router";
 import { ChevronLeft, ChevronRight, Repeat } from "lucide-react";
@@ -227,7 +228,7 @@ export default function RoomsPage() {
   if (rooms.length === 0) {
     return (
       <div className="flex flex-col gap-4">
-        <h1 className="sr-only">Rooms</h1>
+        <PageTitle hidden>Rooms</PageTitle>
         <NoRoomsState />
       </div>
     );
@@ -235,7 +236,7 @@ export default function RoomsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="sr-only">Rooms</h1>
+      <PageTitle hidden>Rooms</PageTitle>
 
       <div className="flex min-w-0 flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">

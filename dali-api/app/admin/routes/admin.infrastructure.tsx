@@ -3,6 +3,8 @@
 // project. Renders from the cached sweeps, never from live provider calls;
 // "Check now" runs the sweep again. Behind the `infra-dashboard` flag.
 
+import { FilterBar } from "~/components/FilterBar";
+import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData } from "react-router";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import type { Route } from "./+types/admin.infrastructure";
@@ -11,7 +13,6 @@ import { ConsoleFigures } from "~/components/infra/ConsoleFigures";
 import { NeedsYou } from "~/components/infra/NeedsYou";
 import { ProjectsTable } from "~/components/infra/ProjectsTable";
 import { useInfraAction } from "~/components/infra/useInfraAction";
-import { useOsChrome } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
@@ -84,26 +85,26 @@ function ConfigWarnings({ warnings }: { warnings: Data["warnings"] }) {
 
 export default function AdminInfrastructure() {
   const data = useLoaderData<typeof loader>();
-  const { pageTitle } = useOsChrome();
   const { run, busy } = useInfraAction();
   const checked = relativeAgo(data.lastSweep, new Date(data.now));
 
   return (
     <div className="flex max-w-6xl flex-col gap-8">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className={pageTitle}>Infrastructure</h1>
-          <p className="mt-1 text-sm text-os-grey">{checked ? `Checked ${checked}` : "Not checked yet"}</p>
-        </div>
-        <Button
-          variant="secondary"
-          disabled={busy}
-          onClick={() => run({ intent: "refresh" }, "The check finished", { endpoint: "/api/infra/registry" })}
-        >
-          <RefreshCw className={busy ? "h-4 w-4 animate-spin" : "h-4 w-4"} aria-hidden />
-          Check now
-        </Button>
-      </header>
+      <PageTitle hidden>Infrastructure</PageTitle>
+      <FilterBar
+        columns={[]}
+        count={checked ? `Checked ${checked}` : "Not checked yet"}
+        end={
+          <Button
+            variant="secondary"
+            disabled={busy}
+            onClick={() => run({ intent: "refresh" }, "The check finished", { endpoint: "/api/infra/registry" })}
+          >
+            <RefreshCw className={busy ? "h-4 w-4 animate-spin" : "h-4 w-4"} aria-hidden />
+            Check now
+          </Button>
+        }
+      />
 
       <ConfigWarnings warnings={data.warnings} />
       <ConsoleFigures figures={data.view.figures} />

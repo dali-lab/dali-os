@@ -411,58 +411,18 @@ export default function PayrollExport() {
 
   return (
     <div className="flex flex-col gap-8">
-      <AdminSectionHeader
-        section="hire-setup"
-        actions={
-          <>
+      <AdminSectionHeader section="hire-setup" />
+      <div className="flex flex-col gap-4">
+        <FilterBar
+          lead={
             <TermFilter
               terms={terms}
               selected={selectedTermId}
               includeAll={false}
               replace
               clearOnChange={["domain", "level"]}
-              buttonClassName={cn(buttonClasses("secondary"), "justify-between")}
             />
-            <TechnigalaPicker options={addOptions} onPick={addTechnigala} />
-            <a href={csvHref} download data-discover="false" className={buttonClasses("primary")}>
-              <Download className="h-4 w-4" /> Export CSV
-            </a>
-          </>
-        }
-      />
-
-      <div className="flex flex-col gap-1">
-        <p className="font-heading text-2xl font-semibold text-foreground">{selectedTermCode}</p>
-        <p className={cn(bodyText, "flex flex-wrap items-center gap-1.5")}>
-          <span>
-            <span className="tabular-nums text-foreground">{totalRows}</span>{" "}
-            {totalRows === 1 ? "row" : "rows"} in the export: {projectRows.length} project,{" "}
-            {coreSelected.size} Core, {instructorSelected.size} Instructors, {technigalaSelected.size} Technigala.
-          </span>
-          <InfoTip content="Project assignments are always included. Core, Instructors and Technigala are opt in per person: uncheck anyone not working this term. The trash icon removes a Technigala hire. Supervisors and anticipated hours per week are constants; phone, term and max-hours columns are blank per the payroll spec." />
-        </p>
-      </div>
-
-      {flagged.length > 0 && (
-        <div
-          role="alert"
-          className="flex items-start gap-3 rounded-os-item bg-os-amber/10 px-4 py-3 text-sm text-os-amber"
-        >
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-          <p>
-            {flagged.length} {flagged.length === 1 ? "row" : "rows"} with missing data. Export still works, but
-            check {flagged.length === 1 ? "it" : "them"} first:{" "}
-            {flagged
-              .slice(0, 6)
-              .map((r) => `${r.name || r.netId} (${r.warnings.join("; ")})`)
-              .join(", ")}
-            {flagged.length > 6 ? `, and ${flagged.length - 6} more` : ""}.
-          </p>
-        </div>
-      )}
-
-      <div className="flex flex-col gap-3">
-        <FilterBar
+          }
           columns={[
             choiceFilter({
               key: "role",
@@ -504,7 +464,8 @@ export default function PayrollExport() {
           }}
           count={filterCountText(visible.length, rows.length, ["hire", "hires"])}
           end={
-            optIn &&
+            <>
+              {optIn &&
             optIn.total > 0 && (
               <span className="flex items-center gap-3 text-sm text-os-grey">
                 <span className="tabular-nums">
@@ -517,9 +478,43 @@ export default function PayrollExport() {
                   {optInAll ? "Uncheck all" : "Check all"}
                 </Button>
               </span>
-            )
+            )}
+              <TechnigalaPicker options={addOptions} onPick={addTechnigala} />
+              <a href={csvHref} download data-discover="false" className={buttonClasses("primary")}>
+                <Download className="h-4 w-4" aria-hidden /> Export CSV
+              </a>
+            </>
           }
         />
+        <p className={cn(bodyText, "flex flex-wrap items-center gap-1.5")}>
+          <span>
+            <span className="tabular-nums text-foreground">{totalRows}</span>{" "}
+            {totalRows === 1 ? "row" : "rows"} in the export: {projectRows.length} project,{" "}
+            {coreSelected.size} Core, {instructorSelected.size} Instructors, {technigalaSelected.size} Technigala.
+          </span>
+          <InfoTip content="Project assignments are always included. Core, Instructors and Technigala are opt in per person: uncheck anyone not working this term. The trash icon removes a Technigala hire. Supervisors and anticipated hours per week are constants; phone, term and max-hours columns are blank per the payroll spec." />
+        </p>
+      </div>
+
+      {flagged.length > 0 && (
+        <div
+          role="alert"
+          className="flex items-start gap-3 rounded-os-item bg-os-amber/10 px-4 py-3 text-sm text-os-amber"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          <p>
+            {flagged.length} {flagged.length === 1 ? "row" : "rows"} with missing data. Export still works, but
+            check {flagged.length === 1 ? "it" : "them"} first:{" "}
+            {flagged
+              .slice(0, 6)
+              .map((r) => `${r.name || r.netId} (${r.warnings.join("; ")})`)
+              .join(", ")}
+            {flagged.length > 6 ? `, and ${flagged.length - 6} more` : ""}.
+          </p>
+        </div>
+      )}
+
+      <div className="flex flex-col gap-3">
         {filterActive && (
           <p className="text-xs text-os-grey">
             Project assignments narrowed to <strong className="text-foreground">{filterSummary}</strong>. Core,

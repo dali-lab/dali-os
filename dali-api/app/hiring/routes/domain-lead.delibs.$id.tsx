@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useState, useCallback, useRef, useEffect, useMemo } from "react";
 import { Link, redirect, useLoaderData, useNavigate, useRevalidator } from "react-router";
 import type { Route } from "./+types/domain-lead.delibs.$id";
@@ -303,7 +304,7 @@ export default function DelibsKanban() {
   if (!round) {
     return (
       <div className="flex flex-col gap-3">
-        <h1 className={os.pageTitle}>Delibs · {session.domain.name}</h1>
+        <PageTitle>Delibs · {session.domain.name}</PageTitle>
         <p className={os.bodyText}>This board's round was removed from the cycle's timeline.</p>
         <Link to="/hiring/domain-lead" className="text-sm text-os-accent hover:underline">
           Back to the domain page
@@ -329,9 +330,9 @@ export default function DelibsKanban() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className={os.pageTitle}>
+          <PageTitle>
             {round.label} · {session.domain.name}
-          </h1>
+          </PageTitle>
           <p className={os.bodyText}>Drag applications between columns or reorder them. Changes save as you go.</p>
         </div>
         <div className="flex items-center gap-3">

@@ -647,8 +647,10 @@ test.describe('Drive spaces (flag on)', () => {
 
   test('(S6) Home has search with filters, and personal sections only', async ({ page }) => {
     await page.goto('/drive');
-    await expect(page.getByTestId('home-search')).toBeVisible();
-    await expect(page.getByTestId('home-filters').getByRole('combobox')).toHaveCount(4);
+    await expect(page.getByRole('searchbox', { name: 'Search everything in Drive' })).toBeVisible();
+    await page.getByTestId('home-filters').getByRole('button', { name: 'Filter' }).click();
+    await expect(page.getByTestId('home-filters').getByRole('menuitem')).toHaveText(['Type', 'Space', 'Owner', 'Modified']);
+    await page.keyboard.press('Escape');
     await expect(page.getByTestId('home-recents')).toBeVisible();
     await expect(page.getByTestId('home-starred')).toBeVisible();
   });

@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useFetcher, useNavigate, useSearchParams } from "react-router";
@@ -182,7 +183,7 @@ export function JourneyModuleView({ data, links }: { data: JourneyModuleData; li
         <div className="min-w-0">
           <BackLink to={basePath}>{journeyTitle(journey)}</BackLink>
           <div className="mt-2 flex min-w-0 items-center gap-3">
-            <h1 className="truncate font-heading text-2xl font-semibold">{moduleTitle(mod)}</h1>
+            <PageTitle className="truncate">{moduleTitle(mod)}</PageTitle>
             <StatusChip status={status} />
           </div>
         </div>

@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useFetcher, useSearchParams } from "react-router";
 import { ArrowRight, Maximize2, Minimize2, Pencil, PartyPopper, RotateCcw } from "lucide-react";
@@ -124,7 +125,7 @@ export function JourneyMapView({ data, links }: { data: JourneyMapData; links: L
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0 max-w-2xl">
             <BackLink to={links.back.to}>{links.back.label}</BackLink>
-            <h1 className={cn(pageTitle, "mt-2")}>{journeyTitle(journey)}</h1>
+            <PageTitle className="mt-2">{journeyTitle(journey)}</PageTitle>
             {journey.description && <p className={cn(bodyText, "mt-2")}>{journey.description}</p>}
             {creator && (
               <p className="mt-2 flex items-center gap-1.5 text-sm text-os-muted">

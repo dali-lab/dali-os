@@ -8,7 +8,7 @@ questions: ["How do sprints work on the Progress tab?","What happens to unfinish
 
 The **Progress** tab is where a project team plans and tracks its work. It has two views. **Tasks** shows the work, as a **Board** or a **List**, one sprint at a time. **Plan** shows epics and stories, as a **Timeline** or an **Outline**, one term at a time. Pick Tasks or Plan on the left, then the layout beside it. Each side remembers the layout you used last, so clicking **Tasks** or **Plan** takes you back to it. The layout you pick stays in the page link, so you can share it.
 
-The toolbar is the same on every layout: the switches, then the sprint or term, then **Filter**, **Display** and **New task** on the right. The Core taskboard on [Core](/core) and the alumni outreach board have no Plan, so they show only Board and List. The [Education taskboard](/education/taskboard) has Tasks and Plan, with offerings and due dates in place of sprints, and its Plan is the offering timeline.
+The toolbar is the same on every layout: the sprint or term, then **Filter**, then **Display** and the layout switch on the right. **New task** is at the end of the tabs, or of the toolbar on a page with no tabs. The Core taskboard on [Core](/core) and the alumni outreach board have no Plan, so they show only Board and List. The [Education taskboard](/education/taskboard) has Tasks and Plan, with offerings and due dates in place of sprints, and its Plan is the offering timeline.
 
 If your Progress tab still shows **Board**, **List** and **Timeline** in a single switch, the Plan layouts are not turned on for you yet. Everything below about those three works the same way.
 

@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -71,9 +72,9 @@ function Feed({ data }: { data: OpportunitiesPageData }) {
 
 function SideColumn({ data }: { data: OpportunitiesPageData }) {
   const { card, panelPad, heading } = useOsChrome();
+  if (data.referrals.length === 0) return null;
   return (
     <aside className="flex flex-col gap-4 lg:w-[340px]">
-      {data.referrals.length > 0 && (
         <section aria-label="Your referrals" className={cn(card, panelPad, "flex flex-col gap-3")}>
           <h2 className={heading}>Your referrals</h2>
           <ul className="flex flex-col gap-2">
@@ -94,7 +95,6 @@ function SideColumn({ data }: { data: OpportunitiesPageData }) {
             Refer a partner
           </Link>
         </section>
-      )}
     </aside>
   );
 }
@@ -108,9 +108,9 @@ export function OpportunitiesView({ data }: { data: OpportunitiesPageData }) {
     "rounded-full border border-os-container px-3 py-1 text-sm text-os-grey transition-colors hover:border-os-container-hi hover:text-foreground";
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="sr-only">Opportunities</h1>
+      <PageTitle hidden>Opportunities</PageTitle>
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-        <div className="order-2 flex min-w-0 flex-1 flex-col gap-4 lg:order-1 lg:max-w-[744px]">
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
           <div className={cn(card, panelPad, "flex flex-wrap items-center gap-3")}>
             <Avatar size="md" name={data.me.name} photoUrl={data.me.photoUrl} />
             <span className="mr-auto text-sm text-os-grey">Hiring, or open to a chat?</span>
@@ -142,16 +142,16 @@ export function OpportunitiesView({ data }: { data: OpportunitiesPageData }) {
               }),
             ]}
             count={filterCountText(data.counts[data.show], data.counts.all, ["post", "posts"])}
+            end={
+              <Button onClick={() => setComposing(defaultKind)}>
+                <Plus className="h-4 w-4" aria-hidden />
+                Share
+              </Button>
+            }
           />
           <Feed key={data.show} data={data} />
         </div>
-        <div className="order-1 flex flex-col gap-4 lg:order-2">
-          <Button className="w-full" onClick={() => setComposing(defaultKind)}>
-            <Plus className="h-4 w-4" aria-hidden />
-            Share
-          </Button>
-          <SideColumn data={data} />
-        </div>
+        <SideColumn data={data} />
       </div>
       {composing && (
         <OpportunityComposer open onClose={() => setComposing(null)} initialKind={composing} canPostJob={data.canPostJob} />

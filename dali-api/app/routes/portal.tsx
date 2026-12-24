@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData, Link } from "react-router";
 import type { Route } from "./+types/portal";
 import { prisma } from "~/lib/db.server";
@@ -241,9 +242,9 @@ export default function PortalHome() {
   return (
     <div className="px-6 py-10 flex flex-col gap-8">
       <header>
-        <h1 className={chrome.pageTitle}>
+        <PageTitle>
           {firstName ? `What are you here to do today, ${firstName}? 👋` : "Welcome to DALI"}
-        </h1>
+        </PageTitle>
       </header>
 
       <div className="grid gap-6 lg:grid-cols-2">

@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { ClipboardList, Users } from "lucide-react";
 import { PageRowControlsScope, PageTabRow } from "~/components/os-page";
 import { useSearchParamChoice } from "~/hooks/useSearchParamState";
@@ -24,6 +25,7 @@ export function AlumniPage({ rows, outreach }: { rows: RosterRow[]; outreach: Al
     <OutreachProvider rows={rows} extras={outreach.extras} currentUserId={outreach.currentUserId} owners={outreach.owners}>
       <PageRowControlsScope>
         <div className="flex flex-col gap-5">
+          <PageTitle hidden>Alumni</PageTitle>
           <PageTabRow
             label="Alumni"
             tabs={[

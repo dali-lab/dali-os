@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useOsChrome } from "~/components/os-chrome";
 import { useState } from "react";
 import { Link, useActionData, useLoaderData, useNavigation, useSubmit } from "react-router";
@@ -65,7 +66,7 @@ export default function CoffeeChat() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className={pageTitle}>{KIND_HEADINGS[chat.kind]}</h1>
+      <PageTitle>{KIND_HEADINGS[chat.kind]}</PageTitle>
       <article className="flex flex-col gap-4 rounded-os-card bg-os-card p-5 border border-os-container">
         <div className="flex items-start gap-3">
           <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] bg-os-accent/15 text-os-accent">

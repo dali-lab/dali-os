@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "~/lib/cn";
 import { useFetcher, useLoaderData } from "react-router";
@@ -558,7 +559,7 @@ export default function PartnerSettings() {
   const { me, photoPreviewUrl, orgs, replies } = useLoaderData<typeof loader>();
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-8">
-      <h1 className={chrome.pageTitle}>Settings</h1>
+      <PageTitle hidden>Settings</PageTitle>
       <ProfileSection me={me} photoPreviewUrl={photoPreviewUrl} />
       {orgs.map((org) => (
         <div key={org.id} className="flex flex-col gap-8">

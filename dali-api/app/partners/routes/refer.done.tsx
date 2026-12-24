@@ -1,5 +1,6 @@
 // Confirmation page after a member submits a referral.
 
+import { PageTitle } from "~/components/PageTitle";
 import { buttonClasses } from "~/components/ui/Button";
 import { Link } from "react-router";
 import { Check } from "lucide-react";
@@ -25,7 +26,7 @@ export default function ReferDone() {
       <div className="flex h-14 w-14 items-center justify-center rounded-full bg-os-container text-foreground">
         <Check className="h-7 w-7" />
       </div>
-      <h1 className="text-2xl font-semibold text-foreground">Referral in</h1>
+      <PageTitle>Referral in</PageTitle>
       <p className="max-w-md text-sm text-muted-foreground">
         Partner Relations has been notified. They'll take it from here and ping
         you if they need more context. If and when the partner signs on with

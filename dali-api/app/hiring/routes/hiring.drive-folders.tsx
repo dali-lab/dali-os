@@ -1,6 +1,7 @@
 // Hiring ▸ Drive folders: where hiring forms, application templates and
 // rubrics land. The Hiring counterpart of Core ▸ Drive folders.
 
+import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/hiring.drive-folders";
 import { requireAuth } from "~/lib/auth";
@@ -22,9 +23,9 @@ export async function loader({ request }: Route.LoaderArgs) {
 export default function HiringDriveFoldersPage() {
   const { processId, hiringFolderId } = useLoaderData<typeof loader>();
   return (
-    <div className="mx-auto max-w-2xl px-4 py-6">
-      <h1 className="text-lg font-semibold text-foreground">Drive folders</h1>
-      <p className="mt-1 text-sm text-muted-foreground">
+    <div className="max-w-2xl">
+      <PageTitle hidden>Drive folders</PageTitle>
+      <p className="text-sm text-muted-foreground">
         Where hiring files its forms and application templates. Each slot takes any folder inside
         the Hiring folder in Core, and you can also mark a folder from its Folder settings in Drive.
       </p>

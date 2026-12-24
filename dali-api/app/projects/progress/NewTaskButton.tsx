@@ -1,10 +1,8 @@
 import { useEffect, useRef } from "react";
-import { ChevronDown, Plus } from "lucide-react";
-import { Button, buttonClasses } from "~/components/ui/Button";
-import { Menu, MenuItem } from "~/components/ui/floating";
+import { Plus } from "lucide-react";
+import { PageRowButton, PageRowControls, usePageRowScoped, type PageTabControl } from "~/components/os-page";
 import { useOutreachOptional } from "~/alumni/components/outreach/outreach-context";
 import { isEditingTarget } from "~/lib/shortcuts";
-import { cn } from "~/lib/cn";
 import { useEpicManagement, useProgress } from "./context";
 import { useProgressView } from "./hooks";
 import { newMenuOrder, type NewMenuItem } from "./toolbar-options";
@@ -17,26 +15,13 @@ const MENU_ITEMS: Record<NewMenuItem, { label: string; shortcut?: string }> = {
   epic: { label: "Epic", shortcut: "⇧E" },
 };
 
-const KBD = "touch:hidden rounded-[4px] border border-current/35 px-1 font-mono text-[10px] leading-4 opacity-80";
-
+/** The board's main action: in the page's tab row when it has one, else where it is placed. */
 export function NewTaskButton() {
-  const { canEdit, boardKind } = useProgress();
+  const { canEdit, boardKind, projectId } = useProgress();
   const newTask = useNewTask();
   const outreach = useOutreachOptional();
   const planning = useEpicManagement();
-  if (!canEdit) return null;
-  if (planning) return <NewSplitButton onTask={() => newTask.open()} />;
-  return (
-    <Button className="shrink-0" disabled={boardKind === "AlumniOutreach" && !!outreach?.initiatives.every((i) => i.archived)} onClick={() => newTask.open()} aria-keyshortcuts="C">
-      <Plus className="h-3.5 w-3.5" aria-hidden />
-      {boardKind === "AlumniOutreach" ? "Add alum" : "New task"}
-      <kbd className={KBD}>C</kbd>
-    </Button>
-  );
-}
-
-function NewSplitButton({ onTask }: { onTask: () => void }) {
-  const { projectId } = useProgress();
+  const scoped = usePageRowScoped();
   const { side, setSide } = useProgressView();
   const create = (kind: "epic" | "story") => {
     if (side !== "plan") setSide("plan");
@@ -44,8 +29,10 @@ function NewSplitButton({ onTask }: { onTask: () => void }) {
   };
   const createRef = useRef(create);
   createRef.current = create;
+  const canPlan = canEdit && !!planning;
 
   useEffect(() => {
+    if (!canPlan) return;
     const onKey = (e: KeyboardEvent) => {
       const kind = isPlanShortcut(e);
       if (!kind || isEditingTarget(e.target) || document.querySelector('[role="dialog"]')) return;
@@ -54,31 +41,25 @@ function NewSplitButton({ onTask }: { onTask: () => void }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [canPlan]);
 
-  const segment = buttonClasses("primary", "md", "shrink-0");
-  return (
-    <div className="inline-flex shrink-0 items-center" data-new-split>
-      <button type="button" className={cn(segment, "rounded-r-none!")} onClick={onTask} aria-keyshortcuts="C">
-        <Plus className="h-3.5 w-3.5" aria-hidden />
-        New task
-        <kbd className={KBD}>C</kbd>
-      </button>
-      <Menu
-        align="right"
-        ariaLabel="New"
-        trigger={
-          <button type="button" aria-label="More to create" className={cn(segment, "rounded-l-none! border-l border-os-on-accent/20 px-1.5!")}>
-            <ChevronDown className="h-3.5 w-3.5" aria-hidden />
-          </button>
-        }
-      >
-        {newMenuOrder(side).map((item) => (
-          <MenuItem key={item} shortcut={MENU_ITEMS[item].shortcut} onSelect={() => (item === "task" ? onTask() : setTimeout(() => create(item)))}>
-            {MENU_ITEMS[item].label}
-          </MenuItem>
-        ))}
-      </Menu>
-    </div>
-  );
+  if (!canEdit) return null;
+  const alumni = boardKind === "AlumniOutreach";
+  const control: PageTabControl = {
+    key: "new-task",
+    label: alumni ? "Add alum" : "New task",
+    icon: Plus,
+    primary: true,
+    shortcut: "C",
+    disabled: alumni && !!outreach?.initiatives.every((i) => i.archived),
+    onClick: () => newTask.open(),
+    more: planning
+      ? newMenuOrder(side).map((item) => ({
+          key: item,
+          ...MENU_ITEMS[item],
+          onSelect: () => (item === "task" ? newTask.open() : setTimeout(() => create(item))),
+        }))
+      : undefined,
+  };
+  return scoped ? <PageRowControls controls={[control]} /> : <PageRowButton control={control} iconOnly={false} />;
 }

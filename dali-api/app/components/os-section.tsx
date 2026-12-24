@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import type { ReactNode } from "react";
 import { useLocation } from "react-router";
 import type { LucideIcon } from "lucide-react";
@@ -7,7 +8,8 @@ import { Tabs } from "~/components/ui/Tabs";
 // that switches between its tools. The breadcrumb above it comes from the
 // route's `handle`, so the header doesn't draw one.
 
-export function OsPageHeader({
+/** The head of a page about one named thing: its name, a line under it, its actions. */
+export function RecordHeader({
   title,
   description,
   actions,
@@ -17,10 +19,10 @@ export function OsPageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <header className={description || actions ? "flex flex-wrap items-end justify-between gap-4" : "sr-only"}>
+    <header className="flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="sr-only">{title}</h1>
-        {description && <p className="mt-1.5 max-w-2xl text-sm text-os-grey">{description}</p>}
+        <PageTitle>{title}</PageTitle>
+        {description && <div className="mt-1.5 max-w-2xl text-sm text-os-grey">{description}</div>}
       </div>
       {actions}
     </header>
@@ -43,27 +45,5 @@ export function OsTabStrip({ label, tabs, prefetch }: { label: string; tabs: OsT
         active: pathname === t.to || pathname.startsWith(`${t.to}/`),
       }))}
     />
-  );
-}
-
-/** The header and tab strip together, spaced as the design stacks them. */
-export function OsSectionHead({
-  title,
-  description,
-  actions,
-  tabsLabel,
-  tabs,
-}: {
-  title: ReactNode;
-  description?: ReactNode;
-  actions?: ReactNode;
-  tabsLabel: string;
-  tabs: OsTab[];
-}) {
-  return (
-    <div className="flex flex-col gap-6">
-      <OsPageHeader title={title} description={description} actions={actions} />
-      <OsTabStrip label={tabsLabel} tabs={tabs} />
-    </div>
   );
 }

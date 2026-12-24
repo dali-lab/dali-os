@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { buttonClasses } from "~/components/ui/Button";
 import { Link, redirect, useLoaderData } from "react-router";
 import { AlertCircle, AlertTriangle, ArrowRight } from "lucide-react";
@@ -9,7 +10,6 @@ import { prisma } from "~/lib/db.server";
 import { cn } from "~/lib/cn";
 import { listSenderIntegrations } from "~/lib/gmail-integration.server";
 import { EMAIL_PURPOSE_KEYS, EMAIL_PURPOSES } from "~/lib/email-identities";
-import { ADMIN_OVERVIEW } from "~/admin/adminNav";
 import { loadAdminAttention } from "~/admin/lib/attention.server";
 import { StatusDot, UsageGauge, type Tone } from "~/admin/components/console-ui";
 import { useOsChrome } from "~/components/os-chrome";
@@ -179,12 +179,7 @@ export default function AdminOverview() {
 
   return (
     <div className="flex flex-col gap-10">
-      <header>
-        <h1 className={pageTitle}>Admin</h1>
-        <p className={cn(bodyText, "mt-1.5 max-w-2xl")}>
-          {ADMIN_OVERVIEW.description} Every tool lives in the sidebar.
-        </p>
-      </header>
+      <PageTitle hidden>Admin overview</PageTitle>
 
       <section
         aria-label="System health"

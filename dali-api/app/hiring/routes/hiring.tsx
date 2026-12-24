@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData, useSearchParams, type ShouldRevalidateFunctionArgs } from "react-router";
 import { ClipboardList, ListOrdered, Mic } from "lucide-react";
 import type { Route } from "./+types/hiring";
@@ -59,7 +60,7 @@ export default function MyWork() {
   const { panel, bodyText } = useOsChrome();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const title = <h1 className="sr-only">My work</h1>;
+  const title = <PageTitle hidden>My work</PageTitle>;
 
   if (!data.hasWork) {
     return (

@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useMemo, useState } from "react";
 import { CalendarDays, FolderKanban, Lock, User } from "lucide-react";
 import { ColumnFilters, useColumnFilters, type FilterColumn } from "~/projects/components/ColumnFilters";
@@ -40,7 +41,7 @@ export function PastPanel({ onOpenSpace }: { onOpenSpace: (space: PastSpace) => 
   return (
     <div data-testid="drive-past" className="flex min-w-0 flex-1 flex-col gap-5">
       <div>
-        <h1 className="text-[30px] font-bold leading-tight tracking-tight text-foreground">Past</h1>
+        <PageTitle hidden>Past</PageTitle>
         <p className="mt-1 max-w-xl text-[13px] text-muted-foreground">
           Spaces from projects and courses that have ended. You can open, search and copy anything here, but nothing can be edited.
         </p>

@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import {
   AppWindow,
   BarChart3,
@@ -20,12 +21,9 @@ import {
   UserPlus,
   Users,
 } from "lucide-react";
-import { useRouteLoaderData } from "react-router";
-import type { ReactNode } from "react";
-import { cn } from "~/lib/cn";
+import { useLocation, useRouteLoaderData } from "react-router";
 import { useFeatureFlags } from "~/components/FeatureFlags";
-import { OsTabStrip } from "~/components/os-section";
-import { useOsChrome } from "~/components/os-chrome";
+import { PageTabRow, type PageRowControl } from "~/components/os-page";
 import { clusterTrail, type NavCluster, type NavSection } from "~/lib/cluster-nav";
 
 // Admin is one sidebar entry per tool family ("section"), each with its tools as
@@ -212,37 +210,37 @@ export function useViewerIsAdmin(): boolean {
 }
 
 /**
- * A section page's head: title, description, an actions slot, and the
- * section's tabs. Every admin page but the Overview opens with one.
+ * The top of an Admin page. A section is a place, so its name is only in the
+ * trail: what shows is the tabs and the main action. A page about one thing in
+ * a section (an activity, an account) uses `RecordHeader` instead.
  */
-export function AdminSectionHeader({
-  section: sectionKey,
-  actions,
-  title,
-  description,
-}: {
-  section: string;
-  actions?: ReactNode;
-  /** Overrides the section label, for a detail page inside a section. */
-  title?: ReactNode;
-  description?: ReactNode;
-}) {
-  const { pageTitle, bodyText } = useOsChrome();
+export function AdminSectionHeader({ section: sectionKey, controls = [] }: { section: string; controls?: PageRowControl[] }) {
+  const { pathname } = useLocation();
   const isAdmin = useViewerIsAdmin();
   const flags = useFeatureFlags();
   const section = sectionByKey(sectionKey);
   if (!section) return null;
   const tabs = visibleTabs(section, isAdmin, flags);
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className={pageTitle}>{title ?? section.label}</h1>
-          <p className={cn(bodyText, "mt-1.5 max-w-2xl")}>{description ?? section.description}</p>
-        </div>
-        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
-      </header>
-      {tabs.length > 1 && <OsTabStrip label={`${section.label} tools`} tabs={tabs} prefetch="intent" />}
-    </div>
+    <>
+      <PageTitle hidden>{section.label}</PageTitle>
+      {(tabs.length > 1 || controls.length > 0) && (
+        <PageTabRow
+          label={`${section.label} tools`}
+          prefetch="intent"
+          controls={controls}
+          tabs={
+            tabs.length > 1
+              ? tabs.map((t) => ({
+                  label: t.label,
+                  icon: t.icon,
+                  href: t.to,
+                  active: pathname === t.to || pathname.startsWith(`${t.to}/`),
+                }))
+              : []
+          }
+        />
+      )}
+    </>
   );
 }

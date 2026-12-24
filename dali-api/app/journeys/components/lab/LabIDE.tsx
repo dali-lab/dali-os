@@ -111,7 +111,7 @@ export function LabIDE({
           </button>
           <span className="h-5 w-px bg-os-container" aria-hidden />
           <div className="min-w-0">
-            <h1 className="truncate text-sm font-semibold">{title}</h1>
+            <h1 className="truncate text-[15px] font-bold">{title}</h1>
             {subtitle && <p className="truncate text-xs text-os-muted">{subtitle}</p>}
           </div>
         </div>

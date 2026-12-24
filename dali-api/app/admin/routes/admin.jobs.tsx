@@ -476,11 +476,7 @@ export default function AdminJobs() {
   return (
     <div className="flex flex-col gap-8">
       <AdminSectionHeader section="platform" />
-      <div className="-mt-2 flex flex-col gap-4">
-        <p className={cn(bodyText, "flex max-w-3xl items-center gap-1.5")}>
-          Jobs run on a one-minute tick. Open a job to change its settings or see its history.
-          <InfoTip content="Partial failures means some of a run's work did not go through. Overdue means the job has not run on schedule. Run now never overlaps a run in progress. History keeps runs that did work, failed, or were run by hand." />
-        </p>
+      <div>
         {jobs.length > 0 && (
           <FilterBar
             search={{ value: query, onChange: setQuery, placeholder: "Search jobs" }}
@@ -498,6 +494,9 @@ export default function AdminJobs() {
               }),
             ]}
             count={filterCountText(visible.length, jobs.length, ["job", "jobs"])}
+            end={
+              <InfoTip content="Partial failures means some of a run's work did not go through. Overdue means the job has not run on schedule. Run now never overlaps a run in progress. History keeps runs that did work, failed, or were run by hand." />
+            }
           />
         )}
       </div>

@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useMemo, useState } from "react";
 import { useFetcher, useRevalidator, Link } from "react-router";
 import type { Question } from "~/types";
@@ -44,7 +45,7 @@ export function InternalCyclePortalView({
   if (data.reason === "choose-cycle") {
     return (
       <div className="max-w-3xl mx-auto py-10 px-6">
-        <h1 className="font-heading text-2xl font-bold text-foreground mb-6">{copy.chooseCycleTitle}</h1>
+        <PageTitle className="mb-6">{copy.chooseCycleTitle}</PageTitle>
         <ul className="flex flex-col gap-3">
           {data.cycles.map((c) => (
             <li key={c.id}>
@@ -73,7 +74,7 @@ export function InternalCyclePortalView({
   return (
     <div className="max-w-3xl mx-auto py-10 px-6">
       <header className="mb-8">
-        <h1 className="font-heading text-2xl font-bold text-foreground mb-1">{copy.heading}</h1>
+        <PageTitle className="mb-1">{copy.heading}</PageTitle>
         <p className="text-sm text-muted-foreground">
           {cycle.name}
           {cycle.deadline && ` · closes ${formatInstantWithZoneLabel(cycle.deadline, viewerTimeZone)}`}

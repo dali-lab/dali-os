@@ -7,12 +7,11 @@ import { Pill } from "~/components/ui/Pill";
 import { Menu, MenuItem } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
-import { OsPageHeader } from "~/components/os-section";
+import { RecordHeader } from "~/components/os-section";
 import { useOsChrome } from "~/components/os-chrome";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { cn } from "~/lib/cn";
 import type { loadWebhookDetail } from "~/lib/webhook-detail.server";
-import { CopyField } from "./CopyField";
 import { DeliveriesTable } from "./DeliveriesTable";
 import { EventPicker } from "./EventPicker";
 import { SecretDialog } from "./SecretDialog";
@@ -96,7 +95,7 @@ export function WebhookDetail({ detail }: { detail: Detail }) {
 
   return (
     <main className="flex flex-col gap-8">
-      <OsPageHeader
+      <RecordHeader
         title={
           <span className="flex flex-wrap items-center gap-3">
             {webhook.name}

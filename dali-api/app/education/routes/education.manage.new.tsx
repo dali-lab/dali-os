@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { redirect, Form, useActionData, useNavigation } from "react-router";
 import { useOsChrome } from "~/components/os-chrome";
 import { redirectToLogin } from "~/lib/login-next";
@@ -48,9 +49,9 @@ export default function NewOffering() {
   return (
     <div className="flex flex-col gap-6 max-w-2xl">
       <header>
-        <h1 className={chrome.pageTitle}>
+        <PageTitle>
           New offering
-        </h1>
+        </PageTitle>
         <p className="mt-2 text-sm text-os-grey">
           Offerings start as drafts. Add sessions, a description, and an
           application form, then publish when it&apos;s ready to appear in the

@@ -6,6 +6,7 @@
 // cohorts, so the generic /sign/:bindingId route would always redirect them
 // away (see partner-contract.server.ts's header comment).
 
+import { PageTitle } from "~/components/PageTitle";
 import { buttonClasses } from "~/components/ui/Button";
 import { redirect, Link, useLoaderData, useActionData } from "react-router";
 import { ShieldCheck, Download } from "lucide-react";
@@ -127,7 +128,7 @@ export default function SignPartnerContract() {
       <div className="max-w-3xl mx-auto py-10 space-y-6">
         <div className="flex items-center gap-3">
           <ShieldCheck className="h-6 w-6 text-accent-teal" />
-          <h1 className="text-2xl font-bold text-foreground">You signed the contract for {data.title}</h1>
+          <PageTitle>You signed the contract for {data.title}</PageTitle>
         </div>
         <p className="text-sm text-muted-foreground">
           Thanks for signing. A copy has been emailed to you and is available to download below.
@@ -152,7 +153,7 @@ export default function SignPartnerContract() {
 
   return (
     <div className="max-w-3xl mx-auto py-10 space-y-6">
-      <h1 className="text-2xl font-bold text-foreground">{data.title}</h1>
+      <PageTitle>{data.title}</PageTitle>
       <p className="text-sm text-muted-foreground">
         Please read the contract below and complete your fields to sign.
       </p>

@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import type { StatusMeaning } from "~/lib/status-meaning";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
@@ -188,7 +189,7 @@ function SetUpOnce({ items }: { items: SetupItem[] }) {
 export function PaperworkPage({ data }: { data: Paperwork }) {
   return (
     <div className="flex max-w-4xl flex-col gap-6">
-      <h1 className="sr-only">Paperwork</h1>
+      <PageTitle hidden>Paperwork</PageTitle>
       {data.waiting.length > 0 && <Waiting items={data.waiting} />}
       <ThisTerm heading={data.termHeading} label={data.termLabel} rows={data.term} />
       {data.anytime.length > 0 && <Anytime tiles={data.anytime} />}

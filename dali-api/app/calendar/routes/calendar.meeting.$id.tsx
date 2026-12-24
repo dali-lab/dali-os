@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { reconcileForPageLoad } from "~/calendar/lib/google-reconcile.server";
 import {
@@ -842,7 +843,7 @@ export default function CalendarMeetingPage() {
             </Pill>
           </div>
         )}
-        <h1 className={pageTitle}>{d.meetingLabel}</h1>
+        <PageTitle>{d.meetingLabel}</PageTitle>
         {d.description && (
           <p className="max-w-3xl whitespace-pre-wrap text-base text-os-grey">{d.description}</p>
         )}

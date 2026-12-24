@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { canEditGroup } from "~/members/lib/group-access";
@@ -341,7 +342,7 @@ export default function MembersList() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="sr-only">People</h1>
+      <PageTitle hidden>People</PageTitle>
 
       {actionData?.error && (
         <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-md px-3 py-2">

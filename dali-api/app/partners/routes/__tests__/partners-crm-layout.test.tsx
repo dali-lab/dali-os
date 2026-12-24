@@ -121,13 +121,13 @@ describe("Partner CRM layout", () => {
     expect(other.container.querySelector('[data-testid="settings"]')!.getAttribute("data-board")).toBe("no");
   });
 
-  it("keeps referral search working inside the row", async () => {
+  it("keeps referral search working in the row under the tabs", async () => {
     const { container } = mount("/core/partners/referrals");
     await settle();
     expect(container.textContent).toContain("Ada Lovelace");
     expect(container.textContent).toContain("Alan Turing");
     const search = container.querySelector<HTMLInputElement>('input[aria-label="Search referrals"]')!;
-    expect(container.querySelector("[data-density]")!.contains(search)).toBe(true);
+    expect(container.querySelector("[data-slot=filter-bar]")!.contains(search)).toBe(true);
     const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
     await act(async () => {
       set.call(search, "turing");

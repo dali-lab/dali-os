@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useRef, useState } from "react";
 import { useOsChrome } from "~/components/os-chrome";
 import { Link, useFetcher, useRevalidator } from "react-router";
@@ -295,10 +296,10 @@ export function PartnerProjectHubView({
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           {contextLine && <p className="text-sm text-os-grey">{contextLine}</p>}
-          <h1 className={cn(chrome.pageTitle, "flex items-center gap-2")}>
+          <PageTitle className="flex items-center gap-2">
             <ProjectIcon iconEmoji={project.iconEmoji} size="lg" />
             <span className="min-w-0 truncate">{project.name}</span>
-          </h1>
+          </PageTitle>
           {project.description && (
             <div className="mt-3">
               <Markdown>{project.description}</Markdown>

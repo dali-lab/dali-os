@@ -1,3 +1,4 @@
+import { FilterBar } from "~/components/FilterBar";
 import { redirect, useLoaderData, type ShouldRevalidateFunctionArgs } from "react-router";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
@@ -7,8 +8,6 @@ import { redirectToLogin } from "~/lib/login-next";
 import { isCore, currentTerm } from "~/lib/roles";
 import { prisma } from "~/lib/db.server";
 import { TermFilter } from "~/components/TermFilter";
-import { PageRowControls } from "~/components/os-page";
-import { CalendarRange } from "lucide-react";
 import { RenewalsBoard } from "../components/RenewalsBoard";
 import {
   isMaintenancePlan,
@@ -169,29 +168,20 @@ export default function PartnersRenewals() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageRowControls
-        controls={[
-          { kind: "search", key: "search", label: "Search renewals", value: query, onChange: setQuery },
-          ...(picked
-            ? [
-                {
-                  kind: "custom" as const,
-                  key: "term",
-                  label: "Term",
-                  icon: CalendarRange,
-                  render: () => (
-                    <TermFilter
-                      terms={termOptions}
-                      selected={picked.id}
-                      includeAll={false}
-                      replace
-                      formatLabel={(label) => `Active in ${label}`}
-                    />
-                  ),
-                },
-              ]
-            : []),
-        ]}
+      <FilterBar
+        lead={
+          picked && (
+            <TermFilter
+              terms={termOptions}
+              selected={picked.id}
+              includeAll={false}
+              replace
+              formatLabel={(label) => `Active in ${label}`}
+            />
+          )
+        }
+        search={{ value: query, onChange: setQuery, placeholder: "Search renewals" }}
+        columns={[]}
       />
       {!picked || !decisionTerm ? (
         <p className="text-sm text-muted-foreground">

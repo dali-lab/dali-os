@@ -1,3 +1,4 @@
+import { PAGE_TITLE_CLASS } from "~/components/PageTitle";
 import { cn } from "~/lib/cn";
 import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
 
@@ -26,7 +27,7 @@ export function useOsChrome() {
     panel: "rounded-os-card bg-os-card border border-os-container",
     /** A hand-rolled popover: the dress the floating primitives wear. */
     popover: OS_SURFACE_CLASS,
-    pageTitle: "font-os text-2xl font-bold text-foreground",
+    pageTitle: PAGE_TITLE_CLASS,
     /** A page section that is not itself a card. Drawn as a title on the page
      *  ground with its content on a surface below it (`.pd-section`), rather
      *  than boxing the whole thing — so a section that holds a card no longer

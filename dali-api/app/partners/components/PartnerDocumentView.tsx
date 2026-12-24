@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { buttonClasses } from "~/components/ui/Button";
 import { useState } from "react";
 import { useOsChrome } from "~/components/os-chrome";
@@ -38,7 +39,7 @@ export function PartnerDocumentView({
   const [historyOpen, setHistoryOpen] = useState(false);
   return (
     <div className="flex flex-col gap-4">
-      <h1 className={chrome.pageTitle}>{title}</h1>
+      <PageTitle>{title}</PageTitle>
       {collabToken ? (
         <PresenceProvider pageId={pageId} token={collabToken} userName={userName}>
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start">

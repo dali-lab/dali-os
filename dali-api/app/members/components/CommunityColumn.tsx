@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import type { ReactNode } from "react";
 import { Link, useFetcher } from "react-router";
 import { CalendarDays, Clock, Coffee, FolderKanban, GraduationCap, MapPin, Plus, Shapes, UserRound, Users } from "lucide-react";
@@ -334,7 +335,7 @@ export function CommunityColumn(p: CommunityColumnProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
       <header>
-        <h1 className="font-heading text-2xl font-medium text-foreground">{p.title}</h1>
+        <PageTitle hidden>{p.title}</PageTitle>
       </header>
 
       <Tabs

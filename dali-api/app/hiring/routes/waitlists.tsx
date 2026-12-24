@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { type CSSProperties, useEffect, useMemo, useState } from "react";
 import { isAdminOnlyCycle } from "~/hiring/lib/applicant-groups";
 import { Link, redirect, useFetcher, useLoaderData } from "react-router";
@@ -118,7 +119,7 @@ export default function WaitlistsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="sr-only">Waitlists</h1>
+      <PageTitle hidden>Waitlists</PageTitle>
       <FilterBar
         columns={
           cycleOptions.length > 1

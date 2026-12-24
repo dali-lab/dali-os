@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { FilterBar } from "~/components/FilterBar";
 import { useEffect, useMemo, useState } from "react";
 import { Link, redirect, useFetcher, useLoaderData, useSearchParams } from "react-router";
@@ -197,7 +198,7 @@ export default function AttendancePage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="sr-only">Attendance</h1>
+      <PageTitle hidden>Attendance</PageTitle>
 
       {events.length === 0 && !data.q && !query ? (
         <NoAttendanceEventsState />

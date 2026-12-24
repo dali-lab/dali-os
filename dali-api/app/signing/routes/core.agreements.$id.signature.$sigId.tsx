@@ -2,6 +2,7 @@
 // frozen archival body (captured field values + resolved variables baked in)
 // plus signing metadata. PDF download lives at the sibling resource route.
 
+import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData } from "react-router";
 import { Download, ShieldCheck } from "lucide-react";
 import type { Route } from "./+types/core.agreements.$id.signature.$sigId";
@@ -92,7 +93,7 @@ export default function SignatureViewPage() {
         <div>
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-os-green" />
-            <h1 className="text-xl font-bold text-foreground">{data.documentName}</h1>
+            <PageTitle>{data.documentName}</PageTitle>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
             Signed by <strong>{data.signerName}</strong> ({data.roleKey}) ·{" "}

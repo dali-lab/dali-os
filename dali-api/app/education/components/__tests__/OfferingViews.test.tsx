@@ -1,3 +1,4 @@
+import { PAGE_TITLE_CLASS } from "~/components/PageTitle";
 import { describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -32,7 +33,7 @@ describe("ApplyView", () => {
   it("keeps the member frame and links back to the offering", () => {
     const out = html(createElement(ApplyView, { ...base, surface: MEMBER_SURFACE }));
     expect(out).toContain("max-w-2xl");
-    expect(out).toContain("text-2xl font-bold");
+    expect(out).toContain(PAGE_TITLE_CLASS);
     expect(out).toContain("bg-card border border-border");
     expect(out).toContain('href="/education/o1"');
     expect(out).toContain("Sign-ups aren&#x27;t open");
@@ -55,7 +56,7 @@ describe("ApplyView", () => {
 
   it("keeps the portal frame and links back under the portal base", () => {
     const out = html(createElement(ApplyView, { ...base, surface: PORTAL_SURFACE }));
-    expect(out).toContain("font-os text-2xl font-bold");
+    expect(out).toContain(PAGE_TITLE_CLASS);
     expect(out).toContain("bg-os-card rounded-os-card");
     expect(out).toContain('href="/portal/education/o1"');
   });
@@ -82,7 +83,7 @@ describe("AssignmentView", () => {
     expect(portal).not.toContain("tab=assignments");
     const member = html(createElement(AssignmentView, { ...props, surface: MEMBER_SURFACE }));
     expect(member).not.toContain("hub?tab=");
-    expect(member).toContain("text-2xl font-bold");
+    expect(member).toContain(PAGE_TITLE_CLASS);
     expect(member).toContain("No due date");
   });
 });

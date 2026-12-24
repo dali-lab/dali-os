@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { Link, redirect, useLoaderData } from "react-router";
 import {
   AlertCircle,
@@ -136,7 +137,7 @@ export default function MentorshipHub() {
   return (
     <main className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <h1 className="sr-only">Mentorship</h1>
+        <PageTitle hidden>Mentorship</PageTitle>
         <h3 className="font-heading text-xl font-medium text-foreground">{subtitle}</h3>
       </header>
 

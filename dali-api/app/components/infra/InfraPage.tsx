@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useRef, useState } from "react";
 import { ExternalLink, Settings } from "lucide-react";
 import { useFetcher, useRevalidator } from "react-router";
@@ -116,7 +117,7 @@ export function InfraPage({
   return (
     <div className="flex max-w-6xl flex-col gap-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className={chrome.pageTitle}>Infrastructure</h1>
+        <PageTitle>{data.project.name}</PageTitle>
         <div className="flex flex-wrap items-center gap-2">
           {setup && view && !view.hasFly && view.hasNeon && !showProgress && (
             <Button onClick={() => setDialog("setup-app")}>Set up a Fly app</Button>

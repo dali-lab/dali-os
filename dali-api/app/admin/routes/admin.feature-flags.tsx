@@ -379,18 +379,14 @@ export default function AdminFeatureFlags() {
   return (
     <div className="flex flex-col gap-8">
       <AdminSectionHeader section="platform" />
-      <div className="-mt-2 flex flex-col gap-4">
-        <p className={cn(bodyText, "max-w-3xl")}>
-          A flag is on for a user when its switch is on and any target matches: everyone, a listed role,
-          or a named person. Turn the switch off to turn it off for everyone at once. Open a flag to
-          choose who gets it.
-        </p>
         <FilterBar
           search={{ value: query, onChange: setQuery, placeholder: "Search flags" }}
           columns={[]}
           count={filterCountText(visible.length, flags.length, ["flag", "flags"])}
+          end={
+            <InfoTip content="A flag is on for someone when its switch is on and any target matches: everyone, a role they have, or their name. Turn the switch off to turn it off for everyone at once." />
+          }
         />
-      </div>
       <ul className={panel}>
         {visible.map((flag, i) => (
           <FlagRow

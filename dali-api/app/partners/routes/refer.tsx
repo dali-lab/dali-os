@@ -6,6 +6,7 @@
 // See referral-quiz.ts for the quiz content and payouts, and
 // referrals.server.ts for the persistence helpers.
 
+import { PageTitle } from "~/components/PageTitle";
 import { buttonClasses } from "~/components/ui/Button";
 import { Radio } from "~/components/ui/Radio";
 import { useMemo, useState } from "react";
@@ -100,7 +101,7 @@ function TierPicker() {
           <Megaphone className="h-4 w-4" />
           Partner bounty
         </div>
-        <h1 className="text-2xl font-semibold text-foreground">Refer a partner</h1>
+        <PageTitle>Refer a partner</PageTitle>
         <p className="text-sm text-muted-foreground">
           Help the lab find great projects. Pick the tier that fits your lead —
           each pays out when the partner signs on with DALI.
@@ -168,9 +169,9 @@ function Quiz({ actionData }: { actionData: ActionData | undefined }) {
           <Sparkles className="h-4 w-4" />
           Quick quiz first
         </div>
-        <h1 className="text-2xl font-semibold text-foreground">
+        <PageTitle>
           Before you refer a partner
-        </h1>
+        </PageTitle>
         <p className="text-sm text-muted-foreground">
           One time only. A quick quiz so your referrals are intentional. Get all
           five right and the referral form unlocks for good.

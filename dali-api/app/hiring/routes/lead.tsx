@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useState } from "react";
 import { Form, Link, redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/lead";
@@ -139,7 +140,7 @@ export default function HiringLeadDashboard() {
   return (
     <div className="flex flex-col gap-4">
       <header className="flex items-center justify-end gap-4">
-        <h1 className="sr-only">Cycles</h1>
+        <PageTitle hidden>Cycles</PageTitle>
         <button type="button" className={buttonClasses("primary")} onClick={() => setShowModal(true)}>
           <Plus className="h-[17px] w-[17px]" strokeWidth={3} aria-hidden />
           New cycle

@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useMemo, useState } from "react";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 import { Inbox, Plus } from "lucide-react";
@@ -136,6 +137,7 @@ export default function DomainJourneys({ loaderData }: Route.ComponentProps) {
       <div className="flex min-w-0 flex-col gap-10">
         <header className="flex items-end justify-between gap-4">
           <div className="flex min-w-0 flex-1 flex-col gap-3">
+            <PageTitle hidden>{domain.name}</PageTitle>
             <DomainNav domains={tabs} active={domain.slug} />
             {allJourneys.length + drafts.length > 0 && (
               <SearchInput

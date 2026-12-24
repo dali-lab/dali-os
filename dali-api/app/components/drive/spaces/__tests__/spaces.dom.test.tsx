@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { filterColumns } from "~/components/__tests__/filter-bar-helpers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -170,8 +171,8 @@ describe("HomePanel", () => {
   it("titles the page Home and offers search with Type, Space, Owner and Modified filters", async () => {
     await mountHome(home());
     expect(container.querySelector("h1")!.textContent).toBe("Home");
-    expect(q("home-search")!.getAttribute("placeholder")).toBe("Search everything in Drive");
-    expect(all("[data-testid='home-filters'] button").map((b) => b.textContent)).toEqual(["Type", "Space", "Owner", "Modified"]);
+    expect(container.querySelector("input[aria-label='Search everything in Drive']")).not.toBeNull();
+    expect(await filterColumns()).toEqual(["Type", "Space", "Owner", "Modified"]);
   });
 
   it("hides the meetings section when there are none", async () => {

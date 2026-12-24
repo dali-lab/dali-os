@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useState } from "react";
 import { Link } from "react-router";
 import { Smile, Meh, Frown } from "lucide-react";
@@ -198,17 +199,14 @@ export function MentorNoteView({
               name={fullName(data.mentee)}
               size="md"
             />
-            <h1
-              id={titleId}
-              className="font-heading text-xl font-medium text-foreground min-w-0 truncate"
-            >
+            <PageTitle id={titleId} className="truncate">
               {fullName(data.mentee)}
-            </h1>
+            </PageTitle>
           </div>
         ) : (
-          <h1 id={titleId} className={pageTitle}>
+          <PageTitle id={titleId}>
             Notes on {fullName(data.mentee)}
-          </h1>
+          </PageTitle>
         )}
         <p className="text-base text-os-grey">
           {data.weekNumber != null && `Week ${data.weekNumber} · `}

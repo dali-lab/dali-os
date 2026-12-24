@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import type { Route } from "./+types/help.shortcuts";
 import { SHORTCUT_SECTIONS, type ShortcutSection } from "~/lib/shortcuts";
 import { requireHelpPage } from "~/help/nav.server";
@@ -26,7 +27,7 @@ export default function HelpShortcutsPage({ loaderData }: Route.ComponentProps) 
   return (
     <HelpLayout nav={loaderData.nav}>
       <main className="min-w-0 max-w-[760px] flex-1">
-        <h1 className="text-2xl font-semibold text-os-fg">Keyboard shortcuts</h1>
+        <PageTitle>Keyboard shortcuts</PageTitle>
         <p className="mt-2 text-sm text-os-grey">
           On Windows and Linux, use <Kbd>Ctrl</Kbd> wherever <Kbd>⌘</Kbd> is shown and <Kbd>Alt</Kbd> wherever{" "}
           <Kbd>⌥</Kbd> is shown.

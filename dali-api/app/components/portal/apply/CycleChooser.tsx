@@ -1,5 +1,5 @@
+import { PageTitle } from "~/components/PageTitle";
 import { Link } from "react-router";
-import { cn } from "~/lib/cn";
 import { useOsChrome } from "~/components/os-chrome";
 import { buttonClasses } from "~/components/ui/Button";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
@@ -17,7 +17,7 @@ export function CycleChooser({
   const title = requested ? "That application round is closed" : "Pick a cycle";
   return (
     <div className="py-10 px-6">
-      <h1 className={cn(chrome.pageTitle, "mb-2")}>{title}</h1>
+      <PageTitle className="mb-2">{title}</PageTitle>
       {requested && (
         <p className="text-sm text-muted-foreground mb-6">
           {requested.name ? `${requested.name} isn't taking applications anymore.` : "That link isn't taking applications."}

@@ -1,10 +1,10 @@
+import { PageTitle } from "~/components/PageTitle";
 import { Layers, Shield } from "lucide-react";
 import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
 import { buttonClasses } from "~/components/ui/Button";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { ChevronRight, Plus, Settings2, Trash2, X } from "lucide-react";
-import { OsPageHeader } from "~/components/os-section";
 import { Avatar } from "~/components/ui/Avatar";
 import { Drawer } from "~/components/ui/Drawer";
 import { IconButton } from "~/components/ui/IconButton";
@@ -89,7 +89,7 @@ export function RolesDomainsPage({ data }: { data: Data }) {
 
   return (
     <div className="flex flex-col gap-8">
-      <OsPageHeader title="Roles & domains" />
+      <PageTitle hidden>Roles and domains</PageTitle>
 
       <section aria-labelledby="domains-heading" className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3 px-1">

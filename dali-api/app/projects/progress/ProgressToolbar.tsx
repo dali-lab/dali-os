@@ -16,15 +16,15 @@ export function ProgressToolbar() {
   const tasks = unified ? side === "tasks" : view !== "timeline";
   return (
     <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Progress toolbar">
-      <ViewSwitch />
       <SideSwitch />
-      <LayoutSwitch />
       {tasks && (outreach ? <InitiativeFilter /> : <SprintPicker />)}
       {tasks && <DueFilter />}
       {!tasks && <TimelineControls />}
       {(unified || tasks) && <TaskFilters />}
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex flex-wrap items-center gap-2">
         {(unified || tasks) && <DisplayButton />}
+        <ViewSwitch />
+        <LayoutSwitch />
         <NewTaskButton />
       </div>
     </div>

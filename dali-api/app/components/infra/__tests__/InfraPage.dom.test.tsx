@@ -52,7 +52,7 @@ describe("InfraPage for Core", () => {
   it("shows the status, team access, the Fly apps, each database and usage", async () => {
     await mount(pageData(trailsFleet(), { core: true }));
     const t = text();
-    expect(t).toContain("Infrastructure");
+    expect(t).toContain("Trail conditions map");
     expect(t).toContain("Everything is running");
     expect(t).toContain("1 to watch · checked 12 min ago");
     expect(t).toContain("Team access");

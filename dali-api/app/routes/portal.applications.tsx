@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData, Link } from "react-router";
 import { useOsChrome } from "~/components/os-chrome";
 import { applicantPortalPath } from "~/hiring/lib/applicant-groups";
@@ -146,14 +147,7 @@ export default function PortalApplications() {
 
   return (
     <div className="px-4 sm:px-6 py-10 flex flex-col gap-8">
-      <header>
-        <h1 className={chrome.pageTitle}>
-          My applications
-        </h1>
-        <p className="text-sm text-muted-foreground mt-2 max-w-xl">
-          Your DALI Lab and course applications in one place.
-        </p>
-      </header>
+      <PageTitle hidden>My applications</PageTitle>
 
       {isEmpty ? (
         <EmptyState

@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
@@ -111,7 +112,7 @@ export function ExpensesPage({ data }: { data: ExpensesLoaderData }) {
   return (
     <div className="flex flex-col gap-5">
       <header className="flex flex-col gap-1">
-        <h1 className="sr-only">{review ? "Expense review" : "Expenses"}</h1>
+        <PageTitle hidden>{review ? "Expense review" : "Expenses"}</PageTitle>
         {!review && <p className="text-sm text-os-grey">Drop a receipt and the details fill in automatically.</p>}
       </header>
 

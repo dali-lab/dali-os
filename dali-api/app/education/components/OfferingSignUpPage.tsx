@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { Link, useFetcher } from "react-router";
 import { useEffect, useRef, useState } from "react";
 import { CalendarDays, ChevronDown, Clock, MapPin } from "lucide-react";
@@ -229,9 +230,9 @@ export function OfferingSignUpPage({
               </Pill>
               {offering.status !== "Published" && <StatusBadge status={offering.status} />}
             </div>
-            <h1 className={chrome.pageTitle}>
+            <PageTitle>
               {offering.title}
-            </h1>
+            </PageTitle>
             <div className="grid gap-3 sm:grid-cols-2">
               <FactCard icon={CalendarDays} title={schedule.range} detail={schedule.pattern} />
               <FactCard icon={MapPin} title={location ?? "Location to be announced"} />

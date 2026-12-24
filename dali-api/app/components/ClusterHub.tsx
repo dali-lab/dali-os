@@ -1,6 +1,6 @@
+import { PageTitle } from "~/components/PageTitle";
 import { Link } from "react-router";
 import type { NavCluster } from "~/lib/cluster-nav";
-import { OsPageHeader } from "~/components/os-section";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { useFeatureFlags } from "~/components/FeatureFlags";
@@ -15,7 +15,7 @@ export function ClusterHub({ cluster }: { cluster: NavCluster | undefined }) {
   if (!cluster) return null;
   return (
     <div className={cn("flex flex-col", "gap-6")}>
-      <OsPageHeader title={cluster.label} />
+      <PageTitle hidden>{cluster.label}</PageTitle>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {cluster.sections
           .filter((s) => !s.flag || flags[s.flag])

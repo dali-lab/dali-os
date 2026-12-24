@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { ProjectsEmpty } from "~/projects/components/ProjectsEmptyStates";
 import { useMemo, useState } from "react";
 import {
@@ -415,7 +416,7 @@ export default function ProjectsListPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="sr-only">Projects</h1>
+      <PageTitle hidden>Projects</PageTitle>
 
       {actionData?.error && (
         <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-md px-3 py-2">

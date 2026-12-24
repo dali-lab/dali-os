@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { InboxEmpty } from "~/email/components/EmailEmptyStates";
 import { HuntSpot } from "~/components/activities/HuntSpot";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
@@ -272,7 +273,7 @@ export default function EmailPage() {
   return (
     <div className="flex h-full min-h-0 flex-col gap-4 p-4 md:p-6">
       <div className="flex items-center gap-3">
-        <h1 className="sr-only">Email</h1>
+        <PageTitle hidden>Email</PageTitle>
         <HuntSpot spot="email-inbox" />
         <div className="ml-auto flex items-center gap-2">
           <IconButton label="Inboxes" icon={Settings2} onClick={() => setAccountsOpen(true)} />

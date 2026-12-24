@@ -221,7 +221,7 @@ Sizes below are rendered pixels at the 15px root.
 
 | Role                       | Class                 | Size / weight                                           |
 | -------------------------- | --------------------- | ------------------------------------------------------- |
-| Page title                 | `chrome.pageTitle`    | `text-2xl` (22.5px), bold, Mulish (`font-os`)           |
+| Page title                 | `PageTitle`           | 24px, bold, Mulish (§5.3 says which pages have one)     |
 | Section title              | `chrome.sectionTitle` | `text-base` (15px), semibold, heading face              |
 | Dialog title               | `MODAL_TITLE_CLASS` (via `ModalHeader`) | 18px, bold |
 | Panel eyebrow              | `chrome.heading`      | `text-xs`, semibold, uppercase, `tracking-widest`, grey |
@@ -354,8 +354,30 @@ own bell.
 
 ### 5.3 Page layout
 
-- Open with the content. Hub pages (project detail, member profile) put
-  `chrome.pageTitle` on the ground under the bar, then `PageTabRow`,
+**Page titles.** A page about one named thing shows its name; a place you go
+to find things doesn't.
+
+- **No visible title**: lists, boards, calendars, dashboards, settings and
+  every Admin section. `<PageTitle hidden>` keeps the `h1` for screen readers,
+  and the name must be in the trail.
+- **Title**: one project, person, organization, application, meeting, cycle,
+  course or album, on all its tabs, with its status and actions beside it. So
+  do a document, a full-page form or agreement, and a page with no sidebar or
+  trail. `<PageTitle>`, or `RecordHeader` with a line and actions.
+- Home keeps its greeting. It is the only exception.
+- An Admin page has no description line. If people need the explanation, it
+  goes in an `InfoTip` beside the main action.
+- `app/__tests__/guards/page-titles.table.ts` lists every page; its test fails
+  until a new route is added to it.
+
+**The rows above a list.** Row 1 is the tabs, with the main action at the
+right end (`PageTabRow` with `controls`, or `PageRowControls` from the tab's
+content). Row 2 is `FilterBar`: search (280px), Filter, the applied chips, then
+at the right the count and the List or Board switch. With no tabs there is no
+row 1, and the main action ends row 2.
+
+- Open with the content. Hub pages (project detail, member profile) put the
+  title on the ground under the bar, then `PageTabRow`,
   `HeroClusterLabel` for labelled clusters, and `OS_DETAIL_CARD` with
   `DetailRow` / `DetailEditRow` for facts.
 - Use **a few deliberate cards**, not one per section and not none. Things
@@ -364,8 +386,7 @@ own bell.
   four do not.
 - A section that is not a card is `chrome.sectionShell`: a title on the ground
   with its content below. Don't nest a card inside a boxed section.
-- Row 1 is the tabs with the page's main action at the right end; row 2 is
-  search, filters, then the count and any switch (§6.6). No per-column Add buttons.
+- Boards have no per-column Add buttons.
 - **Sticky sidebars:** the shell clips sideways with `overflow-x-clip`, which
   is not a scroll container, so page-level `sticky` works. Offset it by the
   shell header: `md:sticky md:top-[var(--os-shell-header-h)]` (published by

@@ -1,5 +1,6 @@
+import { PageTitle } from "~/components/PageTitle";
 import { Link, useFetchers, useLoaderData, useLocation, useNavigation, useRevalidator, useSearchParams } from "react-router";
-import { Fragment, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import type { ComposerState } from "~/calendar/components/composer";
 import {
   CalendarSearchBar,
@@ -10,21 +11,7 @@ import {
   preloadCalendarOverlays,
 } from "~/calendar/components/lazy-overlays";
 import { whenIdle } from "~/components/NavPreloader";
-import { createPortal } from "react-dom";
-import {
-  ChevronLeft,
-  ChevronDown,
-  ChevronRight,
-  Plus,
-  Trash2,
-  CalendarDays,
-  CalendarPlus,
-  Clock3,
-  Loader2,
-  Settings,
-  X,
-} from "lucide-react";
-import { fullName } from "~/lib/display";
+import { ChevronLeft, ChevronRight, Plus, CalendarDays, Clock3, Loader2, Settings } from "lucide-react";
 import { getZonedYMD } from "~/lib/timezone";
 import { formatDayRange, formatPayPeriod, payPeriodFor } from "~/lib/pay-period";
 import { useToast } from "~/components/ui/toast";
@@ -33,67 +20,17 @@ import { loadCalendarData } from "~/calendar/lib/calendar-loader.server";
 import { submitCalendarAction } from "~/calendar/lib/calendar-actions.server";
 import { entriesInHoursScope, timesheetWeekBounds } from "~/calendar/lib/timesheet-day";
 import type { Route } from "./+types/calendar";
-import { Tooltip, InfoTip } from "~/components/ui/floating";
+import { Tooltip } from "~/components/ui/floating";
 import { buttonClasses } from "~/components/ui/Button";
 import { Segmented } from "~/components/ui/Segmented";
-import { Select } from "~/components/ui/floating";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { ROOM_BOOKING_NAV_ITEM } from "~/lib/nav-areas";
 import { calendarAccess, calendarLinkErrorMessage, visibleLayers } from "~/calendar/lib/calendar-access";
-import type {
-  WhDay,
-  CalendarLinkDTO,
-  GroupOption,
-  UserOption,
-  ProjectOption,
-  TimeEntryDTO,
-  MemberClassDTO,
-  ClassDestinationDTO,
-  ExternalEventDTO,
-  EventAttendeeDTO,
-  EventLinkDTO,
-  LoaderData,
-  EventBlock,
-  GroupAvailDay,
-  PerUserFree,
-  GroupAvailResponse,
-  TimesheetHoursScope,
-} from "~/calendar/lib/types";
-import {
-  EVENT_TEXT, AVAIL_DEEP_GREEN, availabilityTint,
-  HOURS, HOUR_PX, SUBDIVISIONS_PER_HOUR, SNAP_HOURS,
-  DAY_KEYS,
-  toDatetimeLocal, dayHourToLocal,
-  ROLE_COLOR_PALETTE, roleColor, timeEntryRoleKey,
-  readableTextColor,
-  formatHour, formatHourMinute, shiftWeekParam,
-} from "~/calendar/lib/event-block";
-import {
-  WeekGrid, WeekGridEvent, useNow, useRefreshOnFocus,
-  workingHoursStripeLayer, DayBg, BlockBlock,
-  SelectionPopoverPortal,
-  type AllDayBlock,
-} from "~/calendar/components/WeekGrid";
-import {
-  buildExternalLayer,
-  buildLoggedSourceIndex,
-  buildAllDayItems,
-  buildAllDayLayer,
-  buildLoggedTimeLayer,
-  workEventsOnly,
-  linkedEventFor,
-  calendarLabels,
-  mergeLayers,
-  highlightRole,
-  perCalendarLegend,
-  type CalendarLegendGroup,
-  computeRoleBuckets,
-  timeEntryRange,
-  toGridRange,
-  DEFAULT_LAYER_VISIBILITY,
-  type LayerVisibility,
-} from "~/calendar/lib/layers";
+import type { TimeEntryDTO, ExternalEventDTO, LoaderData, EventBlock, TimesheetHoursScope } from "~/calendar/lib/types";
+import { dayHourToLocal, roleColor, timeEntryRoleKey, formatHourMinute } from "~/calendar/lib/event-block";
+import { WeekGrid, useRefreshOnFocus, workingHoursStripeLayer, type AllDayBlock } from "~/calendar/components/WeekGrid";
+import { buildExternalLayer, buildLoggedSourceIndex, buildAllDayItems, buildAllDayLayer, buildLoggedTimeLayer, workEventsOnly, linkedEventFor, calendarLabels, mergeLayers, highlightRole, computeRoleBuckets, timeEntryRange, toGridRange, DEFAULT_LAYER_VISIBILITY, type LayerVisibility } from "~/calendar/lib/layers";
 import { isRangeLoading, useCalendarView, ymdUtc } from "~/calendar/lib/use-calendar-view";
 import { fetchWindow, loadedWindowCovers, parseAnchor } from "~/calendar/lib/view-window";
 import { applyPending, pendingFromFetchers, type PendingSubmission } from "~/calendar/lib/optimistic-layer";
@@ -812,7 +749,8 @@ function CalendarScreen({ data }: { data: LoaderData }) {
             <ChevronRight className="h-4 w-4" />
           </button>
         </div>
-        <h1 className="font-heading text-xl font-semibold text-foreground">{rangeLabel}</h1>
+        <PageTitle hidden>Calendar</PageTitle>
+        <p aria-live="polite" className="text-[18px] font-bold text-foreground">{rangeLabel}</p>
         {rangeLoading && (
           <Loader2
             role="status"

@@ -1,10 +1,10 @@
+import { PageTitle } from "~/components/PageTitle";
 import { Layers } from "lucide-react";
 import { useMemo, useState, type ComponentProps, type ReactNode } from "react";
 import { useFilteredList } from "~/hooks/useFilteredList";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { Button } from "~/components/ui/Button";
 import { TermFilter } from "~/components/TermFilter";
-import { useOsChrome } from "~/components/os-chrome";
 import { ColumnFilters, useColumnFilters } from "~/projects/components/ColumnFilters";
 import { BoardCsvLink, BoardTable, type BoardRow } from "~/projects/components/BoardTable";
 import { BoardSettings } from "~/projects/components/BoardSettings";
@@ -18,15 +18,6 @@ type Row = ResolvedRow & BoardRow;
 
 /** The Term forms page owns the title, term picker and Add response button; the board keeps the rest. */
 export type TermFormMode = { adding: boolean; onAddClose: () => void };
-
-function Header({ label }: { label: string }) {
-  const { pageTitle } = useOsChrome();
-  return (
-    <header className="flex items-start justify-between gap-3">
-      <h1 className={pageTitle}>{label}</h1>
-    </header>
-  );
-}
 
 export function StaffingBoardPage<R extends Row>({
   data,
@@ -48,7 +39,7 @@ export function StaffingBoardPage<R extends Row>({
   if (data.gate === "no-cycle") {
     return (
       <div className="flex flex-col gap-4">
-        <Header label={label} />
+        <PageTitle hidden>{label}</PageTitle>
         <p className="text-sm text-muted-foreground">No active staffing term right now.</p>
       </div>
     );
@@ -98,7 +89,7 @@ function Loaded<R extends Row>({
 
   return (
     <div className="flex flex-col gap-4">
-      {!termForm && <Header label={label} />}
+      {!termForm && <PageTitle hidden>{label}</PageTitle>}
 
       {!data.isAll && !termForm && (
         <BoardSettings

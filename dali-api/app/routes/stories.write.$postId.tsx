@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { Button } from "~/components/ui/Button";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, redirect, useFetcher, useLoaderData } from "react-router";
@@ -265,7 +266,7 @@ export default function BlogWritePage() {
           className="mr-auto inline-flex items-center gap-1.5 text-sm text-os-grey hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
-          Everything DALI
+          Stories
         </Link>
         <span className="text-sm text-os-grey">{SYNC_LABEL[sync]}</span>
         <BlogStatusPill status={post.status} />
@@ -288,6 +289,7 @@ export default function BlogWritePage() {
       </div>
 
       <div className={`${chrome.panel} ${chrome.panelPad} min-w-0`}>
+        <PageTitle hidden>{post.title}</PageTitle>
         <TitleField title={post.title} onSave={(title) => submit({ intent: "title", title })} />
         <DocEditor
           features="resource"

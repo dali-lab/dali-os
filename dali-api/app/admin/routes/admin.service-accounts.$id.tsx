@@ -4,7 +4,7 @@ import type { Route } from "./+types/admin.service-accounts.$id";
 import { adminTrail } from "~/admin/adminNav";
 import { ServiceAccountDialog } from "~/admin/components/ServiceAccountDialog";
 import { DeveloperPanels } from "~/components/developer/DeveloperPanels";
-import { OsPageHeader } from "~/components/os-section";
+import { RecordHeader } from "~/components/os-section";
 import { Button } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
 import { requireAuth } from "~/lib/auth";
@@ -90,7 +90,7 @@ export default function AdminServiceAccount() {
   const action = `/admin/accounts/service-accounts/${account.id}`;
   return (
     <main className="flex flex-col gap-8">
-      <OsPageHeader
+      <RecordHeader
         title={
           <span className="flex flex-wrap items-center gap-3">
             {account.name}

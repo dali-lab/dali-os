@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { Form, Link, redirect, useLoaderData } from "react-router";
 import { ShieldCheck, AlertTriangle } from "lucide-react";
 import type { Route } from "./+types/hiring.cycles.$cycleId.confidentiality";
@@ -105,9 +106,9 @@ export default function CycleConfidentialityPage() {
       <div className="max-w-3xl mx-auto py-10 space-y-6">
         <div className="flex items-center gap-3">
           <AlertTriangle className="w-6 h-6 text-os-amber" />
-          <h1 className="text-2xl font-bold text-foreground">
+          <PageTitle>
             Confidentiality agreement unavailable
-          </h1>
+          </PageTitle>
         </div>
         <p className="text-muted-foreground">
           The hiring lead has not yet attached a confidentiality agreement to
@@ -129,9 +130,9 @@ export default function CycleConfidentialityPage() {
       <div className="max-w-3xl mx-auto py-10 space-y-6">
         <div className="flex items-center gap-3">
           <ShieldCheck className="w-6 h-6 text-os-green" />
-          <h1 className="text-2xl font-bold text-foreground">
+          <PageTitle>
             You have signed the confidentiality agreement
-          </h1>
+          </PageTitle>
         </div>
         <p className="text-muted-foreground">
           You have already signed the current version of the confidentiality
@@ -156,9 +157,9 @@ export default function CycleConfidentialityPage() {
     <div className="max-w-3xl mx-auto py-10 space-y-6">
       <div className="flex items-center gap-3">
         <ShieldCheck className="w-6 h-6 text-os-accent" />
-        <h1 className="text-2xl font-bold text-foreground">
+        <PageTitle>
           Confidentiality agreement
-        </h1>
+        </PageTitle>
       </div>
       <p className="text-sm text-muted-foreground">
         To view sensitive data for the <strong>{cycle.name}</strong> cycle —

@@ -75,7 +75,8 @@ test.describe('Blocked work (flag on)', () => {
     await expect(card(page, BLOCKER).locator('[data-blocked-mark]')).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Filter' }).click();
-    await page.getByRole('radio', { name: 'Blocked' }).click();
+    await page.getByRole('menuitem', { name: 'Dependencies' }).click();
+    await page.getByRole('option', { name: /^Blocked/ }).click();
     await page.keyboard.press('Escape');
     await expect(card(page, WAITER)).toBeVisible();
     await expect(card(page, BLOCKER)).toHaveCount(0);

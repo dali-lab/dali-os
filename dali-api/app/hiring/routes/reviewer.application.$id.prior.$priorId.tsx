@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { Link, useLoaderData } from "react-router";
 import { applicationReferenceLabels } from "~/hiring/lib/application-reference-labels.server";
 import { ArrowLeft } from "lucide-react";
@@ -185,7 +186,7 @@ export default function ReviewerPriorApplicationView() {
         </Link>
         <div className="flex flex-col gap-1">
           <p className={heading}>Prior application · read-only</p>
-          <h1 className={pageTitle}>{name}</h1>
+          <PageTitle>{name}</PageTitle>
           <p className={bodyText}>
             {priorCycleName}
             {submittedAt ? ` · Submitted ${formatDateShort(submittedAt, tz)}` : ""} · {applicationType}

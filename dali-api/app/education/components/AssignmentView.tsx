@@ -1,5 +1,5 @@
+import { PageTitle } from "~/components/PageTitle";
 import { BackLink } from "~/components/ui/BackLink";
-import { cn } from "~/lib/cn";
 import { useOsChrome } from "~/components/os-chrome";
 import { AssignmentWorkArea } from "~/education/components/AssignmentWorkArea";
 import { formatDateTime } from "~/lib/display";
@@ -34,9 +34,9 @@ export function AssignmentView({
         {portal && (
           <BackLink to={`${surface.base}/${offeringId}/hub?tab=sessions`}>Sessions</BackLink>
         )}
-        <h1 className={cn(chrome.pageTitle, portal && "mt-1")}>
+        <PageTitle className={portal ? "mt-1" : undefined}>
           {assignment.title}
-        </h1>
+        </PageTitle>
         <p className="text-sm text-muted-foreground mt-1">
           {assignment.dueAt
             ? `Due ${formatDateTime(assignment.dueAt, tz)}`

@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { Lock } from "lucide-react";
@@ -21,7 +22,7 @@ export function NoEditAccess({
   return (
     <div className="max-w-md">
       <Lock className="h-8 w-8 text-os-muted" aria-hidden />
-      <h1 className="mt-4 font-heading text-2xl font-semibold">You can't edit this journey</h1>
+      <PageTitle className="mt-4">You can't edit this journey</PageTitle>
       <p className="mt-2 leading-7 text-os-grey">
         Only its owners and the people they add can edit <span className="text-foreground">{journeyName}</span>.
         {owners.length > 0 && " Ask an owner to add you:"}

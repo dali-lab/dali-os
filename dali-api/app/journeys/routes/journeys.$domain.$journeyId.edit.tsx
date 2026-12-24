@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useMemo, useState } from "react";
 import { data, Link, redirect, useFetcher, useNavigate, useRevalidator, useSearchParams } from "react-router";
 import { Check, Eye, History, MonitorPlay, Plus, Unlink2 } from "lucide-react";
@@ -165,7 +166,7 @@ function PublishedLockScreen({
     <div className="flex flex-col gap-6">
       <header className="shrink-0">
         <BackLink to={domainPath(domain.slug)}>{`${domain.name} journeys`}</BackLink>
-        <h1 className="mt-2 font-heading text-2xl font-semibold">{journeyTitle(journey)}</h1>
+        <PageTitle className="mt-2">{journeyTitle(journey)}</PageTitle>
       </header>
       <div className="os-glass max-w-xl rounded-os-card p-6">
         <p className="flex items-center gap-2 text-sm font-medium text-os-green">
@@ -330,7 +331,7 @@ function JourneyEditor({
         <div className="min-w-0">
           <BackLink to={domainPath(domain.slug)}>{`${domain.name} journeys`}</BackLink>
           <div className="mt-2 flex min-w-0 items-center gap-3">
-            <h1 className="min-w-0">
+            <PageTitle>
               <InlineEdit
                 variant="quiet"
                 ariaLabel="Journey title"
@@ -341,7 +342,7 @@ function JourneyEditor({
                 onSave={(title) => edit((j) => ({ ...j, title }))}
                 className="max-w-full font-heading text-2xl font-semibold"
               />
-            </h1>
+            </PageTitle>
             <SaveStatus state={state} isLive={isLive} hasChanges={hasChanges} justPublished={justPublished} overlap={!!pending} />
           </div>
         </div>

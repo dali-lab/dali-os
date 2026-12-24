@@ -78,7 +78,7 @@ export default function BlogPostPage() {
           className="mr-auto inline-flex items-center gap-1.5 text-sm text-os-grey hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
-          Everything DALI
+          Stories
         </Link>
         {post.status !== "published" && <BlogStatusPill status={post.status} />}
         {canEdit && (

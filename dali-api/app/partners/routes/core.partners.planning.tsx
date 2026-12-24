@@ -1,3 +1,5 @@
+import { FilterBar, listFilter } from "~/components/FilterBar";
+import { Segmented } from "~/components/ui/Segmented";
 import { useCallback, useMemo, useState } from "react";
 import type { ShouldRevalidateFunctionArgs } from "react-router";
 import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
@@ -21,7 +23,7 @@ import { PlanningProjectModal, PlanningProjectPanel } from "../components/planni
 import { PlanningApplicationPanel } from "../components/planning/PlanningApplicationPanel";
 import { StartReturnModal } from "../components/planning/StartReturnModal";
 import { PartnerApplicationModal } from "../components/PartnerApplicationModal";
-import { CalendarRange, FolderKanban, Inbox, Layers, RefreshCcw, Sparkles, Users } from "lucide-react";
+import { FolderKanban, Inbox, Layers, RefreshCcw } from "lucide-react";
 import { ProjectPlanningTable } from "../components/ProjectPlanningTable";
 import { loadPlanningData } from "../lib/planning-gap.server";
 import { buildPlanningGap, buildPlanningProjects, findPlanningProject, type IntentSetup } from "../lib/planning-gap";
@@ -260,47 +262,51 @@ export default function PartnersPlanning() {
   const termFormsOn = useFeatureFlag("core-term-forms");
   const termHref = slotBoardHref("intent-to-work", termFormsOn, data.termId ? new URLSearchParams({ term: data.termId }) : undefined);
 
-  const rowControls: PageRowControl[] = [
-    ...(view === "domain" && data.hasIntentData
-      ? [
-          {
-            key: "replied",
-            label: `${data.replied} of ${data.roster} replied`,
-            icon: Users,
-            onClick: () => navigate(termHref),
-          },
-        ]
-      : []),
-    {
-      kind: "toggle",
-      key: "group",
-      label: "Group by",
-      value: view,
-      onChange: (v) => setView(v as typeof view),
-      options: [
-        { value: "domain", label: "Group by domain", icon: Layers },
-        { value: "project", label: "Group by project", icon: FolderKanban },
-      ],
-    },
-    { key: "backlog", label: "Include backlog", icon: Inbox, pressed: includeBacklog, onClick: () => setIncludeBacklog(!includeBacklog) },
-    { key: "potential", label: "Include potential", icon: Sparkles, pressed: includePotential, onClick: () => setIncludePotential(!includePotential) },
-    ...(data.termId
-      ? [
-          {
-            kind: "custom" as const,
-            key: "term",
-            label: "Term",
-            icon: CalendarRange,
-            render: () => <TermFilter terms={data.terms} selected={data.termId!} includeAll={false} replace />,
-          },
-          { key: "return", label: "Start a return", icon: RefreshCcw, primary: true, onClick: () => setStartingReturn(true) },
-        ]
-      : []),
-  ];
+  const rowControls: PageRowControl[] = data.termId
+    ? [{ key: "return", label: "Start a return", icon: RefreshCcw, primary: true, onClick: () => setStartingReturn(true) }]
+    : [];
 
   return (
     <div className="flex flex-col gap-4">
       <PageRowControls controls={rowControls} />
+      <FilterBar
+        lead={data.termId && <TermFilter terms={data.terms} selected={data.termId} includeAll={false} replace />}
+        columns={[
+          listFilter({
+            key: "include",
+            label: "Also include",
+            icon: Inbox,
+            values: [...(includeBacklog ? ["backlog"] : []), ...(includePotential ? ["potential"] : [])],
+            options: [
+              { value: "backlog", label: "Backlog" },
+              { value: "potential", label: "Potential" },
+            ],
+            onChange: (next) => {
+              setIncludeBacklog(next.includes("backlog"));
+              setIncludePotential(next.includes("potential"));
+            },
+          }),
+        ]}
+        count={
+          view === "domain" &&
+          data.hasIntentData && (
+            <Link to={termHref} className="hover:underline">
+              {data.replied} of {data.roster} replied
+            </Link>
+          )
+        }
+        end={
+          <Segmented
+            ariaLabel="Group by"
+            value={view}
+            onChange={setView}
+            options={[
+              { value: "domain", label: "By domain", icon: Layers },
+              { value: "project", label: "By project", icon: FolderKanban },
+            ]}
+          />
+        }
+      />
 
       {!data.termId ? (
         <div className="rounded-os-card bg-os-card p-5 text-sm text-muted-foreground border border-os-container">No terms exist yet.</div>

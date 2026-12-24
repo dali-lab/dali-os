@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { Link } from "react-router";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
@@ -23,7 +24,7 @@ export function OfferingHubView({ surface, hub, collabToken, previewAsStudent }:
       <div className="w-full px-4 sm:px-6 py-8 flex flex-col gap-4">
         <header>
           <BackLink to={basePath}>Offering details</BackLink>
-          <h1 className={cn(chrome.pageTitle, "mt-1")}>{hub.offering.title}</h1>
+          <PageTitle className="mt-1">{hub.offering.title}</PageTitle>
         </header>
         <CourseHub data={hub} basePath={basePath} collabToken={collabToken} />
       </div>
@@ -34,7 +35,7 @@ export function OfferingHubView({ surface, hub, collabToken, previewAsStudent }:
     <div className="flex flex-col gap-4">
       <header className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="font-heading text-2xl font-bold text-foreground">{hub.offering.title}</h1>
+          <PageTitle>{hub.offering.title}</PageTitle>
         </div>
         {hub.isManager && (
           <div className="flex items-center gap-2">

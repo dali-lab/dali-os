@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { CalendarDays, Layers, RefreshCw } from "lucide-react";
 import { FilterBar, choiceFilter } from "~/components/FilterBar";
 import { memberActor } from "~/lib/events/emit.server";
@@ -736,7 +737,7 @@ export default function HiringOnboarding() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="sr-only">Onboarding</h1>
+      <PageTitle hidden>Onboarding</PageTitle>
 
       <div className={cn(panel, "p-4")}>
         <FormBindingRow

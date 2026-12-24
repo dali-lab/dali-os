@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useEffect } from "react";
 import { Form, useLoaderData, useNavigation } from "react-router";
 import type { Route } from "./+types/portal.settings";
@@ -142,7 +143,7 @@ export default function PortalSettings({ actionData }: Route.ComponentProps) {
 
   return (
     <div className="max-w-3xl px-6 py-10 flex flex-col gap-8">
-      <h1 className={chrome.pageTitle}>Settings</h1>
+      <PageTitle hidden>Settings</PageTitle>
 
       {error && !(errorField && INLINE_ERROR_FIELDS.includes(errorField)) && (
         <p role="alert" className="text-sm text-destructive bg-destructive/10 rounded-lg px-4 py-3">{error}</p>

@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useState } from "react";
 import { Link, useLoaderData } from "react-router";
 import {
@@ -205,6 +206,7 @@ export default function Currently() {
 
   return (
     <div className="flex flex-col gap-8 md:min-h-0 md:flex-1 md:gap-4">
+      <PageTitle hidden>Currently</PageTitle>
       <StatBand tiles={tiles} />
 
       <Section id="stories-h" grow={1.1}>

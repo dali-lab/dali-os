@@ -1,3 +1,4 @@
+import { FilterBar } from "~/components/FilterBar";
 import { useMemo, useState, type ReactNode } from "react";
 import { Link, redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/core.partners.reports";
@@ -11,8 +12,6 @@ import { OS_PANEL_CLASS } from "~/components/ui/floating/styles";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { formatUsd } from "~/lib/money";
-import { PageRowControls } from "~/components/os-page";
-import { CalendarRange } from "lucide-react";
 import {
   resolveReportsTerm,
   loadFunnelSection,
@@ -254,17 +253,7 @@ export default function PartnerReports() {
   return (
     <div className="flex flex-col gap-4">
       <h2 className="sr-only">Reports</h2>
-      <PageRowControls
-        controls={[
-          {
-            kind: "custom",
-            key: "term",
-            label: "Term",
-            icon: CalendarRange,
-            render: () => <TermFilter terms={terms} selected={selectedTermId ?? ALL_TERMS} />,
-          },
-        ]}
-      />
+      <FilterBar lead={<TermFilter terms={terms} selected={selectedTermId ?? ALL_TERMS} />} columns={[]} />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="Funnel" caption="Percent is the share of the stage before.">

@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useRef } from "react";
 import { redirect, useLoaderData, useFetcher, Link } from "react-router";
 import type { Route } from "./+types/portal.application";
@@ -281,7 +282,7 @@ export default function PortalApplication() {
             </svg>
             Back to portal
           </Link>
-          <h1 className={chrome.pageTitle}>Your application</h1>
+          <PageTitle>Your application</PageTitle>
           <p className="text-sm text-muted-foreground mt-1">
             Submitted {submittedDate}. This shows your most recently saved answers.
           </p>

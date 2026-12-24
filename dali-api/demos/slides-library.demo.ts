@@ -27,6 +27,6 @@ test('Save a slide to the library and add a poll', async ({ page, stage, loginAs
   await page.waitForTimeout(800);
 
   await stage.click(page.getByRole('button', { name: 'New slide' }).first());
-  await stage.click(page.getByRole('radio', { name: 'Library' }));
+  await stage.click(page.getByRole('tab', { name: 'Library' }));
   await stage.pause(1200);
 });

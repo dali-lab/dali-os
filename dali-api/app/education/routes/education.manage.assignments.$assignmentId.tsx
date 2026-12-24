@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData, Form } from "react-router";
 import { redirectToLogin } from "~/lib/login-next";
 import { Pill } from "~/components/ui/Pill";
@@ -127,9 +128,9 @@ export default function GradeAssignment() {
   return (
     <div className="flex flex-col gap-4 max-w-3xl">
       <header>
-        <h1 className="font-heading text-2xl font-bold text-foreground">
+        <PageTitle>
           {assignment.title}
-        </h1>
+        </PageTitle>
         <p className="text-sm text-muted-foreground mt-1">
           {assignment.dueAt
             ? `Due ${formatDateTime(assignment.dueAt, tz)}`

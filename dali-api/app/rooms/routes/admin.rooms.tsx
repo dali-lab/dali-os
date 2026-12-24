@@ -278,12 +278,7 @@ export default function AdminRoomsPage() {
     <div className="flex flex-col gap-6">
       <AdminSectionHeader
         section="rooms"
-        actions={
-          <button type="button" className={buttonClasses("primary")} onClick={() => setEditing("new")}>
-            <Plus className="h-4 w-4" aria-hidden />
-            Add room
-          </button>
-        }
+        controls={[{ key: "add", label: "Add room", icon: Plus, primary: true, onClick: () => setEditing("new") }]}
       />
 
       {activeScan && <ActiveScanBanner scan={activeScan} />}

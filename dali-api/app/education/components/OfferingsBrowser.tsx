@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
 import { useMemo, useState, type ComponentProps } from "react";
 import { Link, useNavigate } from "react-router";
@@ -320,7 +321,7 @@ export function OfferingsBrowser({
 
   return (
     <div className="flex flex-col gap-5">
-      {title && <h1 className="sr-only">{title}</h1>}
+      {title && <PageTitle hidden>{title}</PageTitle>}
 
       <OfferingFilters
         search={{ value: query, onChange: setQuery, placeholder: "Search by course name" }}

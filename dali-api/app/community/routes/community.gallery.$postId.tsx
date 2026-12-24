@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useState } from "react";
 import { HuntSpot } from "~/components/activities/HuntSpot";
 import {
@@ -83,6 +84,7 @@ export default function GalleryPostPage() {
 
   return (
     <div className="flex flex-col gap-4">
+      <PageTitle hidden>Gallery post</PageTitle>
       <section className="flex flex-col gap-6">
         <GalleryNavRow userId={userId} onPost={() => setComposing(true)} />
 

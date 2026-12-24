@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { FilterBar, filterCountText } from "~/components/FilterBar";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { useState } from "react";
@@ -314,41 +315,7 @@ export default function CECompliance() {
 
   return (
     <div className="flex flex-col gap-5">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-2">
-          <h1 className="sr-only">CE compliance</h1>
-          <ProgressBar pct={pct} tone="success" className="w-64" />
-          <p className="text-xs text-os-grey">
-            <span className="font-semibold text-foreground">
-              {data.completed}/{data.total}
-            </span>{" "}
-            lab members completed CE
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <TermFilter
-            terms={terms}
-            selected={selected}
-            includeAll={false}
-            replace
-            clearOnChange={["page", "member", "view"]}
-          />
-          {termId && toRemind > 0 && (
-            <Form
-              method="post"
-              onSubmit={confirmSubmit({
-                title: `Remind ${toRemind} member${toRemind === 1 ? "" : "s"}?`,
-                description: `${remindDescription}. Each gets an in-app nudge about their next step, and an email if their settings allow it.`,
-                confirmLabel: "Send reminders",
-              })}
-            >
-              <input type="hidden" name="intent" value="remind-non-compliant" />
-              <input type="hidden" name="termId" value={termId} />
-              <Button type="submit">Remind</Button>
-            </Form>
-          )}
-        </div>
-      </header>
+      <PageTitle hidden>CE compliance</PageTitle>
 
       {actionData?.error && !editing && (
         <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -362,10 +329,45 @@ export default function CECompliance() {
       )}
 
       <FilterBar
+        lead={
+          <TermFilter
+            terms={terms}
+            selected={selected}
+            includeAll={false}
+            replace
+            clearOnChange={["page", "member", "view"]}
+          />
+        }
         search={{ value: query, onChange: setQuery, placeholder: "Search members" }}
         columns={[]}
         count={filterCountText(data.shown, data.total, ["member", "members"])}
+        end={
+          termId && toRemind > 0 && (
+            <Form
+              method="post"
+              onSubmit={confirmSubmit({
+                title: `Remind ${toRemind} member${toRemind === 1 ? "" : "s"}?`,
+                description: `${remindDescription}. Each gets an in-app nudge about their next step, and an email if their settings allow it.`,
+                confirmLabel: "Send reminders",
+              })}
+            >
+              <input type="hidden" name="intent" value="remind-non-compliant" />
+              <input type="hidden" name="termId" value={termId} />
+              <Button type="submit">Remind</Button>
+            </Form>
+          )
+        }
       />
+
+      <div className="flex flex-wrap items-center gap-3">
+        <ProgressBar pct={pct} tone="success" className="w-64" />
+        <p className="text-xs text-os-grey">
+          <span className="font-semibold text-foreground">
+            {data.completed}/{data.total}
+          </span>{" "}
+          lab members completed CE
+        </p>
+      </div>
 
       {rows.length === 0 ? (
         <EmptyState art="search" title={data.q ? "No matches" : "No members this term"}>

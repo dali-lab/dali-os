@@ -11,11 +11,11 @@ export function WeekBanner({ thisWeek }: { thisWeek: ThisWeek | null }) {
     <header className={cn("flex min-h-[176px] flex-col justify-between gap-6 bg-os-band p-6 text-os-on-band", PANE_BLEED_TOP_CLASS)}>
       <div>
         {thisWeek && <p className="text-sm font-semibold opacity-80">{thisWeek.termCode}</p>}
-        <h1 className="font-heading text-[32px] font-semibold tracking-[-0.02em]">
+        <p className="text-[32px] font-bold leading-10 tracking-[-0.02em]">
           {thisWeek
             ? `Week ${thisWeek.week} · ${day.format(thisWeek.startsOnMs)} – ${day.format(thisWeek.endsOnMs)}`
             : "Outside the term weeks"}
-        </h1>
+        </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {thisWeek?.milestones.length ? (

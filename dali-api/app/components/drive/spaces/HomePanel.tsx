@@ -1,6 +1,7 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useMemo, useState } from "react";
-import { Select } from "~/components/ui/floating";
-import { SearchInput } from "~/components/ui/SearchInput";
+import { Clock, Layers, Shapes, User, type LucideIcon } from "lucide-react";
+import { choiceFilter, FilterBar } from "~/components/FilterBar";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { relativeTime } from "~/lib/relative-time";
 import { cn } from "~/lib/cn";
@@ -20,7 +21,6 @@ import { SpaceTile } from "./SpaceTile";
 import { useFetchedJson } from "./use-fetched-json";
 
 const TYPE_OPTIONS = [
-  { value: "all", label: "Type" },
   { value: "doc", label: "Documents" },
   { value: "whiteboard", label: "Whiteboards" },
   { value: "slides", label: "Slide decks" },
@@ -29,12 +29,10 @@ const TYPE_OPTIONS = [
   { value: "folder", label: "Folders" },
 ];
 const OWNER_OPTIONS = [
-  { value: "all", label: "Owner" },
   { value: "me", label: "Owned by you" },
   { value: "others", label: "Owned by others" },
 ];
 const MODIFIED_OPTIONS = [
-  { value: "any", label: "Modified" },
   { value: "week", label: "Past 7 days" },
   { value: "month", label: "Past 30 days" },
   { value: "year", label: "Past year" },
@@ -148,26 +146,31 @@ function SearchSection({ spaces, onOpen }: { spaces: SpaceLink[]; onOpen: (href:
   const url = useMemo(() => (q.length >= 2 ? `/api/drive/home-search?${new URLSearchParams({ q, ...filters })}` : null), [q, filters]);
   const results = useFetchedJson<{ rows: HomeSearchRow[] }>(url);
   const spaceOptions = [
-    { value: "all", label: "Space" },
     { value: "mine", label: "My Drive" },
     { value: "lab", label: "Lab" },
     ...spaces.map((s) => ({ value: s.id, label: s.name })),
   ];
-  const set = (key: keyof HomeSearchFilters) => (value: string) => setFilters((prev) => ({ ...prev, [key]: value }));
+  const column = (key: keyof HomeSearchFilters, label: string, icon: LucideIcon, options: { value: string; label: string }[]) =>
+    choiceFilter({
+      key,
+      label,
+      icon,
+      value: filters[key] === NO_HOME_FILTERS[key] ? null : filters[key],
+      options,
+      onChange: (next) => setFilters((prev) => ({ ...prev, [key]: next ?? NO_HOME_FILTERS[key] })),
+    });
   return (
     <div className="flex flex-col gap-3">
-      <SearchInput
-        data-testid="home-search"
-        aria-label="Search everything in Drive"
-        placeholder="Search everything in Drive"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-      />
-      <div className="flex flex-wrap gap-2" data-testid="home-filters">
-        <Select value={filters.type} onChange={set("type")} options={TYPE_OPTIONS} ariaLabel="Filter by type" size="sm" buttonClassName="w-40" />
-        <Select value={filters.space} onChange={set("space")} options={spaceOptions} ariaLabel="Filter by space" size="sm" buttonClassName="w-40" />
-        <Select value={filters.owner} onChange={set("owner")} options={OWNER_OPTIONS} ariaLabel="Filter by owner" size="sm" buttonClassName="w-40" />
-        <Select value={filters.modified} onChange={set("modified")} options={MODIFIED_OPTIONS} ariaLabel="Filter by modified date" size="sm" buttonClassName="w-40" />
+      <div data-testid="home-filters">
+        <FilterBar
+          search={{ value: query, onChange: setQuery, placeholder: "Search everything in Drive" }}
+          columns={[
+            column("type", "Type", Shapes, TYPE_OPTIONS),
+            column("space", "Space", Layers, spaceOptions),
+            column("owner", "Owner", User, OWNER_OPTIONS),
+            column("modified", "Modified", Clock, MODIFIED_OPTIONS),
+          ]}
+        />
       </div>
       {url && (results.status === "ready" ? <SearchResults rows={results.data.rows} onOpen={onOpen} /> : <p className="text-[13px] text-muted-foreground">Searching…</p>)}
     </div>
@@ -180,7 +183,7 @@ export function HomePanel({ spaces, onOpen }: { spaces: SpaceLink[]; onOpen: (hr
   const data = home.status === "ready" ? home.data : null;
   return (
     <div data-testid="drive-home" className="flex min-w-0 flex-1 flex-col gap-6">
-      <h1 className="text-[30px] font-bold leading-tight tracking-tight text-foreground">Home</h1>
+      <PageTitle hidden>Home</PageTitle>
       <SearchSection spaces={spaces} onOpen={onOpen} />
       {home.status === "error" && <p className="text-[13px] text-muted-foreground">Couldn't load Home.</p>}
       {data && data.meetings.length > 0 && (

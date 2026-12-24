@@ -1,3 +1,5 @@
+import { Button } from "~/components/ui/Button";
+import { PageTitle } from "~/components/PageTitle";
 import { useOsChrome } from "~/components/os-chrome";
 import { HuntSpot } from "~/components/activities/HuntSpot";
 import { FAVORITES_CHANGED_EVENT } from "~/components/favorites-live";
@@ -38,7 +40,7 @@ import { useDialog } from "~/components/ui/dialog";
 import { useOpenBeside } from "~/components/side-panel/use-side-panel";
 import { useToast } from "~/components/ui/toast";
 import { driveNoticeMessage } from "~/drive/lib/drive-notices";
-import { Menu, Select } from "~/components/ui/floating";
+import { Menu } from "~/components/ui/floating";
 import { parseTypeFilter, type DriveTypeFilter } from "~/components/drive/type-filter";
 import { listingAt } from "~/components/drive/browser-items";
 import { cn } from "~/lib/cn";
@@ -673,34 +675,21 @@ export default function DriveHub() {
 
   const body = (
     <>
-      {isHiringLibrary && <h1 className="sr-only">Library</h1>}
+      {isHiringLibrary && <PageTitle hidden>Library</PageTitle>}
       {!isHiringLibrary && (
         <div className="flex justify-end empty:hidden">
           <HuntSpot spot="drive-star" recheckEvent={FAVORITES_CHANGED_EVENT} />
         </div>
       )}
       {!spaces && !isHiringLibrary && (
-        <header className="flex items-start justify-between gap-3 flex-wrap">
-          {/* Inside a drive the title doubles as the way back out to the drive
-              chooser — the Finder move of clicking the window's own title to step
-              out of the volume. The breadcrumb starts at the drive itself, so
-              without this a top-level folder listing had no click path back. */}
-          <h1 className={chrome.pageTitle}>
-            {effectiveScopeId && !isHiringLibrary ? (
-              <button
-                type="button"
-                data-testid="drive-title-root"
-                title="All drives"
-                onClick={() => onNavigate(null, null)}
-                className="transition-colors hover:text-os-accent"
-              >
-                Drive
-              </button>
-            ) : (
-              (isHiringLibrary ? "Library" : "Drive")
-            )}
-          </h1>
-        </header>
+        <>
+          <PageTitle hidden>Drive</PageTitle>
+          {effectiveScopeId && (
+            <Button variant="ghost" size="sm" data-testid="drive-title-root" className="self-start" onClick={() => onNavigate(null, null)}>
+              All drives
+            </Button>
+          )}
+        </>
       )}
       {spaces && spaceView === "home" && <HomePanel spaces={[...spaces.projects, ...spaces.courses]} onOpen={(href) => void navigate(href)} />}
       {spaces && spaceView === "past" && (

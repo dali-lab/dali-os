@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { buttonClasses } from "~/components/ui/Button";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -451,9 +452,42 @@ export default function MentorshipBrowse() {
   return (
     <main className="flex flex-col gap-6">
       <BackLink to="/mentorship">Back to Mentorship</BackLink>
-      <header className="flex items-center justify-between gap-3 flex-wrap">
-        <h1 className="sr-only">Mentorship notes</h1>
-        <div className="flex items-center gap-2 ml-auto">
+      <PageTitle hidden>Mentorship notes</PageTitle>
+
+      {data.isCore && (
+        <TemplatesModal
+          open={templatesOpen}
+          onClose={() => setTemplatesOpen(false)}
+          collabToken={data.collabToken}
+          userName={data.userName}
+        />
+      )}
+
+      {canNudge && (
+        <NudgeModal
+          open={nudgeOpen}
+          onClose={() => setNudgeOpen(false)}
+          termId={data.filters.termId}
+          projectId=""
+          domainId=""
+          recipients={data.nudgeRecipients.map((r) => ({
+            name: r.name,
+            count: r.count,
+          }))}
+        />
+      )}
+
+      <ColumnFilters
+        lead={
+          <TermFilter
+            terms={data.options.terms}
+            selected={data.filters.termId || ALL_TERMS}
+            clearOnChange={["termId"]}
+          />
+        }
+        search={{ value: query, onChange: setQuery, placeholder: "Search mentors and mentees" }}
+        end={
+          <>
           {data.termForms && (
             <Tooltip content={data.filters.termId ? null : "Pick a term first."}>
               <span>
@@ -492,39 +526,8 @@ export default function MentorshipBrowse() {
               Templates
             </button>
           )}
-          <TermFilter
-            terms={data.options.terms}
-            selected={data.filters.termId || ALL_TERMS}
-            clearOnChange={["termId"]}
-          />
-        </div>
-      </header>
-
-      {data.isCore && (
-        <TemplatesModal
-          open={templatesOpen}
-          onClose={() => setTemplatesOpen(false)}
-          collabToken={data.collabToken}
-          userName={data.userName}
-        />
-      )}
-
-      {canNudge && (
-        <NudgeModal
-          open={nudgeOpen}
-          onClose={() => setNudgeOpen(false)}
-          termId={data.filters.termId}
-          projectId=""
-          domainId=""
-          recipients={data.nudgeRecipients.map((r) => ({
-            name: r.name,
-            count: r.count,
-          }))}
-        />
-      )}
-
-      <ColumnFilters
-        search={{ value: query, onChange: setQuery, placeholder: "Search mentors and mentees" }}
+          </>
+        }
         columns={FILTER_COLUMNS}
         rows={allRows}
         filters={columnFilters.filters}

@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useState } from "react";
 import { useOsChrome } from "~/components/os-chrome";
 import {
@@ -1091,7 +1092,7 @@ function Header({
             ) : (
               application.iconEmoji && <ProjectIcon iconEmoji={application.iconEmoji} size="lg" />
             )}
-            <h1 className={chrome.pageTitle}>{application.title}</h1>
+            <PageTitle>{application.title}</PageTitle>
             {canEdit && (
               <IconButton label="Edit title" icon={Pencil} onClick={() => setEditing(true)} />
             )}

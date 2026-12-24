@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { STAGE_TONE } from "../lib/partner-home";
 import { useState } from "react";
 import { cn } from "~/lib/cn";
@@ -223,7 +224,7 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <p className="text-sm text-os-grey">{submitted}</p>
-          <h1 className={chrome.pageTitle}>{application.title}</h1>
+          <PageTitle>{application.title}</PageTitle>
           {summary && <p className="mt-1 text-sm text-os-grey">{summary}</p>}
         </div>
         <StageTimeline stage={application.stage as PartnerStage} resultingProjectId={application.resultingProjectId} />

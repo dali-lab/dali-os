@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { buttonClasses } from "~/components/ui/Button";
 import { useRef } from "react";
 import {
@@ -371,9 +372,9 @@ export default function PartnerContactDetail() {
         <div className="min-w-0 flex flex-1 flex-col gap-3">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex flex-col gap-1">
-              <h1 className={cn(chrome.pageTitle, "leading-none truncate")}>
+              <PageTitle className="truncate">
                 {contact.name}
-              </h1>
+              </PageTitle>
               {subtitle && <span className="text-[13px] text-os-grey">{subtitle}</span>}
             </div>
             {canEdit && tab !== "details" && (

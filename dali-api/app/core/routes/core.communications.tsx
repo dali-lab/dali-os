@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { Outlet, useLocation } from "react-router";
 import type { Route } from "./+types/core.communications";
 import { coreClusterByKey, coreHandle } from "~/core/coreNav";
@@ -26,7 +27,7 @@ export default function CoreCommunicationsLayout() {
   return (
     <PageRowControlsScope>
       <div className="flex flex-col gap-6">
-        <h1 className="sr-only">{cluster.label}</h1>
+        <PageTitle hidden>{cluster.label}</PageTitle>
         <PageTabRow tabs={tabs} label="Communications tools" />
         <Outlet />
       </div>

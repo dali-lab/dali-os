@@ -165,18 +165,15 @@ export default function AdminActivities() {
 
   return (
     <div className="flex flex-col gap-8">
-      <AdminSectionHeader section="onboarding" />
+      <AdminSectionHeader
+        section="onboarding"
+        controls={[{ key: "new", label: "New activity", icon: Plus, primary: true, onClick: () => setCreating(true) }]}
+      />
 
       <section className="flex flex-col gap-3" aria-labelledby="activities-title">
-        <div className="flex items-end justify-between gap-4">
-          <h2 id="activities-title" className={sectionTitle}>
-            Activities
-          </h2>
-          <button type="button" className={buttonClasses("primary")} onClick={() => setCreating(true)}>
-            <Plus className="h-4 w-4" strokeWidth={3} /> New activity
-          </button>
-        </div>
-
+        <h2 id="activities-title" className="sr-only">
+          Activities
+        </h2>
         {activities.length === 0 ? (
           <div className={panel}>
             <EmptyState title="No activities yet">

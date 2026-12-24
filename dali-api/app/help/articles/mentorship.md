@@ -41,7 +41,7 @@ New notes start from the default note template, if Core has set one.
 
 On the Mentorship page, click **Weekly notes from every mentor in the lab**, or the arrow beside the notice that replaces it between terms or when Core is shown missing notes. You can also go straight to [Mentorship notes](/mentorship/browse). Every mentor and Core can read every note here.
 
-- Pick a term with the term filter at the top right. It starts on the current term.
+- Pick a term with the term picker, first in the row above the list. It starts on the current term.
 - Search by mentor or mentee name.
 - Use the filter bar to narrow by **Project**, **Domain** or **Status**. Status is the vibe (**Excellent**, **Room for improvement**, **Concerning**) or **Not filled in**.
 - Mentors are shown as collapsible cards, each with a row per mentee.

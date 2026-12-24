@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import type { ProgressTimelineData } from "../types";
@@ -139,6 +140,7 @@ describe("New task split button", () => {
     const root = createRoot(host);
     await act(async () => {
       root.render(
+        <MemoryRouter>
         <FeatureFlagsProvider flags={ON}>
           <ProgressProvider
             value={{ data: boardData("AlumniOutreach"), tasks: [], options: defaultOptions, canEdit: true, currentUserId: "u1", currentUserName: "Ada", timeline: null }}
@@ -147,7 +149,8 @@ describe("New task split button", () => {
               <NewTaskButton />
             </NewTaskProvider>
           </ProgressProvider>
-        </FeatureFlagsProvider>,
+        </FeatureFlagsProvider>
+        </MemoryRouter>,
       );
     });
     expect(q("[data-new-split]")).toBeNull();

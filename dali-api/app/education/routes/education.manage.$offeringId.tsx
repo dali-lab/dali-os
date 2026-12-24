@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useState } from "react";
 import { approveAllConfirm } from "~/education/lib/approve-all-copy";
 import type { ShouldRevalidateFunctionArgs } from "react-router";
@@ -138,7 +139,7 @@ export default function ManageOffering() {
             {offering.iconEmoji ?? offering.title.charAt(0)}
           </span>
           <div className="min-w-0">
-            <h1 className="truncate font-heading text-2xl font-semibold text-foreground">{offering.title}</h1>
+            <PageTitle className="truncate">{offering.title}</PageTitle>
             <div className="mt-1.5 flex flex-wrap items-center gap-2.5">
               <TypeBadge type={offering.type} />
               <StatusBadge status={offering.status} />

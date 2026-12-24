@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { useCallback, useEffect, useRef } from "react";
 import { useFetcher, useLoaderData, useRevalidator, useSearchParams, Link } from "react-router";
 import type { ReactNode } from "react";
@@ -252,9 +253,9 @@ export default function Portal() {
       {/* Header */}
       <div className="bg-os-card px-6 py-10">
         <div>
-          <h1 className={chrome.pageTitle}>
+          <PageTitle>
             {cycleName} application portal
-          </h1>
+          </PageTitle>
           {cycleStatus === "Open" && deadline && <DeadlineLine closeDate={deadline} originalCloseDate={deadlineOriginal} timeZone={viewerTimeZone} />}
           {cycleChoices.length > 1 && (
             <div className="mt-4 w-64 max-w-full">

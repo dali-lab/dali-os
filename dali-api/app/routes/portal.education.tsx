@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData, useSearchParams } from "react-router";
 import { useOsChrome } from "~/components/os-chrome";
 import type { Route } from "./+types/portal.education";
@@ -55,11 +56,9 @@ export default function PortalEducation() {
 
   return (
     <div className="px-6 py-10 flex flex-col gap-8">
-      <header>
-        <h1 className={chrome.pageTitle}>
+      <PageTitle hidden>
           Education at DALI
-        </h1>
-      </header>
+        </PageTitle>
 
       <PageTabRow
         label="Education sections"

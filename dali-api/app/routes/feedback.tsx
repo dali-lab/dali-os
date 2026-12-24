@@ -1,3 +1,4 @@
+import { PageTitle } from "~/components/PageTitle";
 import { Users } from "lucide-react";
 import { FilterBar, choiceFilter } from "~/components/FilterBar";
 import { data, useFetcher, useLoaderData, useSearchParams } from "react-router";
@@ -255,7 +256,7 @@ export default function FeedbackFeed() {
   const composer = useFeedbackComposer({ pagePath: "", fetcherKey: "os-feedback-create-page" });
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="sr-only">Feature requests</h1>
+      <PageTitle hidden>Feature requests</PageTitle>
       <div className="max-w-3xl">
         <FilterBar
           columns={

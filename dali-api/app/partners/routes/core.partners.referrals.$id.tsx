@@ -1,6 +1,7 @@
 // Core-only detail for one PartnerReferral: the referrer's fields, Core notes,
 // the reached-out toggle and the link to the resulting application.
 
+import { PageTitle } from "~/components/PageTitle";
 import { Pill } from "~/components/ui/Pill";
 import { buttonClasses } from "~/components/ui/Button";
 import { Form, Link, redirect, useFetcher, useLoaderData } from "react-router";
@@ -143,9 +144,9 @@ export default function ReferralDetail() {
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-semibold text-foreground">
+            <PageTitle>
               {referral.partnerName}
-            </h1>
+            </PageTitle>
             <span className="rounded-full bg-os-container px-2 py-0.5 text-xs text-os-grey">
               {REFERRAL_TIER_LABEL[referral.tier]} · $
               {REFERRAL_TIER_PAYOUT_USD[referral.tier]}
