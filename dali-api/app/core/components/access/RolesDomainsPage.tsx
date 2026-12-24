@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { ChevronRight, Plus, Settings2, Trash2, X } from "lucide-react";
-import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
+import { Tabs } from "~/components/ui/Tabs";
 import { OsPageHeader } from "~/components/os-section";
 import { Avatar } from "~/components/ui/Avatar";
 import { Drawer } from "~/components/ui/Drawer";
@@ -156,7 +156,7 @@ export function RolesDomainsPage({ data }: { data: Data }) {
           placeholder="Search by name, email or Core title"
           containerClassName="w-full md:w-80"
         />
-        <SegmentedTabButtons
+        <Tabs
           label="Role"
           className="no-scrollbar max-w-full overflow-x-auto"
           items={(

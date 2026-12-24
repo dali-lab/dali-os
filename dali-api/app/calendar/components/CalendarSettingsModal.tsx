@@ -4,7 +4,7 @@ import { CalendarDays, Clock3, GraduationCap, X, type LucideIcon } from "lucide-
 import { cn } from "~/lib/cn";
 import { Modal } from "~/components/Modal";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
-import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
+import { Tabs } from "~/components/ui/Tabs";
 import { CalendarsPanel } from "~/calendar/components/CalendarsPanel";
 import { ClassesManagerBody } from "~/calendar/components/ClassesManager";
 import { WorkingHoursCard } from "~/calendar/components/settings-cards";
@@ -110,7 +110,7 @@ export function CalendarSettingsModal({
         </nav>
 
         <div className="flex min-w-0 flex-1 flex-col overflow-y-auto px-5 py-5 sm:px-6">
-          <SegmentedTabButtons
+          <Tabs
             className="mb-4 sm:hidden"
             label="Settings section"
             items={SECTIONS.map((s) => ({

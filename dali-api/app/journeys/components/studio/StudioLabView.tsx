@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { ArrowLeft, Check, Clock, FileText, ListChecks, Presentation, RotateCcw, Send } from "lucide-react";
 import { DocEditor } from "~/components/doc";
-import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
+import { Tabs } from "~/components/ui/Tabs";
 import { buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { Pill, type PillTone } from "~/components/ui/Pill";
@@ -185,7 +185,7 @@ export function StudioLabView({
           className="flex max-h-[45vh] shrink-0 flex-col border-b border-os-container lg:max-h-none lg:w-[360px] lg:border-b-0 lg:border-r"
         >
           <div className="shrink-0 px-4 pt-3">
-            <SegmentedTabButtons
+            <Tabs
               size="sm"
               label="Guide sections"
               items={[

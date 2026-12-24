@@ -35,7 +35,7 @@ import { entriesInHoursScope, timesheetWeekBounds } from "~/calendar/lib/timeshe
 import type { Route } from "./+types/calendar";
 import { Tooltip, InfoTip } from "~/components/ui/floating";
 import { buttonClasses } from "~/components/ui/Button";
-import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
+import { Tabs } from "~/components/ui/Tabs";
 import { Select } from "~/components/ui/floating";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
@@ -828,7 +828,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
                   view (month/week/day/agenda) moved to the rail, above the
                   mini-month, since both answer "which dates am I looking at". */}
               {access.canLogTime && (
-                <SegmentedTabButtons
+                <Tabs
                   size="toolbar"
                   label="Grid mode"
                   items={[

@@ -1,5 +1,5 @@
 import { BarChart3, Building2, CalendarRange, Kanban, RefreshCcw, UserPlus } from "lucide-react";
-import type { SegmentedTab } from "~/components/ui/SegmentedTabs";
+import type { TabItem } from "~/components/ui/Tabs";
 
 const TABS = [
   { label: "Applications", href: "/core/partners", icon: Kanban },
@@ -11,7 +11,7 @@ const TABS = [
 ];
 
 // Applications is matched exactly; it is a prefix of every other tab's path.
-export function partnerCrmTabs(pathname: string): SegmentedTab[] {
+export function partnerCrmTabs(pathname: string): TabItem[] {
   return TABS.map((tab) => ({
     label: tab.label,
     icon: tab.icon,

@@ -19,7 +19,7 @@ import {
   FileText,
   Mail,
 } from "lucide-react";
-import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
+import { Tabs } from "~/components/ui/Tabs";
 import { IconButton } from "~/components/ui/IconButton";
 import { deletePartnerApplication } from "../lib/partner-application-delete.server";
 import { DeleteApplicationButton } from "../components/application/DeleteApplicationButton";
@@ -982,7 +982,7 @@ export default function PartnerApplicationDetail() {
         {stageActions}
       </div>
 
-      <SegmentedTabButtons
+      <Tabs
         label="Record sections"
         className="self-start"
         items={TABS.map((t) => ({

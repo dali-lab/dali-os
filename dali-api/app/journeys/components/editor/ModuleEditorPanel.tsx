@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { AlertTriangle, X } from "lucide-react";
-import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
+import { Tabs } from "~/components/ui/Tabs";
 import { IconButton } from "~/components/ui/IconButton";
 import { moduleTitle } from "~/journeys/lib/journey";
 import { updateModule } from "~/journeys/lib/journey-edit";
@@ -49,7 +49,7 @@ export function ModuleEditorPanel({
           </div>
           <IconButton label="Close module editor" icon={X} onClick={onClose} />
         </div>
-        <SegmentedTabButtons
+        <Tabs
           className="mt-4"
           size="sm"
           stretch

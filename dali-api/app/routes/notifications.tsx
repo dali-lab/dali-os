@@ -7,7 +7,7 @@ import { SearchInput } from "~/components/ui/SearchInput";
 import { LoadMore } from "~/components/ui/Pager";
 import { fetchCursorPage, useLoadMore } from "~/hooks/useLoadMore";
 import { PageTabRow } from "~/components/os-page";
-import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
+import { Tabs } from "~/components/ui/Tabs";
 import { getUserRoles } from "~/lib/roles";
 import { requireLabViewer } from "~/lib/lab-viewer.server";
 import {
@@ -271,7 +271,7 @@ export function HistoryTab({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-4">
-        <SegmentedTabButtons
+        <Tabs
           label="Status"
           items={tabs.map((t) => ({
             label: t.label,

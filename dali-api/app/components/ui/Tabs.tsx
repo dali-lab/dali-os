@@ -8,7 +8,7 @@ import { cn } from "~/lib/cn";
 // views, settings sections) wear the same dress. Tabs that are routes pass an
 // href and render as real links; the rest are ARIA tabs with arrow-key nav.
 
-export type SegmentedTab = {
+export type TabItem = {
   label: string;
   active?: boolean;
   onClick?: () => void;
@@ -22,9 +22,9 @@ export type SegmentedTab = {
  *  that can't spare 44px of height (the calendar's left rail). "toolbar" sits
  *  between the two: md's text, trimmed to the h-9 of the search field and
  *  filter pills it shares a controls row with. */
-export type SegmentedSize = "sm" | "toolbar" | "md";
+export type TabsSize = "sm" | "toolbar" | "md";
 
-function osSegmentedTrackClass(size: SegmentedSize) {
+function osSegmentedTrackClass(size: TabsSize) {
   return cn(
     "relative inline-flex w-fit max-w-full items-center gap-0.5 overflow-x-auto no-scrollbar rounded-[10px] bg-os-well p-0.5 [mask-image:var(--os-edge-mask,none)]",
     size === "md" && "shrink-0",
@@ -117,7 +117,7 @@ function SegmentedThumb({ thumb }: { thumb: { left: number; width: number } | nu
   );
 }
 
-function osSegmentedItemClass(active: boolean, size: SegmentedSize, hasThumb = false) {
+function osSegmentedItemClass(active: boolean, size: TabsSize, hasThumb = false) {
   return cn(
     "relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[8px] font-medium transition-colors",
     size === "sm" && "px-3 py-1 text-xs touch:min-h-[40px]",
@@ -161,19 +161,19 @@ function SubtabLabel({
   );
 }
 
-export function SegmentedTabButtons({
+export function Tabs({
   items,
   label = "Section",
   className,
   stretch = false,
   size = "md",
 }: {
-  items: SegmentedTab[];
+  items: TabItem[];
   label?: string;
   className?: string;
   /** Fill the container, segments sharing the width equally. */
   stretch?: boolean;
-  size?: SegmentedSize;
+  size?: TabsSize;
 }) {
   const refs = useRef<(HTMLElement | null)[]>([]);
   const activeKey = items.find((i) => i.active)?.label;
@@ -186,9 +186,9 @@ export function SegmentedTabButtons({
     style: edgeMask(edges),
   };
   const track = cn(osSegmentedTrackClass(size), stretch && "w-full", className);
-  const itemClass = (item: SegmentedTab) =>
+  const itemClass = (item: TabItem) =>
     cn(osSegmentedItemClass(!!item.active, size, thumb != null), stretch && "flex-1 justify-center");
-  const content = (item: SegmentedTab) => (
+  const content = (item: TabItem) => (
     <SubtabLabel label={item.label} icon={item.icon} count={item.count} active={item.active} />
   );
 

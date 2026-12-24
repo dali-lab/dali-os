@@ -4,7 +4,7 @@ import { Users, X } from "lucide-react";
 import { buttonClasses } from "~/components/ui/Button";
 import { Select, Tooltip } from "~/components/ui/floating";
 import { PersonPicker } from "~/components/ui/PersonPicker";
-import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
+import { Tabs } from "~/components/ui/Tabs";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { SetupCard, rowTrigger } from "./SetupCard";
@@ -74,7 +74,7 @@ export function DomainRosterCard({
         {domains.length === 1 ? (
           <span />
         ) : domains.length <= 6 ? (
-          <SegmentedTabButtons
+          <Tabs
             label="Domain"
             items={domains.map((d) => ({ label: d.name, active: d.id === selected, onClick: () => setDomainId(d.id) }))}
           />

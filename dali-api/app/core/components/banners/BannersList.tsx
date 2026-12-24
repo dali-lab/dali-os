@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useSearchParamChoice } from "~/hooks/useSearchParamState";
 import { Link, useNavigate } from "react-router";
 import { Eye, Plus } from "lucide-react";
-import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
+import { Tabs } from "~/components/ui/Tabs";
 import { IconButton } from "~/components/ui/IconButton";
 import { useOsChrome } from "~/components/os-chrome";
 import { BannerOverlay } from "~/components/banners/BannerContent";
@@ -59,7 +59,7 @@ export function BannersList({
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <SegmentedTabButtons
+        <Tabs
           label="Banner status"
           items={filters.map((f) => ({ label: f.label, count: f.count, active: filter === f.value, onClick: () => setFilter(f.value) }))}
         />

@@ -14,7 +14,7 @@ import { ChevronDown, MoreHorizontal, Search, Settings, type LucideIcon } from "
 import { IconButton } from "~/components/ui/IconButton";
 import { Menu, Popover } from "~/components/ui/floating";
 import { SearchInput } from "~/components/ui/SearchInput";
-import { SegmentedTabButtons, type SegmentedTab } from "~/components/ui/SegmentedTabs";
+import { Tabs, type TabItem } from "~/components/ui/Tabs";
 import { cn } from "~/lib/cn";
 
 // The parts a dali.os hub page is built from — the hero's labelled clusters,
@@ -532,7 +532,7 @@ export function PageTabRow({
   className,
 }: {
   label: string;
-  tabs: SegmentedTab[];
+  tabs: TabItem[];
   /** The open tab's own actions; they swap when the tab does. */
   controls?: PageRowControl[];
   /** Shows the gear, pinned far right on every tab, outside the tablist. */
@@ -599,7 +599,7 @@ export function PageTabRow({
           data-slot="island"
           className={cn("shrink-0", onSettings ? "max-w-[calc(100%-4.5rem)]" : "max-w-full")}
         >
-          <SegmentedTabButtons items={tabs} label={label} />
+          <Tabs items={tabs} label={label} />
         </div>
       )}
       <div

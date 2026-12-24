@@ -25,7 +25,7 @@ import { Truncated } from "~/components/ui/Truncated";
 import { Drawer } from "~/components/ui/Drawer";
 import { IconButton } from "~/components/ui/IconButton";
 import { Tooltip } from "~/components/ui/floating";
-import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
+import { Tabs } from "~/components/ui/Tabs";
 import { RsvpButtons, notifyTasksChanged } from "~/components/RsvpButtons";
 import { buttonClasses } from "~/components/ui/Button";
 import { LoadMore, type LoadMoreProps } from "~/components/ui/Pager";
@@ -416,7 +416,7 @@ export function FeedTabs({
   stretch?: boolean;
 }) {
   return (
-    <SegmentedTabButtons
+    <Tabs
       label="Task type"
       stretch={stretch}
       items={(["work", "admin"] as const).map((key) => ({

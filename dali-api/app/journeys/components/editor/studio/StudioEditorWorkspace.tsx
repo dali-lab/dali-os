@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { DocEditor } from "~/components/doc";
-import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
+import { Tabs } from "~/components/ui/Tabs";
 import { buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { FormField } from "~/components/ui/FormField";
@@ -84,7 +84,7 @@ export function StudioEditorWorkspace({ studio, onChange }: { studio: StudioLab;
         className="os-form flex max-h-[60vh] shrink-0 flex-col border-t border-os-container bg-os-bg lg:max-h-none lg:w-[440px] lg:border-l lg:border-t-0"
       >
         <div className="shrink-0 border-b border-os-container px-5 py-3">
-          <SegmentedTabButtons
+          <Tabs
             size="sm"
             label="Settings"
             items={[

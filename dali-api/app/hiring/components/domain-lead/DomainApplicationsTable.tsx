@@ -6,7 +6,7 @@ import { summarizeDecisionPills, synthesizePrePipelinePill, currentDecisionId } 
 import { Tooltip, InfoTip } from "~/components/ui/floating";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { buttonClasses } from "~/components/ui/Button";
-import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
+import { Tabs } from "~/components/ui/Tabs";
 import type { EngagementSummary } from "~/hiring/lib/email-engagement.server";
 import { ApplicantEngagementChip } from "~/hiring/components/ApplicantEmailPanel";
 import { canAssignReviewersIn } from "~/hiring/lib/domain-windows";
@@ -161,7 +161,7 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
             live: a closed cycle still shows it while anything is left to
             finalize, and drops it once nothing is. */}
         {(isUnderReview || finalizableApps.length > 0) && (
-          <SegmentedTabButtons
+          <Tabs
             label="Applicants"
             size="sm"
             items={[

@@ -3,7 +3,7 @@ import type { Route } from "./+types/core.communications";
 import { coreClusterByKey, coreHandle } from "~/core/coreNav";
 import { requireCommsViewer } from "~/core/lib/communications.server";
 import { useFeatureFlags } from "~/components/FeatureFlags";
-import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
+import { Tabs } from "~/components/ui/Tabs";
 
 export const handle = coreHandle("communications");
 
@@ -26,7 +26,7 @@ export default function CoreCommunicationsLayout() {
   return (
     <div className="flex flex-col gap-6">
       <h1 className="sr-only">{cluster.label}</h1>
-      <SegmentedTabButtons items={tabs} label="Communications tools" />
+      <Tabs items={tabs} label="Communications tools" />
       <Outlet />
     </div>
   );

@@ -5,7 +5,7 @@ import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { IconButton } from "~/components/ui/IconButton";
 import { PagerLinks } from "~/components/ui/Pager";
 import { Segmented } from "~/components/ui/Segmented";
-import { SegmentedTabButtons, type SegmentedTab } from "~/components/ui/SegmentedTabs";
+import { Tabs, type TabItem } from "~/components/ui/Tabs";
 import { useToast } from "~/components/ui/toast";
 import { X } from "lucide-react";
 import { cn } from "~/lib/cn";
@@ -74,7 +74,7 @@ export function ExpensesPage({ data }: { data: ExpensesLoaderData }) {
   const intake = useReceiptIntake(actions, { cardId: data.charge?.cardId });
   intakeRef.current = intake;
 
-  const tabs: SegmentedTab[] = (Object.keys(TAB_LABELS) as (keyof typeof TAB_LABELS)[])
+  const tabs: TabItem[] = (Object.keys(TAB_LABELS) as (keyof typeof TAB_LABELS)[])
     .filter((t) => data.tabs[t])
     .map((t) => ({ label: TAB_LABELS[t], href: tabHref(data.surface, t, data.tabs), active: data.tab === t }));
 
@@ -113,7 +113,7 @@ export function ExpensesPage({ data }: { data: ExpensesLoaderData }) {
         {!review && <p className="text-sm text-os-grey">Drop a receipt and the details fill in automatically.</p>}
       </header>
 
-      {tabs.length > 1 && <SegmentedTabButtons items={tabs} label="Expenses sections" />}
+      {tabs.length > 1 && <Tabs items={tabs} label="Expenses sections" />}
 
       {data.tab === "yours" && (
         <>

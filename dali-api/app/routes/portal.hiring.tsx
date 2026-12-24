@@ -11,7 +11,7 @@ import { ApplicantErrorBoundary } from "~/components/ApplicantErrorBoundary";
 import { Confetti } from "~/components/Confetti";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { buttonClasses } from "~/components/ui/Button";
-import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
+import { Tabs } from "~/components/ui/Tabs";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { withdrawDomainApplication } from "~/hiring/lib/domain-withdraw.server";
@@ -257,7 +257,7 @@ export default function Portal() {
           </h1>
           {cycleStatus === "Open" && deadline && <DeadlineLine closeDate={deadline} originalCloseDate={deadlineOriginal} timeZone={viewerTimeZone} />}
           {cycleChoices.length > 1 && (
-            <SegmentedTabButtons
+            <Tabs
               label="Cycles"
               className="mt-4"
               items={cycleChoices.map((c) => ({

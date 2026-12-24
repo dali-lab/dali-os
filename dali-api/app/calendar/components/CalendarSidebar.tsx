@@ -14,7 +14,7 @@ import { roleColor } from "~/calendar/lib/event-block";
 import { CustomHiresManager, archiveCustomHire } from "~/calendar/components/CustomHiresManager";
 import { userLabel } from "~/calendar/components/scheduling";
 import { GeneralCalendarPrompt } from "~/calendar/components/settings-cards";
-import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
+import { Tabs } from "~/components/ui/Tabs";
 import { Segmented } from "~/components/ui/Segmented";
 import type {
   CalendarLinkDTO,
@@ -524,7 +524,7 @@ function CalendarSidebarContent({
               below answer whichever one is selected, and the range underneath
               spells out the days so neither reading is a guess. */}
           <div className="mb-1 flex flex-col gap-2.5">
-            <SegmentedTabButtons
+            <Tabs
               size="sm"
               stretch
               label="Hours totalled over"

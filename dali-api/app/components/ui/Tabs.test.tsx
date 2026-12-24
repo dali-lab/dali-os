@@ -4,7 +4,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router";
 import { Sun } from "lucide-react";
-import { SegmentedTabButtons } from "./SegmentedTabs";
+import { Tabs } from "./Tabs";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -16,7 +16,7 @@ afterEach(() => {
   container.remove();
 });
 
-describe("SegmentedTabButtons", () => {
+describe("Tabs", () => {
   it("renders a tablist with aria-selected on the active tab and fires onClick", () => {
     const onClick = vi.fn();
     container = document.createElement("div");
@@ -24,7 +24,7 @@ describe("SegmentedTabButtons", () => {
     root = createRoot(container);
     act(() => {
       root.render(
-        createElement(SegmentedTabButtons, {
+        createElement(Tabs, {
           label: "View",
           items: [
             { label: "Day", active: true, onClick: () => {} },
@@ -42,17 +42,17 @@ describe("SegmentedTabButtons", () => {
   });
 });
 
-describe("SegmentedTabButtons island", () => {
+describe("Tabs island", () => {
   function mountItems(
-    items: Parameters<typeof SegmentedTabButtons>[0]["items"],
-    size?: Parameters<typeof SegmentedTabButtons>[0]["size"],
+    items: Parameters<typeof Tabs>[0]["items"],
+    size?: Parameters<typeof Tabs>[0]["size"],
   ) {
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
     act(() => {
       root.render(
-        createElement(MemoryRouter, null, createElement(SegmentedTabButtons, { items, label: "View", size })),
+        createElement(MemoryRouter, null, createElement(Tabs, { items, label: "View", size })),
       );
     });
     return [...container.querySelectorAll<HTMLElement>('[role="tab"], a')];
@@ -124,7 +124,7 @@ describe("SegmentedTabButtons island", () => {
   });
 });
 
-describe("SegmentedTabButtons overflow", () => {
+describe("Tabs overflow", () => {
   const TAB_WIDTH = 100;
   const TRACK_WIDTH = 250;
 
@@ -163,7 +163,7 @@ describe("SegmentedTabButtons overflow", () => {
       ...(links ? { href: `/${label}` } : { onClick: () => {} }),
     }));
     act(() => {
-      root.render(createElement(MemoryRouter, null, createElement(SegmentedTabButtons, { items, label: "Sections" })));
+      root.render(createElement(MemoryRouter, null, createElement(Tabs, { items, label: "Sections" })));
     });
     return container.querySelector<HTMLElement>('[role="tablist"], nav')!;
   }
@@ -207,10 +207,10 @@ describe("SegmentedTabButtons overflow", () => {
     document.body.appendChild(container);
     root = createRoot(container);
     const items = (labels: string[]) => labels.map((label, i) => ({ label, active: i === 0, onClick: () => {} }));
-    act(() => root.render(createElement(SegmentedTabButtons, { items: items(["A", "B"]), label: "Sections" })));
+    act(() => root.render(createElement(Tabs, { items: items(["A", "B"]), label: "Sections" })));
     const track = container.querySelector<HTMLElement>('[role="tablist"]')!;
     expect(track.hasAttribute("data-overflow-end")).toBe(false);
-    act(() => root.render(createElement(SegmentedTabButtons, { items: items(["A", "B", "C", "D"]), label: "Sections" })));
+    act(() => root.render(createElement(Tabs, { items: items(["A", "B", "C", "D"]), label: "Sections" })));
     expect(track.hasAttribute("data-overflow-end")).toBe(true);
   });
 
