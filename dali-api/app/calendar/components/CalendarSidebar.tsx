@@ -14,7 +14,6 @@ import { roleColor } from "~/calendar/lib/event-block";
 import { CustomHiresManager, archiveCustomHire } from "~/calendar/components/CustomHiresManager";
 import { userLabel } from "~/calendar/components/scheduling";
 import { GeneralCalendarPrompt } from "~/calendar/components/settings-cards";
-import { Tabs } from "~/components/ui/Tabs";
 import { Segmented } from "~/components/ui/Segmented";
 import type {
   CalendarLinkDTO,
@@ -524,17 +523,14 @@ function CalendarSidebarContent({
               below answer whichever one is selected, and the range underneath
               spells out the days so neither reading is a guess. */}
           <div className="mb-1 flex flex-col gap-2.5">
-            <Tabs
-              size="sm"
-              stretch
-              label="Hours totalled over"
-              items={[
-                { label: "Week", active: hoursScope === "week", onClick: () => onChangeHoursScope("week") },
-                {
-                  label: "Pay period",
-                  active: hoursScope === "period",
-                  onClick: () => onChangeHoursScope("period"),
-                },
+            <Segmented
+              fullWidth
+              ariaLabel="Hours totalled over"
+              value={hoursScope}
+              onChange={onChangeHoursScope}
+              options={[
+                { value: "week", label: "Week" },
+                { value: "period", label: "Pay period" },
               ]}
             />
             <p className="text-center text-xs text-muted-foreground">{hoursRangeLabel}</p>

@@ -35,7 +35,7 @@ import { entriesInHoursScope, timesheetWeekBounds } from "~/calendar/lib/timeshe
 import type { Route } from "./+types/calendar";
 import { Tooltip, InfoTip } from "~/components/ui/floating";
 import { buttonClasses } from "~/components/ui/Button";
-import { Tabs } from "~/components/ui/Tabs";
+import { Segmented } from "~/components/ui/Segmented";
 import { Select } from "~/components/ui/floating";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
@@ -828,22 +828,13 @@ function CalendarScreen({ data }: { data: LoaderData }) {
                   view (month/week/day/agenda) moved to the rail, above the
                   mini-month, since both answer "which dates am I looking at". */}
               {access.canLogTime && (
-                <Tabs
-                  size="toolbar"
-                  label="Grid mode"
-                  items={[
-                    {
-                      label: "Calendar",
-                      icon: CalendarDays,
-                      active: !layers.logged,
-                      onClick: () => setLayer("logged", false),
-                    },
-                    {
-                      label: "Timesheet",
-                      icon: Clock3,
-                      active: layers.logged,
-                      onClick: () => setLayer("logged", true),
-                    },
+                <Segmented
+                  ariaLabel="Grid mode"
+                  value={layers.logged ? "timesheet" : "calendar"}
+                  onChange={(next) => setLayer("logged", next === "timesheet")}
+                  options={[
+                    { value: "calendar", label: "Calendar", icon: CalendarDays },
+                    { value: "timesheet", label: "Timesheet", icon: Clock3 },
                   ]}
                 />
               )}

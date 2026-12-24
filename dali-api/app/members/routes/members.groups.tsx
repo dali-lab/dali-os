@@ -428,8 +428,6 @@ function StatusTabs({
       value={status}
       onChange={onChange}
       ariaLabel="Group status"
-      size="md"
-      pill
       options={[
         { value: "active", label: "Active" },
         { value: "archived", label: "Archived" },

@@ -417,6 +417,7 @@ export function FeedTabs({
 }) {
   return (
     <Tabs
+      size="sm"
       label="Task type"
       stretch={stretch}
       items={(["work", "admin"] as const).map((key) => ({

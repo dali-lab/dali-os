@@ -38,6 +38,7 @@ import {
   areaForPath,
   areaInk,
   areaTint,
+  areaToneVars,
   pinnedNavItems,
   HOME_NAV_ITEM,
   shellPageIcon,
@@ -249,12 +250,7 @@ export function LayoutOS({
   const accentKey = accentArea?.key
   useEffect(() => {
     if (!accentKey) return
-    const vars: Record<string, string> = {
-      '--mode-accent': areaTint(accentKey),
-      '--mode-accent-hover': `color-mix(in srgb, ${areaTint(accentKey)} 78%, white)`,
-      '--mode-accent-ink': areaInk(accentKey),
-      '--mode-accent-ink-hover': `color-mix(in srgb, ${areaInk(accentKey)} 82%, black)`,
-    }
+    const vars = areaToneVars(accentKey)
     for (const [name, value] of Object.entries(vars)) document.body.style.setProperty(name, value)
     return () => {
       for (const name of Object.keys(vars)) document.body.style.removeProperty(name)
@@ -401,14 +397,7 @@ export function LayoutOS({
           // page's own mode. Keyed on accentArea: the page's
           // own area, or the rail's selected mode on the shared pages
           // (calendar, email, drive); home keeps the default accent.
-          ...(accentArea
-            ? {
-                '--mode-accent': areaTint(accentArea.key),
-                '--mode-accent-hover': `color-mix(in srgb, ${areaTint(accentArea.key)} 78%, white)`,
-                '--mode-accent-ink': areaInk(accentArea.key),
-                '--mode-accent-ink-hover': `color-mix(in srgb, ${areaInk(accentArea.key)} 82%, black)`,
-              }
-            : {}),
+          ...(accentArea ? areaToneVars(accentArea.key) : {}),
         } as React.CSSProperties
       }
       className={cn(

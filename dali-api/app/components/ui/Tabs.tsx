@@ -1,65 +1,44 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from "react";
 import { Link } from "react-router";
-import type { LucideIcon } from "lucide-react";
+import { Check, TriangleAlert, type LucideIcon } from "lucide-react";
 import { cn } from "~/lib/cn";
 
-// The island, the one dali.os switcher: a recessed os-well track with a raised
-// thumb on the open tab. Page nav (PageTabRow) and in-section switchers (calendar
-// views, settings sections) wear the same dress. Tabs that are routes pass an
-// href and render as real links; the rest are ARIA tabs with arrow-key nav.
+/** Where a tab stands in a row that is a sequence of phases. */
+export type TabMark = "done" | "overdue" | "current";
 
-export type TabItem = {
+type TabBase = {
   label: string;
   active?: boolean;
   onClick?: () => void;
   /** Makes the tab a real link, so cmd-click opens a new browser tab. */
   href?: string;
-  icon?: LucideIcon;
+  /** Plain text after the label. Zero is left off. */
   count?: number;
+  /** Amber count, for a tab whose number is work to do. */
+  countTone?: "warning";
+  mark?: TabMark;
 };
 
-/** "sm" is the switcher at rail width — same island, one size down, for places
- *  that can't spare 44px of height (the calendar's left rail). "toolbar" sits
- *  between the two: md's text, trimmed to the h-9 of the search field and
- *  filter pills it shares a controls row with. */
-export type TabsSize = "sm" | "toolbar" | "md";
+/** A tab in a page's own row. Every one has an icon. */
+export type TabItem = TabBase & { icon: LucideIcon };
+/** A tab in a panel or dialog, which has none. */
+export type PanelTabItem = TabBase & { icon?: undefined };
 
-function osSegmentedTrackClass(size: TabsSize) {
-  return cn(
-    "relative inline-flex w-fit max-w-full items-center gap-0.5 overflow-x-auto no-scrollbar rounded-[10px] bg-os-well p-0.5 [mask-image:var(--os-edge-mask,none)]",
-    size === "md" && "shrink-0",
-  );
-}
-
-/** Measures the active tab so a single thumb can slide to it. Null where
- *  layout isn't measurable (jsdom, display:none); the active tab then paints
- *  its own plate. */
-function useSegmentedThumb(activeKey: string | undefined) {
-  const trackRef = useRef<HTMLDivElement | null>(null);
-  const [thumb, setThumb] = useState<{ left: number; width: number } | null>(null);
-  useLayoutEffect(() => {
-    const track = trackRef.current;
-    if (!track) return;
-    const measure = () => {
-      const el = track.querySelector<HTMLElement>("[aria-selected='true'], [aria-current='page']");
-      if (!el || el.offsetWidth === 0) {
-        setThumb(null);
-        return;
-      }
-      setThumb({ left: el.offsetLeft, width: el.offsetWidth });
-    };
-    measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(measure);
-    ro.observe(track);
-    return () => ro.disconnect();
-  }, [activeKey]);
-  return { trackRef, thumb };
-}
+export type TabsProps = {
+  label?: string;
+  className?: string;
+  /** Fill the container, tabs sharing the width equally. */
+  stretch?: boolean;
+  /** Off when the row around the tabs draws the line itself. */
+  line?: boolean;
+  /** Load a link tab's page as the pointer nears it. */
+  prefetch?: "intent";
+} & ({ size?: "md"; items: TabItem[] } | { size: "sm"; items: PanelTabItem[] });
 
 type OverflowEdges = { start: boolean; end: boolean };
 
 const EDGE_FADE = "24px";
+const OPEN_TAB = "[aria-selected='true'], [aria-current='page']";
 
 function edgeMask({ start, end }: OverflowEdges) {
   if (!start && !end) return undefined;
@@ -77,141 +56,127 @@ function useTrackOverflow(
   useLayoutEffect(() => {
     const track = trackRef.current;
     if (!track) return;
+    const maxScroll = () => {
+      const last = track.lastElementChild as HTMLElement | null;
+      if (!last || last.offsetLeft + last.offsetWidth <= track.clientWidth) return 0;
+      return track.scrollWidth - track.clientWidth;
+    };
     const update = () => {
-      const max = track.scrollWidth - track.clientWidth;
+      const max = maxScroll();
       const next = { start: max > 1 && track.scrollLeft > 1, end: max > 1 && track.scrollLeft < max - 1 };
       setEdges((prev) => (prev.start === next.start && prev.end === next.end ? prev : next));
     };
-    update();
+    const reveal = () => {
+      const max = maxScroll();
+      const el = track.querySelector<HTMLElement>(OPEN_TAB);
+      if (max > 0 && el && el.offsetWidth > 0) {
+        const left = el.offsetLeft;
+        const right = left + el.offsetWidth;
+        if (left < track.scrollLeft || right > track.scrollLeft + track.clientWidth) {
+          track.scrollLeft = Math.max(0, Math.min(max, left - (track.clientWidth - el.offsetWidth) / 2));
+        }
+      }
+      update();
+    };
+    reveal();
     track.addEventListener("scroll", update, { passive: true });
     if (typeof ResizeObserver === "undefined") return () => track.removeEventListener("scroll", update);
-    const ro = new ResizeObserver(update);
+    const ro = new ResizeObserver(reveal);
     ro.observe(track);
     return () => {
       track.removeEventListener("scroll", update);
       ro.disconnect();
     };
-  }, [trackRef, layoutKey]);
-  useLayoutEffect(() => {
-    const track = trackRef.current;
-    if (!track || track.scrollWidth <= track.clientWidth) return;
-    const el = track.querySelector<HTMLElement>("[aria-selected='true'], [aria-current='page']");
-    if (!el) return;
-    const left = el.offsetLeft;
-    const right = left + el.offsetWidth;
-    if (left >= track.scrollLeft && right <= track.scrollLeft + track.clientWidth) return;
-    const max = track.scrollWidth - track.clientWidth;
-    track.scrollLeft = Math.max(0, Math.min(max, left - (track.clientWidth - el.offsetWidth) / 2));
-  }, [trackRef, activeKey]);
+  }, [trackRef, layoutKey, activeKey]);
   return edges;
 }
 
-function SegmentedThumb({ thumb }: { thumb: { left: number; width: number } | null }) {
-  if (!thumb) return null;
+const MARKS: Record<TabMark, { text: string; className: string; icon?: LucideIcon }> = {
+  done: { text: "Done", className: "text-os-green", icon: Check },
+  overdue: { text: "Overdue", className: "text-os-amber", icon: TriangleAlert },
+  current: { text: "Current", className: "bg-[var(--os-accent-ink)]" },
+};
+
+function PhaseMark({ mark }: { mark: TabMark }) {
+  const { text, className, icon: Icon } = MARKS[mark];
   return (
-    <span
-      aria-hidden
-      className="absolute top-0.5 bottom-0.5 left-0 rounded-[8px] bg-os-bg shadow-[0_0_0_1px_var(--color-os-container),0_1px_3px_var(--color-os-shadow)] transition-[transform,width] duration-200 ease-out"
-      style={{ width: thumb.width, transform: `translateX(${thumb.left}px)` }}
-    />
+    <span data-mark={mark} className="inline-flex shrink-0 items-center">
+      {Icon ? (
+        <Icon className={cn("h-3.5 w-3.5", className)} aria-hidden />
+      ) : (
+        <span className={cn("h-1.5 w-1.5 rounded-full", className)} aria-hidden />
+      )}
+      <span className="sr-only"> {text}</span>
+    </span>
   );
 }
 
-function osSegmentedItemClass(active: boolean, size: TabsSize, hasThumb = false) {
-  return cn(
-    "relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[8px] font-medium transition-colors",
-    size === "sm" && "px-3 py-1 text-xs touch:min-h-[40px]",
-    size === "toolbar" && "h-[30px] px-3.5 text-sm touch:h-[40px]",
-    size === "md" && "h-[30px] px-[14px] text-sm touch:h-[40px]",
-    active
-      ? cn(
-          "text-foreground",
-          !hasThumb && "bg-os-bg shadow-[0_0_0_1px_var(--color-os-container),0_1px_3px_var(--color-os-shadow)]",
-        )
-      : "text-os-grey hover:text-foreground",
-  );
-}
-
-function SubtabLabel({
-  label,
-  icon: Icon,
-  count,
-  active,
-}: {
-  label: string;
-  icon?: LucideIcon;
-  count?: number;
-  active?: boolean;
-}) {
+function TabContent({ item }: { item: TabItem | PanelTabItem }) {
+  const Icon = item.icon;
   return (
     <>
-      {Icon && <Icon className="h-4 w-4 shrink-0" aria-hidden />}
-      {label}
-      {count !== undefined && (
+      {Icon && (
+        <Icon className={cn("h-4 w-4 shrink-0", item.active ? "text-[var(--os-accent-ink)]" : "text-os-grey")} aria-hidden />
+      )}
+      {/* The hidden bold copy holds the width, so opening a tab doesn't shift its neighbours. */}
+      <span
+        data-label={item.label}
+        className="inline-grid after:invisible after:h-0 after:overflow-hidden after:font-bold after:content-[attr(data-label)]"
+      >
+        {item.label}
+      </span>
+      {!!item.count && (
         <span
           className={cn(
-            "grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[11px] font-bold",
-            active ? "bg-os-accent text-os-on-accent" : "bg-os-card text-os-grey",
+            "text-[12px] font-medium tabular-nums",
+            item.countTone === "warning" ? "text-os-amber" : item.active ? "text-foreground" : "text-os-grey",
           )}
         >
-          {count}
+          {item.count}
         </span>
       )}
+      {item.mark && <PhaseMark mark={item.mark} />}
     </>
   );
 }
 
-export function Tabs({
-  items,
-  label = "Section",
-  className,
-  stretch = false,
-  size = "md",
-}: {
-  items: TabItem[];
-  label?: string;
-  className?: string;
-  /** Fill the container, segments sharing the width equally. */
-  stretch?: boolean;
-  size?: TabsSize;
-}) {
+function tabClass(item: TabItem | PanelTabItem, size: "sm" | "md", stretch: boolean) {
+  return cn(
+    "relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-t-[8px] text-[13px] transition-colors touch:h-[40px]",
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-os-focus",
+    size === "md" ? "h-[38px]" : "h-[34px]",
+    item.icon ? "pl-[11px] pr-[13px]" : "px-[13px]",
+    stretch && "flex-1 justify-center",
+    item.active
+      ? "bg-os-tab font-bold text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-[var(--os-accent-ink)]"
+      : "font-medium text-os-grey hover:bg-os-tab-hover",
+  );
+}
+
+/** Opens different content: a page's sections, or a panel's at `size="sm"`. Tabs
+ *  that are routes pass an href and render as links; the rest are ARIA tabs with
+ *  arrow keys. For the same things shown another way, use Segmented. */
+export function Tabs(props: TabsProps) {
+  const { label = "Section", className, stretch = false, line = true, prefetch, size = "md" } = props;
+  const items: (TabItem | PanelTabItem)[] = props.items;
   const refs = useRef<(HTMLElement | null)[]>([]);
+  const trackRef = useRef<HTMLElement | null>(null);
   const activeKey = items.find((i) => i.active)?.label;
-  const { trackRef, thumb } = useSegmentedThumb(activeKey);
   const linkStrip = items.length > 0 && items.every((i) => i.href);
   const edges = useTrackOverflow(trackRef, activeKey, `${linkStrip ? "nav" : "tabs"}:${items.map((i) => i.label).join("|")}`);
   const trackProps = {
+    "aria-label": label,
     "data-overflow-start": edges.start || undefined,
     "data-overflow-end": edges.end || undefined,
     style: edgeMask(edges),
+    className: cn(
+      "relative flex items-end gap-1 overflow-x-auto no-scrollbar [mask-image:var(--os-edge-mask,none)]",
+      stretch ? "w-full" : "max-w-full",
+    ),
   };
-  const track = cn(osSegmentedTrackClass(size), stretch && "w-full", className);
-  const itemClass = (item: TabItem) =>
-    cn(osSegmentedItemClass(!!item.active, size, thumb != null), stretch && "flex-1 justify-center");
-  const content = (item: TabItem) => (
-    <SubtabLabel label={item.label} icon={item.icon} count={item.count} active={item.active} />
-  );
-
-  if (linkStrip) {
-    return (
-      <nav ref={trackRef} className={track} aria-label={label} {...trackProps}>
-        <SegmentedThumb thumb={thumb} />
-        {items.map((item) => (
-          <Link
-            key={item.label}
-            to={item.href!}
-            aria-current={item.active ? "page" : undefined}
-            className={itemClass(item)}
-          >
-            {content(item)}
-          </Link>
-        ))}
-      </nav>
-    );
-  }
-
-  const activeIndex = items.findIndex((i) => i.active);
-  const tabbable = activeIndex === -1 ? 0 : activeIndex;
+  const setTrack = (el: HTMLElement | null) => {
+    trackRef.current = el;
+  };
 
   function onKeyDown(e: KeyboardEvent<HTMLElement>, index: number) {
     const last = items.length - 1;
@@ -235,9 +200,25 @@ export function Tabs({
     items[next].onClick?.();
   }
 
-  return (
-    <div ref={trackRef} className={track} role="tablist" aria-label={label} {...trackProps}>
-      <SegmentedThumb thumb={thumb} />
+  const activeIndex = items.findIndex((i) => i.active);
+  const tabbable = activeIndex === -1 ? 0 : activeIndex;
+
+  const strip = linkStrip ? (
+    <nav ref={setTrack} {...trackProps}>
+      {items.map((item) => (
+        <Link
+          key={item.label}
+          to={item.href!}
+          prefetch={prefetch}
+          aria-current={item.active ? "page" : undefined}
+          className={tabClass(item, size, stretch)}
+        >
+          <TabContent item={item} />
+        </Link>
+      ))}
+    </nav>
+  ) : (
+    <div ref={setTrack} role="tablist" {...trackProps}>
       {items.map((item, i) => (
         <button
           key={item.label}
@@ -250,11 +231,23 @@ export function Tabs({
           tabIndex={i === tabbable ? 0 : -1}
           onClick={item.onClick}
           onKeyDown={(e) => onKeyDown(e, i)}
-          className={itemClass(item)}
+          className={tabClass(item, size, stretch)}
         >
-          {content(item)}
+          <TabContent item={item} />
         </button>
       ))}
+    </div>
+  );
+
+  return (
+    <div
+      className={cn(
+        "min-w-0",
+        line && "relative w-full before:absolute before:inset-x-0 before:bottom-0 before:h-px before:bg-os-container",
+        className,
+      )}
+    >
+      {strip}
     </div>
   );
 }

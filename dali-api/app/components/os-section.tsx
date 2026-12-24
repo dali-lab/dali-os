@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
-import { NavLink } from "react-router";
-import { cn } from "~/lib/cn";
+import { useLocation } from "react-router";
+import type { LucideIcon } from "lucide-react";
+import { Tabs } from "~/components/ui/Tabs";
 
 // A section page's head: title, one line of explanation, and the row of tabs
 // that switches between its tools. The breadcrumb above it comes from the
@@ -26,31 +27,22 @@ export function OsPageHeader({
   );
 }
 
-export type OsTab = { key: string; label: string; to: string };
+export type OsTab = { key: string; label: string; to: string; icon: LucideIcon };
 
-export function OsTabStrip({ label, tabs }: { label: string; tabs: OsTab[] }) {
+/** Tabs that are routes. The open one is whichever holds the current path. */
+export function OsTabStrip({ label, tabs, prefetch }: { label: string; tabs: OsTab[]; prefetch?: "intent" }) {
+  const { pathname } = useLocation();
   return (
-    <nav
-      aria-label={label}
-      className="no-scrollbar flex gap-7 overflow-x-auto border-b border-os-container"
-    >
-      {tabs.map((t) => (
-        <NavLink
-          key={t.key}
-          to={t.to}
-          className={({ isActive }) =>
-            cn(
-              "-mb-px whitespace-nowrap border-b-2 pb-3 text-[15px] transition-colors",
-              isActive
-                ? "border-os-accent font-semibold text-foreground"
-                : "border-transparent text-os-grey hover:text-foreground",
-            )
-          }
-        >
-          {t.label}
-        </NavLink>
-      ))}
-    </nav>
+    <Tabs
+      label={label}
+      prefetch={prefetch}
+      items={tabs.map((t) => ({
+        label: t.label,
+        icon: t.icon,
+        href: t.to,
+        active: pathname === t.to || pathname.startsWith(`${t.to}/`),
+      }))}
+    />
   );
 }
 

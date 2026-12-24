@@ -142,7 +142,7 @@ describe("My Tasks tab counts", () => {
       ],
     });
     expect(text()).toContain("Standup");
-    expect(tabs()).toEqual(["Project work0", "General1", "History"]);
+    expect(tabs()).toEqual(["Project work", "General1", "History"]);
     expect(text()).toContain("My Tasks (1)");
   });
 });

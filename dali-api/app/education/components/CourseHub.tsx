@@ -16,7 +16,7 @@ import { isSessionPast, isSessionUpcoming } from "~/education/lib/session-time";
 import { DocEditor } from "~/components/doc";
 import { PresenceProvider } from "~/components/collab/PresenceProvider";
 import { Avatar } from "~/components/ui/Avatar";
-import { Check, ChevronLeft, ChevronRight, FileText, GraduationCap, Paperclip, PlayCircle, Users } from "lucide-react";
+import { CalendarDays, Check, ChevronLeft, ChevronRight, FileText, GraduationCap, LayoutGrid, MessagesSquare, Paperclip, PlayCircle, Users } from "lucide-react";
 import { IconButton } from "~/components/ui/IconButton";
 import { Segmented } from "~/components/ui/Segmented";
 import { Modal, ModalHeader } from "~/components/Modal";
@@ -116,10 +116,10 @@ type DiscussionPost = {
 };
 
 const TABS = [
-  { key: "overview", label: "Overview" },
-  { key: "sessions", label: "Sessions" },
-  { key: "discussions", label: "Discussions" },
-  { key: "people", label: "People" },
+  { key: "overview", label: "Overview", icon: LayoutGrid },
+  { key: "sessions", label: "Sessions", icon: CalendarDays },
+  { key: "discussions", label: "Discussions", icon: MessagesSquare },
+  { key: "people", label: "People", icon: Users },
 ] as const;
 
 const ATTENDANCE_TONE: Record<string, PillTone> = {
@@ -167,6 +167,7 @@ export function CourseHub({
         label="Course sections"
         tabs={TABS.map((t) => ({
           label: t.label,
+          icon: t.icon,
           active: tab === t.key,
           count: t.key === "sessions" && openAssignments > 0 ? openAssignments : undefined,
           onClick: () => setSearchParams({ tab: t.key }, { replace: true, preventScrollReset: true }),

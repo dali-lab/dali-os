@@ -7,7 +7,7 @@ import { PagerLinks } from "~/components/ui/Pager";
 import { Segmented } from "~/components/ui/Segmented";
 import { Tabs, type TabItem } from "~/components/ui/Tabs";
 import { useToast } from "~/components/ui/toast";
-import { X } from "lucide-react";
+import { ClipboardCheck, CreditCard, Receipt, Rows3, X } from "lucide-react";
 import { cn } from "~/lib/cn";
 import type { ExpensesLoaderData } from "../routes/page.server";
 import { tabHref } from "../lib/surface";
@@ -24,6 +24,7 @@ import { TAB_LABELS, allPageSummary, expenseStats, filterRows, nextInQueue, page
 import { useExpenseActions } from "./useExpenseActions";
 import { useReceiptIntake } from "./useReceiptIntake";
 
+const TAB_ICONS = { yours: Receipt, approvals: ClipboardCheck, all: Rows3, cards: CreditCard } as const;
 
 export function ExpensesPage({ data }: { data: ExpensesLoaderData }) {
   const { panel } = useOsChrome();
@@ -76,7 +77,7 @@ export function ExpensesPage({ data }: { data: ExpensesLoaderData }) {
 
   const tabs: TabItem[] = (Object.keys(TAB_LABELS) as (keyof typeof TAB_LABELS)[])
     .filter((t) => data.tabs[t])
-    .map((t) => ({ label: TAB_LABELS[t], href: tabHref(data.surface, t, data.tabs), active: data.tab === t }));
+    .map((t) => ({ label: TAB_LABELS[t], icon: TAB_ICONS[t], href: tabHref(data.surface, t, data.tabs), active: data.tab === t }));
 
   const open = (id: string) => patchParams({ expense: id });
   const close = () => patchParams({ expense: null });

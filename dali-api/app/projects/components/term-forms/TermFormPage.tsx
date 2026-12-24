@@ -1,6 +1,7 @@
 import type { ComponentProps } from "react";
 import { useEffect, useState } from "react";
 import { useRevalidator, useSearchParams } from "react-router";
+import { CircleCheck, CircleDashed } from "lucide-react";
 import { Button } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
 import { Menu } from "~/components/ui/floating";
@@ -11,6 +12,7 @@ import { PageTabRow } from "~/components/os-page";
 import { StaffingBoardPage } from "~/projects/components/StaffingBoardPage";
 import { AddResponseDialog } from "~/projects/components/AddResponseDialog";
 import { useLevelUpTable } from "~/projects/components/LevelUpActions";
+import { useSearchParamChoice } from "~/hooks/useSearchParamState";
 import { postTermFormAction } from "~/projects/lib/term-forms-client";
 import {
   lockPillLabel,
@@ -63,7 +65,7 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
   const [dialog, setDialog] = useState<DialogName>(null);
   const [adding, setAdding] = useState(false);
   const [formId, setFormId] = useState<string | undefined>(undefined);
-  const [view, setView] = useState<View>(params.get("view") === "missing" && config.hasMissing ? "missing" : "responded");
+  const [view, setView] = useSearchParamChoice<View>("view", config.hasMissing ? ["responded", "missing"] : ["responded"], "responded");
 
   const term = row.term;
   const binding = row.binding;
@@ -230,10 +232,10 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
               tabs={
                 config.hasMissing
                   ? [
-                      { label: "Responded", count: responded, active: view === "responded", onClick: () => setView("responded") },
+                      { label: "Responded", icon: CircleCheck, count: responded, active: view === "responded", onClick: () => setView("responded") },
                       ...(missingCount === null
                         ? []
-                        : [{ label: "Missing", count: missingCount, active: view === "missing", onClick: () => setView("missing") }]),
+                        : [{ label: "Missing", icon: CircleDashed, count: missingCount, active: view === "missing", onClick: () => setView("missing") }]),
                     ]
                   : []
               }

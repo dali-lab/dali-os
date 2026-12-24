@@ -8,7 +8,6 @@ import {
   useLoaderData,
   useNavigate,
   useRevalidator,
-  useSearchParams,
 } from "react-router";
 import {
   Pencil,
@@ -19,7 +18,8 @@ import {
   FileText,
   Mail,
 } from "lucide-react";
-import { Tabs } from "~/components/ui/Tabs";
+import { PageTabRow } from "~/components/os-page";
+import { useSearchParamChoice } from "~/hooks/useSearchParamState";
 import { IconButton } from "~/components/ui/IconButton";
 import { deletePartnerApplication } from "../lib/partner-application-delete.server";
 import { DeleteApplicationButton } from "../components/application/DeleteApplicationButton";
@@ -74,7 +74,7 @@ import { postPartnerApplicationIntent } from "../lib/partner-detail-fetch";
 import { ProjectIconPicker } from "~/projects/components/ProjectIconPicker";
 import { listActiveCoreMembers, resolveApplicationIcon } from "~/lib/core-members.server";
 import { DetailsLayout, RailGroup, STAGE_TONE } from "../components/application/rail";
-import { initialRecordTab, type RecordTab } from "../lib/record-tab";
+import { RECORD_TABS, type RecordTab } from "../lib/record-tab";
 import { EvaluationTab } from "../components/application/EvaluationTab";
 import { ActivityTab } from "../components/application/ActivityTab";
 import { EmailTab } from "../components/application/EmailTab";
@@ -838,8 +838,7 @@ export default function PartnerApplicationDetail() {
   const actionData = useActionData<typeof action>();
   const revalidator = useRevalidator();
   const refresh = () => revalidator.revalidate();
-  const [searchParams] = useSearchParams();
-  const [tab, setTab] = useState<RecordTab>(() => initialRecordTab(searchParams.get("tab")));
+  const [tab, setTab] = useSearchParamChoice<RecordTab>("tab", RECORD_TABS, "overview");
   const [showScheduler, setShowScheduler] = useState(false);
 
   const topBar = actionData?.error ? (
@@ -982,10 +981,9 @@ export default function PartnerApplicationDetail() {
         {stageActions}
       </div>
 
-      <Tabs
+      <PageTabRow
         label="Record sections"
-        className="self-start"
-        items={TABS.map((t) => ({
+        tabs={TABS.map((t) => ({
           label: t.label,
           icon: t.icon,
           active: tab === t.key,

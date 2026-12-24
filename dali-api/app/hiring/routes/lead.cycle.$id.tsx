@@ -10,13 +10,14 @@ import { isMemberApplicants } from "~/hiring/lib/applicant-groups";
 import { handleMemberSetupIntent } from "~/hiring/lib/cycle-setup.server";
 import { FIRST_INTERVIEW_ROUND_ID, delibRounds, hasInterviews as timelineHasInterviews, interviewRoundForTab, interviewRounds as timelineInterviewRounds, parseTimeline, type Timeline } from "~/hiring/lib/cycle-timeline";
 import { buildPhaseTabs, resolvePhaseTab } from "~/hiring/lib/cycle-phase-tabs";
+import { phaseTabLook } from "~/hiring/lib/phase-tab-look";
 import { PresenceProvider } from "~/components/collab/PresenceProvider";
 import { PresenceBar } from "~/components/collab/PresenceBar";
 import { releaseSlot, type TemplateSlot, type DecisionSlotType } from "~/hiring/lib/email-variables";
 import { loadLeadCycle } from "~/hiring/lib/lead-cycle.server";
 import { LEAD_CYCLE_ACTIONS, cycleRedirect } from "~/hiring/lib/lead-cycle-actions.server";
 import { useDialog } from "~/components/ui/dialog";
-import { AlertTriangle, ArrowRight, CheckCircle2, CircleDot, AlertCircle, Circle } from "lucide-react";
+import { AlertTriangle, ArrowRight } from "lucide-react";
 import { useOsChrome } from "~/components/os-chrome";
 import { PageTabRow } from "~/components/os-page";
 import { buttonClasses } from "~/components/ui/Button";
@@ -198,7 +199,7 @@ export default function HiringLeadCycleDetails() {
       </span>
     </Tooltip>
   )
-  const phaseIcon = { done: CheckCircle2, current: CircleDot, overdue: AlertCircle, upcoming: Circle } as const
+  const phaseLooks = phaseTabLook(phaseTabs)
 
   const page = (
     <div className="flex flex-col gap-6">
@@ -245,9 +246,9 @@ export default function HiringLeadCycleDetails() {
 
       <PageTabRow
         label="Phases"
-        tabs={phaseTabs.map(p => ({
+        tabs={phaseTabs.map((p, i) => ({
           label: p.label,
-          icon: phaseIcon[p.status],
+          ...phaseLooks[i],
           active: p.key === tab,
           onClick: () => setTab(p.key),
         }))}

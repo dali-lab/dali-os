@@ -272,6 +272,7 @@ export function HistoryTab({
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-4">
         <Tabs
+          size="sm"
           label="Status"
           items={tabs.map((t) => ({
             label: t.label,

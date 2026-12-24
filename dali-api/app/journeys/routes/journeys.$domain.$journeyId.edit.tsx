@@ -214,7 +214,6 @@ function LayoutSwitch({ layout, onChange }: { layout: "map" | "list"; onChange: 
   return (
     <Segmented
       ariaLabel="Module layout"
-      size="sm"
       value={layout}
       onChange={onChange}
       options={[

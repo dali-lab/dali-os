@@ -6,7 +6,6 @@ from the section you're in. This guide describes the **dali.os design system**
 as it lives in code. When the guide and the code disagree, the code wins, so
 update this file.
 
-A visual version for designers is `STYLE_GUIDE.html` at the repo root (open it in a browser; it has a light/dark switch and every token in both modes). It is hand-maintained: when you change a token or a component rule here, update it there too.
 
 Where it lives:
 
@@ -225,7 +224,7 @@ Sizes below are rendered pixels at the 15px root.
 | Panel eyebrow              | `chrome.heading`      | `text-xs`, semibold, uppercase, `tracking-widest`, grey |
 | Section header in a dialog | `.os-section-header`  | 12px, bold, uppercase                                   |
 | Field caption              | `.os-field-label`     | 14px, semibold, sentence case, grey (`chrome.fieldLabel` is `text-sm`, 13px) |
-| Tab label (the island)     | `SegmentedTabButtons` | `text-sm` (13px), medium                                |
+| Tab label                  | `Tabs`                | 13px, medium; bold on the open tab                      |
 | Body                       | `chrome.bodyText`     | `text-sm` (13px), grey                                  |
 | Controls, buttons, menus   |                       | 13px (12px for `--sm`)                                  |
 
@@ -248,7 +247,6 @@ is left alone. Use the `chrome` strings in new code.
 | `rounded-os-card`  | 12px  | Cards, panels, dialogs, popovers and menus (`OS_SURFACE_CLASS`)       |
 | `rounded-os-item`  | 8px   | Nested wells, icon buttons                                            |
 | `rounded-lg` / 8px | 8px   | Buttons, fields, item rows, filter pills, rail rows, page-bar buttons |
-| 10px               | 10px  | The island's track                                                    |
 | 6px                | 6px   | Type badges, label chips                                              |
 | `rounded-full`     | pill  | Status pills, avatars, toggles, count badges                          |
 
@@ -363,8 +361,8 @@ own bell.
   four do not.
 - A section that is not a card is `chrome.sectionShell`: a title on the ground
   with its content below. Don't nest a card inside a boxed section.
-- One controls row per page: tabs or segmented switch, search, filters, then
-  actions. No per-column Add buttons.
+- Row 1 is the tabs with the page's main action at the right end; row 2 is
+  search, filters, then the count and any switch (§6.6). No per-column Add buttons.
 - **Sticky sidebars:** the shell clips sideways with `overflow-x-clip`, which
   is not a scroll container, so page-level `sticky` works. Offset it by the
   shell header: `md:sticky md:top-[var(--os-shell-header-h)]` (published by
@@ -467,7 +465,7 @@ icon-only `IconButton`s in the card's top right. Choices the user must make
   - `CodeInput`: one-time code boxes. `tone="auth"` for sign-in, `"guest"` for
     booking.
   - Choice groups that post with a plain `<Form>`: `Segmented` with `name`
-    (`look` track, pills or tiles), `ToggleChipGroup` with `name` for several
+    (`look` track or tiles), `ToggleChipGroup` with `name` for several
     values, `Radio` with children when the whole row is the option.
 - Use the shared `SearchInput`, `Select`, `Combobox`, `MultiSelect`,
   `DateField`, `TimeField`, `Checkbox`, `Radio`, `Toggle`. No native `<select>`
@@ -612,29 +610,42 @@ that opens a panel is `FiltersPopover` from `ui/filter-panel.tsx`, filled with
 ### 6.6 Lists, tabs and switches
 
 - Linked item rows: `.os-item-list` of `.os-item-row`.
-- View switches: `Segmented` (`ui/Segmented.tsx`), an 8px track
-  (`border-border bg-muted/40`) with a raised `bg-background shadow-sm` thumb
-  (6px corner) on the active one; `pill` rounds both fully. `look` is `track`,
-  `pills` or `tiles`; also `size` sm/md, `fullWidth`, `count`. When a pick
-  saves right away, set `activation="manual"` so arrow keys only move focus.
-  An option that carries weight (a promotion) takes `tone="warning"`, an icon
-  and an `ariaLabel` that says so; the picked option never wears the tone.
-- **The island** is the one page switcher: `SegmentedTabButtons`
-  (`ui/SegmentedTabs.tsx`). A recessed `os-well` track (10px, 2px padding) with a
-  raised thumb on the open tab (`os-bg`, a 1px `os-container` ring and a soft
-  `os-shadow` drop, 8px corners) that slides between tabs in 200ms. Every tab
-  is 30px tall with a 15px (`h-4`) lucide icon and a 13px (`text-sm`) medium
-  label; the open tab is `foreground`, the rest `os-grey`. `size="sm"` (the
-  calendar rail) drops the fixed height and uses `text-xs`; `count` adds a
-  badge, `stretch` fills the width. On touch screens tabs are 40px tall. A strip
-  wider than its row scrolls sideways, fades the edge that has more tabs past
-  it, and scrolls the open tab into view.
-  Tabs that are routes (Partner CRM) pass `href` and render real links with
-  `aria-current`, so cmd-click opens a browser tab. Tabs that are a `?tab=`
-  param are ARIA tabs with roving focus and arrow, Home and End keys. In-section
-  switchers (calendar views, a settings modal) wear the same island.
+
+**Pick the control by what it does. First match wins.**
+
+| What it does | Use | Looks like |
+|---|---|---|
+| Opens different content | **Tabs** (`Tabs`) | Sits on a thin line. Open tab: soft tint of the section color, bold, with a 2px mark on the line |
+| Shows the same things another way (list or board, week or month) | **Switch** (`Segmented`) | Grey box, small, never the section color |
+| Picks the one record the page is about, from a list that can grow (cycle, domain, term) | **Select** | Select field |
+| Picks which set the page lists, with no All (Active or Alumni, Waiting or Reviewed) | **Switch**, first in the toolbar | Grey box |
+| Narrows a list, and can be cleared (status, role, type, person) | **Filter** | Filter button beside search, applied filters as chips |
+| Sets a value that is saved | **Switch** inside the form | Grey box |
+
+**Page tabs** (not the desktop app's window tabs)
+- Tabs sit on a 1px `os-container` line as wide as the content. The open tab has round top corners, a flat base and a 2px `os-accent-ink` mark on the line.
+- 38px tall, 13px side padding (11px on the icon side), 8px top corners, 4px between tabs. 34px tall in a panel or dialog (`size="sm"`).
+- The page's main button or settings gear sits at the right end of the row, above the line. If the page has a title, its actions sit beside the title instead.
+- Open: background `os-tab`, label `foreground` weight 700, icon `os-accent-ink`. Others: no background, label and icon `os-grey`, weight 500. Hover: 4% of the text color in light, 8% in dark. Keyboard focus: a 2px `os-focus` ring inside the tab.
+- A tab someone cannot use is hidden, not greyed out.
+- `os-tab` is the section color mixed into the page: 36% in light (55% in Education, whose yellow is too faint), 24% in dark, over transparent so it works on cards and dialogs. It is only for the open tab.
+- Icons: every tab in a page's row has one, and tabs in a panel or dialog have none. It is 16px, before the label. A label is always shown. No two tabs in a row share an icon, except tabs built from data such as interview rounds.
+- Counts are plain text after the label. No badge. Zero is left off.
+- Keep labels to one or two words where possible. Aim for seven tabs at most.
+- Every page tab has its own URL: a path or a search param. Refresh returns to it.
+- A row that is a sequence of phases also shows a mark after the label: a green tick for done, an amber triangle for overdue, a dot for current, nothing for not started. Each has text for screen readers.
+- **One row of tabs per page.** A second row that only narrows a list is a filter. A second row that opens more content means the page needs splitting.
+- A row wider than the page scrolls sideways, with the open tab in view. 40px tall on touch screens.
+
+**Switch**
+- 28px, `os-well` box, 8px corners, 2px padding; 6px thumb in its own token (`os-switch-thumb`, `#ffffff` light, `#40404c` dark) with a 1px `os-container-hi` ring. Label 12px.
+- Two to four choices. Icons only for views such as Board and List or Calendar and Timesheet. An amber option may warn about a consequence, such as a promotion.
+- When a pick saves right away, set `activation="manual"` so arrow keys only move focus. `look="tiles"` is for 1 to 5 scores.
+
+**Never:** an underline without the tint, a colored switch, tabs inside a box, a clearable filter drawn as tabs or a switch in a page toolbar, a tab bar built in a page.
+
 - **Page row** (`PageTabRow` in `os-page.tsx`): one row under the header. The
-  island sits on the left, the open tab's own controls on the right, and,
+  tabs sit on the left, the open tab's own controls on the right, and,
   when the page passes `onSettings`, a settings gear (`IconButton`, label from
   `settingsLabel`) pinned far right after a 1px divider, outside the tablist,
   on every tab. Controls (button, toggle, search, menu or custom) are
@@ -645,9 +656,9 @@ that opens a panel is `FiltersPopover` from `ui/filter-panel.tsx`, filled with
   The row measures its own width (not the viewport, so a side panel counts)
   and the controls at each density, then picks the first that fits: full
   labels, then icons, then a "⋯" `Menu`, and otherwise the controls take their
-  own row under the island. There are no fixed breakpoints. The island never
-  folds and the gear never moves: the island leaves room for it, so on a phone
-  the gear stays on the island's line and a long strip scrolls instead.
+  own row under the tabs. There are no fixed breakpoints. The tabs never
+  fold and the gear never moves: the tabs leave room for it, so on a phone
+  the gear stays on their line and a long row scrolls instead.
 - **Band header** (projects, behind `project-band-header`): an `os-band` band
   (navy) with the emoji, title, partner and terms, outlined role chips and team
   avatars on the left, and the cover on the right at 342px by 128px with 12px
@@ -767,7 +778,7 @@ a `Pill`.
 Keep it quiet. Hover responses run at 75ms (the default transition duration);
 the `.os-*` buttons and fields keep their 0.15s color and border transitions.
 The Add button and rail rows press to `scale(0.97)`, page-bar buttons to 0.94.
-The rail's pill and label morph at 220ms, the island's thumb slides in 200ms.
+The rail's pill and label morph at 220ms, the switch's thumb slides in 200ms.
 
 Entrances are short and only where content appears in place: floating panels
 (`animate-panel-in`, 120ms), side and detail panels, and the meeting, recorder
@@ -799,7 +810,7 @@ the hub's band through a view transition (`hub-band`, `hub-title`,
 - Icon-only controls need a label (`IconButton` requires one).
 - Clickable cards are real links or buttons.
 - Touch targets are 40px on touch screens. `IconButton`, `Button` `sm`/`xs`,
-  `PAGE_BAR_BUTTON`, `OVERFLOW_BUTTON`, `.os-icon-btn`, `Segmented`, the island,
+  `PAGE_BAR_BUTTON`, `OVERFLOW_BUTTON`, `.os-icon-btn`, `Segmented`, `Tabs`,
   `FilterBar` pills and the mobile top bar already grow; for a dense control of your own add
   `touch:min-h-[40px] touch:min-w-[40px]` (not `min-h-10`: the root is 15px,
   so `10` is 37.5px). Where a glyph can't grow without moving its row (a chip's
@@ -819,7 +830,7 @@ the hub's band through a view transition (`hub-band`, `hub-title`,
 1. `const chrome = useOsChrome();`
 2. Put page actions in the page bar (`PageBarPortal slot="actions"`, extra
    items in `PageBarMenuItems`), not a toolbar of their own. One controls row
-   below it, at most; tabs go through `PageTabRow` and the island.
+   below it, at most; tabs go through `PageTabRow`, and §6.6 says which control is a tab.
 3. Box only the objects, in `chrome.panel` with `chrome.panelPad`; sections
    with `chrome.sectionShell` and `chrome.sectionTitle`.
 4. Forms in `chrome.formClass`, every input typed, shared field primitives.

@@ -571,6 +571,23 @@ export function areaInk(key: string | undefined): string {
   return (key && AREA_TONES[key]?.ink) || "#0f6e7d";
 }
 
+// How much of the section color the open tab takes in light. Education's yellow
+// is too faint at the usual share.
+const TAB_MIX: Record<string, string> = { education: "55%" };
+
+/** The CSS variables a shell sets for a page in this area. */
+export function areaToneVars(key: string): Record<`--${string}`, string> {
+  const tint = areaTint(key);
+  const ink = areaInk(key);
+  return {
+    "--mode-accent": tint,
+    "--mode-accent-hover": `color-mix(in srgb, ${tint} 78%, white)`,
+    "--mode-accent-ink": ink,
+    "--mode-accent-ink-hover": `color-mix(in srgb, ${ink} 82%, black)`,
+    "--mode-tab-mix": TAB_MIX[key] ?? "36%",
+  };
+}
+
 export const RAIL_AREA_ORDER = [
   "projects",
   "community",

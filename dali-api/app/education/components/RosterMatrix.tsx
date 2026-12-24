@@ -108,27 +108,15 @@ export function RosterMatrix({
           buttons beside it, so losing it on the way to Performance still moved
           the toggle by a pixel or two. */}
       <div className="flex min-h-[44px] flex-wrap items-center justify-between gap-3">
-        {/* A toggle, not navigation — so this one stays a filled segmented
-            control while the page's sections are underlined tabs. Both states
-            are the same box; only the fill changes. */}
-        <div className="flex shrink-0 gap-1 rounded-os-item bg-os-well p-1 text-sm">
-          {(["attendance", "performance"] as const).map((v) => (
-            <button
-              key={v}
-              type="button"
-              onClick={() => switchView(v)}
-              aria-pressed={view === v}
-              className={cn(
-                "rounded-os-item px-4 py-1.5 font-medium transition-colors",
-                view === v
-                  ? "bg-os-accent text-os-on-accent"
-                  : "text-os-grey hover:text-foreground",
-              )}
-            >
-              {v === "attendance" ? "Attendance" : "Performance"}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          ariaLabel="View"
+          value={view}
+          onChange={switchView}
+          options={[
+            { value: "attendance", label: "Attendance" },
+            { value: "performance", label: "Performance" },
+          ]}
+        />
 
         <div className="flex flex-wrap items-center gap-3">
           {view === "attendance" && (
@@ -464,7 +452,6 @@ function MarkingList({
           >
             <span className="text-sm text-foreground">{st.name}</span>
             <Segmented
-              look="pills"
               name={`mark-${st.applicationId}`}
               defaultValue={st.marks[sessionId] ?? ""}
               ariaLabel={`Attendance for ${st.name}`}

@@ -189,8 +189,8 @@ export function StudioLabView({
               size="sm"
               label="Guide sections"
               items={[
-                { label: "Brief", icon: KindIcon, active: panel === "brief", onClick: () => setPanel("brief") },
-                { label: `Checklist ${passed}/${results.length}`, icon: ListChecks, active: panel === "checks", onClick: () => setPanel("checks") },
+                { label: "Brief", active: panel === "brief", onClick: () => setPanel("brief") },
+                { label: `Checklist ${passed}/${results.length}`, active: panel === "checks", onClick: () => setPanel("checks") },
               ]}
             />
           </div>

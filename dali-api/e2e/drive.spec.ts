@@ -400,7 +400,7 @@ test.describe('Drive hub', () => {
 
     // Switch to grid: the grid toggle becomes pressed and the column header goes away.
     await page.getByTestId('drive-view-grid').click();
-    await expect(page.getByTestId('drive-view-grid')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('drive-view-grid')).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByTestId('drive-sort-name')).toHaveCount(0);
 
     // Back to list.

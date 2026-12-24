@@ -60,6 +60,7 @@ export function BannersList({
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Tabs
+          size="sm"
           label="Banner status"
           items={filters.map((f) => ({ label: f.label, count: f.count, active: filter === f.value, onClick: () => setFilter(f.value) }))}
         />

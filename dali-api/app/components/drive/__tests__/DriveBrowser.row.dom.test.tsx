@@ -97,7 +97,7 @@ describe("DriveBrowser controls", () => {
     await act(async () => {
       rowEl().querySelector<HTMLElement>('[data-testid="drive-view-list"]')!.click();
     });
-    expect(rowEl().querySelector('[data-testid="drive-view-list"]')!.getAttribute("aria-pressed")).toBe("true");
+    expect(rowEl().querySelector('[data-testid="drive-view-list"]')!.getAttribute("aria-checked")).toBe("true");
     expect(container.querySelector('[data-testid="drive-columns"]')).toBeNull();
     const input = rowEl().querySelector<HTMLInputElement>('[data-testid="drive-search"]')!;
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;

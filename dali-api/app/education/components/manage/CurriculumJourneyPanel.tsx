@@ -74,7 +74,6 @@ export function CurriculumJourneyPanel({
               <Segmented
                 ariaLabel="Journey visibility"
                 fullWidth
-                size="sm"
                 value={journey.publicized ? "listed" : "course"}
                 onChange={(v) =>
                   visibility.submit(

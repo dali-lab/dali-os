@@ -43,7 +43,6 @@ export function GalleryNavRow({
           value={albums ? "albums" : "all"}
           onChange={(next) => navigate(next === "albums" ? galleryFeedHref({ view: "albums" }) : galleryFeedHref({ q }))}
           ariaLabel="Show"
-          size="md"
           options={[
             { value: "all", label: "All" },
             { value: "albums", label: "Albums" },

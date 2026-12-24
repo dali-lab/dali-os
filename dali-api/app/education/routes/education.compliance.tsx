@@ -227,7 +227,6 @@ function EditCeModal({
             value={completion}
             onChange={setCompletion}
             ariaLabel="Complete"
-            pill
             options={[
               { value: "auto", label: "Automatic" },
               { value: "Complete", label: "Mark complete" },

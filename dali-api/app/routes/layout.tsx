@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { redirect, useLoaderData, useLocation, useMatches, useNavigationType, useSearchParams, type ShouldRevalidateFunctionArgs } from 'react-router'
 import { cn } from '~/lib/cn'
 import { isPageScroll, pageScrollY, scrollPageTo } from '~/drive/lib/page-scroll'
-import { areaForPath, areaInk, areaTint } from '~/lib/nav-areas'
+import { areaForPath, areaToneVars } from '~/lib/nav-areas'
 import { LayoutOS } from '~/components/LayoutOS'
 import { useOsShellRoot } from '~/lib/os-shell'
 import { useLiveFavorites } from '~/components/favorites-live'
@@ -409,18 +409,7 @@ function MemberLayoutRoute() {
               fitViewport && 'flex flex-col md:h-dvh md:overflow-hidden',
               'os-shell bg-os-bg text-foreground',
             )}
-            style={
-              {
-                ...(embeddedArea
-                  ? {
-                      '--mode-accent': areaTint(embeddedArea.key),
-                      '--mode-accent-hover': `color-mix(in srgb, ${areaTint(embeddedArea.key)} 78%, white)`,
-                      '--mode-accent-ink': areaInk(embeddedArea.key),
-                      '--mode-accent-ink-hover': `color-mix(in srgb, ${areaInk(embeddedArea.key)} 82%, black)`,
-                    }
-                  : {}),
-              } as CSSProperties
-            }
+            style={embeddedArea ? (areaToneVars(embeddedArea.key) as CSSProperties) : undefined}
           >
             {pageContent}
           </div>

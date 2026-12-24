@@ -13,12 +13,13 @@ import {
 import { ChevronDown, MoreHorizontal, Search, Settings, type LucideIcon } from "lucide-react";
 import { IconButton } from "~/components/ui/IconButton";
 import { Menu, Popover } from "~/components/ui/floating";
+import { Segmented } from "~/components/ui/Segmented";
 import { SearchInput } from "~/components/ui/SearchInput";
-import { Tabs, type TabItem } from "~/components/ui/Tabs";
+import { Tabs, type PanelTabItem, type TabItem } from "~/components/ui/Tabs";
 import { cn } from "~/lib/cn";
 
 // The parts a dali.os hub page is built from — the hero's labelled clusters,
-// the page row (the island, the open tab's controls and the settings gear) under it, and the hairlined facts card its sections state their
+// the page row (the tabs, the open tab's controls and the settings gear) under it, and the hairlined facts card its sections state their
 // details in. Shared by the project detail page and the member profile so the
 // two read as one page shape rather than two that drift.
 
@@ -280,23 +281,14 @@ export function PageRowButton({
 
 function ToggleButtons({ control }: { control: PageToggleControl }) {
   return (
-    <div role="group" aria-label={control.label} className="inline-flex shrink-0 items-center gap-0.5">
-      {control.options.map((o) => (
-        <IconButton
-          key={o.value}
-          label={o.label}
-          icon={o.icon}
-          data-testid={o.testId}
-          aria-pressed={control.value === o.value}
-          onClick={() => control.onChange(o.value)}
-          className={cn(
-            "h-7 w-7 p-0",
-            control.value === o.value ? "bg-os-hover-strong text-foreground" : "text-os-grey hover:bg-os-hover",
-          )}
-          iconClassName="h-[15px] w-[15px]"
-        />
-      ))}
-    </div>
+    <Segmented
+      iconOnly
+      className="shrink-0"
+      ariaLabel={control.label}
+      value={control.value}
+      onChange={control.onChange}
+      options={control.options}
+    />
   );
 }
 
@@ -524,15 +516,14 @@ function controlsSignature(controls: PageRowControl[]) {
 
 export function PageTabRow({
   label,
-  tabs,
   controls = [],
   onSettings,
   settingsActive = false,
   settingsLabel = "Settings",
   className,
+  ...tabs
 }: {
   label: string;
-  tabs: TabItem[];
   /** The open tab's own actions; they swap when the tab does. */
   controls?: PageRowControl[];
   /** Shows the gear, pinned far right on every tab, outside the tablist. */
@@ -540,11 +531,11 @@ export function PageTabRow({
   settingsActive?: boolean;
   settingsLabel?: string;
   className?: string;
-}) {
+} & ({ size?: "md"; tabs: TabItem[] } | { size: "sm"; tabs: PanelTabItem[] })) {
   const [row, setRow] = useState<HTMLDivElement | null>(null);
   const [rowWidth, setRowWidth] = useState(0);
   const [density, setDensity] = useState<PageRowDensity>("full");
-  const islandRef = useRef<HTMLDivElement>(null);
+  const tabsRef = useRef<HTMLDivElement>(null);
   const clusterRef = useRef<HTMLDivElement>(null);
   const gearRef = useRef<HTMLDivElement>(null);
   const widths = useRef<Partial<Record<PageRowDensity, number>>>({});
@@ -574,9 +565,9 @@ export function PageTabRow({
     if (density !== "stacked") {
       widths.current[density] = clusterRef.current?.getBoundingClientRect().width ?? 0;
     }
-    const island = islandRef.current?.getBoundingClientRect().width ?? 0;
+    const tabsWidth = tabsRef.current?.getBoundingClientRect().width ?? 0;
     const gear = hasGear ? (gearRef.current?.getBoundingClientRect().width ?? 0) : 0;
-    const available = rowWidth - island - gear - ROW_GAP * (hasGear ? 2 : 1);
+    const available = rowWidth - tabsWidth - gear - ROW_GAP * (hasGear ? 2 : 1);
     for (const step of DENSITY_ORDER) {
       const width = widths.current[step];
       if (width === undefined || width <= available) {
@@ -587,19 +578,24 @@ export function PageTabRow({
     if (density !== "stacked") setDensity("stacked");
   }, [rowWidth, signature, density, hasGear, all.length]);
 
+  const hasTabs = tabs.tabs.length > 0;
   return (
     <div
       ref={setRow}
       data-density={density}
-      className={cn("flex flex-wrap items-center gap-x-3 gap-y-2", className)}
+      className={cn("flex flex-wrap items-center gap-x-3", className)}
     >
-      {tabs.length > 0 && (
+      {hasTabs && (
         <div
-          ref={islandRef}
-          data-slot="island"
+          ref={tabsRef}
+          data-slot="tabs"
           className={cn("shrink-0", onSettings ? "max-w-[calc(100%-4.5rem)]" : "max-w-full")}
         >
-          <Tabs items={tabs} label={label} />
+          {tabs.size === "sm" ? (
+            <Tabs size="sm" items={tabs.tabs} label={label} line={false} />
+          ) : (
+            <Tabs items={tabs.tabs} label={label} line={false} />
+          )}
         </div>
       )}
       <div
@@ -607,7 +603,7 @@ export function PageTabRow({
         data-slot="controls"
         className={cn(
           "flex items-center gap-1 empty:hidden",
-          density === "stacked" ? "order-last w-full justify-start" : "ml-auto shrink-0",
+          density === "stacked" ? "order-2 mt-3 w-full flex-wrap justify-start" : "ml-auto shrink-0",
         )}
       >
         <ControlsCluster controls={all} density={density} />
@@ -618,7 +614,7 @@ export function PageTabRow({
           data-slot="gear"
           className={cn("flex items-center gap-1", (density === "stacked" || all.length === 0) && "ml-auto")}
         >
-          {DIVIDER}
+          {hasTabs && all.length > 0 && density !== "stacked" && DIVIDER}
           <IconButton
             label={settingsLabel}
             icon={Settings}
@@ -632,6 +628,7 @@ export function PageTabRow({
           />
         </div>
       )}
+      {hasTabs && <span data-slot="line" aria-hidden className="order-1 -mt-px h-px basis-full bg-os-container" />}
     </div>
   );
 }

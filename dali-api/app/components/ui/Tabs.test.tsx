@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router";
-import { Sun } from "lucide-react";
-import { Tabs } from "./Tabs";
+import { Moon, Sun } from "lucide-react";
+import { Tabs, type PanelTabItem, type TabItem, type TabsProps } from "./Tabs";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -27,8 +27,8 @@ describe("Tabs", () => {
         createElement(Tabs, {
           label: "View",
           items: [
-            { label: "Day", active: true, onClick: () => {} },
-            { label: "Week", onClick },
+            { label: "Day", icon: Sun, active: true, onClick: () => {} },
+            { label: "Week", icon: Moon, onClick },
           ],
         }),
       );
@@ -42,56 +42,74 @@ describe("Tabs", () => {
   });
 });
 
-describe("Tabs island", () => {
-  function mountItems(
-    items: Parameters<typeof Tabs>[0]["items"],
-    size?: Parameters<typeof Tabs>[0]["size"],
-  ) {
+describe("Tabs look", () => {
+  function mountTabs(props: Omit<TabsProps, "label">) {
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
     act(() => {
-      root.render(
-        createElement(MemoryRouter, null, createElement(Tabs, { items, label: "View", size })),
-      );
+      root.render(createElement(MemoryRouter, null, createElement(Tabs, { ...props, label: "View" } as TabsProps)));
     });
     return [...container.querySelectorAll<HTMLElement>('[role="tab"], a')];
   }
+  const page = (items: Omit<TabItem, "icon">[]) => mountTabs({ items: items.map((i) => ({ ...i, icon: Sun })) });
+  const panel = (items: PanelTabItem[]) => mountTabs({ size: "sm", items });
+  const classes = (el: Element) => el.className.split(" ");
 
-  it("sits on a recessed well and raises the open tab", () => {
-    const tabs = mountItems([
-      { label: "Day", active: true, onClick: () => {} },
-      { label: "Week", onClick: () => {} },
+  it("tints only the open tab and marks it on the line", () => {
+    const [open, other] = page([{ label: "Day", active: true, onClick: () => {} }, { label: "Week", onClick: () => {} }]);
+    expect(classes(open)).toEqual(expect.arrayContaining(["bg-os-tab", "font-bold", "after:h-[2px]", "after:bg-[var(--os-accent-ink)]"]));
+    expect(classes(other)).toEqual(expect.arrayContaining(["text-os-grey", "font-medium", "hover:bg-os-tab-hover"]));
+    expect(classes(other)).not.toContain("bg-os-tab");
+  });
+
+  it("draws the line across the container unless the row around it does", () => {
+    page([{ label: "Day", active: true, onClick: () => {} }]);
+    expect(classes(container.firstElementChild!)).toContain("before:bg-os-container");
+    act(() => root.unmount());
+    container.remove();
+    mountTabs({ line: false, items: [{ label: "Day", icon: Sun, onClick: () => {} }] });
+    expect(classes(container.firstElementChild!)).not.toContain("before:bg-os-container");
+  });
+
+  it("is 38px in a page and 34px in a panel, and 40px on touch in both", () => {
+    expect(classes(page([{ label: "Day", onClick: () => {} }])[0])).toEqual(expect.arrayContaining(["h-[38px]", "touch:h-[40px]"]));
+    act(() => root.unmount());
+    container.remove();
+    expect(classes(panel([{ label: "Day", onClick: () => {} }])[0])).toEqual(expect.arrayContaining(["h-[34px]", "touch:h-[40px]"]));
+  });
+
+  it("puts an icon before the label on a page row and none in a panel", () => {
+    expect(page([{ label: "Day", onClick: () => {} }])[0].firstElementChild!.tagName).toBe("svg");
+    act(() => root.unmount());
+    container.remove();
+    expect(panel([{ label: "Day", onClick: () => {} }])[0].querySelector("svg")).toBeNull();
+  });
+
+  it("writes a count as plain text and leaves zero off", () => {
+    const tabs = page([
+      { label: "Open", count: 3, onClick: () => {} },
+      { label: "Closed", count: 0, onClick: () => {} },
+      { label: "Stuck", count: 2, countTone: "warning", onClick: () => {} },
     ]);
-    expect(container.querySelector('[role="tablist"]')!.className).toContain("bg-os-well");
-    expect(tabs[0].className).toContain("bg-os-bg");
-    expect(tabs[0].className).toContain("shadow-");
-    expect(tabs[1].className).not.toContain("bg-os-bg");
+    expect(tabs.map((t) => t.textContent)).toEqual(["Open3", "Closed", "Stuck2"]);
+    expect(tabs[2].innerHTML).toContain("text-os-amber");
+    expect(tabs[0].innerHTML).not.toContain("text-os-amber");
   });
 
-  it("grows each tab to a fingertip-sized height on touch screens", () => {
-    const tabs = mountItems([
-      { label: "Day", active: true, onClick: () => {} },
-      { label: "Week", onClick: () => {} },
+  it("says where a phase stands in words as well as a mark", () => {
+    const tabs = page([
+      { label: "Setup", mark: "done", onClick: () => {} },
+      { label: "Review", mark: "overdue", onClick: () => {} },
+      { label: "Interviews", mark: "current", onClick: () => {} },
+      { label: "Decisions", onClick: () => {} },
     ]);
-    expect(tabs.every((t) => t.className.split(" ").includes("touch:h-[40px]"))).toBe(true);
-  });
-
-  it("keeps small tabs at least 40px tall on touch screens", () => {
-    const tabs = mountItems([{ label: "Day", active: true, onClick: () => {} }], "sm");
-    expect(tabs[0].className.split(" ")).toContain("touch:min-h-[40px]");
-  });
-
-  it("renders an icon beside the label", () => {
-    const tabs = mountItems([{ label: "Day", icon: Sun, active: true, onClick: () => {} }]);
-    expect(tabs[0].querySelector("svg")).not.toBeNull();
+    expect(tabs.map((t) => t.textContent)).toEqual(["Setup Done", "Review Overdue", "Interviews Current", "Decisions"]);
+    expect(tabs[3].querySelector("[data-mark]")).toBeNull();
   });
 
   it("renders real links with aria-current when every tab has an href", () => {
-    const tabs = mountItems([
-      { label: "One", href: "/one", active: true },
-      { label: "Two", href: "/two" },
-    ]);
+    const tabs = page([{ label: "One", href: "/one", active: true }, { label: "Two", href: "/two" }]);
     expect(container.querySelector('[role="tablist"]')).toBeNull();
     expect(container.querySelector("nav")!.getAttribute("aria-label")).toBe("View");
     expect(tabs.map((t) => t.getAttribute("href"))).toEqual(["/one", "/two"]);
@@ -102,7 +120,7 @@ describe("Tabs island", () => {
     const onA = vi.fn();
     const onB = vi.fn();
     const onC = vi.fn();
-    const tabs = mountItems([
+    const tabs = panel([
       { label: "A", active: true, onClick: onA },
       { label: "B", onClick: onB },
       { label: "C", onClick: onC },
@@ -130,6 +148,7 @@ describe("Tabs overflow", () => {
 
   let restoreLayout: (() => void) | null = null;
   afterEach(() => {
+    vi.unstubAllGlobals();
     restoreLayout?.();
     restoreLayout = null;
   });
@@ -159,6 +178,7 @@ describe("Tabs overflow", () => {
     root = createRoot(container);
     const items = ["Progress", "Drive", "Details", "Mentorship"].map((label, i) => ({
       label,
+      icon: Sun,
       active: i === active,
       ...(links ? { href: `/${label}` } : { onClick: () => {} }),
     }));
@@ -172,6 +192,45 @@ describe("Tabs overflow", () => {
     stubLayout();
     const track = mount(3);
     expect(track.scrollLeft).toBe(150);
+  });
+
+  it("keeps the open tab visible when the pane narrows, without snapping back on a manual scroll", () => {
+    stubLayout();
+    const callbacks = new Set<() => void>();
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(private callback: () => void) {}
+        observe() {
+          callbacks.add(this.callback);
+        }
+        disconnect() {
+          callbacks.delete(this.callback);
+        }
+      },
+    );
+    const track = mount(3);
+    act(() => {
+      track.scrollLeft = 0;
+      track.dispatchEvent(new Event("scroll"));
+    });
+    expect(track.scrollLeft).toBe(0);
+    act(() => callbacks.forEach((measure) => measure()));
+    expect(track.scrollLeft).toBe(150);
+    expect(track.hasAttribute("data-overflow-start")).toBe(true);
+  });
+
+  it("shows no fade when the last tab fits, whatever scrollWidth says", () => {
+    stubLayout();
+    const track = mount(3);
+    Object.defineProperty(track, "clientWidth", { value: 400 });
+    Object.defineProperty(track, "scrollWidth", { value: 470 });
+    act(() => {
+      track.scrollLeft = 0;
+      track.dispatchEvent(new Event("scroll"));
+    });
+    expect(track.hasAttribute("data-overflow-end")).toBe(false);
+    expect(track.hasAttribute("data-overflow-start")).toBe(false);
   });
 
   it("does the same for a strip of links", () => {
@@ -206,7 +265,7 @@ describe("Tabs overflow", () => {
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
-    const items = (labels: string[]) => labels.map((label, i) => ({ label, active: i === 0, onClick: () => {} }));
+    const items = (labels: string[]) => labels.map((label, i) => ({ label, icon: Sun, active: i === 0, onClick: () => {} }));
     act(() => root.render(createElement(Tabs, { items: items(["A", "B"]), label: "Sections" })));
     const track = container.querySelector<HTMLElement>('[role="tablist"]')!;
     expect(track.hasAttribute("data-overflow-end")).toBe(false);

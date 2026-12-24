@@ -397,7 +397,6 @@ export function BannerEditor({ data }: { data: EditorData }) {
               <span className="text-sm text-os-grey">How often</span>
               <Segmented<BannerFrequency>
                 ariaLabel="How often"
-                size="md"
                 value={draft.frequency}
                 onChange={(frequency) => patch({ frequency })}
                 options={draft.untilFormId ? frequencyOptions.filter((o) => o.value !== "Once") : frequencyOptions}
@@ -427,7 +426,6 @@ export function BannerEditor({ data }: { data: EditorData }) {
           <Panel title="Show until">
             <Segmented<"always" | "form">
               ariaLabel="Show until"
-              size="md"
               value={draft.untilFormId === null ? "always" : "form"}
               onChange={(v) =>
                 patch(v === "always" ? { untilFormId: null } : { untilFormId: data.forms[0]?.id ?? "" })

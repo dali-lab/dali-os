@@ -157,6 +157,7 @@ export function RolesDomainsPage({ data }: { data: Data }) {
           containerClassName="w-full md:w-80"
         />
         <Tabs
+          size="sm"
           label="Role"
           className="no-scrollbar max-w-full overflow-x-auto"
           items={(
@@ -392,7 +393,6 @@ function MemberAccessDrawer({
           {viewerIsAdmin && !m.envAdmin ? (
             <Segmented<LabAccess>
               ariaLabel="Lab access"
-              size="md"
               value={m.access}
               onChange={setAccess}
               options={ACCESS_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}

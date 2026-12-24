@@ -122,13 +122,16 @@ describe("portal.hiring page", () => {
     expect(doc.querySelector("button[aria-expanded]")?.getAttribute("aria-expanded")).toBe("true");
   });
 
-  it("switches cycles with the shared segmented nav", () => {
+  it("picks the cycle from a select, showing the open one", () => {
     const doc = render({ cycleChoices: [{ id: "c1", name: "Winter 2027" }, { id: "c0", name: "Fall 2026" }] });
-    const nav = doc.querySelector('nav[aria-label="Cycles"]')!;
-    expect([...nav.querySelectorAll("a")].map((a) => [a.getAttribute("href"), a.getAttribute("aria-current")])).toEqual([
-      ["?cycle=c1", "page"],
-      ["?cycle=c0", null],
-    ]);
+    const trigger = doc.querySelector('button[aria-label="Cycle"]')!;
+    expect(trigger.getAttribute("aria-haspopup")).toBe("listbox");
+    expect(trigger.textContent).toContain("Winter 2027");
+  });
+
+  it("offers no cycle select when there is only one", () => {
+    const doc = render({ cycleChoices: [{ id: "c1", name: "Winter 2027" }] });
+    expect(doc.querySelector('button[aria-label="Cycle"]')).toBeNull();
   });
 
   it("points to courses and past applications when no cycle is open", () => {

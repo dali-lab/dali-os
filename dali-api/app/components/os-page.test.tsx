@@ -19,10 +19,10 @@ beforeEach(() => {
   vi.stubGlobal(
     "ResizeObserver",
     class {
-      constructor(cb: (entries: { contentRect: { width: number } }[]) => void) {
-        resize = (width) => act(() => cb([{ contentRect: { width } }]));
+      constructor(private cb: (entries: { contentRect: { width: number } }[]) => void) {}
+      observe(el: Element) {
+        if (el.hasAttribute("data-density")) resize = (width) => act(() => this.cb([{ contentRect: { width } }]));
       }
-      observe() {}
       disconnect() {}
     },
   );
@@ -34,7 +34,7 @@ const TABS = [
   { label: "Drive", icon: Download, onClick: () => {} },
 ];
 
-const WIDTHS = { island: 200, gear: 28, controls: { full: 400, icons: 250, menu: 120 } as Record<string, number> };
+const WIDTHS = { tabs: 200, gear: 28, controls: { full: 400, icons: 250, menu: 120 } as Record<string, number> };
 let spy: ReturnType<typeof vi.spyOn> | null = null;
 
 function mockWidths(widths = WIDTHS) {
@@ -42,7 +42,7 @@ function mockWidths(widths = WIDTHS) {
     const slot = this.dataset.slot;
     const density = this.closest("[data-density]")?.getAttribute("data-density") ?? "full";
     const width =
-      slot === "island" ? widths.island : slot === "gear" ? widths.gear : slot === "controls" ? (widths.controls[density] ?? 0) : 0;
+      slot === "tabs" ? widths.tabs : slot === "gear" ? widths.gear : slot === "controls" ? (widths.controls[density] ?? 0) : 0;
     return { width, height: 28, top: 0, left: 0, right: width, bottom: 28, x: 0, y: 0, toJSON() {} } as DOMRect;
   });
 }
@@ -71,12 +71,12 @@ const densityOf = (c: HTMLElement) => c.firstElementChild!.getAttribute("data-de
 const byText = (c: HTMLElement, text: string) =>
   [...c.querySelectorAll("button")].find((b) => b.textContent?.trim() === text);
 
-function mountRow(extra: Partial<Parameters<typeof PageTabRow>[0]> = {}) {
+function mountRow(extra: { onSettings?: () => void } = {}) {
   return renderDom(<PageTabRow label="Sections" tabs={TABS} controls={controls()} {...extra} />);
 }
 
 describe("PageTabRow", () => {
-  it("renders the island, the controls and the gear, with the gear outside the tablist", () => {
+  it("renders the tabs, the controls and the gear, with the gear outside the tablist", () => {
     const onSettings = vi.fn();
     const { container } = mountRow({ onSettings });
     const list = container.querySelector('[role="tablist"]')!;
@@ -94,16 +94,16 @@ describe("PageTabRow", () => {
     expect(container.querySelector('button[aria-label="Settings"]')).toBeNull();
   });
 
-  it("caps the tab island at the row width so a long tab strip scrolls instead of running off the page", () => {
+  it("caps the tab row at the row width so a long tab strip scrolls instead of running off the page", () => {
     const { container } = renderDom(<PageTabRow label="Sections" tabs={TABS} />);
-    expect(container.querySelector('[data-slot="island"]')!.classList).toContain("max-w-full");
+    expect(container.querySelector('[data-slot="tabs"]')!.classList).toContain("max-w-full");
   });
 
-  it("leaves room beside the island for the gear, so a long strip scrolls and the gear stays on its row", () => {
+  it("leaves room beside the tabs for the gear, so a long strip scrolls and the gear stays on its row", () => {
     const { container } = renderDom(<PageTabRow label="Sections" tabs={TABS} onSettings={() => {}} />);
-    const island = container.querySelector('[data-slot="island"]')!;
-    expect(island.classList).toContain("max-w-[calc(100%-4.5rem)]");
-    expect(island.classList).not.toContain("max-w-full");
+    const tabs = container.querySelector('[data-slot="tabs"]')!;
+    expect(tabs.classList).toContain("max-w-[calc(100%-4.5rem)]");
+    expect(tabs.classList).not.toContain("max-w-full");
   });
 
   it("hides an empty controls slot so it takes no gap, and keeps the gear pinned right", () => {
@@ -141,7 +141,7 @@ describe("PageTabRow", () => {
     expect(densityOf(container)).toBe("full");
     expect(byText(container, "Export")).toBeDefined();
     expect(container.querySelector('input[aria-label="Search files"]')).not.toBeNull();
-    expect(container.querySelector('[role="group"][aria-label="View"]')).not.toBeNull();
+    expect(container.querySelector('[role="radiogroup"][aria-label="View"]')).not.toBeNull();
   });
 
   it("drops secondary controls to icons when the labeled set no longer fits", () => {
@@ -164,7 +164,7 @@ describe("PageTabRow", () => {
     expect(container.querySelector('input[aria-label="Search files"]')).toBeNull();
     expect(container.querySelector('button[aria-label="Search files"]')).not.toBeNull();
     expect(container.querySelector('button[aria-label="Export"]')).toBeNull();
-    expect(container.querySelector('[role="group"][aria-label="View"]')).toBeNull();
+    expect(container.querySelector('[role="radiogroup"][aria-label="View"]')).toBeNull();
     expect(container.querySelector('button[aria-label="More actions"]')).not.toBeNull();
     click(byText(container, "New")!);
     expect(onNew).toHaveBeenCalledOnce();
@@ -179,14 +179,16 @@ describe("PageTabRow", () => {
     expect(items).toEqual(expect.arrayContaining(["Export", "List view", "Grid view"]));
   });
 
-  it("moves the controls to their own row when even the menu does not fit, leaving the island and gear on the first", () => {
+  it("moves the controls to their own row when even the menu does not fit, leaving the tabs and gear on the first", () => {
     mockWidths();
     const { container } = mountRow({ onSettings: () => {} });
     resize!(300);
     const row = container.firstElementChild!;
     expect(row.getAttribute("data-density")).toBe("stacked");
     const controlsWrap = row.querySelector('[data-slot="controls"]')!;
-    expect(controlsWrap.className).toContain("order-last");
+    const line = row.querySelector('[data-slot="line"]')!;
+    expect(line.classList).toContain("order-1");
+    expect(controlsWrap.classList).toContain("order-2");
     expect(controlsWrap.className).toContain("w-full");
     expect(container.querySelector('[role="tablist"]')).not.toBeNull();
     expect(container.querySelector('button[aria-label="Settings"]')).not.toBeNull();

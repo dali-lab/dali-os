@@ -1889,9 +1889,6 @@ a.dali-cmp-coll__tile:focus-visible { outline: none; box-shadow: 0 0 0 2px color
 .dali-cmp-piece--add:focus-visible { outline: none; }
 .dali-cmp-piece--add:focus-visible .dali-cmp-piece__art { opacity: 1; box-shadow: 0 0 0 2px var(--os-accent-ink); }
 @media (prefers-reduced-motion: reduce) { .dali-cmp-piece__edithint, .dali-cmp-piece__grip { transition: none; } }
-.dali-cmp-piece__tabs { display: flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--color-os-hover); }
-.dali-cmp-piece__tabs button { flex: 1; height: 26px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: inherit; font-size: 12.5px; font-weight: 500; opacity: 0.65; cursor: pointer; transition: background-color 0.14s ease-out, opacity 0.14s ease-out; }
-.dali-cmp-piece__tabs button[aria-selected="true"] { background: var(--color-os-bg); opacity: 1; box-shadow: 0 0 0 1px var(--color-os-container); }
 .dali-cmp-piece--edit .dali-cmp-sub.dali-cmp-piece__titlefield { font-size: 0.875em; opacity: 0.7; }
 .dali-cmp-row__thumb { width: 198px; }
 .dali-cmp-rowform__media .dali-cmp-row__thumb { width: 112px; }

@@ -194,7 +194,7 @@
   --color-os-on-band-meta: rgba(255, 255, 255, 0.78);  /* band meta line */
   --color-os-band-line:    rgba(255, 255, 255, 0.28);  /* chip borders */
   --color-os-band-chip:    rgba(20, 24, 34, 0.5);  /* chip fill over the band */
-  --color-os-well:         #222229;  /* inputs, nested rows */
+  --color-os-well:         #141418;  /* inputs, nested rows */
   --color-os-container:    #3f3f48;  /* borders, chips, active fill */
   --color-os-container-hi: #54545f;  /* hover border */
   /* The page accent follows the mode: the shell sets --mode-accent (the active
@@ -235,6 +235,12 @@
   --color-os-hover-strong: rgba(255, 255, 255, 0.10);
   /* The scrim behind a dialog or the mobile nav. */
   --color-os-overlay:      rgba(10, 13, 10, 0.6);
+
+  /* The open tab: the section color mixed over whatever it sits on, so it works
+     on the page, a card and a dialog. Only ui/Tabs.tsx draws it. */
+  --color-os-tab:          color-mix(in srgb, var(--mode-accent, #8fb6f2) 24%, transparent);
+  --color-os-tab-hover:    color-mix(in srgb, var(--color-os-fg) 8%, transparent);
+  --color-os-switch-thumb: #40404c;
 
   --radius-os-card: 12px;
   --radius-os-item: 8px;
@@ -1491,7 +1497,7 @@ html.light .os-shell,
   --color-os-on-band-meta: rgba(255, 255, 255, 0.78);
   --color-os-band-line:    rgba(255, 255, 255, 0.28);
   --color-os-band-chip:    rgba(20, 24, 34, 0.5);
-  --color-os-well:         #eaeff5;  /* inputs, nested rows */
+  --color-os-well:         #e3e9f0;  /* inputs, nested rows */
   --color-os-container:    #ccd7e2;  /* borders, chips, active fill */
   --color-os-container-hi: #a9b9c9;  /* hover border */
   /* The mode accent again, in each area's on-white ink (see AREA_TONES). */
@@ -1514,6 +1520,7 @@ html.light .os-shell,
      power cut. The dialog still has to be the only live surface, so the scrim
      keeps the navy and gives up the density. */
   --color-os-overlay:      rgba(19, 41, 58, 0.38);
+  --color-os-switch-thumb: #ffffff;
 
   /* Light takes the same three hues at mid tone: vivid enough to be a plate
      rather than a wash, light enough not to be a slab on a page this pale.
@@ -1642,6 +1649,8 @@ html.os-shell {
   --color-os-accent-ink: var(--os-accent-ink);
   --color-os-focus: var(--os-accent-ink);
   --color-os-on-accent: color-mix(in srgb, var(--mode-accent-ink, #2f5fb5) 55%, black);
+  --color-os-tab: color-mix(in srgb, var(--mode-accent, #8fb6f2) 24%, transparent);
+  --color-os-tab-hover: color-mix(in srgb, var(--color-os-fg) 8%, transparent);
 
   /* Kanban column headers: a tint of the stage hue, not the 0.8-alpha band,
      so five solid bands don't compete with the area accent. Read only through
@@ -1664,6 +1673,8 @@ html.os-shell {
 html.light .os-shell,
 html.light.os-shell {
   --os-accent-ink: var(--mode-accent-ink, #2f5fb5);
+  --color-os-tab: color-mix(in srgb, var(--mode-accent, #8fb6f2) var(--mode-tab-mix, 36%), transparent);
+  --color-os-tab-hover: color-mix(in srgb, var(--color-os-fg) 4%, transparent);
   --os-status-backlog-header:   color-mix(in srgb, var(--os-status-backlog-fill) 40%, var(--color-os-card));
   --os-status-todo-header:      color-mix(in srgb, var(--os-status-todo-fill) 28%, var(--color-os-card));
   --os-status-progress-header:  color-mix(in srgb, var(--os-status-progress-fill) 28%, var(--color-os-card));

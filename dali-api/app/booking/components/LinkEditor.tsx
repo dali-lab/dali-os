@@ -381,7 +381,6 @@ export function LinkEditor(props: LinkEditorProps) {
         <Section title="Kind">
           <Segmented
             ariaLabel="Kind"
-            size="md"
             fullWidth
             value={draft.kind}
             onChange={(v) => set("kind", v)}
@@ -606,7 +605,6 @@ export function LinkEditor(props: LinkEditorProps) {
         <Section title="Who can book">
           <Segmented
             ariaLabel="Who can book"
-            size="md"
             value={draft.audience}
             onChange={(v) => set("audience", v)}
             options={[

@@ -11,18 +11,21 @@ import {
   LayoutDashboard,
   Mail,
   Receipt,
+  Scale,
   ScrollText,
   SendHorizonal,
   Server,
   ShieldBan,
   Sparkles,
   UserCog,
+  UserPlus,
   Users,
 } from "lucide-react";
-import { NavLink, useRouteLoaderData } from "react-router";
+import { useRouteLoaderData } from "react-router";
 import type { ReactNode } from "react";
 import { cn } from "~/lib/cn";
 import { useFeatureFlags } from "~/components/FeatureFlags";
+import { OsTabStrip } from "~/components/os-section";
 import { useOsChrome } from "~/components/os-chrome";
 import { clusterTrail, type NavCluster, type NavSection } from "~/lib/cluster-nav";
 
@@ -57,8 +60,8 @@ export const ADMIN_SECTIONS: AdminSection[] = [
     icon: Receipt,
     adminOnly: true,
     sections: [
-      { key: "hire-setup", label: "Hire setup", to: "/admin/payroll/hire-setup", icon: Receipt, description: "The per-term payroll export: project, Core, Instructor and Technigala hires." },
-      { key: "reconcile", label: "Reconcile", to: "/admin/payroll/reconcile", icon: Receipt, description: "TimesheetX actuals against DALI OS staffing, by project and student." },
+      { key: "hire-setup", label: "Hire setup", to: "/admin/payroll/hire-setup", icon: UserPlus, description: "The per-term payroll export: project, Core, Instructor and Technigala hires." },
+      { key: "reconcile", label: "Reconcile", to: "/admin/payroll/reconcile", icon: Scale, description: "TimesheetX actuals against DALI OS staffing, by project and student." },
     ],
   }),
   section({
@@ -230,27 +233,7 @@ export function AdminSectionHeader({
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </header>
-      {tabs.length > 1 && (
-        <nav aria-label={`${section.label} tools`} className="flex gap-7 overflow-x-auto border-b border-os-container">
-          {tabs.map((t) => (
-            <NavLink
-              key={t.key}
-              to={t.to}
-              prefetch="intent"
-              className={({ isActive }) =>
-                cn(
-                  "-mb-px whitespace-nowrap border-b-2 pb-3 text-[15px] transition-colors",
-                  isActive
-                    ? "border-os-accent font-semibold text-foreground"
-                    : "border-transparent text-os-grey hover:text-foreground",
-                )
-              }
-            >
-              {t.label}
-            </NavLink>
-          ))}
-        </nav>
-      )}
+      {tabs.length > 1 && <OsTabStrip label={`${section.label} tools`} tabs={tabs} prefetch="intent" />}
     </div>
   );
 }

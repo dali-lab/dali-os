@@ -1,3 +1,4 @@
+import { Tabs } from "~/components/ui/Tabs";
 import { GripVertical, ImagePlus, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useToast } from "~/components/ui/toast";
@@ -185,13 +186,14 @@ export function GalleryEditor({
             />
             {sel === i && (
               <EditPopover anchor={anchor} excludeRef={pieceRef} ariaLabel={`Edit ${it.title || "piece"}`} onClose={() => select(null)}>
-                <div className="dali-cmp-piece__tabs" role="tablist" aria-label="Image source">
-                  {(["upload", "link"] as const).map((t) => (
-                    <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>
-                      {t === "upload" ? "Upload" : "Link"}
-                    </button>
-                  ))}
-                </div>
+                <Tabs
+                  size="sm"
+                  label="Image source"
+                  items={[
+                    { label: "Upload", active: tab === "upload", onClick: () => setTab("upload") },
+                    { label: "Link", active: tab === "link", onClick: () => setTab("link") },
+                  ]}
+                />
                 {tab === "upload" ? (
                   <div className="flex items-center gap-2">
                     <Button variant="secondary" size="sm" disabled={uploading} onClick={() => fileRef.current?.click()}>

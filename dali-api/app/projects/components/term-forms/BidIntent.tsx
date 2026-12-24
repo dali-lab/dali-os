@@ -33,7 +33,6 @@ export function IntentGroupBar({
   return (
     <Segmented<IntentFilter>
       ariaLabel="Missing bids by intent"
-      look="pills"
       value={value}
       onChange={onChange}
       className="self-start"

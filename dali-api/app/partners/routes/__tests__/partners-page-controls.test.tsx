@@ -73,7 +73,7 @@ describe("Partner pages hand their controls to the page row", () => {
     await settle();
     const r = row(container);
     expect(r.textContent).toContain("3 of 10 replied");
-    expect(r.querySelector('[role="group"][aria-label="Group by"]')).not.toBeNull();
+    expect(r.querySelector('[role="radiogroup"][aria-label="Group by"]')).not.toBeNull();
     const backlog = labelled(container, "Include backlog") ?? [...r.querySelectorAll("button")].find((b) => b.textContent === "Include backlog")!;
     expect(backlog.getAttribute("aria-pressed")).toBe("false");
     click(backlog);

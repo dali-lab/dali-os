@@ -484,8 +484,6 @@ function StatusTabs({ status }: { status: MemberStatus }) {
       value={status}
       onChange={set}
       ariaLabel="Member status"
-      size="md"
-      pill
       options={[
         { value: "active", label: "Active" },
         { value: "alumni", label: "Alumni" },

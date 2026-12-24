@@ -157,7 +157,6 @@ function LegacyTimelineControls() {
       {zoom === "term" && boardKind === "Standard" && (
         <Segmented
           ariaLabel="Epics shown"
-          size="sm"
           className="ml-auto"
           value={epicScope}
           onChange={setEpicScope}

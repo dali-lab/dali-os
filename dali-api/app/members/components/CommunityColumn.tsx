@@ -389,7 +389,6 @@ export function CommunityColumn(p: CommunityColumnProps) {
         ]}
         ariaLabel="Show"
         fullWidth
-        size="md"
         className="shrink-0"
       />
 

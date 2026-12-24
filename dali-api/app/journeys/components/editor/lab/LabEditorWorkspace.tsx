@@ -1,3 +1,4 @@
+import { Tabs } from "~/components/ui/Tabs";
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import type { Lab, LabStep } from "~/journeys/lib/types";
@@ -79,21 +80,15 @@ export function LabEditorWorkspace({ lab, onChange }: { lab: Lab; onChange: (fn:
 
   const settings = (
     <div className="flex h-full flex-col bg-os-bg">
-      <div role="tablist" aria-label="Lab settings" className="flex h-10 shrink-0 gap-5 border-b border-os-container px-4">
-        {(["steps", "preview"] as const).map((t) => (
-          <button
-            key={t}
-            type="button"
-            role="tab"
-            aria-selected={rightTab === t}
-            onClick={() => setRightTab(t)}
-            className={cn("relative text-sm transition-colors", rightTab === t ? "text-foreground" : "text-os-grey hover:text-foreground")}
-          >
-            {t === "steps" ? "Guide and steps" : "Preview"}
-            {t === "steps" && <span className="ml-1.5 text-xs tabular-nums text-os-muted">{lab.steps.length}</span>}
-            {rightTab === t && <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-os-accent" aria-hidden />}
-          </button>
-        ))}
+      <div className="shrink-0 px-4 pt-1.5">
+        <Tabs
+          size="sm"
+          label="Lab settings"
+          items={[
+            { label: "Guide and steps", count: lab.steps.length, active: rightTab === "steps", onClick: () => setRightTab("steps") },
+            { label: "Preview", active: rightTab === "preview", onClick: () => setRightTab("preview") },
+          ]}
+        />
       </div>
 
       {rightTab === "steps" ? (

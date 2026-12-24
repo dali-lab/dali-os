@@ -1029,7 +1029,6 @@ export function FormBuilderTab({
               <div className="flex items-center gap-3">
                 <Segmented
                   ariaLabel="Files per answer"
-                  size="md"
                   value={editForm.data?.exactFiles ? 'exactly' : 'upTo'}
                   onChange={(next) =>
                     setEditForm({

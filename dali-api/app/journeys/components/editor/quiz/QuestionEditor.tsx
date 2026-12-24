@@ -32,7 +32,6 @@ export function QuestionEditor({
         <h3 className="text-2xl font-semibold tracking-tight">Question {index + 1}</h3>
         <Segmented
           ariaLabel="Question type"
-          size="md"
           value={question.type}
           options={TYPES}
           onChange={(type) => onChange(changeQuestionType(question, type))}

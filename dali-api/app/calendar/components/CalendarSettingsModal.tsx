@@ -111,11 +111,11 @@ export function CalendarSettingsModal({
 
         <div className="flex min-w-0 flex-1 flex-col overflow-y-auto px-5 py-5 sm:px-6">
           <Tabs
+            size="sm"
             className="mb-4 sm:hidden"
             label="Settings section"
             items={SECTIONS.map((s) => ({
               label: s.label,
-              icon: s.icon,
               active: s.id === section,
               onClick: () => setSection(s.id),
             }))}

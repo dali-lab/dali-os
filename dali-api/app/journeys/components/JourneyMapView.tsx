@@ -178,7 +178,6 @@ export function JourneyMapView({ data, links }: { data: JourneyMapData; links: L
           <div className="ml-auto">
             <Segmented
               ariaLabel="Module layout"
-              size="sm"
               value={layout}
               onChange={setLayout}
               options={[

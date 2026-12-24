@@ -51,7 +51,6 @@ export function ReviewsPage() {
           <Segmented
             ariaLabel="Filter reviews"
             fullWidth
-            size="md"
             value={filter}
             onChange={setFilter}
             options={[

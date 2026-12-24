@@ -258,7 +258,6 @@ export function NotificationsSettingsBlock({
             <span className="text-sm text-os-grey">Digests arrive at</span>
             <Segmented
               ariaLabel="Digest time"
-              size="md"
               value={String(hour)}
               onChange={(v) =>
                 hourFetcher.submit({ intent: "digest-hour", hour: v }, { method: "post", action })

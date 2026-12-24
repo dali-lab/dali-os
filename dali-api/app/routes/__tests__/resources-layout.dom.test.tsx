@@ -69,7 +69,7 @@ describe("Resources layout", () => {
     await settle();
     expect(container.querySelector("nav")).toBeNull();
     expect(container.querySelector('[role="tablist"]')).toBeNull();
-    expect(container.querySelector('[data-slot="island"]')).toBeNull();
+    expect(container.querySelector('[data-slot="tabs"]')).toBeNull();
     expect(rowButtons(container)).toEqual(["Preview", "Delete", "Edit hub details"]);
   });
 

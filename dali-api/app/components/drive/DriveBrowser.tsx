@@ -63,6 +63,13 @@ import { canDo } from "~/drive/lib/item-can";
 import { canRenameInPlace } from "~/components/drive/item-menu";
 import type { RowHandlers, RowActions } from "./row-types";
 import { TextInput } from "~/components/ui/TextInput";
+import { Segmented, type SegmentedOption } from "~/components/ui/Segmented";
+
+const VIEW_OPTIONS = [
+  { value: "columns", label: "Column view", icon: Columns, testId: "drive-view-columns" },
+  { value: "list", label: "List view", icon: ListIcon, testId: "drive-view-list" },
+  { value: "grid", label: "Grid view", icon: LayoutGrid, testId: "drive-view-grid" },
+] satisfies SegmentedOption<ViewMode>[];
 export type { RowHandlers, RowActions } from "./row-types";
 export type { FileDropOptions } from "./drop-zone";
 
@@ -757,30 +764,8 @@ export function DriveBrowser({
   );
 
   const viewToggle = (
-    <div className="inline-flex shrink-0 items-center gap-1">
-      {(
-        [
-          ["columns", Columns, "Column view"],
-          ["list", ListIcon, "List view"],
-          ["grid", LayoutGrid, "Grid view"],
-        ] as const
-      ).map(([mode, Icon, label]) => (
-        <Tooltip key={mode} content={label}>
-          <button
-            type="button"
-            data-testid={`drive-view-${mode}`}
-            aria-label={label}
-            aria-pressed={viewMode === mode}
-            onClick={(e) => {
-              e.stopPropagation();
-              changeView(mode);
-            }}
-            className={cn("os-icon-btn", viewMode === mode && "bg-os-container text-foreground")}
-          >
-            <Icon className="w-4 h-4" />
-          </button>
-        </Tooltip>
-      ))}
+    <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
+      <Segmented iconOnly ariaLabel="View" value={viewMode} onChange={changeView} options={VIEW_OPTIONS} />
     </div>
   );
 
@@ -889,11 +874,7 @@ export function DriveBrowser({
         label: "View",
         value: viewMode,
         onChange: (v) => changeView(v as ViewMode),
-        options: [
-          { value: "columns", label: "Column view", icon: Columns, testId: "drive-view-columns" },
-          { value: "list", label: "List view", icon: ListIcon, testId: "drive-view-list" },
-          { value: "grid", label: "Grid view", icon: LayoutGrid, testId: "drive-view-grid" },
-        ],
+        options: VIEW_OPTIONS,
       };
 
   const draggedCount = activeDrag ? draggedItemsFor(activeDrag).length : 0;

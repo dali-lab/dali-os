@@ -11,7 +11,7 @@ import { ApplicantErrorBoundary } from "~/components/ApplicantErrorBoundary";
 import { Confetti } from "~/components/Confetti";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { buttonClasses } from "~/components/ui/Button";
-import { Tabs } from "~/components/ui/Tabs";
+import { Select } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { withdrawDomainApplication } from "~/hiring/lib/domain-withdraw.server";
@@ -257,15 +257,14 @@ export default function Portal() {
           </h1>
           {cycleStatus === "Open" && deadline && <DeadlineLine closeDate={deadline} originalCloseDate={deadlineOriginal} timeZone={viewerTimeZone} />}
           {cycleChoices.length > 1 && (
-            <Tabs
-              label="Cycles"
-              className="mt-4"
-              items={cycleChoices.map((c) => ({
-                label: c.name,
-                href: `?cycle=${c.id}`,
-                active: c.id === cycleId,
-              }))}
-            />
+            <div className="mt-4 w-64 max-w-full">
+              <Select
+                ariaLabel="Cycle"
+                value={cycleId ?? ""}
+                onChange={(id) => setSearchParams({ cycle: id })}
+                options={cycleChoices.map((c) => ({ value: c.id, label: c.name }))}
+              />
+            </div>
           )}
         </div>
       </div>

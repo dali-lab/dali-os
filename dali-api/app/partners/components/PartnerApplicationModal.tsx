@@ -436,10 +436,10 @@ export function PartnerApplicationModal({
           ) : (
             <>
             <PageTabRow
+              size="sm"
               label="Application sections"
               tabs={tabs.map((t) => ({
                 label: t.label,
-                icon: t.icon,
                 active: tab === t.key,
                 onClick: () => setTab(t.key),
               }))}

@@ -22,7 +22,7 @@ export default function CoreCommunicationsLayout() {
   const { pathname } = useLocation();
   const tabs = cluster.sections
     .filter((s) => !s.flag || flags[s.flag])
-    .map((s) => ({ label: s.label, href: s.to, active: pathname === s.to || pathname.startsWith(`${s.to}/`) }));
+    .map((s) => ({ label: s.label, icon: s.icon, href: s.to, active: pathname === s.to || pathname.startsWith(`${s.to}/`) }));
   return (
     <div className="flex flex-col gap-6">
       <h1 className="sr-only">{cluster.label}</h1>

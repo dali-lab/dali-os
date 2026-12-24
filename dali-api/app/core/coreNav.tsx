@@ -1,4 +1,4 @@
-import { ClipboardCheck, FolderCog, GalleryHorizontal, Hash, Mail, Mails, Megaphone, Shield } from "lucide-react";
+import { ClipboardCheck, FileText, FolderCog, GalleryHorizontal, Hash, Mail, Mails, Megaphone, Shield } from "lucide-react";
 import { ClusterHub } from "~/components/ClusterHub";
 import {
   clusterTrail,
@@ -54,7 +54,7 @@ export const CORE_CLUSTERS: NavCluster[] = [
         key: "email",
         label: "Email templates",
         to: "/core/communications/email",
-        icon: Mail,
+        icon: FileText,
         description:
           "The words in every email the app sends, from hiring decisions to course notices. Edited in place and shared by every cycle and course.",
       },

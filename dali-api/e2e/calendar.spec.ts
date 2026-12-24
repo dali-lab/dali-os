@@ -152,7 +152,7 @@ test.describe('timesheet', () => {
   test('logging hours shows them in the timesheet after a reload', async ({ page, loginAs }) => {
     await loginAs({ daliEmail: ORGANIZER.email });
     await page.goto(`/calendar?anchor=${day}`);
-    await page.getByRole('tab', { name: 'Timesheet' }).click();
+    await page.getByRole('radio', { name: 'Timesheet' }).click();
     await page.getByRole('button', { name: 'Log hours' }).click();
     const dialog = page.getByRole('dialog', { name: 'New timesheet entry' });
     await dialog.getByPlaceholder('What did you work on?').fill(note);
@@ -167,8 +167,8 @@ test.describe('timesheet', () => {
     expect(added.ok(), added.url()).toBe(true);
 
     await page.reload();
-    await page.getByRole('tab', { name: 'Timesheet' }).click();
-    await page.getByLabel('Hours totalled over').getByRole('tab', { name: 'Week' }).click();
+    await page.getByRole('radio', { name: 'Timesheet' }).click();
+    await page.getByLabel('Hours totalled over').getByRole('radio', { name: 'Week' }).click();
     await expect(page.getByText(note)).toBeVisible();
     await expect(page.getByText('Total').locator('..')).toContainText('1.0h');
   });

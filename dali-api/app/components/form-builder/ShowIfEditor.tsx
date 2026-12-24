@@ -79,7 +79,6 @@ export function ShowIfEditor({
         <span className="text-sm font-medium text-foreground/80">{label}</span>
         <Segmented
           ariaLabel={label}
-          size="md"
           value={rule ? 'when' : 'always'}
           onChange={(next) =>
             setRule(

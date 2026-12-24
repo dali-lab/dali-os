@@ -89,7 +89,6 @@ export function SlideEditorWorkspace({
               <h3 className="text-lg font-semibold tracking-tight">Slide {index + 1}</h3>
               <Segmented
                 ariaLabel="Slide layout"
-                size="md"
                 value={slide.layout}
                 options={LAYOUTS}
                 onChange={(layout) => updateSlide(changeSlideLayout(slide, layout))}

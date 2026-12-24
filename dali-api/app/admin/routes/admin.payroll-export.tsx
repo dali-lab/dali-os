@@ -469,7 +469,6 @@ export default function PayrollExport() {
             ariaLabel="Filter by role"
             value={view}
             onChange={setView}
-            size="md"
             options={[
               { value: "all", label: "All", count: rows.length },
               { value: "Project", label: "Projects", count: projectRows.length },

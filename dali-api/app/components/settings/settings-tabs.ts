@@ -1,13 +1,14 @@
+import { Bell, KeyRound, Plug, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import type { OsTab } from "~/components/os-section";
 
 export type SettingsTabKey = "general" | "notifications" | "connections" | "developer" | "security";
 
 export const SETTINGS_TABS: (OsTab & { key: SettingsTabKey })[] = [
-  { key: "general", label: "General", to: "/settings/general" },
-  { key: "notifications", label: "Notifications", to: "/settings/notifications" },
-  { key: "connections", label: "Connections", to: "/settings/connections" },
-  { key: "developer", label: "API keys & webhooks", to: "/settings/developer" },
-  { key: "security", label: "Sign-in & security", to: "/settings/security" },
+  { key: "general", label: "General", to: "/settings/general", icon: SlidersHorizontal },
+  { key: "notifications", label: "Notifications", to: "/settings/notifications", icon: Bell },
+  { key: "connections", label: "Connections", to: "/settings/connections", icon: Plug },
+  { key: "developer", label: "API keys & webhooks", to: "/settings/developer", icon: KeyRound },
+  { key: "security", label: "Sign-in & security", to: "/settings/security", icon: ShieldCheck },
 ];
 
 export function visibleSettingsTabs(canUseDeveloper: boolean) {
