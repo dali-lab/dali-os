@@ -388,7 +388,7 @@ export function EventComposer({
         >
           <div className="flex items-center gap-1.5">
             <GripVertical className="h-4 w-4 text-os-muted" />
-            <h2 className="font-heading text-sm font-semibold text-foreground">{editing ? "Edit event" : "New event"}</h2>
+            <h2 className="text-sm font-semibold text-foreground">{editing ? "Edit event" : "New event"}</h2>
           </div>
           <button
             type="button"

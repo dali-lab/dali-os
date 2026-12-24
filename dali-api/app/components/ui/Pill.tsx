@@ -18,7 +18,7 @@ export function Pill({ dot, className, children }: { dot?: StatusMeaning; classN
   return (
     <span
       className={cn(
-        "inline-flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-full bg-os-tag px-[9px] text-[12px] font-medium text-foreground",
+        "inline-flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-full bg-os-tag px-[9px] text-xs font-medium text-foreground",
         className,
       )}
     >

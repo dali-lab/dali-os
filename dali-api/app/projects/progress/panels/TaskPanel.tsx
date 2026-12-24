@@ -192,7 +192,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
               }}
             />
             {carry && (
-              <span className="shrink-0 text-[11px] font-bold">
+              <span className="shrink-0 text-xs font-bold">
                 <BoardCardChip dot={carry.heavy ? "stopped" : "waiting"} title="Moved from an earlier sprint">
                   {carry.label}
                 </BoardCardChip>
@@ -356,7 +356,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
 
       <AddFieldRow fields={addable} onAdd={(key) => setAdded((cur) => [...cur, key])} />
 
-      <div className="flex flex-col gap-3 rounded-[10px] bg-os-card px-4 py-3.5">
+      <div className="flex flex-col gap-3 rounded-lg bg-os-card px-4 py-3.5">
         <TextAreaField
           key={task.id}
           images
@@ -366,7 +366,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
           markdown
           rows={2}
           placeholder="Add a description"
-          className="w-full resize-none bg-transparent text-[15px] leading-[22px] text-foreground outline-none placeholder:text-muted-foreground"
+          className="w-full resize-none bg-transparent text-base leading-[22px] text-foreground outline-none placeholder:text-muted-foreground"
           onCommit={(next) => void patch({ description: next.trim() ? next : null })}
         />
         <ChecklistField

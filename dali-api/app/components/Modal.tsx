@@ -178,7 +178,7 @@ export function Modal({
   return mounted ? createPortal(isolated, document.body) : isolated;
 }
 
-export const MODAL_TITLE_CLASS = "font-os text-[18px] font-bold leading-6 text-foreground";
+export const MODAL_TITLE_CLASS = "font-os text-lg font-bold leading-6 text-foreground";
 
 export interface ModalHeaderProps {
   /** Must equal the `labelledBy` id passed to <Modal>. */

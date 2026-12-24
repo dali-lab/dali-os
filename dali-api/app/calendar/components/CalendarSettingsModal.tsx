@@ -72,7 +72,7 @@ export function CalendarSettingsModal({
       )}
     >
       <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4 sm:px-6">
-        <h2 id={TITLE_ID} className="font-heading text-xl font-medium text-foreground">
+        <h2 id={TITLE_ID} className="text-lg font-medium text-foreground">
           Calendar settings
         </h2>
         <button type="button" onClick={onClose} aria-label="Close" className="os-icon-btn">
@@ -122,7 +122,7 @@ export function CalendarSettingsModal({
           />
 
           <header className="mb-4">
-            <h3 className="font-heading text-base font-semibold text-foreground">{active.label}</h3>
+            <h3 className="text-base font-semibold text-foreground">{active.label}</h3>
             <p className="mt-0.5 text-sm text-muted-foreground">{active.blurb}</p>
           </header>
 

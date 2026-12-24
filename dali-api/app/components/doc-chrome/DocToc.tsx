@@ -48,7 +48,7 @@ export function DocToc({
               close();
             }}
             style={{ paddingLeft: `${(h.level - 1) * 12 + 8}px` }}
-            className="block w-full truncate rounded py-1 pr-2 text-left text-sm text-foreground hover:bg-muted"
+            className="block w-full truncate rounded-md py-1 pr-2 text-left text-sm text-foreground hover:bg-muted"
           >
             {h.text || "Untitled heading"}
           </button>

@@ -39,7 +39,7 @@ function MembersChip({ facts }: { facts: SpaceFacts }) {
         <button
           type="button"
           data-testid="space-members-chip"
-          className="inline-flex h-8 items-center gap-2 rounded-full border border-border bg-card pl-1.5 pr-3 text-[13px] text-foreground hover:bg-os-hover"
+          className="inline-flex h-8 items-center gap-2 rounded-full border border-border bg-card pl-1.5 pr-3 text-sm text-foreground hover:bg-os-hover"
         >
           <span className="inline-flex">
             {facts.members.slice(0, 3).map((m, i) => (
@@ -53,7 +53,7 @@ function MembersChip({ facts }: { facts: SpaceFacts }) {
     >
       <ul data-testid="space-members-list" className="flex max-h-72 flex-col gap-0.5 overflow-y-auto">
         {facts.members.map((m) => (
-          <li key={m.id} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-[13px] text-foreground">
+          <li key={m.id} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-foreground">
             <Avatar name={m.name} photoUrl={m.photoUrl} size="xs" />
             <span className="truncate">{m.name}</span>
           </li>
@@ -96,13 +96,13 @@ export function SpaceHeader({ space, actions, readOnly = false }: { space: Heade
         <PageTitle className="truncate">
           <span data-testid="space-title">{title}</span>
         </PageTitle>
-        <p data-testid="space-subtitle" className="truncate text-[13px] text-muted-foreground">
+        <p data-testid="space-subtitle" className="truncate text-sm text-muted-foreground">
           {subtitle}
         </p>
       </div>
       {facts && <MembersChip facts={facts} />}
       {readOnly ? (
-        <span data-testid="space-read-only" className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border px-3 text-[13px] text-muted-foreground">
+        <span data-testid="space-read-only" className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border px-3 text-sm text-muted-foreground">
           <Lock className="h-3.5 w-3.5" />
           Read-only
         </span>
@@ -117,7 +117,7 @@ export function SpaceInfoCard({ kind, name }: { kind: SpaceKind; name: string })
   const copy = spaceInfoCard(kind, name);
   if (!copy) return null;
   return (
-    <p data-testid="space-info-card" className="rounded-xl border border-border bg-card px-4 py-3 text-[13px] leading-relaxed text-muted-foreground">
+    <p data-testid="space-info-card" className="rounded-xl border border-border bg-card px-4 py-3 text-sm leading-relaxed text-muted-foreground">
       {copy}
     </p>
   );

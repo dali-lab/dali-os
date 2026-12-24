@@ -348,7 +348,7 @@ export function AttendeeScanner({
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
           <div
             className={cn(
-              "aspect-square rounded-3xl border-2 border-white/70 shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]",
+              "aspect-square rounded-xl border-2 border-white/70 shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]",
               expanded ? "w-[min(66vw,66vh)]" : "h-2/3",
             )}
           />
@@ -408,7 +408,7 @@ export function AttendeeScanner({
               ) : (
                 <CheckCircle2 className="w-16 h-16" aria-hidden />
               )}
-              <p className="text-xl font-heading font-bold">
+              <p className="text-lg  font-bold">
                 {result.member.firstName} {result.member.lastName}
               </p>
               <p className="text-sm opacity-90">Marked present</p>

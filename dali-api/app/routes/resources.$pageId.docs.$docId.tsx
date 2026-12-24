@@ -179,14 +179,14 @@ export default function ResourcesHubDoc() {
       )}
       {state === "trash" && doc && (
         <>
-          <h2 className="font-heading text-2xl font-semibold text-foreground">{doc.title}</h2>
+          <h2 className="text-2xl font-semibold text-foreground">{doc.title}</h2>
           <TrashState docId={doc.id} />
         </>
       )}
       {(state === "ready" || state === "empty") && doc && (
         <>
           <div className="flex flex-col gap-1 pb-4 pt-2">
-            <h2 className="font-heading text-2xl font-semibold text-foreground [overflow-wrap:anywhere]">{doc.title}</h2>
+            <h2 className="text-2xl font-semibold text-foreground [overflow-wrap:anywhere]">{doc.title}</h2>
             <p className="text-sm text-os-muted">Updated {dateLabel(doc.updatedAt)}</p>
           </div>
           {state === "empty" ? (

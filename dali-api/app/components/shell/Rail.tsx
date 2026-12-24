@@ -265,7 +265,7 @@ export function Rail({
       className={cn(
         // The wordmark wears the active section's color (--area), so entering
         // Education turns it yellow, Core coral, and so on.
-        'group flex h-9 shrink-0 items-center rounded-lg font-os-logo text-xl font-semibold text-[var(--area,var(--color-os-accent))] transition-colors duration-75 hover:text-[color-mix(in_srgb,var(--area,var(--color-os-accent))_80%,white)] focus:outline-none',
+        'group flex h-9 shrink-0 items-center rounded-lg font-os-logo text-lg font-semibold text-[var(--area,var(--color-os-accent))] transition-colors duration-75 hover:text-[color-mix(in_srgb,var(--area,var(--color-os-accent))_80%,white)] focus:outline-none',
         'pl-1.5 pr-2',
       )}
     >
@@ -287,7 +287,7 @@ export function Rail({
       >
         <Bell strokeWidth={1.5} className={cn('h-[18px] w-[18px]', ICON_MOTION, 'group-hover:scale-110')} />
         {taskCount > 0 && (
-          <span className="absolute right-px top-0.5 flex h-[14px] min-w-[14px] items-center justify-center rounded-full bg-os-red px-[3px] text-[9px] font-extrabold leading-none text-os-bg">
+          <span className="absolute right-px top-0.5 flex h-[14px] min-w-[14px] items-center justify-center rounded-full bg-os-red px-[3px] text-[10px] font-bold leading-none text-os-bg">
             {badgeLabel(taskCount)}
           </span>
         )}
@@ -330,7 +330,7 @@ export function Rail({
         >
           <Search className={cn('h-4 w-4 shrink-0', ICON_MOTION, 'group-hover:scale-110')} aria-hidden />
           <span className="whitespace-nowrap">Search</span>
-          <kbd className="ml-auto rounded-[5px] bg-os-hover-strong px-1.5 py-0.5 font-sans text-xs font-bold text-os-grey touch:hidden">
+          <kbd className="ml-auto rounded-md bg-os-hover-strong px-1.5 py-0.5 font-sans text-xs font-bold text-os-grey touch:hidden">
             ⌘K
           </kbd>
         </button>
@@ -388,7 +388,7 @@ export function Rail({
               {/* Alumni get one flat list, no section header. */}
               <div ref={areaMenuRef} className={cn('shrink-0', hasAlumniView && 'hidden')}>
                 {singleArea ? (
-                  <p className="flex h-9 items-center pl-[13px] text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  <p className="flex h-9 items-center pl-[13px] text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                     {activeArea.label}
                   </p>
                 ) : (
@@ -517,7 +517,7 @@ export function Rail({
                           {t.label}
                         </span>
                         {(subtabCounts[t.href] ?? 0) > 0 && (
-                          <span className="relative ml-auto rounded-full bg-[var(--area,var(--color-os-accent))] px-1.5 text-[11px] font-bold leading-[18px] text-os-bg">
+                          <span className="relative ml-auto rounded-full bg-[var(--area,var(--color-os-accent))] px-1.5 text-xs font-bold leading-[18px] text-os-bg">
                             {badgeLabel(subtabCounts[t.href]!)}
                           </span>
                         )}

@@ -42,7 +42,7 @@ function ThemeCards({ value, onPick }: { value: string; onPick: (id: string) => 
         >
           <span
             aria-hidden
-            className="h-6 w-9 shrink-0 rounded-[4px] border border-os-container"
+            className="h-6 w-9 shrink-0 rounded-md border border-os-container"
             style={{ background: t.colors.ground, boxShadow: `inset 0 -6px 0 ${t.colors.accent}` }}
           />
           {t.name}

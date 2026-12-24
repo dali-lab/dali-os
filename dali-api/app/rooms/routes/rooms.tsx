@@ -342,7 +342,7 @@ function DayTimeline({
           <div className="sticky left-0 z-[1] w-16 shrink-0 bg-os-card" />
           {rooms.map((r) => (
             <div key={r.id} className={cn(ROOM_COLUMN, "px-3")}>
-              <h2 className="truncate font-heading text-base font-semibold text-foreground">{r.name}</h2>
+              <h2 className="truncate  text-base font-semibold text-foreground">{r.name}</h2>
               <p className="truncate text-xs text-os-muted" title={r.description ?? undefined}>
                 {[r.capacity ? `Seats ${r.capacity}` : null, r.description].filter(Boolean).join(" · ") ||
                   "\u00a0"}
@@ -494,7 +494,7 @@ function RoomColumn({
               aria-label={`${item.title}, ${when}, ${organizerName(item)}`}
               onClick={(e) => onOpen(item, e.currentTarget.getBoundingClientRect())}
               className={cn(
-                "absolute flex cursor-pointer flex-col overflow-hidden rounded-[10px] border px-3 text-left text-sm text-foreground transition-colors hover:z-[1] focus:outline-none focus-visible:z-[1] focus-visible:ring-2 focus-visible:ring-os-focus",
+                "absolute flex cursor-pointer flex-col overflow-hidden rounded-lg border px-3 text-left text-sm text-foreground transition-colors hover:z-[1] focus:outline-none focus-visible:z-[1] focus-visible:ring-2 focus-visible:ring-os-focus",
                 short ? "justify-center py-0.5" : "justify-start py-1.5",
                 item.kind === "meeting"
                   ? "bg-os-accent/15 hover:bg-os-accent/25"
@@ -527,7 +527,7 @@ function RoomColumn({
 
       {dragging && dragRange && (
         <div
-          className="pointer-events-none absolute inset-x-2 z-[2] rounded-[10px] border border-os-accent bg-os-accent/15 px-3 py-1.5 text-sm font-medium text-foreground"
+          className="pointer-events-none absolute inset-x-2 z-[2] rounded-lg border border-os-accent bg-os-accent/15 px-3 py-1.5 text-sm font-medium text-foreground"
           style={{ top: (dragRange.from / 60) * HOUR_PX, height: ((dragRange.to - dragRange.from) / 60) * HOUR_PX }}
         >
           {timeLabel(at(dragRange.from).toISOString())} to {timeLabel(at(dragRange.to).toISOString())}

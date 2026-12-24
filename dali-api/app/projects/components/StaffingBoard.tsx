@@ -601,7 +601,7 @@ export function StaffingBoard({
             This makes them a member, creates their DALI Google account and sends the acceptance email now. You
             can't undo it.
           </p>
-          <dl className="flex flex-col gap-1.5 rounded-os-item bg-os-raised p-3 text-[13px] border border-os-container">
+          <dl className="flex flex-col gap-1.5 rounded-os-item bg-os-raised p-3 text-sm border border-os-container">
             <div className="flex justify-between gap-3">
               <dt className="text-muted-foreground">Domain</dt>
               <dd className="font-semibold text-foreground">{entry.domainName}, P1</dd>
@@ -616,7 +616,7 @@ export function StaffingBoard({
             </div>
           </dl>
           {ahead && (
-            <p className="flex items-start gap-2 text-[13px] text-os-amber">
+            <p className="flex items-start gap-2 text-sm text-os-amber">
               <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden />
               {`${ahead.firstName} ${ahead.lastName}`.trim()} is #{ahead.rank} on the {entry.domainName} waitlist and
               stays on it.
@@ -786,7 +786,7 @@ export function StaffingBoard({
               onClick={(e) => e.stopPropagation()}
               aria-label={`Open ${p.name}`}
               title={p.name}
-              className="min-w-0 truncate rounded transition-colors hover:text-os-accent hover:underline hover:underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
+              className="min-w-0 truncate rounded-md transition-colors hover:text-os-accent hover:underline hover:underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
             >
               {p.name}
             </Link>
@@ -971,7 +971,7 @@ export function StaffingBoard({
           const card = activeId ? cardByCardId.get(activeId) : undefined;
           return (
             card && (
-              <div className="cursor-grabbing rounded-[8px] shadow-lg">
+              <div className="cursor-grabbing rounded-lg shadow-lg">
                 {renderMemberCard(card, { isDragging: false, dragHandleProps: {} })}
               </div>
             )

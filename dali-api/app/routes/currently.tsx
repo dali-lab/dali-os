@@ -370,7 +370,7 @@ function CountUp({ value }: { value: number }) {
     return () => cancelAnimationFrame(raf);
   }, [value]);
   return (
-    <span className="font-heading text-4xl font-semibold leading-none text-foreground tabular-nums">
+    <span className="text-3xl font-semibold leading-none text-foreground tabular-nums">
       {compact(shown)}
     </span>
   );
@@ -425,7 +425,7 @@ function SectionHeader({
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
       <div className="flex min-w-0 flex-col gap-0.5">
-        <h2 id={id} className="font-heading text-xl font-semibold text-foreground">
+        <h2 id={id} className="text-lg font-semibold text-foreground">
           {title}
         </h2>
         {meta && <p className="text-sm text-os-grey">{meta}</p>}
@@ -458,7 +458,7 @@ function StoryCard({ post, first }: { post: Story; first: boolean }) {
         className="aspect-[3/2] w-full rounded-lg object-cover md:aspect-auto md:min-h-0 md:flex-1"
       />
       <div className="flex min-w-0 flex-col gap-1.5">
-        <h3 className="line-clamp-2 font-heading text-lg font-semibold leading-tight text-foreground group-hover:underline">
+        <h3 className="line-clamp-2  text-lg font-semibold leading-tight text-foreground group-hover:underline">
           {post.title}
         </h3>
         <p className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wider text-os-grey">

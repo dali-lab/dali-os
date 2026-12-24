@@ -72,7 +72,7 @@ export function RecordingTranscript({ rec }: { rec: UseMeetingRecording }) {
               data-testid="transcript-line"
               style={{ animationDelay: `${Math.min(i, 8) * 25}ms` }}
               className={cn(
-                "os-enter-rise -mx-1 rounded px-1 py-1.5 text-foreground",
+                "os-enter-rise -mx-1 rounded-md px-1 py-1.5 text-foreground",
                 l === highlightedLine && "bg-os-accent/15",
               )}
             >
@@ -173,7 +173,7 @@ function SpeakerChip({ speakerKey, rec }: { speakerKey: string; rec: UseMeetingR
           emptyLabel={isSearchableQuery(query) ? "No matches" : "Type to search lab members"}
           className="w-full"
         />
-        <span className="text-[11px] text-muted-foreground">{lineCountLabel(lineCount)}</span>
+        <span className="text-xs text-muted-foreground">{lineCountLabel(lineCount)}</span>
       </div>
       {editingOther && (
         <div className="flex items-center gap-1">

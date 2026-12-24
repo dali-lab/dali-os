@@ -210,7 +210,7 @@ export function OpportunityComposer({
           fetcher.submit({ intent: "create", ...fields }, { method: "post" });
         }}
       >
-        <h2 id={titleId} className="font-heading text-xl font-semibold text-foreground">
+        <h2 id={titleId} className="text-lg font-semibold text-foreground">
           {canPostJob ? "Share" : "Ask for a coffee chat"}
         </h2>
         {canPostJob && (

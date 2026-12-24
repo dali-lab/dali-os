@@ -22,7 +22,7 @@ function SkillsGrid({ value }: { value: string }) {
       {ratings.map(([skill, rating]) => (
         <div key={skill} className="flex items-center justify-between gap-2">
           <span className="truncate text-sm text-foreground">{skill}</span>
-          <span className="w-8 shrink-0 rounded border border-border bg-card py-0.5 text-center text-sm font-semibold text-foreground">
+          <span className="w-8 shrink-0 rounded-md border border-border bg-card py-0.5 text-center text-sm font-semibold text-foreground">
             {rating}
           </span>
         </div>

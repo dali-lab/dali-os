@@ -632,10 +632,10 @@ export function CardShell({
         <Truncated
           as="h3"
           text={title}
-          className="text-[15px] font-semibold leading-6 text-foreground"
+          className="text-base font-semibold leading-6 text-foreground"
         />
         {body && (
-          <Truncated as="p" text={body} className="text-[13px] leading-5 text-os-grey" />
+          <Truncated as="p" text={body} className="text-sm leading-5 text-os-grey" />
         )}
         {meta}
       </div>
@@ -659,7 +659,7 @@ export function Meta({
   return (
     <div
       className={cn(
-        "flex min-w-0 items-center gap-[7px] text-[13px] leading-5",
+        "flex min-w-0 items-center gap-[7px] text-sm leading-5",
         warn ? "text-os-amber" : "text-os-grey",
       )}
     >

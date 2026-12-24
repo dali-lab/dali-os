@@ -170,7 +170,7 @@ function TimelineEntry({ e, areaLabel }: { e: EntryRow; areaLabel: string }) {
         <AuditActorAvatar actor={e.actor} actorId={e.actorId} />
         <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-os-grey">
           <AuditActorName actor={e.actor} actorId={e.actorId} />
-          <span className="rounded bg-os-container/70 px-1.5 py-0.5 font-mono text-[11px] text-foreground">
+          <span className="rounded-md bg-os-container/70 px-1.5 py-0.5 font-mono text-xs text-foreground">
             {e.action}
           </span>
           {(e.target || e.targetId) && (
@@ -208,11 +208,11 @@ function TimelineEntry({ e, areaLabel }: { e: EntryRow; areaLabel: string }) {
       {open && hasDetail && (
         <div className="mb-2 ml-[60px] mr-4 space-y-2 rounded-os-item bg-os-raised p-3 border border-os-container">
           {e.metadata && (
-            <pre className="whitespace-pre-wrap break-all font-mono text-[11px] leading-relaxed text-os-grey">
+            <pre className="whitespace-pre-wrap break-all font-mono text-xs leading-relaxed text-os-grey">
               {JSON.stringify(e.metadata, null, 2)}
             </pre>
           )}
-          {e.ip && <p className="font-mono text-[11px] text-os-muted">IP: {e.ip}</p>}
+          {e.ip && <p className="font-mono text-xs text-os-muted">IP: {e.ip}</p>}
         </div>
       )}
     </li>

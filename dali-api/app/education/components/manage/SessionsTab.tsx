@@ -183,7 +183,7 @@ export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
             <li key={s.id} className="rounded-os-card bg-os-card p-5 border border-os-container">
               <div className="mb-3 flex items-start justify-between gap-4">
                 <div className="min-w-0">
-                  <h3 className="font-heading text-[17px] font-semibold text-foreground">{sessionLabel(s)}</h3>
+                  <h3 className="text-lg font-semibold text-foreground">{sessionLabel(s)}</h3>
                   <p className="mt-0.5 text-sm text-os-grey">
                     {formatSessionWhen(s.datetime, s.endsAt, tz)}
                     {s.location && ` · ${s.location}`}

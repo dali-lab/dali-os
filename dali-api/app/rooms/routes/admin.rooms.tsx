@@ -620,7 +620,7 @@ function SetupCodeModal({ setup, onClose }: { setup: SetupResult | null; onClose
     <Modal open={setup !== null} onClose={onClose} labelledBy="setup-code-title">
       <ModalHeader titleId="setup-code-title" title={`Set up ${setup?.label ?? "display"}`} onClose={onClose} />
       <p className={chrome.bodyText}>On the iPad, open DALI OS and enter this code.</p>
-      <p className="my-6 text-center font-mono text-4xl font-semibold tracking-widest text-foreground">
+      <p className="my-6 text-center font-mono text-3xl font-semibold tracking-widest text-foreground">
         {setup?.code}
       </p>
       <p className={chrome.bodyText}>

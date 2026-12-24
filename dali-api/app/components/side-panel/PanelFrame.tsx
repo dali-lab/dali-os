@@ -264,7 +264,7 @@ function PanelFrameInner({
             role="heading"
             aria-level={2}
             tabIndex={-1}
-            className="ml-1 flex min-w-0 items-center gap-1.5 text-[13px] font-normal text-os-grey outline-none"
+            className="ml-1 flex min-w-0 items-center gap-1.5 text-sm font-normal text-os-grey outline-none"
           >
             {icon && <span aria-hidden className="shrink-0">{icon}</span>}
             {crumbs?.length ? (
@@ -345,7 +345,7 @@ function PanelFrameInner({
           <Link
             to={fullPage}
             onClick={() => setKeptSidePanel(null)}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-[13px] text-os-grey transition-colors hover:bg-os-hover hover:text-foreground"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-sm text-os-grey transition-colors hover:bg-os-hover hover:text-foreground"
           >
             <SquareArrowOutUpRight className="h-3.5 w-3.5" aria-hidden />
             Open in Help

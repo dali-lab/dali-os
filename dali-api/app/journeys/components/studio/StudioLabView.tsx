@@ -149,7 +149,7 @@ export function StudioLabView({
           </button>
           <span className="h-5 w-px bg-os-container" aria-hidden />
           <div className="min-w-0">
-            <h1 className="truncate text-[15px] font-bold">{title}</h1>
+            <h1 className="truncate text-base font-bold">{title}</h1>
             {subtitle && <p className="truncate text-xs text-os-muted">{subtitle}</p>}
           </div>
         </div>
@@ -203,7 +203,7 @@ export function StudioLabView({
             {panel === "brief" ? (
               <div>
                 <p className="text-xs text-os-muted">{KIND_LABELS[studio.kind]} lab</p>
-                <h2 className="mt-1 font-heading text-lg font-semibold">{studio.title}</h2>
+                <h2 className="mt-1  text-lg font-semibold">{studio.title}</h2>
                 <div className="mt-3 space-y-3 text-sm leading-6 text-foreground/85">
                   {paragraphs.map((p, i) => (
                     <p key={i} className="whitespace-pre-line">

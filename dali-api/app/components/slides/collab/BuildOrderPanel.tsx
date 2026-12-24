@@ -57,7 +57,7 @@ function Row({ row, stepLabel, first, selected, editable, onMode, onDelay, onEff
         isDragging && "opacity-60",
       )}
     >
-      {stepLabel && <span className="text-[11px] font-medium text-os-grey">{stepLabel}</span>}
+      {stepLabel && <span className="text-xs font-medium text-os-grey">{stepLabel}</span>}
       <div className="flex items-center gap-1">
         <button type="button" aria-label={`Drag ${row.label}`} disabled={!editable} className="shrink-0 cursor-grab text-os-grey disabled:cursor-default" {...attributes} {...listeners}>
           <GripVertical className="h-4 w-4" aria-hidden />

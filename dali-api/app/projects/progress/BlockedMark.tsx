@@ -47,7 +47,7 @@ export function BlockedMark({
         aria-label={label}
         className={cn(
           "inline-flex max-w-full shrink-0 items-center gap-1 rounded-full bg-[var(--os-role-red-fill)] text-[var(--os-role-red-ink)]",
-          iconOnly ? "p-1" : "px-2 py-0.5 text-[11px] font-medium",
+          iconOnly ? "p-1" : "px-2 py-0.5 text-xs font-medium",
           className,
         )}
       >

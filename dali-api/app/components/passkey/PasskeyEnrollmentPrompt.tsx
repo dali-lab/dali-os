@@ -77,7 +77,7 @@ export function PasskeyEnrollmentPrompt() {
     <Modal open onClose={dismiss} labelledBy={headingId} initialFocusRef={setUpRef}>
       <h2
         id={headingId}
-        className="font-heading text-lg font-bold text-foreground"
+        className="text-lg font-bold text-foreground"
       >
         Sign in faster next time
       </h2>
@@ -104,7 +104,7 @@ export function PasskeyEnrollmentPrompt() {
           type="button"
           onClick={dismiss}
           disabled={busy}
-          className="w-full rounded-xl border border-border bg-card text-foreground font-heading font-semibold py-3 hover:border-os-accent transition disabled:opacity-50"
+          className="w-full rounded-xl border border-border bg-card text-foreground  font-semibold py-3 hover:border-os-accent transition disabled:opacity-50"
         >
           Not now
         </button>

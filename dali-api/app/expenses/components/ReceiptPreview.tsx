@@ -66,9 +66,9 @@ export function ReceiptPreview({ receipts, addSlot }: { receipts: ReceiptView[];
                 )}
               >
                 {r.url && !isPdf(r) ? (
-                  <img src={r.url} alt="" className="h-14 w-full rounded object-cover" />
+                  <img src={r.url} alt="" className="h-14 w-full rounded-lg object-cover" />
                 ) : (
-                  <span className="grid h-14 w-full place-items-center rounded bg-os-well">
+                  <span className="grid h-14 w-full place-items-center rounded-lg bg-os-well">
                     <FileText className="h-5 w-5" aria-hidden />
                   </span>
                 )}

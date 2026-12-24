@@ -199,7 +199,7 @@ export function ApplicationOpenView({ cycleName, applyHref }: { cycleName: strin
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
         </svg>
       </div>
-      <h2 className="font-heading text-2xl font-bold text-foreground mb-3">Applications are open</h2>
+      <h2 className="text-2xl font-bold text-foreground mb-3">Applications are open</h2>
       <p className="text-muted-foreground mb-8 leading-relaxed">
         The {cycleName} cycle is accepting applications.
       </p>
@@ -218,7 +218,7 @@ export function ApplicationDraftView({ cycleName, applyHref }: { cycleName: stri
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
         </svg>
       </div>
-      <h2 className="font-heading text-2xl font-bold text-foreground mb-3">Application in progress</h2>
+      <h2 className="text-2xl font-bold text-foreground mb-3">Application in progress</h2>
       <p className="text-muted-foreground mb-8 leading-relaxed">
         You have a draft application for {cycleName}. Submit it before the deadline to be considered.
       </p>
@@ -241,7 +241,7 @@ export function NotSubmittedView({
   const closeLabel = closeDate ? formatShortDate(closeDate) : null;
   return (
     <div className="max-w-2xl mx-auto py-12 text-center">
-      <h2 className="font-heading text-2xl font-bold text-foreground mb-3">
+      <h2 className="text-2xl font-bold text-foreground mb-3">
         {closed ? "Not submitted" : "Not submitted yet"}
       </h2>
       <p className="text-muted-foreground leading-relaxed mb-6">
@@ -277,7 +277,7 @@ export function WithdrawnView({
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
           </svg>
         </div>
-        <h2 className="font-heading text-2xl font-bold text-foreground mb-3">Application withdrawn</h2>
+        <h2 className="text-2xl font-bold text-foreground mb-3">Application withdrawn</h2>
         <p className="text-muted-foreground leading-relaxed">
           {domainName
             ? `You withdrew from ${domainName}.`
@@ -312,7 +312,7 @@ export function PendingView() {
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
         </div>
-        <h2 className="font-heading text-2xl font-bold text-foreground mb-3">Application pending review</h2>
+        <h2 className="text-2xl font-bold text-foreground mb-3">Application pending review</h2>
         <p className="text-muted-foreground leading-relaxed">
           Your application is being reviewed by the DALI team. We'll update you here once a decision has been made.
         </p>
@@ -328,7 +328,7 @@ export function PendingView() {
 export function PlacedElsewhereView({ domainName }: { domainName: string }) {
   return (
     <div className="max-w-2xl mx-auto py-12 text-center">
-      <h2 className="font-heading text-2xl font-bold text-foreground mb-3">Placed in another domain</h2>
+      <h2 className="text-2xl font-bold text-foreground mb-3">Placed in another domain</h2>
       <p className="text-muted-foreground leading-relaxed">
         You were accepted to another domain this cycle, so your {domainName} application is closed.
       </p>
@@ -385,14 +385,14 @@ export function RejectedView({
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 12H4" />
           </svg>
         </div>
-        <h2 className="font-heading text-2xl font-bold text-foreground mb-3">Thank you for applying</h2>
+        <h2 className="text-2xl font-bold text-foreground mb-3">Thank you for applying</h2>
         <p className="text-muted-foreground leading-relaxed max-w-lg mx-auto">
           We won't be moving your {domainName} application forward for {cycleName}.
         </p>
       </div>
 
       <div className={`px-6 py-5 rounded-os-card ${cardBg}`}>
-        <h3 className="font-heading text-sm font-bold text-foreground uppercase tracking-wider mb-2">
+        <h3 className="text-sm font-bold text-foreground uppercase tracking-wider mb-2">
           Want to know more?
         </h3>
         <p className="text-sm text-muted-foreground mb-4">
@@ -478,7 +478,7 @@ export function InvitedToInterviewView({
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
           </svg>
         </div>
-        <h2 className="font-heading text-2xl font-bold text-foreground mb-3">You're invited to interview</h2>
+        <h2 className="text-2xl font-bold text-foreground mb-3">You're invited to interview</h2>
         <p className="text-muted-foreground leading-relaxed">
           The DALI team would like to interview you for <span className="font-medium text-foreground">{domainApp.domainName}</span>. Pick a time below.
         </p>
@@ -637,7 +637,7 @@ export function InterviewScheduledView({
     const grouped = groupSlotsByDate(rescheduleSlots);
     return (
       <div className="max-w-2xl mx-auto py-12">
-        <h2 className="font-heading text-xl font-bold text-foreground mb-2">Reschedule interview</h2>
+        <h2 className="text-lg font-bold text-foreground mb-2">Reschedule interview</h2>
         <p className="text-sm text-muted-foreground mb-6">
           Currently scheduled: <strong>{slot.date}, {slot.time}</strong> ({formatInterviewLocation(interview.room)}). Choose a new time.
         </p>
@@ -690,7 +690,7 @@ export function InterviewScheduledView({
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
           </svg>
         </div>
-        <h2 className="font-heading text-2xl font-bold text-foreground mb-3">Interview confirmed</h2>
+        <h2 className="text-2xl font-bold text-foreground mb-3">Interview confirmed</h2>
         <p className="text-muted-foreground leading-relaxed">
           You're all set for your <span className="font-medium text-foreground">{domainApp.domainName}</span> interview.
         </p>
@@ -770,7 +770,7 @@ export function PostInterviewPendingView() {
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
         </svg>
       </div>
-      <h2 className="font-heading text-2xl font-bold text-foreground mb-3">Interview complete</h2>
+      <h2 className="text-2xl font-bold text-foreground mb-3">Interview complete</h2>
       <p className="text-muted-foreground leading-relaxed mb-4">
         Thanks for interviewing with us. The team is reviewing all candidates and will share a final decision soon.
       </p>
@@ -798,7 +798,7 @@ export function AcceptedView({
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
         </svg>
       </div>
-      <h2 className="font-heading text-3xl font-bold text-foreground mb-3">Congratulations</h2>
+      <h2 className="text-3xl font-bold text-foreground mb-3">Congratulations</h2>
       <p className="text-muted-foreground leading-relaxed text-lg">
         You're accepted to {domainName} for {cycleName}.
         {!forMembers && " We'll email you about onboarding next."}
@@ -816,14 +816,14 @@ export function WaitlistedView({ domainName, cycleName }: { domainName: string; 
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
         </div>
-        <h2 className="font-heading text-2xl font-bold text-foreground mb-3">You're on the waitlist</h2>
+        <h2 className="text-2xl font-bold text-foreground mb-3">You're on the waitlist</h2>
         <p className="text-muted-foreground leading-relaxed max-w-lg mx-auto">
           Your {domainName} application is on the waitlist for {cycleName}.
         </p>
       </div>
 
       <div className={`px-6 py-5 rounded-os-card ${cardBg}`}>
-        <h3 className="font-heading text-sm font-bold text-foreground uppercase tracking-wider mb-3">What this means</h3>
+        <h3 className="text-sm font-bold text-foreground uppercase tracking-wider mb-3">What this means</h3>
         <p className="text-sm text-muted-foreground">
           If a spot opens, we'll contact you by email. You don't need to do anything.
         </p>
@@ -876,7 +876,7 @@ export function DomainApplicationCard({
         aria-expanded={isExpanded}
         className="w-full bg-os-card px-6 py-4 flex items-center justify-between cursor-pointer"
       >
-        <h3 className="font-heading text-base font-bold text-foreground">{da.domainName}</h3>
+        <h3 className="text-base font-bold text-foreground">{da.domainName}</h3>
         <div className="flex items-center gap-3">
           {notSubmitted ? (
             <span className="text-xs font-medium text-muted-foreground">

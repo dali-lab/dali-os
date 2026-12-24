@@ -37,7 +37,7 @@ export function JourneyOverviewPanel({
     <>
       <div className="shrink-0 border-b border-os-container px-6 py-5">
         <p className="text-xs text-os-muted">Journey settings</p>
-        <h2 className="mt-0.5 truncate font-heading text-lg font-semibold">{journeyTitle(journey)}</h2>
+        <h2 className="mt-0.5 truncate  text-lg font-semibold">{journeyTitle(journey)}</h2>
         <p className="mt-1 text-sm text-os-grey">
           {journey.modules.length} modules · {labs} labs · {starts} {starts === 1 ? "starting point" : "starting points"}
         </p>

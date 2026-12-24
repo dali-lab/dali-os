@@ -4,7 +4,7 @@ import { cn } from "~/lib/cn";
 
 export const PANEL_CARD = "rounded-os-card bg-os-card overflow-hidden border border-os-container";
 export const PANEL_HEADER = "px-6 pt-5";
-export const PANEL_TITLE = "font-heading text-base font-semibold text-foreground";
+export const PANEL_TITLE = "text-base font-semibold text-foreground";
 export const PANEL_ROW = "rounded-os-item bg-os-raised px-4 py-3 border border-os-container";
 
 // The card every block on an applicant page wears (the application itself,

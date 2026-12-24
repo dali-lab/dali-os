@@ -124,7 +124,7 @@ export function StudentDashboard({
                   className="flex flex-col gap-3 rounded-os-card bg-os-card p-5 transition-colors hover:bg-os-card-hover border border-os-container"
                 >
                   <div>
-                    <p className="font-heading text-lg font-semibold text-foreground">{c.title}</p>
+                    <p className="text-lg font-semibold text-foreground">{c.title}</p>
                     <p className="text-sm text-os-grey">{c.type}</p>
                   </div>
                   {c.total > 0 ? (

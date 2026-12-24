@@ -24,7 +24,7 @@ export function ProcessLinkPill({ label, href }: ProcessLinkPillProps) {
         onClick={handleClick}
         onPointerDown={(e) => e.stopPropagation()}
         onDoubleClick={(e) => e.stopPropagation()}
-        className="shrink-0 inline-flex items-center rounded-full border border-border bg-muted/60 px-2 py-0.5 text-[10px] font-medium leading-none text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+        className="shrink-0 inline-flex items-center rounded-full border border-border bg-muted/60 px-2 py-0.5 text-xs font-medium leading-none text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
       >
         {label}
       </button>

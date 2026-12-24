@@ -217,7 +217,7 @@ export function TaskComposer({
           }}
           placeholder="Task title"
           aria-label="Task title"
-          className="text-[15px] leading-6"
+          className="text-base leading-6"
         />
         <div className="flex flex-wrap items-center gap-1.5">
           {!config.projectId && <BoardPicker projects={config.projects} value={projectId} onChange={pickBoard} />}

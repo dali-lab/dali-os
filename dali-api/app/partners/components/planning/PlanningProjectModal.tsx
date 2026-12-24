@@ -112,7 +112,7 @@ export function PlanningProjectPanel({ project, info, coreMembers, domains, curr
                   <>
                     {t.code}
                     {currentTermId !== null && t.id === currentTermId && (
-                      <span className="ml-2 rounded border border-os-accent/40 bg-os-accent/15 px-1.5 py-0.5 text-[10px] font-medium text-os-accent">
+                      <span className="ml-2 rounded-md border border-os-accent/40 bg-os-accent/15 px-1.5 py-0.5 text-xs font-medium text-os-accent">
                         Current
                       </span>
                     )}

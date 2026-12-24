@@ -170,7 +170,7 @@ export function ManagedEditorShell({
     <div className="space-y-6">
       {(status || saveState) && (
         <PageBarPortal slot="status">
-          <span className="flex items-center gap-2 text-[13px] text-os-muted">
+          <span className="flex items-center gap-2 text-sm text-os-muted">
             {status}
             {saveState && <SaveStateBadge state={saveState} />}
           </span>

@@ -42,7 +42,7 @@ export default function HelpPanel({ panel, onClose }: { panel: SidePanel; onClos
       footer={
         others.length > 0 && (
           <nav aria-label="More about this page" className="-mx-4 border-t border-os-container bg-os-card px-7 py-4">
-            <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-os-muted">More about this page</p>
+            <p className="text-xs font-bold uppercase tracking-[0.08em] text-os-muted">More about this page</p>
             <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1.5">
               {others.map((a) => (
                 <button

@@ -31,7 +31,7 @@ export function RenameCrumb({ title, onRename }: { title: string; onRename: (nam
           done.current = false
           setEditing(true)
         }}
-        className={`${TITLE_CLASS} min-w-0 truncate rounded px-1 text-left hover:bg-os-hover`}
+        className={`${TITLE_CLASS} min-w-0 truncate rounded-md px-1 text-left hover:bg-os-hover`}
       >
         {title || 'Untitled'}
       </button>
@@ -54,7 +54,7 @@ export function RenameCrumb({ title, onRename }: { title: string; onRename: (nam
         if (e.key === 'Enter') finish(true)
         if (e.key === 'Escape') finish(false)
       }}
-      className={`${TITLE_CLASS} w-auto min-w-0 max-w-full rounded bg-os-hover px-1`}
+      className={`${TITLE_CLASS} w-auto min-w-0 max-w-full rounded-md bg-os-hover px-1`}
     />
   )
 }

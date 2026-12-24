@@ -66,7 +66,7 @@ export function PathInput({
           className="h-7 min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-os-muted"
         />
       </div>
-      {error && <p className="mt-1 text-[11px] text-destructive">{error}</p>}
+      {error && <p className="mt-1 text-xs text-destructive">{error}</p>}
     </div>
   );
 }

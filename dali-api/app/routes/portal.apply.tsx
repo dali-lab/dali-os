@@ -618,7 +618,7 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
   function renderDomainSelector() {
     return (
       <div className="px-6 py-5 rounded-os-card bg-os-card border border-os-container">
-        <h3 className="font-heading text-base font-bold text-foreground mb-1">
+        <h3 className="text-base font-bold text-foreground mb-1">
           Domains <span className="os-required-mark">*</span>
         </h3>
         <p className="text-xs text-muted-foreground mb-3">
@@ -684,7 +684,7 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
     if (startTermOptions.length === 0) return null;
     return (
       <div className="px-6 py-5 rounded-os-card bg-os-card border border-os-container">
-        <h3 className="font-heading text-base font-bold text-foreground mb-1">
+        <h3 className="text-base font-bold text-foreground mb-1">
           Start term <span className="os-required-mark">*</span>
         </h3>
         <p className="text-xs text-muted-foreground mb-3">
@@ -799,7 +799,7 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
           const { before: beforeQuestions } = visibleGeneralParts(formQuestions as Question[], answers);
           return beforeQuestions.length > 0 ? (
             <div id="section-general-before" className="rounded-os-card bg-os-card px-6 py-5 space-y-6 scroll-mt-24 border border-os-container">
-              <h3 className="font-heading text-sm font-bold text-foreground uppercase tracking-wider">General questions</h3>
+              <h3 className="text-sm font-bold text-foreground uppercase tracking-wider">General questions</h3>
               {!isEmptyBlocks(generalDescription) && (
                 <div className="text-foreground">
                   <DocEditor
@@ -854,7 +854,7 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
           const { after: afterQuestions } = visibleGeneralParts(formQuestions as Question[], answers);
           return afterQuestions.length > 0 ? (
             <div id="section-general-after" className="rounded-os-card bg-os-card px-6 py-5 space-y-6 scroll-mt-24 border border-os-container">
-              <h3 className="font-heading text-sm font-bold text-foreground uppercase tracking-wider">Anything else</h3>
+              <h3 className="text-sm font-bold text-foreground uppercase tracking-wider">Anything else</h3>
               {generalFrozen && (
                 <QuestionList questions={afterQuestions} answers={answers} presigned={false} />
               )}

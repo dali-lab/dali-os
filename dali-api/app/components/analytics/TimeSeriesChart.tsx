@@ -142,7 +142,7 @@ export function ChartLegend({ series }: { series: ChartSeries[] }) {
           {s.dashed ? (
             <span className="w-4 border-t-2 border-dashed" style={{ borderColor: s.color }} />
           ) : (
-            <span className="h-0.5 w-4 rounded" style={{ background: s.color }} />
+            <span className="h-0.5 w-4 rounded-md" style={{ background: s.color }} />
           )}
           {s.name}
         </span>

@@ -201,7 +201,7 @@ function DomainSection({
   return (
     <details className="group rounded-os-card border border-border overflow-hidden">
       <summary className="flex items-center justify-between px-6 py-4 bg-os-card cursor-pointer list-none select-none">
-        <span className="font-heading text-base font-bold text-foreground">{name}</span>
+        <span className="text-base font-bold text-foreground">{name}</span>
         <svg
           className="w-5 h-5 text-muted-foreground transition-transform group-open:rotate-180"
           fill="none"
@@ -331,7 +331,7 @@ export default function PortalApplication() {
 
           {/* General questions */}
           <div className="rounded-os-card bg-os-card px-6 py-5 border border-os-container">
-            <h2 className="font-heading text-sm font-bold text-foreground uppercase tracking-wider mb-5">
+            <h2 className="text-sm font-bold text-foreground uppercase tracking-wider mb-5">
               General questions
             </h2>
             <QuestionList questions={generalQuestions} answers={generalAnswers} referenceLabels={referenceLabels} />
@@ -340,7 +340,7 @@ export default function PortalApplication() {
           {/* Domain sections */}
           {domains.length > 0 && (
             <div className="space-y-4">
-              <h2 className="font-heading text-sm font-bold text-foreground uppercase tracking-wider">
+              <h2 className="text-sm font-bold text-foreground uppercase tracking-wider">
                 Domain questions
               </h2>
               {domains.map(d => (

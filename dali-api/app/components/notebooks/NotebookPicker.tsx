@@ -174,7 +174,7 @@ export function NotebookPicker({
 export function PanelHeader({ title, onClose }: { title: string; onClose: () => void }) {
   return (
     <div className="mb-3 flex items-center justify-between gap-2">
-      <h3 className="font-heading text-sm font-semibold text-foreground">{title}</h3>
+      <h3 className="text-sm font-semibold text-foreground">{title}</h3>
       <button
         type="button"
         onClick={onClose}

@@ -167,7 +167,7 @@ export function SetupProgress({
     <section aria-label="Infrastructure setup" className="flex flex-col gap-4 rounded-os-card bg-os-hover p-8">
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h2 className="font-heading text-2xl font-medium text-foreground">{title}</h2>
+          <h2 className="text-2xl font-medium text-foreground">{title}</h2>
           <p className="text-sm text-os-grey">{run.status === "running" ? `${subtitle} ${formatAgo(run.createdAt, now)}` : subtitle}</p>
         </div>
         <span className="shrink-0 pt-2 text-xs font-medium text-os-grey">

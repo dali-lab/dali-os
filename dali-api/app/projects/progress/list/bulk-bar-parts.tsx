@@ -6,7 +6,7 @@ import { cn } from "~/lib/cn";
 import { Z } from "~/components/ui/z";
 
 export const BAR_TRIGGER =
-  "inline-flex h-8 items-center whitespace-nowrap rounded-md px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-os-hover touch:min-h-[40px]";
+  "inline-flex h-8 items-center whitespace-nowrap rounded-lg px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-os-hover touch:min-h-[40px]";
 
 export function BarButton({ children, onClick }: { children: ReactNode; onClick: () => void }) {
   return (
@@ -46,7 +46,7 @@ export function BulkBarShell({
       aria-label={ariaLabel}
       data-testid={testId}
       className={cn(
-        "fixed inset-x-4 bottom-6 mx-auto flex w-fit flex-wrap items-center gap-1 rounded-2xl md:rounded-full border border-os-container bg-os-raised px-3 py-1.5 text-foreground shadow-[0_16px_40px_var(--color-os-shadow)] motion-safe:animate-bar-pop",
+        "fixed inset-x-4 bottom-6 mx-auto flex w-fit flex-wrap items-center gap-1 rounded-xl md:rounded-full border border-os-container bg-os-raised px-3 py-1.5 text-foreground shadow-[0_16px_40px_var(--color-os-shadow)] motion-safe:animate-bar-pop",
         Z.chrome,
         busy && "pointer-events-none opacity-70",
       )}

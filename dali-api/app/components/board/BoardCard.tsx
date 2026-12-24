@@ -36,7 +36,7 @@ export function BoardCard({
       }}
       className={cn(
         BOARD_CARD_CLASS,
-        "relative flex text-[15px] transition-[background-color,box-shadow,transform,opacity] duration-150 focus-within:ring-2 focus-within:ring-os-focus",
+        "relative flex text-base transition-[background-color,box-shadow,transform,opacity] duration-150 focus-within:ring-2 focus-within:ring-os-focus",
         isDragging
           ? "opacity-40"
           : "hover:bg-os-card-hover motion-safe:hover:-translate-y-px motion-safe:hover:shadow-[0_2px_8px_var(--color-os-shadow)]",
@@ -112,7 +112,7 @@ export function BoardCardChip({
 }) {
   return (
     <Tooltip content={title ?? null}>
-      <span className="inline-flex items-center gap-1 rounded-full bg-os-tag px-2 py-0.5 text-[12px] font-medium text-foreground">
+      <span className="inline-flex items-center gap-1 rounded-full bg-os-tag px-2 py-0.5 text-xs font-medium text-foreground">
         {dot && <StatusMark meaning={dot} className="h-[6px] w-[6px]" />}
         {icon}
         {children}

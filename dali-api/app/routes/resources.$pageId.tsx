@@ -109,7 +109,7 @@ export default function ResourcesPage() {
     ? [
         ...(preview
           ? []
-          : [{ kind: "custom" as const, key: "sync", label: SYNC_LABEL[sync], icon: Cloud, render: () => <span className="px-2 text-[13px] text-os-grey">{SYNC_LABEL[sync]}</span> }]),
+          : [{ kind: "custom" as const, key: "sync", label: SYNC_LABEL[sync], icon: Cloud, render: () => <span className="px-2 text-sm text-os-grey">{SYNC_LABEL[sync]}</span> }]),
         {
           key: "preview",
           label: preview ? "Back to editing" : "Preview",

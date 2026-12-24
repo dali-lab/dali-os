@@ -42,7 +42,7 @@ export function PastPanel({ onOpenSpace }: { onOpenSpace: (space: PastSpace) => 
     <div data-testid="drive-past" className="flex min-w-0 flex-1 flex-col gap-5">
       <div>
         <PageTitle hidden>Past</PageTitle>
-        <p className="mt-1 max-w-xl text-[13px] text-muted-foreground">
+        <p className="mt-1 max-w-xl text-sm text-muted-foreground">
           Spaces from projects and courses that have ended. You can open, search and copy anything here, but nothing can be edited.
         </p>
       </div>
@@ -57,8 +57,8 @@ export function PastPanel({ onOpenSpace }: { onOpenSpace: (space: PastSpace) => 
           noun={["space", "spaces"]}
         />
       </div>
-      {fetched.status === "error" && <p className="text-[13px] text-muted-foreground">Couldn't load past spaces.</p>}
-      {fetched.status === "ready" && groups.length === 0 && <p className="text-[13px] text-muted-foreground">No past spaces match.</p>}
+      {fetched.status === "error" && <p className="text-sm text-muted-foreground">Couldn't load past spaces.</p>}
+      {fetched.status === "ready" && groups.length === 0 && <p className="text-sm text-muted-foreground">No past spaces match.</p>}
       {groups.map((group) => (
         <section key={group.term ?? "none"} data-testid={`past-group-${group.term ?? "none"}`} className="flex flex-col">
           <h2 className="flex items-baseline gap-2 pb-1 text-sm font-semibold text-foreground">
@@ -78,7 +78,7 @@ export function PastPanel({ onOpenSpace }: { onOpenSpace: (space: PastSpace) => 
                 >
                   <SpaceTile id={s.id} name={s.name} iconEmoji={s.iconEmoji} size="md" />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] font-medium text-foreground">{s.name}</span>
+                    <span className="block truncate text-sm font-medium text-foreground">{s.name}</span>
                     <span className="block truncate text-xs text-muted-foreground">{pastRowLine(s)}</span>
                   </span>
                   <span className="hidden shrink-0 text-xs text-muted-foreground md:block">{pastMembersLabel(s)}</span>

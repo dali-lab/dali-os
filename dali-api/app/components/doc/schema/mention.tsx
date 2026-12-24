@@ -44,19 +44,19 @@ export {
 
 // Same chip styling as the legacy MENTION_CLASS.
 const MENTION_CLASS =
-  "rounded bg-os-accent/15 px-1 py-0.5 font-medium text-os-accent";
+  "rounded-md bg-os-accent/15 px-1 py-0.5 font-medium text-os-accent";
 
 // Page mention chip: muted blue tint to visually distinguish from @user coral
 // mentions. Click navigates to the page (window.location so it works inside
 // the contenteditable tree in both editable and read-only contexts).
 const PAGE_MENTION_CLASS =
-  "rounded bg-primary/10 px-1 py-0.5 font-medium text-primary cursor-pointer hover:bg-primary/20";
+  "rounded-md bg-primary/10 px-1 py-0.5 font-medium text-primary cursor-pointer hover:bg-primary/20";
 
 // Task mention chip: same shape as the page-mention chip, teal-tinted so it
 // reads as a third distinct mention family (coral @user, blue page, teal
 // task) and carries a small status dot (StatusDot).
 const TASK_MENTION_CLASS =
-  "inline-flex items-center gap-1 rounded bg-os-accent/10 px-1 py-0.5 font-medium text-os-accent cursor-pointer hover:bg-os-accent/20";
+  "inline-flex items-center gap-1 rounded-md bg-os-accent/10 px-1 py-0.5 font-medium text-os-accent cursor-pointer hover:bg-os-accent/20";
 
 // ─── Live page-title resolution ──────────────────────────────────────────────
 //

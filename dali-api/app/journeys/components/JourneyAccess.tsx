@@ -30,7 +30,7 @@ export function JourneyAccessDetail({ entry, people, viewerId }: { entry: Access
         {entry.creator && ` · Created by ${entry.creator}`}
       </p>
       <div className="mt-1 min-w-0">
-        <h2 className="font-heading text-2xl font-semibold">{entry.title.trim() || "Untitled journey"}</h2>
+        <h2 className="text-2xl font-semibold">{entry.title.trim() || "Untitled journey"}</h2>
         <p className="mt-1 text-sm text-os-grey">
           {entry.role === "owner" ? "You can manage access" : entry.role === "editor" ? "You can edit this journey" : "You don't have edit access"}
         </p>

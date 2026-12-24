@@ -44,9 +44,9 @@ export default function DocumentPanel({ panel, onClose }: { panel: SidePanel; on
   if (!result) {
     body = cached ? (
       <div data-testid="panel-body-placeholder" aria-busy="true" className="space-y-3 px-6 py-8">
-        <div className="h-4 w-2/3 animate-pulse rounded bg-os-hover motion-reduce:animate-none" />
-        <div className="h-4 w-full animate-pulse rounded bg-os-hover motion-reduce:animate-none" />
-        <div className="h-4 w-5/6 animate-pulse rounded bg-os-hover motion-reduce:animate-none" />
+        <div className="h-4 w-2/3 animate-pulse rounded-md bg-os-hover motion-reduce:animate-none" />
+        <div className="h-4 w-full animate-pulse rounded-md bg-os-hover motion-reduce:animate-none" />
+        <div className="h-4 w-5/6 animate-pulse rounded-md bg-os-hover motion-reduce:animate-none" />
       </div>
     ) : (
       <div className="flex justify-center py-12">

@@ -38,7 +38,7 @@ function Row({ row, stale }: { row: InfraRow; stale: boolean }) {
             <span className={cn("truncate text-sm font-medium", !row.members && "font-mono", row.state === "asleep" || muted ? "text-os-grey" : "text-foreground")}>
               {row.name}
             </span>
-            {row.badge && <span className="rounded-full bg-os-well px-1.5 text-[11px] font-semibold text-os-grey">{row.badge}</span>}
+            {row.badge && <span className="rounded-full bg-os-well px-1.5 text-xs font-semibold text-os-grey">{row.badge}</span>}
           </span>
           <span className="block truncate text-xs text-os-grey">{row.sub}</span>
         </span>
@@ -83,7 +83,7 @@ const money = (n: number) => `$${n.toFixed(2)}`;
 function DatabaseMeta({ db }: { db: NeonDatabaseView }) {
   return (
     <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2.5">
-      <span className={cn("text-[15px] font-semibold", db.folded ? "text-os-grey" : "text-foreground")}>{db.name}</span>
+      <span className={cn("text-base font-semibold", db.folded ? "text-os-grey" : "text-foreground")}>{db.name}</span>
       <span className="text-xs text-os-grey">
         {[db.region, db.id, db.pgVersion ? `Postgres ${db.pgVersion}` : null].filter(Boolean).join(" · ")}
       </span>

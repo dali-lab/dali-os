@@ -19,7 +19,7 @@ function Section({ title, count, children }: { title: string; count: number; chi
   if (count === 0) return null;
   return (
     <section className="flex flex-col gap-1" aria-label={title}>
-      <h3 className="px-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-os-grey">
+      <h3 className="px-2 text-xs font-semibold uppercase tracking-[0.08em] text-os-grey">
         {title} · {count}
       </h3>
       {children}
@@ -137,7 +137,7 @@ export function AttendancePanel({
   return (
     <div className={cn("flex flex-col gap-5", className)} data-testid="attendance-panel" data-attendance-boundary="">
       <div className="flex flex-col gap-2 px-2">
-        <p className="font-heading text-2xl font-semibold tabular-nums text-foreground">
+        <p className="text-2xl font-semibold tabular-nums text-foreground">
           {summary.here}
           <span className="font-normal text-os-grey"> of {summary.denominator} here</span>
         </p>

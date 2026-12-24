@@ -180,13 +180,13 @@ export function FileAttachment({
 }) {
   const isImage = categorize({ fileName, contentType }) === "image";
   return (
-    <div className="flex items-center gap-3 rounded-md border border-border px-3 py-2">
+    <div className="flex items-center gap-3 rounded-lg border border-border px-3 py-2">
       {isImage ? (
         <a href={url} target="_blank" rel="noreferrer" className="shrink-0">
           <img
             src={url}
             alt={fileName}
-            className="h-12 w-12 rounded object-cover border border-border bg-muted/20"
+            className="h-12 w-12 rounded-lg object-cover border border-border bg-muted/20"
           />
         </a>
       ) : (

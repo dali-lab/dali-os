@@ -91,7 +91,7 @@ function ColorPanel({ value, onChange, onDone }: { value: string; onChange: (hex
           aria-label="Pick a color"
           value={HEX.test(value) ? value : "#000000"}
           onChange={(e) => onChange(e.target.value)}
-          className="h-7 w-8 shrink-0 cursor-pointer rounded border border-os-container bg-transparent p-0.5"
+          className="h-7 w-8 shrink-0 cursor-pointer rounded-md border border-os-container bg-transparent p-0.5"
         />
       </div>
     </div>

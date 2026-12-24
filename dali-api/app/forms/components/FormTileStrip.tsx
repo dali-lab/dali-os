@@ -147,7 +147,7 @@ export function FormTileStrip({
       {current && <Flap key={step} step={current} cells={frames[step]} onDone={advance} />}
       {settled && (
         <span
-          className="absolute inset-y-0 flex items-center font-os-logo text-[15px] font-semibold text-os-accent motion-safe:animate-auth-rise"
+          className="absolute inset-y-0 flex items-center font-os-logo text-base font-semibold text-os-accent motion-safe:animate-auth-rise"
           style={{ left: `calc(${pct(1 / STRIP_COLUMNS)} + 20px)` }}
         >
           dali.os

@@ -39,7 +39,7 @@ export function LevelBadge({ level }: { level: OfferingLevel | null }) {
   return (
     <span
       className={cn(
-        "shrink-0 rounded-md px-1.5 py-px text-[11px] font-semibold",
+        "shrink-0 rounded-md px-1.5 py-px text-xs font-semibold",
         level === "Grad"
           ? "bg-[var(--os-role-violet-fill)] text-[var(--os-role-violet-ink)]"
           : "bg-[var(--os-role-slate-fill)] text-[var(--os-role-slate-ink)]",
@@ -52,7 +52,7 @@ export function LevelBadge({ level }: { level: OfferingLevel | null }) {
 
 function Tag({ children, title }: { children: string; title?: string | null }) {
   const tag = (
-    <span className="shrink-0 rounded-md bg-os-well px-1.5 py-px text-[11px] font-semibold text-os-grey">
+    <span className="shrink-0 rounded-md bg-os-well px-1.5 py-px text-xs font-semibold text-os-grey">
       {children}
     </span>
   );
@@ -175,7 +175,7 @@ function XHourToggle({ c }: { c: MemberClassDTO }) {
   });
   if (!c.xHour) return null;
   return (
-    <div className="flex items-center gap-2 pt-0.5 text-[13px]">
+    <div className="flex items-center gap-2 pt-0.5 text-sm">
       <Checkbox
         tone="os"
         checked={on}
@@ -229,7 +229,7 @@ export function ManagedClassRow({
             {c.sectionType && <span className="shrink-0 text-xs text-os-muted">{c.sectionType}</span>}
             {!c.offeringCrn && <span className="shrink-0 text-xs text-os-muted">Added by hand</span>}
           </div>
-          <div className="truncate text-[13px] text-os-grey">{details.join(" · ")}</div>
+          <div className="truncate text-sm text-os-grey">{details.join(" · ")}</div>
           <XHourToggle c={c} />
         </div>
         <IconButton label={`Edit ${c.title}`} icon={Pencil} onClick={onEdit} />
@@ -361,7 +361,7 @@ function CourseDetails({
   const rows = [...hit.sessions].sort((a, b) => Number(a.isXHour) - Number(b.isXHour));
   return (
     <div className="flex flex-col gap-2 px-2.5 pb-3 pr-[8.5rem]">
-      <dl className="grid grid-cols-[4.5rem_1fr] items-center gap-x-2 gap-y-0.5 text-[13px]">
+      <dl className="grid grid-cols-[4.5rem_1fr] items-center gap-x-2 gap-y-0.5 text-sm">
         {rows.map((s, i) => (
           <div key={i} className="contents">
             <dt className="text-xs font-semibold leading-5 text-os-muted">
@@ -388,7 +388,7 @@ function CourseDetails({
         )}
       </dl>
       {(hit.description || hit.prerequisites) && (
-        <div className="flex flex-col gap-1.5 rounded-os-item border border-os-container bg-os-raised px-3 py-2.5 text-[13px] leading-[19px] text-os-grey">
+        <div className="flex flex-col gap-1.5 rounded-os-item border border-os-container bg-os-raised px-3 py-2.5 text-sm leading-[19px] text-os-grey">
           {hit.description && <p>{hit.description}</p>}
           {hit.prerequisites && (
             <p>
@@ -440,7 +440,7 @@ function CourseResult({
             {expanded ? (
               extras.length > 0 && <span className="text-xs text-os-muted">{extras.join(" · ")}</span>
             ) : (
-              <span className="truncate text-[13px] text-os-grey">{hitSummary(hit)}</span>
+              <span className="truncate text-sm text-os-grey">{hitSummary(hit)}</span>
             )}
           </span>
         </button>
@@ -668,7 +668,7 @@ function ClassForm({
           checked={includeXHour}
           onChange={() => setIncludeXHour((v) => !v)}
           label={
-            <span className="text-[13px]">
+            <span className="text-sm">
               <span className="font-semibold">X-hour</span> <span className="text-os-grey">{meetingLine(period.xhour)}</span>
             </span>
           }
@@ -688,7 +688,7 @@ function ClassForm({
       )}
 
       {overlapClass && (
-        <p className="text-[13px] text-os-amber">
+        <p className="text-sm text-os-amber">
           This overlaps {overlapClass.title}
           {overlapText ? ` on ${overlapText}` : ""}.
         </p>
@@ -720,7 +720,7 @@ function NotTakingClasses({ termId, termCode, optedOut }: { termId: string; term
       <div className="flex items-center gap-3.5 rounded-os-item border border-os-container bg-os-raised p-4">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-foreground">You're not taking classes in {termCode}</p>
-          <p className="text-[13px] text-os-grey">We won't remind you to add classes this term.</p>
+          <p className="text-sm text-os-grey">We won't remind you to add classes this term.</p>
         </div>
         <Button variant="secondary" disabled={pending} onClick={() => submit(true)}>
           I'm taking classes
@@ -729,7 +729,7 @@ function NotTakingClasses({ termId, termCode, optedOut }: { termId: string; term
     );
   }
   return (
-    <p className="text-[13px] text-os-muted">
+    <p className="text-sm text-os-muted">
       Off this term?{" "}
       <button type="button" disabled={pending} onClick={() => submit(false)} className="font-semibold text-os-accent-ink">
         I'm not taking classes in {termCode}
@@ -740,7 +740,7 @@ function NotTakingClasses({ termId, termCode, optedOut }: { termId: string; term
 
 function AddYourselfLink({ onClick }: { onClick: () => void }) {
   return (
-    <p className="text-[13px] text-os-muted">
+    <p className="text-sm text-os-muted">
       Not in the timetable?{" "}
       <button type="button" onClick={onClick} className="font-semibold text-os-accent-ink">
         Add it yourself
@@ -847,7 +847,7 @@ export function ClassesManagerBody({ data }: { data: LoaderData }) {
           />
           {termPicker}
           {showResults && trimmedQuery.length >= 2 && (
-            <div className={`absolute left-0 right-0 top-full ${Z.popover} mt-1 flex max-h-[28rem] flex-col overflow-y-auto rounded-[10px] border border-os-container bg-os-raised p-1 shadow-lg`}>
+            <div className={`absolute left-0 right-0 top-full ${Z.popover} mt-1 flex max-h-[28rem] flex-col overflow-y-auto rounded-lg border border-os-container bg-os-raised p-1 shadow-lg`}>
               {courseHits.length > 0 ? (
                 <>
                   <div className="flex items-center justify-between px-2.5 pb-2 pt-1.5 text-xs text-os-muted">
@@ -909,7 +909,7 @@ export function ClassesManagerBody({ data }: { data: LoaderData }) {
         </div>
 
         {canAdd ? (
-          <div className="flex flex-wrap items-center gap-1.5 text-[13px] text-os-muted">
+          <div className="flex flex-wrap items-center gap-1.5 text-sm text-os-muted">
             <span>Classes go to</span>
             <div className="min-w-0">
               <Select
@@ -928,7 +928,7 @@ export function ClassesManagerBody({ data }: { data: LoaderData }) {
 
       {termClasses.length > 0 && (
         <div className="flex flex-col gap-2 pt-2">
-          <p className="text-[13px] font-bold text-foreground">Your {termCode} classes</p>
+          <p className="text-sm font-bold text-foreground">Your {termCode} classes</p>
           <ul className="flex flex-col gap-1.5">
             {termClasses.map((c) =>
               form?.classId === c.id ? (

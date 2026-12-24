@@ -231,7 +231,7 @@ function ErrorBars({ series }: { series: { day: string; count: number }[] }) {
       {series.map((d) => (
         <div
           key={d.day}
-          className="min-w-px flex-1 rounded-sm bg-os-amber/60 hover:bg-os-amber"
+          className="min-w-px flex-1 rounded-md bg-os-amber/60 hover:bg-os-amber"
           style={{ height: `${Math.max(4, Math.round((d.count / max) * 100))}%` }}
           title={`${shortDay(d.day)}: ${d.count}`}
         />

@@ -59,7 +59,7 @@ function CalendarRow({
     >
       <span
         className={cn(
-          "flex h-[15px] w-[15px] shrink-0 items-center justify-center rounded-[4px] border-2 transition-colors",
+          "flex h-[15px] w-[15px] shrink-0 items-center justify-center rounded-md border-2 transition-colors",
           checked ? "text-white" : "bg-transparent",
         )}
         style={{ borderColor: color, backgroundColor: checked ? color : undefined }}
@@ -178,7 +178,7 @@ export function MeetWith({
                   <UsersRound className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                   <span className="truncate">{g.name}</span>
                 </span>
-                <span className="shrink-0 text-[11px] text-muted-foreground">
+                <span className="shrink-0 text-xs text-muted-foreground">
                   {g.memberIds.length} member{g.memberIds.length === 1 ? "" : "s"}
                 </span>
               </button>
@@ -302,7 +302,7 @@ function RoleRow({
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-label={`Change colour for ${label}`}
-        className="h-[15px] w-[15px] shrink-0 rounded-[4px] ring-1 ring-inset ring-black/15"
+        className="h-[15px] w-[15px] shrink-0 rounded-md ring-1 ring-inset ring-black/15"
         style={{ backgroundColor: color }}
       />
       <span className="min-w-0 flex-1 truncate text-sm text-foreground">{label}</span>
@@ -340,7 +340,7 @@ function RoleRow({
                 onPick(hex);
                 setOpen(false);
               }}
-              className="h-5 w-5 rounded-[4px] ring-1 ring-inset ring-black/15"
+              className="h-5 w-5 rounded-md ring-1 ring-inset ring-black/15"
               style={{ backgroundColor: hex }}
             />
           ))}

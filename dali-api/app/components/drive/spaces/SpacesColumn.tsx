@@ -14,7 +14,7 @@ export type ActiveSpace =
   | { kind: "project" | "course"; id: string };
 
 const ROW =
-  "relative flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-[13px] transition-colors";
+  "relative flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-sm transition-colors";
 const IDLE = "text-muted-foreground hover:bg-os-hover hover:text-foreground";
 const ACTIVE = "font-semibold text-foreground";
 
@@ -27,7 +27,7 @@ function Row({ testid, active, onClick, children }: { testid: string; active: bo
 }
 
 function Label({ children }: { children: ReactNode }) {
-  return <p className="px-2 pb-1 pt-4 text-[11px] font-medium uppercase tracking-wide text-os-muted">{children}</p>;
+  return <p className="px-2 pb-1 pt-4 text-xs font-medium uppercase tracking-wide text-os-muted">{children}</p>;
 }
 
 function Count({ n }: { n: number }) {

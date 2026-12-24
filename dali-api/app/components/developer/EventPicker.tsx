@@ -54,7 +54,7 @@ export function EventPicker({
                         checked={value.includes(event.type)}
                         onChange={(e) => onChange(toggleEvent(value, event.type, e.target.checked))}
                       />
-                      <code className="font-mono text-[11px] text-os-muted">{event.type}</code>
+                      <code className="font-mono text-xs text-os-muted">{event.type}</code>
                     </li>
                   ))}
                 </ul>

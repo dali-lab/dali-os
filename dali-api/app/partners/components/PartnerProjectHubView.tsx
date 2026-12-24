@@ -553,7 +553,7 @@ function SharedFilePreviewModal({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="text-muted-foreground/70 hover:text-foreground rounded p-1 hover:bg-muted"
+            className="text-muted-foreground/70 hover:text-foreground rounded-md p-1 hover:bg-muted"
           >
             <X className="w-5 h-5" aria-hidden />
           </button>

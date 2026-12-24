@@ -73,7 +73,7 @@ export function DriveQuickPreview({ item, onClose }: { item: DriveItem; onClose:
               type="button"
               aria-label="Close preview"
               onClick={onClose}
-              className="rounded p-1 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+              className="rounded-md p-1 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
             >
               <X className="h-4 w-4" />
             </button>
@@ -85,7 +85,7 @@ export function DriveQuickPreview({ item, onClose }: { item: DriveItem; onClose:
           ) : signed.state === "ready" && signed.kind === "image" ? (
             <img src={signed.url} alt={item.title || "Preview"} className="max-h-[70vh] max-w-full object-contain" />
           ) : signed.state === "ready" ? (
-            <iframe src={signed.url} title={item.title || "Preview"} className="h-[70vh] w-full rounded border border-border bg-card" />
+            <iframe src={signed.url} title={item.title || "Preview"} className="h-[70vh] w-full rounded-md border border-border bg-card" />
           ) : (
             <div className="flex flex-col items-center gap-3 py-10 text-center">
               <span className="scale-[2.5]">{itemIcon(item)}</span>

@@ -255,7 +255,7 @@ export default function FilePage() {
       <PageBarTitle title={title} onRename={canEdit ? rename : undefined} />
       {selected && (
         <PageBarPortal slot="status">
-          <span className="text-[13px] text-os-muted">
+          <span className="text-sm text-os-muted">
             {selected.label.toLowerCase()} · {formatBytes(selected.sizeBytes)}
           </span>
         </PageBarPortal>
@@ -322,7 +322,7 @@ export default function FilePage() {
           </div>
 
           {error && (
-            <div className="bg-destructive/10 border border-destructive/30 text-destructive text-xs rounded-md px-3 py-2 mb-2">
+            <div className="bg-destructive/10 border border-destructive/30 text-destructive text-xs rounded-lg px-3 py-2 mb-2">
               {error}
             </div>
           )}
@@ -346,12 +346,12 @@ export default function FilePage() {
                 }`}
               >
                 <div className="min-w-0">
-                  <span className="mr-2 text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground font-medium">
+                  <span className="mr-2 text-xs px-1.5 py-0.5 rounded-md bg-muted text-muted-foreground font-medium">
                     {v.label}
                   </span>
                   <span className="text-foreground truncate">{v.fileName}</span>
                   {v.isCurrent && (
-                    <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-os-accent/15 text-os-accent">
+                    <span className="ml-2 text-xs px-1.5 py-0.5 rounded-md bg-os-accent/15 text-os-accent">
                       Current
                     </span>
                   )}
@@ -370,7 +370,7 @@ export default function FilePage() {
                     href={v.downloadUrl}
                     aria-label="Download"
                     onClick={(e) => e.stopPropagation()}
-                    className="inline-flex items-center justify-center p-1.5 rounded border border-border hover:bg-muted text-muted-foreground hover:text-foreground flex-shrink-0"
+                    className="inline-flex items-center justify-center p-1.5 rounded-md border border-border hover:bg-muted text-muted-foreground hover:text-foreground flex-shrink-0"
                   >
                     <Download className="w-3.5 h-3.5" />
                   </a>

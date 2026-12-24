@@ -30,7 +30,7 @@ export function SetupEmptyState({
   return (
     <section aria-label="Nothing set up" className="grid gap-8 rounded-os-card bg-os-hover p-10 md:grid-cols-2">
       <div className="flex flex-col gap-5">
-        <h2 className="font-heading text-2xl font-medium text-foreground">Nothing is set up for this project yet</h2>
+        <h2 className="text-2xl font-medium text-foreground">Nothing is set up for this project yet</h2>
         {canSetUp && (
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="primary" onClick={() => setOpen(true)}>

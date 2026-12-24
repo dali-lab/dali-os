@@ -23,7 +23,7 @@ export function EditorPane({
       {tabs.length > 0 && <EditorTabs tabs={tabs} activePath={activePath} onSelect={onSelect} onClose={onClose} />}
       {activePath ? (
         <>
-          <p className="shrink-0 truncate border-b border-os-container px-4 py-1.5 font-mono text-[11px] text-os-muted">
+          <p className="shrink-0 truncate border-b border-os-container px-4 py-1.5 font-mono text-xs text-os-muted">
             {activePath}
           </p>
           <div className="min-h-0 flex-1">

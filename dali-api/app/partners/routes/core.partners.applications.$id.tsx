@@ -844,7 +844,7 @@ export default function PartnerApplicationDetail() {
   const [showScheduler, setShowScheduler] = useState(false);
 
   const topBar = actionData?.error ? (
-    <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-md px-3 py-2">
+    <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-lg px-3 py-2">
       {actionData.error}
     </div>
   ) : null;
@@ -1066,7 +1066,7 @@ function Header({
               defaultValue={application.title}
               autoFocus
               aria-label="Application title"
-              className="min-w-0 flex-1 font-heading text-xl font-bold"
+              className="min-w-0 flex-1  text-lg font-bold"
             />
             <button type="submit" className={buttonClasses("primary")}>
               Save

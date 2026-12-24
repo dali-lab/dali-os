@@ -256,7 +256,7 @@ export function OfferingSignUpPage({
                     key={s.id}
                     className={cn("flex items-center gap-3 py-3", isSessionPast(s, now) && "opacity-60")}
                   >
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-os-raised text-[11px] font-semibold text-os-grey">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-os-raised text-xs font-semibold text-os-grey">
                       {s.sequence}
                     </span>
                     <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">

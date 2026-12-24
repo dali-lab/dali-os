@@ -55,7 +55,7 @@ function WasText({ id, line, ref }: { id: string; line: WasLine; ref?: Ref<HTMLP
       ref={ref}
       data-was-for={id}
       style={{ position: "absolute", top: box.bottom - 24, left: box.left + 24, maxWidth: Math.max(0, box.right - box.left - 40) }}
-      className="pointer-events-none z-10 truncate text-[13px] leading-5 text-muted-foreground"
+      className="pointer-events-none z-10 truncate text-sm leading-5 text-muted-foreground"
     >
       You wrote: “{prior}”
     </p>

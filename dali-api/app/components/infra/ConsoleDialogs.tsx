@@ -148,7 +148,7 @@ function BulkDeleteDialog({
                 <li key={e.key} className={ROW}>
                   {e.locked ? (
                     <span className="min-w-0">
-                      <span className="block font-mono text-[13px] text-foreground">{e.name}</span>
+                      <span className="block font-mono text-sm text-foreground">{e.name}</span>
                       <span className="block text-sm text-os-grey">{e.detail}</span>
                     </span>
                   ) : (
@@ -163,7 +163,7 @@ function BulkDeleteDialog({
                           return next;
                         })
                       }
-                      label={<span className="font-mono text-[13px] text-foreground">{e.name}</span>}
+                      label={<span className="font-mono text-sm text-foreground">{e.name}</span>}
                       description={e.detail}
                     />
                   )}
@@ -346,7 +346,7 @@ export function OrgsDialog({
         {orgs.map((o) => (
           <li key={`${o.orgSlug}:${o.reason}`} className={ROW}>
             <span className="min-w-0">
-              <span className="block font-mono text-[13px] text-foreground">{o.orgSlug}</span>
+              <span className="block font-mono text-sm text-foreground">{o.orgSlug}</span>
               <span className="block text-sm text-os-grey">
                 {o.reason === "no-token"
                   ? `${o.projectName} uses this org, and DALI OS has no token for it`

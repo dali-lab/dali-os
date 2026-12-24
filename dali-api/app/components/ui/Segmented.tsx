@@ -104,7 +104,7 @@ export function Segmented<T extends string>({
       aria-label={ariaLabel}
       className={cn(
         "relative",
-        track ? "h-[28px] rounded-[8px] bg-os-well p-[2px] touch:h-[44px]" : "gap-0.5",
+        track ? "h-[28px] rounded-lg bg-os-well p-[2px] touch:h-[44px]" : "gap-0.5",
         fullWidth ? "flex w-full" : "inline-flex max-md:max-w-full max-md:overflow-x-auto max-md:no-scrollbar",
         className,
       )}
@@ -113,7 +113,7 @@ export function Segmented<T extends string>({
       {track && thumb && (
         <span
           aria-hidden
-          className={cn("absolute bottom-[2px] left-0 top-[2px] rounded-[6px]", THUMB, "transition-[transform,width] duration-200 ease-out motion-reduce:transition-none")}
+          className={cn("absolute bottom-[2px] left-0 top-[2px] rounded-md", THUMB, "transition-[transform,width] duration-200 ease-out motion-reduce:transition-none")}
           style={{ width: thumb.width, transform: `translateX(${thumb.left}px)` }}
         />
       )}
@@ -137,14 +137,14 @@ export function Segmented<T extends string>({
               "whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50",
               look === "tiles" &&
                 cn(
-                  "h-7 w-7 rounded border text-xs touch:h-[40px] touch:w-[40px]",
+                  "h-7 w-7 rounded-lg border text-xs touch:h-[40px] touch:w-[40px]",
                   checked
                     ? "border-os-accent bg-os-accent text-os-on-accent"
                     : "border-border text-muted-foreground enabled:hover:bg-muted",
                 ),
               track &&
                 cn(
-                  "h-full rounded-[6px] text-[12px] touch:h-[40px] touch:text-sm",
+                  "h-full rounded-lg text-xs touch:h-[40px] touch:text-sm",
                   // Full width splits the row evenly, so side padding would only
                   // push a long label past its share.
                   fullWidth ? "min-w-0 flex-1 truncate px-1.5" : iconOnly ? "w-[28px] touch:w-[40px]" : "px-[10px]",

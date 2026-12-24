@@ -47,7 +47,7 @@ import {
   type SeedContext,
 } from "./form";
 
-const MORE_BUTTON = "inline-flex h-7 items-center gap-1 px-1 text-[13px] font-semibold text-os-grey hover:text-os-fg";
+const MORE_BUTTON = "inline-flex h-7 items-center gap-1 px-1 text-sm font-semibold text-os-grey hover:text-os-fg";
 const NO_SPRINT = "none";
 const OFFERING_ICON = <GraduationCap className="h-[13px] w-[13px] shrink-0 text-os-grey" aria-hidden />;
 export const CREATE_MORE_KEY = "dali:new-task:create-more";
@@ -237,14 +237,14 @@ function NewTaskForm() {
       labelledBy="new-task-crumb"
       placement="top"
       initialFocusRef={titleRef}
-      containerClassName="w-full max-w-[680px] my-8 overflow-hidden rounded-[14px] bg-os-raised shadow-[0_24px_60px_var(--color-os-shadow)]"
+      containerClassName="w-full max-w-[680px] my-8 overflow-hidden rounded-xl bg-os-raised shadow-[0_24px_60px_var(--color-os-shadow)]"
     >
       <div onKeyDown={onKeyDown} className="flex flex-col">
         <div className="flex items-center gap-2 px-5 pb-1 pt-4">
           <span id="new-task-crumb" className="flex items-center gap-2">
-            <span className="rounded-md bg-os-well px-2 py-0.5 text-[13px] font-semibold text-os-grey">{crumb}</span>
+            <span className="rounded-md bg-os-well px-2 py-0.5 text-sm font-semibold text-os-grey">{crumb}</span>
             <ChevronRight className="h-3 w-3 text-os-muted" aria-hidden />
-            <span className="text-[13px] text-os-grey">New task</span>
+            <span className="text-sm text-os-grey">New task</span>
           </span>
           <button type="button" aria-label="Close" onClick={() => void requestClose()} className="ml-auto text-os-muted hover:text-os-fg touch:-my-3 touch:-mr-3 touch:inline-flex touch:min-h-[40px] touch:min-w-[40px] touch:items-center touch:justify-center">
             <X className="h-4 w-4" aria-hidden />
@@ -265,10 +265,10 @@ function NewTaskForm() {
                 void submit();
               }
             }}
-            className="flex-1 text-[22px] font-bold leading-7 text-os-fg"
+            className="flex-1 text-2xl font-bold leading-7 text-os-fg"
           />
           {titleMissing && (
-            <span aria-hidden data-testid="title-required" className="text-[22px] font-bold leading-7 text-[var(--os-danger-ink)]">
+            <span aria-hidden data-testid="title-required" className="text-2xl font-bold leading-7 text-[var(--os-danger-ink)]">
               *
             </span>
           )}
@@ -281,7 +281,7 @@ function NewTaskForm() {
             value={form.description}
             onChange={(description) => patchForm({ description })}
             onUploadingChange={setUploading}
-            className="block w-full resize-none border-0 bg-transparent p-0 text-[15px] leading-[18px] text-os-fg outline-none placeholder:text-os-muted"
+            className="block w-full resize-none border-0 bg-transparent p-0 text-base leading-[18px] text-os-fg outline-none placeholder:text-os-muted"
           />
         </div>
 
@@ -427,7 +427,7 @@ function NewTaskForm() {
           <Toggle
             tone="os"
             label="Create more tasks"
-            labelClassName="text-[13px] font-semibold text-os-grey"
+            labelClassName="text-sm font-semibold text-os-grey"
             checked={createMore}
             onChange={(e) => {
               setCreateMore(e.target.checked);
@@ -436,7 +436,7 @@ function NewTaskForm() {
           />
           <Button onClick={() => void submit()} disabled={!canSubmit(form) || busy || uploading}>
             Create task
-            <span className="font-mono text-[11px] font-normal touch:hidden">{submitShortcutLabel()}</span>
+            <span className="font-mono text-xs font-normal touch:hidden">{submitShortcutLabel()}</span>
           </Button>
         </div>
       </div>

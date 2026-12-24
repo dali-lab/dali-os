@@ -375,7 +375,7 @@ export default function PartnerContactDetail() {
               <PageTitle className="truncate">
                 {contact.name}
               </PageTitle>
-              {subtitle && <span className="text-[13px] text-os-grey">{subtitle}</span>}
+              {subtitle && <span className="text-sm text-os-grey">{subtitle}</span>}
             </div>
             {canEdit && tab !== "details" && (
               <button type="button" onClick={() => setTab("details")} className={buttonClasses("secondary")}>
@@ -389,7 +389,7 @@ export default function PartnerContactDetail() {
               <Link
                 key={m.id}
                 to={`/core/partners/orgs/${m.org.id}`}
-                className="inline-flex items-center gap-1.5 rounded-full bg-os-well px-3 py-[5px] text-[13px] font-semibold text-foreground transition-colors hover:bg-os-container"
+                className="inline-flex items-center gap-1.5 rounded-full bg-os-well px-3 py-[5px] text-sm font-semibold text-foreground transition-colors hover:bg-os-container"
               >
                 <Building2 className="h-3.5 w-3.5 text-os-grey" aria-hidden />
                 {m.org.name}
@@ -398,14 +398,14 @@ export default function PartnerContactDetail() {
             {contact.email && (
               <a
                 href={`mailto:${contact.email}`}
-                className="inline-flex items-center gap-1.5 text-[13px] text-os-grey transition-colors hover:text-foreground"
+                className="inline-flex items-center gap-1.5 text-sm text-os-grey transition-colors hover:text-foreground"
               >
                 <MailIcon className="h-3.5 w-3.5" aria-hidden />
                 {contact.email}
               </a>
             )}
             {contact.phone && (
-              <span className="inline-flex items-center gap-1.5 text-[13px] text-os-grey">
+              <span className="inline-flex items-center gap-1.5 text-sm text-os-grey">
                 <Phone className="h-3.5 w-3.5" aria-hidden />
                 {contact.phone}
               </span>
@@ -415,14 +415,14 @@ export default function PartnerContactDetail() {
                 href={contact.linkedinUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 text-[13px] text-os-grey transition-colors hover:text-foreground"
+                className="inline-flex items-center gap-1.5 text-sm text-os-grey transition-colors hover:text-foreground"
               >
                 <Linkedin className="h-3.5 w-3.5" aria-hidden />
                 LinkedIn
               </a>
             )}
             {contact.preferredChannel && (
-              <span className="inline-flex items-center gap-1.5 text-[13px] text-os-grey">
+              <span className="inline-flex items-center gap-1.5 text-sm text-os-grey">
                 <MessageSquare className="h-3.5 w-3.5" aria-hidden />
                 Prefers {PARTNER_CHANNEL_LABELS[contact.preferredChannel]}
               </span>

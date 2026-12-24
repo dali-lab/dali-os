@@ -166,7 +166,7 @@ function PartnersContactsOs({
                     {p.org.name}
                   </Link>
                   {p.endedAt ? (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded border border-border bg-muted/50 text-muted-foreground">
+                    <span className="text-xs px-1.5 py-0.5 rounded-md border border-border bg-muted/50 text-muted-foreground">
                       Ended {formatDateShort(p.endedAt, tz)}
                     </span>
                   ) : p.startedAt ? (

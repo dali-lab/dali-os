@@ -296,7 +296,7 @@ export function FilterBar({
       {(count != null || end) && (
         <div className="ml-auto flex flex-wrap items-center gap-3">
           {count != null && (
-            <p className="text-[12px] text-os-muted" aria-live="polite">
+            <p className="text-xs text-os-muted" aria-live="polite">
               {count}
             </p>
           )}
@@ -309,7 +309,7 @@ export function FilterBar({
 
 function FilterChip({ column }: { column: FilterBarColumn }) {
   return (
-    <div className="flex h-8 items-center overflow-hidden rounded-[8px] border border-os-container-hi text-[13px] transition-colors touch:h-[42px]">
+    <div className="flex h-8 items-center overflow-hidden rounded-lg border border-os-container-hi text-sm transition-colors touch:h-[42px]">
       <span className="flex h-full items-center gap-1.5 pl-2.5 pr-2 text-os-grey">
         {column.icon && <column.icon className="h-3.5 w-3.5" aria-hidden />}
         {column.label}

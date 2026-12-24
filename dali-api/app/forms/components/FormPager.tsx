@@ -53,7 +53,7 @@ export function FormPageHeading({ page }: { page: FormPage }) {
   return (
     <div>
       {page.title && (
-        <h2 className="font-heading text-lg font-semibold text-foreground">
+        <h2 className="text-lg font-semibold text-foreground">
           {page.title}
         </h2>
       )}

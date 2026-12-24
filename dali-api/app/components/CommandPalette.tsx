@@ -558,7 +558,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
           <>
             {sections.map((section) => (
             <div key={section.key} className="mb-1 last:mb-0">
-              <p className="px-4 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+              <p className="px-4 pt-2 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 {section.label}
               </p>
               {section.items.map((item) => {
@@ -604,7 +604,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
                         {item.context ?? item.subtitle}
                       </span>
                     )}
-                    <span className="w-6 shrink-0 text-right text-[11px] tabular-nums text-muted-foreground">
+                    <span className="w-6 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
                       {shortAge(item.changedAt)}
                     </span>
                     <CornerDownLeft

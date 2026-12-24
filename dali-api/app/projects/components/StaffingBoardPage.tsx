@@ -112,7 +112,7 @@ function Loaded<R extends Row>({
       )}
 
       {data.mappingWarning && (
-        <div className="rounded-md border border-os-amber/40 bg-os-amber/10 px-3 py-2 text-sm text-os-amber">
+        <div className="rounded-lg border border-os-amber/40 bg-os-amber/10 px-3 py-2 text-sm text-os-amber">
           {data.mappingWarning} Responses still come in, but those columns stay empty until you match them
           again.
         </div>

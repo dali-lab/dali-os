@@ -83,10 +83,10 @@ export function AppearanceSettingsBlock() {
 function ThemePreview({ theme }: { theme: ThemePreference }) {
   const half = (dark: boolean) => (
     <div className={cn("flex h-full flex-1 gap-1.5 p-2", dark ? "bg-[#1e1e24]" : "bg-[#f1f4f8]")}>
-      <div className={cn("w-1/4 rounded", dark ? "bg-[#19191e]" : "bg-[#e7ecf2]")} />
+      <div className={cn("w-1/4 rounded-md", dark ? "bg-[#19191e]" : "bg-[#e7ecf2]")} />
       <div className="flex flex-1 flex-col gap-1.5">
         <div className={cn("h-2 w-2/3 rounded-full", dark ? "bg-[#54545f]" : "bg-[#ccd7e2]")} />
-        <div className={cn("flex-1 rounded", dark ? "bg-[#2a2a32]" : "bg-white")} />
+        <div className={cn("flex-1 rounded-md", dark ? "bg-[#2a2a32]" : "bg-white")} />
       </div>
     </div>
   );

@@ -100,7 +100,7 @@ function AddMeetingWhiteboardModal({
       containerClassName="relative flex w-full max-w-md flex-col overflow-hidden rounded-xl cal-surface max-h-[90vh]"
     >
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
-          <h2 id={titleId} className="font-heading text-base font-semibold text-foreground">Add whiteboard</h2>
+          <h2 id={titleId} className="text-base font-semibold text-foreground">Add whiteboard</h2>
           <button
             type="button"
             onClick={onClose}

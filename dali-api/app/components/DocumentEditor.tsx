@@ -741,7 +741,7 @@ export function DocumentEditor({
         key={key}
         type="button"
         onClick={() => { onSelect(); setMoreMenuOpen(false); }}
-        className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-foreground hover:bg-muted"
+        className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-foreground hover:bg-muted"
       >
         <span className="shrink-0 text-muted-foreground">{icon}</span>
         {label}
@@ -821,7 +821,7 @@ export function DocumentEditor({
                   <span className={`block text-lg leading-none text-foreground ${f.preview}`}>
                     Ag
                   </span>
-                  <span className="mt-1 block text-[10px] text-muted-foreground">
+                  <span className="mt-1 block text-xs text-muted-foreground">
                     {f.label}
                   </span>
                 </button>
@@ -945,13 +945,13 @@ export function DocumentEditor({
   const topBar = inPageBar ? (
     <>
       <PageBarPortal slot="status">
-        <div className="flex items-center gap-1 text-[13px] text-os-muted">{statusNodes}</div>
+        <div className="flex items-center gap-1 text-sm text-os-muted">{statusNodes}</div>
       </PageBarPortal>
       <PageBarPortal slot="presence">
         <PresenceBar />
       </PageBarPortal>
       <PageBarPortal slot="actions">
-        <div ref={topBarRef} className="flex items-center gap-1 text-[13px] text-os-muted">
+        <div ref={topBarRef} className="flex items-center gap-1 text-sm text-os-muted">
           {commentsToggle}
           {topBarActions}
           {shareButton}
@@ -959,7 +959,7 @@ export function DocumentEditor({
       </PageBarPortal>
     </>
   ) : inPanel ? (
-    <div ref={topBarRef} className="flex items-center justify-end gap-1 text-[13px] text-os-grey">
+    <div ref={topBarRef} className="flex items-center justify-end gap-1 text-sm text-os-grey">
       {statusNodes}
       <PresenceBar />
       {topBarActions}
@@ -1032,7 +1032,7 @@ export function DocumentEditor({
               setTocOpen(false);
             }}
             style={{ paddingLeft: `${(h.level - 1) * 12 + 8}px` }}
-            className="block w-full truncate rounded py-1 pr-2 text-left text-sm text-foreground hover:bg-muted"
+            className="block w-full truncate rounded-md py-1 pr-2 text-left text-sm text-foreground hover:bg-muted"
           >
             {h.text || "Untitled heading"}
           </button>
@@ -1189,7 +1189,7 @@ export function DocumentEditor({
                 <button
                   type="button"
                   onClick={() => setBacklinksOpen((o) => !o)}
-                  className="inline-flex items-center gap-1.5 rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+                  className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
                   aria-expanded={backlinksOpen}
                   aria-label={`${backlinks.length} backlink${backlinks.length === 1 ? "" : "s"}`}
                 >
@@ -1202,7 +1202,7 @@ export function DocumentEditor({
                       <a
                         key={bl.id}
                         href={`/documents/${bl.id}`}
-                        className="flex items-center gap-2 rounded px-2 py-1.5 text-foreground hover:bg-muted truncate"
+                        className="flex items-center gap-2 rounded-md px-2 py-1.5 text-foreground hover:bg-muted truncate"
                       >
                         <span className="shrink-0 text-base leading-none">
                           {bl.iconEmoji ?? "📄"}
@@ -1468,7 +1468,7 @@ function TypographyToggle({
       role="switch"
       aria-checked={checked}
       onClick={onToggle}
-      className="flex w-full items-center justify-between rounded px-2 py-1.5 text-left text-foreground hover:bg-muted"
+      className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-foreground hover:bg-muted"
     >
       <span>{label}</span>
       <span

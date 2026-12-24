@@ -68,7 +68,7 @@ function DragHandle({ drag, label, className }: { drag: DragBits; label: string;
       {...drag.listeners}
       aria-label={label}
       className={cn(
-        "grid shrink-0 cursor-grab touch-none place-items-center rounded text-os-muted transition-colors hover:text-os-grey active:cursor-grabbing",
+        "grid shrink-0 cursor-grab touch-none place-items-center rounded-md text-os-muted transition-colors hover:text-os-grey active:cursor-grabbing",
         className,
       )}
     >
@@ -103,7 +103,7 @@ function Row({
       ref={rowRef}
       style={style}
       className={cn(
-        "group flex items-center gap-3 rounded-os-item px-2 py-1.5 text-[13px] transition-colors hover:bg-os-hover focus-within:bg-os-hover",
+        "group flex items-center gap-3 rounded-os-item px-2 py-1.5 text-sm transition-colors hover:bg-os-hover focus-within:bg-os-hover",
         drag && "-ml-5 pl-0",
         dragging && "opacity-40",
       )}
@@ -277,7 +277,7 @@ function ModuleCard({
               value={mod.summary}
               placeholder="Add a summary learners see on the map"
               onChange={(e) => update((m) => ({ ...m, summary: e.target.value }))}
-              className="w-full text-[13px] leading-5 text-os-grey"
+              className="w-full text-sm leading-5 text-os-grey"
             />
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-os-grey">
               <label className="flex items-center gap-2">
@@ -531,7 +531,7 @@ export function EditorModuleList({
       </SortableContext>
       <DragOverlay dropAnimation={null}>
         {activeId != null && (
-          <div className="flex items-center gap-2 os-glass rounded-os-item px-3 py-2 text-[13px] font-semibold text-foreground shadow-lg">
+          <div className="flex items-center gap-2 os-glass rounded-os-item px-3 py-2 text-sm font-semibold text-foreground shadow-lg">
             <GripVertical className="h-3.5 w-3.5 text-os-muted" aria-hidden />
             {name(activeId)}
           </div>

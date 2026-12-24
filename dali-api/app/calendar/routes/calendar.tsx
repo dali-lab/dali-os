@@ -714,7 +714,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
   };
 
   const navBtn =
-    "inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground";
+    "inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground";
   const iconToolBtn =
     "inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 text-sm font-medium text-foreground hover:bg-muted";
   // Calendars, classes and working hours are all "how this page is set up",
@@ -725,7 +725,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
   return (
     <div className="flex w-full min-h-0 flex-1 flex-col gap-3">
       {data.googleHidden && (
-        <div className="shrink-0 rounded-md border border-border bg-muted px-3 py-2 text-xs text-muted-foreground">
+        <div className="shrink-0 rounded-lg border border-border bg-muted px-3 py-2 text-xs text-muted-foreground">
           Google calendar events are hidden while you are impersonating this member. Meetings,
           attendance and logged time are shown as normal.
         </div>
@@ -750,7 +750,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
           </button>
         </div>
         <PageTitle hidden>Calendar</PageTitle>
-        <p aria-live="polite" className="text-[18px] font-bold text-foreground">{rangeLabel}</p>
+        <p aria-live="polite" className="text-lg font-bold text-foreground">{rangeLabel}</p>
         {rangeLoading && (
           <Loader2
             role="status"

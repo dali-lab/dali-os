@@ -31,8 +31,8 @@ export function HereStrip({
     >
       <div className="flex items-center justify-between gap-3">
         <p className="flex items-baseline gap-2">
-          <span className="text-[13px] font-semibold text-foreground">Who&rsquo;s here</span>
-          <span className="font-heading text-lg font-semibold tabular-nums text-foreground">
+          <span className="text-sm font-semibold text-foreground">Who&rsquo;s here</span>
+          <span className="text-lg font-semibold tabular-nums text-foreground">
             <span key={bump} className={cn("inline-block", bump > 0 && "os-pop")}>
               {count.here}
             </span>
@@ -42,7 +42,7 @@ export function HereStrip({
         <button
           type="button"
           onClick={onOpenRoster}
-          className="flex h-7 items-center gap-1.5 rounded-os-item px-2 text-[13px] text-os-grey transition-[background-color,color,transform] duration-100 hover:bg-os-hover hover:text-foreground motion-safe:active:scale-[0.96]"
+          className="flex h-7 items-center gap-1.5 rounded-os-item px-2 text-sm text-os-grey transition-[background-color,color,transform] duration-100 hover:bg-os-hover hover:text-foreground motion-safe:active:scale-[0.96]"
         >
           <ListChecks className="h-4 w-4" aria-hidden /> Full roster
         </button>

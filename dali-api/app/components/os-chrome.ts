@@ -35,7 +35,7 @@ export function useOsChrome() {
     sectionShell: "flex flex-col gap-3",
     /** That section's title — a different job from the uppercase eyebrow
      *  `heading` a settings panel wears; the two are not interchangeable. */
-    sectionTitle: "font-heading text-base font-semibold text-foreground",
+    sectionTitle: "text-base font-semibold text-foreground",
     /** A panel's heading. The design labels its panels with an eyebrow. */
     heading:
       "inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-os-grey",
@@ -44,7 +44,7 @@ export function useOsChrome() {
     /** Lays out a form's captions. Fields draw their own look. */
     formClass: "os-form",
     /** A caption stacked over its field. */
-    fieldLabel: "flex flex-col gap-1.5 text-[13px] font-semibold text-foreground",
+    fieldLabel: "flex flex-col gap-1.5 text-sm font-semibold text-foreground",
     /** Corners for a nested well that isn't a field (a picker's result list). */
     fieldRadius: "rounded-os-item",
     /** Explanatory copy under a heading. The design sets its body at 14px. */

@@ -51,7 +51,7 @@ export function NewTaskAnywhere() {
   return (
     <Modal open onClose={() => setOpen(false)} labelledBy="new-task-anywhere-title" placement="top">
       <div className="flex flex-col gap-3">
-        <h2 id="new-task-anywhere-title" className="font-heading text-lg font-medium text-foreground">
+        <h2 id="new-task-anywhere-title" className="text-lg font-medium text-foreground">
           New task
         </h2>
         <p className="text-sm text-muted-foreground">Choose where the task goes.</p>

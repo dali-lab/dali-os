@@ -32,10 +32,10 @@ export function SeriesEndNotice({ meeting }: { meeting: Pick<EventMeetingDTO, "m
 
   return (
     <div className="mt-3" onPointerDown={(ev) => ev.stopPropagation()}>
-      <p className="text-[13px] text-os-grey">{meeting.repeatLine}</p>
+      <p className="text-sm text-os-grey">{meeting.repeatLine}</p>
       {meeting.endNotice && (
         <div className="mt-2 rounded-os-item border border-os-amber/40 bg-os-amber/10 px-3 py-2">
-          <p className="text-[13px] text-os-amber">{meeting.endNotice.message}</p>
+          <p className="text-sm text-os-amber">{meeting.endNotice.message}</p>
           <div className="mt-2 flex items-center gap-2">
             <Button onClick={() => setEnding(true)}>
               End series…

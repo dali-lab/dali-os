@@ -168,7 +168,7 @@ export function ProfilePhotoAvatar({
               dim,
               rounded,
               "border border-os-container flex items-center justify-center font-bold",
-              size === "lg" ? "text-5xl" : "text-3xl",
+              size === "lg" ? "text-3xl" : "text-3xl",
               tint,
             )}
           >

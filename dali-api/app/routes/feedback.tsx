@@ -220,7 +220,7 @@ function PostCard({ post, tagAlumni }: { post: Post; tagAlumni: boolean }) {
             pagePath={post.pagePath}
             alum={tagAlumni && post.alumni}
           />
-          <p className="mt-1 whitespace-pre-wrap break-words text-[15px] text-foreground">
+          <p className="mt-1 whitespace-pre-wrap break-words text-base text-foreground">
             {post.body}
           </p>
         </div>

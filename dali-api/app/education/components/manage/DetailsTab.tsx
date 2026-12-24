@@ -129,7 +129,7 @@ export function OverviewTab({
                     <span className="inline-flex min-w-0 items-center gap-2 text-sm text-foreground">
                       <Avatar name={x.name} size="xs" />
                       <span className="truncate">{x.name}</span>
-                      <span className="rounded-full bg-os-container px-2 py-0.5 text-[11px] font-medium text-os-grey">
+                      <span className="rounded-full bg-os-container px-2 py-0.5 text-xs font-medium text-os-grey">
                         External
                       </span>
                     </span>

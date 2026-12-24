@@ -55,7 +55,7 @@ export function ApplyReviewModal({
       disableEscape={submitting}
       containerClassName={modalCardClass("max-w-2xl")}
     >
-      <h3 id="review-modal-title" className="font-heading text-base font-bold text-foreground mb-1">
+      <h3 id="review-modal-title" className="text-base font-bold text-foreground mb-1">
         {isAlreadySubmitted ? "Review your changes" : "Review your application"}
       </h3>
       <p className="text-sm text-muted-foreground mb-5">
@@ -65,7 +65,7 @@ export function ApplyReviewModal({
       <div className="space-y-5">
         {startTermOptions.length > 0 && (
           <div className="rounded-os-card bg-os-card px-5 py-4 border border-os-container">
-            <h4 className="font-heading text-xs font-bold text-foreground uppercase tracking-wider mb-1">
+            <h4 className="text-xs font-bold text-foreground uppercase tracking-wider mb-1">
               Start term
             </h4>
             <p className="text-sm text-foreground">
@@ -78,7 +78,7 @@ export function ApplyReviewModal({
         )}
 
         <div className="rounded-os-card bg-os-card px-5 py-4 border border-os-container">
-          <h4 className="font-heading text-xs font-bold text-foreground uppercase tracking-wider mb-1">
+          <h4 className="text-xs font-bold text-foreground uppercase tracking-wider mb-1">
             Domains
           </h4>
           <p className="text-sm text-foreground">
@@ -110,7 +110,7 @@ export function ApplyReviewModal({
           const { before: beforeQuestions } = visibleGeneralParts(formQuestions as Question[], answers);
           return beforeQuestions.length > 0 ? (
             <div className="rounded-os-card bg-os-card px-5 py-4 border border-os-container">
-              <h4 className="font-heading text-xs font-bold text-foreground uppercase tracking-wider mb-4">
+              <h4 className="text-xs font-bold text-foreground uppercase tracking-wider mb-4">
                 General questions
               </h4>
               <QuestionList questions={beforeQuestions} answers={answers} presigned={false} />
@@ -130,7 +130,7 @@ export function ApplyReviewModal({
           const color = getDomainColor(domainIndex);
           return (
             <div key={domainId} className={`rounded-os-card ${color.cardBg} px-5 py-4`}>
-              <h4 className={`font-heading text-xs font-bold uppercase tracking-wider mb-1 ${color.text}`}>
+              <h4 className={`text-xs font-bold uppercase tracking-wider mb-1 ${color.text}`}>
                 {domain.name}
               </h4>
               {pickedName && domain.challenges.length > 1 && (
@@ -163,7 +163,7 @@ export function ApplyReviewModal({
           const { after: afterQuestions } = visibleGeneralParts(formQuestions as Question[], answers);
           return afterQuestions.length > 0 ? (
             <div className="rounded-os-card bg-os-card px-5 py-4 border border-os-container">
-              <h4 className="font-heading text-xs font-bold text-foreground uppercase tracking-wider mb-4">
+              <h4 className="text-xs font-bold text-foreground uppercase tracking-wider mb-4">
                 Anything else
               </h4>
               <QuestionList questions={afterQuestions} answers={answers} presigned={false} />

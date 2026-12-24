@@ -207,13 +207,13 @@ export default function CertificateTemplatesPage() {
       </div>
 
       {uploadError && (
-        <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+        <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {uploadError}
         </p>
       )}
 
       {mutateFetcher.data?.error && (
-        <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+        <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {mutateFetcher.data.error}
         </p>
       )}
@@ -231,7 +231,7 @@ export default function CertificateTemplatesPage() {
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-medium text-foreground">{t.name}</span>
                   {t.isDefault && (
-                    <span className="rounded-full bg-accent-coral/10 px-2 py-0.5 text-[10px] font-semibold text-accent-coral">
+                    <span className="rounded-full bg-accent-coral/10 px-2 py-0.5 text-xs font-semibold text-accent-coral">
                       Default
                     </span>
                   )}

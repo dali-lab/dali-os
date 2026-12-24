@@ -167,7 +167,7 @@ function TrackerModal({ formId, onClose }: { formId: string; onClose: () => void
                 <Avatar photoUrl={p.photoUrl} name={p.name} size="compact" />
                 <span className="min-w-0 flex-1 truncate text-sm text-foreground">{p.name}</span>
                 {p.dismissed && (
-                  <span className="rounded-full bg-os-well px-2 py-0.5 text-[11px] text-os-grey">
+                  <span className="rounded-full bg-os-well px-2 py-0.5 text-xs text-os-grey">
                     Dismissed
                   </span>
                 )}

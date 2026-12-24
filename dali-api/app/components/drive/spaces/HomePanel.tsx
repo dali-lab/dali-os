@@ -89,7 +89,7 @@ function MeetingCard({ meeting, onOpen }: { meeting: HomeMeeting; onOpen: (href:
                 type="button"
                 data-testid={`home-meeting-doc-${doc.id}`}
                 onClick={() => onOpen(doc.href)}
-                className="w-full truncate rounded-md px-2 py-1 text-left text-[13px] text-foreground hover:bg-os-hover"
+                className="w-full truncate rounded-md px-2 py-1 text-left text-sm text-foreground hover:bg-os-hover"
               >
                 {doc.title || "Untitled"}
               </button>
@@ -120,13 +120,13 @@ function useDebounced(value: string, ms: number) {
 }
 
 function SearchResults({ rows, onOpen }: { rows: HomeSearchRow[]; onOpen: (href: string) => void }) {
-  if (rows.length === 0) return <p className="text-[13px] text-muted-foreground">No matches.</p>;
+  if (rows.length === 0) return <p className="text-sm text-muted-foreground">No matches.</p>;
   return (
     <ul data-testid="home-search-results" className="flex flex-col divide-y divide-border">
       {rows.map((r) => (
         <li key={r.id}>
-          <button type="button" onClick={() => onOpen(r.href)} className="flex w-full flex-col gap-0.5 rounded-md px-2 py-2 text-left hover:bg-os-hover">
-            <span className="truncate text-[13px] font-medium text-foreground">{r.title || "Untitled"}</span>
+          <button type="button" onClick={() => onOpen(r.href)} className="flex w-full flex-col gap-0.5 rounded-lg px-2 py-2 text-left hover:bg-os-hover">
+            <span className="truncate text-sm font-medium text-foreground">{r.title || "Untitled"}</span>
             <span className="truncate text-xs text-muted-foreground">
               {r.spaceLabel}
               {r.ownerName ? ` · ${r.ownerName}` : ""} · edited {relativeTime(r.at)}
@@ -172,7 +172,7 @@ function SearchSection({ spaces, onOpen }: { spaces: SpaceLink[]; onOpen: (href:
           ]}
         />
       </div>
-      {url && (results.status === "ready" ? <SearchResults rows={results.data.rows} onOpen={onOpen} /> : <p className="text-[13px] text-muted-foreground">Searching…</p>)}
+      {url && (results.status === "ready" ? <SearchResults rows={results.data.rows} onOpen={onOpen} /> : <p className="text-sm text-muted-foreground">Searching…</p>)}
     </div>
   );
 }
@@ -185,7 +185,7 @@ export function HomePanel({ spaces, onOpen }: { spaces: SpaceLink[]; onOpen: (hr
     <div data-testid="drive-home" className="flex min-w-0 flex-1 flex-col gap-6">
       <PageTitle hidden>Home</PageTitle>
       <SearchSection spaces={spaces} onOpen={onOpen} />
-      {home.status === "error" && <p className="text-[13px] text-muted-foreground">Couldn't load Home.</p>}
+      {home.status === "error" && <p className="text-sm text-muted-foreground">Couldn't load Home.</p>}
       {data && data.meetings.length > 0 && (
         <Section title="For your next meetings" testid="home-meetings">
           <div className="grid gap-3 md:grid-cols-2">
@@ -224,7 +224,7 @@ export function HomePanel({ spaces, onOpen }: { spaces: SpaceLink[]; onOpen: (hr
                     type="button"
                     data-testid={`home-starred-${item.id}`}
                     onClick={() => onOpen(item.href)}
-                    className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-[13px] hover:bg-os-hover"
+                    className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm hover:bg-os-hover"
                   >
                     <span aria-hidden data-testid="home-starred-icon" className="inline-flex shrink-0">
                       {homeItemIcon(item)}

@@ -108,7 +108,7 @@ function OfferingFilters({
       search={search}
       end={
         <>
-          <p className="text-[12px] text-os-muted" aria-live="polite">
+          <p className="text-xs text-os-muted" aria-live="polite">
             {count}
           </p>
           {end}
@@ -204,7 +204,7 @@ function OfferingCard({ offering, base }: { offering: BrowseOffering; base: Base
         <div className="min-w-0">
           <Link
             to={`${base}/${offering.id}`}
-            className="block truncate text-xl font-semibold text-foreground hover:underline"
+            className="block truncate text-lg font-semibold text-foreground hover:underline"
           >
             {offering.title}
           </Link>

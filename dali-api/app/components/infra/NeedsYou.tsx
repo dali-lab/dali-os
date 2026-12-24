@@ -156,7 +156,7 @@ export function NeedsYou({
                   </Pill>
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-[15px] font-medium text-foreground">{item.title}</span>
+                  <span className="block text-base font-medium text-foreground">{item.title}</span>
                   <span className="block text-sm text-os-grey">{item.subtitle}</span>
                 </span>
                 <span className="flex items-center gap-2">

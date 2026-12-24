@@ -140,7 +140,7 @@ export function LayoutPortalOS({
       <img src={photoUrl} alt="" className={`${size} shrink-0 rounded-full object-cover`} />
     ) : (
       <span
-        className={`${size} flex shrink-0 items-center justify-center rounded-full bg-os-container text-[10px] font-bold text-foreground`}
+        className={`${size} flex shrink-0 items-center justify-center rounded-full bg-os-container text-xs font-bold text-foreground`}
       >
         {initials}
       </span>
@@ -193,7 +193,7 @@ export function LayoutPortalOS({
             {!collapsed && (
               <>
                 <span>Search</span>
-                <kbd className="ml-auto rounded bg-os-container px-1.5 py-0.5 font-mono text-[10px] text-os-muted">
+                <kbd className="ml-auto rounded-md bg-os-container px-1.5 py-0.5 font-mono text-xs text-os-muted">
                   ⌘K
                 </kbd>
               </>
@@ -301,7 +301,7 @@ export function LayoutPortalOS({
           <Bell className="h-5 w-5" />
           <span
             className={cn(
-              'flex h-6 w-6 items-center justify-center rounded-full text-sm font-black',
+              'flex h-6 w-6 items-center justify-center rounded-full text-sm font-bold',
               taskCount > 0 ? 'bg-os-accent text-os-on-accent' : 'bg-os-container text-os-grey',
             )}
           >
@@ -368,7 +368,7 @@ export function LayoutPortalOS({
           <button
             type="button"
             {...tabClickProps({ url: homeHref, label: 'Home' })}
-            className="font-os-logo text-xl font-semibold text-os-accent"
+            className="font-os-logo text-lg font-semibold text-os-accent"
           >
             dali.os
           </button>
@@ -393,7 +393,7 @@ export function LayoutPortalOS({
           >
             <Bell className="h-5 w-5" />
             {taskCount > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-os-accent px-1 text-[10px] font-black text-os-on-accent">
+              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-os-accent px-1 text-[10px] font-bold text-os-on-accent">
                 {taskCount > 9 ? '9+' : taskCount}
               </span>
             )}

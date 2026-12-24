@@ -52,7 +52,7 @@ export function WorkspaceSettingsBlock() {
       {inDesktopApp && (
         <div className="flex flex-col gap-3 px-6 py-5">
           <div>
-            <p className="text-[15px] text-foreground">Tabs</p>
+            <p className="text-base text-foreground">Tabs</p>
             <p className="mt-0.5 text-sm text-os-grey">Open pages in tabs above the page. Saved on this device. Reloads DALI OS.</p>
           </div>
           <div role="radiogroup" aria-label="Tabs" className="grid gap-3 sm:grid-cols-2">
@@ -87,7 +87,7 @@ export function WorkspaceSettingsBlock() {
         <div className="flex items-center gap-5 px-6 py-4">
           <TabsPreview tabs className="hidden w-40 shrink-0 sm:flex" />
           <div className="min-w-0 flex-1">
-            <p className="text-[15px] text-foreground">Tabs</p>
+            <p className="text-base text-foreground">Tabs</p>
             <p className="mt-0.5 text-sm text-os-grey">Tabs are in the desktop app.</p>
           </div>
           <a href="/download" className={cn(buttonClasses("secondary"), "shrink-0")}>

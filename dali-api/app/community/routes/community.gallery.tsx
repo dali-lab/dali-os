@@ -320,7 +320,7 @@ function YearAgoStrip({ yearAgo }: { yearAgo: YearAgo }) {
   return (
     <section aria-label={`This week in ${yearAgo.year}`} className="flex flex-col gap-3 border-b border-os-container pb-6">
       <h2 className="flex flex-wrap items-baseline gap-x-3">
-        <span className="font-heading text-base font-semibold text-foreground">This week in {yearAgo.year}</span>
+        <span className="text-base font-semibold text-foreground">This week in {yearAgo.year}</span>
         <span className="text-sm text-os-grey">
           {yearAgo.title} · {photoCount(yearAgo.count)}
         </span>

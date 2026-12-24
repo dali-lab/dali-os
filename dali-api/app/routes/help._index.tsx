@@ -54,7 +54,7 @@ export default function HelpIndex({ loaderData }: Route.ComponentProps) {
               className="flex flex-col gap-3 border-t border-os-container py-5 sm:flex-row sm:gap-6"
             >
               <div className="sm:w-48 sm:shrink-0">
-                <h2 id={`area-${area.key}`} className="font-heading text-base font-semibold text-os-fg">
+                <h2 id={`area-${area.key}`} className="text-base font-semibold text-os-fg">
                   {area.title}
                 </h2>
                 {area.description ? <p className="mt-1 text-sm text-os-muted">{area.description}</p> : null}

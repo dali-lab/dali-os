@@ -520,10 +520,10 @@ export function CreateEventModal({
     }
   }
 
-  const labelClass = "block text-[11px] font-bold text-muted-foreground uppercase tracking-[0.08em] mb-2";
+  const labelClass = "block text-xs font-bold text-muted-foreground uppercase tracking-[0.08em] mb-2";
   const titleClass = "border-b border-border pb-2 text-2xl font-medium focus:border-os-accent";
   const quietFieldClass =
-    "w-full rounded-[10px] border border-transparent bg-transparent px-2.5 py-2 text-sm text-foreground placeholder:text-muted-foreground hover:border-border focus:border-os-accent focus:bg-os-field focus:outline-none";
+    "w-full rounded-lg border border-transparent bg-transparent px-2.5 py-2 text-sm text-foreground placeholder:text-muted-foreground hover:border-border focus:border-os-accent focus:bg-os-field focus:outline-none";
 
   // ── Availability caption ─────────────────────────────────────────────────
   // Show the caption when there are no guests (grid has no availability to show)
@@ -824,7 +824,7 @@ export function CreateEventModal({
               {eventCanLogWork && timesheetSection && (
                 <div>
                   <span className={labelClass}>Add to this event</span>
-                  <div className="rounded-md border border-border bg-muted/20 p-3">{timesheetSection}</div>
+                  <div className="rounded-lg border border-border bg-muted/20 p-3">{timesheetSection}</div>
                 </div>
               )}
 
@@ -987,7 +987,7 @@ export function CreateEventModal({
                   Meeting-only mounts (a partner interview) file no note. */}
               <div>
                 <span className={labelClass}>Add to this meeting</span>
-                <div className="space-y-3 rounded-md border border-border bg-muted/20 p-3">
+                <div className="space-y-3 rounded-lg border border-border bg-muted/20 p-3">
                   {inviteDests.length > 0 && (
                     <Checkbox
                       checked={canAddMeet && addMeet}

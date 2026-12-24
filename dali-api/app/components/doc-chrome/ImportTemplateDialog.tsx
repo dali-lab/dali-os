@@ -104,7 +104,7 @@ export function ImportTemplateDialog({
                 type="button"
                 disabled={applyingId !== null}
                 onClick={() => void apply(t.id)}
-                className="flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left text-sm text-foreground hover:bg-muted disabled:opacity-60"
+                className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm text-foreground hover:bg-muted disabled:opacity-60"
               >
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center text-base">
                   {t.iconEmoji ?? <FileText className="h-4 w-4 text-muted-foreground" aria-hidden />}

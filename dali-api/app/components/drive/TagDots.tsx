@@ -46,7 +46,7 @@ export function TagDots({
           <Dot key={tag.id} tag={tag} onApply={onApply} />
         ))}
         {overflow > 0 && (
-          <span data-testid="tag-dots-overflow" className="text-[10px] font-medium text-muted-foreground">
+          <span data-testid="tag-dots-overflow" className="text-xs font-medium text-muted-foreground">
             +{overflow}
           </span>
         )}

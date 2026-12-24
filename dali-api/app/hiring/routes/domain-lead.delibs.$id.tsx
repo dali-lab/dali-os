@@ -517,11 +517,11 @@ function DelibsCard({
             <div className="mt-2 space-y-2 border-t border-os-container pt-2">
               {hasReviewers && (
                 <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-os-grey">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-os-grey">
                     Reviewers
                   </p>
                   {reviewerNames.length > 0 && (
-                    <p className="text-[10px] text-os-grey">
+                    <p className="text-xs text-os-grey">
                       {reviewerNames.join(", ")}
                     </p>
                   )}
@@ -536,11 +536,11 @@ function DelibsCard({
               )}
               {hasInterviewers && (
                 <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-os-grey">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-os-grey">
                     Interviewers
                   </p>
                   {interviewerNames.length > 0 && (
-                    <p className="text-[10px] text-os-grey">
+                    <p className="text-xs text-os-grey">
                       {interviewerNames.join(", ")}
                     </p>
                   )}
@@ -551,7 +551,7 @@ function DelibsCard({
                       )}
                     </div>
                   ) : (
-                    <p className="mt-0.5 text-[10px] italic text-os-grey">
+                    <p className="mt-0.5 text-xs italic text-os-grey">
                       No interview recommendation yet.
                     </p>
                   )}

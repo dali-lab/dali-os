@@ -235,7 +235,7 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
           (e.g. the header form) is visible from any tab. The settings modal
           keeps its own inline copy. */}
       {actionError && (
-        <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-md px-3 py-2">
+        <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-lg px-3 py-2">
           {actionError}
         </div>
       )}
@@ -291,7 +291,7 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
 
       {settingsOpen && (
         <div className="flex flex-col gap-6 motion-safe:animate-fade-rise">
-          <h2 className="font-heading text-base font-semibold text-foreground">Project settings</h2>
+          <h2 className="text-base font-semibold text-foreground">Project settings</h2>
           <ScopeTab
             project={project}
             allDomainOptions={allDomainOptions}

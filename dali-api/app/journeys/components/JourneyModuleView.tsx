@@ -192,7 +192,7 @@ export function JourneyModuleView({ data, links }: { data: JourneyModuleData; li
       {status === "locked" ? (
         <div className="max-w-md">
           <Lock className="h-8 w-8 text-os-muted" aria-hidden />
-          <h2 className="mt-4 font-heading text-2xl font-semibold">This module is locked</h2>
+          <h2 className="mt-4  text-2xl font-semibold">This module is locked</h2>
           <p className="mt-2 text-os-grey">It builds on earlier modules. Finish these first:</p>
           <ul className="mt-5 divide-y divide-os-container">
             {prerequisites.map((p) => (

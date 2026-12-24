@@ -37,7 +37,7 @@ export function ProjectIconPicker({
           className={cn(
             iconEmoji
               ? "text-2xl leading-none hover:opacity-80"
-              : "rounded border border-dashed px-2 py-1 text-xs touch:min-h-[40px]",
+              : "rounded-lg border border-dashed px-2 py-1 text-xs touch:min-h-[40px]",
             !iconEmoji &&
               (tone === "band"
                 ? "border-os-band-line text-os-on-band-meta hover:text-os-on-band"
@@ -60,7 +60,7 @@ export function ProjectIconPicker({
                   onChange(emoji);
                   close();
                 }}
-                className="flex h-7 w-7 items-center justify-center rounded text-lg hover:bg-muted"
+                className="flex h-7 w-7 items-center justify-center rounded-md text-lg hover:bg-muted"
               >
                 {emoji}
               </button>
@@ -88,7 +88,7 @@ export function ProjectIconPicker({
                   onChange(null);
                   close();
                 }}
-                className="rounded px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
               >
                 Remove
               </button>

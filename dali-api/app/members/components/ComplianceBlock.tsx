@@ -100,13 +100,13 @@ export function ComplianceBlock({
                     <span className="block truncate text-sm text-foreground">
                       {a.documentName}
                     </span>
-                    <span className="block truncate text-[11px] text-os-grey">
+                    <span className="block truncate text-xs text-os-grey">
                       {a.context}
                     </span>
                   </span>
                   <time
                     dateTime={a.signedAt}
-                    className="shrink-0 text-[11px] tabular-nums text-os-grey"
+                    className="shrink-0 text-xs tabular-nums text-os-grey"
                   >
                     {new Date(a.signedAt).toLocaleDateString(undefined, {
                       month: "short",
@@ -152,7 +152,7 @@ export function ComplianceBlock({
               >
                 <span className="min-w-0">
                   <span className="block truncate text-sm text-foreground">{f.slotLabel}</span>
-                  <span className="block truncate text-[11px] text-os-grey">
+                  <span className="block truncate text-xs text-os-grey">
                     {f.submitted && f.submittedAt
                       ? `Submitted ${new Date(f.submittedAt).toLocaleDateString(undefined, {
                           month: "short",
@@ -182,7 +182,7 @@ export function ComplianceBlock({
       {!ce && (
         // Staffed members get the CE line; everyone else gets a word on why
         // it's absent, so its absence doesn't read as "you're fine".
-        <p className="inline-flex items-center gap-1.5 text-[11px] text-os-grey">
+        <p className="inline-flex items-center gap-1.5 text-xs text-os-grey">
           <GraduationCap className="h-3 w-3 shrink-0" aria-hidden />
           No CE credit required — not staffed on a project this term.
         </p>
@@ -195,11 +195,11 @@ export function ComplianceBlock({
       <article className="rounded-os-card bg-os-card overflow-hidden h-full border border-os-container">
         <div className="flex items-center gap-3 px-5 pt-4 pb-3">
           <span
-            className="w-[34px] h-[34px] rounded-[10px] flex items-center justify-center shrink-0 bg-os-amber/15 text-os-amber"
+            className="w-[34px] h-[34px] rounded-lg flex items-center justify-center shrink-0 bg-os-amber/15 text-os-amber"
           >
             <Shield className="w-[17px] h-[17px]" />
           </span>
-          <h3 className="text-[15px] font-bold text-foreground flex-1">Standing</h3>
+          <h3 className="text-base font-bold text-foreground flex-1">Standing</h3>
           {ce?.termCode && (
             <span className="text-xs text-os-muted">{ce.termCode}</span>
           )}

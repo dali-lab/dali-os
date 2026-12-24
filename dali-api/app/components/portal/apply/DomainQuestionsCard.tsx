@@ -73,7 +73,7 @@ export function DomainQuestionsCard({
     return (
       <div id={`section-domain-${domainId}`} className={`rounded-os-card ${color.cardBg} px-6 py-5 space-y-6 scroll-mt-24`}>
         <div className="flex items-center justify-between gap-3">
-          <h3 className={`font-heading text-sm font-bold uppercase tracking-wider ${color.text}`}>
+          <h3 className={`text-sm font-bold uppercase tracking-wider ${color.text}`}>
             {domain.name} questions
           </h3>
           <Button
@@ -96,7 +96,7 @@ export function DomainQuestionsCard({
           />
         )}
         <div className="border-t border-border pt-6 space-y-6">
-          <h4 className="font-heading text-sm font-bold text-foreground uppercase tracking-wider">
+          <h4 className="text-sm font-bold text-foreground uppercase tracking-wider">
             Continued interest
           </h4>
           {!isEmptyBlocks(continuedInterest?.description) && (
@@ -143,7 +143,7 @@ export function DomainQuestionsCard({
   if (frozen) {
     return (
       <div id={`section-domain-${domainId}`} className={`rounded-os-card ${color.cardBg} px-6 py-5 space-y-6 scroll-mt-24`}>
-        <h3 className={`font-heading text-sm font-bold uppercase tracking-wider ${color.text}`}>
+        <h3 className={`text-sm font-bold uppercase tracking-wider ${color.text}`}>
           {domain.name} questions
         </h3>
         <p className="text-xs text-muted-foreground">
@@ -164,7 +164,7 @@ export function DomainQuestionsCard({
   return (
     <div id={`section-domain-${domainId}`} className={`rounded-os-card ${color.cardBg} px-6 py-5 space-y-6 scroll-mt-24`}>
       <div className="flex items-center justify-between">
-        <h3 className={`font-heading text-sm font-bold uppercase tracking-wider ${color.text}`}>
+        <h3 className={`text-sm font-bold uppercase tracking-wider ${color.text}`}>
           {domain.name} questions
         </h3>
         {canRemove && (

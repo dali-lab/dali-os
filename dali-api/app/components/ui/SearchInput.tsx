@@ -72,7 +72,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
           value={value}
           onChange={onChange}
           placeholder={placeholder}
-          className={cn(variant === "bare" ? cn(BARE, size !== "lg" && "h-8 text-[13px]") : fieldClass({ variant: "field", size: "sm" }), s.input, className)}
+          className={cn(variant === "bare" ? cn(BARE, size !== "lg" && "h-8 text-sm") : fieldClass({ variant: "field", size: "sm" }), s.input, className)}
           {...props}
         />
       </div>

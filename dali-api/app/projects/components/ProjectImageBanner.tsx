@@ -213,7 +213,7 @@ export function ProjectImageBanner({
           ) : (
             // Default banner: deterministic gradient + project initial.
             <div className="w-full h-full bg-gradient-to-br from-os-accent/30 via-os-accent/15 to-os-green/20 flex items-center justify-center">
-              <span className="font-heading font-bold text-5xl text-os-accent/70">
+              <span className="font-bold text-3xl text-os-accent/70">
                 {initial}
               </span>
             </div>

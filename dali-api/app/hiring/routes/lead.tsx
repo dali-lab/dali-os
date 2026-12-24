@@ -256,7 +256,7 @@ function ActiveCycles({ cycles }: { cycles: any[] }) {
       <h2 className={sectionTitle}>Active</h2>
       {current.length === 0 ? (
         <div className={cn(panel, "p-10 text-center")}>
-          <p className="font-heading font-semibold text-foreground">No active cycle</p>
+          <p className="font-semibold text-foreground">No active cycle</p>
           <p className={cn(bodyText, "mt-1")}>Create a cycle to get started.</p>
         </div>
       ) : (
@@ -277,7 +277,7 @@ function ActiveCycles({ cycles }: { cycles: any[] }) {
                     {APPLICANTS_LABELS[c.applicants as CycleApplicants]}
                   </span>
                   <div className="flex flex-wrap items-center gap-3">
-                    <span className="font-heading text-2xl font-medium text-foreground">
+                    <span className="text-2xl font-medium text-foreground">
                       {c.name}
                     </span>
                     <StatusBadge status={currentStatus} />

@@ -156,7 +156,7 @@ export function AttendanceChecklist({
             onClick={() => setFolded((v) => !v)}
             aria-expanded={expanded}
             aria-controls={`attendance-${meetingId}`}
-            className="inline-flex items-center gap-1.5 rounded-md font-heading font-semibold text-foreground"
+            className="inline-flex items-center gap-1.5 rounded-md  font-semibold text-foreground"
           >
             <ChevronDown
               className={cn("w-4 h-4 text-muted-foreground transition-transform", !expanded && "-rotate-90")}

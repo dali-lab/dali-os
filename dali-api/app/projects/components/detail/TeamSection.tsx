@@ -44,7 +44,7 @@ function TeamTermGroup({
               <div className="truncate text-sm font-semibold text-foreground">
                 {m.name}
               </div>
-              <div className="truncate text-[12px] text-os-muted">
+              <div className="truncate text-xs text-os-muted">
                 {m.domain}
               </div>
             </div>

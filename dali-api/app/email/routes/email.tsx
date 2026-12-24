@@ -285,7 +285,7 @@ export default function EmailPage() {
       </div>
 
       {data.mailHidden && (
-        <div className="shrink-0 rounded-md border border-border bg-muted px-3 py-2 text-xs text-muted-foreground">
+        <div className="shrink-0 rounded-lg border border-border bg-muted px-3 py-2 text-xs text-muted-foreground">
           Mail is hidden while you are impersonating this member. Their inboxes are listed but no
           messages are loaded.
         </div>
@@ -294,7 +294,7 @@ export default function EmailPage() {
       {inboxes.length === 0 ? (
         <div className="mx-auto mt-10 flex max-w-md flex-col items-center gap-3 rounded-os-card bg-os-card p-8 text-center border border-os-container">
           <Inbox className="h-8 w-8 text-os-muted" />
-          <p className="font-heading text-xl font-medium text-foreground">One inbox for all your mail</p>
+          <p className="text-lg font-medium text-foreground">One inbox for all your mail</p>
           <p className="text-sm text-os-muted">
             Your project inboxes show up here while you&apos;re staffed, along with any shared inboxes you join.
           </p>
@@ -440,7 +440,7 @@ export default function EmailPage() {
               )}
             </form>
             {data.feed.errors.length > 0 && (
-              <p className="rounded-[10px] bg-os-container px-3 py-2 text-xs text-foreground">
+              <p className="rounded-lg bg-os-container px-3 py-2 text-xs text-foreground">
                 Couldn't load {data.feed.errors.map(labelFor).join(", ")}. Reconnect it from Inboxes.
               </p>
             )}
@@ -546,7 +546,7 @@ export default function EmailPage() {
             {composing ? (
               <div className="flex flex-col gap-3">
                 <div className="flex items-start gap-3">
-                  <h2 className="flex-1 font-heading text-2xl font-medium text-foreground">
+                  <h2 className="flex-1  text-2xl font-medium text-foreground">
                     {openDraft ? "Draft" : "New message"}
                   </h2>
                   {expandButton}

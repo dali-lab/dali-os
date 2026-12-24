@@ -107,7 +107,7 @@ export function Breadcrumb({
               <button
                 type="button"
                 aria-label="Show hidden path segments"
-                className="rounded px-1 py-0.5 text-muted-foreground hover:bg-muted/50"
+                className="rounded-md px-1 py-0.5 text-muted-foreground hover:bg-muted/50"
                 onClick={(e) => e.stopPropagation()}
               >
                 <MoreHorizontal className="w-4 h-4" />

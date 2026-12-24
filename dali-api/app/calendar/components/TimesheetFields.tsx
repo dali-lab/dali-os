@@ -38,7 +38,7 @@ export function TimesheetFields({
 }) {
   const asCheckbox = control === "checkbox";
   return (
-    <div className={cn(!asCheckbox && "rounded-md border border-border bg-muted/20 p-3", className)}>
+    <div className={cn(!asCheckbox && "rounded-lg border border-border bg-muted/20 p-3", className)}>
       {asCheckbox ? (
         <Checkbox
           checked={isWork}

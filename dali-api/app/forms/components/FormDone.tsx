@@ -14,7 +14,7 @@ export function FormDoneMessage({
   name,
   confirmationMessage,
   editing = false,
-  headingClassName = "font-heading text-xl font-bold text-foreground",
+  headingClassName = "text-lg font-bold text-foreground",
 }: {
   name: string;
   confirmationMessage?: unknown;

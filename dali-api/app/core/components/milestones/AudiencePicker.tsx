@@ -115,7 +115,7 @@ export function AudienceTrigger({
               />
             ))}
             {extra > 0 && (
-              <span className="-ml-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-os-container px-1 text-[9px] font-semibold text-os-fg ring-2 ring-os-card">
+              <span className="-ml-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-os-container px-1 text-[10px] font-semibold text-os-fg ring-2 ring-os-card">
                 +{extra}
               </span>
             )}

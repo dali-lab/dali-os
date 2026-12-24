@@ -4,7 +4,7 @@ import type { StatusMeaning } from "~/lib/status-meaning";
 
 export const BOARD_COLUMN_CLASS = "flex flex-col rounded-os-card border border-os-container bg-os-card";
 export const BOARD_HEADER_CLASS = "flex items-center justify-between gap-2 px-3 pb-1.5 pt-2.5";
-export const BOARD_CARD_CLASS = "rounded-[8px] border border-os-container bg-os-raised";
+export const BOARD_CARD_CLASS = "rounded-lg border border-os-container bg-os-raised";
 
 export function ColumnTitle({
   meaning,
@@ -16,11 +16,11 @@ export function ColumnTitle({
   children: ReactNode;
 }) {
   return (
-    <span className="flex min-w-0 items-center gap-2 text-[13px] font-bold leading-5 text-foreground">
+    <span className="flex min-w-0 items-center gap-2 text-sm font-bold leading-5 text-foreground">
       {meaning && <StatusMark meaning={meaning} />}
       <span className="min-w-0 truncate">{children}</span>
       {count !== undefined && (
-        <span data-slot="count" className="shrink-0 text-[12px] font-medium tabular-nums text-os-muted">
+        <span data-slot="count" className="shrink-0 text-xs font-medium tabular-nums text-os-muted">
           {count}
         </span>
       )}

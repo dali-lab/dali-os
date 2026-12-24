@@ -155,7 +155,7 @@ export function AccountSection({
 
   if (pendingForm(removeFetcher)) return null;
   const colHead =
-    "w-[4.5rem] text-center text-[11px] font-semibold uppercase tracking-wide text-muted-foreground";
+    "w-[4.5rem] text-center text-xs font-semibold uppercase tracking-wide text-muted-foreground";
 
   return (
     <div className="overflow-hidden rounded-lg border border-border">
@@ -173,7 +173,7 @@ export function AccountSection({
             {link.displayName ?? link.externalEmail}
           </span>
           {link.syncError && (
-            <span className="shrink-0 text-[11px] text-destructive">Sync error</span>
+            <span className="shrink-0 text-xs text-destructive">Sync error</span>
           )}
         </button>
         <removeFetcher.Form
@@ -294,7 +294,7 @@ function CalendarColorSwatch({ linkId, cal }: { linkId: string; cal: SubCalendar
           type="button"
           aria-label={`Change the color of ${cal.summary}`}
           title="Change color"
-          className="flex shrink-0 items-center gap-0.5 rounded-[5px] p-1 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
+          className="flex shrink-0 items-center gap-0.5 rounded-md p-1 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
         >
           <span
             className="block h-3 w-3 rounded-[3px] ring-1 ring-inset ring-black/10"
@@ -319,7 +319,7 @@ function CalendarColorSwatch({ linkId, cal }: { linkId: string; cal: SubCalendar
                 close();
               }}
               className={cn(
-                "h-5 w-5 rounded-[4px] ring-1 ring-inset ring-black/15",
+                "h-5 w-5 rounded-md ring-1 ring-inset ring-black/15",
                 hex === color && "outline outline-2 outline-offset-1 outline-os-accent",
               )}
               style={{ backgroundColor: hex }}
@@ -406,12 +406,12 @@ function SubCalendarPanelRow({
         <span className="min-w-0 flex-1 truncate text-sm text-foreground">
           {summary}
           {cal.primary && (
-            <span className="ml-1.5 text-[10px] uppercase tracking-wide text-muted-foreground">
+            <span className="ml-1.5 text-xs uppercase tracking-wide text-muted-foreground">
               Primary
             </span>
           )}
           {cal.writable === false && (
-            <span className="ml-1.5 text-[10px] text-muted-foreground">read-only</span>
+            <span className="ml-1.5 text-xs text-muted-foreground">read-only</span>
           )}
         </span>
       )}
@@ -443,7 +443,7 @@ function SubCalendarPanelRow({
             <Star className={cn("h-4 w-4", isMain && "fill-current")} />
           </button>
         ) : (
-          <span className="text-[10px] text-muted-foreground/50">—</span>
+          <span className="text-xs text-muted-foreground/50">—</span>
         )}
       </div>
 

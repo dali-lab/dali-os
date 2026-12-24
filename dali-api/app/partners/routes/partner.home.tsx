@@ -60,10 +60,10 @@ function HowItWorks() {
       <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {STEPS.map((s) => (
           <li key={s.n} className="rounded-os-card bg-os-card p-5 border border-os-container">
-            <span className="flex items-center justify-center h-8 w-8 rounded-full bg-os-accent/15 text-os-accent font-heading font-bold text-sm">
+            <span className="flex items-center justify-center h-8 w-8 rounded-full bg-os-accent/15 text-os-accent  font-bold text-sm">
               {s.n}
             </span>
-            <p className="mt-3 font-heading font-semibold text-foreground">
+            <p className="mt-3  font-semibold text-foreground">
               {s.title}
             </p>
             <p className="mt-1 text-sm text-os-grey">{s.desc}</p>
@@ -107,7 +107,7 @@ export default function PartnerHome() {
 
       {isFresh && (
         <section className="flex flex-col items-center rounded-os-card bg-os-card p-8 text-center sm:p-10 border border-os-container">
-          <h2 className="font-heading text-2xl font-bold text-foreground">
+          <h2 className="text-2xl font-bold text-foreground">
             Have an idea?
           </h2>
           <p className="mt-2 max-w-md text-os-grey">

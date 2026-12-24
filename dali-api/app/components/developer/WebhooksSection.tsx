@@ -44,7 +44,7 @@ function WebhookRow({ hook, detailBase }: { hook: WebhookRowDTO; detailBase: str
             {hook.disabled ? "Turned off" : "Active"}
           </Pill>
         </p>
-        <p className="mt-1 truncate font-mono text-[13px] text-foreground">{hook.url}</p>
+        <p className="mt-1 truncate font-mono text-sm text-foreground">{hook.url}</p>
         <p className="mt-1.5 text-xs text-os-muted">
           {eventSummary(hook.eventLabels)}
           {hook.disabled ? (

@@ -428,7 +428,7 @@ export function RubricDetail() {
                             <div className="flex-1">
                               <div className="flex justify-between items-start">
                                 <h4 className="font-bold text-foreground">{c.label}</h4>
-                                <span className="text-xs font-medium bg-muted text-muted-foreground px-2 py-1 rounded">
+                                <span className="text-xs font-medium bg-muted text-muted-foreground px-2 py-1 rounded-md">
                                   Max: {c.maxScore}
                                 </span>
                               </div>
@@ -506,7 +506,7 @@ export function RubricDetail() {
                     type="button"
                     onClick={handleAddCriterion}
                     disabled={!newLabel.trim()}
-                    className="w-full py-2 bg-muted text-foreground/80 font-medium rounded-md text-sm hover:bg-muted/80 disabled:opacity-50"
+                    className="w-full py-2 bg-muted text-foreground/80 font-medium rounded-lg text-sm hover:bg-muted/80 disabled:opacity-50"
                   >
                     Add Criterion
                   </button>
@@ -520,7 +520,7 @@ export function RubricDetail() {
         <div className="bg-card rounded-xl border border-border overflow-hidden min-h-[500px]">
           <div className="p-6 border-b border-border flex justify-between items-start">
             <div>
-              <h2 className="text-xl font-bold text-foreground mb-2">
+              <h2 className="text-lg font-bold text-foreground mb-2">
                 Version {selectedVersion.versionNumber}
               </h2>
               <div className="flex items-center gap-4 text-sm text-muted-foreground">
@@ -549,7 +549,7 @@ export function RubricDetail() {
                 <div key={c.key} className="bg-card border border-border rounded-lg p-4">
                   <div className="flex justify-between items-start">
                     <h4 className="font-bold text-foreground">{c.label}</h4>
-                    <span className="text-xs font-medium bg-muted text-muted-foreground px-2 py-1 rounded">
+                    <span className="text-xs font-medium bg-muted text-muted-foreground px-2 py-1 rounded-md">
                       Max: {c.maxScore}
                     </span>
                   </div>

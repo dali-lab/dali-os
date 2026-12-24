@@ -219,7 +219,7 @@ function Quiz({ actionData }: { actionData: ActionData | undefined }) {
                         setPicked((p) => ({ ...p, [q.id]: c.id }))
                       }
                       className={cn(
-                        "w-full rounded-md border border-os-container px-3 py-2 transition hover:bg-os-container/30",
+                        "w-full rounded-lg border border-os-container px-3 py-2 transition hover:bg-os-container/30",
                         selected && "bg-os-container/40",
                       )}
                       label={

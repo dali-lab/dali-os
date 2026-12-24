@@ -121,7 +121,7 @@ export function EmailTemplatesAdmin({
                 >
                   <span className="min-w-0 truncate">{emailTemplateDef(key).label}</span>
                   {r?.edited ? (
-                    <span className="shrink-0 text-[11px] text-os-muted">Edited</span>
+                    <span className="shrink-0 text-xs text-os-muted">Edited</span>
                   ) : emailTemplateDef(key).whenMissing !== "default" ? (
                     <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-os-amber" aria-label="Not written yet" />
                   ) : null}

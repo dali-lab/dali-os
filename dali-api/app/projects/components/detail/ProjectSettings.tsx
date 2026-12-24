@@ -119,7 +119,7 @@ export function DeleteProjectSection({
       </p>
 
       {blocked && (
-        <div className="mt-3 rounded-md border border-border bg-muted/40 p-3">
+        <div className="mt-3 rounded-lg border border-border bg-muted/40 p-3">
           <p className="text-xs font-medium text-foreground">
             Still attached to this project:
           </p>
@@ -166,7 +166,7 @@ export function ScopeTab({
   return (
     <div className="flex flex-col gap-4">
       {actionError && (
-        <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-md px-3 py-2">
+        <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-lg px-3 py-2">
           {actionError}
         </div>
       )}

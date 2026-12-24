@@ -117,7 +117,7 @@ async function emojiRequest(body: Record<string, string>): Promise<CustomEmojiIt
   return json.emoji;
 }
 
-const TILE = "flex h-9 w-9 items-center justify-center rounded-os-item text-xl hover:bg-os-container focus-visible:bg-os-container focus-visible:outline-none";
+const TILE = "flex h-9 w-9 items-center justify-center rounded-os-item text-lg hover:bg-os-container focus-visible:bg-os-container focus-visible:outline-none";
 
 // Memoized: the grid is about 1,800 buttons and the preview changes on every hover.
 const EmojiGrid = memo(function EmojiGrid({

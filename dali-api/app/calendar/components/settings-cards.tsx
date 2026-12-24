@@ -106,7 +106,7 @@ export function GeneralCalendarPrompt({ links, calendarName }: { links: Calendar
               : "Add DALI calendar"}
         </Button>
       )}
-      {error && <div className="text-[11px] text-destructive">{error}</div>}
+      {error && <div className="text-xs text-destructive">{error}</div>}
     </div>
   );
 }

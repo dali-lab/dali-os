@@ -425,7 +425,7 @@ export function TermsSegment({
             {selected.map((t) => (
               <span
                 key={t.id}
-                className="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded bg-os-accent/10 text-os-accent border border-os-accent/30"
+                className="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-md bg-os-accent/10 text-os-accent border border-os-accent/30"
               >
                 {t.code}
               </span>
@@ -910,9 +910,9 @@ export function DomainScopesSegment({
                     return (
                       <div
                         key={`${d.id}:${t.id}`}
-                        className="rounded-md border border-border p-2 flex flex-col gap-1"
+                        className="rounded-lg border border-border p-2 flex flex-col gap-1"
                       >
-                        <span className="text-[11px] font-medium text-muted-foreground">
+                        <span className="text-xs font-medium text-muted-foreground">
                           {d.name}
                         </span>
                         {editing ? (

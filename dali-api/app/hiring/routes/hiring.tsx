@@ -67,7 +67,7 @@ export default function MyWork() {
       <div className="flex flex-col gap-6">
         {title}
         <div className={cn(panel, "p-10 text-center")}>
-          <p className="font-heading font-semibold text-foreground">Nothing assigned to you</p>
+          <p className="font-semibold text-foreground">Nothing assigned to you</p>
           <p className={cn(bodyText, "mt-1")}>
             Reviews and interviews on a live cycle show up here.
           </p>

@@ -419,7 +419,7 @@ export default function ProjectsListPage() {
       <PageTitle hidden>Projects</PageTitle>
 
       {actionData?.error && (
-        <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-md px-3 py-2">
+        <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-lg px-3 py-2">
           {actionData.error}
         </div>
       )}
@@ -477,7 +477,7 @@ export default function ProjectsListPage() {
                     })),
                   ]}
                 />
-                <span className="text-[11px] text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                   Copies the template's epics, sprints, and tasks into the new project.
                 </span>
               </label>
@@ -693,19 +693,19 @@ function ProjectThumb({
   project: Pick<ProjectRow, "name" | "imageUrl">;
 }) {
   if (parseCover(project.imageUrl)) {
-    return <CoverThumb url={project.imageUrl!} className="h-8 w-8 flex-shrink-0 rounded" />;
+    return <CoverThumb url={project.imageUrl!} className="h-8 w-8 flex-shrink-0 rounded-lg" />;
   }
   if (project.imageUrl) {
     return (
       <img
         src={project.imageUrl}
         alt=""
-        className="w-8 h-8 rounded object-cover bg-background border border-border flex-shrink-0"
+        className="w-8 h-8 rounded-lg object-cover bg-background border border-border flex-shrink-0"
       />
     );
   }
   return (
-    <div className="w-8 h-8 rounded bg-os-well text-foreground flex items-center justify-center text-xs font-bold flex-shrink-0">
+    <div className="w-8 h-8 rounded-lg bg-os-well text-foreground flex items-center justify-center text-xs font-bold flex-shrink-0">
       {project.name.slice(0, 1)}
     </div>
   );
@@ -713,9 +713,9 @@ function ProjectThumb({
 
 function PartnerChip({ partner }: { partner: ProjectPartnerOut }) {
   return (
-    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 text-xs rounded bg-muted text-foreground">
+    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 text-xs rounded-md bg-muted text-foreground">
       {partner.logoUrl && (
-        <img src={partner.logoUrl} alt="" className="w-3.5 h-3.5 rounded-sm object-contain" />
+        <img src={partner.logoUrl} alt="" className="w-3.5 h-3.5 rounded-md object-contain" />
       )}
       {partner.name}
     </span>

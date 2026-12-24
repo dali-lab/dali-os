@@ -47,7 +47,7 @@ function RoleTag({ children, title }: { children: React.ReactNode; title?: strin
   return (
     <span
       title={title}
-      className="inline-flex items-center rounded-md border border-border px-1.5 py-px text-[11px] leading-4 text-muted-foreground"
+      className="inline-flex items-center rounded-md border border-border px-1.5 py-px text-xs leading-4 text-muted-foreground"
     >
       {children}
     </span>
@@ -81,7 +81,7 @@ export function MembersTable({
           <col className="w-12 touch:w-16" />
         </colgroup>
         <thead>
-          <tr className="border-b border-border text-[11px] font-medium text-muted-foreground/80">
+          <tr className="border-b border-border text-xs font-medium text-muted-foreground/80">
             {selection && (
               <th className="px-3 py-2 text-left">
                 <Checkbox
@@ -182,7 +182,7 @@ export function MembersTable({
                       <button
                         type="button"
                         aria-label={`Actions for ${name}`}
-                        className="rounded-md p-1 text-muted-foreground/70 transition-colors hover:bg-muted/60 hover:text-foreground touch:p-2.5"
+                        className="rounded-lg p-1 text-muted-foreground/70 transition-colors hover:bg-muted/60 hover:text-foreground touch:p-2.5"
                       >
                         <MoreHorizontal className="h-4 w-4" aria-hidden />
                       </button>

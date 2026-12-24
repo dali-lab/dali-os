@@ -393,11 +393,11 @@ function RemindButton({ binding, tz }: { binding: ConsoleBinding; tz: string }) 
         </Tooltip>
       </fetcher.Form>
       {throttled && binding.lastRemindedAt && !justSent && (
-        <p className="mt-1 text-[11px] text-muted-foreground inline-flex items-center gap-1">
+        <p className="mt-1 text-xs text-muted-foreground inline-flex items-center gap-1">
           <Clock className="w-3 h-3" /> {timeAgo(binding.lastRemindedAt)}
         </p>
       )}
-      {fetcher.data?.error && <p className="mt-1 text-[11px] text-os-red">{fetcher.data.error}</p>}
+      {fetcher.data?.error && <p className="mt-1 text-xs text-os-red">{fetcher.data.error}</p>}
     </div>
   );
 }

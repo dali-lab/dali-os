@@ -65,7 +65,7 @@ export function PartnerDocumentView({
                   userName,
                 }}
                 placeholder="No content yet."
-                className="border border-border rounded-md bg-card px-3 py-2"
+                className="border border-border rounded-lg bg-card px-3 py-2"
               />
               {historyOpen && (
                 <VersionHistoryPanel

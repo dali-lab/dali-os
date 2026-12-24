@@ -76,7 +76,7 @@ function ReadingState({ file }: { file: { name: string; size: number } }) {
       </div>
       <div className="flex flex-col items-center gap-0.5 text-center">
         <p className="text-sm font-semibold text-foreground">{elapsed < UPLOADING_MS ? "Uploading" : "Reading jobs"}</p>
-        <p className="text-[13px] text-os-grey">
+        <p className="text-sm text-os-grey">
           {file.name}, {fileSizeLabel(file.size)}
         </p>
       </div>
@@ -91,7 +91,7 @@ function ReadingState({ file }: { file: { name: string; size: number } }) {
         <div className="h-full bg-os-accent transition-[width] duration-300" style={{ width: `${percent}%` }} />
       </div>
       {elapsed > READING_LONG_WAIT_MS ? (
-        <p className="text-[13px] text-os-grey">Longer resumes take a little more time.</p>
+        <p className="text-sm text-os-grey">Longer resumes take a little more time.</p>
       ) : null}
     </div>
   );
@@ -307,7 +307,7 @@ export function ImportWorkHistoryModal({
             />
           </div>
           {error && (
-            <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
               {error}
             </p>
           )}
@@ -327,7 +327,7 @@ export function ImportWorkHistoryModal({
       {phase === "review" && (
         <div className={cn("flex flex-col gap-3", formClass)}>
           {saveFetcher.data && "error" in saveFetcher.data && saveFetcher.data.error && (
-            <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
               {saveFetcher.data.error}
             </p>
           )}
@@ -354,14 +354,14 @@ export function ImportWorkHistoryModal({
                         {job.position}
                         <span className="font-normal text-os-grey"> at {job.company}</span>
                       </p>
-                      <p className="mt-0.5 text-[13px] text-os-grey">{rangeLabel(job)}</p>
-                      {issue && <p className="mt-0.5 text-[13px] text-destructive">{issue}</p>}
-                      {duplicate && <p className="mt-0.5 text-[13px] text-os-muted">Already on your profile</p>}
+                      <p className="mt-0.5 text-sm text-os-grey">{rangeLabel(job)}</p>
+                      {issue && <p className="mt-0.5 text-sm text-destructive">{issue}</p>}
+                      {duplicate && <p className="mt-0.5 text-sm text-os-muted">Already on your profile</p>}
                     </div>
                     <button
                       type="button"
                       onClick={() => updateRow(job.key, { editing: !editing })}
-                      className="shrink-0 text-[12px] font-semibold text-os-grey hover:text-foreground"
+                      className="shrink-0 text-xs font-semibold text-os-grey hover:text-foreground"
                     >
                       {editing ? "Done" : "Edit"}
                     </button>

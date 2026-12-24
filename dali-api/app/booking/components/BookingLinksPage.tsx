@@ -45,7 +45,7 @@ export function BookingPageBar({ url, onCopy }: { url: string; onCopy: () => voi
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <span className="text-sm text-os-grey">Your booking page</span>
-        <code className="truncate rounded-lg bg-os-raised px-2.5 py-1 text-[13px] text-foreground border border-os-container">{shortUrl(url)}</code>
+        <code className="truncate rounded-lg bg-os-raised px-2.5 py-1 text-sm text-foreground border border-os-container">{shortUrl(url)}</code>
         <Button variant="ghost" onClick={onCopy}>
           Copy
         </Button>

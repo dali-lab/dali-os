@@ -173,7 +173,7 @@ function PostCloseup({ post }: { post: GalleryPostDetail }) {
         )}
 
         {post.caption && (
-          <p className="whitespace-pre-wrap break-words text-[15px] text-foreground">{post.caption}</p>
+          <p className="whitespace-pre-wrap break-words text-base text-foreground">{post.caption}</p>
         )}
 
         {post.albumId && post.albumTitle && (

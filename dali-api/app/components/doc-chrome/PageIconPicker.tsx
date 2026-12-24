@@ -27,7 +27,7 @@ export function PageIconPicker({
   size?: "lg" | "md";
 }) {
   const editable = canEdit ?? false;
-  const emojiSize = size === "md" ? "text-2xl" : "text-4xl";
+  const emojiSize = size === "md" ? "text-2xl" : "text-3xl";
 
   // Read-only: show the icon if set, otherwise render nothing so the title
   // sits flush.
@@ -50,7 +50,7 @@ export function PageIconPicker({
             className={
               iconEmoji
                 ? cn(emojiSize, "leading-none hover:opacity-80")
-                : "text-xs text-muted-foreground hover:text-foreground rounded border border-dashed border-border px-2 py-1"
+                : "text-xs text-muted-foreground hover:text-foreground rounded-md border border-dashed border-border px-2 py-1"
             }
           >
             {iconEmoji ?? "Add icon"}
@@ -69,7 +69,7 @@ export function PageIconPicker({
                   onChange(emoji);
                   close();
                 }}
-                className="flex h-7 w-7 items-center justify-center rounded text-lg hover:bg-muted"
+                className="flex h-7 w-7 items-center justify-center rounded-md text-lg hover:bg-muted"
               >
                 {emoji}
               </button>
@@ -97,7 +97,7 @@ export function PageIconPicker({
                   onChange(null);
                   close();
                 }}
-                className="rounded px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
               >
                 Remove
               </button>

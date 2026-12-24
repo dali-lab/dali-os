@@ -9,7 +9,7 @@ export function GallerySimilarStrip({ strip }: { strip: SimilarStrip }) {
   return (
     <section aria-label={title} className="flex flex-col gap-3 border-b border-os-container pb-6">
       <h2 className="flex flex-wrap items-baseline gap-x-3">
-        <span className="font-heading text-base font-semibold text-foreground">{title}</span>
+        <span className="text-base font-semibold text-foreground">{title}</span>
         {strip.kind === "album" && (
           <span className="text-sm text-os-grey">
             {photoCount(strip.count)}

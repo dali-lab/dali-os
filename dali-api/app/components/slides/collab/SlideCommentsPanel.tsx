@@ -18,7 +18,7 @@ function Head({ comment }: { comment: SlideComment }) {
     <div className="flex items-center gap-2">
       <Avatar photoUrl={comment.authorPhotoUrl} name={comment.author} size="xs" className="shrink-0" />
       <span className="text-xs font-medium text-foreground">{comment.author}</span>
-      <time dateTime={comment.createdAt} className="text-[11px] text-muted-foreground">
+      <time dateTime={comment.createdAt} className="text-xs text-muted-foreground">
         {new Date(comment.createdAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
       </time>
     </div>
@@ -74,7 +74,7 @@ function ThreadCard({
       className={`group rounded-lg border px-3 py-2.5 text-sm ${focused ? "border-os-accent" : "border-border"}`}
     >
       <button type="button" onClick={onOpen} className="block w-full text-left" aria-label={`Open comment by ${thread.root.author}`}>
-        {label && <span className="mb-1 block text-[11px] text-muted-foreground">{capitalize(label)}</span>}
+        {label && <span className="mb-1 block text-xs text-muted-foreground">{capitalize(label)}</span>}
         <Head comment={thread.root} />
         <div className="mt-1 pl-7"><RichCommentBody bodyJson={thread.root.bodyJson} body={thread.root.body} /></div>
       </button>
@@ -83,7 +83,7 @@ function ThreadCard({
           <Head comment={r} />
           <div className="mt-1 pl-7"><RichCommentBody bodyJson={r.bodyJson} body={r.body} /></div>
           {canDelete(r) && (
-            <button type="button" onClick={() => onDelete(r.id)} className="mt-1 flex items-center gap-0.5 pl-7 text-[11px] text-muted-foreground hover:text-destructive">
+            <button type="button" onClick={() => onDelete(r.id)} className="mt-1 flex items-center gap-0.5 pl-7 text-xs text-muted-foreground hover:text-destructive">
               <Trash2 className="h-3 w-3" aria-hidden /> Delete reply
             </button>
           )}
@@ -104,7 +104,7 @@ function ThreadCard({
           />
         </div>
       ) : (
-        <div className="mt-1.5 flex items-center gap-3 pl-7 text-[11px]">
+        <div className="mt-1.5 flex items-center gap-3 pl-7 text-xs">
           {canComment && (
             <button type="button" onClick={() => setReplying(true)} className="text-muted-foreground hover:text-foreground">
               Reply
@@ -196,7 +196,7 @@ export function SlideCommentsPanel({
       {error && <p className="px-3 pb-1 text-xs text-destructive">{error}</p>}
       {canComment && (
         <div className="shrink-0 px-3 pb-2">
-          <p className="flex items-center justify-between text-[11px] text-muted-foreground">
+          <p className="flex items-center justify-between text-xs text-muted-foreground">
             <span>Comment on {composeLabel}</span>
             {target && (
               <button type="button" onClick={onClearTarget} className="hover:text-foreground">
@@ -218,7 +218,7 @@ export function SlideCommentsPanel({
         {total === 0 && <p className="py-4 text-sm text-muted-foreground">No comments on this deck yet.</p>}
         {groups.map((group) => (
           <section key={group.slideId ?? "deck"} aria-label={group.deleted ? "Deleted slide" : group.number ? `Slide ${group.number}` : "Deck"} className="mt-3">
-            <div className="mb-1.5 flex items-center justify-between text-[11px] text-muted-foreground">
+            <div className="mb-1.5 flex items-center justify-between text-xs text-muted-foreground">
               <span>{group.deleted ? "Deleted slide" : group.number ? `Slide ${group.number}` : "Deck"}</span>
               {group.deleted && canRestore && group.slideId && deletedIds.includes(group.slideId) && (
                 <button type="button" onClick={() => onRestoreSlide(group.slideId!)} className="flex items-center gap-1 hover:text-foreground">

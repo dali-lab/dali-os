@@ -14,7 +14,7 @@ import type { PendingDecision } from "~/hiring/lib/lead-cycle-types";
 
 export function PreviewLintWarning({ unknown, unfilled }: { unknown: string[]; unfilled: string[] }) {
   return (
-    <div className="rounded-md border border-os-amber/40 bg-os-amber/10 px-3 py-2 text-xs text-os-amber space-y-1">
+    <div className="rounded-lg border border-os-amber/40 bg-os-amber/10 px-3 py-2 text-xs text-os-amber space-y-1">
       <div className="flex items-center gap-1.5 font-semibold">
         <AlertTriangle className="w-3.5 h-3.5" />
         Template warnings
@@ -25,7 +25,7 @@ export function PreviewLintWarning({ unknown, unfilled }: { unknown: string[]; u
           {unknown.map((t, i) => (
             <span key={t}>
               {i > 0 && ', '}
-              <code className="font-mono bg-os-amber/15 px-1 rounded">{`{{${t}}}`}</code>
+              <code className="font-mono bg-os-amber/15 px-1 rounded-md">{`{{${t}}}`}</code>
             </span>
           ))}
           . Will ship as literal text.
@@ -37,7 +37,7 @@ export function PreviewLintWarning({ unknown, unfilled }: { unknown: string[]; u
           {unfilled.map((t, i) => (
             <span key={t}>
               {i > 0 && ', '}
-              <code className="font-mono bg-os-amber/15 px-1 rounded">{`{{${t}}}`}</code>
+              <code className="font-mono bg-os-amber/15 px-1 rounded-md">{`{{${t}}}`}</code>
             </span>
           ))}
           . Will render as empty.

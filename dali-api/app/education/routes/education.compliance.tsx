@@ -377,7 +377,7 @@ export default function CECompliance() {
         <div className={cn(chrome.panel, "overflow-x-auto")}>
           <table className="w-full min-w-[820px] text-sm">
             <thead>
-              <tr className="text-left text-[11px] font-semibold uppercase tracking-widest text-os-grey">
+              <tr className="text-left text-xs font-semibold uppercase tracking-widest text-os-grey">
                 <th className="px-4 py-3">Member</th>
                 <th className="px-4 py-3">CE credit</th>
                 <th className="px-4 py-3">Workshop attended</th>

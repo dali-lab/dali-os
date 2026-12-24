@@ -103,6 +103,6 @@ export const DROP_OVERLAY =
   "pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-os-card border-2 border-dashed border-os-accent bg-os-accent/10";
 
 /** Caption under a grid icon — always smaller than the artwork, even under os. */
-export const GRID_LABEL = "max-w-full truncate rounded px-1.5 py-0.5 text-xs font-medium";
+export const GRID_LABEL = "max-w-full truncate rounded-md px-1.5 py-0.5 text-xs font-medium";
 
 // ── Miller column types ──────────────────────────────────────────────────────

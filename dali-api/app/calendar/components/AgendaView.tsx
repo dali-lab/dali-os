@@ -126,7 +126,7 @@ export function AgendaView({
                 onClick={() => onSelectDay(day.dateUtc)}
                 className="flex w-14 shrink-0 flex-col items-center pt-1.5"
               >
-                <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   {weekday}
                 </span>
                 <span

@@ -165,7 +165,7 @@ function HealthTile({
         <StatusDot tone={tone} />
         {label}
       </span>
-      <span className="font-heading text-[28px] font-semibold leading-none tabular-nums text-foreground">
+      <span className="text-3xl font-semibold leading-none tabular-nums text-foreground">
         {primary}
       </span>
       <span className="text-xs tabular-nums text-os-grey">{secondary}</span>

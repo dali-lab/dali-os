@@ -139,7 +139,7 @@ function Stat({ label, value }: { label: string; value: number }) {
   return (
     <span>
       <span className="block text-sm tabular-nums text-foreground">{value.toLocaleString()}</span>
-      <span className="block whitespace-nowrap text-[11px] text-os-muted">{label}</span>
+      <span className="block whitespace-nowrap text-xs text-os-muted">{label}</span>
     </span>
   );
 }
@@ -149,7 +149,7 @@ function Thumb({ banner }: { banner: BannerDTO }) {
     const tone =
       banner.tone === "Accent" ? "bg-os-accent text-os-on-accent" : banner.tone === "Amber" ? "bg-os-amber text-os-bg" : "bg-os-well text-foreground";
     return (
-      <span className={cn("flex h-[72px] w-28 shrink-0 items-center overflow-hidden rounded-lg p-2.5 font-heading text-[11px] font-semibold leading-tight", tone)}>
+      <span className={cn("flex h-[72px] w-28 shrink-0 items-center overflow-hidden rounded-lg p-2.5  text-xs font-semibold leading-tight", tone)}>
         <span className="line-clamp-3">{banner.headline || "Text banner"}</span>
       </span>
     );

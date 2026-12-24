@@ -84,7 +84,7 @@ export function PartnerSettingsModal({
             onSaved={reload}
           />
           <section className="flex flex-col gap-5 py-6 last:pb-0">
-            <h3 className="font-heading text-[15px] font-semibold text-foreground">Partner forms</h3>
+            <h3 className="text-base font-semibold text-foreground">Partner forms</h3>
             <FormBindingRow
               title="Application form"
               description="Extra questions partners answer when they pitch a project."
@@ -131,7 +131,7 @@ function BoardDisplaySection({ board }: { board: BoardDisplay }) {
   const { prefs, onChange } = board;
   return (
     <section className="flex flex-col gap-4 pb-6">
-      <h3 className="font-heading text-[15px] font-semibold text-foreground">Applications board</h3>
+      <h3 className="text-base font-semibold text-foreground">Applications board</h3>
       <div className="flex flex-col gap-1.5">
         <span className="text-sm text-os-grey">Order cards within a column</span>
         <Select
@@ -169,7 +169,7 @@ function FollowUpSection({ data, onSaved }: { data: SettingsData; onSaved: () =>
 
   return (
     <save.Form method="post" action={SETTINGS_PATH} className="flex flex-col gap-4 py-6 first:pt-0">
-      <h3 className="font-heading text-[15px] font-semibold text-foreground">Interviews and follow-up</h3>
+      <h3 className="text-base font-semibold text-foreground">Interviews and follow-up</h3>
       <input type="hidden" name="intent" value="settings-save" />
       {panelIds.map((id) => (
         <input key={id} type="hidden" name="interviewPanelUserIds" value={id} />
@@ -218,7 +218,7 @@ function MaintenancePricesSection({
   return (
     <save.Form method="post" action={SETTINGS_PATH} className="flex flex-col gap-4 py-6">
       <div>
-        <h3 className="font-heading text-[15px] font-semibold text-foreground">Maintenance prices</h3>
+        <h3 className="text-base font-semibold text-foreground">Maintenance prices</h3>
         <p className="text-sm text-os-grey">
           Price per term for each maintenance plan. Choosing a plan on Renewals fills in this price, and you can change
           it per project.

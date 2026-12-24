@@ -164,7 +164,7 @@ export function WebhookDetail({ detail }: { detail: Detail }) {
           <div className="flex flex-col gap-2">
             <span className="text-sm font-semibold text-os-grey">Signing secret</span>
             <div className="flex items-center gap-3 rounded-os-item bg-os-card py-2 pl-3 pr-4">
-              <code className="min-w-0 flex-1 truncate font-mono text-[13px] text-os-grey">{MASKED_SECRET}</code>
+              <code className="min-w-0 flex-1 truncate font-mono text-sm text-os-grey">{MASKED_SECRET}</code>
               <button type="button" disabled={busy || !configured} onClick={() => submit({ intent: "reveal" })} className="text-sm font-medium text-os-accent hover:text-os-accent-hover disabled:opacity-50">
                 Reveal
               </button>

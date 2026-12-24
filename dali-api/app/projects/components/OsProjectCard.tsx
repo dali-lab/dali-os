@@ -85,7 +85,7 @@ export function OsProjectCard({
         </div>
       </div>
       <div className="flex flex-1 flex-col gap-3 p-[17px]">
-        <span className="flex min-w-0 items-center gap-1.5 text-xl text-foreground">
+        <span className="flex min-w-0 items-center gap-1.5 text-lg text-foreground">
           <ProjectIcon iconEmoji={project.iconEmoji} size="inherit" />
           <span className="truncate">{project.name}</span>
         </span>

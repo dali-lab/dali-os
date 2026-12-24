@@ -78,7 +78,7 @@ export function CheckInPanel({
       {viewerInvited && (
         <section className="rounded-os-card bg-os-container/40 p-5 flex items-center justify-between gap-4">
           <div>
-            <h2 className="font-heading text-lg font-semibold text-foreground">Your check-in</h2>
+            <h2 className="text-lg font-semibold text-foreground">Your check-in</h2>
             <p className="text-sm text-os-grey mt-1">
               {present
                 ? "You’re checked in."
@@ -114,7 +114,7 @@ export function CheckInPanel({
             dangerouslySetInnerHTML={{ __html: checkInQrSvg }}
           />
           <div className="min-w-0 flex-1">
-            <h3 className="font-heading text-lg font-semibold text-foreground">Self check-in</h3>
+            <h3 className="text-lg font-semibold text-foreground">Self check-in</h3>
             <p className="text-sm text-os-grey mt-1">
               {phase === "closed"
                 ? "Check-in closed."
@@ -259,7 +259,7 @@ function QrFullscreenOverlay({
           </p>
           <h2
             id="check-in-qr-fullscreen-title"
-            className="font-heading text-lg font-bold truncate"
+            className="text-lg font-bold truncate"
           >
             {meetingLabel}
           </h2>
@@ -288,7 +288,7 @@ function QrFullscreenOverlay({
             type="button"
             onClick={() => void close()}
             aria-label="Close"
-            className="text-muted-foreground hover:text-foreground rounded p-1.5 hover:bg-muted"
+            className="text-muted-foreground hover:text-foreground rounded-md p-1.5 hover:bg-muted"
           >
             <X className="w-5 h-5" aria-hidden />
           </button>

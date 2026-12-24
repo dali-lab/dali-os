@@ -67,7 +67,7 @@ function InterestedDialog({
           onSubmit(note.trim());
         }}
       >
-        <h2 id={titleId} className="font-heading text-xl font-semibold text-foreground">
+        <h2 id={titleId} className="text-lg font-semibold text-foreground">
           Say you're interested
         </h2>
         <FormField
@@ -226,7 +226,7 @@ export function OpportunityPostCard({ post }: { post: Post }) {
         <Avatar size="md" name={post.author.name} photoUrl={post.author.photoUrl} />
         <div className="min-w-0 flex-1">
           <Byline post={post} />
-          <p className="mt-1 whitespace-pre-wrap break-words text-[15px] text-foreground">{post.body}</p>
+          <p className="mt-1 whitespace-pre-wrap break-words text-base text-foreground">{post.body}</p>
         </div>
         <PostMenu post={post} />
       </div>

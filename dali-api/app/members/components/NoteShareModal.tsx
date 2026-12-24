@@ -107,7 +107,7 @@ export function NoteShareModal({
       />
 
       {error && (
-        <p className="mb-3 text-sm text-destructive bg-destructive/10 border border-destructive/30 rounded-md px-3 py-2">
+        <p className="mb-3 text-sm text-destructive bg-destructive/10 border border-destructive/30 rounded-lg px-3 py-2">
           {error}
         </p>
       )}

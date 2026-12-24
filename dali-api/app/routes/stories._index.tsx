@@ -142,8 +142,8 @@ function Story({
         >
           <h2
             className={cn(
-              "font-heading font-semibold leading-tight text-foreground group-hover:underline",
-              size === "lead" ? "text-3xl xl:text-4xl" : "text-lg",
+              "font-semibold leading-tight text-foreground group-hover:underline",
+              size === "lead" ? "text-3xl xl:text-3xl" : "text-lg",
             )}
           >
             {post.title}
@@ -198,7 +198,7 @@ function UnpublishedList({
               to={to === "write" ? `/stories/write/${p.id}` : `/stories/${p.id}`}
               className="flex items-center justify-between gap-4 py-3 hover:underline"
             >
-              <span className="font-heading text-lg font-semibold text-foreground">{p.title}</span>
+              <span className="text-lg font-semibold text-foreground">{p.title}</span>
               <span className="flex shrink-0 items-center gap-3 text-sm text-os-grey">
                 {showAuthor && p.author}
                 <BlogStatusPill status={p.status} />

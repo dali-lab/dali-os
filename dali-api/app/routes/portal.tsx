@@ -170,7 +170,7 @@ function CardShell({
   return (
     <section className="flex min-h-[260px] flex-col gap-5 rounded-os-card bg-os-card p-8 border border-os-container">
       <div>
-        <h2 className="font-heading text-2xl font-semibold text-foreground">{title}</h2>
+        <h2 className="text-2xl font-semibold text-foreground">{title}</h2>
         {blurb && <p className="mt-2 text-base text-muted-foreground">{blurb}</p>}
       </div>
       <div className={`${blurb ? "mt-auto" : "flex-1"} flex flex-col gap-2`}>{children}</div>

@@ -25,7 +25,7 @@ import {
   type LinkChipKind,
 } from "~/projects/lib/overview";
 
-const ACTION = "text-[13px] font-medium text-os-accent hover:underline touch:inline-flex touch:min-h-[40px] touch:items-center";
+const ACTION = "text-sm font-medium text-os-accent hover:underline touch:inline-flex touch:min-h-[40px] touch:items-center";
 const CHIP =
   "inline-flex items-center gap-2 rounded-full border border-os-container px-3 py-1.5 text-sm text-foreground";
 

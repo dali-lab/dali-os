@@ -62,6 +62,6 @@ function Section({ section }: { section: ShortcutSection }) {
 
 function Kbd({ children }: { children: React.ReactNode }) {
   return (
-    <kbd className="rounded border border-os-container bg-os-card px-1.5 py-0.5 font-mono text-xs text-os-fg">{children}</kbd>
+    <kbd className="rounded-md border border-os-container bg-os-card px-1.5 py-0.5 font-mono text-xs text-os-fg">{children}</kbd>
   );
 }

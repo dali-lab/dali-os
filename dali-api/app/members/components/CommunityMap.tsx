@@ -444,12 +444,12 @@ function EdgePinButton({
         opacity: dim ? 0.5 : 1,
         background: "color-mix(in srgb, var(--os-accent-ink) 75%, transparent)",
       }}
-      className="pointer-events-auto absolute flex h-[22px] w-[22px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white text-[11px] font-bold leading-none text-white shadow"
+      className="pointer-events-auto absolute flex h-[22px] w-[22px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white text-xs font-bold leading-none text-white shadow"
     >
       {pin.count}
       <span
         className={cn(
-          "absolute max-w-[120px] truncate whitespace-nowrap text-[11px] font-semibold text-os-grey",
+          "absolute max-w-[120px] truncate whitespace-nowrap text-xs font-semibold text-os-grey",
           EDGE_LABEL_CLASS[pin.side],
         )}
       >

@@ -47,7 +47,7 @@ export function BookingDetailPopover({
         onClose={onClose}
         footer={
           <>
-            {access.note && <p className="mt-3.5 text-[13px] text-os-grey">{access.note}</p>}
+            {access.note && <p className="mt-3.5 text-sm text-os-grey">{access.note}</p>}
             {hasActions && (
               <div className="mt-3.5 flex items-center gap-2">
                 {access.canEdit && (

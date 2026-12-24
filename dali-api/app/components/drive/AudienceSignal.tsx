@@ -42,7 +42,7 @@ function AvatarStack({ audience }: { audience: Audience }) {
           className={cn("ring-2 ring-background", i > 0 && "-ml-1.5")}
         />
       ))}
-      {more > 0 && <span className="ml-1 text-[10px] font-medium text-muted-foreground">+{more}</span>}
+      {more > 0 && <span className="ml-1 text-xs font-medium text-muted-foreground">+{more}</span>}
     </span>
   );
 }
@@ -52,7 +52,7 @@ export function LabAudienceGlyph({ labelled = true }: { labelled?: boolean }) {
   return (
     <>
       <Users className="h-3 w-3" />
-      {labelled && <span className="text-[10px] font-medium">Lab</span>}
+      {labelled && <span className="text-xs font-medium">Lab</span>}
     </>
   );
 }
@@ -66,16 +66,16 @@ function Glyph({ audience }: { audience: Audience }) {
       return (
         <>
           <Users className="h-3 w-3" />
-          {audience.count !== undefined && <span className="text-[10px] font-medium">{audience.count}</span>}
+          {audience.count !== undefined && <span className="text-xs font-medium">{audience.count}</span>}
         </>
       );
     case "group":
-      return <span className="max-w-[7rem] truncate text-[10px] font-medium">{audience.label}</span>;
+      return <span className="max-w-[7rem] truncate text-xs font-medium">{audience.label}</span>;
     case "project":
       return (
         <>
           <Users className="h-3 w-3" />
-          <span className="text-[10px] font-medium">Team</span>
+          <span className="text-xs font-medium">Team</span>
         </>
       );
     case "lab":

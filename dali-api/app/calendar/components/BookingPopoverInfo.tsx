@@ -4,7 +4,7 @@ import { useToast } from "~/components/ui/toast";
 import { LinkArtIcon } from "~/components/LinkArt";
 import type { EventBookingDTO } from "~/calendar/lib/types";
 
-const eyebrow = "text-[11px] font-semibold uppercase tracking-widest text-os-grey";
+const eyebrow = "text-xs font-semibold uppercase tracking-widest text-os-grey";
 
 function GuestBlock({ booking, onCancel }: { booking: EventBookingDTO; onCancel: (b: EventBookingDTO) => void }) {
   return (
@@ -25,7 +25,7 @@ function GuestBlock({ booking, onCancel }: { booking: EventBookingDTO; onCancel:
         <button
           type="button"
           onClick={() => onCancel(booking)}
-          className="text-[13px] font-semibold text-destructive hover:underline"
+          className="text-sm font-semibold text-destructive hover:underline"
         >
           Cancel booking
         </button>

@@ -59,7 +59,7 @@ export function ReviewModal({ review, rubricCriteria, onClose }: {
           <button
             type="button"
             onClick={onClose}
-            className="text-muted-foreground/70 hover:text-foreground rounded p-1 hover:bg-muted"
+            className="text-muted-foreground/70 hover:text-foreground rounded-md p-1 hover:bg-muted"
             aria-label="Close"
           >
             <X className="w-5 h-5" aria-hidden />
@@ -92,7 +92,7 @@ export function ReviewModal({ review, rubricCriteria, onClose }: {
                     {scoreEntries.map(([key, score]) => {
                       const criterion = criteriaByKey[key];
                       return (
-                        <div key={key} className="bg-muted/50 rounded px-3 py-2">
+                        <div key={key} className="bg-muted/50 rounded-lg px-3 py-2">
                           <div className="flex items-center justify-between gap-3 text-sm">
                             <span className="text-foreground/80">
                               {criterion?.label ?? key}
@@ -118,7 +118,7 @@ export function ReviewModal({ review, rubricCriteria, onClose }: {
                   <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">
                     Feedback
                   </h3>
-                  <p className="text-sm text-foreground whitespace-pre-wrap bg-muted/50 rounded p-3">
+                  <p className="text-sm text-foreground whitespace-pre-wrap bg-muted/50 rounded-lg p-3">
                     {review.feedback}
                   </p>
                 </div>
@@ -128,7 +128,7 @@ export function ReviewModal({ review, rubricCriteria, onClose }: {
                   <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">
                     Rejection rationale
                   </h3>
-                  <p className="text-sm text-foreground whitespace-pre-wrap bg-muted/50 rounded p-3">
+                  <p className="text-sm text-foreground whitespace-pre-wrap bg-muted/50 rounded-lg p-3">
                     {review.rejectionRationale}
                   </p>
                 </div>

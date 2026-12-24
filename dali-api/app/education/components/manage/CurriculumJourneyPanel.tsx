@@ -31,7 +31,7 @@ export function CurriculumJourneyPanel({
 
   return (
     <section>
-      <h2 className="font-heading text-lg font-semibold">Journey</h2>
+      <h2 className="text-lg font-semibold">Journey</h2>
       <p className="mt-1 max-w-xl text-sm text-os-grey">
         The self-paced curriculum learners follow between sessions. It shows on the course hub with each student's
         progress.

@@ -357,7 +357,7 @@ export function CanvasBoard({
               key={c}
               data-handle={c}
               aria-hidden
-              className="absolute rounded-sm border-2 border-navy-deep bg-brand-white"
+              className="absolute rounded-md border-2 border-navy-deep bg-brand-white"
               style={{
                 width: 10 / view.k,
                 height: 10 / view.k,

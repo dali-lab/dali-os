@@ -86,7 +86,7 @@ export function DomainChips({
         <span
           key={d.id}
           className={cn(
-            "inline-flex items-center rounded-full px-3.5 py-[5px] text-[13px] font-semibold",
+            "inline-flex items-center rounded-full px-3.5 py-[5px] text-sm font-semibold",
             muted ? "bg-os-container text-os-grey" : osRoleChipClass(d.name),
           )}
         >

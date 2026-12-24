@@ -7,7 +7,7 @@ import { MAX_CHECKLIST_ITEMS, MAX_CHECKLIST_TITLE, type CoreChecklistItem } from
 import { cn } from "~/lib/cn";
 import { CheckToggle } from "~/projects/progress/timeline/MilestoneChip";
 
-const ROW_FIELD = "min-w-0 flex-1 !h-7 !min-h-0 !px-1.5 !py-0 text-[13px]";
+const ROW_FIELD = "min-w-0 flex-1 !h-7 !min-h-0 !px-1.5 !py-0 text-sm";
 
 export function ItemChecklist({
   items,

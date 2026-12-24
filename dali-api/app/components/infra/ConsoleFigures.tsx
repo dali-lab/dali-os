@@ -4,7 +4,7 @@ import type { ConsoleFigures as Figures } from "~/lib/infra/console-model";
 function Tile({ value, label, amber }: { value: string; label: string; amber?: boolean }) {
   return (
     <div>
-      <p className={cn("font-heading text-4xl font-semibold tabular-nums", amber ? "text-os-amber" : "text-foreground")}>{value}</p>
+      <p className={cn("text-3xl font-semibold tabular-nums", amber ? "text-os-amber" : "text-foreground")}>{value}</p>
       <p className="mt-1 text-sm text-os-grey">{label}</p>
     </div>
   );

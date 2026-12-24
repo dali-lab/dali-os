@@ -36,7 +36,7 @@ const IDENTITY_COL = "17rem";
 // The check-in whose forms the Form pills open.
 const FORM_WEEK = 5;
 // The roomy hover card used by the week circles and the check-in bubble.
-const POPUP = "!max-w-[320px] !rounded-2xl !border-os-container !bg-os-card !p-4 !text-sm !text-os-fg";
+const POPUP = "!max-w-[320px] !rounded-xl !border-os-container !bg-os-card !p-4 !text-sm !text-os-fg";
 
 const VIBE_ICON = { Good: Smile, Ok: Meh, Bad: Frown } as const;
 

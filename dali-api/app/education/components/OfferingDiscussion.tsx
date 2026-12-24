@@ -101,7 +101,7 @@ export function OfferingDiscussion({
               <Avatar name={name(p.author)} size="xs" />
               <span className="text-sm font-medium text-foreground">{name(p.author)}</span>
               {announcement && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-os-accent/20 px-2.5 py-0.5 text-[11px] font-semibold text-os-accent">
+                <span className="inline-flex items-center gap-1 rounded-full bg-os-accent/20 px-2.5 py-0.5 text-xs font-semibold text-os-accent">
                   <Megaphone className="h-3 w-3" />
                   Announcement
                 </span>
@@ -127,7 +127,7 @@ export function OfferingDiscussion({
                         {name(r.author)}
                       </span>
                       {r.authorId === currentUserId && (
-                        <span className="text-[11px] font-semibold uppercase tracking-wide text-os-grey">
+                        <span className="text-xs font-semibold uppercase tracking-wide text-os-grey">
                           You
                         </span>
                       )}

@@ -180,7 +180,7 @@ function LogMeetingForm({
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3 rounded-md border border-border bg-muted/30 p-3">
+    <form onSubmit={submit} className="flex flex-col gap-3 rounded-lg border border-border bg-muted/30 p-3">
       <label className="flex flex-col gap-1 text-xs">
         <span className="font-medium text-muted-foreground">Date & time *</span>
         <DateField
@@ -272,7 +272,7 @@ function PendingRequestRow({
   }
 
   return (
-    <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-muted/30 p-2.5 text-sm">
+    <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/30 p-2.5 text-sm">
       <div className="min-w-0">
         <p className="text-foreground">
           {formatAt(request.startTime)} · {request.durationMinutes} min
@@ -348,7 +348,7 @@ function MeetingRow({
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {meeting.outcome && (
-            <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+            <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
               {OUTCOME_LABELS[meeting.outcome] ?? meeting.outcome}
             </span>
           )}
@@ -361,7 +361,7 @@ function MeetingRow({
       </div>
 
       {debriefOpen && (
-        <div className="mt-1 flex flex-col gap-2 rounded-md border border-border bg-muted/30 p-3">
+        <div className="mt-1 flex flex-col gap-2 rounded-lg border border-border bg-muted/30 p-3">
           <TextArea
             size="sm"
             resize="none"

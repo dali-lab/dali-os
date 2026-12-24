@@ -83,7 +83,7 @@ export function WeekToolbar({
       <div className="flex items-center gap-3">
         <h2
           className={cn(
-            "font-heading text-foreground",
+            "text-foreground",
             "text-2xl font-medium",
           )}
         >
@@ -351,7 +351,7 @@ export function ParticipantPicker({
             <span key={`u:${uid}`} className={chip}>
               {rsvp && (
                 <span
-                  className={cn("text-[9px] leading-none", RSVP_DOT[rsvp])}
+                  className={cn("text-[10px] leading-none", RSVP_DOT[rsvp])}
                   title={`RSVP: ${rsvp}`}
                   aria-label={`RSVP: ${rsvp}`}
                 >
@@ -1184,7 +1184,7 @@ export function ScheduleWeekGrid({
             {aggregateSelected && days[dayIdx]?.dayOfWeek === aggregateSelected.dow && (
               <div
                 className={cn(
-                  "absolute left-0 right-0 z-[3] rounded-sm border-2",
+                  "absolute left-0 right-0 z-[3] rounded-md border-2",
                   aggregateSelected.free
                     ? "border-os-green bg-os-green/15"
                     : "border-os-accent bg-os-accent/10",
@@ -1196,7 +1196,7 @@ export function ScheduleWeekGrid({
               >
                 <div
                   className={cn(
-                    "m-1 inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-[11px] font-semibold shadow-sm",
+                    "m-1 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold shadow-sm",
                     aggregateSelected.free
                       ? "bg-os-green text-os-bg"
                       : "bg-os-accent text-os-on-accent",
@@ -1481,7 +1481,7 @@ export function SelectedSlotBlock({
   return (
     <div
       className={cn(
-        "absolute left-0 right-0 z-[3] rounded-sm border-2",
+        "absolute left-0 right-0 z-[3] rounded-md border-2",
         everyoneFree
           ? "border-os-green bg-os-green/15"
           : "border-os-accent bg-os-accent/10",
@@ -1490,7 +1490,7 @@ export function SelectedSlotBlock({
     >
       <div
         className={cn(
-          "m-1 inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-[11px] font-semibold shadow-sm",
+          "m-1 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold shadow-sm",
           everyoneFree ? "bg-os-green text-os-bg" : "bg-os-accent text-os-on-accent",
         )}
       >

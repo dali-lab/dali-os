@@ -450,7 +450,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
               <button
                 type="button"
                 onClick={startEpic}
-                className="flex items-center gap-1.5 rounded px-1 py-1 text-xs text-muted-foreground hover:text-foreground touch:min-h-[40px]"
+                className="flex items-center gap-1.5 rounded-lg px-1 py-1 text-xs text-muted-foreground hover:text-foreground touch:min-h-[40px]"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden />
                 New epic
@@ -794,7 +794,7 @@ function LabelCell({
           aria-label={open ? `Collapse ${row.title}` : `Expand ${row.title}`}
           aria-expanded={open}
           onClick={onToggle}
-          className="shrink-0 rounded p-0.5 text-muted-foreground hover:text-foreground"
+          className="shrink-0 rounded-md p-0.5 text-muted-foreground hover:text-foreground"
         >
           {open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
         </button>

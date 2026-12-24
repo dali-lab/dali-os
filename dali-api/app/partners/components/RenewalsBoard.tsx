@@ -93,7 +93,7 @@ export function RenewalsBoard({
       title: RENEWAL_COLUMN_LABELS[col],
       meaning: MEANING[col],
       className: "w-full md:flex-1 md:min-w-[16rem]",
-      headerExtra: spots ? <span className="shrink-0 text-[12px] text-os-muted">{spots}</span> : undefined,
+      headerExtra: spots ? <span className="shrink-0 text-xs text-os-muted">{spots}</span> : undefined,
       cards: list,
       listClassName: "flex flex-col gap-2 p-2 min-h-[360px] max-h-[calc(100vh-14rem)] overflow-y-auto",
     };

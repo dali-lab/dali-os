@@ -1,8 +1,8 @@
 import { orgInitials } from "../../lib/partner-directory";
 
 const SIZES = {
-  xs: "w-5 h-5 rounded-md text-[9px]",
-  sm: "w-8 h-8 rounded-lg text-[11px]",
+  xs: "w-5 h-5 rounded-md text-xs",
+  sm: "w-8 h-8 rounded-lg text-xs",
   lg: "w-16 h-16 rounded-os-card text-lg",
 } as const;
 

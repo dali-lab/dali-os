@@ -193,7 +193,7 @@ function SortableTab({
         // Bottom-anchored and square along the bottom edge: the active tab
         // shares the page bar's ground and runs into it with no seam, so the
         // tab reads as part of the page rather than a floating block.
-        'group flex h-8 items-center rounded-t-lg text-[13px] font-medium whitespace-nowrap transition-colors',
+        'group flex h-8 items-center rounded-t-lg text-sm font-medium whitespace-nowrap transition-colors',
         tab.pinned ? 'w-[34px] shrink-0 justify-center' : 'min-w-[72px] shrink grow-0 gap-2 pl-3',
         !tab.pinned && (active ? 'pr-2' : 'pr-3'),
         active ? 'bg-os-bg text-foreground' : 'text-os-grey hover:bg-os-hover',
@@ -208,7 +208,7 @@ function SortableTab({
           <span className="h-2 w-2 rounded-full bg-os-red" />
         </span>
       ) : tab.emoji ? (
-        <span aria-hidden className="pointer-events-none w-4 shrink-0 text-center text-[14px] leading-none">
+        <span aria-hidden className="pointer-events-none w-4 shrink-0 text-center text-sm leading-none">
           {tab.emoji}
         </span>
       ) : (
@@ -237,7 +237,7 @@ function SortableTab({
               tabActions.close(tab.id)
             }}
             className={cn(
-              'rounded p-0.5 text-os-grey hover:bg-os-hover-strong hover:text-foreground',
+              'rounded-md p-0.5 text-os-grey hover:bg-os-hover-strong hover:text-foreground',
               active ? 'opacity-100' : 'opacity-0 group-hover:opacity-100',
             )}
           >

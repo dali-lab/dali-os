@@ -26,14 +26,14 @@ export function ShowcaseCard({ showcase }: { showcase: ShowcaseCardData }) {
             className="flex h-full min-h-24 w-full items-center justify-center border-b border-border bg-gradient-to-br from-os-accent/30 via-os-accent/15 to-os-green/20"
             aria-hidden
           >
-            <span className="font-heading text-3xl font-bold text-os-accent/70">
+            <span className="text-3xl font-bold text-os-accent/70">
               {showcase.name.trim().charAt(0).toUpperCase() || "?"}
             </span>
           </div>
         )}
       </div>
       <div className="flex flex-col gap-1.5 p-4">
-        <span className="truncate font-heading text-lg text-foreground">{showcase.name}</span>
+        <span className="truncate  text-lg text-foreground">{showcase.name}</span>
         {showcase.tagline && (
           <span className="line-clamp-2 text-sm text-os-grey">{showcase.tagline}</span>
         )}

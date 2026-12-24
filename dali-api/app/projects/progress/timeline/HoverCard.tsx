@@ -22,7 +22,7 @@ function Dot({ tone }: { tone: Tone }) {
 }
 
 function Kicker({ children }: { children: ReactNode }) {
-  return <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{children}</p>;
+  return <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{children}</p>;
 }
 
 export function HoverBody({ model }: { model: HoverModel }) {
@@ -31,7 +31,7 @@ export function HoverBody({ model }: { model: HoverModel }) {
       return (
         <div className="flex flex-col gap-2">
           <Kicker>{model.kicker}</Kicker>
-          <p className="font-heading text-sm font-semibold text-foreground">{model.title}</p>
+          <p className="text-sm font-semibold text-foreground">{model.title}</p>
           <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <Dot tone={model.status.tone} />
             <span>{model.summary}</span>
@@ -48,14 +48,14 @@ export function HoverBody({ model }: { model: HoverModel }) {
               {model.unstoried && <li className="text-xs text-muted-foreground">{model.unstoried}</li>}
             </ul>
           )}
-          {model.hint && <p className="text-[11px] text-muted-foreground">{model.hint}</p>}
+          {model.hint && <p className="text-xs text-muted-foreground">{model.hint}</p>}
         </div>
       );
     case "story":
       return (
         <div className="flex flex-col gap-2">
           <Kicker>{model.kicker}</Kicker>
-          <p className="font-heading text-sm font-semibold text-foreground">{model.title}</p>
+          <p className="text-sm font-semibold text-foreground">{model.title}</p>
           {model.line && <p className="text-xs italic text-muted-foreground">{model.line}</p>}
           <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <Dot tone={model.status.tone} />
@@ -73,14 +73,14 @@ export function HoverBody({ model }: { model: HoverModel }) {
               ))}
             </ul>
           )}
-          {model.hint && <p className="text-[11px] text-muted-foreground">{model.hint}</p>}
+          {model.hint && <p className="text-xs text-muted-foreground">{model.hint}</p>}
         </div>
       );
     case "milestone":
       return (
         <div className="flex flex-col gap-1.5">
           <Kicker>{model.kicker}</Kicker>
-          <p className="font-heading text-sm font-semibold text-foreground">{model.title}</p>
+          <p className="text-sm font-semibold text-foreground">{model.title}</p>
           <p className="text-xs text-muted-foreground">
             {model.dates}
             {model.due && <span className="font-medium text-foreground"> · {model.due}</span>}
@@ -95,26 +95,26 @@ export function HoverBody({ model }: { model: HoverModel }) {
               ))}
             </ul>
           )}
-          {model.footer && <p className="text-[11px] text-muted-foreground">{model.footer}</p>}
+          {model.footer && <p className="text-xs text-muted-foreground">{model.footer}</p>}
         </div>
       );
     case "offering":
       return (
         <div className="flex flex-col gap-1.5">
           <Kicker>{model.kicker}</Kicker>
-          <p className="font-heading text-sm font-semibold text-foreground">{model.title}</p>
+          <p className="text-sm font-semibold text-foreground">{model.title}</p>
           {model.dates && <p className="text-xs text-muted-foreground">{model.dates}</p>}
           <p className="text-xs text-foreground">{model.sessions}</p>
           <p className="text-xs text-foreground">{model.openTasks}</p>
           {model.draft && <p className="text-xs text-muted-foreground">Draft, not published yet.</p>}
-          {model.hint && <p className="text-[11px] text-muted-foreground">{model.hint}</p>}
+          {model.hint && <p className="text-xs text-muted-foreground">{model.hint}</p>}
         </div>
       );
     case "attention":
       return (
         <div className="flex flex-col gap-1.5">
           <Kicker>{model.kicker}</Kicker>
-          <p className="font-heading text-sm font-semibold text-foreground">{model.title}</p>
+          <p className="text-sm font-semibold text-foreground">{model.title}</p>
           <p className="text-xs text-muted-foreground">{model.body}</p>
         </div>
       );
@@ -122,10 +122,10 @@ export function HoverBody({ model }: { model: HoverModel }) {
       return (
         <div className="flex flex-col gap-1.5">
           <Kicker>{model.kicker}</Kicker>
-          <p className="font-heading text-sm font-semibold text-foreground">{model.title}</p>
+          <p className="text-sm font-semibold text-foreground">{model.title}</p>
           <p className="text-xs text-muted-foreground">{model.dates}</p>
           {model.counts && <p className="text-xs text-foreground">{model.counts}</p>}
-          {model.hint && <p className="text-[11px] text-muted-foreground">{model.hint}</p>}
+          {model.hint && <p className="text-xs text-muted-foreground">{model.hint}</p>}
         </div>
       );
   }

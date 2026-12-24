@@ -22,18 +22,18 @@ export function RichCommentBody({ bodyJson, body, className = "" }: RichCommentB
   if (!bodyJson || bodyJson.length === 0) {
     // Legacy comment: render plain text preserving line breaks.
     return (
-      <p className={`whitespace-pre-wrap text-[15px] text-foreground ${className}`}>{body}</p>
+      <p className={`whitespace-pre-wrap text-base text-foreground ${className}`}>{body}</p>
     );
   }
 
   return (
-    <p className={`whitespace-pre-wrap text-[15px] text-foreground ${className}`}>
+    <p className={`whitespace-pre-wrap text-base text-foreground ${className}`}>
       {bodyJson.map((segment, i) => {
         if (segment.type === "mention") {
           return (
             <span
               key={i}
-              className="rounded bg-os-accent/15 px-1 py-0.5 font-medium text-os-accent"
+              className="rounded-md bg-os-accent/15 px-1 py-0.5 font-medium text-os-accent"
               aria-label={`Mention: @${segment.label}`}
             >
               @{segment.label}

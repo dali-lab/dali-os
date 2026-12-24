@@ -41,7 +41,7 @@ export function ItemRow({
       {done && <Pill dot="done">Completed</Pill>}
     </>
   );
-  const cls = "flex items-center gap-3 rounded-os-item px-2 py-2.5 text-[13px]";
+  const cls = "flex items-center gap-3 rounded-os-item px-2 py-2.5 text-sm";
   if (onSelect) {
     return (
       <button type="button" onClick={onSelect} className={cn(cls, "w-full text-left transition-colors hover:bg-os-hover")}>
@@ -181,7 +181,7 @@ export function ModuleListView({
             </button>
             {open && (
               <div className="space-y-4 border-t border-os-container px-4 pb-4 pt-3">
-                {mod.summary && <p className="px-2 text-[13px] leading-5 text-os-grey">{mod.summary}</p>}
+                {mod.summary && <p className="px-2 text-sm leading-5 text-os-grey">{mod.summary}</p>}
                 <ModuleSections mod={mod} basePath={basePath} locked={status === "locked"} completed={completed} />
               </div>
             )}

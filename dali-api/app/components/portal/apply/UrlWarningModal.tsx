@@ -20,7 +20,7 @@ export function UrlWarningModal({ open, onFix, onSubmitAnyway, submitting, urlWa
       onClose={onFix}
       labelledBy="url-warning-modal-title"
     >
-      <h3 id="url-warning-modal-title" className="font-heading text-base font-bold text-foreground mb-2">Some links may be inaccessible</h3>
+      <h3 id="url-warning-modal-title" className="text-base font-bold text-foreground mb-2">Some links may be inaccessible</h3>
       <p className="text-sm text-muted-foreground mb-4">
         One or more URLs appear to be private or inaccessible. Reviewers may not be able to view them.
       </p>

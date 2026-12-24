@@ -89,7 +89,7 @@ function InlineLabelEditor({
       <button
         type="button"
         onClick={() => onSave(value)}
-        className="text-os-green rounded p-0.5 hover:bg-muted"
+        className="text-os-green rounded-md p-0.5 hover:bg-muted"
         aria-label="Save name"
       >
         <Check className="w-3 h-3" aria-hidden />
@@ -97,7 +97,7 @@ function InlineLabelEditor({
       <button
         type="button"
         onClick={onCancel}
-        className="text-muted-foreground hover:text-foreground rounded p-0.5 hover:bg-muted"
+        className="text-muted-foreground hover:text-foreground rounded-md p-0.5 hover:bg-muted"
         aria-label="Cancel"
       >
         <XIcon className="w-3 h-3" aria-hidden />
@@ -262,7 +262,7 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
               <div className="text-xs font-medium text-foreground">
                 {relativeTime(v.createdAt)}
               </div>
-              <div className="text-[11px] text-muted-foreground mt-0.5">
+              <div className="text-xs text-muted-foreground mt-0.5">
                 {authorLabel(v.authors)}
               </div>
             </div>
@@ -323,7 +323,7 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
             <button
               type="button"
               onClick={onClose}
-              className="text-muted-foreground/70 hover:text-foreground rounded p-2.5 hover:bg-muted"
+              className="text-muted-foreground/70 hover:text-foreground rounded-lg p-2.5 hover:bg-muted"
               aria-label="Close"
             >
               <X className="w-5 h-5" aria-hidden />
@@ -341,7 +341,7 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
             {/* Named / pinned versions section */}
             {namedVersions.length > 0 && (
               <>
-                <div className="px-4 py-1.5 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider bg-muted/30 border-b border-border">
+                <div className="px-4 py-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider bg-muted/30 border-b border-border">
                   Named versions
                 </div>
                 {namedVersions.map(renderVersionRow)}
@@ -351,7 +351,7 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
             {autoVersions.length > 0 && (
               <>
                 {namedVersions.length > 0 && (
-                  <div className="px-4 py-1.5 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider bg-muted/30 border-b border-border">
+                  <div className="px-4 py-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider bg-muted/30 border-b border-border">
                     Auto-saved
                   </div>
                 )}

@@ -138,7 +138,7 @@ export function GallerySlideshow({
       className={cn("fixed inset-0 flex flex-col bg-os-bg text-os-fg", Z.takeoverTop)}
     >
       <div className={cn("flex items-center gap-3 px-8 py-6", fade)}>
-        <span className="font-heading text-base font-semibold">{title}</span>
+        <span className="text-base font-semibold">{title}</span>
         <span className="text-sm text-os-grey" aria-live="polite">
           {shown} of {of}
         </span>

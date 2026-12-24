@@ -12,7 +12,7 @@ function ChallengeDomain({ domainName, scope }: { domainName: string; scope: str
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex w-full items-center gap-1.5 text-left text-[15px] font-semibold text-foreground transition-colors hover:text-os-accent"
+        className="flex w-full items-center gap-1.5 text-left text-base font-semibold text-foreground transition-colors hover:text-os-accent"
       >
         {open ? (
           <ChevronDown className="h-4 w-4 flex-shrink-0 text-muted-foreground" />

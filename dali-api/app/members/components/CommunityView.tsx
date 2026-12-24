@@ -249,11 +249,11 @@ export function CommunityView({ data }: { data: CommunityViewData }) {
         <div className="pointer-events-none absolute left-3 top-3 z-[1] flex items-center gap-3 rounded-full bg-os-card px-3 py-1.5 text-xs text-os-grey shadow max-sm:max-w-[calc(100%-10.5rem)] max-sm:flex-wrap max-sm:gap-y-1 max-sm:rounded-os-item">
           <span>People</span>
           <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-sm bg-accent-yellow" aria-hidden />
+            <span className="h-2.5 w-2.5 rounded-md bg-accent-yellow" aria-hidden />
             Alumni events
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-sm bg-accent-pink" aria-hidden />
+            <span className="h-2.5 w-2.5 rounded-md bg-accent-pink" aria-hidden />
             DALI events
           </span>
           <span className="pointer-events-auto empty:hidden">

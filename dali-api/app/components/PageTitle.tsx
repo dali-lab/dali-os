@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { cn } from "~/lib/cn";
 
-export const PAGE_TITLE_CLASS = "font-os text-[24px] font-bold leading-[30px] text-foreground";
+export const PAGE_TITLE_CLASS = "font-os text-2xl font-bold leading-[30px] text-foreground";
 
 /**
  * A page about one named thing shows its name. A place you go to find things

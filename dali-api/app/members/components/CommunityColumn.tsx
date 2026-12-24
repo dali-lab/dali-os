@@ -158,7 +158,7 @@ function ActivityMarker({ activity }: { activity: CommunityPerson["activity"] })
   if (!activity) return null;
   const today = activity === "today";
   return (
-    <span className="ml-auto flex shrink-0 items-center gap-1.5 text-[11px] text-os-grey">
+    <span className="ml-auto flex shrink-0 items-center gap-1.5 text-xs text-os-grey">
       <span
         aria-hidden
         data-activity={activity}
@@ -186,7 +186,7 @@ export function PersonRow({ person, viewer }: { person: CommunityPerson; viewer:
             {year && <span className="text-os-grey"> {year}</span>}
           </span>
           {person.isStudent && (
-            <span className="shrink-0 rounded-md bg-os-container px-1.5 py-0.5 text-[10px] font-semibold text-os-grey">
+            <span className="shrink-0 rounded-md bg-os-container px-1.5 py-0.5 text-xs font-semibold text-os-grey">
               Student
             </span>
           )}
@@ -211,7 +211,7 @@ function DateBlock({ startsAt, tz, source }: { startsAt: string; tz: string; sou
         source === "dali" ? "bg-accent-pink" : "bg-accent-yellow",
       )}
     >
-      <span className="text-[10px] font-bold leading-none">{month}</span>
+      <span className="text-xs font-bold leading-none">{month}</span>
       <span className="mt-0.5 text-lg font-bold leading-none">{day}</span>
     </span>
   );

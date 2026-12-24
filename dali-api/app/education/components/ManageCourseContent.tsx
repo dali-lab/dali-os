@@ -685,7 +685,7 @@ function FileRow({
       >
         {title}
       </a>
-      <span className="shrink-0 rounded-full bg-os-well px-2.5 py-0.5 text-[11px] font-semibold text-os-grey">
+      <span className="shrink-0 rounded-full bg-os-well px-2.5 py-0.5 text-xs font-semibold text-os-grey">
         File
       </span>
       <div className="ml-auto shrink-0">
@@ -739,7 +739,7 @@ function DocRow({
           {title}
         </span>
         {shared && (
-          <span className="shrink-0 rounded-full bg-[color-mix(in_srgb,var(--area)_14%,transparent)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--area)]">
+          <span className="shrink-0 rounded-full bg-[color-mix(in_srgb,var(--area)_14%,transparent)] px-2.5 py-0.5 text-xs font-semibold text-[var(--area)]">
             Shared
           </span>
         )}

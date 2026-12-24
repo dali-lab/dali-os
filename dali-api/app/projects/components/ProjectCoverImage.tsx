@@ -41,7 +41,7 @@ export function ProjectCoverImage({
       className={`${placeholderClassName} bg-gradient-to-br from-os-accent/30 via-os-accent/15 to-os-green/20 flex items-center justify-center border-b border-border`}
       aria-hidden
     >
-      <span className="font-heading font-bold text-3xl text-os-accent/70">
+      <span className="font-bold text-3xl text-os-accent/70">
         {initial}
       </span>
     </div>

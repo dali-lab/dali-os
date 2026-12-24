@@ -366,7 +366,7 @@ export function ShareDialog({
       <ModalHeader titleId="share-dialog-title" title={`Share “${page.title}”`} onClose={onClose} />
 
       {error && (
-        <p className="mb-3 text-sm text-destructive bg-destructive/10 border border-destructive/30 rounded-md px-3 py-2">
+        <p className="mb-3 text-sm text-destructive bg-destructive/10 border border-destructive/30 rounded-lg px-3 py-2">
           {error}
         </p>
       )}
@@ -404,7 +404,7 @@ export function ShareDialog({
                         },
                       )
                     }
-                    className="w-full text-left px-2 py-1.5 text-sm rounded hover:bg-muted/40 disabled:opacity-50 disabled:hover:bg-transparent"
+                    className="w-full text-left px-2 py-1.5 text-sm rounded-md hover:bg-muted/40 disabled:opacity-50 disabled:hover:bg-transparent"
                   >
                     {m.label}
                     {shared && <span className="text-xs text-muted-foreground"> — already added</span>}
@@ -447,7 +447,7 @@ export function ShareDialog({
         {isFile && ctx?.fileInherited && (
           <div
             data-testid="share-file-inherited"
-            className="flex items-start gap-2.5 rounded-md border border-border px-3 py-2.5 text-sm"
+            className="flex items-start gap-2.5 rounded-lg border border-border px-3 py-2.5 text-sm"
           >
             <Folder className="w-3.5 h-3.5 mt-0.5 shrink-0 text-muted-foreground" />
             <span className="min-w-0 flex-1">
@@ -464,7 +464,7 @@ export function ShareDialog({
         {inherited && (
           <div
             data-testid="share-inherited"
-            className="flex items-start gap-2.5 rounded-md border border-border px-3 py-2.5 text-sm"
+            className="flex items-start gap-2.5 rounded-lg border border-border px-3 py-2.5 text-sm"
           >
             <Folder className="w-3.5 h-3.5 mt-0.5 shrink-0 text-muted-foreground" />
             <span className="min-w-0 flex-1">
@@ -477,7 +477,7 @@ export function ShareDialog({
         )}
         <ul className="flex flex-col gap-1.5">
           {ctx?.owner && (
-            <li className="flex items-center gap-2.5 text-sm px-3 py-2.5 rounded-md border border-border bg-muted">
+            <li className="flex items-center gap-2.5 text-sm px-3 py-2.5 rounded-lg border border-border bg-muted">
               <User className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
               <span className="flex-1 min-w-0 truncate text-foreground">
                 {ctx.owner.name}
@@ -490,7 +490,7 @@ export function ShareDialog({
             <li
               key={`${row.origin}:${row.key}:${row.folderId ?? ""}`}
               data-testid="share-source"
-              className="flex items-center gap-2.5 text-sm px-3 py-2.5 rounded-md border border-border"
+              className="flex items-center gap-2.5 text-sm px-3 py-2.5 rounded-lg border border-border"
             >
               {row.origin === "folder" ? (
                 <Folder className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
@@ -514,7 +514,7 @@ export function ShareDialog({
             .map((s) => (
               <li
                 key={s.id}
-                className="flex items-center gap-2.5 text-sm px-3 py-2.5 rounded-md border border-border bg-muted"
+                className="flex items-center gap-2.5 text-sm px-3 py-2.5 rounded-lg border border-border bg-muted"
               >
                 {/* A person and a group are different kinds of grant, so they
                     get different marks — one icon for both made a 500-person
@@ -598,7 +598,7 @@ export function ShareDialog({
           General access
           <InfoTip content={isFile ? "Controls who can open this file by default. People who already have access through the folder or project keep it." : isForm ? "Controls who can fill out this form. People you add above can fill it, or edit it and see responses." : isLab ? "Controls who can open this document by default. 'Everyone in the lab' makes it accessible to any lab member. 'Only people you add' restricts it to explicit shares above." : "Controls who can open this document via the link. 'Anyone in the lab' means any lab member with the link; 'Anyone with the link' is public read-only."} />
         </h3>
-        <div className="flex items-start gap-3 rounded-md border border-border px-3 py-3">
+        <div className="flex items-start gap-3 rounded-lg border border-border px-3 py-3">
           <Link2 className="w-4 h-4 mt-1 shrink-0 text-muted-foreground" />
           <div className="flex-1 min-w-0 flex flex-col gap-1">
             <Select
@@ -702,7 +702,7 @@ export function ShareDialog({
             <InfoTip content="When enabled, partner accounts on this project can view and comment on this document in the partner portal. Lab-internal edits remain invisible to partners." />
           </h3>
           <Checkbox
-            className="items-start rounded-md border border-border px-3 py-2"
+            className="items-start rounded-lg border border-border px-3 py-2"
             checked={ctx.partnerVisible}
             disabled={busy}
             onChange={(e) => void setPartnerVisible(e.target.checked)}

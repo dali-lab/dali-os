@@ -83,7 +83,7 @@ export function BidPanelBody({
         <div className="flex items-center gap-3">
           <Avatar photoUrl={member.photoUrl} name={name} size="lg" userId={member.userId} />
           <div className="min-w-0">
-            <p className="text-xl font-extrabold tracking-tight text-foreground truncate">{name}</p>
+            <p className="text-lg font-bold tracking-tight text-foreground truncate">{name}</p>
             <p className="text-sm text-muted-foreground">
               {placedOn.length > 0 ? `On ${placedOn.join(", ")}` : "Unassigned"}
             </p>
@@ -94,7 +94,7 @@ export function BidPanelBody({
             {member.domainLevels!.map((d) => (
               <li
                 key={d.domainId}
-                className="rounded-[6px] border border-border px-2 py-0.5 text-xs font-semibold text-foreground"
+                className="rounded-md border border-border px-2 py-0.5 text-xs font-semibold text-foreground"
               >
                 {d.domainName} <span className="font-medium text-muted-foreground">{d.level}</span>
               </li>
@@ -124,7 +124,7 @@ export function BidPanelBody({
                   >
                     <span
                       className={cn(
-                        "w-5 flex-shrink-0 text-lg font-extrabold leading-6",
+                        "w-5 flex-shrink-0 text-lg font-bold leading-6",
                         i === 0 ? "text-os-accent" : "text-muted-foreground",
                       )}
                     >
@@ -234,7 +234,7 @@ function ProjectAnswersCard({
         className="flex w-full items-center gap-2.5 px-4 py-3 text-left disabled:cursor-default"
       >
         {rank !== null && (
-          <span className={cn("w-5 flex-shrink-0 text-lg font-extrabold", rank === 1 ? "text-os-accent" : "text-muted-foreground")}>
+          <span className={cn("w-5 flex-shrink-0 text-lg font-bold", rank === 1 ? "text-os-accent" : "text-muted-foreground")}>
             {rank}
           </span>
         )}

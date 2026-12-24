@@ -101,7 +101,7 @@ function timeToMinutes(t: string): number {
 }
 
 const labelClass =
-  "block text-[11px] font-bold text-muted-foreground uppercase tracking-[0.08em] mb-2";
+  "block text-xs font-bold text-muted-foreground uppercase tracking-[0.08em] mb-2";
 
 // A form line with a leading glyph in the gutter, mirroring CreateEventModal's
 // guest row so the edit and create surfaces read the same.
@@ -446,11 +446,11 @@ export function EditMeetingModal({
         <p className="text-sm text-destructive">{loadError}</p>
       ) : !ctx ? (
         <div role="status" aria-label="Loading meeting" className="flex animate-pulse flex-col gap-5">
-          <div className="h-10 rounded-[10px] bg-muted/40" />
-          <div className="h-10 rounded-[10px] bg-muted/40" />
-          <div className="h-10 w-2/3 rounded-[10px] bg-muted/40" />
-          <div className="h-10 rounded-[10px] bg-muted/40" />
-          <div className="h-20 rounded-[10px] bg-muted/40" />
+          <div className="h-10 rounded-lg bg-muted/40" />
+          <div className="h-10 rounded-lg bg-muted/40" />
+          <div className="h-10 w-2/3 rounded-lg bg-muted/40" />
+          <div className="h-10 rounded-lg bg-muted/40" />
+          <div className="h-20 rounded-lg bg-muted/40" />
         </div>
       ) : ctx.meeting.editLockedReason ? (
         <p className="text-sm text-muted-foreground">{ctx.meeting.editLockedReason}</p>

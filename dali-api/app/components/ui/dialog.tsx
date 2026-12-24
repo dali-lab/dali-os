@@ -268,7 +268,7 @@ function ConfirmDialogView({
 }
 
 const PROMPT_FIELD_CLASS =
-  "w-full rounded-[10px] border border-border bg-card px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-os-accent focus:outline-none";
+  "w-full rounded-lg border border-border bg-card px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-os-accent focus:outline-none";
 
 function PromptDialogView({
   opts,

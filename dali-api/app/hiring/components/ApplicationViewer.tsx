@@ -113,7 +113,7 @@ function AnnotationMark({
       <mark
         ref={ref}
         // <mark> defaults to black text, which vanishes on dark mode's dark fills.
-        className={`cursor-pointer rounded-sm text-inherit ${COLOR_CLASSES[ann.color]}`}
+        className={`cursor-pointer rounded-md text-inherit ${COLOR_CLASSES[ann.color]}`}
         onMouseEnter={showTooltip}
         onMouseLeave={() => setTooltip(null)}
         onClick={(e) => {
@@ -365,7 +365,7 @@ function AnnotatableField({
                     <button onClick={() => void handleDelete()} className="text-xs font-medium text-destructive hover:text-destructive/80 px-2">Remove</button>
                   )}
                 </div>
-                <p className="text-[10px] text-muted-foreground/70 mt-1.5 text-center">⌘↵ to save · Esc to cancel</p>
+                <p className="text-xs text-muted-foreground/70 mt-1.5 text-center">⌘↵ to save · Esc to cancel</p>
               </>
             )}
           </div>

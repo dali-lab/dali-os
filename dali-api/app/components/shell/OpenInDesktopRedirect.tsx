@@ -35,7 +35,7 @@ export function OpenInDesktopRedirect() {
 
   return (
     <Modal open={state !== "idle"} onClose={stay} labelledBy="open-in-desktop-title">
-      <h2 id="open-in-desktop-title" className="font-heading text-xl font-medium text-foreground">
+      <h2 id="open-in-desktop-title" className="text-lg font-medium text-foreground">
         {state === "fallback" ? "The desktop app didn't open." : "Opening in DALI OS…"}
       </h2>
       <div className="mt-6 flex justify-end gap-2">

@@ -81,7 +81,7 @@ export function ThreadView({
     <div className="flex flex-col gap-4">
       <div className={`sticky top-0 ${Z.sticky} -mb-4 flex items-start gap-3 bg-os-bg pb-4`}>
         <div className="min-w-0 flex-1">
-          <h2 className="font-heading text-2xl font-medium text-foreground">
+          <h2 className="text-2xl font-medium text-foreground">
             {messages[0]?.subject || "(no subject)"}
           </h2>
           {account && <p className="mt-1 text-xs text-os-muted">{account.label}</p>}

@@ -4,7 +4,7 @@ import { TASK_STATUSES, TASK_STATUS_LABELS, type TaskStatus } from "~/projects/l
 import { ArchivedTag } from "./ArchivedTag";
 
 export const PROPERTY_CHIP =
-  "inline-flex h-7 items-center justify-start gap-1.5 rounded-lg border border-os-container bg-transparent px-2.5 text-[13px] font-semibold leading-4 text-os-fg transition-colors hover:bg-os-well disabled:opacity-60";
+  "inline-flex h-7 items-center justify-start gap-1.5 rounded-lg border border-os-container bg-transparent px-2.5 text-sm font-semibold leading-4 text-os-fg transition-colors hover:bg-os-well disabled:opacity-60";
 
 export const TASK_STATUS_MEANING: Record<TaskStatus, StatusMeaning> = {
   Backlog: "unset",

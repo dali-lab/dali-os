@@ -96,7 +96,7 @@ export function RecordingDock({ rec, onDismiss }: { rec: UseMeetingRecording; on
         <button
           type="button"
           onClick={() => rec.setOpen(true)}
-          className={cn(PILL, "gap-2 px-3.5 text-[13px] font-semibold text-foreground hover:bg-os-hover")}
+          className={cn(PILL, "gap-2 px-3.5 text-sm font-semibold text-foreground hover:bg-os-hover")}
         >
           <span className="flex h-5 w-5 items-center justify-center rounded-full bg-os-red text-white">
             <Mic className="h-[11px] w-[11px]" strokeWidth={2.5} aria-hidden />
@@ -116,7 +116,7 @@ export function RecordingDock({ rec, onDismiss }: { rec: UseMeetingRecording; on
       {state === "recording" && (
         <span className="flex items-center gap-2 pl-3 pr-2">
           <LevelBars level={level} active />
-          <span data-testid="dock-timer" className="text-[13px] font-medium tabular-nums text-os-grey">
+          <span data-testid="dock-timer" className="text-sm font-medium tabular-nums text-os-grey">
             {formatClock(rec.elapsed)}
           </span>
         </span>
@@ -136,7 +136,7 @@ export function RecordingDock({ rec, onDismiss }: { rec: UseMeetingRecording; on
       {state === "review" && (
         <span className="flex items-center gap-2 pl-3 pr-2">
           <LevelBars level={0} active={false} />
-          <span data-testid="dock-timer" className="text-[13px] font-medium tabular-nums text-os-grey">
+          <span data-testid="dock-timer" className="text-sm font-medium tabular-nums text-os-grey">
             {formatClock(rec.recordedSeconds)}
           </span>
         </span>
@@ -177,7 +177,7 @@ export function RecordingDock({ rec, onDismiss }: { rec: UseMeetingRecording; on
             disabled={rec.busy || rec.enhanceBusy}
             className={cn(
               PILL,
-              "gap-1.5 whitespace-nowrap bg-os-accent px-3.5 text-[13px] font-semibold text-os-on-accent hover:bg-os-accent-hover disabled:opacity-60",
+              "gap-1.5 whitespace-nowrap bg-os-accent px-3.5 text-sm font-semibold text-os-on-accent hover:bg-os-accent-hover disabled:opacity-60",
             )}
           >
             {rec.enhanceBusy ? <Spinner label="Enhancing" className="text-current" /> : <Sparkles className="h-3.5 w-3.5" aria-hidden />}

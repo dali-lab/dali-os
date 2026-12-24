@@ -14,11 +14,11 @@ export interface RolePillsProps {
 }
 
 const SIZES: Record<RolePillSize, string> = {
-  sm: "text-[11px] px-1.5 py-0.5",
+  sm: "text-xs px-1.5 py-0.5",
   md: "text-xs px-2 py-0.5",
 };
 
-const PILL_BASE = "inline-flex items-center rounded-[6px] font-medium";
+const PILL_BASE = "inline-flex items-center rounded-md font-medium";
 // Admin is the one role the brand shell singles out with the accent tone —
 // the pill stands apart from the neutral ones beside it.
 const OS_ADMIN_TONE = "bg-os-accent/15 text-os-accent";

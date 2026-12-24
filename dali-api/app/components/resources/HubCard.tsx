@@ -57,7 +57,7 @@ function HubCardLink({
     >
       <div className="flex min-w-0 flex-1 flex-col justify-between gap-4">
         <div className="min-w-0">
-          <h2 className="w-fit font-heading text-xl font-semibold leading-tight [overflow-wrap:anywhere]" style={name(HUB_TRANSITION.title)}>
+          <h2 className="w-fit  text-lg font-semibold leading-tight [overflow-wrap:anywhere]" style={name(HUB_TRANSITION.title)}>
             {title}
           </h2>
           {description && <p className="mt-1.5 line-clamp-3 text-sm opacity-80 [overflow-wrap:anywhere]">{description}</p>}
@@ -97,7 +97,7 @@ export function HubCard({
       className="flex gap-4 overflow-hidden rounded-os-card p-3 text-[var(--os-on-art-ink)]"
     >
       <div className="min-w-0 flex-1">
-        <p className="font-heading text-xl font-semibold leading-tight [overflow-wrap:anywhere]">{title}</p>
+        <p className="text-lg font-semibold leading-tight [overflow-wrap:anywhere]">{title}</p>
         {description && <p className="mt-1.5 line-clamp-3 text-sm opacity-80 [overflow-wrap:anywhere]">{description}</p>}
       </div>
       <div className="aspect-[8/3] w-1/2 shrink-0 overflow-hidden rounded-xl" style={{ background: coverGround(cover!) }}>

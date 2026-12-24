@@ -56,7 +56,7 @@ export function PromoteMentorsNotice({
     .map((m) => (projectNames ? `${m.name} (${projectNames[m.projectId] ?? "project"})` : m.name))
     .join(", ");
   return (
-    <div className="mb-3 rounded-md border border-os-amber/40 bg-os-amber/10 px-3 py-2.5">
+    <div className="mb-3 rounded-lg border border-os-amber/40 bg-os-amber/10 px-3 py-2.5">
       <Checkbox
         checked={checked}
         disabled={disabled}

@@ -102,7 +102,7 @@ export function DeadlinePicker({
           className={cn(
             chip
               ? PROPERTY_CHIP
-              : "inline-flex h-8 items-center gap-2 rounded-md border border-border bg-os-field px-2.5 text-sm transition-colors hover:bg-muted/40 disabled:opacity-60",
+              : "inline-flex h-8 items-center gap-2 rounded-lg border border-border bg-os-field px-2.5 text-sm transition-colors hover:bg-muted/40 disabled:opacity-60",
             overdue ? "text-destructive" : chip ? "" : "text-foreground",
             buttonClassName,
           )}
@@ -243,7 +243,7 @@ export function DeadlineMonth({
           type="button"
           aria-label="Previous month"
           onClick={() => step(-1)}
-          className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+          className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
@@ -254,7 +254,7 @@ export function DeadlineMonth({
           type="button"
           aria-label="Next month"
           onClick={() => step(1)}
-          className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+          className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
         >
           <ChevronRight className="h-4 w-4" />
         </button>

@@ -671,7 +671,7 @@ export const AiBar = forwardRef<AiBarHandle, AiBarProps>(function AiBar(
             }
             setPhase("result");
           }}
-          className="text-xs text-muted-foreground hover:text-foreground transition-colors px-1 py-0.5 rounded"
+          className="text-xs text-muted-foreground hover:text-foreground transition-colors px-1 py-0.5 rounded-md"
         >
           Stop
         </button>

@@ -16,7 +16,7 @@ import {
 
 const SIZES = {
   sm: "px-2.5 py-0.5 text-xs",
-  md: "px-3 py-[5px] text-[13px] font-semibold",
+  md: "px-3 py-[5px] text-sm font-semibold",
 } as const;
 
 export type PillSize = keyof typeof SIZES;

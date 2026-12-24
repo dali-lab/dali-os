@@ -37,7 +37,7 @@ function BarShell({
         {icon && <span className="text-os-accent">{icon}</span>}
         <div aria-live="polite" className="flex min-w-[170px] flex-col">
           <span className="text-sm font-bold text-foreground">{title}</span>
-          {detail && <span className="text-[12.5px] tabular-nums text-muted-foreground">{detail}</span>}
+          {detail && <span className="text-xs tabular-nums text-muted-foreground">{detail}</span>}
         </div>
         {middle}
         {actions && <div className="ml-auto flex items-center gap-1.5">{actions}</div>}
@@ -108,7 +108,7 @@ function tasksBar(rec: UseMeetingRecording, draft: ActionItemDraft | null): BarC
       <BarShell
         icon={<ListChecks className="h-4 w-4" aria-hidden />}
         title={plural(draft.untaskedCount, "suggested task")}
-        middle={<p className="min-w-0 flex-1 text-[13px] text-muted-foreground">Check owners and dates, then add them.</p>}
+        middle={<p className="min-w-0 flex-1 text-sm text-muted-foreground">Check owners and dates, then add them.</p>}
         actions={
           <>
             {ghost(draft.dismiss, "Not now")}
@@ -222,7 +222,7 @@ function barContent(
         node: (
           <BarShell
             title="Transcription failed"
-            middle={<p className="min-w-0 flex-1 text-[13px] text-muted-foreground">{rec.error ?? "Something went wrong while transcribing."}</p>}
+            middle={<p className="min-w-0 flex-1 text-sm text-muted-foreground">{rec.error ?? "Something went wrong while transcribing."}</p>}
             actions={
               rec.canEdit ? (
                 <>
@@ -259,7 +259,7 @@ function barContent(
             title={<ReviewTitle rec={rec} />}
             middle={
               rec.canEdit ? (
-                <p className="min-w-0 flex-1 text-[13px] text-muted-foreground">Edit any line to keep it. Your own lines stay as typed.</p>
+                <p className="min-w-0 flex-1 text-sm text-muted-foreground">Edit any line to keep it. Your own lines stay as typed.</p>
               ) : null
             }
             actions={

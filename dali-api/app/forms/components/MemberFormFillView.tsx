@@ -306,7 +306,7 @@ export function FormExitButton() {
 }
 
 function FormBrandMark() {
-  return <span className="font-os-logo text-[15px] font-semibold text-os-accent">dali.os</span>;
+  return <span className="font-os-logo text-base font-semibold text-os-accent">dali.os</span>;
 }
 
 // The branded card chrome both routes wrap the form in. Onboarding opts out of

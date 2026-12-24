@@ -190,7 +190,7 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
                   type="button"
                   aria-label="Collapse backlog"
                   onClick={() => setRailOpen(false)}
-                  className="rounded p-0.5 text-os-grey hover:bg-os-container touch:p-[12px]"
+                  className="rounded-md p-0.5 text-os-grey hover:bg-os-container touch:p-[12px]"
                 >
                   <ChevronsLeft className="h-4 w-4" aria-hidden />
                 </button>
@@ -208,7 +208,7 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
                 type="button"
                 aria-label="Expand backlog"
                 onClick={() => setRailOpen(true)}
-                className="rounded p-0.5 text-muted-foreground hover:bg-os-container"
+                className="rounded-md p-0.5 text-muted-foreground hover:bg-os-container"
               >
                 <ChevronsRight className="h-4 w-4" aria-hidden />
               </button>

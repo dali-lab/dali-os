@@ -64,7 +64,7 @@ export function InfraSummaryCard({
 
 function SetupErrors({ errors }: { errors: string[] }) {
   return (
-    <div className="rounded-md bg-os-amber/10 px-3 py-2 text-xs text-os-amber">
+    <div className="rounded-lg bg-os-amber/10 px-3 py-2 text-xs text-os-amber">
       <p className="font-medium">Some starting infrastructure wasn't created:</p>
       <ul className="mt-1 list-disc pl-4">
         {errors.map((e) => (

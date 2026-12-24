@@ -285,7 +285,7 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
                     </div>
                   </div>
                 }
-                className="rounded-md border border-border bg-card py-2"
+                className="rounded-lg border border-border bg-card py-2"
               />
               <div className="mt-3 flex items-center justify-end gap-3">
                 {status.approveLabel && isApplicant ? (

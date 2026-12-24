@@ -81,7 +81,7 @@ export function MonthGrid({
         onClick={() => onPick(year, month, d)}
         aria-current={isToday ? "date" : undefined}
         className={cn(
-          "aspect-square rounded text-sm transition-colors",
+          "aspect-square rounded-md text-sm transition-colors",
           isSelected
             ? "bg-os-accent text-os-on-accent"
             : isToday

@@ -155,7 +155,7 @@ function TermToolbar({ page }: { page: MilestonesPageData }) {
             <ChevronLeft className="h-4 w-4" aria-hidden />
           </span>
         )}
-        <span className="min-w-24 text-center font-heading text-lg font-semibold text-foreground">
+        <span className="min-w-24 text-center  text-lg font-semibold text-foreground">
           {term ? term.label : page.missingLabel}
         </span>
         {term && page.nextCode ? (
@@ -441,7 +441,7 @@ function WeekCard({
         <span className="flex items-baseline gap-1.5">
           <span className="font-semibold text-os-fg">{weekName(week)}</span>
           {isCurrent && (
-            <span className="rounded-[6px] bg-os-accent px-1.5 py-px text-[10px] font-semibold text-os-on-accent">
+            <span className="rounded-md bg-os-accent px-1.5 py-px text-xs font-semibold text-os-on-accent">
               This week
             </span>
           )}
@@ -454,7 +454,7 @@ function WeekCard({
             <span
               key={i}
               title={t}
-              className={cn(CARD_CHIP, "rounded-[6px] px-1.5 py-1 text-xs text-os-fg")}
+              className={cn(CARD_CHIP, "rounded-md px-1.5 py-1 text-xs text-os-fg")}
             >
               <span className={clamp}>{t}</span>
             </span>
@@ -485,7 +485,7 @@ function WeekDetail({
   return (
     <section className={cn(RAISED, "flex flex-col gap-6 rounded-os-card p-5")}>
       <header>
-        <h2 className="font-heading text-lg font-semibold text-foreground">
+        <h2 className="text-lg font-semibold text-foreground">
           Week {week}
           {week === 0 && <span className="ml-2 text-sm font-normal text-os-grey">before the term</span>}
         </h2>
@@ -643,7 +643,7 @@ function ItemRow({ item, choices, send }: { item: MilestoneItem; choices: Choice
           onSave={(next) => send({ intent: "update", id: item.id, title: next })}
           ariaLabel="Title"
           multiline
-          className="min-w-0 flex-1 text-[15px] font-semibold"
+          className="min-w-0 flex-1 text-base font-semibold"
         />
         <Menu
           align="right"

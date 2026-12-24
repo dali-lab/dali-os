@@ -147,7 +147,7 @@ export function PartnerBoard({
             <button
               type="button"
               onClick={() => toggleCollapsed(stage)}
-              className="rounded p-0.5 text-os-grey hover:bg-os-container"
+              className="rounded-md p-0.5 text-os-grey hover:bg-os-container"
               aria-label={`Expand ${label} column`}
             >
               <ChevronsRight className="h-4 w-4" aria-hidden />
@@ -187,7 +187,7 @@ export function PartnerBoard({
             trigger={
               <button
                 type="button"
-                className="rounded p-0.5 text-os-grey hover:bg-os-container"
+                className="rounded-md p-0.5 text-os-grey hover:bg-os-container"
                 aria-label={`${label} column actions`}
               >
                 <MoreHorizontal className="h-4 w-4" aria-hidden />

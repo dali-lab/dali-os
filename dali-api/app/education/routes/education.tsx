@@ -63,7 +63,7 @@ export default function EducationHub() {
             ) : (
               <CircleAlert className="h-4 w-4 shrink-0 text-os-amber" />
             )}
-            <span className="font-heading text-sm font-semibold text-foreground">CE credit</span>
+            <span className="text-sm font-semibold text-foreground">CE credit</span>
             <span className="text-sm text-muted-foreground">
               {ceStandingLine(ceStanding.state, ceStanding.termCode)}
             </span>
@@ -101,7 +101,7 @@ export default function EducationHub() {
 
       {myApplications.length > 0 && (
         <section>
-          <h2 className="mb-2 font-heading text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+          <h2 className="mb-2  text-sm font-semibold uppercase tracking-wide text-muted-foreground">
             Your applications
           </h2>
           <ul className="divide-y divide-border rounded-os-card bg-card border border-os-container">

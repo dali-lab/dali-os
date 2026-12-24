@@ -50,7 +50,7 @@ export function SettingRow({
   return (
     <div className={cn("flex items-center justify-between gap-6 px-6 py-4", className)}>
       <div className="min-w-0">
-        <p className="text-[15px] text-foreground">{label}</p>
+        <p className="text-base text-foreground">{label}</p>
         {help && <p className="mt-0.5 text-sm text-os-grey">{help}</p>}
       </div>
       <div className="shrink-0">{control}</div>

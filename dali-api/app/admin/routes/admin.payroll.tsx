@@ -750,7 +750,7 @@ function PayrollDataPanel({ rec }: { rec: ReconciliationResult }) {
                         className={cn(iconBtn, "inline-flex items-center gap-1", count > 0 ? "text-os-accent" : "text-os-muted")}
                       >
                         <StickyNote className="h-4 w-4" />
-                        {count > 0 && <span className="text-[11px] font-bold tabular-nums">{count}</span>}
+                        {count > 0 && <span className="text-xs font-bold tabular-nums">{count}</span>}
                       </button>
                     </UiTooltip>
                   </td>

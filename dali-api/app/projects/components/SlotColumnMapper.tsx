@@ -401,7 +401,7 @@ export function SlotColumnMapper({
       <div className="flex items-center justify-between gap-2">
         <div className="text-sm font-medium text-foreground">Columns</div>
         {cols.length === 0 && (
-          <span className="text-[11px] text-muted-foreground">
+          <span className="text-xs text-muted-foreground">
             No columns yet
           </span>
         )}
@@ -720,7 +720,7 @@ export function StatusAnswerMap({
     onChange(next);
   };
   return (
-    <div className="lg:col-span-full flex flex-col gap-1.5 rounded-md bg-muted/40 px-3 py-2">
+    <div className="lg:col-span-full flex flex-col gap-1.5 rounded-lg bg-muted/40 px-3 py-2">
       <div className="text-xs text-muted-foreground">What each answer means</div>
       {options.map((o) => (
         <div key={o} className="grid grid-cols-[minmax(0,1fr)_11rem] items-center gap-2">

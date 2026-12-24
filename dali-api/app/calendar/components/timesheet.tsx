@@ -205,7 +205,7 @@ export function TimesheetDragPopover({
       aria-label="New timesheet entry"
     >
       <div className="flex items-center justify-between px-3 py-2 border-b border-border sticky top-0 bg-card z-[1]">
-        <h2 className="font-heading font-semibold text-sm text-foreground">New timesheet entry</h2>
+        <h2 className="font-semibold text-sm text-foreground">New timesheet entry</h2>
         <button
           type="button"
           onClick={onClose}
@@ -379,7 +379,7 @@ export function TimesheetEditPopover({
     >
       <div className="w-80 shrink-0 sm:overflow-y-auto">
         <div className="flex items-center justify-between px-3 py-2 border-b border-border sticky top-0 bg-card z-[1]">
-          <h2 className="font-heading font-semibold text-sm text-foreground">Edit timesheet entry</h2>
+          <h2 className="font-semibold text-sm text-foreground">Edit timesheet entry</h2>
           <button
             type="button"
             onClick={onClose}
@@ -464,7 +464,7 @@ export function TimesheetEditPopover({
             <button
               type="button"
               onClick={del}
-              className="px-3 py-2 text-sm font-medium rounded-md text-destructive hover:bg-destructive/10"
+              className="px-3 py-2 text-sm font-medium rounded-lg text-destructive hover:bg-destructive/10"
             >
               Delete
             </button>

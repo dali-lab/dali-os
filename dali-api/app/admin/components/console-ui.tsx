@@ -101,7 +101,7 @@ export function Sparkline({
       {values.map((v, i) => (
         <div
           key={i}
-          className="min-w-px flex-1 rounded-sm bg-os-accent/50"
+          className="min-w-px flex-1 rounded-md bg-os-accent/50"
           style={{ height: `${Math.max(4, Math.round((v / max) * 100))}%` }}
           title={String(v)}
         />
@@ -140,8 +140,8 @@ export function Figure({
       <p className="text-xs font-semibold text-os-muted">{label}</p>
       <p
         className={cn(
-          "mt-1.5 font-heading font-semibold tabular-nums text-foreground",
-          size === "lg" ? "text-4xl" : "text-2xl",
+          "mt-1.5  font-semibold tabular-nums text-foreground",
+          size === "lg" ? "text-3xl" : "text-2xl",
         )}
       >
         {value}

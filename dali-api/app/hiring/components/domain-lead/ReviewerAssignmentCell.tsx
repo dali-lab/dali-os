@@ -165,7 +165,7 @@ export function ReviewerAssignmentCell({ domainApplicationId, reviews, cycleRevi
       })}
       {editable && adding ? (
         <div className="inline-flex items-center gap-1">
-          <span className="text-[10px] uppercase tracking-wide font-bold text-os-accent">
+          <span className="text-xs uppercase tracking-wide font-bold text-os-accent">
             Adding reviewer
           </span>
           <Select

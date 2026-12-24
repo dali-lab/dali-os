@@ -194,7 +194,7 @@ export function AddPairForm({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-md border border-dashed border-border p-3">
+    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-border p-3">
       <Select
         ariaLabel="Domain"
         value={domainId}

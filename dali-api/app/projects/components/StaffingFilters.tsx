@@ -68,7 +68,7 @@ export function StaffingFilters({
       }
       end={
         <>
-          <p className="text-[12px] text-os-muted" aria-live="polite">
+          <p className="text-xs text-os-muted" aria-live="polite">
             {filterCountText(shown, total, ["person", "people"])}
           </p>
           {end}

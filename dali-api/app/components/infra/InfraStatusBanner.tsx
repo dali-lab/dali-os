@@ -25,7 +25,7 @@ function Banner({
     <div role="status" className={`flex items-center gap-4 rounded-os-card px-5 py-4 ${TONES[tone]}`}>
       {icon}
       <div className="min-w-0 flex-1">
-        <p className="font-heading text-lg font-medium text-foreground">{title}</p>
+        <p className="text-lg font-medium text-foreground">{title}</p>
         {detail && <p className="text-sm text-os-grey">{detail}</p>}
       </div>
       {action}

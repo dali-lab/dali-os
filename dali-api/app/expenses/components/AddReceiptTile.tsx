@@ -55,7 +55,7 @@ export function AddReceiptTile({
           over ? "border-os-accent bg-os-accent/10" : "border-os-accent/70 hover:bg-os-accent/5",
         )}
       >
-        <span className="grid h-14 w-full place-items-center rounded">
+        <span className="grid h-14 w-full place-items-center rounded-lg">
           <Plus className="h-5 w-5" aria-hidden />
         </span>
         {uploading ? "Uploading" : "Add receipt"}

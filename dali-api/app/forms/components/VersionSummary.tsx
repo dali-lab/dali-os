@@ -54,10 +54,10 @@ function SkillLine({ row }: { row: SkillRow }) {
       </span>
       <div className="flex h-6 flex-1 items-end gap-1" aria-hidden>
         {row.distribution.map((n, rating) => (
-          <div key={rating} className="flex h-full flex-1 items-end rounded-sm bg-os-well">
+          <div key={rating} className="flex h-full flex-1 items-end rounded-md bg-os-well">
             <div
               data-bar
-              className="w-full rounded-sm bg-os-accent/30"
+              className="w-full rounded-md bg-os-accent/30"
               style={{ height: `${max === 0 ? 0 : (n / max) * 100}%` }}
             />
           </div>

@@ -33,7 +33,7 @@ function Row({ row, fleet, manage }: { row: ProjectRow; fleet: ProjectFleet | un
           onClick={() => setOpen((v) => !v)}
           className="flex min-w-0 flex-col text-left"
         >
-          <span className="flex items-center gap-1.5 text-[15px] font-medium text-foreground">
+          <span className="flex items-center gap-1.5 text-base font-medium text-foreground">
             {row.name}
             <ChevronDown className={cn("h-3.5 w-3.5 text-os-muted transition-transform", !open && "-rotate-90")} aria-hidden />
           </span>

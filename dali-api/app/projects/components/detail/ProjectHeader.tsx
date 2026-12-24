@@ -25,7 +25,7 @@ const TERMS_HEAD = 3;
 const TERMS_TAIL = 3;
 function TermChip({ code }: { code: string }) {
   return (
-    <span className="rounded-os-item bg-os-container px-3 py-1 text-[13px] font-semibold text-foreground">
+    <span className="rounded-os-item bg-os-container px-3 py-1 text-sm font-semibold text-foreground">
       {code}
     </span>
   );
@@ -44,7 +44,7 @@ function TermsChips({ terms }: { terms: { code: string }[] }) {
           <button
             type="button"
             onClick={() => setExpanded(false)}
-            className="rounded-os-item px-2.5 py-1 text-[13px] font-medium text-os-grey transition-colors hover:text-foreground"
+            className="rounded-os-item px-2.5 py-1 text-sm font-medium text-os-grey transition-colors hover:text-foreground"
           >
             Show less
           </button>
@@ -66,7 +66,7 @@ function TermsChips({ terms }: { terms: { code: string }[] }) {
         type="button"
         onClick={() => setExpanded(true)}
         aria-label={`Show ${hidden} more terms`}
-        className="rounded-os-item bg-os-container/60 px-3 py-1 text-[13px] font-semibold text-os-grey transition-colors hover:bg-os-container hover:text-foreground"
+        className="rounded-os-item bg-os-container/60 px-3 py-1 text-sm font-semibold text-os-grey transition-colors hover:bg-os-container hover:text-foreground"
       >
         +{hidden}
       </button>
@@ -148,7 +148,7 @@ export function ProjectHeader({
     <div className="flex flex-wrap items-start gap-6">
       <HeroClusterLabel label={termsClusterLabel}>
         {project.terms.length === 0 ? (
-          <span className="text-[13px] text-os-muted">No terms yet</span>
+          <span className="text-sm text-os-muted">No terms yet</span>
         ) : (
           <TermsChips terms={project.terms} />
         )}
@@ -156,7 +156,7 @@ export function ProjectHeader({
 
       <HeroClusterLabel label="Roles">
         {project.domains.length === 0 && project.derivedDomains.length === 0 ? (
-          <span className="text-[13px] text-os-muted">No roles yet</span>
+          <span className="text-sm text-os-muted">No roles yet</span>
         ) : (
           // A role is a role: the set derived from bids and assignments (a
           // project staffed before anyone declared its domains) reads the same
@@ -169,7 +169,7 @@ export function ProjectHeader({
 
       {project.maintenancePlan && (
         <HeroClusterLabel label="Maintenance">
-          <span className="rounded-full border border-os-accent/40 bg-os-accent/10 px-2.5 py-0.5 text-[13px] font-medium text-os-accent">
+          <span className="rounded-full border border-os-accent/40 bg-os-accent/10 px-2.5 py-0.5 text-sm font-medium text-os-accent">
             {maintenanceLabel(project.maintenancePlan)}
           </span>
         </HeroClusterLabel>
@@ -182,7 +182,7 @@ export function ProjectHeader({
   // so the hero never swaps into a differently-shaped editor. A viewer who
   // can't edit gets the same three elements, read-only.
   const nameColor = band ? "text-os-on-band" : "text-foreground";
-  const nameFont = cn("font-heading text-[32px]", band ? "font-semibold tracking-[-0.02em]" : "font-medium");
+  const nameFont = cn("text-3xl", band ? "font-semibold tracking-[-0.02em]" : "font-medium");
   const nameClasses = cn(nameFont, nameColor);
   const titleCluster = (
     <>

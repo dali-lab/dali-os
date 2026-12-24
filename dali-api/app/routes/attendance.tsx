@@ -373,7 +373,7 @@ function EventCard({ event: loaded, sort }: { event: AttendanceEvent; sort: Atte
             {open ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
           </span>
           <div className="min-w-0 flex-1">
-            <h3 className="font-heading font-semibold text-foreground truncate">{event.title}</h3>
+            <h3 className="font-semibold text-foreground truncate">{event.title}</h3>
             <p className="text-xs text-muted-foreground mt-1">{subtitle.join(" · ")}</p>
             {event.started || event.isPast ? (
               <div className="mt-2.5 flex flex-wrap items-center gap-3">
@@ -625,7 +625,7 @@ function RosterRow({
         <AttendanceHoverCard row={row} startIso={startIso}>
           <span
             tabIndex={0}
-            className="inline-block max-w-full truncate align-top text-foreground rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
+            className="inline-block max-w-full truncate align-top text-foreground rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
           >
             {row.name}
           </span>

@@ -149,7 +149,7 @@ export function CalendarSearchBar({
 
         {local.length > 0 && (
           <div className="mb-1">
-            <p className="px-2 pb-0.5 pt-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <p className="px-2 pb-0.5 pt-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               Your calendar
             </p>
             {local.map(renderHit)}
@@ -158,7 +158,7 @@ export function CalendarSearchBar({
 
         {google.length > 0 && (
           <div className="mb-1">
-            <p className="px-2 pb-0.5 pt-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <p className="px-2 pb-0.5 pt-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               Google
             </p>
             {google.map(renderHit)}
@@ -175,10 +175,10 @@ export function CalendarSearchBar({
           </button>
         )}
         {scope === "all" && !loading && (
-          <p className="px-2 pt-1 text-[10px] text-muted-foreground">Showing all Google results.</p>
+          <p className="px-2 pt-1 text-xs text-muted-foreground">Showing all Google results.</p>
         )}
         {googleError && (
-          <p className="px-2 pt-1 text-[11px] text-muted-foreground">Couldn't reach Google.</p>
+          <p className="px-2 pt-1 text-xs text-muted-foreground">Couldn't reach Google.</p>
         )}
       </div>
     </AnchoredCard>

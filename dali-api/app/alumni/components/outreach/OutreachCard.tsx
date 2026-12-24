@@ -38,7 +38,7 @@ export function OutreachStatusChip({
       <Menu
         ariaLabel="Change status"
         trigger={
-          <button type="button" aria-label={`Status: ${label}`} className="rounded px-0.5 hover:bg-os-container">
+          <button type="button" aria-label={`Status: ${label}`} className="rounded-md px-0.5 hover:bg-os-container">
             {body}
           </button>
         }

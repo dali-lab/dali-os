@@ -241,7 +241,7 @@ export function MemberProfileView({
       />
 
       {actionError && (
-        <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-md px-3 py-2">
+        <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-lg px-3 py-2">
           {actionError}
         </div>
       )}
@@ -323,7 +323,7 @@ export function MemberProfileView({
 // ─── Hero ───────────────────────────────────────────────────────────────────
 
 const HERO_PILL =
-  "inline-flex items-center rounded-full px-3 py-[5px] text-[13px] font-semibold";
+  "inline-flex items-center rounded-full px-3 py-[5px] text-sm font-semibold";
 
 function MemberHeader({
   member,
@@ -371,7 +371,7 @@ function MemberHeader({
               {member.firstName} {member.lastName}
             </PageTitle>
             {member.handle && (
-              <span className="text-[13px] text-os-grey">@{member.handle}</span>
+              <span className="text-sm text-os-grey">@{member.handle}</span>
             )}
           </div>
           <div className="flex flex-wrap items-start gap-1.5 sm:flex-nowrap">
@@ -452,12 +452,12 @@ function CardHeader({
   return (
     <div className="flex items-center gap-3 px-5 pt-4 pb-3">
       <span
-        className="w-[34px] h-[34px] rounded-[10px] flex items-center justify-center shrink-0"
+        className="w-[34px] h-[34px] rounded-lg flex items-center justify-center shrink-0"
         style={{ background: `var(--os-role-${tone}-fill)`, color: `var(--os-role-${tone}-ink)` }}
       >
         {icon}
       </span>
-      <h3 className="text-[15px] font-bold text-foreground flex-1">{title}</h3>
+      <h3 className="text-base font-bold text-foreground flex-1">{title}</h3>
       {trailing && <div className="shrink-0">{trailing}</div>}
     </div>
   );
@@ -483,7 +483,7 @@ function CardEditControls({
         <button
           type="button"
           onClick={onCancel}
-          className="text-[12px] font-semibold text-os-grey hover:text-foreground px-2.5 py-1 rounded-full hover:bg-os-container transition-colors"
+          className="text-xs font-semibold text-os-grey hover:text-foreground px-2.5 py-1 rounded-full hover:bg-os-container transition-colors"
         >
           Cancel
         </button>
@@ -966,7 +966,7 @@ function ContactCard({
                       <span key={e} className="flex items-center gap-1.5 break-all">
                         {e}
                         {member.preferredEmail?.toLowerCase() === e.toLowerCase() && (
-                          <span className="shrink-0 inline-flex items-center rounded-full bg-os-accent/15 px-2 py-px text-[11px] font-semibold text-os-accent">
+                          <span className="shrink-0 inline-flex items-center rounded-full bg-os-accent/15 px-2 py-px text-xs font-semibold text-os-accent">
                             Primary
                           </span>
                         )}
@@ -1061,7 +1061,7 @@ function DomainsCard({
         title="Roles, domains & levels"
         trailing={
           !canManage ? (
-            <span className="text-[11px] text-os-muted">Core or Admin only</span>
+            <span className="text-xs text-os-muted">Core or Admin only</span>
           ) : undefined
         }
       />
@@ -1071,7 +1071,7 @@ function DomainsCard({
             {roleLabels.map((r) => (
               <span
                 key={r}
-                className="inline-flex items-center rounded-full bg-os-accent/15 px-3.5 py-[5px] text-[13px] font-semibold text-os-accent"
+                className="inline-flex items-center rounded-full bg-os-accent/15 px-3.5 py-[5px] text-sm font-semibold text-os-accent"
               >
                 {r}
               </span>
@@ -1175,7 +1175,7 @@ function WorkExperienceCard({
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold text-foreground">{w.position}</p>
                 <p className="text-sm text-foreground">{w.company}</p>
-                <p className="mt-0.5 text-[13px] text-os-grey">
+                <p className="mt-0.5 text-sm text-os-grey">
                   {[formatMonthRange(w.startMonth, w.endMonth), w.location, workModeLabel(w.workMode)]
                     .filter(Boolean)
                     .join(" · ")}
@@ -1217,7 +1217,7 @@ function WorkExperienceCard({
 }
 
 const CARD_PILL_CLASS =
-  "inline-flex items-center gap-1 text-[12px] font-semibold text-os-grey hover:text-foreground border border-os-container hover:border-os-container-hi px-2.5 py-1 rounded-full transition-colors";
+  "inline-flex items-center gap-1 text-xs font-semibold text-os-grey hover:text-foreground border border-os-container hover:border-os-container-hi px-2.5 py-1 rounded-full transition-colors";
 
 const RESUME_ACTION_CLASS = "font-semibold text-os-grey hover:text-foreground transition-colors";
 
@@ -1270,7 +1270,7 @@ function ResumeLine({
   }
 
   return (
-    <div className="flex items-center gap-2 px-5 pb-3 text-[13px] text-os-grey">
+    <div className="flex items-center gap-2 px-5 pb-3 text-sm text-os-grey">
       <FileText className="h-4 w-4 shrink-0" aria-hidden />
       <span className="min-w-0 truncate text-foreground">{resume.fileName}</span>
       <span className="shrink-0">Uploaded {formatUploadedAt(resume.uploadedAt)}</span>
@@ -1355,7 +1355,7 @@ function WorkExperienceModal({
         <input type="hidden" name="intent" value="save-experience" />
         {experience && <input type="hidden" name="experienceId" value={experience.id} />}
         {fetcher.data?.error && (
-          <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
             {fetcher.data.error}
           </p>
         )}
@@ -1696,10 +1696,10 @@ function ProfileLevelEditor({
             disabled: reason !== null,
           };
         })}
-        buttonClassName="text-xs bg-transparent text-os-grey rounded border border-transparent hover:border-os-container-hi focus:border-os-container-hi focus:outline-none px-0.5 inline-flex items-center justify-between gap-1 transition-colors" bare
+        buttonClassName="text-xs bg-transparent text-os-grey rounded-md border border-transparent hover:border-os-container-hi focus:border-os-container-hi focus:outline-none px-0.5 inline-flex items-center justify-between gap-1 transition-colors" bare
       />
       {error && (
-        <span className="text-[10px] leading-tight text-destructive" role="alert">
+        <span className="text-xs leading-tight text-destructive" role="alert">
           {error}
         </span>
       )}
@@ -1754,7 +1754,7 @@ function EducationSection({
             {education.ceCredits.map((c) => (
               <span
                 key={c.termCode}
-                className="inline-flex items-center rounded-full bg-os-container px-3 py-[5px] text-[13px] font-semibold text-foreground"
+                className="inline-flex items-center rounded-full bg-os-container px-3 py-[5px] text-sm font-semibold text-foreground"
               >
                 {c.termCode}: {c.count}
               </span>
@@ -1948,7 +1948,7 @@ function AddEligibility({
           setOpen(false);
           setDomainId("");
         }}
-        className="px-3.5 py-1.5 text-[13px] font-semibold text-os-grey hover:text-foreground"
+        className="px-3.5 py-1.5 text-sm font-semibold text-os-grey hover:text-foreground"
       >
         Cancel
       </button>
@@ -2055,12 +2055,12 @@ function EmailListEdit({
       <button
         type="button"
         onClick={add}
-        className="self-start inline-flex items-center gap-1 text-[12px] font-medium text-os-muted hover:text-foreground transition-colors"
+        className="self-start inline-flex items-center gap-1 text-xs font-medium text-os-muted hover:text-foreground transition-colors"
       >
         <Plus className="w-3.5 h-3.5" />
         Add email
       </button>
-      <p className="text-[11px] text-os-muted">The marked address is the one DALI uses to reach you.</p>
+      <p className="text-xs text-os-muted">The marked address is the one DALI uses to reach you.</p>
     </div>
   );
 }

@@ -61,7 +61,7 @@ export function WaitlistOrder({ applications }: { applications: ReviewApplicatio
   return (
     <section className="rounded-os-card bg-os-card p-5 border border-os-container">
       <div className="flex items-center gap-1.5">
-        <h3 className="font-heading text-sm font-semibold text-foreground">
+        <h3 className="text-sm font-semibold text-foreground">
           Waitlist order
         </h3>
         <InfoTip content="When a seat opens before registration closes, students are enrolled automatically from the top of this list down. Use the arrows to change who's next in line." />
@@ -237,7 +237,7 @@ function ApplicationDetail({
     <div className="flex flex-col gap-5 rounded-os-card bg-os-card p-5 border border-os-container">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h3 className="font-heading text-base font-semibold text-foreground">
+          <h3 className="text-base font-semibold text-foreground">
             {applicantName(a)}
           </h3>
           <p className="text-sm text-os-grey">{applicantEmail(a)}</p>

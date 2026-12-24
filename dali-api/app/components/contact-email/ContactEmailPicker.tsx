@@ -54,7 +54,7 @@ export function ContactEmailPicker({
   if (pending) {
     return (
       <div className="flex flex-col gap-4">
-        <p className="text-[15px] leading-normal text-os-grey">
+        <p className="text-base leading-normal text-os-grey">
           A 6-digit code went to <span className="font-semibold text-foreground">{pending}</span>. It confirms
           this address and expires in 10 minutes.
         </p>

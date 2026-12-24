@@ -390,7 +390,7 @@ export function DateField({
   }
 
   const chipClass =
-    "rounded px-1.5 py-0.5 text-sm font-medium text-foreground hover:bg-muted focus:outline-none focus:ring-1 focus:ring-os-focus";
+    "rounded-md px-1.5 py-0.5 text-sm font-medium text-foreground hover:bg-muted focus:outline-none focus:ring-1 focus:ring-os-focus";
 
   return (
     <span className={cn("inline-block", className)}>
@@ -461,7 +461,7 @@ export function DateField({
                     aria-label="Previous month"
                     disabled={pane !== "days"}
                     onClick={() => stepMonth(-1)}
-                    className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:invisible"
+                    className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:invisible"
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
@@ -488,7 +488,7 @@ export function DateField({
                     aria-label="Next month"
                     disabled={pane !== "days"}
                     onClick={() => stepMonth(1)}
-                    className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:invisible"
+                    className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:invisible"
                   >
                     <ChevronRight className="h-4 w-4" />
                   </button>
@@ -503,7 +503,7 @@ export function DateField({
                         aria-pressed={m === viewM}
                         onClick={() => showMonth(viewY, m)}
                         className={cn(
-                          "rounded py-1.5 text-sm transition-colors",
+                          "rounded-md py-1.5 text-sm transition-colors",
                           m === viewM
                             ? "bg-os-accent text-os-on-accent"
                             : "text-foreground hover:bg-muted",
@@ -532,7 +532,7 @@ export function DateField({
                           data-year-selected={selected ? "" : undefined}
                           onClick={() => showMonth(y, viewM)}
                           className={cn(
-                            "rounded py-1.5 text-sm tabular-nums transition-colors",
+                            "rounded-md py-1.5 text-sm tabular-nums transition-colors",
                             selected
                               ? "bg-os-accent text-os-on-accent"
                               : "text-foreground hover:bg-muted",

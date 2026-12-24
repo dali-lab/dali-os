@@ -124,7 +124,7 @@ export function EmailBody({
       {content.map((b) =>
         b.type === "text" ? (
           b.text.trim() && (
-            <p key={b.id} className="whitespace-pre-line text-[15px] leading-relaxed text-foreground">
+            <p key={b.id} className="whitespace-pre-line text-base leading-relaxed text-foreground">
               {b.text}
             </p>
           )
@@ -226,7 +226,7 @@ export function EmailBodyEditor({
                 rows={Math.max(3, b.text.split("\n").length + 1)}
                 placeholder={i === 0 ? "Write it the way it should land in an inbox. Links are fine." : "Keep writing"}
                 aria-label={`Text block ${i + 1}`}
-                className="px-2 text-[15px] leading-relaxed text-foreground"
+                className="px-2 text-base leading-relaxed text-foreground"
               />
             ) : (
               <figure className="flex flex-col gap-2 rounded-lg bg-os-card p-2">

@@ -227,9 +227,9 @@ export function PageRowControls({ controls }: { controls: PageRowControl[] }) {
 }
 
 const GLYPH_CLASS =
-  "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-os-grey touch:min-h-[40px] touch:min-w-[40px] transition-colors hover:bg-os-hover hover:text-foreground";
+  "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-os-grey touch:min-h-[40px] touch:min-w-[40px] transition-colors hover:bg-os-hover hover:text-foreground";
 const KBD_CLASS =
-  "touch:hidden rounded-[4px] border border-current/35 px-1 font-mono text-[10px] leading-4 opacity-80";
+  "touch:hidden rounded-md border border-current/35 px-1 font-mono text-xs leading-4 opacity-80";
 const DIVIDER = <span aria-hidden className="mx-1 h-[18px] w-px shrink-0 bg-os-container" />;
 
 /** One row button: the primary pill, a labeled secondary, or an icon-only one. */

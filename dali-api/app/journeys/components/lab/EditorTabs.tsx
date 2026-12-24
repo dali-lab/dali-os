@@ -39,7 +39,7 @@ export function EditorTabs({
               aria-label={`Close ${path}`}
               onClick={() => onClose(path)}
               className={cn(
-                "mr-1.5 grid h-5 w-5 place-items-center rounded transition-opacity hover:bg-os-container",
+                "mr-1.5 grid h-5 w-5 place-items-center rounded-md transition-opacity hover:bg-os-container",
                 active ? "opacity-100" : "opacity-0 focus:opacity-100 group-hover:opacity-100 touch:opacity-100",
               )}
             >

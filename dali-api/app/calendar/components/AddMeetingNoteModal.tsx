@@ -29,7 +29,7 @@ import { Button } from "~/components/ui/Button";
 // the popover's "Add meeting notes" affordance for the "Meeting notes" link.
 
 const labelClass =
-  "block text-[11px] font-bold text-muted-foreground uppercase tracking-[0.08em] mb-2";
+  "block text-xs font-bold text-muted-foreground uppercase tracking-[0.08em] mb-2";
 
 /** Makes the note for one occurrence of a meeting that already keeps notes
  *  (the meeting's type and filing are known, so there is nothing to ask). The
@@ -87,7 +87,7 @@ export function OpenMeetingNoteButton({
           </>
         )}
       </button>
-      {note.error && <p className="w-full text-[12px] text-destructive">{note.error}</p>}
+      {note.error && <p className="w-full text-xs text-destructive">{note.error}</p>}
     </>
   );
 }
@@ -288,7 +288,7 @@ function AddMeetingNoteModal({
       <ModalSidePanelContext.Provider value={sidePanel}>
       <div ref={contentRef} className="flex w-[28rem] max-w-[90vw] shrink-0 flex-col">
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
-          <h2 id={titleId} className="font-heading text-base font-semibold text-foreground">
+          <h2 id={titleId} className="text-base font-semibold text-foreground">
             {chooserOnly ? "Choose a notebook" : "Add meeting note"}
           </h2>
           <button

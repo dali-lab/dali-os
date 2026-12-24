@@ -101,7 +101,7 @@ const MEDAL: Record<
     fill: "bg-muted",
     ink: "text-foreground",
     // Page with a folded corner.
-    shape: "rounded-sm [clip-path:polygon(0%_0%,78%_0%,100%_22%,100%_100%,0%_100%)]",
+    shape: "rounded-md [clip-path:polygon(0%_0%,78%_0%,100%_22%,100%_100%,0%_100%)]",
   },
 };
 
@@ -137,7 +137,7 @@ export function AchievementsBlock({ achievements }: { achievements: Achievement[
                     <Icon className={`h-5 w-5 ${m.ink}`} strokeWidth={2} />
                   </span>
                 </Tooltip>
-                <span className="text-center text-[11px] font-medium leading-tight text-foreground">
+                <span className="text-center text-xs font-medium leading-tight text-foreground">
                   {a.title}
                 </span>
                 <span className="sr-only">{a.description}</span>

@@ -190,7 +190,7 @@ export function TimelineCard({
               type="button"
               {...handle}
               aria-label={`Drag ${blockLabel(b)}`}
-              className="cursor-grab touch-none rounded p-1 text-os-grey hover:text-foreground active:cursor-grabbing"
+              className="cursor-grab touch-none rounded-md p-1 text-os-grey hover:text-foreground active:cursor-grabbing"
             >
               <GripVertical className="h-4 w-4" aria-hidden />
             </button>

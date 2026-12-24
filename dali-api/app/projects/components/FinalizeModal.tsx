@@ -284,7 +284,7 @@ export function FinalizeModal({
       />
 
       {error && (
-        <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-md px-3 py-2 mb-3">
+        <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-lg px-3 py-2 mb-3">
           {error}
         </div>
       )}
@@ -349,7 +349,7 @@ export function FinalizeModal({
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-medium text-foreground">{a.label}</span>
                   {!a.configured && (
-                    <span className="text-[10px] uppercase tracking-wide text-muted-foreground border border-border rounded px-1.5 py-0.5">
+                    <span className="text-xs uppercase tracking-wide text-muted-foreground border border-border rounded-md px-1.5 py-0.5">
                       Not configured
                     </span>
                   )}
@@ -359,7 +359,7 @@ export function FinalizeModal({
                   <div className="mt-2">
                     <label
                       htmlFor="finalize-slack-channel"
-                      className="block text-[11px] font-medium text-foreground"
+                      className="block text-xs font-medium text-foreground"
                     >
                       Channel name
                     </label>
@@ -372,13 +372,13 @@ export function FinalizeModal({
                       placeholder="project-name"
                       className="mt-1"
                     />
-                    <p className="text-[10px] text-muted-foreground mt-0.5">
+                    <p className="text-xs text-muted-foreground mt-0.5">
                       Lowercase + hyphens. Shared with the project page. Save to sync; the
                       channel is get-or-created when this automation runs.
                     </p>
                     {slackWelcome && (
                       <div className="mt-2">
-                        <p className="text-[11px] font-medium text-foreground">
+                        <p className="text-xs font-medium text-foreground">
                           A welcome was already posted
                         </p>
                         <Segmented<SlackWelcomeMode>
@@ -392,7 +392,7 @@ export function FinalizeModal({
                             { value: "new", label: "Post a new one" },
                           ]}
                         />
-                        <p className="text-[10px] text-muted-foreground mt-0.5">
+                        <p className="text-xs text-muted-foreground mt-0.5">
                           {slackWelcome.editable
                             ? "Editing updates the earlier post with the current team, so a fix doesn't add a second message."
                             : "The earlier post can't be edited, so finalizing posts a new one."}
@@ -405,7 +405,7 @@ export function FinalizeModal({
                   <div className="mt-2">
                     <label
                       htmlFor="finalize-github-slug"
-                      className="block text-[11px] font-medium text-foreground"
+                      className="block text-xs font-medium text-foreground"
                     >
                       Team slug
                     </label>
@@ -418,7 +418,7 @@ export function FinalizeModal({
                       placeholder="project-team"
                       className="mt-1"
                     />
-                    <p className="text-[10px] text-muted-foreground mt-0.5">
+                    <p className="text-xs text-muted-foreground mt-0.5">
                       Shared with the project page. Save to sync; the team is get-or-created
                       when this automation runs.
                     </p>

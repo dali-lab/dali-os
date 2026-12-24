@@ -200,7 +200,7 @@ export function CourseHub({
             <section className="flex flex-wrap items-center justify-between gap-4 rounded-os-card bg-os-card px-5 py-4 border border-os-container">
               <div className="min-w-0">
                 <p className="text-xs font-semibold uppercase tracking-widest text-os-grey">Course journey</p>
-                <p className="mt-1 truncate font-heading text-[17px] font-semibold text-foreground">{journey.title}</p>
+                <p className="mt-1 truncate  text-lg font-semibold text-foreground">{journey.title}</p>
                 {journey.total > 0 && (
                   <p className="mt-1 text-xs text-os-grey">
                     {journey.done} of {journey.total} modules complete
@@ -305,7 +305,7 @@ function ResourceChip({ r, basePath }: { r: TimelineResource; basePath: string }
       <Icon className="h-3 w-3" aria-hidden />
       {r.title}
       {r.kind === "shared" && (
-        <span className="rounded-full bg-os-accent/15 px-1.5 text-[9px] font-semibold uppercase tracking-wide text-os-accent">
+        <span className="rounded-full bg-os-accent/15 px-1.5 text-xs font-semibold uppercase tracking-wide text-os-accent">
           Shared
         </span>
       )}
@@ -339,7 +339,7 @@ function ResourceCard({ r, basePath }: { r: TimelineResource; basePath: string }
         {r.title}
       </span>
       {r.kind === "shared" && (
-        <span className="shrink-0 rounded-full bg-os-accent/15 px-2 py-0.5 text-[10px] font-semibold text-os-accent">
+        <span className="shrink-0 rounded-full bg-os-accent/15 px-2 py-0.5 text-xs font-semibold text-os-accent">
           Shared
         </span>
       )}
@@ -389,7 +389,7 @@ function PeopleTab({
             <Avatar photoUrl={p.photoUrl} name={p.name} size="sm" />
             <span className="text-sm font-medium text-foreground">{p.name}</span>
             {p.isMe && (
-              <span className="rounded-full bg-os-accent/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-os-accent">
+              <span className="rounded-full bg-os-accent/10 px-2 py-0.5 text-xs font-semibold uppercase tracking-wide text-os-accent">
                 You
               </span>
             )}
@@ -535,7 +535,7 @@ function PostBody({
               });
               if (ok) fetcher.submit({ intent: "delete-discussion", postId: post.id }, { method: "post" });
             }}
-            className="text-[11px] text-os-grey hover:text-destructive underline disabled:opacity-60"
+            className="text-xs text-os-grey hover:text-destructive underline disabled:opacity-60"
           >
             {pending ? "Deleting…" : "Delete"}
           </button>
@@ -629,7 +629,7 @@ function SessionCheckInButton({
       <Button type="button" onClick={checkIn} disabled={submitting}>
         {submitting ? "Checking in…" : "Check in"}
       </Button>
-      {error && <span className="text-[11px] text-destructive">{error}</span>}
+      {error && <span className="text-xs text-destructive">{error}</span>}
     </div>
   );
 }
@@ -840,7 +840,7 @@ function SessionTimeline({
               <Button variant="ghost" onClick={() => setFocusDay(today)}>
                 Today
               </Button>
-              <h3 className="ml-2 font-heading text-[17px] font-semibold text-foreground">
+              <h3 className="ml-2  text-lg font-semibold text-foreground">
                 {view === "month" ? formatMonthLabel(monthOf(focusDay)) : formatWeekLabel(focusDay)}
               </h3>
             </div>

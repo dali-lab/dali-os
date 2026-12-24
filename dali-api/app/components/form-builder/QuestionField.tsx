@@ -323,7 +323,7 @@ function ScaleField({
         })}
       </div>
       {(low || high) && (
-        <div className="mt-1.5 flex justify-between gap-4 text-[13px] text-muted-foreground">
+        <div className="mt-1.5 flex justify-between gap-4 text-sm text-muted-foreground">
           <span>{low}</span>
           <span className="text-right">{high}</span>
         </div>
@@ -384,7 +384,7 @@ function ReferenceProjectCard({
                 placeholderClassName="w-16 h-16 rounded-lg flex-shrink-0"
               />
               <div className="min-w-0 flex flex-col gap-1.5">
-                <span className="font-heading text-base font-bold text-foreground leading-snug">
+                <span className="text-base font-bold text-foreground leading-snug">
                   {option.label}
                 </span>
                 {card && card.partners.length > 0 && (

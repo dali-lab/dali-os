@@ -3,7 +3,7 @@
 
 const SIZES = {
   sm: "w-8 h-8 rounded-full text-xs",
-  lg: "w-16 h-16 rounded-full text-xl",
+  lg: "w-16 h-16 rounded-full text-lg",
 } as const;
 
 export function ContactAvatar({

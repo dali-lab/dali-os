@@ -95,7 +95,7 @@ export function NudgeModal({
         <div>
           <h2
             id={TITLE_ID}
-            className="font-heading text-foreground text-xl font-medium"
+            className="text-foreground text-lg font-medium"
           >
             Message mentors who haven&apos;t filled in
           </h2>

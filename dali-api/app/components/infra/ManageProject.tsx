@@ -153,7 +153,7 @@ function FlySection({ project: p, data, infra }: { project: ProjectFleet; data: 
           <div key={app.name} className={subTable.wrap}>
             <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
               <span className="flex items-center gap-2">
-                <span className="font-mono text-[13px] font-medium text-foreground">{app.name}</span>
+                <span className="font-mono text-sm font-medium text-foreground">{app.name}</span>
                 <ExternalIconLink href={consoleUrl.flyApp(app.name)} label="Open in Fly" />
                 {isProtected && <Pill>Protected</Pill>}
               </span>
@@ -182,7 +182,7 @@ function FlySection({ project: p, data, infra }: { project: ProjectFleet; data: 
                 <tbody>
                   {app.machines.map((m) => (
                     <tr key={m.id} className={subTable.row}>
-                      <td className={cn(subTable.td, "font-mono text-[13px] text-foreground")}>
+                      <td className={cn(subTable.td, "font-mono text-sm text-foreground")}>
                         <span className="flex min-w-0 items-center gap-1.5">
                           <span className="truncate">{m.name || m.id}</span>
                           <ExternalIconLink href={consoleUrl.flyMachine(app.name, m.id)} label="Open machine in Fly" />
@@ -327,7 +327,7 @@ function NeonProjectCard({ project: p, np, data, infra }: { project: ProjectFlee
     <div className={subTable.wrap}>
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
         <span className="flex items-center gap-2">
-          <span className="font-mono text-[13px] font-medium text-foreground">{np.name}</span>
+          <span className="font-mono text-sm font-medium text-foreground">{np.name}</span>
           <ExternalIconLink href={consoleUrl.neonProject(np.id)} label="Open in Neon" />
           {isProtected && <Pill>Protected</Pill>}
         </span>
@@ -445,7 +445,7 @@ function EndpointRow({ project: p, np, e, infra, endpointAction }: { project: Pr
 
   return (
     <tr className={subTable.row}>
-      <td className={cn(subTable.td, "truncate font-mono text-[13px] text-foreground")}>
+      <td className={cn(subTable.td, "truncate font-mono text-sm text-foreground")}>
         {e.id}
         <span className="ml-1.5 font-sans text-xs text-os-muted">{e.type}</span>
       </td>

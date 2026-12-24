@@ -128,7 +128,7 @@ function TabContent({ item }: { item: TabItem | PanelTabItem }) {
       {!!item.count && (
         <span
           className={cn(
-            "text-[12px] font-medium tabular-nums",
+            "text-xs font-medium tabular-nums",
             item.countTone === "warning" ? "text-os-amber" : item.active ? "text-foreground" : "text-os-grey",
           )}
         >
@@ -142,7 +142,7 @@ function TabContent({ item }: { item: TabItem | PanelTabItem }) {
 
 function tabClass(item: TabItem | PanelTabItem, size: "sm" | "md", stretch: boolean) {
   return cn(
-    "relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-t-[8px] text-[13px] transition-colors touch:h-[40px]",
+    "relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-t-lg text-sm transition-colors touch:h-[40px]",
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-os-focus",
     size === "md" ? "h-[38px]" : "h-[34px]",
     item.icon ? "pl-[11px] pr-[13px]" : "px-[13px]",

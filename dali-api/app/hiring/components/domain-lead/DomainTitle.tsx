@@ -30,7 +30,7 @@ export function DomainTitle({ domains, currentId }: { domains: DomainOption[]; c
         value={currentId}
         onChange={setDomain}
         options={domains.map((d) => ({ value: d.id, label: d.name }))}
-        buttonClassName="-mx-2 max-w-full rounded-[10px] px-2 py-0.5 text-left hover:bg-os-hover" bare
+        buttonClassName="-mx-2 max-w-full rounded-lg px-2 py-0.5 text-left hover:bg-os-hover" bare
       />
     </PageTitle>
   );

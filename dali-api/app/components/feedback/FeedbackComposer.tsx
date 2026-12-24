@@ -165,7 +165,7 @@ export function useFeedbackComposer({
             void post();
           }}
         >
-          <h2 id={titleId} className="font-heading text-xl font-semibold text-foreground">
+          <h2 id={titleId} className="text-lg font-semibold text-foreground">
             Send feedback
           </h2>
           {previewUrl && (

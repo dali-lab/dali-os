@@ -289,7 +289,7 @@ export function AddMemberFlow({
                 <div className="flex flex-col gap-2">
                   {selected.onBoard ? (
                     <section>
-                      <h4 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
+                      <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
                         Staff on a project
                       </h4>
                       {availableProjects.length === 0 ? (
@@ -343,14 +343,14 @@ export function AddMemberFlow({
                 // External-mentor sub-form.
                 <section className="flex flex-col gap-2">
                   <div className="flex items-center justify-between">
-                    <h4 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                    <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
                       Add as external mentor
                     </h4>
                     <button
                       type="button"
                       onClick={() => setMentorMode(false)}
                       aria-label="Back"
-                      className="text-muted-foreground hover:text-foreground rounded p-0.5 hover:bg-muted"
+                      className="text-muted-foreground hover:text-foreground rounded-md p-0.5 hover:bg-muted"
                     >
                       <X className="w-3.5 h-3.5" aria-hidden />
                     </button>
@@ -397,7 +397,7 @@ function BoardBadge({ onBoard }: { onBoard: boolean }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium rounded",
+        "inline-flex items-center px-1.5 py-0.5 text-xs font-medium rounded-md",
         onBoard ? "bg-os-accent/15 text-os-accent" : "bg-muted text-muted-foreground",
       )}
     >

@@ -130,7 +130,7 @@ export function hiringPillLabel(d: { status: string; closed: boolean; closeDate:
 }
 
 const SECTION_HEADING =
-  "font-heading text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-2";
+  "text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-2";
 
 // Both sections share one row: the title link stretches over the whole row, so
 // the row is the button. Anything else clickable in it sits above with z-10.

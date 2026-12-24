@@ -191,7 +191,7 @@ export function KanbanBoard<TCard>({
   return (
     <div className={cn("flex flex-col gap-3", fillHeight && "md:min-h-0 md:flex-1")}>
       {error && (
-        <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-md px-3 py-2">
+        <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-lg px-3 py-2">
           {error}
         </div>
       )}
@@ -282,7 +282,7 @@ function BoardColumn<TCard>({
     <div
       key="drop-placeholder"
       aria-hidden
-      className="h-16 shrink-0 border-2 border-dashed rounded-[8px] border-os-accent/50 bg-os-accent/5"
+      className="h-16 shrink-0 border-2 border-dashed rounded-lg border-os-accent/50 bg-os-accent/5"
     />
   );
 
@@ -295,7 +295,7 @@ function BoardColumn<TCard>({
           ) : (
             <div
               data-empty-column
-              className="flex flex-col items-center gap-1.5 rounded-[8px] border border-dashed border-os-container px-3 py-6 text-center text-sm text-muted-foreground"
+              className="flex flex-col items-center gap-1.5 rounded-lg border border-dashed border-os-container px-3 py-6 text-center text-sm text-muted-foreground"
             >
               {emptyLabel && <ArrowDown className="h-4 w-4" strokeWidth={1.5} aria-hidden />}
               {emptyLabel}

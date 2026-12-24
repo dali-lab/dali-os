@@ -272,7 +272,7 @@ function ChipList({
             defaultValue={row.value}
             placeholder={placeholder}
             disabled={!canEdit}
-            className="rounded px-1 py-0 text-[length:inherit] text-inherit"
+            className="rounded-md px-1 py-0 text-[length:inherit] text-inherit"
             style={{ width: `${Math.max(row.value.length || placeholder.length, 4) + 1}ch` }}
             onChange={(e) => {
               e.currentTarget.style.width = `${Math.max(e.currentTarget.value.length, 4) + 1}ch`;
@@ -415,7 +415,7 @@ export default function ProjectPublicView() {
                 placeholder={project.name}
                 disabled={!canEdit}
                 aria-label="Public project name"
-                className="px-1 py-0.5 text-xl font-semibold"
+                className="px-1 py-0.5 text-lg font-semibold"
               />
               <TextInput
                 variant="quiet"
@@ -451,7 +451,7 @@ export default function ProjectPublicView() {
                   values={s?.products ?? []}
                   canEdit={canEdit}
                   placeholder="Product"
-                  className="px-2 py-0.5 rounded border border-border text-foreground"
+                  className="px-2 py-0.5 rounded-md border border-border text-foreground"
                 />
                 <ChipList
                   name="sectors"
@@ -460,7 +460,7 @@ export default function ProjectPublicView() {
                   values={s?.sectors ?? []}
                   canEdit={canEdit}
                   placeholder="Sector"
-                  className="px-2 py-0.5 rounded border border-border text-foreground"
+                  className="px-2 py-0.5 rounded-md border border-border text-foreground"
                 />
                 <ChipList
                   name="techStack"
@@ -469,7 +469,7 @@ export default function ProjectPublicView() {
                   values={s?.techStack ?? []}
                   canEdit={canEdit}
                   placeholder="Tech"
-                  className="px-2 py-0.5 rounded border border-border text-foreground"
+                  className="px-2 py-0.5 rounded-md border border-border text-foreground"
                 />
                 <ChipList
                   name="partners"
@@ -478,7 +478,7 @@ export default function ProjectPublicView() {
                   values={s?.partners ?? []}
                   canEdit={canEdit}
                   placeholder="Partner"
-                  className="px-2 py-0.5 rounded border border-border text-muted-foreground"
+                  className="px-2 py-0.5 rounded-md border border-border text-muted-foreground"
                 />
               </div>
 
@@ -544,7 +544,7 @@ export default function ProjectPublicView() {
         <section className="flex flex-col gap-6 flex-1 min-w-0 w-full">
           <div className="flex flex-col gap-2">
             <div>
-              <h2 className="font-heading font-semibold text-foreground">
+              <h2 className="font-semibold text-foreground">
                 Project details
               </h2>
               <p className="text-xs text-muted-foreground">
@@ -557,7 +557,7 @@ export default function ProjectPublicView() {
 
           <div className="flex flex-col gap-2">
             <div>
-              <h2 className="font-heading font-semibold text-foreground">Media</h2>
+              <h2 className="font-semibold text-foreground">Media</h2>
               <p className="text-xs text-muted-foreground">
                 Images and videos, shown as a gallery beneath the details.
               </p>

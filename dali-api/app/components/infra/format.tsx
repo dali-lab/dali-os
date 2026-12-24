@@ -160,7 +160,7 @@ export function NeonBranchUsageTable({ rows }: { rows: NeonBranchUsage[] }) {
 }
 
 export function Sparkline({ points }: { points: { at: string; value: number }[] }) {
-  if (points.length < 2) return <span className="text-[11px] text-muted-foreground">—</span>;
+  if (points.length < 2) return <span className="text-xs text-muted-foreground">—</span>;
   const vals = points.map((p) => p.value);
   const max = Math.max(...vals, 1);
   const min = Math.min(...vals, 0);

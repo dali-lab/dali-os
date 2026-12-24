@@ -157,7 +157,7 @@ export function ListservPage({ data }: { data: ListservData }) {
           <section className={cn(os.panel, "grid gap-6 p-6 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] md:items-center")}>
             {isLead ? (
               <div>
-                <p className="font-heading text-3xl font-semibold text-foreground">
+                <p className="text-3xl font-semibold text-foreground">
                   {ready.length} {ready.length === 1 ? "email" : "emails"} ready to send
                 </p>
                 <p className="mt-1.5 max-w-xl text-sm text-os-grey">
@@ -172,7 +172,7 @@ export function ListservPage({ data }: { data: ListservData }) {
               </div>
             ) : (
               <div>
-                <p className="font-heading text-3xl font-semibold text-foreground">
+                <p className="text-3xl font-semibold text-foreground">
                   {mine.length === 0
                     ? "Nothing of yours in progress"
                     : `${mine.length} of your ${mine.length === 1 ? "emails is" : "emails are"} in progress`}

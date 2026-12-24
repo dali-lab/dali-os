@@ -19,12 +19,12 @@ import { sendJson, useDraft } from "./autosave";
 import { archivedNote, type ArchivedBy } from "./model";
 
 export const PANEL_VALUE =
-  "-mx-1.5 inline-flex h-7 max-w-full items-center gap-1.5 rounded-md px-1.5 text-[13px] font-semibold text-foreground transition-colors hover:bg-os-hover disabled:opacity-100 disabled:hover:bg-transparent";
+  "-mx-1.5 inline-flex h-7 max-w-full items-center gap-1.5 rounded-md px-1.5 text-sm font-semibold text-foreground transition-colors hover:bg-os-hover disabled:opacity-100 disabled:hover:bg-transparent";
 
 export function PanelRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="grid min-h-8 grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-2">
-      <span className="text-[13px] text-muted-foreground">{label}</span>
+      <span className="text-sm text-muted-foreground">{label}</span>
       <div className="flex min-w-0 items-center gap-2.5">{children}</div>
     </div>
   );
@@ -69,7 +69,7 @@ export function PanelSection({ title, count, children }: { title: string; count?
 
 export function PanelEyebrow({ tone, children }: { tone: "task" | "story" | "epic"; children: ReactNode }) {
   return (
-    <span className="px-1 text-[11px] font-extrabold uppercase tracking-[0.08em]" style={{ color: `var(--os-${tone}-title)` }}>
+    <span className="px-1 text-xs font-bold uppercase tracking-[0.08em]" style={{ color: `var(--os-${tone}-title)` }}>
       {children}
     </span>
   );
@@ -123,7 +123,7 @@ export function TextAreaField({
   onCommit,
   markdown = false,
   images = false,
-  className = "w-full rounded-md border border-border bg-os-field px-2.5 py-2 text-sm text-foreground",
+  className = "w-full rounded-lg border border-border bg-os-field px-2.5 py-2 text-sm text-foreground",
 }: {
   value: string;
   disabled: boolean;
@@ -202,7 +202,7 @@ export function ChecklistField({
     <div className="flex flex-col gap-1.5">
       {title ? (
         <p className="flex items-baseline gap-2">
-          <span className="text-xs font-extrabold uppercase tracking-[0.06em] text-os-grey">{title}</span>
+          <span className="text-xs font-bold uppercase tracking-[0.06em] text-os-grey">{title}</span>
           {items.length > 0 && (
             <span className="text-xs text-muted-foreground">
               {done} of {items.length}
@@ -335,7 +335,7 @@ export function CommentThread({ url, canPost }: { url: string; canPost: boolean 
             onChange={setDraft}
             maxLength={10_000}
             placeholder="Write a comment. Type @ to mention someone."
-            className="w-full rounded-md border border-border bg-os-field px-2.5 py-2 text-sm text-foreground"
+            className="w-full rounded-lg border border-border bg-os-field px-2.5 py-2 text-sm text-foreground"
           />
           {error && <p className="text-xs text-destructive">{error}</p>}
           <div className="flex justify-end">
@@ -349,7 +349,7 @@ export function CommentThread({ url, canPost }: { url: string; canPost: boolean 
   );
 }
 
-export const FIELD_CAPTION = "text-xs font-extrabold uppercase tracking-[0.06em] text-os-grey";
+export const FIELD_CAPTION = "text-xs font-bold uppercase tracking-[0.06em] text-os-grey";
 
 export function EmptyAvatar() {
   return <span aria-hidden className="inline-block h-5 w-5 shrink-0 rounded-full border border-dashed border-os-container-hi" />;
@@ -413,7 +413,7 @@ export function MetricField({
       rows={2}
       placeholder="How will you know it worked? Add a number to check."
       className={cn(
-        "w-full rounded-md border bg-os-field px-2.5 py-2 text-sm text-foreground",
+        "w-full rounded-lg border bg-os-field px-2.5 py-2 text-sm text-foreground",
         value ? "border-border" : "border-dashed border-os-container-hi",
       )}
       onCommit={(draft) => {

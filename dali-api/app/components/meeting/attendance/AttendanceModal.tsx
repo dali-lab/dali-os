@@ -224,7 +224,7 @@ export function AttendanceModal({
         <p
           ref={summaryRef}
           tabIndex={-1}
-          className="text-xl font-normal tabular-nums text-os-grey focus:outline-none"
+          className="text-lg font-normal tabular-nums text-os-grey focus:outline-none"
           data-testid="attendance-prompt-summary"
         >
           <span className="font-medium text-foreground">{summary.here}</span> of {summary.of} here
@@ -269,7 +269,7 @@ export function AttendanceModal({
         <>
           {panel.pendingRequests.length > 0 && (
             <section className="mt-4" aria-label="Can’t make it">
-              <h3 className="mb-2 text-[11px] font-bold uppercase tracking-[0.08em] text-os-grey">
+              <h3 className="mb-2 text-xs font-bold uppercase tracking-[0.08em] text-os-grey">
                 Can’t make it · {panel.pendingRequests.length}
               </h3>
               <ul className="flex flex-col gap-2">
@@ -336,7 +336,7 @@ export function AttendanceModal({
                           {shortName(row.name)}
                         </span>
                         {note && (
-                          <span className="flex items-center gap-1 truncate text-[11px] text-os-grey">
+                          <span className="flex items-center gap-1 truncate text-xs text-os-grey">
                             {note.dot && <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", DOT[note.dot])} aria-hidden />}
                             {note.text}
                           </span>

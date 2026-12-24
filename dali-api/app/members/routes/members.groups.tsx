@@ -358,7 +358,7 @@ export default function AdminConsoleGroups() {
           if (kindGroups.length === 0) return null;
           return (
             <div key={kind} className="space-y-1.5">
-              <h2 className="font-heading text-base font-semibold text-foreground">
+              <h2 className="text-base font-semibold text-foreground">
                 {GROUP_KIND_LABELS[kind]}
               </h2>
               {kindGroups.map((g) => (
@@ -644,7 +644,7 @@ function GroupCard({
             <span
               className={cn(
                 "font-medium",
-                "rounded-[6px] bg-os-container px-3 py-1 text-xs text-foreground",
+                "rounded-md bg-os-container px-3 py-1 text-xs text-foreground",
               )}
             >
               {group.boundTermCodes.join(", ")}

@@ -148,7 +148,7 @@ function StarterRow({ question, onAsk }: { question: string; onAsk: (question: s
     <button
       type="button"
       onClick={() => onAsk(question)}
-      className="flex items-center gap-2.5 rounded-[10px] border border-os-container px-3 py-2.5 text-left text-sm leading-[18px] text-foreground transition-colors hover:bg-os-card-hover"
+      className="flex items-center gap-2.5 rounded-lg border border-os-container px-3 py-2.5 text-left text-sm leading-[18px] text-foreground transition-colors hover:bg-os-card-hover"
     >
       <ArrowRight className="h-3.5 w-3.5 shrink-0 text-os-accent" aria-hidden />
       <span className="flex-1">{question}</span>
@@ -164,7 +164,7 @@ function AskEmpty({ starters, onAsk }: { starters: Starters; onAsk: (question: s
           <FileText className="h-3 w-3" aria-hidden />
           Reading: {starters.reading}
         </p>
-        <h2 className="pt-2 text-[18px] font-semibold leading-[22px] text-foreground">Questions about {starters.topic}</h2>
+        <h2 className="pt-2 text-lg font-semibold leading-[22px] text-foreground">Questions about {starters.topic}</h2>
         <div className="flex flex-col gap-2">
           {starters.questions.map((question) => (
             <StarterRow key={question} question={question} onAsk={onAsk} />
@@ -172,7 +172,7 @@ function AskEmpty({ starters, onAsk }: { starters: Starters; onAsk: (question: s
         </div>
         {starters.also && (
           <>
-            <p className="pt-2.5 text-[11px] font-bold uppercase tracking-[0.08em] text-os-muted">Also</p>
+            <p className="pt-2.5 text-xs font-bold uppercase tracking-[0.08em] text-os-muted">Also</p>
             <button
               type="button"
               onClick={() => onAsk(starters.also as string)}
@@ -192,7 +192,7 @@ function AskEmpty({ starters, onAsk }: { starters: Starters; onAsk: (question: s
         Get a short answer from DALI docs, meetings and tasks, with a link to each source.
       </EmptyState>
       <div className="flex flex-col gap-1.5">
-        <p className="pb-1 text-[11px] font-bold uppercase tracking-[0.08em] text-os-muted">Try asking</p>
+        <p className="pb-1 text-xs font-bold uppercase tracking-[0.08em] text-os-muted">Try asking</p>
         {starters.questions.map((question) => (
           <StarterRow key={question} question={question} onAsk={onAsk} />
         ))}
@@ -205,14 +205,14 @@ function Turn({ turn, onRetry }: { turn: AskTurn; onRetry: () => void }) {
   const thinking = turn.status === "running" && !turn.text;
   return (
     <section className="flex flex-col gap-5" aria-busy={turn.status === "running"}>
-      <h2 className="text-[22px] font-bold leading-[30px] tracking-[-0.01em] text-foreground">{turn.question}</h2>
+      <h2 className="text-2xl font-bold leading-[30px] tracking-[-0.01em] text-foreground">{turn.question}</h2>
       {turn.steps.length > 0 && (
         <ul className="flex flex-col gap-1.5" aria-label="Steps">
           {turn.steps.map((step, i) => (
             <li
               key={i}
               className={cn(
-                "flex items-center gap-2 text-[13px] leading-[18px]",
+                "flex items-center gap-2 text-sm leading-[18px]",
                 step.done ? "text-os-muted" : "font-semibold text-os-accent",
               )}
             >
@@ -234,7 +234,7 @@ function Turn({ turn, onRetry }: { turn: AskTurn; onRetry: () => void }) {
         </div>
       )}
       {turn.text && <AskAnswer text={turn.text} sources={turn.sources} />}
-      {turn.status === "stopped" && <p className="text-[13px] text-os-muted">Stopped.</p>}
+      {turn.status === "stopped" && <p className="text-sm text-os-muted">Stopped.</p>}
       {turn.status === "limited" && turn.retryAt && (
         <div className="flex gap-3 rounded-os-card bg-os-card px-4 py-3.5 border border-os-container" role="status">
           <Clock className="mt-0.5 h-[18px] w-[18px] shrink-0 text-os-amber" aria-hidden />
@@ -270,7 +270,7 @@ function Turn({ turn, onRetry }: { turn: AskTurn; onRetry: () => void }) {
 function Sources({ sources }: { sources: CitedSource[] }) {
   return (
     <div className="flex flex-col gap-0.5 pt-1">
-      <p className="pb-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-os-muted">Sources</p>
+      <p className="pb-1.5 text-xs font-bold uppercase tracking-[0.08em] text-os-muted">Sources</p>
       <ol className="flex flex-col gap-0.5">
         {sources.map((source) => {
           const Icon = KIND[source.kind]?.icon ?? FileText;
@@ -280,12 +280,12 @@ function Sources({ sources }: { sources: CitedSource[] }) {
                 to={source.url}
                 className="flex items-center gap-3 rounded-os-item bg-os-card px-3 py-2.5 transition-colors hover:bg-os-card-hover"
               >
-                <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-md bg-os-raised text-[11px] font-extrabold text-os-accent">
+                <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-md bg-os-raised text-xs font-bold text-os-accent">
                   {source.n}
                 </span>
                 <Icon className="h-4 w-4 shrink-0 text-os-grey" aria-hidden />
                 <span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{source.title}</span>
-                <span className="shrink-0 text-[13px] text-os-muted">{sourceMeta(source)}</span>
+                <span className="shrink-0 text-sm text-os-muted">{sourceMeta(source)}</span>
               </Link>
             </li>
           );

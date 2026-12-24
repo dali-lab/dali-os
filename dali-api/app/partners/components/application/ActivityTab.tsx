@@ -71,7 +71,7 @@ export function ActivityTab({
       )}
 
       {emailThreads.length > 0 && (
-        <section className="rounded-2xl bg-os-well">
+        <section className="rounded-xl bg-os-well">
           <header className="px-4 pt-3 pb-1">
             <h3 className="text-xs font-semibold text-foreground">Email with partners@</h3>
           </header>

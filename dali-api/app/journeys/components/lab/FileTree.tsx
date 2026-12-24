@@ -134,7 +134,7 @@ export function FileTree({
               type="button"
               onClick={() => (isFolder ? toggle(node.path) : onOpen(node.path))}
               style={{ paddingLeft: depth * 12 + 8 }}
-              className="flex h-full min-w-0 flex-1 items-center gap-1.5 text-left text-[13px]"
+              className="flex h-full min-w-0 flex-1 items-center gap-1.5 text-left text-sm"
             >
               {isFolder ? (
                 <ChevronRight className={cn("h-3.5 w-3.5 shrink-0 transition-transform", isOpen && "rotate-90")} aria-hidden />
@@ -143,7 +143,7 @@ export function FileTree({
               )}
               <Icon className={cn("h-4 w-4 shrink-0", isFolder ? "text-os-amber/80" : "text-os-accent/80")} aria-hidden />
               <span className="truncate">{node.name}</span>
-              {isEntry && <span className="ml-1 shrink-0 rounded bg-os-container px-1.5 text-[10px] text-os-muted">entry</span>}
+              {isEntry && <span className="ml-1 shrink-0 rounded-md bg-os-container px-1.5 text-xs text-os-muted">entry</span>}
             </button>
             {!isEntry && (
               <span className="flex shrink-0 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 touch:opacity-100">

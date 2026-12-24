@@ -83,7 +83,7 @@ export function ApplicationsTable({
                           aria-pressed={active}
                           onClick={() => onSort({ key: col.key, dir })}
                           className={cn(
-                            "-my-0.5 rounded transition-colors hover:text-foreground",
+                            "-my-0.5 rounded-md transition-colors hover:text-foreground",
                             active ? "text-os-accent" : "text-os-grey/50",
                           )}
                         >

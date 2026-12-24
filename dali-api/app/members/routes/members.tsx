@@ -345,7 +345,7 @@ export default function MembersList() {
       <PageTitle hidden>People</PageTitle>
 
       {actionData?.error && (
-        <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-md px-3 py-2">
+        <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-lg px-3 py-2">
           {actionData.error}
         </div>
       )}

@@ -108,7 +108,7 @@ export function PageDocumentWorkspace({
               value={page.title}
               placeholder="Page title"
               onChange={(e) => updatePage(page.id, { title: e.target.value })}
-              className="mb-6 font-heading text-4xl font-semibold text-foreground"
+              className="mb-6  text-3xl font-semibold text-foreground"
             />
             <DocEditor
               key={page.id}

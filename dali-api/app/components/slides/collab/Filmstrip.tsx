@@ -42,7 +42,7 @@ function CommentCount({ count }: { count: number }) {
   return (
     <span
       data-testid="slide-comment-count"
-      className="absolute left-1 top-1 flex items-center gap-0.5 rounded-full bg-os-accent px-1.5 text-[10px] font-semibold text-os-on-accent"
+      className="absolute left-1 top-1 flex items-center gap-0.5 rounded-full bg-os-accent px-1.5 text-xs font-semibold text-os-on-accent"
       aria-label={`${count} ${count === 1 ? "comment" : "comments"}`}
     >
       <MessageSquare className="h-2.5 w-2.5" aria-hidden />
@@ -150,7 +150,7 @@ function Item({
           {thumb}
           <CommentCount count={commentCount} />
           {slide.skipped && (
-            <span data-testid="slide-skipped" className="absolute bottom-1 left-1 flex items-center gap-0.5 rounded-full bg-os-card/90 px-1.5 text-[10px] font-medium text-os-grey" aria-label="Skipped">
+            <span data-testid="slide-skipped" className="absolute bottom-1 left-1 flex items-center gap-0.5 rounded-full bg-os-card/90 px-1.5 text-xs font-medium text-os-grey" aria-label="Skipped">
               <EyeOff className="h-2.5 w-2.5" aria-hidden />
               Skipped
             </span>

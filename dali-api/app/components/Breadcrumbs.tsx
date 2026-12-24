@@ -244,7 +244,7 @@ export function CrumbOverflow({ crumbs }: { crumbs: Crumb[] }) {
         <button
           type="button"
           aria-label="Show hidden path segments"
-          className="inline-flex items-center rounded px-1 py-0.5 text-muted-foreground transition hover:bg-muted/50 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
+          className="inline-flex items-center rounded-md px-1 py-0.5 text-muted-foreground transition hover:bg-muted/50 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
         >
           <MoreHorizontal className="h-4 w-4" aria-hidden />
         </button>
@@ -453,7 +453,7 @@ export function PageBarTrail({ crumbs }: { crumbs: Crumb[] }) {
   return (
     <nav
       aria-label="Breadcrumb"
-      className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-[13px] text-os-muted"
+      className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-sm text-os-muted"
     >
       {trailEntries(crumbs).map((c, i, entries) => {
         const leaf = i === entries.length - 1

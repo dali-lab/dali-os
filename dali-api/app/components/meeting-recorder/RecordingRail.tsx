@@ -251,7 +251,7 @@ function RailSteps({ state }: { state: RailState }) {
             />
             <span
               className={cn(
-                "flex items-center gap-1 text-[11px]",
+                "flex items-center gap-1 text-xs",
                 now ? "font-semibold text-foreground" : done ? "text-os-grey" : "text-os-muted",
               )}
             >
@@ -699,7 +699,7 @@ export function RecordingBody({ rec }: { rec: UseMeetingRecording }) {
           <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-os-red motion-reduce:animate-none" aria-hidden />
           Recording
         </p>
-        <p className="mt-1 font-heading text-[34px] font-semibold leading-none tabular-nums text-foreground">
+        <p className="mt-1  text-3xl font-semibold leading-none tabular-nums text-foreground">
           {formatClock(rec.elapsed)}
         </p>
         {rec.remote && (

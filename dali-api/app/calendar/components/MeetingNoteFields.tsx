@@ -404,7 +404,7 @@ function LegacyMeetingNoteFields({
 
   const placeRow = place ? (
     <div className="space-y-3">
-      <div className="flex min-h-[42px] items-center gap-2 rounded-[10px] border border-border bg-os-field py-1 pl-2 pr-2">
+      <div className="flex min-h-[42px] items-center gap-2 rounded-lg border border-border bg-os-field py-1 pl-2 pr-2">
         <IconButton
           label="Back to notebooks"
           icon={ChevronLeft}

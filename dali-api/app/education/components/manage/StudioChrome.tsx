@@ -10,7 +10,7 @@ export function LifecycleBar({ stage }: { stage: OfferingStage }) {
       {OFFERING_STAGES.map((s, i) => (
         <li key={s} className="min-w-[96px] flex-1">
           <div className={cn("h-1 rounded-full", i < at ? "bg-os-grey/60" : i === at ? "bg-os-accent" : "bg-os-container")} />
-          <div className={cn("mt-1.5 whitespace-nowrap text-[11px]", i === at ? "font-bold text-os-accent" : i < at ? "text-os-grey" : "text-os-muted")}>
+          <div className={cn("mt-1.5 whitespace-nowrap text-xs", i === at ? "font-bold text-os-accent" : i < at ? "text-os-grey" : "text-os-muted")}>
             {s}
           </div>
         </li>
@@ -35,7 +35,7 @@ export function StudioRail({
     <nav className="-mx-4 flex gap-4 overflow-x-auto px-4 md:mx-0 md:flex-col md:gap-5 md:overflow-visible md:px-0" aria-label="Studio">
       {STUDIO_GROUPS.map((g) => (
         <div key={g.label} className="flex shrink-0 items-center gap-1 md:flex-col md:items-stretch md:gap-0.5">
-          <div className="hidden px-2 pb-1 text-[11px] font-bold uppercase tracking-widest text-os-muted md:block">{g.label}</div>
+          <div className="hidden px-2 pb-1 text-xs font-bold uppercase tracking-widest text-os-muted md:block">{g.label}</div>
           {g.items.filter((it) => !hidden.includes(it.key)).map((it) => (
             <button
               key={it.key}
@@ -49,7 +49,7 @@ export function StudioRail({
             >
               {it.label}
               {badges[it.key] && (
-                <span className="rounded-full bg-os-accent px-1.5 text-[10px] font-bold text-os-on-accent">{badges[it.key]}</span>
+                <span className="rounded-full bg-os-accent px-1.5 text-xs font-bold text-os-on-accent">{badges[it.key]}</span>
               )}
             </button>
           ))}
@@ -65,7 +65,7 @@ export function SetupChecklist({ items, onNav }: { items: SetupItem[]; onNav: (s
   return (
     <section>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-heading text-lg font-semibold">Before you publish</h2>
+        <h2 className="text-lg font-semibold">Before you publish</h2>
         <span className="text-sm text-os-grey">
           {done} of {items.length} done
         </span>

@@ -314,7 +314,7 @@ export function AddApplicantModal({
           <div className="flex items-start gap-3">
             <AlertTriangle className="mt-1 h-5 w-5 shrink-0 text-destructive" aria-hidden />
             <div className="flex min-w-0 flex-col gap-1">
-              <h2 id="add-applicant-title" className="text-xl font-medium text-foreground">
+              <h2 id="add-applicant-title" className="text-lg font-medium text-foreground">
                 Accept {fullName} into {domain?.name}?
               </h2>
               <p className="text-sm text-muted-foreground">

@@ -21,7 +21,7 @@ export function WaitlistedModal({ open, onClose, reusing, options, continuedFrom
       labelledBy="waitlisted-modal-title"
       disableEscape={reusing}
     >
-      <h3 id="waitlisted-modal-title" className="font-heading text-base font-bold text-foreground mb-1">
+      <h3 id="waitlisted-modal-title" className="text-base font-bold text-foreground mb-1">
         Use a waitlisted application
       </h3>
       <p className="text-sm text-muted-foreground mb-4">

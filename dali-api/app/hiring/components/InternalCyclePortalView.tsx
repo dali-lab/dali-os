@@ -152,7 +152,7 @@ function Tracker({
 function Message({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="max-w-2xl mx-auto py-16 px-6 text-center">
-      <h2 className="font-heading text-xl font-bold text-foreground mb-2">{title}</h2>
+      <h2 className="text-lg font-bold text-foreground mb-2">{title}</h2>
       <p className="text-sm text-muted-foreground">{children}</p>
       <Link to="/" className="mt-6 inline-block text-sm text-os-accent hover:underline">
         Open home
@@ -232,7 +232,7 @@ function FormView({
     <div className="space-y-8">
       {showDomainPicker && (
         <section className={pager.index === 0 ? undefined : "hidden"}>
-          <h2 className="font-heading text-lg font-semibold text-foreground mb-3">
+          <h2 className="text-lg font-semibold text-foreground mb-3">
             Target domains
           </h2>
           <p className="text-xs text-muted-foreground mb-3">
@@ -266,7 +266,7 @@ function FormView({
       )}
 
       <section className={showDomainPicker && pager.index === 0 ? "hidden" : undefined}>
-        <h2 className="font-heading text-lg font-semibold text-foreground mb-3">
+        <h2 className="text-lg font-semibold text-foreground mb-3">
           Questions
         </h2>
         <div className="space-y-5">
@@ -353,7 +353,7 @@ function SubmittedView({ submittedBody, portalPath }: { submittedBody: string; p
   return (
     <div className="space-y-6">
       <div className="rounded-os-card border border-os-green/40 bg-os-green/10 px-6 py-8 text-center">
-        <h2 className="font-heading text-xl font-bold text-foreground mb-2">Submitted</h2>
+        <h2 className="text-lg font-bold text-foreground mb-2">Submitted</h2>
         <p className="text-sm text-muted-foreground">{submittedBody}</p>
       </div>
       <div className="flex justify-end">

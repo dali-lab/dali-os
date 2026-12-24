@@ -43,7 +43,7 @@ export function useBeside(item: DriveItem) {
 }
 
 export const ROW_ACTION_BUTTON =
-  "shrink-0 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted/60 hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100 touch:inline-flex touch:min-h-[40px] touch:min-w-[40px] touch:items-center touch:justify-center touch:opacity-100";
+  "shrink-0 rounded-lg p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted/60 hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100 touch:inline-flex touch:min-h-[40px] touch:min-w-[40px] touch:items-center touch:justify-center touch:opacity-100";
 
 export function OpenBesideButton({ item }: { item: DriveItem }) {
   const { openBeside } = useBeside(item);

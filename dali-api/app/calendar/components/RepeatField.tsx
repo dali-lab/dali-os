@@ -285,7 +285,7 @@ export function RepeatField({
       />
 
       {value.freq !== "none" && (
-        <div className="mt-2 rounded-md border border-border bg-muted/40 p-3">
+        <div className="mt-2 rounded-lg border border-border bg-muted/40 p-3">
           <div className="grid grid-cols-[3rem_minmax(0,1fr)] gap-x-2 gap-y-2">
             <span className={RAIL_LABEL}>Every</span>
             <div className="flex items-center gap-2">
@@ -323,7 +323,7 @@ export function RepeatField({
                           aria-label={DAY_NAMES[day]}
                           onClick={() => toggleDay(day)}
                           className={cn(
-                            "flex aspect-square min-w-0 items-center justify-center rounded-full text-[11px] font-semibold transition-colors",
+                            "flex aspect-square min-w-0 items-center justify-center rounded-full text-xs font-semibold transition-colors",
                             on
                               ? "bg-os-accent text-os-on-accent"
                               : "border border-border bg-os-field text-muted-foreground hover:bg-muted hover:text-foreground",

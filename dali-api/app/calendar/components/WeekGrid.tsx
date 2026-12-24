@@ -160,7 +160,7 @@ export function EventGuestList({ attendees }: { attendees: EventAttendeeDTO[] })
             </span>
           ))}
         </span>
-        <span className="min-w-0 flex-1 truncate text-[13px] text-os-grey">
+        <span className="min-w-0 flex-1 truncate text-sm text-os-grey">
           <span className="font-semibold text-foreground">
             {attendees.length} {attendees.length === 1 ? "guest" : "guests"}
           </span>{" "}
@@ -174,7 +174,7 @@ export function EventGuestList({ attendees }: { attendees: EventAttendeeDTO[] })
       {expanded && (
         <ul className="mb-1 mt-0.5 flex flex-col">
           {attendees.map((a, i) => (
-            <li key={`${a.name}-${i}`} className="flex h-7 items-center gap-2 text-[13px]">
+            <li key={`${a.name}-${i}`} className="flex h-7 items-center gap-2 text-sm">
               <Avatar name={a.name} photoUrl={a.photoUrl} size="xs" />
               <Tooltip content={a.email && a.email !== a.name ? `${a.name} · ${a.email}` : a.name}>
                 <span
@@ -319,7 +319,7 @@ export function EventRsvpControl({
 
   return (
     <section className="mt-3.5">
-      <p className="text-[13px] font-semibold text-foreground">
+      <p className="text-sm font-semibold text-foreground">
         {status === "Pending" ? "Are you going?" : "Your answer"}
       </p>
       <Segmented
@@ -333,13 +333,13 @@ export function EventRsvpControl({
         options={RSVP_CHOICES.map((c) => ({ value: c.response, label: c.label, icon: c.icon }))}
       />
       {(error ?? fetcher.data?.error) && (
-        <p className="mt-1.5 text-[12px] text-os-red">{error ?? fetcher.data?.error}</p>
+        <p className="mt-1.5 text-xs text-os-red">{error ?? fetcher.data?.error}</p>
       )}
       {showPropose && (
         <button
           type="button"
           onClick={() => setProposeOpen(true)}
-          className="mt-2 inline-flex items-center gap-1 text-[13px] text-os-accent hover:underline"
+          className="mt-2 inline-flex items-center gap-1 text-sm text-os-accent hover:underline"
         >
           <Clock className="h-3.5 w-3.5" />
           Propose new time
@@ -438,12 +438,12 @@ export function EventDetailBody({
 
     <div className="flex items-start gap-2">
       <div className="min-w-0 flex-1">
-        <h3 className="font-heading text-[17px] font-semibold leading-snug text-foreground break-words">
+        <h3 className="text-lg font-semibold leading-snug text-foreground break-words">
           {title}
         </h3>
-        <p className="mt-1 text-[13px] text-os-grey">{timeRange}</p>
+        <p className="mt-1 text-sm text-os-grey">{timeRange}</p>
         {sourceLabel && (
-          <p className="mt-1.5 flex items-center gap-1.5 text-[13px] text-os-grey">
+          <p className="mt-1.5 flex items-center gap-1.5 text-sm text-os-grey">
             <span
               className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
               style={{ backgroundColor: accentColor || "var(--color-os-accent)" }}
@@ -485,7 +485,7 @@ export function EventDetailBody({
 
     {location && (
       <DetailSection label="Location">
-        <p className="text-[13px] text-foreground whitespace-pre-wrap break-words">{location}</p>
+        <p className="text-sm text-foreground whitespace-pre-wrap break-words">{location}</p>
       </DetailSection>
     )}
 
@@ -495,7 +495,7 @@ export function EventDetailBody({
 
     {description && (
       <DetailSection label="Description">
-        <p className="text-[13px] text-foreground whitespace-pre-wrap break-words">
+        <p className="text-sm text-foreground whitespace-pre-wrap break-words">
           {description}
         </p>
       </DetailSection>
@@ -510,7 +510,7 @@ export function EventDetailBody({
             target={l.kind === "notes" ? undefined : "_blank"}
             rel="noreferrer noopener"
             onPointerDown={(ev) => ev.stopPropagation()}
-            className="inline-flex items-center gap-1.5 text-[13px] font-medium text-os-accent hover:underline break-all"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-os-accent hover:underline break-all"
           >
             {l.kind === "notes" ? (
               <FileText className="h-3.5 w-3.5 shrink-0" />
@@ -675,7 +675,7 @@ export const popoverActionBtn =
 /** A full-width row in the detail popover's meeting section — the note,
  *  attendance and whiteboard entries all wear it. */
 export const popoverRowBtn =
-  "-mx-2 flex w-[calc(100%+1rem)] items-center gap-2.5 rounded-os-item px-2 py-1 text-left text-[13px] font-medium leading-5 text-foreground transition-[background-color,transform] duration-100 ease-out hover:bg-os-hover motion-safe:active:scale-[0.985] motion-reduce:transition-none";
+  "-mx-2 flex w-[calc(100%+1rem)] items-center gap-2.5 rounded-os-item px-2 py-1 text-left text-sm font-medium leading-5 text-foreground transition-[background-color,transform] duration-100 ease-out hover:bg-os-hover motion-safe:active:scale-[0.985] motion-reduce:transition-none";
 
 // Per-meeting controls in the event detail popover: log the meeting on your own
 // timesheet. The timesheet toggle writes
@@ -708,7 +708,7 @@ export function MeetingDetailToggles({ meeting }: { meeting: NonNullable<EventBl
         label="Timesheet"
       />
       {timesheetFetcher.data?.error && (
-        <p className="text-[12px] text-os-red">{timesheetFetcher.data.error}</p>
+        <p className="text-xs text-os-red">{timesheetFetcher.data.error}</p>
       )}
     </div>
   );
@@ -1757,7 +1757,7 @@ export function WeekGrid({
         className={`sticky left-0 z-[5] bg-background w-14 shrink-0 flex items-center justify-center ${showProviderRow ? "h-20" : "h-12"}`}
       >
         {timezone && (
-          <span className="text-[9px] font-semibold uppercase tracking-wide text-muted-foreground leading-none">
+          <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground leading-none">
             {tzAbbrev(timezone)}
           </span>
         )}
@@ -1784,7 +1784,7 @@ export function WeekGrid({
             {periodStart && !showProviderRow && (
               <Tooltip content="First day of this pay period" placement="bottom">
                 <span
-                  className="text-[8px] font-semibold uppercase tracking-wide text-os-accent-ink leading-none"
+                  className="text-[10px] font-semibold uppercase tracking-wide text-os-accent-ink leading-none"
                 >
                   Pay starts
                 </span>
@@ -1793,7 +1793,7 @@ export function WeekGrid({
             {periodEnd && !showProviderRow && (
               <Tooltip content="Last day of this pay period" placement="bottom">
                 <span
-                  className="text-[8px] font-semibold uppercase tracking-wide text-os-accent-ink leading-none"
+                  className="text-[10px] font-semibold uppercase tracking-wide text-os-accent-ink leading-none"
                 >
                   Pay ends
                 </span>
@@ -1821,7 +1821,7 @@ export function WeekGrid({
       >
         {/* Left gutter — matches the hour-axis width */}
         <div className="sticky left-0 z-[5] bg-background w-14 shrink-0 border-r border-border flex items-center justify-end pr-2">
-          <span className="text-[9px] font-medium uppercase tracking-wide text-muted-foreground leading-none">
+          <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground leading-none">
             all-day
           </span>
         </div>
@@ -2003,7 +2003,7 @@ export function WeekGrid({
               const captionBelow = top < 16;
               return (
                 <div
-                  className="absolute left-0 right-0 border-2 border-os-accent bg-os-accent/15 pointer-events-none rounded-sm z-[3] shadow-md"
+                  className="absolute left-0 right-0 border-2 border-os-accent bg-os-accent/15 pointer-events-none rounded-md z-[3] shadow-md"
                   style={{ top, height: heightHours * HOUR_PX }}
                 >
                   <div

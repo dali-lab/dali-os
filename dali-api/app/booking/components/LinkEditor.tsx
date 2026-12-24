@@ -231,7 +231,7 @@ function GuestPreview({
           </div>
           <div className="mt-3 grid grid-cols-7 gap-y-1 text-center text-sm" aria-label="Preview month">
             {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
-              <span key={d} className="pb-1 text-[11px] font-semibold uppercase tracking-wider text-os-muted">
+              <span key={d} className="pb-1 text-xs font-semibold uppercase tracking-wider text-os-muted">
                 {d}
               </span>
             ))}
@@ -430,7 +430,7 @@ export function LinkEditor(props: LinkEditorProps) {
                     failure?.field === "slug" ? "border-destructive" : "border-os-container",
                   )}
                 >
-                  <span className="shrink-0 pl-3 font-mono text-[13px] text-os-muted">/book/{handle}/</span>
+                  <span className="shrink-0 pl-3 font-mono text-sm text-os-muted">/book/{handle}/</span>
                   <TextInput
                     variant="bare"
                     mono
@@ -442,7 +442,7 @@ export function LinkEditor(props: LinkEditorProps) {
                       setFailure(null);
                       setDraft((d) => ({ ...d, slug: e.target.value.toLowerCase(), slugTouched: true }));
                     }}
-                    className="flex-1 py-2 pr-3 text-[13px]"
+                    className="flex-1 py-2 pr-3 text-sm"
                   />
                 </span>
               </label>

@@ -565,7 +565,7 @@ function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canMo
         </PageBarMenuItems>
       )}
       <PageBarPortal slot="status">
-        <div className="flex items-center gap-1 text-[13px] text-os-muted" aria-live="polite">
+        <div className="flex items-center gap-1 text-sm text-os-muted" aria-live="polite">
           {SYNC_LABEL[syncState]}
         </div>
       </PageBarPortal>

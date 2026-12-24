@@ -133,7 +133,7 @@ export default function PartnerOrgDetail() {
               <PageTitle className="truncate">
                 {org.name}
               </PageTitle>
-              <span className="text-[13px] text-os-grey">
+              <span className="text-sm text-os-grey">
                 {org.isIndividual ? "Individual partner" : "Partner organization"}
                 {websiteHost && (
                   <>

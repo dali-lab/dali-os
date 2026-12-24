@@ -171,7 +171,7 @@ export function PhotoUploadField({
           ) : (
             <div
               className={cn(
-                "w-20 h-20 rounded-full border border-border flex items-center justify-center font-bold text-xl",
+                "w-20 h-20 rounded-full border border-border flex items-center justify-center font-bold text-lg",
                 tint,
               )}
             >
@@ -207,7 +207,7 @@ export function PhotoUploadField({
                 </button>
               )}
             </div>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               PNG, JPEG, WebP, or GIF · max {MAX_UPLOAD_LABEL}
             </p>
           </div>

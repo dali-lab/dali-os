@@ -248,7 +248,7 @@ export default function ManageOffering() {
             <div className="flex flex-col gap-10">
               <CurriculumJourneyPanel journey={journey} pairableJourneys={pairableJourneys} />
               <section>
-                <h2 className="font-heading text-lg font-semibold">Materials</h2>
+                <h2 className="text-lg font-semibold">Materials</h2>
                 <div className="mt-4">
                   <ManageMaterials
                     offeringId={offering.id}
@@ -261,7 +261,7 @@ export default function ManageOffering() {
                 </div>
               </section>
               <section>
-                <h2 className="font-heading text-lg font-semibold">Assignments</h2>
+                <h2 className="text-lg font-semibold">Assignments</h2>
                 <div className="mt-4">
                   <ManageAssignments
                     assignments={assignments}
@@ -395,11 +395,11 @@ export default function ManageOffering() {
           {section === "discussion" && (
             <div className="flex flex-col gap-8">
               <section className="flex flex-col gap-3">
-                <h2 className="font-heading text-[19px] font-semibold text-foreground">Announcements</h2>
+                <h2 className="text-base font-semibold text-foreground">Announcements</h2>
                 <OfferingDiscussion posts={announcements} currentUserId={currentUserId} canAnnounce />
               </section>
               <section className="flex flex-col gap-3">
-                <h2 className="font-heading text-[19px] font-semibold text-foreground">Discussion board</h2>
+                <h2 className="text-base font-semibold text-foreground">Discussion board</h2>
                 <p className="text-sm text-os-grey">
                   Students and instructors post here. Answer questions and start conversations with the class.
                 </p>
@@ -413,7 +413,7 @@ export default function ManageOffering() {
           {section === "closeout" && (
             <div className="flex max-w-2xl flex-col gap-5">
               <section>
-                <h2 className="font-heading text-lg font-semibold">Close out</h2>
+                <h2 className="text-lg font-semibold">Close out</h2>
                 <p className="mt-1 text-sm leading-6 text-os-grey">
                   Closing out issues certificates to every approved student who met the attendance threshold, emails
                   them, and archives the course. Re-running only issues missing certificates.

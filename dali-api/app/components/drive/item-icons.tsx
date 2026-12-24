@@ -63,7 +63,7 @@ export function glyphIcon(glyph: ItemGlyph, item: DriveItem, size: IconSize): Re
             <span
               data-testid="notebook-tab-count"
               className={`min-w-3.5 px-0.5 text-center font-semibold leading-3.5 tabular-nums text-muted-foreground ${
-                size === "sm" ? "text-[9px]" : "text-[10px]"
+                size === "sm" ? "text-xs" : "text-xs"
               }`}
             >
               {glyph.tabs}

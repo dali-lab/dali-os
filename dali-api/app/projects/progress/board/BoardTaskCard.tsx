@@ -44,7 +44,7 @@ export function StatusChip({
           <button
             type="button"
             aria-label={`Status: ${label}`}
-            className="rounded px-0.5 hover:bg-os-container"
+            className="rounded-md px-0.5 hover:bg-os-container"
           >
             {body}
           </button>

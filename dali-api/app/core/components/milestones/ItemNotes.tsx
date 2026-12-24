@@ -6,7 +6,7 @@ import { IconButton } from "~/components/ui/IconButton";
 export const NOTES_SAVE_DELAY_MS = 700;
 
 export const NOTES_EDITOR_CLASS =
-  "min-w-0 flex-1 rounded-os-item border border-os-container bg-os-field py-1 [&_.bn-editor]:!min-h-[2.75rem] [&_.bn-editor]:!px-2.5 [&_.bn-editor]:!text-[13px] [&_.bn-editor]:!leading-relaxed";
+  "min-w-0 flex-1 rounded-os-item border border-os-container bg-os-field py-1 [&_.bn-editor]:!min-h-[2.75rem] [&_.bn-editor]:!px-2.5 [&_.bn-editor]:!text-sm [&_.bn-editor]:!leading-relaxed";
 
 export function ItemNotes({
   initial,

@@ -20,7 +20,7 @@ const ORDER: ChartMetric[] = ["requests", "errors", "memory", "compute", "transf
 function Figure({ value, label }: { value: string; label: string }) {
   return (
     <div className="flex flex-col">
-      <span className="font-heading text-3xl font-medium text-foreground">{value}</span>
+      <span className="text-3xl font-medium text-foreground">{value}</span>
       <span className="text-sm text-os-grey">{label}</span>
     </div>
   );

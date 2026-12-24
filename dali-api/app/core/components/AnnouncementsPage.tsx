@@ -427,7 +427,7 @@ export function Composer({
             editable
             onChange={setBodyBlocks}
             placeholder="Select text to format it or add a link"
-            className="min-h-[8rem] rounded-[10px] border border-os-container bg-os-raised px-1 py-1.5 text-sm text-foreground focus-within:border-os-accent"
+            className="min-h-[8rem] rounded-lg border border-os-container bg-os-raised px-1 py-1.5 text-sm text-foreground focus-within:border-os-accent"
           />
           <span className="text-xs text-os-muted">Formatting and links carry through to the email.</span>
         </div>

@@ -70,7 +70,7 @@ export function MailBody({ html, text }: { html: string | null; text: string | n
   }
 
   return (
-    <div className={cn("overflow-hidden", themed ? "rounded-os-item bg-os-raised p-4 border border-os-container" : "rounded-[10px] bg-[#fff] p-3")}>
+    <div className={cn("overflow-hidden", themed ? "rounded-os-item bg-os-raised p-4 border border-os-container" : "rounded-lg bg-[#fff] p-3")}>
       <iframe
         ref={ref}
         title="Email message"

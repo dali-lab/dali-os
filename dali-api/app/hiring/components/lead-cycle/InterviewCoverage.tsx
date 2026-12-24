@@ -206,7 +206,7 @@ export function CoverageHeatmap({ coverage }: { coverage: CoverageData | null })
                     <td
                       key={`${day}-${time}`}
                       title={tooltip}
-                      className={`px-1.5 py-0.5 text-center font-semibold rounded ${cellColor(free)} relative min-w-[36px]`}
+                      className={`px-1.5 py-0.5 text-center font-semibold rounded-md ${cellColor(free)} relative min-w-[36px]`}
                     >
                       {free}
                       {booked > 0 && (
@@ -214,7 +214,7 @@ export function CoverageHeatmap({ coverage }: { coverage: CoverageData | null })
                           {Array.from({ length: Math.min(booked, 3) }).map((_, i) => (
                             <span key={i} className="w-1.5 h-1.5 rounded-full bg-os-accent" />
                           ))}
-                          {booked > 3 && <span className="text-[9px] text-os-accent font-bold leading-none">+</span>}
+                          {booked > 3 && <span className="text-[10px] text-os-accent font-bold leading-none">+</span>}
                         </span>
                       )}
                     </td>
@@ -227,19 +227,19 @@ export function CoverageHeatmap({ coverage }: { coverage: CoverageData | null })
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-os-grey">
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded bg-muted/40 border border-border" />0
+          <span className="w-3 h-3 rounded-md bg-muted/40 border border-border" />0
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded bg-os-amber/15" />1–2 thin
+          <span className="w-3 h-3 rounded-md bg-os-amber/15" />1–2 thin
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded bg-os-green/15" />3–4
+          <span className="w-3 h-3 rounded-md bg-os-green/15" />3–4
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded bg-os-green/15" />5–6
+          <span className="w-3 h-3 rounded-md bg-os-green/15" />5–6
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded bg-os-green/25" />7+
+          <span className="w-3 h-3 rounded-md bg-os-green/25" />7+
         </span>
         <span className="inline-flex items-center gap-1.5 ml-2">
           <span className="w-1.5 h-1.5 rounded-full bg-os-accent" />booked

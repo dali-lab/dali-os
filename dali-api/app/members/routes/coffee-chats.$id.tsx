@@ -69,7 +69,7 @@ export default function CoffeeChat() {
       <PageTitle>{KIND_HEADINGS[chat.kind]}</PageTitle>
       <article className="flex flex-col gap-4 rounded-os-card bg-os-card p-5 border border-os-container">
         <div className="flex items-start gap-3">
-          <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] bg-os-accent/15 text-os-accent">
+          <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-lg bg-os-accent/15 text-os-accent">
             <Icon className="h-[17px] w-[17px]" />
           </span>
           <div className="min-w-0">
@@ -80,7 +80,7 @@ export default function CoffeeChat() {
         </div>
 
         {actionData && "error" in actionData && actionData.error && (
-          <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
             {actionData.error}
           </p>
         )}

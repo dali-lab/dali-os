@@ -74,7 +74,7 @@ function RankCard({
         <button
           type="button"
           aria-label={`Drag ${label} to reorder`}
-          className="flex h-9 w-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-os-grey hover:bg-os-card-hover"
+          className="flex h-9 w-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-os-grey hover:bg-os-card-hover"
           {...attributes}
           {...listeners}
         >
