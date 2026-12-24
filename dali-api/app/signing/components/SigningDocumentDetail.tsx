@@ -646,7 +646,7 @@ export function SigningDocumentDetail() {
               <p className="text-xs text-os-red">{actionData.error}</p>
             )}
             <div className="flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setIsCreating(false)}>
+              <Button variant="ghost" onClick={() => setIsCreating(false)}>
                 Cancel
               </Button>
               <Button type="submit">{tailDraftEditable ? "Save draft" : "Save version"}</Button>
@@ -764,7 +764,7 @@ function ConfigPill({
       options={options}
       onChange={onSelect}
       ariaLabel={label}
-      buttonClassName="gap-1 rounded-full bg-os-container/70 px-2.5 py-0.5 text-xs font-medium transition-colors hover:bg-os-container"
+      buttonClassName="gap-1 rounded-full bg-os-container/70 px-2.5 py-0.5 text-xs font-medium transition-colors hover:bg-os-container" bare
       trigger={
         <>
           <span className="text-muted-foreground">{label}:</span>

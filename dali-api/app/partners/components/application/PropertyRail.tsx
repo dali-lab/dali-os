@@ -151,7 +151,7 @@ export function PropertyRail({
             onChange={(v) => void changeStage(v as PartnerStage)}
             options={PARTNER_STAGES.map((s) => ({ value: s, label: PARTNER_STAGE_LABELS[s] }))}
             ariaLabel="Stage"
-            buttonClassName={RAIL_CONTROL}
+            buttonClassName={RAIL_CONTROL} bare
           />
         </RailField>
         <NextStepField application={application} canEdit={canEdit} run={run} />
@@ -194,7 +194,7 @@ export function PropertyRail({
                 ...coreMembers.map((m) => personOption({ id: m.userId, name: m.name, photoUrl: m.photoUrl })),
               ]}
               ariaLabel="PI"
-              buttonClassName={RAIL_CONTROL}
+              buttonClassName={RAIL_CONTROL} bare
             />
           </RailField>
         )}
@@ -218,7 +218,7 @@ export function PropertyRail({
             ariaLabel="Target terms"
             placeholder="None"
             emptyLabel="No terms"
-            buttonClassName={RAIL_CONTROL}
+            buttonClassName={RAIL_CONTROL} bare
           />
         </RailField>
         <DomainsField
@@ -325,7 +325,7 @@ function NextStepField({
           ariaLabel="Next step due date"
           placeholder="Due date"
           className="w-full"
-          buttonClassName={RAIL_CONTROL}
+          buttonClassName={RAIL_CONTROL} bare
         />
       </div>
     </RailField>
@@ -366,7 +366,7 @@ function PausedUntilField({
           ariaLabel="Paused until"
           placeholder="Not paused"
           className="w-full"
-          buttonClassName={RAIL_CONTROL}
+          buttonClassName={RAIL_CONTROL} bare
         />
         {holdUntil && (
           <IconButton
@@ -515,7 +515,7 @@ function DomainsField({
                 placeholder="Choose a domain"
                 options={availableDomains.map((d) => ({ value: d.id, label: d.name }))}
                 ariaLabel="Domain to add"
-                buttonClassName={RAIL_CONTROL}
+                buttonClassName={RAIL_CONTROL} bare
               />
               <button
                 type="button"

@@ -701,7 +701,7 @@ export function FolderPicker(props: FolderPickerProps) {
             "Select a destination"
           )}
         </p>
-        <button type="button" onClick={onClose} className={buttonClasses("secondary")}>
+        <button type="button" onClick={onClose} className={buttonClasses("ghost")}>
           Cancel
         </button>
         <button

@@ -16,7 +16,7 @@ import { cn } from "~/lib/cn";
 import { AttendanceChecklist, type AttendanceRow } from "~/components/AttendanceChecklist";
 import { CheckInPanel } from "~/components/CheckInPanel";
 import { Pill } from "~/components/ui/Pill";
-import { SetupCard, rowTrigger } from "./SetupCard";
+import { SetupCard } from "./SetupCard";
 import { TextInput } from "~/components/ui/TextInput";
 
 // Help hours, socials and info sessions Core runs on a hiring cycle — setup,
@@ -428,9 +428,8 @@ function EventForm({
   event?: HiringEventRow;
   onClose: () => void;
 }) {
-  const { formClass, fieldLabel, formTrigger } = useOsChrome();
+  const { formClass, fieldLabel } = useOsChrome();
   const fetcher = useFetcher<{ error?: string }>();
-  const trigger = rowTrigger(formTrigger);
 
   const [kind, setKind] = useState<EventKind>(event?.kind ?? "HelpHour");
   const [title, setTitle] = useState(event?.title ?? "");
@@ -491,7 +490,7 @@ function EventForm({
         </label>
         <label className={cn(fieldLabel, "w-44")}>
           Kind
-          <Select value={kind} onChange={setKind} options={KIND_OPTIONS} ariaLabel="Kind" buttonClassName={trigger} />
+          <Select value={kind} onChange={setKind} options={KIND_OPTIONS} ariaLabel="Kind" buttonClassName="w-full" />
         </label>
       </div>
       <div className="flex flex-wrap gap-3">
@@ -502,12 +501,12 @@ function EventForm({
             value={startsAt}
             onChange={setStartsAt}
             ariaLabel="Starts"
-            buttonClassName={trigger}
+            buttonClassName="w-full"
           />
         </label>
         <label className={cn(fieldLabel, "w-56")}>
           Ends
-          <DateField mode="datetime-local" value={endsAt} onChange={setEndsAt} ariaLabel="Ends" buttonClassName={trigger} />
+          <DateField mode="datetime-local" value={endsAt} onChange={setEndsAt} ariaLabel="Ends" buttonClassName="w-full" />
         </label>
         <label className={cn(fieldLabel, "min-w-[12rem] flex-1")}>
           Location
@@ -523,7 +522,7 @@ function EventForm({
         <p className="text-xs text-destructive">{validationError ?? fetcher.data?.error}</p>
       )}
       <div className="flex items-center justify-end gap-2">
-        <button type="button" onClick={onClose} disabled={submitting} className={buttonClasses("secondary")}>
+        <button type="button" onClick={onClose} disabled={submitting} className={buttonClasses("ghost")}>
           Cancel
         </button>
         <button type="submit" disabled={submitting} className={buttonClasses("primary")}>

@@ -29,7 +29,7 @@ function DetailsFields({
   editing: boolean;
   allContacts: { id: string; name: string; email: string | null }[];
 }) {
-  const { formClass, formTrigger } = useOsChrome();
+  const { formClass } = useOsChrome();
   const [individual, setIndividual] = useState(org.isIndividual);
   const [showcaseConsent, setShowcaseConsent] = useState(org.showcaseConsent);
   const [referredByContactId, setReferredByContactId] = useState(
@@ -125,7 +125,7 @@ function DetailsFields({
               { value: "", label: "None" },
               ...allContacts.map((c) => ({ value: c.id, label: c.name || c.email || c.id })),
             ]}
-            className={cn(formTrigger, "flex border-os-container")}
+            className="flex w-full"
           />
         </DetailEditRow>
         <DetailEditRow icon={<User className={ic} />} label="Individual">
@@ -250,7 +250,7 @@ function MergeOrgCard({
             ariaLabel="Merge into"
             placeholder="Choose an organization…"
             options={otherOrgs.map((o) => ({ value: o.id, label: o.name }))}
-            className={cn(os.formTrigger, "min-w-[220px] flex-1 border-os-container")}
+            className="min-w-[220px] flex-1"
           />
           <Form method="post" ref={formRef}>
             <input type="hidden" name="intent" value="org-merge" />
@@ -336,7 +336,7 @@ export function SettingsTab({
           })}
         >
           <input type="hidden" name="intent" value="org-delete" />
-          <Button type="submit" variant="destructive">
+          <Button type="submit" variant="secondary" tone="danger">
             Delete organization
           </Button>
         </Form>

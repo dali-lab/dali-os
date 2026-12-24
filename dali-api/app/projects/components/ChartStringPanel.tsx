@@ -392,7 +392,7 @@ export function ChartStringPanel({
             <button
               type="button"
               onClick={() => setAdding(false)}
-              className={buttonClasses("secondary")}
+              className={buttonClasses("ghost")}
             >
               Cancel
             </button>

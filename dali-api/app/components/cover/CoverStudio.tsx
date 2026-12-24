@@ -120,7 +120,7 @@ export function CoverStudio({
           );
         })}
       </div>
-      <div className="mt-3 flex items-center gap-2 border-t border-os-container pt-3">
+      <div className="mt-3 flex items-center gap-2 pt-3">
         {uploadImage && (
           <button
             type="button"

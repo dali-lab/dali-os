@@ -291,7 +291,7 @@ export default function LinkPage({ loaderData }: Route.ComponentProps) {
           type="submit"
           name="intent"
           value="cancel"
-          className={buttonClasses("secondary")}
+          className={buttonClasses("ghost")}
         >
           Cancel
         </button>

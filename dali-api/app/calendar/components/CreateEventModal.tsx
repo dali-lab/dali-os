@@ -520,8 +520,6 @@ export function CreateEventModal({
     }
   }
 
-  const fieldClass =
-    "w-full px-3.5 py-2.5 text-sm border border-border rounded-[10px] bg-os-field text-foreground focus:outline-none focus:ring-2 focus:ring-os-focus";
   const labelClass = "block text-[11px] font-bold text-muted-foreground uppercase tracking-[0.08em] mb-2";
   const titleClass = "border-b border-border pb-2 text-2xl font-medium focus:border-os-accent";
   const quietFieldClass =
@@ -566,7 +564,6 @@ export function CreateEventModal({
             ? "Logs the first occurrence to your timesheet once the meeting is created."
             : "Automatically logs this event to your timesheet once it's created."
         }
-        fieldClass={fieldClass}
         control="checkbox"
       />
     ) : null;
@@ -770,7 +767,7 @@ export function CreateEventModal({
                     value={destination}
                     onChange={(v) => setDestination(v)}
                     options={dests}
-                    buttonClassName={`${fieldClass} inline-flex items-center justify-between gap-1`}
+                    buttonClassName="w-full"
                   />
                 ) : dests.length === 1 ? (
                   <p className="text-sm text-muted-foreground">{dests[0]!.label}</p>
@@ -933,7 +930,6 @@ export function CreateEventModal({
                 anchorLocal={selectedStartLocal}
                 terms={data.repeatTerms}
                 labelClassName={labelClass}
-                fieldClassName={fieldClass}
               />
 
               {/* Send invite from */}
@@ -944,7 +940,7 @@ export function CreateEventModal({
                     value={inviteFrom}
                     onChange={(v) => setInviteFrom(v)}
                     options={inviteDests}
-                    buttonClassName={`${fieldClass} inline-flex items-center justify-between gap-1`}
+                    buttonClassName="w-full"
                   />
                 </div>
               )}
@@ -1009,7 +1005,6 @@ export function CreateEventModal({
                     <MeetingNoteFields
                       note={note}
                       surface="create"
-                      fieldClass={fieldClass}
                       labelClass={labelClass}
                       meetingTitle={title}
                       suggest={filingSuggestions}

@@ -3,7 +3,8 @@ import { SlidersHorizontal } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { Toggle } from "./Toggle";
 import { Popover } from "./floating/Popover";
-import { OS_SURFACE_CLASS, filterPillClass } from "./floating/styles";
+import { buttonClasses } from "./Button";
+import { OS_SURFACE_CLASS } from "./floating/styles";
 import { Z } from "~/components/ui/z";
 
 /* The "Customize" panel: one toolbar pill that folds a page's slices into a
@@ -19,7 +20,7 @@ import { Z } from "~/components/ui/z";
 
 /** The trigger pill. `active` when at least one slice is on. */
 export function customizeButtonClass(active: boolean) {
-  return cn(filterPillClass(), "gap-2", active && "border-os-accent text-os-accent");
+  return buttonClasses("secondary");
 }
 
 /** Pass to <Popover panelClassName>. */

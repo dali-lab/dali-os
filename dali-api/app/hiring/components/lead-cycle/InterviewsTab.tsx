@@ -11,7 +11,7 @@ import { useOsChrome } from "~/components/os-chrome";
 import { buttonClasses } from "~/components/ui/Button";
 import { NavSection } from "~/hiring/components/cycle-setup/SectionNav";
 import { Pill } from "~/components/ui/Pill";
-import { SetupCard, rowTrigger } from "~/hiring/components/cycle-setup/SetupCard";
+import { SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
 import { NoInterviewsState } from "~/hiring/components/HiringEmptyStates";
 import { ConfidentialityGate } from "~/hiring/components/ConfidentialityGate";
 import { DURATION_OPTIONS, BUFFER_OPTIONS, HOUR_OPTIONS, formatHour, BookableSlotsCard, FilterSelect, CoverageHeatmap } from "~/hiring/components/lead-cycle/InterviewCoverage";
@@ -201,7 +201,6 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
   )
   const statusTone = (status: string) =>
     status === 'Scheduled' ? 'success' : status === 'Completed' ? 'accent' : 'neutral'
-  const smallTrigger = cn(rowTrigger(os.formTrigger), 'h-8 w-auto text-xs')
   const showDomainFilter = availableDomains.length > 1
   const showStatusFilter = availableStatuses.length > 1
   return (
@@ -323,7 +322,7 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
                             ...(config.rooms ?? []).map((r) => ({ value: r.id, label: r.name })),
                             { value: "", label: "Online" },
                           ]}
-                          buttonClassName={smallTrigger}
+                          size="sm"
                         />
                       ) : (
                         <span className="text-foreground">{locationLabel(interview.room)}</span>
@@ -380,7 +379,7 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
                                   description: AVAILABILITY_NOTE[c.availability],
                                   disabled: c.availability === 'booked',
                                 }))}
-                                buttonClassName={smallTrigger}
+                                size="sm"
                               />
                             )}
                           </span>
@@ -457,7 +456,7 @@ export function InterviewsTab({
               value={String(config.slotDurationMinutes)}
               onChange={(value) => setConfig(c => ({ ...c, slotDurationMinutes: Number(value) }))}
               options={DURATION_OPTIONS.map((d): SelectOption => ({ value: String(d), label: `${d} minutes` }))}
-              buttonClassName={rowTrigger(os.formTrigger)}
+              buttonClassName="w-full"
             />
           </label>
           <label className={os.fieldLabel}>
@@ -467,7 +466,7 @@ export function InterviewsTab({
               value={String(config.bufferMinutes)}
               onChange={(value) => setConfig(c => ({ ...c, bufferMinutes: Number(value) }))}
               options={BUFFER_OPTIONS.map((b): SelectOption => ({ value: String(b), label: `${b} minutes` }))}
-              buttonClassName={rowTrigger(os.formTrigger)}
+              buttonClassName="w-full"
             />
           </label>
           <label className={os.fieldLabel}>
@@ -477,7 +476,7 @@ export function InterviewsTab({
               value={String(config.dayStartHour)}
               onChange={(value) => setConfig(c => ({ ...c, dayStartHour: Number(value) }))}
               options={HOUR_OPTIONS.map((h): SelectOption => ({ value: String(h), label: formatHour(h) }))}
-              buttonClassName={rowTrigger(os.formTrigger)}
+              buttonClassName="w-full"
             />
           </label>
           <label className={os.fieldLabel}>
@@ -487,7 +486,7 @@ export function InterviewsTab({
               value={String(config.dayEndHour)}
               onChange={(value) => setConfig(c => ({ ...c, dayEndHour: Number(value) }))}
               options={HOUR_OPTIONS.map((h): SelectOption => ({ value: String(h), label: formatHour(h) }))}
-              buttonClassName={rowTrigger(os.formTrigger)}
+              buttonClassName="w-full"
             />
           </label>
           <div className={os.fieldLabel}>
@@ -497,7 +496,7 @@ export function InterviewsTab({
               value={config.interviewStartDate}
               onChange={(value) => setConfig(c => ({ ...c, interviewStartDate: value }))}
               className="w-full"
-              buttonClassName={rowTrigger(os.formTrigger)}
+              buttonClassName="w-full"
               ariaLabel="Interview start date"
             />
           </div>
@@ -508,7 +507,7 @@ export function InterviewsTab({
               value={config.interviewEndDate}
               onChange={(value) => setConfig(c => ({ ...c, interviewEndDate: value }))}
               className="w-full"
-              buttonClassName={rowTrigger(os.formTrigger)}
+              buttonClassName="w-full"
               ariaLabel="Interview end date"
             />
           </div>
@@ -519,7 +518,7 @@ export function InterviewsTab({
               value={String(config.bookingNoticeHours)}
               onChange={(value) => setConfig(c => ({ ...c, bookingNoticeHours: Number(value) }))}
               options={[0, 1, 2, 4, 6, 8, 12, 24, 48].map((h): SelectOption => ({ value: String(h), label: h === 0 ? 'No minimum' : `${h} hours ahead` }))}
-              buttonClassName={rowTrigger(os.formTrigger)}
+              buttonClassName="w-full"
             />
           </label>
           <label className={os.fieldLabel}>
@@ -529,7 +528,7 @@ export function InterviewsTab({
               value={String(config.rescheduleNoticeHours)}
               onChange={(value) => setConfig(c => ({ ...c, rescheduleNoticeHours: Number(value) }))}
               options={[0, 2, 4, 6, 8, 12, 24, 48].map((h): SelectOption => ({ value: String(h), label: h === 0 ? 'No minimum' : `${h} hours before` }))}
-              buttonClassName={rowTrigger(os.formTrigger)}
+              buttonClassName="w-full"
             />
           </label>
           <label className={os.fieldLabel}>
@@ -539,7 +538,7 @@ export function InterviewsTab({
               value={String(config.cancelNoticeHours)}
               onChange={(value) => setConfig(c => ({ ...c, cancelNoticeHours: Number(value) }))}
               options={[0, 2, 4, 6, 8, 12, 24, 48].map((h): SelectOption => ({ value: String(h), label: h === 0 ? 'Up until start' : `${h} hours before` }))}
-              buttonClassName={rowTrigger(os.formTrigger)}
+              buttonClassName="w-full"
             />
           </label>
         </div>

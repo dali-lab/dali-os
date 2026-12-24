@@ -274,7 +274,7 @@ function RemoveAllModal({
         <p className="mt-3 text-sm text-destructive">{fetcher.data.error}</p>
       )}
       <div className="flex justify-end gap-3 pt-5">
-        <Button variant="secondary" onClick={onClose} disabled={busy}>
+        <Button variant="ghost" onClick={onClose} disabled={busy}>
           Cancel
         </Button>
         <Button onClick={removeAll} disabled={busy}>

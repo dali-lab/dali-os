@@ -59,7 +59,7 @@ export function WaitlistedModal({ open, onClose, reusing, options, continuedFrom
         })}
       </ul>
       <div className="flex justify-end pt-5">
-        <Button type="button" variant="secondary" onClick={onClose} disabled={reusing}>
+        <Button type="button" variant="ghost" onClick={onClose} disabled={reusing}>
           Cancel
         </Button>
       </div>

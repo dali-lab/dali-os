@@ -7,7 +7,7 @@ import { useOsChrome } from "~/components/os-chrome";
 import { buttonClasses } from "~/components/ui/Button";
 import { DomainSubRow, SubRowEmpty, SubRowVersion } from "~/hiring/components/cycle-setup/DomainSubRow";
 import { Pill } from "~/components/ui/Pill";
-import { SetupCard, rowTrigger } from "~/hiring/components/cycle-setup/SetupCard";
+import { SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
 import { formatVersionLabel } from "~/lib/formatVersion";
 import type { RubricVersionOption } from "~/hiring/lib/lead-cycle-types";
 
@@ -151,7 +151,7 @@ export function GeneralApplicationSection({
                       { value: "", label: "No rubric" },
                       ...rubricVersionOptions.map((rv): SelectOption => ({ value: rv.id, label: formatVersionLabel(rubricVersion(rv)) })),
                     ]}
-                    buttonClassName={rowTrigger(os.formTrigger)}
+                    buttonClassName="w-full"
                   />
                 </div>
                 <button type="submit" className={buttonClasses("primary")}>

@@ -124,7 +124,7 @@ export function StoryPanel({ id }: StoryPanelProps) {
             ariaLabel="Epic"
             value={epicId}
             disabled={!editable || !detail}
-            buttonClassName={PANEL_VALUE}
+            buttonClassName={PANEL_VALUE} bare
             searchable
             searchPlaceholder="Search epics"
             options={epicOptions(options.epics, epicId)}

@@ -290,7 +290,7 @@ function NewTaskForm() {
             ariaLabel="Status"
             value={form.status}
             options={TASK_STATUS_OPTIONS}
-            buttonClassName={PROPERTY_CHIP}
+            buttonClassName={PROPERTY_CHIP} bare
             trigger={<StatusChipLabel status={form.status} />}
             onChange={(next: TaskStatus) => setForm((f) => withStatus(f, next, seedCtx))}
           />
@@ -299,7 +299,7 @@ function NewTaskForm() {
               ariaLabel="Sprint"
               value={form.sprintStartsOn === null ? NO_SPRINT : String(form.sprintStartsOn)}
               options={sprintOptions}
-              buttonClassName={PROPERTY_CHIP}
+              buttonClassName={PROPERTY_CHIP} bare
               trigger={
                 <>
                   <Calendar className="h-[13px] w-[13px] shrink-0 text-os-grey" aria-hidden />
@@ -315,7 +315,7 @@ function NewTaskForm() {
             options={memberOptions}
             chips={false}
             placeholder="Unassigned"
-            buttonClassName={cn(PROPERTY_CHIP, "pl-2")}
+            buttonClassName={cn(PROPERTY_CHIP, "pl-2")} bare
             renderTrigger={() => (
               <>
                 {firstAssignee ? (
@@ -339,7 +339,7 @@ function NewTaskForm() {
               ariaLabel="Offering"
               value={form.offeringId ?? NO_OFFERING}
               options={offeringPickerOptions(options.offerings, form.offeringId).map((o) => (o.value === NO_OFFERING ? o : { ...o, icon: OFFERING_ICON }))}
-              buttonClassName={PROPERTY_CHIP}
+              buttonClassName={PROPERTY_CHIP} bare
               trigger={
                 <>
                   {OFFERING_ICON}
@@ -356,7 +356,7 @@ function NewTaskForm() {
               searchPlaceholder="Search epics and stories"
               value={parentValue(form)}
               options={parentOptions(options)}
-              buttonClassName={cn(PROPERTY_CHIP, "max-w-full")}
+              buttonClassName={cn(PROPERTY_CHIP, "max-w-full")} bare
               trigger={<ParentChipLabel story={storyTitle} epic={parentEpic} />}
               onChange={(next) => setForm((f) => withParent(f, parentIds(next === NO_PARENT ? "" : next, options.stories)))}
             />
@@ -423,7 +423,7 @@ function NewTaskForm() {
           </div>
         )}
 
-        <div className="flex items-center justify-end gap-2.5 border-t border-os-well px-5 py-3">
+        <div className="flex items-center justify-end gap-2 px-5 pb-4 pt-1">
           <Toggle
             tone="os"
             label="Create more tasks"

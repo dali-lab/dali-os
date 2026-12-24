@@ -28,10 +28,9 @@ import {
   type Preference,
 } from "../lib/staffing-board";
 import { AlertCircle, X } from "lucide-react";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { ProjectIcon } from "~/components/ProjectIcon";
-import { filterPillClass } from "~/components/ui/floating/styles";
 import { cn } from "~/lib/cn";
 import { MemberCard } from "./MemberCard";
 import { ProjectFinalizeRow, StaffingColumnHeader } from "./StaffingColumnHeader";
@@ -957,7 +956,7 @@ export function StaffingBoard({
           {filteredProject && (
             <button
               type="button"
-              className={filterPillClass()}
+              className={buttonClasses("secondary")}
               aria-label={`Show every project, not only ${filteredProject.name}`}
               onClick={() =>
                 setSearchParams(

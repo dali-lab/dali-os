@@ -493,7 +493,7 @@ function MemberAccessDrawer({
                     value={membership?.level ?? ""}
                     ariaLabel={`${d.name} level`}
                     disabled={act.busy}
-                    buttonClassName={os.formTrigger}
+                    buttonClassName="w-full"
                     options={options}
                     onChange={(v) => setLevel(d.id, v)}
                     align="right"

@@ -1072,7 +1072,7 @@ function Header({
             <button
               type="button"
               onClick={() => setEditing(false)}
-              className={buttonClasses("secondary")}
+              className={buttonClasses("ghost")}
             >
               Cancel
             </button>
@@ -1274,7 +1274,7 @@ function DomainScopeEditRow({
         className="rounded-xl border bg-os-card py-2"
       />
       <div className="flex justify-end gap-2">
-        <button type="button" onClick={onCancel} className={buttonClasses("secondary")}>
+        <button type="button" onClick={onCancel} className={buttonClasses("ghost")}>
           Cancel
         </button>
         <button type="submit" disabled={busy} className={buttonClasses("primary")}>

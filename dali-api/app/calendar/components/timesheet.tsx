@@ -42,7 +42,7 @@ function TimesheetEntryForm({
   compact?: boolean;
   idPrefix: string;
 }) {
-  const { formClass, formTrigger } = useOsChrome();
+  const { formClass } = useOsChrome();
   const submitBackground = useSubmitBackground();
   // Post to whichever calendar route is mounted — /calendar for members,
   // /portal/calendar for the non-member copy. A hardcoded "/calendar" would
@@ -137,9 +137,8 @@ function TimesheetEntryForm({
             onChange={(v) => setRoleKey(v)}
             placeholder="Select a role…"
             options={myRoles.map((r) => ({ value: roleOptionKey(r), label: r.label }))}
-            buttonClassName={`${formTrigger} ${
-              roleKey ? "border-border" : "border-destructive"
-            }`}
+            buttonClassName="w-full"
+            invalid={!roleKey}
           />
         )}
       </div>
@@ -164,7 +163,7 @@ function TimesheetEntryForm({
         <button
           type="button"
           onClick={onClose}
-          className={buttonClasses("secondary")}
+          className={buttonClasses("ghost")}
         >
           Cancel
         </button>
@@ -288,7 +287,7 @@ export function TimesheetEditPopover({
   timezone: string;
   onClose: () => void;
 }) {
-  const { formClass, fieldLabel, formTrigger } = useOsChrome();
+  const { formClass, fieldLabel } = useOsChrome();
   const submitBackground = useSubmitBackground();
   const actionPath = useLocation().pathname;
   const [start, setStart] = useState(startLocal);
@@ -439,9 +438,8 @@ export function TimesheetEditPopover({
                   : []),
                 ...myRoles.map((r) => ({ value: roleOptionKey(r), label: r.label })),
               ]}
-              buttonClassName={`${formTrigger} ${
-                roleKey ? "border-border" : "border-destructive"
-              }`}
+              buttonClassName="w-full"
+            invalid={!roleKey}
             />
             {!roleKey && <p className="mt-1 text-xs text-destructive">Pick a role to save this entry.</p>}
           </div>
@@ -474,7 +472,7 @@ export function TimesheetEditPopover({
               <button
                 type="button"
                 onClick={onClose}
-                className={buttonClasses("secondary")}
+                className={buttonClasses("ghost")}
               >
                 Cancel
               </button>

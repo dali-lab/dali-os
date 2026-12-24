@@ -1,3 +1,4 @@
+import { buttonClasses } from "~/components/ui/Button";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ChevronLeft, ChevronRight, Mail, RefreshCw, Search, UsersRound, X } from "lucide-react";
@@ -75,10 +76,7 @@ export function WeekToolbar({
   // bubbling up to the parent route (which would land on /).
   const prev = `?weekStart=${shiftWeekParam(weekStartIso, -1)}`;
   const next = `?weekStart=${shiftWeekParam(weekStartIso, 1)}`;
-  const todayClass = cn(
-    "text-xs font-semibold transition-colors",
-    "os-edit-btn os-add-btn--sm",
-  );
+  const todayClass = buttonClasses("secondary", "sm");
   return (
     <div className={cn("flex items-center justify-between", "mb-5")}>
       <div className="flex items-center gap-3">
@@ -1275,7 +1273,7 @@ export function ScheduleWeekGrid({
                   ariaLabel="Meeting length"
                   placeholder="e.g. 45"
                   emptyLabel={`Type ${OPTIMAL_MIN_MINUTES}–${OPTIMAL_MAX_MINUTES} min`}
-                  className="w-28 rounded-md border border-border bg-os-field px-2 py-1 text-xs text-foreground transition-colors hover:bg-muted/40"
+                  className="w-28"
                 />
               </label>
               {knownCount === 0 && !loading && (

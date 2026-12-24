@@ -458,7 +458,7 @@ function RailActions({ rec, state }: { rec: UseMeetingRecording; state: RailStat
       }
       if (rec.drives) {
         return (
-          <button type="button" onClick={rec.cancelStart} className={buttonClasses("secondary")}>
+          <button type="button" onClick={rec.cancelStart} className={buttonClasses("ghost")}>
             Cancel
           </button>
         );
@@ -577,7 +577,7 @@ function RailActions({ rec, state }: { rec: UseMeetingRecording; state: RailStat
 
     case "generating":
       return (
-        <button type="button" onClick={rec.cancelEnhanceGenerating} className={buttonClasses("secondary")}>
+        <button type="button" onClick={rec.cancelEnhanceGenerating} className={buttonClasses("ghost")}>
           Cancel
         </button>
       );
@@ -615,7 +615,7 @@ function RailActions({ rec, state }: { rec: UseMeetingRecording; state: RailStat
     case "stalePreview":
       return (
         <div className="flex flex-wrap items-center gap-1.5">
-          <button type="button" onClick={rec.dismissStalePreview} className={buttonClasses("secondary")}>
+          <button type="button" onClick={rec.dismissStalePreview} className={buttonClasses("ghost")}>
             Cancel
           </button>
           <button type="button" onClick={rec.reloadStalePreview} className={buttonClasses("primary")}>

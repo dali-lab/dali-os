@@ -10,7 +10,6 @@ import { buttonClasses } from "~/components/ui/Button";
 import { DomainSubRow, SubRowEmpty, SubRowVersion } from "~/hiring/components/cycle-setup/DomainSubRow";
 import { ChallengeLine, NotReadyIcon, type DomainChallenge } from "~/hiring/components/cycle-setup/ChallengeLine";
 import { Pill } from "~/components/ui/Pill";
-import { rowTrigger } from "~/hiring/components/cycle-setup/SetupCard";
 import { formatVersionLabel } from "~/lib/formatVersion";
 import { getZonedYMD, formatInTimeZone, APPLICATION_TZ } from "~/lib/timezone";
 import { RubricPreviewModal } from "~/hiring/components/lead-cycle/EmailStatusSection";
@@ -289,7 +288,7 @@ export function DomainOverridePanel({
                 onChange={setCloseValue}
                 ariaLabel={`${domainName} closes`}
                 className="w-44"
-                buttonClassName={rowTrigger(os.formTrigger)}
+                buttonClassName="w-full"
               />
               <button type="submit" disabled={closeFetcher.state !== 'idle'} className={buttonClasses('primary', "md")}>
                 Save
@@ -353,7 +352,7 @@ export function DomainOverridePanel({
                         label: formatVersionLabel(rubricVersion(rv)),
                       })),
                     ]}
-                    buttonClassName={rowTrigger(os.formTrigger)}
+                    buttonClassName="w-full"
                   />
                 </div>
                 {selectedRubricId && previewButton}

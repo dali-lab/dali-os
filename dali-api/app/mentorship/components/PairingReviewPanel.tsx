@@ -211,7 +211,7 @@ export function PairingReviewPanel({
                         value={current?.mentor.id ?? UNPAIRED}
                         onChange={(v) => onSelect(group, mentee, current, v)}
                         options={mentorOptions(group, current)}
-                        buttonClassName="min-w-[12rem] text-xs"
+                        buttonClassName="min-w-[12rem]"
                         disabled={busy || group.mentors.length === 0}
                       />
                     </div>

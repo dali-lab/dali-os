@@ -27,7 +27,6 @@ import { getUserRoles } from "~/lib/roles";
 import { prisma } from "~/lib/db.server";
 import { getEngagementSummaries, type EngagementSummary } from "~/hiring/lib/email-engagement.server";
 import { Popover, Select } from "~/components/ui/floating";
-import { filterPillClass } from "~/components/ui/floating/styles";
 import {
   FilterCountBadge,
   FilterGroup,
@@ -493,7 +492,7 @@ export default function ApplicationsDatabase() {
             setSearchParams(next);
           }}
           options={data.cycles.map((c) => ({ value: c.id, label: `${c.name} · ${c.status}` }))}
-          buttonClassName={cn(filterPillClass(), "w-full sm:w-72")}
+          buttonClassName="w-full sm:w-72" size="sm"
         />
         <SearchInput
           value={query}

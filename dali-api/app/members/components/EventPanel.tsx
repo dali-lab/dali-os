@@ -153,7 +153,7 @@ export function EventPanel({
             >
               <input type="hidden" name="intent" value="cancel-event" />
               <input type="hidden" name="eventId" value={event.id} />
-              <Button type="submit" variant="destructive">
+              <Button type="submit" variant="secondary" tone="danger">
                 Cancel event
               </Button>
             </cancel.Form>

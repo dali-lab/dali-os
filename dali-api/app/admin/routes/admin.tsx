@@ -175,7 +175,7 @@ function HealthTile({
 
 export default function AdminOverview() {
   const { health, senders, recent, attention } = useLoaderData<typeof loader>();
-  const { pageTitle, bodyText, panel, sectionTitle, actionBtn } = useOsChrome();
+  const { pageTitle, bodyText, panel, sectionTitle } = useOsChrome();
 
   return (
     <div className="flex flex-col gap-10">

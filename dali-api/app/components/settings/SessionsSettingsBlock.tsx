@@ -4,7 +4,6 @@ import { Bot, Laptop, Monitor, Smartphone } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { relativeTime } from "~/lib/relative-time";
 import { useConfirmSubmit } from "~/components/ui/dialog";
-import { useOsChrome } from "~/components/os-chrome";
 import { Pill } from "~/components/ui/Pill";
 import type { SessionRowDTO } from "~/lib/settings-page.server";
 import {
@@ -64,7 +63,6 @@ export function SessionsSettingsBlock({
   sessions: SessionRowDTO[];
   currentSessionId: string;
 }) {
-  const { actionBtn } = useOsChrome();
   const confirmSubmit = useConfirmSubmit();
   const submitting = useNavigation().state !== "idle";
 

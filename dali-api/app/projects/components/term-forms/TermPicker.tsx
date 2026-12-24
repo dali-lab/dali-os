@@ -1,7 +1,7 @@
 import { useNavigate } from "react-router";
 import { ChevronDown } from "lucide-react";
 import { Menu } from "~/components/ui/floating";
-import { useSelectTriggerClass } from "~/components/ui/floating/os-styles";
+import { fieldTriggerClass } from "~/components/ui/field-styles";
 import {
   pickerCount,
   termFormHref,
@@ -34,7 +34,7 @@ export function TermPicker({ slot, selected, picker }: { slot: TermFormSlot; sel
   const go = (termId: string) => navigate(termFormHref(slot, termId));
   const recent = picker.collected.slice(0, VISIBLE_COLLECTED);
   const older = picker.collected.slice(VISIBLE_COLLECTED);
-  const triggerClass = useSelectTriggerClass();
+  const triggerClass = fieldTriggerClass("sm");
 
   return (
     <Menu

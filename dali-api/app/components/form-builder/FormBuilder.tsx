@@ -461,7 +461,6 @@ export function FormBuilderTab({
   const typeOffered = (type: QuestionType) =>
     type !== 'checkbox' || allowCheckbox || editForm.type === 'checkbox'
   const [description, setDescription] = useState<unknown>(initialDescription ?? null)
-  const { formTrigger } = useOsChrome()
   if (snapshotRef) snapshotRef.current = () => ({ questions, description })
   const onChangeRef = useRef(onChange)
   onChangeRef.current = onChange
@@ -752,7 +751,7 @@ export function FormBuilderTab({
               options={COMPONENTS.filter(
                 (c) => !isLayoutOnly(c.type) && typeOffered(c.type),
               ).map((c) => ({ value: c.type, label: c.label }))}
-              buttonClassName={formTrigger}
+              buttonClassName="w-full"
             />
           </div>
 
@@ -954,7 +953,7 @@ export function FormBuilderTab({
                 }
                 placeholder="Select a source…"
                 options={referenceSourceChoices().map((s) => ({ value: s.key, label: s.label }))}
-                buttonClassName={formTrigger}
+                buttonClassName="w-full"
               />
               <p className="text-xs text-muted-foreground mt-1">
                 Choices are pulled live when the form is filled, e.g. projects
@@ -979,7 +978,7 @@ export function FormBuilderTab({
                     }
                     placeholder="Select a term…"
                     options={terms.map((t) => ({ value: t.id, label: t.code }))}
-                    buttonClassName={formTrigger}
+                    buttonClassName="w-full"
                   />
                   <p className="text-xs text-muted-foreground mt-1">
                     Projects whose term set includes this term will be listed.
@@ -1012,7 +1011,7 @@ export function FormBuilderTab({
                     searchPlaceholder="Search projects"
                     placeholder="None"
                     emptyLabel="No projects"
-                    buttonClassName={formTrigger}
+                    buttonClassName="w-full"
                   />
                   <p className="text-xs text-muted-foreground mt-1">
                     These projects won't show up as choices for this question.
@@ -1055,7 +1054,7 @@ export function FormBuilderTab({
                       value: String(i + 1),
                       label: i === 0 ? '1 file' : `${i + 1} files`,
                     }))}
-                    buttonClassName={formTrigger}
+                    buttonClassName="w-full"
                   />
                 </div>
               </div>

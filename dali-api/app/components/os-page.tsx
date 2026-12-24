@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { ChevronDown, MoreHorizontal, Search, Settings, type LucideIcon } from "lucide-react";
+import { buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { Menu, Popover } from "~/components/ui/floating";
 import { Segmented } from "~/components/ui/Segmented";
@@ -221,10 +222,6 @@ export function PageRowControls({ controls }: { controls: PageRowControl[] }) {
   return null;
 }
 
-const CONTROL_BASE =
-  "inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap text-[13px] font-medium transition-colors disabled:pointer-events-none disabled:opacity-50";
-export const PAGE_ROW_PRIMARY_CLASS =
-  "ml-1.5 gap-[5px] rounded-full bg-os-accent px-2.5 font-semibold text-os-on-accent hover:bg-os-accent-hover";
 const GLYPH_CLASS =
   "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-os-grey touch:min-h-[40px] touch:min-w-[40px] transition-colors hover:bg-os-hover hover:text-foreground";
 const DIVIDER = <span aria-hidden className="mx-1 h-[18px] w-px shrink-0 bg-os-container" />;
@@ -244,9 +241,9 @@ export function PageRowButton({
         type="button"
         onClick={control.onClick}
         disabled={control.disabled}
-        className={cn(CONTROL_BASE, PAGE_ROW_PRIMARY_CLASS)}
+        className={buttonClasses("primary")}
       >
-        <Icon className="h-[13px] w-[13px]" aria-hidden />
+        <Icon className="h-3.5 w-3.5" aria-hidden />
         {control.label}
       </button>
     );
@@ -271,7 +268,7 @@ export function PageRowButton({
       onClick={control.onClick}
       disabled={control.disabled}
       aria-pressed={control.pressed}
-      className={cn(CONTROL_BASE, "rounded-md px-2 hover:text-foreground", pressed)}
+      className={buttonClasses("secondary")}
     >
       <Icon className="h-3.5 w-3.5" aria-hidden />
       {control.label}
@@ -317,7 +314,6 @@ function RowSearch({ control, collapsed }: { control: PageSearchControl; collaps
 
   const field = (autoFocus: boolean) => (
     <SearchInput
-      size="xs"
       autoFocus={autoFocus}
       value={draft}
       onChange={(e) => change(e.target.value)}
@@ -390,8 +386,8 @@ function MenuEntries({ items }: { items: PageMenuItem[] }) {
 function RowMenu({ control, iconOnly }: { control: PageMenuControl; iconOnly: boolean }) {
   const Icon = control.icon;
   const trigger = control.primary ? (
-    <button type="button" disabled={control.disabled} className={cn(CONTROL_BASE, PAGE_ROW_PRIMARY_CLASS)}>
-      <Icon className="h-[13px] w-[13px]" aria-hidden />
+    <button type="button" disabled={control.disabled} className={buttonClasses("primary")}>
+      <Icon className="h-3.5 w-3.5" aria-hidden />
       {control.label}
       <ChevronDown className="h-3 w-3 opacity-80" aria-hidden />
     </button>
@@ -403,7 +399,7 @@ function RowMenu({ control, iconOnly }: { control: PageMenuControl; iconOnly: bo
     <button
       type="button"
       disabled={control.disabled}
-      className={cn(CONTROL_BASE, "rounded-md px-2 text-os-grey hover:bg-os-hover hover:text-foreground")}
+      className={buttonClasses("secondary")}
     >
       <Icon className="h-3.5 w-3.5" aria-hidden />
       {control.label}
@@ -602,7 +598,7 @@ export function PageTabRow({
         ref={clusterRef}
         data-slot="controls"
         className={cn(
-          "flex items-center gap-1 empty:hidden",
+          "flex items-center gap-2 empty:hidden",
           density === "stacked" ? "order-2 mt-3 w-full flex-wrap justify-start" : "ml-auto shrink-0",
         )}
       >

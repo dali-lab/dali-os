@@ -22,11 +22,11 @@ export function Radio({ label, description, className, disabled, children, ...pr
         className,
       )}
     >
-      <span className={cn("relative h-4 w-4 shrink-0", !children && "mt-0.5")}>
+      <span className={cn("relative h-[16px] w-[16px] shrink-0", !children && "mt-0.5")}>
         <input type="radio" disabled={disabled} className="peer sr-only" {...props} />
         <span
           aria-hidden="true"
-          className="dali-radio absolute inset-0 rounded-full border border-border bg-os-field transition-colors peer-checked:border-accent-coral peer-focus-visible:ring-2 peer-focus-visible:ring-accent-coral/40 peer-focus-visible:ring-offset-1"
+          className="dali-radio absolute inset-0 rounded-full border-[1.5px] border-os-field-edge bg-os-field transition-colors peer-checked:border-accent-coral peer-focus-visible:ring-2 peer-focus-visible:ring-accent-coral/40 peer-focus-visible:ring-offset-1"
         />
         <span
           aria-hidden="true"

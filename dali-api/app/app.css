@@ -203,6 +203,8 @@
   --color-os-focus:        #8fb6f2;  /* the same blue in every section */
   --color-os-btn:          rgba(255, 255, 255, 0.09);
   --color-os-btn-hover:    rgba(255, 255, 255, 0.15);
+  --color-os-danger:       #ff8f8f;  /* the label of a button that removes or rejects */
+  --color-os-danger-fill:  #b02e27;  /* the confirm button in a destructive dialog */
   --color-os-grey:         #bababa;  /* secondary text */
   --color-os-muted:        #a0a0ac;  /* tertiary text / placeholders */
   --color-os-green:        #9fe0a8;  /* "Active" status */
@@ -213,8 +215,6 @@
      Defaults are the design's dark values, so dark mode is unchanged. */
   --color-os-fg:           #ececf0;  /* primary ink */
   --color-os-shadow:       rgba(0, 0, 0, 0.5);
-  --color-os-add-bg:       #1e1e1f;  /* the add-pill fill */
-  --color-os-add-bg-hover: #2b2b2c;
   /* The timeline's sprint band. One colour, not two alternating: the pair it
      used to alternate between were the epic plate and the story plate, so a
      sprint read as an epic on odd weeks and as a story on even ones. It is a
@@ -1499,6 +1499,7 @@ html.light .os-shell,
   --color-os-focus:        #2f5fb5;
   --color-os-btn:          rgba(19, 41, 58, 0.08);
   --color-os-btn-hover:    rgba(19, 41, 58, 0.14);
+  --color-os-danger:       #b02e27;
   --color-os-band:         #1b2a47;  /* project band header: navy */
   --color-os-on-band:      #ffffff;
   --color-os-on-band-meta: rgba(255, 255, 255, 0.78);
@@ -1515,8 +1516,6 @@ html.light .os-shell,
   --color-os-red:          #c0362f;  /* status red — same read as --os-danger-ink */
   --color-os-fg:           #13293a;  /* primary ink = the brand's deep navy */
   --color-os-shadow:       rgba(19, 41, 58, 0.16);
-  --color-os-add-bg:       #d9e2ec;  /* the add-pill fill — a step under the page */
-  --color-os-add-bg-hover: #c6d3e0;
   --color-os-sprint-band:  #dbe3ec;
   --color-os-sprint-ink:   #4d5c69;
 
@@ -1716,13 +1715,6 @@ html.light.os-shell .os-nav-edge-b,
   border-bottom: 1px solid var(--color-os-container);
 }
 
-/* The date picker's indicator is inverted so it reads white on the dark
-   shell; on a light field it must not be. */
-html.light.os-shell .os-form input[type="date"]::-webkit-calendar-picker-indicator,
-.light .os-shell .os-form input[type="date"]::-webkit-calendar-picker-indicator {
-  filter: none;
-}
-
 .os-shell ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -1761,31 +1753,6 @@ html.os-shell > body::-webkit-scrollbar-track {
 }
 .os-topbar-btn:hover {
   background: var(--color-os-container-hi);
-}
-
-/* The design's buttons. `.os-add-btn` is its add control (.add-btn): a dark,
-   bordered pill with a heavy plus — the design's own vocabulary for "make a
-   new one", rather than the coral primary the other shells use. `.os-btn-*`
-   are its dialog pair, accent-filled confirm and quiet ghost. */
-.os-add-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 14px;
-  border-radius: 8px;
-  background: var(--color-os-add-bg);
-  border: 1px solid var(--color-os-container);
-  color: var(--color-os-fg);
-  font-size: 13px;
-  font-weight: 900;
-  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
-}
-.os-add-btn:hover {
-  background: var(--color-os-add-bg-hover);
-  border-color: var(--color-os-container-hi);
-}
-.os-add-btn:active {
-  transform: scale(0.97);
 }
 
 .os-modal-card {
@@ -1860,135 +1827,21 @@ html.os-shell > body::-webkit-scrollbar-track {
   color: var(--color-os-fg);
 }
 
-/* The design's form furniture. Applied inside `.os-shell` to the field
-   primitives the project modals already use, so a form picks the shape up
-   without every input naming it. */
-.os-shell .os-form input[type="text"]:not(.os-input),
-.os-shell .os-form input[type="date"]:not(.os-input),
-.os-shell .os-form input[type="email"]:not(.os-input),
-.os-shell .os-form input[type="url"]:not(.os-input),
-.os-shell .os-form input[type="number"]:not(.os-input),
-.os-shell .os-form input[type="tel"]:not(.os-input),
-.os-shell .os-form select,
-.os-shell .os-form textarea:not(.os-input) {
-  background: var(--color-os-field);
-  border: 1px solid var(--color-os-field-edge);
-  border-radius: 8px;
-  padding: 8px 12px;
-  font-size: 13px;
-  color: var(--color-os-fg);
-  transition: border-color 0.15s ease;
-}
-.os-shell .os-form input:not(.os-input):focus,
-.os-shell .os-form select:focus,
-.os-shell .os-form textarea:not(.os-input):focus {
-  outline: none;
-  border-color: var(--color-os-focus);
-}
-.os-shell .os-form input:not(.os-input)[aria-invalid="true"],
-.os-shell .os-form textarea:not(.os-input)[aria-invalid="true"] {
-  border-color: var(--color-destructive);
-}
-.os-shell .os-form input:not(.os-input)::placeholder,
-.os-shell .os-form textarea:not(.os-input)::placeholder {
-  color: var(--color-os-muted);
-}
-/* The Select / DateField / DependsOn triggers are buttons, not native
-   controls, so they need naming separately — but they're the same field to a
-   reader, and the design gives every field one shape. */
-.os-shell .os-form button[aria-haspopup="listbox"],
-.os-shell .os-form button[aria-haspopup="menu"],
-.os-shell .os-form button[aria-haspopup="dialog"] {
-  background: var(--color-os-field);
-  border: 1px solid var(--color-os-field-edge);
-  border-radius: 8px;
-  padding: 8px 12px;
-  font-size: 13px;
-  color: var(--color-os-fg);
-  transition: border-color 0.15s ease;
-}
-.os-shell .os-form button[aria-haspopup]:hover {
-  border-color: var(--color-os-grey);
-  background: var(--color-os-field);
-}
-
-/* TimeField is a bordered box around a bare input: the box takes the field
-   shape, and the input inside must not draw a second one. */
-.os-shell .os-form [data-time-field] {
-  background: var(--color-os-field);
-  border: 1px solid var(--color-os-field-edge);
-  border-radius: 8px;
-  transition: border-color 0.15s ease;
-}
-.os-shell .os-form [data-time-field]:hover {
-  border-color: var(--color-os-grey);
-}
-.os-shell .os-form [data-time-field]:focus-within {
-  border-color: var(--color-os-focus);
-}
-.os-shell .os-form [data-time-field] input[type="text"] {
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-  padding: 8px 4px 8px 12px;
-}
-.os-shell .os-form [data-time-field] button {
-  padding-right: 12px;
-}
-
-/* Some of these forms state their fields as a <dl> two-column grid (label
-   left, value right) rather than a <label> column. The design has one field
-   shape — caption over value, full width — so the grid collapses to one column
-   here and the <dt> takes the caption's type. 8px inside a pair, 20px between
-   them, matching .field-group. */
+/* `.os-form` lays out a form's captions. Fields draw their own look. */
 .os-shell .os-form dl {
   display: grid;
   grid-template-columns: 1fr;
-  row-gap: 8px;
+  row-gap: 6px;
   align-items: start;
 }
-.os-shell .os-form dt {
-  font-size: 14px;
+.os-shell .os-form dt,
+.os-shell .os-form label > span:first-child {
+  font-size: 13px;
   font-weight: 600;
-  color: var(--color-os-grey);
+  color: var(--color-os-fg);
 }
 .os-shell .os-form dt ~ dt {
   margin-top: 12px;
-}
-
-/* The caption above a field. These forms are built as a <label> column whose
-   first <span> is the caption, so the design's field label lands on all of
-   them at once rather than being retyped onto every field. */
-.os-shell .os-form label > span:first-child {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--color-os-grey);
-}
-
-/* The app's fields carry a coral focus ring; inside the os shell the focus
-   signal is the accent border set above, so the ring stands down rather than
-   drawing a second, differently-coloured outline around it. */
-.os-shell .os-form input:not(.os-input):focus,
-.os-shell .os-form textarea:not(.os-input):focus,
-.os-shell .os-form button[aria-haspopup]:focus,
-.os-shell .os-form button[aria-haspopup]:focus-visible {
-  box-shadow: none;
-  border-color: var(--color-os-focus);
-}
-
-.os-shell .os-form textarea:not(.os-input) {
-  min-height: 76px;
-  resize: vertical;
-}
-
-/* The native date picker's indicator is black-on-dark without this. */
-.os-shell .os-form input[type="date"]::-webkit-calendar-picker-indicator {
-  filter: invert(1) brightness(1.6);
-  cursor: pointer;
-  opacity: 0.8;
-}
-.os-shell .os-form input[type="date"]::-webkit-calendar-picker-indicator:hover {
-  opacity: 1;
 }
 
 /* ── dali.os modal internals ──────────────────────────────────
@@ -2004,17 +1857,17 @@ html.os-shell > body::-webkit-scrollbar-track {
 .os-field-group {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   margin-bottom: 20px;
 }
 .os-field-label {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
-  color: var(--color-os-grey);
+  color: var(--color-os-fg);
 }
 .os-shell .os-field-hint {
   font-size: 12px;
-  color: var(--color-os-grey);
+  color: var(--color-os-muted);
   margin-top: 2px;
   line-height: 1.4;
 }
@@ -2038,11 +1891,6 @@ html.os-shell > body::-webkit-scrollbar-track {
 .os-field-row + .os-field-row {
   margin-top: 20px;
 }
-.os-modal-divider {
-  height: 1px;
-  background: var(--color-os-container);
-  margin: 24px 0;
-}
 .os-section-header {
   font-size: 12px;
   font-weight: 700;
@@ -2058,14 +1906,14 @@ html.os-shell > body::-webkit-scrollbar-track {
   background: var(--color-os-overlay);
 }
 .os-shell .os-modal-title {
-  font-size: 20px;
-  font-weight: 500;
+  font-size: 18px;
+  font-weight: 700;
 }
 .os-shell .os-modal-footer {
   display: flex;
   justify-content: flex-end;
-  gap: 12px;
-  margin-top: 32px;
+  gap: 8px;
+  margin-top: 24px;
 }
 .os-shell .os-modal-footer.hidden {
   display: none;
@@ -2233,6 +2081,7 @@ html.os-shell > body::-webkit-scrollbar-track {
 }
 .os-shell .os-form-readonly input,
 .os-shell .os-form-readonly textarea,
+.os-shell .os-form-readonly .os-trigger,
 .os-shell .os-form-readonly button[aria-haspopup] {
   border-color: transparent !important;
   background: transparent !important;
@@ -2286,65 +2135,6 @@ html.os-shell > body::-webkit-scrollbar-track {
   resize: vertical;
 }
 
-/* Every button in the app, in the design's language. Keyed off the role marker
-   `buttonClasses` writes, not off the colour utilities, so a button reads the
-   same here whether it was built with <Button> or the bare class string. The
-   pill radius and the palette are the design's; padding stays with the size
-   class so dense toolbars don't balloon. */
-.os-shell .dali-btn {
-  border-radius: 8px;
-  font-weight: 600;
-  font-size: 13px;
-  height: 32px;
-}
-.os-shell .dali-btn--size-md {
-  height: 36px;
-}
-.os-shell .dali-btn--primary {
-  background: var(--color-os-accent);
-  color: var(--color-os-on-accent);
-}
-.os-shell .dali-btn--primary:hover {
-  background: var(--color-os-accent-hover);
-}
-.os-shell .dali-btn--primary.dali-btn--solid {
-  background: var(--os-accent-ink);
-  color: var(--color-os-bg);
-}
-.os-shell .dali-btn--primary.dali-btn--solid:hover {
-  background: color-mix(in srgb, var(--os-accent-ink) 85%, var(--color-os-fg));
-}
-.os-shell .dali-btn--secondary {
-  background: transparent;
-  border: 1px solid var(--color-os-container);
-  color: var(--color-os-grey);
-}
-.os-shell .dali-btn--secondary:hover {
-  border-color: var(--color-os-container-hi);
-  background: var(--color-os-hover);
-  color: var(--color-os-fg);
-}
-.os-shell .dali-btn--ghost {
-  color: var(--color-os-grey);
-  font-weight: 500;
-}
-.os-shell .dali-btn--ghost:hover {
-  background: var(--color-os-hover);
-  color: var(--color-os-fg);
-}
-.os-shell .dali-btn--secondary.dali-btn--danger,
-.os-shell .dali-btn--ghost.dali-btn--danger {
-  color: var(--color-os-red);
-}
-.os-shell .dali-btn:focus-visible {
-  box-shadow: 0 0 0 2px var(--color-os-bg), 0 0 0 4px var(--color-os-focus);
-}
-.os-shell .os-cta {
-  height: 26px;
-  min-height: 26px;
-  padding-inline: 10px;
-}
-
 /* Checkbox, Radio and Toggle default to brand coral for the surfaces that keep
    the brand (auth, certificates). Inside the shell every selection is the os
    accent, so the shell takes the checked state over here, keyed off the role
@@ -2370,70 +2160,6 @@ html.os-shell > body::-webkit-scrollbar-track {
 .os-shell input:focus-visible + .dali-radio,
 .os-shell input:focus-visible + .dali-switch {
   --tw-ring-color: var(--color-os-focus);
-}
-
-/* The design's secondary action (.edit-btn): a quiet outlined pill that fills
-   with the accent when it's holding a mode open. Used for the project's
-   partner/public view switch and the timeline's edit toggle. */
-.os-edit-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 14px;
-  border-radius: 8px;
-  background: transparent;
-  border: 1px solid var(--color-os-container);
-  color: var(--color-os-grey);
-  font-size: 13px;
-  font-weight: 600;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-}
-.os-edit-btn:hover {
-  border-color: var(--color-os-container-hi);
-  color: var(--color-os-fg);
-}
-.os-edit-btn[aria-pressed="true"] {
-  background: var(--color-os-accent);
-  border-color: var(--color-os-accent);
-  color: var(--color-os-on-accent);
-}
-
-/* One size down, for a toggle in a section's control row — mirrors
-   .os-add-btn--sm. */
-.os-edit-btn--sm {
-  padding: 4px 10px;
-  font-size: 12px;
-  gap: 5px;
-}
-
-/* Full-ink label for an edit button that is a real action, not a quiet
-   toggle — the grey base label washes out beside the document title. */
-.os-edit-btn--strong {
-  color: var(--color-os-fg);
-}
-
-/* The inline version, for an add control sitting in a section heading rather
-   than a toolbar. */
-.os-add-btn--sm {
-  padding: 4px 10px;
-  font-size: 12px;
-  gap: 5px;
-}
-
-.os-btn-ghost {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 14px;
-  border-radius: 8px;
-  color: var(--color-os-grey);
-  font-size: 13px;
-  font-weight: 500;
-  transition: background-color 0.15s ease, color 0.15s ease;
-}
-.os-btn-ghost:hover {
-  background: var(--color-os-container);
-  color: var(--color-os-fg);
 }
 
 /* The active sub-tab in the os sidebar: a filled well flush to the rail's
@@ -2687,7 +2413,92 @@ html.dark .guest-page {
   color-scheme: dark;
 }
 
-/* Text fields (ui/field-styles.ts). In @layer components so any utility a
+/* Buttons (ui/Button.tsx). In @layer components so a caller's utility wins.
+   Outside the shell (landing, games, booking pages) the primary is brand coral. */
+@layer components {
+  .dali-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 32px;
+    padding-inline: 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+  .dali-btn--sm {
+    height: 28px;
+    padding-inline: 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    gap: 5px;
+  }
+  .dali-btn--primary {
+    background: var(--color-accent-coral);
+    color: #ffffff;
+  }
+  .dali-btn--primary:hover {
+    background: color-mix(in srgb, var(--color-accent-coral) 90%, transparent);
+  }
+  .os-shell .dali-btn--primary {
+    background: var(--color-os-accent);
+    color: var(--color-os-on-accent);
+  }
+  .os-shell .dali-btn--primary:hover {
+    background: var(--color-os-accent-hover);
+  }
+  .os-shell .dali-btn--primary.dali-btn--solid {
+    background: var(--os-accent-ink);
+    color: var(--color-os-bg);
+  }
+  .os-shell .dali-btn--primary.dali-btn--solid:hover {
+    background: color-mix(in srgb, var(--os-accent-ink) 85%, var(--color-os-fg));
+  }
+  .dali-btn--secondary {
+    background: var(--color-os-btn);
+    color: var(--color-os-fg);
+  }
+  .dali-btn--secondary:hover,
+  .dali-btn--secondary[aria-pressed="true"],
+  .dali-btn--secondary[aria-expanded="true"] {
+    background: var(--color-os-btn-hover);
+  }
+  .dali-btn--ghost {
+    color: var(--color-os-fg);
+  }
+  .dali-btn--ghost:hover {
+    background: var(--color-os-btn);
+  }
+  .dali-btn--danger {
+    color: var(--color-os-danger);
+  }
+  .dali-btn--destructive {
+    background: var(--color-os-danger-fill);
+    color: #ffffff;
+  }
+  .dali-btn--destructive:hover {
+    background: color-mix(in srgb, var(--color-os-danger-fill) 88%, black);
+  }
+  .dali-btn:focus-visible {
+    outline: 2px solid var(--color-os-focus);
+    outline-offset: 2px;
+  }
+  .dali-btn:disabled,
+  .dali-btn[aria-disabled="true"] {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+  @media (hover: none) {
+    .dali-btn {
+      min-height: 40px;
+    }
+  }
+}
+
+/* Every field (ui/field-styles.ts). In @layer components so any utility a
    caller passes (w-24, border-os-amber, rounded-full, leading-relaxed) wins. */
 @layer components {
   .os-input {
@@ -2726,46 +2537,17 @@ html.dark .guest-page {
 
   .os-input--field,
   .os-input--quiet {
+    height: 34px;
+    padding: 0 10px;
     border: 1px solid var(--color-os-field-edge);
-    border-radius: var(--radius-lg);
+    border-radius: 8px;
     background-color: var(--color-os-field);
+    font-size: 13px;
     color: var(--color-os-fg);
-    transition: color 0.15s, background-color 0.15s, border-color 0.15s;
+    transition: border-color 0.15s, box-shadow 0.15s;
   }
-  .os-input--field:read-only,
-  .os-input--quiet:read-only {
-    color: var(--color-os-grey);
-  }
-  .os-input--field:focus,
-  .os-input--quiet:focus {
-    border-color: var(--color-os-focus);
-  }
-  .os-input--field[aria-invalid="true"],
-  .os-input--quiet[aria-invalid="true"] {
-    border-color: var(--color-destructive);
-  }
-
-  .os-input--quiet {
-    border-color: transparent;
-    background-color: transparent;
-  }
-  .os-input--quiet:hover:not(:disabled):not(:focus) {
-    border-color: var(--color-os-container);
-  }
-  .os-input--quiet:focus {
-    background-color: var(--color-os-field);
-  }
-  .os-input--quiet[aria-invalid="true"] {
-    border-color: var(--color-destructive);
-  }
-
   .os-input--sm:not(.os-input--bare) {
-    padding: 0.375rem 0.625rem;
-    font-size: 13px;
-  }
-  .os-input--md:not(.os-input--bare) {
-    padding: 0.5rem 0.75rem;
-    font-size: 13px;
+    height: 32px;
   }
   .os-input--lg:not(.os-input--bare) {
     height: var(--spacing-os-touch);
@@ -2777,7 +2559,43 @@ html.dark .guest-page {
       font-size: 15px;
     }
   }
-
+  textarea.os-input--field,
+  textarea.os-input--quiet {
+    height: auto;
+    padding: 7px 10px;
+  }
+  /* A picker's button, or a box around a bare input: the same field, as wide
+     as its place asks. */
+  .os-trigger {
+    width: auto;
+  }
+  .os-trigger:hover:not(:disabled):not(:focus-within) {
+    border-color: var(--color-os-grey);
+  }
+  .os-input--field:read-only:not(button, div, label),
+  .os-input--quiet:read-only:not(button, div, label) {
+    color: var(--color-os-grey);
+  }
+  .os-input--quiet {
+    border-color: transparent;
+    background-color: transparent;
+  }
+  .os-input--quiet:hover:not(:disabled):not(:focus) {
+    border-color: var(--color-os-container);
+  }
+  .os-input--field:focus,
+  .os-input--quiet:focus,
+  .os-trigger:focus-within,
+  .os-trigger[aria-expanded="true"] {
+    border-color: var(--color-os-focus);
+    background-color: var(--color-os-field);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-os-focus) 25%, transparent);
+  }
+  .os-input--field[aria-invalid="true"],
+  .os-input--quiet[aria-invalid="true"],
+  .os-trigger:has([aria-invalid="true"]) {
+    border-color: var(--color-destructive);
+  }
   .os-input--guest.os-input--field,
   .os-input--guest.os-input--quiet {
     font-family: var(--font-os);
@@ -2801,6 +2619,7 @@ html.dark .guest-page {
   }
 
   .os-input--auth.os-input--field {
+    font-weight: 400;
     padding: 0 0.75rem;
     font-size: var(--text-sm, 14px);
     color: var(--color-foreground);

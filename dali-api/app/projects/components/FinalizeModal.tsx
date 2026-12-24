@@ -474,7 +474,7 @@ export function FinalizeModal({
                 type="button"
                 disabled={savingFields || running}
                 onClick={cancelFields}
-                className={buttonClasses("secondary")}
+                className={buttonClasses("ghost")}
               >
                 Cancel
               </button>

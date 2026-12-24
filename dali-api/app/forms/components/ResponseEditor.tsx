@@ -282,7 +282,7 @@ export function ResponseEditFooter({ editor, onCancel }: { editor: ResponseEdito
       ) : (
         dirty && <span className="mr-auto text-xs text-os-grey">Unsaved changes</span>
       )}
-      <Button variant="secondary" onClick={onCancel}>
+      <Button variant="ghost" onClick={onCancel}>
         Cancel
       </Button>
       <Button variant="primary" disabled={!dirty || saving} onClick={() => void editor.save()}>

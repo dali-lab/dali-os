@@ -141,7 +141,7 @@ export function BookingModal({
             onChange={setRoomId}
             ariaLabel="Room"
             disabled={onlyTime || started}
-            buttonClassName={chrome.formTrigger}
+            buttonClassName="w-full"
           />
         </div>
         <div className="os-field-group">
@@ -152,7 +152,7 @@ export function BookingModal({
             value={date}
             onChange={(v) => v && setDate(v)}
             disabled={wholeSeries || started}
-            buttonClassName={chrome.formTrigger}
+            buttonClassName="w-full"
           />
         </div>
         <div className="os-field-row">
@@ -176,7 +176,6 @@ export function BookingModal({
               anchorLocal={`${date}T${start}`}
               terms={terms}
               labelClassName="os-field-label"
-              fieldClassName={chrome.formTrigger}
             />
             {repeatNeedsEnd && (
               <p className="text-xs text-destructive">

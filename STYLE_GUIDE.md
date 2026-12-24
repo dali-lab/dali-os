@@ -227,10 +227,10 @@ Sizes below are rendered pixels at the 15px root.
 | -------------------------- | --------------------- | ------------------------------------------------------- |
 | Page title                 | `chrome.pageTitle`    | `text-2xl` (22.5px), bold, Mulish (`font-os`)           |
 | Section title              | `chrome.sectionTitle` | `text-base` (15px), semibold, heading face              |
-| Dialog title               | `MODAL_TITLE_CLASS` (via `ModalHeader`) | `text-xl` (18.75px), heading face, `font-semibold` |
+| Dialog title               | `MODAL_TITLE_CLASS` (via `ModalHeader`) | 18px, bold |
 | Panel eyebrow              | `chrome.heading`      | `text-xs`, semibold, uppercase, `tracking-widest`, grey |
 | Section header in a dialog | `.os-section-header`  | 12px, bold, uppercase                                   |
-| Field caption              | `.os-field-label`     | 14px, semibold, sentence case, grey (`chrome.fieldLabel` is `text-sm`, 13px) |
+| Field caption              | `.os-field-label`     | 13px, semibold, sentence case |
 | Tab label                  | `Tabs`                | 13px, medium; bold on the open tab                      |
 | Body                       | `chrome.bodyText`     | `text-sm` (13px), grey                                  |
 | Controls, buttons, menus   |                       | 13px (12px for `--sm`)                                  |
@@ -386,91 +386,53 @@ own bell.
 
 ### 6.1 Buttons
 
-Buttons are 13px with an 8px corner.
+`<Button>` (`ui/Button.tsx`), or `buttonClasses(variant, size, className)` on a
+`<Link>`, `<a>` or `<label>`. The look lives in `app.css` under `.dali-btn`, in a
+layer, so a layout class you pass wins. Never build one by hand.
 
-| Button | Class | Look |
+| Kind | Use | Looks like |
 |---|---|---|
-| Primary | `<Button>` / `buttonClasses("primary", size)` | Pastel accent fill, `os-on-accent` label |
-| Solid primary | `<Button solid>` (`.dali-btn--solid`) | Solid accent fill (`--os-accent-ink`) with the page background as its label, for the one decisive action on an auth or onboarding screen; pastel is for everything else |
-| Ghost | `.os-btn-ghost` | Grey text, container fill on hover |
-| Add | `.os-add-btn` (`--sm`, or `chrome.quietBtn`) | Bordered, heavy plus, for "make a new one" |
-| Mode toggle | `.os-edit-btn` + `aria-pressed` | Outlined; fills with the accent when pressed |
-| Page action | `chrome.actionBtn(active)` + `chrome.actionIcon` | 30px (`h-8`), bordered, `rounded-lg`; accent ink and wash when active |
-| Page bar | `PAGE_BAR_BUTTON` | 32px icon square, borderless |
-| Page bar, labelled | `pageBarTextButton(active)` | 32px, 13px grey label (Help, Ask) |
-| Icon only | `IconButton` (`ui/IconButton.tsx`) | Label becomes the tooltip and accessible name; `tone="destructive"`, `shortcut`, `tooltipSide` |
+| Main (`primary`) | The one thing this view is for. One per view. The page's create action is a main button with a plus | Pastel section fill, `os-on-accent` label |
+| Grey (`secondary`) | Everything else | `os-btn` fill, no border, full text color |
+| Ghost (`ghost`) | Cancel and other quiet actions | Label only, grey fill on hover |
+| Destructive (`secondary` with `tone="danger"`) | Removes, rejects or withdraws | Grey button, red label |
+| Filled red (`destructive`) | The confirm button inside a destructive dialog, and nowhere else | `os-danger-fill`, white label |
 
-`<Button>` from `ui/Button.tsx` is restyled inside the shell (`.dali-btn`):
-8px corner, 13px, a fixed 32px height (36px for `size="md"`), primary on the
-pastel accent, secondary outlined, ghost quiet, `destructive` filled red (what
-destructive confirms use). Sizes `xs`, `sm`, `md`. `tone="danger"` turns a
-secondary or ghost label to the danger ink (`--color-os-red`) without filling
-it. For a `<Link>` or a bare submit button, `buttonClasses(variant, size,
-className, solid, tone)` gives the same dress. Use it freely.
+- Two heights: 32px (13px label, 12px side padding, 8px corners), the default,
+  and `size="sm"`, 28px (12px label, 6px corners), inside a row or a card. 40px
+  tall on touch screens. Labels are weight 600.
+- A toggle is a grey button with `aria-pressed`.
+- Focus is a 2px `os-focus` ring with a 2px gap.
+- `solid` is for the one decisive action on an auth or onboarding screen.
+- Icon only: `IconButton`. Its label is the tooltip and the accessible name.
 
-The `.os-edit-btn--sm` / `--strong` modifiers exist but have one or two users
-each; don't reach for them in new code.
+### 6.2 Forms and fields
 
-Secondary actions on cards and list rows ("Open", "Mark as read") are
-icon-only `IconButton`s in the card's top right. Choices the user must make
-(Accept / Maybe / Decline) keep visible text; on dense task cards they are
-26px chips (`.os-cta`).
-
-### 6.2 Forms
-
-- Wrap the form in `chrome.formClass` (`.os-form`). Inside the shell it dresses
-  native inputs, selects, textareas and the `Select` / `DateField` popover
-  triggers with the well fill, container hairline, 8px corner, 13px type and
-  accent focus border. Fields then carry only sizing classes.
-- `.os-form` matches inputs **by type**. Always write `type="text"`; an input
-  with no type renders bare.
-- Captions: `label > span:first-child` and `dt` inside `.os-form` get the
-  caption style automatically (14px semibold, sentence case). A caption inside
-  a `<div>` must name `.os-field-label`.
-- Layout with `.os-field-group` (stacked caption and field) and
-  `.os-field-row` (side-by-side groups). `.os-field-hint` for help text,
-  `.os-required-mark` for the asterisk.
-- Invalid fields: pass `invalid` to `FormField` to set `aria-invalid`. The
-  field gets the red (`--color-destructive`) border inside `.os-form`. Show the
-  message beneath it in the error style; do not color the label.
-- Outside a form: `chrome.formTrigger` for a lone Select trigger,
-  `chrome.compactField` for a field in a table cell or toolbar.
-- Read-then-edit records: `.os-form-readonly` shows the same form as plain
-  labels and values until the pencil flips it.
-- Text entry goes through one family in `ui/`; reach for the first that fits:
-  - `FormField`: a captioned field in a form (label, hint, `invalid`). Text,
-    email, url, number, password, tel, or `multiline`.
-  - `TextInput` / `TextArea`: the bare control when the caption is laid out
-    separately. `size` sm, md or lg (lg is 16px type below the `sm`
-    breakpoint, 15px above, so iOS does not zoom on focus; 44px tall, `os-touch`);
-    `invalid`, `mono`, `align="right"` (tabular numbers), `chars` (the native
-    `size`). `variant`: `field`
-    (well fill, hairline), `quiet` (field geometry, no fill or border at rest;
-    hairline on hover, accent border and well fill on focus; for inline
-    editors that read as text until touched), `bare` (borderless, transparent,
-    inheriting type, for a title, chip or table cell). `tone`: `os`, `guest`
-    (booking pages), `auth` (sign-in forms, which ignores `size`). `TextArea`
-    adds `resize`, and
-    `autosize` with `maxRows` to grow with its content.
-  - The look lives in `.os-input` classes in `@layer components` (`app.css`),
-    so caller classes override the base look (`w-24`, `border-os-amber`,
-    `rounded-full`, `leading-relaxed`). Prefer a variant or tone over an
-    override, and put `className` only on what is genuinely one-off.
-  - `InlineEdit`: a bare (or `variant="quiet"`) field that saves on Enter or
-    blur and restores on Escape (page titles, rail names). Skips unchanged and
-    empty values unless `allowEmpty`. Also `fit`, `selectOnFocus`, `id`.
-  - `Composer`: an autosizing message box. Enter sends, Shift+Enter adds a
-    line, IME composition never sends. `trailing` holds the send button. With
-    `name` and `defaultValue` and no `onSubmit` it is uncontrolled and Enter
-    submits the enclosing form. `submitKey="mod-enter"` sends on ⌘Enter
-    instead.
-  - `NumberField`: a small box for whole or decimal numbers. Controlled with
-    `onCommit`, or `name` + `defaultValue` inside a plain form.
-  - `SearchInput`: `size` xs to lg; `variant="bare"` inside another surface
-    (command palette, pickers); `leading` swaps the search glyph for a scope
-    chip. Its focus is a soft accent ring, not the border.
-  - `CodeInput`: one-time code boxes. `tone="auth"` for sign-in, `"guest"` for
-    booking.
+- One look for every control: text, area, select, date, time, combobox,
+  multi-select, number and search. `os-field` fill, 1px `os-field-edge`, 8px
+  corners, 13px text. 34px tall in forms, 32px in toolbars (`size="sm"`).
+- Focus: the edge turns `os-focus` with a 3px halo at 25%, in every section.
+  Never the section color, which reads as an error in Core. An error is a red
+  edge with a message.
+- The component owns the look (`ui/field-styles.ts`, `.os-input` in `app.css`).
+  A caller passes layout classes only, such as a width. For a picker drawn as a
+  chip or a plain value, pass `bare` and the whole look.
+- Label: 13px at 600, above the field. "Optional" in faint text beside it. Hint
+  or error in 12px below. `FormField` does all three (`optional`, `hint`,
+  `error`).
+- Checkbox: 16px square, 4px corners, 1.5px edge. Radio: round. The round tick is
+  only for marking work done (tasks, checklists, attendance).
+- `chrome.formClass` (`.os-form`) lays out captions. It does not dress fields.
+  `.os-field-group` stacks a caption and its field, `.os-field-row` sets groups
+  side by side. `.os-form-readonly` shows a record as plain values.
+- On touch screens a field's text is 16px, or iOS zooms the page.
+- Pick the first that fits:
+  - `FormField`: a captioned text field, or `multiline`.
+  - `TextInput` / `TextArea`: the bare control. `variant` is `field`, `quiet`
+    (reads as text until touched) or `bare`. `TextArea` can `autosize`.
+  - `InlineEdit`: saves on Enter or blur, restores on Escape.
+  - `Composer`: a message box. Enter sends, Shift+Enter adds a line.
+  - `NumberField`, `CodeInput`, `SearchInput`.
   - Choice groups that post with a plain `<Form>`: `Segmented` with `name`
     (`look` track or tiles), `ToggleChipGroup` with `name` for several
     values, `Radio` with children when the whole row is the option.
@@ -488,7 +450,7 @@ icon-only `IconButton`s in the card's top right. Choices the user must make
 
 ### 6.3 Dialogs
 
-- Card: `modalCardClass(size)`, which is `.os-modal-card` (12px corner,
+- Card: `modalCardClass(size)`, which is `.os-modal-card` (`os-raised`, 12px corner,
   hairline, cast shadow, 20px padding) capped at 85vh and scrolling inside.
 - Dialogs portal to `<body>` and still get the shell dress: `useOsShellRoot`
   puts `.os-shell` on `<html>`. Write shell rules as `.os-shell .x` so they
@@ -503,9 +465,9 @@ icon-only `IconButton`s in the card's top right. Choices the user must make
 - Furniture: `ModalHeader` (title in `MODAL_TITLE_CLASS`, optional subtitle and
   `actions`, a `.os-icon-btn` close; `hideClose`, `closeLabel`) and
   `ModalFooter` (a ghost Cancel then your buttons, `gap-2`, `mt-6`;
-  `cancelLabel`, `cancelDisabled`). `.os-modal-divider` and
-  `.os-section-header` divide a long dialog. The older `.os-modal-title` and
-  `.os-modal-footer` classes have one or two users; don't add more.
+  `cancelLabel`, `cancelDisabled`). The title is 18px, the close button is top
+  right, and the actions sit bottom right. No divider lines; a long dialog is
+  split by `.os-section-header`.
 - A side sheet is `Drawer` (`ui/Drawer.tsx`, built on `Modal`): `title`,
   `headerActions`, a pinned `footer`, `width` 360 or 480, `side` right
   (default) or left (mobile nav).

@@ -9,7 +9,6 @@ import { roleColor } from "~/calendar/lib/event-block";
 // textarea. Each of those sizes itself from its own intrinsic content — the
 // native date/time widgets and the select spinner all differ, and by locale —
 // so equal padding does not produce equal heights. Pin them instead.
-export const FIELD_BASE = "h-9 px-2 text-sm border";
 
 // Overlay-by-default, toggle-to-narrow chip row above the Timesheet grid —
 // mirrors SubCalendarRow's toggle-chip pattern but is a pure client-side
@@ -90,7 +89,7 @@ export function RoleSelectField({
   value: string;
   onChange: (next: string) => void;
 }) {
-  const { fieldLabel, compactField } = useOsChrome();
+  const { fieldLabel } = useOsChrome();
   const parsed = parseRoleOptionKey(value);
   return (
     <label htmlFor={id} className={fieldLabel}>
@@ -100,12 +99,8 @@ export function RoleSelectField({
         onChange={onChange}
         placeholder="Select a role…"
         options={myRoles.map((r) => ({ value: roleOptionKey(r), label: r.label }))}
-        buttonClassName={cn(
-          FIELD_BASE,
-          compactField,
-          value ? "border-border" : "border-destructive",
-          "inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40",
-        )}
+        buttonClassName="w-full"
+        invalid={!value}
       />
       <input type="hidden" name="assignmentType" value={parsed?.assignmentType ?? ""} />
       <input type="hidden" name="roleRefId" value={parsed?.roleRefId ?? ""} />

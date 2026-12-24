@@ -58,7 +58,7 @@ export function RejectForm({
             value: r,
             label: PARTNER_REJECT_REASON_LABELS[r],
           }))}
-          buttonClassName="w-full rounded-md border border-border bg-os-field px-2 py-1.5 text-sm inline-flex items-center justify-between gap-1"
+          buttonClassName="w-full"
         />
       </label>
       <label className="flex flex-col gap-1 text-xs">

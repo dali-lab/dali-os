@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import { Combobox, type SelectOption } from "~/components/ui/floating";
-import { useSelectTriggerClass } from "~/components/ui/floating/os-styles";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { buttonClasses } from "~/components/ui/Button";
 import { cn } from "~/lib/cn";
@@ -96,7 +95,6 @@ export function RecordingTranscript({ rec }: { rec: UseMeetingRecording }) {
 }
 
 function SpeakerChip({ speakerKey, rec }: { speakerKey: string; rec: UseMeetingRecording }) {
-  const triggerClass = useSelectTriggerClass();
   const line = rec.lines.find((l) => l.speaker === speakerKey);
   const label = line ? speakerLabelFor(line, rec.speakerCounts, rec.speakers, rec.roster, rec.speakerNames) : speakerKey;
   const lineCount = lineCountFor(rec.lines, speakerKey);
@@ -173,7 +171,7 @@ function SpeakerChip({ speakerKey, rec }: { speakerKey: string; rec: UseMeetingR
           placeholder={label}
           ariaLabel={`Rename ${label}`}
           emptyLabel={isSearchableQuery(query) ? "No matches" : "Type to search lab members"}
-          className={triggerClass}
+          className="w-full"
         />
         <span className="text-[11px] text-muted-foreground">{lineCountLabel(lineCount)}</span>
       </div>

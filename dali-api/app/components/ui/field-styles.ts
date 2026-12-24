@@ -27,6 +27,11 @@ export function fieldClass({
   );
 }
 
+/** The box a picker's trigger wears, so it matches a text input beside it. */
+export function fieldTriggerClass(size: "sm" | "md" = "md") {
+  return cn(fieldClass({ variant: "field", size }), "os-trigger");
+}
+
 export function mergeRefs<T>(...refs: Array<React.Ref<T> | undefined>) {
   return (node: T | null) => {
     for (const ref of refs) {

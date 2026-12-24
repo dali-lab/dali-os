@@ -1,3 +1,4 @@
+import { buttonClasses } from "~/components/ui/Button";
 import { useEffect, useState, type ReactNode } from "react";
 import { useFetcher, useNavigate } from "react-router";
 import { CalendarDays, ChevronDown, ListFilter, Loader2 } from "lucide-react";
@@ -5,7 +6,7 @@ import { cn } from "~/lib/cn";
 import { Avatar } from "~/components/ui/Avatar";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { Popover } from "~/components/ui/floating";
-import { OS_PANEL_CLASS, filterPillClass } from "~/components/ui/floating/styles";
+import { OS_PANEL_CLASS } from "~/components/ui/floating/styles";
 import type { GalleryFilters } from "~/community/lib/gallery.server";
 import { galleryFeedHref } from "~/community/lib/gallery";
 
@@ -18,7 +19,7 @@ export function GalleryFilterMenu({ active, userId }: { active: ActiveFilters; u
       ariaLabel="Filter"
       panelClassName={cn(OS_PANEL_CLASS, "flex w-72 flex-col gap-1")}
       trigger={(open) => (
-        <button type="button" className={cn(filterPillClass(), "shrink-0 gap-2 px-3", open && "border-os-accent")}>
+        <button type="button" className={buttonClasses("secondary", "md", "shrink-0")}>
           <ListFilter className="h-3.5 w-3.5" aria-hidden />
           Filter
           <ChevronDown className="h-3.5 w-3.5 text-os-grey" aria-hidden />

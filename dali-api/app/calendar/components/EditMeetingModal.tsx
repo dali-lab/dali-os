@@ -100,8 +100,6 @@ function timeToMinutes(t: string): number {
   return (h ?? 0) * 60 + (m ?? 0);
 }
 
-const fieldClass =
-  "w-full px-3.5 py-2.5 text-sm border border-border rounded-[10px] bg-os-field text-foreground focus:outline-none focus:ring-2 focus:ring-os-focus";
 const labelClass =
   "block text-[11px] font-bold text-muted-foreground uppercase tracking-[0.08em] mb-2";
 
@@ -605,7 +603,6 @@ export function EditMeetingModal({
           <MeetingNoteFields
             note={note}
             surface="edit"
-            fieldClass={fieldClass}
             labelClass={labelClass}
             meetingTitle={title}
             meetingId={meetingId}

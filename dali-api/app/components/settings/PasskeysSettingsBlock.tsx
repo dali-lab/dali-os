@@ -3,7 +3,6 @@ import { Button, buttonClasses } from "~/components/ui/Button";
 import { KeyRound, Pencil, Plus } from "lucide-react";
 import { useDialog } from "~/components/ui/dialog";
 import { IconButton } from "~/components/ui/IconButton";
-import { useOsChrome } from "~/components/os-chrome";
 import { getAuthenticatorLabel } from "~/lib/passkey-authenticators";
 import {
   SettingsEmptyRow,
@@ -193,7 +192,6 @@ export function AddPasskeyButton({ state }: { state: PasskeysState }) {
 }
 
 export function PasskeysList({ state }: { state: PasskeysState }) {
-  const { actionBtn } = useOsChrome();
   const { passkeys, error, editingId, editValue, setEditValue, savingRename } = state;
 
   return (
@@ -236,7 +234,7 @@ export function PasskeysList({ state }: { state: PasskeysState }) {
                     <Button type="submit" variant="primary" disabled={savingRename}>
                       Save
                     </Button>
-                    <button type="button" className={buttonClasses("secondary")} onClick={state.cancelRename}>
+                    <button type="button" className={buttonClasses("ghost")} onClick={state.cancelRename}>
                       Cancel
                     </button>
                   </form>

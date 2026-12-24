@@ -291,7 +291,7 @@ export default function PayrollReconcile() {
         actions={
           <>
             <TermFilter terms={data.terms} selected={data.selected} />
-            <button type="button" className={buttonClasses("secondary")} onClick={() => setUploadOpen(true)}>
+            <button type="button" className={buttonClasses("primary")} onClick={() => setUploadOpen(true)}>
               <Upload className="h-4 w-4" strokeWidth={2.5} /> Import TimesheetX
             </button>
             {hasData && (
@@ -508,7 +508,6 @@ function ChartStringEntry({
   projectName: string;
   termId: string;
 }) {
-  const { actionBtn } = useOsChrome();
   const fetcher = useFetcher<SetChartStringResult>();
   const [editing, setEditing] = useState(false);
   const saving = fetcher.state !== "idle";
@@ -554,7 +553,7 @@ function ChartStringEntry({
       <Button variant="primary" type="submit" disabled={saving}>
         {saving ? "Saving…" : "Save"}
       </Button>
-      <button type="button" onClick={() => setEditing(false)} className={buttonClasses("secondary")}>
+      <button type="button" onClick={() => setEditing(false)} className={buttonClasses("ghost")}>
         Cancel
       </button>
       {result && !result.ok && <span className="w-full text-xs text-destructive">{result.error}</span>}

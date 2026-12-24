@@ -176,7 +176,6 @@ type MeetingNoteFieldsProps = {
   /** "create" adds the Meeting notes and Whiteboard checkboxes; "note" always
    *  makes a note; "edit" changes the notebook an existing meeting files into. */
   surface?: "create" | "note" | "edit";
-  fieldClass: string;
   labelClass: string;
   meetingTitle?: string;
   meetingId?: string | null;
@@ -210,7 +209,6 @@ export function MeetingNoteFields(props: MeetingNoteFieldsProps) {
 function LegacyMeetingNoteFields({
   note,
   surface = "note",
-  fieldClass,
   labelClass,
   meetingTitle = "",
   meetingId = null,
@@ -458,7 +456,7 @@ function LegacyMeetingNoteFields({
                 { value: "", label: "Default template" },
                 ...templates.map((t) => ({ value: t.id, label: t.title })),
               ]}
-              buttonClassName={`${fieldClass} inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40`}
+              buttonClassName="w-full"
             />
           </div>
         </div>

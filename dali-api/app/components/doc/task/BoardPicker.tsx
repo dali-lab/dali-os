@@ -54,7 +54,6 @@ export function BoardPicker({
       {(close) => (
         <div className="flex w-64 flex-col gap-1">
           <SearchInput
-            size="xs"
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}

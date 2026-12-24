@@ -72,7 +72,7 @@ export function DriveBulkBar({
       )}
       {onBulkDelete && (
         <Button
-          variant="destructive"
+          variant="secondary" tone="danger"
           data-testid="drive-bulk-delete"
           onClick={() => onBulkDelete(selectedItems)}
         >

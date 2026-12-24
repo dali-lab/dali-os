@@ -124,7 +124,6 @@ export function SessionDialog({
                   anchorLocal={anchor}
                   terms={terms}
                   labelClassName="sr-only"
-                  fieldClassName="h-9 w-full max-w-xs rounded-lg px-3 text-sm"
                 />
               </div>
             </div>

@@ -100,7 +100,7 @@ export function CreateKeyDialog({
         </fieldset>
         <div className={chrome.fieldLabel}>
           <span id={`${titleId}-expires`}>Expires</span>
-          <Select name="expiry" defaultValue={defaultExpiry} options={expiryOptions} ariaLabel="Expires" buttonClassName={chrome.formTrigger} />
+          <Select name="expiry" defaultValue={defaultExpiry} options={expiryOptions} ariaLabel="Expires" buttonClassName="w-full" />
           <span className="text-xs font-normal text-os-muted">
             {isService
               ? "The responsible member gets a reminder a week before a key expires."

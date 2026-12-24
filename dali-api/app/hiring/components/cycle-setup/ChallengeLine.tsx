@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useFetcher } from "react-router";
 import { Plus, X } from "lucide-react";
-import { useOsChrome } from "~/components/os-chrome";
 import { buttonClasses } from "~/components/ui/Button";
 import { Select, Tooltip } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import { formatVersionName, type VersionLabelInput } from "~/lib/formatVersion";
 import { DomainSubRow, SubRowEmpty, SubRowVersion } from "./DomainSubRow";
-import { AlertIcon, rowTrigger } from "./SetupCard";
+import { AlertIcon } from "./SetupCard";
 
 export type DomainChallenge = {
   forms: ({ id: string; formId: string } & VersionLabelInput)[];
@@ -22,7 +21,6 @@ export function ChallengeFormPicker({ pickable, onAdd, onCancel }: {
   onAdd: (formId?: string) => void;
   onCancel: () => void;
 }) {
-  const { formTrigger } = useOsChrome();
   const small = buttonClasses("secondary");
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -34,7 +32,7 @@ export function ChallengeFormPicker({ pickable, onAdd, onCancel }: {
             placeholder="Pick a form"
             onChange={(id) => id && onAdd(id)}
             options={pickable.map((f) => ({ value: f.id, label: f.name }))}
-            buttonClassName={rowTrigger(formTrigger)}
+            buttonClassName="w-full"
           />
         </div>
       )}

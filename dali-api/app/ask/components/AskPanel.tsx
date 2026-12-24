@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 import { PanelFrame } from "~/components/side-panel/PanelFrame";
 import { PageBarPortal } from "~/components/shell/page-bar-slot";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { Composer as MessageComposer } from "~/components/ui/Composer";
 import { cn } from "~/lib/cn";
@@ -343,7 +343,7 @@ function Composer({
             <button
               type="button"
               onClick={onStop}
-              className="flex h-[30px] shrink-0 items-center gap-1.5 rounded-os-item border border-os-container px-2.5 text-[13px] text-os-grey transition-colors hover:bg-os-hover"
+              className={buttonClasses("secondary", "md", "shrink-0")}
             >
               <Square className="h-2.5 w-2.5 fill-current" aria-hidden />
               Stop

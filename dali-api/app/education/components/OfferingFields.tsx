@@ -118,7 +118,7 @@ export function OfferingFields({
                       { value: "Miniseries", label: "Miniseries (multi-session, reviewed)" },
                       { value: "Fellowship", label: "Fellowship (multi-term, reviewed)" },
                     ]}
-                    buttonClassName={INPUT}
+                    buttonClassName="w-full"
                   />
                 </span>
               </Tooltip>

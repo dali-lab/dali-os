@@ -385,7 +385,7 @@ export function BannerEditor({ data }: { data: EditorData }) {
                   <Select
                     value={draft.triggerPath ?? undefined}
                     ariaLabel="Page"
-                    buttonClassName={os.formTrigger}
+                    buttonClassName="w-full"
                     options={BANNER_PAGES.map((p) => ({ value: p.path, label: p.label }))}
                     onChange={(triggerPath) => patch({ triggerPath })}
                   />
@@ -442,7 +442,7 @@ export function BannerEditor({ data }: { data: EditorData }) {
                     value={draft.untilFormId || undefined}
                     ariaLabel="Form"
                     placeholder="Pick a form"
-                    buttonClassName={os.formTrigger}
+                    buttonClassName="w-full"
                     options={data.forms.map((f) => ({
                       value: f.id,
                       label: f.name,
@@ -465,11 +465,11 @@ export function BannerEditor({ data }: { data: EditorData }) {
             <div className="grid gap-3 sm:grid-cols-2">
               <div className={os.fieldLabel}>
                 Starts showing
-                <DateField mode="datetime-local" value={draft.startsAt} onChange={(startsAt) => patch({ startsAt })} ariaLabel="Starts showing" buttonClassName={os.formTrigger} />
+                <DateField mode="datetime-local" value={draft.startsAt} onChange={(startsAt) => patch({ startsAt })} ariaLabel="Starts showing" buttonClassName="w-full" />
               </div>
               <div className={os.fieldLabel}>
                 Stops showing
-                <DateField mode="datetime-local" value={draft.endsAt} onChange={(endsAt) => patch({ endsAt })} ariaLabel="Stops showing" buttonClassName={os.formTrigger} />
+                <DateField mode="datetime-local" value={draft.endsAt} onChange={(endsAt) => patch({ endsAt })} ariaLabel="Stops showing" buttonClassName="w-full" />
               </div>
             </div>
           </Panel>

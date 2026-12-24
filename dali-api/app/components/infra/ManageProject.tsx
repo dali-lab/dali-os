@@ -239,7 +239,6 @@ function FlySection({ project: p, data, infra }: { project: ProjectFleet; data: 
 
 function NeonSection({ project: p, data, infra }: { project: ProjectFleet; data: ManageContext; infra: InfraApi }) {
   const dialog = useDialog();
-  const { actionBtn } = useOsChrome();
   if (!p.neonOrgId) return null;
   const projects = p.neon?.projects ?? [];
 

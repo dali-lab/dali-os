@@ -164,7 +164,6 @@ function DailyUsage({
   capped: boolean;
 }) {
   const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
-  const { actionBtn } = useOsChrome();
   const busy = fetcher.state !== "idle";
   const pct = dailyCap ? Math.round((todayCount / dailyCap) * 100) : null;
 
@@ -236,7 +235,7 @@ function SenderRow({ sender: s, canConnect }: { sender: SenderInfo; canConnect: 
   const timeZone = useUserTimeZone();
   const fetcher = useFetcher();
   const dialog = useDialog();
-  const { actionBtn, iconBtn } = useOsChrome();
+  const { iconBtn } = useOsChrome();
   const state = senderState(s);
 
   const disable = async () => {

@@ -17,7 +17,7 @@ export function RoleSelect({
     <Select<Role>
       value={value}
       ariaLabel={`Role for ${memberName}: ${value}`}
-      buttonClassName={STAFFING_CONTROL}
+      buttonClassName={STAFFING_CONTROL} bare
       options={[
         { value: "mentor", label: "Mentor", description: "Guides a mentee in their domain" },
         { value: "mentee", label: "Mentee", description: "Paired with a mentor at finalize" },

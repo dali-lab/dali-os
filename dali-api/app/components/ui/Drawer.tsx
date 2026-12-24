@@ -57,7 +57,7 @@ export function Drawer({ open, onClose, title, headerActions, labelledBy, childr
         </div>
       )}
       <div className="flex min-h-0 flex-1 flex-col">{children}</div>
-      {footer && <div className="shrink-0 border-t border-os-container px-5 py-3.5">{footer}</div>}
+      {footer && <div className="shrink-0 px-5 py-3.5">{footer}</div>}
     </Modal>
   );
 }

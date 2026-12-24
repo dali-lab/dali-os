@@ -12,7 +12,6 @@ import {
 } from "~/hiring/lib/start-terms";
 import { APPLICATION_TZ, getZonedYMD } from "~/lib/timezone";
 import { cn } from "~/lib/cn";
-import { rowTrigger } from "./SetupCard";
 
 function toYmd(iso: Date | string | null): string {
   if (!iso) return "";
@@ -53,7 +52,7 @@ export function TermDatesCard({
   /** Cycles whose decisions go out by email. */
   showRespondBy?: boolean;
 }) {
-  const { panel, panelPad, sectionTitle, bodyText, fieldLabel, formTrigger } = useOsChrome();
+  const { panel, panelPad, sectionTitle, bodyText, fieldLabel } = useOsChrome();
   const fetcher = useFetcher();
   const [term, setTerm] = useState(termId ?? "");
   const [open, setOpen] = useState(toYmd(openDate));
@@ -64,7 +63,6 @@ export function TermDatesCard({
   // The open date is fixed once applications have opened.
   const openLocked = cycleStatus !== "Draft";
   // One row height for the term dropdown, the date fields (h-9) and Save.
-  const termTrigger = rowTrigger(formTrigger);
 
   // Eligibility follows the term picked ABOVE, not the saved one, so moving the
   // cycle's term immediately narrows what can be offered. The server re-floors
@@ -96,7 +94,7 @@ export function TermDatesCard({
             placeholder="Pick a term"
             onChange={setTerm}
             options={termFilterOrder(termOptions, { includeAll: false })}
-            buttonClassName={termTrigger}
+            buttonClassName="w-full"
           />
         </div>
         <div className={fieldLabel}>
@@ -109,7 +107,7 @@ export function TermDatesCard({
             disabled={openLocked}
             ariaLabel="Applications open"
             className="w-44"
-            buttonClassName={termTrigger}
+            buttonClassName="w-full"
           />
         </div>
         <div className={fieldLabel}>
@@ -121,7 +119,7 @@ export function TermDatesCard({
             onChange={setClose}
             ariaLabel="Applications close"
             className="w-44"
-            buttonClassName={termTrigger}
+            buttonClassName="w-full"
           />
         </div>
         <button type="submit" disabled={fetcher.state !== "idle"} className={buttonClasses("primary", "md")}>
@@ -149,7 +147,7 @@ export function TermDatesCard({
               ariaLabel="Start terms this cycle offers"
               placeholder="Same term as the cycle"
               emptyLabel={term ? "No terms on or after this one" : "Pick a term first"}
-              buttonClassName={termTrigger}
+              buttonClassName="w-full"
             />
           </div>
           <p className="text-xs text-os-grey">
@@ -174,7 +172,7 @@ export function TermDatesCard({
                 onChange={setOfferBy}
                 ariaLabel="Offer response deadline"
                 className="w-44"
-                buttonClassName={termTrigger}
+                buttonClassName="w-full"
               />
             </div>
             <div className={fieldLabel}>
@@ -186,7 +184,7 @@ export function TermDatesCard({
                 onChange={setWaitlistBy}
                 ariaLabel="Waitlist response deadline"
                 className="w-44"
-                buttonClassName={termTrigger}
+                buttonClassName="w-full"
               />
             </div>
           </div>

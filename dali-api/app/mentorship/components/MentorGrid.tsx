@@ -315,7 +315,7 @@ function MentorGroup({
                             { value: group.mentor.id, label: mentorName },
                             ...edit.mentorOptionsFor(row).filter((o) => o.value !== group.mentor.id),
                           ]}
-                          buttonClassName="min-w-[9rem] text-xs"
+                          buttonClassName="min-w-[9rem]"
                         />
                         {row.manual && (
                           <span className="text-[10px] uppercase tracking-wide text-muted-foreground">manual</span>

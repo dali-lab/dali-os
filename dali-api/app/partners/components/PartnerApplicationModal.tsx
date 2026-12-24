@@ -264,7 +264,7 @@ export function PartnerApplicationModal({
                   aria-label="Application title"
                   className="min-w-0 flex-1 text-lg"
                 />
-                <Button type="button" variant="secondary" onClick={() => setEditingTitle(false)}>
+                <Button type="button" variant="ghost" onClick={() => setEditingTitle(false)}>
                   Cancel
                 </Button>
                 <Button type="submit" variant="primary" disabled={!titleDraft.trim()}>
@@ -401,7 +401,7 @@ export function PartnerApplicationModal({
                     value={newSource}
                     onChange={setNewSource}
                     options={CREATE_SOURCES}
-                    buttonClassName="w-full px-2 py-1.5 text-sm border border-border rounded-md bg-os-field text-foreground inline-flex items-center justify-between gap-1"
+                    buttonClassName="w-full"
                   />
                 </label>
                 <label className="os-field-group">
@@ -412,7 +412,7 @@ export function PartnerApplicationModal({
                     options={termOptions.map((t) => ({ value: t.id, label: t.code }))}
                     ariaLabel="Target terms"
                     placeholder="None"
-                    buttonClassName="w-full px-2 py-1.5 text-sm border border-border rounded-md bg-os-field text-foreground inline-flex items-center justify-between gap-1"
+                    buttonClassName="w-full"
                   />
                 </label>
               </div>
@@ -424,7 +424,7 @@ export function PartnerApplicationModal({
                   options={domainOptions.map((d) => ({ value: d.id, label: d.name }))}
                   ariaLabel="Domains"
                   placeholder="None"
-                  buttonClassName="w-full px-2 py-1.5 text-sm border border-border rounded-md bg-os-field text-foreground inline-flex items-center justify-between gap-1"
+                  buttonClassName="w-full"
                 />
               </label>
               {createError && <p className="text-sm text-destructive">{createError}</p>}
@@ -544,11 +544,11 @@ export function PartnerApplicationModal({
           )}
         </div>
 
-        <div className="flex flex-shrink-0 items-center gap-3 border-t border-border px-5 py-4 sm:px-6">
+        <div className="flex flex-shrink-0 items-center gap-2 px-5 py-4 sm:px-6">
           <div className="ml-auto flex items-center gap-3">
             {isCreate ? (
               <div className="flex gap-2">
-                <button type="button" onClick={() => void guardedClose()} className={buttonClasses("secondary")}>
+                <button type="button" onClick={() => void guardedClose()} className={buttonClasses("ghost")}>
                   Cancel
                 </button>
                 <Button

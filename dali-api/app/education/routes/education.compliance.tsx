@@ -449,7 +449,6 @@ export default function CECompliance() {
                         checked={done}
                         onChange={() => go({ member: r.userId, view: null })}
                         aria-label={`Edit CE completion for ${r.name}`}
-                        shape="square"
                         className="items-center"
                         label={
                           <span

@@ -428,7 +428,7 @@ export default function InterviewDetailPage() {
     }
   }, [interview.id])
 
-  const { heading, formTrigger } = useOsChrome()
+  const { heading } = useOsChrome()
   const [selectedReviewId, setSelectedReviewId] = useState<string | null>(submittedReviews[0]?.id ?? null)
   const reviewCards: ReviewsCardReview[] = submittedReviews.map((review: any) => {
     const m = review.cycleReviewer?.user
@@ -661,7 +661,7 @@ export default function InterviewDetailPage() {
                     placeholder="Select a recommendation..."
                     onChange={(v) => setRecommendation(v)}
                     options={RECOMMENDATION_OPTIONS.map((opt) => ({ value: opt, label: opt }))}
-                    buttonClassName={formTrigger}
+                    buttonClassName="w-full"
                   />
                 </div>
                 <button

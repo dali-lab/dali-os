@@ -521,7 +521,7 @@ export function ManageMaterials({
               defaultValue=""
               placeholder="Whole offering"
               options={sessionOptions}
-              buttonClassName={INPUT}
+              buttonClassName="w-full"
             />
           </label>
         )}
@@ -535,7 +535,7 @@ export function ManageMaterials({
               { value: "", label: "Top level" },
               ...folders.map((f) => ({ value: f.id, label: f.title })),
             ]}
-            buttonClassName={INPUT}
+            buttonClassName="w-full"
           />
         </label>
       </AddFormModal>
@@ -605,7 +605,7 @@ function SessionSelect({
         setValue(v);
         onSubmit(pageId, v);
       }}
-      buttonClassName="text-xs py-0.5 px-2 border border-border rounded min-w-[110px]"
+      buttonClassName="min-w-[110px]"
       ariaLabel="Assign to session"
     />
   );
@@ -842,7 +842,7 @@ export function ManageAssignments({
                     { value: "Doc", label: "Document (in-app)" },
                     { value: "Complete", label: "Mark complete only" },
                   ]}
-                  buttonClassName={INPUT}
+                  buttonClassName="w-full"
                 />
               </label>
               <label className="block">
@@ -940,7 +940,7 @@ export function ManageAssignments({
                 { value: "Doc", label: "Document (in-app)" },
                 { value: "Complete", label: "Mark complete only" },
               ]}
-              buttonClassName={INPUT}
+              buttonClassName="w-full"
             />
           </label>
         </div>
@@ -955,7 +955,7 @@ export function ManageAssignments({
                 { value: "", label: "Whole offering" },
                 ...sessions.map((s) => ({ value: s.id, label: `Session ${s.sequence}` })),
               ]}
-              buttonClassName={INPUT}
+              buttonClassName="w-full"
             />
           </label>
           <label className="block">

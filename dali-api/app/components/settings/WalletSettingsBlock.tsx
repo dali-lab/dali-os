@@ -4,7 +4,6 @@ import { useFetcher } from "react-router";
 import { RotateCcw, Wallet } from "lucide-react";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
-import { useOsChrome } from "~/components/os-chrome";
 import { SettingsIconTile, settingsDangerBtn } from "~/components/settings/SettingsSection";
 
 export const WALLET_ACTION = "/settings/general";
@@ -14,7 +13,6 @@ export function WalletSettingsBlock({
 }: {
   wallet: { apple: boolean; google: boolean };
 }) {
-  const { actionBtn } = useOsChrome();
   const revokeFetcher = useFetcher<{ error?: string } | null>();
   const [googleBusy, setGoogleBusy] = useState(false);
   const confirmSubmit = useConfirmSubmit();

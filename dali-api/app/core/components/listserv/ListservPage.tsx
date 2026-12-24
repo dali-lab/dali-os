@@ -377,7 +377,7 @@ function SubmissionDetail({
           aria-label="Requested changes"
         />
         <div className="flex justify-end gap-2">
-          <button type="button" className={buttonClasses("secondary")} onClick={() => setAsking(false)}>
+          <button type="button" className={buttonClasses("ghost")} onClick={() => setAsking(false)}>
             Cancel
           </button>
           <Button variant="primary" type="submit" disabled={!feedback.trim() || act.busy}>
@@ -564,7 +564,7 @@ function SubmissionComposer({
         <div className="flex items-center justify-between gap-3">
           <p className="text-xs text-os-muted">Sent from {fromAddress}</p>
           <div className="flex gap-2">
-            <button type="button" className={buttonClasses("secondary")} onClick={onClose}>
+            <button type="button" className={buttonClasses("ghost")} onClick={onClose}>
               Cancel
             </button>
             <Button variant="primary" type="button" disabled={save.busy} onClick={submit}>
@@ -624,7 +624,7 @@ function SubmissionComposer({
               onChange={(sendBy) => setDraft((d) => ({ ...d, sendBy }))}
               ariaLabel="Send by"
               className="sm:w-56"
-              buttonClassName={os.formTrigger}
+              buttonClassName="w-full"
             />
             {draft.sendBy && (
               <button type="button" className={buttonClasses("secondary")} onClick={() => setDraft((d) => ({ ...d, sendBy: "" }))}>
@@ -714,11 +714,11 @@ function MarkSentModal({
             onChange={(v) => v && setSentOn(v)}
             ariaLabel="Sent on"
             className="sm:w-56"
-            buttonClassName={os.formTrigger}
+            buttonClassName="w-full"
           />
         </div>
         <div className="flex justify-end gap-2">
-          <button type="button" className={buttonClasses("secondary")} onClick={onClose}>
+          <button type="button" className={buttonClasses("ghost")} onClick={onClose}>
             Cancel
           </button>
           <Button variant="primary" type="button"
@@ -767,7 +767,7 @@ function ConfigModal({ open, data, onClose }: { open: boolean; data: ListservDat
           <TextInput value={fromAddress} onChange={(e) => setFromAddress(e.target.value)} type="email" />
         </label>
         <div className="flex justify-end gap-2">
-          <button type="button" className={buttonClasses("secondary")} onClick={onClose}>
+          <button type="button" className={buttonClasses("ghost")} onClick={onClose}>
             Cancel
           </button>
           <Button variant="primary" type="button"

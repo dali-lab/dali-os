@@ -35,8 +35,7 @@ export function FieldPair({ children }: { children: ReactNode }) {
   return <div className="os-field-row">{children}</div>;
 }
 
-// A block below the fields — links, attachments, comments — fenced with a rule
-// and named in caps.
+// A named block below the fields: links, attachments, comments.
 export function ModalSection({
   title,
   className,
@@ -47,13 +46,10 @@ export function ModalSection({
   children: ReactNode;
 }) {
   return (
-    <>
-      <div className="os-modal-divider" aria-hidden />
-      <div>
-        <span className={cn("block", "os-section-header")}>{title}</span>
-        <div className={cn("flex flex-col", className)}>{children}</div>
-      </div>
-    </>
+    <div className="mt-6">
+      <span className={cn("block", "os-section-header")}>{title}</span>
+      <div className={cn("flex flex-col", className)}>{children}</div>
+    </div>
   );
 }
 

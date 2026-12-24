@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Eye } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { Select, Tooltip } from "~/components/ui/floating";
-import { filterPillClass } from "~/components/ui/floating/styles";
 import { useOsChrome } from "~/components/os-chrome";
 import { buttonClasses } from "~/components/ui/Button";
 import { useToast } from "~/components/ui/toast";
@@ -427,7 +426,8 @@ function StartTermSelect({
         { value: "", label: defaultCode ? `Cycle default (${defaultCode})` : "No start term" },
         ...options.map((t) => ({ value: t.id, label: t.code })),
       ]}
-      buttonClassName={cn(filterPillClass(), "h-7 w-36 text-sm", missing ? "text-os-red" : !own && "text-os-grey")}
+      size="sm"
+      buttonClassName={cn("w-36", missing ? "text-os-red" : !own && "text-os-grey")}
     />
   );
 }

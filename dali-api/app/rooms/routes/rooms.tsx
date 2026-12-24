@@ -247,7 +247,7 @@ export default function RoomsPage() {
               value={dateKey}
               onChange={(v) => v && setDate(v)}
               className="w-44"
-              buttonClassName={chrome.formTrigger}
+              buttonClassName="w-full"
             />
             <IconButton label="Next day" icon={ChevronRight} onClick={() => setDate(shiftDay(dateKey, 1))} />
           </div>

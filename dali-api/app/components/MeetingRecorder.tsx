@@ -67,7 +67,7 @@ export function MeetingRecorder({
       aria-pressed={rec.phase !== "idle" ? rec.open : undefined}
       data-recording={live || undefined}
       className={cn(
-        settled ? "os-edit-btn os-edit-btn--strong h-8" : buttonClasses("primary"),
+        buttonClasses(settled ? "secondary" : "primary"),
       )}
     >
       {processing ? <ProgressRing fraction={processing.fraction} className={actionIcon} /> : <Mic className={actionIcon} />}

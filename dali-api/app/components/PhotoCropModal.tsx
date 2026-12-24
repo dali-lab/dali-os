@@ -207,7 +207,7 @@ export function PhotoCropModal({
           type="button"
           onClick={onCancel}
           disabled={processing}
-          className={buttonClasses("secondary")}
+          className={buttonClasses("ghost")}
         >
           Cancel
         </button>

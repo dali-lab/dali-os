@@ -5,7 +5,6 @@ import { AlertTriangle, ChevronDown, Plus } from "lucide-react";
 import type { CalendarLinkDTO } from "~/lib/settings-page.server";
 import { cn } from "~/lib/cn";
 import { useConfirmSubmit } from "~/components/ui/dialog";
-import { useOsChrome } from "~/components/os-chrome";
 import { Pill } from "~/components/ui/Pill";
 import { pendingForm, useFetcherErrorToast } from "~/calendar/lib/fetcher-pending";
 import { CALENDAR_CONNECT_URL, describeCalendarSyncError } from "~/calendar/lib/sync-error";
@@ -39,7 +38,6 @@ export function CalendarSettingsBlock({ calendarLinks }: { calendarLinks: Calend
 }
 
 function LinkedAccountRow({ link }: { link: CalendarLinkDTO }) {
-  const { actionBtn } = useOsChrome();
   const removeFetcher = useFetcher<{ error?: string } | null>();
   useFetcherErrorToast(removeFetcher);
   const confirmSubmit = useConfirmSubmit();

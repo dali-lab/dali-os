@@ -25,7 +25,6 @@ function mount(props: Partial<Parameters<typeof TimesheetFields>[0]> = {}) {
         workNote: "",
         onWorkNoteChange: vi.fn(),
         description: "Logs it.",
-        fieldClass: "",
         ...props,
       }),
     ),
@@ -74,7 +73,7 @@ describe("TimesheetFields as a checkbox row (the create modal)", () => {
   it("is a default-size square checkbox", () => {
     mount({ control: "checkbox" });
     const box = container.querySelector("label > span")!;
-    expect(box.className).toContain("h-4");
+    expect(box.className).toContain("h-[16px]");
     expect(container.querySelector("label span[aria-hidden='true']")!.className).not.toContain("rounded-full");
   });
 

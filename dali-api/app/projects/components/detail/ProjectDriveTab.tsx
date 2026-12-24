@@ -46,7 +46,6 @@ import { DriveHistoryContext, useDriveHistory, useDriveHistoryKeys } from "~/com
 import { useDriveFileUpload } from "~/components/drive/useDriveFileUpload";
 import { DriveUploadInput } from "~/components/drive/DriveUploadInput";
 import { useToast } from "~/components/ui/toast";
-import { filterPillClass } from "~/components/ui/floating/styles";
 
 // Project drives hold docs, folders and files. Folders are always shown (the
 // browser never filters them out), so the filter only needs the leaf kinds.

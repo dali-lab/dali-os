@@ -338,7 +338,7 @@ export default function AdminConsoleGroups() {
         <button
           type="button"
           onClick={() => setCreating(true)}
-          className={cn("os-add-btn", groups.length === 0 && "ml-auto")}
+          className={cn(buttonClasses("primary"), groups.length === 0 && "ml-auto")}
         >
           <Plus className="h-4 w-4" strokeWidth={3} aria-hidden />
           New group

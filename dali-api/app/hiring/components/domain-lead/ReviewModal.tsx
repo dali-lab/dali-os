@@ -35,7 +35,7 @@ export function ReviewModal({ review, rubricCriteria, onClose }: {
       containerClassName={modalCardClass("max-w-2xl")}
     >
       <>
-        <div className="flex items-start justify-between pb-4 border-b border-border">
+        <div className="flex items-start justify-between pb-4">
           <div>
             <h2 id="reviewer-detail-title" className="text-lg font-semibold text-foreground">{reviewerName}</h2>
             <div className="mt-1 flex items-center gap-2 text-xs">

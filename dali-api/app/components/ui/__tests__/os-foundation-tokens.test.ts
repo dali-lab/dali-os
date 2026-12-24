@@ -11,7 +11,7 @@ const css = read("app.css");
 function block(selector: string): string {
   const start = css.indexOf(`${selector} {`);
   expect(start, `${selector} block`).toBeGreaterThan(-1);
-  return css.slice(start, css.indexOf("\n}", start));
+  return css.slice(start, css.indexOf("}", start));
 }
 
 function sources(dir: string): string[] {
@@ -54,7 +54,7 @@ describe("accent ink, on-accent label and focus ring", () => {
   });
 
   it("labels the primary button with the on-accent token", () => {
-    expect(block(".os-shell .dali-btn--primary")).toContain("color: var(--color-os-on-accent);");
+    expect(block("  .os-shell .dali-btn--primary")).toContain("color: var(--color-os-on-accent);");
   });
 
   it("leaves no other primary button class or label patch", () => {
@@ -68,21 +68,22 @@ describe("accent ink, on-accent label and focus ring", () => {
   });
 });
 
-describe("shell buttons", () => {
+describe("buttons", () => {
   it("draw focus in the focus color with a gap, not the pastel fill", () => {
-    const rule = block(".os-shell .dali-btn:focus-visible");
-    expect(rule).toContain("var(--color-os-focus)");
-    expect(rule).not.toContain("var(--color-os-accent)");
+    const rule = block("  .dali-btn:focus-visible");
+    expect(rule).toContain("outline: 2px solid var(--color-os-focus);");
+    expect(rule).toContain("outline-offset: 2px;");
   });
 
-  it("label a pressed edit button with the on-accent token", () => {
-    expect(block('.os-edit-btn[aria-pressed="true"]')).toContain("color: var(--color-os-on-accent);");
+  it("have two heights", () => {
+    const heights = [...css.matchAll(/\.dali-btn(?:--\w+)? \{[^}]*?\n    height: (\d+px)/g)].map((m) => m[1]);
+    expect(heights).toEqual(["32px", "28px"]);
   });
 
-  it("keep the danger label red while a ghost button is hovered", () => {
-    expect(css.indexOf(".os-shell .dali-btn--ghost.dali-btn--danger {")).toBeGreaterThan(
-      css.indexOf(".os-shell .dali-btn--ghost:hover {"),
-    );
+  it("state the danger label after the grey and ghost ones, so it wins", () => {
+    const danger = css.indexOf("  .dali-btn--danger {");
+    expect(danger).toBeGreaterThan(css.indexOf("  .dali-btn--secondary {"));
+    expect(danger).toBeGreaterThan(css.indexOf("  .dali-btn--ghost {"));
   });
 });
 
@@ -124,9 +125,8 @@ describe("app sources", () => {
     expect(PILL_TONES.danger).toBe("bg-os-red/15 text-os-red");
   });
 
-  it("dialog titles ask for the weight the title face loads", () => {
-    expect(MODAL_TITLE_CLASS).toContain("font-semibold");
-    expect(MODAL_TITLE_CLASS).not.toContain("font-medium");
+  it("dialog titles are 18px", () => {
+    expect(MODAL_TITLE_CLASS).toContain("text-[18px]");
   });
 });
 

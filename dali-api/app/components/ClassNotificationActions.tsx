@@ -24,7 +24,7 @@ export function hasClassActions(n: ActionNotification): boolean {
   );
 }
 
-const cta = (primary: boolean) => buttonClasses(primary ? "primary" : "secondary", "md", "os-cta");
+const cta = (primary: boolean) => buttonClasses(primary ? "primary" : "secondary", "sm");
 const icon = "h-[15px] w-[15px] [stroke-width:1.5]";
 
 export function ClassNotificationActions({

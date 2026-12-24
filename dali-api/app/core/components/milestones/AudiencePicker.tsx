@@ -165,7 +165,7 @@ export function AudiencePicker({
       searchPlaceholder="Search people, groups and projects"
       noMatchesLabel="Nothing matches that search."
       chips={false}
-      buttonClassName={buttonClassName}
+      buttonClassName={buttonClassName} bare
       renderTrigger={({ open }) => (
         <AudienceTrigger audience={audience} people={chosen.people} groups={chosen.groups} projects={chosen.projects} open={open} />
       )}

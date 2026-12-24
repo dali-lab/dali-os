@@ -122,7 +122,7 @@ export function ContractPanel({
                 options={documents.map((d) => ({ value: d.id, label: d.title }))}
                 placeholder="Choose a template"
                 ariaLabel="Contract template"
-                buttonClassName={RAIL_CONTROL}
+                buttonClassName={RAIL_CONTROL} bare
               />
               <Button
                 variant="secondary"
@@ -192,7 +192,7 @@ export function ContractPanel({
                 onChange={setDocumentId}
                 options={documents.map((d) => ({ value: d.id, label: d.title }))}
                 placeholder="Choose a contract template…"
-                buttonClassName="w-full rounded-md border border-border bg-os-field px-2 py-1.5 text-sm inline-flex items-center justify-between gap-1"
+                buttonClassName="w-full"
               />
               <Button
                 variant="primary"

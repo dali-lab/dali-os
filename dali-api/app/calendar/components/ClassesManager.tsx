@@ -619,7 +619,7 @@ function ClassForm({
       <div className="flex flex-col gap-3 sm:flex-row">
         <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
           <span className="text-muted-foreground">When</span>
-          <Select value={mode} onChange={setMode} options={periodOptions} buttonClassName={fieldButton} />
+          <Select value={mode} onChange={setMode} options={periodOptions} buttonClassName="w-full" />
         </label>
         <label className="flex flex-col gap-1 text-sm sm:w-56">
           <span className="text-muted-foreground">Where (optional)</span>
@@ -682,7 +682,7 @@ function ClassForm({
             value={destination}
             onChange={setDestination}
             options={destinations.map((d) => ({ value: destinationValue(d), label: d.label }))}
-            buttonClassName={fieldButton}
+            buttonClassName="w-full"
           />
         </label>
       )}
@@ -815,7 +815,7 @@ export function ClassesManagerBody({ data }: { data: LoaderData }) {
         onChange={setSelectedTermId}
         options={data.classTerms.map((t) => ({ value: t.id, label: t.code }))}
         ariaLabel="Term"
-        buttonClassName={fieldButton}
+        buttonClassName="w-full"
       />
     </div>
   );
@@ -917,7 +917,7 @@ export function ClassesManagerBody({ data }: { data: LoaderData }) {
                 onChange={setDestination}
                 options={data.classDestinations.map((d) => ({ value: destinationValue(d), label: d.label }))}
                 ariaLabel="Calendar classes go to"
-                buttonClassName="inline-flex items-center gap-1 font-semibold text-os-accent-ink hover:underline"
+                buttonClassName="inline-flex items-center gap-1 font-semibold text-os-accent-ink hover:underline" bare
               />
             </div>
           </div>

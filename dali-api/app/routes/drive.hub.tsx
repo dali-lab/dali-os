@@ -44,7 +44,6 @@ import { listingAt } from "~/components/drive/browser-items";
 import { cn } from "~/lib/cn";
 import { findHiringFolder } from "~/drive/lib/drive-roots.server";
 import { ALL_PROJECTS_SPACE_KEY, isProcessRootSpace, isVirtualSpace, sharedSpaceItems, SHARED_SPACE_KEY } from "~/drive/lib/drive-spaces";
-import { filterPillClass } from "~/components/ui/floating/styles";
 import { NewMenu } from "~/components/drive/NewMenu";
 import { TemplatePicker, type TemplateTarget } from "~/components/drive/TemplatePicker";
 import { TrashPanel } from "~/components/drive/TrashPanel";

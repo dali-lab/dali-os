@@ -173,7 +173,7 @@ function SummarySection({
           <div className="flex justify-end gap-2">
             <Button
               type="button"
-              variant="secondary"
+              variant="ghost"
               onClick={() => setEditing(false)}
               disabled={saving}
             >

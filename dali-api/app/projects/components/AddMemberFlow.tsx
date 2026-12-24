@@ -362,7 +362,7 @@ export function AddMemberFlow({
                       value={mentorProjectId}
                       onChange={(v) => setMentorProjectId(v)}
                       options={projects.map((p) => ({ value: p.id, label: p.name }))}
-                      buttonClassName={selectClass}
+                      buttonClassName="w-full"
                     />
                   </label>
                   <label className="flex flex-col gap-1 text-xs">
@@ -372,7 +372,7 @@ export function AddMemberFlow({
                       value={mentorDomainId}
                       onChange={(v) => setMentorDomainId(v)}
                       options={domains.map((d) => ({ value: d.id, label: d.name }))}
-                      buttonClassName={selectClass}
+                      buttonClassName="w-full"
                     />
                   </label>
                   <Button variant="primary" type="button"

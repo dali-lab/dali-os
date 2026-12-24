@@ -14,7 +14,7 @@ import { useOsChrome } from "~/components/os-chrome";
 import { NavSection, SectionNavLayout } from "~/hiring/components/cycle-setup/SectionNav";
 import { FeedbackRequestsPanel } from "~/hiring/components/FeedbackRequestsPanel";
 import { Pill, type PillTone } from "~/components/ui/Pill";
-import { AlertIcon, SetupCard, pillTrigger } from "~/hiring/components/cycle-setup/SetupCard";
+import { AlertIcon, SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
 import { DomainRosterCard, type RosterPerson } from "~/hiring/components/cycle-setup/DomainRosterCard";
 import type { EngagementSummary } from "~/hiring/lib/email-engagement.server";
 import { domainReviewStatus } from "~/hiring/lib/domain-windows";
@@ -69,7 +69,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
             description: c.status ? (STATUS_LABELS[c.status] ?? c.status) : undefined,
           }),
         )}
-        buttonClassName={pillTrigger(os.formTrigger)}
+        buttonClassName="w-full"
       />
     </div>
   ) : null;

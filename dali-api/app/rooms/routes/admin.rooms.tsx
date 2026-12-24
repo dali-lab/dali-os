@@ -279,7 +279,7 @@ export default function AdminRoomsPage() {
       <AdminSectionHeader
         section="rooms"
         actions={
-          <button type="button" className={buttonClasses("secondary")} onClick={() => setEditing("new")}>
+          <button type="button" className={buttonClasses("primary")} onClick={() => setEditing("new")}>
             <Plus className="h-4 w-4" aria-hidden />
             Add room
           </button>
@@ -354,7 +354,7 @@ function ActiveScanBanner({ scan }: { scan: NonNullable<Awaited<ReturnType<typeo
           </p>
         </div>
       </div>
-      <Button variant="destructive" className="shrink-0" onClick={stop} disabled={fetcher.state !== "idle"}>
+      <Button variant="secondary" tone="danger" className="shrink-0" onClick={stop} disabled={fetcher.state !== "idle"}>
         Stop scanning
       </Button>
     </section>
@@ -605,7 +605,7 @@ function DisplayModal({
               placeholder="Pick a room"
               options={others.map((r) => ({ value: r.id, label: r.name }))}
               ariaLabel="Other room"
-              buttonClassName={chrome.formTrigger}
+              buttonClassName="w-full"
             />
           )}
         </div>

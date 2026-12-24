@@ -171,7 +171,7 @@ export function OverviewTab({
           })}
         >
           <input type="hidden" name="intent" value="delete-offering" />
-          <Button type="submit" variant="destructive">
+          <Button type="submit" variant="secondary" tone="danger">
             Delete draft
           </Button>
         </Form>

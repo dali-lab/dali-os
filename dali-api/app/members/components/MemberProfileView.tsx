@@ -1695,7 +1695,7 @@ function ProfileLevelEditor({
             disabled: reason !== null,
           };
         })}
-        buttonClassName="text-xs bg-transparent text-os-grey rounded border border-transparent hover:border-os-container-hi focus:border-os-container-hi focus:outline-none px-0.5 inline-flex items-center justify-between gap-1 transition-colors"
+        buttonClassName="text-xs bg-transparent text-os-grey rounded border border-transparent hover:border-os-container-hi focus:border-os-container-hi focus:outline-none px-0.5 inline-flex items-center justify-between gap-1 transition-colors" bare
       />
       {error && (
         <span className="text-[10px] leading-tight text-destructive" role="alert">
@@ -1826,7 +1826,6 @@ function EligibilityRow({
               }}
               options={allowedLevels.map((l) => ({ value: l, label: l }))}
               ariaLabel={`Level for ${eligibility.domain.displayName}`}
-              buttonClassName="text-xs font-medium px-2 py-1 border border-os-container rounded-os-item bg-os-card text-foreground inline-flex items-center justify-between gap-1 transition-colors hover:border-os-container-hi"
             />
           </setFetcher.Form>
         ) : (
@@ -1873,7 +1872,7 @@ function AddEligibility({
   domains: Array<{ id: string; displayName: string }>;
   allowedLevels: readonly Level[];
 }) {
-  const { quietBtn, fieldLabel, formClass } = useOsChrome();
+  const { fieldLabel, formClass } = useOsChrome();
   const fetcher = useFetcher();
   const [open, setOpen] = useState(false);
   const [domainId, setDomainId] = useState("");
@@ -1897,7 +1896,7 @@ function AddEligibility({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={cn(quietBtn, "self-start")}
+        className={buttonClasses("secondary", "sm", "self-start")}
       >
         <Plus className="w-3 h-3" />
         Add domain

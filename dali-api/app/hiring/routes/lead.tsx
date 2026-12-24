@@ -134,13 +134,13 @@ export default function HiringLeadDashboard() {
   const data = useLoaderData<typeof loader>();
   const cycles = data?.cycles ?? [];
   const [showModal, setShowModal] = useState(false);
-  const { formClass, fieldLabel, formTrigger } = useOsChrome();
+  const { formClass, fieldLabel } = useOsChrome();
 
   return (
     <div className="flex flex-col gap-4">
       <header className="flex items-center justify-end gap-4">
         <h1 className="sr-only">Cycles</h1>
-        <button type="button" className={buttonClasses("secondary")} onClick={() => setShowModal(true)}>
+        <button type="button" className={buttonClasses("primary")} onClick={() => setShowModal(true)}>
           <Plus className="h-[17px] w-[17px]" strokeWidth={3} aria-hidden />
           New cycle
         </button>
@@ -182,7 +182,7 @@ export default function HiringLeadDashboard() {
                 value: t.id,
                 label: t.id === data?.currentTermId ? `${t.code} (current)` : t.code,
               }))}
-              buttonClassName={formTrigger}
+              buttonClassName="w-full"
             />
             <span className="text-xs">Phase weeks count from this term's start.</span>
           </div>
@@ -196,14 +196,14 @@ export default function HiringLeadDashboard() {
                 // Lab members cycles are Admin-only to create.
                 .filter((a) => data?.pillRoles?.isAdmin || !isAdminOnlyCycle(a))
                 .map((a) => ({ value: a, label: APPLICANTS_LABELS[a] }))}
-              buttonClassName={formTrigger}
+              buttonClassName="w-full"
             />
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
               onClick={() => setShowModal(false)}
-              className={buttonClasses("secondary")}
+              className={buttonClasses("ghost")}
             >
               Cancel
             </button>

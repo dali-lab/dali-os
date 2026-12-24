@@ -3,7 +3,7 @@ import { cn } from "~/lib/cn";
 import { Select, type SelectOption } from "~/components/ui/floating";
 import { useOsChrome } from "~/components/os-chrome";
 import { buttonClasses } from "~/components/ui/Button";
-import { SetupCard, rowTrigger } from "~/hiring/components/cycle-setup/SetupCard";
+import { SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
 import { slotBlockerMessage, type SlotBlocker } from "~/hiring/lib/slot-blockers";
 
 export const DURATION_OPTIONS = [15, 20, 25, 30, 45, 60]
@@ -91,7 +91,6 @@ export function FilterSelect({ label, value, onChange, allLabel, values }: {
   allLabel: string
   values: string[]
 }) {
-  const { formTrigger } = useOsChrome()
   return (
     <div className="w-48">
       <Select
@@ -99,7 +98,7 @@ export function FilterSelect({ label, value, onChange, allLabel, values }: {
         value={value}
         onChange={onChange}
         options={[{ value: 'all', label: allLabel }, ...values.map((v): SelectOption => ({ value: v, label: v }))]}
-        buttonClassName={rowTrigger(formTrigger)}
+        buttonClassName="w-full"
       />
     </div>
   )

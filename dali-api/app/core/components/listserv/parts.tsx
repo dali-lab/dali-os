@@ -293,7 +293,7 @@ export function EmailBodyEditor({
         >
           <Type className={os.actionIcon} /> Text
         </button>
-        <button type="button" className={os.actionBtn(picking)} onClick={() => setPicking((p) => !p)}>
+        <button type="button" aria-pressed={picking} className={buttonClasses("secondary")} onClick={() => setPicking((p) => !p)}>
           <ImageIcon className={os.actionIcon} /> Image
         </button>
         <span className="ml-auto hidden items-center text-xs text-os-muted sm:flex">

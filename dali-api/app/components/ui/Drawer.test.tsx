@@ -57,7 +57,6 @@ describe("Drawer", () => {
     );
     const title = container.querySelector("h2")!;
     for (const cls of MODAL_TITLE_CLASS.split(" ")) expect(title.classList.contains(cls)).toBe(true);
-    expect(title.className).not.toContain("font-bold");
     unmount();
   });
 

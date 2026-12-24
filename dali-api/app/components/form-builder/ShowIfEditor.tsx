@@ -8,7 +8,6 @@ import { Segmented } from '~/components/ui/Segmented'
 import { DateField } from '~/components/ui/DateField'
 import { Button } from '~/components/ui/Button'
 import { IconButton } from '~/components/ui/IconButton'
-import { useOsChrome } from '~/components/os-chrome'
 import {
   SCALE_VALUES,
   canBeSource,
@@ -52,7 +51,6 @@ export function ShowIfEditor({
   problem,
   formId,
 }: Props) {
-  const { formTrigger } = useOsChrome()
   const own = questions.findIndex((q) => q.key === ownKey)
   const sources = questions
     .slice(0, Math.max(own, 0))
@@ -117,7 +115,7 @@ export function ShowIfEditor({
                 { value: 'all', label: 'all' },
                 { value: 'any', label: 'any' },
               ]}
-              buttonClassName={formTrigger}
+              buttonClassName="w-full"
             />
           </div>
           <span>of these match</span>
@@ -131,7 +129,6 @@ export function ShowIfEditor({
           sources={sources}
           numbers={numbers}
           formId={formId}
-          triggerClass={formTrigger}
           onChange={(next) => setCondition(index, next)}
           onRemove={() => removeCondition(index)}
         />
@@ -171,7 +168,6 @@ function ConditionRow({
   sources,
   numbers,
   formId,
-  triggerClass,
   onChange,
   onRemove,
 }: {
@@ -180,7 +176,6 @@ function ConditionRow({
   sources: Question[]
   numbers: ReadonlyMap<string, number>
   formId?: string
-  triggerClass: string
   onChange: (next: Condition) => void
   onRemove: () => void
 }) {
@@ -224,7 +219,7 @@ function ConditionRow({
               value: q.key,
               label: `Q${numbers.get(q.key)} ${q.data.label || 'Untitled question'}`,
             }))}
-            buttonClassName={triggerClass}
+            buttonClassName="w-full"
           />
         </div>
         <div className="min-w-0">
@@ -236,7 +231,7 @@ function ConditionRow({
               value: op,
               label: opLabel(op, source?.type),
             }))}
-            buttonClassName={triggerClass}
+            buttonClassName="w-full"
           />
         </div>
         {input === 'pick' && (
@@ -263,7 +258,7 @@ function ConditionRow({
                   ? pickOptions
                   : condition.values.map((v, i) => ({ value: v, label: valueLabel(source, v, condition.labels?.[i]) }))
               }
-              buttonClassName={triggerClass}
+              buttonClassName="w-full"
             />
           </div>
         )}
@@ -274,7 +269,7 @@ function ConditionRow({
               value={condition.values[0] ?? ''}
               onChange={(v) => setValues([v])}
               options={SCALE_VALUES.map((v) => ({ value: v, label: v }))}
-              buttonClassName={triggerClass}
+              buttonClassName="w-full"
             />
           </div>
         )}
@@ -295,7 +290,7 @@ function ConditionRow({
               ariaLabel="Date"
               value={condition.values[0] ?? ''}
               onChange={(v) => setValues(v ? [v] : [])}
-              buttonClassName={triggerClass}
+              buttonClassName="w-full"
             />
           </div>
         )}

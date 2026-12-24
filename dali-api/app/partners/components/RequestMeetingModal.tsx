@@ -102,7 +102,7 @@ export function RequestMeetingModal({
             value={durationMinutes}
             onChange={(v) => setDurationMinutes(v as "30" | "45" | "60")}
             options={DURATION_OPTIONS}
-            buttonClassName="rounded-full border border-border px-3 py-1.5 text-sm"
+            buttonClassName="rounded-full border border-border px-3 py-1.5 text-sm" bare
           />
         </label>
 

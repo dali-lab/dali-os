@@ -7,7 +7,7 @@ import { useDialog } from "~/components/ui/dialog";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { Pill } from "~/components/ui/Pill";
-import { SetupCard, rowTrigger } from "./SetupCard";
+import { SetupCard } from "./SetupCard";
 
 const MIN_POOL_SIZE = 2;
 
@@ -25,7 +25,7 @@ export function ReviewerPoolCard({
   /** Lab members cycles default the pool to the graduating Core seniors. */
   canResetToDefault: boolean;
 }) {
-  const { bodyText, formTrigger } = useOsChrome();
+  const { bodyText } = useOsChrome();
   const fetcher = useFetcher<{ error?: string }>();
   const dialog = useDialog();
   const assignedIds = new Set(reviewers.map((r) => r.userId));
@@ -101,7 +101,7 @@ export function ReviewerPoolCard({
                   if (userId) fetcher.submit({ intent: "add-reviewer-pool", userId }, { method: "post" });
                 }}
                 people={candidates.map((m) => ({ id: m.userId, name: m.displayName }))}
-                className={rowTrigger(formTrigger)}
+                className="w-full"
               />
             </div>
             {canResetToDefault && (

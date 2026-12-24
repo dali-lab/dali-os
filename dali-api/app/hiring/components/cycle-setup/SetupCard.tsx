@@ -34,19 +34,6 @@ export function SetupCard({
   );
 }
 
-/** A select sitting in a row with h-9 DateFields/buttons (see TermDatesCard):
- *  the trigger's padding is swapped for the row height, since cn() doesn't
- *  merge conflicting utilities. */
-export function rowTrigger(formTrigger: string): string {
-  return formTrigger.replace("py-2.5", "h-9");
-}
-
-/** A page-header select: taller and fully rounded, so it reads as a control
- *  rather than a field (the domain page's cycle picker). */
-export function pillTrigger(formTrigger: string): string {
-  return formTrigger.replace("py-2.5", "h-10").replace("rounded-[10px]", "rounded-full").replace("px-3.5", "px-4");
-}
-
 /** A small amber "!" with its reason in a tooltip (and for screen readers),
  *  for a row that needs attention: a domain that isn't ready, timeline weeks
  *  that don't line up. */

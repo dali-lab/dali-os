@@ -63,7 +63,7 @@ export function ConfidentialityAgreementDetail() {
                   setDraftName(agreement.name);
                   setIsRenaming(false);
                 }}
-                className={buttonClasses("secondary")}
+                className={buttonClasses("ghost")}
               >
                 Cancel
               </button>
@@ -177,7 +177,7 @@ export function ConfidentialityAgreementDetail() {
                 <button
                   type="button"
                   onClick={() => setIsCreatingVersion(false)}
-                  className={buttonClasses("secondary")}
+                  className={buttonClasses("ghost")}
                 >
                   Cancel
                 </button>

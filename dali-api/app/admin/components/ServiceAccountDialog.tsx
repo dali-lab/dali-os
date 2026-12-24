@@ -92,7 +92,7 @@ export function ServiceAccountDialog({
               placeholder="Choose a project"
               ariaLabel="Project"
               required
-              buttonClassName={chrome.formTrigger}
+              buttonClassName="w-full"
             />
           </div>
         )}

@@ -220,7 +220,6 @@ export function SetupDialog({
           {!partsOnly && (
             <div className={section}>
               <Checkbox
-                size="lg"
                 tone="os"
                 checked={wantDb}
                 disabled={form.existing.database}
@@ -249,7 +248,6 @@ export function SetupDialog({
 
           <div className={section}>
             <Checkbox
-              size="lg"
               tone="os"
               checked={wantApp}
               disabled={form.existing.app}
@@ -315,7 +313,6 @@ export function SetupDialog({
           {!partsOnly && (
             <div className={section}>
               <Checkbox
-                size="lg"
                 tone="os"
                 checked={wantRepo}
                 disabled={form.existing.repo}
@@ -349,7 +346,6 @@ export function SetupDialog({
 
           <div className={section}>
             <Checkbox
-              size="lg"
               tone="os"
               checked={connect}
               onChange={(e) => setConnect(e.target.checked)}

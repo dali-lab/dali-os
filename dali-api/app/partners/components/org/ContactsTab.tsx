@@ -72,7 +72,7 @@ export function ContactsTab({ org, pendingInvites, otherOrgs, allContacts, canEd
                   label: c.name || c.email || c.id,
                   description: c.email ?? undefined,
                 }))}
-                className={cn(os.formTrigger, "flex border-os-container")}
+                className="flex w-full"
               />
             </label>
             <Button type="submit" variant="primary" disabled={!addContactId}>
@@ -227,14 +227,14 @@ export function ContactsTab({ org, pendingInvites, otherOrgs, allContacts, canEd
                       defaultValue=""
                       placeholder="Move to…"
                       options={otherOrgs.map((o) => ({ value: o.id, label: o.name }))}
-                      buttonClassName={cn(os.formTrigger, "flex-1 border-os-container")}
+                      buttonClassName="flex-1"
                     />
                     <Button type="submit" variant="primary">
                       Move
                     </Button>
                     <Button
                       type="button"
-                      variant="secondary"
+                      variant="ghost"
                       onClick={() => setMovingId(null)}
                     >
                       Cancel

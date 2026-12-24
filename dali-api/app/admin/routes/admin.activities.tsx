@@ -104,7 +104,7 @@ function NewActivityModal({
   onClose: () => void;
   terms: { id: string; code: string }[];
 }) {
-  const { formClass, formTrigger, fieldLabel, actionBtn, sectionTitle } = useOsChrome();
+  const { formClass, fieldLabel, sectionTitle } = useOsChrome();
   const actionData = useActionData<typeof action>() as { error?: string } | undefined;
   const navigation = useNavigation();
   const submitting = navigation.state === "submitting" && navigation.formData?.get("intent") === "create";
@@ -126,7 +126,7 @@ function NewActivityModal({
             ariaLabel="Type"
             defaultValue={ACTIVITY_KINDS[0]?.kind}
             options={ACTIVITY_KINDS.map((k) => ({ value: k.kind, label: k.label }))}
-            buttonClassName={formTrigger}
+            buttonClassName="w-full"
           />
         </label>
         <label className={fieldLabel}>
@@ -136,13 +136,13 @@ function NewActivityModal({
             ariaLabel="Term"
             defaultValue=""
             options={[{ value: "", label: "None" }, ...terms.map((t) => ({ value: t.id, label: t.code }))]}
-            buttonClassName={formTrigger}
+            buttonClassName="w-full"
           />
         </label>
         <p className="text-xs text-os-muted">It starts now and runs for a week. Change the window after.</p>
         {actionData?.error && <p className="text-sm text-destructive">{actionData.error}</p>}
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className={buttonClasses("secondary")}>
+          <button type="button" onClick={onClose} className={buttonClasses("ghost")}>
             Cancel
           </button>
           <Button variant="primary" type="submit" disabled={submitting}>
@@ -172,7 +172,7 @@ export default function AdminActivities() {
           <h2 id="activities-title" className={sectionTitle}>
             Activities
           </h2>
-          <button type="button" className={buttonClasses("secondary")} onClick={() => setCreating(true)}>
+          <button type="button" className={buttonClasses("primary")} onClick={() => setCreating(true)}>
             <Plus className="h-4 w-4" strokeWidth={3} /> New activity
           </button>
         </div>

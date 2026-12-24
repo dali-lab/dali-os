@@ -246,7 +246,7 @@ export default function ConsentScreen({ loaderData }: Route.ComponentProps) {
           type="submit"
           name="decision"
           value="deny"
-          className={buttonClasses("secondary", "md", "flex-1")}
+          className={buttonClasses("ghost", "md", "flex-1")}
         >
           Cancel
         </button>

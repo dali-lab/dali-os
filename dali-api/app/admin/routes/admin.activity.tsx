@@ -27,7 +27,6 @@ import { X, ChevronDown, ChevronUp } from "lucide-react";
 import { PagerLinks } from "~/components/ui/Pager";
 import { offsetPage, offsetWindow, parsePageParam } from "~/lib/pagination";
 import { Tooltip, InfoTip, Select, Combobox } from "~/components/ui/floating";
-import { OS_SELECT_TRIGGER_CLASS } from "~/components/ui/floating/styles";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { Toggle } from "~/components/ui/Toggle";
 import { DateField } from "~/components/ui/DateField";
@@ -232,7 +231,7 @@ function TimelineEntry({ e, areaLabel }: { e: EntryRow; areaLabel: string }) {
 export default function AdminConsoleActivity() {
   const { page, hasNext, filters, anyFilter, actions, areas, entries, now } =
     useLoaderData<typeof loader>();
-  const { panel, actionBtn } = useOsChrome();
+  const { panel } = useOsChrome();
   const [action, setAction] = useState<string>(filters.action ?? "");
   const actionOptions = useMemo(
     () => [{ value: "", label: "All actions" }, ...actions.map((a) => ({ value: a, label: a }))],
@@ -282,7 +281,7 @@ export default function AdminConsoleActivity() {
               onChange={setAction}
               ariaLabel="Action"
               placeholder="All actions"
-              className={cn(OS_SELECT_TRIGGER_CLASS, "w-full")}
+              className="w-full"
             />
             <input type="hidden" name="action" value={action} />
           </div>

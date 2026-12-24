@@ -124,7 +124,7 @@ export function StatusSegment({
                   aria-hidden
                 />
               }
-              buttonClassName="inline-flex items-center gap-1.5 rounded-full bg-os-container px-2.5 py-0.5 text-xs font-medium text-foreground transition-[filter] hover:brightness-95"
+              buttonClassName="inline-flex items-center gap-1.5 rounded-full bg-os-container px-2.5 py-0.5 text-xs font-medium text-foreground transition-[filter] hover:brightness-95" bare
             />
           </Form>
         ) : (

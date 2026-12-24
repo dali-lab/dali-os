@@ -670,7 +670,7 @@ export function CalendarEventDetailPopover({
  *  than a control on the popover's raised dark surface, so these carry a filled
  *  ground of their own in both themes. */
 export const popoverActionBtn =
-  "inline-flex items-center gap-1.5 rounded-full border border-os-container bg-os-well px-3 py-1.5 text-[13px] font-medium text-foreground transition-colors hover:border-os-container-hi";
+  buttonClasses("secondary");
 
 /** A full-width row in the detail popover's meeting section — the note,
  *  attendance and whiteboard entries all wear it. */

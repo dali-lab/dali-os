@@ -58,7 +58,7 @@ export function SessionModules({
           placeholder="Link module"
           ariaLabel="Link a journey module"
           options={available.map((m) => ({ value: m.id, label: m.title }))}
-          buttonClassName="inline-flex items-center gap-1 rounded-full bg-os-container px-3 py-1 text-sm text-os-grey transition-colors hover:text-foreground"
+          buttonClassName="inline-flex items-center gap-1 rounded-full bg-os-container px-3 py-1 text-sm text-os-grey transition-colors hover:text-foreground" bare
         />
       )}
     </div>

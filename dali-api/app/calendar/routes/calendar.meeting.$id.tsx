@@ -578,7 +578,7 @@ function ProposalRow({ meetingId, proposal: p }: { meetingId: string; proposal: 
 
 // The design's outlined pill: every secondary action in the header row wears
 // it, so "Add a project" reads as the same kind of control as "Add meeting notes".
-const actionBtnClass = "os-edit-btn";
+const actionBtnClass = buttonClasses("secondary");
 
 type MeetingTypeChoice = "Team" | "Partner" | "Other";
 
@@ -597,7 +597,7 @@ function MeetingProjectModal({
   meetingType: "Team" | "Partner" | "Other" | null;
   onClose: () => void;
 }) {
-  const { formClass, formTrigger } = useOsChrome();
+  const { formClass } = useOsChrome();
   const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
   const [projects, setProjects] = useState<{ id: string; name: string }[]>([]);
   const [selProject, setSelProject] = useState(projectId ?? "");
@@ -675,7 +675,7 @@ function MeetingProjectModal({
               { value: "", label: "Select a project…" },
               ...projects.map((p) => ({ value: p.id, label: p.name })),
             ]}
-            buttonClassName={formTrigger}
+            buttonClassName="w-full"
           />
         </div>
         <div className="flex flex-col gap-2">

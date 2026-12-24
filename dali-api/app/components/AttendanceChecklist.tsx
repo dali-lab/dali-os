@@ -5,7 +5,6 @@ import { useAttendanceRows } from "~/components/meeting/attendance-rows";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { AbsenceNoteButton } from "~/components/AbsenceNoteButton";
 import { Select } from "~/components/ui/floating";
-import { filterPillClass } from "~/components/ui/floating/styles";
 import { buttonClasses } from "~/components/ui/Button";
 import { cn } from "~/lib/cn";
 import {
@@ -110,7 +109,6 @@ export function AttendanceChecklist({
               onChange={(e) => toggle(r.userId, e.target.checked)}
               label={r.name}
               tone={plain ? "os" : "brand"}
-              size={plain ? "lg" : "md"}
             />
             {/* Notes belong to an absence, so the editor follows whoever
                 isn't checked in. A note left behind on someone later marked
@@ -189,7 +187,7 @@ export function AttendanceChecklist({
               onChange={setSort}
               ariaLabel="Sort attendees"
               align="right"
-              buttonClassName={filterPillClass()}
+              size="sm"
             />
           )}
           {!plain && (

@@ -24,7 +24,7 @@ export function RankedChoicesPanel({
   questions: Question[];
   blocks: RankedBlock[];
 }) {
-  const { heading, formTrigger } = useOsChrome();
+  const { heading } = useOsChrome();
   const fetcher = useFetcher<{ ok?: true; error?: string }>();
   const [blocks, setBlocks] = useState<RankedBlock[]>(saved);
   const dirty = JSON.stringify(blocks) !== JSON.stringify(saved);
@@ -69,7 +69,7 @@ export function RankedChoicesPanel({
               ariaLabel={`Choice ${i + 1} question`}
               placeholder="Pick the choice question"
               options={choiceOptions}
-              buttonClassName={formTrigger}
+              buttonClassName="w-full"
               onChange={(v) => update(i, { choiceKey: v })}
             />
             <MultiSelect
@@ -78,7 +78,7 @@ export function RankedChoicesPanel({
               placeholder="Questions that go with it"
               options={followUpOptions.filter((o) => o.value !== block.choiceKey)}
               searchable
-              buttonClassName={formTrigger}
+              buttonClassName="w-full"
               onChange={(keys) => update(i, { followUpKeys: byQuestionOrder(keys) })}
             />
           </li>

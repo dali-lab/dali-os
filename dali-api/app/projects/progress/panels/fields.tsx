@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Archive, Plus, X } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { IconButton } from "~/components/ui/IconButton";
 import { TextArea } from "~/components/ui/TextArea";
@@ -45,7 +45,7 @@ export function AddFieldRow<K extends string>({
           key={f.key}
           type="button"
           onClick={() => onAdd(f.key)}
-          className="inline-flex h-[26px] items-center gap-1 rounded-md border border-os-well px-2 text-xs font-semibold text-os-grey transition-colors hover:bg-os-hover hover:text-foreground"
+          className={buttonClasses("secondary", "sm")}
         >
           <Plus className="h-3 w-3 text-muted-foreground" aria-hidden />
           {f.label}
@@ -390,7 +390,7 @@ export function OwnerField({
         { value: NO_OWNER, label: "No owner" },
         ...people.map((m) => ({ value: m.id, label: m.name, icon: <Avatar name={m.name} photoUrl={m.image} size="xs" /> })),
       ]}
-      className="h-8 max-w-full self-start rounded-md border border-border bg-os-field px-2.5 text-sm text-foreground hover:bg-muted/40"
+      className="max-w-full self-start"
       onChange={(id) => onChange(people.find((m) => m.id === id) ?? null)}
     />
   );

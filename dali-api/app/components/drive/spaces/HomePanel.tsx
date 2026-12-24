@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { Select } from "~/components/ui/floating";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
-import { filterPillClass } from "~/components/ui/floating/styles";
 import { relativeTime } from "~/lib/relative-time";
 import { cn } from "~/lib/cn";
 import {
@@ -155,7 +154,6 @@ function SearchSection({ spaces, onOpen }: { spaces: SpaceLink[]; onOpen: (href:
     ...spaces.map((s) => ({ value: s.id, label: s.name })),
   ];
   const set = (key: keyof HomeSearchFilters) => (value: string) => setFilters((prev) => ({ ...prev, [key]: value }));
-  const pill = cn(filterPillClass(), "w-40");
   return (
     <div className="flex flex-col gap-3">
       <SearchInput
@@ -166,10 +164,10 @@ function SearchSection({ spaces, onOpen }: { spaces: SpaceLink[]; onOpen: (href:
         onChange={(e) => setQuery(e.target.value)}
       />
       <div className="flex flex-wrap gap-2" data-testid="home-filters">
-        <Select value={filters.type} onChange={set("type")} options={TYPE_OPTIONS} ariaLabel="Filter by type" buttonClassName={pill} />
-        <Select value={filters.space} onChange={set("space")} options={spaceOptions} ariaLabel="Filter by space" buttonClassName={pill} />
-        <Select value={filters.owner} onChange={set("owner")} options={OWNER_OPTIONS} ariaLabel="Filter by owner" buttonClassName={pill} />
-        <Select value={filters.modified} onChange={set("modified")} options={MODIFIED_OPTIONS} ariaLabel="Filter by modified date" buttonClassName={pill} />
+        <Select value={filters.type} onChange={set("type")} options={TYPE_OPTIONS} ariaLabel="Filter by type" size="sm" buttonClassName="w-40" />
+        <Select value={filters.space} onChange={set("space")} options={spaceOptions} ariaLabel="Filter by space" size="sm" buttonClassName="w-40" />
+        <Select value={filters.owner} onChange={set("owner")} options={OWNER_OPTIONS} ariaLabel="Filter by owner" size="sm" buttonClassName="w-40" />
+        <Select value={filters.modified} onChange={set("modified")} options={MODIFIED_OPTIONS} ariaLabel="Filter by modified date" size="sm" buttonClassName="w-40" />
       </div>
       {url && (results.status === "ready" ? <SearchResults rows={results.data.rows} onOpen={onOpen} /> : <p className="text-[13px] text-muted-foreground">Searching…</p>)}
     </div>

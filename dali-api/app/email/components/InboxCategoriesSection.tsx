@@ -28,7 +28,7 @@ function CategoryModal({
   onClose: () => void;
 }) {
   const fetcher = useFetcher<ActionResult>();
-  const { formClass, fieldLabel, formTrigger } = useOsChrome();
+  const { formClass, fieldLabel } = useOsChrome();
   const [inboxes, setInboxes] = useState<string[]>(category?.inboxes.map((i) => i.address) ?? []);
   const [draftAddress, setDraftAddress] = useState("");
   const [addressError, setAddressError] = useState<string | null>(null);
@@ -172,7 +172,7 @@ function CategoryModal({
             options={data.groups.map((g) => ({ value: g.id, label: g.name }))}
             onChange={setGroupIds}
             placeholder="No groups"
-            buttonClassName={formTrigger}
+            buttonClassName="w-full"
           />
           <MultiSelect
             ariaLabel="People who can subscribe"
@@ -180,7 +180,7 @@ function CategoryModal({
             options={data.members.map((m) => personOption({ ...m, secondary: m.email }))}
             onChange={setUserIds}
             placeholder="No individual people"
-            buttonClassName={formTrigger}
+            buttonClassName="w-full"
           />
         </div>
 

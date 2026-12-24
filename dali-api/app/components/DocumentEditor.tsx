@@ -1,3 +1,4 @@
+import { buttonClasses } from "~/components/ui/Button";
 import {
   useCallback,
   useEffect,
@@ -287,12 +288,12 @@ export function DocumentEditor({
   // document was the last surface still wearing the brand shell's dress — 6px
   // corners, 14px glyphs and a coral "on" state — beside os pages that had all
   // moved to the design's roomier pills and its accent.
-  const { actionBtn: pillBtn, actionIcon, popover, pageTitle, bodyText } = useOsChrome();
+  const { actionIcon, popover, pageTitle, bodyText } = useOsChrome();
   // A box exactly as tall as the title's first line (same type classes, one of
   // its own line heights: 1lh), so what sits beside the title stays centered
   // on line one even when the title wraps, whatever the typography setting.
   const titleLineBox = cn(pageTitle, "doc-title flex h-[1lh] shrink-0 items-center leading-tight");
-  const actionBtn = (active = false) => (docked ? pageBarTextButton(active) : pillBtn(active));
+  const headerBtn = (active = false) => (docked ? pageBarTextButton(active) : buttonClasses("secondary"));
   // Page style (the ⋯ menu's last section): per-page font / small-text /
   // full-width, persisted on Page.typography via the API route.
   // Optimistic local state — the revalidator syncs server truth.
@@ -920,7 +921,7 @@ export function DocumentEditor({
       type="button"
       onClick={() => setAccessOpen(true)}
       aria-label="Share"
-      className={actionBtn()}
+      className={headerBtn()}
     >
       <Users className={actionIcon} />
       <span className="hidden sm:inline">Share</span>
@@ -934,7 +935,7 @@ export function DocumentEditor({
         onClick={() => setCommentsOpen((o) => !o)}
         aria-pressed={commentsOpen}
         aria-label={commentsOpen ? "Hide comments" : "Show comments"}
-        className={actionBtn(commentsOpen)}
+        className={headerBtn(commentsOpen)}
       >
         <MessageSquare className={actionIcon} />
       </button>
@@ -981,7 +982,7 @@ export function DocumentEditor({
         align="right"
         ariaLabel="Download"
         trigger={
-          <button type="button" aria-label="Download" className={actionBtn()}>
+          <button type="button" aria-label="Download" className={headerBtn()}>
             <Download className={actionIcon} />
             <span className="hidden sm:inline">Download</span>
           </button>
@@ -1005,7 +1006,7 @@ export function DocumentEditor({
           aria-haspopup="true"
           aria-expanded={moreMenuOpen}
           aria-label="More options"
-          className={actionBtn(moreMenuOpen)}
+          className={headerBtn(moreMenuOpen)}
         >
           <MoreHorizontal className={actionIcon} />
         </button>

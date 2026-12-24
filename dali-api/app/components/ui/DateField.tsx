@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { createPortal } from "react-dom";
 import { Calendar, ChevronLeft, ChevronRight, Clock } from "lucide-react";
 import { cn } from "~/lib/cn";
+import { fieldTriggerClass } from "~/components/ui/field-styles";
 import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
 import { Button } from "~/components/ui/Button";
 import { Z } from "~/components/ui/z";
@@ -41,6 +42,10 @@ export interface DateFieldProps {
   /** Replaces the trigger's look (e.g. a form's field dress), like Select's
    *  buttonClassName. Layout, icon and behaviour stay the same. */
   buttonClassName?: string;
+  /** "sm" is the 32px toolbar height; "md" is 34px in forms. */
+  size?: "sm" | "md";
+  /** Drops the field box, so buttonClassName is the whole look. */
+  bare?: boolean;
   /** Turns the selected value into the trigger's label, in place of the default. */
   formatValue?: (value: string) => string;
   ariaLabel?: string;
@@ -172,6 +177,8 @@ export function DateField({
   placeholder,
   className,
   buttonClassName,
+  size = "md",
+  bare = false,
   formatValue,
   ariaLabel,
 }: DateFieldProps) {
@@ -410,11 +417,11 @@ export function DateField({
         aria-expanded={open}
         aria-label={ariaLabel}
         onClick={() => (open ? close() : setOpen(true))}
-        className={
-          buttonClassName
-            ? cn("inline-flex w-full items-center justify-between gap-2 disabled:opacity-60", buttonClassName)
-            : "inline-flex h-9 w-full items-center justify-between gap-2 rounded-md border border-border bg-os-field px-3 text-sm text-foreground transition-colors hover:bg-muted/40 disabled:opacity-60 disabled:hover:bg-transparent"
-        }
+        className={cn(
+          "inline-flex items-center justify-between gap-2",
+          !bare && cn(fieldTriggerClass(size), "w-full"),
+          buttonClassName,
+        )}
       >
         <span className={cn("truncate", display ? "" : "text-muted-foreground")}>
           {display ?? placeholder ?? (mode === "time" ? "Pick a time" : "Pick a date")}

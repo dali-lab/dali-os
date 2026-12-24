@@ -8,7 +8,7 @@ import type { PillTone } from "~/components/ui/Pill";
 import type { PartnerStage } from "../../lib/partner-application";
 
 export const RAIL_CONTROL =
-  "w-full rounded-xl bg-os-card px-3 py-2 text-sm text-foreground inline-flex items-center justify-between gap-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-os-focus disabled:opacity-60";
+  "w-full rounded-lg bg-os-card px-3 py-2 text-sm text-foreground inline-flex items-center justify-between gap-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-os-focus disabled:opacity-60";
 
 export const RAIL_LINK = "text-os-accent hover:underline";
 

@@ -19,7 +19,8 @@ import { Check, ChevronDown, X } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { TOUCH_HIT_AREA } from "~/components/ui/touch-target";
 import { SearchInput } from "~/components/ui/SearchInput";
-import { usePanelClass, useSelectTriggerClass } from "./os-styles";
+import { fieldTriggerClass } from "../field-styles";
+import { usePanelClass } from "./os-styles";
 import type { SelectOption } from "./Select";
 import { SEARCH_THRESHOLD, matchesQuery } from "./search";
 
@@ -151,7 +152,7 @@ export function MultiSelectList<T extends string = string>({
 
   return (
     <>
-      <div className="sticky top-0 z-10 bg-os-card pb-1.5 pt-1.5">
+      <div className="sticky top-0 z-10 bg-os-raised pb-1.5 pt-1.5">
         <SearchInput
           size="sm"
           autoFocus={autoFocus}
@@ -220,6 +221,8 @@ export function MultiSelect<T extends string = string>({
   placeholder = "None",
   align = "left",
   buttonClassName,
+  size: fieldSize = "md",
+  bare = false,
   emptyLabel = "Nothing to choose from",
   searchable,
   searchPlaceholder = "Search",
@@ -239,7 +242,12 @@ export function MultiSelect<T extends string = string>({
   /** Shown on the trigger when nothing is selected. */
   placeholder?: string;
   align?: "left" | "right";
+  /** Layout only, unless `bare`. */
   buttonClassName?: string;
+  /** "sm" is the 32px toolbar height; "md" is 34px in forms. */
+  size?: "sm" | "md";
+  /** Drops the field box, so buttonClassName is the whole look. */
+  bare?: boolean;
   /** Shown in place of the list when there are no options at all. */
   emptyLabel?: string;
   /** Defaults to on once the list is longer than SEARCH_THRESHOLD. */
@@ -256,7 +264,6 @@ export function MultiSelect<T extends string = string>({
   insideEditor?: boolean;
 }) {
   const panelClass = usePanelClass();
-  const triggerClass = useSelectTriggerClass();
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const listId = useId();
@@ -335,8 +342,9 @@ export function MultiSelect<T extends string = string>({
         aria-haspopup="listbox"
         aria-expanded={open}
         className={cn(
-          "inline-flex items-center justify-between gap-1 disabled:opacity-60",
-          buttonClassName ?? triggerClass,
+          "inline-flex items-center justify-between gap-1.5",
+          !bare && fieldTriggerClass(fieldSize),
+          buttonClassName,
         )}
         {...getReferenceProps()}
       >

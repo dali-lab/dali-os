@@ -364,7 +364,6 @@ export function EventComposer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startIso, endIso, allDay]);
 
-  const fieldCls = "rounded-md border border-border bg-os-field px-2.5 py-1.5 text-sm text-foreground";
 
   return (
     <AnchoredCard
@@ -536,7 +535,7 @@ export function EventComposer({
               <CalendarIcon className="h-4 w-4 shrink-0 text-os-grey" />
               <div className="min-w-0 flex-1">
                 {editing ? (
-                  <span className={cn(fieldCls, "block text-os-grey")}>
+                  <span className={"block py-1.5 text-sm text-os-grey"}>
                     {dests.find((d) => d.value === destination)?.label ?? "This calendar"}
                   </span>
                 ) : (
@@ -545,7 +544,7 @@ export function EventComposer({
                     onChange={setDestination}
                     options={dests}
                     placeholder="Pick a calendar"
-                    buttonClassName={cn(fieldCls, "w-full inline-flex items-center justify-between gap-1 text-left hover:bg-os-hover")}
+                    buttonClassName="w-full"
                   />
                 )}
               </div>
@@ -650,7 +649,7 @@ export function EventComposer({
                     anchorLocal={allDay ? dStart : startLocalDT}
                     terms={data.repeatTerms}
                     labelClassName="sr-only"
-                    fieldClassName={cn(fieldCls, "w-full")}
+                    
                   />
                 </div>
               </div>
@@ -671,7 +670,6 @@ export function EventComposer({
                 workNote={workNote}
                 onWorkNoteChange={setWorkNote}
                 description="Logs these hours to your timesheet against the role you pick."
-                fieldClass={fieldCls}
               />
             ) : linkedEntry && !canLogWork ? (
               // Editing pushed the event into a shape hours can't hang off (made
@@ -689,7 +687,7 @@ export function EventComposer({
             )}
             {editing && tracked && !trackedLocked && <p className="text-xs text-muted-foreground">{TRACKED_SAVES_TO_GOOGLE}</p>}
 
-            <div className="mt-1 flex items-center gap-2 border-t border-os-container pt-3">
+            <div className="mt-1 flex items-center gap-2 pt-3">
               <Button variant="primary"
                 type="submit"
                 disabled={!canSubmit || submitting || (editing && !canEdit)}

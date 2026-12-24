@@ -6,7 +6,7 @@ import { Select, Tooltip } from "~/components/ui/floating";
 import { PersonPicker } from "~/components/ui/PersonPicker";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
-import { SetupCard, rowTrigger } from "./SetupCard";
+import { SetupCard } from "./SetupCard";
 
 export type RosterPerson = {
   id: string;
@@ -50,7 +50,7 @@ export function DomainRosterCard({
   /** The Interviews round an interviewer roster belongs to. */
   interviewRoundId?: string;
 }) {
-  const { bodyText, formTrigger } = useOsChrome();
+  const { bodyText } = useOsChrome();
   const [domainId, setDomainId] = useState(domains[0]?.id ?? "");
   const selected = domains.some((d) => d.id === domainId) ? domainId : (domains[0]?.id ?? "");
   const here = people.filter((p) => p.domainId === selected);
@@ -79,7 +79,7 @@ export function DomainRosterCard({
               value={selected}
               onChange={setDomainId}
               options={domains.map((d) => ({ value: d.id, label: d.name }))}
-              buttonClassName={rowTrigger(formTrigger)}
+              buttonClassName="w-full"
             />
           </div>
         )}
@@ -128,7 +128,7 @@ export function DomainRosterCard({
           noMatchesLabel={candidates.length === 0 ? `Everyone is on ${domainName}` : "No matches"}
           onChange={(userId) => userId && onAdd(userId, selected)}
           people={candidates.map((m) => ({ id: m.id, name: m.name }))}
-          className={rowTrigger(formTrigger)}
+          className="w-full"
         />
       </div>
     </SetupCard>

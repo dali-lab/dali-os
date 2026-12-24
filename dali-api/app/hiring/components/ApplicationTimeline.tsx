@@ -7,7 +7,6 @@ import { Select, type SelectOption } from "~/components/ui/floating";
 import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
 import { Pill } from "~/components/ui/Pill";
-import { rowTrigger } from "~/hiring/components/cycle-setup/SetupCard";
 import type { TimelineEntry } from "~/hiring/lib/application-timeline";
 
 // The applicant's stage changes as one list: application, delibs, interviews
@@ -123,7 +122,6 @@ export function FinalizeDraftButton({
  * and releases it. Nothing is emailed.
  */
 export function StageMoveControl({ domainApplicationId }: { domainApplicationId: string }) {
-  const { formTrigger } = useOsChrome();
   const dialog = useDialog();
   const toast = useToast();
   const revalidator = useRevalidator();
@@ -171,7 +169,7 @@ export function StageMoveControl({ domainApplicationId }: { domainApplicationId:
           placeholder="Move to stage"
           onChange={setType}
           options={STAGE_OPTIONS}
-          buttonClassName={rowTrigger(formTrigger)}
+          buttonClassName="w-full"
         />
       </div>
       <button

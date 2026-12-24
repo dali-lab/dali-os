@@ -151,7 +151,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
             value={status}
             options={TASK_STATUS_OPTIONS}
             disabled={!canEdit}
-            buttonClassName={cn(PANEL_VALUE, "mx-0 bg-os-card hover:bg-os-well")}
+            buttonClassName={cn(PANEL_VALUE, "mx-0 bg-os-card hover:bg-os-well")} bare
             trigger={
               <>
                 <StatusChipLabel status={status} />
@@ -173,7 +173,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
               value={sprint}
               options={sprintOptions}
               disabled={!canEdit}
-              buttonClassName={PANEL_VALUE}
+              buttonClassName={PANEL_VALUE} bare
               trigger={
                 selectedSprint ? (
                   <span className="truncate">
@@ -218,7 +218,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
             disabled={!canEdit}
             chips={false}
             placeholder="Unassigned"
-            buttonClassName={PANEL_VALUE}
+            buttonClassName={PANEL_VALUE} bare
             renderTrigger={() =>
               chosen.length === 0 ? (
                 <span className="font-normal text-muted-foreground">Unassigned</span>
@@ -247,7 +247,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
               value={offering}
               options={offeringPickerOptions(options.offerings, task.offeringId)}
               disabled={!canEdit}
-              buttonClassName={PANEL_VALUE}
+              buttonClassName={PANEL_VALUE} bare
               onChange={(next) => {
                 setOffering(next);
                 void patch({ offeringId: next === NO_OFFERING ? null : next });
@@ -264,7 +264,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
               value={parent}
               options={parentOptions(options)}
               disabled={!canEdit}
-              buttonClassName={PANEL_VALUE}
+              buttonClassName={PANEL_VALUE} bare
               trigger={
                 storyTitle || parentEpic ? (
                   <ParentChipLabel
@@ -304,7 +304,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
               disabled={!canEdit}
               placeholder="None"
               chips={false}
-              buttonClassName={PANEL_VALUE}
+              buttonClassName={PANEL_VALUE} bare
               onChange={(next) => {
                 setBlockedBy(next);
                 void patch({ dependsOn: next });
@@ -334,7 +334,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
               value={domain}
               options={[{ value: "", label: "No domain" }, ...options.domains.map((d) => ({ value: d.id, label: d.name }))]}
               disabled={!canEdit}
-              buttonClassName={PANEL_VALUE}
+              buttonClassName={PANEL_VALUE} bare
               onChange={(next) => {
                 setDomain(next);
                 void patch({ domainId: next || null });

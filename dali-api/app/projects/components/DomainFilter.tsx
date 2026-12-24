@@ -2,7 +2,6 @@
 // can sit next to TermFilter, matching its look.
 
 import { Select, type SelectOption } from "~/components/ui/floating";
-import { filterPillClass } from "~/components/ui/floating/styles";
 import { cn } from "~/lib/cn";
 
 type Domain = { id: string; name: string };
@@ -25,7 +24,7 @@ export function DomainFilter({
       value={value}
       options={options}
       ariaLabel="Filter by domain"
-      buttonClassName={cn(filterPillClass(), "w-full sm:w-40")}
+      buttonClassName="w-full sm:w-40" size="sm"
       onChange={onChange}
     />
   );

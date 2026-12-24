@@ -271,7 +271,7 @@ export function PartnersSection({
               { value: "", label: "Select an organization…" },
               ...linkablePartnerOrgs.map((o) => ({ value: o.id, label: o.name })),
             ]}
-            buttonClassName="h-9 flex-1 min-w-[220px] rounded-lg border border-border bg-os-field px-3 text-sm inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40"
+            buttonClassName="flex-1 min-w-[220px]"
           />
           <button
             type="submit"

@@ -477,7 +477,6 @@ export default function ProjectsListPage() {
                       label: `${t.iconEmoji ? `${t.iconEmoji} ` : ""}${t.name}`,
                     })),
                   ]}
-                  buttonClassName="px-2 py-1.5 text-sm border border-border rounded-md bg-os-field text-foreground inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40"
                 />
                 <span className="text-[11px] text-muted-foreground">
                   Copies the template's epics, sprints, and tasks into the new project.
@@ -494,7 +493,6 @@ export default function ProjectsListPage() {
                   { value: "Paused", label: "Paused" },
                   { value: "Archived", label: "Archived" },
                 ]}
-                buttonClassName="px-2 py-1.5 text-sm border border-border rounded-md bg-os-field text-foreground inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40"
               />
             </label>
             <label className="flex flex-col gap-1 text-xs">
@@ -507,7 +505,6 @@ export default function ProjectsListPage() {
                   { value: "", label: "No start term" },
                   ...terms.map((t) => ({ value: t.id, label: t.code })),
                 ]}
-                buttonClassName="px-2 py-1.5 text-sm border border-border rounded-md bg-os-field text-foreground inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40"
               />
             </label>
             <label className="flex flex-col gap-1 text-xs sm:col-span-2">
@@ -520,7 +517,6 @@ export default function ProjectsListPage() {
                   { value: "", label: "No partner" },
                   ...partnerOrgs.map((p) => ({ value: p.id, label: p.name })),
                 ]}
-                buttonClassName="px-2 py-1.5 text-sm border border-border rounded-md bg-os-field text-foreground inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40"
               />
             </label>
           </div>

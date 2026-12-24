@@ -377,7 +377,7 @@ export function Composer({
       title="New announcement"
       footer={
         <div className="flex justify-end gap-2">
-          <button type="button" className={buttonClasses("secondary")} onClick={close}>
+          <button type="button" className={buttonClasses("ghost")} onClick={close}>
             Cancel
           </button>
           <Button variant="primary" type="button" onClick={send} disabled={sending}>
@@ -463,7 +463,7 @@ export function Composer({
 
         <label className={os.fieldLabel}>
           Due date (optional)
-          <DateField mode="datetime-local" value={dueAt} onChange={setDueAt} ariaLabel="Due date" className="sm:w-64" buttonClassName={os.formTrigger} />
+          <DateField mode="datetime-local" value={dueAt} onChange={setDueAt} ariaLabel="Due date" className="sm:w-64" buttonClassName="w-full" />
         </label>
 
         <div className="flex flex-col gap-3 rounded-os-item bg-os-raised p-4 border border-os-container">
@@ -473,7 +473,7 @@ export function Composer({
           </div>
           {sendLater && (
             <>
-              <DateField mode="datetime-local" value={sendAt} onChange={setSendAt} ariaLabel="Send at" buttonClassName={os.formTrigger} />
+              <DateField mode="datetime-local" value={sendAt} onChange={setSendAt} ariaLabel="Send at" buttonClassName="w-full" />
               {tried && errors.sendAt && <span className="text-xs text-destructive">{errors.sendAt}</span>}
             </>
           )}

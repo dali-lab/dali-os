@@ -180,7 +180,7 @@ export function ReviewerAssignmentCell({ domainApplicationId, reviews, cycleRevi
                   : m?.daliEmail ?? cr.id,
               };
             })}
-            buttonClassName="rounded-full border border-os-container bg-os-card px-2.5 py-1 text-xs text-foreground inline-flex items-center justify-between gap-1 transition-colors hover:border-os-container-hi"
+            buttonClassName="rounded-full border border-os-container bg-os-card px-2.5 py-1 text-xs text-foreground inline-flex items-center justify-between gap-1 transition-colors hover:border-os-container-hi" bare
           />
           <button
             onClick={addReviewer}

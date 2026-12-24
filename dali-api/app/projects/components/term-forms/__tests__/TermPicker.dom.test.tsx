@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { OS_SELECT_TRIGGER_CLASS } from "~/components/ui/floating/styles";
+import { fieldTriggerClass } from "~/components/ui/field-styles";
 import { TermPicker, type PickerData } from "../TermPicker";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -38,7 +38,7 @@ function render(selected: { id: string; code: string } | null) {
 describe("TermPicker trigger", () => {
   it("uses the shared select trigger dress", () => {
     const button = render({ id: "t1", code: "26F" });
-    expect(button.className).toBe(OS_SELECT_TRIGGER_CLASS);
+    expect(button.className).toBe(fieldTriggerClass("sm"));
   });
 
   it("names the selected term, or asks for one", () => {

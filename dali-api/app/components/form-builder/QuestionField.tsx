@@ -23,8 +23,7 @@ import {
 import { uploadFileToS3 } from "~/lib/upload-client";
 import { ProjectCoverImage } from "~/projects/components/ProjectCoverImage";
 
-const INPUT_BASE =
-  "w-full rounded-lg border border-border bg-card text-base sm:text-sm text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:border-os-accent px-4 py-2";
+const INPUT_BASE = "w-full";
 
 const LONG_CHECKBOX_LIST = 12;
 
@@ -62,7 +61,7 @@ function ChoiceDropdown({
       disabled={disabled}
       placeholder={placeholder}
       options={options}
-      buttonClassName={`${className} inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40`}
+      buttonClassName={className}
     />
   );
 }
@@ -158,7 +157,7 @@ function CheckboxField({
           options={options.map((o) => ({ value: o, label: o }))}
           disabled={disabled}
           placeholder="Select..."
-          buttonClassName={`${INPUT_BASE} inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40`}
+          buttonClassName={INPUT_BASE}
         />
       ) : (
         options.map((option) => (
@@ -550,7 +549,8 @@ function SkillsRatingField({
                 ...(showUnrated ? [{ value: SKILLS_RATING_UNRATED, label: SKILLS_RATING_UNRATED }] : []),
                 ...["0", "1", "2", "3", "4", "5"].map((n) => ({ value: n, label: n })),
               ]}
-              buttonClassName={`w-14 shrink-0 rounded-md border border-border bg-card text-base sm:text-sm text-center text-foreground py-1 inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40 ${disabled ? "cursor-not-allowed" : ""}`}
+              size="sm"
+                  buttonClassName="w-14 shrink-0"
             />
           </div>
         );

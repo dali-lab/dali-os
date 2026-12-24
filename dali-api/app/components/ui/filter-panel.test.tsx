@@ -42,9 +42,9 @@ describe("FilterPill", () => {
 });
 
 describe("filter panel classes", () => {
-  it("marks the customize button active with the accent border", () => {
-    expect(customizeButtonClass(true)).toContain("border-os-accent text-os-accent");
-    expect(customizeButtonClass(false)).not.toContain("border-os-accent");
+  it("draws the customize button as a grey button, open or not", () => {
+    expect(customizeButtonClass(true)).toBe("dali-btn dali-btn--secondary");
+    expect(customizeButtonClass(false)).toBe("dali-btn dali-btn--secondary");
   });
 
   it("layers the panel above floating content", () => {

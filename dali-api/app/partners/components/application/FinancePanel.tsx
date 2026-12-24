@@ -76,7 +76,7 @@ export function FinancePanel({
               options={PROJECT_FUNDING_TYPES.map((t) => ({ value: t, label: PROJECT_FUNDING_TYPE_LABELS[t] }))}
               placeholder="Choose"
               ariaLabel="Funding type"
-              buttonClassName={RAIL_CONTROL}
+              buttonClassName={RAIL_CONTROL} bare
             />
           </RailField>
           <RailField label="Fee (USD)">

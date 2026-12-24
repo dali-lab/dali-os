@@ -160,7 +160,7 @@ export function VaultManageDialog({
         ))}
       </div>
 
-      <section className="mt-5 flex flex-col gap-2 border-t border-os-container pt-4" aria-label="Collections">
+      <section className="mt-5 flex flex-col gap-2" aria-label="Collections">
         <div className="flex items-center justify-between">
           <h3 className="text-xs text-os-grey">Collections the group can open</h3>
           {!editing && (

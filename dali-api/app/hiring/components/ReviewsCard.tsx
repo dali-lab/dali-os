@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { Select } from "~/components/ui/floating";
-import { useOsChrome } from "~/components/os-chrome";
 import { DetailCard } from "~/hiring/components/DetailCard";
 import { ReviewSummary } from "~/hiring/components/ReviewSummary";
 
@@ -34,7 +33,6 @@ export function ReviewsCard({
   /** Replaces the selected review's read-only rejection rationale. */
   renderRejectionRationale?: (review: ReviewsCardReview) => ReactNode;
 }) {
-  const { formTrigger } = useOsChrome();
   const selected = reviews.find((r) => r.id === selectedId) ?? reviews[0] ?? null;
   return (
     <DetailCard
@@ -51,7 +49,7 @@ export function ReviewsCard({
               value={selected.id}
               onChange={onSelect}
               options={reviews.map((r) => ({ value: r.id, label: r.reviewerName }))}
-              buttonClassName={formTrigger}
+              buttonClassName="w-full"
             />
           </div>
           <ReviewSummary

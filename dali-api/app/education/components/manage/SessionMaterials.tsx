@@ -130,7 +130,7 @@ export function SessionMaterials({
             value: m.id,
             label: m.sessionId ? `${m.title} (move here)` : m.title,
           }))}
-          buttonClassName="inline-flex items-center gap-1 rounded-full bg-os-container px-3 py-1 text-sm text-os-grey transition-colors hover:text-foreground"
+          buttonClassName="inline-flex items-center gap-1 rounded-full bg-os-container px-3 py-1 text-sm text-os-grey transition-colors hover:text-foreground" bare
         />
       )}
       {uploadButton}

@@ -9,7 +9,7 @@ import { CheckCircle, X } from "lucide-react";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { buttonClasses } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
-import { SetupCard, rowTrigger } from "~/hiring/components/cycle-setup/SetupCard";
+import { SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
 import { APPLICATION_TZ, APPLICATION_TZ_LABEL } from "~/lib/timezone";
 import { TextInput } from "~/components/ui/TextInput";
 
@@ -217,7 +217,7 @@ export function ExtensionSection({
                   { value: "hours", label: "hours" },
                   { value: "days", label: "days" },
                 ]}
-                buttonClassName={rowTrigger(os.formTrigger)}
+                buttonClassName="w-full"
               />
             </div>
           <button
@@ -304,7 +304,7 @@ export function ExtensionSection({
               </p>
             </div>
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setShowConfirm(false)} className={buttonClasses("secondary")}>
+              <button type="button" onClick={() => setShowConfirm(false)} className={buttonClasses("ghost")}>
                 Cancel
               </button>
               <button

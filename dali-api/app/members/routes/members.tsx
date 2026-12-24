@@ -428,7 +428,7 @@ export default function MembersList() {
           <button
             type="button"
             onClick={() => setCreating(true)}
-            className={buttonClasses("secondary", "md", "!font-medium")}
+            className={buttonClasses("primary")}
           >
             <Plus className="h-[17px] w-[17px]" strokeWidth={3} aria-hidden />
             New member

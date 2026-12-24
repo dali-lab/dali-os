@@ -241,7 +241,6 @@ export function NoteShareModal({
                   refreshShares,
                 );
               }}
-              buttonClassName="px-3 py-2 text-sm border border-border rounded-md bg-os-field text-foreground inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40"
             />
           </label>
         )}

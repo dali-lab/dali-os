@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { act } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { Plus } from "lucide-react";
 import { renderDom } from "~/test-utils/render";
 import { IconButton } from "~/components/ui/IconButton";
-import { Button, buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
 import { Segmented } from "~/components/ui/Segmented";
 import { SortableTh } from "~/components/ui/SortableTh";
 import { Tooltip } from "~/components/ui/floating/Tooltip";
@@ -22,12 +24,11 @@ describe("touch targets on hover-less devices", () => {
     for (const c of TOUCH_40) expect(classes).toContain(c);
   });
 
-  it("small and extra small Buttons are 40px tall; md keeps its own height", () => {
-    expect(buttonClasses("primary", "sm")).toContain("touch:min-h-[40px]");
-    expect(buttonClasses("primary", "xs")).toContain("touch:min-h-[40px]");
-    expect(buttonClasses("primary", "md")).not.toContain("touch:min-h-[40px]");
+  it("every Button is 40px tall", () => {
+    const css = readFileSync(join(import.meta.dirname, "../../../app.css"), "utf8");
+    expect(css).toMatch(/@media \(hover: none\) \{\s*\.dali-btn \{\s*min-height: 40px;/);
     const { container } = renderDom(<Button size="sm">Save</Button>);
-    expect(container.querySelector("button")!.className).toContain("touch:min-h-[40px]");
+    expect(container.querySelector("button")!.classList.contains("dali-btn")).toBe(true);
   });
 
   it("page bar and overflow buttons grow to 40px", () => {

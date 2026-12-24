@@ -504,7 +504,7 @@ describe("useDialog dress matches Modal", () => {
     const { container, api, cleanup } = setup();
     await act(async () => { void api.confirm({ title: "Archive?" }); });
     expect(container.querySelector("h2")!.className).toBe(MODAL_TITLE_CLASS);
-    expect(cancelButton(container).classList.contains("os-btn-ghost")).toBe(true);
+    expect(cancelButton(container).classList.contains("dali-btn--ghost")).toBe(true);
     expect(ownCoral(container)).toEqual([]);
     cleanup();
   });
@@ -549,7 +549,7 @@ describe("useDialog dress matches Modal", () => {
     const row = Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.includes("Alpha"))!;
     expect(row.classList.contains("bg-os-raised")).toBe(true);
     expect(ownCoral(container)).toEqual([]);
-    expect(cancelButton(container).classList.contains("os-btn-ghost")).toBe(true);
+    expect(cancelButton(container).classList.contains("dali-btn--ghost")).toBe(true);
     cleanup();
   });
 

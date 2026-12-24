@@ -57,7 +57,7 @@ export function ActivityTeamsEditor({
   nameByUserId: Record<string, string>;
 }) {
   const dialog = useDialog();
-  const { panel, sectionShell, sectionTitle, bodyText, fieldLabel, formTrigger, formClass, actionBtn, iconBtn } =
+  const { panel, sectionShell, sectionTitle, bodyText, fieldLabel, formClass, iconBtn } =
     useOsChrome();
 
   const assigned = useMemo(
@@ -119,7 +119,7 @@ export function ActivityTeamsEditor({
         <label className={fieldLabel}>
           Competitors
           <Select<ActivityScoring>
-            buttonClassName={formTrigger}
+            buttonClassName="w-full"
             value={scoring}
             onChange={onScoringChange}
             ariaLabel="Scoring"

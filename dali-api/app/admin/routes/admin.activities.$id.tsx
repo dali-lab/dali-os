@@ -245,11 +245,9 @@ export default function AdminActivityEditor() {
     sectionTitle,
     bodyText,
     formClass,
-    formTrigger,
     fieldLabel,
-    actionBtn,
-    iconBtn,
-  } = useOsChrome();
+        iconBtn,
+ } = useOsChrome();
 
   const mech = mechanicClient(activity.kind);
   const confirmSubmit = useConfirmSubmit();
@@ -408,7 +406,7 @@ export default function AdminActivityEditor() {
                   onChange={setTermId}
                   ariaLabel="Term"
                   options={[{ value: "", label: "None" }, ...terms.map((t) => ({ value: t.id, label: t.code }))]}
-                  buttonClassName={formTrigger}
+                  buttonClassName="w-full"
                 />
               </label>
               <div className="hidden sm:block" />
@@ -419,7 +417,7 @@ export default function AdminActivityEditor() {
                   value={startsAt}
                   onChange={setStartsAt}
                   ariaLabel="Starts"
-                  buttonClassName={formTrigger}
+                  buttonClassName="w-full"
                 />
               </div>
               <div className={fieldLabel}>
@@ -429,7 +427,7 @@ export default function AdminActivityEditor() {
                   value={endsAt}
                   onChange={setEndsAt}
                   ariaLabel="Ends"
-                  buttonClassName={formTrigger}
+                  buttonClassName="w-full"
                 />
               </div>
             </div>
@@ -491,7 +489,7 @@ export default function AdminActivityEditor() {
                         label: `${g.name} (${g.type})`,
                       })),
                     ]}
-                    buttonClassName={formTrigger}
+                    buttonClassName="w-full"
                   />
                 </label>
               </div>

@@ -32,7 +32,6 @@ import {
   type OnboardingRemindVia,
 } from "~/members/lib/welcome.server";
 import { Menu, Select } from "~/components/ui/floating";
-import { filterPillClass } from "~/components/ui/floating/styles";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { Pill } from "~/components/ui/Pill";
@@ -528,11 +527,7 @@ function StartTermCell({
           },
           ...options.map((t) => ({ value: t.id, label: t.code })),
         ]}
-        buttonClassName={cn(
-          filterPillClass(),
-          "h-7 w-32 text-sm",
-          inherited && "text-os-grey",
-        )}
+        buttonClassName="w-32" size="sm"
       />
       {fetcher.data?.error && (
         <span className="text-xs text-os-red">{fetcher.data.error}</span>
@@ -785,7 +780,7 @@ export default function HiringOnboarding() {
                 ...terms.map((t) => ({ value: t.id, label: t.code })),
                 ...(hasUntermed ? [{ value: "none", label: "No start set" }] : []),
               ]}
-              buttonClassName={cn(filterPillClass(), "w-full sm:w-44")}
+              buttonClassName="w-full sm:w-44" size="sm"
             />
           )}
           <Select
@@ -796,7 +791,7 @@ export default function HiringOnboarding() {
               { value: "all", label: "All cycles" },
               ...cycles.map((c) => ({ value: c.id, label: c.name })),
             ]}
-            buttonClassName={cn(filterPillClass(), "w-full sm:w-64")}
+            buttonClassName="w-full sm:w-64" size="sm"
           />
           {domains.length > 0 && (
             <Select
@@ -808,7 +803,7 @@ export default function HiringOnboarding() {
                 { value: "", label: "All domains" },
                 ...domains.map((d) => ({ value: d.key, label: d.label })),
               ]}
-              buttonClassName={cn(filterPillClass(), "w-full sm:w-56")}
+              buttonClassName="w-full sm:w-56" size="sm"
             />
           )}
           <span className="ml-auto text-base text-os-grey tabular-nums">

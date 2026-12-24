@@ -7,7 +7,7 @@ import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { fullName } from "~/lib/display";
 import { Pill } from "~/components/ui/Pill";
-import { SetupCard, rowTrigger } from "~/hiring/components/cycle-setup/SetupCard";
+import { SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
 
 export function ConfidentialityAgreementPicker({
   currentBinding,
@@ -27,7 +27,7 @@ export function ConfidentialityAgreementPicker({
   const signatureCount = signatures.length;
   const [searchParams] = useSearchParams();
   const removeBlocked = searchParams.get("notice") === "confidentiality-signed";
-  const { fieldLabel, formTrigger } = useOsChrome();
+  const { fieldLabel } = useOsChrome();
 
   return (
     <SetupCard
@@ -88,14 +88,14 @@ export function ConfidentialityAgreementPicker({
                   })),
                 ),
               ]}
-              buttonClassName={rowTrigger(formTrigger)}
+              buttonClassName="w-full"
             />
           </div>
           <button type="submit" className={buttonClasses("primary", "md")}>
             Save
           </button>
           {currentBinding && (
-            <button type="button" onClick={() => setEditing(false)} className={buttonClasses("secondary", "md")}>
+            <button type="button" onClick={() => setEditing(false)} className={buttonClasses("ghost", "md")}>
               Cancel
             </button>
           )}

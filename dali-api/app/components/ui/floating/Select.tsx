@@ -18,7 +18,8 @@ import {
 import { Check, ChevronDown } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { SearchInput } from "~/components/ui/SearchInput";
-import { usePanelClass, useSelectTriggerClass } from "./os-styles";
+import { fieldTriggerClass } from "../field-styles";
+import { usePanelClass } from "./os-styles";
 import { matchesQuery } from "./search";
 
 // The app's single-select value picker, built on @floating-ui/react. Replaces
@@ -102,6 +103,9 @@ export function Select<T extends string = string>({
   placeholder,
   align = "left",
   buttonClassName,
+  size: fieldSize = "md",
+  bare = false,
+  invalid = false,
   triggerIcon,
   trigger,
   insideEditor = false,
@@ -123,7 +127,13 @@ export function Select<T extends string = string>({
   /** Shown on the trigger when nothing is selected. */
   placeholder?: string;
   align?: "left" | "right";
+  /** Layout only: a width, a margin. The field look belongs to the component. */
   buttonClassName?: string;
+  /** "sm" is the 32px toolbar height; "md" is 34px in forms. */
+  size?: "sm" | "md";
+  /** Drops the field box, so buttonClassName is the whole look (a chip, a value in a panel). */
+  bare?: boolean;
+  invalid?: boolean;
   /** Rendered in the trigger, left of the selected label. */
   triggerIcon?: ReactNode;
   /** Replaces the whole trigger content (icon, label and chevron). */
@@ -138,7 +148,6 @@ export function Select<T extends string = string>({
   noMatchesLabel?: string;
 }) {
   const panelClass = usePanelClass();
-  const triggerClass = useSelectTriggerClass();
   const isControlled = value !== undefined;
   const [internal, setInternal] = useState<T | undefined>(defaultValue);
   const selected = isControlled ? value : internal;
@@ -271,12 +280,13 @@ export function Select<T extends string = string>({
         type="button"
         disabled={disabled}
         aria-label={ariaLabel}
-        // Flex layout is structural (value left, chevron right) so a caller's
-        // buttonClassName — even one written for a native <select> — still lays
-        // out on one compact line.
-        className={`inline-flex items-center ${trigger ? "" : "justify-between gap-1 "}${
-          buttonClassName ?? triggerClass
-        }`}
+        aria-invalid={invalid || undefined}
+        className={cn(
+          "inline-flex items-center",
+          !trigger && "justify-between gap-1.5",
+          !bare && fieldTriggerClass(fieldSize),
+          buttonClassName,
+        )}
         {...getReferenceProps()}
         aria-haspopup="listbox"
       >

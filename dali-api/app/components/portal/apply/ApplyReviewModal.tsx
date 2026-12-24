@@ -172,7 +172,7 @@ export function ApplyReviewModal({
         })()}
       </div>
 
-      <div className="flex gap-3 justify-end pt-5 mt-5 border-t border-border">
+      <div className="flex gap-2 justify-end pt-5 mt-5">
         <Button type="button" variant="secondary" onClick={onClose} disabled={submitting}>
           Go back and edit
         </Button>

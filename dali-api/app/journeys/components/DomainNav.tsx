@@ -15,7 +15,8 @@ export function DomainNav({ domains, active }: { domains: DomainLink[]; active: 
       value={active}
       options={domains.map((d) => ({ value: d.slug, label: d.name }))}
       onChange={(slug) => navigate(domainPath(slug))}
-      buttonClassName={cn(
+      bare
+        buttonClassName={cn(
         pageTitle,
         "-ml-2 mt-0.5 rounded-os-item px-2 py-1 transition-colors hover:bg-os-hover [&>svg]:h-5 [&>svg]:w-5",
       )}

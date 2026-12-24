@@ -106,7 +106,7 @@ export function DecisionEmailPreviewModal({ recipient, type, email, slot, dates,
           }
           onClose={onClose}
           closeLabel="Close preview"
-          className="px-4 sm:px-6 py-3 sm:py-4 border-b border-border mb-0"
+          className="px-4 sm:px-6 py-3 sm:py-4 mb-0"
         />
         <div className="px-4 sm:px-6 py-4 space-y-4">
           {tmpl ? (
@@ -143,7 +143,7 @@ export function DecisionEmailPreviewModal({ recipient, type, email, slot, dates,
             </div>
           )}
         </div>
-        <div className="px-4 sm:px-6 py-3 border-t border-border bg-muted/30 flex justify-end">
+        <div className="px-4 sm:px-6 py-3 flex justify-end">
           <button
             type="button"
             onClick={onClose}

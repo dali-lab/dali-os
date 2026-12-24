@@ -169,7 +169,7 @@ export function BidPanelBody({
                 </span>
               )}
               onChange={(projectId) => projectId && onPlace(projectId)}
-              className="w-full rounded-os-item border border-dashed border-border px-3 py-2 text-sm text-foreground hover:bg-muted/40"
+              className="w-full"
             />
           )}
         </section>

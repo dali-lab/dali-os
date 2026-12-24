@@ -318,7 +318,6 @@ function ProjectTypeSelect({
   termId: string;
   keyInputs: React.ReactNode;
 }) {
-  const { compactField } = useOsChrome();
   const fetcher = useFetcher();
   const formRef = useRef<HTMLFormElement>(null);
   return (
@@ -340,7 +339,8 @@ function ProjectTypeSelect({
           { value: "", label: "—" },
           ...PROJECT_TYPES.map((t) => ({ value: t, label: t })),
         ]}
-        buttonClassName={cn(compactField, "inline-flex min-w-[8rem] items-center justify-between gap-1 border border-os-container px-2.5 py-1.5 text-xs transition-colors hover:border-os-container-hi")}
+        size="sm"
+        buttonClassName="min-w-[8rem]"
       />
     </fetcher.Form>
   );

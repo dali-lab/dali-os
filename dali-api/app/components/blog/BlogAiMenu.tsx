@@ -1,3 +1,4 @@
+import { buttonClasses } from "~/components/ui/Button";
 import { useState } from "react";
 import { Languages, PenLine, Sparkles, SpellCheck, Undo2, Wand2 } from "lucide-react";
 import type { DocBlock, DocEditorInstance } from "~/components/doc/schema/build";
@@ -103,7 +104,7 @@ export function BlogAiMenu({ editor }: { editor: DocEditorInstance | null }) {
           <button
             type="button"
             disabled={busy || !editor}
-            className="inline-flex items-center gap-1.5 rounded-full bg-os-container px-3 py-1.5 text-xs font-medium text-foreground hover:bg-os-container-hi disabled:opacity-50"
+            className={buttonClasses("secondary", "sm")}
           >
             <Sparkles className="h-3.5 w-3.5" />
             {busy ? "Working…" : "AI tools"}

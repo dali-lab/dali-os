@@ -148,7 +148,6 @@ export function RosterTab({ rows }: { rows: RosterRow[] }) {
           ariaLabel="Class year"
           value={classYear === null ? "" : String(classYear)}
           onChange={(v) => setYearParam(v)}
-          buttonClassName="inline-flex h-7 items-center justify-between gap-1.5 rounded-lg border border-border bg-card px-3 text-[13px] text-foreground transition-colors hover:bg-muted/40"
           options={[{ value: "", label: "All class years" }, ...years.map((y) => ({ value: String(y), label: String(y) }))]}
         />
       ),

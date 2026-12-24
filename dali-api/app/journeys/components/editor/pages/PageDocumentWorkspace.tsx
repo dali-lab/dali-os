@@ -4,7 +4,6 @@ import { DocEditor } from "~/components/doc";
 import { buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { Menu, MenuItem, Select } from "~/components/ui/floating";
-import { OS_SELECT_TRIGGER_CLASS } from "~/components/ui/floating/styles";
 import { LESSON_FEATURES } from "~/journeys/lib/doc-features";
 import { createPage, moveItem } from "~/journeys/lib/journey-edit";
 import type { LessonPage, RichDoc } from "~/journeys/lib/types";
@@ -76,7 +75,7 @@ export function PageDocumentWorkspace({
                 value={page.id}
                 onChange={setActiveId}
                 options={pages.map((p, i) => ({ value: p.id, label: `${i + 1}. ${p.title.trim() || "Untitled page"}` }))}
-                buttonClassName={`${OS_SELECT_TRIGGER_CLASS} w-full`}
+                buttonClassName="w-full"
               />
             </div>
             <IconButton label="Add page" icon={Plus} onClick={addPage} />

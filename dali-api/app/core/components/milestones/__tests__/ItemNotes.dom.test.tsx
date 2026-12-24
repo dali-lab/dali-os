@@ -52,7 +52,7 @@ describe("ItemNotes", () => {
     setup();
     expect(editor.className).toBe(NOTES_EDITOR_CLASS);
     expect(NOTES_EDITOR_CLASS).toContain("[&_.bn-editor]:!text-[13px]");
-    expect(NOTES_EDITOR_CLASS).toContain("bg-os-bg");
+    expect(NOTES_EDITOR_CLASS).toContain("bg-os-field");
   });
 
   it("starts empty when there are no notes", () => {

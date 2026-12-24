@@ -79,7 +79,7 @@ function ProjectChip({ index }: { index: number }) {
       onChange={(next) => draft.setRow(index, { projectId: next })}
       ariaLabel={`Project for ${draft.items[index]!.text}`}
       placeholder="Pick project"
-      className={cn("w-40", projectId ? CHIP_CLASS : UNMATCHED_CLASS)}
+      className={cn("w-40", projectId ? CHIP_CLASS : UNMATCHED_CLASS)} bare
     />
   );
 }

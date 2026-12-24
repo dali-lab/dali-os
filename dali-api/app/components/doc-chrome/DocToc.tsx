@@ -19,7 +19,7 @@ export function DocToc({
 }) {
   // Same dress as every other control in the document's action row (Aa, Share,
   // comments, star, ⋯) — it used to be a small bordered box among pills.
-  const { actionBtn, actionIcon, popover } = useOsChrome();
+  const { actionIcon, popover } = useOsChrome();
 
   if (headings.length === 0) return null;
 

@@ -234,7 +234,6 @@ function nextRunLabel(job: JobView, controls: JobControls, timeZone: string): st
 }
 
 function RunButton({ job, controls }: { job: JobView; controls: JobControls }) {
-  const { actionBtn } = useOsChrome();
   return (
     <button
       type="button"

@@ -40,7 +40,7 @@ export function MeetingStrip({
   noteHref?: string | null;
   children?: ReactNode;
 }) {
-  const { actionBtn, actionIcon } = useOsChrome();
+  const { actionIcon } = useOsChrome();
   const secondary = cn(buttonClasses("secondary"), BTN);
   const primary = buttonClasses("primary", "md", BTN);
 

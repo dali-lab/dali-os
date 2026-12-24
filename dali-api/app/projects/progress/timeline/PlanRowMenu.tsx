@@ -103,7 +103,6 @@ function MoveToEpicList({ targets, onPick }: { targets: PlanEpicChoice[]; onPick
         }}
       >
         <SearchInput
-          size="xs"
           aria-label="Search epics"
           placeholder="Search epics"
           value={query}

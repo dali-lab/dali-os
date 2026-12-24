@@ -141,7 +141,7 @@ export function PresenterView({
           </Button>
         )}
         {actions}
-        <Button variant="destructive" size="sm" onClick={onEnd}>
+        <Button variant="secondary" tone="danger" size="sm" onClick={onEnd}>
           End
         </Button>
       </header>

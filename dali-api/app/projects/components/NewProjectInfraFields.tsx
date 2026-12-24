@@ -91,7 +91,7 @@ function OrgBlock(props: {
               name={props.orgName}
               defaultValue={props.orgs[0]}
               options={props.orgs.map((o) => ({ value: o, label: o }))}
-              buttonClassName={SELECT_BUTTON}
+              buttonClassName="w-full"
             />
           </label>
           <label className="flex flex-col gap-1 text-xs">

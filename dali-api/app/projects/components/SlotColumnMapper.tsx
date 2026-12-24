@@ -494,7 +494,7 @@ export function SlotColumnMapper({
                         label: `${q.label} (${q.type})`,
                       })),
                     ]}
-                    buttonClassName="min-w-0 w-full px-2 py-1.5 text-sm border border-border rounded-md bg-os-field text-foreground inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40"
+                    buttonClassName="min-w-0 w-full"
                   />
                 ) : (
                   <Tooltip
@@ -735,7 +735,7 @@ export function StatusAnswerMap({
                 { value: "", label: "Pick a status" },
                 ...INTENT_STATUSES.map((st) => ({ value: st, label: INTENT_STATUS_LABELS[st] })),
               ]}
-              buttonClassName="min-w-0 w-full px-2 py-1 text-sm border border-border rounded-md bg-os-field text-foreground inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40"
+              buttonClassName="min-w-0 w-full"
             />
           ) : (
             <span className="text-sm text-muted-foreground">

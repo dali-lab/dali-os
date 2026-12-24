@@ -239,7 +239,7 @@ export default function PayrollExport() {
   const submit = useSubmit();
   const fetcher = useFetcher();
   const dialog = useDialog();
-  const { panel, actionBtn, iconBtn, bodyText } = useOsChrome();
+  const { panel, iconBtn, bodyText } = useOsChrome();
   const [view, setView] = useSearchParamChoice<RoleView>("role", ROLE_VIEWS, "all");
 
   // Every candidate starts checked: admins uncheck people who didn't work the
@@ -300,7 +300,7 @@ export default function PayrollExport() {
     termDomains,
     selectedDomainIds,
     selectedLevels,
-  } = data;
+ } = data;
   const selectedTermCode = "selectedTermCode" in data ? data.selectedTermCode : "";
 
   const selection: Record<Exclude<Role, "Project">, { set: Set<string>; setter: (s: Set<string>) => void; total: number }> = {

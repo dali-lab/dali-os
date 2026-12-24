@@ -210,7 +210,6 @@ function MessageItem({ msg, open, onToggle }: { msg: MessageRow; open: boolean; 
   const timeZone = useUserTimeZone();
   const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
   const dialog = useDialog();
-  const { actionBtn } = useOsChrome();
   const busy = fetcher.state !== "idle";
   const pendingIntent = fetcher.formData?.get("intent");
   const view = statusView(msg.status);
@@ -369,7 +368,7 @@ type StatusFilter = "" | (typeof STATUSES)[number];
 
 export default function AdminOutboundMessages() {
   const { messages, statusFilter, q, counts, total, matching, page, hasNext } = useLoaderData<typeof loader>();
-  const { panel, actionBtn } = useOsChrome();
+  const { panel } = useOsChrome();
   const [, setSearchParams] = useSearchParams();
   const [open, setOpen] = useState<string | null>(null);
   const failed = counts.Dead ?? 0;

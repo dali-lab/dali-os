@@ -65,7 +65,7 @@ function InvoiceStatusSelect({
       onChange={(value) =>
         fetcher.submit({ intent: "invoice-status", invoiceId, status: value }, { method: "post" })
       }
-      buttonClassName="inline-flex items-center gap-1 text-xs text-foreground"
+      buttonClassName="inline-flex items-center gap-1 text-xs text-foreground" bare
     />
   );
 }
@@ -135,7 +135,7 @@ export function InvoicesPanel({
               <Button type="submit" variant="primary">
                 Save invoice
               </Button>
-              <Button type="button" variant="secondary" onClick={() => setAdding(false)}>
+              <Button type="button" variant="ghost" onClick={() => setAdding(false)}>
                 Cancel
               </Button>
             </div>

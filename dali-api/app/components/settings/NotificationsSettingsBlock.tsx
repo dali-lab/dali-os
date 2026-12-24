@@ -160,7 +160,6 @@ export function NotificationsSettingsBlock({
   const headers = isMember
     ? CHANNEL_HEADERS
     : CHANNEL_HEADERS.filter((h) => h.channel === "inApp" || h.channel === "email");
-  const { compactField, actionBtn } = useOsChrome();
   const toast = useToast();
   const saveFetcher = useFetcher<{ ok: boolean; error: string | null }>();
   const hourFetcher = useFetcher<{ ok: boolean; error: string | null }>();
@@ -387,11 +386,8 @@ export function NotificationsSettingsBlock({
                               value={c.email}
                               onChange={(email) => update(eventType, { email })}
                               options={emailChoices(audience).map((v) => ({ value: v, label: EMAIL_LABEL[v] }))}
-                              buttonClassName={cn(
-                                compactField,
-                                "inline-flex w-full items-center justify-between gap-1 border border-os-container px-3 py-1.5 text-sm max-md:flex-1",
-                                c.email === "Off" && "text-os-muted",
-                              )}
+                              size="sm"
+                              buttonClassName={cn("w-full max-md:flex-1", c.email === "Off" && "text-os-muted")}
                             />
                           )}
                           </div>

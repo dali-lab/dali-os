@@ -225,7 +225,7 @@ export function TaskComposer({
             ariaLabel="Status"
             value={status}
             options={TASK_STATUS_OPTIONS}
-            buttonClassName={PROPERTY_CHIP}
+            buttonClassName={PROPERTY_CHIP} bare
             trigger={<StatusChipLabel status={status} />}
             onChange={setStatus}
             insideEditor
@@ -241,7 +241,7 @@ export function TaskComposer({
             values={ownerIds}
             options={memberOptions}
             chips={false}
-            buttonClassName={cn(PROPERTY_CHIP, "pl-2")}
+            buttonClassName={cn(PROPERTY_CHIP, "pl-2")} bare
             renderTrigger={() => (
               <>
                 {firstOwner ? <Avatar name={firstOwner.name} size="xs" /> : <User className="h-3.5 w-3.5 text-os-grey" aria-hidden />}
@@ -256,7 +256,7 @@ export function TaskComposer({
               ariaLabel="Offering"
               value={offeringKey ?? NO_OFFERING}
               options={offeringOptions}
-              buttonClassName={PROPERTY_CHIP}
+              buttonClassName={PROPERTY_CHIP} bare
               trigger={
                 <>
                   {OFFERING_ICON}
@@ -276,7 +276,7 @@ export function TaskComposer({
               searchPlaceholder="Search epics and stories"
               value={parentValue(parent)}
               options={partOfOptions}
-              buttonClassName={cn(PROPERTY_CHIP, "max-w-full")}
+              buttonClassName={cn(PROPERTY_CHIP, "max-w-full")} bare
               trigger={<ParentChipLabel story={storyTitle} epic={epicTitle} />}
               onChange={(next) => setParent(parentIds(next === NO_PARENT ? "" : next, options?.stories ?? []))}
               insideEditor

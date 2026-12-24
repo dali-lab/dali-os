@@ -1,7 +1,6 @@
 import { useSearchParams } from "react-router";
 import { termFilterOrder, type TermOption } from "~/lib/terms.shared";
 import { Combobox, Select, type SelectOption } from "~/components/ui/floating";
-import { filterPillClass } from "~/components/ui/floating/styles";
 import { cn } from "~/lib/cn";
 
 // The one term picker for every page whose loader is scoped by term. Writes
@@ -57,7 +56,7 @@ export function TermFilter({
     setSearchParams(next, { replace });
   }
 
-  const pill = buttonClassName ?? cn(filterPillClass(), "w-full sm:w-40");
+  const width = buttonClassName ?? "w-full sm:w-40";
 
   if (searchable) {
     return (
@@ -66,7 +65,8 @@ export function TermFilter({
         options={options}
         ariaLabel="Filter by term"
         placeholder="Term"
-        className={pill}
+        size="sm"
+        className={width}
         onChange={apply}
       />
     );
@@ -77,7 +77,8 @@ export function TermFilter({
       value={selected}
       options={options}
       ariaLabel="Filter by term"
-      buttonClassName={pill}
+      size="sm"
+      buttonClassName={width}
       onChange={apply}
     />
   );

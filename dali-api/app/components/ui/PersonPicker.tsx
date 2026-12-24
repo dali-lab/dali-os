@@ -1,7 +1,6 @@
 import { useRef } from "react";
 import { Avatar } from "~/components/ui/Avatar";
 import { Combobox, MultiSelect, type MultiSelectOption, type SelectOption } from "~/components/ui/floating";
-import { OS_SELECT_TRIGGER_CLASS } from "~/components/ui/floating/styles";
 import { cn } from "~/lib/cn";
 
 export type PersonOption = {
@@ -131,7 +130,7 @@ function SinglePersonPicker({
         ariaLabel={ariaLabel}
         placeholder={placeholder}
         emptyLabel={noMatchesLabel}
-        className={cn(OS_SELECT_TRIGGER_CLASS, "min-w-0 flex-1", className)}
+        className={cn("min-w-0 flex-1", className)}
       />
       {clearLabel && value && !disabled && (
         <button

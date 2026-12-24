@@ -317,7 +317,7 @@ export function ImpersonateButton({
   disabled?: boolean;
 }) {
   const dialog = useDialog();
-  const { actionBtn, actionIcon } = useOsChrome();
+  const { actionIcon } = useOsChrome();
   const formRef = useRef<HTMLFormElement | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const name = fullName(user) || user.email || "this user";

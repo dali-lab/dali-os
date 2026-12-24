@@ -2,7 +2,6 @@ import { useFetcher } from "react-router";
 import { Select } from "~/components/ui/floating";
 import { Toggle } from "~/components/ui/Toggle";
 import { useDialog } from "~/components/ui/dialog";
-import { useOsChrome } from "~/components/os-chrome";
 import { APPLICANT_GROUPS, APPLICANTS_LABELS } from "~/hiring/lib/applicant-groups";
 import type { CycleApplicants } from "~/generated/prisma/enums";
 import { SetupCard } from "./SetupCard";
@@ -22,7 +21,6 @@ export function AudienceCard({
   /** Lab members cycles are Admin-only, so only Admins may switch into one. */
   viewerIsAdmin: boolean;
 }) {
-  const { formTrigger } = useOsChrome();
   const dialog = useDialog();
   const fetcher = useFetcher<{ error?: string }>();
   const challengeFetcher = useFetcher();
@@ -52,7 +50,7 @@ export function AudienceCard({
           onChange={change}
           disabled={locked || fetcher.state !== "idle"}
           options={groups.map((g) => ({ value: g, label: APPLICANTS_LABELS[g] }))}
-          buttonClassName={formTrigger}
+          buttonClassName="w-full"
         />
       </div>
       {/* Whether applying to a domain means doing its challenge. Part of who

@@ -199,7 +199,7 @@ function RuleRow({ rule, canEdit }: { rule: Rule; canEdit: boolean }) {
 function AddRuleForm({ kind }: { kind: IpRuleKind }) {
   const fetcher = useFetcher<ActionResult>();
   const dialog = useDialog();
-  const { formClass, formTrigger, actionBtn } = useOsChrome();
+  const { formClass } = useOsChrome();
   const formRef = useRef<HTMLFormElement>(null);
   const [duration, setDuration] = useState<Duration>("24h");
   const isBlock = kind === "block";
@@ -262,7 +262,7 @@ function AddRuleForm({ kind }: { kind: IpRuleKind }) {
               value={duration}
               onChange={setDuration}
               ariaLabel="Block duration"
-              buttonClassName={formTrigger}
+              buttonClassName="w-full"
               options={[
                 { value: "24h", label: "24 hours" },
                 { value: "7d", label: "7 days" },

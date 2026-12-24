@@ -430,7 +430,6 @@ export function ShareDialog({
                   refresh,
                 );
               }}
-              buttonClassName="px-3 py-2 text-sm border border-border rounded-md bg-os-field text-foreground inline-flex items-center justify-between gap-1 transition-colors hover:bg-muted/40"
             />
           </label>
         )}
@@ -590,11 +589,11 @@ export function ShareDialog({
 
       {/* General access (Google's row): audience + role, plus copy link */}
       {generalAccessIgnored ? (
-        <p data-testid="share-general-access-ignored" className="mb-6 border-t border-border pt-5 text-xs text-muted-foreground">
+        <p data-testid="share-general-access-ignored" className="mb-6 pt-1 text-xs text-muted-foreground">
           General access is off inside a limited folder. Only the people and groups above can open this {noun}.
         </p>
       ) : (
-      <div className="flex flex-col gap-2.5 mb-6 border-t border-border pt-5">
+      <div className="flex flex-col gap-2.5 mb-6 pt-1">
         <h3 className="text-xs font-semibold text-muted-foreground inline-flex items-center gap-1">
           General access
           <InfoTip content={isFile ? "Controls who can open this file by default. People who already have access through the folder or project keep it." : isForm ? "Controls who can fill out this form. People you add above can fill it, or edit it and see responses." : isLab ? "Controls who can open this document by default. 'Everyone in the lab' makes it accessible to any lab member. 'Only people you add' restricts it to explicit shares above." : "Controls who can open this document via the link. 'Anyone in the lab' means any lab member with the link; 'Anyone with the link' is public read-only."} />
@@ -607,7 +606,7 @@ export function ShareDialog({
               options={audienceChoices}
               disabled={busy || !ctx}
               ariaLabel="General access audience"
-              buttonClassName="inline-flex items-center gap-1 self-start rounded-md border border-border bg-os-field px-2.5 py-1.5 text-sm text-foreground transition-colors hover:bg-muted/40 disabled:opacity-60"
+              buttonClassName="self-start"
               onChange={async (linkAccess) => {
                 // Only confirm when moving to a broader audience; downgrades to
                 // Restricted need no confirmation.
@@ -679,7 +678,7 @@ export function ShareDialog({
       )}
 
       {ctx?.kind === "Folder" && (
-        <div className="flex flex-col gap-2.5 mb-6 border-t border-border pt-5">
+        <div className="flex flex-col gap-2.5 mb-6 pt-1">
           <Toggle
             checked={ctx.limited}
             disabled={busy}
@@ -697,7 +696,7 @@ export function ShareDialog({
       {/* Partners — a project's partner-portal audience, kept distinct from the
           lab "General access" above (share-with-people vs external org). */}
       {ctx?.workspaceType === "Project" && ctx.hasActivePartner && (
-        <div className="flex flex-col gap-2.5 mb-6 border-t border-border pt-5">
+        <div className="flex flex-col gap-2.5 mb-6 pt-1">
           <h3 className="text-xs font-semibold text-muted-foreground inline-flex items-center gap-1">
             Partners
             <InfoTip content="When enabled, partner accounts on this project can view and comment on this document in the partner portal. Lab-internal edits remain invisible to partners." />
@@ -713,7 +712,7 @@ export function ShareDialog({
         </div>
       )}
 
-      <div className="flex items-center justify-between border-t border-border pt-4">
+      <div className="flex items-center justify-between pt-2">
         <div className="flex items-center gap-2">
           <button
             type="button"

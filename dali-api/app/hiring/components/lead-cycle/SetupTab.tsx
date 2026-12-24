@@ -15,7 +15,7 @@ import { AudienceCard } from "~/hiring/components/cycle-setup/AudienceCard";
 import { NavSection } from "~/hiring/components/cycle-setup/SectionNav";
 import { type DomainChallenge } from "~/hiring/components/cycle-setup/ChallengeLine";
 import { TimelineCard } from "~/hiring/components/cycle-setup/TimelineCard";
-import { SetupCard, rowTrigger } from "~/hiring/components/cycle-setup/SetupCard";
+import { SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
 import { ConfidentialityAgreementPicker } from "~/hiring/components/ConfidentialityAgreementPicker";
 import { CloseDateCard } from "~/hiring/components/lead-cycle/CloseDateCard";
 import { BlindReviewToggle, CycleFormRow, GeneralApplicationSection } from "~/hiring/components/lead-cycle/CycleFormSettings";
@@ -155,7 +155,7 @@ export function SetupTab({
                   options={(data.allDomains ?? [])
                     .filter((d) => !(cycle.domains ?? []).some((cd) => cd.domainId === d.id))
                     .map((d): SelectOption => ({ value: d.id, label: d.name }))}
-                  buttonClassName={rowTrigger(os.formTrigger)}
+                  buttonClassName="w-full"
                 />
               </div>
               <button type="submit" className={buttonClasses('primary', 'md')}>

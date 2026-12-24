@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { Check, Languages, Paperclip, PenLine, Send, Sparkles, SpellCheck, Trash2, Undo2, Wand2, X } from "lucide-react";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { Toggle } from "~/components/ui/Toggle";
 import { Menu, MenuItem, Select } from "~/components/ui/floating";
@@ -434,7 +434,7 @@ export function Composer({
             type="button"
             disabled={aiBusy}
             onClick={() => runAi("draft")}
-            className="inline-flex items-center gap-1.5 rounded-full bg-os-container px-3 py-1.5 text-xs font-medium text-foreground hover:bg-os-container-hi disabled:opacity-50"
+            className={buttonClasses("secondary", "sm")}
           >
             <PenLine className="h-3.5 w-3.5" />
             {aiBusy ? "Writing…" : "Write with AI"}
@@ -447,7 +447,7 @@ export function Composer({
               <button
                 type="button"
                 disabled={aiBusy}
-                className="inline-flex items-center gap-1.5 rounded-full bg-os-container px-3 py-1.5 text-xs font-medium text-foreground hover:bg-os-container-hi disabled:opacity-50"
+                className={buttonClasses("secondary", "sm")}
               >
                 <Sparkles className="h-3.5 w-3.5" />
                 AI tools
