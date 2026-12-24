@@ -76,7 +76,7 @@ export function ProjectHeader({ project, inReviewCount, daysLeft, onStartTimer }
           </View>
         </View>
 
-        <View style={tw`mt-4 flex-row items-center justify-between gap-3`}>
+        <View style={tw`mt-4 flex-row flex-wrap items-center justify-between gap-3`}>
           <View accessibilityLabel={`${project.memberIds.length} teammates`}>
             <AvatarStack names={project.memberIds.map((id) => getMember(id)?.name ?? '?')} extra={extra > 0 ? extra : undefined} />
           </View>

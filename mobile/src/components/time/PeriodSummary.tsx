@@ -49,7 +49,7 @@ export function PeriodSummary({ period, today, roles, entries, runningHours, run
   return (
     <View style={tw`px-4 pt-4`}>
       <View style={tw`rounded-xl border border-line bg-card p-4`}>
-        <View style={tw`flex-row items-start justify-between gap-3`}>
+        <View style={tw`flex-row flex-wrap items-start justify-between gap-x-3 gap-y-2`}>
           <View>
             <Eyebrow>Pay period</Eyebrow>
             <Text style={tw`mt-0.5`}>

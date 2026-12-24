@@ -19,7 +19,7 @@ export function TimeStepper({ label, value, onChange, disabled }: { label: strin
         <IconButton label={`${label} ${STEP_MINUTES} minutes earlier`} disabled={disabled} onPress={() => onChange(addMinutes(value, -STEP_MINUTES))}>
           <Minus size={16} color={colors.text} />
         </IconButton>
-        <Text numberOfLines={1} accessibilityLabel={`${label} ${format(value, 'h:mm a')}`} style={[tw`-mx-1.5 font-semibold`, { fontVariant: ['tabular-nums'] }]}>
+        <Text numberOfLines={1} adjustsFontSizeToFit accessibilityLabel={`${label} ${format(value, 'h:mm a')}`} style={[tw`-mx-1.5 font-semibold`, { fontVariant: ['tabular-nums'] }]}>
           {format(value, 'h:mm a')}
         </Text>
         <IconButton label={`${label} ${STEP_MINUTES} minutes later`} disabled={disabled} onPress={() => onChange(addMinutes(value, STEP_MINUTES))}>

@@ -30,7 +30,7 @@ export function UpNextCard({ event, onOpen }: { event: CalendarEvent; onOpen: ()
             </View>
           ) : null}
         </View>
-        <View style={tw`mt-3 flex-row items-center justify-between gap-3`}>
+        <View style={tw`mt-3 flex-row flex-wrap items-center justify-between gap-3`}>
           <AvatarStack names={event.attendeeIds.map((id) => getMember(id)?.name ?? '?')} />
           <Button variant="grey" onPress={onOpen}>
             View details
