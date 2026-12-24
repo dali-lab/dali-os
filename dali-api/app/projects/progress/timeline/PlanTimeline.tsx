@@ -653,11 +653,11 @@ export function PlanTimeline(props: PlanTimelineProps) {
               style={{ top: headerH + laneH }}
             >
               <defs>
-                <marker id="dep-arrow-ok" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
-                  <path d="M0 0 L8 4 L0 8 Z" className="fill-os-grey" />
+                <marker id="dep-arrow-ok" viewBox="0 0 9 9" refX="8" refY="4.5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
+                  <path d="M0 0 L9 4.5 L0 9 Z" className="fill-os-grey" />
                 </marker>
-                <marker id="dep-arrow-conflict" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
-                  <path d="M0 0 L8 4 L0 8 Z" className="fill-os-amber" />
+                <marker id="dep-arrow-conflict" viewBox="0 0 9 9" refX="8" refY="4.5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
+                  <path d="M0 0 L9 4.5 L0 9 Z" className="fill-os-amber" />
                 </marker>
               </defs>
               {arrows.map((a) => {
@@ -667,13 +667,24 @@ export function PlanTimeline(props: PlanTimelineProps) {
                 const copy = conflict ? conflictCopy(dependent, blocker, columns) : null;
                 return (
                   <g key={a.key} data-arrow={a.state} data-blocker={a.blockerId} data-dependent={a.dependentId}>
+                    <path d={a.d} fill="none" strokeWidth={5} strokeLinejoin="round" className="stroke-os-bg" data-arrow-halo />
                     <path
                       d={a.d}
                       fill="none"
-                      strokeWidth={1.5}
-                      strokeDasharray={conflict ? "4 3" : undefined}
+                      strokeWidth={2}
+                      strokeLinejoin="round"
+                      strokeDasharray={conflict ? "6 4" : undefined}
                       markerEnd={`url(#dep-arrow-${a.state})`}
                       className={conflict ? "stroke-os-amber" : "stroke-os-grey"}
+                      data-arrow-line
+                    />
+                    <circle
+                      cx={a.start.x}
+                      cy={a.start.y}
+                      r={3}
+                      strokeWidth={1.5}
+                      className={cn("stroke-os-bg", conflict ? "fill-os-amber" : "fill-os-grey")}
+                      data-arrow-start
                     />
                     {copy && (
                       <Tooltip
@@ -685,7 +696,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
                           </span>
                         }
                       >
-                        <path d={a.d} fill="none" stroke="transparent" strokeWidth={12} style={{ pointerEvents: "stroke" }} />
+                        <path d={a.d} fill="none" stroke="transparent" strokeWidth={12} style={{ pointerEvents: "stroke" }} data-arrow-hit />
                       </Tooltip>
                     )}
                   </g>

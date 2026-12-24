@@ -90,23 +90,39 @@ describe("PlanTimeline dependency arrows", () => {
     expect(arrow.dataset.arrow).toBe("ok");
     expect(arrow.dataset.blocker).toBe("e1");
     expect(arrow.dataset.dependent).toBe("e2");
-    const path = arrow.querySelector("path")!;
+    const path = arrow.querySelector("[data-arrow-line]")!;
     expect(path.getAttribute("stroke-dasharray")).toBeNull();
+    expect(path.getAttribute("stroke-width")).toBe("2");
     expect(path.getAttribute("class")).toContain("stroke-os-grey");
+  });
+
+  it("draws a background halo under the line and a dot where it leaves the blocker", () => {
+    setup([row("e1", "Trail reports", "2026-04-06", "2026-04-19"), row("e2", "Map layers", "2026-04-27", "2026-05-10", { dependsOn: ["e1"] })], nodes);
+    const arrow = arrows()[0]!;
+    const line = arrow.querySelector("[data-arrow-line]")!;
+    const halo = arrow.querySelector("[data-arrow-halo]")!;
+    expect(halo.getAttribute("d")).toBe(line.getAttribute("d"));
+    expect(halo.getAttribute("class")).toContain("stroke-os-bg");
+    expect(halo.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const dot = arrow.querySelector("[data-arrow-start]")!;
+    const [, x, y] = line.getAttribute("d")!.match(/^M ([\d.]+) ([\d.]+)/)!;
+    expect([dot.getAttribute("cx"), dot.getAttribute("cy")]).toEqual([x, y]);
+    expect(dot.getAttribute("class")).toContain("fill-os-grey");
   });
 
   it("draws a dashed amber arrow when the dependent starts before the blocker ends", () => {
     setup([row("e1", "Trail reports", "2026-04-06", "2026-04-19"), row("e2", "Map layers", "2026-04-13", "2026-05-10", { dependsOn: ["e1"] })], nodes);
     const arrow = arrows()[0]!;
     expect(arrow.dataset.arrow).toBe("conflict");
-    const path = arrow.querySelector("path")!;
-    expect(path.getAttribute("stroke-dasharray")).toBe("4 3");
+    const path = arrow.querySelector("[data-arrow-line]")!;
+    expect(path.getAttribute("stroke-dasharray")).toBe("6 4");
     expect(path.getAttribute("class")).toContain("stroke-os-amber");
+    expect(arrow.querySelector("[data-arrow-start]")!.getAttribute("class")).toContain("fill-os-amber");
   });
 
   it("shows what is wrong when the conflict arrow is hovered", async () => {
     setup([row("e1", "Trail reports", "2026-04-06", "2026-04-19"), row("e2", "Map layers", "2026-04-13", "2026-05-10", { dependsOn: ["e1"] })], nodes);
-    const hit = arrows()[0]!.querySelectorAll("path")[1]!;
+    const hit = arrows()[0]!.querySelector("[data-arrow-hit]")!;
     await act(async () => {
       hit.dispatchEvent(new MouseEvent("mouseenter"));
       await new Promise((r) => setTimeout(r, 300));
