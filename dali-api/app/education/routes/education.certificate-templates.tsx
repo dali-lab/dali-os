@@ -1,3 +1,4 @@
+import { Pill } from "~/components/ui/Pill";
 import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData, useFetcher, Link } from "react-router";
 import { useRef, useState } from "react";
@@ -231,9 +232,7 @@ export default function CertificateTemplatesPage() {
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-medium text-foreground">{t.name}</span>
                   {t.isDefault && (
-                    <span className="rounded-full bg-accent-coral/10 px-2 py-0.5 text-xs font-semibold text-accent-coral">
-                      Default
-                    </span>
+                    <Pill>Default</Pill>
                   )}
                 </div>
                 <p className="text-xs text-muted-foreground">

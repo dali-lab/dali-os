@@ -142,7 +142,7 @@ export default function SignPartnerContract() {
           </a>
           <Link
             to={`/partner/applications/${data.applicationId}`}
-            className="text-sm text-accent-coral hover:underline"
+            className="text-sm text-os-accent-ink hover:underline"
           >
             Back to your application
           </Link>
