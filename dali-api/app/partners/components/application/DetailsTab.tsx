@@ -83,7 +83,7 @@ export function DetailsTab({
             {domains.map((d) => (
               <div key={d.id}>
                 <p className="text-sm font-medium text-foreground">{d.domainName}</p>
-                <p className="text-sm text-os-grey">{blocksExcerpt(d.expectedChallenges) ?? "Not described yet"}</p>
+                <p className="text-sm text-muted-foreground">{blocksExcerpt(d.expectedChallenges) ?? "Not described yet"}</p>
               </div>
             ))}
           </div>
@@ -95,7 +95,7 @@ export function DetailsTab({
           <div className="flex flex-col gap-3">
             {shownAnswers.map((row) => (
               <div key={row.key}>
-                <p className="mb-0.5 text-sm text-os-grey">{row.label}</p>
+                <p className="mb-0.5 text-sm text-muted-foreground">{row.label}</p>
                 <p className="whitespace-pre-wrap text-sm text-foreground"><AnswerValue value={row.value} files={row.files} kind={row.kind} /></p>
               </div>
             ))}
@@ -186,7 +186,7 @@ function SummarySection({
         </div>
       ) : (
         <p className="whitespace-pre-wrap text-sm text-foreground">
-          {summary || <span className="text-os-grey">No summary yet</span>}
+          {summary || <span className="text-muted-foreground">No summary yet</span>}
         </p>
       )}
     </RailGroup>

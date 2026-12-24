@@ -513,7 +513,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
       labelledBy="command-palette-title"
       initialFocusRef={inputRef}
       className={`fixed inset-0 ${Z.modal} flex items-start justify-center bg-os-overlay pb-4 pt-[12vh] max-md:pt-[12dvh] px-[max(1rem,env(safe-area-inset-left))] overflow-y-auto`}
-      containerClassName="rounded-os-card border border-os-container bg-os-raised shadow-[0_24px_64px_var(--color-os-shadow)] max-w-xl w-full overflow-hidden"
+      containerClassName="rounded-os-card border border-border bg-popover shadow-[0_24px_64px_var(--color-os-shadow)] max-w-xl w-full overflow-hidden"
     >
       <h2 id="command-palette-title" className="sr-only">
         Search and commands

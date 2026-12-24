@@ -31,7 +31,7 @@ export function JourneyAccessDetail({ entry, people, viewerId }: { entry: Access
       </p>
       <div className="mt-1 min-w-0">
         <h2 className="text-2xl font-semibold">{entry.title.trim() || "Untitled journey"}</h2>
-        <p className="mt-1 text-sm text-os-grey">
+        <p className="mt-1 text-sm text-muted-foreground">
           {entry.role === "owner" ? "You can manage access" : entry.role === "editor" ? "You can edit this journey" : "You don't have edit access"}
         </p>
       </div>
@@ -40,7 +40,7 @@ export function JourneyAccessDetail({ entry, people, viewerId }: { entry: Access
         {canManage ? (
           <AddPeopleForm journeyId={entry.id} people={people.filter((p) => !entry.people.some((c) => c.id === p.id))} />
         ) : (
-          <p className="os-glass-well rounded-os-item px-4 py-3 text-sm leading-6 text-os-grey">
+          <p className="os-glass-well rounded-os-item px-4 py-3 text-sm leading-6 text-muted-foreground">
             {entry.role === "editor" ? "Only owners can change who has access." : "Ask one of its owners below to add you."}
           </p>
         )}
@@ -53,7 +53,7 @@ export function JourneyAccessDetail({ entry, people, viewerId }: { entry: Access
         {entry.people.length === 0 ? (
           <p className="mt-3 text-sm text-os-muted">Nobody is listed yet. Core can manage it in the meantime.</p>
         ) : (
-          <ul className="mt-1 divide-y divide-os-container">
+          <ul className="mt-1 divide-y divide-border">
             {entry.people.map((p) => (
               <CollaboratorRow
                 key={p.id}
@@ -163,7 +163,7 @@ function CollaboratorRow({
           />
         </div>
       ) : (
-        <span className="shrink-0 text-sm text-os-grey">{roleLabel(person.role)}</span>
+        <span className="shrink-0 text-sm text-muted-foreground">{roleLabel(person.role)}</span>
       )}
     </li>
   );

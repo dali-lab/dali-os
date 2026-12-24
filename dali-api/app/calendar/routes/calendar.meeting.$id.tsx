@@ -514,7 +514,7 @@ export function ProposedTimesCard({ meetingId, proposals }: { meetingId: string;
   return (
     <section className={cn(card, "flex flex-col gap-5 p-6")}>
       <h2 className={cn(sectionTitle, "flex items-center gap-2")}>
-        <Clock className="h-5 w-5 text-os-grey" /> Proposed times
+        <Clock className="h-5 w-5 text-muted-foreground" /> Proposed times
       </h2>
       <ul className="flex flex-col gap-4">
         {proposals.map((p) => (
@@ -548,7 +548,7 @@ function ProposalRow({ meetingId, proposal: p }: { meetingId: string; proposal: 
     <li className="flex flex-col gap-3">
       <div>
         <p className="text-base font-medium text-foreground">{p.proposerName}</p>
-        <p className="text-sm text-os-grey">
+        <p className="text-sm text-muted-foreground">
           {new Date(p.proposedStartIso).toLocaleString(undefined, {
             weekday: "short",
             month: "short",
@@ -571,7 +571,7 @@ function ProposalRow({ meetingId, proposal: p }: { meetingId: string; proposal: 
         </button>
       </div>
       {fetcher.data?.gcalError && (
-        <p className="text-sm text-os-grey">Rescheduled, but Google Calendar sync failed: {fetcher.data.gcalError}</p>
+        <p className="text-sm text-muted-foreground">Rescheduled, but Google Calendar sync failed: {fetcher.data.gcalError}</p>
       )}
     </li>
   );
@@ -845,7 +845,7 @@ export default function CalendarMeetingPage() {
         )}
         <PageTitle>{d.meetingLabel}</PageTitle>
         {d.description && (
-          <p className="max-w-3xl whitespace-pre-wrap text-base text-os-grey">{d.description}</p>
+          <p className="max-w-3xl whitespace-pre-wrap text-base text-muted-foreground">{d.description}</p>
         )}
         <div className="flex flex-wrap items-center gap-3">
           {d.meetingUrl && (
@@ -923,14 +923,14 @@ export default function CalendarMeetingPage() {
         </div>
       </header>
 
-      <div className="-mt-4 rounded-os-card bg-os-container/40 grid gap-6 p-6 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="-mt-4 rounded-os-card bg-muted/40 grid gap-6 p-6 sm:grid-cols-2 lg:grid-cols-4">
         <Fact label="When" note={<GoogleUpdatedLine updated={d.googleSync?.updated ?? null} />}>
           {d.prevOccurrence && (
             <Link
               to={meetingOccurrenceHref(d.meetingId, d.prevOccurrence.start)}
               aria-label={`Previous: ${formatWhen(d.prevOccurrence.when)}`}
               title={`Previous: ${formatWhen(d.prevOccurrence.when)}`}
-              className="text-os-grey hover:text-foreground"
+              className="text-muted-foreground hover:text-foreground"
             >
               <ChevronLeft className="h-4 w-4" />
             </Link>
@@ -941,7 +941,7 @@ export default function CalendarMeetingPage() {
               to={meetingOccurrenceHref(d.meetingId, d.nextOccurrence.start)}
               aria-label={`Next: ${formatWhen(d.nextOccurrence.when)}`}
               title={`Next: ${formatWhen(d.nextOccurrence.when)}`}
-              className="text-os-grey hover:text-foreground"
+              className="text-muted-foreground hover:text-foreground"
             >
               <ChevronRight className="h-4 w-4" />
             </Link>
@@ -950,7 +950,7 @@ export default function CalendarMeetingPage() {
         {d.organizerName && <Fact label="Organizer">{d.organizerName}</Fact>}
         {d.location && (
           <Fact label="Location">
-            <MapPin className="h-4 w-4 shrink-0 text-os-grey" />
+            <MapPin className="h-4 w-4 shrink-0 text-muted-foreground" />
             <span className="truncate">{d.location}</span>
           </Fact>
         )}
@@ -971,7 +971,7 @@ export default function CalendarMeetingPage() {
                 {notebook.title}
               </Link>
             ) : (
-              <span className="text-os-grey">None</span>
+              <span className="text-muted-foreground">None</span>
             )}
             {d.canAddNote && (
               <>
@@ -1073,7 +1073,7 @@ export default function CalendarMeetingPage() {
           </div>
         </div>
         {ipadScan?.busyWith && (
-          <p className="text-sm text-os-grey">
+          <p className="text-sm text-muted-foreground">
             iPads are tracking{" "}
             {ipadScan.busyHref ? (
               <Link to={ipadScan.busyHref} className="underline">

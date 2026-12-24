@@ -59,14 +59,14 @@ export function WaitlistOrder({ applications }: { applications: ReviewApplicatio
   if (waitlisted.length === 0) return null;
 
   return (
-    <section className="rounded-os-card bg-os-card p-5 border border-os-container">
+    <section className="rounded-os-card bg-card p-5 border border-border">
       <div className="flex items-center gap-1.5">
         <h3 className="text-sm font-semibold text-foreground">
           Waitlist order
         </h3>
         <InfoTip content="When a seat opens before registration closes, students are enrolled automatically from the top of this list down. Use the arrows to change who's next in line." />
       </div>
-      <p className="mt-1 text-sm text-os-grey">
+      <p className="mt-1 text-sm text-muted-foreground">
         #1 is next up. Reordering only changes who gets promoted first. It
         doesn't approve, reject, or email anyone.
       </p>
@@ -74,16 +74,16 @@ export function WaitlistOrder({ applications }: { applications: ReviewApplicatio
         {waitlisted.map((a, i) => (
           <li
             key={a.id}
-            className="flex items-center gap-3 rounded-os-item bg-os-raised px-4 py-3 border border-os-container"
+            className="flex items-center gap-3 rounded-os-item bg-popover px-4 py-3 border border-border"
           >
-            <span className="w-7 shrink-0 text-sm font-semibold tabular-nums text-os-grey">
+            <span className="w-7 shrink-0 text-sm font-semibold tabular-nums text-muted-foreground">
               #{a.waitlistRank}
             </span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-medium text-foreground">
                 {applicantName(a)}
               </span>
-              <span className="block truncate text-sm text-os-grey">
+              <span className="block truncate text-sm text-muted-foreground">
                 {applicantEmail(a)}
               </span>
             </span>
@@ -160,7 +160,7 @@ export function ApplicationsReview({
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] items-start">
-      <ul className="flex flex-col gap-1 rounded-os-card bg-os-card p-2 lg:max-h-[70vh] lg:overflow-y-auto border border-os-container">
+      <ul className="flex flex-col gap-1 rounded-os-card bg-card p-2 lg:max-h-[70vh] lg:overflow-y-auto border border-border">
         {applications.map((a) => {
           const active = selected?.id === a.id;
           return (
@@ -189,7 +189,7 @@ export function ApplicationsReview({
                       variant="rich"
                       placement="top"
                     >
-                      <span className="shrink-0 cursor-default text-sm text-os-grey">
+                      <span className="shrink-0 cursor-default text-sm text-muted-foreground">
                         #{a.waitlistRank}
                       </span>
                     </Tooltip>
@@ -197,7 +197,7 @@ export function ApplicationsReview({
                 </span>
                 <span className="mt-0.5 flex items-center gap-2 min-w-0">
                   {statusChip(a.status)}
-                  <span className="truncate text-sm text-os-grey">
+                  <span className="truncate text-sm text-muted-foreground">
                     {applicantEmail(a)}
                   </span>
                 </span>
@@ -215,7 +215,7 @@ export function ApplicationsReview({
           formatSubmitted={formatSubmitted}
         />
       ) : (
-        <p className="rounded-os-card bg-os-card p-5 text-sm italic text-os-grey border border-os-container">
+        <p className="rounded-os-card bg-card p-5 text-sm italic text-muted-foreground border border-border">
           Pick an applicant to read their responses.
         </p>
       )}
@@ -234,27 +234,27 @@ function ApplicationDetail({
 }) {
   const confirmSubmit = useConfirmSubmit();
   return (
-    <div className="flex flex-col gap-5 rounded-os-card bg-os-card p-5 border border-os-container">
+    <div className="flex flex-col gap-5 rounded-os-card bg-card p-5 border border-border">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="text-base font-semibold text-foreground">
             {applicantName(a)}
           </h3>
-          <p className="text-sm text-os-grey">{applicantEmail(a)}</p>
+          <p className="text-sm text-muted-foreground">{applicantEmail(a)}</p>
         </div>
         <div className="flex items-center gap-2">
           {statusChip(a.status)}
-          <span className="text-sm text-os-grey">
+          <span className="text-sm text-muted-foreground">
             {formatSubmitted(a.submittedAt)}
           </span>
         </div>
       </div>
 
-      <div className="border-t border-os-container pt-5">
+      <div className="border-t border-border pt-5">
         {a.formSubmission ? (
           <ApplicationAnswers rows={a.answerRows} />
         ) : (
-          <p className="text-sm italic text-os-grey">No answers recorded.</p>
+          <p className="text-sm italic text-muted-foreground">No answers recorded.</p>
         )}
       </div>
 
@@ -262,7 +262,7 @@ function ApplicationDetail({
 
       {/* Decisions sit last: you read the answers, write your note, then decide.
           Putting them above the notes asked for the verdict first. */}
-      <div className="flex flex-wrap items-center gap-2 border-t border-os-container pt-5">
+      <div className="flex flex-wrap items-center gap-2 border-t border-border pt-5">
         {DECISIONS.filter((s) => s !== a.status).map((s) => (
           <Form
             key={s}
@@ -331,10 +331,10 @@ function NotesFields({ application: a }: { application: ReviewApplication }) {
   const saving = fetcher.state !== "idle";
 
   return (
-    <div className="os-form flex flex-col gap-4 border-t border-os-container pt-5">
+    <div className="os-form flex flex-col gap-4 border-t border-border pt-5">
       <div className="flex items-center justify-between gap-2">
         <span className="os-field-label">Notes</span>
-        <span className="text-sm text-os-grey" aria-live="polite">
+        <span className="text-sm text-muted-foreground" aria-live="polite">
           {saving ? "Saving…" : dirty.current ? "Saved" : ""}
         </span>
       </div>

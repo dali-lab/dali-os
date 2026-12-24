@@ -25,7 +25,7 @@ export function SideCards({
   return (
     <aside className="flex flex-col gap-4">
       <div className={card} data-meeting-notes>
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-os-grey">Core meeting notes</h3>
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Core meeting notes</h3>
         {notes.length === 0 ? (
           <p className="text-sm text-os-muted">No Core meeting notes this week.</p>
         ) : (
@@ -35,17 +35,17 @@ export function SideCards({
               to={`/documents/${n.id}`}
               className="-mx-2 flex items-start gap-2 rounded-md px-2 py-1 transition-colors hover:bg-os-hover"
             >
-              <FileText aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-os-grey" />
+              <FileText aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
               <span className="flex min-w-0 flex-col">
-                <span className="truncate text-sm text-os-fg">{n.meetingTitle}</span>
-                <span className="text-xs text-os-grey">{NOTE_DATE.format(n.occurredMs)}</span>
+                <span className="truncate text-sm text-foreground">{n.meetingTitle}</span>
+                <span className="text-xs text-muted-foreground">{NOTE_DATE.format(n.occurredMs)}</span>
               </span>
             </Link>
           ))
         )}
       </div>
       <div className={card}>
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-os-grey">Next up</h3>
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Next up</h3>
         {next.length === 0 && <p className="text-sm text-os-muted">This is the last week.</p>}
         {next.map((w) => {
           const ms = itemsFor(items, w, "Milestone");
@@ -56,14 +56,14 @@ export function SideCards({
               data-next-week={w}
               onClick={() => onSelect(w)}
               aria-label={`Open week ${w}`}
-              className="-mx-2 flex flex-col rounded-md px-2 py-1 text-left transition-colors hover:bg-os-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
+              className="-mx-2 flex flex-col rounded-md px-2 py-1 text-left transition-colors hover:bg-os-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <span className="text-xs text-os-grey">Week {w}</span>
+              <span className="text-xs text-muted-foreground">Week {w}</span>
               {ms.length === 0 ? (
                 <span className="text-sm text-os-muted">No milestones</span>
               ) : (
                 ms.map((m) => (
-                  <span key={m.id} className="text-sm text-os-fg">
+                  <span key={m.id} className="text-sm text-foreground">
                     {m.title}
                   </span>
                 ))
@@ -73,7 +73,7 @@ export function SideCards({
         })}
       </div>
       <div className={card} data-last-term>
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-os-grey">
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           Same week last term{page.previousTerm ? ` · ${page.previousTerm.label}` : ""}
         </h3>
         {!page.previousTerm && <p className="text-sm text-os-muted">No earlier term.</p>}
@@ -82,7 +82,7 @@ export function SideCards({
           previousItems
             .filter((i) => i.kind === kind)
             .map((i) => (
-              <p key={i.id} className={cn("text-sm", kind === "Plan" ? "text-os-grey" : "text-os-fg")}>
+              <p key={i.id} className={cn("text-sm", kind === "Plan" ? "text-muted-foreground" : "text-foreground")}>
                 {i.title}
               </p>
             )),

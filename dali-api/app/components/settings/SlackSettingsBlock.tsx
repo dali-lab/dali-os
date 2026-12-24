@@ -31,7 +31,7 @@ export function SlackSettingsBlock({
   }, [fetcher.state, fetcher.data, toast]);
 
   return (
-    <div className="flex flex-wrap items-center gap-4 rounded-os-card bg-os-card px-6 py-5 border border-os-container">
+    <div className="flex flex-wrap items-center gap-4 rounded-os-card bg-card px-6 py-5 border border-border">
       <SettingsIconTile>
         <Hash className="h-4 w-4" />
       </SettingsIconTile>
@@ -44,7 +44,7 @@ export function SlackSettingsBlock({
         ) : (
           <>
             <p className="font-semibold text-foreground">Not connected</p>
-            <p className="text-sm text-os-grey">
+            <p className="text-sm text-muted-foreground">
               {configured
                 ? "Slack DMs are paused until you connect."
                 : "Slack isn't set up on this server yet."}

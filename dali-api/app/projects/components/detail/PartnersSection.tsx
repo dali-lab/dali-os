@@ -54,7 +54,7 @@ function PartnerContactMenu({
   }, [open]);
 
   const itemClass =
-    "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-foreground transition-colors hover:bg-os-container";
+    "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-foreground transition-colors hover:bg-muted";
   return (
     <div ref={ref} className="relative flex-shrink-0">
       <button
@@ -63,23 +63,23 @@ function PartnerContactMenu({
         aria-expanded={open}
         aria-label={`Actions for ${name}`}
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex items-center justify-center rounded-md p-1.5 text-os-grey transition-colors hover:bg-os-container hover:text-foreground"
+        className="inline-flex items-center justify-center rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
       >
         <MoreHorizontal className="h-4 w-4" />
       </button>
       {open && (
         <div
           role="menu"
-          className={`absolute right-0 top-[calc(100%+6px)] ${Z.top} min-w-[184px] rounded-xl border border-os-container bg-os-raised p-1.5 shadow-[0_12px_32px_var(--color-os-shadow)]`}
+          className={`absolute right-0 top-[calc(100%+6px)] ${Z.top} min-w-[184px] rounded-xl border border-border bg-popover p-1.5 shadow-[0_12px_32px_var(--color-os-shadow)]`}
         >
           {email && (
             <a role="menuitem" href={`mailto:${email}`} className={itemClass} onClick={() => setOpen(false)}>
-              <Mail className="h-4 w-4 text-os-grey" /> Email
+              <Mail className="h-4 w-4 text-muted-foreground" /> Email
             </a>
           )}
           {canManage && (
             <Link role="menuitem" to={`/core/partners/orgs/${orgId}`} className={itemClass} onClick={() => setOpen(false)}>
-              <ExternalLink className="h-4 w-4 text-os-grey" /> View organization
+              <ExternalLink className="h-4 w-4 text-muted-foreground" /> View organization
             </Link>
           )}
           {!email && !canManage && (
@@ -119,13 +119,13 @@ function PartnersContactsOs({
       {contacts.length === 0 ? (
         <p className="py-4 text-sm text-os-muted italic">No partner contacts yet.</p>
       ) : (
-        <div className="flex flex-col divide-y divide-os-container">
+        <div className="flex flex-col divide-y divide-border">
           {contacts.map((c) => (
             <div key={c.id} className="flex items-center gap-3 py-2.5">
               <Avatar name={c.name} size="sm" />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-medium text-foreground">{c.name}</div>
-                <div className="truncate text-xs text-os-grey">
+                <div className="truncate text-xs text-muted-foreground">
                   {c.displayRole ?? "Partner contact"}
                 </div>
               </div>
@@ -141,12 +141,12 @@ function PartnersContactsOs({
       )}
 
       {canManage && partners.length > 0 && (
-        <div className="border-t border-os-container pt-1 pb-1">
+        <div className="border-t border-border pt-1 pb-1">
           <button
             type="button"
             onClick={() => setShowOrgs((v) => !v)}
             aria-expanded={showOrgs}
-            className="flex w-full items-center gap-1.5 py-1.5 text-xs font-medium text-os-grey transition-colors hover:text-foreground touch:min-h-[40px]"
+            className="flex w-full items-center gap-1.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground touch:min-h-[40px]"
           >
             {showOrgs ? (
               <ChevronDown className="h-3.5 w-3.5" />
@@ -156,7 +156,7 @@ function PartnersContactsOs({
             Organizations ({partners.length})
           </button>
           {showOrgs && (
-            <div className="flex flex-col divide-y divide-os-container">
+            <div className="flex flex-col divide-y divide-border">
               {partners.map((p) => (
                 <div key={p.id} className="flex items-center gap-2 py-2">
                   <Link

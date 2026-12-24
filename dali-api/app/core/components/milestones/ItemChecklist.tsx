@@ -43,7 +43,7 @@ export function ItemChecklist({
 
   return (
     <div data-checklist className="flex items-start gap-1">
-      <div className="min-w-0 flex-1 rounded-os-item border border-os-container bg-os-field px-2 py-1">
+      <div className="min-w-0 flex-1 rounded-os-item border border-border bg-os-field px-2 py-1">
         <ul className="flex flex-col">
           {items.map((item) => (
             <li key={item.id} className="group/item flex items-center gap-1">
@@ -60,7 +60,7 @@ export function ItemChecklist({
                   <span className="sr-only">{item.title}</span>
                 </CheckToggle>
               ) : (
-                <Circle aria-hidden className="h-3.5 w-3.5 shrink-0 text-os-grey" />
+                <Circle aria-hidden className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
               )}
               <InlineEdit
                 variant="quiet"
@@ -70,7 +70,7 @@ export function ItemChecklist({
                   const title = next.trim();
                   if (title && title !== item.title) onRename(item.id, title);
                 }}
-                className={cn(ROW_FIELD, onToggle && isDone(item) && "text-os-grey line-through")}
+                className={cn(ROW_FIELD, onToggle && isDone(item) && "text-muted-foreground line-through")}
               />
               <IconButton
                 label={`Remove ${item.title}`}
@@ -82,7 +82,7 @@ export function ItemChecklist({
           ))}
         </ul>
         <div className="flex items-center gap-1">
-          <Circle aria-hidden className={cn("shrink-0 text-os-grey/50", onToggle ? "h-4 w-4" : "h-3.5 w-3.5")} />
+          <Circle aria-hidden className={cn("shrink-0 text-muted-foreground/50", onToggle ? "h-4 w-4" : "h-3.5 w-3.5")} />
           <TextInput
             variant="quiet"
             size="sm"
@@ -102,7 +102,7 @@ export function ItemChecklist({
             className={ROW_FIELD}
           />
         </div>
-        {footer && <div className="mt-1 border-t border-os-container pt-1">{footer}</div>}
+        {footer && <div className="mt-1 border-t border-border pt-1">{footer}</div>}
       </div>
       <IconButton label="Remove checklist" icon={X} onClick={onClear} />
     </div>

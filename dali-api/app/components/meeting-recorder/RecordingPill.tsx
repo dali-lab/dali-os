@@ -36,7 +36,7 @@ function useNow(ticking: boolean) {
 const SHELL = "mr-1 flex h-[30px] min-w-0 shrink-0 items-center gap-2 rounded-full border pl-3 pr-1 text-xs";
 
 function Title({ session, className }: { session: LiveSession; className?: string }) {
-  const classes = cn("hidden max-w-[140px] truncate text-os-grey md:inline", className);
+  const classes = cn("hidden max-w-[140px] truncate text-muted-foreground md:inline", className);
   if (!session.href) return <span className={classes}>{session.title}</span>;
   return (
     <Link to={session.href} className={cn(classes, "hover:text-foreground")}>
@@ -52,9 +52,9 @@ function StopButton() {
         type="button"
         aria-label="Stop recording"
         onClick={() => void stopLiveSession()}
-        className="group/stop flex h-6 items-center gap-1.5 rounded-full border border-os-container bg-os-card px-2.5 shadow-sm transition-colors hover:border-os-red hover:bg-os-red"
+        className="group/stop flex h-6 items-center gap-1.5 rounded-full border border-border bg-card px-2.5 shadow-sm transition-colors hover:border-destructive hover:bg-destructive"
       >
-        <span className="h-[9px] w-[9px] rounded-[2px] bg-os-red group-hover/stop:bg-white" />
+        <span className="h-[9px] w-[9px] rounded-[2px] bg-destructive group-hover/stop:bg-white" />
         <span className="hidden font-semibold text-foreground group-hover/stop:text-white sm:inline">Stop</span>
       </button>
     </Tooltip>
@@ -74,7 +74,7 @@ export function RecordingPill() {
 
   if (session.status === "stopping") {
     return (
-      <div className={cn(SHELL, "border-transparent pr-3 text-os-grey")}>
+      <div className={cn(SHELL, "border-transparent pr-3 text-muted-foreground")}>
         <Loader2 aria-hidden className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
         <span className="font-semibold">Stopping</span>
         <Title session={session} />
@@ -84,7 +84,7 @@ export function RecordingPill() {
 
   if (session.status === "stopped") {
     return (
-      <div className={cn(SHELL, "border-os-container")}>
+      <div className={cn(SHELL, "border-border")}>
         <Mic aria-hidden className="h-3.5 w-3.5 shrink-0 text-os-accent-ink" />
         <Title session={session} className="text-foreground" />
         {session.href ? (
@@ -103,9 +103,9 @@ export function RecordingPill() {
   }
 
   return (
-    <div className={cn(SHELL, "border-os-container")}>
-      <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-os-red motion-safe:animate-pulse" />
-      <span className="font-bold tabular-nums text-os-red">
+    <div className={cn(SHELL, "border-border")}>
+      <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-destructive motion-safe:animate-pulse" />
+      <span className="font-bold tabular-nums text-destructive">
         {session.status === "starting" ? "Starting" : formatClock((now - session.startedAt) / 1000)}
       </span>
       {session.noSound && <span className="shrink-0 font-semibold text-destructive">No sound</span>}

@@ -55,7 +55,7 @@ export function MarkAfterMeetingModal({
         />
         {when === "late" && (
           <div className="flex max-w-[200px] flex-col gap-1">
-            <span className="text-xs text-os-grey">Arrived at</span>
+            <span className="text-xs text-muted-foreground">Arrived at</span>
             <TimeField value={arrival} onChange={setArrival} ariaLabel="Arrived at" step={5} />
           </div>
         )}

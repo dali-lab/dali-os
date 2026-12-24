@@ -169,7 +169,7 @@ export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
       </div>
 
       {offering.sessions.length === 0 && (
-        <p className="rounded-os-card bg-os-card px-6 py-4 text-sm text-os-grey border border-os-container">
+        <p className="rounded-os-card bg-card px-6 py-4 text-sm text-muted-foreground border border-border">
           No sessions yet.{" "}
           {isMultiSession(offering.type)
             ? `A ${offering.type.toLowerCase()} needs at least one session before it can publish. Click a day to add one, and set it to repeat to add the rest.`
@@ -180,11 +180,11 @@ export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
       {view === "list" ? (
         <ul className="flex flex-col gap-3">
           {offering.sessions.map((s) => (
-            <li key={s.id} className="rounded-os-card bg-os-card p-5 border border-os-container">
+            <li key={s.id} className="rounded-os-card bg-card p-5 border border-border">
               <div className="mb-3 flex items-start justify-between gap-4">
                 <div className="min-w-0">
                   <h3 className="text-lg font-semibold text-foreground">{sessionLabel(s)}</h3>
-                  <p className="mt-0.5 text-sm text-os-grey">
+                  <p className="mt-0.5 text-sm text-muted-foreground">
                     {formatSessionWhen(s.datetime, s.endsAt, tz)}
                     {s.location && ` · ${s.location}`}
                   </p>
@@ -271,9 +271,9 @@ export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
     return (s: Session, onAttendance?: () => void, show: { modules: boolean } = { modules: true }) => {
       const sessionAssignments = assignments.filter((a) => a.sessionId === s.id);
       return (
-        <div className="flex flex-col gap-2 rounded-os-item bg-os-raised px-4 py-3 text-sm border border-os-container">
+        <div className="flex flex-col gap-2 rounded-os-item bg-popover px-4 py-3 text-sm border border-border">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="text-os-grey">
+            <span className="text-muted-foreground">
               {totalRosterStudents > 0
                 ? `${presentBySession.get(s.id) ?? 0} of ${totalRosterStudents} present`
                 : "No enrolled students yet"}
@@ -298,7 +298,7 @@ export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
           )}
           {sessionAssignments.length > 0 && (
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <span className="text-os-grey">Assignments:</span>
+              <span className="text-muted-foreground">Assignments:</span>
               {sessionAssignments.map((a) => (
                 <a
                   key={a.id}

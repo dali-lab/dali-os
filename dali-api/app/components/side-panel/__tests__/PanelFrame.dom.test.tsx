@@ -141,7 +141,7 @@ describe("PanelFrame header", () => {
     mount();
     const aside = container.querySelector("aside")!;
     expect(aside.querySelector("span.truncate")?.textContent).toBe("Notes");
-    expect(aside.querySelector("span.truncate")?.parentElement?.className).toContain("text-os-grey");
+    expect(aside.querySelector("span.truncate")?.parentElement?.className).toContain("text-muted-foreground");
     expect(aside.textContent).not.toContain("📓");
     act(() => root.unmount());
     root = createRoot(container);
@@ -187,7 +187,7 @@ describe("PanelFrame header", () => {
   it("is a raised layer over the page", () => {
     mount();
     const cls = container.querySelector("aside")!.className;
-    expect(cls).toContain("bg-os-raised");
+    expect(cls).toContain("bg-popover");
     expect(cls).toContain("md:shadow-[-8px_0_24px_var(--color-os-hover)]");
     expect(cls).toContain("md:border-l");
   });

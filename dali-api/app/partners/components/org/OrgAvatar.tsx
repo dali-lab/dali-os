@@ -20,13 +20,13 @@ export function OrgAvatar({
       <img
         src={src}
         alt=""
-        className={`${dims} object-contain bg-os-well border border-os-container flex-shrink-0`}
+        className={`${dims} object-contain bg-os-well border border-border flex-shrink-0`}
       />
     );
   }
   return (
     <div
-      className={`${dims} bg-os-well text-os-grey flex items-center justify-center font-semibold flex-shrink-0`}
+      className={`${dims} bg-os-well text-muted-foreground flex items-center justify-center font-semibold flex-shrink-0`}
     >
       {orgInitials(org.name)}
     </div>

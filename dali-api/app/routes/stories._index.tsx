@@ -56,7 +56,7 @@ type Post = ListedBlogPost;
 
 function Byline({ post, showPin }: { post: Post; showPin: boolean }) {
   return (
-    <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-os-grey">
+    <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
       {showPin && post.pinned && (
         <Tooltip content="Pinned">
           <Pin className="h-3.5 w-3.5 fill-current" aria-label="Pinned" />
@@ -151,7 +151,7 @@ function Story({
           {post.excerpt && size !== "side" && (
             <p
               className={cn(
-                "text-os-grey",
+                "text-muted-foreground",
                 size === "lead" ? "line-clamp-5 text-base" : "line-clamp-2 text-sm",
               )}
             >
@@ -189,8 +189,8 @@ function UnpublishedList({
   showAuthor?: boolean;
 }) {
   return (
-    <section className="border-t border-os-container pt-6">
-      <h2 className="text-xs font-semibold uppercase tracking-widest text-os-grey">{title}</h2>
+    <section className="border-t border-border pt-6">
+      <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">{title}</h2>
       <ul className="mt-2 divide-y divide-border">
         {posts.map((p) => (
           <li key={p.id}>
@@ -199,7 +199,7 @@ function UnpublishedList({
               className="flex items-center justify-between gap-4 py-3 hover:underline"
             >
               <span className="text-lg font-semibold text-foreground">{p.title}</span>
-              <span className="flex shrink-0 items-center gap-3 text-sm text-os-grey">
+              <span className="flex shrink-0 items-center gap-3 text-sm text-muted-foreground">
                 {showAuthor && p.author}
                 <BlogStatusPill status={p.status} />
               </span>
@@ -238,7 +238,7 @@ export default function StoriesFrontPage() {
   return (
     <div className="flex flex-col gap-8 pt-4">
       {!lead && (
-        <p className="py-16 text-center text-lg text-os-grey">
+        <p className="py-16 text-center text-lg text-muted-foreground">
           Nothing published yet. Write the first post.
         </p>
       )}
@@ -259,7 +259,7 @@ export default function StoriesFrontPage() {
         </section>
       )}
       {more.length > 0 && (
-        <section className="grid gap-x-8 gap-y-10 border-t border-os-container pt-8 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+        <section className="grid gap-x-8 gap-y-10 border-t border-border pt-8 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {more.map((p) => (
             <Story key={p.id} post={p} size="more" curate={curate} showPin={canCurate} />
           ))}

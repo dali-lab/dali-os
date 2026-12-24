@@ -47,9 +47,9 @@ import {
   type SeedContext,
 } from "./form";
 
-const MORE_BUTTON = "inline-flex h-7 items-center gap-1 px-1 text-sm font-semibold text-os-grey hover:text-os-fg";
+const MORE_BUTTON = "inline-flex h-7 items-center gap-1 px-1 text-sm font-semibold text-muted-foreground hover:text-foreground";
 const NO_SPRINT = "none";
-const OFFERING_ICON = <GraduationCap className="h-[13px] w-[13px] shrink-0 text-os-grey" aria-hidden />;
+const OFFERING_ICON = <GraduationCap className="h-[13px] w-[13px] shrink-0 text-muted-foreground" aria-hidden />;
 export const CREATE_MORE_KEY = "dali:new-task:create-more";
 
 function readCreateMore(): boolean {
@@ -237,16 +237,16 @@ function NewTaskForm() {
       labelledBy="new-task-crumb"
       placement="top"
       initialFocusRef={titleRef}
-      containerClassName="w-full max-w-[680px] my-8 overflow-hidden rounded-xl bg-os-raised shadow-[0_24px_60px_var(--color-os-shadow)]"
+      containerClassName="w-full max-w-[680px] my-8 overflow-hidden rounded-xl bg-popover shadow-[0_24px_60px_var(--color-os-shadow)]"
     >
       <div onKeyDown={onKeyDown} className="flex flex-col">
         <div className="flex items-center gap-2 px-5 pb-1 pt-4">
           <span id="new-task-crumb" className="flex items-center gap-2">
-            <span className="rounded-md bg-os-well px-2 py-0.5 text-sm font-semibold text-os-grey">{crumb}</span>
+            <span className="rounded-md bg-os-well px-2 py-0.5 text-sm font-semibold text-muted-foreground">{crumb}</span>
             <ChevronRight className="h-3 w-3 text-os-muted" aria-hidden />
-            <span className="text-sm text-os-grey">New task</span>
+            <span className="text-sm text-muted-foreground">New task</span>
           </span>
-          <button type="button" aria-label="Close" onClick={() => void requestClose()} className="ml-auto text-os-muted hover:text-os-fg touch:-my-3 touch:-mr-3 touch:inline-flex touch:min-h-[40px] touch:min-w-[40px] touch:items-center touch:justify-center">
+          <button type="button" aria-label="Close" onClick={() => void requestClose()} className="ml-auto text-os-muted hover:text-foreground touch:-my-3 touch:-mr-3 touch:inline-flex touch:min-h-[40px] touch:min-w-[40px] touch:items-center touch:justify-center">
             <X className="h-4 w-4" aria-hidden />
           </button>
         </div>
@@ -265,7 +265,7 @@ function NewTaskForm() {
                 void submit();
               }
             }}
-            className="flex-1 text-2xl font-bold leading-7 text-os-fg"
+            className="flex-1 text-2xl font-bold leading-7 text-foreground"
           />
           {titleMissing && (
             <span aria-hidden data-testid="title-required" className="text-2xl font-bold leading-7 text-[var(--os-danger-ink)]">
@@ -281,7 +281,7 @@ function NewTaskForm() {
             value={form.description}
             onChange={(description) => patchForm({ description })}
             onUploadingChange={setUploading}
-            className="block w-full resize-none border-0 bg-transparent p-0 text-base leading-[18px] text-os-fg outline-none placeholder:text-os-muted"
+            className="block w-full resize-none border-0 bg-transparent p-0 text-base leading-[18px] text-foreground outline-none placeholder:text-os-muted"
           />
         </div>
 
@@ -302,7 +302,7 @@ function NewTaskForm() {
               buttonClassName={PROPERTY_CHIP} bare
               trigger={
                 <>
-                  <Calendar className="h-[13px] w-[13px] shrink-0 text-os-grey" aria-hidden />
+                  <Calendar className="h-[13px] w-[13px] shrink-0 text-muted-foreground" aria-hidden />
                   {sprintLabel}
                 </>
               }
@@ -321,7 +321,7 @@ function NewTaskForm() {
                 {firstAssignee ? (
                   <Avatar name={firstAssignee.name} photoUrl={memberPhotos.get(firstAssignee.id) ?? null} size="xs" className="!h-[18px] !w-[18px]" />
                 ) : (
-                  <User className="h-3.5 w-3.5 text-os-grey" aria-hidden />
+                  <User className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
                 )}
                 {ownerLabel(form.assigneeIds, options.members, currentUserId)}
               </>
@@ -378,7 +378,7 @@ function NewTaskForm() {
         </div>
 
         {more && (
-          <div className="os-form mx-5 mb-4 flex flex-col gap-3 rounded-lg border border-os-container p-3">
+          <div className="os-form mx-5 mb-4 flex flex-col gap-3 rounded-lg border border-border p-3">
             <label className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-2 text-sm">
               <span className="text-xs text-muted-foreground">Starts</span>
               <DateField
@@ -427,7 +427,7 @@ function NewTaskForm() {
           <Toggle
             tone="os"
             label="Create more tasks"
-            labelClassName="text-sm font-semibold text-os-grey"
+            labelClassName="text-sm font-semibold text-muted-foreground"
             checked={createMore}
             onChange={(e) => {
               setCreateMore(e.target.checked);

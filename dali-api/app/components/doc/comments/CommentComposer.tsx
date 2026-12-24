@@ -71,7 +71,7 @@ export function CommentComposer({
       className={cn(OS_SURFACE_CLASS, "dali-comment-composer flex w-[340px] max-w-[calc(100vw-2rem)] flex-col gap-3 p-3")}
       onKeyDown={onKeyDown}
     >
-      <div className="rounded-lg bg-os-raised px-3 py-2 text-sm border border-os-container">
+      <div className="rounded-lg bg-popover px-3 py-2 text-sm border border-border">
         <Components.Comments.Editor
           autoFocus
           editable

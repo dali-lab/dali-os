@@ -27,7 +27,7 @@ import {
 
 const ACTION = "text-sm font-medium text-os-accent-ink hover:underline touch:inline-flex touch:min-h-[40px] touch:items-center";
 const CHIP =
-  "inline-flex items-center gap-2 rounded-full border border-os-container px-3 py-1.5 text-sm text-foreground";
+  "inline-flex items-center gap-2 rounded-full border border-border px-3 py-1.5 text-sm text-foreground";
 
 const CHIP_ICONS: Record<LinkChipKind, LucideIcon> = {
   deployment: Globe,
@@ -42,7 +42,7 @@ function SectionHead({ title, meta, action }: { title: string; meta?: string; ac
     <div className="flex items-baseline justify-between gap-3">
       <div className="flex items-baseline gap-3">
         <h2 className={heading}>{title}</h2>
-        {meta && <span className="text-sm text-os-grey">{meta}</span>}
+        {meta && <span className="text-sm text-muted-foreground">{meta}</span>}
       </div>
       {action}
     </div>
@@ -100,7 +100,7 @@ function About({
           <Markdown>{project.description}</Markdown>
         </div>
       ) : (
-        <p className="text-sm italic text-os-grey">No description.</p>
+        <p className="text-sm italic text-muted-foreground">No description.</p>
       )}
       {(chips.length > 0 || canEdit) && (
         <ul className="flex flex-wrap gap-2" aria-label="Links">
@@ -108,7 +108,7 @@ function About({
             const Icon = CHIP_ICONS[chip.kind];
             const body = (
               <>
-                <Icon className="h-3.5 w-3.5 text-os-grey" aria-hidden />
+                <Icon className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
                 {chip.label}
               </>
             );
@@ -119,7 +119,7 @@ function About({
                     href={chip.href}
                     target="_blank"
                     rel="noreferrer"
-                    className={`${CHIP} transition-colors hover:bg-os-container/60`}
+                    className={`${CHIP} transition-colors hover:bg-muted/60`}
                   >
                     {body}
                   </a>
@@ -134,7 +134,7 @@ function About({
               <button
                 type="button"
                 onClick={onAddLink}
-                className={`${CHIP} border-dashed text-os-grey transition-colors hover:text-foreground`}
+                className={`${CHIP} border-dashed text-muted-foreground transition-colors hover:text-foreground`}
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden />
                 Add link
@@ -155,7 +155,7 @@ function MemberRow({ member }: { member: Team["members"][number] }) {
       <Avatar photoUrl={member.photoUrl} name={member.name} size="sm" />
       <div className="min-w-0">
         <div className="truncate text-sm font-semibold text-foreground">{member.name}</div>
-        <div className="truncate text-xs text-os-grey">{member.domain}</div>
+        <div className="truncate text-xs text-muted-foreground">{member.domain}</div>
       </div>
       {member.level === "P3" && (
         <Pill dot="active" className="flex-shrink-0">
@@ -203,19 +203,19 @@ function People({
           ) : undefined
         }
       />
-      {note && <p className="text-sm text-os-grey">{note}</p>}
+      {note && <p className="text-sm text-muted-foreground">{note}</p>}
       {(pi || (canChangePi && piTermId)) && (
-        <div className="flex items-center gap-3 rounded-os-card bg-os-container/40 px-4 py-3">
+        <div className="flex items-center gap-3 rounded-os-card bg-muted/40 px-4 py-3">
           {pi ? (
             <>
               <Avatar name={pi.name} size="sm" />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-semibold text-foreground">{pi.name}</div>
-                <div className="text-xs text-os-grey">Principal investigator</div>
+                <div className="text-xs text-muted-foreground">Principal investigator</div>
               </div>
             </>
           ) : (
-            <div className="flex-1 text-sm text-os-grey">No principal investigator</div>
+            <div className="flex-1 text-sm text-muted-foreground">No principal investigator</div>
           )}
           {canChangePi && piTermId && (
             <button type="button" className={ACTION} onClick={() => onChangePi(piTermId)}>
@@ -231,12 +231,12 @@ function People({
           ))}
         </ul>
       ) : (
-        <p className="text-sm italic text-os-grey">No team assignments yet.</p>
+        <p className="text-sm italic text-muted-foreground">No team assignments yet.</p>
       )}
       {showPast &&
         past.map((t) => (
-          <div key={t.code} className="flex flex-col gap-3 border-t border-os-container pt-4">
-            <div className="text-xs font-semibold text-os-grey">{t.code}</div>
+          <div key={t.code} className="flex flex-col gap-3 border-t border-border pt-4">
+            <div className="text-xs font-semibold text-muted-foreground">{t.code}</div>
             <ul className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
               {t.members.map((m) => (
                 <MemberRow key={m.assignmentId} member={m} />
@@ -272,7 +272,7 @@ function ForCore({
     .filter(Boolean)
     .join(" · ");
   return (
-    <section className="flex flex-col gap-4 border-t border-os-container pt-6">
+    <section className="flex flex-col gap-4 border-t border-border pt-6">
       <SectionHead
         title="For Core"
         action={
@@ -281,18 +281,18 @@ function ForCore({
           </Link>
         }
       />
-      <div className="flex items-center justify-between gap-4 rounded-os-card bg-os-container/40 px-4 py-3">
+      <div className="flex items-center justify-between gap-4 rounded-os-card bg-muted/40 px-4 py-3">
         <div className="min-w-0">
           <div className="text-sm font-semibold text-foreground">
             Payroll chart string{currentTerm ? ` · ${currentTerm.code}` : ""}
           </div>
-          {detail && <div className="text-xs text-os-grey">{detail}</div>}
+          {detail && <div className="text-xs text-muted-foreground">{detail}</div>}
         </div>
         <div className="flex items-center gap-4">
           {current ? (
             <span className="font-mono text-sm text-foreground">{current.normalized}</span>
           ) : (
-            <span className="text-sm text-os-grey">
+            <span className="text-sm text-muted-foreground">
               {currentTerm ? `None for ${currentTerm.code}` : "None"}
             </span>
           )}
@@ -335,7 +335,7 @@ function PartnerCard({
           <div className="min-w-0">
             <div className="truncate text-sm font-semibold text-foreground">{p.org.name}</div>
             {p.org.contacts[0] && (
-              <div className="truncate text-xs text-os-grey">Contact: {p.org.contacts[0].name}</div>
+              <div className="truncate text-xs text-muted-foreground">Contact: {p.org.contacts[0].name}</div>
             )}
           </div>
         </div>
@@ -343,14 +343,14 @@ function PartnerCard({
       {(overview.partnerCheckInAt || (isCore && overview.renewalDecisionDueAt)) && (
         <dl className="flex flex-col text-sm">
           {overview.partnerCheckInAt && (
-            <div className="flex items-center justify-between border-t border-os-container py-2.5">
-              <dt className="text-os-grey">Next check-in</dt>
+            <div className="flex items-center justify-between border-t border-border py-2.5">
+              <dt className="text-muted-foreground">Next check-in</dt>
               <dd className="text-foreground">{formatDay(overview.partnerCheckInAt, tz)}</dd>
             </div>
           )}
           {isCore && overview.renewalDecisionDueAt && (
-            <div className="flex items-center justify-between border-t border-os-container py-2.5">
-              <dt className="text-os-grey">Renewal</dt>
+            <div className="flex items-center justify-between border-t border-border py-2.5">
+              <dt className="text-muted-foreground">Renewal</dt>
               <dd className="text-foreground">
                 Decision due {formatMonthDay(overview.renewalDecisionDueAt, tz)}
               </dd>
@@ -478,12 +478,12 @@ export function ProjectOverview({
         {canEditFinance && (
           <ForCore projectId={project.id} chartStrings={chartStrings} currentTerm={currentTerm} onManage={() => setChartOpen(true)} />
         )}
-        <div className="flex flex-col gap-4 border-t border-os-container pt-6">
+        <div className="flex flex-col gap-4 border-t border-border pt-6">
           <button
             type="button"
             onClick={() => setShowMore((v) => !v)}
             aria-expanded={showMore}
-            className="flex items-center gap-1.5 self-start text-sm font-medium text-os-grey transition-colors hover:text-foreground touch:min-h-[40px]"
+            className="flex items-center gap-1.5 self-start text-sm font-medium text-muted-foreground transition-colors hover:text-foreground touch:min-h-[40px]"
           >
             {showMore ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
             Project details

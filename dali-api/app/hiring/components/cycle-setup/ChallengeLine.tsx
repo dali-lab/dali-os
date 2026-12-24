@@ -119,7 +119,7 @@ export function ChallengeLine({
                     disabled={busy}
                     aria-label={`Remove ${f.name}`}
                     onClick={() => void removeForm(f.id, formatVersionName(f))}
-                    className="rounded-os-item p-0.5 text-os-grey hover:bg-os-container hover:text-foreground"
+                    className="rounded-os-item p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>

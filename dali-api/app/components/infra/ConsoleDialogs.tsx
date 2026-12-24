@@ -10,7 +10,7 @@ import type { AppCandidate, DbMatch, NeedsAction, OrgLink, StalePerson } from "~
 import { useInfraAction } from "./useInfraAction";
 
 const WIDE = modalCardClass("max-w-2xl");
-const ROW = "flex items-center justify-between gap-3 border-t border-os-container py-3 first:border-t-0";
+const ROW = "flex items-center justify-between gap-3 border-t border-border py-3 first:border-t-0";
 const CHUNK = 5;
 
 function Shell({
@@ -58,14 +58,14 @@ export function RemovalsDialog({ open, onClose, people }: { open: boolean; onClo
   return (
     <Shell open={open} onClose={onClose} id="infra-removals-title" title="No longer staffed" subtitle="Nobody is removed automatically. Each person leaves the group only when removed here.">
       {people.length === 0 ? (
-        <p className="text-sm text-os-grey">Nobody is left to review.</p>
+        <p className="text-sm text-muted-foreground">Nobody is left to review.</p>
       ) : (
         <ul>
           {people.map((p) => (
             <li key={`${p.projectId}:${p.email}`} className={ROW}>
               <span className="min-w-0">
                 <span className="block font-medium text-foreground">{p.name}</span>
-                <span className="block truncate text-sm text-os-grey">
+                <span className="block truncate text-sm text-muted-foreground">
                   {p.email} · {p.projectName}
                   {p.lastTerm ? ` · last staffed in ${p.lastTerm}` : ""}
                 </span>
@@ -149,7 +149,7 @@ function BulkDeleteDialog({
                   {e.locked ? (
                     <span className="min-w-0">
                       <span className="block font-mono text-sm text-foreground">{e.name}</span>
-                      <span className="block text-sm text-os-grey">{e.detail}</span>
+                      <span className="block text-sm text-muted-foreground">{e.detail}</span>
                     </span>
                   ) : (
                     <Checkbox
@@ -183,7 +183,7 @@ function BulkDeleteDialog({
           hint={`This deletes ${plural(picked.length, noun.one, noun.many)} and can't be undone.`}
         />
       ) : (
-        <p className="text-sm text-os-grey">Only an admin can delete these.</p>
+        <p className="text-sm text-muted-foreground">Only an admin can delete these.</p>
       )}
       <ModalFooter onCancel={onClose} cancelDisabled={busy}>
         {isAdmin && (
@@ -302,7 +302,7 @@ export function AssignDialog({
           <li key={m.neonProjectId} className={ROW}>
             <span className="min-w-0">
               <span className="block font-medium text-foreground">{m.databaseName}</span>
-              <span className="block text-sm text-os-grey">Matches {m.projectName}</span>
+              <span className="block text-sm text-muted-foreground">Matches {m.projectName}</span>
             </span>
             <Button
               variant="secondary"
@@ -321,7 +321,7 @@ export function AssignDialog({
         ))}
       </ul>
       {left > 0 && (
-        <p className="mt-3 text-sm text-os-grey">
+        <p className="mt-3 text-sm text-muted-foreground">
           {plural(left, "other database")} {left === 1 ? "has" : "have"} no match. A database can be added to a project from the project's infrastructure settings.
         </p>
       )}
@@ -347,7 +347,7 @@ export function OrgsDialog({
           <li key={`${o.orgSlug}:${o.reason}`} className={ROW}>
             <span className="min-w-0">
               <span className="block font-mono text-sm text-foreground">{o.orgSlug}</span>
-              <span className="block text-sm text-os-grey">
+              <span className="block text-sm text-muted-foreground">
                 {o.reason === "no-token"
                   ? `${o.projectName} uses this org, and DALI OS has no token for it`
                   : o.projectName
@@ -380,7 +380,7 @@ export function VaultGroupsDialog({
         {groups.map((g) => (
           <li key={g.id} className={ROW}>
             <span className="font-medium text-foreground">{g.name}</span>
-            <span className="text-sm text-os-grey">{plural(g.memberCount, "member")}</span>
+            <span className="text-sm text-muted-foreground">{plural(g.memberCount, "member")}</span>
           </li>
         ))}
       </ul>

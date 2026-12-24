@@ -114,14 +114,14 @@ export default function NewReferral({ actionData }: Route.ComponentProps) {
       <div>
         <Link
           to="/refer"
-          className="inline-flex items-center gap-1 text-xs text-os-grey hover:text-foreground"
+          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-3 w-3" /> Pick a different tier
         </Link>
       </div>
 
       <header className="flex items-start gap-4">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-os-container text-foreground">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-muted text-foreground">
           <Icon className="h-6 w-6" />
         </div>
         <div className="flex flex-col gap-1">
@@ -129,7 +129,7 @@ export default function NewReferral({ actionData }: Route.ComponentProps) {
             <PageTitle>
               {REFERRAL_TIER_LABEL[tier]}
             </PageTitle>
-            <span className="rounded-full bg-os-container px-2 py-0.5 text-xs text-os-grey">
+            <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
               ${REFERRAL_TIER_PAYOUT_USD[tier]} on signing
             </span>
           </div>
@@ -218,7 +218,7 @@ export default function NewReferral({ actionData }: Route.ComponentProps) {
           </Field>
         )}
 
-        <div className="flex items-center justify-end gap-3 border-t border-os-container pt-4">
+        <div className="flex items-center justify-end gap-3 border-t border-border pt-4">
           <button
             type="submit"
             disabled={submitting}

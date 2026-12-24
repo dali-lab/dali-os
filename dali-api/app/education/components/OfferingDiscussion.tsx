@@ -44,7 +44,7 @@ function DeletePost({ id, canDelete }: { id: string; canDelete: boolean }) {
       <input type="hidden" name="postId" value={id} />
       <button
         type="submit"
-        className="inline-flex items-center gap-1 text-sm text-os-grey hover:text-destructive"
+        className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-destructive"
       >
         <Trash2 className="h-3 w-3" aria-hidden />
         Delete
@@ -72,7 +72,7 @@ export function OfferingDiscussion({
     <div className="flex flex-col gap-4">
       {canAnnounce && !readOnly && (
         <div className="flex flex-wrap items-center gap-2">
-          <p className="text-sm text-os-grey">
+          <p className="text-sm text-muted-foreground">
             Announcements notify every enrollee in-app and by email.
           </p>
           <div className="ml-auto">
@@ -84,7 +84,7 @@ export function OfferingDiscussion({
       )}
 
       {posts.length === 0 && !readOnly && (
-        <p className="text-sm italic text-os-grey">No announcements yet.</p>
+        <p className="text-sm italic text-muted-foreground">No announcements yet.</p>
       )}
 
       {posts.map((p) => {
@@ -94,7 +94,7 @@ export function OfferingDiscussion({
             key={p.id}
             className={cn(
               "rounded-os-card p-5",
-              announcement ? "bg-os-accent-ink/10" : "bg-os-card",
+              announcement ? "bg-os-accent-ink/10" : "bg-card",
             )}
           >
             <header className="flex flex-wrap items-center gap-2">
@@ -106,7 +106,7 @@ export function OfferingDiscussion({
                   Announcement
                 </span>
               )}
-              <span className="text-sm text-os-grey">
+              <span className="text-sm text-muted-foreground">
                 {formatDateTime(p.sentAt as never, tz)}
               </span>
               <DeletePost
@@ -118,7 +118,7 @@ export function OfferingDiscussion({
             <p className="mt-2 whitespace-pre-wrap text-sm text-foreground">{p.body}</p>
 
             {p.replies.length > 0 && (
-              <ul className="mt-4 flex flex-col gap-3 border-l-2 border-os-container pl-4">
+              <ul className="mt-4 flex flex-col gap-3 border-l-2 border-border pl-4">
                 {p.replies.map((r) => (
                   <li key={r.id}>
                     <div className="flex flex-wrap items-center gap-2">
@@ -127,11 +127,11 @@ export function OfferingDiscussion({
                         {name(r.author)}
                       </span>
                       {r.authorId === currentUserId && (
-                        <span className="text-xs font-semibold uppercase tracking-wide text-os-grey">
+                        <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                           You
                         </span>
                       )}
-                      <span className="text-sm text-os-grey">
+                      <span className="text-sm text-muted-foreground">
                         {formatDateTime(r.sentAt as never, tz)}
                       </span>
                       <DeletePost
@@ -183,7 +183,7 @@ export function OfferingDiscussion({
                 <button
                   type="button"
                   onClick={() => setReplyTo(p.id)}
-                  className="inline-flex items-center gap-1.5 text-sm text-os-grey hover:text-foreground"
+                  className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
                 >
                   <Reply className="h-3.5 w-3.5" />
                   Reply

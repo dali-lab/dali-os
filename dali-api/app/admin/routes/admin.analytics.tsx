@@ -277,7 +277,7 @@ function CountTable({
         {rows.map((r) => (
           <tr key={r.key} className={adminTable.row}>
             <td className={cn(adminTable.td, "max-w-0 truncate")}>{r.name}</td>
-            <td className={cn(adminTable.td, "text-right tabular-nums text-os-grey")}>{r.users}</td>
+            <td className={cn(adminTable.td, "text-right tabular-nums text-muted-foreground")}>{r.users}</td>
             <td className={cn(adminTable.td, "text-right tabular-nums text-foreground")}>{r.count}</td>
           </tr>
         ))}
@@ -381,8 +381,8 @@ export default function AdminConsoleAnalytics() {
                 {topRoutes.map((r) => (
                   <tr key={r.path} className={adminTable.row}>
                     <td className={adminTable.td}>{pathCell(r.path)}</td>
-                    <td className={cn(adminTable.td, "text-right tabular-nums text-os-grey")}>{r.users}</td>
-                    <td className={cn(adminTable.td, "text-right tabular-nums text-os-grey")}>
+                    <td className={cn(adminTable.td, "text-right tabular-nums text-muted-foreground")}>{r.users}</td>
+                    <td className={cn(adminTable.td, "text-right tabular-nums text-muted-foreground")}>
                       {formatDuration(r.medianMs)}
                     </td>
                     <td className={adminTable.td}>
@@ -469,7 +469,7 @@ export default function AdminConsoleAnalytics() {
           {mcpTotals.calls === 0 ? (
             <AnalyticsEmpty title={`No MCP tool calls in ${rangePhrase}`}>Calls from connected clients show up here.</AnalyticsEmpty>
           ) : (
-            <div className="grid divide-y divide-os-container md:grid-cols-2 md:divide-x md:divide-y-0">
+            <div className="grid divide-y divide-border md:grid-cols-2 md:divide-x md:divide-y-0">
               {[
                 { title: "Tool", rows: mcpTools },
                 { title: "Client", rows: mcpClients },
@@ -526,8 +526,8 @@ export default function AdminConsoleAnalytics() {
                       </Tooltip>
                     </td>
                     <td className={cn(adminTable.td, "text-right tabular-nums text-foreground")}>{e.count}</td>
-                    <td className={cn(adminTable.td, "text-right tabular-nums text-os-grey")}>{e.users}</td>
-                    <td className={cn(adminTable.td, "whitespace-nowrap text-right text-os-grey")}>
+                    <td className={cn(adminTable.td, "text-right tabular-nums text-muted-foreground")}>{e.users}</td>
+                    <td className={cn(adminTable.td, "whitespace-nowrap text-right text-muted-foreground")}>
                       {new Date(e.lastSeen).toLocaleString()}
                     </td>
                   </tr>

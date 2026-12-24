@@ -42,7 +42,7 @@ export function HereStrip({
         <button
           type="button"
           onClick={onOpenRoster}
-          className="flex h-7 items-center gap-1.5 rounded-os-item px-2 text-sm text-os-grey transition-[background-color,color,transform] duration-100 hover:bg-os-hover hover:text-foreground motion-safe:active:scale-[0.96]"
+          className="flex h-7 items-center gap-1.5 rounded-os-item px-2 text-sm text-muted-foreground transition-[background-color,color,transform] duration-100 hover:bg-os-hover hover:text-foreground motion-safe:active:scale-[0.96]"
         >
           <ListChecks className="h-4 w-4" aria-hidden /> Full roster
         </button>
@@ -60,7 +60,7 @@ export function HereStrip({
           const chipClass = cn(
             "flex h-7 max-w-40 items-center gap-1.5 rounded-full py-0.5 pl-0.5 pr-2.5 text-xs transition-[background-color,color,box-shadow,transform] duration-150",
             r.present
-              ? "bg-os-container text-foreground"
+              ? "bg-muted text-foreground"
               : "text-os-muted shadow-[inset_0_0_0_1px_var(--color-os-container)]",
           );
           return (

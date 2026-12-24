@@ -407,7 +407,7 @@ function MemberLayoutRoute() {
               // the calendar's grid doesn't scroll internally, so capping the
               // shell there would clip it.
               fitViewport && 'flex flex-col md:h-dvh md:overflow-hidden',
-              'os-shell bg-os-bg text-foreground',
+              'os-shell bg-background text-foreground',
             )}
             style={embeddedArea ? (areaToneVars(embeddedArea.key) as CSSProperties) : undefined}
           >

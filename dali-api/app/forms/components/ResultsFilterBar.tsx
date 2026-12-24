@@ -105,7 +105,7 @@ function PresenceItems({
   onPick: (kind: "answered" | "blank" | null) => void;
 }) {
   return (
-    <div role="radiogroup" aria-label="Answer presence" className="mt-2 border-t border-os-container pt-1.5">
+    <div role="radiogroup" aria-label="Answer presence" className="mt-2 border-t border-border pt-1.5">
       {(
         [
           ["answered", "Answered"],

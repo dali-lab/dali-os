@@ -133,7 +133,7 @@ export default function PartnerOrgDetail() {
               <PageTitle className="truncate">
                 {org.name}
               </PageTitle>
-              <span className="text-sm text-os-grey">
+              <span className="text-sm text-muted-foreground">
                 {org.isIndividual ? "Individual partner" : "Partner organization"}
                 {websiteHost && (
                   <>
@@ -161,7 +161,7 @@ export default function PartnerOrgDetail() {
             <OrgStatusPill status={status as PartnerRelationshipStatus} size="md" />
             <OrgTypePill type={org.type} size="md" />
             {org.tags.map((t) => (
-              <DotPill key={t} size="md" className="font-normal text-os-grey">
+              <DotPill key={t} size="md" className="font-normal text-muted-foreground">
                 {t}
               </DotPill>
             ))}
@@ -209,15 +209,15 @@ export default function PartnerOrgDetail() {
         {tab === "applications" && (
           <section className={os.sectionShell}>
             <h2 className={os.sectionTitle}>Applications</h2>
-            <div className="rounded-os-card bg-os-card px-5 border border-os-container">
+            <div className="rounded-os-card bg-card px-5 border border-border">
               {org.applications.length === 0 ? (
-                <p className="py-6 text-sm text-os-grey">No applications.</p>
+                <p className="py-6 text-sm text-muted-foreground">No applications.</p>
               ) : (
                 <ul>
                   {org.applications.map((a) => (
                     <li
                       key={a.id}
-                      className="flex flex-wrap items-center gap-3 border-b border-os-container py-3 last:border-0"
+                      className="flex flex-wrap items-center gap-3 border-b border-border py-3 last:border-0"
                     >
                       <Link
                         to={`/core/partners/applications/${a.id}`}
@@ -226,8 +226,8 @@ export default function PartnerOrgDetail() {
                         {a.title}
                       </Link>
                       <PartnerStagePill stage={a.stage} />
-                      {a.nextStep && <span className="text-xs text-os-grey">{a.nextStep}</span>}
-                      <span className="whitespace-nowrap text-xs text-os-grey">
+                      {a.nextStep && <span className="text-xs text-muted-foreground">{a.nextStep}</span>}
+                      <span className="whitespace-nowrap text-xs text-muted-foreground">
                         {relativeTime(a.lastActivityAt)}
                       </span>
                     </li>
@@ -244,9 +244,9 @@ export default function PartnerOrgDetail() {
           <>
             <section className={os.sectionShell}>
               <h2 className={os.sectionTitle}>Deal terms</h2>
-              <div className="rounded-os-card bg-os-card px-5 border border-os-container">
+              <div className="rounded-os-card bg-card px-5 border border-border">
                 {org.applications.filter((a) => a.stage === "Accepted").length === 0 ? (
-                  <p className="py-6 text-sm text-os-grey">No accepted applications yet.</p>
+                  <p className="py-6 text-sm text-muted-foreground">No accepted applications yet.</p>
                 ) : (
                   <ul>
                     {org.applications
@@ -254,7 +254,7 @@ export default function PartnerOrgDetail() {
                       .map((a) => (
                         <li
                           key={a.id}
-                          className="flex flex-wrap items-center gap-3 border-b border-os-container py-3 last:border-0"
+                          className="flex flex-wrap items-center gap-3 border-b border-border py-3 last:border-0"
                         >
                           <Link
                             to={`/core/partners/applications/${a.id}`}
@@ -262,12 +262,12 @@ export default function PartnerOrgDetail() {
                           >
                             {a.title}
                           </Link>
-                          <span className="text-xs text-os-grey">
+                          <span className="text-xs text-muted-foreground">
                             {a.fundingType
                               ? PROJECT_FUNDING_TYPE_LABELS[a.fundingType]
                               : "Funding type not set"}
                           </span>
-                          <span className="text-xs text-os-grey">
+                          <span className="text-xs text-muted-foreground">
                             {a.feeCents != null ? formatUsd(a.feeCents / 100) : "No fee set"}
                           </span>
                         </li>
@@ -279,19 +279,19 @@ export default function PartnerOrgDetail() {
 
             <section className={os.sectionShell}>
               <h2 className={os.sectionTitle}>Chart strings</h2>
-              <div className="rounded-os-card bg-os-card px-5 border border-os-container">
+              <div className="rounded-os-card bg-card px-5 border border-border">
                 {chartStrings.length === 0 ? (
-                  <p className="py-6 text-sm text-os-grey">No chart strings on file.</p>
+                  <p className="py-6 text-sm text-muted-foreground">No chart strings on file.</p>
                 ) : (
                   <ul>
                     {chartStrings.map((cs) => (
                       <li
                         key={cs.id}
-                        className="flex flex-wrap items-center gap-3 border-b border-os-container py-3 last:border-0"
+                        className="flex flex-wrap items-center gap-3 border-b border-border py-3 last:border-0"
                       >
                         <span className="font-mono text-sm text-foreground">{cs.raw}</span>
-                        <span className="text-xs text-os-grey">{cs.termCode}</span>
-                        <span className="text-xs text-os-grey">{cs.projectName}</span>
+                        <span className="text-xs text-muted-foreground">{cs.termCode}</span>
+                        <span className="text-xs text-muted-foreground">{cs.projectName}</span>
                       </li>
                     ))}
                   </ul>

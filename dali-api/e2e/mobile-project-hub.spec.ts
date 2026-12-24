@@ -89,14 +89,14 @@ test.describe('project hub on phones @mobile', () => {
   test('empty board columns stay short and the page, not each column, scrolls', async ({ page }) => {
     await openHub(page, '', EMPTY_PROJECT);
     await pickView(page, 'Board');
-    const columns = page.locator('.flex-shrink-0.rounded-os-item.bg-os-card');
+    const columns = page.locator('.flex-shrink-0.rounded-os-item.bg-card');
     const count = await columns.count();
     expect(count).toBeGreaterThan(1);
     for (let i = 0; i < count; i++) {
       const box = (await columns.nth(i).boundingBox())!;
       expect(box.height, `column ${i} height`).toBeLessThan(200);
     }
-    const scrollers = await page.locator('.flex-shrink-0.rounded-os-item.bg-os-card *').evaluateAll((els) =>
+    const scrollers = await page.locator('.flex-shrink-0.rounded-os-item.bg-card *').evaluateAll((els) =>
       els.filter((el) => /(auto|scroll)/.test(getComputedStyle(el).overflowY)).length,
     );
     expect(scrollers).toBe(0);

@@ -48,20 +48,20 @@ export function MeetingStrip({
     <>
       <UserCheck className={actionIcon} />
       <span>Attendance</span>
-      {attendance?.label && <span className="tabular-nums text-os-grey">{attendance.label}</span>}
+      {attendance?.label && <span className="tabular-nums text-muted-foreground">{attendance.label}</span>}
     </>
   );
 
   return (
     <div
       data-testid="meeting-strip"
-      className="flex min-h-[60px] shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-os-container bg-os-card px-4 py-2 md:h-[60px] md:flex-nowrap md:px-5 md:py-0"
+      className="flex min-h-[60px] shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border bg-card px-4 py-2 md:h-[60px] md:flex-nowrap md:px-5 md:py-0"
     >
       <div className="flex min-w-0 items-center gap-3">
         <AreaTile areaKey="calendar" size={32} icon={CalendarDays} />
         <div className="flex min-w-0 flex-col">
           <span className="truncate text-sm font-semibold text-foreground">{title}</span>
-          <span data-testid="meeting-strip-subtitle" className="truncate text-xs text-os-grey">
+          <span data-testid="meeting-strip-subtitle" className="truncate text-xs text-muted-foreground">
             {subtitle}
           </span>
         </div>
@@ -94,7 +94,7 @@ export function MeetingStrip({
           ))}
         {recorder?.phase === "before" && (
           <button type="button" onClick={recorder.onRecord} className={primary}>
-            <span aria-hidden className="h-2 w-2 rounded-full bg-os-red" />
+            <span aria-hidden className="h-2 w-2 rounded-full bg-destructive" />
             <span>Record</span>
           </button>
         )}
@@ -105,11 +105,11 @@ export function MeetingStrip({
               onClick={recorder.onToggleRail}
               aria-pressed={recorder.railOpen}
               className={cn(
-                "inline-flex items-center justify-center gap-2 border border-[color-mix(in_srgb,var(--color-os-red)_55%,transparent)] bg-[color-mix(in_srgb,var(--color-os-red)_14%,transparent)] text-sm font-semibold text-os-red transition-colors hover:bg-[color-mix(in_srgb,var(--color-os-red)_22%,transparent)]",
+                "inline-flex items-center justify-center gap-2 border border-[color-mix(in_srgb,var(--color-os-red)_55%,transparent)] bg-[color-mix(in_srgb,var(--color-os-red)_14%,transparent)] text-sm font-semibold text-destructive transition-colors hover:bg-[color-mix(in_srgb,var(--color-os-red)_22%,transparent)]",
                 BTN,
               )}
             >
-              <span aria-hidden className="h-2 w-2 animate-pulse rounded-full bg-os-red motion-reduce:animate-none" />
+              <span aria-hidden className="h-2 w-2 animate-pulse rounded-full bg-destructive motion-reduce:animate-none" />
               <span className="sr-only">Recording</span>
               <span data-testid="meeting-strip-timer" className="tabular-nums">
                 {formatClock(recorder.elapsedSeconds)}
@@ -121,7 +121,7 @@ export function MeetingStrip({
               onClick={recorder.onStop}
               disabled={!recorder.onStop}
               className={cn(
-                "inline-flex items-center justify-center gap-2 border border-os-red bg-os-red text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-70",
+                "inline-flex items-center justify-center gap-2 border border-destructive bg-destructive text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-70",
                 BTN,
               )}
             >
@@ -134,7 +134,7 @@ export function MeetingStrip({
           ))}
         {recorder?.phase === "processing" && (
           <button type="button" onClick={recorder.onOpen} disabled={!recorder.onOpen} className={secondary}>
-            <Loader2 aria-hidden className="h-4 w-4 animate-spin text-os-grey motion-reduce:animate-none" />
+            <Loader2 aria-hidden className="h-4 w-4 animate-spin text-muted-foreground motion-reduce:animate-none" />
             <span>Transcribing</span>
           </button>
         )}

@@ -29,7 +29,7 @@ export const VIBE_META: Record<
   },
   Bad: {
     label: "Concerning",
-    dot: "bg-os-red",
-    pill: "bg-os-red/15 text-os-red border-os-red/40",
+    dot: "bg-destructive",
+    pill: "bg-destructive/15 text-destructive border-destructive/40",
   },
 };

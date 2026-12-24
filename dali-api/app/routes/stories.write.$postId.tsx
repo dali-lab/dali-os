@@ -263,12 +263,12 @@ export default function BlogWritePage() {
       <div className="flex flex-wrap items-center gap-3">
         <Link
           to="/stories"
-          className="mr-auto inline-flex items-center gap-1.5 text-sm text-os-grey hover:text-foreground"
+          className="mr-auto inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
           Stories
         </Link>
-        <span className="text-sm text-os-grey">{SYNC_LABEL[sync]}</span>
+        <span className="text-sm text-muted-foreground">{SYNC_LABEL[sync]}</span>
         <BlogStatusPill status={post.status} />
         {aiEnabled && <BlogAiMenu editor={editor} />}
         <IconButton label="Post details" icon={SlidersHorizontal} onClick={() => setDetailsOpen(true)} />

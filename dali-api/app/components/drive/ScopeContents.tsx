@@ -284,7 +284,7 @@ export function ListRow({
         (drop.isOver && acceptsDrops(item)) || fileDrop.over
           ? DROP_RING
           : selected
-            ? "bg-os-container"
+            ? "bg-muted"
             : besideActive
               ? "bg-os-accent-ink/10"
               : focused
@@ -398,7 +398,7 @@ export function GridTile({
         (drop.isOver && acceptsDrops(item)) || fileDrop.over
           ? DROP_RING
           : selected
-            ? "bg-os-container/40"
+            ? "bg-muted/40"
             : focused
               ? "bg-os-hover"
               : "hover:bg-os-hover"
@@ -504,12 +504,12 @@ export function FolderCard({
         drop.isOver || fileDrop.over
           ? DROP_RING
           : selected
-            ? "bg-os-container"
+            ? "bg-muted"
             : focused
               ? "bg-os-hover"
               : spaces
                 ? "hover:bg-os-hover/40"
-                : "bg-os-card hover:bg-os-card-hover"
+                : "bg-card hover:bg-os-card-hover"
       }`}
     >
       <div className="absolute right-1.5 top-1.5 flex items-center">

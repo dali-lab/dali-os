@@ -76,12 +76,12 @@ export function MembersBulkBar({
         className={cn(
           card,
           Z.sticky,
-          "sticky bottom-4 mx-auto flex max-w-full flex-wrap items-center gap-1.5 border border-os-container bg-os-raised px-3 py-2.5 md:gap-2",
+          "sticky bottom-4 mx-auto flex max-w-full flex-wrap items-center gap-1.5 border border-border bg-popover px-3 py-2.5 md:gap-2",
           "shadow-[0_1px_0_rgba(255,255,255,0.6)_inset,0_2px_4px_var(--color-os-shadow),0_20px_48px_-8px_var(--color-os-shadow)]",
         )}
         data-testid="members-bulk-bar"
       >
-        <span className="whitespace-nowrap rounded-full bg-os-container px-2.5 py-1 text-xs font-medium text-foreground shadow-[inset_0_1px_2px_var(--color-os-shadow)]">
+        <span className="whitespace-nowrap rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-foreground shadow-[inset_0_1px_2px_var(--color-os-shadow)]">
           {selected.length} selected
         </span>
         <Button variant="secondary" className={RAISED} onClick={() => setModal("group")}>

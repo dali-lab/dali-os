@@ -52,7 +52,7 @@ export default function NewOffering() {
         <PageTitle>
           New offering
         </PageTitle>
-        <p className="mt-2 text-sm text-os-grey">
+        <p className="mt-2 text-sm text-muted-foreground">
           Offerings start as drafts. Add sessions, a description, and an
           application form, then publish when it&apos;s ready to appear in the
           catalog.
@@ -61,7 +61,7 @@ export default function NewOffering() {
 
       <Form
         method="post"
-        className="os-form flex flex-col gap-4 rounded-os-card bg-os-card p-5 border border-os-container"
+        className="os-form flex flex-col gap-4 rounded-os-card bg-card p-5 border border-border"
       >
         <OfferingFields />
         {actionData?.error && (

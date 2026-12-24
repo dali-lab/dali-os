@@ -294,7 +294,7 @@ function CalendarColorSwatch({ linkId, cal }: { linkId: string; cal: SubCalendar
           type="button"
           aria-label={`Change the color of ${cal.summary}`}
           title="Change color"
-          className="flex shrink-0 items-center gap-0.5 rounded-md p-1 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
+          className="flex shrink-0 items-center gap-0.5 rounded-md p-1 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span
             className="block h-3 w-3 rounded-[3px] ring-1 ring-inset ring-black/10"
@@ -436,7 +436,7 @@ function SubCalendarPanelRow({
             }
             onClick={() => setMain(`${linkId}:${cal.id}`)}
             className={cn(
-              "rounded-md p-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus",
+              "rounded-md p-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               isMain ? "text-os-accent-ink" : "text-muted-foreground/40 hover:text-muted-foreground",
             )}
           >
@@ -456,7 +456,7 @@ function SubCalendarPanelRow({
           aria-label={`${gridVisible ? "Hide" : "Show"} ${cal.summary} on grid`}
           onClick={() => toggleHiddenCal(cal.id)}
           className={cn(
-            "relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus",
+            "relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             gridVisible ? "bg-os-accent" : "bg-muted-foreground/30 ring-1 ring-inset ring-black/10",
           )}
         >
@@ -489,7 +489,7 @@ function SubCalendarPanelRow({
               )
             }
             className={cn(
-              "relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus",
+              "relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               availEnabled ? "bg-os-accent" : "bg-muted-foreground/30 ring-1 ring-inset ring-black/10",
             )}
           >

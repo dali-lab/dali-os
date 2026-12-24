@@ -251,7 +251,7 @@ export function ScreenshotSelector({
           dragging && "pointer-events-none opacity-0",
         )}
       >
-        <span className="text-sm text-os-grey">
+        <span className="text-sm text-muted-foreground">
           {ready ? "Drag to adjust" : "Drag to select an area"}
         </span>
         <Button variant="ghost" onClick={onCancel}>

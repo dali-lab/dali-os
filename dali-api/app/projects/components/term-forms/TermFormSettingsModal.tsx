@@ -42,7 +42,7 @@ function Section({ title, hint, children }: { title: string; hint: string; child
     <section className="flex flex-col gap-2 py-5 first:pt-0 last:pb-0">
       <div>
         <h3 className="text-sm font-medium text-foreground">{title}</h3>
-        <p className="text-sm text-os-grey">{hint}</p>
+        <p className="text-sm text-muted-foreground">{hint}</p>
       </div>
       {children}
     </section>
@@ -103,7 +103,7 @@ export function TermFormSettingsModal(props: TermFormSettingsProps) {
   return (
     <Modal open onClose={onClose} labelledBy={TITLE_ID} disableEscape={pending !== null} containerClassName={modalCardClass("max-w-[560px]")}>
       <ModalHeader titleId={TITLE_ID} title={`${slotLabel} settings`} subtitle={termName} onClose={onClose} />
-      <div className="os-form flex flex-col divide-y divide-os-container">
+      <div className="os-form flex flex-col divide-y divide-border">
         <section className="pb-5">
           <FormBindingRow
             title="Form"

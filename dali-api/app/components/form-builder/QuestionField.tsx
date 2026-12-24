@@ -719,7 +719,7 @@ function NumberAnswerField({
         placeholder="Your answer"
       />
       {hint && (
-        <p id={hintId} className={`text-xs mt-1 ${outOfRange ? "text-os-red" : "text-muted-foreground"}`}>
+        <p id={hintId} className={`text-xs mt-1 ${outOfRange ? "text-destructive" : "text-muted-foreground"}`}>
           {hint}
         </p>
       )}
@@ -769,7 +769,7 @@ export function FormQuestionField({
         />
         {/* Only meaningful against a limit — an unbounded "0 words" is noise. */}
         {maxWords !== undefined && (
-          <p className={`text-xs mt-1 ${overLimit ? "text-os-red" : "text-muted-foreground"}`}>
+          <p className={`text-xs mt-1 ${overLimit ? "text-destructive" : "text-muted-foreground"}`}>
             {wordCount} / {maxWords} words
           </p>
         )}

@@ -43,7 +43,7 @@ export function FormPreviewModal({
           type="button"
           onClick={onClose}
           aria-label="Close preview"
-          className="text-os-bg/80 hover:text-os-bg rounded-md p-1 hover:bg-os-bg/10 flex-shrink-0"
+          className="text-background/80 hover:text-background rounded-md p-1 hover:bg-background/10 flex-shrink-0"
         >
           <X className="w-4 h-4" />
         </button>

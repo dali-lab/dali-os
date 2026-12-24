@@ -99,7 +99,7 @@ export function OverviewTab({
             />
           </PresenceProvider>
         ) : (
-          <p className="text-sm italic text-os-grey">Sign in again to edit the description.</p>
+          <p className="text-sm italic text-muted-foreground">Sign in again to edit the description.</p>
         )}
       </ManageSection>
 
@@ -129,7 +129,7 @@ export function OverviewTab({
                     <span className="inline-flex min-w-0 items-center gap-2 text-sm text-foreground">
                       <Avatar name={x.name} size="xs" />
                       <span className="truncate">{x.name}</span>
-                      <span className="rounded-full bg-os-container px-2 py-0.5 text-xs font-medium text-os-grey">
+                      <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
                         External
                       </span>
                     </span>
@@ -195,7 +195,7 @@ export function RegistrationTab({ data }: { data: ManageOfferingLoaderData }) {
             </Link>
           }
         >
-          <p className="text-sm text-os-grey">Lives in Drive under Education, with this course.</p>
+          <p className="text-sm text-muted-foreground">Lives in Drive under Education, with this course.</p>
         </ManageSection>
       )}
 
@@ -215,7 +215,7 @@ export function RegistrationTab({ data }: { data: ManageOfferingLoaderData }) {
             {DECISION_EMAIL_SLOTS.map((slot) => (
               <DecisionEmailRow key={slot.status} slot={slot} email={educationEmails[decisionSlot(slot.status)] ?? null} />
             ))}
-            <p className="text-xs text-os-grey">
+            <p className="text-xs text-muted-foreground">
               Shared by every course.{" "}
               <Link to="/core/communications/email" className="underline">
                 Edit in Core &rarr; Communications &rarr; Email
@@ -233,7 +233,7 @@ export function RegistrationTab({ data }: { data: ManageOfferingLoaderData }) {
 export function CertificateTab({ data }: { data: ManageOfferingLoaderData }) {
   const { certificateBinding, certificateTemplates, isCore: core } = data;
   if (!core) {
-    return <p className="text-sm italic text-os-grey">Certificates are set up by Core. The lab default template is used unless one is bound here.</p>;
+    return <p className="text-sm italic text-muted-foreground">Certificates are set up by Core. The lab default template is used unless one is bound here.</p>;
   }
   return (
     <ManageSection
@@ -264,7 +264,7 @@ export function CertificateTab({ data }: { data: ManageOfferingLoaderData }) {
         </Button>
       </Form>
       {certificateTemplates.length === 0 && (
-        <p className="mt-3 text-sm italic text-os-grey">
+        <p className="mt-3 text-sm italic text-muted-foreground">
           No templates yet.{" "}
           <Link to="/education/certificate-templates" className="underline">
             Create one

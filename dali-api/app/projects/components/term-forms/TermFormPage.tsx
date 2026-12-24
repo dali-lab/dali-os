@@ -167,35 +167,35 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
           </Pill>
         )}
         {binding && (
-          <span className="text-sm text-os-grey">{pageSubtitle(row, formName)}</span>
+          <span className="text-sm text-muted-foreground">{pageSubtitle(row, formName)}</span>
         )}
         {bids && bids.otherBidForms.length > 0 && (
-          <span className="text-sm text-os-grey">
+          <span className="text-sm text-muted-foreground">
             Also counting {bids.otherBidForms.map((f) => f.name).join(", ")}
           </span>
         )}
       </div>
 
       {!term && (
-        <p className="rounded-os-card bg-os-card px-5 py-8 text-sm text-muted-foreground border border-os-container">
+        <p className="rounded-os-card bg-card px-5 py-8 text-sm text-muted-foreground border border-border">
           Next term isn't set up yet. Add it in Admin, then open {config.label.toLowerCase()} for it here.
         </p>
       )}
 
       {term && !binding && (
-        <section className="rounded-os-card bg-os-card px-6 py-5 border border-os-container">
+        <section className="rounded-os-card bg-card px-6 py-5 border border-border">
           <h2 className="text-base font-semibold text-foreground">
             {config.label} isn't open for {termLabel(term.code)}
           </h2>
-          <p className="mt-1 max-w-[560px] text-sm text-os-grey">
+          <p className="mt-1 max-w-[560px] text-sm text-muted-foreground">
             Opening it adds it to Paperwork for active members.
             {reuse ? ` It reuses the ${seasonName(reuse.termCode)} form, so last term's questions and columns carry over.` : ""}
           </p>
           {openingForm && (
-            <div className="mt-4 inline-flex items-center gap-3 rounded-os-item border border-os-container bg-os-raised px-3 py-2 text-sm">
+            <div className="mt-4 inline-flex items-center gap-3 rounded-os-item border border-border bg-popover px-3 py-2 text-sm">
               <span className="font-medium text-foreground">{openingForm}</span>
               {!chosenForm && reuse && (
-                <span className="text-os-grey">
+                <span className="text-muted-foreground">
                   {reuse.questionCount} {reuse.questionCount === 1 ? "question" : "questions"} · edited {shortDate(reuse.editedAt)}
                 </span>
               )}

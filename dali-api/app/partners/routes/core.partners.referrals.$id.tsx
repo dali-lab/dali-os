@@ -132,14 +132,14 @@ export default function ReferralDetail() {
       <div>
         <Link
           to="/core/partners/referrals"
-          className="inline-flex items-center gap-1 text-xs text-os-grey hover:text-foreground"
+          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-3 w-3" /> All referrals
         </Link>
       </div>
 
       <header className="flex items-start gap-4">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-os-container text-foreground">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-muted text-foreground">
           <Icon className="h-6 w-6" />
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -147,7 +147,7 @@ export default function ReferralDetail() {
             <PageTitle>
               {referral.partnerName}
             </PageTitle>
-            <span className="rounded-full bg-os-container px-2 py-0.5 text-xs text-os-grey">
+            <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
               {REFERRAL_TIER_LABEL[referral.tier]} · $
               {REFERRAL_TIER_PAYOUT_USD[referral.tier]}
             </span>
@@ -161,8 +161,8 @@ export default function ReferralDetail() {
         </div>
       </header>
 
-      <section className="rounded-os-card bg-os-card border border-os-container">
-        <div className="flex items-center justify-between border-b border-os-container px-5 py-3">
+      <section className="rounded-os-card bg-card border border-border">
+        <div className="flex items-center justify-between border-b border-border px-5 py-3">
           <span className="text-sm font-medium text-foreground">Status</span>
           <fetcher.Form method="post">
             <input type="hidden" name="intent" value="toggle-reached-out" />
@@ -172,7 +172,7 @@ export default function ReferralDetail() {
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition",
                 reached
-                  ? "bg-os-container text-foreground hover:bg-os-container/70"
+                  ? "bg-muted text-foreground hover:bg-muted/70"
                   : "bg-foreground text-background hover:opacity-90",
               )}
             >
@@ -201,7 +201,7 @@ export default function ReferralDetail() {
         )}
       </section>
 
-      <section className="flex flex-col gap-2 rounded-os-card bg-os-card px-5 py-4 border border-os-container">
+      <section className="flex flex-col gap-2 rounded-os-card bg-card px-5 py-4 border border-border">
         <div className="flex items-center justify-between">
           <span className="text-sm font-medium text-foreground">
             Partner application
@@ -234,7 +234,7 @@ export default function ReferralDetail() {
         </p>
       </section>
 
-      <section className="rounded-os-card bg-os-card border border-os-container">
+      <section className="rounded-os-card bg-card border border-border">
         <FieldRow label="Partner name" value={referral.partnerName} />
         <FieldRow
           label="Partner email"
@@ -250,7 +250,7 @@ export default function ReferralDetail() {
         )}
       </section>
 
-      <section className="rounded-os-card bg-os-card px-5 py-4 border border-os-container">
+      <section className="rounded-os-card bg-card px-5 py-4 border border-border">
         <div className="mb-3 flex items-center gap-2 text-sm font-medium text-foreground">
           <UserCircle2 className="h-4 w-4" />
           Referred by
@@ -265,7 +265,7 @@ export default function ReferralDetail() {
         )}
       </section>
 
-      <section className="rounded-os-card bg-os-card px-5 py-4 border border-os-container">
+      <section className="rounded-os-card bg-card px-5 py-4 border border-border">
         <Form method="post" className="flex flex-col gap-3">
           <input type="hidden" name="intent" value="save-notes" />
           <label className="flex flex-col gap-1.5">
@@ -308,8 +308,8 @@ function FieldRow({
   mono?: boolean;
 }) {
   return (
-    <div className="flex flex-col gap-1 border-b border-os-container px-5 py-3 last:border-0">
-      <span className="flex items-center gap-1.5 text-xs text-os-grey">
+    <div className="flex flex-col gap-1 border-b border-border px-5 py-3 last:border-0">
+      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
         {icon}
         {label}
       </span>

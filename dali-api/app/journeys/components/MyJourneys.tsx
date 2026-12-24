@@ -13,7 +13,7 @@ export function MyJourneys({ journeys }: { journeys: MyJourney[] }) {
         <span className="text-sm font-normal text-os-muted">{journeys.length}</span>
       </h2>
       {journeys.length === 0 ? (
-        <p className="mt-2 text-sm text-os-grey">Journeys you own or can edit show up here.</p>
+        <p className="mt-2 text-sm text-muted-foreground">Journeys you own or can edit show up here.</p>
       ) : (
         <ul aria-labelledby="my-journeys-heading" className="mt-3 flex flex-col gap-1">
           {journeys.map((j) => (
@@ -23,7 +23,7 @@ export function MyJourneys({ journeys }: { journeys: MyJourney[] }) {
                 className="flex flex-col gap-1 rounded-os-item px-2 py-2 transition-colors hover:bg-os-hover"
               >
                 <span className="truncate text-sm font-medium text-foreground">{journeyTitle(j)}</span>
-                <span className="flex items-center gap-2 text-xs text-os-grey">
+                <span className="flex items-center gap-2 text-xs text-muted-foreground">
                   <span className="truncate">{j.domain.name}</span>
                   <Pill dot={j.isPublished ? "done" : "unset"}>{j.isPublished ? "Published" : "Draft"}</Pill>
                   <span className="ml-auto shrink-0">{j.role === "owner" ? "Owner" : "Editor"}</span>

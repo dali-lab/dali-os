@@ -135,7 +135,7 @@ export function DomainOverridePanel({
   );
 
   return (
-    <div className="flex flex-col gap-3 rounded-os-item bg-os-raised p-4 border border-os-container">
+    <div className="flex flex-col gap-3 rounded-os-item bg-popover p-4 border border-border">
       <div className="flex items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           {!isReady && <NotReadyIcon />}

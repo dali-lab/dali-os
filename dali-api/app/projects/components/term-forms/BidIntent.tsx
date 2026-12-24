@@ -64,7 +64,7 @@ export function OddBidders({ people }: { people: Person[] }) {
   if (people.length === 0) return null;
   const n = people.length;
   return (
-    <p className="text-sm text-os-grey">
+    <p className="text-sm text-muted-foreground">
       {n} {n === 1 ? "person" : "people"} bid without saying yes:{" "}
       {people.map((p, i) => (
         <span key={p.userId}>

@@ -67,15 +67,15 @@ export default function CoffeeChat() {
   return (
     <div className="flex flex-col gap-4">
       <PageTitle>{KIND_HEADINGS[chat.kind]}</PageTitle>
-      <article className="flex flex-col gap-4 rounded-os-card bg-os-card p-5 border border-os-container">
+      <article className="flex flex-col gap-4 rounded-os-card bg-card p-5 border border-border">
         <div className="flex items-start gap-3">
           <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-lg bg-os-accent-ink/15 text-os-accent-ink">
             <Icon className="h-[17px] w-[17px]" />
           </span>
           <div className="min-w-0">
             <h2 className="text-lg font-semibold text-foreground">{title}</h2>
-            <p className="mt-1 text-sm text-os-grey">{detail}</p>
-            <p className="mt-1 text-xs text-os-grey">{chat.other.detail}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{detail}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{chat.other.detail}</p>
           </div>
         </div>
 

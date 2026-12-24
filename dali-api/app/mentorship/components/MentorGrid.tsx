@@ -36,7 +36,7 @@ const IDENTITY_COL = "17rem";
 // The check-in whose forms the Form pills open.
 const FORM_WEEK = 5;
 // The roomy hover card used by the week circles and the check-in bubble.
-const POPUP = "!max-w-[320px] !rounded-xl !border-os-container !bg-os-card !p-4 !text-sm !text-os-fg";
+const POPUP = "!max-w-[320px] !rounded-xl !border-border !bg-card !p-4 !text-sm !text-foreground";
 
 const VIBE_ICON = { Good: Smile, Ok: Meh, Bad: Frown } as const;
 
@@ -228,7 +228,7 @@ function MentorGroup({
               disabled={nudge.busy}
               className={buttonClasses("secondary", "sm", "ml-auto shrink-0")}
             >
-              <Send className="h-3.5 w-3.5 text-os-grey" aria-hidden />
+              <Send className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
               {nudge.busy ? "Sending…" : "Nudge"}
             </button>
           </Tooltip>
@@ -261,7 +261,7 @@ function MentorGroup({
                   role="row"
                   className={cn(
                     "grid items-center gap-x-1 py-2",
-                    i > 0 && "border-t border-os-container",
+                    i > 0 && "border-t border-border",
                   )}
                   style={{ gridTemplateColumns: columns }}
                 >
@@ -456,7 +456,7 @@ function GridCellView({
             <span
               className={cn(
                 "flex h-9 w-9 shrink-0 items-center justify-center rounded-full",
-                cell.vibe ? cn(VIBE_META[cell.vibe].dot, "text-black/60") : "border border-os-container text-os-muted",
+                cell.vibe ? cn(VIBE_META[cell.vibe].dot, "text-black/60") : "border border-border text-os-muted",
               )}
             >
               <VibeIcon className="h-5 w-5" aria-hidden />

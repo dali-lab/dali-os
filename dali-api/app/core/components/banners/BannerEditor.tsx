@@ -105,7 +105,7 @@ const FORMATS: { value: BannerKind; label: string; help: string; icon: typeof Im
 const TONES: { value: BannerTone; label: string; swatch: string }[] = [
   { value: "Accent", label: "Sky", swatch: "bg-os-accent" },
   { value: "Amber", label: "Amber", swatch: "bg-os-amber" },
-  { value: "Card", label: "Neutral", swatch: "bg-os-container" },
+  { value: "Card", label: "Neutral", swatch: "bg-muted" },
 ];
 
 export function BannerEditor({ data }: { data: EditorData }) {
@@ -213,11 +213,11 @@ export function BannerEditor({ data }: { data: EditorData }) {
                     aria-checked={on}
                     onClick={() => patch({ kind: f.value })}
                     className={cn(
-                      "flex flex-col gap-1.5 rounded-os-item border bg-os-raised p-3 text-left transition-colors",
-                      on ? "border-os-accent-ink" : "border-os-container hover:border-os-container-hi",
+                      "flex flex-col gap-1.5 rounded-os-item border bg-popover p-3 text-left transition-colors",
+                      on ? "border-os-accent-ink" : "border-border hover:border-os-container-hi",
                     )}
                   >
-                    <f.icon className={cn("h-5 w-5", on ? "text-os-accent-ink" : "text-os-grey")} />
+                    <f.icon className={cn("h-5 w-5", on ? "text-os-accent-ink" : "text-muted-foreground")} />
                     <span className="text-sm font-semibold text-foreground">{f.label}</span>
                     <span className="text-xs leading-snug text-os-muted">{f.help}</span>
                   </button>
@@ -265,7 +265,7 @@ export function BannerEditor({ data }: { data: EditorData }) {
               </div>
             ) : (
               <div className="flex flex-col gap-2">
-                <span className="text-sm text-os-grey">Color</span>
+                <span className="text-sm text-muted-foreground">Color</span>
                 <div role="radiogroup" aria-label="Color" className="flex flex-wrap gap-2">
                   {TONES.map((t) => (
                     <button
@@ -276,7 +276,7 @@ export function BannerEditor({ data }: { data: EditorData }) {
                       onClick={() => patch({ tone: t.value })}
                       className={cn(
                         "flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors",
-                        draft.tone === t.value ? "border-os-accent-ink text-foreground" : "border-os-container text-os-grey hover:border-os-container-hi",
+                        draft.tone === t.value ? "border-os-accent-ink text-foreground" : "border-border text-muted-foreground hover:border-os-container-hi",
                       )}
                     >
                       <span className={cn("h-3.5 w-3.5 rounded-full", t.swatch)} />
@@ -393,7 +393,7 @@ export function BannerEditor({ data }: { data: EditorData }) {
             </div>
 
             <div className="flex flex-col gap-2">
-              <span className="text-sm text-os-grey">How often</span>
+              <span className="text-sm text-muted-foreground">How often</span>
               <Segmented<BannerFrequency>
                 ariaLabel="How often"
                 value={draft.frequency}
@@ -403,7 +403,7 @@ export function BannerEditor({ data }: { data: EditorData }) {
               <p className="text-xs text-os-muted">{FREQUENCY_HELP[draft.frequency]}</p>
             </div>
 
-            <div className="flex items-center justify-between gap-6 rounded-os-item bg-os-raised px-4 py-3 border border-os-container">
+            <div className="flex items-center justify-between gap-6 rounded-os-item bg-popover px-4 py-3 border border-border">
               <div>
                 <p className="text-sm text-foreground">Offer "Don't show again today"</p>
                 <p className="text-xs text-os-muted">
@@ -483,7 +483,7 @@ export function BannerEditor({ data }: { data: EditorData }) {
               </button>
             </div>
             <BannerPreview banner={view} />
-            <p className="text-sm text-os-grey">
+            <p className="text-sm text-muted-foreground">
               {draft.trigger === "AppOpen" ? "Opens over DALI OS" : `Opens over ${pageLabel(draft.triggerPath)}`} for the chosen
               audience, {when(draft.startsAt)} to {when(draft.endsAt)}.
             </p>
@@ -535,7 +535,7 @@ function BannerPreview({ banner }: { banner: Parameters<typeof BannerContent>[0]
   return (
     <div
       ref={frameRef}
-      className="relative w-full overflow-hidden rounded-os-item border border-os-container bg-os-bg"
+      className="relative w-full overflow-hidden rounded-os-item border border-border bg-background"
       style={{ height: cardHeight * scale + PAD * 2 }}
       aria-label="Banner preview"
     >
@@ -544,16 +544,16 @@ function BannerPreview({ banner }: { banner: Parameters<typeof BannerContent>[0]
           <div className="h-2 w-2/3 rounded-full bg-os-accent/50" />
           <div className="mt-4 flex flex-col gap-2">
             {[0, 1, 2, 3, 4].map((i) => (
-              <div key={i} className="h-1.5 rounded-full bg-os-container" />
+              <div key={i} className="h-1.5 rounded-full bg-muted" />
             ))}
           </div>
         </div>
         <div className="flex flex-1 flex-col gap-3 p-5">
-          <div className="h-3 w-1/3 rounded-full bg-os-container" />
+          <div className="h-3 w-1/3 rounded-full bg-muted" />
           <div className="grid flex-1 grid-cols-3 gap-3">
-            <div className="rounded-lg bg-os-card" />
-            <div className="rounded-lg bg-os-card" />
-            <div className="rounded-lg bg-os-card" />
+            <div className="rounded-lg bg-card" />
+            <div className="rounded-lg bg-card" />
+            <div className="rounded-lg bg-card" />
           </div>
         </div>
       </div>
@@ -561,7 +561,7 @@ function BannerPreview({ banner }: { banner: Parameters<typeof BannerContent>[0]
       <div
         ref={cardRef}
         inert
-        className="absolute left-1/2 top-6 isolate overflow-hidden rounded-os-card border border-os-container bg-os-card"
+        className="absolute left-1/2 top-6 isolate overflow-hidden rounded-os-card border border-border bg-card"
         style={{ width: cardWidth, transform: `translateX(-50%) scale(${scale})`, transformOrigin: "top center" }}
       >
         <span className="absolute right-4 top-4 z-[1] flex h-9 w-9 items-center justify-center rounded-full bg-[var(--os-on-art-chip)] text-[var(--os-on-art-ink)]">

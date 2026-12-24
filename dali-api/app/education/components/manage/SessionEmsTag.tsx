@@ -66,7 +66,7 @@ export function SessionEmsTag({ booking, canEdit }: { booking: OfferingEmsBookin
           href={booking.summaryUrl}
           target="_blank"
           rel="noreferrer"
-          className="text-xs text-os-grey underline-offset-2 hover:underline"
+          className="text-xs text-muted-foreground underline-offset-2 hover:underline"
         >
           EMS #{booking.emsReservationId}
         </a>

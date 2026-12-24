@@ -85,7 +85,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 const ROW_BASE =
   "grid w-full grid-cols-[minmax(0,9rem)_minmax(0,1fr)_auto] items-center gap-3 rounded-lg px-2 py-1.5 text-left text-sm";
 const ROW_CLICKABLE =
-  "transition-colors hover:bg-os-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus";
+  "transition-colors hover:bg-os-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 function Panel({
   title,
@@ -303,7 +303,7 @@ export default function PartnerReports() {
         </Panel>
 
         <Panel title="Time to decision">
-          <div className="flex flex-col divide-y divide-os-container">
+          <div className="flex flex-col divide-y divide-border">
             {[
               {
                 label: "Applied to accepted",

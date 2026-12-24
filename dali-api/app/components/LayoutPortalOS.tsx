@@ -140,7 +140,7 @@ export function LayoutPortalOS({
       <img src={photoUrl} alt="" className={`${size} shrink-0 rounded-full object-cover`} />
     ) : (
       <span
-        className={`${size} flex shrink-0 items-center justify-center rounded-full bg-os-container text-xs font-bold text-foreground`}
+        className={`${size} flex shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold text-foreground`}
       >
         {initials}
       </span>
@@ -166,7 +166,7 @@ export function LayoutPortalOS({
             <button
               type="button"
               onClick={toggleCollapsed}
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-os-grey transition-colors hover:bg-os-hover hover:text-foreground"
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-os-hover hover:text-foreground"
               aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             >
               {collapsed ? (
@@ -185,7 +185,7 @@ export function LayoutPortalOS({
             onClick={() => setPaletteOpen(true)}
             aria-label="Search"
             className={cn(
-              'flex shrink-0 items-center rounded-os-item bg-os-card text-base text-os-grey transition-colors hover:text-foreground',
+              'flex shrink-0 items-center rounded-os-item bg-card text-base text-muted-foreground transition-colors hover:text-foreground',
               collapsed ? 'justify-center p-2.5' : 'gap-3 p-3',
             )}
           >
@@ -193,7 +193,7 @@ export function LayoutPortalOS({
             {!collapsed && (
               <>
                 <span>Search</span>
-                <kbd className="ml-auto rounded-md bg-os-container px-1.5 py-0.5 font-mono text-xs text-os-muted">
+                <kbd className="ml-auto rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs text-os-muted">
                   ⌘K
                 </kbd>
               </>
@@ -242,12 +242,12 @@ export function LayoutPortalOS({
               {...tabClickProps({ url: settingsHref, label: 'Settings' })}
               className={osMenuItemClass}
             >
-              <Settings className="h-4 w-4 flex-shrink-0 text-os-grey" />
+              <Settings className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
               Settings
             </button>
             <form method="post" action="/logout" className="contents">
               <button type="submit" role="menuitem" className={osMenuItemClass}>
-                <LogOut className="h-4 w-4 flex-shrink-0 text-os-grey" />
+                <LogOut className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
                 Log out
               </button>
             </form>
@@ -268,7 +268,7 @@ export function LayoutPortalOS({
             {avatar('h-6 w-6')}
             {!collapsed && (
               <span className="min-w-0 flex-1 text-left">
-                <span className="block truncate text-base font-medium text-os-grey">
+                <span className="block truncate text-base font-medium text-muted-foreground">
                   {[user.firstName, user.lastName].filter(Boolean).join(' ') || user.email}
                 </span>
                 {subtitle && (
@@ -285,7 +285,7 @@ export function LayoutPortalOS({
   /* ---------------- Top bar ---------------- */
 
   const topBar = (
-    <div className="os-nav-edge-b flex items-center justify-between gap-4 border-l-2 border-os-bg bg-os-nav px-6 py-4">
+    <div className="os-nav-edge-b flex items-center justify-between gap-4 border-l-2 border-background bg-os-nav px-6 py-4">
       <div className="min-w-0">
         {crumbs && handleTrail && <PageBarTrail crumbs={handleTrail} />}
       </div>
@@ -302,7 +302,7 @@ export function LayoutPortalOS({
           <span
             className={cn(
               'flex h-6 w-6 items-center justify-center rounded-full text-sm font-bold',
-              taskCount > 0 ? 'bg-os-accent text-os-on-accent' : 'bg-os-container text-os-grey',
+              taskCount > 0 ? 'bg-os-accent text-os-on-accent' : 'bg-muted text-muted-foreground',
             )}
           >
             {taskCount > 99 ? '99+' : taskCount}
@@ -335,7 +335,7 @@ export function LayoutPortalOS({
   return (
     <div
       className={cn(
-        'os-shell flex min-h-screen min-h-dvh flex-col bg-os-bg pt-os-topbar text-foreground md:flex-row md:pt-0',
+        'os-shell flex min-h-screen min-h-dvh flex-col bg-background pt-os-topbar text-foreground md:flex-row md:pt-0',
         // A *definite* height, not just a floor, so a `fitViewport` page's own
         // scrollports do the scrolling instead of the window. Desktop only —
         // below `md` the shell goes mobile and those pages fall back to page
@@ -357,7 +357,7 @@ export function LayoutPortalOS({
         <div className="flex items-center gap-3">
           <button
             type="button"
-            className="-ml-1.5 inline-flex items-center justify-center p-1.5 text-os-grey hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
+            className="-ml-1.5 inline-flex items-center justify-center p-1.5 text-muted-foreground hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
             aria-label={mobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileNavOpen}
             aria-controls="os-portal-mobile-nav"
@@ -377,7 +377,7 @@ export function LayoutPortalOS({
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
-            className="inline-flex items-center justify-center p-1.5 text-os-grey hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
+            className="inline-flex items-center justify-center p-1.5 text-muted-foreground hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
             aria-label="Search"
             title="Search (⌘K)"
           >
@@ -389,7 +389,7 @@ export function LayoutPortalOS({
             aria-haspopup="dialog"
             aria-expanded={bellOpen}
             aria-label={`Notifications, ${taskCount} need${taskCount === 1 ? 's' : ''} your attention`}
-            className="relative inline-flex items-center justify-center p-1.5 text-os-grey hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
+            className="relative inline-flex items-center justify-center p-1.5 text-muted-foreground hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
           >
             <Bell className="h-5 w-5" />
             {taskCount > 0 && (

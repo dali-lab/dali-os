@@ -37,7 +37,7 @@ export function WaitlistedModal({ open, onClose, reusing, options, continuedFrom
                 type="button"
                 disabled={reusing || inUse}
                 onClick={() => onReuse(option)}
-                className="flex w-full items-center justify-between gap-4 rounded-os-item bg-os-raised px-4 py-3 text-left transition-colors hover:bg-os-card-hover disabled:opacity-60 disabled:hover:bg-os-well border border-os-container"
+                className="flex w-full items-center justify-between gap-4 rounded-os-item bg-popover px-4 py-3 text-left transition-colors hover:bg-os-card-hover disabled:opacity-60 disabled:hover:bg-os-well border border-border"
               >
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-medium text-foreground">

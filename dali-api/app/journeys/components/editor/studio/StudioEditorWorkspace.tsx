@@ -59,7 +59,7 @@ export function StudioEditorWorkspace({ studio, onChange }: { studio: StudioLab;
               onHotspotsChange={setHotspots}
               showHotspots
             />
-            <div className="pointer-events-none absolute left-4 top-4 z-10 max-w-xs rounded-os-item bg-os-raised/95 p-3 text-xs leading-5 text-os-grey shadow-lg">
+            <div className="pointer-events-none absolute left-4 top-4 z-10 max-w-xs rounded-os-item bg-popover/95 p-3 text-xs leading-5 text-muted-foreground shadow-lg">
               <p className="font-medium text-foreground">Starter board</p>
               <p className="mt-0.5">Every learner starts with a copy of this. Hidden areas never show to learners; use them for "find the problems" checks.</p>
             </div>
@@ -81,9 +81,9 @@ export function StudioEditorWorkspace({ studio, onChange }: { studio: StudioLab;
 
       <aside
         aria-label="Lab settings"
-        className="os-form flex max-h-[60vh] shrink-0 flex-col border-t border-os-container bg-os-bg lg:max-h-none lg:w-[440px] lg:border-l lg:border-t-0"
+        className="os-form flex max-h-[60vh] shrink-0 flex-col border-t border-border bg-background lg:max-h-none lg:w-[440px] lg:border-l lg:border-t-0"
       >
-        <div className="shrink-0 border-b border-os-container px-5 py-3">
+        <div className="shrink-0 border-b border-border px-5 py-3">
           <Tabs
             size="sm"
             label="Settings"
@@ -111,7 +111,7 @@ export function StudioEditorWorkspace({ studio, onChange }: { studio: StudioLab;
             </div>
           ) : (
             <div className="pt-5">
-              <p className="text-sm leading-6 text-os-grey">
+              <p className="text-sm leading-6 text-muted-foreground">
                 Learners see these as a checklist. Automatic checks run as they work, self-checks are ticked by the learner, and mentor
                 reviews are approved by an editor of this journey.
               </p>
@@ -123,7 +123,7 @@ export function StudioEditorWorkspace({ studio, onChange }: { studio: StudioLab;
               {studio.criteria.length === 0 ? (
                 <p className="mt-6 text-sm text-os-muted">No criteria yet. Learners need at least one.</p>
               ) : (
-                <ol className="mt-2 divide-y divide-os-container">
+                <ol className="mt-2 divide-y divide-border">
                   {studio.criteria.map((c, i) => (
                     <CriterionEditor
                       key={c.id}
@@ -141,7 +141,7 @@ export function StudioEditorWorkspace({ studio, onChange }: { studio: StudioLab;
                 </ol>
               )}
 
-              <div className="mt-2 border-t border-os-container pt-4">
+              <div className="mt-2 border-t border-border pt-4">
                 <p className="os-field-label">Add criterion</p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {MODES.map((mode) => (

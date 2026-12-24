@@ -180,14 +180,14 @@ function DoorPicker({ next }: { next: string | null }) {
               key={door}
               to={`/signup?door=${door}${next ? `&next=${encodeURIComponent(next)}` : ""}`}
               style={{ animationDelay: `${60 * i}ms` }}
-              className="group flex w-full items-center gap-3 rounded-xl border border-os-container bg-os-card p-3.5 text-left transition-colors duration-150 hover:border-os-container-hi hover:bg-os-card-hover active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus motion-safe:animate-auth-rise"
+              className="group flex w-full items-center gap-3 rounded-xl border border-border bg-card p-3.5 text-left transition-colors duration-150 hover:border-os-container-hi hover:bg-os-card-hover active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-safe:animate-auth-rise"
             >
               <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", className)}>
                 <Icon className="h-[18px] w-[18px]" aria-hidden />
               </span>
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="text-sm font-semibold text-foreground">{DOOR_LABELS[door]}</span>
-                <span className="truncate text-xs text-os-grey">{DOOR_DESCRIPTIONS[door]}</span>
+                <span className="truncate text-xs text-muted-foreground">{DOOR_DESCRIPTIONS[door]}</span>
               </span>
               <ChevronRight
                 className="h-4 w-4 shrink-0 text-os-muted transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-foreground"
@@ -197,7 +197,7 @@ function DoorPicker({ next }: { next: string | null }) {
           );
         })}
       </div>
-      <p className="mt-6 text-sm text-os-grey">
+      <p className="mt-6 text-sm text-muted-foreground">
         Already have an account?{" "}
         <Link to="/login" className={LINK}>
           Sign in
@@ -230,15 +230,15 @@ function DoorSignup({ door, next, actionData }: {
 
   return (
     <>
-      <p className="mb-6 -mt-2 text-sm text-os-grey">{DOOR_BLURBS[door]}</p>
+      <p className="mb-6 -mt-2 text-sm text-muted-foreground">{DOOR_BLURBS[door]}</p>
 
       {sent ? (
         <div
           key="step-sent"
-          className="rounded-xl border border-os-container bg-os-card p-5 motion-safe:animate-auth-step"
+          className="rounded-xl border border-border bg-card p-5 motion-safe:animate-auth-step"
         >
           <p className="mb-1 font-semibold text-foreground">Check your email</p>
-          <p className="text-sm leading-relaxed text-os-grey">
+          <p className="text-sm leading-relaxed text-muted-foreground">
             We sent an email to <span className="font-medium text-foreground">{sent.email}</span>.
             Open it and follow the link to continue. Sign-in links expire in{" "}
             {humanDuration(MAGIC_LINK_TTL_SECONDS)}.
@@ -289,7 +289,7 @@ function DoorSignup({ door, next, actionData }: {
         </div>
       )}
 
-      <div className="mt-6 space-y-1.5 text-sm text-os-grey">
+      <div className="mt-6 space-y-1.5 text-sm text-muted-foreground">
         <p>
           <Link to="/signup" className={LINK}>
             Choose a different account type

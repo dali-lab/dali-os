@@ -32,7 +32,7 @@ function JourneyFacts({ journey, creator, className }: { journey: Journey; class
 export function ProgressBar({ done, total, label, className }: { done: number; total: number; label: string; className?: string }) {
   return (
     <div
-      className={cn("h-1.5 overflow-hidden rounded-full bg-os-container", className)}
+      className={cn("h-1.5 overflow-hidden rounded-full bg-muted", className)}
       role="progressbar"
       aria-valuenow={done}
       aria-valuemin={0}
@@ -59,7 +59,7 @@ export function JourneyFeatureCard({ journey, href, creator }: { journey: Journe
         <div className="flex flex-col">
           <p className="text-sm font-medium text-os-accent-ink">Recommended for new members</p>
           <h2 className="mt-1 text-2xl font-semibold">{journeyTitle(journey)}</h2>
-          {journey.description && <p className="mt-2 max-w-xl leading-7 text-os-grey">{journey.description}</p>}
+          {journey.description && <p className="mt-2 max-w-xl leading-7 text-muted-foreground">{journey.description}</p>}
           <JourneyFacts journey={journey} creator={creator} className="mt-3 text-sm text-os-muted" />
           <div className="mt-auto flex flex-wrap items-center gap-2 pt-8">
             <Link to={first ? `${href}/${first.id}` : href} className={buttonClasses("primary")}>
@@ -71,7 +71,7 @@ export function JourneyFeatureCard({ journey, href, creator }: { journey: Journe
             </Link>
           </div>
         </div>
-        <div className="lg:border-l lg:border-os-container lg:pl-8">
+        <div className="lg:border-l lg:border-border lg:pl-8">
           <p className="text-xs font-medium text-os-muted">What you'll cover</p>
           <ol className="mt-3 space-y-3">
             {preview.map((m, i) => (
@@ -113,7 +113,7 @@ export function JourneyInProgressCard({
           {journeyTitle(journey)}
         </Link>
       </h3>
-      {journey.description && <p className="mt-1 line-clamp-2 text-sm leading-6 text-os-grey">{journey.description}</p>}
+      {journey.description && <p className="mt-1 line-clamp-2 text-sm leading-6 text-muted-foreground">{journey.description}</p>}
       {creator && (
         <p className="mt-2 flex items-center gap-1.5 text-xs text-os-muted">
           <Avatar photoUrl={creator.photoUrl} name={creator.name} size="xs" className="shrink-0" />
@@ -122,7 +122,7 @@ export function JourneyInProgressCard({
       )}
       <div className="mt-auto pt-6">
         <ProgressBar done={done} total={total} label={`${journeyTitle(journey)} progress`} />
-        <p className="mt-2 text-xs text-os-grey">
+        <p className="mt-2 text-xs text-muted-foreground">
           <span className="tabular-nums text-foreground">{done}</span> of {total} modules complete
         </p>
         <p className="mt-5 min-w-0 text-sm">
@@ -165,7 +165,7 @@ export function JourneyRow({
           </Link>
         </h3>
         {journey.description && (
-          <p title={journey.description} className="mt-1 line-clamp-2 text-sm leading-6 text-os-grey">
+          <p title={journey.description} className="mt-1 line-clamp-2 text-sm leading-6 text-muted-foreground">
             {journey.description}
           </p>
         )}
@@ -188,7 +188,7 @@ export function JourneyRow({
           {variant === "draft" && (
             <>
               <span className="h-2 w-2 rounded-full bg-os-amber" aria-hidden />
-              <span className="text-os-grey">Hidden from learners</span>
+              <span className="text-muted-foreground">Hidden from learners</span>
             </>
           )}
         </p>

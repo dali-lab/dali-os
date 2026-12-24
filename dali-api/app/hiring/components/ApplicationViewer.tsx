@@ -129,11 +129,11 @@ function AnnotationMark({
           className={cn('fixed pointer-events-none -translate-x-1/2', Z.modal)}
           style={{ left: tooltip.left, top: tooltip.top, bottom: tooltip.bottom, maxWidth: TOOLTIP_MAX_WIDTH }}
         >
-          {tooltip.below && <span className="block w-2 h-2 bg-os-fg rotate-45 mx-auto -mb-1" />}
-          <span className="block bg-os-fg text-os-bg text-xs rounded-lg px-3 py-2 whitespace-pre-wrap shadow-lg">
+          {tooltip.below && <span className="block w-2 h-2 bg-foreground rotate-45 mx-auto -mb-1" />}
+          <span className="block bg-foreground text-background text-xs rounded-lg px-3 py-2 whitespace-pre-wrap shadow-lg">
             {ann.comment}
           </span>
-          {!tooltip.below && <span className="block w-2 h-2 bg-os-fg rotate-45 mx-auto -mt-1" />}
+          {!tooltip.below && <span className="block w-2 h-2 bg-foreground rotate-45 mx-auto -mt-1" />}
         </span>
         </FloatingPortal>
       )}
@@ -326,7 +326,7 @@ function AnnotatableField({
             ref={refs.setFloating}
             role="dialog"
             aria-label={readOnly ? 'Annotation' : popover.annotationId ? 'Edit annotation' : 'Add annotation'}
-            className={cn(Z.modal, 'bg-os-raised rounded-xl shadow-xl border border-border p-3 w-64 max-w-[calc(100vw-2rem)]')}
+            className={cn(Z.modal, 'bg-popover rounded-xl shadow-xl border border-border p-3 w-64 max-w-[calc(100vw-2rem)]')}
             style={floatingStyles}
             onClick={(e) => e.stopPropagation()}
           >
@@ -349,7 +349,7 @@ function AnnotatableField({
                 <div className="flex gap-1.5 mb-2">
                   {COLOR_OPTIONS.map((c) => (
                     <button key={c} onClick={() => setPendingColor(c)}
-                      className={`w-6 h-6 rounded-full border-2 transition-transform ${c === 'yellow' ? 'bg-os-amber/25' : c === 'green' ? 'bg-os-green/25' : c === 'red' ? 'bg-destructive/25' : 'bg-os-accent/30'} ${pendingColor === c ? 'border-os-grey scale-110' : 'border-transparent'}`} />
+                      className={`w-6 h-6 rounded-full border-2 transition-transform ${c === 'yellow' ? 'bg-os-amber/25' : c === 'green' ? 'bg-os-green/25' : c === 'red' ? 'bg-destructive/25' : 'bg-os-accent/30'} ${pendingColor === c ? 'border-muted-foreground scale-110' : 'border-transparent'}`} />
                   ))}
                 </div>
                 <TextArea size="sm" autoFocus rows={3} value={pendingComment}
@@ -490,7 +490,7 @@ export function ApplicationViewer({ application, questionLabels, referenceLabels
         </div>
         <div className="px-6 pb-6 pt-3 space-y-6">
           {!isEmptyBlocks(application.generalChallengeVersion?.description) && (
-            <div className="rounded-os-item bg-os-raised px-4 py-3 border border-os-container">
+            <div className="rounded-os-item bg-popover px-4 py-3 border border-border">
               <DocEditor
                 key={application.generalChallengeVersion?.id ?? 'general'}
                 features="notes"
@@ -505,7 +505,7 @@ export function ApplicationViewer({ application, questionLabels, referenceLabels
             const label = question?.data.label ?? questionLabels[key] ?? key
             return (
               <div key={key}>
-                <h3 className="text-sm font-medium text-os-grey mb-1.5">{label}</h3>
+                <h3 className="text-sm font-medium text-muted-foreground mb-1.5">{label}</h3>
                 {value == null || value === '' ? (
                   <span className="text-muted-foreground">{BLANK_ANSWER}</span>
                 ) : question && NON_ANNOTATABLE_TYPES.includes(question.type) ? (
@@ -532,7 +532,7 @@ export function ApplicationViewer({ application, questionLabels, referenceLabels
           <div key={`${dapp.id}:continued`} className={CARD}>
             <div className={CARD_HEADER}>
               <h2 className={CARD_TITLE}>{domainName} continued interest</h2>
-              <p className="text-sm text-os-grey mt-1">
+              <p className="text-sm text-muted-foreground mt-1">
                 Reusing the application waitlisted in {ci.fromCycleName}.
               </p>
             </div>
@@ -541,7 +541,7 @@ export function ApplicationViewer({ application, questionLabels, referenceLabels
                 const question = ciQuestionsByKey[key]
                 return (
                   <div key={key}>
-                    <h3 className="text-sm font-medium text-os-grey mb-1.5">{question?.data.label ?? key}</h3>
+                    <h3 className="text-sm font-medium text-muted-foreground mb-1.5">{question?.data.label ?? key}</h3>
                     {value == null || value === '' ? (
                       <span className="text-muted-foreground">{BLANK_ANSWER}</span>
                     ) : question && NON_ANNOTATABLE_TYPES.includes(question.type) ? (
@@ -562,7 +562,7 @@ export function ApplicationViewer({ application, questionLabels, referenceLabels
               <div className={CARD}>
                 <div className={cn(CARD_HEADER, 'pb-5')}>
                   <h2 className={CARD_TITLE}>{domainName}</h2>
-                  <p className="text-sm text-os-grey mt-1">Target domain. This cycle has no challenge.</p>
+                  <p className="text-sm text-muted-foreground mt-1">Target domain. This cycle has no challenge.</p>
                 </div>
               </div>
               {continuedInterestCard}
@@ -579,7 +579,7 @@ export function ApplicationViewer({ application, questionLabels, referenceLabels
             </div>
             <div className="px-6 pb-6 pt-3 space-y-6">
               {!isEmptyBlocks(cv.description) && (
-                <div className="rounded-os-item bg-os-raised px-4 py-3 border border-os-container">
+                <div className="rounded-os-item bg-popover px-4 py-3 border border-border">
                   <DocEditor
                     key={dapp.id}
                     features="notes"
@@ -594,7 +594,7 @@ export function ApplicationViewer({ application, questionLabels, referenceLabels
                 const label = question?.data.label ?? questionLabels[key] ?? key
                 return (
                   <div key={key}>
-                    <h3 className="text-sm font-medium text-os-grey mb-1.5">{label}</h3>
+                    <h3 className="text-sm font-medium text-muted-foreground mb-1.5">{label}</h3>
                     {value == null || value === '' ? (
                       <span className="text-muted-foreground">{BLANK_ANSWER}</span>
                     ) : question && NON_ANNOTATABLE_TYPES.includes(question.type) ? (

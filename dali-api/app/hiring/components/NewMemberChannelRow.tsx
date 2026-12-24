@@ -37,7 +37,7 @@ export function NewMemberChannelRow({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="text-sm font-medium text-foreground">New member Slack channel</p>
-          <p className="text-sm text-os-grey">
+          <p className="text-sm text-muted-foreground">
             Creates #{channel} and invites new members starting in {termCode}, Core and Admins.
           </p>
         </div>

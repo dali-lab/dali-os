@@ -16,7 +16,7 @@ export function OpenRoleCard({
   return (
     <div
       data-testid="open-role-card"
-      className="flex flex-col gap-1.5 rounded-os-item border border-dashed border-os-container p-3 text-sm"
+      className="flex flex-col gap-1.5 rounded-os-item border border-dashed border-border p-3 text-sm"
     >
       {showInitiative && <span className="truncate text-xs text-muted-foreground">{openRole.initiative.title}</span>}
       <span className="font-medium text-foreground">{openRoleLabel(openRole)}</span>

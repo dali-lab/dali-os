@@ -361,7 +361,7 @@ export default function CECompliance() {
 
       <div className="flex flex-wrap items-center gap-3">
         <ProgressBar pct={pct} tone="success" className="w-64" />
-        <p className="text-xs text-os-grey">
+        <p className="text-xs text-muted-foreground">
           <span className="font-semibold text-foreground">
             {data.completed}/{data.total}
           </span>{" "}
@@ -377,7 +377,7 @@ export default function CECompliance() {
         <div className={cn(chrome.panel, "overflow-x-auto")}>
           <table className="w-full min-w-[820px] text-sm">
             <thead>
-              <tr className="text-left text-xs font-semibold uppercase tracking-widest text-os-grey">
+              <tr className="text-left text-xs font-semibold uppercase tracking-widest text-muted-foreground">
                 <th className="px-4 py-3">Member</th>
                 <th className="px-4 py-3">CE credit</th>
                 <th className="px-4 py-3">Workshop attended</th>
@@ -407,7 +407,7 @@ export default function CECompliance() {
                       {first ? (
                         <>
                           <p className="font-medium text-foreground">{first.offeringTitle}</p>
-                          <p className="text-xs text-os-grey">
+                          <p className="text-xs text-muted-foreground">
                             {TYPE_LABEL[first.offeringType]}
                             {uniqueOfferings(r.attended).length > 1
                               ? ` · +${uniqueOfferings(r.attended).length - 1} more`
@@ -417,12 +417,12 @@ export default function CECompliance() {
                       ) : grant ? (
                         <>
                           <p className="font-medium text-foreground">Granted by admin</p>
-                          <p className="text-xs text-os-grey">{grant.reason ?? "No reason given"}</p>
+                          <p className="text-xs text-muted-foreground">{grant.reason ?? "No reason given"}</p>
                         </>
                       ) : (
                         <>
                           <p className="font-medium text-foreground">No session yet</p>
-                          <p className="text-xs text-os-grey">Attend a workshop or miniseries</p>
+                          <p className="text-xs text-muted-foreground">Attend a workshop or miniseries</p>
                         </>
                       )}
                     </td>
@@ -431,7 +431,7 @@ export default function CECompliance() {
                         <Link
                           to={hrefWith({ view: r.userId, member: null })}
                           preventScrollReset
-                          className="text-xs font-medium text-foreground underline underline-offset-2 hover:text-os-grey"
+                          className="text-xs font-medium text-foreground underline underline-offset-2 hover:text-muted-foreground"
                         >
                           View response
                         </Link>
@@ -467,7 +467,7 @@ export default function CECompliance() {
             </tbody>
           </table>
           <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-3">
-            <span className="text-xs text-os-grey">
+            <span className="text-xs text-muted-foreground">
               {(data.page - 1) * PAGE_SIZE + 1} to {(data.page - 1) * PAGE_SIZE + rows.length} of{" "}
               {data.shown}
             </span>

@@ -86,7 +86,7 @@ export function DescriptionField({ value, onChange, onImagesChange, onUploadingC
           {images.map((image, i) => (
             <li key={`${i}:${image.src}`} className="relative">
               <a href={image.src} target="_blank" rel="noreferrer">
-                <img src={image.src} alt={image.alt} className="h-20 max-w-40 rounded-md border border-os-container object-cover" />
+                <img src={image.src} alt={image.alt} className="h-20 max-w-40 rounded-md border border-border object-cover" />
               </a>
               {!disabled && (
                 <IconButton
@@ -94,7 +94,7 @@ export function DescriptionField({ value, onChange, onImagesChange, onUploadingC
                   icon={X}
                   iconClassName="h-3 w-3"
                   onClick={() => commitImages(joinDescription(text, images.filter((_, j) => j !== i)))}
-                  className="absolute right-1 top-1 bg-os-card !p-0.5"
+                  className="absolute right-1 top-1 bg-card !p-0.5"
                 />
               )}
             </li>

@@ -116,7 +116,7 @@ export function EmailTemplatesAdmin({
                   onClick={() => setSearchParams({ key }, { replace: true, preventScrollReset: true })}
                   className={cn(
                     "flex items-center justify-between gap-2 rounded-os-item px-3 py-2 text-left text-sm transition-colors",
-                    active ? "bg-os-container text-foreground" : "text-os-grey hover:bg-os-hover hover:text-foreground",
+                    active ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-os-hover hover:text-foreground",
                   )}
                 >
                   <span className="min-w-0 truncate">{emailTemplateDef(key).label}</span>
@@ -270,7 +270,7 @@ function TemplatePanel({
               </h2>
               <Pill>{def.area}</Pill>
             </div>
-            <p className="mt-1 text-sm text-os-grey">{def.description}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{def.description}</p>
           </div>
           <div className="flex gap-2">
             <button
@@ -314,7 +314,7 @@ function TemplatePanel({
               key={v}
               type="button"
               onClick={() => insert(v)}
-              className="rounded-full bg-os-well px-2.5 py-1 font-mono text-xs text-os-accent-ink transition-colors hover:bg-os-container"
+              className="rounded-full bg-os-well px-2.5 py-1 font-mono text-xs text-os-accent-ink transition-colors hover:bg-muted"
             >
               {`{{${v}}}`}
             </button>
@@ -335,13 +335,13 @@ function TemplatePanel({
       </section>
 
       <section ref={previewRef} className="flex scroll-mt-6 flex-col gap-3" aria-label="Preview">
-        <h2 className="text-sm font-semibold text-os-grey">
+        <h2 className="text-sm font-semibold text-muted-foreground">
           {sample ? "Preview with this cycle's dates and sample values" : "Preview with sample values"}
         </h2>
         {viewing && (
           <div
             role="status"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-os-item bg-os-raised px-4 py-2.5 border border-os-container"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-os-item bg-popover px-4 py-2.5 border border-border"
           >
             <p className="min-w-0 text-sm text-foreground">
               Showing v{viewing.versionNumber}{" "}
@@ -357,14 +357,14 @@ function TemplatePanel({
             </div>
           </div>
         )}
-        <p className="text-sm text-os-grey">
+        <p className="text-sm text-muted-foreground">
           Subject: <span className="font-semibold text-foreground">{preview.subject}</span>
         </p>
         <MailBody html={preview.html} text={preview.text} />
       </section>
 
       <section className="flex flex-col gap-3" aria-label="Version history">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-os-grey">
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
           <History className="h-4 w-4" /> Version history
         </h2>
         <ol className={os.panel}>
@@ -376,7 +376,7 @@ function TemplatePanel({
                 key={v.id}
                 className={cn(
                   "flex items-center gap-4 px-6 py-3",
-                  i > 0 && "border-t border-os-container",
+                  i > 0 && "border-t border-border",
                   shown && "bg-os-hover",
                 )}
               >
@@ -393,7 +393,7 @@ function TemplatePanel({
                         type="button"
                         aria-label={`Preview v${v.versionNumber}`}
                         aria-pressed={shown}
-                        className={cn("os-icon-btn", shown && "bg-os-container text-foreground")}
+                        className={cn("os-icon-btn", shown && "bg-muted text-foreground")}
                         onClick={() => view(shown ? null : v.id)}
                       >
                         <Eye className="h-4 w-4" aria-hidden />

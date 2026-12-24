@@ -30,7 +30,7 @@ const FORMATS: Array<{ format: TextFormat; label: string; icon: typeof Bold }> =
 ];
 
 function Divider() {
-  return <span aria-hidden className="mx-0.5 h-5 w-px bg-os-container" />;
+  return <span aria-hidden className="mx-0.5 h-5 w-px bg-muted" />;
 }
 
 /**
@@ -59,7 +59,7 @@ export function FormatBar({
       aria-label="Format"
       data-format-bar
       onMouseDown={keep}
-      className="flex items-center gap-0.5 whitespace-nowrap rounded-os-card border border-os-container bg-os-raised p-1 shadow-[0_8px_24px_var(--color-os-shadow)]"
+      className="flex items-center gap-0.5 whitespace-nowrap rounded-os-card border border-border bg-popover p-1 shadow-[0_8px_24px_var(--color-os-shadow)]"
     >
       {element?.locked ? (
         <Button variant="ghost" size="sm" onClick={handlers.unlock}>
@@ -109,7 +109,7 @@ export function FormatBar({
                   aria-label={FILL_LABELS[id]}
                   aria-pressed={(element.fill ?? "accent") === id}
                   onClick={() => handlers.fill(id)}
-                  className={cn("h-5 w-5 rounded-full border-2 transition-colors", (element.fill ?? "accent") === id ? "border-os-accent-ink" : "border-os-container hover:border-os-grey")}
+                  className={cn("h-5 w-5 rounded-full border-2 transition-colors", (element.fill ?? "accent") === id ? "border-os-accent-ink" : "border-border hover:border-muted-foreground")}
                   style={{ background: theme.colors[id] }}
                 />
               ))}

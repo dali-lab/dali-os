@@ -35,10 +35,10 @@ export function JourneyOverviewPanel({
 
   return (
     <>
-      <div className="shrink-0 border-b border-os-container px-6 py-5">
+      <div className="shrink-0 border-b border-border px-6 py-5">
         <p className="text-xs text-os-muted">Journey settings</p>
         <h2 className="mt-0.5 truncate text-lg font-semibold">{journeyTitle(journey)}</h2>
-        <p className="mt-1 text-sm text-os-grey">
+        <p className="mt-1 text-sm text-muted-foreground">
           {journey.modules.length} modules · {labs} labs · {starts} {starts === 1 ? "starting point" : "starting points"}
         </p>
       </div>
@@ -65,7 +65,7 @@ export function JourneyOverviewPanel({
           />
         </div>
 
-        <section className="mt-6 border-t border-os-container pt-5">
+        <section className="mt-6 border-t border-border pt-5">
           {issues.length === 0 ? (
             <p className="flex items-center gap-2 text-sm text-os-green">
               <CheckCircle2 className="h-4 w-4" aria-hidden />
@@ -98,16 +98,16 @@ export function JourneyOverviewPanel({
           )}
         </section>
 
-        <section className="mt-6 border-t border-os-container pt-5">
+        <section className="mt-6 border-t border-border pt-5">
           <h3 className="os-field-label">How editing works</h3>
-          <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-6 text-os-grey marker:text-os-muted">
+          <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-6 text-muted-foreground marker:text-os-muted">
             {TIPS.map((tip) => (
               <li key={tip}>{tip}</li>
             ))}
           </ul>
         </section>
 
-        <section className="mt-6 border-t border-os-container pt-5">
+        <section className="mt-6 border-t border-border pt-5">
           {isOwner ? (
             <>
               <button type="button" onClick={onDelete} className={buttonClasses("ghost", "md")}>

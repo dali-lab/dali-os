@@ -740,7 +740,7 @@ export function DriveBrowser({
             e.stopPropagation();
             goHistory(-1);
           }}
-          className="os-icon-btn disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-os-grey"
+          className="os-icon-btn disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
         >
           <ChevronLeft className="w-4 h-4" />
         </button>
@@ -755,7 +755,7 @@ export function DriveBrowser({
             e.stopPropagation();
             goHistory(1);
           }}
-          className="os-icon-btn disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-os-grey"
+          className="os-icon-btn disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
         >
           <ChevronRight className="w-4 h-4" />
         </button>
@@ -992,7 +992,7 @@ export function DriveBrowser({
               data-drive-pane
               onKeyDown={onPaneKeyDown}
               className={cn(
-                "min-w-0 overflow-x-auto rounded-os-card border border-border bg-os-card focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-os-focus",
+                "min-w-0 overflow-x-auto rounded-os-card border border-border bg-card focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
                 // Room under the columns for the floating selection bar.
                 showBulk && "pb-14",
               )}
@@ -1210,7 +1210,7 @@ export function DriveBrowser({
         {activeDrag && (
           <div
             data-testid="drive-drag-ghost"
-            className="flex items-center gap-2 rounded-md border border-border bg-os-raised px-3 py-1.5 shadow-lg text-base"
+            className="flex items-center gap-2 rounded-md border border-border bg-popover px-3 py-1.5 shadow-lg text-base"
           >
             {itemIcon(activeDrag.item)}
             <span className="font-medium text-foreground">

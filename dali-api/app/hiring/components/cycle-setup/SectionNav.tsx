@@ -58,7 +58,7 @@ export function SectionNavLayout({ label, children }: { label: string; children:
       <div className={cn(showNav && "lg:grid lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-8")}>
         {showNav && (
         <nav aria-label={label} className="hidden lg:block lg:sticky lg:top-6 self-start">
-            <ul className="flex flex-col gap-0.5 border-l border-os-container">
+            <ul className="flex flex-col gap-0.5 border-l border-border">
               {sections.map((s) => (
                 <li key={s.id}>
                   <button
@@ -73,7 +73,7 @@ export function SectionNavLayout({ label, children }: { label: string; children:
                       "-ml-px w-full border-l-2 px-3 py-1.5 text-left text-sm transition-colors",
                       s.id === current
                         ? "border-os-accent-ink text-foreground font-medium"
-                        : "border-transparent text-os-grey hover:text-foreground",
+                        : "border-transparent text-muted-foreground hover:text-foreground",
                     )}
                   >
                     {s.title}

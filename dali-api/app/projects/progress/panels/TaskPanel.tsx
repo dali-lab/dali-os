@@ -151,11 +151,11 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
             value={status}
             options={TASK_STATUS_OPTIONS}
             disabled={!canEdit}
-            buttonClassName={cn(PANEL_VALUE, "mx-0 bg-os-card hover:bg-os-well")} bare
+            buttonClassName={cn(PANEL_VALUE, "mx-0 bg-card hover:bg-os-well")} bare
             trigger={
               <>
                 <StatusChipLabel status={status} />
-                {canEdit && <ChevronDown className="h-3 w-3 text-os-grey" aria-hidden />}
+                {canEdit && <ChevronDown className="h-3 w-3 text-muted-foreground" aria-hidden />}
               </>
             }
             onChange={(next) => {
@@ -356,7 +356,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
 
       <AddFieldRow fields={addable} onAdd={(key) => setAdded((cur) => [...cur, key])} />
 
-      <div className="flex flex-col gap-3 rounded-lg bg-os-card px-4 py-3.5">
+      <div className="flex flex-col gap-3 rounded-lg bg-card px-4 py-3.5">
         <TextAreaField
           key={task.id}
           images

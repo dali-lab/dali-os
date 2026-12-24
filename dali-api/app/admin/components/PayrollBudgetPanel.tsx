@@ -20,7 +20,7 @@ import { Button } from "~/components/ui/Button";
 
 const TH = adminTable.th;
 const TH_NUM = cn(adminTable.th, "text-right");
-const TD = cn(adminTable.td, "text-os-grey");
+const TD = cn(adminTable.td, "text-muted-foreground");
 const TD_NUM = cn(adminTable.td, "text-right tabular-nums text-foreground");
 
 function PanelMessage({ children }: { children: React.ReactNode }) {
@@ -97,7 +97,7 @@ function BudgetTable({ budget, termId }: { budget: BudgetData; termId: string })
             {budget.groups.map((g) => (
               <GroupRows key={g.projectId ?? "__none__"} group={g} termId={termId} showPurchases={showPurchases} />
             ))}
-            <tr className="border-t border-os-container font-semibold text-foreground">
+            <tr className="border-t border-border font-semibold text-foreground">
               <td className={adminTable.td} colSpan={3}>
                 Grand total
               </td>
@@ -153,7 +153,7 @@ function GroupRows({ group, termId, showPurchases }: { group: BudgetGroup; termI
         />
       ))}
       <tr className={cn(adminTable.row, "text-foreground")}>
-        <td className={cn(adminTable.td, "text-xs text-os-grey")} colSpan={3}>
+        <td className={cn(adminTable.td, "text-xs text-muted-foreground")} colSpan={3}>
           {group.projectName} subtotal
         </td>
         <td className={cn(TD_NUM, "text-xs font-semibold")}>

@@ -171,7 +171,7 @@ export function PropertyRail({
             {application.applicant.name}
           </Link>
           {application.applicant.email && (
-            <span className="block truncate text-xs text-os-grey">{application.applicant.email}</span>
+            <span className="block truncate text-xs text-muted-foreground">{application.applicant.email}</span>
           )}
         </RailField>
         <RailField label="Organization">
@@ -180,7 +180,7 @@ export function PropertyRail({
               {application.partner.name}
             </Link>
           ) : (
-            <span className="text-os-grey">None yet</span>
+            <span className="text-muted-foreground">None yet</span>
           )}
         </RailField>
         {!application.resultingProjectId && (
@@ -472,7 +472,7 @@ function DomainsField({
     <RailField label="Domains and team size">
       <div className="flex flex-col gap-2">
         {error && <p className="text-xs text-destructive">{error}</p>}
-        {domains.length === 0 && <p className="text-os-grey">None yet</p>}
+        {domains.length === 0 && <p className="text-muted-foreground">None yet</p>}
         {domains.map((d) => (
           <div key={d.id} className="flex items-center gap-2">
             <span className="min-w-0 flex-1 truncate">{d.domainName}</span>
@@ -493,7 +493,7 @@ function DomainsField({
                 className="w-14"
               />
             ) : (
-              <span className="text-os-grey">{d.expectedMembers}</span>
+              <span className="text-muted-foreground">{d.expectedMembers}</span>
             )}
             {canEdit && (
               <IconButton

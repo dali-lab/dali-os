@@ -46,7 +46,7 @@ describe("DocsArticle change labels", () => {
     expect(h3s[0].querySelector("a")).toBeNull();
     expect(h3s[0].className).toContain("uppercase");
     expect(h3s[0].className).toContain("text-os-green");
-    expect(h3s[1].className).toContain("text-os-grey");
+    expect(h3s[1].className).toContain("text-muted-foreground");
     expect(h3s[3].id).toBe("other");
     const ids = [...container.querySelectorAll("[id]")].map((e) => e.id);
     expect(new Set(ids).size).toBe(ids.length);

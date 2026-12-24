@@ -601,7 +601,7 @@ export function StaffingBoard({
             This makes them a member, creates their DALI Google account and sends the acceptance email now. You
             can't undo it.
           </p>
-          <dl className="flex flex-col gap-1.5 rounded-os-item bg-os-raised p-3 text-sm border border-os-container">
+          <dl className="flex flex-col gap-1.5 rounded-os-item bg-popover p-3 text-sm border border-border">
             <div className="flex justify-between gap-3">
               <dt className="text-muted-foreground">Domain</dt>
               <dd className="font-semibold text-foreground">{entry.domainName}, P1</dd>
@@ -786,7 +786,7 @@ export function StaffingBoard({
               onClick={(e) => e.stopPropagation()}
               aria-label={`Open ${p.name}`}
               title={p.name}
-              className="min-w-0 truncate rounded-md transition-colors hover:text-os-accent-ink hover:underline hover:underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
+              className="min-w-0 truncate rounded-md transition-colors hover:text-os-accent-ink hover:underline hover:underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {p.name}
             </Link>

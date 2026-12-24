@@ -170,7 +170,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
     <div className="flex flex-col gap-6">
       {header}
       {currentStatus !== "Draft" && !confidentialityRequired && (
-        <p className="-mt-4 text-sm text-os-grey">
+        <p className="-mt-4 text-sm text-muted-foreground">
           {[`${apps.length} submitted`, fullyReviewed > 0 && `${fullyReviewed} reviewed`, withDecisions > 0 && `${withDecisions} decided`]
             .filter(Boolean)
             .join(" · ")}
@@ -242,7 +242,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                 locked={hasApplicationReviews}
               />
               {!cycle.generalRubricVersionId && (
-                <p className="flex items-center gap-2 text-sm text-os-grey">
+                <p className="flex items-center gap-2 text-sm text-muted-foreground">
                   <AlertIcon label="General rubric not set" />
                   Reviewers can be assigned once the hiring lead sets the general rubric.
                 </p>
@@ -407,7 +407,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                 }
               >
                 {noAvailability && (
-                  <p className="flex items-center gap-2 text-sm text-os-grey">
+                  <p className="flex items-center gap-2 text-sm text-muted-foreground">
                     <AlertIcon label="No free time" />
                     No interviewer has free time in the interview window, so applicants can't book yet.
                   </p>
@@ -577,7 +577,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                           <li
                             key={row.key}
                             onClick={() => openReview(row)}
-                            className={cn("rounded-os-item bg-os-raised p-3 space-y-2 border border-os-container", row.daId && "cursor-pointer hover:bg-os-container")}
+                            className={cn("rounded-os-item bg-popover p-3 space-y-2 border border-border", row.daId && "cursor-pointer hover:bg-muted")}
                           >
                             <div className="flex items-start justify-between gap-2">
                               <div className="font-medium text-foreground min-w-0 truncate">{row.name}</div>
@@ -637,7 +637,7 @@ export function FreeTime({ hours, hasCalendar }: { hours: number; hasCalendar?: 
   return (
     <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
       {hours > 0 ? (
-        <span className="text-sm text-os-grey">{hours.toFixed(1)}h free</span>
+        <span className="text-sm text-muted-foreground">{hours.toFixed(1)}h free</span>
       ) : (
         <Pill dot="waiting">No free time</Pill>
       )}

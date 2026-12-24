@@ -99,7 +99,7 @@ export function BannersList({
         {visible.map((b, i) => (
           <li
             key={b.id}
-            className={cn("flex items-center gap-2 pr-4 transition-colors hover:bg-os-card-hover", i > 0 && "border-t border-os-container")}
+            className={cn("flex items-center gap-2 pr-4 transition-colors hover:bg-os-card-hover", i > 0 && "border-t border-border")}
           >
             <Link to={`/core/communications/banners/${b.id}`} className="flex min-w-0 flex-1 items-center gap-5 py-4 pl-6">
               <Thumb banner={b} />
@@ -108,7 +108,7 @@ export function BannersList({
                   <span className="truncate font-semibold text-foreground">{b.name}</span>
                   <Pill dot={STATUS_DOT[b.status]}>{STATUS_LABEL[b.status]}</Pill>
                 </span>
-                <span className="mt-0.5 block truncate text-sm text-os-grey">
+                <span className="mt-0.5 block truncate text-sm text-muted-foreground">
                   {KIND_TEXT[b.kind]} · {audienceLabel(b, groupName)} ·{" "}
                   {new Date(b.startsAt).toLocaleDateString("en-US", DAY)} to {new Date(b.endsAt).toLocaleDateString("en-US", DAY)}
                 </span>
@@ -147,7 +147,7 @@ function Stat({ label, value }: { label: string; value: number }) {
 function Thumb({ banner }: { banner: BannerDTO }) {
   if (banner.kind === "Text" || !banner.mediaUrl) {
     const tone =
-      banner.tone === "Accent" ? "bg-os-accent text-os-on-accent" : banner.tone === "Amber" ? "bg-os-amber text-os-bg" : "bg-os-well text-foreground";
+      banner.tone === "Accent" ? "bg-os-accent text-os-on-accent" : banner.tone === "Amber" ? "bg-os-amber text-background" : "bg-os-well text-foreground";
     return (
       <span className={cn("flex h-[72px] w-28 shrink-0 items-center overflow-hidden rounded-lg p-2.5 text-xs font-semibold leading-tight", tone)}>
         <span className="line-clamp-3">{banner.headline || "Text banner"}</span>

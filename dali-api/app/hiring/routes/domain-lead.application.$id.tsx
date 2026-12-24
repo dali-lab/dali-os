@@ -543,7 +543,7 @@ function ReviewCard({
   const scores = (review.scores ?? {}) as Record<string, number>;
 
   return (
-    <div className="rounded-os-item bg-os-raised px-4 py-3 border border-os-container">
+    <div className="rounded-os-item bg-popover px-4 py-3 border border-border">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Avatar photoUrl={review.reviewerPhotoUrl} name={name} size="sm" className="shrink-0" />
@@ -570,7 +570,7 @@ function ReviewCard({
             const label = meta?.label ?? key;
             return (
               <Tooltip key={key} content={label}>
-                <span className="text-xs bg-os-container text-foreground px-2 py-0.5 rounded-full">
+                <span className="text-xs bg-muted text-foreground px-2 py-0.5 rounded-full">
                   {label.split(" ")[0]}: {score}
                   {meta?.maxScore != null ? `/${meta.maxScore}` : ""}
                 </span>

@@ -126,10 +126,10 @@ export function TermDatesCard({
           {fetcher.state !== "idle" ? "Saving…" : "Save"}
         </button>
       </div>
-      <p className="text-xs text-os-grey">Applications stop at 11:59 PM Eastern on the close date.</p>
+      <p className="text-xs text-muted-foreground">Applications stop at 11:59 PM Eastern on the close date.</p>
 
       {showStartTerms && (
-        <div className="flex flex-col gap-2 border-t border-os-container pt-4">
+        <div className="flex flex-col gap-2 border-t border-border pt-4">
           <input
             type="hidden"
             name="startTermIds"
@@ -150,7 +150,7 @@ export function TermDatesCard({
               buttonClassName="w-full"
             />
           </div>
-          <p className="text-xs text-os-grey">
+          <p className="text-xs text-muted-foreground">
             {chosenStartTerms.length === 0
               ? "Applicants aren't asked. Hires start in the cycle's own term."
               : chosenStartTerms.length === 1
@@ -161,7 +161,7 @@ export function TermDatesCard({
       )}
 
       {showRespondBy && (
-        <div className="flex flex-col gap-2 border-t border-os-container pt-4">
+        <div className="flex flex-col gap-2 border-t border-border pt-4">
           <div className="flex flex-wrap items-end gap-4">
             <div className={fieldLabel}>
               Offer response deadline
@@ -188,7 +188,7 @@ export function TermDatesCard({
               />
             </div>
           </div>
-          <p className="text-xs text-os-grey">
+          <p className="text-xs text-muted-foreground">
             The Accepted and Waitlisted emails show these where they use {"{{respondBy}}"}. A
             decision that uses it can't be released until its date is set and still ahead.
           </p>

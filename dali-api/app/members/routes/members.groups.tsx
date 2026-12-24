@@ -644,7 +644,7 @@ function GroupCard({
             <span
               className={cn(
                 "font-medium",
-                "rounded-md bg-os-container px-3 py-1 text-xs text-foreground",
+                "rounded-md bg-muted px-3 py-1 text-xs text-foreground",
               )}
             >
               {group.boundTermCodes.join(", ")}
@@ -750,7 +750,7 @@ function GroupCard({
           {editable && addingMember && (
             <div
               className={cn(
-                "bg-os-card p-2 space-y-2",
+                "bg-card p-2 space-y-2",
                 "rounded-os-item",
               )}
             >

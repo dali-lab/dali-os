@@ -42,9 +42,9 @@ export function PageDocumentWorkspace({
 
   return (
     <div className="flex h-full">
-      <aside aria-label="Pages" className="hidden w-72 shrink-0 flex-col border-r border-os-container md:flex">
+      <aside aria-label="Pages" className="hidden w-72 shrink-0 flex-col border-r border-border md:flex">
         <div className="flex h-12 shrink-0 items-center justify-between pl-5 pr-3">
-          <h3 className="text-xs font-medium text-os-grey">Pages, in reading order</h3>
+          <h3 className="text-xs font-medium text-muted-foreground">Pages, in reading order</h3>
           <button type="button" onClick={addPage} className={buttonClasses("ghost", "sm")}>
             <Plus className="h-3.5 w-3.5" aria-hidden />
             Add
@@ -68,7 +68,7 @@ export function PageDocumentWorkspace({
 
       <div className="min-w-0 flex-1 overflow-y-auto">
         {page && (
-          <div className="flex items-center gap-2 border-b border-os-container px-4 py-2 md:hidden">
+          <div className="flex items-center gap-2 border-b border-border px-4 py-2 md:hidden">
             <div className="min-w-0 flex-1">
               <Select
                 ariaLabel="Page"
@@ -123,7 +123,7 @@ export function PageDocumentWorkspace({
           <div className="grid h-full place-items-center p-6 text-center">
             <div>
               <FileText className="mx-auto h-8 w-8 text-os-muted" aria-hidden />
-              <p className="mt-3 text-os-grey">This module has no pages yet.</p>
+              <p className="mt-3 text-muted-foreground">This module has no pages yet.</p>
               <button type="button" onClick={addPage} className={buttonClasses("primary", "md", "mt-5")}>
                 <Plus className="h-4 w-4" aria-hidden />
                 Add the first page

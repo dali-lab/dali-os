@@ -76,10 +76,10 @@ export function CheckInPanel({
   return (
     <div className="flex flex-col gap-3">
       {viewerInvited && (
-        <section className="rounded-os-card bg-os-container/40 p-5 flex items-center justify-between gap-4">
+        <section className="rounded-os-card bg-muted/40 p-5 flex items-center justify-between gap-4">
           <div>
             <h2 className="text-lg font-semibold text-foreground">Your check-in</h2>
-            <p className="text-sm text-os-grey mt-1">
+            <p className="text-sm text-muted-foreground mt-1">
               {present
                 ? "You’re checked in."
                 : phase === "before" && checkInWindow
@@ -104,18 +104,18 @@ export function CheckInPanel({
         </section>
       )}
       {checkInUrl && checkInQrSvg && (
-        <section className="rounded-os-card bg-os-container/40 p-5 flex flex-col gap-5 sm:flex-row sm:items-center">
+        <section className="rounded-os-card bg-muted/40 p-5 flex flex-col gap-5 sm:flex-row sm:items-center">
           <button
             type="button"
             onClick={() => setQrOpen(true)}
-            className="w-36 h-36 flex-shrink-0 overflow-hidden [&_svg]:w-full [&_svg]:h-full rounded-os-item bg-white p-2 hover:ring-2 hover:ring-os-accent-ink/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
+            className="w-36 h-36 flex-shrink-0 overflow-hidden [&_svg]:w-full [&_svg]:h-full rounded-os-item bg-white p-2 hover:ring-2 hover:ring-os-accent-ink/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label="Open QR code fullscreen"
             title="Open fullscreen"
             dangerouslySetInnerHTML={{ __html: checkInQrSvg }}
           />
           <div className="min-w-0 flex-1">
             <h3 className="text-lg font-semibold text-foreground">Self check-in</h3>
-            <p className="text-sm text-os-grey mt-1">
+            <p className="text-sm text-muted-foreground mt-1">
               {phase === "closed"
                 ? "Check-in closed."
                 : "Show this code at the event. Attendees scan it to check themselves in."}

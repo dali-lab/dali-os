@@ -143,7 +143,7 @@ export default function ManageOffering() {
             <div className="mt-1.5 flex flex-wrap items-center gap-2.5">
               <TypeBadge type={offering.type} />
               <StatusBadge status={offering.status} />
-              <span className="text-sm text-os-grey">
+              <span className="text-sm text-muted-foreground">
                 {offering.approvedCount} of {offering.capacity} seats filled
               </span>
             </div>
@@ -156,7 +156,7 @@ export default function ManageOffering() {
           {stage === "Draft" && !offering.closedOutAt && (
             <>
               {left > 0 && (
-                <span className="hidden text-xs text-os-grey md:block">
+                <span className="hidden text-xs text-muted-foreground md:block">
                   {left} item{left === 1 ? "" : "s"} left before publishing
                 </span>
               )}
@@ -228,7 +228,7 @@ export default function ManageOffering() {
         </p>
       )}
 
-      <div className="grid min-h-0 flex-1 gap-6 border-t border-os-container pt-5 md:grid-cols-[176px_minmax(0,1fr)] md:gap-10">
+      <div className="grid min-h-0 flex-1 gap-6 border-t border-border pt-5 md:grid-cols-[176px_minmax(0,1fr)] md:gap-10">
         <StudioRail
           section={section}
           onNav={setSection}
@@ -281,7 +281,7 @@ export default function ManageOffering() {
           {section === "applications" && (
             <div className="flex flex-col gap-3">
               {applications.length === 0 ? (
-                <p className="rounded-os-card bg-os-card px-6 py-5 text-sm italic text-os-grey border border-os-container">No applications yet.</p>
+                <p className="rounded-os-card bg-card px-6 py-5 text-sm italic text-muted-foreground border border-border">No applications yet.</p>
               ) : (
                 <>
                   <div className="flex flex-wrap items-center gap-2">
@@ -294,7 +294,7 @@ export default function ManageOffering() {
                           onClick={() => setAppFilter(s)}
                           className={cn(
                             "rounded-full px-4 py-1.5 text-sm font-medium transition-colors",
-                            appFilter === s ? "bg-os-accent text-os-on-accent" : "bg-os-well text-os-grey hover:text-foreground",
+                            appFilter === s ? "bg-os-accent text-os-on-accent" : "bg-os-well text-muted-foreground hover:text-foreground",
                           )}
                         >
                           {s === "all" ? `All ${applications.length}` : `${s} ${appCounts[s] ?? 0}`}
@@ -319,7 +319,7 @@ export default function ManageOffering() {
 
           {section === "waitlist" &&
             (waitlisted.length === 0 ? (
-              <p className="rounded-os-card bg-os-card px-6 py-5 text-sm italic text-os-grey border border-os-container">
+              <p className="rounded-os-card bg-card px-6 py-5 text-sm italic text-muted-foreground border border-border">
                 Nobody is waitlisted. When the course fills, new approvals land here in order.
               </p>
             ) : (
@@ -351,7 +351,7 @@ export default function ManageOffering() {
                       />
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium text-foreground">Check-in is open for this session.</p>
-                        <p className="mt-1 text-sm text-os-grey">
+                        <p className="mt-1 text-sm text-muted-foreground">
                           Students scan the code (signed in) to mark themselves present. Marks appear in the roster below.
                         </p>
                         <a
@@ -366,7 +366,7 @@ export default function ManageOffering() {
                     </div>
                   )}
                   {!sessionCheckIn.open && (
-                    <p className="text-sm text-os-grey">Check-in is closed. Open it to show the QR code.</p>
+                    <p className="text-sm text-muted-foreground">Check-in is closed. Open it to show the QR code.</p>
                   )}
                 </ManageSection>
               )}
@@ -400,7 +400,7 @@ export default function ManageOffering() {
               </section>
               <section className="flex flex-col gap-3">
                 <h2 className="text-base font-semibold text-foreground">Discussion board</h2>
-                <p className="text-sm text-os-grey">
+                <p className="text-sm text-muted-foreground">
                   Students and instructors post here. Answer questions and start conversations with the class.
                 </p>
                 <DiscussionBoard threads={threads} currentUserId={currentUserId} isManager />
@@ -414,13 +414,13 @@ export default function ManageOffering() {
             <div className="flex max-w-2xl flex-col gap-5">
               <section>
                 <h2 className="text-lg font-semibold">Close out</h2>
-                <p className="mt-1 text-sm leading-6 text-os-grey">
+                <p className="mt-1 text-sm leading-6 text-muted-foreground">
                   Closing out issues certificates to every approved student who met the attendance threshold, emails
                   them, and archives the course. Re-running only issues missing certificates.
                 </p>
               </section>
               {actionData?.closeOutPreview && (
-                <div className="flex flex-col gap-1 rounded-os-card bg-os-card px-5 py-4 text-sm border border-os-container">
+                <div className="flex flex-col gap-1 rounded-os-card bg-card px-5 py-4 text-sm border border-border">
                   <p className="font-semibold text-foreground">
                     Close-out preview — {actionData.closeOutPreview.eligible.length} would get a certificate
                     {actionData.closeOutPreview.alreadyIssued > 0 && `, ${actionData.closeOutPreview.alreadyIssued} already issued`}

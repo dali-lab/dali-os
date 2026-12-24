@@ -60,15 +60,15 @@ export function FullscreenEditor({
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className={`fixed inset-0 ${Z.takeover} flex flex-col bg-os-bg font-os text-foreground`}
+      className={`fixed inset-0 ${Z.takeover} flex flex-col bg-background font-os text-foreground`}
     >
-      <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-os-container px-3">
+      <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border px-3">
         <div className="flex min-w-0 items-center gap-3">
           <button type="button" onClick={onClose} className={buttonClasses("secondary")}>
             <Check className="h-3.5 w-3.5" aria-hidden />
             {doneLabel}
           </button>
-          <span className="h-5 w-px bg-os-container" aria-hidden />
+          <span className="h-5 w-px bg-muted" aria-hidden />
           <div className="min-w-0">
             <h2 className="truncate text-sm font-semibold">{title}</h2>
             {subtitle && <p className="truncate text-xs text-os-muted">{subtitle}</p>}

@@ -490,8 +490,8 @@ describe("DriveBrowser columns: layout follows the URL", () => {
 
   it("marks the open folder in its column from the location, not from a separate highlight", async () => {
     await mount({ folderId: "f1" });
-    expect(row("folder", "f1").className).toContain("bg-os-container");
-    expect(row("doc", "d1").className).not.toContain("bg-os-container");
+    expect(row("folder", "f1").className).toContain("bg-muted");
+    expect(row("doc", "d1").className).not.toContain("bg-muted");
   });
 
   it("moves between columns with left and right, focusing the open folder going left", async () => {
@@ -798,7 +798,7 @@ describe("DriveBrowser bulk bar", () => {
     const el = bar()!;
     expect(el.className).toContain("absolute");
     expect(el.className).toContain("-translate-x-1/2");
-    expect(el.className).toContain("bg-os-card");
+    expect(el.className).toContain("bg-card");
     expect(el.className).not.toContain("bg-os-accent-ink/10");
     expect(el.querySelector('[data-testid="drive-bulk-move"]')?.textContent).toContain("Move");
     expect(el.querySelector('[data-testid="drive-bulk-delete"]')?.textContent).toContain("Delete");
@@ -1713,7 +1713,7 @@ describe("DriveBrowser columns: the open trail is not a selection", () => {
     await click(row("folder", "f1"));
     await click(row("folder", "f2"));
     for (const id of ["f1", "f2"]) {
-      expect(row("folder", id).className).toContain("bg-os-container");
+      expect(row("folder", id).className).toContain("bg-muted");
       expect(row("folder", id).className).not.toContain("text-os-accent-ink");
     }
     expect(selectedCount()).toBe(0);

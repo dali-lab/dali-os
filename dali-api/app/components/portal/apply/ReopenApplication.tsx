@@ -27,7 +27,7 @@ export function ReopenApplication({ cycleName, applicationId }: { cycleName: str
   return (
     <div className="px-6 py-10">
       <h2 className="text-2xl font-bold text-foreground mb-2">{cycleName} application</h2>
-      <div className="mt-6 rounded-os-card bg-os-card px-6 py-5 flex flex-col items-start gap-4 border border-os-container">
+      <div className="mt-6 rounded-os-card bg-card px-6 py-5 flex flex-col items-start gap-4 border border-border">
         <p className="text-sm text-foreground">You withdrew this application. Reopen it?</p>
         <Button type="button" onClick={() => void reopen()} disabled={reopening}>
           {reopening && <Spinner label="Reopening" size="sm" className="text-current" />}

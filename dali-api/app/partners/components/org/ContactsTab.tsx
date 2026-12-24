@@ -45,7 +45,7 @@ export function ContactsTab({ org, pendingInvites, otherOrgs, allContacts, canEd
         )}
       </div>
 
-      <div className="rounded-os-card bg-os-card px-5 border border-os-container">
+      <div className="rounded-os-card bg-card px-5 border border-border">
         {addingContact && canEdit && !org.isIndividual && (
           <Form
             method="post"
@@ -55,7 +55,7 @@ export function ContactsTab({ org, pendingInvites, otherOrgs, allContacts, canEd
             }}
             className={cn(
               os.formClass,
-              "flex flex-wrap items-end gap-3 border-b border-os-container py-4",
+              "flex flex-wrap items-end gap-3 border-b border-border py-4",
             )}
           >
             <input type="hidden" name="intent" value="member-add" />
@@ -91,7 +91,7 @@ export function ContactsTab({ org, pendingInvites, otherOrgs, allContacts, canEd
             })}
             className={cn(
               os.formClass,
-              "flex flex-wrap items-end gap-3 border-b border-os-container py-4",
+              "flex flex-wrap items-end gap-3 border-b border-border py-4",
             )}
           >
             <input type="hidden" name="intent" value="invite" />
@@ -116,7 +116,7 @@ export function ContactsTab({ org, pendingInvites, otherOrgs, allContacts, canEd
                 <div className="text-sm font-medium text-foreground">
                   {memberName(soleContact)}
                 </div>
-                <div className="text-xs text-os-grey">{soleContact.email ?? "no email"}</div>
+                <div className="text-xs text-muted-foreground">{soleContact.email ?? "no email"}</div>
               </div>
               <DotPill dot={soleContact.userId ? "bg-os-green" : "bg-os-muted"}>
                 {soleContact.userId ? "Active" : "Hasn't signed in"}
@@ -139,12 +139,12 @@ export function ContactsTab({ org, pendingInvites, otherOrgs, allContacts, canEd
               )}
             </div>
           ) : (
-            <p className="py-6 text-sm text-os-grey">
+            <p className="py-6 text-sm text-muted-foreground">
               Add this person's email in Settings to set up their portal access.
             </p>
           )
         ) : org.memberships.length === 0 && pendingInvites.length === 0 ? (
-          <p className="py-6 text-sm text-os-grey">
+          <p className="py-6 text-sm text-muted-foreground">
             No members yet{canEdit ? ". Invite the first contact." : "."}
           </p>
         ) : (
@@ -152,7 +152,7 @@ export function ContactsTab({ org, pendingInvites, otherOrgs, allContacts, canEd
             {org.memberships.map((m) => (
               <li
                 key={m.id}
-                className="flex flex-col gap-2 border-b border-os-container py-3 last:border-0"
+                className="flex flex-col gap-2 border-b border-border py-3 last:border-0"
               >
                 <div className="flex items-center gap-3">
                   <ContactAvatar contact={m.contact} />
@@ -168,7 +168,7 @@ export function ContactsTab({ org, pendingInvites, otherOrgs, allContacts, canEd
                         <DotPill dot="bg-os-accent">Primary</DotPill>
                       )}
                     </span>
-                    <div className="text-xs text-os-grey">
+                    <div className="text-xs text-muted-foreground">
                       {m.contact.email ?? "no email"}
                       {m.contact.title ? ` · ${m.contact.title}` : ""}
                       {m.role ? ` · ${m.role}` : ""}
@@ -212,7 +212,7 @@ export function ContactsTab({ org, pendingInvites, otherOrgs, allContacts, canEd
                 {canEdit && movingId === m.id && (
                   <Form
                     method="post"
-                    className="flex items-center gap-2 rounded-os-item bg-os-raised p-3 border border-os-container"
+                    className="flex items-center gap-2 rounded-os-item bg-popover p-3 border border-border"
                     onSubmit={confirmSubmit({
                       title: `Move ${memberName(m.contact)} to the selected organization?`,
                       description: "Their portal access switches immediately.",
@@ -246,15 +246,15 @@ export function ContactsTab({ org, pendingInvites, otherOrgs, allContacts, canEd
             {pendingInvites.map((inv) => (
               <li
                 key={inv.id}
-                className="flex items-center gap-3 border-b border-os-container py-3 last:border-0"
+                className="flex items-center gap-3 border-b border-border py-3 last:border-0"
               >
-                <Mail className="h-4 w-4 flex-shrink-0 text-os-grey" aria-hidden />
+                <Mail className="h-4 w-4 flex-shrink-0 text-muted-foreground" aria-hidden />
                 <div className="min-w-0 flex-1">
                   <span className="flex items-center gap-2">
                     <span className="text-sm text-foreground">{inv.email}</span>
                     <DotPill dot="bg-os-amber">Invited</DotPill>
                   </span>
-                  <div className="text-xs text-os-grey">
+                  <div className="text-xs text-muted-foreground">
                     Expires {new Date(inv.expiresAt).toLocaleDateString()}
                     {inv.displayRole ? ` · ${inv.displayRole}` : ""}
                   </div>

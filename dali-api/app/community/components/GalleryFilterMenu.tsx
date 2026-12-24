@@ -69,7 +69,7 @@ export function GalleryPicker({
 
   if (!fetcher.data) {
     return (
-      <div className="flex justify-center py-6 text-os-grey">
+      <div className="flex justify-center py-6 text-muted-foreground">
         <Loader2 className="h-4 w-4 animate-spin" aria-label="Loading filters" />
       </div>
     );

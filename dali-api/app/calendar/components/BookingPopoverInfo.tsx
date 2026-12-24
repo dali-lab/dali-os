@@ -4,7 +4,7 @@ import { useToast } from "~/components/ui/toast";
 import { LinkArtIcon } from "~/components/LinkArt";
 import type { EventBookingDTO } from "~/calendar/lib/types";
 
-const eyebrow = "text-xs font-semibold uppercase tracking-widest text-os-grey";
+const eyebrow = "text-xs font-semibold uppercase tracking-widest text-muted-foreground";
 
 function GuestBlock({ booking, onCancel }: { booking: EventBookingDTO; onCancel: (b: EventBookingDTO) => void }) {
   return (
@@ -62,7 +62,7 @@ export function BookingPopoverInfo({ bookings }: { bookings: EventBookingDTO[] |
   }
 
   return (
-    <div className="mt-3.5 flex flex-col gap-3 border-t border-os-container pt-3" onPointerDown={(ev) => ev.stopPropagation()}>
+    <div className="mt-3.5 flex flex-col gap-3 border-t border-border pt-3" onPointerDown={(ev) => ev.stopPropagation()}>
       <p className="flex items-center gap-2 text-sm text-foreground">
         <LinkArtIcon linkId={first.linkId} artSalt={first.artSalt} size={20} />
         <span>

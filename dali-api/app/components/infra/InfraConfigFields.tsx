@@ -73,7 +73,7 @@ export function InfraConfigFields({
           label="Every app in this org belongs to the project"
         />
       )}
-      {flyOrg && orgToken && <p className="text-xs text-os-grey">Uses the org token for {flyOrg}.</p>}
+      {flyOrg && orgToken && <p className="text-xs text-muted-foreground">Uses the org token for {flyOrg}.</p>}
       {flyOrg && !orgToken && (
         <div className="flex flex-wrap gap-3">
           <FormField label="Fly read token" name="flyReadToken" type="password" placeholder={tokenHint(config.hasFlyReadToken)} className="w-56" />

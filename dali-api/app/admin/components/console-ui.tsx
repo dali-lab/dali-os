@@ -146,15 +146,15 @@ export function Figure({
       >
         {value}
       </p>
-      {detail && <p className="mt-1 text-xs text-os-grey">{detail}</p>}
+      {detail && <p className="mt-1 text-xs text-muted-foreground">{detail}</p>}
     </div>
   );
 }
 
 /** Table dress for the admin pages' full-width tables. */
 export const adminTable = {
-  wrap: "relative rounded-os-card bg-os-card overflow-x-auto border border-os-container",
+  wrap: "relative rounded-os-card bg-card overflow-x-auto border border-border",
   th: "whitespace-nowrap px-4 py-3 text-left text-xs font-semibold text-os-muted first:pl-6 last:pr-6",
   td: "px-4 py-3.5 text-sm first:pl-6 last:pr-6",
-  row: "border-t border-os-container",
+  row: "border-t border-border",
 };

@@ -71,7 +71,7 @@ export function BirthdayField({
         disabled={disabled}
       />
       {name && <input type="hidden" name={name} value={iso ?? ""} />}
-      {iso && <p className="text-sm text-os-grey">{birthdayLongLabel(iso)}</p>}
+      {iso && <p className="text-sm text-muted-foreground">{birthdayLongLabel(iso)}</p>}
       {invalid && (
         <p role="alert" className="text-sm text-destructive">
           {error ?? "Not a valid date."}

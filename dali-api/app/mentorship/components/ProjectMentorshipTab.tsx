@@ -145,7 +145,7 @@ export function ProjectMentorshipTab({
                       <Link
                         to={notesHref(projectId, domain.id, currentTermId, mentee)}
                         title={`Open ${fullName(mentee)}'s mentorship notes`}
-                        className="group -mx-2 flex items-center justify-between gap-3 rounded-os-item px-2 py-2 text-sm transition-colors hover:bg-os-container"
+                        className="group -mx-2 flex items-center justify-between gap-3 rounded-os-item px-2 py-2 text-sm transition-colors hover:bg-muted"
                       >
                         <span className="font-medium text-foreground">
                           {fullName(mentee)}

@@ -23,7 +23,7 @@ import { cn } from "~/lib/cn";
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="text-xs font-medium text-os-grey">{title}</h3>
+      <h3 className="text-xs font-medium text-muted-foreground">{title}</h3>
       {children}
     </section>
   );
@@ -57,7 +57,7 @@ export function BackgroundSection({
               aria-label={BACKGROUND_LABELS[token]}
               aria-pressed={active}
               onClick={() => onChange(token === "ground" ? null : { kind: "color", token })}
-              className={cn("h-7 w-7 rounded-full border-2 transition-colors disabled:opacity-60", active ? "border-os-accent-ink" : "border-os-container hover:border-os-grey")}
+              className={cn("h-7 w-7 rounded-full border-2 transition-colors disabled:opacity-60", active ? "border-os-accent-ink" : "border-border hover:border-muted-foreground")}
               style={{ background: theme.colors[token] }}
             />
           );
@@ -122,7 +122,7 @@ export function TransitionSection({
             disabled={!editable}
             onCommit={(duration) => onChange({ ...t, duration })}
           />
-          <p className="text-xs text-os-grey">
+          <p className="text-xs text-muted-foreground">
             {kind === "magic"
               ? "Matching items glide to their new place. The rest fade."
               : `Plays when you arrive at this slide. About ${DEFAULT_TRANSITION_MS[kind] / 1000} seconds by default.`}

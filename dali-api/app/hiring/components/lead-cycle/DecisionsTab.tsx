@@ -347,12 +347,12 @@ export function DecisionList({ kind, decisions, ctx }: { kind: DecisionSlice; de
         {scoped.length > 0 && (
           <div className="flex flex-col gap-2">
             {filteredDecisions.map((d) => (
-              <div key={d.id} className="flex flex-wrap items-center justify-between gap-3 rounded-os-item bg-os-raised px-4 py-3 border border-os-container">
+              <div key={d.id} className="flex flex-wrap items-center justify-between gap-3 rounded-os-item bg-popover px-4 py-3 border border-border">
                 <div className="flex min-w-0 flex-col gap-0.5">
                   <span className="truncate text-sm font-semibold text-foreground">
                     {d.domainApplication.application.user.firstName} {d.domainApplication.application.user.lastName}
                   </span>
-                  <span className="text-sm text-os-grey">
+                  <span className="text-sm text-muted-foreground">
                     {[domainNameOf(d), `by ${d.madeBy.firstName} ${d.madeBy.lastName}`].filter(Boolean).join(" · ")}
                   </span>
                 </div>
@@ -418,7 +418,7 @@ function StartTermSelect({
         ...options.map((t) => ({ value: t.id, label: t.code })),
       ]}
       size="sm"
-      buttonClassName={cn("w-36", missing ? "text-os-red" : !own && "text-os-grey")}
+      buttonClassName={cn("w-36", missing ? "text-destructive" : !own && "text-muted-foreground")}
     />
   );
 }

@@ -61,7 +61,7 @@ export function DescriptionSegment({
           <Form
             method="post"
             ref={formRef}
-            className={cn("flex flex-col gap-1.5", "rounded-os-card bg-os-container/40 os-form p-5")}
+            className={cn("flex flex-col gap-1.5", "rounded-os-card bg-muted/40 os-form p-5")}
           >
             <input type="hidden" name="intent" value="description" />
             <TextArea
@@ -73,7 +73,7 @@ export function DescriptionSegment({
             />
           </Form>
         ) : (
-          <div className="rounded-os-card bg-os-container/40 p-5">
+          <div className="rounded-os-card bg-muted/40 p-5">
             {description ? (
               <Markdown>{description}</Markdown>
             ) : (
@@ -124,7 +124,7 @@ export function StatusSegment({
                   aria-hidden
                 />
               }
-              buttonClassName="inline-flex items-center gap-1.5 rounded-full bg-os-container px-2.5 py-0.5 text-xs font-medium text-foreground transition-[filter] hover:brightness-95" bare
+              buttonClassName="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-foreground transition-[filter] hover:brightness-95" bare
             />
           </Form>
         ) : (
@@ -365,7 +365,7 @@ function DomainsChipsEditor({
               className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md border text-sm cursor-pointer transition-colors ${
                 isOn
                   ? "bg-os-accent-ink/15 border-os-accent-ink/40 text-foreground"
-                  : "bg-os-raised border-border text-muted-foreground hover:text-foreground"
+                  : "bg-popover border-border text-muted-foreground hover:text-foreground"
               }`}
             >
               {d.name}
@@ -485,7 +485,7 @@ function TermsChipsEditor({
               className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md border text-sm cursor-pointer transition-colors ${
                 isOn
                   ? "bg-os-accent-ink/15 border-os-accent-ink/40 text-foreground"
-                  : "bg-os-raised border-border text-muted-foreground hover:text-foreground"
+                  : "bg-popover border-border text-muted-foreground hover:text-foreground"
               }`}
             >
               {t.code}
@@ -575,7 +575,7 @@ function DetailsReadOs({
                 href={url}
                 target="_blank"
                 rel="noreferrer"
-                className="rounded-full bg-os-container px-2.5 py-0.5 text-xs font-medium text-foreground transition-colors hover:text-os-accent-ink"
+                className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-foreground transition-colors hover:text-os-accent-ink"
               >
                 {repoName(url)}
               </a>
@@ -595,7 +595,7 @@ function DetailsReadOs({
                 href={url}
                 target="_blank"
                 rel="noreferrer"
-                className="rounded-full bg-os-container px-2.5 py-0.5 text-xs font-medium text-foreground transition-colors hover:text-os-accent-ink"
+                className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-foreground transition-colors hover:text-os-accent-ink"
               >
                 {figmaName(url)}
               </a>
@@ -625,12 +625,12 @@ function DetailsReadOs({
         )}
       </DetailRow>
 
-      <div className="border-t border-os-container">
+      <div className="border-t border-border">
         <button
           type="button"
           onClick={() => setShowMore((v) => !v)}
           aria-expanded={showMore}
-          className="flex w-full items-center gap-1.5 py-2.5 text-sm text-os-grey transition-colors hover:text-foreground"
+          className="flex w-full items-center gap-1.5 py-2.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
         >
           {showMore ? (
             <ChevronDown className="h-4 w-4" />
@@ -678,7 +678,7 @@ export function DetailsEditOs({
   return (
     <div className={OS_DETAIL_CARD}>
       {!canEditIntegrations && (
-        <p className="pb-2 text-xs text-os-grey">
+        <p className="pb-2 text-xs text-muted-foreground">
           Core or Admin can change the calendar email, GitHub team, Slack channel and repositories.
         </p>
       )}

@@ -24,7 +24,7 @@ export function WrapUpBanner({
   return (
     <div
       data-testid="wrap-up"
-      className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-os-item border border-border bg-os-card px-3 py-2.5 text-sm"
+      className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-os-item border border-border bg-card px-3 py-2.5 text-sm"
     >
       <div className="min-w-0">
         <div className="font-medium text-foreground">Sprint {wrapUp.previous.number} wrapped up</div>

@@ -59,7 +59,7 @@ export function PartnerEpicModal({ epic, onClose }: { epic: PartnerEpicDetail | 
           {epic.stories.length > 0 && (
             <section className="mt-5">
               <h3 className="os-field-label mb-2">User stories</h3>
-              <ul className="flex flex-col divide-y divide-os-container">
+              <ul className="flex flex-col divide-y divide-border">
                 {epic.stories.map((s) => (
                   <li key={s.id} className="flex items-center justify-between gap-3 py-2 text-sm">
                     <span className="min-w-0 truncate text-foreground">{s.title}</span>

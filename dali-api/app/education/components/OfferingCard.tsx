@@ -200,7 +200,7 @@ export function OfferingCard({
   return (
     <div className="relative group">
       <Link to={to} className="block">
-        <div className="h-full rounded-os-card bg-os-card p-5 transition-colors group-hover:bg-os-card-hover border border-os-container">
+        <div className="h-full rounded-os-card bg-card p-5 transition-colors group-hover:bg-os-card-hover border border-border">
           <div className="flex items-start justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
               <TypeBadge type={offering.type} />
@@ -208,7 +208,7 @@ export function OfferingCard({
               {showStatus && <StatusBadge status={offering.status} />}
               {myStatus !== undefined && <MyStatusChip status={myStatus} />}
               {openAssignments != null && openAssignments > 0 && (
-                <span className="inline-flex items-center rounded-full border border-os-container px-3 py-1 text-sm font-medium text-os-grey">
+                <span className="inline-flex items-center rounded-full border border-border px-3 py-1 text-sm font-medium text-muted-foreground">
                   {openAssignments} assignment{openAssignments === 1 ? "" : "s"} due
                 </span>
               )}
@@ -287,14 +287,14 @@ export function OfferingCard({
           <h3 className="mt-3 text-lg font-semibold text-foreground">
             {offering.title}
           </h3>
-          <p className="mt-1 text-sm text-os-grey">
+          <p className="mt-1 text-sm text-muted-foreground">
             {offering.startsAt && offering.endsAt
               ? `${formatDateShort(offering.startsAt, tz)} – ${formatDateShort(offering.endsAt, tz)}`
               : "Sessions TBD"}
             {" · "}
             {offering.sessionCount} session{offering.sessionCount === 1 ? "" : "s"}
           </p>
-          <p className="mt-0.5 text-sm text-os-grey">
+          <p className="mt-0.5 text-sm text-muted-foreground">
             {registrationWindowLabel(offering, tz)}
             {" · "}
             {seatsLeft > 0 ? `${seatsLeft} of ${offering.capacity} seats left` : "Full — waitlist open"}

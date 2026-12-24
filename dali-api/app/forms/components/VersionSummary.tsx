@@ -14,22 +14,22 @@ const ROW = "flex flex-wrap items-center gap-x-3 gap-y-1 sm:flex-nowrap";
 
 function BarRow({ bar, max }: { bar: Bar; max: number }) {
   return (
-    <div className={cn(ROW, bar.other && "text-os-grey")}>
-      <span className={cn(LABEL_LANE, bar.other && "text-os-grey")} title={bar.label}>
+    <div className={cn(ROW, bar.other && "text-muted-foreground")}>
+      <span className={cn(LABEL_LANE, bar.other && "text-muted-foreground")} title={bar.label}>
         {bar.label}
       </span>
       <div className="h-2 flex-1 min-w-0 rounded-full bg-os-well">
         <div
           role="presentation"
           data-bar
-          className={cn("h-full rounded-full", bar.other ? "bg-os-grey/30" : "bg-os-accent/30")}
+          className={cn("h-full rounded-full", bar.other ? "bg-muted-foreground/30" : "bg-os-accent/30")}
           style={{ width: `${max === 0 ? 0 : (bar.count / max) * 100}%` }}
         />
       </div>
       <span className="w-8 text-right text-sm font-semibold tabular-nums text-foreground">
         {bar.count}
       </span>
-      <span className="w-10 text-right text-sm tabular-nums text-os-grey">{bar.percent}%</span>
+      <span className="w-10 text-right text-sm tabular-nums text-muted-foreground">{bar.percent}%</span>
     </div>
   );
 }
@@ -63,7 +63,7 @@ function SkillLine({ row }: { row: SkillRow }) {
           </div>
         ))}
       </div>
-      <span className="w-24 text-right text-sm tabular-nums text-os-grey">
+      <span className="w-24 text-right text-sm tabular-nums text-muted-foreground">
         {row.average === null ? (
           "Not rated"
         ) : (
@@ -79,7 +79,7 @@ function SkillLine({ row }: { row: SkillRow }) {
 function Stat({ label, value }: { label: string; value: number | null }) {
   return (
     <div>
-      <div className="text-xs text-os-grey">{label}</div>
+      <div className="text-xs text-muted-foreground">{label}</div>
       <div className="text-lg font-semibold tabular-nums text-foreground">{value ?? "-"}</div>
     </div>
   );
@@ -102,7 +102,7 @@ function Answers({ q, onRead }: { q: QuestionSummary; onRead: () => void }) {
         <div className="space-y-3">
           <div className="text-3xl font-semibold tabular-nums text-foreground">
             {q.average ?? "-"}
-            {q.average !== null && <span className="ml-1 text-sm font-normal text-os-grey">of 5</span>}
+            {q.average !== null && <span className="ml-1 text-sm font-normal text-muted-foreground">of 5</span>}
           </div>
           <Bars bars={q.bars} />
         </div>
@@ -118,7 +118,7 @@ function Answers({ q, onRead }: { q: QuestionSummary; onRead: () => void }) {
       );
     case "text":
       return q.answered === 0 ? (
-        <span className="text-sm text-os-grey">No answers</span>
+        <span className="text-sm text-muted-foreground">No answers</span>
       ) : (
         <button
           type="button"
@@ -186,7 +186,7 @@ export function VersionSummary({
       {summary.total === 0 ? (
         <ResponsesEmptyState filtered={narrowed} onClear={clearFilters} />
       ) : (
-        <div className="divide-y divide-os-container">
+        <div className="divide-y divide-border">
           {summary.questions.map((q) => (
             <section
               key={q.key}
@@ -197,11 +197,11 @@ export function VersionSummary({
                   <span className="text-sm font-medium text-muted-foreground">Q{q.number}</span>
                   <h4 className="text-base font-medium text-foreground">{q.label}</h4>
                 </div>
-                <p className="mt-1 pl-8 text-sm text-os-grey">
+                <p className="mt-1 pl-8 text-sm text-muted-foreground">
                   {q.answered} answered, {q.skipped} skipped
                 </p>
                 {q.asked && (
-                  <p className="pl-8 text-sm text-os-grey">
+                  <p className="pl-8 text-sm text-muted-foreground">
                     Asked {q.asked.count} {plural(q.asked.count, "person", "people")} {q.asked.who}
                   </p>
                 )}

@@ -43,7 +43,7 @@ export function Toggle({ label, description, className, labelClassName, disabled
           className={cn(
             "dali-switch absolute inset-0 rounded-full bg-muted-foreground/30 ring-1 ring-inset ring-black/10 transition-colors peer-checked:ring-transparent peer-focus-visible:ring-2 peer-focus-visible:ring-offset-1",
             tone === "os"
-              ? "peer-checked:bg-os-accent peer-focus-visible:ring-os-focus"
+              ? "peer-checked:bg-os-accent peer-focus-visible:ring-ring"
               : "peer-checked:bg-accent-coral peer-focus-visible:ring-accent-coral/40",
           )}
         />

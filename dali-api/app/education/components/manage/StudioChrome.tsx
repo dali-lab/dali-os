@@ -9,8 +9,8 @@ export function LifecycleBar({ stage }: { stage: OfferingStage }) {
     <ol className="flex gap-1 overflow-x-auto" aria-label="Lifecycle">
       {OFFERING_STAGES.map((s, i) => (
         <li key={s} className="min-w-[96px] flex-1">
-          <div className={cn("h-1 rounded-full", i < at ? "bg-os-grey/60" : i === at ? "bg-os-accent" : "bg-os-container")} />
-          <div className={cn("mt-1.5 whitespace-nowrap text-xs", i === at ? "font-bold text-os-accent-ink" : i < at ? "text-os-grey" : "text-os-muted")}>
+          <div className={cn("h-1 rounded-full", i < at ? "bg-muted-foreground/60" : i === at ? "bg-os-accent" : "bg-muted")} />
+          <div className={cn("mt-1.5 whitespace-nowrap text-xs", i === at ? "font-bold text-os-accent-ink" : i < at ? "text-muted-foreground" : "text-os-muted")}>
             {s}
           </div>
         </li>
@@ -44,7 +44,7 @@ export function StudioRail({
               aria-current={section === it.key ? "true" : undefined}
               className={cn(
                 "flex items-center justify-between gap-2 whitespace-nowrap rounded-os-item px-2.5 py-1.5 text-left text-sm transition-colors",
-                section === it.key ? "bg-os-container font-semibold text-foreground" : "text-os-grey hover:bg-os-hover hover:text-foreground",
+                section === it.key ? "bg-muted font-semibold text-foreground" : "text-muted-foreground hover:bg-os-hover hover:text-foreground",
               )}
             >
               {it.label}
@@ -66,18 +66,18 @@ export function SetupChecklist({ items, onNav }: { items: SetupItem[]; onNav: (s
     <section>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-semibold">Before you publish</h2>
-        <span className="text-sm text-os-grey">
+        <span className="text-sm text-muted-foreground">
           {done} of {items.length} done
         </span>
       </div>
-      <ul className="mt-4 flex flex-col divide-y divide-os-container overflow-hidden rounded-os-card bg-os-card border border-os-container">
+      <ul className="mt-4 flex flex-col divide-y divide-border overflow-hidden rounded-os-card bg-card border border-border">
         {items.map((i) => (
           <li key={i.key}>
             <button type="button" onClick={() => onNav(i.to)} className="group flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-os-hover sm:px-5">
               <span
                 className={cn(
                   "flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition-colors",
-                  i.done ? "bg-os-green text-os-bg" : "border-2 border-dashed",
+                  i.done ? "bg-os-green text-background" : "border-2 border-dashed",
                   !i.done && (i.optional ? "border-os-container-hi" : "border-os-accent-ink"),
                 )}
               >
@@ -89,7 +89,7 @@ export function SetupChecklist({ items, onNav }: { items: SetupItem[]; onNav: (s
                   {i.label}
                   {i.optional && <span className="text-xs font-normal text-os-muted">Optional</span>}
                 </span>
-                <span className="mt-0.5 block truncate text-xs text-os-grey">{i.detail}</span>
+                <span className="mt-0.5 block truncate text-xs text-muted-foreground">{i.detail}</span>
               </span>
               <ChevronRight className="h-4 w-4 shrink-0 text-os-muted opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
             </button>
@@ -102,8 +102,8 @@ export function SetupChecklist({ items, onNav }: { items: SetupItem[]; onNav: (s
 
 export function StudioFact({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
-    <div className="border-l-2 border-os-container pl-4">
-      <div className="text-xs text-os-grey">{label}</div>
+    <div className="border-l-2 border-border pl-4">
+      <div className="text-xs text-muted-foreground">{label}</div>
       <div className="mt-1 font-semibold text-foreground">{value}</div>
       {note && <div className="mt-0.5 text-xs text-os-muted">{note}</div>}
     </div>

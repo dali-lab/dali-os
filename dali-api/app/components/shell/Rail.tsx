@@ -70,7 +70,7 @@ export type RailProps = {
 }
 
 const ICON_BUTTON =
-  'group relative flex shrink-0 items-center justify-center rounded-md text-os-grey outline-none transition-[background-color,color,transform] duration-75 ease-out hover:bg-os-hover hover:text-foreground active:scale-95 focus-visible:ring-2 focus-visible:ring-os-focus'
+  'group relative flex shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-[background-color,color,transform] duration-75 ease-out hover:bg-os-hover hover:text-foreground active:scale-95 focus-visible:ring-2 focus-visible:ring-ring'
 const ICON_MOTION = 'transition-transform duration-75 ease-out'
 
 function QuickItem({
@@ -96,9 +96,9 @@ function QuickItem({
       aria-label={label}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'group relative flex shrink-0 items-center rounded-lg outline-none transition-[background-color,color,transform] duration-75 ease-out active:scale-95 focus-visible:ring-2 focus-visible:ring-os-focus',
+        'group relative flex shrink-0 items-center rounded-lg outline-none transition-[background-color,color,transform] duration-75 ease-out active:scale-95 focus-visible:ring-2 focus-visible:ring-ring',
         'h-8 px-[9px]',
-        active ? 'bg-os-hover-strong text-sm font-medium text-foreground' : 'text-os-grey hover:bg-os-hover hover:text-foreground',
+        active ? 'bg-os-hover-strong text-sm font-medium text-foreground' : 'text-muted-foreground hover:bg-os-hover hover:text-foreground',
       )}
     >
       <span className={cn('relative flex shrink-0', ICON_MOTION, 'group-hover:scale-110')}>
@@ -131,7 +131,7 @@ function QuickItem({
 }
 
 function RailDivider() {
-  return <div className="h-px shrink-0 bg-os-container" role="separator" />
+  return <div className="h-px shrink-0 bg-muted" role="separator" />
 }
 
 export function Rail({
@@ -287,7 +287,7 @@ export function Rail({
       >
         <Bell strokeWidth={1.5} className={cn('h-[18px] w-[18px]', ICON_MOTION, 'group-hover:scale-110')} />
         {taskCount > 0 && (
-          <span className="absolute right-px top-0.5 flex h-[14px] min-w-[14px] items-center justify-center rounded-full bg-os-red px-[3px] text-[10px] font-bold leading-none text-os-bg">
+          <span className="absolute right-px top-0.5 flex h-[14px] min-w-[14px] items-center justify-center rounded-full bg-destructive px-[3px] text-[10px] font-bold leading-none text-background">
             {badgeLabel(taskCount)}
           </span>
         )}
@@ -326,11 +326,11 @@ export function Rail({
           type="button"
           onClick={onOpenSearch}
           aria-label="Search"
-          className="group flex h-9 w-full shrink-0 items-center gap-2.5 rounded-lg border border-os-container bg-os-card pl-[13px] pr-1.5 text-sm text-os-grey outline-none transition-[background-color,border-color,color,transform] duration-75 ease-out hover:border-os-container-hi hover:bg-os-card-hover hover:text-foreground active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-os-focus"
+          className="group flex h-9 w-full shrink-0 items-center gap-2.5 rounded-lg border border-border bg-card pl-[13px] pr-1.5 text-sm text-muted-foreground outline-none transition-[background-color,border-color,color,transform] duration-75 ease-out hover:border-os-container-hi hover:bg-os-card-hover hover:text-foreground active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Search className={cn('h-4 w-4 shrink-0', ICON_MOTION, 'group-hover:scale-110')} aria-hidden />
           <span className="whitespace-nowrap">Search</span>
-          <kbd className="ml-auto rounded-md bg-os-hover-strong px-1.5 py-0.5 font-sans text-xs font-bold text-os-grey touch:hidden">
+          <kbd className="ml-auto rounded-md bg-os-hover-strong px-1.5 py-0.5 font-sans text-xs font-bold text-muted-foreground touch:hidden">
             ⌘K
           </kbd>
         </button>
@@ -400,7 +400,7 @@ export function Rail({
                     aria-label={`Section: ${activeArea.label}. Switch section`}
                     ref={areaTriggerRef}
                     className={cn(
-                      'group flex h-9 shrink-0 items-center rounded-lg border text-left text-sm font-semibold text-foreground outline-none transition-[background-color,border-color,transform] duration-75 ease-out active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-os-focus',
+                      'group flex h-9 shrink-0 items-center rounded-lg border text-left text-sm font-semibold text-foreground outline-none transition-[background-color,border-color,transform] duration-75 ease-out active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring',
                       'w-full gap-2.5 pl-[9px] pr-2',
                       'bg-[color-mix(in_srgb,var(--area)_var(--os-area-wash-mix,9%),var(--color-os-card))] hover:bg-[color-mix(in_srgb,var(--area)_var(--os-area-wash-mix-hover,15%),var(--color-os-card))]',
                       'border-[var(--area)]',
@@ -440,7 +440,7 @@ export function Rail({
                             onSelectArea(a, e)
                           }}
                           className={cn(
-                            'group flex h-10 w-full items-center gap-2.5 rounded-lg px-2 text-left text-sm text-foreground transition-colors hover:bg-os-container',
+                            'group flex h-10 w-full items-center gap-2.5 rounded-lg px-2 text-left text-sm text-foreground transition-colors hover:bg-muted',
                             selected && 'font-semibold',
                           )}
                         >
@@ -492,10 +492,10 @@ export function Rail({
                         aria-current={active ? 'page' : undefined}
                         style={staggered ? { animationDelay: `${i * 30}ms` } : undefined}
                         className={cn(
-                          'group relative flex shrink-0 items-center rounded-lg text-left text-sm outline-none transition-[color,transform] duration-75 ease-out active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-os-focus',
+                          'group relative flex shrink-0 items-center rounded-lg text-left text-sm outline-none transition-[color,transform] duration-75 ease-out active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring',
                           'h-8 w-full gap-2.5 pl-[13px] pr-2',
                           staggered && 'motion-safe:animate-rail-stagger',
-                          active ? 'font-semibold text-foreground' : 'text-os-grey hover:text-foreground',
+                          active ? 'font-semibold text-foreground' : 'text-muted-foreground hover:text-foreground',
                         )}
                       >
                         {!active && (
@@ -517,7 +517,7 @@ export function Rail({
                           {t.label}
                         </span>
                         {(subtabCounts[t.href] ?? 0) > 0 && (
-                          <span className="relative ml-auto rounded-full bg-[var(--area,var(--color-os-accent))] px-1.5 text-xs font-bold leading-[18px] text-os-bg">
+                          <span className="relative ml-auto rounded-full bg-[var(--area,var(--color-os-accent))] px-1.5 text-xs font-bold leading-[18px] text-background">
                             {badgeLabel(subtabCounts[t.href]!)}
                           </span>
                         )}
@@ -542,7 +542,7 @@ export function Rail({
       </div>
 
       <div className="flex shrink-0 flex-col gap-2 pt-2">
-        <div className="h-px bg-os-container" role="separator" />
+        <div className="h-px bg-muted" role="separator" />
         <div ref={userMenuRef} className="relative min-w-0">
           {userMenuStyle && (
             <div role="menu" style={userMenuStyle} className={cn('fixed z-40 motion-safe:animate-area-menu', osMenuClass)}>
@@ -554,13 +554,13 @@ export function Rail({
                   {...tabClickProps({ url: item.url, label: item.label })}
                   className={osMenuItemClass}
                 >
-                  <item.icon className="h-4 w-4 flex-shrink-0 text-os-grey" />
+                  <item.icon className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
                   {item.label}
                 </button>
               ))}
               <form method="post" action="/logout" className="contents">
                 <button type="submit" role="menuitem" className={osMenuItemClass}>
-                  <LogOut className="h-4 w-4 flex-shrink-0 text-os-grey" />
+                  <LogOut className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
                   Log out
                 </button>
               </form>
@@ -573,7 +573,7 @@ export function Rail({
             aria-expanded={userMenuOpen}
             aria-label={`Account: ${userName}`}
             className={cn(
-              'group flex shrink-0 items-center rounded-lg text-left outline-none transition-[background-color,transform] duration-75 ease-out hover:bg-os-hover active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-os-focus',
+              'group flex shrink-0 items-center rounded-lg text-left outline-none transition-[background-color,transform] duration-75 ease-out hover:bg-os-hover active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring',
               'h-9 w-full gap-2.5 pl-[10px] pr-2',
               userMenuOpen && 'bg-os-hover',
             )}

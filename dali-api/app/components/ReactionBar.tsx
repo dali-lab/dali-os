@@ -13,7 +13,7 @@ import { EmojiPicker } from "~/components/EmojiPicker";
 import { Popover, Tooltip } from "~/components/ui/floating";
 import { OS_PANEL_CLASS } from "~/components/ui/floating/styles";
 
-const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus";
+const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const CHIP = `inline-flex h-6 shrink-0 items-center gap-1 rounded-full border px-2 text-xs font-semibold tabular-nums transition-colors ${FOCUS}`;
 
@@ -72,7 +72,7 @@ function ReactionChip({
           CHIP,
           mine
             ? "border-os-accent-ink bg-os-accent-ink/15 text-os-accent-ink hover:bg-os-accent-ink/25"
-            : "border-transparent bg-os-container text-os-grey hover:border-os-container-hi hover:text-foreground",
+            : "border-transparent bg-muted text-muted-foreground hover:border-os-container-hi hover:text-foreground",
         )}
       >
         <ReactionEmoji emoji={emoji} imageUrl={imageUrl} />
@@ -152,10 +152,10 @@ export function ReactionPicker({
             chip
               ? cn(
                   CHIP,
-                  "border-transparent bg-os-container text-os-grey hover:border-os-container-hi hover:text-foreground aria-expanded:border-os-container-hi aria-expanded:text-foreground",
+                  "border-transparent bg-muted text-muted-foreground hover:border-os-container-hi hover:text-foreground aria-expanded:border-os-container-hi aria-expanded:text-foreground",
                 )
               : cn(
-                  "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-os-grey transition-colors hover:bg-os-container hover:text-foreground aria-expanded:bg-os-container aria-expanded:text-foreground",
+                  "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground",
                   FOCUS,
                 )
           }

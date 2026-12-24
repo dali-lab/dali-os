@@ -62,9 +62,9 @@ export function NoteRecordButton({
             type="button"
             onClick={onShowDock}
             aria-label="Show recorder"
-            className="os-enter-rise inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-[color-mix(in_srgb,var(--color-os-red)_55%,transparent)] bg-[color-mix(in_srgb,var(--color-os-red)_14%,transparent)] px-2.5 text-sm font-semibold text-os-red transition-colors hover:bg-[color-mix(in_srgb,var(--color-os-red)_22%,transparent)]"
+            className="os-enter-rise inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-[color-mix(in_srgb,var(--color-os-red)_55%,transparent)] bg-[color-mix(in_srgb,var(--color-os-red)_14%,transparent)] px-2.5 text-sm font-semibold text-destructive transition-colors hover:bg-[color-mix(in_srgb,var(--color-os-red)_22%,transparent)]"
           >
-            <span className="h-2 w-2 animate-pulse rounded-full bg-os-red motion-reduce:animate-none" aria-hidden />
+            <span className="h-2 w-2 animate-pulse rounded-full bg-destructive motion-reduce:animate-none" aria-hidden />
             <span data-testid="meeting-strip-timer" className="tabular-nums">
               {formatClock(recorder.elapsedSeconds)}
             </span>
@@ -105,7 +105,7 @@ export function NoteAttendanceButton({
           "flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium transition-colors",
           rosterOpen
             ? "bg-[color-mix(in_srgb,var(--area)_12%,var(--color-os-card))] text-foreground"
-            : "text-os-grey hover:bg-os-hover hover:text-foreground",
+            : "text-muted-foreground hover:bg-os-hover hover:text-foreground",
         )}
       >
         <UserCheck className="h-[18px] w-[18px]" aria-hidden />

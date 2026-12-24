@@ -14,7 +14,7 @@ export type SlideshowPhoto = {
   author: { name: string; classYear: number | null };
 };
 
-const CONTROL = "h-10 w-10 rounded-os-item bg-os-card";
+const CONTROL = "h-10 w-10 rounded-os-item bg-card";
 
 export function GallerySlideshow({
   title,
@@ -135,11 +135,11 @@ export function GallerySlideshow({
       aria-label={`${title} slideshow`}
       onMouseMove={wake}
       onFocusCapture={wake}
-      className={cn("fixed inset-0 flex flex-col bg-os-bg text-os-fg", Z.takeoverTop)}
+      className={cn("fixed inset-0 flex flex-col bg-background text-foreground", Z.takeoverTop)}
     >
       <div className={cn("flex items-center gap-3 px-8 py-6", fade)}>
         <span className="text-base font-semibold">{title}</span>
-        <span className="text-sm text-os-grey" aria-live="polite">
+        <span className="text-sm text-muted-foreground" aria-live="polite">
           {shown} of {of}
         </span>
         <div className="ml-auto flex items-center gap-2">
@@ -169,7 +169,7 @@ export function GallerySlideshow({
             className="max-h-full max-w-full rounded-os-item object-contain"
           />
           {waiting && (
-            <Loader2 className="absolute h-6 w-6 animate-spin text-os-grey" aria-label="Loading more photos" />
+            <Loader2 className="absolute h-6 w-6 animate-spin text-muted-foreground" aria-label="Loading more photos" />
           )}
         </div>
         <IconButton
@@ -184,7 +184,7 @@ export function GallerySlideshow({
       <div className={cn("flex flex-wrap items-center gap-x-4 gap-y-3 px-8 py-6", fade)}>
         <div className="flex min-w-0 flex-1 items-baseline gap-3">
           {photo.caption && <span className="truncate text-sm font-semibold">{photo.caption}</span>}
-          <span className="shrink-0 text-xs text-os-grey">
+          <span className="shrink-0 text-xs text-muted-foreground">
             {galleryByline(photo.author.name, photo.author.classYear)}
           </span>
         </div>
@@ -195,14 +195,14 @@ export function GallerySlideshow({
           </Button>
         )}
         <div
-          className="h-1 w-48 shrink-0 overflow-hidden rounded-full bg-os-container"
+          className="h-1 w-48 shrink-0 overflow-hidden rounded-full bg-muted"
           role="progressbar"
           aria-label="Position in album"
           aria-valuemin={1}
           aria-valuemax={of}
           aria-valuenow={shown}
         >
-          <div className="h-full bg-os-fg" style={{ width: `${(shown / of) * 100}%` }} />
+          <div className="h-full bg-foreground" style={{ width: `${(shown / of) * 100}%` }} />
         </div>
       </div>
     </div>,

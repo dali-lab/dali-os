@@ -90,10 +90,10 @@ export function ModuleNode({
       aria-label={`${moduleTitle(mod)}, ${STATUS_LABEL[status]}`}
       style={{ left: mod.position.x, top: mod.position.y, width: NODE_WIDTH }}
       className={cn(
-        "absolute cursor-pointer rounded-os-item border p-4 text-left transition-[border-color,box-shadow] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus focus-visible:ring-offset-2 focus-visible:ring-offset-os-well",
-        status === "completed" && "border-os-green/40 bg-os-card hover:border-os-green/70",
-        status === "available" && "border-os-accent-ink/60 bg-os-card hover:border-os-accent-ink",
-        status === "locked" && "border-os-container bg-os-card hover:border-os-container-hi",
+        "absolute cursor-pointer rounded-os-item border p-4 text-left transition-[border-color,box-shadow] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-os-well",
+        status === "completed" && "border-os-green/40 bg-card hover:border-os-green/70",
+        status === "available" && "border-os-accent-ink/60 bg-card hover:border-os-accent-ink",
+        status === "locked" && "border-border bg-card hover:border-os-container-hi",
         selected && "ring-2 ring-os-accent-ink ring-offset-4 ring-offset-os-well",
       )}
     >
@@ -101,7 +101,7 @@ export function ModuleNode({
       <span className="flex items-start gap-3">
         {STATUS_ICON[status]}
         <span className="min-w-0">
-          <span className={cn("block text-sm font-semibold leading-5", status === "locked" ? "text-os-grey" : "text-foreground")}>
+          <span className={cn("block text-sm font-semibold leading-5", status === "locked" ? "text-muted-foreground" : "text-foreground")}>
             {moduleTitle(mod)}
           </span>
           <ModuleMeta module={mod} />

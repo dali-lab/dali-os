@@ -15,7 +15,7 @@ import { DEVELOPER_DOCS, expiryNote, shortDate } from "./format";
 
 export function EmptyCard({ title, children }: { title: string; children: string }) {
   return (
-    <div className="rounded-os-card bg-os-card px-6 py-9 text-center border border-os-container">
+    <div className="rounded-os-card bg-card px-6 py-9 text-center border border-border">
       <p className="font-semibold text-foreground">{title}</p>
       <p className="mt-1 text-sm text-os-muted">{children}</p>
     </div>

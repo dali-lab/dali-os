@@ -50,7 +50,7 @@ export function SaveTemplateModal({ open, kind, slideCount, defaultTitle, canSav
           />
         )}
         {error && (
-          <p role="alert" className="text-sm text-os-red">
+          <p role="alert" className="text-sm text-destructive">
             {error}
           </p>
         )}

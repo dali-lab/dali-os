@@ -62,8 +62,8 @@ export default function PartnerInvite({ actionData }: Route.ComponentProps) {
   useOsShellRoot(true);
 
   return (
-    <div className="os-shell flex min-h-screen items-center justify-center bg-os-bg px-6 text-foreground">
-      <div className="w-full max-w-sm rounded-os-card bg-os-card p-8 text-center border border-os-container">
+    <div className="os-shell flex min-h-screen items-center justify-center bg-background px-6 text-foreground">
+      <div className="w-full max-w-sm rounded-os-card bg-card p-8 text-center border border-border">
         <span className="font-os-logo text-2xl font-semibold text-os-accent-ink">
           dali.os
         </span>
@@ -72,7 +72,7 @@ export default function PartnerInvite({ actionData }: Route.ComponentProps) {
             <h1 className="font-heading text-2xl font-bold text-foreground mt-6 mb-2">
               Join {invite.orgName}
             </h1>
-            <p className="text-os-grey mb-8">
+            <p className="text-muted-foreground mb-8">
               You've been invited to join <strong>{invite.orgName}</strong> on
               the DALI Lab partner portal as {invite.email}.
             </p>
@@ -91,7 +91,7 @@ export default function PartnerInvite({ actionData }: Route.ComponentProps) {
             <h1 className="font-heading text-2xl font-bold text-foreground mt-6 mb-2">
               Invitation unavailable
             </h1>
-            <p className="text-os-grey mb-8">
+            <p className="text-muted-foreground mb-8">
               {error ??
                 "This invitation is invalid, expired, or was revoked. Ask your organization to send a new one."}
             </p>

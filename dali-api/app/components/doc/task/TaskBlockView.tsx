@@ -48,7 +48,7 @@ function StaticFields({ task, href }: { task: CardTask; href: string }) {
         </span>
       )}
       {task.dueAt && (
-        <span className={cn("w-20 shrink-0 text-right text-sm leading-6", overdue ? "font-semibold text-os-red" : "text-muted-foreground")}>
+        <span className={cn("w-20 shrink-0 text-right text-sm leading-6", overdue ? "font-semibold text-destructive" : "text-muted-foreground")}>
           {formatTaskDate(task.dueAt)}
         </span>
       )}
@@ -107,7 +107,7 @@ function EditableFields({ task, projectId }: { task: CardTask; projectId: string
         }}
         ariaLabel={`Due date of ${task.title}`}
         className="w-28 shrink-0"
-        buttonClassName={cn(QUIET_CHIP, "!justify-end", isTaskOverdue(task, new Date()) && "font-semibold text-os-red")}
+        buttonClassName={cn(QUIET_CHIP, "!justify-end", isTaskOverdue(task, new Date()) && "font-semibold text-destructive")}
       />
     </>
   );

@@ -52,7 +52,7 @@ export function LevelBadge({ level }: { level: OfferingLevel | null }) {
 
 function Tag({ children, title }: { children: string; title?: string | null }) {
   const tag = (
-    <span className="shrink-0 rounded-md bg-os-well px-1.5 py-px text-xs font-semibold text-os-grey">
+    <span className="shrink-0 rounded-md bg-os-well px-1.5 py-px text-xs font-semibold text-muted-foreground">
       {children}
     </span>
   );
@@ -182,8 +182,8 @@ function XHourToggle({ c }: { c: MemberClassDTO }) {
         onChange={() => submit(!on)}
         aria-label={`Put the X-hour for ${c.title} on your calendar`}
       />
-      <span className={cn("font-semibold", on ? "text-foreground" : "text-os-grey")}>X-hour</span>
-      <span className={on ? "text-os-grey" : "text-os-muted"}>
+      <span className={cn("font-semibold", on ? "text-foreground" : "text-muted-foreground")}>X-hour</span>
+      <span className={on ? "text-muted-foreground" : "text-os-muted"}>
         {meetingLine(c.xHour, c.xHour.location)}
         {!on && " · not on your calendar"}
       </span>
@@ -216,8 +216,8 @@ export function ManagedClassRow({
   return (
     <li
       className={cn(
-        "overflow-hidden rounded-os-card border bg-os-raised transition-colors",
-        highlighted ? "border-os-accent-ink" : "border-os-container",
+        "overflow-hidden rounded-os-card border bg-popover transition-colors",
+        highlighted ? "border-os-accent-ink" : "border-border",
       )}
     >
       <div className="flex items-start gap-2.5 px-3 py-2.5">
@@ -229,7 +229,7 @@ export function ManagedClassRow({
             {c.sectionType && <span className="shrink-0 text-xs text-os-muted">{c.sectionType}</span>}
             {!c.offeringCrn && <span className="shrink-0 text-xs text-os-muted">Added by hand</span>}
           </div>
-          <div className="truncate text-sm text-os-grey">{details.join(" · ")}</div>
+          <div className="truncate text-sm text-muted-foreground">{details.join(" · ")}</div>
           <XHourToggle c={c} />
         </div>
         <IconButton label={`Edit ${c.title}`} icon={Pencil} onClick={onEdit} />
@@ -388,7 +388,7 @@ function CourseDetails({
         )}
       </dl>
       {(hit.description || hit.prerequisites) && (
-        <div className="flex flex-col gap-1.5 rounded-os-item border border-os-container bg-os-raised px-3 py-2.5 text-sm leading-[19px] text-os-grey">
+        <div className="flex flex-col gap-1.5 rounded-os-item border border-border bg-popover px-3 py-2.5 text-sm leading-[19px] text-muted-foreground">
           {hit.description && <p>{hit.description}</p>}
           {hit.prerequisites && (
             <p>
@@ -440,7 +440,7 @@ function CourseResult({
             {expanded ? (
               extras.length > 0 && <span className="text-xs text-os-muted">{extras.join(" · ")}</span>
             ) : (
-              <span className="truncate text-sm text-os-grey">{hitSummary(hit)}</span>
+              <span className="truncate text-sm text-muted-foreground">{hitSummary(hit)}</span>
             )}
           </span>
         </button>
@@ -584,7 +584,7 @@ function ClassForm({
   ];
 
   return (
-    <fetcher.Form method="post" className="flex flex-col gap-3 rounded-os-card border border-os-container bg-os-raised p-3.5">
+    <fetcher.Form method="post" className="flex flex-col gap-3 rounded-os-card border border-border bg-popover p-3.5">
       <input type="hidden" name="intent" value={editing ? "class-update" : "class-add"} />
       {editing && <input type="hidden" name="classId" value={prefill.classId!} />}
       <input type="hidden" name="periodCode" value={isPeriod ? mode : ""} />
@@ -669,7 +669,7 @@ function ClassForm({
           onChange={() => setIncludeXHour((v) => !v)}
           label={
             <span className="text-sm">
-              <span className="font-semibold">X-hour</span> <span className="text-os-grey">{meetingLine(period.xhour)}</span>
+              <span className="font-semibold">X-hour</span> <span className="text-muted-foreground">{meetingLine(period.xhour)}</span>
             </span>
           }
         />
@@ -717,10 +717,10 @@ function NotTakingClasses({ termId, termCode, optedOut }: { termId: string; term
     fetcher.submit({ intent: "class-term-optout", termId, ...(undo ? { undo: "1" } : {}) }, { method: "post" });
   if (showOptedOut) {
     return (
-      <div className="flex items-center gap-3.5 rounded-os-item border border-os-container bg-os-raised p-4">
+      <div className="flex items-center gap-3.5 rounded-os-item border border-border bg-popover p-4">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-foreground">You're not taking classes in {termCode}</p>
-          <p className="text-sm text-os-grey">We won't remind you to add classes this term.</p>
+          <p className="text-sm text-muted-foreground">We won't remind you to add classes this term.</p>
         </div>
         <Button variant="secondary" disabled={pending} onClick={() => submit(true)}>
           I'm taking classes
@@ -847,7 +847,7 @@ export function ClassesManagerBody({ data }: { data: LoaderData }) {
           />
           {termPicker}
           {showResults && trimmedQuery.length >= 2 && (
-            <div className={`absolute left-0 right-0 top-full ${Z.popover} mt-1 flex max-h-[28rem] flex-col overflow-y-auto rounded-lg border border-os-container bg-os-raised p-1 shadow-lg`}>
+            <div className={`absolute left-0 right-0 top-full ${Z.popover} mt-1 flex max-h-[28rem] flex-col overflow-y-auto rounded-lg border border-border bg-popover p-1 shadow-lg`}>
               {courseHits.length > 0 ? (
                 <>
                   <div className="flex items-center justify-between px-2.5 pb-2 pt-1.5 text-xs text-os-muted">
@@ -891,7 +891,7 @@ export function ClassesManagerBody({ data }: { data: LoaderData }) {
                       />
                     );
                   })}
-                  <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-os-container px-2.5 py-2.5">
+                  <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-border px-2.5 py-2.5">
                     <AddYourselfLink onClick={() => openAddYourself()} />
                     {courseHits.some(hitHasXHour) && (
                       <span className="text-xs text-os-muted">X-hours are added unless you untick them</span>

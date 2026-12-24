@@ -142,7 +142,7 @@ function Surface({
       {/* Progress */}
       <section className="rounded-xl border border-border bg-card p-5">
         {p.team && (
-          <p className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-border bg-os-raised px-3 py-2 text-xs text-muted-foreground">
+          <p className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-border bg-popover px-3 py-2 text-xs text-muted-foreground">
             <Users className="h-3.5 w-3.5 shrink-0 text-accent-coral" />
             <span>
               You're hunting with{" "}
@@ -158,7 +158,7 @@ function Surface({
           </p>
         )}
         {p.teamless && (
-          <p className="mb-3 rounded-lg border border-border bg-os-raised px-3 py-2 text-xs text-muted-foreground">
+          <p className="mb-3 rounded-lg border border-border bg-popover px-3 py-2 text-xs text-muted-foreground">
             This hunt is scored by team and you're not on one yet — ask Core to
             pair you up. Codes you enter now still count once you are.
           </p>
@@ -472,7 +472,7 @@ function AdminEditor({ value, onChange }: AdminEditorProps) {
       </div>
 
       {/* Hint policy — configurable per activity */}
-      <div className="flex flex-col gap-3 rounded-xl border border-border bg-os-raised p-4">
+      <div className="flex flex-col gap-3 rounded-xl border border-border bg-popover p-4">
         <div className="flex items-center gap-2">
           <Lightbulb className="h-4 w-4 text-accent-coral" />
           <h3 className="text-sm font-semibold text-foreground">Hints</h3>
@@ -540,7 +540,7 @@ function AdminEditor({ value, onChange }: AdminEditorProps) {
             {cfg.codes.map((c, i) => (
               <div
                 key={c.id}
-                className="flex flex-col gap-2 rounded-md border border-border bg-os-raised p-2"
+                className="flex flex-col gap-2 rounded-md border border-border bg-popover p-2"
               >
                 <div className="grid grid-cols-[1fr_1fr_4rem_auto] items-end gap-2">
                   <Field label="Code">

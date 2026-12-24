@@ -69,7 +69,7 @@ export function ReviewsView({
       cards,
       className: 'w-full min-h-[300px] md:flex-1',
       listClassName: 'flex flex-1 flex-col gap-2 p-2',
-      renderEmpty: () => <p className="py-6 text-center text-sm text-os-grey">{col.empty}</p>,
+      renderEmpty: () => <p className="py-6 text-center text-sm text-muted-foreground">{col.empty}</p>,
     }
   })
 
@@ -134,14 +134,14 @@ function ReviewCard({
           <h4 className="truncate font-medium text-foreground">
             {user?.firstName ?? '?'} {user?.lastName ?? ''}
           </h4>
-          <p className="text-xs text-os-grey">
+          <p className="text-xs text-muted-foreground">
             {domain?.name ?? 'Unknown domain'}
             {cycleName && <> · {cycleName}</>}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           <ApplicantEngagementChip summary={engagement} />
-          {status === 'submitted' && <CheckCircle className="h-4 w-4 text-os-grey" aria-hidden />}
+          {status === 'submitted' && <CheckCircle className="h-4 w-4 text-muted-foreground" aria-hidden />}
         </div>
       </div>
       {status === 'submitted' && review.overallRecommendation && (

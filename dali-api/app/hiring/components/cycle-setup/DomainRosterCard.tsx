@@ -100,7 +100,7 @@ export function DomainRosterCard({
 
       <div className="flex flex-col gap-2">
         {here.map((p) => (
-          <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 rounded-os-item bg-os-raised px-4 py-3 border border-os-container">
+          <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 rounded-os-item bg-popover px-4 py-3 border border-border">
             <span className="text-sm font-semibold text-foreground">{p.name}</span>
             <span className="flex items-center gap-3 text-sm">
               {p.detail}
@@ -109,7 +109,7 @@ export function DomainRosterCard({
                   type="button"
                   onClick={() => onRemove(p)}
                   aria-label={`Remove ${p.name}`}
-                  className="rounded-os-item p-1.5 text-os-grey transition-colors hover:bg-os-container hover:text-foreground"
+                  className="rounded-os-item p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                 >
                   <X className="h-4 w-4" />
                 </button>

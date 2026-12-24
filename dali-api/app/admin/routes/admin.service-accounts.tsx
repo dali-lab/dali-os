@@ -67,7 +67,7 @@ export default function AdminServiceAccounts() {
         controls={[{ key: "new", label: "New service account", icon: Plus, primary: true, onClick: () => setCreating(true) }]}
       />
       {accounts.length === 0 ? (
-        <div className="rounded-os-card bg-os-card px-6 py-9 text-center border border-os-container">
+        <div className="rounded-os-card bg-card px-6 py-9 text-center border border-border">
           <p className="font-semibold text-foreground">No service accounts</p>
           <p className="mt-1 text-sm text-os-muted">Add one for a kiosk, a website or a bot that should keep working when people graduate.</p>
         </div>
@@ -88,7 +88,7 @@ export default function AdminServiceAccounts() {
                 <tr key={a.id} className={adminTable.row}>
                   <td className={adminTable.td}>
                     <Link to={`/admin/accounts/service-accounts/${a.id}`} className="flex items-center gap-3">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-os-item bg-os-well text-os-grey" aria-hidden>
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-os-item bg-os-well text-muted-foreground" aria-hidden>
                         <Bot className="h-4 w-4" />
                       </span>
                       <span className="min-w-0">
@@ -100,7 +100,7 @@ export default function AdminServiceAccounts() {
                             </Pill>
                           )}
                         </span>
-                        <span className="block truncate text-xs text-os-grey">{a.description}</span>
+                        <span className="block truncate text-xs text-muted-foreground">{a.description}</span>
                       </span>
                     </Link>
                   </td>
@@ -108,10 +108,10 @@ export default function AdminServiceAccounts() {
                     <Pill>{policyLabel(a.policy, a.projectName)}</Pill>
                   </td>
                   <td className={cn(adminTable.td, "text-foreground")}>{a.responsibleName}</td>
-                  <td className={cn(adminTable.td, "tabular-nums text-os-grey")}>
+                  <td className={cn(adminTable.td, "tabular-nums text-muted-foreground")}>
                     {a.keyCount} · {a.webhookCount}
                   </td>
-                  <td className={cn(adminTable.td, "whitespace-nowrap text-right text-os-grey")}>
+                  <td className={cn(adminTable.td, "whitespace-nowrap text-right text-muted-foreground")}>
                     {a.lastActiveAt ? relativeTime(a.lastActiveAt) : "Never"}
                   </td>
                 </tr>
@@ -124,7 +124,7 @@ export default function AdminServiceAccounts() {
         <h2 id="how-they-work" className="mb-2 text-xs font-semibold uppercase tracking-widest text-os-muted">
           How they work
         </h2>
-        <p className="text-sm text-os-grey">
+        <p className="text-sm text-muted-foreground">
           A service account acts on its own, not as a member, so it keeps working when people graduate. It shows in the audit log under its own name. Each one has a
           member responsible for it, who gets the expiry reminders and failed-delivery emails. Service accounts can't sign in to the site or hold Admin access.
         </p>

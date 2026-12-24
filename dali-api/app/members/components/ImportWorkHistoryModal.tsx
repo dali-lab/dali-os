@@ -63,7 +63,7 @@ function ReadingState({ file }: { file: { name: string; size: number } }) {
     <div className="flex flex-col items-center gap-4 py-8" role="status" aria-live="polite">
       <div
         aria-hidden
-        className="relative h-24 w-[72px] overflow-hidden rounded-md border border-os-container-hi bg-os-card motion-safe:animate-[reading-page-in_240ms_ease-out]"
+        className="relative h-24 w-[72px] overflow-hidden rounded-md border border-os-container-hi bg-card motion-safe:animate-[reading-page-in_240ms_ease-out]"
       >
         <div className="mx-2 mt-3 flex flex-col gap-2">
           <span className="h-1 rounded-full bg-os-container-hi" />
@@ -76,7 +76,7 @@ function ReadingState({ file }: { file: { name: string; size: number } }) {
       </div>
       <div className="flex flex-col items-center gap-0.5 text-center">
         <p className="text-sm font-semibold text-foreground">{elapsed < UPLOADING_MS ? "Uploading" : "Reading jobs"}</p>
-        <p className="text-sm text-os-grey">
+        <p className="text-sm text-muted-foreground">
           {file.name}, {fileSizeLabel(file.size)}
         </p>
       </div>
@@ -86,12 +86,12 @@ function ReadingState({ file }: { file: { name: string; size: number } }) {
         aria-valuenow={percent}
         aria-valuemin={0}
         aria-valuemax={100}
-        className="h-1.5 w-56 overflow-hidden rounded-full bg-os-container"
+        className="h-1.5 w-56 overflow-hidden rounded-full bg-muted"
       >
         <div className="h-full bg-os-accent transition-[width] duration-300" style={{ width: `${percent}%` }} />
       </div>
       {elapsed > READING_LONG_WAIT_MS ? (
-        <p className="text-sm text-os-grey">Longer resumes take a little more time.</p>
+        <p className="text-sm text-muted-foreground">Longer resumes take a little more time.</p>
       ) : null}
     </div>
   );
@@ -283,10 +283,10 @@ export function ImportWorkHistoryModal({
             onDrop={onDrop}
             className={cn(
               "flex flex-col items-center gap-3 rounded-os-card border border-dashed px-5 py-8 text-center transition-colors",
-              dragging ? "border-os-accent-ink bg-os-container" : "border-os-container-hi",
+              dragging ? "border-os-accent-ink bg-muted" : "border-os-container-hi",
             )}
           >
-            <FileText className="h-6 w-6 text-os-grey" aria-hidden />
+            <FileText className="h-6 w-6 text-muted-foreground" aria-hidden />
             <p className="text-sm text-foreground">
               Jobs can be read from a resume or a LinkedIn profile saved as a PDF. The file is also added to your
               profile as your resume, where it can be replaced or removed at any time.
@@ -339,7 +339,7 @@ export function ImportWorkHistoryModal({
                 <li
                   key={job.key}
                   style={{ animationDelay: `${index * JOB_FADE_STEP_MS}ms` }}
-                  className="flex flex-col gap-3 border-b border-os-container py-3 last:border-0 motion-safe:animate-[reading-job-in_240ms_ease-out_both]"
+                  className="flex flex-col gap-3 border-b border-border py-3 last:border-0 motion-safe:animate-[reading-job-in_240ms_ease-out_both]"
                 >
                   <div className="flex items-start gap-3">
                     <Checkbox
@@ -352,16 +352,16 @@ export function ImportWorkHistoryModal({
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-semibold text-foreground">
                         {job.position}
-                        <span className="font-normal text-os-grey"> at {job.company}</span>
+                        <span className="font-normal text-muted-foreground"> at {job.company}</span>
                       </p>
-                      <p className="mt-0.5 text-sm text-os-grey">{rangeLabel(job)}</p>
+                      <p className="mt-0.5 text-sm text-muted-foreground">{rangeLabel(job)}</p>
                       {issue && <p className="mt-0.5 text-sm text-destructive">{issue}</p>}
                       {duplicate && <p className="mt-0.5 text-sm text-os-muted">Already on your profile</p>}
                     </div>
                     <button
                       type="button"
                       onClick={() => updateRow(job.key, { editing: !editing })}
-                      className="shrink-0 text-xs font-semibold text-os-grey hover:text-foreground"
+                      className="shrink-0 text-xs font-semibold text-muted-foreground hover:text-foreground"
                     >
                       {editing ? "Done" : "Edit"}
                     </button>

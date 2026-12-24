@@ -188,7 +188,7 @@ function NewOrgModal({
           />
         </label>
         {duplicate && (
-          <p className="text-xs text-os-grey">
+          <p className="text-xs text-muted-foreground">
             An organization named “{duplicate.name}” already exists.{" "}
             <Link
               to={`/core/partners/orgs/${duplicate.id}`}
@@ -248,7 +248,7 @@ function NewContactModal({ open, onClose }: { open: boolean; onClose: () => void
           </span>
           <TextInput name="email" type="email" required placeholder="name@example.com" />
         </label>
-        <p className="text-xs text-os-grey">
+        <p className="text-xs text-muted-foreground">
           An existing contact with this email opens instead of creating a duplicate.
         </p>
         <label className="flex flex-col gap-1.5">

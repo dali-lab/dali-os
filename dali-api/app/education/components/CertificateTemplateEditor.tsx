@@ -227,7 +227,7 @@ export function CertificateTemplateEditor({
             aria-label="Certificate layout"
             onKeyDown={onKeyDown}
             onPointerDownCapture={refocus}
-            className="relative w-full overflow-hidden rounded-lg border border-border bg-muted [container-type:inline-size] focus:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
+            className="relative w-full overflow-hidden rounded-lg border border-border bg-muted [container-type:inline-size] focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             style={{ aspectRatio: `${bgWidth} / ${bgHeight}` }}
           >
             {bgUrl ? (
@@ -267,7 +267,7 @@ export function CertificateTemplateEditor({
               }}
               renderBar={() =>
                 first && (
-                  <div className="flex items-center gap-1.5 rounded-lg border border-os-container bg-os-card p-1.5 shadow-sm">
+                  <div className="flex items-center gap-1.5 rounded-lg border border-border bg-card p-1.5 shadow-sm">
                     <NumberField
                       label="T"
                       ariaLabel="Font size"

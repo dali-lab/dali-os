@@ -23,7 +23,7 @@ export function EditorPane({
       {tabs.length > 0 && <EditorTabs tabs={tabs} activePath={activePath} onSelect={onSelect} onClose={onClose} />}
       {activePath ? (
         <>
-          <p className="shrink-0 truncate border-b border-os-container px-4 py-1.5 font-mono text-xs text-os-muted">
+          <p className="shrink-0 truncate border-b border-border px-4 py-1.5 font-mono text-xs text-os-muted">
             {activePath}
           </p>
           <div className="min-h-0 flex-1">
@@ -39,7 +39,7 @@ export function EditorPane({
         <div className="grid flex-1 place-items-center p-6 text-center">
           <div>
             <FileCode2 className="mx-auto h-8 w-8 text-os-muted" aria-hidden />
-            <p className="mt-3 text-sm text-os-grey">Open a file from the explorer to start editing.</p>
+            <p className="mt-3 text-sm text-muted-foreground">Open a file from the explorer to start editing.</p>
           </div>
         </div>
       )}

@@ -44,7 +44,7 @@ const TYPES: { value: OfferingType; label: string }[] = [
 ];
 
 const CHIP =
-  "inline-flex items-center gap-1.5 rounded-full bg-os-raised/85 px-3 py-[5px] text-xs font-semibold text-foreground";
+  "inline-flex items-center gap-1.5 rounded-full bg-popover/85 px-3 py-[5px] text-xs font-semibold text-foreground";
 
 export function whenLabel(o: Pick<BrowseOffering, "startsAt" | "endsAt" | "sessionCount">, tz: string) {
   if (!o.startsAt) return "Dates TBD";
@@ -130,7 +130,7 @@ function SignUpChip({ offering }: { offering: BrowseOffering }) {
     <span className={CHIP}>
       <span
         aria-hidden
-        className={cn("h-1.5 w-1.5 rounded-full", offering.signUpsOpen ? "bg-os-green" : "bg-os-grey")}
+        className={cn("h-1.5 w-1.5 rounded-full", offering.signUpsOpen ? "bg-os-green" : "bg-muted-foreground")}
       />
       {signUpStateLabel(offering, tz)}
     </span>
@@ -188,7 +188,7 @@ function sessionsLabel(n: number) {
 function OfferingCard({ offering, base }: { offering: BrowseOffering; base: Base }) {
   const tz = useUserTimeZone();
   return (
-    <article className="flex flex-col overflow-hidden rounded-os-card bg-os-card border border-os-container">
+    <article className="flex flex-col overflow-hidden rounded-os-card bg-card border border-border">
       <OfferingCoverArt src={offering.coverSrc} className="h-[150px]">
         {!offering.coverSrc && (
           <div className="absolute inset-0 flex items-center justify-center">
@@ -208,7 +208,7 @@ function OfferingCard({ offering, base }: { offering: BrowseOffering; base: Base
           >
             {offering.title}
           </Link>
-          <p className="mt-0.5 text-sm text-os-grey">{whenLabel(offering, tz)}</p>
+          <p className="mt-0.5 text-sm text-muted-foreground">{whenLabel(offering, tz)}</p>
         </div>
         <div className="flex flex-wrap gap-1.5">
           {offering.termCode && <Pill>{offering.termCode}</Pill>}
@@ -231,9 +231,9 @@ function OfferingsTable({ offerings, base }: { offerings: BrowseOffering[]; base
   const tz = useUserTimeZone();
   const navigate = useNavigate();
   return (
-    <div className="overflow-x-auto rounded-os-card bg-os-card border border-os-container">
+    <div className="overflow-x-auto rounded-os-card bg-card border border-border">
       <table className="w-full min-w-[640px] text-sm">
-        <thead className="text-xs uppercase tracking-wide text-os-grey">
+        <thead className="text-xs uppercase tracking-wide text-muted-foreground">
           <tr>
             <th className="px-5 py-3 text-left font-semibold">Course</th>
             <th className="px-5 py-3 text-left font-semibold">When</th>
@@ -258,11 +258,11 @@ function OfferingsTable({ offerings, base }: { offerings: BrowseOffering[]; base
                 >
                   {o.title}
                 </Link>
-                <p className="text-xs text-os-grey">
+                <p className="text-xs text-muted-foreground">
                   {[o.termCode, o.type, sessionsLabel(o.sessionCount), ...o.locations.slice(0, 1)].filter(Boolean).join(" · ")}
                 </p>
               </td>
-              <td className="px-5 py-3 text-os-grey">{whenLabel(o, tz)}</td>
+              <td className="px-5 py-3 text-muted-foreground">{whenLabel(o, tz)}</td>
               <td className="px-5 py-3">
                 <Pill dot={o.signUpsOpen ? "done" : "unset"}>
                   {signUpStateLabel(o, tz)}

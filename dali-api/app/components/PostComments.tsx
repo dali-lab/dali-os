@@ -75,12 +75,12 @@ export function PostComments<C extends PostComment>({
   return (
     <div
       className={cn(
-        "flex flex-col gap-3 border-t border-os-container pt-4",
+        "flex flex-col gap-3 border-t border-border pt-4",
         fill && "min-h-0 flex-1",
       )}
     >
       {fill && (
-        <p className="text-xs font-semibold uppercase tracking-widest text-os-grey">
+        <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
           {comments.length === 0
             ? "Comments"
             : `${comments.length} ${comments.length === 1 ? "comment" : "comments"}`}
@@ -103,7 +103,7 @@ export function PostComments<C extends PostComment>({
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
                   {renderAuthor(c)}
-                  <span className="text-xs text-os-grey" suppressHydrationWarning>
+                  <span className="text-xs text-muted-foreground" suppressHydrationWarning>
                     {relativeTime(c.createdAt)}
                   </span>
                 </p>

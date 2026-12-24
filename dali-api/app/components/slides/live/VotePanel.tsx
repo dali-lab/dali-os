@@ -14,9 +14,9 @@ export function VotePanel({ polls }: { polls: SlidePoll[] }) {
       {polls.map(({ id, poll }) => {
         const result = ctx.results[id] ?? EMPTY_RESULT;
         return (
-          <section key={id} className="flex flex-col gap-2 rounded-os-card border border-os-container bg-os-raised p-3 shadow-lg" data-vote-poll={id}>
-            <h3 className="text-sm font-semibold text-os-fg">{poll.question}</h3>
-            {result.closed && <p className="text-xs text-os-grey">Voting is closed</p>}
+          <section key={id} className="flex flex-col gap-2 rounded-os-card border border-border bg-popover p-3 shadow-lg" data-vote-poll={id}>
+            <h3 className="text-sm font-semibold text-foreground">{poll.question}</h3>
+            {result.closed && <p className="text-xs text-muted-foreground">Voting is closed</p>}
             <div className="flex flex-col gap-1.5">
               {poll.options.map((option, i) => {
                 const picked = result.mine.includes(i);
@@ -29,8 +29,8 @@ export function VotePanel({ polls }: { polls: SlidePoll[] }) {
                     data-vote-option={i}
                     onClick={() => vote(id, toggleChoice(result.mine, i, poll.multi === true))}
                     className={cn(
-                      "min-h-11 rounded-os-item border px-3 text-left text-sm text-os-fg disabled:opacity-60",
-                      picked ? "border-os-accent-ink bg-os-hover" : "border-os-container hover:bg-os-hover",
+                      "min-h-11 rounded-os-item border px-3 text-left text-sm text-foreground disabled:opacity-60",
+                      picked ? "border-os-accent-ink bg-os-hover" : "border-border hover:bg-os-hover",
                     )}
                   >
                     {option}

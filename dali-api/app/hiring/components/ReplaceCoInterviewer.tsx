@@ -182,7 +182,7 @@ export function ReplaceCoInterviewer({
                 />
               </div>
               {roster != null && candidates.length === 0 && (
-                <p className="mt-2 text-sm text-os-grey">No eligible interviewers for this seat.</p>
+                <p className="mt-2 text-sm text-muted-foreground">No eligible interviewers for this seat.</p>
               )}
             </div>
             <ModalFooter onCancel={close}>

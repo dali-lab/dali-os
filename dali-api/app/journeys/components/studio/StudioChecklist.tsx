@@ -15,8 +15,8 @@ function StateMark({ mode, state }: { mode: CheckMode; state: CriterionResult["s
     <span
       className={cn(
         "mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full",
-        state === "pass" && "bg-os-green text-os-bg",
-        state === "fail" && (mode === "mentor" ? "bg-destructive text-os-bg" : "border-2 border-os-container"),
+        state === "pass" && "bg-os-green text-background",
+        state === "fail" && (mode === "mentor" ? "bg-destructive text-background" : "border-2 border-border"),
       )}
       aria-label={state === "pass" ? "Done" : "Not yet"}
     >
@@ -43,7 +43,7 @@ export function StudioChecklist({
         if (rows.length === 0) return null;
         return (
           <section key={mode} aria-labelledby={`checks-${mode}`}>
-            <h3 id={`checks-${mode}`} className="text-xs font-medium text-os-grey">
+            <h3 id={`checks-${mode}`} className="text-xs font-medium text-muted-foreground">
               {title}
             </h3>
             <p className="mt-0.5 text-xs text-os-muted">{hint}</p>

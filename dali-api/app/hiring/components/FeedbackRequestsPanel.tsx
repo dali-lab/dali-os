@@ -65,7 +65,7 @@ export function FeedbackRequestsPanel({ cycleId, domainId }: { cycleId: string; 
       action={open > 0 ? <Pill dot="waiting">{open} open</Pill> : undefined}
     >
       {failed ? (
-        <p className="text-sm text-os-red">Couldn't load feedback requests. Refresh to try again.</p>
+        <p className="text-sm text-destructive">Couldn't load feedback requests. Refresh to try again.</p>
       ) : rows === null ? (
         <Spinner label="Loading feedback requests" />
       ) : rows.length === 0 ? (
@@ -79,9 +79,9 @@ export function FeedbackRequestsPanel({ cycleId, domainId }: { cycleId: string; 
               <div className="flex min-w-0 flex-col gap-0.5">
                 <span className="text-sm font-medium text-foreground">
                   {r.applicantName}
-                  {!domainId && <span className="text-os-grey"> · {r.domainName}</span>}
+                  {!domainId && <span className="text-muted-foreground"> · {r.domainName}</span>}
                 </span>
-                <span className="text-sm text-os-grey">
+                <span className="text-sm text-muted-foreground">
                   {r.applicantEmail ? (
                     <a href={`mailto:${r.applicantEmail}`} className="hover:underline">
                       {r.applicantEmail}
@@ -93,7 +93,7 @@ export function FeedbackRequestsPanel({ cycleId, domainId }: { cycleId: string; 
                 </span>
               </div>
               {r.answeredAt ? (
-                <span className="text-sm text-os-grey">
+                <span className="text-sm text-muted-foreground">
                   Answered {formatDay(r.answeredAt)}
                   {r.answeredByName ? ` by ${r.answeredByName}` : ""}
                 </span>

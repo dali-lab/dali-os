@@ -107,7 +107,7 @@ export function ImageFace({ item, selected }: { item: CanvasItem; selected: bool
       {item.src ? (
         <img src={item.src} alt={item.alt ?? ""} draggable={false} className="pointer-events-none h-full w-full object-cover" />
       ) : (
-        <div className="grid h-full w-full place-items-center text-os-grey">
+        <div className="grid h-full w-full place-items-center text-muted-foreground">
           <ImageIcon className="h-8 w-8" aria-hidden />
         </div>
       )}

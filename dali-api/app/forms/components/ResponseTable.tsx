@@ -59,7 +59,7 @@ export function ResponseTable<R>({
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm min-w-[640px]">
-        <thead className="text-os-grey text-xs">
+        <thead className="text-muted-foreground text-xs">
           <tr>
             {lead.map((c) => (
               <th key={c.key} className={TH}>
@@ -99,7 +99,7 @@ export function ResponseTable<R>({
         </thead>
         <tbody>
           {rows.length === 0 && empty != null && (
-            <tr className="border-t border-os-container">
+            <tr className="border-t border-border">
               <td colSpan={span} className="px-4 py-8 text-center text-sm text-muted-foreground">
                 {empty}
               </td>
@@ -109,7 +109,7 @@ export function ResponseTable<R>({
             <tr
               key={rowKey(r)}
               onClick={() => onOpen(r)}
-              className="border-t border-os-container hover:bg-os-card-hover cursor-pointer"
+              className="border-t border-border hover:bg-os-card-hover cursor-pointer"
             >
               {lead.map((c, i) => (
                 <td

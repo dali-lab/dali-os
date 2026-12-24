@@ -18,7 +18,7 @@ describe("field and control primitives", () => {
     "%s draws focus with the focus-ring token",
     (file) => {
       const code = src(file);
-      expect(code).toContain("ring-os-focus");
+      expect(code).toMatch(/ring-(ring|os-focus)/);
       expect(code).not.toMatch(/focus(?:-visible|-within)?:ring-os-accent-ink/);
     },
   );

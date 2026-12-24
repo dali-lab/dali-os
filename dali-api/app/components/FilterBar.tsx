@@ -230,7 +230,7 @@ export function FilterBar({
           <ListFilter className="h-4 w-4" aria-hidden />
           Filter
           {activeCount > 0 && (
-            <span className="-mr-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-os-container px-1.5 text-xs font-bold text-foreground">
+            <span className="-mr-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-muted px-1.5 text-xs font-bold text-foreground">
               {activeCount}
             </span>
           )}
@@ -246,7 +246,7 @@ export function FilterBar({
                 onClick={() => setStageKey(col.key)}
                 className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm text-foreground transition-colors hover:bg-os-hover focus-visible:bg-os-hover focus-visible:outline-none"
               >
-                {col.icon && <col.icon className="h-4 w-4 shrink-0 text-os-grey" aria-hidden />}
+                {col.icon && <col.icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />}
                 {col.prefix && <span className="shrink-0 text-xs text-os-muted">{col.prefix}</span>}
                 <span className="truncate">{col.label}</span>
                 <span className="ml-auto flex items-center gap-1.5">
@@ -264,7 +264,7 @@ export function FilterBar({
                 <button
                   type="button"
                   onClick={() => setStageKey(null)}
-                  className="mr-1 text-os-grey hover:text-foreground"
+                  className="mr-1 text-muted-foreground hover:text-foreground"
                 >
                   Filters /
                 </button>
@@ -310,7 +310,7 @@ export function FilterBar({
 function FilterChip({ column }: { column: FilterBarColumn }) {
   return (
     <div className="flex h-8 items-center overflow-hidden rounded-lg border border-os-container-hi text-sm transition-colors touch:h-[42px]">
-      <span className="flex h-full items-center gap-1.5 pl-2.5 pr-2 text-os-grey">
+      <span className="flex h-full items-center gap-1.5 pl-2.5 pr-2 text-muted-foreground">
         {column.icon && <column.icon className="h-3.5 w-3.5" aria-hidden />}
         {column.label}
       </span>
@@ -320,7 +320,7 @@ function FilterChip({ column }: { column: FilterBarColumn }) {
           <button
             type="button"
             aria-label={`${column.label}: ${column.detail ?? column.summary}. Edit`}
-            className="flex h-full max-w-[220px] items-center gap-1 border-l border-os-container px-2 font-semibold text-foreground transition-colors hover:bg-os-hover focus-visible:bg-os-hover focus-visible:outline-none"
+            className="flex h-full max-w-[220px] items-center gap-1 border-l border-border px-2 font-semibold text-foreground transition-colors hover:bg-os-hover focus-visible:bg-os-hover focus-visible:outline-none"
           >
             <span className="truncate">{column.summary}</span>
             <ChevronDown
@@ -336,7 +336,7 @@ function FilterChip({ column }: { column: FilterBarColumn }) {
         type="button"
         onClick={column.onClear}
         aria-label={`Remove ${column.label} filter`}
-        className="flex h-full w-7 items-center justify-center border-l border-os-container touch:w-[40px] text-os-muted transition-colors hover:bg-os-hover hover:text-foreground focus-visible:bg-os-hover focus-visible:outline-none"
+        className="flex h-full w-7 items-center justify-center border-l border-border touch:w-[40px] text-os-muted transition-colors hover:bg-os-hover hover:text-foreground focus-visible:bg-os-hover focus-visible:outline-none"
       >
         <X className="h-3.5 w-3.5" />
       </button>

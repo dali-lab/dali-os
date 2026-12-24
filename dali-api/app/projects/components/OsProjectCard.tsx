@@ -24,7 +24,7 @@ export type OsProjectCardProject = {
 /** The tag sits on a cover photo, so it gets an opaque plate under its grey. */
 function OnCover({ dot, title, children }: { dot: StatusMeaning; title?: string; children: string }) {
   return (
-    <span title={title} className="inline-flex rounded-full bg-os-raised">
+    <span title={title} className="inline-flex rounded-full bg-popover">
       <Pill dot={dot}>{children}</Pill>
     </span>
   );
@@ -68,7 +68,7 @@ export function OsProjectCard({
     // the settle back out (300ms), which is what keeps it from feeling stepped.
     <Link
       to={`/projects/${project.id}`}
-      className={`group flex flex-col overflow-hidden rounded-os-card bg-os-card transition-[background-color,transform,box-shadow] duration-300 ease-[cubic-bezier(0.2,0.8,0.3,1)] hover:bg-os-card-hover hover:shadow-[0_12px_28px_-10px_var(--color-os-shadow)] hover:duration-200 motion-safe:hover:-translate-y-1 ${fill ? "h-full" : ""}`}
+      className={`group flex flex-col overflow-hidden rounded-os-card bg-card transition-[background-color,transform,box-shadow] duration-300 ease-[cubic-bezier(0.2,0.8,0.3,1)] hover:bg-os-card-hover hover:shadow-[0_12px_28px_-10px_var(--color-os-shadow)] hover:duration-200 motion-safe:hover:-translate-y-1 ${fill ? "h-full" : ""}`}
     >
       <div className={`relative overflow-hidden ${fill ? "min-h-0 flex-1" : ""}`}>
         <ProjectCoverImage
@@ -92,10 +92,10 @@ export function OsProjectCard({
         {project.firstTermCode && (
           <span className="flex items-center gap-2">
             <Pill>{project.firstTermCode}</Pill>
-            <span className="text-xs text-os-grey">Start term</span>
+            <span className="text-xs text-muted-foreground">Start term</span>
           </span>
         )}
-        <span className="mt-auto flex min-w-0 items-center gap-2.5 text-sm text-os-grey">
+        <span className="mt-auto flex min-w-0 items-center gap-2.5 text-sm text-muted-foreground">
           {first ? (
             <>
               <OrgAvatar org={first} size="xs" />

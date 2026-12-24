@@ -5,7 +5,7 @@ function Tile({ value, label, amber }: { value: string; label: string; amber?: b
   return (
     <div>
       <p className={cn("text-3xl font-semibold tabular-nums", amber ? "text-os-amber" : "text-foreground")}>{value}</p>
-      <p className="mt-1 text-sm text-os-grey">{label}</p>
+      <p className="mt-1 text-sm text-muted-foreground">{label}</p>
     </div>
   );
 }

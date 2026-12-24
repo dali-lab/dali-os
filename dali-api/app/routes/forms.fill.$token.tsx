@@ -199,7 +199,7 @@ export default function MemberFormFill() {
   const data = useLoaderData<typeof loader>();
   if (data.accessDenied) {
     return (
-      <div className="os-shell min-h-screen bg-os-bg text-foreground">
+      <div className="os-shell min-h-screen bg-background text-foreground">
         <MemberFormShell allowExit>
           <div className="text-center py-10">
             <PageTitle>
@@ -216,7 +216,7 @@ export default function MemberFormFill() {
   }
   if ("closed" in data) {
     return (
-      <div className="os-shell min-h-screen bg-os-bg text-foreground">
+      <div className="os-shell min-h-screen bg-background text-foreground">
         <MemberFormShell allowExit editFormHref={data.editFormHref}>
           <div className="text-center py-10">
             <PageTitle>
@@ -239,7 +239,7 @@ export default function MemberFormFill() {
   }
   if (data.alreadySubmitted) {
     return (
-      <div className="os-shell min-h-screen bg-os-bg text-foreground">
+      <div className="os-shell min-h-screen bg-background text-foreground">
         <MemberFormShell allowExit editFormHref={data.editFormHref}>
           <div className="text-center py-10">
             <PageTitle>
@@ -273,7 +273,7 @@ export default function MemberFormFill() {
     );
   }
   return (
-    <div className="os-shell min-h-screen bg-os-bg text-foreground">
+    <div className="os-shell min-h-screen bg-background text-foreground">
       <MemberFormShell allowExit flush={Boolean(data.tileSeed)} editFormHref={data.editFormHref}>
         <MemberFormFillView
           data={data}

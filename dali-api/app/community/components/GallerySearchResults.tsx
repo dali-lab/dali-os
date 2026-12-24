@@ -2,7 +2,7 @@ import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { photoCount } from "~/community/lib/gallery";
 
 export function SearchCount({ total }: { total: number }) {
-  return <p className="text-sm text-os-grey">{photoCount(total)}</p>;
+  return <p className="text-sm text-muted-foreground">{photoCount(total)}</p>;
 }
 
 export function NoSearchMatches({ q, contentSearch }: { q: string; contentSearch: boolean }) {

@@ -17,7 +17,7 @@ import {
 function Field({ label, warn, children }: { label: string; warn?: boolean; children: ReactNode }) {
   return (
     <>
-      <dt className="text-os-grey">{label}</dt>
+      <dt className="text-muted-foreground">{label}</dt>
       <dd className={cn("min-w-0 break-words", warn ? "text-os-amber" : "text-foreground")}>{children}</dd>
     </>
   );
@@ -45,7 +45,7 @@ function DecisionButton({
         e.stopPropagation();
         onClick();
       }}
-      className={buttonClasses("secondary", "sm", active ? "ring-1 ring-os-focus" : undefined)}
+      className={buttonClasses("secondary", "sm", active ? "ring-1 ring-ring" : undefined)}
     >
       <StatusMark meaning={meaning} />
       {children}
@@ -105,7 +105,7 @@ export function RenewalCard({
           onKeyDown={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}
         >
-          <span className="text-os-grey">PI</span>
+          <span className="text-muted-foreground">PI</span>
           <Select
             ariaLabel={`PI for ${card.name}`}
             value={card.piUserId ?? ""}
@@ -165,7 +165,7 @@ export function RenewalCard({
       )}
       {expanded && (
         <div
-          className="mt-3 border-t border-os-container pt-3"
+          className="mt-3 border-t border-border pt-3"
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}
         >

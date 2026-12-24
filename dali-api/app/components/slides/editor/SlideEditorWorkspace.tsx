@@ -50,10 +50,10 @@ export function SlideEditorWorkspace({
     <div className="flex h-full flex-col md:flex-row">
       <aside
         aria-label="Slides"
-        className="flex max-h-64 shrink-0 flex-col border-b border-os-container md:max-h-none md:w-64 md:border-b-0 md:border-r"
+        className="flex max-h-64 shrink-0 flex-col border-b border-border md:max-h-none md:w-64 md:border-b-0 md:border-r"
       >
         <div className="flex h-12 shrink-0 items-center justify-between pl-5 pr-3">
-          <h3 className="text-xs font-medium text-os-grey">
+          <h3 className="text-xs font-medium text-muted-foreground">
             Slides <span className="tabular-nums text-os-muted">{slides.length}</span>
           </h3>
           <button
@@ -94,7 +94,7 @@ export function SlideEditorWorkspace({
                 onChange={(layout) => updateSlide(changeSlideLayout(slide, layout))}
               />
             </div>
-            <div className="mt-5 overflow-hidden rounded-os-item ring-1 ring-os-container">
+            <div className="mt-5 overflow-hidden rounded-os-item ring-1 ring-border">
               <SlideCanvas slide={slide} number={index + 1} />
             </div>
             <div className="mt-8">
@@ -105,7 +105,7 @@ export function SlideEditorWorkspace({
           <div className="grid h-full place-items-center p-6 text-center">
             <div>
               <Presentation className="mx-auto h-8 w-8 text-os-muted" aria-hidden />
-              <p className="mt-3 text-os-grey">This module has no slides yet.</p>
+              <p className="mt-3 text-muted-foreground">This module has no slides yet.</p>
               <button type="button" onClick={() => insertAfter(createSlide("title"), -1)} className={buttonClasses("primary", "md", "mt-5")}>
                 <Plus className="h-4 w-4" aria-hidden />
                 Add the first slide

@@ -22,19 +22,19 @@ export function ApplicationTimeline({ entries }: { entries: TimelineEntry[] }) {
       {entries.map((e) => (
         <li
           key={e.id}
-          className="flex flex-wrap items-center justify-between gap-3 rounded-os-item bg-os-raised px-4 py-3 border border-os-container"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-os-item bg-popover px-4 py-3 border border-border"
         >
           <div className="flex min-w-0 flex-col gap-0.5">
             <span className="text-sm font-semibold text-foreground">{e.label}</span>
             {(e.detail || e.by) && (
-              <span className="text-sm text-os-grey">
+              <span className="text-sm text-muted-foreground">
                 {[e.detail, e.by ? `by ${e.by}` : null].filter(Boolean).join(" · ")}
               </span>
             )}
           </div>
           <div className="flex shrink-0 items-center gap-3">
             <Pill dot={e.tone}>{e.badge}</Pill>
-            <span className="text-sm text-os-grey tabular-nums">
+            <span className="text-sm text-muted-foreground tabular-nums">
               {new Date(e.at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
             </span>
           </div>

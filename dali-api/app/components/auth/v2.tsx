@@ -45,7 +45,7 @@ export function AuthShellV2({
   children: ReactNode;
 }) {
   return (
-    <div className="os-shell flex min-h-screen w-full bg-os-bg font-os text-foreground antialiased">
+    <div className="os-shell flex min-h-screen w-full bg-background font-os text-foreground antialiased">
       <aside className="sticky top-0 isolate hidden h-screen w-1/2 shrink-0 flex-col self-start overflow-hidden bg-os-nav md:flex">
         <div className="relative z-[1] flex min-h-0 flex-1 flex-col justify-center gap-6 px-12 pb-8 pt-12 lg:px-16">
           <span className="font-os-logo text-2xl font-semibold text-os-accent-ink motion-safe:animate-auth-rise">
@@ -62,7 +62,7 @@ export function AuthShellV2({
             </span>
           </h2>
           <p
-            className="max-w-sm text-base leading-relaxed text-os-grey motion-safe:animate-auth-rise"
+            className="max-w-sm text-base leading-relaxed text-muted-foreground motion-safe:animate-auth-rise"
             style={{ animationDelay: "260ms" }}
           >
             {brand?.sub ?? "Dartmouth's experiential learning lab, where students build real products for real partners."}
@@ -143,7 +143,7 @@ export function AuthInput({
   const inputId = id ?? `auth-${label.toLowerCase().replace(/\s+/g, "-")}`;
   return (
     <label htmlFor={inputId} className="flex flex-col gap-1.5">
-      <span className="flex items-baseline justify-between text-xs font-semibold text-os-grey">
+      <span className="flex items-baseline justify-between text-xs font-semibold text-muted-foreground">
         {label}
         {hint && <span className="font-normal text-os-muted">{hint}</span>}
       </span>
@@ -155,16 +155,16 @@ export function AuthInput({
 export function AuthDivider({ label = "or" }: { label?: string }) {
   return (
     <div className="my-5 flex items-center gap-3 text-xs font-semibold text-os-muted" role="separator">
-      <span className="h-px flex-1 bg-os-container" />
+      <span className="h-px flex-1 bg-muted" />
       {label}
-      <span className="h-px flex-1 bg-os-container" />
+      <span className="h-px flex-1 bg-muted" />
     </div>
   );
 }
 
 export function AuthFooterLink({ prompt, label, to }: { prompt: string; label: string; to: string }) {
   return (
-    <p className="mt-6 text-sm text-os-grey">
+    <p className="mt-6 text-sm text-muted-foreground">
       {prompt}{" "}
       <Link to={to} className="font-semibold text-os-accent-ink transition-colors hover:text-os-accent-hover">
         {label}

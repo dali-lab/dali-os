@@ -79,7 +79,7 @@ export function SectionNavDesktop({
               onClick={() => scrollToSection(s.id)}
               className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-os-item text-sm transition text-left ${
                 isActive
-                  ? "bg-os-container text-foreground font-semibold"
+                  ? "bg-muted text-foreground font-semibold"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground"
               }`}
             >

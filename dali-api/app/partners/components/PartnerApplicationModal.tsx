@@ -289,7 +289,7 @@ export function PartnerApplicationModal({
               </div>
             )}
             {!isCreate && detail && (
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-os-grey">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
                 <Pill dot={STAGE_TONE[detail.application.stage]}>
                   {PARTNER_STAGE_LABELS[detail.application.stage]}
                 </Pill>
@@ -461,7 +461,7 @@ export function PartnerApplicationModal({
                     />
                   )}
                   {tab === "details" && (
-                    <div className="os-form flex flex-col divide-y divide-os-container">
+                    <div className="os-form flex flex-col divide-y divide-border">
                       <DetailsTab
                         applicationId={detail.application.id}
                         summary={detail.application.summary}
@@ -525,7 +525,7 @@ export function PartnerApplicationModal({
               </div>
               <aside
                 aria-label="Application properties"
-                className="os-form mt-8 flex min-w-0 flex-col divide-y divide-os-container border-t border-os-container pt-4 md:mt-0 md:border-l md:border-t-0 md:pl-6 md:pt-0"
+                className="os-form mt-8 flex min-w-0 flex-col divide-y divide-border border-t border-border pt-4 md:mt-0 md:border-l md:border-t-0 md:pl-6 md:pt-0"
               >
                 <PropertyRail
                   sections="status"

@@ -44,8 +44,8 @@ export function BookingPageBar({ url, onCopy }: { url: string; onCopy: () => voi
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <span className="text-sm text-os-grey">Your booking page</span>
-        <code className="truncate rounded-lg bg-os-raised px-2.5 py-1 text-sm text-foreground border border-os-container">{shortUrl(url)}</code>
+        <span className="text-sm text-muted-foreground">Your booking page</span>
+        <code className="truncate rounded-lg bg-popover px-2.5 py-1 text-sm text-foreground border border-border">{shortUrl(url)}</code>
         <Button variant="ghost" onClick={onCopy}>
           Copy
         </Button>
@@ -66,15 +66,15 @@ function LinkRow({
 }) {
   const paused = link.pausedAt !== null;
   return (
-    <li className="flex items-center gap-4 border-b border-os-container px-4 py-3 last:border-0">
+    <li className="flex items-center gap-4 border-b border-border px-4 py-3 last:border-0">
       <LinkArtIcon linkId={link.id} artSalt={link.artSalt} size={40} muted={paused} />
       <div className="min-w-0 flex-1">
         <Link to={editLinkPath(link.id)} className="block truncate text-sm font-semibold text-foreground hover:underline">
           {link.title}
         </Link>
-        <p className="truncate text-sm text-os-grey">{kindSummary(link)}</p>
+        <p className="truncate text-sm text-muted-foreground">{kindSummary(link)}</p>
       </div>
-      <span className="hidden w-40 shrink-0 text-sm text-os-grey md:block">{AUDIENCE_LABEL[link.audience]}</span>
+      <span className="hidden w-40 shrink-0 text-sm text-muted-foreground md:block">{AUDIENCE_LABEL[link.audience]}</span>
       <span className="hidden w-28 shrink-0 text-sm text-foreground sm:block">
         {paused ? <Pill>Paused</Pill> : upcomingLabel(link.upcomingCount)}
       </span>
@@ -138,7 +138,7 @@ export function BookedList({
         )}
       </div>
       {rows.length === 0 ? (
-        <p className="text-sm text-os-grey">
+        <p className="text-sm text-muted-foreground">
           {filterTitle ? "Nobody has booked this link yet." : "Nobody has booked time with you in the next 7 days."}
         </p>
       ) : (
@@ -146,7 +146,7 @@ export function BookedList({
           {rows.map((row) => (
             <li
               key={row.key}
-              className="grid grid-cols-[6rem_5rem_1fr_auto] items-center gap-x-4 border-b border-os-container py-2.5 text-sm md:grid-cols-[7rem_6rem_1fr_12rem_3rem]"
+              className="grid grid-cols-[6rem_5rem_1fr_auto] items-center gap-x-4 border-b border-border py-2.5 text-sm md:grid-cols-[7rem_6rem_1fr_12rem_3rem]"
             >
               <span className="font-semibold text-foreground">{bookingDate(row, timezone)}</span>
               <span className="text-foreground">{bookingTime(row, timezone)}</span>
@@ -159,7 +159,7 @@ export function BookedList({
                   </>
                 )}
               </span>
-              <span className="hidden truncate text-os-grey md:block">{row.linkTitle}</span>
+              <span className="hidden truncate text-muted-foreground md:block">{row.linkTitle}</span>
               {row.meetingId ? (
                 <Link to={`/calendar/meeting/${row.meetingId}`} className="text-right font-semibold text-os-accent-ink hover:underline">
                   Open
@@ -194,7 +194,7 @@ function FirstVisit({
           A booking link lets anyone, in DALI or not, pick a time from your open hours. The meeting lands on both
           calendars with a Google Meet link.
         </p>
-        <p className="text-sm text-os-grey">
+        <p className="text-sm text-muted-foreground">
           Your working hours: {hoursSummary} ·{" "}
           <Link to={HOURS_PATH} className="font-semibold text-os-accent-ink hover:underline">
             Edit hours

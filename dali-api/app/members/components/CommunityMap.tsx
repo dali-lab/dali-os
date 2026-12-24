@@ -449,13 +449,13 @@ function EdgePinButton({
       {pin.count}
       <span
         className={cn(
-          "absolute max-w-[120px] truncate whitespace-nowrap text-xs font-semibold text-os-grey",
+          "absolute max-w-[120px] truncate whitespace-nowrap text-xs font-semibold text-muted-foreground",
           EDGE_LABEL_CLASS[pin.side],
         )}
       >
         {pin.label}
       </span>
-      <Chevron className={cn("absolute h-3 w-3 text-os-grey", EDGE_CHEVRON_CLASS[pin.side])} aria-hidden />
+      <Chevron className={cn("absolute h-3 w-3 text-muted-foreground", EDGE_CHEVRON_CLASS[pin.side])} aria-hidden />
     </button>
   );
 }

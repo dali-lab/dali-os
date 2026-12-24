@@ -22,13 +22,13 @@ export function SettingsSection({
     <section
       id={id}
       aria-labelledby={`${id}-title`}
-      className="grid scroll-mt-6 gap-4 border-t border-os-container pt-8 first:border-t-0 first:pt-0 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-10"
+      className="grid scroll-mt-6 gap-4 border-t border-border pt-8 first:border-t-0 first:pt-0 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-10"
     >
       <div className="flex flex-col gap-1">
         <h2 id={`${id}-title`} className={sectionTitle}>
           {title}
         </h2>
-        <p className="text-sm text-os-grey">{description}</p>
+        <p className="text-sm text-muted-foreground">{description}</p>
         {action && <div className="mt-3">{action}</div>}
       </div>
       <div className="min-w-0">{children}</div>
@@ -51,7 +51,7 @@ export function SettingRow({
     <div className={cn("flex items-center justify-between gap-6 px-6 py-4", className)}>
       <div className="min-w-0">
         <p className="text-base text-foreground">{label}</p>
-        {help && <p className="mt-0.5 text-sm text-os-grey">{help}</p>}
+        {help && <p className="mt-0.5 text-sm text-muted-foreground">{help}</p>}
       </div>
       <div className="shrink-0">{control}</div>
     </div>
@@ -64,7 +64,7 @@ export function SettingsIconTile({ children, accent = false }: { children: React
     <span
       className={cn(
         "flex h-9 w-9 shrink-0 items-center justify-center rounded-os-item",
-        accent ? "bg-os-accent-ink/15 text-os-accent-ink" : "bg-os-well text-os-grey",
+        accent ? "bg-os-accent-ink/15 text-os-accent-ink" : "bg-os-well text-muted-foreground",
       )}
       aria-hidden
     >
@@ -78,7 +78,7 @@ export const settingsDangerBtn =
   "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-destructive/40 px-3 py-1.5 text-sm font-semibold text-destructive transition-colors hover:bg-destructive/10 disabled:cursor-not-allowed disabled:opacity-50";
 
 /** A divided list on the settings surface. */
-export const settingsList = "rounded-os-card bg-os-card divide-y divide-os-container border border-os-container";
+export const settingsList = "rounded-os-card bg-card divide-y divide-border border border-border";
 
 export function SettingsEmptyRow({ children }: { children: ReactNode }) {
   return <li className="px-6 py-10 text-center text-sm text-os-muted">{children}</li>;

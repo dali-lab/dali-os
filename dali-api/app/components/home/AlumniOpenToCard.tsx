@@ -9,7 +9,7 @@ export const NOTHING_ON_LINE =
 export function AlumniOpenToCard({ openTo }: { openTo: OpenToChoices }) {
   const on = openToLine(openTo);
   return (
-    <section aria-label="Open to" className="mt-4 flex items-center gap-4 rounded-xl bg-os-card py-3.5 pl-5 pr-5">
+    <section aria-label="Open to" className="mt-4 flex items-center gap-4 rounded-xl bg-card py-3.5 pl-5 pr-5">
       <div className="flex shrink-0 gap-1" aria-hidden>
         {OPEN_TO_CHOICES.map((c) =>
           openTo[c.key] ? (
@@ -22,7 +22,7 @@ export function AlumniOpenToCard({ openTo }: { openTo: OpenToChoices }) {
       <div className="flex min-w-0 grow flex-col gap-0.5">
         <div className="text-sm font-bold text-os-muted">Open to</div>
         <div className="text-md font-bold text-foreground">{on ?? NOTHING_ON_HEADING}</div>
-        {!on && <div className="text-sm text-os-grey">{NOTHING_ON_LINE}</div>}
+        {!on && <div className="text-sm text-muted-foreground">{NOTHING_ON_LINE}</div>}
       </div>
       <Link to="/profile" className={buttonClasses("primary", "md", "shrink-0")}>
         Change

@@ -22,9 +22,9 @@ export function modalCardClass(size?: string) {
 export function useOsChrome() {
   return {
     /** A panel surface: a settings card, an inline form, a section header. */
-    card: "rounded-os-card bg-os-card border border-os-container",
+    card: "rounded-os-card bg-card border border-border",
     /** A page's large surfaces — a full-width table, a grid, a long form. */
-    panel: "rounded-os-card bg-os-card border border-os-container",
+    panel: "rounded-os-card bg-card border border-border",
     /** A hand-rolled popover: the dress the floating primitives wear. */
     popover: OS_SURFACE_CLASS,
     pageTitle: PAGE_TITLE_CLASS,
@@ -38,9 +38,9 @@ export function useOsChrome() {
     sectionTitle: "text-base font-semibold text-foreground",
     /** A panel's heading. The design labels its panels with an eyebrow. */
     heading:
-      "inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-os-grey",
+      "inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground",
     /** The glyph in that heading — the design keeps its panel labels monochrome. */
-    headingIcon: "w-3.5 h-3.5 text-os-grey",
+    headingIcon: "w-3.5 h-3.5 text-muted-foreground",
     /** Lays out a form's captions. Fields draw their own look. */
     formClass: "os-form",
     /** A caption stacked over its field. */
@@ -48,12 +48,12 @@ export function useOsChrome() {
     /** Corners for a nested well that isn't a field (a picker's result list). */
     fieldRadius: "rounded-os-item",
     /** Explanatory copy under a heading. The design sets its body at 14px. */
-    bodyText: "text-sm text-os-grey",
+    bodyText: "text-sm text-muted-foreground",
     panelPad: "p-5",
     cardPad: "p-4",
     /** An icon-only control: week arrows, refresh, reset, remove. */
     iconBtn:
-      "rounded-os-item p-1.5 text-os-grey transition-colors hover:bg-os-container hover:text-foreground",
+      "rounded-os-item p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
     /** The glyph inside a button. */
     actionIcon: "h-4 w-4",
   };

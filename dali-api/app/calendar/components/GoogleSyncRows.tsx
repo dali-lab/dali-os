@@ -16,8 +16,8 @@ export function GoogleUpdatedLine({ updated }: { updated: GoogleSyncState["updat
 
 function InfoRow({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-os-item bg-os-card px-4 py-3">
-      <p className="min-w-0 flex-1 text-sm text-os-grey">{children}</p>
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-os-item bg-card px-4 py-3">
+      <p className="min-w-0 flex-1 text-sm text-muted-foreground">{children}</p>
       {action}
     </div>
   );

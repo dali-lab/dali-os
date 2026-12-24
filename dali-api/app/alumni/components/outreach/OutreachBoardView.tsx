@@ -71,7 +71,7 @@ function InitiativeHeader({ initiative, count }: { initiative: OutreachInitiativ
               data-role-chip={open === 0 ? "filled" : "open"}
               className={cn(
                 "rounded-full border px-2 py-0.5 text-xs",
-                open === 0 ? "inline-flex items-center gap-1.5 border-transparent bg-os-tag text-foreground" : "border-dashed border-os-container text-muted-foreground",
+                open === 0 ? "inline-flex items-center gap-1.5 border-transparent bg-os-tag text-foreground" : "border-dashed border-border text-muted-foreground",
               )}
             >
               {open === 0 && <StatusMark meaning="done" className="h-[6px] w-[6px]" />}

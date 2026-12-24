@@ -25,7 +25,7 @@ const TERMS_HEAD = 3;
 const TERMS_TAIL = 3;
 function TermChip({ code }: { code: string }) {
   return (
-    <span className="rounded-os-item bg-os-container px-3 py-1 text-sm font-semibold text-foreground">
+    <span className="rounded-os-item bg-muted px-3 py-1 text-sm font-semibold text-foreground">
       {code}
     </span>
   );
@@ -44,7 +44,7 @@ function TermsChips({ terms }: { terms: { code: string }[] }) {
           <button
             type="button"
             onClick={() => setExpanded(false)}
-            className="rounded-os-item px-2.5 py-1 text-sm font-medium text-os-grey transition-colors hover:text-foreground"
+            className="rounded-os-item px-2.5 py-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
             Show less
           </button>
@@ -66,7 +66,7 @@ function TermsChips({ terms }: { terms: { code: string }[] }) {
         type="button"
         onClick={() => setExpanded(true)}
         aria-label={`Show ${hidden} more terms`}
-        className="rounded-os-item bg-os-container/60 px-3 py-1 text-sm font-semibold text-os-grey transition-colors hover:bg-os-container hover:text-foreground"
+        className="rounded-os-item bg-muted/60 px-3 py-1 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
       >
         +{hidden}
       </button>

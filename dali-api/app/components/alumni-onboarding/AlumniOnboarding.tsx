@@ -81,7 +81,7 @@ function StepHeader({ eyebrow, title, sub }: { eyebrow: string; title: string; s
     <div className="mb-6 flex flex-col gap-2">
       <div className="text-sm font-bold text-os-muted">{eyebrow}</div>
       <h1 className="font-os text-[28px] font-extrabold leading-[34px] tracking-tight text-foreground">{title}</h1>
-      <p className="text-[15px] leading-normal text-os-grey">{sub}</p>
+      <p className="text-[15px] leading-normal text-muted-foreground">{sub}</p>
     </div>
   );
 }
@@ -337,7 +337,7 @@ function WorkHistory({ data }: { data: OnboardingView }) {
           )}
         </span>
       </div>
-      {data.jobs.length === 0 && !adding ? <p className="py-2 text-sm text-os-grey">No jobs added yet.</p> : null}
+      {data.jobs.length === 0 && !adding ? <p className="py-2 text-sm text-muted-foreground">No jobs added yet.</p> : null}
       {adding ? (
         <div className="py-2 pl-[28px] sm:pl-[42px]">
           <JobEditor job={null} close={() => setAdding(false)} />
@@ -393,7 +393,7 @@ function DetailRow({
         <div className={cn(labelWidth, "shrink-0 text-sm text-os-muted")}>{label}</div>
         <div className="flex min-w-0 grow flex-col gap-px">
           <div className="text-[15px] font-semibold leading-[18px] text-foreground">{value}</div>
-          {detail ? <div className="text-sm text-os-grey">{detail}</div> : null}
+          {detail ? <div className="text-sm text-muted-foreground">{detail}</div> : null}
         </div>
         {editor && !editing ? (
           <button
@@ -454,7 +454,7 @@ function studyLine(data: OnboardingView): string | null {
 function DaliRecord({ data }: { data: OnboardingView }) {
   const { dali } = data;
   return (
-    <div className="mt-4 flex flex-col gap-3 rounded-os-card bg-os-card px-4 pb-3 pt-3.5 border border-os-container">
+    <div className="mt-4 flex flex-col gap-3 rounded-os-card bg-card px-4 pb-3 pt-3.5 border border-border">
       <div className="flex items-center justify-between pb-1">
         <span className="text-sm font-bold text-os-muted">On record at DALI</span>
       </div>
@@ -633,7 +633,7 @@ function AboutStep({
           <FieldLabel tileId="t8">For DALI events</FieldLabel>
           <div className="flex flex-col gap-2.5 sm:flex-row">
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="alumni-birthday" className="text-sm font-semibold text-os-grey">
+              <label htmlFor="alumni-birthday" className="text-sm font-semibold text-muted-foreground">
                 Birthday
               </label>
               <BirthdayField
@@ -735,7 +735,7 @@ function OpenToStep({
               key={c.key}
               className={cn(
                 "flex items-center gap-3.5 rounded-os-card p-3",
-                on ? "bg-os-card" : "border border-os-well",
+                on ? "bg-card" : "border border-os-well",
               )}
             >
               <div className="size-11 shrink-0">
@@ -748,10 +748,10 @@ function OpenToStep({
                 )}
               </div>
               <div className="flex min-w-0 grow flex-col gap-0.5">
-                <div className={cn("text-[15px] font-bold leading-[18px]", on ? "text-foreground" : "text-os-grey")}>
+                <div className={cn("text-[15px] font-bold leading-[18px]", on ? "text-foreground" : "text-muted-foreground")}>
                   {c.title}
                 </div>
-                <div className={cn("text-sm", on ? "text-os-grey" : "text-os-muted")}>{c.subtitle}</div>
+                <div className={cn("text-sm", on ? "text-muted-foreground" : "text-os-muted")}>{c.subtitle}</div>
               </div>
               <Toggle
                 tone="os"
@@ -799,7 +799,7 @@ function DoneStep({ data }: { data: OnboardingView }) {
             <RowTile id={row.tileId} size={44} />
             <div className="flex min-w-0 grow flex-col gap-0.5">
               <div className="text-md font-bold text-foreground">{row.title}</div>
-              <div className="text-sm leading-[19px] text-os-grey">{row.detail}</div>
+              <div className="text-sm leading-[19px] text-muted-foreground">{row.detail}</div>
             </div>
             <Link
               to={row.to}
@@ -838,7 +838,7 @@ function ProfileCard({ data }: { data: OnboardingView }) {
     <div
       data-testid="profile-card"
       className={cn(
-        "absolute inset-x-3 bottom-3 flex items-center gap-3 rounded-os-item border border-os-container bg-os-raised p-3 shadow-lg",
+        "absolute inset-x-3 bottom-3 flex items-center gap-3 rounded-os-item border border-border bg-popover p-3 shadow-lg",
         fadeIn,
       )}
       style={{ "--d": `${FINISH_ROWS_AT_MS}ms` } as CSSProperties}
@@ -846,7 +846,7 @@ function ProfileCard({ data }: { data: OnboardingView }) {
       <Avatar photoUrl={data.photoUrl} name={data.fullName} size="lg" />
       <div className="flex min-w-0 flex-col">
         <span className="truncate text-base font-bold text-foreground">{data.nameTag.name}</span>
-        {data.nameTag.subtitle ? <span className="truncate text-sm text-os-grey">{data.nameTag.subtitle}</span> : null}
+        {data.nameTag.subtitle ? <span className="truncate text-sm text-muted-foreground">{data.nameTag.subtitle}</span> : null}
         {city ? <span className="truncate text-sm text-os-muted">{city}</span> : null}
       </div>
     </div>
@@ -885,8 +885,8 @@ function PathCard({
       disabled={disabled}
       onClick={(e) => onClick(e.currentTarget)}
       className={cn(
-        "flex flex-1 flex-col items-start gap-3 rounded-xl border-[1.5px] bg-os-card p-5 text-left transition-colors hover:border-os-accent-ink disabled:opacity-60",
-        active ? "border-os-accent-ink" : "border-os-container",
+        "flex flex-1 flex-col items-start gap-3 rounded-xl border-[1.5px] bg-card p-5 text-left transition-colors hover:border-os-accent-ink disabled:opacity-60",
+        active ? "border-os-accent-ink" : "border-border",
       )}
     >
       <div className="flex gap-1.5">
@@ -895,7 +895,7 @@ function PathCard({
         ))}
       </div>
       <div className="text-base font-bold text-foreground">{title}</div>
-      <div className="text-sm leading-[19px] text-os-grey">{description}</div>
+      <div className="text-sm leading-[19px] text-muted-foreground">{description}</div>
       <div className={cn("mt-auto pt-1 text-sm", active ? "text-os-accent-ink" : "text-os-muted")}>{time}</div>
     </button>
   );

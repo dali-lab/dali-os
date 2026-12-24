@@ -139,10 +139,10 @@ export function CloseDateCard({ cycle, cycleStatus }: { cycle: CloseDateCycle; c
       />
 
       {/* Effective close (read-only) */}
-      <div className="flex flex-col gap-1 rounded-os-item bg-os-raised px-4 py-3 border border-os-container">
-        <span className="text-sm text-os-grey">Effective close</span>
+      <div className="flex flex-col gap-1 rounded-os-item bg-popover px-4 py-3 border border-border">
+        <span className="text-sm text-muted-foreground">Effective close</span>
         <span className="text-base font-semibold text-foreground">{formatCloseInstant(closeDate)}</span>
-        <span className="text-xs text-os-grey">
+        <span className="text-xs text-muted-foreground">
           Applications stop and the cycle moves to under review.
           {extensionActive && originalCloseDate && <> Extended from {formatCloseInstant(originalCloseDate)}.</>}
         </span>
@@ -241,7 +241,7 @@ export function ExtensionSection({
             </button>
           </Form>
           {extensionNoticeSentAt && (
-            <span className="text-xs text-os-grey">
+            <span className="text-xs text-muted-foreground">
               Last sent {formatCloseInstant(extensionNoticeSentAt)}
             </span>
           )}

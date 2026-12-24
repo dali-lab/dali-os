@@ -68,13 +68,13 @@ function RankCard({
       ref={setNodeRef}
       data-rank-card={rank + 1}
       style={{ transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined, transition }}
-      className={cn("rounded-os-item border border-os-container bg-os-card", isDragging && "relative z-10 opacity-80 shadow-lg")}
+      className={cn("rounded-os-item border border-border bg-card", isDragging && "relative z-10 opacity-80 shadow-lg")}
     >
       <div className="flex items-center gap-2 px-2 py-2">
         <button
           type="button"
           aria-label={`Drag ${label} to reorder`}
-          className="flex h-9 w-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-os-grey hover:bg-os-card-hover"
+          className="flex h-9 w-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-muted-foreground hover:bg-os-card-hover"
           {...attributes}
           {...listeners}
         >
@@ -89,14 +89,14 @@ function RankCard({
           aria-expanded={open}
           className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-sm font-medium text-foreground"
         >
-          {open ? <ChevronDown className="h-4 w-4 shrink-0 text-os-grey" aria-hidden /> : <ChevronRight className="h-4 w-4 shrink-0 text-os-grey" aria-hidden />}
+          {open ? <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden /> : <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />}
           <span className="truncate">{label}</span>
         </button>
         <IconButton label={`Move ${label} up`} icon={ArrowUp} disabled={rank === 0} onClick={() => onMove(rank - 1)} className="h-9 w-9" />
         <IconButton label={`Move ${label} down`} icon={ArrowDown} disabled={rank === count - 1} onClick={() => onMove(rank + 1)} className="h-9 w-9" />
       </div>
       {open && (
-        <div className="flex flex-col gap-4 border-t border-os-container px-4 pb-4 pt-3">
+        <div className="flex flex-col gap-4 border-t border-border px-4 pb-4 pt-3">
           <label className="flex flex-col gap-1 text-sm font-medium text-foreground">
             Choose a different {choice?.type === "reference" ? "project" : "option"}
             <Combobox
@@ -106,7 +106,7 @@ function RankCard({
               options={choiceOptions(choice)}
               onChange={(v) => onChange(block.choiceKey, v)}
             />
-            <span className="text-xs font-normal text-os-grey">The answers below stay with this rank.</span>
+            <span className="text-xs font-normal text-muted-foreground">The answers below stay with this rank.</span>
           </label>
           {block.followUpKeys.map((key) => {
             const q = byKey.get(key);
@@ -210,7 +210,7 @@ export function ResponseEditFields({ editor }: { editor: ResponseEditorState }) 
   const { data, answers, order, open, sensors, setAnswer, move, toggle } = editor;
   const byKey = useMemo(() => new Map((data?.form.questions ?? []).map((q) => [q.key, q])), [data]);
   if (editor.loadError) return <p className="text-sm text-destructive">{editor.loadError}</p>;
-  if (!data) return <p className="text-sm text-os-grey">Loading…</p>;
+  if (!data) return <p className="text-sm text-muted-foreground">Loading…</p>;
 
   const blocks = data.blocks;
   const inBlocks = blocks ? blockKeys(blocks) : new Set<string>();
@@ -229,7 +229,7 @@ export function ResponseEditFields({ editor }: { editor: ResponseEditorState }) 
       {blocks && (
         <section className="flex flex-col gap-2" aria-label="Ranking">
           <span className={heading}>Ranking</span>
-          <span className="text-xs text-os-grey">Drag or use the arrows to reorder. Each choice keeps its answers.</span>
+          <span className="text-xs text-muted-foreground">Drag or use the arrows to reorder. Each choice keeps its answers.</span>
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
             <SortableContext items={order.map(String)} strategy={verticalListSortingStrategy}>
               <ol className="flex flex-col gap-2">
@@ -269,7 +269,7 @@ export function ResponseEditFields({ editor }: { editor: ResponseEditorState }) 
 export function ResponseEditFooter({ editor, onCancel }: { editor: ResponseEditorState; onCancel: () => void }) {
   const { error, stale, dirty, saving } = editor;
   return (
-    <div className="flex flex-wrap items-center justify-end gap-3 border-t border-os-container py-3">
+    <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border py-3">
       {error ? (
         <span role="alert" className="mr-auto text-sm text-destructive">
           {error}
@@ -280,7 +280,7 @@ export function ResponseEditFooter({ editor, onCancel }: { editor: ResponseEdito
           )}
         </span>
       ) : (
-        dirty && <span className="mr-auto text-xs text-os-grey">Unsaved changes</span>
+        dirty && <span className="mr-auto text-xs text-muted-foreground">Unsaved changes</span>
       )}
       <Button variant="ghost" onClick={onCancel}>
         Cancel

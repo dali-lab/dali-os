@@ -197,19 +197,19 @@ export default function ConsentScreen({ loaderData }: Route.ComponentProps) {
   useOsShellRoot(true);
   if (!loaderData.ok) {
     return (
-      <main className="os-shell min-h-screen bg-os-bg mx-auto max-w-md p-8 text-foreground">
+      <main className="os-shell min-h-screen bg-background mx-auto max-w-md p-8 text-foreground">
         <h1 className="text-xl font-semibold">Authorization unavailable</h1>
-        <p className="mt-2 text-sm text-os-grey">{loaderData.error}</p>
+        <p className="mt-2 text-sm text-muted-foreground">{loaderData.error}</p>
       </main>
     );
   }
   const { sessionId, clientName, scopes, userEmail } = loaderData;
   return (
-    <main className="os-shell min-h-screen bg-os-bg mx-auto max-w-md p-8 text-foreground">
+    <main className="os-shell min-h-screen bg-background mx-auto max-w-md p-8 text-foreground">
       <h1 className="text-xl font-semibold">
         Authorize {clientName}?
       </h1>
-      <p className="mt-2 text-sm text-os-grey">
+      <p className="mt-2 text-sm text-muted-foreground">
         Signed in as <strong className="text-foreground">{userEmail}</strong>.
       </p>
       <p className="mt-4 text-sm text-foreground/90">
@@ -217,15 +217,15 @@ export default function ConsentScreen({ loaderData }: Route.ComponentProps) {
       </p>
       <ul className="mt-3 space-y-2">
         {scopes.length === 0 ? (
-          <li className="text-sm text-os-grey">Basic profile (no scopes requested)</li>
+          <li className="text-sm text-muted-foreground">Basic profile (no scopes requested)</li>
         ) : (
           scopes.map((s) => (
             <li
               key={s}
-              className="rounded-os-item bg-os-raised px-3 py-2 text-sm border border-os-container"
+              className="rounded-os-item bg-popover px-3 py-2 text-sm border border-border"
             >
               <code className="font-mono text-xs text-foreground">{s}</code>
-              <div className="text-xs text-os-grey">
+              <div className="text-xs text-muted-foreground">
                 {SCOPE_DESCRIPTIONS[s] ?? "Custom scope"}
               </div>
             </li>

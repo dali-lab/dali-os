@@ -27,9 +27,9 @@ export function DecisionEmailRow({
             </span>
           )}
         </div>
-        <p className="mt-0.5 text-xs text-os-grey">{slot.description}</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">{slot.description}</p>
         {email ? (
-          <p className="mt-1 truncate text-xs text-os-grey">Subject: {email.subject}</p>
+          <p className="mt-1 truncate text-xs text-muted-foreground">Subject: {email.subject}</p>
         ) : null}
       </div>
     </div>

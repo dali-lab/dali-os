@@ -31,7 +31,7 @@ import {
 } from "./task-composer-state";
 import { TextInput } from "~/components/ui/TextInput";
 
-const OFFERING_ICON = <GraduationCap className="h-[13px] w-[13px] shrink-0 text-os-grey" aria-hidden />;
+const OFFERING_ICON = <GraduationCap className="h-[13px] w-[13px] shrink-0 text-muted-foreground" aria-hidden />;
 
 /** The /task composer, floated over the line it was typed on. It lives outside
  *  the editor's DOM so ProseMirror never sees its keystrokes. */
@@ -196,7 +196,7 @@ export function TaskComposer({
         role="group"
         aria-label="New task"
         data-task-composer
-        className={cn(Z.modal, "flex flex-col gap-3 rounded-os-card border border-os-container bg-os-raised p-3 shadow-lg")}
+        className={cn(Z.modal, "flex flex-col gap-3 rounded-os-card border border-border bg-popover p-3 shadow-lg")}
         onKeyDown={(e) => {
           if (e.key === "Escape" && e.currentTarget.contains(e.target as Node) && !e.defaultPrevented) {
             e.preventDefault();
@@ -232,7 +232,7 @@ export function TaskComposer({
           />
           {fields.sprint && dated && options?.sprint && (
             <span className={cn(PROPERTY_CHIP, "hover:bg-transparent")} data-chip="sprint">
-              <Calendar className="h-[13px] w-[13px] shrink-0 text-os-grey" aria-hidden />
+              <Calendar className="h-[13px] w-[13px] shrink-0 text-muted-foreground" aria-hidden />
               Sprint {options.sprint.number}
             </span>
           )}
@@ -244,7 +244,7 @@ export function TaskComposer({
             buttonClassName={cn(PROPERTY_CHIP, "pl-2")} bare
             renderTrigger={() => (
               <>
-                {firstOwner ? <Avatar name={firstOwner.name} size="xs" /> : <User className="h-3.5 w-3.5 text-os-grey" aria-hidden />}
+                {firstOwner ? <Avatar name={firstOwner.name} size="xs" /> : <User className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />}
                 {ownerLabel(ownerIds, members, viewerId)}
               </>
             )}
@@ -295,7 +295,7 @@ export function TaskComposer({
         </div>
         {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
         <div className="flex items-center gap-2">
-          <span className={cn("ml-auto pr-1.5 text-xs", error ? "text-os-red" : "text-muted-foreground")} role={error ? "alert" : undefined}>
+          <span className={cn("ml-auto pr-1.5 text-xs", error ? "text-destructive" : "text-muted-foreground")} role={error ? "alert" : undefined}>
             {error ?? "Esc to cancel"}
           </span>
           <button type="button" onClick={() => void submit()} disabled={!canSubmit} className={buttonClasses("primary")}>

@@ -124,7 +124,7 @@ export function FormFillBody({
       )}
 
       {progress.restored && (
-        <div className="mt-4 flex items-center justify-between gap-3 rounded-os-item bg-os-raised px-3 py-2 text-sm text-muted-foreground border border-os-container">
+        <div className="mt-4 flex items-center justify-between gap-3 rounded-os-item bg-popover px-3 py-2 text-sm text-muted-foreground border border-border">
           <span>Your answers from last time are filled in</span>
           <Button type="button" variant="secondary" onClick={startOver}>
             Start over

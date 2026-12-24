@@ -146,7 +146,7 @@ function DetailsFields({
           />
         </DetailEditRow>
         <div className="col-span-2 flex flex-col gap-2 py-3">
-          <span className="flex items-center gap-2.5 text-sm text-os-grey">
+          <span className="flex items-center gap-2.5 text-sm text-muted-foreground">
             <Pencil className={ic} />
             Notes
           </span>
@@ -210,7 +210,7 @@ function DetailsFields({
         {org.showcaseConsent ? "Yes" : "No"}
       </DetailRow>
       <div className="flex flex-col gap-2 py-3">
-        <span className="flex items-center gap-2.5 text-sm text-os-grey">
+        <span className="flex items-center gap-2.5 text-sm text-muted-foreground">
           <Pencil className={ic} />
           Notes
         </span>
@@ -238,8 +238,8 @@ function MergeOrgCard({
   return (
     <section className={os.sectionShell}>
       <h2 className={os.sectionTitle}>Merge into another organization</h2>
-      <div className={cn("rounded-os-card bg-os-card border border-os-container", os.panelPad, "flex flex-col gap-3")}>
-        <p className="text-sm text-os-grey">
+      <div className={cn("rounded-os-card bg-card border border-border", os.panelPad, "flex flex-col gap-3")}>
+        <p className="text-sm text-muted-foreground">
           Members, applications, project links, activity, invites, and invoices move to the
           organization you pick. This organization is deleted. It can't be undone.
         </p>
@@ -321,7 +321,7 @@ export function SettingsTab({
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-os-card border border-destructive/30 p-5">
         <div>
           <h2 className="text-sm font-semibold text-foreground">Delete organization</h2>
-          <p className="mt-0.5 text-xs text-os-grey">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             No members, projects, applications, or pending invites. This organization can
             be removed.
           </p>

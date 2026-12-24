@@ -293,7 +293,7 @@ export default function DelibsKanban() {
           cards: items,
           className: "w-full md:min-h-[400px]",
           listClassName: "flex flex-1 flex-col gap-2 p-2",
-          renderEmpty: () => <p className="py-8 text-center text-sm text-os-grey">Empty</p>,
+          renderEmpty: () => <p className="py-8 text-center text-sm text-muted-foreground">Empty</p>,
         };
       }),
     // appMap is rebuilt every render; columnOrder/columns drive the content.
@@ -336,7 +336,7 @@ export default function DelibsKanban() {
           <p className={os.bodyText}>Drag applications between columns or reorder them. Changes save as you go.</p>
         </div>
         <div className="flex items-center gap-3">
-          {saving && <span className="text-sm text-os-grey">Saving…</span>}
+          {saving && <span className="text-sm text-muted-foreground">Saving…</span>}
           {isClosed ? (
             <Pill>Closed</Pill>
           ) : (
@@ -502,26 +502,26 @@ function DelibsCard({
             {missingReviews ? (
               <Pill dot="waiting">{missingReviews}</Pill>
             ) : (
-              <span className="text-xs text-os-grey">
+              <span className="text-xs text-muted-foreground">
                 {submittedCount}/{reviewCount} reviews
               </span>
             )}
             {avgScore !== null && (
-              <span className="rounded-full bg-os-container px-2 py-0.5 text-xs font-medium text-foreground">
+              <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-foreground">
                 avg {avgScore.toFixed(1)}
               </span>
             )}
             <ApplicantEngagementChip summary={da.emailEngagement ?? undefined} />
           </div>
           {(hasReviewers || hasInterviewers) && (
-            <div className="mt-2 space-y-2 border-t border-os-container pt-2">
+            <div className="mt-2 space-y-2 border-t border-border pt-2">
               {hasReviewers && (
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-os-grey">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     Reviewers
                   </p>
                   {reviewerNames.length > 0 && (
-                    <p className="text-xs text-os-grey">
+                    <p className="text-xs text-muted-foreground">
                       {reviewerNames.join(", ")}
                     </p>
                   )}
@@ -536,11 +536,11 @@ function DelibsCard({
               )}
               {hasInterviewers && (
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-os-grey">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     Interviewers
                   </p>
                   {interviewerNames.length > 0 && (
-                    <p className="text-xs text-os-grey">
+                    <p className="text-xs text-muted-foreground">
                       {interviewerNames.join(", ")}
                     </p>
                   )}
@@ -551,7 +551,7 @@ function DelibsCard({
                       )}
                     </div>
                   ) : (
-                    <p className="mt-0.5 text-xs italic text-os-grey">
+                    <p className="mt-0.5 text-xs italic text-muted-foreground">
                       No interview recommendation yet.
                     </p>
                   )}

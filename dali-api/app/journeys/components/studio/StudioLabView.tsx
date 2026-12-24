@@ -140,14 +140,14 @@ export function StudioLabView({
   const showFeedback = status === "changes-requested" || (status === "approved" && mentorNote);
 
   return (
-    <div className="flex h-full flex-col bg-os-bg text-foreground">
-      <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-os-container px-3">
+    <div className="flex h-full flex-col bg-background text-foreground">
+      <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border px-3">
         <div className="flex min-w-0 items-center gap-3">
           <button type="button" onClick={onExit} className={buttonClasses("ghost")}>
             <ArrowLeft className="h-4 w-4" aria-hidden />
             {exitLabel}
           </button>
-          <span className="h-5 w-px bg-os-container" aria-hidden />
+          <span className="h-5 w-px bg-muted" aria-hidden />
           <div className="min-w-0">
             <h1 className="truncate text-base font-bold">{title}</h1>
             {subtitle && <p className="truncate text-xs text-os-muted">{subtitle}</p>}
@@ -160,7 +160,7 @@ export function StudioLabView({
               <Pill dot={pill.dot}>{pill.label}</Pill>
             </span>
           )}
-          <span className="hidden text-xs tabular-nums text-os-grey md:inline" aria-live="polite">
+          <span className="hidden text-xs tabular-nums text-muted-foreground md:inline" aria-live="polite">
             {passed}/{results.length} done
           </span>
           {extraAction}
@@ -177,7 +177,7 @@ export function StudioLabView({
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <aside
           aria-label="Lab guide"
-          className="flex max-h-[45vh] shrink-0 flex-col border-b border-os-container lg:max-h-none lg:w-[360px] lg:border-b-0 lg:border-r"
+          className="flex max-h-[45vh] shrink-0 flex-col border-b border-border lg:max-h-none lg:w-[360px] lg:border-b-0 lg:border-r"
         >
           <div className="shrink-0 px-4 pt-3">
             <Tabs
@@ -195,7 +195,7 @@ export function StudioLabView({
               <div className={cn("mb-6 rounded-os-item p-4 text-sm", status === "approved" ? "bg-os-green/10" : "bg-destructive/10")}>
                 <p className={cn("font-medium", status === "approved" ? "text-os-green" : "text-destructive")}>
                   {status === "approved" ? "Approved" : "Changes requested"}
-                  {reviewerName && <span className="font-normal text-os-grey"> · {reviewerName}</span>}
+                  {reviewerName && <span className="font-normal text-muted-foreground"> · {reviewerName}</span>}
                 </p>
                 {mentorNote && <p className="mt-1.5 whitespace-pre-line leading-6 text-foreground/85">{mentorNote}</p>}
               </div>

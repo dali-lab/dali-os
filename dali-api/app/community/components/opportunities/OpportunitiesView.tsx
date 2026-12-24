@@ -86,7 +86,7 @@ function SideColumn({ data }: { data: OpportunitiesPageData }) {
                     {REFERRAL_STATUS_LABEL.Project}
                   </Link>
                 ) : (
-                  <span className="shrink-0 text-xs text-os-grey">{REFERRAL_STATUS_LABEL[referral.status]}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{REFERRAL_STATUS_LABEL[referral.status]}</span>
                 )}
               </li>
             ))}
@@ -105,7 +105,7 @@ export function OpportunitiesView({ data }: { data: OpportunitiesPageData }) {
   const [composing, setComposing] = useState<ComposerKind | null>(null);
   const defaultKind: ComposerKind = data.canPostJob ? "Job" : "ChatAsk";
   const chip =
-    "rounded-full border border-os-container px-3 py-1 text-sm text-os-grey transition-colors hover:border-os-container-hi hover:text-foreground";
+    "rounded-full border border-border px-3 py-1 text-sm text-muted-foreground transition-colors hover:border-os-container-hi hover:text-foreground";
   return (
     <div className="flex flex-col gap-6">
       <PageTitle hidden>Opportunities</PageTitle>
@@ -113,7 +113,7 @@ export function OpportunitiesView({ data }: { data: OpportunitiesPageData }) {
         <div className="flex min-w-0 flex-1 flex-col gap-4">
           <div className={cn(card, panelPad, "flex flex-wrap items-center gap-3")}>
             <Avatar size="md" name={data.me.name} photoUrl={data.me.photoUrl} />
-            <span className="mr-auto text-sm text-os-grey">Hiring, or open to a chat?</span>
+            <span className="mr-auto text-sm text-muted-foreground">Hiring, or open to a chat?</span>
             {data.canPostJob && (
               <button type="button" className={chip} onClick={() => setComposing("Job")}>
                 Job

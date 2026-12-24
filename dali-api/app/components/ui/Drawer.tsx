@@ -40,7 +40,7 @@ export function Drawer({ open, onClose, title, headerActions, labelledBy, childr
       labelledBy={titleId}
       className={`fixed inset-0 ${Z.modal} flex ${side === "left" ? "justify-start" : "justify-end"} bg-os-overlay`}
       containerClassName={cn(
-        "flex h-full w-full flex-col border-os-container bg-os-card outline-none",
+        "flex h-full w-full flex-col border-border bg-card outline-none",
         side === "left"
           ? "border-r shadow-[24px_0_60px_var(--color-os-shadow)] motion-safe:animate-detail-panel-left"
           : "border-l shadow-[-24px_0_60px_var(--color-os-shadow)] motion-safe:animate-detail-panel",

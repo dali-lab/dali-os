@@ -19,7 +19,7 @@ import {
 } from "./term-timeline";
 
 const BEVEL = "shadow-[inset_-3px_-3px_0_color-mix(in_srgb,var(--color-os-shadow)_25%,transparent)]";
-const SECTION_LABEL = "text-xs font-bold uppercase tracking-[0.08em] text-os-grey";
+const SECTION_LABEL = "text-xs font-bold uppercase tracking-[0.08em] text-muted-foreground";
 
 const WEEK_CLASS: Record<WeekState, string> = {
   past: cn("bg-[var(--area-tint)]", BEVEL),
@@ -70,8 +70,8 @@ function ComingUp({ events, tz }: { events: TimelineEvent[]; tz: string }) {
         <div className="flex items-center gap-4 border-t border-os-well py-3.5">
           <span className="size-11 shrink-0 rounded border-[1.5px] border-dashed border-os-container-hi" aria-hidden />
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="text-[15px] font-bold leading-[18px] text-os-fg">No alumni events on the calendar</span>
-            <span className="text-[13px] leading-4 text-os-grey">
+            <span className="text-[15px] font-bold leading-[18px] text-foreground">No alumni events on the calendar</span>
+            <span className="text-[13px] leading-4 text-muted-foreground">
               Any alum can host one, like drinks in their city. DALI events show up here once Core posts them.
             </span>
           </span>
@@ -105,8 +105,8 @@ function EventRow({ event, tz }: { event: TimelineEvent; tz: string }) {
         <span className="text-lg font-extrabold leading-5">{day}</span>
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="truncate text-[15px] font-bold leading-[18px] text-os-fg">{event.title}</span>
-        <span className="text-[13px] leading-4 text-os-grey">{eventMeta(event, tz)}</span>
+        <span className="truncate text-[15px] font-bold leading-[18px] text-foreground">{event.title}</span>
+        <span className="text-[13px] leading-4 text-muted-foreground">{eventMeta(event, tz)}</span>
       </span>
       <span className="flex min-w-[84px] shrink-0 justify-end">
         <EventAction event={event} />
@@ -158,7 +158,7 @@ function TermProgress({ term }: { term: TimelineTerm }) {
     <section aria-label={`${term.term} at DALI`} className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between pb-2">
         <h2 className={SECTION_LABEL}>{term.term} at DALI</h2>
-        <span className="text-[13px] text-os-grey">
+        <span className="text-[13px] text-muted-foreground">
           Week {term.index} of {states.length}
         </span>
       </div>
@@ -174,7 +174,7 @@ function TermProgress({ term }: { term: TimelineTerm }) {
         ))}
       </ol>
       <div className="text-xs text-os-muted">{term.startLabel}</div>
-      {line && <p className="pt-2 text-sm leading-5 text-os-grey">{line}</p>}
+      {line && <p className="pt-2 text-sm leading-5 text-muted-foreground">{line}</p>}
     </section>
   );
 }
@@ -194,8 +194,8 @@ function ProjectPeers({ peers }: { peers: ProjectPeer[] }) {
             <Link to={`/members/${p.id}`} className="group flex items-center gap-3 py-2.5">
               <Avatar name={p.name} size="sm" />
               <span className="flex min-w-0 flex-col gap-0.5">
-                <span className="truncate text-sm font-bold text-os-fg group-hover:underline">{peerName(p)}</span>
-                <span className="truncate text-xs text-os-grey">{peerLine(p)}</span>
+                <span className="truncate text-sm font-bold text-foreground group-hover:underline">{peerName(p)}</span>
+                <span className="truncate text-xs text-muted-foreground">{peerLine(p)}</span>
               </span>
             </Link>
           </li>

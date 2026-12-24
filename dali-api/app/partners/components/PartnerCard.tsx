@@ -38,7 +38,7 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 function Field({ label, warn, children }: { label: string; warn?: boolean; children: ReactNode }) {
   return (
     <>
-      <dt className="text-os-grey">{label}</dt>
+      <dt className="text-muted-foreground">{label}</dt>
       <dd className={cn("min-w-0 break-words", warn ? "text-os-amber" : "text-foreground")}>{children}</dd>
     </>
   );

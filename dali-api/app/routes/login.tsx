@@ -237,7 +237,7 @@ function LoginBetterAuth({ next, actionData }: {
             mistyped address gets nothing but sees the same screen. Honest
             phrasing keeps the no-account case from waiting on a code that will
             never arrive. */}
-        <p className="rounded-xl border border-os-container bg-os-card p-4 text-sm leading-relaxed text-muted-foreground">
+        <p className="rounded-xl border border-border bg-card p-4 text-sm leading-relaxed text-muted-foreground">
           If there's a DALI OS account for{" "}
           <span className="font-medium text-foreground">{codeSent.email}</span>,
           we've emailed a 6-digit code. Enter it below. Codes expire in{" "}

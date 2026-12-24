@@ -116,7 +116,7 @@ export function SessionDialog({
         {isNew && (
           <div className="flex flex-col gap-1.5">
             <div className="flex items-start gap-2">
-              <Repeat className="mt-2 h-4 w-4 shrink-0 text-os-grey" aria-hidden />
+              <Repeat className="mt-2 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
               <div className="min-w-0 flex-1">
                 <RepeatField
                   value={repeat}
@@ -128,7 +128,7 @@ export function SessionDialog({
               </div>
             </div>
             {rule && (
-              <p className="pl-6 text-xs text-os-grey">
+              <p className="pl-6 text-xs text-muted-foreground">
                 Each repeat becomes its own session, up to 60. Rename or move any of them afterward.
               </p>
             )}
@@ -166,7 +166,7 @@ export function SessionDialog({
               ariaLabel="Journey modules"
             />
             {rule && draft.journeyModuleIds.length > 0 && (
-              <p className="text-xs text-os-grey">Every repeat gets these modules. Change any session afterward.</p>
+              <p className="text-xs text-muted-foreground">Every repeat gets these modules. Change any session afterward.</p>
             )}
           </div>
         )}

@@ -467,7 +467,7 @@ export default function PayrollExport() {
             <>
               {optIn &&
             optIn.total > 0 && (
-              <span className="flex items-center gap-3 text-sm text-os-grey">
+              <span className="flex items-center gap-3 text-sm text-muted-foreground">
                 <span className="tabular-nums">
                   {optIn.set.size} of {optIn.total} included
                 </span>
@@ -516,7 +516,7 @@ export default function PayrollExport() {
 
       <div className="flex flex-col gap-3">
         {filterActive && (
-          <p className="text-xs text-os-grey">
+          <p className="text-xs text-muted-foreground">
             Project assignments narrowed to <strong className="text-foreground">{filterSummary}</strong>. Core,
             Instructor and Technigala selections are unaffected, so check them to include those people too (for example
             PMs plus Core).
@@ -576,13 +576,13 @@ export default function PayrollExport() {
                         <p className="whitespace-nowrap font-semibold text-foreground">{r.name || "—"}</p>
                         <p className="font-mono text-xs text-os-muted">{r.netId || "—"}</p>
                       </td>
-                      <td className={cn(adminTable.td, "text-os-grey")}>{ROLE_LABEL[r.role]}</td>
-                      <td className={cn(adminTable.td, "max-w-[14rem] text-os-grey")}>{r.detail || "—"}</td>
+                      <td className={cn(adminTable.td, "text-muted-foreground")}>{ROLE_LABEL[r.role]}</td>
+                      <td className={cn(adminTable.td, "max-w-[14rem] text-muted-foreground")}>{r.detail || "—"}</td>
                       <td className={cn(adminTable.td, "font-mono text-xs text-foreground")}>{r.jobId || "—"}</td>
                       <td className={cn(adminTable.td, "text-right tabular-nums text-foreground")}>
                         {r.wage ? `$${r.wage}` : "—"}
                       </td>
-                      <td className={cn(adminTable.td, "whitespace-nowrap tabular-nums text-os-grey")}>
+                      <td className={cn(adminTable.td, "whitespace-nowrap tabular-nums text-muted-foreground")}>
                         {r.hireStart ? (
                           <>
                             <span className="block">{r.hireStart}</span>
@@ -694,7 +694,7 @@ function TechnigalaPicker({
                       setQuery("");
                       close();
                     }}
-                    className="flex w-full rounded-lg px-2.5 py-2 text-left text-sm text-foreground transition-colors hover:bg-os-container"
+                    className="flex w-full rounded-lg px-2.5 py-2 text-left text-sm text-foreground transition-colors hover:bg-muted"
                   >
                     {o.label}
                   </button>

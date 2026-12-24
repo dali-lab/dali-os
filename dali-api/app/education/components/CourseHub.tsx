@@ -197,12 +197,12 @@ export function CourseHub({
       {tab === "overview" && (
         <div className="flex flex-col gap-5">
           {journey && (
-            <section className="flex flex-wrap items-center justify-between gap-4 rounded-os-card bg-os-card px-5 py-4 border border-os-container">
+            <section className="flex flex-wrap items-center justify-between gap-4 rounded-os-card bg-card px-5 py-4 border border-border">
               <div className="min-w-0">
-                <p className="text-xs font-semibold uppercase tracking-widest text-os-grey">Course journey</p>
+                <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Course journey</p>
                 <p className="mt-1 truncate text-lg font-semibold text-foreground">{journey.title}</p>
                 {journey.total > 0 && (
-                  <p className="mt-1 text-xs text-os-grey">
+                  <p className="mt-1 text-xs text-muted-foreground">
                     {journey.done} of {journey.total} modules complete
                   </p>
                 )}
@@ -237,7 +237,7 @@ export function CourseHub({
               </p>
             </section>
           )}
-          <section className="rounded-os-card bg-os-card p-5 border border-os-container">
+          <section className="rounded-os-card bg-card p-5 border border-border">
             <h2 className={chrome.sectionTitle}>
               About this course
             </h2>
@@ -247,7 +247,7 @@ export function CourseHub({
                 dangerouslySetInnerHTML={{ __html: data.offering.descriptionHtml }}
               />
             ) : (
-              <p className="mt-2 text-sm text-os-grey italic">
+              <p className="mt-2 text-sm text-muted-foreground italic">
                 No description yet.
               </p>
             )}
@@ -329,7 +329,7 @@ function ResourceChip({ r, basePath }: { r: TimelineResource; basePath: string }
 function ResourceCard({ r, basePath }: { r: TimelineResource; basePath: string }) {
   const Icon = RESOURCE_ICON[r.kind];
   const className =
-    "group flex items-center gap-3 rounded-os-card bg-os-card px-5 py-3.5 transition-colors hover:bg-os-card-hover border border-os-container";
+    "group flex items-center gap-3 rounded-os-card bg-card px-5 py-3.5 transition-colors hover:bg-os-card-hover border border-border";
   const inner = (
     <>
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-os-item bg-os-accent-ink/10 text-os-accent-ink">
@@ -344,7 +344,7 @@ function ResourceCard({ r, basePath }: { r: TimelineResource; basePath: string }
         </span>
       )}
       <ChevronRight
-        className="h-4 w-4 shrink-0 text-os-grey/60 group-hover:text-[color:var(--area,var(--color-os-accent))]"
+        className="h-4 w-4 shrink-0 text-muted-foreground/60 group-hover:text-[color:var(--area,var(--color-os-accent))]"
         aria-hidden
       />
     </>
@@ -383,7 +383,7 @@ function PeopleTab({
       <h2 className={cn(chrome.sectionTitle, "mb-3")}>
         {label} · {people.length}
       </h2>
-      <ul className="divide-y divide-os-container rounded-os-card bg-os-card border border-os-container">
+      <ul className="divide-y divide-border rounded-os-card bg-card border border-border">
         {people.map((p) => (
           <li key={p.id} className="flex items-center gap-3 px-4 py-2.5">
             <Avatar photoUrl={p.photoUrl} name={p.name} size="sm" />
@@ -393,7 +393,7 @@ function PeopleTab({
                 You
               </span>
             )}
-            {p.role && <span className="ml-auto text-xs text-os-grey">{p.role}</span>}
+            {p.role && <span className="ml-auto text-xs text-muted-foreground">{p.role}</span>}
           </li>
         ))}
       </ul>
@@ -425,7 +425,7 @@ function useDiscussionFetcher() {
 function FormError({ error }: { error?: string }) {
   if (!error) return null;
   return (
-    <p role="alert" className="mt-2 text-xs text-os-red">
+    <p role="alert" className="mt-2 text-xs text-destructive">
       {error}
     </p>
   );
@@ -438,7 +438,7 @@ function NewPostForm() {
     if (fetcher.state === "idle" && fetcher.data?.ok) setBody("");
   }, [fetcher.state, fetcher.data]);
   return (
-    <fetcher.Form method="post" className="os-form rounded-os-card bg-os-card p-5 border border-os-container">
+    <fetcher.Form method="post" className="os-form rounded-os-card bg-card p-5 border border-border">
       <input type="hidden" name="intent" value="post-discussion" />
       <TextArea
         name="body"
@@ -472,13 +472,13 @@ export function DiscussionBoard({
       <NewPostForm />
 
       {threads.map((t) => (
-        <div key={t.id} className="rounded-os-card bg-os-card p-5 border border-os-container">
+        <div key={t.id} className="rounded-os-card bg-card p-5 border border-border">
           <PostBody
             post={t}
             currentUserId={currentUserId}
             isManager={isManager}
           />
-          <div className="mt-3 ml-5 flex flex-col gap-3 border-l-2 border-os-container pl-4">
+          <div className="mt-3 ml-5 flex flex-col gap-3 border-l-2 border-border pl-4">
             {(t.replies ?? []).map((r) => (
               <PostBody
                 key={r.id}
@@ -492,7 +492,7 @@ export function DiscussionBoard({
         </div>
       ))}
       {threads.length === 0 && (
-        <p className="text-sm text-os-grey italic">
+        <p className="text-sm text-muted-foreground italic">
           No posts yet. Start the discussion above.
         </p>
       )}
@@ -514,7 +514,7 @@ function PostBody({
   const { fetcher, pending, error } = useDiscussionFetcher();
   return (
     <div>
-      <div className="text-xs text-os-grey flex items-center gap-2">
+      <div className="text-xs text-muted-foreground flex items-center gap-2">
         <span className="font-semibold text-foreground">{post.authorName}</span>
         {post.isInstructor && (
           <Pill dot="active">
@@ -535,7 +535,7 @@ function PostBody({
               });
               if (ok) fetcher.submit({ intent: "delete-discussion", postId: post.id }, { method: "post" });
             }}
-            className="text-xs text-os-grey hover:text-destructive underline disabled:opacity-60"
+            className="text-xs text-muted-foreground hover:text-destructive underline disabled:opacity-60"
           >
             {pending ? "Deleting…" : "Delete"}
           </button>
@@ -558,7 +558,7 @@ function ReplyForm({ parentId }: { parentId: string }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="self-start text-xs text-os-grey hover:text-foreground underline"
+        className="self-start text-xs text-muted-foreground hover:text-foreground underline"
       >
         Reply
       </button>
@@ -742,12 +742,12 @@ function SessionTimeline({
               <SessionCheckInButton sessionId={s.id} initialPresent={false} />
             ) : null}
           </div>
-          <p className="text-xs text-os-grey">
+          <p className="text-xs text-muted-foreground">
             {formatSessionWhen(s.datetime, s.endsAt, tz)}
             {s.location ? ` · ${s.location}` : ""}
           </p>
           {s.notes && (
-            <p className="mt-1 text-xs text-os-grey/90 whitespace-pre-line">
+            <p className="mt-1 text-xs text-muted-foreground/90 whitespace-pre-line">
               {s.notes}
             </p>
           )}
@@ -793,7 +793,7 @@ function SessionTimeline({
 
   if (sessions.length === 0 && allResources.length === 0 && assignments.length === 0) {
     return (
-      <div className="rounded-os-card bg-os-card border border-os-container">
+      <div className="rounded-os-card bg-card border border-border">
         <EmptyState art="term-calendar" title="Nothing scheduled yet">
           Sessions, materials and assignments show up here once your instructor adds them.
         </EmptyState>
@@ -805,12 +805,12 @@ function SessionTimeline({
     <div className="flex flex-col gap-4">
       {/* Header strip: where the student stands + what's next. */}
       {sessions.length > 0 && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-os-card bg-os-card px-5 py-3.5 text-sm border border-os-container">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-os-card bg-card px-5 py-3.5 text-sm border border-border">
           <span className="text-foreground">
             <strong className="font-semibold">
               {present}/{held}
             </strong>{" "}
-            <span className="text-os-grey">
+            <span className="text-muted-foreground">
               attended{held < sessions.length ? " so far" : ""}
             </span>
           </span>
@@ -819,11 +819,11 @@ function SessionTimeline({
               <strong className="font-semibold">
                 {submitted}/{assignments.length}
               </strong>{" "}
-              <span className="text-os-grey">submitted</span>
+              <span className="text-muted-foreground">submitted</span>
             </span>
           )}
           {nextSession && (
-            <span className="text-os-grey">
+            <span className="text-muted-foreground">
               next: {nextSession.title ? nextSession.title : `Session ${nextSession.sequence}`} ·{" "}
               {formatSessionWhen(nextSession.datetime, nextSession.endsAt, tz)}
             </span>
@@ -865,7 +865,7 @@ function SessionTimeline({
           {sessions.map((s) => (
             <li
               key={s.id}
-              className={cn("rounded-os-card bg-os-card p-5 border border-os-container", s.id === nextId ? "ring-2 ring-os-accent-ink/40" : "")}
+              className={cn("rounded-os-card bg-card p-5 border border-border", s.id === nextId ? "ring-2 ring-os-accent-ink/40" : "")}
             >
               {sessionCard(s)}
             </li>
@@ -890,8 +890,8 @@ function SessionTimeline({
       )}
 
       {(generalResources.length > 0 || generalAssignments.length > 0) && (
-        <section className="rounded-os-card bg-os-card p-5 border border-os-container">
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-os-grey">
+        <section className="rounded-os-card bg-card p-5 border border-border">
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             Whole course
           </h3>
           <div className="flex flex-col gap-2">
@@ -928,7 +928,7 @@ function SessionDot({
     <span
       className={cn(
         "mt-0.5 h-5 w-5 shrink-0 rounded-full border-2",
-        isNext ? "border-os-accent-ink" : past ? "border-os-grey/40" : "border-os-container",
+        isNext ? "border-os-accent-ink" : past ? "border-muted-foreground/40" : "border-border",
       )}
       aria-hidden
     />
@@ -948,7 +948,7 @@ function AssignmentRow({
   const overdue = !a.mySubmittedAt && a.dueAt != null && new Date(a.dueAt) < new Date();
   return (
     <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-      <span className="text-os-grey">Assignment:</span>
+      <span className="text-muted-foreground">Assignment:</span>
       <Link
         to={`${basePath}/assignments/${a.id}`}
         className="font-medium text-foreground hover:text-[color:var(--area,var(--color-os-accent))]"
@@ -972,7 +972,7 @@ function AssignmentRow({
         </Pill>
       ) : (
         <>
-          <span className={overdue ? "font-medium text-destructive" : "text-os-grey"}>
+          <span className={overdue ? "font-medium text-destructive" : "text-muted-foreground"}>
             {a.dueAt ? `due ${formatDateTime(a.dueAt, tz)}` : "no due date"}
           </span>
           <Link

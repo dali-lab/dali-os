@@ -211,7 +211,7 @@ export default function AdminConsoleAiUsage() {
                     <td className={cn(adminTable.td, "text-right tabular-nums text-foreground")}>
                       {formatUsd(estimateAiCost(r.inputTokens, r.outputTokens))}
                     </td>
-                    <td className={cn(adminTable.td, "whitespace-nowrap text-right text-os-grey")}>
+                    <td className={cn(adminTable.td, "whitespace-nowrap text-right text-muted-foreground")}>
                       {formatDay(r.lastUsed)}
                     </td>
                   </tr>

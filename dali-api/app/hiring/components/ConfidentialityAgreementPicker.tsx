@@ -42,7 +42,7 @@ export function ConfidentialityAgreementPicker({
       }
     >
       {currentBinding && !editing ? (
-        <div className="flex flex-col gap-2 rounded-os-item bg-os-raised px-4 py-3 border border-os-container">
+        <div className="flex flex-col gap-2 rounded-os-item bg-popover px-4 py-3 border border-border">
           <div className="flex items-center gap-2 text-sm text-foreground">
             <CheckCircle className="w-4 h-4 text-os-green" aria-hidden />
             {currentName ?? "Set"} v{currentVersion}
@@ -51,7 +51,7 @@ export function ConfidentialityAgreementPicker({
             type="button"
             onClick={() => setSignersOpen((o) => !o)}
             aria-expanded={signersOpen}
-            className="flex items-center gap-1 self-start text-sm text-os-grey hover:text-foreground"
+            className="flex items-center gap-1 self-start text-sm text-muted-foreground hover:text-foreground"
           >
             <ChevronRight className={cn("w-3.5 h-3.5 transition-transform", signersOpen && "rotate-90")} />
             {signatureCount} signature{signatureCount === 1 ? "" : "s"}
@@ -59,7 +59,7 @@ export function ConfidentialityAgreementPicker({
           {signersOpen && (
             <ul className="ml-5 flex flex-col gap-1 text-sm">
               {signatures.length === 0 ? (
-                <li className="text-os-grey">No one has signed yet.</li>
+                <li className="text-muted-foreground">No one has signed yet.</li>
               ) : (
                 signatures.map((sig, i) => (
                   <li key={i} className="text-foreground">

@@ -654,7 +654,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
             >
               <defs>
                 <marker id="dep-arrow-ok" viewBox="0 0 9 9" refX="8" refY="4.5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
-                  <path d="M0 0 L9 4.5 L0 9 Z" className="fill-os-grey" />
+                  <path d="M0 0 L9 4.5 L0 9 Z" className="fill-muted-foreground" />
                 </marker>
                 <marker id="dep-arrow-conflict" viewBox="0 0 9 9" refX="8" refY="4.5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
                   <path d="M0 0 L9 4.5 L0 9 Z" className="fill-os-amber" />
@@ -667,7 +667,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
                 const copy = conflict ? conflictCopy(dependent, blocker, columns) : null;
                 return (
                   <g key={a.key} data-arrow={a.state} data-blocker={a.blockerId} data-dependent={a.dependentId}>
-                    <path d={a.d} fill="none" strokeWidth={5} strokeLinejoin="round" className="stroke-os-bg" data-arrow-halo />
+                    <path d={a.d} fill="none" strokeWidth={5} strokeLinejoin="round" className="stroke-background" data-arrow-halo />
                     <path
                       d={a.d}
                       fill="none"
@@ -675,7 +675,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
                       strokeLinejoin="round"
                       strokeDasharray={conflict ? "6 4" : undefined}
                       markerEnd={`url(#dep-arrow-${a.state})`}
-                      className={conflict ? "stroke-os-amber" : "stroke-os-grey"}
+                      className={conflict ? "stroke-os-amber" : "stroke-muted-foreground"}
                       data-arrow-line
                     />
                     <circle
@@ -683,7 +683,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
                       cy={a.start.y}
                       r={3}
                       strokeWidth={1.5}
-                      className={cn("stroke-os-bg", conflict ? "fill-os-amber" : "fill-os-grey")}
+                      className={cn("stroke-background", conflict ? "fill-os-amber" : "fill-muted-foreground")}
                       data-arrow-start
                     />
                     {copy && (

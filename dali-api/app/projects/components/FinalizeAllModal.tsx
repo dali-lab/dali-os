@@ -135,7 +135,7 @@ export function FinalizeAllModal({
               {error}
             </div>
           )}
-          <ul className="mb-4 flex max-h-[40vh] flex-col overflow-y-auto rounded-os-item bg-os-raised p-1.5 border border-os-container">
+          <ul className="mb-4 flex max-h-[40vh] flex-col overflow-y-auto rounded-os-item bg-popover p-1.5 border border-border">
             {projects.map((p) => (
               <li key={p.id} className="grid grid-cols-2 items-start gap-3 px-2 py-1.5">
                 <Checkbox
@@ -218,7 +218,7 @@ function Results({
         subtitle={failed > 0 ? `${plural(failed, "step")} didn't finish.` : undefined}
         onClose={onClose}
       />
-      <ul className="max-h-[40vh] divide-y divide-os-container overflow-y-auto rounded-os-item bg-os-raised px-3 border border-os-container">
+      <ul className="max-h-[40vh] divide-y divide-border overflow-y-auto rounded-os-item bg-popover px-3 border border-border">
         {outcomes.map((o) => (
           <li key={o.projectId} className="flex flex-col gap-1.5 py-3 text-sm">
             <span className="font-medium text-foreground">{names[o.projectId] ?? "Project"}</span>

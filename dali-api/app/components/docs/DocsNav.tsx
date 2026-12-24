@@ -12,7 +12,7 @@ function PageLink({ page }: { page: NavLink }) {
       aria-current={page.active ? "page" : undefined}
       className={cn(
         "rounded-lg px-2.5 py-1.5 text-sm",
-        page.active ? "bg-os-hover-strong font-medium text-foreground" : "text-os-grey hover:bg-os-hover hover:text-os-fg",
+        page.active ? "bg-os-hover-strong font-medium text-foreground" : "text-muted-foreground hover:bg-os-hover hover:text-foreground",
       )}
     >
       {page.title}
@@ -29,9 +29,9 @@ function Section({ section }: { section: NavSection }) {
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm font-semibold text-os-fg hover:bg-os-hover"
+        className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm font-semibold text-foreground hover:bg-os-hover"
       >
-        <Chevron size={14} aria-hidden className="shrink-0 text-os-grey" />
+        <Chevron size={14} aria-hidden className="shrink-0 text-muted-foreground" />
         {section.title}
       </button>
       {open ? (
@@ -68,7 +68,7 @@ function SearchRow() {
       type="button"
       data-docs-search
       onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH_EVENT))}
-      className="mb-1.5 flex items-center gap-2 rounded-lg border border-os-container px-2.5 py-1.5 text-left text-sm text-os-grey hover:bg-os-hover hover:text-os-fg"
+      className="mb-1.5 flex items-center gap-2 rounded-lg border border-border px-2.5 py-1.5 text-left text-sm text-muted-foreground hover:bg-os-hover hover:text-foreground"
     >
       <Search size={14} aria-hidden className="shrink-0" />
       <span className="flex-1">Search help</span>
@@ -109,7 +109,7 @@ export function DocsNav({
         .filter((group) => group.sections.length > 0)
         .map((group) => (
           <div key={group.heading} className="flex flex-col gap-1.5">
-            <hr className="mx-2.5 my-2 border-os-container" />
+            <hr className="mx-2.5 my-2 border-border" />
             <div className="px-2.5 text-xs font-bold uppercase tracking-[0.08em] text-os-muted">{group.heading}</div>
             {group.sections.map((section) => (
               <Section key={section.key} section={section} />

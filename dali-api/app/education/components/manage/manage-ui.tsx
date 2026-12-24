@@ -20,7 +20,7 @@ export const WEEKDAY_NAMES = [
 // old green-50 chip was a brand-shell colour that read as a foreign sticker on
 // the os page.
 export const NOTICE_CLASS =
-  "rounded-os-item bg-os-raised px-4 py-3 text-sm text-foreground border border-os-container";
+  "rounded-os-item bg-popover px-4 py-3 text-sm text-foreground border border-border";
 
 // Every block on this page is a titled section: the title and its explanation
 // sit on the page ground, and only the thing you operate on is boxed. Stacking
@@ -59,7 +59,7 @@ export function ManageSection({
 // feedback binding. The design sinks them into a well rather than drawing a
 // second border inside the card.
 export const WELL_ROW_CLASS =
-  "flex items-center justify-between gap-3 rounded-os-item bg-os-raised px-4 py-3 border border-os-container";
+  "flex items-center justify-between gap-3 rounded-os-item bg-popover px-4 py-3 border border-border";
 
 // A stacked field: caption above control. The caption itself wears
 // `.os-field-label`, the design's 11px uppercase cap, so this only owns the

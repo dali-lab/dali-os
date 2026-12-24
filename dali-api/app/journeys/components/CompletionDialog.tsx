@@ -27,13 +27,13 @@ export function CompletionDialog({
       <h2 id="completion-title" className="mt-4 text-2xl font-semibold">
         Module complete
       </h2>
-      <p className="mt-2 text-os-grey">
+      <p className="mt-2 text-muted-foreground">
         You finished <span className="text-foreground">{moduleName}</span>.
       </p>
       {unlocked.length > 0 ? (
         <div className="mt-6">
           <p className="text-xs font-medium text-os-muted">Now unlocked</p>
-          <ul className="mt-1 divide-y divide-os-container">
+          <ul className="mt-1 divide-y divide-border">
             {unlocked.map((m) => (
               <li key={m.id}>
                 <Link
@@ -52,7 +52,7 @@ export function CompletionDialog({
           </ul>
         </div>
       ) : (
-        <p className="mt-4 text-sm text-os-grey">
+        <p className="mt-4 text-sm text-muted-foreground">
           {journeyDone
             ? "That was the last module in this journey. Nice work."
             : "Other modules in this journey are still waiting for you."}

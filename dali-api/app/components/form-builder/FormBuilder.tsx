@@ -138,7 +138,7 @@ const componentLabel = (type: QuestionType) =>
 // accent for what needs attention (Required, Live), neutral for metadata.
 export const BADGE = {
   accent: 'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-os-accent-ink/15 text-os-accent-ink',
-  neutral: 'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-os-container text-os-grey',
+  neutral: 'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-muted text-muted-foreground',
 }
 
 const PALETTE_PREFIX = 'palette:'
@@ -1085,7 +1085,7 @@ export function FormBuilderTab({
                     className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
                       acceptPresets.has(value)
                         ? 'bg-os-accent-ink/15 text-os-accent-ink border-os-accent-ink/30'
-                        : 'bg-os-well text-os-grey border-os-container hover:border-os-container-hi'
+                        : 'bg-os-well text-muted-foreground border-border hover:border-os-container-hi'
                     }`}
                   >
                     {label}
@@ -1171,7 +1171,7 @@ export function FormBuilderTab({
             initialContent={initialDescription ?? undefined}
             onChange={setDescription}
             placeholder="Describe this form…"
-            className="rounded-os-item bg-os-raised py-2 border border-os-container"
+            className="rounded-os-item bg-popover py-2 border border-border"
           />
           <div className="space-y-2">
             <SortableContext
@@ -1192,7 +1192,7 @@ export function FormBuilderTab({
                       {q.type === 'info' ? (
                         <div
                           data-testid="info-row"
-                          className={`flex items-start gap-4 p-4 rounded-os-item border border-dashed group transition-colors duration-150 ${activeId ? 'border-os-container' : 'border-os-container-hi'}`}
+                          className={`flex items-start gap-4 p-4 rounded-os-item border border-dashed group transition-colors duration-150 ${activeId ? 'border-border' : 'border-os-container-hi'}`}
                         >
                           <div
                             {...dragHandleProps}
@@ -1212,7 +1212,7 @@ export function FormBuilderTab({
                               initialContent={infoBodyToBlocks(q.data.body)}
                               onChange={(blocks) => updateInfoBody(q.key, blocks)}
                               placeholder="Write something for respondents to read…"
-                              className="rounded-os-item bg-os-raised py-2 border border-os-container"
+                              className="rounded-os-item bg-popover py-2 border border-border"
                             />
                           </div>
                           <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 touch:opacity-100 focus-within:opacity-100 transition-opacity">
@@ -1227,7 +1227,7 @@ export function FormBuilderTab({
                         </div>
                       ) : q.type === 'pageBreak' ? (
                         <div
-                          className={`flex items-start gap-4 p-4 rounded-os-item border border-dashed group transition-colors duration-150 ${activeId ? 'border-os-container' : 'border-os-container-hi'}`}
+                          className={`flex items-start gap-4 p-4 rounded-os-item border border-dashed group transition-colors duration-150 ${activeId ? 'border-border' : 'border-os-container-hi'}`}
                         >
                           <div
                             {...dragHandleProps}
@@ -1282,7 +1282,7 @@ export function FormBuilderTab({
                       ) : (
                         <div
                           onClick={() => handleEdit(q)}
-                          className={`flex items-start gap-4 p-4 rounded-os-item border cursor-pointer group transition-colors duration-150 hover:border-os-container-hi ${activeId ? 'border-os-container' : 'border-os-container'}`}
+                          className={`flex items-start gap-4 p-4 rounded-os-item border cursor-pointer group transition-colors duration-150 hover:border-os-container-hi ${activeId ? 'border-border' : 'border-border'}`}
                         >
                           <div
                             {...dragHandleProps}
@@ -1342,7 +1342,7 @@ export function FormBuilderTab({
                                 {[...q.data.options, ...(q.data.allowOther ? ['Other'] : [])].map((opt) => (
                                   <span
                                     key={opt}
-                                    className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-os-well text-os-grey border border-os-container"
+                                    className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-os-well text-muted-foreground border border-border"
                                   >
                                     {opt}
                                   </span>
@@ -1362,7 +1362,7 @@ export function FormBuilderTab({
                                 handleEdit(q)
                               }}
                               aria-label="Edit question"
-                              className="p-1.5 text-muted-foreground/70 hover:text-foreground rounded-md hover:bg-os-container"
+                              className="p-1.5 text-muted-foreground/70 hover:text-foreground rounded-md hover:bg-muted"
                             >
                               <Pencil className="w-4 h-4" />
                             </button>
@@ -1391,7 +1391,7 @@ export function FormBuilderTab({
                 className={`py-12 rounded-os-item border-2 border-dashed text-center text-sm transition-colors ${
                   dropTarget === 'end'
                     ? 'border-os-accent-ink text-os-accent-ink bg-os-accent-ink/5'
-                    : 'border-os-container text-os-grey'
+                    : 'border-border text-muted-foreground'
                 }`}
               >
                 Drag a question here, or click one to add it
@@ -1400,7 +1400,7 @@ export function FormBuilderTab({
             <AddComponentMenu allowCheckbox={allowCheckbox} onAdd={addComponent} />
           </div>
 
-          <div className="flex justify-end items-center gap-3 pt-4 border-t border-os-container">
+          <div className="flex justify-end items-center gap-3 pt-4 border-t border-border">
             {/* Undo / Redo — only shown when backed by the collab room (formId +
                 collabToken), where the Y.UndoManager provides history. */}
             {formId && collabToken && (
@@ -1411,7 +1411,7 @@ export function FormBuilderTab({
                     onClick={undo}
                     disabled={!canUndo}
                     aria-label="Undo"
-                    className="inline-flex items-center justify-center p-1.5 rounded-md text-foreground/70 hover:bg-os-container disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="inline-flex items-center justify-center p-1.5 rounded-md text-foreground/70 hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     <Undo2 className="w-4 h-4" />
                   </button>
@@ -1422,7 +1422,7 @@ export function FormBuilderTab({
                     onClick={redo}
                     disabled={!canRedo}
                     aria-label="Redo"
-                    className="inline-flex items-center justify-center p-1.5 rounded-md text-foreground/70 hover:bg-os-container disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="inline-flex items-center justify-center p-1.5 rounded-md text-foreground/70 hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     <Redo2 className="w-4 h-4" />
                   </button>
@@ -1471,7 +1471,7 @@ export function AddComponentMenu({
         <button
           type="button"
           aria-label="Add a question"
-          className="flex w-full items-center justify-center gap-2 p-3 rounded-os-item border border-dashed border-os-container-hi text-sm font-medium text-os-grey transition-colors hover:border-os-accent-ink/60 hover:bg-os-accent-ink/5 hover:text-foreground"
+          className="flex w-full items-center justify-center gap-2 p-3 rounded-os-item border border-dashed border-os-container-hi text-sm font-medium text-muted-foreground transition-colors hover:border-os-accent-ink/60 hover:bg-os-accent-ink/5 hover:text-foreground"
         >
           <Plus className="w-4 h-4" />
           Add question
@@ -1509,7 +1509,7 @@ function ComponentLibrary({
   const groups = offeredGroups(allowCheckbox, query.trim().toLowerCase())
 
   return (
-    <aside className="w-full lg:w-72 flex-shrink-0 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto rounded-os-card bg-os-card p-4 space-y-5 border border-os-container">
+    <aside className="w-full lg:w-72 flex-shrink-0 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto rounded-os-card bg-card p-4 space-y-5 border border-border">
       <SearchInput
         value={query}
         onChange={(e) => setQuery(e.target.value)}
@@ -1528,7 +1528,7 @@ function ComponentLibrary({
         </div>
       ))}
       {groups.length === 0 && (
-        <p className="text-sm text-os-grey text-center py-4">No matching questions.</p>
+        <p className="text-sm text-muted-foreground text-center py-4">No matching questions.</p>
       )}
     </aside>
   )
@@ -1557,8 +1557,8 @@ function ComponentTile({
       onClick={() => onAdd?.(type)}
       className={`flex flex-col items-center justify-center gap-2 px-2 py-3 rounded-os-item border text-center text-xs font-medium text-foreground transition-colors touch-none ${
         overlay
-          ? 'bg-os-card border-os-accent-ink shadow-[0_12px_32px_var(--color-os-shadow)] cursor-grabbing'
-          : `bg-os-well border-os-container hover:border-os-accent-ink/60 hover:bg-os-accent-ink/5 cursor-grab ${isDragging ? 'opacity-40' : ''}`
+          ? 'bg-card border-os-accent-ink shadow-[0_12px_32px_var(--color-os-shadow)] cursor-grabbing'
+          : `bg-os-well border-border hover:border-os-accent-ink/60 hover:bg-os-accent-ink/5 cursor-grab ${isDragging ? 'opacity-40' : ''}`
       }`}
     >
       <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-os-accent-ink/15 text-os-accent-ink">
@@ -1574,7 +1574,7 @@ function ComponentTile({
 function CanvasDropZone({ children }: { children: ReactNode }) {
   const { setNodeRef } = useDroppable({ id: CANVAS_ID })
   return (
-    <div ref={setNodeRef} className="os-form flex-1 min-w-0 w-full rounded-os-card bg-os-card p-5 space-y-4 border border-os-container">
+    <div ref={setNodeRef} className="os-form flex-1 min-w-0 w-full rounded-os-card bg-card p-5 space-y-4 border border-border">
       {children}
     </div>
   )

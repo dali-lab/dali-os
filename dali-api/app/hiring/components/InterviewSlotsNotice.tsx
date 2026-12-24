@@ -11,7 +11,7 @@ export function InterviewSlotsNotice({
   onRetry: () => void;
 }) {
   return (
-    <div className="px-6 py-8 rounded-os-card bg-os-card text-center mb-8 border border-os-container">
+    <div className="px-6 py-8 rounded-os-card bg-card text-center mb-8 border border-border">
       {status === "loading" ? (
         <div className="flex justify-center">
           <Spinner label="Loading interview times" size="lg" />

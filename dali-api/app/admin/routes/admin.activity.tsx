@@ -168,9 +168,9 @@ function TimelineEntry({ e, areaLabel }: { e: EntryRow; areaLabel: string }) {
     <li>
       <div className="flex items-center gap-3 rounded-os-item px-4 py-3 transition-colors hover:bg-os-card-hover">
         <AuditActorAvatar actor={e.actor} actorId={e.actorId} />
-        <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-os-grey">
+        <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
           <AuditActorName actor={e.actor} actorId={e.actorId} />
-          <span className="rounded-md bg-os-container/70 px-1.5 py-0.5 font-mono text-xs text-foreground">
+          <span className="rounded-md bg-muted/70 px-1.5 py-0.5 font-mono text-xs text-foreground">
             {e.action}
           </span>
           {(e.target || e.targetId) && (
@@ -206,9 +206,9 @@ function TimelineEntry({ e, areaLabel }: { e: EntryRow; areaLabel: string }) {
         )}
       </div>
       {open && hasDetail && (
-        <div className="mb-2 ml-[60px] mr-4 space-y-2 rounded-os-item bg-os-raised p-3 border border-os-container">
+        <div className="mb-2 ml-[60px] mr-4 space-y-2 rounded-os-item bg-popover p-3 border border-border">
           {e.metadata && (
-            <pre className="whitespace-pre-wrap break-all font-mono text-xs leading-relaxed text-os-grey">
+            <pre className="whitespace-pre-wrap break-all font-mono text-xs leading-relaxed text-muted-foreground">
               {JSON.stringify(e.metadata, null, 2)}
             </pre>
           )}
@@ -300,7 +300,7 @@ export default function AdminConsoleActivity() {
         <div className="flex flex-col gap-6">
           {groups.map(({ dayKey, label: dayLabel, items }) => (
             <section key={dayKey} className="flex flex-col gap-2" aria-label={dayLabel}>
-              <h2 className="px-1 text-sm font-semibold text-os-grey">{dayLabel}</h2>
+              <h2 className="px-1 text-sm font-semibold text-muted-foreground">{dayLabel}</h2>
               <ol className={cn(panel, "p-2")}>
                 {items.map((e) => {
                   const area = auditAreaOf(e.action);

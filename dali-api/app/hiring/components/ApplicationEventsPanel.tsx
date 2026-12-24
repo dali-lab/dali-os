@@ -39,11 +39,11 @@ export function ApplicationEventsPanel({
             <div className="flex flex-wrap items-center gap-2">
               <Pill>{EVENT_KIND_LABELS[e.kind]}</Pill>
               <span className="text-sm font-semibold text-foreground">{e.title}</span>
-              <span className="text-xs text-os-grey">
+              <span className="text-xs text-muted-foreground">
                 {formatSessionWhen(e.startsAt, e.endsAt, tz)}
               </span>
               {e.cycleId !== currentCycleId && (
-                <span className="text-xs text-os-grey">Prior cycle: {e.cycleName}</span>
+                <span className="text-xs text-muted-foreground">Prior cycle: {e.cycleName}</span>
               )}
             </div>
           </li>

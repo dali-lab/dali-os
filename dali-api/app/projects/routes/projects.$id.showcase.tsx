@@ -65,8 +65,8 @@ export default function ProjectShowcase() {
             </Link>
           )}
         </div>
-        {showcase.tagline && <p className="text-lg text-os-grey">{showcase.tagline}</p>}
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-os-grey">
+        {showcase.tagline && <p className="text-lg text-muted-foreground">{showcase.tagline}</p>}
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
           {showcase.year && <span>{showcase.year}</span>}
           {showcase.partners.length > 0 && <span>{showcase.partners.join(", ")}</span>}
         </p>
@@ -91,9 +91,9 @@ export default function ProjectShowcase() {
       {showcase.details.length > 0 && (
         <section className="grid gap-5 md:grid-cols-2" aria-label="About this project">
           {showcase.details.map((d) => (
-            <div key={d.item} className="flex flex-col gap-2 rounded-os-card bg-os-card p-6 border border-os-container">
+            <div key={d.item} className="flex flex-col gap-2 rounded-os-card bg-card p-6 border border-border">
               <h2 className="text-lg font-semibold text-foreground">{d.item}</h2>
-              <p className="whitespace-pre-line text-sm leading-relaxed text-os-grey">
+              <p className="whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
                 {d.description}
               </p>
             </div>
@@ -111,7 +111,7 @@ export default function ProjectShowcase() {
                 ) : (
                   <img src={m.url} alt={m.caption ?? ""} className="w-full rounded-os-card object-cover" />
                 )}
-                {m.caption && <figcaption className="text-xs text-os-grey">{m.caption}</figcaption>}
+                {m.caption && <figcaption className="text-xs text-muted-foreground">{m.caption}</figcaption>}
               </figure>
             ))}
           </div>
@@ -119,10 +119,10 @@ export default function ProjectShowcase() {
       )}
 
       {(showcase.teamMembers.length > 0 || tags.length > 0) && (
-        <section className="flex flex-col gap-4 rounded-os-card bg-os-raised p-6 border border-os-container">
+        <section className="flex flex-col gap-4 rounded-os-card bg-popover p-6 border border-border">
           {showcase.teamMembers.length > 0 && (
             <div className="flex flex-col gap-1">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-os-grey">Team</h2>
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Team</h2>
               <p className="text-sm text-foreground">{showcase.teamMembers.join(", ")}</p>
             </div>
           )}
@@ -131,7 +131,7 @@ export default function ProjectShowcase() {
               {tags.map((t) => (
                 <span
                   key={t}
-                  className="rounded-full bg-os-container px-3 py-1 text-xs font-semibold text-foreground"
+                  className="rounded-full bg-muted px-3 py-1 text-xs font-semibold text-foreground"
                 >
                   {t}
                 </span>

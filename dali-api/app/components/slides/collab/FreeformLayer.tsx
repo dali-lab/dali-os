@@ -381,7 +381,7 @@ export function FreeformLayer({
         <span
           data-lock-badge
           aria-label="Locked"
-          className="pointer-events-none absolute flex items-center justify-center rounded-full bg-os-card text-os-grey shadow-sm ring-1 ring-os-container"
+          className="pointer-events-none absolute flex items-center justify-center rounded-full bg-card text-muted-foreground shadow-sm ring-1 ring-border"
           style={{ left: pct(lockedHover.x + lockedHover.w, stage.w), top: pct(lockedHover.y, stage.h), width: 22, height: 22, transform: "translate(-120%, 20%)" }}
         >
           <Lock className="h-3 w-3" aria-hidden />
@@ -433,7 +433,7 @@ export function FreeformLayer({
                       el.id,
                     );
                   }}
-                  className="pointer-events-auto absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-[2px] border border-os-accent-ink bg-os-card"
+                  className="pointer-events-auto absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-[2px] border border-os-accent-ink bg-card"
                   style={{ left: h.left, top: h.top, cursor: h.cursor }}
                 />
               ))}
@@ -449,7 +449,7 @@ export function FreeformLayer({
                   e.preventDefault();
                   startGesture(e, { type: "rotate" }, [singleItem.element.id], singleItem.element.id);
                 }}
-                className="pointer-events-auto absolute h-3 w-3 -translate-x-1/2 cursor-grab rounded-full border border-os-accent-ink bg-os-card"
+                className="pointer-events-auto absolute h-3 w-3 -translate-x-1/2 cursor-grab rounded-full border border-os-accent-ink bg-card"
                 style={{ left: "50%", top: -28 }}
               />
               )}
@@ -496,7 +496,7 @@ export function FreeformLayer({
       {frame && live && kind !== "rotate" && selectionBounds && (
         <span
           data-readout
-          className="pointer-events-none absolute whitespace-nowrap rounded-md bg-os-card px-1.5 py-0.5 text-[11px] font-medium text-os-fg shadow-sm ring-1 ring-os-container"
+          className="pointer-events-none absolute whitespace-nowrap rounded-md bg-card px-1.5 py-0.5 text-[11px] font-medium text-foreground shadow-sm ring-1 ring-border"
           style={{ left: pct(selectionBounds.x, stage.w), top: pct(selectionBounds.y + selectionBounds.h, stage.h), transform: "translateY(8px)" }}
         >
           {kind === "resize" ? `W ${live.w} · H ${live.h}` : `X ${live.x} · Y ${live.y}`}

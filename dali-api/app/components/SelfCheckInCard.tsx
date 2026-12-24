@@ -46,8 +46,8 @@ export function SelfCheckInCard({
   }
 
   return (
-    <div className="os-shell min-h-screen flex items-center justify-center bg-os-bg text-foreground p-4">
-      <div className="w-full max-w-sm rounded-os-card bg-os-card p-5 text-center border border-os-container">
+    <div className="os-shell min-h-screen flex items-center justify-center bg-background text-foreground p-4">
+      <div className="w-full max-w-sm rounded-os-card bg-card p-5 text-center border border-border">
         <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{eyebrow}</p>
         <h1 className="mt-1 text-lg font-bold text-foreground">{title}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{when}</p>

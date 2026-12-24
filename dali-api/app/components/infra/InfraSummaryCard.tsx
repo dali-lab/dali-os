@@ -33,9 +33,9 @@ export function InfraSummaryCard({
   const { Icon, tone } = LEVEL[card.level];
   const total = combinedCost(card);
   return (
-    <section aria-label="Infrastructure" className="flex flex-col gap-3 rounded-os-card bg-os-card p-5 border border-os-container">
+    <section aria-label="Infrastructure" className="flex flex-col gap-3 rounded-os-card bg-card p-5 border border-border">
       <div className="flex items-center justify-between">
-        <h2 className="text-xs font-semibold uppercase tracking-widest text-os-grey">Infrastructure</h2>
+        <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Infrastructure</h2>
         <Link to={`/projects/${projectId}/infrastructure`} className="text-sm font-medium text-os-accent-ink hover:underline">
           View →
         </Link>
@@ -46,14 +46,14 @@ export function InfraSummaryCard({
         {card.watch > 0 && card.level !== "stopped" && <span className="text-os-amber">· {card.watch} to watch</span>}
       </p>
       {total && (
-        <p className="text-sm text-os-grey">
+        <p className="text-sm text-muted-foreground">
           <span className="font-semibold text-foreground">{fmtUsd(total.thisMonth)}</span> this month
           {total.lastMonth != null && <> · {fmtUsd(total.lastMonth)} last month</>}
         </p>
       )}
       {setupErrors.length > 0 && <SetupErrors errors={setupErrors} />}
       {card.access && (
-        <p className="flex items-center gap-2 border-t border-os-container pt-3 text-sm text-os-grey">
+        <p className="flex items-center gap-2 border-t border-border pt-3 text-sm text-muted-foreground">
           <span className={`h-2 w-2 shrink-0 rounded-full ${card.access.complete ? "bg-os-green" : "bg-os-amber"}`} aria-hidden />
           {card.access.text}
         </p>

@@ -98,11 +98,11 @@ export function SessionMaterials({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="text-os-grey">Materials:</span>
+      <span className="text-muted-foreground">Materials:</span>
       {attached.map((m) => (
         <span
           key={m.id}
-          className="inline-flex items-center gap-1.5 rounded-full bg-os-container px-3 py-1"
+          className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1"
         >
           <a href={m.href} className="text-foreground hover:text-[color:var(--area,var(--color-os-accent))] hover:underline">
             {m.title}
@@ -111,13 +111,13 @@ export function SessionMaterials({
             type="button"
             onClick={() => setSession(m, "")}
             aria-label={`Remove ${m.title} from this session`}
-            className="text-os-grey transition-colors hover:text-destructive"
+            className="text-muted-foreground transition-colors hover:text-destructive"
           >
             <X className="h-3.5 w-3.5" />
           </button>
         </span>
       ))}
-      {attached.length === 0 && <span className="text-os-grey">None yet.</span>}
+      {attached.length === 0 && <span className="text-muted-foreground">None yet.</span>}
       {available.length > 0 && (
         <Select
           value=""
@@ -130,7 +130,7 @@ export function SessionMaterials({
             value: m.id,
             label: m.sessionId ? `${m.title} (move here)` : m.title,
           }))}
-          buttonClassName="inline-flex items-center gap-1 rounded-full bg-os-container px-3 py-1 text-sm text-os-grey transition-colors hover:text-foreground" bare
+          buttonClassName="inline-flex items-center gap-1 rounded-full bg-muted px-3 py-1 text-sm text-muted-foreground transition-colors hover:text-foreground" bare
         />
       )}
       {uploadButton}

@@ -41,7 +41,7 @@ export function ModuleEditorPanel({
 
   return (
     <>
-      <div className="shrink-0 border-b border-os-container px-6 pb-4 pt-5">
+      <div className="shrink-0 border-b border-border px-6 pb-4 pt-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs text-os-muted">Editing module</p>

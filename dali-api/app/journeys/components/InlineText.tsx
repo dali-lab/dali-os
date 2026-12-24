@@ -6,7 +6,7 @@ export function InlineText({ text }: { text: string }) {
     <>
       {text.split(/(`[^`]+`)/g).map((part, i) =>
         part.length > 1 && part.startsWith("`") && part.endsWith("`") ? (
-          <code key={i} className="rounded-md bg-os-container px-1.5 py-0.5 font-mono text-[0.85em] text-foreground">
+          <code key={i} className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-[0.85em] text-foreground">
             {part.slice(1, -1)}
           </code>
         ) : (

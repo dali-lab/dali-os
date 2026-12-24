@@ -29,7 +29,7 @@ function Byline({ post }: { post: Post }) {
   return (
     <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
       <span className="font-semibold text-foreground">{post.author.name}</span>
-      <span className="text-xs text-os-grey" suppressHydrationWarning>
+      <span className="text-xs text-muted-foreground" suppressHydrationWarning>
         {relativeTime(post.createdAt)}
       </span>
       {post.author.classYear && <span className="text-xs text-os-muted">Class of {post.author.classYear}</span>}
@@ -96,7 +96,7 @@ function JobAttachment({ post }: { post: Post }) {
   const responded = post.viewerResponded || respond.formData?.get("intent") === "interested";
   const meta = [job.companyName, job.location, job.jobType, job.willRefer ? "Will refer" : null].filter(Boolean);
   return (
-    <div className="flex items-center gap-3 rounded-os-item border border-os-container bg-os-raised p-3">
+    <div className="flex items-center gap-3 rounded-os-item border border-border bg-popover p-3">
       <LogoBlock name={job.companyName ?? "?"} logoUrl={job.logoUrl} color={job.blockColor} size={40} />
       <div className="min-w-0 flex-1">
         {job.url ? (
@@ -106,7 +106,7 @@ function JobAttachment({ post }: { post: Post }) {
         ) : (
           <p className="truncate font-semibold text-foreground">{job.role}</p>
         )}
-        <p className="truncate text-xs text-os-grey">{meta.join(" · ")}</p>
+        <p className="truncate text-xs text-muted-foreground">{meta.join(" · ")}</p>
       </div>
       {!post.isOwn && post.author.id !== null && (
         responded ? (
@@ -139,13 +139,13 @@ function ChatAttachment({ post }: { post: Post }) {
     post.responseCount > 0 ? `${post.responseCount} offered` : null,
   ].filter(Boolean);
   return (
-    <div className="flex items-center gap-3 rounded-os-item border border-os-container bg-os-raised p-3">
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-os-item bg-os-card text-os-accent-ink">
+    <div className="flex items-center gap-3 rounded-os-item border border-border bg-popover p-3">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-os-item bg-card text-os-accent-ink">
         <Coffee className="h-5 w-5" aria-hidden />
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold text-foreground">Coffee chat · {post.topic}</p>
-        {detail.length > 0 && <p className="truncate text-xs text-os-grey">{detail.join(" · ")}</p>}
+        {detail.length > 0 && <p className="truncate text-xs text-muted-foreground">{detail.join(" · ")}</p>}
       </div>
       {!post.isOwn &&
         (responded ? (
@@ -197,7 +197,7 @@ function PostMenu({ post }: { post: Post }) {
 function StillOpenPrompt({ post }: { post: Post }) {
   const act = useFetcher();
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-os-item bg-os-raised px-3 py-2 text-sm text-foreground border border-os-container">
+    <div className="flex flex-wrap items-center gap-2 rounded-os-item bg-popover px-3 py-2 text-sm text-foreground border border-border">
       <span className="mr-auto">Is this still open?</span>
       <Button
         size="sm"
@@ -237,7 +237,7 @@ export function OpportunityPostCard({ post }: { post: Post }) {
           src={post.imageUrl}
           alt=""
           loading="lazy"
-          className="max-h-[420px] w-full rounded-os-item border border-os-container bg-os-well object-contain"
+          className="max-h-[420px] w-full rounded-os-item border border-border bg-os-well object-contain"
         />
       )}
       {post.askStillOpen && <StillOpenPrompt post={post} />}

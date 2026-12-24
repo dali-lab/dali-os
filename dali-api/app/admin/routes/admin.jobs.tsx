@@ -151,12 +151,12 @@ function JobHistory({ name }: { name: string }) {
     return <p className="text-xs text-os-muted">No runs recorded yet. Runs that do nothing are not kept.</p>;
   }
   return (
-    <ul className="flex flex-col divide-y divide-os-container text-xs">
+    <ul className="flex flex-col divide-y divide-border text-xs">
       {runs.map((run) => (
         <li key={run.id} className="flex flex-col gap-1 py-2.5 first:pt-0 last:pb-0">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <Pill tone={RUN_TONE[run.status]}>{run.status}</Pill>
-            <span className="text-os-grey">
+            <span className="text-muted-foreground">
               {formatMonthDayTime(run.startedAt, timeZone)} · {TRIGGER_LABEL[run.trigger]} · {formatDuration(run.durationMs)}
             </span>
           </div>
@@ -323,7 +323,7 @@ function JobPanel({
               onChange={controls.toggle}
             />
           </div>
-          <p className="text-sm text-os-grey">{job.description}</p>
+          <p className="text-sm text-muted-foreground">{job.description}</p>
         </div>
 
         {job.lastError && (
@@ -356,7 +356,7 @@ function JobPanel({
         <section className="flex flex-col gap-3">
           <h3 className="text-sm font-semibold text-foreground">Settings</h3>
           <div className="grid grid-cols-2 gap-3">
-            <label className="flex flex-col gap-1 text-xs text-os-grey">
+            <label className="flex flex-col gap-1 text-xs text-muted-foreground">
               Minutes between runs
               <Tooltip content={`1–10080 · default ${job.defaultIntervalMinutes}`}>
                 <TextInput
@@ -372,7 +372,7 @@ function JobPanel({
               </Tooltip>
             </label>
             {job.settingDefs.map((s) => (
-              <label key={s.key} className="flex flex-col gap-1 text-xs text-os-grey">
+              <label key={s.key} className="flex flex-col gap-1 text-xs text-muted-foreground">
                 {s.unit ? `${s.label} (${s.unit})` : s.label}
                 <Tooltip content={`${s.min}–${s.max}${s.unit ? ` ${s.unit}` : ""} · default ${s.default}`}>
                   <TextInput
@@ -409,7 +409,7 @@ function JobRow({ job, onOpen }: { job: JobView; onOpen: () => void }) {
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 
   return (
-    <tr className={cn(adminTable.row, "cursor-pointer hover:bg-os-container/30")} onClick={onOpen}>
+    <tr className={cn(adminTable.row, "cursor-pointer hover:bg-muted/30")} onClick={onOpen}>
       <td className={adminTable.td}>
         <button
           type="button"
@@ -427,14 +427,14 @@ function JobRow({ job, onOpen }: { job: JobView; onOpen: () => void }) {
       </td>
       <td className={adminTable.td}>
         <p className="whitespace-nowrap text-foreground">{formatInterval(job.intervalMinutes)}</p>
-        <p className="whitespace-nowrap text-xs text-os-grey">
+        <p className="whitespace-nowrap text-xs text-muted-foreground">
           {job.lockedUntil || !controls.enabled ? "" : "Next: "}
           {nextRunLabel(job, controls, timeZone)}
         </p>
       </td>
       <td className={adminTable.td}>
         <p className="whitespace-nowrap text-foreground">{formatMonthDayTime(job.lastRunAt, timeZone)}</p>
-        {summary && <p className="max-w-[16rem] truncate text-xs text-os-grey">{summary}</p>}
+        {summary && <p className="max-w-[16rem] truncate text-xs text-muted-foreground">{summary}</p>}
       </td>
       <td className={adminTable.td} onClick={stop}>
         <div className="flex items-center justify-end gap-2">

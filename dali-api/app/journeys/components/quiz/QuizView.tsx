@@ -59,7 +59,7 @@ export function QuizView({
           Quiz · {total} {total === 1 ? "question" : "questions"} · Pass with {quiz.passingScore}%
         </p>
         <h2 className="mt-2 text-2xl font-bold">{quiz.title}</h2>
-        {quiz.intro && <p className="mt-3 max-w-2xl leading-7 text-os-grey">{quiz.intro}</p>}
+        {quiz.intro && <p className="mt-3 max-w-2xl leading-7 text-muted-foreground">{quiz.intro}</p>}
         {alreadyPassed && !result && (
           <p className="mt-5 flex items-center gap-2 text-sm text-os-green">
             <CheckCircle2 className="h-4 w-4" aria-hidden />
@@ -91,7 +91,7 @@ export function QuizView({
         )}
 
         {total === 0 ? (
-          <p className="mt-10 text-os-grey">This quiz doesn't have any questions yet.</p>
+          <p className="mt-10 text-muted-foreground">This quiz doesn't have any questions yet.</p>
         ) : (
           <ol className="mt-10 space-y-10">
             {quiz.questions.map((q, i) => (
@@ -108,17 +108,17 @@ export function QuizView({
           </ol>
         )}
 
-        <footer className="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-os-container pt-6">
+        <footer className="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-border pt-6">
           {result ? (
             <>
-              <p className="text-sm text-os-grey">
+              <p className="text-sm text-muted-foreground">
                 <span className="tabular-nums text-foreground">{result.correct}</span> of {result.total} correct
               </p>
               {action}
             </>
           ) : (
             <>
-              <p className="text-sm text-os-grey">
+              <p className="text-sm text-muted-foreground">
                 <span className="tabular-nums text-foreground">{state.answered}</span> of {total} answered
               </p>
               <button type="submit" disabled={!state.canSubmit} className={buttonClasses("primary")}>

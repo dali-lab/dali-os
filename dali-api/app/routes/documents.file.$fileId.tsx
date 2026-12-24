@@ -341,7 +341,7 @@ export default function FilePage() {
                     setSelectedVersionId(v.id);
                   }
                 }}
-                className={`flex items-center justify-between gap-3 px-3 py-2.5 text-sm cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-os-focus ${
+                className={`flex items-center justify-between gap-3 px-3 py-2.5 text-sm cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                   v.id === selected?.id ? "bg-os-accent-ink/10" : "hover:bg-muted/40"
                 }`}
               >

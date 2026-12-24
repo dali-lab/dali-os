@@ -17,7 +17,7 @@ export function connectHref(target: string) {
 function StatusDot({ error }: { error?: string | null }) {
   if (!error) return null;
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-os-container px-2 py-0.5 text-xs text-foreground">
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2 py-0.5 text-xs text-foreground">
       <span className="h-1.5 w-1.5 rounded-full bg-destructive" />
       Needs reconnect
     </span>
@@ -60,7 +60,7 @@ export function AccountsModal({
     if (ok) fetcher.submit({ intent: "disconnect", accountId }, { method: "post" });
   };
 
-  const section = "flex flex-col divide-y divide-os-container";
+  const section = "flex flex-col divide-y divide-border";
   const heading = "mb-1 text-xs font-semibold uppercase tracking-wide text-os-muted";
   const note = "mt-1 text-xs text-os-muted";
   // Optimistic: flip the switch before the loader catches up.

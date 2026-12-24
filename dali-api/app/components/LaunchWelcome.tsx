@@ -599,7 +599,7 @@ export function LaunchWelcome({
       )}
 
       <div className={`fixed bottom-4 right-4 ${Z.modal} w-80 max-w-[calc(100vw-2rem)] pointer-events-auto`}>
-        <div className="rounded-os-card border border-os-container bg-os-raised shadow-[0_16px_40px_var(--color-os-shadow)] p-4 flex flex-col gap-3">
+        <div className="rounded-os-card border border-border bg-popover shadow-[0_16px_40px_var(--color-os-shadow)] p-4 flex flex-col gap-3">
           <div className="flex items-start justify-between gap-2">
             <span className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-os-accent-ink">
               {isFinal ? (

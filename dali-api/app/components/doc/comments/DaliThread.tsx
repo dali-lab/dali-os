@@ -120,7 +120,7 @@ export function DaliComment({ comment, thread, isRoot }: { comment: CommentData;
   return (
     <div className="bn-thread-comment group/comment relative flex flex-col gap-1.5" data-comment-id={comment.id}>
       {!editing && (
-        <div className="dali-comment-actions absolute right-0 top-0 z-10 flex items-center gap-0.5 rounded-full bg-os-card opacity-0 transition-opacity focus-within:opacity-100 group-hover/comment:opacity-100 has-[[aria-expanded=true]]:opacity-100 touch:opacity-100">
+        <div className="dali-comment-actions absolute right-0 top-0 z-10 flex items-center gap-0.5 rounded-full bg-card opacity-0 transition-opacity focus-within:opacity-100 group-hover/comment:opacity-100 has-[[aria-expanded=true]]:opacity-100 touch:opacity-100">
           {reactions.length === 0 && <ReactionPicker palette={FEEDBACK_EMOJI} onReact={react} />}
           {(canEdit || canDelete) && (
             <Menu
@@ -145,7 +145,7 @@ export function DaliComment({ comment, thread, isRoot }: { comment: CommentData;
       <div className="flex items-center gap-2 pr-16">
         <Avatar size="sm" name={meta.author ?? ""} photoUrl={meta.authorPhotoUrl ?? null} />
         <span className="truncate text-sm font-semibold text-foreground">{meta.author ?? "Unknown"}</span>
-        <span className="shrink-0 text-xs text-os-grey">
+        <span className="shrink-0 text-xs text-muted-foreground">
           {comment.createdAt.toLocaleDateString(undefined, { month: "short", day: "numeric" })}
         </span>
       </div>
@@ -229,7 +229,7 @@ export function DaliThread({
           <div key={c.id} className="contents">
             <DaliComment comment={c} thread={thread} isRoot={c.id === list[0].id} />
             {collapsed && i === 0 && (
-              <p className="bn-thread-expand-prompt text-xs text-os-grey">
+              <p className="bn-thread-expand-prompt text-xs text-muted-foreground">
                 {list.length - 2} more {list.length - 2 === 1 ? "reply" : "replies"}
               </p>
             )}

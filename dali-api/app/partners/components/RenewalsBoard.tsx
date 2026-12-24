@@ -101,8 +101,8 @@ export function RenewalsBoard({
 
   return (
     <div className="flex flex-col gap-3">
-      {fetcher.data?.error && <p className="text-sm text-os-red">{fetcher.data.error}</p>}
-      {piFetcher.data?.error && <p className="text-sm text-os-red">{piFetcher.data.error}</p>}
+      {fetcher.data?.error && <p className="text-sm text-destructive">{fetcher.data.error}</p>}
+      {piFetcher.data?.error && <p className="text-sm text-destructive">{piFetcher.data.error}</p>}
       {query.trim() && cards.length > 0 && RENEWAL_COLUMNS.every((c) => grouped[c].length === 0) && (
         <p className="text-sm text-muted-foreground">No projects match &ldquo;{query.trim()}&rdquo;.</p>
       )}

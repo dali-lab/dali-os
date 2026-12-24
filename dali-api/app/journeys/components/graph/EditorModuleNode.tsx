@@ -46,9 +46,9 @@ export function EditorModuleNode({
       onKeyDown={onKeyDown}
       style={{ left: position.x, top: position.y, width: NODE_WIDTH }}
       className={cn(
-        "absolute rounded-os-item border bg-os-card p-4 transition-[border-color,box-shadow] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus focus-visible:ring-offset-2 focus-visible:ring-offset-os-well",
+        "absolute rounded-os-item border bg-card p-4 transition-[border-color,box-shadow] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-os-well",
         dragging ? "z-10 cursor-grabbing shadow-lg" : "cursor-grab",
-        selected ? "border-os-accent-ink" : "border-os-container hover:border-os-container-hi",
+        selected ? "border-os-accent-ink" : "border-border hover:border-os-container-hi",
         connectState === "valid" && "border-os-accent-ink ring-2 ring-os-accent-ink/40",
         connectState === "invalid" && "opacity-50",
       )}

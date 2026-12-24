@@ -891,7 +891,7 @@ export default function PartnerApplicationDetail() {
         <div className="flex flex-col gap-3">
           {formAnswers.map((row) => (
             <div key={row.key}>
-              <p className="mb-0.5 text-sm text-os-grey">{row.label}</p>
+              <p className="mb-0.5 text-sm text-muted-foreground">{row.label}</p>
               <p className="whitespace-pre-wrap text-sm text-foreground"><AnswerValue value={row.value} files={row.files} kind={row.kind} /></p>
             </div>
           ))}
@@ -1007,7 +1007,7 @@ export default function PartnerApplicationDetail() {
           </p>
         ))}
       {tab === "details" && (
-        <div className="rounded-os-card bg-os-card p-5 border border-os-container">
+        <div className="rounded-os-card bg-card p-5 border border-border">
           <DetailsLayout>
             {propertyRail}
             {details}
@@ -1107,7 +1107,7 @@ function Header({
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-os-grey">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
         <Pill dot={STAGE_TONE[application.stage]}>{STAGE_LABEL[application.stage]}</Pill>
         <span className="min-w-0">
           {application.applicant?.name ?? "Unknown applicant"}
@@ -1216,7 +1216,7 @@ function DomainScopeBlock({
   return (
     <RailGroup title="Domain scope">
       {error && <p className="text-sm text-destructive">{error}</p>}
-      <div className="flex flex-col divide-y divide-os-container">
+      <div className="flex flex-col divide-y divide-border">
         {domains.map((d) =>
           editId === d.id ? (
             <DomainScopeEditRow key={d.id} row={d} busy={busy} onCancel={() => setEditId(null)} onSave={(c) => void save(d, c)} />
@@ -1231,10 +1231,10 @@ function DomainScopeBlock({
                     density="compact"
                     editable={false}
                     initialContent={d.expectedChallenges}
-                    className="mt-1 text-sm text-os-grey"
+                    className="mt-1 text-sm text-muted-foreground"
                   />
                 ) : (
-                  <p className="mt-1 text-sm text-os-grey">Not described yet</p>
+                  <p className="mt-1 text-sm text-muted-foreground">Not described yet</p>
                 )}
               </div>
               {canEdit && <IconButton label={`Edit ${d.domainName}`} icon={Pencil} onClick={() => setEditId(d.id)} />}
@@ -1273,7 +1273,7 @@ function DomainScopeEditRow({
         initialContent={row.expectedChallenges}
         onChange={setChallenges}
         placeholder="What should this domain deliver?"
-        className="rounded-xl border bg-os-card py-2"
+        className="rounded-xl border bg-card py-2"
       />
       <div className="flex justify-end gap-2">
         <button type="button" onClick={onCancel} className={buttonClasses("ghost")}>

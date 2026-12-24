@@ -126,7 +126,7 @@ export function MentorNoteView({
                   "px-3.5 py-1.5 text-sm font-medium",
                   active
                     ? VIBE_META[v].pill
-                    : "border-os-container text-os-grey hover:border-os-container-hi hover:text-foreground",
+                    : "border-border text-muted-foreground hover:border-os-container-hi hover:text-foreground",
                   data.canEdit ? "" : "cursor-default opacity-70",
                 )}
               >
@@ -208,7 +208,7 @@ export function MentorNoteView({
             Notes on {fullName(data.mentee)}
           </PageTitle>
         )}
-        <p className="text-base text-os-grey">
+        <p className="text-base text-muted-foreground">
           {data.weekNumber != null && `Week ${data.weekNumber} · `}
           {fmt(data.weekOfIso)}
           {" · "}

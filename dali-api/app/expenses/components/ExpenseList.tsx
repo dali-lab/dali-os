@@ -22,7 +22,7 @@ export function ExpenseList({
 }) {
   if (rows.length === 0) return <>{empty}</>;
   return (
-    <ul className="flex flex-col divide-y divide-os-container">
+    <ul className="flex flex-col divide-y divide-border">
       {rows.map((r) => {
         const pill = statusPill(r);
         return (
@@ -36,17 +36,17 @@ export function ExpenseList({
                 selectedId === r.id && "bg-os-well",
               )}
             >
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-os-well text-os-grey">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-os-well text-muted-foreground">
                 {r.noReceipt ? <FileText className="h-5 w-5" aria-hidden /> : <Receipt className="h-5 w-5" aria-hidden />}
               </span>
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate text-sm font-medium text-foreground">{r.merchant ?? "Untitled expense"}</span>
-                <span className="truncate text-xs text-os-grey">
+                <span className="truncate text-xs text-muted-foreground">
                   {[r.purpose, showFiler ? r.submitterName : null, r.resubmitted ? "Resubmitted" : null, formatDay(r.purchasedAt)].filter(Boolean).join(" · ")}
                 </span>
               </span>
-              <span className="hidden w-32 shrink-0 truncate text-xs text-os-grey sm:block">{r.categoryLabel ?? "No category"}</span>
-              <span className="hidden w-36 shrink-0 truncate text-xs text-os-grey md:block">{r.cardLabel ?? (r.paidWith === "OWN_CARD" ? "Personal card" : "")}</span>
+              <span className="hidden w-32 shrink-0 truncate text-xs text-muted-foreground sm:block">{r.categoryLabel ?? "No category"}</span>
+              <span className="hidden w-36 shrink-0 truncate text-xs text-muted-foreground md:block">{r.cardLabel ?? (r.paidWith === "OWN_CARD" ? "Personal card" : "")}</span>
               {r.noReceipt && <Pill dot="waiting">No receipt</Pill>}
               <Pill dot={pill.tone}>{pill.label}</Pill>
               <span className="w-20 shrink-0 text-right text-sm font-medium tabular-nums text-foreground">

@@ -50,7 +50,7 @@ export function RecordStartSheet({ rec, consent }: { rec: UseMeetingRecording; c
         )}
 
         {!rec.useDesktopApp && (
-          <div className="flex flex-col gap-3 rounded-xl bg-os-raised p-3 border border-os-container">
+          <div className="flex flex-col gap-3 rounded-xl bg-popover p-3 border border-border">
             <div className="flex flex-col gap-1.5">
               <span className="text-xs font-medium text-muted-foreground">Microphone</span>
               {rec.micPreviewError ? (
@@ -64,7 +64,7 @@ export function RecordStartSheet({ rec, consent }: { rec: UseMeetingRecording; c
                     placeholder="Default microphone"
                     ariaLabel="Microphone"
                   />
-                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-os-container">
+                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
                     <div
                       className="h-full rounded-full bg-os-accent transition-[width]"
                       style={{ width: `${Math.round(rec.micLevel * 100)}%` }}

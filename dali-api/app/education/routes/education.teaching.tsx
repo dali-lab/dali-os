@@ -78,7 +78,7 @@ export default function Teaching() {
             {stage === "Ended" ? "Ended · needs close-out" : stage}
             <span className="text-xs font-medium text-os-muted">{group.length}</span>
           </h2>
-          <ul className="flex flex-col divide-y divide-os-container overflow-hidden rounded-os-card bg-os-card border border-os-container">
+          <ul className="flex flex-col divide-y divide-border overflow-hidden rounded-os-card bg-card border border-border">
             {group.map((o) => {
               const action = teachingNextAction({
                 stage,
@@ -98,7 +98,7 @@ export default function Teaching() {
                         {o.title}
                         <ChevronRight className="h-3.5 w-3.5 shrink-0 text-os-muted opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
                       </span>
-                      <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-os-grey">
+                      <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
                         <TypeBadge type={o.type} />
                         <TermBadge code={o.termCode} />
                         {meta(o, stage)}

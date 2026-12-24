@@ -40,7 +40,7 @@ export function GroupRoster({
               <div
                 key={uid}
                 className={cn(
-                  "p-2 bg-os-card text-xs text-muted-foreground",
+                  "p-2 bg-card text-xs text-muted-foreground",
                   "rounded-os-item",
                 )}
               >
@@ -74,7 +74,7 @@ function ExpandedMemberCard({
         // On the open group's accent wash the card plane vanishes (the wash is
         // mixed from os-card), so these sit a plane up: white in light, where
         // the ramp inverts; os-card in dark, where card is already the top.
-        "relative p-2 bg-os-card flex items-start gap-2 hover:bg-os-card-hover transition-colors",
+        "relative p-2 bg-card flex items-start gap-2 hover:bg-os-card-hover transition-colors",
         "rounded-os-item",
       )}
     >

@@ -47,7 +47,7 @@ const MARK_CHOICES = ["Present", "Absent", "Excused"] as const;
 const MARK_STYLE: Record<Status, { icon: typeof Check; className: string; label: string }> = {
   Present: { icon: Check, className: "text-os-green", label: "Present" },
   Absent: { icon: X, className: "text-destructive", label: "Absent" },
-  Excused: { icon: Minus, className: "text-os-grey", label: "Excused" },
+  Excused: { icon: Minus, className: "text-muted-foreground", label: "Excused" },
 };
 
 export function RosterMatrix({
@@ -88,13 +88,13 @@ export function RosterMatrix({
 
   if (sessions.length === 0) {
     return (
-      <p className="text-sm italic text-os-grey">
+      <p className="text-sm italic text-muted-foreground">
         Add a session first. Attendance is marked per session.
       </p>
     );
   }
   if (students.length === 0) {
-    return <p className="text-sm italic text-os-grey">No approved students yet.</p>;
+    return <p className="text-sm italic text-muted-foreground">No approved students yet.</p>;
   }
 
   return (
@@ -121,7 +121,7 @@ export function RosterMatrix({
         <div className="flex flex-wrap items-center gap-3">
           {view === "attendance" && (
             <label className="os-form flex items-center gap-2">
-              <span className="text-sm text-os-grey">Session</span>
+              <span className="text-sm text-muted-foreground">Session</span>
               <Select
                 value={activeSessionId ?? ""}
                 onChange={(value) => onSelectSession(value)}
@@ -142,7 +142,7 @@ export function RosterMatrix({
               {marking ? "Done" : "Take attendance"}
             </Button>
           )}
-          <span className="text-sm text-os-grey">
+          <span className="text-sm text-muted-foreground">
             {students.length} {students.length === 1 ? "student" : "students"} ·{" "}
             {sessions.length} {sessions.length === 1 ? "session" : "sessions"}
           </span>
@@ -156,11 +156,11 @@ export function RosterMatrix({
           onSaved={() => setMarking(false)}
         />
       ) : view === "attendance" ? (
-        <div className="relative overflow-x-auto rounded-os-card bg-os-card border border-os-container">
+        <div className="relative overflow-x-auto rounded-os-card bg-card border border-border">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-os-container">
-                <th className="sticky left-0 z-10 bg-os-card px-5 py-3 text-left font-medium text-os-grey">
+              <tr className="border-b border-border">
+                <th className="sticky left-0 z-10 bg-card px-5 py-3 text-left font-medium text-muted-foreground">
                   Student
                 </th>
                 {sessions.map((s) => (
@@ -169,7 +169,7 @@ export function RosterMatrix({
                     className={`px-2 py-2.5 text-center font-medium ${
                       s.id === activeSessionId
                         ? "bg-os-accent-ink/10 text-os-accent-ink"
-                        : "text-os-grey"
+                        : "text-muted-foreground"
                     }`}
                   >
                     <Tooltip content={formatSessionDate(s.datetime)}>
@@ -183,7 +183,7 @@ export function RosterMatrix({
                     </Tooltip>
                   </th>
                 ))}
-                <th className="whitespace-nowrap px-5 py-3 text-right font-medium text-os-grey">
+                <th className="whitespace-nowrap px-5 py-3 text-right font-medium text-muted-foreground">
                   <span className="inline-flex items-center gap-1">
                     Attended
                     <InfoTip
@@ -199,7 +199,7 @@ export function RosterMatrix({
                 const pct = held > 0 ? Math.round((st.attended / held) * 100) : 0;
                 return (
                   <tr key={st.applicationId} className="hover:bg-os-well/60">
-                    <td className="sticky left-0 z-10 whitespace-nowrap bg-os-card px-5 py-2.5 font-medium text-foreground">
+                    <td className="sticky left-0 z-10 whitespace-nowrap bg-card px-5 py-2.5 font-medium text-foreground">
                       {st.name}
                     </td>
                     {sessions.map((s) => {
@@ -222,7 +222,7 @@ export function RosterMatrix({
                             </Tooltip>
                           ) : (
                             <Tooltip content="Not yet marked for this session">
-                              <span className="text-os-grey/50">
+                              <span className="text-muted-foreground/50">
                                 ·
                               </span>
                             </Tooltip>
@@ -239,7 +239,7 @@ export function RosterMatrix({
                           pct >= 75
                             ? "text-os-green"
                             : pct >= 50
-                              ? "text-os-grey"
+                              ? "text-muted-foreground"
                               : "text-destructive"
                         }
                       >
@@ -283,18 +283,18 @@ function PerformanceTable({
   const held = sessions.filter((s) => isSessionPast(s, now)).length;
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-sm text-os-grey">
+      <p className="text-sm text-muted-foreground">
         Completion is attendance-based — assignment scores are informational only and do not gate
         course completion.
       </p>
-      <div className="relative overflow-x-auto rounded-os-card bg-os-card border border-os-container">
+      <div className="relative overflow-x-auto rounded-os-card bg-card border border-border">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-os-container">
-              <th className="sticky left-0 z-10 bg-os-card px-5 py-3 text-left font-medium text-os-grey">
+            <tr className="border-b border-border">
+              <th className="sticky left-0 z-10 bg-card px-5 py-3 text-left font-medium text-muted-foreground">
                 Student
               </th>
-              <th className="whitespace-nowrap px-3 py-3 text-right font-medium text-os-grey">
+              <th className="whitespace-nowrap px-3 py-3 text-right font-medium text-muted-foreground">
                 <span className="inline-flex items-center gap-1">
                   Attendance %
                   <InfoTip
@@ -306,7 +306,7 @@ function PerformanceTable({
               {assignments.map((a) => (
                 <Tooltip key={a.id} content={a.title}>
                   <th
-                    className="max-w-[120px] px-3 py-3 text-center font-medium text-os-grey"
+                    className="max-w-[120px] px-3 py-3 text-center font-medium text-muted-foreground"
                   >
                     <span className="block truncate max-w-[120px]">{a.title}</span>
                     {a.points != null && (
@@ -315,7 +315,7 @@ function PerformanceTable({
                   </th>
                 </Tooltip>
               ))}
-              <th className="whitespace-nowrap px-5 py-3 text-center font-medium text-os-grey">
+              <th className="whitespace-nowrap px-5 py-3 text-center font-medium text-muted-foreground">
                 <span className="inline-flex items-center gap-1">
                   Completion
                   <InfoTip
@@ -338,7 +338,7 @@ function PerformanceTable({
               const eligible = completionByApp[st.applicationId] ?? false;
               return (
                 <tr key={st.applicationId} className="hover:bg-os-well/60">
-                  <td className="sticky left-0 z-10 whitespace-nowrap bg-os-card px-5 py-2.5 font-medium text-foreground">
+                  <td className="sticky left-0 z-10 whitespace-nowrap bg-card px-5 py-2.5 font-medium text-foreground">
                     {st.name}
                   </td>
                   <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">
@@ -347,7 +347,7 @@ function PerformanceTable({
                         pct >= 80
                           ? "text-os-green"
                           : pct >= 50
-                            ? "text-os-grey"
+                            ? "text-muted-foreground"
                             : "text-destructive"
                       }
                     >
@@ -370,7 +370,7 @@ function PerformanceTable({
                     return (
                       <Tooltip key={a.id} content={display === "—" ? "No submission" : sub?.needsRegrade ? `${display}, needs regrade` : display}>
                         <td
-                          className="px-3 py-2.5 text-center tabular-nums text-os-grey"
+                          className="px-3 py-2.5 text-center tabular-nums text-muted-foreground"
                         >
                           {display}
                           {sub?.needsRegrade && (
@@ -389,7 +389,7 @@ function PerformanceTable({
                         Eligible
                       </span>
                     ) : (
-                      <span className="text-sm text-os-grey">Below threshold</span>
+                      <span className="text-sm text-muted-foreground">Below threshold</span>
                     )}
                   </td>
                 </tr>
@@ -420,12 +420,12 @@ function MarkingList({
         // for marking a session is seeing it land in the overview.
         queueMicrotask(onSaved);
       }}
-      className="os-form rounded-os-card bg-os-card border border-os-container"
+      className="os-form rounded-os-card bg-card border border-border"
     >
       <input type="hidden" name="intent" value="save-attendance" />
       <input type="hidden" name="sessionId" value={sessionId} />
-      <div className="flex items-center justify-between gap-3 border-b border-os-container px-5 py-3">
-        <span className="text-sm text-os-grey">
+      <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3">
+        <span className="text-sm text-muted-foreground">
           Tap a student&apos;s answer, then save.
         </span>
         <button
@@ -447,7 +447,7 @@ function MarkingList({
         {students.map((st) => (
           <li
             key={st.applicationId}
-            className="flex flex-wrap items-center justify-between gap-3 border-b border-os-container px-5 py-3 last:border-0"
+            className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3 last:border-0"
           >
             <span className="text-sm text-foreground">{st.name}</span>
             <Segmented
@@ -460,7 +460,7 @@ function MarkingList({
           </li>
         ))}
       </ul>
-      <div className="flex items-center gap-2 border-t border-os-container px-5 py-4">
+      <div className="flex items-center gap-2 border-t border-border px-5 py-4">
         <Button type="submit">
           Save attendance
         </Button>

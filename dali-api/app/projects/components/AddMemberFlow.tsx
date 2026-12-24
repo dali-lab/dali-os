@@ -240,7 +240,7 @@ export function AddMemberFlow({
                 onChange={(e) => setQ(e.target.value)}
                 placeholder="Search members by name or email…"
                 aria-label="Search members"
-                containerClassName="border-b border-os-container px-1 pb-2"
+                containerClassName="border-b border-border px-1 pb-2"
               />
               <ul role="listbox" aria-label="Members" className="mt-1 flex max-h-64 flex-col overflow-y-auto">
                 {results.length === 0 ? (
@@ -255,7 +255,7 @@ export function AddMemberFlow({
                         role="option"
                         aria-selected={false}
                         onClick={() => setSelected(p)}
-                        className="flex w-full flex-col rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-os-container"
+                        className="flex w-full flex-col rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-muted"
                       >
                         <span className="font-medium text-foreground">{p.name}</span>
                         <span className="text-xs text-muted-foreground">

@@ -25,11 +25,11 @@ function DependencyChip({
   onRemove?: () => void;
 }) {
   return (
-    <li className="inline-flex min-w-0 max-w-[240px] items-center rounded-md border border-os-container text-xs text-foreground">
+    <li className="inline-flex min-w-0 max-w-[240px] items-center rounded-md border border-border text-xs text-foreground">
       <button
         type="button"
         onClick={() => onOpen(item.id)}
-        className="inline-flex min-w-0 items-center gap-1.5 rounded-md py-0.5 pl-2 pr-2 transition-colors hover:bg-os-container"
+        className="inline-flex min-w-0 items-center gap-1.5 rounded-md py-0.5 pl-2 pr-2 transition-colors hover:bg-muted"
       >
         <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-[2px]", SWATCH[tone], !isOpenStatus(item.status) && "opacity-50")} />
         <span className="truncate">{item.label}</span>
@@ -79,7 +79,7 @@ function DependsOnRow({
               onRemove={disabled ? undefined : () => onChange(dependsOn.filter((id) => id !== item.id))}
             />
           ))}
-          {items.length === 0 && disabled && <li className="text-sm text-os-grey">None</li>}
+          {items.length === 0 && disabled && <li className="text-sm text-muted-foreground">None</li>}
           {!disabled && (
             <li>
               <MultiSelect

@@ -66,12 +66,12 @@ export function ApplicationStatusNotice({
   const notice = status ? applicationNotice(status, { waitlistRank, canApply }) : null;
   if (!notice) return null;
   return (
-    <div role="status" className="flex flex-col gap-2 rounded-os-item bg-os-raised p-3">
+    <div role="status" className="flex flex-col gap-2 rounded-os-item bg-popover p-3">
       <Pill dot={notice.dot} className="w-fit">
         {notice.label}
       </Pill>
       <p className="text-sm font-semibold text-foreground">{notice.title}</p>
-      <p className="text-sm text-os-grey">{notice.body}</p>
+      <p className="text-sm text-muted-foreground">{notice.body}</p>
       {status === "Approved" && courseHref && (
         <Link to={courseHref} className={buttonClasses("primary", "md", "w-full")}>
           Open course

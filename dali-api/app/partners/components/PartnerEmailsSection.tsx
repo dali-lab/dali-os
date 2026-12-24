@@ -39,16 +39,16 @@ function EmailRow({
         className="flex w-full items-center gap-2 text-left"
       >
         {open ? (
-          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-os-grey" />
+          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
         ) : (
-          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-os-grey" />
+          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
         )}
         <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{item.subject}</span>
-        {!open && <span className="shrink-0 text-xs text-os-grey">{dateLabel(item.sentAt)}</span>}
+        {!open && <span className="shrink-0 text-xs text-muted-foreground">{dateLabel(item.sentAt)}</span>}
       </button>
       {open && (
         <div className="mt-2 pl-[22px]">
-          <div className="text-xs text-os-grey">{byline}</div>
+          <div className="text-xs text-muted-foreground">{byline}</div>
           <p className="mt-2 whitespace-pre-wrap text-sm text-foreground">{item.body}</p>
           {replyTo && (
             <a
@@ -75,9 +75,9 @@ export function PartnerEmailsSection({ emails, replyTo }: { emails: PartnerEmail
       return next;
     });
   return (
-    <section className="rounded-os-card bg-os-card p-5 border border-os-container">
+    <section className="rounded-os-card bg-card p-5 border border-border">
       <h2 className={cn(chrome.sectionTitle, "mb-1")}>From the DALI team</h2>
-      <ul className="divide-y divide-os-container">
+      <ul className="divide-y divide-border">
         {emails.map((e) => (
           <EmailRow key={e.id} item={e} replyTo={replyTo} open={openIds.has(e.id)} onToggle={() => toggle(e.id)} />
         ))}

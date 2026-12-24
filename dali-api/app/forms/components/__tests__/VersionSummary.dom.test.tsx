@@ -98,7 +98,7 @@ describe("VersionSummary", () => {
     expect(container.textContent).toContain("Other");
     const fills = [...container.querySelectorAll<HTMLElement>("[data-bar]")];
     expect(fills.map((f) => f.style.width)).toEqual(["100%", "0%", "33.33333333333333%"]);
-    expect(fills[2].className).toContain("bg-os-grey/30");
+    expect(fills[2].className).toContain("bg-muted-foreground/30");
     expect(fills[0].className).toContain("bg-os-accent/30");
   });
 

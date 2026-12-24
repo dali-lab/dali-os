@@ -3,7 +3,7 @@ import { Button } from "~/components/ui/Button";
 import { shortDate, statusDetail, type InfraView } from "~/lib/infra/infra-view";
 
 const TONES = {
-  neutral: "border border-os-container bg-os-card",
+  neutral: "border border-border bg-card",
   red: "bg-destructive/10",
   amber: "bg-os-amber/10",
 } as const;
@@ -26,7 +26,7 @@ function Banner({
       {icon}
       <div className="min-w-0 flex-1">
         <p className="text-lg font-medium text-foreground">{title}</p>
-        {detail && <p className="text-sm text-os-grey">{detail}</p>}
+        {detail && <p className="text-sm text-muted-foreground">{detail}</p>}
       </div>
       {action}
     </div>

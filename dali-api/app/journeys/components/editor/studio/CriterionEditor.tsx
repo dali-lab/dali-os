@@ -8,7 +8,7 @@ import { defaultRule, describeRule, ITEM_TYPE_LABELS, MODE_LABELS, RULE_KINDS_FO
 import type { AutoRule, AutoRuleKind, CanvasItemType, CheckMode, Criterion, StickyColor, StudioKind } from "~/journeys/lib/studio-types";
 import { TextInput } from "~/components/ui/TextInput";
 
-const captionClass = "text-xs text-os-grey flex flex-col gap-1";
+const captionClass = "text-xs text-muted-foreground flex flex-col gap-1";
 
 function NumberField({ label, value, onChange, min = 1 }: { label: string; value: number; onChange: (n: number) => void; min?: number }) {
   return (

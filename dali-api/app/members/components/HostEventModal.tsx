@@ -141,7 +141,7 @@ export function HostEventModal({
           <div className="flex flex-wrap items-center gap-2">
             <DateField mode="date" value={form.date} onChange={(v) => set("date", v)} ariaLabel="Date" />
             <TimeField value={form.startTime} onChange={(v) => set("startTime", v)} ariaLabel="Start time" />
-            <span className="text-sm text-os-grey">to</span>
+            <span className="text-sm text-muted-foreground">to</span>
             <TimeField value={form.endTime} onChange={(v) => set("endTime", v)} ariaLabel="End time" />
           </div>
         </div>
@@ -209,7 +209,7 @@ export function HostEventModal({
         />
 
         {error && (
-          <p role="alert" className="text-sm text-os-red">
+          <p role="alert" className="text-sm text-destructive">
             {error}
           </p>
         )}

@@ -59,14 +59,14 @@ function HowItWorks() {
       </h2>
       <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {STEPS.map((s) => (
-          <li key={s.n} className="rounded-os-card bg-os-card p-5 border border-os-container">
+          <li key={s.n} className="rounded-os-card bg-card p-5 border border-border">
             <span className="flex items-center justify-center h-8 w-8 rounded-full bg-os-accent-ink/15 text-os-accent-ink font-bold text-sm">
               {s.n}
             </span>
             <p className="mt-3 font-semibold text-foreground">
               {s.title}
             </p>
-            <p className="mt-1 text-sm text-os-grey">{s.desc}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{s.desc}</p>
           </li>
         ))}
       </ol>
@@ -106,11 +106,11 @@ export default function PartnerHome() {
       </PageTitle>
 
       {isFresh && (
-        <section className="flex flex-col items-center rounded-os-card bg-os-card p-8 text-center sm:p-10 border border-os-container">
+        <section className="flex flex-col items-center rounded-os-card bg-card p-8 text-center sm:p-10 border border-border">
           <h2 className="text-2xl font-bold text-foreground">
             Have an idea?
           </h2>
-          <p className="mt-2 max-w-md text-os-grey">
+          <p className="mt-2 max-w-md text-muted-foreground">
             Partner with the DALI Lab to design and build software with a student
             team. Pitch a project and we'll take it from there.
           </p>

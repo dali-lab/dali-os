@@ -48,7 +48,7 @@ function DomainRow({
 }) {
   const hasBar = row.spots > 0 || row.intent > 0;
   return (
-    <div className="border-t border-os-container first:border-t-0">
+    <div className="border-t border-border first:border-t-0">
       <div
         onClick={onToggle}
         className={cn(GRID, "cursor-pointer py-3 text-sm transition-colors hover:bg-os-card-hover")}
@@ -116,7 +116,7 @@ export function PlanningTable({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="overflow-x-auto rounded-os-card bg-os-card border border-os-container">
+      <div className="overflow-x-auto rounded-os-card bg-card border border-border">
         <div className="min-w-[720px]">
           <div className={cn(GRID, "py-2.5 text-xs font-medium text-muted-foreground")}>
             <span>Domain</span>
@@ -137,7 +137,7 @@ export function PlanningTable({
                   aria-hidden
                 />
                 New
-                <span className="inline-block h-2 w-2 rounded-full bg-os-grey/50" aria-hidden />
+                <span className="inline-block h-2 w-2 rounded-full bg-muted-foreground/50" aria-hidden />
                 Intent to work
               </span>
             </span>
@@ -178,7 +178,7 @@ export function PlanningTable({
           </div>
 
           {empty.length > 0 && (
-            <div className="border-t border-os-container">
+            <div className="border-t border-border">
               <button
                 type="button"
                 aria-expanded={emptyOpen}
@@ -190,14 +190,14 @@ export function PlanningTable({
                   aria-hidden
                 />
                 <span className="font-medium text-foreground">No spots or people</span>
-                <span className="rounded-full bg-os-container/70 px-2 py-0.5 text-xs tabular-nums text-foreground">
+                <span className="rounded-full bg-muted/70 px-2 py-0.5 text-xs tabular-nums text-foreground">
                   {empty.length}
                 </span>
                 {!emptyOpen && <span className="min-w-0 truncate">{empty.map((r) => r.name).join(", ")}</span>}
               </button>
               {emptyOpen &&
                 empty.map((row) => (
-                  <div key={row.domainId} className={cn(GRID, "border-t border-os-container py-3 text-sm")}>
+                  <div key={row.domainId} className={cn(GRID, "border-t border-border py-3 text-sm")}>
                     <span className="pl-5 text-foreground">{row.name}</span>
                     <span className="tabular-nums text-foreground">0</span>
                     <span className="tabular-nums text-foreground">0</span>

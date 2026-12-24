@@ -170,7 +170,7 @@ export function HoverCard({
           <div ref={refs.setFloating} style={floatingStyles} {...getFloatingProps()} className={Z.tooltip}>
             <div
               data-hover-card={model.kind}
-              className="w-[300px] max-w-[calc(100vw-16px)] rounded-os-item border border-os-container bg-os-raised px-3 py-2.5 shadow-[0_16px_40px_var(--color-os-shadow)]"
+              className="w-[300px] max-w-[calc(100vw-16px)] rounded-os-item border border-border bg-popover px-3 py-2.5 shadow-[0_16px_40px_var(--color-os-shadow)]"
             >
               <HoverBody model={model} />
               {actions && <div className="mt-2 flex flex-wrap gap-1.5 border-t border-border pt-2">{actions}</div>}

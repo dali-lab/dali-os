@@ -200,7 +200,7 @@ function DomainSection({
 }) {
   return (
     <details className="group rounded-os-card border border-border overflow-hidden">
-      <summary className="flex items-center justify-between px-6 py-4 bg-os-card cursor-pointer list-none select-none">
+      <summary className="flex items-center justify-between px-6 py-4 bg-card cursor-pointer list-none select-none">
         <span className="text-base font-bold text-foreground">{name}</span>
         <svg
           className="w-5 h-5 text-muted-foreground transition-transform group-open:rotate-180"
@@ -271,7 +271,7 @@ export default function PortalApplication() {
   return (
     <div>
       {/* Header */}
-      <div className="bg-os-card px-6 py-10">
+      <div className="bg-card px-6 py-10">
         <div>
           <Link
             to={`/portal/hiring?cycle=${cycleId}`}
@@ -330,7 +330,7 @@ export default function PortalApplication() {
           ) : null}
 
           {/* General questions */}
-          <div className="rounded-os-card bg-os-card px-6 py-5 border border-os-container">
+          <div className="rounded-os-card bg-card px-6 py-5 border border-border">
             <h2 className="text-sm font-bold text-foreground uppercase tracking-wider mb-5">
               General questions
             </h2>

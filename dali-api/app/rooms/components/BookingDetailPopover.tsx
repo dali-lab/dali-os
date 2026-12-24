@@ -47,17 +47,17 @@ export function BookingDetailPopover({
         onClose={onClose}
         footer={
           <>
-            {access.note && <p className="mt-3.5 text-sm text-os-grey">{access.note}</p>}
+            {access.note && <p className="mt-3.5 text-sm text-muted-foreground">{access.note}</p>}
             {hasActions && (
               <div className="mt-3.5 flex items-center gap-2">
                 {access.canEdit && (
                   <button type="button" onClick={onEdit} className={popoverActionBtn}>
-                    <Pencil className="h-3.5 w-3.5 text-os-grey" aria-hidden /> Edit
+                    <Pencil className="h-3.5 w-3.5 text-muted-foreground" aria-hidden /> Edit
                   </button>
                 )}
                 {access.calendarHref && (
                   <Link to={access.calendarHref} className={popoverActionBtn}>
-                    <CalendarDays className="h-3.5 w-3.5 text-os-grey" aria-hidden /> Open in Calendar
+                    <CalendarDays className="h-3.5 w-3.5 text-muted-foreground" aria-hidden /> Open in Calendar
                   </Link>
                 )}
                 {access.canCancel && (

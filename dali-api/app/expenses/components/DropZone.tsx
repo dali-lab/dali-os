@@ -39,13 +39,13 @@ export function DropZone({
       onDrop={onDrop}
       className={cn(
         "flex flex-col items-center gap-3 rounded-os-card border-2 border-dashed px-6 py-12 text-center transition-colors",
-        over ? "border-os-accent-ink bg-os-accent-ink/10" : "border-os-container-hi bg-os-card",
+        over ? "border-os-accent-ink bg-os-accent-ink/10" : "border-os-container-hi bg-card",
       )}
     >
-      <FileUp className="h-8 w-8 text-os-grey" aria-hidden />
+      <FileUp className="h-8 w-8 text-muted-foreground" aria-hidden />
       <div className="flex flex-col gap-1">
         <p className="text-lg font-semibold text-foreground"><span className="touch:hidden">Drop receipts here</span><span className="hidden touch:inline">Add receipts</span></p>
-        <p className="text-sm text-os-grey">Photos, PDFs or screenshots. Several at once become one expense.</p>
+        <p className="text-sm text-muted-foreground">Photos, PDFs or screenshots. Several at once become one expense.</p>
       </div>
       <input
         ref={input}

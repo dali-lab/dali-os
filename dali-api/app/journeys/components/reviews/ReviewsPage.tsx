@@ -74,12 +74,12 @@ export function ReviewsPage() {
                     type="button"
                     onClick={() => setParams({ submission: s.id }, { replace: true })}
                     aria-current={active ? "true" : undefined}
-                    className={cn("flex w-full items-start gap-3 rounded-os-item px-3 py-3 text-left transition-colors", active ? "bg-os-card" : "hover:bg-os-hover")}
+                    className={cn("flex w-full items-start gap-3 rounded-os-item px-3 py-3 text-left transition-colors", active ? "bg-card" : "hover:bg-os-hover")}
                   >
                     <Avatar photoUrl={e.learner.photoUrl} name={e.learner.name} size="sm" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm text-foreground">{e.learner.name}</span>
-                      <span className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-os-grey">
+                      <span className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-muted-foreground">
                         <KindIcon className="h-3 w-3 shrink-0" aria-hidden />
                         <span className="truncate">{e.studio.title}</span>
                       </span>
@@ -112,7 +112,7 @@ export function ReviewsPage() {
             <div className="grid h-full min-h-[320px] place-items-center os-glass rounded-os-card p-5 text-center">
               <div>
                 <Inbox className="mx-auto h-8 w-8 text-os-muted" aria-hidden />
-                <p className="mt-3 text-os-grey">Pick a submission to review it.</p>
+                <p className="mt-3 text-muted-foreground">Pick a submission to review it.</p>
               </div>
             </div>
           )}

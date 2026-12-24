@@ -146,7 +146,7 @@ export default function WaitlistsPage() {
       />
 
       {visibleDomains.length === 0 ? (
-        <div className="rounded-os-card bg-os-card px-6 py-12 text-center text-base text-os-grey border border-os-container">
+        <div className="rounded-os-card bg-card px-6 py-12 text-center text-base text-muted-foreground border border-border">
           No one is on a waitlist.
         </div>
       ) : (
@@ -226,11 +226,11 @@ function RemoveAllModal({
                 })
               : null;
           return (
-            <li key={e.domainApplicationId} className="rounded-os-item bg-os-raised px-4 py-3 border border-os-container">
+            <li key={e.domainApplicationId} className="rounded-os-item bg-popover px-4 py-3 border border-border">
               <div className="flex items-center justify-between gap-4">
                 <div className="min-w-0">
                   <div className="truncate text-sm font-medium text-foreground">{fullName(e)}</div>
-                  <div className="truncate text-xs text-os-grey">
+                  <div className="truncate text-xs text-muted-foreground">
                     {e.domain.displayName ?? e.domain.name} · {e.cycle.name}
                   </div>
                 </div>
@@ -243,12 +243,12 @@ function RemoveAllModal({
                     {open ? "Hide email" : "Preview email"}
                   </Button>
                 ) : (
-                  <span className="shrink-0 text-xs text-os-grey">No email</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">No email</span>
                 )}
               </div>
               {preview && (
-                <div className="mt-3 rounded-os-item bg-os-card p-3 text-sm">
-                  <p className="mb-1 text-xs text-os-grey">
+                <div className="mt-3 rounded-os-item bg-card p-3 text-sm">
+                  <p className="mb-1 text-xs text-muted-foreground">
                     To {e.applicant.dartmouthEmail ?? "their Dartmouth email"}
                   </p>
                   <p className="mb-2 font-medium">{preview.subject}</p>
@@ -328,7 +328,7 @@ function DomainSection({
     <section className={sectionShell}>
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h2 className={sectionTitle}>{domain.displayName ?? domain.name}</h2>
-        <span className="text-sm text-os-grey tabular-nums">{rows.length} waitlisted</span>
+        <span className="text-sm text-muted-foreground tabular-nums">{rows.length} waitlisted</span>
       </header>
 
       {tieCount > 0 && (
@@ -449,7 +449,7 @@ function WaitlistRow({
       ref={setNodeRef}
       style={style}
       className={cn(
-        "flex items-center gap-4 border-t border-os-container bg-os-card px-6 py-4 first:border-t-0 transition-colors hover:bg-os-card-hover",
+        "flex items-center gap-4 border-t border-border bg-card px-6 py-4 first:border-t-0 transition-colors hover:bg-os-card-hover",
         isDragging && "relative z-10 opacity-80 shadow-lg",
       )}
     >
@@ -474,7 +474,7 @@ function WaitlistRow({
         >
           {fullName(entry)}
         </Link>
-        <div className="truncate text-sm text-os-grey">
+        <div className="truncate text-sm text-muted-foreground">
           {entry.cycle.name} · Waitlisted{" "}
           {new Date(entry.waitlistedAt).toLocaleDateString("en-US", {
             month: "short",
@@ -512,7 +512,7 @@ function RankBadge({ rank, tied }: { rank: number; tied: boolean }) {
       {tied && (
         <span
           aria-hidden
-          className="absolute -right-1 -top-1 inline-flex h-5 w-5 items-center justify-center rounded-full bg-os-amber text-xs font-bold text-os-bg"
+          className="absolute -right-1 -top-1 inline-flex h-5 w-5 items-center justify-center rounded-full bg-os-amber text-xs font-bold text-background"
         >
           !
         </span>

@@ -61,8 +61,8 @@ export default function StoriesLayout() {
   return (
     <div className="min-h-dvh bg-card px-6 pb-16 sm:px-10">
       <PageTitle hidden>Stories</PageTitle>
-      <div className="flex flex-wrap items-center gap-2 border-b border-os-container py-4">
-        <p className="mr-auto text-xs font-semibold text-os-grey">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border py-4">
+        <p className="mr-auto text-xs font-semibold text-muted-foreground">
           {new Date().toLocaleDateString("en-US", {
             weekday: "long",
             month: "long",

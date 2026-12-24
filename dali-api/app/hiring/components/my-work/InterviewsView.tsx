@@ -108,7 +108,7 @@ export function InterviewsView({
         key={assignment.id}
         className={cn(
           'flex flex-col gap-4 p-5',
-          isPast ? 'rounded-os-card border border-os-container bg-transparent' : panel,
+          isPast ? 'rounded-os-card border border-border bg-transparent' : panel,
         )}
       >
         <div className="flex items-start justify-between gap-3">
@@ -116,18 +116,18 @@ export function InterviewsView({
             <h3
               className={cn(
                 'truncate text-lg font-semibold',
-                isPast ? 'text-os-grey' : 'text-foreground',
+                isPast ? 'text-muted-foreground' : 'text-foreground',
               )}
             >
               {applicant ? `${applicant.firstName} ${applicant.lastName}` : 'Applicant'}
             </h3>
-            {domain && <p className="text-sm text-os-grey">{domain}</p>}
+            {domain && <p className="text-sm text-muted-foreground">{domain}</p>}
           </div>
-          <div className={cn('shrink-0 text-right', !isPast && 'rounded-os-item bg-os-raised px-3 py-2 border border-os-container')}>
-            <p className={cn('text-sm font-semibold', isPast ? 'text-os-grey' : 'text-foreground')}>
+          <div className={cn('shrink-0 text-right', !isPast && 'rounded-os-item bg-popover px-3 py-2 border border-border')}>
+            <p className={cn('text-sm font-semibold', isPast ? 'text-muted-foreground' : 'text-foreground')}>
               {formatDay(startDate)}
             </p>
-            <p className="text-sm tabular-nums text-os-grey">
+            <p className="text-sm tabular-nums text-muted-foreground">
               {formatTime(startDate)} to {formatTime(endDate)}
             </p>
           </div>

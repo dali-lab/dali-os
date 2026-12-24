@@ -191,7 +191,7 @@ export function TemplatesModal({
                         "w-full flex items-center gap-2 px-2.5 py-2 text-left text-sm transition-colors",
                         "rounded-os-item",
                         selectedId === t.id
-                          ? "bg-os-container text-foreground"
+                          ? "bg-muted text-foreground"
                           : "text-foreground/80 hover:bg-muted",
                       )}
                     >

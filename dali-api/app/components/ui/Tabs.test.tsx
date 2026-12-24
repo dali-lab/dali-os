@@ -59,17 +59,17 @@ describe("Tabs look", () => {
   it("tints only the open tab and marks it on the line", () => {
     const [open, other] = page([{ label: "Day", active: true, onClick: () => {} }, { label: "Week", onClick: () => {} }]);
     expect(classes(open)).toEqual(expect.arrayContaining(["bg-os-tab", "font-bold", "after:h-[2px]", "after:bg-[var(--os-accent-ink)]"]));
-    expect(classes(other)).toEqual(expect.arrayContaining(["text-os-grey", "font-medium", "hover:bg-os-tab-hover"]));
+    expect(classes(other)).toEqual(expect.arrayContaining(["text-muted-foreground", "font-medium", "hover:bg-os-tab-hover"]));
     expect(classes(other)).not.toContain("bg-os-tab");
   });
 
   it("draws the line across the container unless the row around it does", () => {
     page([{ label: "Day", active: true, onClick: () => {} }]);
-    expect(classes(container.firstElementChild!)).toContain("before:bg-os-container");
+    expect(classes(container.firstElementChild!)).toContain("before:bg-muted");
     act(() => root.unmount());
     container.remove();
     mountTabs({ line: false, items: [{ label: "Day", icon: Sun, onClick: () => {} }] });
-    expect(classes(container.firstElementChild!)).not.toContain("before:bg-os-container");
+    expect(classes(container.firstElementChild!)).not.toContain("before:bg-muted");
   });
 
   it("is 38px in a page and 34px in a panel, and 40px on touch in both", () => {

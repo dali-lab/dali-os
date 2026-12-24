@@ -71,7 +71,7 @@ export function RailUpcoming({
           key={m.meetingId}
           type="button"
           {...tabClickProps({ url: m.href, label: m.title })}
-          className="flex h-8 w-full items-center gap-2.5 rounded-lg pl-2.5 pr-2 text-left text-sm text-os-grey transition-colors hover:bg-os-hover hover:text-foreground"
+          className="flex h-8 w-full items-center gap-2.5 rounded-lg pl-2.5 pr-2 text-left text-sm text-muted-foreground transition-colors hover:bg-os-hover hover:text-foreground"
         >
           <span className="flex h-5 w-5 shrink-0 items-center justify-center" aria-hidden>
             <NotebookPen strokeWidth={1.5} className={`h-[18px] w-[18px] ${CORAL_FOLDER}`} />

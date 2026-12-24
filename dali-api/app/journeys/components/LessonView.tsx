@@ -70,7 +70,7 @@ export function LessonView({
     );
   }
 
-  if (!page) return <p className="p-6 text-os-grey">This module doesn't have any pages yet.</p>;
+  if (!page) return <p className="p-6 text-muted-foreground">This module doesn't have any pages yet.</p>;
 
   return (
     <div ref={scrollRef} className="min-h-0 overflow-y-auto">
@@ -86,7 +86,7 @@ export function LessonView({
             <DocEditor key={page.id} editable={false} features={LESSON_FEATURES} initialContent={page.content} />
           )}
         </div>
-        <footer className="mt-14 flex items-center justify-between gap-4 border-t border-os-container pt-6">
+        <footer className="mt-14 flex items-center justify-between gap-4 border-t border-border pt-6">
           {pageIndex > 0 ? (
             <button type="button" onClick={() => onPageChange(pageIndex - 1)} className={buttonClasses("ghost")}>
               <ArrowLeft className="h-4 w-4" aria-hidden />

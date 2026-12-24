@@ -543,13 +543,13 @@ export default function ReviewerApplicationReview() {
               <div>
                 <h3 className={cn(heading, "mb-4")}>Scoring</h3>
                 {flatCriteria.length === 0 ? (
-                  <p className="text-sm text-os-grey">No rubric attached to this application.</p>
+                  <p className="text-sm text-muted-foreground">No rubric attached to this application.</p>
                 ) : (
                   <div className="space-y-6">
                     {allCriteria.map((section) => (
                       <div key={section.sectionLabel}>
                         {allCriteria.length > 1 && (
-                          <p className="text-xs text-os-grey mb-3">{section.sectionLabel}</p>
+                          <p className="text-xs text-muted-foreground mb-3">{section.sectionLabel}</p>
                         )}
                         <div className="space-y-4">
                           {section.criteria.map((criterion) => (
@@ -561,7 +561,7 @@ export default function ReviewerApplicationReview() {
                                 </span>
                               </div>
                               {criterion.description && (
-                                <p className="text-xs text-os-grey mb-1">{criterion.description}</p>
+                                <p className="text-xs text-muted-foreground mb-1">{criterion.description}</p>
                               )}
                               <input
                                 type="range" min="0" max={criterion.maxScore}
@@ -575,7 +575,7 @@ export default function ReviewerApplicationReview() {
                                 }}
                                 className="w-full h-2 rounded-full appearance-none cursor-pointer accent-[var(--color-os-accent)]"
                               />
-                              <div className="flex justify-between text-xs text-os-grey mt-1"><span>0</span><span>{criterion.maxScore}</span></div>
+                              <div className="flex justify-between text-xs text-muted-foreground mt-1"><span>0</span><span>{criterion.maxScore}</span></div>
                             </div>
                           ))}
                         </div>
@@ -588,7 +588,7 @@ export default function ReviewerApplicationReview() {
               {/* Feedback — collaborative editor */}
               <div>
                 <h3 className={cn(heading, "mb-2")}>Internal feedback</h3>
-                <p className="text-xs text-os-grey mb-2">For other reviewers. The applicant never sees this.</p>
+                <p className="text-xs text-muted-foreground mb-2">For other reviewers. The applicant never sees this.</p>
                 {existingReview && collabToken ? (
                   <DocEditor
                     features="notes"
@@ -598,7 +598,7 @@ export default function ReviewerApplicationReview() {
                     className={`rounded-lg border ${
                       isSubmitted
                         ? 'border-os-field-edge bg-os-field opacity-75'
-                        : 'border-os-field-edge bg-os-field focus-within:ring-2 focus-within:ring-os-focus'
+                        : 'border-os-field-edge bg-os-field focus-within:ring-2 focus-within:ring-ring'
                     }`}
                     collab={{
                       documentName: `review:${existingReview.id}:feedback`,
@@ -630,7 +630,7 @@ export default function ReviewerApplicationReview() {
                     className={`rounded-lg border ${
                       isSubmitted
                         ? 'border-os-field-edge bg-os-field opacity-75'
-                        : 'border-os-field-edge bg-os-field focus-within:ring-2 focus-within:ring-os-focus'
+                        : 'border-os-field-edge bg-os-field focus-within:ring-2 focus-within:ring-ring'
                     }`}
                     collab={{
                       documentName: `review:${existingReview.id}:rejectionRationale`,
@@ -649,7 +649,7 @@ export default function ReviewerApplicationReview() {
               </div>
 
               {/* Overall Recommendation */}
-              <div className="pt-4 border-t border-os-container">
+              <div className="pt-4 border-t border-border">
                 <h3 className={cn(heading, "mb-3")}>
                   Overall recommendation
                   <InfoTip content="Your overall hiring signal. Strong Hire means bring them in, Strong No Hire means a clear pass. Used in delibs to compare reviewers." />
@@ -663,7 +663,7 @@ export default function ReviewerApplicationReview() {
                       checked={overallRecommendation === rec}
                       onChange={() => setOverallRecommendation(rec)}
                       label={rec}
-                      className={`p-3 rounded-os-item transition-colors ${overallRecommendation === rec ? 'bg-os-accent-ink/15 text-foreground' : 'bg-os-raised hover:bg-os-hover'}`}
+                      className={`p-3 rounded-os-item transition-colors ${overallRecommendation === rec ? 'bg-os-accent-ink/15 text-foreground' : 'bg-popover hover:bg-os-hover'}`}
                     />
                   ))}
                 </div>
@@ -708,7 +708,7 @@ export default function ReviewerApplicationReview() {
           <button
             onClick={() => setShowRubric(!showRubric)}
             aria-label="Scoring guide"
-            className={`w-14 h-14 rounded-full flex items-center justify-center shadow-lg transition-all ${showRubric ? 'bg-os-accent text-os-on-accent' : 'bg-os-card text-os-accent-ink hover:bg-os-container'}`}
+            className={`w-14 h-14 rounded-full flex items-center justify-center shadow-lg transition-all ${showRubric ? 'bg-os-accent text-os-on-accent' : 'bg-card text-os-accent-ink hover:bg-muted'}`}
           >
             {showRubric ? <X className="w-6 h-6" /> : <HelpCircle className="w-6 h-6" />}
           </button>
@@ -720,16 +720,16 @@ export default function ReviewerApplicationReview() {
           <div className="px-4 pt-4 pb-2">
             <h3 className={heading}><HelpCircle className={headingIcon} />Scoring guide</h3>
           </div>
-          <ul className="divide-y divide-os-container max-h-[50vh] overflow-y-auto">
+          <ul className="divide-y divide-border max-h-[50vh] overflow-y-auto">
             {flatCriteria.length === 0 ? (
-              <li className="p-4 text-sm text-os-grey">No rubric attached.</li>
+              <li className="p-4 text-sm text-muted-foreground">No rubric attached.</li>
             ) : flatCriteria.map((c) => (
               <li key={c.key} className="p-4">
                 <div className="flex justify-between items-start mb-1">
                   <h4 className="font-bold text-foreground">{c.label}</h4>
                   <span className="text-xs font-semibold tabular-nums text-os-accent-ink bg-os-accent-ink/15 px-2 py-0.5 rounded-full">Max {c.maxScore}</span>
                 </div>
-                {c.description && <p className="text-xs text-os-grey">{c.description}</p>}
+                {c.description && <p className="text-xs text-muted-foreground">{c.description}</p>}
               </li>
             ))}
           </ul>

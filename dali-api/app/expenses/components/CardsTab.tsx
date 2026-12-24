@@ -128,7 +128,7 @@ export function CardsTab({
             onChange={(v) => patchParams({ card: v, charges: null })}
             options={tab.cards.map((c) => ({ value: c.id, label: `${cardLabel(c)}${c.archived ? " (archived)" : ""}` }))}
           />
-          {selected && <span className="text-sm text-os-grey">Owner: {selected.ownerName}</span>}
+          {selected && <span className="text-sm text-muted-foreground">Owner: {selected.ownerName}</span>}
           {viewer.isCore && (
             <span className="ml-auto flex gap-2">
               {selected && !selected.archived && (
@@ -182,7 +182,7 @@ export function CardsTab({
           {tab.charges.length === 0 ? (
             <NoChargesState />
           ) : (
-            <ul className="flex flex-col divide-y divide-os-container">
+            <ul className="flex flex-col divide-y divide-border">
               {tab.charges.map((c) => (
                 <ChargeItem
                   key={c.id}
@@ -212,9 +212,9 @@ export function CardsTab({
         <section className={cn(panel, "flex flex-col gap-2 p-2")} aria-label="Not on the statement yet">
           <div className="flex flex-col gap-0.5 px-3 pt-2">
             <h2 className="text-sm font-semibold text-foreground">Not on the statement yet</h2>
-            <p className="text-xs text-os-grey">Reviewed expenses on this card with no matching charge. Most show up on the next statement.</p>
+            <p className="text-xs text-muted-foreground">Reviewed expenses on this card with no matching charge. Most show up on the next statement.</p>
           </div>
-          <ul className="flex flex-col divide-y divide-os-container">
+          <ul className="flex flex-col divide-y divide-border">
             {tab.candidates.map((e) => (
               <PendingExpenseItem
                 key={e.id}
@@ -235,11 +235,11 @@ export function CardsTab({
             <h2 className="text-sm font-semibold text-foreground">Categories</h2>
             <Button variant="secondary" onClick={() => setCategoryModal({ category: null })}>Add category</Button>
           </div>
-          <ul className="flex flex-col divide-y divide-os-container">
+          <ul className="flex flex-col divide-y divide-border">
             {categories.map((c) => (
               <li key={c.id} className="flex items-center gap-3 py-2 text-sm">
                 <span className="min-w-0 flex-1 truncate text-foreground">{c.label}</span>
-                <span className="font-mono text-xs text-os-grey">{c.chartString ?? ""}</span>
+                <span className="font-mono text-xs text-muted-foreground">{c.chartString ?? ""}</span>
                 {c.archived ? (
                   <Pill>Archived</Pill>
                 ) : (
@@ -329,7 +329,7 @@ function ChargeItem({
     <li className="flex flex-wrap items-center gap-3 px-3 py-3">
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate font-mono text-sm text-foreground">{charge.merchant}</span>
-        <span className="truncate text-xs text-os-grey">
+        <span className="truncate text-xs text-muted-foreground">
           {formatDay(charge.postedAt)}
           {charge.filedBy ? ` · Filed by ${charge.filedBy}` : ""}
         </span>
@@ -381,7 +381,7 @@ function PendingExpenseItem({
     <li className="flex flex-wrap items-center gap-3 px-3 py-3">
       <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 flex-col text-left">
         <span className="truncate font-mono text-sm text-foreground">{expense.merchant ?? "Expense"}</span>
-        <span className="truncate text-xs text-os-grey">
+        <span className="truncate text-xs text-muted-foreground">
           {[expense.purpose, `filed by ${expense.submitterName}`].filter(Boolean).join(" · ")}
           {expense.purchasedAt ? ` · ${formatDay(expense.purchasedAt)}` : ""}
         </span>

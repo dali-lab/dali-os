@@ -163,14 +163,14 @@ export default function DomainJourneys({ loaderData }: Route.ComponentProps) {
         </header>
 
         {allJourneys.length === 0 && !noMatches && (
-          <p className="text-os-grey">No journeys have been published for {domain.name} yet.</p>
+          <p className="text-muted-foreground">No journeys have been published for {domain.name} yet.</p>
         )}
 
         {noMatches && <NoJourneysMatchState />}
 
         {inProgress.length > 0 && (
           <section aria-labelledby="in-progress-heading">
-            <h2 id="in-progress-heading" className="text-sm font-medium text-os-grey">
+            <h2 id="in-progress-heading" className="text-sm font-medium text-muted-foreground">
               Continue where you left off
             </h2>
             <div className={cn("mt-3 grid gap-4", inProgress.length > 1 && "md:grid-cols-2")}>
@@ -185,7 +185,7 @@ export default function DomainJourneys({ loaderData }: Route.ComponentProps) {
 
         {otherNew.length > 0 && (
           <section aria-labelledby="not-started-heading">
-            <h2 id="not-started-heading" className="text-sm font-medium text-os-grey">
+            <h2 id="not-started-heading" className="text-sm font-medium text-muted-foreground">
               {featured ? `More ${domain.name} journeys` : "Not started yet"}
             </h2>
             <ul className="mt-3 space-y-3">
@@ -198,7 +198,7 @@ export default function DomainJourneys({ loaderData }: Route.ComponentProps) {
 
         {finished.length > 0 && (
           <section aria-labelledby="completed-heading">
-            <h2 id="completed-heading" className="text-sm font-medium text-os-grey">
+            <h2 id="completed-heading" className="text-sm font-medium text-muted-foreground">
               Completed
             </h2>
             <ul className="mt-3 space-y-3">
@@ -225,19 +225,19 @@ export default function DomainJourneys({ loaderData }: Route.ComponentProps) {
         )}
 
         {canCreate && (
-          <Form method="post" className="border-t border-os-container pt-6">
+          <Form method="post" className="border-t border-border pt-6">
             <input type="hidden" name="intent" value="create" />
             <button
               type="submit"
               disabled={creating}
-              className="flex w-full items-center gap-4 rounded-os-card border border-dashed border-os-container px-5 py-4 text-left transition-colors hover:border-os-container-hi hover:bg-os-hover disabled:opacity-60"
+              className="flex w-full items-center gap-4 rounded-os-card border border-dashed border-border px-5 py-4 text-left transition-colors hover:border-os-container-hi hover:bg-os-hover disabled:opacity-60"
             >
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-os-container text-foreground">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-muted text-foreground">
                 <Plus className="h-4 w-4" aria-hidden />
               </span>
               <span className="min-w-0">
                 <span className="block font-medium text-foreground">New {domain.name} journey</span>
-                <span className="block text-sm text-os-grey">Starts as a private draft you own. Publish it when it's ready.</span>
+                <span className="block text-sm text-muted-foreground">Starts as a private draft you own. Publish it when it's ready.</span>
               </span>
             </button>
           </Form>

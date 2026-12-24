@@ -18,9 +18,9 @@ const LAST_UPDATED = "December 14, 2026";
 export default function PrivacyPolicy() {
   useOsShellRoot(true);
   return (
-    <main className="os-shell min-h-screen bg-os-bg mx-auto max-w-3xl px-6 py-12 text-foreground">
+    <main className="os-shell min-h-screen bg-background mx-auto max-w-3xl px-6 py-12 text-foreground">
       <h1 className="font-heading text-3xl font-bold">Privacy Policy</h1>
-      <p className="mt-1 text-sm text-os-grey">
+      <p className="mt-1 text-sm text-muted-foreground">
         Last updated: {LAST_UPDATED}
       </p>
 

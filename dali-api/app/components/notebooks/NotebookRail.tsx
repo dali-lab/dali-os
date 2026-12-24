@@ -146,7 +146,7 @@ function NotebookControls({
             addRow ? (
               <button
                 type="button"
-                className="flex w-full items-center gap-2 rounded-os-item px-3 py-2 text-sm text-os-grey transition-colors hover:bg-os-container hover:text-foreground"
+                className="flex w-full items-center gap-2 rounded-os-item px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
                 <Plus className="h-4 w-4" aria-hidden /> Add
               </button>
@@ -550,7 +550,7 @@ function TabMenu({
             aria-label={`Options for ${tab.label}`}
             className={lone ? buttonClasses("ghost", "sm") : cn(
               "shrink-0 rounded-full p-1 transition-opacity hover:bg-os-container-hi focus-visible:opacity-100 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100",
-              current ? "text-os-accent-ink" : "text-os-grey hover:text-foreground lg:opacity-0 lg:touch:opacity-100",
+              current ? "text-os-accent-ink" : "text-muted-foreground hover:text-foreground lg:opacity-0 lg:touch:opacity-100",
             )}
           >
             {lone ? <MoreHorizontal className="h-4 w-4" aria-hidden /> : <EllipsisVertical className="h-4 w-4" aria-hidden />}
@@ -741,14 +741,14 @@ export function NotebookRail({
                     <span className="whitespace-nowrap text-xs font-bold uppercase tracking-wider text-os-muted">
                       {tab.week}
                     </span>
-                    <span aria-hidden className="h-px flex-1 bg-os-container" />
+                    <span aria-hidden className="h-px flex-1 bg-muted" />
                   </li>
                 )}
                 <li
                   data-current={current ? "true" : undefined}
                   className={cn(
                     "group relative flex shrink-0 items-center rounded-os-item pr-1 transition-[background-color,transform] duration-100 motion-safe:active:scale-[0.985]",
-                    !current && "hover:bg-os-container",
+                    !current && "hover:bg-muted",
                   )}
                 >
                   <Link
@@ -761,7 +761,7 @@ export function NotebookRail({
                   >
                     <span className="min-w-0">
                       <Truncated text={tab.label} />
-                      {tab.meeting && <span className="block truncate text-xs text-os-grey">{tab.meeting}</span>}
+                      {tab.meeting && <span className="block truncate text-xs text-muted-foreground">{tab.meeting}</span>}
                     </span>
                   </Link>
                   {notebook.canManage && <TabMenu notebook={notebook} tab={tab} current={current} />}
@@ -791,7 +791,7 @@ export function NotebookRailToggle({ count, rail }: { count: number; rail: Noteb
         type="button"
         aria-label={`Show ${count} ${count === 1 ? "tab" : "tabs"}`}
         onClick={rail.expand}
-        className="inline-flex items-center gap-2 rounded-full bg-os-container px-3 py-2 text-foreground transition-[background-color,transform] duration-100 ease-out hover:bg-os-container-hi motion-safe:active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
+        className="inline-flex items-center gap-2 rounded-full bg-muted px-3 py-2 text-foreground transition-[background-color,transform] duration-100 ease-out hover:bg-os-container-hi motion-safe:active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <List className="h-4 w-4" aria-hidden />
         <span data-testid="notebook-rail-count" className="text-sm font-semibold tabular-nums">
@@ -818,7 +818,7 @@ export function NoteLocationLine({
   const lone = showControls && notebook.canManage && notebook.tabs.length === 1 ? notebook.tabs[0]! : null;
   if (!editViaMeeting && !(showControls && notebook.canEdit) && !lone && !info?.restricted && !info?.rule) return null;
   return (
-    <div className="flex flex-wrap items-center gap-2 text-sm text-os-grey" data-testid="note-location">
+    <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" data-testid="note-location">
       {editViaMeeting && <InfoTip content="You can edit because you're on this meeting." />}
       {info?.restricted && (
         <span className="inline-flex items-center gap-2" data-testid="note-restricted">

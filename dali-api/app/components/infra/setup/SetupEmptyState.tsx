@@ -44,15 +44,15 @@ export function SetupEmptyState({
           </div>
         )}
       </div>
-      <ul className="overflow-hidden rounded-os-card bg-os-card border border-os-container">
+      <ul className="overflow-hidden rounded-os-card bg-card border border-border">
         {PARTS.map(({ icon: Icon, title, text }) => (
-          <li key={title} className="flex items-start gap-3 border-b border-os-container px-4 py-3 last:border-b-0">
-            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-os-container">
-              <Icon aria-hidden className="h-4 w-4 text-os-grey" />
+          <li key={title} className="flex items-start gap-3 border-b border-border px-4 py-3 last:border-b-0">
+            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted">
+              <Icon aria-hidden className="h-4 w-4 text-muted-foreground" />
             </span>
             <div className="flex flex-col">
               <span className="text-sm font-semibold text-foreground">{title}</span>
-              <span className="text-xs text-os-grey">{text}</span>
+              <span className="text-xs text-muted-foreground">{text}</span>
             </div>
           </li>
         ))}

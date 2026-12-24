@@ -160,7 +160,7 @@ export function ListservPage({ data }: { data: ListservData }) {
                 <p className="text-3xl font-semibold text-foreground">
                   {ready.length} {ready.length === 1 ? "email" : "emails"} ready to send
                 </p>
-                <p className="mt-1.5 max-w-xl text-sm text-os-grey">
+                <p className="mt-1.5 max-w-xl text-sm text-muted-foreground">
                   Send them from {data.fromAddress} in Gmail (open one and use Copy email), then mark them as sent here
                   so submitters know they went out.
                 </p>
@@ -177,14 +177,14 @@ export function ListservPage({ data }: { data: ListservData }) {
                     ? "Nothing of yours in progress"
                     : `${mine.length} of your ${mine.length === 1 ? "emails is" : "emails are"} in progress`}
                 </p>
-                <p className="mt-1.5 max-w-xl text-sm text-os-grey">
+                <p className="mt-1.5 max-w-xl text-sm text-muted-foreground">
                   {data.lead
                     ? `${leadName} reviews submissions and sends approved ones from ${data.fromAddress}.`
                     : `No outreach lead is set yet. An admin reviews submissions and sends them from ${data.fromAddress}.`}
                 </p>
               </div>
             )}
-            <div className="flex flex-col gap-3 md:border-l md:border-os-container md:pl-6">
+            <div className="flex flex-col gap-3 md:border-l md:border-border md:pl-6">
               <div className="text-sm">
                 <p className="text-os-muted">Last sent</p>
                 <p className="text-foreground">
@@ -402,7 +402,7 @@ function SubmissionDetail({
             <div className="flex flex-wrap items-center gap-3">
               <Pill dot={STATUS_DOT[s.status]}>{statusLabel(s.status, isLead)}</Pill>
               {sent && s.sentOn ? (
-                <span className="text-sm text-os-grey">Sent {formatDay(s.sentOn)}</span>
+                <span className="text-sm text-muted-foreground">Sent {formatDay(s.sentOn)}</span>
               ) : (
                 s.sendBy && (
                   <span className={cn("text-sm", URGENCY_TEXT[urgency(s.sendBy, today)])}>{sendByLabel(s.sendBy, today)}</span>
@@ -423,8 +423,8 @@ function SubmissionDetail({
             </div>
           )}
 
-          <article className="overflow-hidden rounded-os-item border border-os-container bg-os-well">
-            <dl className="flex flex-col gap-1.5 border-b border-os-container px-5 py-4 text-sm">
+          <article className="overflow-hidden rounded-os-item border border-border bg-os-well">
+            <dl className="flex flex-col gap-1.5 border-b border-border px-5 py-4 text-sm">
               <div className="flex gap-3">
                 <dt className="w-14 shrink-0 text-os-muted">From</dt>
                 <dd className="text-foreground">DALI Lab &lt;{data.fromAddress}&gt;</dd>
@@ -451,7 +451,7 @@ function SubmissionDetail({
           </dl>
 
           {s.note && (
-            <div className="rounded-os-item bg-os-container/50 px-4 py-3 text-sm">
+            <div className="rounded-os-item bg-muted/50 px-4 py-3 text-sm">
               <p className="text-xs text-os-muted">Note for the outreach lead</p>
               <p className="mt-0.5 whitespace-pre-line text-foreground">{s.note}</p>
             </div>
@@ -552,7 +552,7 @@ function SubmissionComposer({
           </div>
         )}
         {editing?.status === "Approved" && (
-          <p className="text-sm text-os-grey">Saving sends it back to review, since it changed after approval.</p>
+          <p className="text-sm text-muted-foreground">Saving sends it back to review, since it changed after approval.</p>
         )}
 
         <label className={os.fieldLabel}>
@@ -567,7 +567,7 @@ function SubmissionComposer({
         </label>
 
         <div className="flex flex-col gap-1.5">
-          <span className="text-sm text-os-grey">Email</span>
+          <span className="text-sm text-muted-foreground">Email</span>
           <EmailBodyEditor
             blocks={draft.content}
             onChange={(content) => setDraft((d) => ({ ...d, content }))}
@@ -651,7 +651,7 @@ function MarkSentModal({
           Tick the emails you sent from <span className="text-foreground">{fromAddress}</span>. Submitters see they went
           out, and they move to Sent.
         </p>
-        <ul className="flex flex-col divide-y divide-os-container rounded-os-item bg-os-well">
+        <ul className="flex flex-col divide-y divide-border rounded-os-item bg-os-well">
           {ready.map((s) => (
             <li key={s.id} className="px-4 py-3">
               <Checkbox

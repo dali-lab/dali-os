@@ -178,7 +178,7 @@ function SetupStep({
 
   return (
     <AuthShellV2 title="One last thing" error={actionError} stepKey="setup">
-      <p className="mb-6 -mt-2 text-sm text-os-grey">
+      <p className="mb-6 -mt-2 text-sm text-muted-foreground">
         You're signed in as <span className="font-medium text-foreground">{email}</span>.
       </p>
 
@@ -256,7 +256,7 @@ function PasskeyStep({ destination }: { destination: string }) {
 
   return (
     <AuthShellV2 title="Sign in faster next time" error={error} stepKey="passkey">
-      <p className="mb-6 -mt-2 text-sm text-os-grey">
+      <p className="mb-6 -mt-2 text-sm text-muted-foreground">
         Set up a passkey and next time you can sign in with Face ID, Touch ID, or
         your device — no code or password to type.
       </p>

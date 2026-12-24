@@ -632,7 +632,7 @@ function ProjectsCards({ rows, onNew }: { rows: ProjectRow[]; onNew?: () => void
         <button
           type="button"
           onClick={onNew}
-          className="flex min-h-[290px] flex-col items-center justify-center gap-2 rounded-os-card border-2 border-dashed border-os-container bg-transparent text-os-grey transition-colors hover:border-os-container-hi hover:bg-os-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
+          className="flex min-h-[290px] flex-col items-center justify-center gap-2 rounded-os-card border-2 border-dashed border-border bg-transparent text-muted-foreground transition-colors hover:border-os-container-hi hover:bg-os-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Plus className="h-6 w-6" aria-hidden />
           <span className="text-sm font-medium">New project</span>
@@ -646,7 +646,7 @@ function ProjectCard({ project }: { project: ProjectRow }) {
   return (
     <Link
       to={`/projects/${project.id}`}
-      className="border border-border rounded-md bg-os-card flex flex-col gap-2 overflow-hidden hover:bg-muted/10 transition-colors"
+      className="border border-border rounded-md bg-card flex flex-col gap-2 overflow-hidden hover:bg-muted/10 transition-colors"
     >
       <ProjectCoverImage
         name={project.name}

@@ -187,7 +187,7 @@ export default function AdminActivities() {
                 key={a.id}
                 className={cn(
                   "grid gap-4 px-6 py-5 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_auto] md:items-center",
-                  i > 0 && "border-t border-os-container",
+                  i > 0 && "border-t border-border",
                 )}
               >
                 <Link to={`/admin/onboarding/${a.id}`} className="group min-w-0">
@@ -195,7 +195,7 @@ export default function AdminActivities() {
                     <span className="font-semibold text-foreground group-hover:text-os-accent-ink">{a.name}</span>
                     <Pill tone={STATUS_TONE[a.status] ?? "idle"}>{a.status}</Pill>
                   </span>
-                  <span className="mt-0.5 block text-sm text-os-grey">
+                  <span className="mt-0.5 block text-sm text-muted-foreground">
                     {activityKindLabel(a.kind)} · {formatDate(a.startsAt)} to {formatDate(a.endsAt)}
                   </span>
                 </Link>

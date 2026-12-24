@@ -106,7 +106,7 @@ export function LinkFlyOrgDialog({
             href={`https://fly.io/dashboard/${org}/tokens`}
             target="_blank"
             rel="noreferrer"
-            className="-mt-2 text-xs text-os-grey underline"
+            className="-mt-2 text-xs text-muted-foreground underline"
           >
             Create an org token in Fly
           </a>

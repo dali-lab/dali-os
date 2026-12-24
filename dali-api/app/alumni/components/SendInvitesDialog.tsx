@@ -97,7 +97,7 @@ export function SendInvitesDialog({
       <div className="os-form flex flex-col gap-4">
         <FormField label="Batch name" value={batch} onChange={setBatch} maxLength={80} disabled={sending} />
 
-        <div className="flex flex-col gap-1.5 rounded-os-item bg-os-raised p-3 text-sm border border-os-container" aria-live="polite">
+        <div className="flex flex-col gap-1.5 rounded-os-item bg-popover p-3 text-sm border border-border" aria-live="polite">
           <Row label="Personal addresses" value={preview?.personal} />
           <Row label="Dartmouth addresses only" value={preview?.dartmouthOnly} />
           <Row label="No address" value={preview?.noAddress} />
@@ -113,10 +113,10 @@ export function SendInvitesDialog({
         />
 
         {preview?.subject && (
-          <div className="flex flex-col gap-1 rounded-os-item border border-os-container p-3">
-            <span className="text-xs font-medium text-os-grey">Email preview</span>
+          <div className="flex flex-col gap-1 rounded-os-item border border-border p-3">
+            <span className="text-xs font-medium text-muted-foreground">Email preview</span>
             <span className="text-sm font-semibold text-foreground">{preview.subject}</span>
-            <p className="max-h-40 overflow-y-auto whitespace-pre-line text-sm text-os-grey">{preview.bodyText}</p>
+            <p className="max-h-40 overflow-y-auto whitespace-pre-line text-sm text-muted-foreground">{preview.bodyText}</p>
           </div>
         )}
 
@@ -124,7 +124,7 @@ export function SendInvitesDialog({
       </div>
 
       <div className="mt-6 flex items-center gap-2">
-        {progress && <span className="text-sm text-os-grey">Sending {progress.done} of {progress.total}</span>}
+        {progress && <span className="text-sm text-muted-foreground">Sending {progress.done} of {progress.total}</span>}
         <Button variant="ghost" className="ml-auto" onClick={onClose} disabled={sending}>
           Cancel
         </Button>
@@ -139,7 +139,7 @@ export function SendInvitesDialog({
 function Row({ label, value }: { label: string; value: number | undefined }) {
   return (
     <div className="flex items-center justify-between gap-4">
-      <span className="text-os-grey">{label}</span>
+      <span className="text-muted-foreground">{label}</span>
       <span className="font-semibold tabular-nums text-foreground">{value ?? ""}</span>
     </div>
   );

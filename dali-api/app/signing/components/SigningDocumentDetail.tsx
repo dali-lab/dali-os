@@ -643,7 +643,7 @@ export function SigningDocumentDetail() {
               )}
             </div>
             {actionData?.error && (
-              <p className="text-xs text-os-red">{actionData.error}</p>
+              <p className="text-xs text-destructive">{actionData.error}</p>
             )}
             <div className="flex justify-end gap-2">
               <Button variant="ghost" onClick={() => setIsCreating(false)}>
@@ -764,7 +764,7 @@ function ConfigPill({
       options={options}
       onChange={onSelect}
       ariaLabel={label}
-      buttonClassName="gap-1 rounded-full bg-os-container/70 px-2.5 py-0.5 text-xs font-medium transition-colors hover:bg-os-container" bare
+      buttonClassName="gap-1 rounded-full bg-muted/70 px-2.5 py-0.5 text-xs font-medium transition-colors hover:bg-muted" bare
       trigger={
         <>
           <span className="text-muted-foreground">{label}:</span>
@@ -812,7 +812,7 @@ export function BindingsPanel() {
   return (
     <div className={`${chrome.card} ${chrome.panelPad} space-y-4`}>
       <h3 className={chrome.heading}>In force and signatories</h3>
-      {actionData?.error && <p className="text-xs text-os-red">{actionData.error}</p>}
+      {actionData?.error && <p className="text-xs text-destructive">{actionData.error}</p>}
       {document.bindings.map((b) => {
         const context =
           b.cycle?.name ? `cycle: ${b.cycle.name}` : b.term?.code ? `term: ${b.term.code}` : "app-wide";

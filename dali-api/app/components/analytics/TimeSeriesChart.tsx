@@ -136,7 +136,7 @@ export function TimeSeriesChart({
 
 export function ChartLegend({ series }: { series: ChartSeries[] }) {
   return (
-    <div className="flex flex-wrap gap-5 text-xs text-os-grey">
+    <div className="flex flex-wrap gap-5 text-xs text-muted-foreground">
       {series.map((s) => (
         <span key={s.key} className="flex items-center gap-2">
           {s.dashed ? (

@@ -547,7 +547,7 @@ describe("useDialog dress matches Modal", () => {
       void api.choice({ title: "Pick", options: [{ value: "a", label: "Alpha" }] });
     });
     const row = Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.includes("Alpha"))!;
-    expect(row.classList.contains("bg-os-raised")).toBe(true);
+    expect(row.classList.contains("bg-popover")).toBe(true);
     expect(ownCoral(container)).toEqual([]);
     expect(cancelButton(container).classList.contains("dali-btn--ghost")).toBe(true);
     cleanup();

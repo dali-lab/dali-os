@@ -155,7 +155,7 @@ function TimePart({
           onCommit(value <= min ? max : value - 1);
         }
       }}
-      className="w-12 min-w-0 rounded-md border border-border bg-os-field px-1.5 py-1 text-center text-sm tabular-nums text-foreground focus:outline-none focus:ring-1 focus:ring-os-focus"
+      className="w-12 min-w-0 rounded-md border border-border bg-os-field px-1.5 py-1 text-center text-sm tabular-nums text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
     />
   );
 }
@@ -390,7 +390,7 @@ export function DateField({
   }
 
   const chipClass =
-    "rounded-md px-1.5 py-0.5 text-sm font-medium text-foreground hover:bg-muted focus:outline-none focus:ring-1 focus:ring-os-focus";
+    "rounded-md px-1.5 py-0.5 text-sm font-medium text-foreground hover:bg-muted focus:outline-none focus:ring-1 focus:ring-ring";
 
   return (
     <span className={cn("inline-block", className)}>

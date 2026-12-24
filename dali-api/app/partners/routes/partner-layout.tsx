@@ -104,7 +104,7 @@ export default function PartnerLayout() {
 export function ErrorBoundary() {
   const error = useRouteError();
   return (
-    <div className="os-shell min-h-screen bg-os-bg text-foreground">
+    <div className="os-shell min-h-screen bg-background text-foreground">
       <ApplicantErrorBoundary error={error} secondaryAction={{ kind: "reload" }} />
     </div>
   );

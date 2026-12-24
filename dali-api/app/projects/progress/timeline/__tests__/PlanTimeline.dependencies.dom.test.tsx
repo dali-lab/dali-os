@@ -93,7 +93,7 @@ describe("PlanTimeline dependency arrows", () => {
     const path = arrow.querySelector("[data-arrow-line]")!;
     expect(path.getAttribute("stroke-dasharray")).toBeNull();
     expect(path.getAttribute("stroke-width")).toBe("2");
-    expect(path.getAttribute("class")).toContain("stroke-os-grey");
+    expect(path.getAttribute("class")).toContain("stroke-muted-foreground");
   });
 
   it("draws a background halo under the line and a dot where it leaves the blocker", () => {
@@ -102,12 +102,12 @@ describe("PlanTimeline dependency arrows", () => {
     const line = arrow.querySelector("[data-arrow-line]")!;
     const halo = arrow.querySelector("[data-arrow-halo]")!;
     expect(halo.getAttribute("d")).toBe(line.getAttribute("d"));
-    expect(halo.getAttribute("class")).toContain("stroke-os-bg");
+    expect(halo.getAttribute("class")).toContain("stroke-background");
     expect(halo.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const dot = arrow.querySelector("[data-arrow-start]")!;
     const [, x, y] = line.getAttribute("d")!.match(/^M ([\d.]+) ([\d.]+)/)!;
     expect([dot.getAttribute("cx"), dot.getAttribute("cy")]).toEqual([x, y]);
-    expect(dot.getAttribute("class")).toContain("fill-os-grey");
+    expect(dot.getAttribute("class")).toContain("fill-muted-foreground");
   });
 
   it("draws a dashed amber arrow when the dependent starts before the blocker ends", () => {

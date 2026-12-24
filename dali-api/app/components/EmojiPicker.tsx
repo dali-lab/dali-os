@@ -117,7 +117,7 @@ async function emojiRequest(body: Record<string, string>): Promise<CustomEmojiIt
   return json.emoji;
 }
 
-const TILE = "flex h-9 w-9 items-center justify-center rounded-os-item text-lg hover:bg-os-container focus-visible:bg-os-container focus-visible:outline-none";
+const TILE = "flex h-9 w-9 items-center justify-center rounded-os-item text-lg hover:bg-muted focus-visible:bg-muted focus-visible:outline-none";
 
 // Memoized: the grid is about 1,800 buttons and the preview changes on every hover.
 const EmojiGrid = memo(function EmojiGrid({
@@ -133,7 +133,7 @@ const EmojiGrid = memo(function EmojiGrid({
     <>
       {sections.map((section) => (
         <section key={section.id} className="[contain-intrinsic-size:auto_320px] [content-visibility:auto]">
-          <h3 className="px-1 pb-1 pt-2 text-xs font-semibold text-os-grey">{section.label}</h3>
+          <h3 className="px-1 pb-1 pt-2 text-xs font-semibold text-muted-foreground">{section.label}</h3>
           <div className="grid grid-cols-8">
             {section.tiles.map((tile) => (
               <button
@@ -225,7 +225,7 @@ function AddEmojiForm({
           type="button"
           aria-label="Choose image"
           onClick={() => inputRef.current?.click()}
-          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-os-item bg-os-container text-os-grey hover:text-foreground"
+          className="flex h-14 w-14 shrink-0 items-center justify-center rounded-os-item bg-muted text-muted-foreground hover:text-foreground"
         >
           {previewUrl ? (
             <img src={previewUrl} alt="" className="h-10 w-10 object-contain" />
@@ -233,7 +233,7 @@ function AddEmojiForm({
             <ImagePlus className="h-5 w-5" aria-hidden />
           )}
         </button>
-        <p className="text-xs text-os-grey">PNG, JPG, WebP or GIF. GIFs can be up to 256 KB.</p>
+        <p className="text-xs text-muted-foreground">PNG, JPG, WebP or GIF. GIFs can be up to 256 KB.</p>
       </div>
       <TextInput
         value={name}
@@ -340,7 +340,7 @@ export function EmojiPicker({
         {custom && <IconButton label="Add emoji" icon={Plus} onClick={() => setAdding(true)} />}
       </div>
       {!query && (
-        <div className="grid grid-cols-8 border-b border-os-container pb-1">
+        <div className="grid grid-cols-8 border-b border-border pb-1">
           {quick.map((emoji) => (
             <button
               key={emoji}
@@ -358,10 +358,10 @@ export function EmojiPicker({
         {sections.length > 0 ? (
           <EmojiGrid sections={sections} onPick={pickTile} onPreview={setPreview} />
         ) : (
-          <p className="p-3 text-center text-sm text-os-grey">{data ? "No emoji found." : "Loading"}</p>
+          <p className="p-3 text-center text-sm text-muted-foreground">{data ? "No emoji found." : "Loading"}</p>
         )}
       </div>
-      <div className="flex h-9 items-center gap-2 border-t border-os-container px-1 pt-1 text-xs text-os-grey">
+      <div className="flex h-9 items-center gap-2 border-t border-border px-1 pt-1 text-xs text-muted-foreground">
         {preview && (
           <>
             <span className={cn("shrink-0", preview.imageUrl ? "" : "text-lg")}>

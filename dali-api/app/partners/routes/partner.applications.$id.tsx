@@ -223,9 +223,9 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-sm text-os-grey">{submitted}</p>
+          <p className="text-sm text-muted-foreground">{submitted}</p>
           <PageTitle>{application.title}</PageTitle>
-          {summary && <p className="mt-1 text-sm text-os-grey">{summary}</p>}
+          {summary && <p className="mt-1 text-sm text-muted-foreground">{summary}</p>}
         </div>
         <StageTimeline stage={application.stage as PartnerStage} resultingProjectId={application.resultingProjectId} />
       </div>
@@ -244,7 +244,7 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
         <div className="flex min-w-0 flex-col gap-6">
           {canEditDetails && (
-            <section className="rounded-os-card bg-os-card p-5 border border-os-container">
+            <section className="rounded-os-card bg-card p-5 border border-border">
               <Form method="post" className="os-form flex flex-col gap-4">
                 <div>
                   <label className="os-field-label mb-1.5 block">Title</label>
@@ -258,7 +258,7 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
           )}
 
           {status && approval && session && (
-            <section className="rounded-os-card bg-os-card p-5 border border-os-container">
+            <section className="rounded-os-card bg-card p-5 border border-border">
               <PartnerSowEditor
                 applicationId={application.id}
                 collabToken={session.collabToken}
@@ -291,9 +291,9 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
                 {status.approveLabel && isApplicant ? (
                   <SowApproveButton label={status.approveLabel} />
                 ) : status.approveLabel ? (
-                  <p className="text-sm text-os-grey">Waiting for {submitter} to approve</p>
+                  <p className="text-sm text-muted-foreground">Waiting for {submitter} to approve</p>
                 ) : (
-                  status.approvedNote && <p className="text-sm text-os-grey">{status.approvedNote}</p>
+                  status.approvedNote && <p className="text-sm text-muted-foreground">{status.approvedNote}</p>
                 )}
               </div>
             </section>
@@ -302,7 +302,7 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
           <PartnerEmailsSection emails={emails} replyTo={daliContact?.email ?? null} />
 
           {formAnswers.length > 0 && (
-            <section className="rounded-os-card bg-os-card p-5 border border-os-container">
+            <section className="rounded-os-card bg-card p-5 border border-border">
               <h2 className={cn(chrome.sectionTitle, "mb-3")}>Application answers</h2>
               <dl className="flex flex-col gap-4">
                 {formAnswers.map((row) => (
@@ -327,10 +327,10 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
           />
           <PartnerPeopleCard title="DALI contact" people={daliContact ? [daliContact] : []} />
           {contractStatus.state !== "NotSent" && (
-            <section className="rounded-os-card bg-os-card p-5 border border-os-container">
+            <section className="rounded-os-card bg-card p-5 border border-border">
               <h2 className={cn(chrome.sectionTitle, "mb-3")}>Contract</h2>
               {contractStatus.state === "Sent" && !isContractSigner && (
-                <p className="text-sm text-os-grey">
+                <p className="text-sm text-muted-foreground">
                   Waiting for {contractSignerName ?? "the primary contact"} to sign
                 </p>
               )}

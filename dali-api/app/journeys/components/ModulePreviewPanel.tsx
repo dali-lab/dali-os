@@ -113,7 +113,7 @@ export function ModulePreviewPanel({
   const missing = prerequisites.filter((p) => !completed.has(p.id));
 
   const action = locked ? (
-    <p className="text-sm text-os-grey">Finish {missing.map(moduleTitle).join(" and ")} to unlock.</p>
+    <p className="text-sm text-muted-foreground">Finish {missing.map(moduleTitle).join(" and ")} to unlock.</p>
   ) : (
     <Link to={moduleHref} className={buttonClasses(status === "completed" ? "secondary" : "primary")}>
       {status === "completed" ? "Review module" : "Start module"}
@@ -129,7 +129,7 @@ export function ModulePreviewPanel({
         <div className="min-w-0 max-w-2xl">
           <StatusChip status={status} />
           <h2 className="mt-3 text-lg font-semibold">{moduleTitle(mod)}</h2>
-          {mod.summary && <p className="mt-2 text-sm leading-6 text-os-grey">{mod.summary}</p>}
+          {mod.summary && <p className="mt-2 text-sm leading-6 text-muted-foreground">{mod.summary}</p>}
           <p className="mt-3 flex items-center gap-1.5 text-sm text-os-muted">
             <Clock className="h-4 w-4" aria-hidden />
             {mod.duration}

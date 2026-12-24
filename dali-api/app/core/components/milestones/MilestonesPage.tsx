@@ -147,7 +147,7 @@ function TermToolbar({ page }: { page: MilestonesPageData }) {
     <div className="flex flex-wrap items-center gap-3">
       <div className="flex items-center gap-1">
         {page.prevCode ? (
-          <Link to={to(page.prevCode)} aria-label="Previous term" className="rounded-md p-1.5 text-os-grey hover:bg-os-hover">
+          <Link to={to(page.prevCode)} aria-label="Previous term" className="rounded-md p-1.5 text-muted-foreground hover:bg-os-hover">
             <ChevronLeft className="h-4 w-4" aria-hidden />
           </Link>
         ) : (
@@ -159,7 +159,7 @@ function TermToolbar({ page }: { page: MilestonesPageData }) {
           {term ? term.label : page.missingLabel}
         </span>
         {term && page.nextCode ? (
-          <Link to={to(page.nextCode)} aria-label="Next term" className="rounded-md p-1.5 text-os-grey hover:bg-os-hover">
+          <Link to={to(page.nextCode)} aria-label="Next term" className="rounded-md p-1.5 text-muted-foreground hover:bg-os-hover">
             <ChevronRight className="h-4 w-4" aria-hidden />
           </Link>
         ) : (
@@ -169,7 +169,7 @@ function TermToolbar({ page }: { page: MilestonesPageData }) {
         )}
       </div>
       {term && (
-        <span className="text-sm text-os-grey">
+        <span className="text-sm text-muted-foreground">
           {fmt(term.startMs)} to {fmt(term.endMs)}
         </span>
       )}
@@ -425,28 +425,28 @@ function WeekCard({
         RAISED_SHADOW,
         "transition-[background-color,border-color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]",
         "motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-[0.97] hover:shadow-[inset_0_1px_0_color-mix(in_srgb,white_55%,transparent),0_2px_4px_var(--color-os-shadow),0_14px_28px_-12px_var(--color-os-shadow)]",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         isCurrent
           ? "border-os-accent-ink"
           : isSelected
             ? "border-[color-mix(in_srgb,var(--area-tint)_60%,var(--color-os-card))]"
-            : "border-os-container",
+            : "border-border",
         isSelected
           ? "bg-[color-mix(in_srgb,var(--area-tint)_45%,var(--color-os-card))]"
-          : "bg-os-card hover:bg-[color-mix(in_srgb,var(--area-tint)_22%,var(--color-os-card))]",
+          : "bg-card hover:bg-[color-mix(in_srgb,var(--area-tint)_22%,var(--color-os-card))]",
         isOver && "ring-2 ring-os-accent-ink motion-safe:scale-[1.03]",
       )}
     >
       <span className="flex items-baseline justify-between gap-2 text-xs">
         <span className="flex items-baseline gap-1.5">
-          <span className="font-semibold text-os-fg">{weekName(week)}</span>
+          <span className="font-semibold text-foreground">{weekName(week)}</span>
           {isCurrent && (
             <span className="rounded-md bg-os-accent px-1.5 py-px text-xs font-semibold text-os-on-accent">
               This week
             </span>
           )}
         </span>
-        <span className="text-os-grey">{fmt(startMs)}</span>
+        <span className="text-muted-foreground">{fmt(startMs)}</span>
       </span>
       {summary.titles.length > 0 && (
         <span className="flex flex-col gap-1">
@@ -454,14 +454,14 @@ function WeekCard({
             <span
               key={i}
               title={t}
-              className={cn(CARD_CHIP, "rounded-md px-1.5 py-1 text-xs text-os-fg")}
+              className={cn(CARD_CHIP, "rounded-md px-1.5 py-1 text-xs text-foreground")}
             >
               <span className={clamp}>{t}</span>
             </span>
           ))}
         </span>
       )}
-      {summary.more > 0 && <span className="text-xs text-os-grey">+{summary.more} more</span>}
+      {summary.more > 0 && <span className="text-xs text-muted-foreground">+{summary.more} more</span>}
       {summary.titles.length === 0 && <span className="text-xs text-os-muted">No goal yet</span>}
       {summary.planned > 0 && <span className="mt-auto text-xs text-os-muted">{summary.planned} planned</span>}
     </button>
@@ -487,9 +487,9 @@ function WeekDetail({
       <header>
         <h2 className="text-lg font-semibold text-foreground">
           Week {week}
-          {week === 0 && <span className="ml-2 text-sm font-normal text-os-grey">before the term</span>}
+          {week === 0 && <span className="ml-2 text-sm font-normal text-muted-foreground">before the term</span>}
         </h2>
-        <p className="text-sm text-os-grey">
+        <p className="text-sm text-muted-foreground">
           {fmt(range.startMs)} to {fmt(range.endMs)}
         </p>
       </header>
@@ -531,7 +531,7 @@ function Section({
   useEffect(() => setDraft(false), [week]);
   return (
     <div className="flex flex-col gap-2">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-os-grey">{isPlan ? "Plan" : "Milestones"}</h3>
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{isPlan ? "Plan" : "Milestones"}</h3>
       <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
         <ul className="flex flex-col gap-1">
           {items.map((item) => (
@@ -553,7 +553,7 @@ function Section({
         <button
           type="button"
           onClick={() => setDraft(true)}
-          className="flex w-fit items-center gap-1.5 rounded-md px-1.5 py-1 text-sm text-os-grey hover:bg-os-hover hover:text-os-fg"
+          className="flex w-fit items-center gap-1.5 rounded-md px-1.5 py-1 text-sm text-muted-foreground hover:bg-os-hover hover:text-foreground"
         >
           <Plus className="h-3.5 w-3.5" aria-hidden />
           {isPlan ? "Add to plan" : "Add a milestone"}
@@ -631,7 +631,7 @@ function ItemRow({ item, choices, send }: { item: MilestoneItem; choices: Choice
         <button
           type="button"
           aria-label="Drag to reorder"
-          className="mt-2 cursor-grab touch-none text-os-muted hover:text-os-grey touch:-m-1.5 touch:p-1.5"
+          className="mt-2 cursor-grab touch-none text-os-muted hover:text-muted-foreground touch:-m-1.5 touch:p-1.5"
           {...attributes}
           {...listeners}
         >
@@ -695,7 +695,7 @@ function ItemRow({ item, choices, send }: { item: MilestoneItem; choices: Choice
               projects: item.projects,
             }}
             withProjects={!isPlan}
-            buttonClassName={cn(ITEM_CONTROL_CLASS, "w-full text-os-fg")}
+            buttonClassName={cn(ITEM_CONTROL_CLASS, "w-full text-foreground")}
             onChange={(next) =>
               send({
                 intent: "update",

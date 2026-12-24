@@ -111,7 +111,7 @@ function DetailSection({
 }) {
   return (
     <section className="mt-3.5">
-      <h4 className="mb-1.5 text-[11px] font-semibold uppercase tracking-widest text-os-grey">
+      <h4 className="mb-1.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
         {label}
       </h4>
       {children}
@@ -124,7 +124,7 @@ const GUEST_STATUS: Record<
   { label: string; icon: React.ComponentType<{ className?: string }>; className: string }
 > = {
   Accepted: { label: "going", icon: Check, className: "text-os-green" },
-  Declined: { label: "can't go", icon: X, className: "text-os-red" },
+  Declined: { label: "can't go", icon: X, className: "text-destructive" },
   Tentative: { label: "maybe", icon: HelpCircle, className: "text-os-amber" },
   Pending: { label: "awaiting", icon: Clock, className: "text-os-muted" },
 };
@@ -145,7 +145,7 @@ export function EventGuestList({ attendees }: { attendees: EventAttendeeDTO[] })
   const accepted = attendees.filter((a) => a.status === "Accepted").length;
 
   return (
-    <section className="mt-3 border-t border-os-container pt-2">
+    <section className="mt-3 border-t border-border pt-2">
       <button
         type="button"
         aria-expanded={expanded}
@@ -155,12 +155,12 @@ export function EventGuestList({ attendees }: { attendees: EventAttendeeDTO[] })
       >
         <span className="flex shrink-0 -space-x-1.5">
           {attendees.slice(0, GUESTS_COLLAPSED).map((a, i) => (
-            <span key={`${a.name}-${i}`} className="rounded-full ring-2 ring-os-card">
+            <span key={`${a.name}-${i}`} className="rounded-full ring-2 ring-card">
               <Avatar name={a.name} photoUrl={a.photoUrl} size="xs" />
             </span>
           ))}
         </span>
-        <span className="min-w-0 flex-1 truncate text-sm text-os-grey">
+        <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
           <span className="font-semibold text-foreground">
             {attendees.length} {attendees.length === 1 ? "guest" : "guests"}
           </span>{" "}
@@ -188,7 +188,7 @@ export function EventGuestList({ attendees }: { attendees: EventAttendeeDTO[] })
                 </span>
               </Tooltip>
               <span className="flex shrink-0 items-center justify-end gap-1.5">
-                {a.optional && <span className="text-[11px] text-os-grey">optional</span>}
+                {a.optional && <span className="text-[11px] text-muted-foreground">optional</span>}
                 {a.organizer && <span className="text-[11px] text-os-muted">organizer</span>}
                 <GuestStatusIcon status={a.status} />
               </span>
@@ -333,7 +333,7 @@ export function EventRsvpControl({
         options={RSVP_CHOICES.map((c) => ({ value: c.response, label: c.label, icon: c.icon }))}
       />
       {(error ?? fetcher.data?.error) && (
-        <p className="mt-1.5 text-xs text-os-red">{error ?? fetcher.data?.error}</p>
+        <p className="mt-1.5 text-xs text-destructive">{error ?? fetcher.data?.error}</p>
       )}
       {showPropose && (
         <button
@@ -441,9 +441,9 @@ export function EventDetailBody({
         <h3 className="text-lg font-semibold leading-snug text-foreground break-words">
           {title}
         </h3>
-        <p className="mt-1 text-sm text-os-grey">{timeRange}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{timeRange}</p>
         {sourceLabel && (
-          <p className="mt-1.5 flex items-center gap-1.5 text-sm text-os-grey">
+          <p className="mt-1.5 flex items-center gap-1.5 text-sm text-muted-foreground">
             <span
               className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
               style={{ backgroundColor: accentColor || "var(--color-os-accent)" }}
@@ -461,7 +461,7 @@ export function EventDetailBody({
               type="button"
               onClick={onClose}
               aria-label="Close event details"
-              className="rounded-os-item p-1.5 text-os-grey transition-colors hover:bg-os-container hover:text-foreground"
+              className="rounded-os-item p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               <X className="h-4 w-4" />
             </button>
@@ -524,11 +524,11 @@ export function EventDetailBody({
     )}
     {footer}
     {(organizerName || footerEnd) && (
-      <div className="mt-3.5 border-t border-os-container pt-2">
+      <div className="mt-3.5 border-t border-border pt-2">
         {organizerName && (
           <Tooltip content={organizerName}>
             <p data-testid="event-organizer" className="line-clamp-2 text-xs text-os-muted [overflow-wrap:anywhere]">
-              Organized by <span className="font-medium text-os-grey">{organizerName}</span>
+              Organized by <span className="font-medium text-muted-foreground">{organizerName}</span>
             </p>
           </Tooltip>
         )}
@@ -708,7 +708,7 @@ export function MeetingDetailToggles({ meeting }: { meeting: NonNullable<EventBl
         label="Timesheet"
       />
       {timesheetFetcher.data?.error && (
-        <p className="text-xs text-os-red">{timesheetFetcher.data.error}</p>
+        <p className="text-xs text-destructive">{timesheetFetcher.data.error}</p>
       )}
     </div>
   );
@@ -1251,7 +1251,7 @@ export function WeekGridEvent({
                           e.onDuplicate?.(anchor);
                         }}
                       >
-                        <Copy className="h-3.5 w-3.5 text-os-grey" /> Duplicate
+                        <Copy className="h-3.5 w-3.5 text-muted-foreground" /> Duplicate
                       </Menu.Item>
                     )}
                     {e.onDelete && (
@@ -1276,12 +1276,12 @@ export function WeekGridEvent({
               {e.meeting && <SeriesEndNotice meeting={e.meeting} />}
               {e.meeting && (
                 <div
-                  className="mt-3 border-t border-os-container pt-2"
+                  className="mt-3 border-t border-border pt-2"
                   onPointerDown={(ev) => ev.stopPropagation()}
                 >
                   {e.meeting.notePageId ? (
                     <Link to={`/documents/${e.meeting.notePageId}`} className={popoverRowBtn}>
-                      <NotebookPen className="h-4 w-4 shrink-0 text-os-grey" /> Meeting note
+                      <NotebookPen className="h-4 w-4 shrink-0 text-muted-foreground" /> Meeting note
                     </Link>
                   ) : e.meeting.canOpenNote ? (
                     <OpenMeetingNoteButton
@@ -1311,11 +1311,11 @@ export function WeekGridEvent({
                     to={meetingOccurrenceHref(e.meeting.meetingId, e.meeting.occurrenceStart)}
                     className={popoverRowBtn}
                   >
-                    <Users className="h-4 w-4 shrink-0 text-os-grey" /> Attendance
+                    <Users className="h-4 w-4 shrink-0 text-muted-foreground" /> Attendance
                   </Link>
                   {e.meeting.whiteboardPageId ? (
                     <Link to={`/whiteboard/${e.meeting.whiteboardPageId}`} className={popoverRowBtn}>
-                      <Shapes className="h-4 w-4 shrink-0 text-os-grey" /> Whiteboard
+                      <Shapes className="h-4 w-4 shrink-0 text-muted-foreground" /> Whiteboard
                     </Link>
                   ) : e.meeting.canAddWhiteboard ? (
                     <AddMeetingWhiteboardButton
@@ -1332,7 +1332,7 @@ export function WeekGridEvent({
                 // An external event with nothing behind it yet. Tracking it is
                 // what gives the popover the note + attendance rows.
                 <div
-                  className="mt-3 border-t border-os-container pt-2"
+                  className="mt-3 border-t border-border pt-2"
                   onPointerDown={(ev) => ev.stopPropagation()}
                 >
                   {e.trackable && <TrackEventButton trackable={e.trackable} className={popoverRowBtn} />}

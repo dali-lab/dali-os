@@ -44,7 +44,7 @@ export function StatusChip({
           <button
             type="button"
             aria-label={`Status: ${label}`}
-            className="rounded-md px-0.5 hover:bg-os-container"
+            className="rounded-md px-0.5 hover:bg-muted"
           >
             {body}
           </button>
@@ -117,7 +117,7 @@ export function BoardTaskCard({
       testId="progress-card"
       attention={!!attention}
     >
-      <div className={cn("text-sm leading-snug text-foreground [overflow-wrap:anywhere]", task.status === "Done" && "text-os-grey")}>{task.title}</div>
+      <div className={cn("text-sm leading-snug text-foreground [overflow-wrap:anywhere]", task.status === "Done" && "text-muted-foreground")}>{task.title}</div>
       {blockers.length > 0 && (
         <div className="mt-1.5 flex">
           <BlockedMark blockers={blockers} />

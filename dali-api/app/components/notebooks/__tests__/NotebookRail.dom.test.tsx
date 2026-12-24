@@ -464,7 +464,7 @@ describe("NotebookRail collapse", () => {
 
   it("keeps the card while expanded, dropped by the canvas's top padding so the two tops line up", async () => {
     await railPage();
-    expect(nav().className).toContain("bg-os-card");
+    expect(nav().className).toContain("bg-card");
     expect(nav().className).toContain("lg:mt-4");
     expect(nav().className).toContain("lg:w-60");
     expect(nav().className).not.toContain("lg:hidden");

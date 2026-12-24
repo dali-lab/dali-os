@@ -208,13 +208,13 @@ export function SetupDialog({
     nameState === "taken" ? (nameFetcher.data?.name?.error ?? "Another Fly app already uses this name.") : null;
   const tokenError = tokenState === "bad" ? (tokenFetcher.data?.token?.error ?? "Fly rejected this token.") : null;
 
-  const section = "flex flex-col gap-3 border-b border-os-container py-5 last:border-b-0";
+  const section = "flex flex-col gap-3 border-b border-border py-5 last:border-b-0";
 
   return (
     <Modal open={open} onClose={onClose} labelledBy={TITLE_ID} disableEscape={busy}>
       <ModalHeader titleId={TITLE_ID} title={partsOnly ? "Set up a Fly app" : "Set up infrastructure"} subtitle={`For ${projectName}`} onClose={onClose} />
       {!form ? (
-        <p className="py-6 text-sm text-os-grey">Loading…</p>
+        <p className="py-6 text-sm text-muted-foreground">Loading…</p>
       ) : (
         <form onSubmit={submit} className="os-form flex flex-col">
           {!partsOnly && (
@@ -273,7 +273,7 @@ export function SetupDialog({
                 </div>
                 {newOrg && (
                   <div className="flex flex-col gap-3 rounded-os-card bg-os-hover p-4">
-                    <div className="flex flex-wrap items-center gap-3 text-sm text-os-grey">
+                    <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
                       <span>Create the org linked to the DALI Lab billing org, then create an org token for it.</span>
                       <a href="https://fly.io/organizations/new" target="_blank" rel="noreferrer" className="font-medium text-os-accent-ink">
                         New org in Fly ↗
@@ -289,13 +289,13 @@ export function SetupDialog({
                       <div className="flex flex-col gap-1">
                         <FormField label="Org token" type="password" value={token} onChange={setToken} placeholder="FlyV1 …" mono invalid={tokenState === "bad"} />
                         {tokenState === "ok" && <p className="text-xs text-os-green">Token works for {orgSlug}</p>}
-                        {tokenState === "checking" && <p className="text-xs text-os-grey">Checking the token…</p>}
+                        {tokenState === "checking" && <p className="text-xs text-muted-foreground">Checking the token…</p>}
                         {tokenError && <p role="alert" className="text-xs text-destructive">{tokenError}</p>}
                       </div>
                     </div>
                   </div>
                 )}
-                <p className="text-sm text-os-grey">
+                <p className="text-sm text-muted-foreground">
                   Size: {preset.label} in Virginia · sleeps when idle ·{" "}
                   <button type="button" className="font-medium text-os-accent-ink" onClick={() => setChangingSize((v) => !v)}>
                     Change

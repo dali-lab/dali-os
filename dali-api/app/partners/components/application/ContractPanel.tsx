@@ -104,17 +104,17 @@ export function ContractPanel({
           )}
         </div>
         {status.state === "Signed" && status.signedAt && (
-          <span className="text-xs text-os-grey">
+          <span className="text-xs text-muted-foreground">
             Signed {new Date(status.signedAt).toLocaleDateString()}
           </span>
         )}
         {status.state === "Sent" && (
-          <span className="text-xs text-os-grey">Waiting on the partner's signature.</span>
+          <span className="text-xs text-muted-foreground">Waiting on the partner's signature.</span>
         )}
         {withdrawButton}
         {status.state === "NotSent" && canSend && (
           documents.length === 0 ? (
-            <p className="text-xs text-os-grey">No contract templates yet.</p>
+            <p className="text-xs text-muted-foreground">No contract templates yet.</p>
           ) : (
             <div className="flex flex-col gap-2">
               <Select

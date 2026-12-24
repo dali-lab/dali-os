@@ -33,7 +33,7 @@ import type { WhiteboardEditorProps } from "./WhiteboardEditor";
 // Shared style for our custom top-right buttons so they read like Excalidraw's
 // own islands in light and dark.
 const TOP_BTN_CLASS =
-  "flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-card text-os-grey shadow-sm transition-colors hover:bg-os-hover";
+  "flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground shadow-sm transition-colors hover:bg-os-hover";
 
 export default function WhiteboardImpl(props: WhiteboardEditorProps) {
   const { pageId, title, canEdit, collabToken, userName, photoUrl, meeting, canManageAccess, workspaceType } = props;

@@ -101,7 +101,7 @@ function ProgressTracker({ steps }: { steps: TrackStep[] }) {
               aria-hidden="true"
               className={cn(
                 "absolute right-[calc(50%+20px)] top-[14px] h-1 w-[calc(100%-40px)] rounded-full",
-                step.done ? "bg-[var(--os-status-done-fill)]" : "bg-os-container",
+                step.done ? "bg-[var(--os-status-done-fill)]" : "bg-muted",
               )}
             />
           )}
@@ -110,7 +110,7 @@ function ProgressTracker({ steps }: { steps: TrackStep[] }) {
               "relative flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold",
               step.done
                 ? "bg-[var(--os-status-done-fill)] text-[var(--os-status-done-ink)]"
-                : "border-2 border-os-container bg-os-raised text-os-grey",
+                : "border-2 border-border bg-popover text-muted-foreground",
             )}
           >
             {step.done ? <Check className="h-4 w-4" strokeWidth={3} /> : i + 1}
@@ -211,7 +211,7 @@ export default function CeCreditPage() {
               <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-foreground">Your reflection</p>
-                  <p className="text-xs text-os-grey">
+                  <p className="text-xs text-muted-foreground">
                     {reflectedOn} · submitted {fmt.format(new Date(reflection.createdAt))}
                     {ended ? " · read only" : ` · you can edit until ${fmt.format(new Date(term.endDate))}`}
                   </p>
@@ -277,7 +277,7 @@ export default function CeCreditPage() {
                 </p>
               )}
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-xs text-os-grey">
+                <p className="text-xs text-muted-foreground">
                   Goes to the education leads. Only they can see it.
                 </p>
                 <div className="flex items-center gap-2">
@@ -306,7 +306,7 @@ export default function CeCreditPage() {
         <div className="grid gap-3 sm:grid-cols-2">
           {WHY.map((w, i) => (
             <div key={w.title} className={cn("flex items-start gap-3 rounded-os-card p-4", w.tone)}>
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-os-raised/60 text-xs font-semibold">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-popover/60 text-xs font-semibold">
                 {i + 1}
               </span>
               <div>

@@ -124,7 +124,7 @@ export function SlidesTab({
           <Presentation className="mt-0.5 h-5 w-5 shrink-0 text-os-muted" aria-hidden />
           <div className="min-w-0">
             <p className="truncate font-medium text-foreground">{deck.title || "Untitled deck"}</p>
-            <p className="mt-1 text-sm text-os-grey">
+            <p className="mt-1 text-sm text-muted-foreground">
               Learners see this deck as it is when you publish. Edits in Drive show up after you publish again.
             </p>
           </div>
@@ -139,7 +139,7 @@ export function SlidesTab({
             Change deck
           </button>
         </div>
-        <section className="border-t border-os-container pt-5">
+        <section className="border-t border-border pt-5">
           <button type="button" onClick={() => void unlinkDeck()} className={buttonClasses("ghost", "md")}>
             <Unlink className="h-3.5 w-3.5" aria-hidden />
             Unlink deck
@@ -235,7 +235,7 @@ export function SlidesTab({
       <div className="py-8 text-center">
         <Presentation className="mx-auto h-8 w-8 text-os-muted" aria-hidden />
         <h4 className="mt-3 font-medium">No slides in this module</h4>
-        <p className="mx-auto mt-1 max-w-xs text-sm text-os-grey">
+        <p className="mx-auto mt-1 max-w-xs text-sm text-muted-foreground">
           Add a short deck learners can click through or present. Build it here, use a deck from Drive, upload a PDF or images, or bring in a Google Slides deck.
         </p>
         {addMenu(true)}
@@ -260,7 +260,7 @@ export function SlidesTab({
       </div>
 
       <section>
-        <h4 className="text-xs font-medium text-os-grey">
+        <h4 className="text-xs font-medium text-muted-foreground">
           {slides.length} {slides.length === 1 ? "slide" : "slides"}
         </h4>
         <ol className="mt-2 grid grid-cols-2 gap-3">
@@ -270,7 +270,7 @@ export function SlidesTab({
                 type="button"
                 onClick={() => setOpenAt(s.id)}
                 aria-label={`Edit slide ${i + 1}${s.title.trim() ? `: ${s.title}` : ""}`}
-                className="w-full overflow-hidden rounded-lg ring-1 ring-os-container transition-shadow hover:ring-2 hover:ring-os-accent-ink"
+                className="w-full overflow-hidden rounded-lg ring-1 ring-border transition-shadow hover:ring-2 hover:ring-os-accent-ink"
               >
                 <SlideCanvas slide={s} className="pointer-events-none" />
               </button>
@@ -280,7 +280,7 @@ export function SlidesTab({
         {slides.length > PREVIEW_COUNT && <p className="mt-2 text-xs text-os-muted">+{slides.length - PREVIEW_COUNT} more</p>}
       </section>
 
-      <section className="border-t border-os-container pt-5">
+      <section className="border-t border-border pt-5">
         <button type="button" onClick={() => void removeAll()} className={buttonClasses("ghost", "md")}>
           <Trash2 className="h-3.5 w-3.5" aria-hidden />
           Remove slides

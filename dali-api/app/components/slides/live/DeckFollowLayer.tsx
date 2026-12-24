@@ -31,7 +31,7 @@ export function DeckFollowLayer({ pageId, viewerId, canEdit, token, deck, childr
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       {others && !following && (
-        <div role="status" className="flex shrink-0 items-center gap-2 border-b border-os-container bg-os-card px-4 py-2 text-sm text-os-fg">
+        <div role="status" className="flex shrink-0 items-center gap-2 border-b border-border bg-card px-4 py-2 text-sm text-foreground">
           <span className="h-2 w-2 rounded-full bg-os-green" aria-hidden />
           <span>{presenterName} is presenting</span>
           <Button
@@ -48,7 +48,7 @@ export function DeckFollowLayer({ pageId, viewerId, canEdit, token, deck, childr
       )}
       {children}
       {following && (
-        <div className="absolute inset-0 z-30 bg-os-bg">
+        <div className="absolute inset-0 z-30 bg-background">
           <DeckSource pageId={pageId} token={token} fallback={deck}>
             {(view) => (
               <FollowStage

@@ -193,8 +193,8 @@ export function JourneyModuleView({ data, links }: { data: JourneyModuleData; li
         <div className="max-w-md">
           <Lock className="h-8 w-8 text-os-muted" aria-hidden />
           <h2 className="mt-4 text-2xl font-semibold">This module is locked</h2>
-          <p className="mt-2 text-os-grey">It builds on earlier modules. Finish these first:</p>
-          <ul className="mt-5 divide-y divide-os-container">
+          <p className="mt-2 text-muted-foreground">It builds on earlier modules. Finish these first:</p>
+          <ul className="mt-5 divide-y divide-border">
             {prerequisites.map((p) => (
               <li key={p.id}>
                 <Link to={`${basePath}/${p.id}`} className="flex items-center gap-3 py-3 text-sm transition-colors hover:text-os-accent-ink">
@@ -249,7 +249,7 @@ export function JourneyModuleView({ data, links }: { data: JourneyModuleData; li
 
       {view === "lab" && hasLab(mod) && status !== "locked" && typeof document !== "undefined" &&
         createPortal(
-          <div className={`fixed inset-0 ${Z.takeover} bg-os-bg font-os text-foreground`}>
+          <div className={`fixed inset-0 ${Z.takeover} bg-background font-os text-foreground`}>
             {mod.studio ? (
               <LearnerStudioLab
                 key={mod.id}

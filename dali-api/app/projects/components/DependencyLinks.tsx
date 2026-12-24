@@ -24,7 +24,7 @@ export function DependencyLinks({
   empty?: string;
 }) {
   if (items.length === 0) {
-    return <span className="text-sm text-os-grey">{empty}</span>;
+    return <span className="text-sm text-muted-foreground">{empty}</span>;
   }
   return (
     <ul className="flex flex-wrap gap-1.5">
@@ -36,14 +36,14 @@ export function DependencyLinks({
           </>
         );
         const chip =
-          "inline-flex max-w-[240px] items-center gap-1.5 rounded-full border border-os-container px-2 py-0.5 text-xs text-foreground";
+          "inline-flex max-w-[240px] items-center gap-1.5 rounded-full border border-border px-2 py-0.5 text-xs text-foreground";
         return (
           <li key={item.id} className="min-w-0">
             {onSelect ? (
               <button
                 type="button"
                 onClick={() => onSelect(item.id)}
-                className={cn(chip, "transition-colors hover:bg-os-container")}
+                className={cn(chip, "transition-colors hover:bg-muted")}
               >
                 {body}
               </button>

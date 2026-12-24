@@ -112,7 +112,7 @@ export function JourneyMapView({ data, links }: { data: JourneyMapData; links: L
       {preview && links.edit && <PreviewBanner editHref={links.edit} />}
       {updateAvailable && (
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 os-glass rounded-os-card px-5 py-3">
-          <p className="text-sm text-os-grey">
+          <p className="text-sm text-muted-foreground">
             <span className="font-medium text-foreground">This journey was updated.</span> You're still on the version
             you started.
           </p>
@@ -148,7 +148,7 @@ export function JourneyMapView({ data, links }: { data: JourneyMapData; links: L
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
           <div className="w-60">
             <div className="flex items-center justify-between gap-3 text-sm">
-              <span className="text-os-grey">
+              <span className="text-muted-foreground">
                 <span className="font-semibold tabular-nums text-foreground">{done}</span> of {total} complete
               </span>
               {done > 0 && !preview && (
@@ -195,7 +195,7 @@ export function JourneyMapView({ data, links }: { data: JourneyMapData; links: L
           <ModuleListView journey={journey} basePath={basePath} completed={completed} openAll={preview} />
         </div>
       ) : (
-      <div className={cn("flex flex-col gap-4", fullscreen && `fixed inset-0 ${Z.takeover} overflow-y-auto bg-os-bg p-4 sm:p-6`)}>
+      <div className={cn("flex flex-col gap-4", fullscreen && `fixed inset-0 ${Z.takeover} overflow-y-auto bg-background p-4 sm:p-6`)}>
         <div
           className={cn(
             "os-glass-well relative overflow-hidden rounded-os-card",
@@ -210,7 +210,7 @@ export function JourneyMapView({ data, links }: { data: JourneyMapData; links: L
               onClick={() => setFullscreen((f) => !f)}
             />
           </div>
-          <div className="pointer-events-none absolute left-4 top-4 flex flex-wrap items-center gap-4 rounded-full bg-os-raised/90 px-4 py-2 text-xs text-os-grey">
+          <div className="pointer-events-none absolute left-4 top-4 flex flex-wrap items-center gap-4 rounded-full bg-popover/90 px-4 py-2 text-xs text-muted-foreground">
             {LEGEND.map((l) => (
               <span key={l.label} className="flex items-center gap-1.5">
                 <span className={cn("h-2 w-2 rounded-full", l.dot)} aria-hidden />

@@ -289,7 +289,7 @@ export function FinalizeModal({
         </div>
       )}
 
-      <div className="mb-3 flex items-center gap-3 rounded-os-item bg-os-raised p-3 border border-os-container">
+      <div className="mb-3 flex items-center gap-3 rounded-os-item bg-popover p-3 border border-border">
         <span className="text-sm font-medium text-foreground">PI</span>
         <div className="min-w-0 flex-1">
           <PiPicker

@@ -176,7 +176,7 @@ describe("WhiteboardImpl meeting strip", () => {
       ["Attendance3 of 4", "/calendar/meeting/m1"],
     ]);
     expect(strip.textContent).toContain("Record");
-    expect(container.querySelector(".border-b.border-border.bg-card")).toBeNull();
+    expect([...container.querySelectorAll(".border-b.border-border.bg-card")]).toEqual([strip]);
   });
 
   it("omits Record when the board has no note or the viewer cannot edit", async () => {

@@ -95,19 +95,19 @@ export default function PartnerSowPage() {
         userName={session.userName}
         userId={session.currentUserId}
         editable={isApplicant}
-        className="rounded-os-card bg-os-card py-2 border border-os-container"
+        className="rounded-os-card bg-card py-2 border border-border"
         above={
           <div className="mb-2 flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">
               <PageTitle>Statement of work</PageTitle>
-              {metaLine && <p className="mt-1 text-sm text-os-grey">{metaLine}</p>}
+              {metaLine && <p className="mt-1 text-sm text-muted-foreground">{metaLine}</p>}
             </div>
             <div className="flex items-center gap-3">
               {status?.approveLabel &&
                 (isApplicant ? (
                   <SowApproveButton label={status.approveLabel} />
                 ) : (
-                  <p className="text-sm text-os-grey">Waiting for {submittedBy} to approve</p>
+                  <p className="text-sm text-muted-foreground">Waiting for {submittedBy} to approve</p>
                 ))}
               <PresenceBar />
             </div>

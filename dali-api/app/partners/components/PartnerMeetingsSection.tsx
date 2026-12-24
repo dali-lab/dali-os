@@ -34,7 +34,7 @@ function MeetingRow({ meeting, next }: { meeting: PartnerMeetingSummary; next?: 
             </span>
           )}
         </div>
-        <div className="text-xs text-os-grey">
+        <div className="text-xs text-muted-foreground">
           {fmtDateTime(meeting.startTime)} · {meeting.durationMinutes} min
         </div>
       </div>
@@ -75,7 +75,7 @@ export function PartnerMeetingsSection({
   const empty = upcoming.length === 0 && past.length === 0 && pendingRequests.length === 0 && declinedRequests.length === 0;
 
   return (
-    <section id="meetings" className="scroll-mt-24 rounded-os-card bg-os-card p-5 border border-os-container">
+    <section id="meetings" className="scroll-mt-24 rounded-os-card bg-card p-5 border border-border">
       <div className="mb-2 flex items-center justify-between gap-3">
         <h2 className={chrome.sectionTitle}>Meetings</h2>
         {onRequest && (
@@ -84,16 +84,16 @@ export function PartnerMeetingsSection({
           </Button>
         )}
       </div>
-      {hint && <p className="mb-2 text-xs text-os-grey">{hint}</p>}
+      {hint && <p className="mb-2 text-xs text-muted-foreground">{hint}</p>}
       {empty ? (
-        <p className="text-sm text-os-grey">No meetings yet.</p>
+        <p className="text-sm text-muted-foreground">No meetings yet.</p>
       ) : (
-        <ul className="divide-y divide-os-container">
+        <ul className="divide-y divide-border">
           {upcoming.map((m, i) => (
             <MeetingRow key={m.id} meeting={m} next={i === 0} />
           ))}
           {pendingRequests.map((r) => (
-            <li key={r.id} className="py-2.5 text-sm text-os-grey">
+            <li key={r.id} className="py-2.5 text-sm text-muted-foreground">
               Requested for {fmtDateTime(r.startTime)}, waiting on the team
             </li>
           ))}
@@ -101,7 +101,7 @@ export function PartnerMeetingsSection({
             <li key={r.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
               <div className="min-w-0">
                 <div className="text-foreground">Request for {fmtDateTime(r.startTime)} declined</div>
-                {r.responseNote && <div className="mt-0.5 text-xs text-os-grey">{r.responseNote}</div>}
+                {r.responseNote && <div className="mt-0.5 text-xs text-muted-foreground">{r.responseNote}</div>}
               </div>
               {onRequestAnother && (
                 <button

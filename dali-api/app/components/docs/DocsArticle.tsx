@@ -55,15 +55,15 @@ export function DocsArticle({
   return (
     <article className="min-w-0 max-w-[760px] flex-1">
       <h1 className={PAGE_TITLE_CLASS}>{title}</h1>
-      {description ? <p className="mt-3 text-base leading-[22px] text-os-grey">{description}</p> : null}
-      <div className="mt-5 text-base leading-[25px] text-os-fg [word-break:break-word]">
+      {description ? <p className="mt-3 text-base leading-[22px] text-muted-foreground">{description}</p> : null}
+      <div className="mt-5 text-base leading-[25px] text-foreground [word-break:break-word]">
         <ReactMarkdown
           remarkPlugins={[remarkGfm, remarkDocsCallout, remarkDropHtmlComments]}
           components={{
             h2: ({ children }) => {
               const { id } = headingProps(children);
               return (
-                <h2 id={id} className="mt-9 mb-3 scroll-mt-6 text-lg font-semibold text-os-fg">
+                <h2 id={id} className="mt-9 mb-3 scroll-mt-6 text-lg font-semibold text-foreground">
                   <Anchored id={id}>{children}</Anchored>
                 </h2>
               );
@@ -73,7 +73,7 @@ export function DocsArticle({
               if (isChangeLabel(label)) {
                 return (
                   <h3
-                    className={`mt-5 mb-2 text-xs font-bold uppercase tracking-[0.08em] ${label === "Added" ? "text-os-green" : "text-os-grey"}`}
+                    className={`mt-5 mb-2 text-xs font-bold uppercase tracking-[0.08em] ${label === "Added" ? "text-os-green" : "text-muted-foreground"}`}
                   >
                     {children}
                   </h3>
@@ -81,7 +81,7 @@ export function DocsArticle({
               }
               const { id } = headingProps(children);
               return (
-                <h3 id={id} className="mt-6 mb-2 scroll-mt-6 text-base font-semibold text-os-fg">
+                <h3 id={id} className="mt-6 mb-2 scroll-mt-6 text-base font-semibold text-foreground">
                   <Anchored id={id}>{children}</Anchored>
                 </h3>
               );
@@ -109,7 +109,7 @@ export function DocsArticle({
                       <li key={i} className="flex gap-3">
                         <span
                           aria-hidden
-                          className="mt-0.5 flex size-[22px] shrink-0 items-center justify-center rounded-full bg-os-well text-xs font-bold text-os-grey"
+                          className="mt-0.5 flex size-[22px] shrink-0 items-center justify-center rounded-full bg-os-well text-xs font-bold text-muted-foreground"
                         >
                           {i + 1}
                         </span>
@@ -124,8 +124,8 @@ export function DocsArticle({
               ),
             li: (props) => <li className="marker:text-os-muted" {...props} />,
             strong: (props) => <strong className="font-bold" {...props} />,
-            hr: (props) => <hr className="my-6 border-os-container" {...props} />,
-            code: (props) => <code className="font-mono text-sm text-os-fg" {...props} />,
+            hr: (props) => <hr className="my-6 border-border" {...props} />,
+            code: (props) => <code className="font-mono text-sm text-foreground" {...props} />,
             pre: ({ children }) => {
               const { code, language } = codeOf(children);
               return <CodeBlock code={code} language={language} />;
@@ -134,34 +134,34 @@ export function DocsArticle({
               (props as Record<string, unknown>)["data-callout"] ? (
                 <div
                   role="note"
-                  className="my-4 flex gap-3 rounded-xl border border-os-container bg-os-card px-3.5 py-3 text-sm leading-[22px] text-os-fg"
+                  className="my-4 flex gap-3 rounded-xl border border-border bg-card px-3.5 py-3 text-sm leading-[22px] text-foreground"
                 >
                   <span aria-hidden className="mt-2 size-2 shrink-0 rounded-full bg-os-amber" />
                   <div className="min-w-0 [&>p]:my-0">{children}</div>
                 </div>
               ) : (
-                <blockquote className="my-4 border-l-2 border-os-container pl-3 text-os-grey">{children}</blockquote>
+                <blockquote className="my-4 border-l-2 border-border pl-3 text-muted-foreground">{children}</blockquote>
               ),
             table: (props) => (
-              <div className="my-4 overflow-x-auto rounded-xl border border-os-container">
+              <div className="my-4 overflow-x-auto rounded-xl border border-border">
                 <table className="w-full border-collapse text-left text-sm [word-break:normal]" {...props} />
               </div>
             ),
-            thead: (props) => <thead className="bg-os-card" {...props} />,
+            thead: (props) => <thead className="bg-card" {...props} />,
             th: (props) => (
               <th
                 className="whitespace-nowrap px-3.5 py-2 text-xs font-bold uppercase tracking-[0.08em] text-os-muted"
                 {...props}
               />
             ),
-            td: (props) => <td className="border-t border-os-container px-3.5 py-2.5 align-top [&_code]:whitespace-nowrap" {...props} />,
+            td: (props) => <td className="border-t border-border px-3.5 py-2.5 align-top [&_code]:whitespace-nowrap" {...props} />,
           }}
         >
           {body}
         </ReactMarkdown>
       </div>
       {action ? (
-        <div className="mt-8 border-t border-os-container pt-[18px]">
+        <div className="mt-8 border-t border-border pt-[18px]">
           <Link to={action.to} className={buttonClasses("secondary")}>
             <ExternalLink size={14} aria-hidden />
             {action.label}

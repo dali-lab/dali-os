@@ -20,12 +20,12 @@ import { cn } from '~/lib/cn'
 // reads as a different surface from the card it drops out of, which is what
 // made the account menu look out of place against the rail.
 export const osMenuClass =
-  'rounded-xl border border-os-container bg-os-raised p-1.5 shadow-[0_12px_32px_var(--color-os-shadow)]'
+  'rounded-xl border border-border bg-popover p-1.5 shadow-[0_12px_32px_var(--color-os-shadow)]'
 
 // A row inside one. Full-strength text — a menu's rows are all equally
 // available, so greying them is a state that isn't true of any of them.
 export const osMenuItemClass =
-  'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-foreground transition-colors hover:bg-os-container'
+  'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-foreground transition-colors hover:bg-muted'
 
 // A rail row. The active state is the design's marker: a filled well whose
 // left border is the accent stripe, square on that edge so it reads as
@@ -37,12 +37,12 @@ export function railRowClass(active: boolean, collapsed: boolean) {
     active
       ? cn('font-medium text-foreground', !collapsed && 'os-subtab-active pl-[10px]')
       : cn(
-          'font-normal text-os-grey hover:bg-os-hover hover:text-foreground',
+          'font-normal text-muted-foreground hover:bg-os-hover hover:text-foreground',
           // Match the active state / sub-tabs: right-rounded hover, square on
           // the left where the rail accent sits (not a bare rectangle).
           !collapsed && 'rounded-r-os-item',
         ),
-    collapsed && active && 'bg-os-container text-foreground',
+    collapsed && active && 'bg-muted text-foreground',
   )
 }
 

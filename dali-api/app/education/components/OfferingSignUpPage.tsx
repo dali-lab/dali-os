@@ -34,13 +34,13 @@ function FactCard({
   detail?: string | null;
 }) {
   return (
-    <div className="flex items-center gap-3 rounded-os-card bg-os-card px-4 py-3 border border-os-container">
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-os-item bg-os-raised text-[color:var(--os-accent-ink)]">
+    <div className="flex items-center gap-3 rounded-os-card bg-card px-4 py-3 border border-border">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-os-item bg-popover text-[color:var(--os-accent-ink)]">
         <Icon className="h-4 w-4" aria-hidden />
       </span>
       <div className="min-w-0">
         <p className="truncate font-semibold text-foreground">{title}</p>
-        {detail && <p className="truncate text-sm text-os-grey">{detail}</p>}
+        {detail && <p className="truncate text-sm text-muted-foreground">{detail}</p>}
       </div>
     </div>
   );
@@ -140,7 +140,7 @@ function WithdrawButton({ approved }: { approved: boolean }) {
         {pending ? "Withdrawing…" : "Withdraw"}
       </Button>
       {error && (
-        <p role="alert" className="text-xs text-os-red">
+        <p role="alert" className="text-xs text-destructive">
           {error}
         </p>
       )}
@@ -248,21 +248,21 @@ export function OfferingSignUpPage({
               {multiSession ? `${n} sessions, one sign-up` : "Session"}
             </h2>
             {n === 0 ? (
-              <p className="text-sm text-os-grey">Session times will be posted here.</p>
+              <p className="text-sm text-muted-foreground">Session times will be posted here.</p>
             ) : (
-              <ol className="divide-y divide-border rounded-os-card bg-os-card px-4 border border-os-container">
+              <ol className="divide-y divide-border rounded-os-card bg-card px-4 border border-border">
                 {sessions.map((s) => (
                   <li
                     key={s.id}
                     className={cn("flex items-center gap-3 py-3", isSessionPast(s, now) && "opacity-60")}
                   >
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-os-raised text-xs font-semibold text-os-grey">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-popover text-xs font-semibold text-muted-foreground">
                       {s.sequence}
                     </span>
                     <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
                       {s.title ?? `Session ${s.sequence}`}
                     </span>
-                    <span className="shrink-0 text-sm text-os-grey">{sessionDay(s.datetime, tz)}</span>
+                    <span className="shrink-0 text-sm text-muted-foreground">{sessionDay(s.datetime, tz)}</span>
                   </li>
                 ))}
               </ol>
@@ -276,7 +276,7 @@ export function OfferingSignUpPage({
                 {offering.instructors.map((i) => (
                   <span
                     key={i.userId}
-                    className="flex items-center gap-2 rounded-full bg-os-card py-1.5 pl-1.5 pr-4"
+                    className="flex items-center gap-2 rounded-full bg-card py-1.5 pl-1.5 pr-4"
                   >
                     <Avatar photoUrl={i.photoUrl} name={i.name} size="sm" />
                     <span className="text-sm font-medium text-foreground">{i.name}</span>
@@ -287,15 +287,15 @@ export function OfferingSignUpPage({
           )}
         </div>
 
-        <aside className="flex flex-col gap-3 rounded-os-card bg-os-card p-4 lg:sticky lg:top-6 border border-os-container">
+        <aside className="flex flex-col gap-3 rounded-os-card bg-card p-4 lg:sticky lg:top-6 border border-border">
           <div>
             <p className="font-semibold text-foreground">{schedule.range}</p>
-            <p className="text-sm text-os-grey">
+            <p className="text-sm text-muted-foreground">
               {[schedule.pattern, location].filter(Boolean).join(" · ")}
             </p>
           </div>
           {n > 0 && (
-            <div className="flex items-center gap-3 rounded-os-item bg-os-raised p-3">
+            <div className="flex items-center gap-3 rounded-os-item bg-popover p-3">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-os-item bg-os-well font-semibold text-[color:var(--os-accent-ink)]">
                 {n}
               </span>
@@ -303,7 +303,7 @@ export function OfferingSignUpPage({
                 <p className="text-sm font-semibold text-foreground">
                   {n} session{n === 1 ? "" : "s"}
                 </p>
-                <p className="truncate text-xs text-os-grey">{schedule.patternWithRange}</p>
+                <p className="truncate text-xs text-muted-foreground">{schedule.patternWithRange}</p>
               </div>
             </div>
           )}

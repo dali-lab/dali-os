@@ -75,12 +75,12 @@ export function ChangeForm({
       <Segmented ariaLabel="New status" value={to} onChange={setTo} options={OPTIONS} fullWidth />
       {to === "here-late" && (
         <div className="flex flex-col gap-1">
-          <span className="text-xs text-os-grey">Arrived at</span>
+          <span className="text-xs text-muted-foreground">Arrived at</span>
           <TimeField value={arrival} onChange={setArrival} ariaLabel="Arrived at" step={5} />
         </div>
       )}
       <label className="flex flex-col gap-1" htmlFor={`${id}-reason`}>
-        <span className="text-xs text-os-grey">Reason</span>
+        <span className="text-xs text-muted-foreground">Reason</span>
         <TextArea
           id={`${id}-reason`}
           rows={2}

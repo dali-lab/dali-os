@@ -178,7 +178,7 @@ export function AssignmentWorkArea({
 
   return (
     <div className="flex flex-col gap-5 max-w-3xl">
-      <section className="bg-os-card rounded-os-card p-5 border border-os-container">
+      <section className="bg-card rounded-os-card p-5 border border-border">
         {countWords(assignment.instructionsContent) > 0 ? (
           <DocEditor
             features="notes"
@@ -193,7 +193,7 @@ export function AssignmentWorkArea({
       {gradeBlock}
 
       {assignment.submissionType === "Doc" && (
-        <section className="bg-os-card rounded-os-card p-5 border border-os-container">
+        <section className="bg-card rounded-os-card p-5 border border-border">
           <div className="flex items-center justify-between gap-4 mb-3">
             <h2 className="text-sm font-semibold text-foreground">Your submission doc</h2>
             {submission?.submittedAt && (
@@ -266,7 +266,7 @@ export function AssignmentWorkArea({
       )}
 
       {assignment.submissionType === "Complete" && (
-        <section className="bg-os-card rounded-os-card p-5 border border-os-container">
+        <section className="bg-card rounded-os-card p-5 border border-border">
           <div className="flex items-center justify-between gap-4 mb-3">
             <h2 className="text-sm font-semibold text-foreground">Completion</h2>
             {submission?.submittedAt && (
@@ -308,7 +308,7 @@ export function AssignmentWorkArea({
       )}
 
       {assignment.submissionType === "Link" && (
-        <section className="bg-os-card rounded-os-card p-5 border border-os-container">
+        <section className="bg-card rounded-os-card p-5 border border-border">
           <div className="flex items-center justify-between gap-4 mb-3">
             <h2 className="text-sm font-semibold text-foreground">
               {submission?.submittedAt ? "Your submission" : "Submit your work"}
@@ -366,7 +366,7 @@ export function AssignmentWorkArea({
       {(assignment.submissionType === "Text" ||
         assignment.submissionType === "File" ||
         assignment.submissionType === "Mixed") && (
-        <section className="bg-os-card rounded-os-card p-5 border border-os-container">
+        <section className="bg-card rounded-os-card p-5 border border-border">
           <div className="flex items-center justify-between gap-4 mb-3">
             <h2 className="text-sm font-semibold text-foreground">
               {submission?.submittedAt ? "Your submission" : "Submit your work"}

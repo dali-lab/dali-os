@@ -76,7 +76,7 @@ export function BoardPicker({
                       setQuery("");
                       close();
                     }}
-                    className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm font-medium text-foreground hover:bg-os-container"
+                    className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm font-medium text-foreground hover:bg-muted"
                   >
                     <Swatch board={board} />
                     <span className="min-w-0 flex-1 truncate">{board.name}</span>

@@ -56,8 +56,8 @@ export function QuizQuestionCard({
                       : showWrong
                         ? "border-destructive bg-destructive/10 text-foreground"
                         : selected
-                          ? "border-os-accent-ink/60 bg-os-container text-foreground"
-                          : "border-os-container text-foreground/85",
+                          ? "border-os-accent-ink/60 bg-muted text-foreground"
+                          : "border-border text-foreground/85",
                     locked ? "cursor-default" : "cursor-pointer hover:border-os-container-hi",
                   )}
                 >
@@ -90,12 +90,12 @@ export function QuizQuestionCard({
               {graded ? (open ? "Response recorded" : "Correct") : "Not quite"}
             </p>
             {!graded && reveal && question.type === "short-answer" && (
-              <p className="mt-1 text-os-grey">
+              <p className="mt-1 text-muted-foreground">
                 Accepted answer: <span className="text-foreground">{question.acceptedAnswers.find((a) => a.trim())}</span>
               </p>
             )}
             {(graded || reveal) && question.explanation && (
-              <p className="mt-1 leading-6 text-os-grey">{question.explanation}</p>
+              <p className="mt-1 leading-6 text-muted-foreground">{question.explanation}</p>
             )}
           </div>
         )}

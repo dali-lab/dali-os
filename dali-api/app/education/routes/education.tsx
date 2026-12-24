@@ -56,7 +56,7 @@ export default function EducationHub() {
         {ceStanding && (
           <Link
             to="/education/ce-credit"
-            className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-border bg-card px-4 py-3 hover:bg-os-container/40"
+            className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-border bg-card px-4 py-3 hover:bg-muted/40"
           >
             {ceStanding.compliant ? (
               <CircleCheck className="h-4 w-4 shrink-0 text-os-green" />
@@ -67,7 +67,7 @@ export default function EducationHub() {
             <span className="text-sm text-muted-foreground">
               {ceStandingLine(ceStanding.state, ceStanding.termCode)}
             </span>
-            <ChevronRight className="ml-auto h-4 w-4 shrink-0 text-os-grey" />
+            <ChevronRight className="ml-auto h-4 w-4 shrink-0 text-muted-foreground" />
           </Link>
         )}
       </div>
@@ -84,7 +84,7 @@ export default function EducationHub() {
       />
 
       {dashboard.myCourses.length === 0 && myApplications.length === 0 && (
-        <div className="rounded-os-card bg-card border border-os-container">
+        <div className="rounded-os-card bg-card border border-border">
           <EmptyState
             art="grad-cap"
             title="You're not in a course yet"
@@ -104,7 +104,7 @@ export default function EducationHub() {
           <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
             Your applications
           </h2>
-          <ul className="divide-y divide-border rounded-os-card bg-card border border-os-container">
+          <ul className="divide-y divide-border rounded-os-card bg-card border border-border">
             {myApplications.map((a) => (
               <li key={a.id} className="flex items-center justify-between gap-3 px-4 py-3">
                 <div className="min-w-0">

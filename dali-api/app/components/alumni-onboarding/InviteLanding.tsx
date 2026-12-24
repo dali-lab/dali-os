@@ -143,7 +143,7 @@ export function InviteLanding({
           <h1 className="font-os text-[28px] font-extrabold leading-[34px] tracking-tight text-foreground">
             Welcome back to DALI, {firstName}.
           </h1>
-          <p className="text-[15px] leading-normal text-os-grey">
+          <p className="text-[15px] leading-normal text-muted-foreground">
             Your alumni profile starts from the projects and roles DALI has on record.
           </p>
         </div>
@@ -162,13 +162,13 @@ export function InviteLanding({
           </div>
           <TermStrip terms={history.terms} />
           {history.projectNames.length > 0 ? (
-            <p className="text-sm leading-[19px] text-os-grey">{projectsLine(history.projectNames)}</p>
+            <p className="text-sm leading-[19px] text-muted-foreground">{projectsLine(history.projectNames)}</p>
           ) : null}
         </section>
       ) : null}
 
       {signedInAs ? (
-        <div role="status" className="mb-5 rounded-lg border border-os-container bg-os-card px-3 py-2.5 text-sm text-os-grey">
+        <div role="status" className="mb-5 rounded-lg border border-border bg-card px-3 py-2.5 text-sm text-muted-foreground">
           This browser is signed in as {signedInAs}. This invite is for {firstName}.
         </div>
       ) : null}

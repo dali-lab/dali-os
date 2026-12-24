@@ -42,7 +42,7 @@ export function EducationEngagementPanel({
               <TypeBadge type={e.type} />
               <span className="text-sm font-semibold text-foreground">{e.title}</span>
               <MyStatusChip status={e.status} />
-              <span className="text-xs text-os-grey">
+              <span className="text-xs text-muted-foreground">
                 {e.startsAt && e.endsAt
                 ? `${formatDateShort(e.startsAt, tz)} – ${formatDateShort(e.endsAt, tz)}`
                 : "Sessions TBD"}
@@ -52,13 +52,13 @@ export function EducationEngagementPanel({
               )}
             </div>
             {e.status === "Approved" && e.attendance.total > 0 && (
-              <p className="text-xs text-os-grey mt-1">
+              <p className="text-xs text-muted-foreground mt-1">
                 {attendanceCopy(e.attendance, "sentence")}
               </p>
             )}
             {e.feedback && (
               <p className="text-sm text-foreground mt-2">
-                <span className="text-xs font-semibold text-os-grey flex items-center gap-1">
+                <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1">
                   Instructor feedback (shared with the student)
                   <InfoTip content="This note is visible to the student on their course page. It's the instructor's exit feedback for the student." />
                 </span>

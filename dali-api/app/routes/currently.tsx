@@ -318,7 +318,7 @@ const TINT = {
   accent: "bg-os-accent-ink/15 text-os-accent-ink",
   green: "bg-os-green/15 text-os-green",
   amber: "bg-os-amber/15 text-os-amber",
-  red: "bg-os-red/15 text-os-red",
+  red: "bg-destructive/15 text-destructive",
 } as const;
 
 function StatBand({ tiles }: { tiles: Tile[] }) {
@@ -329,7 +329,7 @@ function StatBand({ tiles }: { tiles: Tile[] }) {
           key={t.label}
           className={cn(
             "flex min-w-44 flex-1 items-center gap-4 px-6 py-4",
-            i > 0 && "border-l border-os-container",
+            i > 0 && "border-l border-border",
           )}
         >
           <span
@@ -343,7 +343,7 @@ function StatBand({ tiles }: { tiles: Tile[] }) {
           </span>
           <span className="flex min-w-0 flex-col">
             <CountUp value={t.value} />
-            <span className="whitespace-nowrap text-sm text-os-grey">{t.label}</span>
+            <span className="whitespace-nowrap text-sm text-muted-foreground">{t.label}</span>
           </span>
         </div>
       ))}
@@ -392,7 +392,7 @@ function Section({
       style={{ "--grow": grow } as React.CSSProperties}
       className={cn(
         "flex flex-col gap-4 md:min-h-0 md:flex-[var(--grow)]",
-        divider && "border-t border-os-container pt-6 md:pt-4",
+        divider && "border-t border-border pt-6 md:pt-4",
       )}
       aria-labelledby={id}
     >
@@ -428,11 +428,11 @@ function SectionHeader({
         <h2 id={id} className="text-lg font-semibold text-foreground">
           {title}
         </h2>
-        {meta && <p className="text-sm text-os-grey">{meta}</p>}
+        {meta && <p className="text-sm text-muted-foreground">{meta}</p>}
       </div>
       <Link
         to={to}
-        className="group inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-semibold text-os-accent-ink transition-colors duration-150 ease-out hover:bg-os-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
+        className="group inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-semibold text-os-accent-ink transition-colors duration-150 ease-out hover:bg-os-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {cta}
         <ArrowRight
@@ -461,7 +461,7 @@ function StoryCard({ post, first }: { post: Story; first: boolean }) {
         <h3 className="line-clamp-2 text-lg font-semibold leading-tight text-foreground group-hover:underline">
           {post.title}
         </h3>
-        <p className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wider text-os-grey">
+        <p className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           {post.author}
           {post.date && <span className="font-normal normal-case tracking-normal">{post.date}</span>}
           {post.isPublic && <Globe className="h-3.5 w-3.5" aria-label="Also on the DALI website" />}
@@ -473,6 +473,6 @@ function StoryCard({ post, first }: { post: Story; first: boolean }) {
 
 function Empty({ text }: { text: string }) {
   return (
-    <p className="rounded-os-card bg-os-raised px-6 py-10 text-center text-sm text-os-grey border border-os-container">{text}</p>
+    <p className="rounded-os-card bg-popover px-6 py-10 text-center text-sm text-muted-foreground border border-border">{text}</p>
   );
 }

@@ -207,7 +207,7 @@ function FlagRow({
   const panelId = `flag-${flag.key}-editor`;
 
   return (
-    <li className={cn(!first && "border-t border-os-container")}>
+    <li className={cn(!first && "border-t border-border")}>
       <div className="flex items-center gap-4 px-6 py-4">
         <button
           type="button"
@@ -229,7 +229,7 @@ function FlagRow({
               <Pill tone={enabled ? "ok" : "idle"}>{flagTargetSummary({ ...flag, enabled })}</Pill>
               {variantLabel && <Pill>{variantLabel}</Pill>}
             </span>
-            <span className="mt-0.5 block text-sm text-os-grey">
+            <span className="mt-0.5 block text-sm text-muted-foreground">
               <span className="font-medium text-foreground">{flag.label}</span>
               {flag.description && <> · {flag.description}</>}
             </span>
@@ -251,7 +251,7 @@ function FlagRow({
       {open && (
         <div
           id={panelId}
-          className="flex flex-col gap-5 border-t border-os-container px-6 py-5 sm:pl-13"
+          className="flex flex-col gap-5 border-t border-border px-6 py-5 sm:pl-13"
         >
           {!enabled && (
             <p className={bodyText}>
@@ -273,7 +273,7 @@ function FlagRow({
                     description={v.description}
                     className={cn(
                       "rounded-os-item border px-3 py-2.5",
-                      variant === v.value ? "border-os-accent-ink bg-os-accent-ink/5" : "border-os-container",
+                      variant === v.value ? "border-os-accent-ink bg-os-accent-ink/5" : "border-border",
                     )}
                   />
                 ))}
@@ -327,7 +327,7 @@ function FlagRow({
                 return (
                   <span
                     key={id}
-                    className="inline-flex items-center gap-1 rounded-full border border-os-container py-1 pl-3 pr-1 text-sm text-foreground"
+                    className="inline-flex items-center gap-1 rounded-full border border-border py-1 pl-3 pr-1 text-sm text-foreground"
                   >
                     {name}
                     <Tooltip content="Remove">
@@ -335,7 +335,7 @@ function FlagRow({
                         type="button"
                         onClick={() => setUserIds((prev) => prev.filter((x) => x !== id))}
                         aria-label={`Remove ${name}`}
-                        className="rounded-full p-0.5 text-os-muted transition-colors hover:bg-os-container hover:text-foreground"
+                        className="rounded-full p-0.5 text-os-muted transition-colors hover:bg-muted hover:text-foreground"
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>

@@ -41,7 +41,7 @@ function AccessDialog({ journeyId, onClose }: { journeyId: string; onClose: () =
     <Modal open onClose={onClose} labelledBy="journey-access-title" containerClassName={modalCardClass("max-w-2xl")}>
       <div className="mb-2 flex items-center justify-between">
         <div className="flex items-center gap-1.5">
-          <h2 id="journey-access-title" className="text-xs font-semibold uppercase tracking-widest text-os-grey">
+          <h2 id="journey-access-title" className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
             Access
           </h2>
           <Tooltip
@@ -50,15 +50,15 @@ function AccessDialog({ journeyId, onClose }: { journeyId: string; onClose: () =
               <dl className="grid max-w-xs gap-2 text-xs leading-5">
                 <div>
                   <dt className="font-medium text-foreground">Owner</dt>
-                  <dd className="text-os-grey">Edits and publishes content, deletes the journey, and manages access.</dd>
+                  <dd className="text-muted-foreground">Edits and publishes content, deletes the journey, and manages access.</dd>
                 </div>
                 <div>
                   <dt className="font-medium text-foreground">Can edit</dt>
-                  <dd className="text-os-grey">Edits and publishes content.</dd>
+                  <dd className="text-muted-foreground">Edits and publishes content.</dd>
                 </div>
                 <div>
                   <dt className="font-medium text-foreground">Everyone else</dt>
-                  <dd className="text-os-grey">Takes the journey once it's published.</dd>
+                  <dd className="text-muted-foreground">Takes the journey once it's published.</dd>
                 </div>
               </dl>
             }
@@ -73,7 +73,7 @@ function AccessDialog({ journeyId, onClose }: { journeyId: string; onClose: () =
       {loaded && "entry" in loaded ? (
         <JourneyAccessDetail entry={loaded.entry} people={loaded.people} viewerId={loaded.viewerId} />
       ) : (
-        <p className="py-10 text-center text-sm text-os-grey">Loading</p>
+        <p className="py-10 text-center text-sm text-muted-foreground">Loading</p>
       )}
     </Modal>
   );

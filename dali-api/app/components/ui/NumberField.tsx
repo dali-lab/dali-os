@@ -78,7 +78,7 @@ export function NumberField({
 
   return (
     <label className={cn(fieldTriggerClass(), "flex min-w-0 items-center gap-1.5", disabled && "opacity-60", className)}>
-      {label && <span className="w-3 shrink-0 text-xs text-os-grey">{label}</span>}
+      {label && <span className="w-3 shrink-0 text-xs text-muted-foreground">{label}</span>}
       <TextInput
         variant="bare"
         id={id}

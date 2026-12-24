@@ -20,7 +20,7 @@ export function DeadlineField({ value, onChange }: { value: string | null; onCha
         formatValue={formatDeadline}
         className="w-auto"
         size="sm"
-      buttonClassName={cn(ITEM_CONTROL_CLASS, value ? "text-os-fg" : "text-os-grey")}
+      buttonClassName={cn(ITEM_CONTROL_CLASS, value ? "text-foreground" : "text-muted-foreground")}
       />
       {value && <IconButton label="Clear deadline" icon={X} onClick={() => onChange(null)} />}
     </span>

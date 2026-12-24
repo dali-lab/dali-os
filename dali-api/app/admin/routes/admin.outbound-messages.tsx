@@ -233,7 +233,7 @@ function MessageItem({ msg, open, onToggle }: { msg: MessageRow; open: boolean; 
   }
 
   return (
-    <li className="border-t border-os-container first:border-t-0">
+    <li className="border-t border-border first:border-t-0">
       <button
         type="button"
         onClick={onToggle}
@@ -241,7 +241,7 @@ function MessageItem({ msg, open, onToggle }: { msg: MessageRow; open: boolean; 
         className="flex w-full min-w-0 items-center gap-4 px-5 py-4 text-left sm:px-6"
       >
         <Tooltip content={CHANNEL_LABEL[msg.channel] ?? msg.channel}>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-os-item bg-os-well text-os-grey">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-os-item bg-os-well text-muted-foreground">
             <ChannelIcon className="h-4 w-4" aria-label={CHANNEL_LABEL[msg.channel] ?? msg.channel} />
           </span>
         </Tooltip>
@@ -249,7 +249,7 @@ function MessageItem({ msg, open, onToggle }: { msg: MessageRow; open: boolean; 
           <Tooltip content={title}>
             <span className="block truncate font-semibold text-foreground">{title}</span>
           </Tooltip>
-          <span className="block truncate text-sm text-os-grey">
+          <span className="block truncate text-sm text-muted-foreground">
             {recipient}
             <span className="text-os-muted">
               {msg.subject && msg.eventType ? ` · ${msg.eventType}` : ""} · {formatMonthDayTime(msg.createdAt, timeZone)}
@@ -282,7 +282,7 @@ function MessageItem({ msg, open, onToggle }: { msg: MessageRow; open: boolean; 
         )}
       >
         <div className="overflow-hidden">
-          <div className="mx-5 mb-5 flex flex-col gap-4 rounded-os-item bg-os-raised p-4 sm:mx-6 sm:ml-[76px] border border-os-container">
+          <div className="mx-5 mb-5 flex flex-col gap-4 rounded-os-item bg-popover p-4 sm:mx-6 sm:ml-[76px] border border-border">
             <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-4">
               <Detail term="Channel" value={CHANNEL_LABEL[msg.channel] ?? msg.channel} />
               <Detail term="Attempts" value={String(msg.attempts)} />

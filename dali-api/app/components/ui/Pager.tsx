@@ -46,7 +46,7 @@ export function PagerLinks({
   endLabel?: string;
 }) {
   const { iconBtn } = useOsChrome();
-  const pageLinkClass = cn(iconBtn, "border border-os-container");
+  const pageLinkClass = cn(iconBtn, "border border-border");
   return (
     <nav className="flex items-center justify-between" aria-label={label}>
       {page > 1 ? (
@@ -84,7 +84,7 @@ export function PagerButtons({
 }) {
   const { iconBtn } = useOsChrome();
   if (pageCount <= 1) return null;
-  const buttonClass = cn(iconBtn, "border border-os-container disabled:pointer-events-none disabled:opacity-40");
+  const buttonClass = cn(iconBtn, "border border-border disabled:pointer-events-none disabled:opacity-40");
   return (
     <nav className="flex items-center justify-between" aria-label={label}>
       <button type="button" aria-label="Previous" disabled={page <= 1} onClick={() => onPage(page - 1)} className={buttonClass}>

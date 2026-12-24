@@ -160,7 +160,7 @@ function HealthTile({
   secondary: string;
 }) {
   return (
-    <Link to={to} className="flex flex-col gap-1.5 bg-os-card p-5 transition-colors hover:bg-os-card-hover">
+    <Link to={to} className="flex flex-col gap-1.5 bg-card p-5 transition-colors hover:bg-os-card-hover">
       <span className="flex items-center gap-2 text-xs font-semibold text-os-muted">
         <StatusDot tone={tone} />
         {label}
@@ -168,7 +168,7 @@ function HealthTile({
       <span className="text-3xl font-semibold leading-none tabular-nums text-foreground">
         {primary}
       </span>
-      <span className="text-xs tabular-nums text-os-grey">{secondary}</span>
+      <span className="text-xs tabular-nums text-muted-foreground">{secondary}</span>
     </Link>
   );
 }
@@ -183,7 +183,7 @@ export default function AdminOverview() {
 
       <section
         aria-label="System health"
-        className="grid grid-cols-2 gap-px overflow-hidden rounded-os-card bg-os-container/60 sm:grid-cols-3 lg:grid-cols-5"
+        className="grid grid-cols-2 gap-px overflow-hidden rounded-os-card bg-muted/60 sm:grid-cols-3 lg:grid-cols-5"
       >
         <HealthTile
           to="/members"
@@ -238,7 +238,7 @@ export default function AdminOverview() {
                 Nothing needs attention. No failed messages and no failing jobs.
               </p>
             ) : (
-              <ul className={cn(panel, "divide-y divide-os-container")}>
+              <ul className={cn(panel, "divide-y divide-border")}>
                 {attention.map((item) => {
                   const Icon = item.severity === "red" ? AlertCircle : AlertTriangle;
                   return (
@@ -253,7 +253,7 @@ export default function AdminOverview() {
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="font-semibold text-foreground">{item.title}</p>
-                        <p className="mt-1 break-words text-sm text-os-grey">{item.detail}</p>
+                        <p className="mt-1 break-words text-sm text-muted-foreground">{item.detail}</p>
                         <p className="mt-2 text-xs text-os-muted">{item.where}</p>
                       </div>
                       <Link to={item.to} className={cn(buttonClasses("secondary"), "shrink-0")}>
@@ -278,12 +278,12 @@ export default function AdminOverview() {
                 Configure <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
-            <ul className={cn(panel, "divide-y divide-os-container")}>
+            <ul className={cn(panel, "divide-y divide-border")}>
               {senders.map((s) => (
                 <li key={s.purpose} className="grid items-center gap-3 px-6 py-4 sm:grid-cols-[10rem_minmax(0,1fr)_auto]">
                   <span className="font-semibold text-foreground">{s.label}</span>
                   <UsageGauge value={s.today} max={s.connected ? s.cap : null} />
-                  <span className="text-sm tabular-nums text-os-grey">
+                  <span className="text-sm tabular-nums text-muted-foreground">
                     {!s.connected ? "Off" : s.cap ? `${s.today.toLocaleString()} / ${s.cap.toLocaleString()} today` : `${s.today.toLocaleString()} today`}
                   </span>
                 </li>
@@ -312,7 +312,7 @@ export default function AdminOverview() {
                 <li key={e.id} className="flex items-start gap-3 rounded-os-item px-3 py-3">
                   <AuditActorAvatar actor={e.actor} actorId={e.actorId} />
                   <div className="min-w-0 flex-1 text-sm leading-snug">
-                    <p className="text-os-grey">
+                    <p className="text-muted-foreground">
                       <AuditActorName actor={e.actor} actorId={e.actorId} />{" "}
                       <span className="font-mono text-xs">{e.action}</span>
                       {e.target && (

@@ -146,10 +146,10 @@ function ResourceOverlay({ item, onClose }: { item: Record<string, string>; onCl
           title={item.title || "Resource"}
           src={href}
           sandbox="allow-same-origin allow-scripts allow-forms allow-popups"
-          className="h-[65vh] w-full rounded-xl border border-os-container bg-os-card"
+          className="h-[65vh] w-full rounded-xl border border-border bg-card"
         />
       ) : video ? (
-        <div className="aspect-video w-full overflow-hidden rounded-xl border border-os-container bg-os-well">
+        <div className="aspect-video w-full overflow-hidden rounded-xl border border-border bg-os-well">
           <iframe
             title={item.title || "Video"}
             src={video.embedUrl}
@@ -160,7 +160,7 @@ function ResourceOverlay({ item, onClose }: { item: Record<string, string>; onCl
           />
         </div>
       ) : (
-        <div className="flex flex-col gap-4 rounded-xl border border-os-container bg-os-raised p-4 sm:flex-row">
+        <div className="flex flex-col gap-4 rounded-xl border border-border bg-popover p-4 sm:flex-row">
           {preview === "loading" ? (
             <div className="aspect-video w-full animate-pulse rounded-lg bg-os-hover sm:w-64" aria-hidden />
           ) : preview && preview.image ? (

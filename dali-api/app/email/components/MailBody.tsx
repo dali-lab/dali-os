@@ -63,14 +63,14 @@ export function MailBody({ html, text }: { html: string | null; text: string | n
 
   if (!html) {
     return (
-      <div className="whitespace-pre-wrap break-words rounded-os-item bg-os-raised p-4 text-sm leading-relaxed text-foreground border border-os-container">
+      <div className="whitespace-pre-wrap break-words rounded-os-item bg-popover p-4 text-sm leading-relaxed text-foreground border border-border">
         {text ?? ""}
       </div>
     );
   }
 
   return (
-    <div className={cn("overflow-hidden", themed ? "rounded-os-item bg-os-raised p-4 border border-os-container" : "rounded-lg bg-[#fff] p-3")}>
+    <div className={cn("overflow-hidden", themed ? "rounded-os-item bg-popover p-4 border border-border" : "rounded-lg bg-[#fff] p-3")}>
       <iframe
         ref={ref}
         title="Email message"

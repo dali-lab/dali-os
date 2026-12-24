@@ -49,7 +49,7 @@ describe("EventGuestList", () => {
     expect(iconLabels).toEqual(["going", "can't go", "awaiting", "maybe"]);
     const iconClass = (r: Element) => r.querySelector('[role="img"] svg')?.getAttribute("class") ?? "";
     expect(iconClass(rows[0])).toContain("text-os-green");
-    expect(iconClass(rows[1])).toContain("text-os-red");
+    expect(iconClass(rows[1])).toContain("text-destructive");
     expect(iconClass(rows[2])).toContain("text-os-muted");
     expect(iconClass(rows[3])).toContain("text-os-amber");
     expect(rows[0].textContent).toContain("organizer");

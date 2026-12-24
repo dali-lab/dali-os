@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "~/lib/cn";
 
 export const RAIL_CONTROL =
-  "w-full rounded-lg bg-os-card px-3 py-2 text-sm text-foreground inline-flex items-center justify-between gap-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-os-focus disabled:opacity-60";
+  "w-full rounded-lg bg-card px-3 py-2 text-sm text-foreground inline-flex items-center justify-between gap-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60";
 
 export const RAIL_LINK = "text-os-accent-ink hover:underline";
 
@@ -71,8 +71,8 @@ export function DetailsLayout({ children }: { children: ReactNode }) {
                 className={cn(
                   "w-full rounded-lg px-3 py-1.5 text-left text-sm transition-colors",
                   active === s.id
-                    ? "bg-os-container font-medium text-foreground"
-                    : "text-os-grey hover:bg-os-hover hover:text-foreground",
+                    ? "bg-muted font-medium text-foreground"
+                    : "text-muted-foreground hover:bg-os-hover hover:text-foreground",
                 )}
               >
                 {s.title}
@@ -81,7 +81,7 @@ export function DetailsLayout({ children }: { children: ReactNode }) {
           ))}
         </ul>
       </nav>
-      <div ref={contentRef} className="flex min-w-0 max-w-3xl flex-col divide-y divide-os-container">
+      <div ref={contentRef} className="flex min-w-0 max-w-3xl flex-col divide-y divide-border">
         {children}
       </div>
     </div>
@@ -91,7 +91,7 @@ export function DetailsLayout({ children }: { children: ReactNode }) {
 export function RailField({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <span className="text-xs text-os-grey">{label}</span>
+      <span className="text-xs text-muted-foreground">{label}</span>
       <div className="min-w-0 text-sm text-foreground">{children}</div>
     </div>
   );
@@ -101,7 +101,7 @@ export function RailField({ label, children }: { label: string; children: ReactN
 export function RailFact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex min-w-0 items-baseline justify-between gap-3 text-sm">
-      <span className="shrink-0 text-os-grey">{label}</span>
+      <span className="shrink-0 text-muted-foreground">{label}</span>
       <span className="min-w-0 truncate text-right text-foreground">{children}</span>
     </div>
   );

@@ -208,7 +208,7 @@ export function ShowcaseMediaEditor({
         className="hidden"
       />
 
-      {error && <p className="text-xs text-os-red">{error}</p>}
+      {error && <p className="text-xs text-destructive">{error}</p>}
 
       {canEdit && (
         <div className="flex flex-wrap items-center gap-2">

@@ -515,14 +515,14 @@ function FeedStack({
     return (
       <section data-feed-stack={stack.eventType} data-open="1" className={cn("flex flex-col gap-3", grid && "col-span-full")}>
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-os-grey">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             {stack.label} · {stack.cards.length}
           </h3>
           <button
             type="button"
             aria-expanded
             onClick={onToggle}
-            className="rounded-full px-2.5 py-1 text-xs font-medium text-os-grey transition-colors hover:bg-os-hover hover:text-foreground"
+            className="rounded-full px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-os-hover hover:text-foreground"
           >
             Show less
           </button>
@@ -537,11 +537,11 @@ function FeedStack({
       </section>
     );
   }
-  const layer = "pointer-events-none absolute h-4 rounded-b-os-card border border-t-0 border-os-container bg-os-card";
+  const layer = "pointer-events-none absolute h-4 rounded-b-os-card border border-t-0 border-border bg-card";
   return (
     <section data-feed-stack={stack.eventType} data-open="0" className="relative flex flex-col">
       <div className="relative pb-3">
-        <div className="relative z-10 rounded-os-card bg-os-card border border-os-container">{renderCard(front!)}</div>
+        <div className="relative z-10 rounded-os-card bg-card border border-border">{renderCard(front!)}</div>
         <span aria-hidden className={cn(layer, "inset-x-2.5 bottom-1.5 z-[5]")} />
         {rest.length > 1 && <span aria-hidden className={cn(layer, "inset-x-5 bottom-0 z-0 opacity-70")} />}
       </div>
@@ -550,7 +550,7 @@ function FeedStack({
         aria-expanded={false}
         aria-label={`Show ${rest.length} more: ${stack.label}`}
         onClick={onToggle}
-        className="mt-1.5 self-center rounded-full px-2.5 py-0.5 text-xs font-medium text-os-grey transition-colors hover:bg-os-hover hover:text-foreground"
+        className="mt-1.5 self-center rounded-full px-2.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-os-hover hover:text-foreground"
       >
         {rest.length} more
       </button>
@@ -615,8 +615,8 @@ export function CardShell({
   return (
     <article
       className={cn(
-        "relative flex h-full min-w-0 flex-col rounded-os-card border border-os-container px-[14px] py-[12px]",
-        filled && "bg-os-card",
+        "relative flex h-full min-w-0 flex-col rounded-os-card border border-border px-[14px] py-[12px]",
+        filled && "bg-card",
       )}
     >
       {corner != null && (
@@ -635,7 +635,7 @@ export function CardShell({
           className="text-base font-semibold leading-6 text-foreground"
         />
         {body && (
-          <Truncated as="p" text={body} className="text-sm leading-5 text-os-grey" />
+          <Truncated as="p" text={body} className="text-sm leading-5 text-muted-foreground" />
         )}
         {meta}
       </div>
@@ -660,7 +660,7 @@ export function Meta({
     <div
       className={cn(
         "flex min-w-0 items-center gap-[7px] text-sm leading-5",
-        warn ? "text-os-amber" : "text-os-grey",
+        warn ? "text-os-amber" : "text-muted-foreground",
       )}
     >
       {Icon && <Icon strokeWidth={1.5} className="h-[15px] w-[15px] shrink-0" aria-hidden />}
@@ -727,7 +727,7 @@ function CornerLink({
           onBeforeOpen?.();
           openTarget(e, href, label, onOpen);
         }}
-        className="inline-flex items-center justify-center rounded-md p-1.5 text-os-grey transition-colors hover:bg-os-hover hover:text-foreground"
+        className="inline-flex items-center justify-center rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-os-hover hover:text-foreground"
       >
         <ExternalLink strokeWidth={1.5} className="h-4 w-4" aria-hidden />
       </a>

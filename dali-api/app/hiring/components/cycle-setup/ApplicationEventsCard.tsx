@@ -121,7 +121,7 @@ export function ApplicationEventsCard({
         <EventForm mode="create" cycleId={cycleId} onClose={() => setCreating(false)} />
       )}
       {events.length === 0 && !creating && (
-        <p className="text-sm text-os-grey">
+        <p className="text-sm text-muted-foreground">
           No events yet. Create a help hour or social and email everyone who started an application.
         </p>
       )}
@@ -282,7 +282,7 @@ function EventRow({
   }
 
   return (
-    <li className="flex flex-col gap-3 rounded-os-item bg-os-raised px-4 py-3 border border-os-container">
+    <li className="flex flex-col gap-3 rounded-os-item bg-popover px-4 py-3 border border-border">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -291,7 +291,7 @@ function EventRow({
             {announcementPill && <Pill dot="done">{announcementPill}</Pill>}
             {broadcasting && <Pill dot="active">On the iPads</Pill>}
           </div>
-          <p className="text-xs text-os-grey">
+          <p className="text-xs text-muted-foreground">
             {formatSessionWhen(event.startsAt, event.endsAt, tz)}
             {event.location ? ` · ${event.location}` : ""}
             {` · ${event.attendeeCount} attended`}
@@ -362,7 +362,7 @@ function EventRow({
       {broadcastFetcher.data?.error && <p className="text-xs text-destructive">{broadcastFetcher.data.error}</p>}
 
       {expanded && (
-        <div className="flex flex-col gap-4 border-t border-os-container pt-3">
+        <div className="flex flex-col gap-4 border-t border-border pt-3">
           {checkIn && (
             <CheckInPanel
               meetingId={event.id}
@@ -476,7 +476,7 @@ function EventForm({
   }
 
   return (
-    <form onSubmit={submit} className={cn(formClass, "flex flex-col gap-3 rounded-os-item bg-os-raised p-4 border border-os-container")}>
+    <form onSubmit={submit} className={cn(formClass, "flex flex-col gap-3 rounded-os-item bg-popover p-4 border border-border")}>
       <div className="flex flex-wrap gap-3">
         <label className={cn(fieldLabel, "min-w-[12rem] flex-1")}>
           Title

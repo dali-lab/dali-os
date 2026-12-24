@@ -320,7 +320,7 @@ export function ParticipantPicker({
           inputRef.current?.focus();
         }}
         className={cn(
-          "flex min-h-11 cursor-text flex-wrap items-center gap-1.5 border border-border bg-os-field px-2.5 py-1.5 text-sm transition-shadow focus-within:ring-2 focus-within:ring-os-focus",
+          "flex min-h-11 cursor-text flex-wrap items-center gap-1.5 border border-border bg-os-field px-2.5 py-1.5 text-sm transition-shadow focus-within:ring-2 focus-within:ring-ring",
           fieldRadius,
         )}
       >
@@ -471,7 +471,7 @@ export function ParticipantPicker({
                       }}
                       className={cn(
                         "flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors",
-                        isActive ? "bg-os-container" : "hover:bg-os-container",
+                        isActive ? "bg-muted" : "hover:bg-muted",
                       )}
                       {...getItemProps({
                         // The input's blur would otherwise close the panel before
@@ -593,7 +593,7 @@ export function OptimalTimePills({
             >
               <span
                 className={cn(
-                  "flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-os-bg",
+                  "flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-background",
                   SUGGESTION_COLORS[i]?.dot,
                 )}
               >
@@ -1163,7 +1163,7 @@ export function ScheduleWeekGrid({
                 >
                   <span
                     className={cn(
-                      "absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold text-os-bg ring-1 ring-os-bg/70",
+                      "absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold text-background ring-1 ring-background/70",
                       SUGGESTION_COLORS[i]?.dot,
                     )}
                   >
@@ -1198,7 +1198,7 @@ export function ScheduleWeekGrid({
                   className={cn(
                     "m-1 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold shadow-sm",
                     aggregateSelected.free
-                      ? "bg-os-green text-os-bg"
+                      ? "bg-os-green text-background"
                       : "bg-os-accent text-os-on-accent",
                   )}
                 >
@@ -1491,7 +1491,7 @@ export function SelectedSlotBlock({
       <div
         className={cn(
           "m-1 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold shadow-sm",
-          everyoneFree ? "bg-os-green text-os-bg" : "bg-os-accent text-os-on-accent",
+          everyoneFree ? "bg-os-green text-background" : "bg-os-accent text-os-on-accent",
         )}
       >
         {everyoneFree ? (

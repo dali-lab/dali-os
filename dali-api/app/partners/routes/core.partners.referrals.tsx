@@ -71,9 +71,9 @@ export default function PartnerReferralsList() {
       {filtered.length === 0 ? (
         <ReferralsEmpty filtered={referrals.length > 0} />
       ) : (
-        <div className="overflow-hidden rounded-os-card bg-os-card border border-os-container">
+        <div className="overflow-hidden rounded-os-card bg-card border border-border">
           <table className="w-full text-sm">
-            <thead className="border-b border-os-container text-left text-xs text-os-grey">
+            <thead className="border-b border-border text-left text-xs text-muted-foreground">
               <tr>
                 <th className="px-4 py-3 font-medium">Tier</th>
                 <th className="px-4 py-3 font-medium">Partner</th>
@@ -97,9 +97,9 @@ export default function PartnerReferralsList() {
 function ReferralRow({ row }: { row: ReferralListRow }) {
   const Icon = TIER_ICON[row.tier];
   return (
-    <tr className="border-b border-os-container last:border-0 hover:bg-os-card-hover">
+    <tr className="border-b border-border last:border-0 hover:bg-os-card-hover">
       <td className="px-4 py-3">
-        <span className="inline-flex items-center gap-2 text-xs text-os-grey">
+        <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
           <Icon className="h-3.5 w-3.5" />
           {REFERRAL_TIER_LABEL[row.tier]}
           <span className="text-muted-foreground">

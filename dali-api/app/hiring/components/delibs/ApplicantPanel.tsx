@@ -170,7 +170,7 @@ export function InterviewPrepNoteSection({
               features="notes"
               density="compact"
               placeholder="Specific things to bring up in the interview…"
-              className="rounded-lg border border-border bg-card focus-within:ring-2 focus-within:ring-os-focus focus-within:border-transparent"
+              className="rounded-lg border border-border bg-card focus-within:ring-2 focus-within:ring-ring focus-within:border-transparent"
               collab={{
                 documentName: `domainApplication:${domainApplicationId}:prepNote`,
                 token: collabToken,

@@ -23,7 +23,7 @@ export function PageListItem({
 }) {
   const title = page.title.trim() || "Untitled page";
   return (
-    <li className={cn("group flex items-center rounded-os-item pr-1.5", active ? "bg-os-card" : "hover:bg-os-hover")}>
+    <li className={cn("group flex items-center rounded-os-item pr-1.5", active ? "bg-card" : "hover:bg-os-hover")}>
       <button
         type="button"
         onClick={onSelect}

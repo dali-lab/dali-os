@@ -76,7 +76,7 @@ export function WindowsWeekGrid({
   };
 
   return (
-    <div ref={scrollRef} className="max-h-[26rem] overflow-y-auto rounded-lg border border-os-container" data-testid="windows-week-grid">
+    <div ref={scrollRef} className="max-h-[26rem] overflow-y-auto rounded-lg border border-border" data-testid="windows-week-grid">
       <WeekGrid
         days={days}
         eventsByDay={{}}
@@ -97,7 +97,7 @@ export function WindowsWeekGrid({
             <div
               key={i}
               data-busy
-              className="pointer-events-none absolute left-0.5 right-0.5 z-[2] overflow-hidden rounded-md border border-os-container-hi px-1.5 py-0.5 text-[11px] text-os-grey"
+              className="pointer-events-none absolute left-0.5 right-0.5 z-[2] overflow-hidden rounded-md border border-os-container-hi px-1.5 py-0.5 text-[11px] text-muted-foreground"
               style={{ top: b.startHour * HOUR_PX, height: b.duration * HOUR_PX, ...BUSY_STYLE }}
             >
               Busy
@@ -133,7 +133,7 @@ export function WindowsWeekGrid({
             <div className={`${OS_SURFACE_CLASS} flex w-56 flex-col gap-3 p-3`} role="dialog" aria-label="Open window">
               <div>
                 <p className="text-sm font-semibold text-foreground">{DAY_NAMES[current.dayOfWeek]}</p>
-                <p className="text-sm text-os-grey">
+                <p className="text-sm text-muted-foreground">
                   {formatHourMinute(current.startMinute / 60)} to {formatHourMinute(current.endMinute / 60)}
                 </p>
               </div>

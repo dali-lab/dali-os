@@ -53,19 +53,19 @@ export function OfferingCoverField({
       <input type="hidden" name="coverUrl" value={cover ?? ""} />
       {cover ? (
         <>
-          <OfferingCoverArt src={src} className="absolute inset-0 rounded-os-item border border-os-container" />
+          <OfferingCoverArt src={src} className="absolute inset-0 rounded-os-item border border-border" />
           <IconButton
             label="Edit cover"
             icon={Pencil}
             onClick={() => setOpen(true)}
-            className="absolute right-1.5 top-1.5 h-7 w-7 rounded-full bg-os-raised/90 text-foreground hover:bg-os-raised"
+            className="absolute right-1.5 top-1.5 h-7 w-7 rounded-full bg-popover/90 text-foreground hover:bg-popover"
           />
         </>
       ) : (
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="absolute inset-0 flex flex-col items-center justify-center gap-1 rounded-os-item border-2 border-dashed border-os-container text-sm text-os-grey transition-colors hover:border-os-container-hi hover:text-foreground"
+          className="absolute inset-0 flex flex-col items-center justify-center gap-1 rounded-os-item border-2 border-dashed border-border text-sm text-muted-foreground transition-colors hover:border-os-container-hi hover:text-foreground"
         >
           <ImagePlus className="h-4 w-4" aria-hidden />
           Add cover

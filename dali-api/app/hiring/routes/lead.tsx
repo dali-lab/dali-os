@@ -273,7 +273,7 @@ function ActiveCycles({ cycles }: { cycles: any[] }) {
                 )}
               >
                 <div className="flex min-w-0 flex-col gap-2">
-                  <span className="text-xs font-semibold uppercase tracking-widest text-os-grey">
+                  <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
                     {APPLICANTS_LABELS[c.applicants as CycleApplicants]}
                   </span>
                   <div className="flex flex-wrap items-center gap-3">
@@ -285,7 +285,7 @@ function ActiveCycles({ cycles }: { cycles: any[] }) {
                   <span className={bodyText}>{cycleMeta(c)}</span>
                 </div>
                 <ChevronRight
-                  className="h-5 w-5 shrink-0 text-os-grey transition-colors group-hover:text-os-accent-ink"
+                  className="h-5 w-5 shrink-0 text-muted-foreground transition-colors group-hover:text-os-accent-ink"
                   aria-hidden
                 />
               </Link>
@@ -314,9 +314,9 @@ function PastCycles({ cycles }: { cycles: any[] }) {
         className={cn(sectionTitle, "inline-flex items-center gap-2 self-start")}
       >
         Past
-        <span className="tabular-nums text-os-grey">{pastCycles.length}</span>
+        <span className="tabular-nums text-muted-foreground">{pastCycles.length}</span>
         <ChevronDown
-          className={cn("h-4 w-4 text-os-grey transition-transform", open && "rotate-180")}
+          className={cn("h-4 w-4 text-muted-foreground transition-transform", open && "rotate-180")}
           aria-hidden
         />
       </button>
@@ -325,20 +325,20 @@ function PastCycles({ cycles }: { cycles: any[] }) {
           {pastCycles.map((cycle: any) => {
             const currentStatus = cycle.statusUpdates[0]?.newStatus ?? "Draft";
             return (
-              <li key={cycle.id} className="border-t border-os-container first:border-t-0">
+              <li key={cycle.id} className="border-t border-border first:border-t-0">
                 <Link
                   to={setupLinkFor(cycle)}
                   className="flex items-center justify-between gap-4 px-6 py-4 transition-colors hover:bg-os-card-hover"
                 >
                   <div className="flex min-w-0 flex-wrap items-center gap-3">
                     <span className="font-medium text-foreground">{cycle.name}</span>
-                    <span className="text-xs font-semibold uppercase tracking-widest text-os-grey">
+                    <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
                       {APPLICANTS_LABELS[cycle.applicants as CycleApplicants]}
                     </span>
                     <StatusBadge status={currentStatus} />
                     <span className={bodyText}>{cycleMeta(cycle)}</span>
                   </div>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-os-grey" aria-hidden />
+                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                 </Link>
               </li>
             );

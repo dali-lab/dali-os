@@ -68,7 +68,7 @@ function DragHandle({ drag, label, className }: { drag: DragBits; label: string;
       {...drag.listeners}
       aria-label={label}
       className={cn(
-        "grid shrink-0 cursor-grab touch-none place-items-center rounded-md text-os-muted transition-colors hover:text-os-grey active:cursor-grabbing",
+        "grid shrink-0 cursor-grab touch-none place-items-center rounded-md text-os-muted transition-colors hover:text-muted-foreground active:cursor-grabbing",
         className,
       )}
     >
@@ -231,7 +231,7 @@ function ModuleCard({
       className={cn(
         "overflow-hidden os-glass rounded-os-card transition-shadow",
         sortable.isDragging && "opacity-40",
-        dropTarget && "ring-2 ring-os-focus",
+        dropTarget && "ring-2 ring-ring",
       )}
     >
       <div className="flex items-center gap-4 px-2 py-2 pr-5">
@@ -241,12 +241,12 @@ function ModuleCard({
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           aria-label={`${open ? "Collapse" : "Expand"} ${moduleTitle(mod)}`}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-os-item text-os-grey transition-colors hover:bg-os-hover"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-os-item text-muted-foreground transition-colors hover:bg-os-hover"
         >
           <ChevronDown className={cn("h-4 w-4 transition-transform", !open && "-rotate-90")} aria-hidden />
         </button>
-        <span className="w-6 shrink-0 text-center text-sm font-semibold tabular-nums text-os-grey">{index + 1}</span>
-        <span className="h-6 w-px shrink-0 bg-os-container" aria-hidden />
+        <span className="w-6 shrink-0 text-center text-sm font-semibold tabular-nums text-muted-foreground">{index + 1}</span>
+        <span className="h-6 w-px shrink-0 bg-muted" aria-hidden />
         <TextInput
           variant="bare"
           aria-label="Module title"
@@ -255,7 +255,7 @@ function ModuleCard({
           onChange={(e) => update((m) => ({ ...m, title: e.target.value }))}
           className="min-w-0 flex-1 text-sm font-semibold"
         />
-        <span className="shrink-0 text-xs text-os-grey">
+        <span className="shrink-0 text-xs text-muted-foreground">
           {count} {count === 1 ? "item" : "items"}
         </span>
         {issues.length > 0 && (
@@ -267,7 +267,7 @@ function ModuleCard({
       </div>
 
       {open && (
-        <div className="space-y-5 border-t border-os-container px-4 pb-4 pt-3">
+        <div className="space-y-5 border-t border-border px-4 pb-4 pt-3">
           <div className="space-y-2 px-2">
             <TextArea
               variant="bare"
@@ -277,9 +277,9 @@ function ModuleCard({
               value={mod.summary}
               placeholder="Add a summary learners see on the map"
               onChange={(e) => update((m) => ({ ...m, summary: e.target.value }))}
-              className="w-full text-sm leading-5 text-os-grey"
+              className="w-full text-sm leading-5 text-muted-foreground"
             />
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-os-grey">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-muted-foreground">
               <label className="flex items-center gap-2">
                 <span>Time</span>
                 <TextInput
@@ -296,13 +296,13 @@ function ModuleCard({
                 <span>Requires</span>
                 {prerequisites.length === 0 && <span className="text-os-muted">nothing</span>}
                 {prerequisites.map((p) => (
-                  <span key={p.id} className="inline-flex items-center gap-1 rounded-full bg-os-container py-0.5 pl-2.5 pr-1 text-xs text-foreground">
+                  <span key={p.id} className="inline-flex items-center gap-1 rounded-full bg-muted py-0.5 pl-2.5 pr-1 text-xs text-foreground">
                     {moduleTitle(p)}
                     <button
                       type="button"
                       aria-label={`Remove ${moduleTitle(p)} as a prerequisite`}
                       onClick={() => onChange((d) => removeDependency(d, mod.id, p.id))}
-                      className="grid h-4 w-4 place-items-center rounded-full text-os-grey transition-colors hover:bg-os-hover hover:text-foreground"
+                      className="grid h-4 w-4 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-os-hover hover:text-foreground"
                     >
                       <X className="h-3 w-3" aria-hidden />
                     </button>

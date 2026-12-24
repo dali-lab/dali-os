@@ -41,7 +41,7 @@ export default function HelpPanel({ panel, onClose }: { panel: SidePanel; onClos
       onClose={onClose}
       footer={
         others.length > 0 && (
-          <nav aria-label="More about this page" className="-mx-4 border-t border-os-container bg-os-card px-7 py-4">
+          <nav aria-label="More about this page" className="-mx-4 border-t border-border bg-card px-7 py-4">
             <p className="text-xs font-bold uppercase tracking-[0.08em] text-os-muted">More about this page</p>
             <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1.5">
               {others.map((a) => (
@@ -68,7 +68,7 @@ export default function HelpPanel({ panel, onClose }: { panel: SidePanel; onClos
           <DocsArticle compact title={article.title} description={article.summary} body={article.body} slugs={NO_SLUGS} numberedSteps />
         </div>
       ) : (
-        <p className="px-3 py-12 text-center text-sm text-os-grey">This article isn't available.</p>
+        <p className="px-3 py-12 text-center text-sm text-muted-foreground">This article isn't available.</p>
       )}
     </PanelFrame>
   );

@@ -44,12 +44,12 @@ function OpenToSwitch({
   const on = pending != null ? pending === "on" : initial;
   return (
     <div className="flex items-center gap-2.5">
-      <Icon className="h-4 w-4 shrink-0 text-os-grey" aria-hidden />
+      <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
       <div className="min-w-0 flex-1">
         <Toggle
           label={label}
           className="w-full flex-row-reverse justify-between"
-          labelClassName="text-xs text-os-grey"
+          labelClassName="text-xs text-muted-foreground"
           checked={on}
           onChange={(e) =>
             fetcher.submit({ intent: "open-to", field, value: e.target.checked ? "on" : "off" }, { method: "post" })
@@ -68,14 +68,14 @@ function OpenToMenu({ openTo }: { openTo: CommunityViewData["openTo"] }) {
       trigger={
         <button
           type="button"
-          className="pointer-events-auto flex items-center gap-2 rounded-full bg-os-card py-1.5 pl-1.5 pr-3 text-xs shadow"
+          className="pointer-events-auto flex items-center gap-2 rounded-full bg-card py-1.5 pl-1.5 pr-3 text-xs shadow"
         >
           <span className="flex h-6 w-6 items-center justify-center rounded-full bg-os-accent-ink/15 text-os-accent-ink">
             <Coffee className="h-3.5 w-3.5" aria-hidden />
           </span>
           <span className="font-bold text-foreground">I'm open to</span>
-          <span className="text-os-grey max-sm:hidden">{openToSummary(openTo)}</span>
-          <ChevronDown className="h-3.5 w-3.5 text-os-grey" aria-hidden />
+          <span className="text-muted-foreground max-sm:hidden">{openToSummary(openTo)}</span>
+          <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
         </button>
       }
       panelClassName={`${OS_PANEL_CLASS} w-72 p-3`}
@@ -83,7 +83,7 @@ function OpenToMenu({ openTo }: { openTo: CommunityViewData["openTo"] }) {
       <div className="flex flex-col gap-3">
         <div>
           <h2 className="text-sm font-semibold text-foreground">I'm open to</h2>
-          <p className="mt-1 text-xs text-os-grey">
+          <p className="mt-1 text-xs text-muted-foreground">
             Others can ask you for these from your profile. A request shows who sent it, and you can accept or decline it.
           </p>
         </div>
@@ -194,7 +194,7 @@ export function CommunityView({ data }: { data: CommunityViewData }) {
     <div className="flex min-h-[480px] flex-1 flex-col lg:flex-row">
       <aside
         aria-label="Map"
-        className="flex max-h-[55%] min-h-0 shrink-0 flex-col bg-os-card max-md:max-h-[50dvh] lg:max-h-none lg:w-[400px]"
+        className="flex max-h-[55%] min-h-0 shrink-0 flex-col bg-card max-md:max-h-[50dvh] lg:max-h-none lg:w-[400px]"
       >
         <CommunityColumn
           title="Map"
@@ -246,7 +246,7 @@ export function CommunityView({ data }: { data: CommunityViewData }) {
             className="h-full w-full"
           />
         </div>
-        <div className="pointer-events-none absolute left-3 top-3 z-[1] flex items-center gap-3 rounded-full bg-os-card px-3 py-1.5 text-xs text-os-grey shadow max-sm:max-w-[calc(100%-10.5rem)] max-sm:flex-wrap max-sm:gap-y-1 max-sm:rounded-os-item">
+        <div className="pointer-events-none absolute left-3 top-3 z-[1] flex items-center gap-3 rounded-full bg-card px-3 py-1.5 text-xs text-muted-foreground shadow max-sm:max-w-[calc(100%-10.5rem)] max-sm:flex-wrap max-sm:gap-y-1 max-sm:rounded-os-item">
           <span>People</span>
           <span className="flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-md bg-accent-yellow" aria-hidden />

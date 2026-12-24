@@ -51,8 +51,8 @@ function DeliveryDetail({ delivery, onClose }: { delivery: DeliveryRowDTO; onClo
           </>
         )}
       </dl>
-      <p className="mb-1.5 mt-5 text-sm font-semibold text-os-grey">Event data</p>
-      <pre className="max-h-60 overflow-auto rounded-os-item bg-os-well px-3 py-2.5 font-mono text-xs leading-5 text-os-grey">
+      <p className="mb-1.5 mt-5 text-sm font-semibold text-muted-foreground">Event data</p>
+      <pre className="max-h-60 overflow-auto rounded-os-item bg-os-well px-3 py-2.5 font-mono text-xs leading-5 text-muted-foreground">
         {JSON.stringify(delivery.data, null, 2)}
       </pre>
       <div className="mt-6 flex justify-end">
@@ -86,13 +86,13 @@ export function DeliveriesTable({ deliveries }: { deliveries: DeliveryRowDTO[] }
   return (
     <section aria-labelledby="deliveries-title" className="min-w-0">
       <div className="mb-2 flex items-baseline justify-between">
-        <h2 id="deliveries-title" className="text-sm font-semibold text-os-grey">
+        <h2 id="deliveries-title" className="text-sm font-semibold text-muted-foreground">
           Recent deliveries
         </h2>
         <span className="text-xs text-os-muted">Kept for 30 days</span>
       </div>
       {deliveries.length === 0 ? (
-        <div className="rounded-os-card bg-os-card px-6 py-9 text-center text-sm text-os-muted border border-os-container">
+        <div className="rounded-os-card bg-card px-6 py-9 text-center text-sm text-os-muted border border-border">
           Nothing has been sent yet. Send a test event to see one here.
         </div>
       ) : (
@@ -123,10 +123,10 @@ export function DeliveriesTable({ deliveries }: { deliveries: DeliveryRowDTO[] }
                         </div>
                       </div>
                     </td>
-                    <td className={cn(adminTable.td, "font-mono", tone === "stopped" ? "font-semibold text-destructive" : "text-os-grey")}>
+                    <td className={cn(adminTable.td, "font-mono", tone === "stopped" ? "font-semibold text-destructive" : "text-muted-foreground")}>
                       {d.lastStatusCode ?? "None"}
                     </td>
-                    <td className={cn(adminTable.td, "whitespace-nowrap text-right text-os-grey")}>{relativeTime(d.createdAt)}</td>
+                    <td className={cn(adminTable.td, "whitespace-nowrap text-right text-muted-foreground")}>{relativeTime(d.createdAt)}</td>
                     <td className={cn(adminTable.td, "text-right")}>
                       <div className="flex items-center justify-end gap-4">
                         {retryable && <RetryButton deliveryId={d.id} />}

@@ -42,7 +42,7 @@ export function LabTab({
       <div className="py-4">
         <FlaskConical className="h-7 w-7 text-os-muted" aria-hidden />
         <h4 className="mt-3 font-medium">Add a hands-on lab</h4>
-        <p className="mt-1 text-sm text-os-grey">Pick the kind of work learners do. Each lab can use automatic checks, self-checks or mentor review.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Pick the kind of work learners do. Each lab can use automatic checks, self-checks or mentor review.</p>
         <ul className="mt-5 space-y-2">
           {LAB_TYPES.map(({ id, title, description, icon: Icon }) => (
             <li key={id}>
@@ -57,12 +57,12 @@ export function LabTab({
                     setJustAddedStudio(true);
                   }
                 }}
-                className="flex w-full items-start gap-3 rounded-os-item border border-os-container p-4 text-left transition-colors hover:border-os-container-hi hover:bg-os-hover"
+                className="flex w-full items-start gap-3 rounded-os-item border border-border p-4 text-left transition-colors hover:border-os-container-hi hover:bg-os-hover"
               >
                 <Icon className="mt-0.5 h-5 w-5 shrink-0 text-os-accent-ink" aria-hidden />
                 <span className="min-w-0">
                   <span className="block text-sm font-medium text-foreground">{title}</span>
-                  <span className="mt-0.5 block text-sm leading-5 text-os-grey">{description}</span>
+                  <span className="mt-0.5 block text-sm leading-5 text-muted-foreground">{description}</span>
                 </span>
               </button>
             </li>
@@ -94,7 +94,7 @@ export function LabTab({
           Code lab
         </p>
         <h4 className="mt-1 font-semibold">{lab.title || "Untitled lab"}</h4>
-        {lab.intro && <p className="mt-1 line-clamp-3 text-sm leading-6 text-os-grey">{lab.intro}</p>}
+        {lab.intro && <p className="mt-1 line-clamp-3 text-sm leading-6 text-muted-foreground">{lab.intro}</p>}
         <p className="mt-2 text-xs text-os-muted">
           {paths.length} files{folders > 0 ? ` in ${folders} ${folders === 1 ? "folder" : "folders"}` : ""} · {lab.steps.length}{" "}
           guided steps
@@ -113,7 +113,7 @@ export function LabTab({
       </div>
 
       <section>
-        <h4 className="flex items-center gap-1.5 text-xs font-medium text-os-grey">
+        <h4 className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
           <FolderTree className="h-3.5 w-3.5" aria-hidden />
           Starter files
         </h4>
@@ -127,7 +127,7 @@ export function LabTab({
         {paths.length > PREVIEW_FILES && <p className="mt-1 text-xs text-os-muted">+{paths.length - PREVIEW_FILES} more</p>}
       </section>
 
-      <section className="border-t border-os-container pt-5">
+      <section className="border-t border-border pt-5">
         <button type="button" onClick={() => void removeLab()} className={buttonClasses("ghost", "md")}>
           <Trash2 className="h-3.5 w-3.5" aria-hidden />
           Remove lab

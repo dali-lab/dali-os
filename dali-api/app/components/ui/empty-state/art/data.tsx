@@ -17,7 +17,7 @@ function BarChartArt() {
       <svg viewBox="0 0 64 36" fill="none" className="h-9 w-16 text-os-container-hi">
         <path d="M4 2v30h58" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
         {[11, 23, 35, 47].map((x) => (
-          <rect key={x} x={x} y="27" width="8" height="3" rx="1" className="fill-os-container" />
+          <rect key={x} x={x} y="27" width="8" height="3" rx="1" className="fill-muted" />
         ))}
         <path d="M11 18h44" className="stroke-os-accent" strokeWidth="1.8" strokeLinecap="round" strokeDasharray="3 3" />
       </svg>
@@ -40,16 +40,16 @@ function TogglesArt() {
   return (
     <Tile art="toggles" className="flex-col gap-[7px]">
       <div className="flex items-center gap-2">
-        <div className="flex h-[11px] w-5 items-center rounded-md bg-os-container px-0.5">
-          <div className="h-[7px] w-[7px] rounded-full bg-os-bg" />
+        <div className="flex h-[11px] w-5 items-center rounded-md bg-muted px-0.5">
+          <div className="h-[7px] w-[7px] rounded-full bg-background" />
         </div>
-        <div className="h-1 w-[38px] rounded-[2px] bg-os-container" />
+        <div className="h-1 w-[38px] rounded-[2px] bg-muted" />
       </div>
       <div className="flex items-center gap-2">
         <div className="flex h-[11px] w-5 items-center justify-end rounded-md bg-os-accent px-0.5">
-          <div className="h-[7px] w-[7px] rounded-full bg-os-bg" />
+          <div className="h-[7px] w-[7px] rounded-full bg-background" />
         </div>
-        <div className="h-1 w-[30px] rounded-[2px] bg-os-container" />
+        <div className="h-1 w-[30px] rounded-[2px] bg-muted" />
       </div>
     </Tile>
   );
@@ -62,7 +62,7 @@ function SparkleMeterArt() {
         <path d="M11 1c.8 5 2 6.2 7 7-5 .8-6.2 2-7 7-.8-5-2-6.2-7-7 5-.8 6.2-2 7-7z" className="fill-os-accent stroke-os-accent" strokeWidth="1.4" strokeLinejoin="round" />
         <path d="M18 14c.3 2 .8 2.6 3 3-2.2.4-2.7 1-3 3-.3-2-.8-2.6-3-3 2.2-.4 2.7-1 3-3z" className="fill-os-container-hi" />
       </svg>
-      <div className="h-1.5 w-[60px] rounded-[3px] bg-os-container" />
+      <div className="h-1.5 w-[60px] rounded-[3px] bg-muted" />
     </Tile>
   );
 }

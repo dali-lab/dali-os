@@ -73,9 +73,9 @@ export function PartnerSettingsModal({
       </div>
 
       {!d ? (
-        <p className="text-sm text-os-grey">Loading…</p>
+        <p className="text-sm text-muted-foreground">Loading…</p>
       ) : (
-        <div className="flex flex-col divide-y divide-os-container">
+        <div className="flex flex-col divide-y divide-border">
           {board && <BoardDisplaySection board={board} />}
           <FollowUpSection key={JSON.stringify(d.settings)} data={d} onSaved={reload} />
           <MaintenancePricesSection
@@ -113,7 +113,7 @@ export function PartnerSettingsModal({
               unpublishedNote="Partners won't get a survey until it's open."
               onSaved={reload}
             />
-            <p className="text-sm text-os-grey">
+            <p className="text-sm text-muted-foreground">
               Partner emails are edited in{" "}
               <Link to="/core/communications/email" className="text-os-accent-ink hover:underline">
                 Communications
@@ -133,7 +133,7 @@ function BoardDisplaySection({ board }: { board: BoardDisplay }) {
     <section className="flex flex-col gap-4 pb-6">
       <h3 className="text-base font-semibold text-foreground">Applications board</h3>
       <div className="flex flex-col gap-1.5">
-        <span className="text-sm text-os-grey">Order cards within a column</span>
+        <span className="text-sm text-muted-foreground">Order cards within a column</span>
         <Select
           value={prefs.sort}
           onChange={(value) => onChange({ ...prefs, sort: value as PartnerCardSort })}
@@ -175,7 +175,7 @@ function FollowUpSection({ data, onSaved }: { data: SettingsData; onSaved: () =>
         <input key={id} type="hidden" name="interviewPanelUserIds" value={id} />
       ))}
       <div className="flex flex-col gap-1.5">
-        <span className="text-sm text-os-grey">Interview panel</span>
+        <span className="text-sm text-muted-foreground">Interview panel</span>
         <MultiSelect
           values={panelIds}
           onChange={setPanelIds}
@@ -185,7 +185,7 @@ function FollowUpSection({ data, onSaved }: { data: SettingsData; onSaved: () =>
         />
       </div>
       <div className="flex flex-col gap-1.5">
-        <span className="text-sm text-os-grey">Mark an application stale after</span>
+        <span className="text-sm text-muted-foreground">Mark an application stale after</span>
         <span className="flex items-center gap-2 text-sm text-foreground">
           <TextInput
             name="staleDays"
@@ -219,7 +219,7 @@ function MaintenancePricesSection({
     <save.Form method="post" action={SETTINGS_PATH} className="flex flex-col gap-4 py-6">
       <div>
         <h3 className="text-base font-semibold text-foreground">Maintenance prices</h3>
-        <p className="text-sm text-os-grey">
+        <p className="text-sm text-muted-foreground">
           Price per term for each maintenance plan. Choosing a plan on Renewals fills in this price, and you can change
           it per project.
         </p>
@@ -228,7 +228,7 @@ function MaintenancePricesSection({
       <div className="grid gap-3 sm:grid-cols-3">
         {MAINTENANCE_PLANS.map((plan) => (
           <label key={plan} className="flex flex-col gap-1.5">
-            <span className="text-sm text-os-grey">{maintenanceLabel(plan)}</span>
+            <span className="text-sm text-muted-foreground">{maintenanceLabel(plan)}</span>
             <TextInput
               name={plan}
               inputMode="decimal"

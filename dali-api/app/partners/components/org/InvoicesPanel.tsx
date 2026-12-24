@@ -23,7 +23,7 @@ const STATUS_DOT: Record<PartnerInvoiceStatus, string> = {
   Draft: "bg-os-muted",
   Issued: "bg-os-accent",
   Paid: "bg-os-green",
-  Void: "bg-os-red",
+  Void: "bg-destructive",
 };
 
 export interface InvoiceRow {
@@ -94,12 +94,12 @@ export function InvoicesPanel({
         )}
       </div>
 
-      <div className="rounded-os-card bg-os-card px-5 border border-os-container">
+      <div className="rounded-os-card bg-card px-5 border border-border">
         {adding && canEdit && (
           <Form
             method="post"
             onSubmit={() => setAdding(false)}
-            className={cn(os.formClass, "flex flex-col gap-3 border-b border-os-container py-4")}
+            className={cn(os.formClass, "flex flex-col gap-3 border-b border-border py-4")}
           >
             <input type="hidden" name="intent" value="invoice-save" />
             <div className="grid grid-cols-2 gap-3">
@@ -143,13 +143,13 @@ export function InvoicesPanel({
         )}
 
         {invoices.length === 0 ? (
-          <p className="py-6 text-sm text-os-grey">No invoices yet.</p>
+          <p className="py-6 text-sm text-muted-foreground">No invoices yet.</p>
         ) : (
           <ul>
             {invoices.map((inv) => (
               <li
                 key={inv.id}
-                className="flex flex-wrap items-center gap-3 border-b border-os-container py-3 last:border-0"
+                className="flex flex-wrap items-center gap-3 border-b border-border py-3 last:border-0"
               >
                 <span className="text-sm font-medium text-foreground">
                   {formatUsd(inv.amountCents / 100)}
@@ -165,9 +165,9 @@ export function InvoicesPanel({
                     <span className="pr-1">{inv.status}</span>
                   )}
                 </span>
-                {inv.reference && <span className="text-xs text-os-grey">{inv.reference}</span>}
-                {inv.note && <span className="text-xs italic text-os-grey">{inv.note}</span>}
-                <span className="ml-auto text-xs text-os-grey">
+                {inv.reference && <span className="text-xs text-muted-foreground">{inv.reference}</span>}
+                {inv.note && <span className="text-xs italic text-muted-foreground">{inv.note}</span>}
+                <span className="ml-auto text-xs text-muted-foreground">
                   {inv.dueAt
                     ? `Due ${dateStr(inv.dueAt)}`
                     : inv.issuedAt

@@ -70,7 +70,7 @@ export function ChallengeSection({
           </button>
         )}
       </div>
-      <div className="rounded-os-card bg-os-container/40 p-4">
+      <div className="rounded-os-card bg-muted/40 p-4">
         {currentChallenges.length > 0 ? (
           <div className="flex flex-col gap-2">
             {currentChallenges.map((c) => (

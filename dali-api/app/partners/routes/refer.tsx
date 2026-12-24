@@ -97,7 +97,7 @@ function TierPicker() {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6 px-6 py-10">
       <header className="flex flex-col gap-2">
-        <div className="flex items-center gap-2 text-sm text-os-grey">
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Megaphone className="h-4 w-4" />
           Partner bounty
         </div>
@@ -116,11 +116,11 @@ function TierPicker() {
               key={tier}
               href={`/refer/new?tier=${tier}`}
               className={cn(
-                "group flex items-center gap-4 rounded-os-card bg-os-card px-5 py-4 transition border border-os-container",
+                "group flex items-center gap-4 rounded-os-card bg-card px-5 py-4 transition border border-border",
                 "hover:bg-os-card-hover",
               )}
             >
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-os-container text-foreground">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted text-foreground">
                 <Icon className="h-5 w-5" />
               </div>
               <div className="flex min-w-0 flex-1 flex-col">
@@ -128,7 +128,7 @@ function TierPicker() {
                   <span className="font-medium text-foreground">
                     {REFERRAL_TIER_LABEL[tier]}
                   </span>
-                  <span className="rounded-full bg-os-container px-2 py-0.5 text-xs text-os-grey">
+                  <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
                     ${REFERRAL_TIER_PAYOUT_USD[tier]}
                   </span>
                 </div>
@@ -136,13 +136,13 @@ function TierPicker() {
                   {REFERRAL_TIER_BLURB[tier]}
                 </p>
               </div>
-              <ArrowRight className="h-4 w-4 text-os-grey transition group-hover:translate-x-0.5" />
+              <ArrowRight className="h-4 w-4 text-muted-foreground transition group-hover:translate-x-0.5" />
             </a>
           );
         })}
       </div>
 
-      <aside className="rounded-os-card border border-os-container px-5 py-4 text-sm text-muted-foreground">
+      <aside className="rounded-os-card border border-border px-5 py-4 text-sm text-muted-foreground">
         <p>
           When you reach out to anyone, remember that you're representing the
           lab. Be kind and clear. If you're not sure whether to reach out, check
@@ -165,7 +165,7 @@ function Quiz({ actionData }: { actionData: ActionData | undefined }) {
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-6 px-6 py-10">
       <header className="flex flex-col gap-2">
-        <div className="flex items-center gap-2 text-sm text-os-grey">
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Sparkles className="h-4 w-4" />
           Quick quiz first
         </div>
@@ -193,11 +193,11 @@ function Quiz({ actionData }: { actionData: ActionData | undefined }) {
             <fieldset
               key={q.id}
               className={cn(
-                "rounded-os-card bg-os-card px-5 py-4 border border-os-container",
+                "rounded-os-card bg-card px-5 py-4 border border-border",
                 isWrong && "ring-1 ring-os-amber/60",
               )}
             >
-              <legend className="mb-1 text-xs font-medium text-os-grey">
+              <legend className="mb-1 text-xs font-medium text-muted-foreground">
                 Question {i + 1} of {REFERRAL_QUIZ.length}
               </legend>
               {q.context && (
@@ -219,8 +219,8 @@ function Quiz({ actionData }: { actionData: ActionData | undefined }) {
                         setPicked((p) => ({ ...p, [q.id]: c.id }))
                       }
                       className={cn(
-                        "w-full rounded-lg border border-os-container px-3 py-2 transition hover:bg-os-container/30",
-                        selected && "bg-os-container/40",
+                        "w-full rounded-lg border border-border px-3 py-2 transition hover:bg-muted/30",
+                        selected && "bg-muted/40",
                       )}
                       label={
                         <>

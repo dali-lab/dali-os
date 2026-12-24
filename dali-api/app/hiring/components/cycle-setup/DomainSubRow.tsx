@@ -20,7 +20,7 @@ export function DomainSubRow({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-3 text-sm">
-        <span className="w-20 shrink-0 text-os-grey">{label}</span>
+        <span className="w-20 shrink-0 text-muted-foreground">{label}</span>
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-foreground">{value}</div>
         {action && <div className="flex shrink-0 items-center gap-1">{action}</div>}
       </div>
@@ -31,7 +31,7 @@ export function DomainSubRow({
 
 /** The value slot when nothing is set yet. */
 export function SubRowEmpty({ children }: { children: ReactNode }) {
-  return <span className="text-os-grey">{children}</span>;
+  return <span className="text-muted-foreground">{children}</span>;
 }
 
 /** A set form or rubric: "Name (v2)", then its date and author in grey on the right. */
@@ -44,7 +44,7 @@ export function SubRowVersion({ version, children }: {
   return (
     <span className="flex w-full min-w-0 items-center gap-2">
       {children ?? <span className="min-w-0 truncate">{formatVersionName(version)}</span>}
-      {meta && <span className="ml-auto shrink-0 text-xs text-os-grey">{meta}</span>}
+      {meta && <span className="ml-auto shrink-0 text-xs text-muted-foreground">{meta}</span>}
     </span>
   );
 }

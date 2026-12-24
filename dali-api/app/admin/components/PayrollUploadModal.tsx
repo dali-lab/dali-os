@@ -84,7 +84,7 @@ export function PayrollUploadModal({
         encType="multipart/form-data"
         onSubmit={handleSubmit}
       >
-        <p className="text-sm text-os-grey">
+        <p className="text-sm text-muted-foreground">
           Entries are matched to staffing by NetID and job.
         </p>
         <DropZone
@@ -99,7 +99,7 @@ export function PayrollUploadModal({
           name="notes"
           label="Notes CSV"
           hint="Optional"
-          icon={<FileText className="h-5 w-5 text-os-grey" aria-hidden />}
+          icon={<FileText className="h-5 w-5 text-muted-foreground" aria-hidden />}
           className="mt-3"
           compact
         />
@@ -141,11 +141,11 @@ function ImportSummary({ result }: { result: PayrollUploadResult }) {
   const rowErrors = timesheet.rowErrors.length + (notes?.rowErrors.length ?? 0);
 
   return (
-    <div className="mt-4 rounded-os-item bg-os-raised px-3.5 py-3 text-xs text-foreground border border-os-container">
+    <div className="mt-4 rounded-os-item bg-popover px-3.5 py-3 text-xs text-foreground border border-border">
       <div className="flex items-center gap-1.5 font-semibold text-os-green">
         <CheckCircle2 className="w-4 h-4" aria-hidden /> Import complete
       </div>
-      <ul className="mt-1.5 space-y-0.5 text-os-grey">
+      <ul className="mt-1.5 space-y-0.5 text-muted-foreground">
         <li>
           {timesheet.periods.length} pay period
           {timesheet.periods.length === 1 ? "" : "s"} · {created} created ·{" "}
@@ -201,9 +201,9 @@ function DropZone({
   return (
     <div
       className={cn(
-        "relative flex flex-col items-center gap-1.5 rounded-os-item border border-dashed bg-os-raised px-4 text-center text-sm transition-colors focus-within:border-os-accent-ink",
+        "relative flex flex-col items-center gap-1.5 rounded-os-item border border-dashed bg-popover px-4 text-center text-sm transition-colors focus-within:border-os-accent-ink",
         compact ? "py-4" : "py-8",
-        over ? "border-os-accent-ink text-foreground" : "border-os-container-hi text-os-grey hover:border-os-accent-ink hover:text-foreground",
+        over ? "border-os-accent-ink text-foreground" : "border-os-container-hi text-muted-foreground hover:border-os-accent-ink hover:text-foreground",
         className,
       )}
     >

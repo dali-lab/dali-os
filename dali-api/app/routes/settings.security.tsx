@@ -52,7 +52,7 @@ export default function SettingsSecurity() {
           initial={current}
           submitLabel="Save"
           onDone={() => setSaved(true)}
-          secondary={saved ? <span role="status" className="text-sm text-os-grey">Saved</span> : null}
+          secondary={saved ? <span role="status" className="text-sm text-muted-foreground">Saved</span> : null}
         />
       </SettingsSection>
       <SettingsSection

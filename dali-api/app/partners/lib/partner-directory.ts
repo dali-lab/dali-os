@@ -20,7 +20,7 @@ import { readSortParams, writeSortParams } from "~/lib/sort-params";
 // WKWebView (the desktop app) ignores `relative` on a <tr>: without the
 // transform every overlay escapes the row and the last row takes all clicks.
 export const DIRECTORY_ROW_CLASS =
-  "group relative [transform:translate(0)] border-t border-os-container transition-colors hover:bg-os-card-hover";
+  "group relative [transform:translate(0)] border-t border-border transition-colors hover:bg-os-card-hover";
 
 // Source shapes the server listers return; buildDirectoryRows merges them.
 

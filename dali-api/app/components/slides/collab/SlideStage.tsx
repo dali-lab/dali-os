@@ -70,9 +70,9 @@ export function FitBox({ children, zoom = 1, onZoom }: { children: (width: numbe
 
 function ZoomControl({ zoom, onZoom }: { zoom: number; onZoom: (zoom: number) => void }) {
   return (
-    <div role="group" aria-label="Zoom" className="absolute bottom-3 right-3 z-10 flex items-center gap-0.5 rounded-os-card border border-os-container bg-os-card p-0.5 shadow-sm">
+    <div role="group" aria-label="Zoom" className="absolute bottom-3 right-3 z-10 flex items-center gap-0.5 rounded-os-card border border-border bg-card p-0.5 shadow-sm">
       <IconButton label="Zoom out" icon={Minus} onClick={() => onZoom(zoomOut(zoom))} />
-      <button type="button" aria-label="Fit to window" onClick={() => onZoom(1)} className="min-w-[3rem] rounded-md px-1 text-center text-xs tabular-nums text-os-grey hover:bg-os-hover">
+      <button type="button" aria-label="Fit to window" onClick={() => onZoom(1)} className="min-w-[3rem] rounded-md px-1 text-center text-xs tabular-nums text-muted-foreground hover:bg-os-hover">
         {zoomLabel(zoom)}
       </button>
       <IconButton label="Zoom in" icon={Plus} onClick={() => onZoom(zoomIn(zoom))} />
@@ -448,7 +448,7 @@ export function SlideStage({
 export function DeletedSlideNotice({ by, onRestore }: { by: string | null; onRestore: () => void }) {
   return (
     <div className="flex min-h-0 flex-1 items-center justify-center">
-      <div role="status" className="flex items-center gap-3 rounded-os-card border border-os-container bg-os-card px-4 py-3 text-sm">
+      <div role="status" className="flex items-center gap-3 rounded-os-card border border-border bg-card px-4 py-3 text-sm">
         <span>{by ? `Deleted by ${by}` : "This slide was deleted"}</span>
         <Button variant="secondary" onClick={onRestore}>
           <RotateCcw className="h-3.5 w-3.5" aria-hidden />

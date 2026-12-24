@@ -62,7 +62,7 @@ export function SubmissionList({
       {submissions.map((s, i) => {
         const images = imageCount(s.content);
         return (
-          <li key={s.id} className={cn(i > 0 && "border-t border-os-container")}>
+          <li key={s.id} className={cn(i > 0 && "border-t border-border")}>
             <button
               type="button"
               onClick={() => onOpen(s.id)}
@@ -74,7 +74,7 @@ export function SubmissionList({
                   <span className="truncate font-semibold text-foreground">{s.subject}</span>
                   {s.submitter.id === viewerId && <Pill>Yours</Pill>}
                 </span>
-                <span className="mt-0.5 flex items-center gap-3 truncate text-sm text-os-grey">
+                <span className="mt-0.5 flex items-center gap-3 truncate text-sm text-muted-foreground">
                   <span className="truncate">{s.submitter.name}</span>
                   {images > 0 && (
                     <span className="flex shrink-0 items-center gap-1 text-xs text-os-muted" aria-label={`${images} images`}>
@@ -97,7 +97,7 @@ export function SubmissionList({
                 </span>
               )}
               {s.sentOn && (
-                <span className="hidden shrink-0 text-sm text-os-grey sm:block">
+                <span className="hidden shrink-0 text-sm text-muted-foreground sm:block">
                   {formatDay(s.sentOn)} · {daysAgo(s.sentOn, today)}
                 </span>
               )}
@@ -136,19 +136,19 @@ export function EmailBody({
         ),
       )}
       {attachments.length > 0 && (
-        <ul className="flex flex-col gap-1.5 border-t border-os-container pt-4" aria-label="Attachments">
+        <ul className="flex flex-col gap-1.5 border-t border-border pt-4" aria-label="Attachments">
           {attachments.map((a) => (
             <li key={a.key}>
               <a
                 href={a.url ?? rawUploadUrl(a.key)}
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center gap-3 rounded-lg bg-os-card px-3 py-2 transition-colors hover:bg-os-card-hover"
+                className="flex items-center gap-3 rounded-lg bg-card px-3 py-2 transition-colors hover:bg-os-card-hover"
               >
                 <File className="h-4 w-4 shrink-0 text-os-accent-ink" />
                 <span className="min-w-0 flex-1 truncate text-sm text-foreground">{a.name}</span>
                 <span className="text-xs tabular-nums text-os-muted">{formatBytes(a.size)}</span>
-                <Download className="h-4 w-4 text-os-grey" />
+                <Download className="h-4 w-4 text-muted-foreground" />
               </a>
             </li>
           ))}
@@ -210,8 +210,8 @@ export function EmailBodyEditor({
   return (
     <div
       className={cn(
-        "flex flex-col gap-3 rounded-os-item border bg-os-raised p-3",
-        invalid ? "border-destructive/60" : "border-os-container",
+        "flex flex-col gap-3 rounded-os-item border bg-popover p-3",
+        invalid ? "border-destructive/60" : "border-border",
       )}
     >
       {blocks.map((b, i) => (
@@ -229,7 +229,7 @@ export function EmailBodyEditor({
                 className="px-2 text-base leading-relaxed text-foreground"
               />
             ) : (
-              <figure className="flex flex-col gap-2 rounded-lg bg-os-card p-2">
+              <figure className="flex flex-col gap-2 rounded-lg bg-card p-2">
                 <img src={b.url} alt={b.caption || "Email image"} className="max-h-64 w-full rounded-md object-cover" />
                 <TextInput
                   variant="quiet"
@@ -238,7 +238,7 @@ export function EmailBodyEditor({
                   onChange={(e) => update(b.id, { caption: e.target.value })}
                   placeholder="Caption (optional)"
                   aria-label="Image caption"
-                  className="px-2 py-1 text-sm text-os-grey"
+                  className="px-2 py-1 text-sm text-muted-foreground"
                 />
               </figure>
             )}
@@ -254,7 +254,7 @@ export function EmailBodyEditor({
       ))}
 
       {picking && (
-        <div className="flex flex-col gap-3 rounded-lg border border-os-container bg-os-card p-3">
+        <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3">
           <div className="flex items-center justify-between">
             <p className="text-sm font-semibold text-foreground">Add an image</p>
             <IconButton label="Close image picker" icon={X} onClick={() => setPicking(false)} />
@@ -290,7 +290,7 @@ export function EmailBodyEditor({
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2 border-t border-os-container pt-3">
+      <div className="flex flex-wrap gap-2 border-t border-border pt-3">
         <button
           type="button"
           className={buttonClasses("secondary")}
@@ -345,15 +345,15 @@ export function AttachmentsField({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-baseline justify-between text-sm text-os-grey">
+      <div className="flex items-baseline justify-between text-sm text-muted-foreground">
         <span>Attachments</span>
         <span className="text-xs text-os-muted">Up to 10 MB each</span>
       </div>
       {attachments.length > 0 && (
         <ul className="flex flex-col gap-1.5">
           {attachments.map((a) => (
-            <li key={a.key} className="flex items-center gap-3 rounded-lg bg-os-raised px-3 py-2 border border-os-container">
-              <File className="h-4 w-4 shrink-0 text-os-grey" />
+            <li key={a.key} className="flex items-center gap-3 rounded-lg bg-popover px-3 py-2 border border-border">
+              <File className="h-4 w-4 shrink-0 text-muted-foreground" />
               <span className="min-w-0 flex-1 truncate text-sm text-foreground">{a.name}</span>
               <span className="text-xs tabular-nums text-os-muted">{formatBytes(a.size)}</span>
               <IconButton

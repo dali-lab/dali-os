@@ -625,7 +625,7 @@ function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canMo
   const notes = current ? notesFragment(deck.doc, current.id) : null;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-os-card bg-os-card border border-os-container">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-os-card bg-card border border-border">
       {pageBar}
       <EditorToolbar canUndo={canUndo} canRedo={canRedo} onUndo={undo} onRedo={redo} onAdd={add} onInsert={insertItem} library={slideLibrary} armed={freeform.armed} themeId={snap.themeId} currentLayoutId={current?.layoutId ?? null} grid={gridOpen} onGrid={() => setGridOpen((g) => !g)} inspectorHidden={!showInspector} onToggleInspector={mobile ? () => toggleMobilePanel("inspector") : panels.toggleInspector} focus={!mobile && panels.focus} onExitFocus={panels.exitFocus} slidesOpen={showFilmstrip} onToggleSlides={mobile ? () => toggleMobilePanel("slides") : undefined} />
       <div className="flex min-h-0 flex-1 max-md:relative">

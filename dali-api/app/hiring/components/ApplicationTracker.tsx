@@ -173,7 +173,7 @@ export function DeadlineLine({
 
 // ─── Shared UI ───────────────────────────────────────────────────────────────
 
-const cardBg = "bg-os-card";
+const cardBg = "bg-card";
 
 function PulsingDot({ color }: { color: string }) {
   return <span className={`w-2 h-2 rounded-full ${color} animate-pulse`} />;
@@ -316,7 +316,7 @@ export function PendingView() {
         <p className="text-muted-foreground leading-relaxed">
           Your application is being reviewed by the DALI team. We'll update you here once a decision has been made.
         </p>
-        <div className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-full border border-os-container text-sm text-os-grey">
+        <div className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-full border border-border text-sm text-muted-foreground">
           <PulsingDot color="bg-os-amber" />
           Pending
         </div>
@@ -774,7 +774,7 @@ export function PostInterviewPendingView() {
       <p className="text-muted-foreground leading-relaxed mb-4">
         Thanks for interviewing with us. The team is reviewing all candidates and will share a final decision soon.
       </p>
-      <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-os-container text-sm text-os-grey">
+      <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-border text-sm text-muted-foreground">
         <PulsingDot color="bg-os-accent" />
         Decision pending
       </div>
@@ -874,7 +874,7 @@ export function DomainApplicationCard({
         type="button"
         onClick={() => setIsExpanded(!isExpanded)}
         aria-expanded={isExpanded}
-        className="w-full bg-os-card px-6 py-4 flex items-center justify-between cursor-pointer"
+        className="w-full bg-card px-6 py-4 flex items-center justify-between cursor-pointer"
       >
         <h3 className="text-base font-bold text-foreground">{da.domainName}</h3>
         <div className="flex items-center gap-3">

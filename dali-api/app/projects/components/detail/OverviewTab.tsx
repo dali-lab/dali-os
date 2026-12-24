@@ -155,7 +155,7 @@ export function OverviewTab({
           <h2 className={sectionTitle}>
             Recent activity
           </h2>
-          <ul className={cn("flex flex-col gap-2", "rounded-os-card bg-os-container/40 p-4")}>
+          <ul className={cn("flex flex-col gap-2", "rounded-os-card bg-muted/40 p-4")}>
             {recentActivity.map((a) => (
               <li key={a.id} className="text-xs text-muted-foreground">
                 <span className="text-foreground font-medium">{a.actorName}</span>{" "}

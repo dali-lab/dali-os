@@ -57,7 +57,7 @@ function SectionLabel({ children }: { children: string }) {
 const rowClass = (active: boolean) =>
   cn(
     "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors",
-    active ? "bg-os-container" : "hover:bg-os-container",
+    active ? "bg-muted" : "hover:bg-muted",
   );
 
 export function CommunitySearch(p: CommunitySearchProps) {
@@ -187,19 +187,19 @@ export function CommunitySearch(p: CommunitySearchProps) {
                         <Avatar photoUrl={item.person.photoUrl} name={item.person.name} size="sm" userId={item.person.id} className="shrink-0" />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate font-medium text-foreground">{item.person.name}</span>
-                          <span className="block truncate text-xs text-os-grey">
+                          <span className="block truncate text-xs text-muted-foreground">
                             {[item.person.currentJob, item.person.location].filter(Boolean).join(" · ")}
                           </span>
                         </span>
                       </>
                     ) : (
                       <>
-                        <MapPin className="h-4 w-4 shrink-0 text-os-grey" aria-hidden />
+                        <MapPin className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate font-medium text-foreground">
                             {item.kind === "area" ? `${item.name} area` : item.label}
                           </span>
-                          {item.kind === "area" && <span className="block truncate text-xs text-os-grey">{item.subline}</span>}
+                          {item.kind === "area" && <span className="block truncate text-xs text-muted-foreground">{item.subline}</span>}
                         </span>
                         <span className="shrink-0 text-xs tabular-nums text-os-muted">
                           {plural(item.count, "person", "people")}

@@ -49,7 +49,7 @@ export function OfferingPhotosField({ photos }: { photos: OfferingPhoto[] }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-os-grey">
+      <p className="text-sm text-muted-foreground">
         Posters and photos from this offering. They show on its sign-up page.
       </p>
       {keys.length > 0 && (
@@ -67,7 +67,7 @@ export function OfferingPhotosField({ photos }: { photos: OfferingPhoto[] }) {
                   type="button"
                   aria-label="Remove photo"
                   onClick={() => save(keys.filter((k) => k !== key))}
-                  className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-os-raised/85 text-foreground opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+                  className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-popover/85 text-foreground opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden />
                 </button>
@@ -86,7 +86,7 @@ export function OfferingPhotosField({ photos }: { photos: OfferingPhoto[] }) {
           <ImagePlus className="h-3.5 w-3.5" aria-hidden />
           {uploading ? "Uploading" : "Add photos"}
         </Button>
-        <span className="text-xs text-os-grey">
+        <span className="text-xs text-muted-foreground">
           {keys.length} of {MAX_PHOTOS}
         </span>
       </div>
@@ -115,7 +115,7 @@ export function OfferingPhotoGallery({ photos }: { photos: OfferingPhoto[] }) {
     <section className={chrome.sectionShell}>
       <div className="flex items-baseline justify-between">
         <h2 className={chrome.sectionTitle}>Posters and photos</h2>
-        <span className="text-xs text-os-grey">
+        <span className="text-xs text-muted-foreground">
           {photos.length} image{photos.length === 1 ? "" : "s"}
         </span>
       </div>
@@ -125,13 +125,13 @@ export function OfferingPhotoGallery({ photos }: { photos: OfferingPhoto[] }) {
             key={p.key}
             type="button"
             onClick={() => setOpen(p)}
-            className="mb-3 block w-full overflow-hidden rounded-os-card bg-os-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus border border-os-container"
+            className="mb-3 block w-full overflow-hidden rounded-os-card bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring border border-border"
           >
             <img src={p.src} alt="" className="w-full object-cover transition-transform duration-300 hover:scale-[1.02]" />
           </button>
         ))}
       </div>
-      <p className="text-xs text-os-grey">Posters keep their tall shape. Click any image to see it full size.</p>
+      <p className="text-xs text-muted-foreground">Posters keep their tall shape. Click any image to see it full size.</p>
       <Modal
         open={open !== null}
         onClose={() => setOpen(null)}

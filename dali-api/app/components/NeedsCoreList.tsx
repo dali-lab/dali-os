@@ -4,7 +4,7 @@ import { buttonClasses } from "~/components/ui/Button";
 
 export function SectionLabel({ children, note }: { children: string; note?: string }) {
   return (
-    <h2 className="flex items-baseline gap-2 text-xs font-semibold uppercase tracking-wide text-os-grey">
+    <h2 className="flex items-baseline gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
       {children}
       {note && <span className="font-normal normal-case tracking-normal text-os-muted">{note}</span>}
     </h2>
@@ -23,11 +23,11 @@ export function NeedsCoreList({
   if (items.length === 0) {
     return (
       <div className="flex items-center gap-2.5 text-sm">
-        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-os-green text-os-bg">
+        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-os-green text-background">
           <Check className="h-3 w-3" aria-hidden />
         </span>
         <span className="font-semibold text-foreground">Nothing needs Core.</span>
-        <span className="text-os-grey">{emptyNote}</span>
+        <span className="text-muted-foreground">{emptyNote}</span>
       </div>
     );
   }
@@ -38,7 +38,7 @@ export function NeedsCoreList({
         {items.map((item) => (
           <li
             key={item.key}
-            className="flex items-center gap-3 rounded-os-card border border-os-container bg-os-raised px-4 py-3"
+            className="flex items-center gap-3 rounded-os-card border border-border bg-popover px-4 py-3"
           >
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-os-well text-os-accent-ink">
               {item.icon === "level-up" ? <ArrowUpCircle className="h-4 w-4" aria-hidden /> : <CalendarClock className="h-4 w-4" aria-hidden />}

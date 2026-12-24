@@ -160,14 +160,14 @@ export function ProfilePhotoAvatar({
           <img
             src={previewUrl}
             alt=""
-            className={cn(dim, rounded, "object-cover border border-os-container")}
+            className={cn(dim, rounded, "object-cover border border-border")}
           />
         ) : (
           <div
             className={cn(
               dim,
               rounded,
-              "border border-os-container flex items-center justify-center font-bold",
+              "border border-border flex items-center justify-center font-bold",
               size === "lg" ? "text-3xl" : "text-2xl",
               tint,
             )}
@@ -189,7 +189,7 @@ export function ProfilePhotoAvatar({
             onClick={() => fileRef.current?.click()}
             aria-label={previewUrl ? "Replace profile photo" : "Upload profile photo"}
             title={previewUrl ? "Replace photo" : "Upload photo"}
-            className="absolute -bottom-1.5 -right-1.5 w-9 h-9 rounded-full bg-os-accent text-os-on-accent border-2 border-os-bg shadow-sm flex items-center justify-center transition-opacity hover:opacity-90 disabled:opacity-60"
+            className="absolute -bottom-1.5 -right-1.5 w-9 h-9 rounded-full bg-os-accent text-os-on-accent border-2 border-background shadow-sm flex items-center justify-center transition-opacity hover:opacity-90 disabled:opacity-60"
           >
             <Camera className="w-4 h-4" />
           </button>

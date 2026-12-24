@@ -261,8 +261,8 @@ export function NewGalleryPostsDialog({
             type="button"
             onClick={() => fileRef.current?.click()}
             className={cn(
-              "flex w-full flex-col items-center justify-center gap-2 rounded-os-card border-2 border-dashed px-6 py-14 text-sm text-os-grey transition-colors hover:border-os-container-hi hover:text-foreground",
-              dragging ? "border-os-accent-ink bg-os-accent-ink/5" : "border-os-container",
+              "flex w-full flex-col items-center justify-center gap-2 rounded-os-card border-2 border-dashed px-6 py-14 text-sm text-muted-foreground transition-colors hover:border-os-container-hi hover:text-foreground",
+              dragging ? "border-os-accent-ink bg-os-accent-ink/5" : "border-border",
             )}
           >
             <ImagePlus className="h-7 w-7" aria-hidden />
@@ -272,11 +272,11 @@ export function NewGalleryPostsDialog({
         ) : (
           <ul className={cn("os-form flex flex-col gap-3", dragging && "opacity-60")}>
             {rows.map((r) => (
-              <li key={r.id} className="flex items-start gap-4 rounded-os-item bg-os-raised p-3 border border-os-container">
-                <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-os-item bg-os-container">
+              <li key={r.id} className="flex items-start gap-4 rounded-os-item bg-popover p-3 border border-border">
+                <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-os-item bg-muted">
                   <img src={r.previewUrl} alt="" className="h-full w-full object-cover" />
                   {r.status === "uploading" && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-os-card/70 text-foreground">
+                    <div className="absolute inset-0 flex items-center justify-center bg-card/70 text-foreground">
                       <Loader2 className="h-5 w-5 animate-spin" aria-label="Uploading" />
                     </div>
                   )}

@@ -70,7 +70,7 @@ export function RoomBookingsDialog({
             <li key={s.id} className="flex items-start justify-between gap-4 py-3">
               <div className="min-w-0">
                 <p className="text-sm font-medium text-foreground">{s.label}</p>
-                <p className="mt-0.5 text-sm text-os-grey">
+                <p className="mt-0.5 text-sm text-muted-foreground">
                   {formatSessionWhen(s.datetime, s.endsAt, tz)}
                   {` · ${booking?.roomName ?? s.location ?? "No room"}`}
                 </p>
@@ -87,7 +87,7 @@ export function RoomBookingsDialog({
         })}
       </ul>
       {isCore && (
-        <p className="mt-2 border-t border-border pt-3 text-xs text-os-grey">
+        <p className="mt-2 border-t border-border pt-3 text-xs text-muted-foreground">
           Rooms are booked with the DALI OS EMS Room Booking extension for Chrome.{" "}
           <a href="/api/ems/extension.zip" download className="text-foreground underline underline-offset-2">
             Download the extension

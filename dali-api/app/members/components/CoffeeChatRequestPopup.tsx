@@ -148,11 +148,11 @@ export function CoffeeChatRequestPopup() {
 
       {step === "ask" && (
         <>
-          <div className="flex items-center gap-3 rounded-os-card bg-os-card p-3 border border-os-container">
+          <div className="flex items-center gap-3 rounded-os-card bg-card p-3 border border-border">
             <Avatar photoUrl={sender.photoUrl} name={sender.name} size="lg" />
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-foreground">{sender.name}</p>
-              {roleLine && <p className="truncate text-xs text-os-grey">{roleLine}</p>}
+              {roleLine && <p className="truncate text-xs text-muted-foreground">{roleLine}</p>}
             </div>
             <Link to={`/members/${sender.id}`} className="text-xs font-medium text-os-accent-ink hover:underline">
               Profile
@@ -181,7 +181,7 @@ export function CoffeeChatRequestPopup() {
             {sender.firstName} gets a notification that the request was accepted. The next step is an email to set a time.
           </p>
           {email && (
-            <div className="mt-4 flex items-center justify-between gap-3 rounded-os-card bg-os-card px-3 py-2 border border-os-container">
+            <div className="mt-4 flex items-center justify-between gap-3 rounded-os-card bg-card px-3 py-2 border border-border">
               <span className="min-w-0 truncate text-sm text-foreground">{email}</span>
               <Button
                 size="sm"

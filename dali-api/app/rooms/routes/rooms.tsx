@@ -338,8 +338,8 @@ function DayTimeline({
   return (
     <div className="isolate max-h-[calc(100dvh-18rem)] min-h-[20rem] overflow-auto">
       <div className="min-w-fit">
-        <div className="sticky top-0 z-[4] flex bg-os-card pb-2">
-          <div className="sticky left-0 z-[1] w-16 shrink-0 bg-os-card" />
+        <div className="sticky top-0 z-[4] flex bg-card pb-2">
+          <div className="sticky left-0 z-[1] w-16 shrink-0 bg-card" />
           {rooms.map((r) => (
             <div key={r.id} className={cn(ROOM_COLUMN, "px-3")}>
               <h2 className="truncate text-base font-semibold text-foreground">{r.name}</h2>
@@ -351,7 +351,7 @@ function DayTimeline({
           ))}
         </div>
         <div className="relative mt-2 flex" style={{ height: (DAY_END_HOUR - DAY_START_HOUR) * HOUR_PX }}>
-          <div className="sticky left-0 z-[3] w-16 shrink-0 bg-os-card">
+          <div className="sticky left-0 z-[3] w-16 shrink-0 bg-card">
             {hours.map((h) => (
               <span
                 key={h}
@@ -447,7 +447,7 @@ function RoomColumn({
   return (
     <div
       role="presentation"
-      className={cn(ROOM_COLUMN, "relative cursor-pointer select-none border-l border-os-container")}
+      className={cn(ROOM_COLUMN, "relative cursor-pointer select-none border-l border-border")}
       onPointerDown={startDrag}
       onPointerMove={(e) => drag && setDrag({ ...drag, to: minutesAt(e) })}
       onPointerUp={endDrag}
@@ -456,7 +456,7 @@ function RoomColumn({
       {hours.map((h) => (
         <div
           key={h}
-          className="pointer-events-none absolute inset-x-0 border-t border-os-container"
+          className="pointer-events-none absolute inset-x-0 border-t border-border"
           style={{ top: (h - DAY_START_HOUR) * HOUR_PX }}
         />
       ))}
@@ -483,7 +483,7 @@ function RoomColumn({
                 <>
                   <span className="block font-medium">{item.title}</span>
                   {bookingWhen(item)}
-                  <span className="block text-os-grey">{organizerName(item)}</span>
+                  <span className="block text-muted-foreground">{organizerName(item)}</span>
                 </>
               ) : null
             }
@@ -494,15 +494,15 @@ function RoomColumn({
               aria-label={`${item.title}, ${when}, ${organizerName(item)}`}
               onClick={(e) => onOpen(item, e.currentTarget.getBoundingClientRect())}
               className={cn(
-                "absolute flex cursor-pointer flex-col overflow-hidden rounded-lg border px-3 text-left text-sm text-foreground transition-colors hover:z-[1] focus:outline-none focus-visible:z-[1] focus-visible:ring-2 focus-visible:ring-os-focus",
+                "absolute flex cursor-pointer flex-col overflow-hidden rounded-lg border px-3 text-left text-sm text-foreground transition-colors hover:z-[1] focus:outline-none focus-visible:z-[1] focus-visible:ring-2 focus-visible:ring-ring",
                 short ? "justify-center py-0.5" : "justify-start py-1.5",
                 item.kind === "meeting"
                   ? "bg-os-accent-ink/15 hover:bg-os-accent-ink/25"
-                  : "bg-os-well hover:bg-os-container",
+                  : "bg-os-well hover:bg-muted",
                 selected && "z-[1] ring-2 ring-os-accent-ink",
                 item.kind === "meeting"
                   ? "border-os-accent-ink/40 hover:border-os-accent-ink"
-                  : "border-os-container hover:border-os-container-hi",
+                  : "border-border hover:border-os-container-hi",
               )}
               style={{
                 top,
@@ -513,10 +513,10 @@ function RoomColumn({
             >
               <span className="flex min-w-0 items-center gap-1">
                 <span className="min-w-0 truncate font-medium">{item.title}</span>
-                {item.recurring && <Repeat className="h-3 w-3 shrink-0 text-os-grey" aria-label="Repeats" />}
+                {item.recurring && <Repeat className="h-3 w-3 shrink-0 text-muted-foreground" aria-label="Repeats" />}
               </span>
               {!short && (
-                <span className="block truncate text-xs text-os-grey">
+                <span className="block truncate text-xs text-muted-foreground">
                   {when} · {organizerName(item)}
                 </span>
               )}

@@ -104,7 +104,7 @@ export function ColumnScopeRow({
         drop.isOver
           ? `${DROP_RING} text-os-accent-ink`
           : isOpen
-            ? "bg-os-container text-foreground"
+            ? "bg-muted text-foreground"
             : "text-foreground hover:bg-os-hover"
       } ${isFocused && !drop.isOver ? "ring-1 ring-inset ring-os-accent-ink/50" : ""}`}
     >
@@ -190,9 +190,9 @@ export function ColumnItemRow({
         drop.isOver || fileDrop.over ? DROP_RING : ""
       } ${
         isSelected
-          ? "bg-os-container text-os-accent-ink"
+          ? "bg-muted text-os-accent-ink"
           : isOpen
-            ? "bg-os-container text-foreground"
+            ? "bg-muted text-foreground"
             : besideActive
               ? "bg-os-accent-ink/10 text-foreground"
               : "text-foreground hover:bg-os-hover"

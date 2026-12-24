@@ -23,12 +23,12 @@ export function NoEditAccess({
     <div className="max-w-md">
       <Lock className="h-8 w-8 text-os-muted" aria-hidden />
       <PageTitle className="mt-4">You can't edit this journey</PageTitle>
-      <p className="mt-2 leading-7 text-os-grey">
+      <p className="mt-2 leading-7 text-muted-foreground">
         Only its owners and the people they add can edit <span className="text-foreground">{journeyName}</span>.
         {owners.length > 0 && " Ask an owner to add you:"}
       </p>
       {owners.length > 0 && (
-        <ul className="mt-4 divide-y divide-os-container">
+        <ul className="mt-4 divide-y divide-border">
           {owners.map((o) => (
             <li key={o.id} className="flex items-center gap-3 py-3">
               <Avatar photoUrl={o.photoUrl} name={o.name} size="sm" />

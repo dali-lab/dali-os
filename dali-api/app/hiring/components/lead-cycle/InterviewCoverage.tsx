@@ -63,14 +63,14 @@ export function BookableSlotsCard({ coverage }: { coverage: CoverageData | null 
       ) : (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {domains.map((d) => (
-            <div key={d.domainId} className="flex flex-col gap-0.5 rounded-os-item bg-os-raised px-4 py-3 border border-os-container">
+            <div key={d.domainId} className="flex flex-col gap-0.5 rounded-os-item bg-popover px-4 py-3 border border-border">
               <span className="text-sm font-semibold text-foreground">{d.domainName}</span>
               {d.blocker ? (
                 <span className="text-sm text-os-amber">
                   No slots. {slotBlockerMessage(d.blocker, { bookingNoticeHours: d.bookingNoticeHours })}
                 </span>
               ) : (
-                <span className="text-sm text-os-grey">
+                <span className="text-sm text-muted-foreground">
                   {d.bookableSlotCount} slot{d.bookableSlotCount === 1 ? '' : 's'} open
                 </span>
               )}
@@ -173,7 +173,7 @@ export function CoverageHeatmap({ coverage }: { coverage: CoverageData | null })
         <table className="text-[11px] border-separate border-spacing-[2px] leading-none">
           <thead>
             <tr>
-              <th className="text-left px-1.5 py-0.5 text-os-grey font-medium sticky left-0 bg-os-card z-10">Time</th>
+              <th className="text-left px-1.5 py-0.5 text-muted-foreground font-medium sticky left-0 bg-card z-10">Time</th>
               {days.map((day) => (
                 <th key={day} className="px-1.5 py-0.5 text-center font-semibold text-foreground/80 whitespace-nowrap">
                   {formatDay(day)}
@@ -184,7 +184,7 @@ export function CoverageHeatmap({ coverage }: { coverage: CoverageData | null })
           <tbody>
             {times.map((time) => (
               <tr key={time}>
-                <td className="px-1.5 py-0.5 text-right text-os-grey font-medium sticky left-0 bg-os-card whitespace-nowrap">
+                <td className="px-1.5 py-0.5 text-right text-muted-foreground font-medium sticky left-0 bg-card whitespace-nowrap">
                   {formatTime(time)}
                 </td>
                 {days.map((day) => {
@@ -225,7 +225,7 @@ export function CoverageHeatmap({ coverage }: { coverage: CoverageData | null })
           </tbody>
         </table>
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-os-grey">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
           <span className="w-3 h-3 rounded-md bg-muted/40 border border-border" />0
         </span>

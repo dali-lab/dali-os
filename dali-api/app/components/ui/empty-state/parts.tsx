@@ -28,7 +28,7 @@ export function Row({ className, width = "w-10" }: { className: string; width?: 
   return (
     <div className={`flex items-center gap-1.5 ${className}`}>
       <div className="h-2.5 w-2 rounded-[2px] bg-os-container-hi" />
-      <div className={`h-1 ${width} rounded-full bg-os-container`} />
+      <div className={`h-1 ${width} rounded-full bg-muted`} />
     </div>
   );
 }
@@ -59,10 +59,10 @@ export function CheckGlyph({ className = "h-3 w-3" }: { className?: string }) {
 
 export function Sheet({ className }: { className: string }) {
   return (
-    <div className={`flex w-[26px] flex-col gap-1 rounded-t-[4px] bg-os-card px-1 py-[5px] ${className}`}>
+    <div className={`flex w-[26px] flex-col gap-1 rounded-t-[4px] bg-card px-1 py-[5px] ${className}`}>
       <div className="h-[3px] w-3.5 rounded-full bg-os-container-hi" />
-      <div className="h-[3px] rounded-full bg-os-container" />
-      <div className="h-[3px] rounded-full bg-os-container" />
+      <div className="h-[3px] rounded-full bg-muted" />
+      <div className="h-[3px] rounded-full bg-muted" />
     </div>
   );
 }

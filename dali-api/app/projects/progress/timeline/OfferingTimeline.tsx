@@ -119,7 +119,7 @@ export function OfferingTimeline({ columns, rows, todayMs, onSelect, emptyText }
                   style={{ left: `${d.at * 100}%`, ...(d.held ? { background: ACCENT } : {}), borderColor: ACCENT }}
                   className={cn(
                     "absolute top-1/2 z-[2] h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2",
-                    !d.held && "bg-os-card",
+                    !d.held && "bg-card",
                     row.muted && "opacity-50",
                   )}
                 />

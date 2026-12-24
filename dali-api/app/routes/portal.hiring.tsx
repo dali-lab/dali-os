@@ -251,7 +251,7 @@ export default function Portal() {
     <div>
       <Confetti trigger={justSubmitted} onFire={handleConfettiFire} />
       {/* Header */}
-      <div className="bg-os-card px-6 py-10">
+      <div className="bg-card px-6 py-10">
         <div>
           <PageTitle>
             {cycleName} application portal

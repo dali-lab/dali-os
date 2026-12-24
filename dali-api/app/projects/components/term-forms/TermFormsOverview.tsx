@@ -70,7 +70,7 @@ export function TermFormsOverview({ rows, needsCore, reuse }: TermFormsOverviewP
       <NeedsCoreList count={needsCore.count} items={items} emptyNote={status} />
       <section className="flex flex-col gap-3" aria-label="Forms">
         <SectionLabel note={formsSummary(rows)}>Forms</SectionLabel>
-        <ol className="overflow-hidden rounded-os-card border border-os-container bg-os-card">
+        <ol className="overflow-hidden rounded-os-card border border-border bg-card">
           {rows.map((row, i) => {
             const progress = rowProgress(row);
             const chip = rowChip(row);
@@ -79,7 +79,7 @@ export function TermFormsOverview({ rows, needsCore, reuse }: TermFormsOverviewP
               <li
                 key={row.slot}
                 className={cn(
-                  "grid grid-cols-[28px_minmax(0,1fr)_auto] gap-x-3 gap-y-2 md:grid-cols-[28px_minmax(0,1fr)_240px_96px_150px] items-center md:gap-4 border-b border-os-container px-4 py-3 last:border-0",
+                  "grid grid-cols-[28px_minmax(0,1fr)_auto] gap-x-3 gap-y-2 md:grid-cols-[28px_minmax(0,1fr)_240px_96px_150px] items-center md:gap-4 border-b border-border px-4 py-3 last:border-0",
                   row.state === "not-open" && !row.term ? "text-os-muted" : "",
                 )}
               >
@@ -93,9 +93,9 @@ export function TermFormsOverview({ rows, needsCore, reuse }: TermFormsOverviewP
                 </span>
                 <Link to={termFormHref(row.slot, row.term?.id)} className="min-w-0">
                   <div className="truncate text-sm font-semibold text-foreground">{TERM_SLOT_CONFIG[row.slot].label}</div>
-                  <div className="truncate text-xs text-os-grey">{rowDetail(row, { reusesFrom })}</div>
+                  <div className="truncate text-xs text-muted-foreground">{rowDetail(row, { reusesFrom })}</div>
                 </Link>
-                <div className="min-w-0 text-xs text-os-grey max-md:col-span-2 max-md:col-start-2">
+                <div className="min-w-0 text-xs text-muted-foreground max-md:col-span-2 max-md:col-start-2">
                   <div className="truncate">{progress.text}</div>
                   {progress.pct !== null && (
                     <ProgressBar pct={progress.pct} tone={row.state === "closed" ? "success" : "accent"} className="mt-1" />

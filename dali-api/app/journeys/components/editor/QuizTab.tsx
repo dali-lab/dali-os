@@ -29,7 +29,7 @@ export function QuizTab({
       <div className="py-8 text-center">
         <ListChecks className="mx-auto h-8 w-8 text-os-muted" aria-hidden />
         <h4 className="mt-3 font-medium">No quiz in this module</h4>
-        <p className="mx-auto mt-1 max-w-xs text-sm text-os-grey">
+        <p className="mx-auto mt-1 max-w-xs text-sm text-muted-foreground">
           Add a short quiz. Learners need to pass it to finish the module.
         </p>
         <button
@@ -77,7 +77,7 @@ export function QuizTab({
     <div className="space-y-5">
       <div>
         <h4 className="font-semibold">{quiz.title || "Untitled quiz"}</h4>
-        {quiz.intro && <p className="mt-1 line-clamp-3 text-sm leading-6 text-os-grey">{quiz.intro}</p>}
+        {quiz.intro && <p className="mt-1 line-clamp-3 text-sm leading-6 text-muted-foreground">{quiz.intro}</p>}
         <p className="mt-2 text-xs text-os-muted">
           {mcCount} multiple choice · {saCount} short answer · pass with {quiz.passingScore}%
         </p>
@@ -93,7 +93,7 @@ export function QuizTab({
 
       {quiz.questions.length > 0 && (
         <section>
-          <h4 className="text-xs font-medium text-os-grey">Questions</h4>
+          <h4 className="text-xs font-medium text-muted-foreground">Questions</h4>
           <ol className="mt-2 space-y-2">
             {quiz.questions.slice(0, PREVIEW_COUNT).map((q, i) => {
               const Icon = q.type === "multiple-choice" ? CircleDot : PenLine;
@@ -117,7 +117,7 @@ export function QuizTab({
         </section>
       )}
 
-      <section className="border-t border-os-container pt-5">
+      <section className="border-t border-border pt-5">
         <button type="button" onClick={() => void removeQuiz()} className={buttonClasses("ghost", "md")}>
           <Trash2 className="h-3.5 w-3.5" aria-hidden />
           Remove quiz

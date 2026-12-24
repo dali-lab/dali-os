@@ -2,9 +2,9 @@ import type { ReactNode } from "react";
 import { StatusMark } from "~/components/ui/Pill";
 import type { StatusMeaning } from "~/lib/status-meaning";
 
-export const BOARD_COLUMN_CLASS = "flex flex-col rounded-os-card border border-os-container bg-os-card";
+export const BOARD_COLUMN_CLASS = "flex flex-col rounded-os-card border border-border bg-card";
 export const BOARD_HEADER_CLASS = "flex items-center justify-between gap-2 px-3 pb-1.5 pt-2.5";
-export const BOARD_CARD_CLASS = "rounded-lg border border-os-container bg-os-raised";
+export const BOARD_CARD_CLASS = "rounded-lg border border-border bg-popover";
 
 export function ColumnTitle({
   meaning,

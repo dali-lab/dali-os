@@ -30,10 +30,10 @@ import { cn } from "~/lib/cn";
 // two pages state a fact the same way.
 
 /** The card the rows sit in. Rows supply their own hairline. */
-export const OS_DETAIL_CARD = "rounded-os-card bg-os-card px-5 border border-os-container";
+export const OS_DETAIL_CARD = "rounded-os-card bg-card px-5 border border-border";
 
 /** Sizing for the glyph a row's label carries. */
-export const OS_DETAIL_ICON = "h-[17px] w-[17px] text-os-grey";
+export const OS_DETAIL_ICON = "h-[17px] w-[17px] text-muted-foreground";
 
 // One label/value row: a muted label with its glyph on the left, the value
 // right-aligned.
@@ -47,8 +47,8 @@ export function DetailRow({
   children: ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 border-b border-os-container py-3 last:border-0">
-      <span className="flex items-center gap-2.5 text-sm text-os-grey">
+    <div className="flex items-center justify-between gap-4 border-b border-border py-3 last:border-0">
+      <span className="flex items-center gap-2.5 text-sm text-muted-foreground">
         {icon}
         {label}
       </span>
@@ -73,8 +73,8 @@ export function DetailEditRow({
   children: ReactNode;
 }) {
   return (
-    <div className="col-span-2 grid grid-cols-subgrid items-center gap-x-6 border-b border-os-container py-3 last:border-0">
-      <span className="flex shrink-0 items-center gap-2.5 text-sm text-os-grey whitespace-nowrap">
+    <div className="col-span-2 grid grid-cols-subgrid items-center gap-x-6 border-b border-border py-3 last:border-0">
+      <span className="flex shrink-0 items-center gap-2.5 text-sm text-muted-foreground whitespace-nowrap">
         {icon}
         {label}
         {infoTip}
@@ -94,7 +94,7 @@ export function HeroClusterLabel({
 }) {
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-xs font-medium text-os-grey">{label}</span>
+      <span className="text-xs font-medium text-muted-foreground">{label}</span>
       <div className="flex flex-wrap items-center gap-2">{children}</div>
     </div>
   );
@@ -227,10 +227,10 @@ export function PageRowControls({ controls }: { controls: PageRowControl[] }) {
 }
 
 const GLYPH_CLASS =
-  "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-os-grey touch:min-h-[40px] touch:min-w-[40px] transition-colors hover:bg-os-hover hover:text-foreground";
+  "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground touch:min-h-[40px] touch:min-w-[40px] transition-colors hover:bg-os-hover hover:text-foreground";
 const KBD_CLASS =
   "touch:hidden rounded-md border border-current/35 px-1 font-mono text-xs leading-4 opacity-80";
-const DIVIDER = <span aria-hidden className="mx-1 h-[18px] w-px shrink-0 bg-os-container" />;
+const DIVIDER = <span aria-hidden className="mx-1 h-[18px] w-px shrink-0 bg-muted" />;
 
 /** One row button: the primary pill, a labeled secondary, or an icon-only one. */
 export function PageRowButton({
@@ -282,7 +282,7 @@ export function PageRowButton({
       </div>
     );
   }
-  const pressed = control.pressed ? "bg-os-hover-strong text-foreground" : "text-os-grey hover:bg-os-hover";
+  const pressed = control.pressed ? "bg-os-hover-strong text-foreground" : "text-muted-foreground hover:bg-os-hover";
   if (iconOnly) {
     return (
       <IconButton
@@ -653,14 +653,14 @@ export function PageTabRow({
             onClick={onSettings}
             aria-pressed={settingsActive}
             className={cn(
-              "h-7 w-7 p-0 text-os-grey hover:bg-os-hover",
+              "h-7 w-7 p-0 text-muted-foreground hover:bg-os-hover",
               settingsActive && "bg-os-hover-strong text-foreground",
             )}
             iconClassName="h-[15px] w-[15px]"
           />
         </div>
       )}
-      {hasTabs && <span data-slot="line" aria-hidden className="order-1 -mt-px h-px basis-full bg-os-container" />}
+      {hasTabs && <span data-slot="line" aria-hidden className="order-1 -mt-px h-px basis-full bg-muted" />}
     </div>
   );
 }

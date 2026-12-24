@@ -20,7 +20,7 @@ describe("TextInput", () => {
   it("emits class names only, so caller utilities are not fighting utility strings", () => {
     const el = input(mount(createElement(TextInput, { className: "w-24 border-os-amber" })));
     expect(el.className).toBe("os-input os-input--field os-input--md w-24 border-os-amber");
-    for (const token of ["w-full", "bg-os-well", "border-os-container", "rounded-lg", "text-inherit"]) {
+    for (const token of ["w-full", "bg-os-well", "border-border", "rounded-lg", "text-inherit"]) {
       expect(el.className.split(" ")).not.toContain(token);
     }
   });

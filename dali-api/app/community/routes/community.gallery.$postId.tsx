@@ -110,7 +110,7 @@ function PostCloseup({ post }: { post: GalleryPostDetail }) {
   const portrait = post.height > post.width;
 
   return (
-    <article className="mx-auto grid w-full max-w-[1040px] overflow-hidden rounded-os-card bg-os-card md:grid-cols-[minmax(0,1.25fr)_minmax(320px,1fr)] border border-os-container">
+    <article className="mx-auto grid w-full max-w-[1040px] overflow-hidden rounded-os-card bg-card md:grid-cols-[minmax(0,1.25fr)_minmax(320px,1fr)] border border-border">
       <div
         className="flex items-center justify-center"
         style={{ backgroundColor: post.color }}
@@ -140,7 +140,7 @@ function PostCloseup({ post }: { post: GalleryPostDetail }) {
             >
               {galleryByline(post.author.name, post.author.classYear)}
             </Link>
-            <p className="text-xs text-os-grey" suppressHydrationWarning>
+            <p className="text-xs text-muted-foreground" suppressHydrationWarning>
               {post.takenAt
                 ? `Taken ${TAKEN_DATE.format(new Date(post.takenAt))} · Posted ${relativeTime(post.createdAt)}`
                 : relativeTime(post.createdAt)}
@@ -150,8 +150,8 @@ function PostCloseup({ post }: { post: GalleryPostDetail }) {
         </header>
 
         {post.hidden && (
-          <div className="flex items-start gap-2.5 rounded-os-item bg-os-container px-3 py-2.5 text-sm text-foreground">
-            <EyeOff className="mt-0.5 h-4 w-4 shrink-0 text-os-grey" aria-hidden />
+          <div className="flex items-start gap-2.5 rounded-os-item bg-muted px-3 py-2.5 text-sm text-foreground">
+            <EyeOff className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
             <p className="min-w-0 flex-1">
               {post.reportCount >= GALLERY_REPORTS_TO_HIDE
                 ? `Hidden after ${post.reportCount} reports.`

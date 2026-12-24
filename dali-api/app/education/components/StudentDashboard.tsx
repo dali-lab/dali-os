@@ -55,7 +55,7 @@ export function StudentDashboard({
   return (
     <div className="flex flex-col gap-8">
       {hasNext && (
-        <section className="rounded-os-card bg-os-card p-5 border border-os-container">
+        <section className="rounded-os-card bg-card p-5 border border-border">
           <h2 className={cn(chrome.sectionTitle, "mb-3")}>
             What&apos;s next
           </h2>
@@ -69,7 +69,7 @@ export function StudentDashboard({
                   <p className="text-sm font-medium text-foreground">
                     Check in to {c.sessionLabel}
                   </p>
-                  <p className="text-sm text-os-grey">
+                  <p className="text-sm text-muted-foreground">
                     {c.offeringTitle} · {formatSessionWhen(c.datetime, c.endsAt, tz)}
                   </p>
                 </div>
@@ -87,7 +87,7 @@ export function StudentDashboard({
                 >
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-foreground">{a.title}</p>
-                    <p className="text-sm text-os-grey">
+                    <p className="text-sm text-muted-foreground">
                       {a.offeringTitle} ·{" "}
                       <span className={overdue ? "font-medium text-destructive" : ""}>
                         {a.dueAt ? `due ${formatDateTime(a.dueAt, tz)}` : "no due date"}
@@ -121,21 +121,21 @@ export function StudentDashboard({
                 <Link
                   key={c.offeringId}
                   to={paths.course(c.offeringId)}
-                  className="flex flex-col gap-3 rounded-os-card bg-os-card p-5 transition-colors hover:bg-os-card-hover border border-os-container"
+                  className="flex flex-col gap-3 rounded-os-card bg-card p-5 transition-colors hover:bg-os-card-hover border border-border"
                 >
                   <div>
                     <p className="text-lg font-semibold text-foreground">{c.title}</p>
-                    <p className="text-sm text-os-grey">{c.type}</p>
+                    <p className="text-sm text-muted-foreground">{c.type}</p>
                   </div>
                   {c.total > 0 ? (
                     <div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-os-container">
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
                         <div
                           className="h-full rounded-full bg-os-accent"
                           style={{ width: `${pct}%` }}
                         />
                       </div>
-                      <p className="mt-1.5 text-sm text-os-grey">
+                      <p className="mt-1.5 text-sm text-muted-foreground">
                         {attendanceCopy(
                           { present: c.attended, excused: 0, held: c.held, total: c.total },
                           "ratio",
@@ -144,7 +144,7 @@ export function StudentDashboard({
                       </p>
                     </div>
                   ) : (
-                    <p className="text-sm text-os-grey">No sessions scheduled yet</p>
+                    <p className="text-sm text-muted-foreground">No sessions scheduled yet</p>
                   )}
                   {c.nextSessionAt && (
                     <p className="text-sm text-os-accent-ink">

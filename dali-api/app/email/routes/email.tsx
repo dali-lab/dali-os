@@ -265,7 +265,7 @@ export default function EmailPage() {
   const railItem = (active: boolean) =>
     cn(
       "flex w-full items-center gap-2.5 rounded-full px-3 py-2 text-left text-sm transition-colors",
-      active ? "bg-os-container font-semibold text-foreground" : "text-os-muted hover:bg-os-hover hover:text-foreground",
+      active ? "bg-muted font-semibold text-foreground" : "text-os-muted hover:bg-os-hover hover:text-foreground",
     );
 
   const loadingList = navigation.state === "loading" && navigation.location?.pathname === "/email";
@@ -292,7 +292,7 @@ export default function EmailPage() {
       )}
 
       {inboxes.length === 0 ? (
-        <div className="mx-auto mt-10 flex max-w-md flex-col items-center gap-3 rounded-os-card bg-os-card p-8 text-center border border-os-container">
+        <div className="mx-auto mt-10 flex max-w-md flex-col items-center gap-3 rounded-os-card bg-card p-8 text-center border border-border">
           <Inbox className="h-8 w-8 text-os-muted" />
           <p className="text-lg font-medium text-foreground">One inbox for all your mail</p>
           <p className="text-sm text-os-muted">
@@ -338,7 +338,7 @@ export default function EmailPage() {
                     className={railItem(data.inbox === a.id)}
                     title={a.address}
                   >
-                    <span className={cn("h-2 w-2 shrink-0 rounded-full", a.connected ? dotFor(a.id) : "bg-os-grey")} />
+                    <span className={cn("h-2 w-2 shrink-0 rounded-full", a.connected ? dotFor(a.id) : "bg-muted-foreground")} />
                     <span className="truncate">{a.label}</span>
                     <UnreadBadge count={data.unread[a.id] ?? 0} className="ml-auto" />
                   </Link>
@@ -440,12 +440,12 @@ export default function EmailPage() {
               )}
             </form>
             {data.feed.errors.length > 0 && (
-              <p className="rounded-lg bg-os-container px-3 py-2 text-xs text-foreground">
+              <p className="rounded-lg bg-muted px-3 py-2 text-xs text-foreground">
                 Couldn't load {data.feed.errors.map(labelFor).join(", ")}. Reconnect it from Inboxes.
               </p>
             )}
 
-            <div className={cn("min-h-0 flex-1 overflow-y-auto rounded-os-card bg-os-card py-2 pl-2 pr-3 border border-os-container", loadingList && "opacity-60")}>
+            <div className={cn("min-h-0 flex-1 overflow-y-auto rounded-os-card bg-card py-2 pl-2 pr-3 border border-border", loadingList && "opacity-60")}>
               {data.view === "drafts" ? (
                 data.drafts.length === 0 ? (
                   <p className="p-6 text-center text-sm text-os-muted">No drafts</p>
@@ -457,7 +457,7 @@ export default function EmailPage() {
                       onClick={() =>
                         d.threadId ? navigate(withParams({ t: `${d.accountId}~${d.threadId}` })) : setComposing(d.id)
                       }
-                      className="flex w-full flex-col gap-0.5 border-b border-os-container px-3 py-3 first:rounded-t-os-item last:rounded-b-os-item last:border-b-0 text-left hover:bg-os-hover"
+                      className="flex w-full flex-col gap-0.5 border-b border-border px-3 py-3 first:rounded-t-os-item last:rounded-b-os-item last:border-b-0 text-left hover:bg-os-hover"
                     >
                       <span className="flex items-center gap-2 text-sm font-medium text-foreground">
                         <Tooltip content={labelFor(d.accountId)}>
@@ -502,7 +502,7 @@ export default function EmailPage() {
                         to={withParams({ t: ref })}
                         preventScrollReset
                         className={cn(
-                          "flex flex-col gap-0.5 border-b border-os-container px-3 py-3 first:rounded-t-os-item last-of-type:rounded-b-os-item last-of-type:border-b-0 hover:bg-os-hover",
+                          "flex flex-col gap-0.5 border-b border-border px-3 py-3 first:rounded-t-os-item last-of-type:rounded-b-os-item last-of-type:border-b-0 hover:bg-os-hover",
                           selectedRef === ref && "bg-os-hover",
                         )}
                       >

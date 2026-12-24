@@ -959,7 +959,7 @@ export function DocumentEditor({
       </PageBarPortal>
     </>
   ) : inPanel ? (
-    <div ref={topBarRef} className="flex items-center justify-end gap-1 text-sm text-os-grey">
+    <div ref={topBarRef} className="flex items-center justify-end gap-1 text-sm text-muted-foreground">
       {statusNodes}
       <PresenceBar />
       {topBarActions}
@@ -1312,7 +1312,7 @@ export function DocumentEditor({
               // A flex column, so the panel inside can fill the height it is given.
               showRecordingInColumn && "dali-recording-rail-sticky dali-recording-rail-width flex flex-col",
               showRecordingInColumn && flat &&
-                "dali-recording-rail-width-flat rounded-xl border border-os-container bg-os-card",
+                "dali-recording-rail-width-flat rounded-xl border border-border bg-card",
             )}
             // A flat note starts partway down the page, so a full-viewport panel would
             // run off the bottom and scroll the page; this leaves room for what sits above it.

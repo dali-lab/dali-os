@@ -73,7 +73,7 @@ export function SearchResults({
               onContextMenu={() => handlers.onContext(hit.item.id)}
               className={`group grid items-center ${FLAT_LIST_GRID} ${t.itemRow} ${t.row} cursor-default select-none rounded-md ${
                 selected.has(hit.item.id)
-                  ? "bg-os-container"
+                  ? "bg-muted"
                   : focusId === hit.item.id
                     ? "bg-os-hover"
                     : "hover:bg-os-hover"

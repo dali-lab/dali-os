@@ -28,3 +28,23 @@ describe("the accent", () => {
     expect(APP_CSS).not.toMatch(/html:root \.(text|border|bg)-/);
   });
 });
+
+describe("one name per color", () => {
+  /** Drawn on guest booking pages too, outside the shell, where the semantic names are the brand's. */
+  const OUTSIDE_THE_SHELL = /^(booking\/(components\/guest|routes\/book\.)|components\/ui\/(floating\/|CodeInput))/;
+
+  it("is the semantic one where there is one", () => {
+    expect(
+      offenders(/(?<![\w-])(?!rounded)[a-z]+(-[a-z]+)?-os-(card|fg|grey|container|bg|raised|red|focus)(?![\w-])/, OUTSIDE_THE_SHELL),
+    ).toEqual([]);
+  });
+
+  it("is mapped onto the os palette inside the shell", () => {
+    const shell = APP_CSS.slice(APP_CSS.indexOf("html.os-shell {"));
+    for (const [name, os] of Object.entries({
+      background: "bg", card: "card", popover: "raised", muted: "container", border: "container",
+      foreground: "fg", "muted-foreground": "grey", destructive: "red", ring: "focus",
+    }))
+      expect(shell).toContain(`--color-${name}: var(--color-os-${os});`);
+  });
+});

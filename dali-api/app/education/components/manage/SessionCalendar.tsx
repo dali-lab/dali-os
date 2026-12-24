@@ -22,8 +22,8 @@ function SessionChip({ s, onOpen, roomy = false }: { s: CalendarSession; onOpen:
       )}
     >
       <span className="truncate text-xs font-semibold text-foreground">{s.label}</span>
-      <span className="truncate text-[11px] text-os-grey">{formatTimeRange(s.start, s.end)}</span>
-      {roomy && s.location && <span className="truncate text-[11px] text-os-grey">{s.location}</span>}
+      <span className="truncate text-[11px] text-muted-foreground">{formatTimeRange(s.start, s.end)}</span>
+      {roomy && s.location && <span className="truncate text-[11px] text-muted-foreground">{s.location}</span>}
     </button>
   );
 }
@@ -48,7 +48,7 @@ function DayCell({
   const shown = tall ? sessions : sessions.slice(0, MAX_MONTH_CHIPS);
   const hidden = sessions.length - shown.length;
   const cellClass = cn(
-    "group flex min-w-0 flex-col gap-1 border-b border-r border-os-container p-1.5",
+    "group flex min-w-0 flex-col gap-1 border-b border-r border-border p-1.5",
     tall ? "min-h-64" : "min-h-28",
     muted && "bg-os-well/60",
   );
@@ -73,7 +73,7 @@ function DayCell({
       className={cn(
         cellClass,
         onNew &&
-          "cursor-pointer transition-colors hover:bg-os-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-os-focus",
+          "cursor-pointer transition-colors hover:bg-os-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
       )}
     >
       <span
@@ -87,7 +87,7 @@ function DayCell({
       {shown.map((s) => (
         <SessionChip key={s.id} s={s} onOpen={onOpen} roomy={tall} />
       ))}
-      {hidden > 0 && <span className="px-1 text-[11px] text-os-grey">{hidden} more</span>}
+      {hidden > 0 && <span className="px-1 text-[11px] text-muted-foreground">{hidden} more</span>}
     </div>
   );
 }
@@ -113,10 +113,10 @@ export function SessionCalendar({
   const inMonth = (day: string) => view === "week" || monthOf(day).month === anchor.month;
 
   return (
-    <div className="overflow-hidden rounded-os-card border border-os-container bg-os-card">
-      <div className="grid grid-cols-7 border-b border-os-container bg-os-well">
+    <div className="overflow-hidden rounded-os-card border border-border bg-card">
+      <div className="grid grid-cols-7 border-b border-border bg-os-well">
         {WEEKDAY_LABELS.map((w, i) => (
-          <div key={w} className="py-2 text-center text-[11px] font-semibold uppercase tracking-wide text-os-grey">
+          <div key={w} className="py-2 text-center text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
             {w}
             {view === "week" && <span className="ml-1 font-normal normal-case">{Number(days[i]!.slice(8, 10))}</span>}
           </div>

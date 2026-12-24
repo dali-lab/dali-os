@@ -70,7 +70,7 @@ function MonthYearField({
   );
 }
 
-const fieldLabel = "flex flex-col gap-1.5 text-xs font-semibold text-os-grey";
+const fieldLabel = "flex flex-col gap-1.5 text-xs font-semibold text-muted-foreground";
 
 /** The job form's fields, controlled so the profile modal and the import
  *  review rows share them. Renders named inputs so a surrounding <form> posts

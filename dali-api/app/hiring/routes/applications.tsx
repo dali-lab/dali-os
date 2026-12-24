@@ -560,7 +560,7 @@ export default function ApplicationsDatabase() {
 
       <div className={cn(panel, "overflow-hidden")}>
         {filteredRows.length === 0 ? (
-          <div className="px-4 py-12 text-center text-sm text-os-grey">
+          <div className="px-4 py-12 text-center text-sm text-muted-foreground">
             {rows.length === 0 ? (
               <>
                 No submissions for {data.selectedCycleName}

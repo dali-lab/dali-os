@@ -74,7 +74,7 @@ export function GalleryAlbumHeader({
     <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
         <PageTitle className="break-words">{album.title}</PageTitle>
-        <p className="text-sm text-os-grey" suppressHydrationWarning>
+        <p className="text-sm text-muted-foreground" suppressHydrationWarning>
           {albumMetaLine(album)}
         </p>
       </div>
@@ -154,7 +154,7 @@ function ChangeCoverDialog({
               aria-pressed={picked === p.id}
               onClick={() => setPicked(p.id)}
               className={cn(
-                "relative block aspect-[4/3] w-full overflow-hidden rounded-os-item focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus",
+                "relative block aspect-[4/3] w-full overflow-hidden rounded-os-item focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 picked === p.id && "ring-2 ring-os-accent-ink",
               )}
               style={{ backgroundColor: p.color }}

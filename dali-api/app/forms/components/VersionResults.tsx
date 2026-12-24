@@ -228,7 +228,7 @@ export function VersionResults({
       {totalCount === 0 ? (
         <>
           {trackerLine}
-          <div className="rounded-os-card bg-os-card border border-os-container">
+          <div className="rounded-os-card bg-card border border-border">
             <ResponsesEmptyState>{`Answers to v${versionNumber} show up here as people submit the form.`}</ResponsesEmptyState>
           </div>
         </>
@@ -256,7 +256,7 @@ export function VersionResults({
 
           {trackerLine}
 
-          <div className="rounded-os-card bg-os-card overflow-hidden border border-os-container">
+          <div className="rounded-os-card bg-card overflow-hidden border border-border">
             {rows.length === 0 ? (
               <ResponsesEmptyState filtered onClear={narrowed ? clearFilters : undefined} />
             ) : (
@@ -286,7 +286,7 @@ export function VersionResults({
                     cell: (r) => (
                       <>
                         {formatDate(r.createdAt)}
-                        {r.edited && <span className="ml-1.5 text-xs text-os-grey">Edited</span>}
+                        {r.edited && <span className="ml-1.5 text-xs text-muted-foreground">Edited</span>}
                       </>
                     ),
                   },

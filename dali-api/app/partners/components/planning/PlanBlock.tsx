@@ -70,7 +70,7 @@ export function PlanBlock({
   };
 
   return (
-    <div className="flex flex-col gap-3 rounded-os-card bg-os-container/40 p-3">
+    <div className="flex flex-col gap-3 rounded-os-card bg-muted/40 p-3">
       <div className="flex items-center justify-between gap-2">
         <div className="text-sm font-semibold text-foreground">{title}</div>
         <span className="text-xs text-muted-foreground">

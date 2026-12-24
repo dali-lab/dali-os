@@ -24,7 +24,7 @@ export default function HelpIndex({ loaderData }: Route.ComponentProps) {
     <HelpLayout nav={nav}>
       <main className="min-w-0 max-w-[760px] flex-1">
         <PageTitle hidden>Help</PageTitle>
-        <p className="mt-3 text-base leading-relaxed text-os-grey">
+        <p className="mt-3 text-base leading-relaxed text-muted-foreground">
           How to find your way around DALI OS and get things done in it.{" "}
           {hasGettingStarted ? (
             <>
@@ -51,10 +51,10 @@ export default function HelpIndex({ loaderData }: Route.ComponentProps) {
             <section
               key={area.key}
               aria-labelledby={`area-${area.key}`}
-              className="flex flex-col gap-3 border-t border-os-container py-5 sm:flex-row sm:gap-6"
+              className="flex flex-col gap-3 border-t border-border py-5 sm:flex-row sm:gap-6"
             >
               <div className="sm:w-48 sm:shrink-0">
-                <h2 id={`area-${area.key}`} className="text-base font-semibold text-os-fg">
+                <h2 id={`area-${area.key}`} className="text-base font-semibold text-foreground">
                   {area.title}
                 </h2>
                 {area.description ? <p className="mt-1 text-sm text-os-muted">{area.description}</p> : null}

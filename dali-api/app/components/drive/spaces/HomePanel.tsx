@@ -58,8 +58,8 @@ function RecentCard({ item, onOpen }: { item: HomeItem; onOpen: (href: string) =
         <RecentPreview item={item} />
       </div>
       <div className="flex min-w-0 flex-col gap-[3px] px-3.5 py-3">
-        <p className="truncate text-sm font-semibold leading-[18px] text-os-fg">{item.title || "Untitled"}</p>
-        <p className="truncate text-xs leading-4 text-os-grey">
+        <p className="truncate text-sm font-semibold leading-[18px] text-foreground">{item.title || "Untitled"}</p>
+        <p className="truncate text-xs leading-4 text-muted-foreground">
           {item.spaceLabel} · {recentMeta(item)}
         </p>
       </div>

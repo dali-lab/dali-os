@@ -139,7 +139,7 @@ export function RequestMeetingModal({
           />
         </div>
 
-        {error && <p className="text-sm text-os-red">{error}</p>}
+        {error && <p className="text-sm text-destructive">{error}</p>}
       </div>
 
       <ModalFooter onCancel={onClose}>

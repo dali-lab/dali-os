@@ -134,7 +134,7 @@ const SECTION_HEADING =
 
 // Both sections share one row: the title link stretches over the whole row, so
 // the row is the button. Anything else clickable in it sits above with z-10.
-const LIST = "overflow-hidden rounded-os-card bg-os-card divide-y divide-border border border-os-container";
+const LIST = "overflow-hidden rounded-os-card bg-card divide-y divide-border border border-border";
 const ROW =
   "relative flex items-center justify-between gap-3 px-5 py-4 transition-colors hover:bg-os-card-hover";
 const ROW_LINK =
@@ -153,7 +153,7 @@ export default function PortalApplications() {
         <EmptyState
           art="application-stack"
           title="You haven't applied to anything yet"
-          className="rounded-os-card bg-os-card py-12 border border-os-container"
+          className="rounded-os-card bg-card py-12 border border-border"
           actions={
             <>
               <Link to="/portal/hiring" className={buttonClasses("primary")}>

@@ -30,7 +30,7 @@ import { ICONS } from "~/components/slides/deck/icon-set";
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="text-xs font-medium text-os-grey">{title}</h3>
+      <h3 className="text-xs font-medium text-muted-foreground">{title}</h3>
       {children}
     </section>
   );
@@ -52,7 +52,7 @@ function Cell({ value, label, align = "left", disabled, onCommit }: { value: str
         if (e.key === "Enter") (e.currentTarget.blur(), e.preventDefault());
         else if (e.key === "Escape") setDraft(value);
       }}
-      className={`w-full min-w-[3.5rem] rounded-md border border-os-container bg-transparent px-1.5 py-1 text-xs text-foreground focus:border-os-accent-ink focus:outline-none disabled:opacity-60 ${align === "right" ? "text-right tabular-nums" : ""}`}
+      className={`w-full min-w-[3.5rem] rounded-md border border-border bg-transparent px-1.5 py-1 text-xs text-foreground focus:border-os-accent-ink focus:outline-none disabled:opacity-60 ${align === "right" ? "text-right tabular-nums" : ""}`}
     />
   );
 }
@@ -129,14 +129,14 @@ export function ChartGrid({ chart, editable, onChange }: { chart: ChartSpec; edi
           )}
         </div>
       )}
-      <p className="text-xs text-os-grey">Paste cells from a spreadsheet to replace the data.{chart.type === "pie" ? " A pie chart uses the first series." : ""}</p>
+      <p className="text-xs text-muted-foreground">Paste cells from a spreadsheet to replace the data.{chart.type === "pie" ? " A pie chart uses the first series." : ""}</p>
     </div>
   );
 }
 
 function ChartSection({ element, editable, onChange }: { element: RenderElement; editable: boolean; onChange: (chart: ChartSpec) => void }) {
   const chart = element.chart;
-  if (!chart) return <p className="text-sm text-os-grey">This chart has no data.</p>;
+  if (!chart) return <p className="text-sm text-muted-foreground">This chart has no data.</p>;
   return (
     <>
       <Section title="Chart type">
@@ -183,7 +183,7 @@ function VideoSection({ element, editable, onChange }: { element: RenderElement;
   const [open, setOpen] = useState(false);
   return (
     <Section title="Video">
-      <p className="break-all text-xs text-os-grey">{element.videoUrl}</p>
+      <p className="break-all text-xs text-muted-foreground">{element.videoUrl}</p>
       <Button variant="secondary" disabled={!editable} onClick={() => setOpen(true)}>
         Change video
       </Button>
@@ -199,14 +199,14 @@ function VideoSection({ element, editable, onChange }: { element: RenderElement;
           }}
         />
       )}
-      <p className="text-xs text-os-grey">Click the poster while presenting to play it.</p>
+      <p className="text-xs text-muted-foreground">Click the poster while presenting to play it.</p>
     </Section>
   );
 }
 
 export function PollSection({ element, editable, onChange }: { element: RenderElement; editable: boolean; onChange: (poll: PollSpec) => void }) {
   const poll = element.poll;
-  if (!poll) return <p className="text-sm text-os-grey">This poll has no question.</p>;
+  if (!poll) return <p className="text-sm text-muted-foreground">This poll has no question.</p>;
   const setOption = (i: number, text: string) => onChange({ ...poll, options: poll.options.map((o, j) => (j === i ? text : o)) });
   return (
     <>
@@ -243,7 +243,7 @@ export function PollSection({ element, editable, onChange }: { element: RenderEl
         disabled={!editable}
         onChange={(e) => onChange({ question: poll.question, options: poll.options, ...(e.target.checked ? { multi: true } : {}) })}
       />
-      <p className="text-xs text-os-grey">People following your presentation can vote. Results show on the slide and in presenter view.</p>
+      <p className="text-xs text-muted-foreground">People following your presentation can vote. Results show on the slide and in presenter view.</p>
     </>
   );
 }
@@ -269,7 +269,7 @@ function PollText({ value, label, max, disabled, onCommit }: { value: string; la
         if (e.key === "Enter") (e.currentTarget.blur(), e.preventDefault());
         else if (e.key === "Escape") setDraft(value);
       }}
-      className="w-full rounded-md border border-os-container bg-transparent px-1.5 py-1 text-xs text-foreground focus:border-os-accent-ink focus:outline-none disabled:opacity-60"
+      className="w-full rounded-md border border-border bg-transparent px-1.5 py-1 text-xs text-foreground focus:border-os-accent-ink focus:outline-none disabled:opacity-60"
     />
   );
 }
@@ -317,7 +317,7 @@ export function HtmlSection({ element, editable, freeform }: { element: RenderEl
         </div>
       </Section>
       <Toggle tone="os" label="Fill slide" checked={element.htmlFill === true} disabled={!editable} onChange={(e) => freeform.onHtmlFill?.(element.id, e.target.checked)} />
-      <p className="text-xs text-os-grey">Runs in a sandbox that can't send requests or see the rest of DALI OS. It can load images over https and scripts from cdnjs.cloudflare.com, cdn.jsdelivr.net and unpkg.com. Double-click the element, press Enter or choose Interact to use it on the stage. Slide size is 1920 by 1080.</p>
+      <p className="text-xs text-muted-foreground">Runs in a sandbox that can't send requests or see the rest of DALI OS. It can load images over https and scripts from cdnjs.cloudflare.com, cdn.jsdelivr.net and unpkg.com. Double-click the element, press Enter or choose Interact to use it on the stage. Slide size is 1920 by 1080.</p>
     </>
   );
 }

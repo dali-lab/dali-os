@@ -279,7 +279,7 @@ export function Composer({
   };
 
   return (
-    <div className="flex flex-col gap-2 rounded-os-card bg-os-card p-3 border border-os-container">
+    <div className="flex flex-col gap-2 rounded-os-card bg-card p-3 border border-border">
       {!threadId && !draftId && connected.length > 1 && (
         <Select
           ariaLabel="From"
@@ -349,7 +349,7 @@ export function Composer({
       {liveSuggestion && (
         <div
           role="status"
-          className="flex flex-col gap-2 rounded-lg border border-os-accent-ink/40 bg-os-raised p-3 motion-safe:animate-area-menu"
+          className="flex flex-col gap-2 rounded-lg border border-os-accent-ink/40 bg-popover p-3 motion-safe:animate-area-menu"
         >
           <span className="flex items-center gap-1.5 text-xs font-semibold text-os-accent-ink">
             <SpellCheck className="h-3.5 w-3.5" />
@@ -399,7 +399,7 @@ export function Composer({
           {attachments.map((att) => (
             <span
               key={att.id}
-              className="inline-flex max-w-full items-center gap-1 rounded-full bg-os-container px-2.5 py-1 text-xs text-foreground"
+              className="inline-flex max-w-full items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs text-foreground"
             >
               <Paperclip className="h-3 w-3 shrink-0" />
               <span className="truncate">{att.filename}</span>
@@ -415,7 +415,7 @@ export function Composer({
             </span>
           ))}
           {uploading > 0 && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-os-container px-2.5 py-1 text-xs text-os-muted">
+            <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs text-os-muted">
               <Paperclip className="h-3 w-3 animate-pulse" />
               Uploading…
             </span>

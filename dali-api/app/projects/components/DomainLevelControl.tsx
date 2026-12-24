@@ -97,7 +97,7 @@ function DomainPopover({
 
 const SECTION = "px-3 pb-1 pt-1.5 text-xs text-muted-foreground";
 const LEVEL_ROW = "flex items-center justify-between gap-3 px-3 py-1.5 text-sm text-foreground";
-const RULE = "my-1 border-os-container";
+const RULE = "my-1 border-border";
 
 function DomainLevelPanel({ domains, allDomains, placement, onChangeLevel, onAddDomain }: Props) {
   const [adding, setAdding] = useState(false);

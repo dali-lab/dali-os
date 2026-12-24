@@ -39,7 +39,7 @@ export function ReviewDetail({ entry }: { entry: ReviewEntry }) {
 
   return (
     <div className="flex flex-col overflow-hidden os-glass rounded-os-card">
-      <header className="flex shrink-0 items-center justify-between gap-4 border-b border-os-container px-4 py-3">
+      <header className="flex shrink-0 items-center justify-between gap-4 border-b border-border px-4 py-3">
         <div className="flex min-w-0 items-center gap-3">
           <Avatar photoUrl={learner.photoUrl} name={learner.name} size="sm" />
           <div className="min-w-0">
@@ -60,7 +60,7 @@ export function ReviewDetail({ entry }: { entry: ReviewEntry }) {
       </header>
 
       <div className="os-form px-5 py-5">
-        <label className="flex flex-col gap-1.5 text-sm text-os-grey">
+        <label className="flex flex-col gap-1.5 text-sm text-muted-foreground">
           <span>Feedback for {firstName}</span>
           <TextArea
             rows={4}
@@ -74,7 +74,7 @@ export function ReviewDetail({ entry }: { entry: ReviewEntry }) {
         {fetcher.data && !fetcher.data.ok && <p className="mt-2 text-sm text-destructive">{fetcher.data.error}</p>}
       </div>
 
-      <div className="shrink-0 border-t border-os-container px-4 py-3">
+      <div className="shrink-0 border-t border-border px-4 py-3">
         {pending ? (
           <div className="flex flex-wrap items-center justify-end gap-2">
             <button
@@ -100,7 +100,7 @@ export function ReviewDetail({ entry }: { entry: ReviewEntry }) {
         ) : (
           <p className={cn("text-sm", submission.status === "approved" ? "text-os-green" : "text-destructive")}>
             {submission.status === "approved" ? "Approved" : "Changes requested"}
-            {submission.reviewerName && <span className="text-os-grey"> by {submission.reviewerName}</span>}
+            {submission.reviewerName && <span className="text-muted-foreground"> by {submission.reviewerName}</span>}
             {submission.reviewedAt && <span className="text-os-muted"> · {relativeTime(submission.reviewedAt)}</span>}
           </p>
         )}

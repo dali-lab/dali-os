@@ -247,8 +247,8 @@ export function RoomLocationField({
                     }}
                     className={cn(
                       "flex w-full items-start gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors",
-                      blocked ? "cursor-not-allowed opacity-50" : "hover:bg-os-container",
-                      i === activeIndex && "bg-os-container",
+                      blocked ? "cursor-not-allowed opacity-50" : "hover:bg-muted",
+                      i === activeIndex && "bg-muted",
                     )}
                     {...getItemProps({
                       // The input's blur would otherwise close the list before

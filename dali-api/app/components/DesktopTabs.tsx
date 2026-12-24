@@ -196,30 +196,30 @@ function SortableTab({
         'group flex h-8 items-center rounded-t-lg text-sm font-medium whitespace-nowrap transition-colors',
         tab.pinned ? 'w-[34px] shrink-0 justify-center' : 'min-w-[72px] shrink grow-0 gap-2 pl-3',
         !tab.pinned && (active ? 'pr-2' : 'pr-3'),
-        active ? 'bg-os-bg text-foreground' : 'text-os-grey hover:bg-os-hover',
+        active ? 'bg-background text-foreground' : 'text-muted-foreground hover:bg-os-hover',
       )}
     >
       {recording ? (
         <span
           data-testid="tab-recording-dot"
           aria-hidden
-          className="pointer-events-none flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-os-red/[0.18]"
+          className="pointer-events-none flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-destructive/[0.18]"
         >
-          <span className="h-2 w-2 rounded-full bg-os-red" />
+          <span className="h-2 w-2 rounded-full bg-destructive" />
         </span>
       ) : tab.emoji ? (
         <span aria-hidden className="pointer-events-none w-4 shrink-0 text-center text-sm leading-none">
           {tab.emoji}
         </span>
       ) : (
-        <Icon className={cn('pointer-events-none h-4 w-4 shrink-0', active ? 'text-foreground' : 'text-os-grey')} />
+        <Icon className={cn('pointer-events-none h-4 w-4 shrink-0', active ? 'text-foreground' : 'text-muted-foreground')} />
       )}
       {!tab.pinned && (
         <>
           <span
             className={cn(
               'pointer-events-none flex-1 truncate text-left',
-              active ? 'font-semibold text-foreground' : 'text-os-grey',
+              active ? 'font-semibold text-foreground' : 'text-muted-foreground',
               (tab.ephemeral || !tab.label) && 'italic',
             )}
           >
@@ -237,7 +237,7 @@ function SortableTab({
               tabActions.close(tab.id)
             }}
             className={cn(
-              'rounded-md p-0.5 text-os-grey hover:bg-os-hover-strong hover:text-foreground',
+              'rounded-md p-0.5 text-muted-foreground hover:bg-os-hover-strong hover:text-foreground',
               active ? 'opacity-100' : 'opacity-0 group-hover:opacity-100',
             )}
           >
@@ -318,7 +318,7 @@ export function DesktopTabStrip({
                 <span
                   aria-hidden
                   className={cn(
-                    'h-4 w-px shrink-0 self-center bg-os-container transition-opacity',
+                    'h-4 w-px shrink-0 self-center bg-muted transition-opacity',
                     (index === activeIndex || index - 1 === activeIndex) && 'opacity-0',
                   )}
                 />
@@ -366,7 +366,7 @@ export function DesktopTabStrip({
           type="button"
           onClick={() => tabActions.newTab()}
           aria-label="New tab"
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-os-grey transition-colors hover:bg-os-hover hover:text-foreground"
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-os-hover hover:text-foreground"
         >
           <Plus className="h-4 w-4" />
         </button>

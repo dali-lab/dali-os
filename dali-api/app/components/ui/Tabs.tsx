@@ -116,7 +116,7 @@ function TabContent({ item }: { item: TabItem | PanelTabItem }) {
   return (
     <>
       {Icon && (
-        <Icon className={cn("h-4 w-4 shrink-0", item.active ? "text-[var(--os-accent-ink)]" : "text-os-grey")} aria-hidden />
+        <Icon className={cn("h-4 w-4 shrink-0", item.active ? "text-[var(--os-accent-ink)]" : "text-muted-foreground")} aria-hidden />
       )}
       {/* The hidden bold copy holds the width, so opening a tab doesn't shift its neighbours. */}
       <span
@@ -129,7 +129,7 @@ function TabContent({ item }: { item: TabItem | PanelTabItem }) {
         <span
           className={cn(
             "text-xs font-medium tabular-nums",
-            item.countTone === "warning" ? "text-os-amber" : item.active ? "text-foreground" : "text-os-grey",
+            item.countTone === "warning" ? "text-os-amber" : item.active ? "text-foreground" : "text-muted-foreground",
           )}
         >
           {item.count}
@@ -143,13 +143,13 @@ function TabContent({ item }: { item: TabItem | PanelTabItem }) {
 function tabClass(item: TabItem | PanelTabItem, size: "sm" | "md", stretch: boolean) {
   return cn(
     "relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-t-lg text-sm transition-colors touch:h-[40px]",
-    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-os-focus",
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
     size === "md" ? "h-[38px]" : "h-[34px]",
     item.icon ? "pl-[11px] pr-[13px]" : "px-[13px]",
     stretch && "flex-1 justify-center",
     item.active
       ? "bg-os-tab font-bold text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-[var(--os-accent-ink)]"
-      : "font-medium text-os-grey hover:bg-os-tab-hover",
+      : "font-medium text-muted-foreground hover:bg-os-tab-hover",
   );
 }
 
@@ -243,7 +243,7 @@ export function Tabs(props: TabsProps) {
     <div
       className={cn(
         "min-w-0",
-        line && "relative w-full before:absolute before:inset-x-0 before:bottom-0 before:h-px before:bg-os-container",
+        line && "relative w-full before:absolute before:inset-x-0 before:bottom-0 before:h-px before:bg-muted",
         className,
       )}
     >

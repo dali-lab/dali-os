@@ -38,8 +38,8 @@ function StepIcon({ status }: { status: SetupStepState["status"] }) {
   if (status === "done") return <CheckCircle2 aria-hidden className={cn(base, "text-os-green")} />;
   if (status === "running") return <Loader2 aria-hidden className={cn(base, "animate-spin text-os-accent-ink")} />;
   if (status === "failed") return <AlertTriangle aria-hidden className={cn(base, "text-os-amber")} />;
-  if (status === "skipped") return <CircleSlash aria-hidden className={cn(base, "text-os-grey")} />;
-  return <Circle aria-hidden className={cn(base, "text-os-grey")} />;
+  if (status === "skipped") return <CircleSlash aria-hidden className={cn(base, "text-muted-foreground")} />;
+  return <Circle aria-hidden className={cn(base, "text-muted-foreground")} />;
 }
 
 function heading(run: SetupRunView, doneCount: number): { title: string; subtitle: string } {
@@ -168,14 +168,14 @@ export function SetupProgress({
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
           <h2 className="text-2xl font-medium text-foreground">{title}</h2>
-          <p className="text-sm text-os-grey">{run.status === "running" ? `${subtitle} ${formatAgo(run.createdAt, now)}` : subtitle}</p>
+          <p className="text-sm text-muted-foreground">{run.status === "running" ? `${subtitle} ${formatAgo(run.createdAt, now)}` : subtitle}</p>
         </div>
-        <span className="shrink-0 pt-2 text-xs font-medium text-os-grey">
+        <span className="shrink-0 pt-2 text-xs font-medium text-muted-foreground">
           {doneCount} of {total} done
         </span>
       </div>
 
-      <ol className="overflow-hidden rounded-os-card bg-os-card border border-os-container">
+      <ol className="overflow-hidden rounded-os-card bg-card border border-border">
         {steps.map(({ key, state }) => {
           const failed = state.status === "failed";
           const muted = state.status === "not_started" || state.status === "skipped";
@@ -187,12 +187,12 @@ export function SetupProgress({
               key={key}
               data-step={key}
               data-status={state.status}
-              className={cn("flex items-center gap-3 border-b border-os-container px-5 py-3 last:border-b-0", failed && "bg-os-amber/10")}
+              className={cn("flex items-center gap-3 border-b border-border px-5 py-3 last:border-b-0", failed && "bg-os-amber/10")}
             >
               <StepIcon status={state.status} />
               <div className="flex min-w-0 flex-1 flex-col">
-                <span className={cn("text-sm font-medium", muted ? "text-os-grey" : "text-foreground")}>{stepTitle(key, state)}</span>
-                <span className="text-xs text-os-grey">{stepDescription(state)}</span>
+                <span className={cn("text-sm font-medium", muted ? "text-muted-foreground" : "text-foreground")}>{stepTitle(key, state)}</span>
+                <span className="text-xs text-muted-foreground">{stepDescription(state)}</span>
                 {failed && state.error && <span className="mt-0.5 text-xs text-foreground">{state.error}</span>}
               </div>
               {state.link && (
@@ -210,14 +210,14 @@ export function SetupProgress({
                   </Button>
                 </div>
               )}
-              {took && <span className="shrink-0 text-xs text-os-grey">{took}</span>}
+              {took && <span className="shrink-0 text-xs text-muted-foreground">{took}</span>}
             </li>
           );
         })}
       </ol>
 
       {run.flyInvite && run.steps.team.status !== "not_started" && (
-        <div className="flex flex-wrap items-center gap-3 text-sm text-os-grey">
+        <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
           <span>Fly invites are sent from Fly.</span>
           {run.flyInvite.emails.length > 0 && (
             <Button

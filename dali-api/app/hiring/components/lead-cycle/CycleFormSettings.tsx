@@ -23,7 +23,7 @@ export function BlindReviewToggle({ anonymizeReview }: { anonymizeReview: boolea
           tone="os"
           defaultChecked={anonymizeReview}
           onChange={(e) => e.currentTarget.form?.requestSubmit()}
-          className="w-full rounded-os-item bg-os-raised px-4 py-3 border border-os-container"
+          className="w-full rounded-os-item bg-popover px-4 py-3 border border-border"
           label={anonymizeReview ? "On" : "Off"}
           description={anonymizeReview ? "Everyone sees “Applicant N” until their domain releases interviews or closes its first delib." : "Everyone sees real names."}
         />
@@ -101,7 +101,7 @@ export function GeneralApplicationSection({
   return (
     <SetupCard title="General application">
       {/* Same line anatomy as a domain's Challenge and Rubric lines. */}
-      <div className="flex flex-col gap-3 rounded-os-item bg-os-raised p-4 border border-os-container">
+      <div className="flex flex-col gap-3 rounded-os-item bg-popover p-4 border border-border">
         <CycleFormRow
           form={applicationForm}
           allForms={allForms}

@@ -29,7 +29,7 @@ export function AddMeetingWhiteboardButton({
   return (
     <>
       <button type="button" className={className} onClick={() => setOpen(true)}>
-        <Shapes className="h-3.5 w-3.5 text-os-grey" /> Add whiteboard
+        <Shapes className="h-3.5 w-3.5 text-muted-foreground" /> Add whiteboard
       </button>
       {open && (
         <AddMeetingWhiteboardModal

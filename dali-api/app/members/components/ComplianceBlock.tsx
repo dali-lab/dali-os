@@ -16,7 +16,7 @@ import type { ProfilePageData } from "~/members/lib/profile-page.server";
 // action attached when a requirement is unmet.
 
 const AGREEMENT_ROW =
-  "flex items-baseline justify-between gap-2 rounded-os-item bg-os-raised px-2.5 py-1.5 border border-os-container";
+  "flex items-baseline justify-between gap-2 rounded-os-item bg-popover px-2.5 py-1.5 border border-border";
 
 export function ComplianceBlock({
   compliance,
@@ -62,7 +62,7 @@ export function ComplianceBlock({
                 : `CE credit outstanding for ${ce.termCode}`}
               <InfoTip content="DALI requires 1 Continuing Education credit per term for all staffed members. Attend a course or workshop in the Education section to earn it." />
             </p>
-            <p className="text-xs text-os-grey">
+            <p className="text-xs text-muted-foreground">
               {ce.credits} of 1 required ·{" "}
               {ce.compliant ? (
                 "Nothing more needed this term."
@@ -85,7 +85,7 @@ export function ComplianceBlock({
       )}
 
       <div className="flex flex-col gap-1.5">
-        <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-widest text-os-grey">
+        <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
           <FileSignature className="h-3 w-3" aria-hidden />
           Agreements signed
         </p>
@@ -100,13 +100,13 @@ export function ComplianceBlock({
                     <span className="block truncate text-sm text-foreground">
                       {a.documentName}
                     </span>
-                    <span className="block truncate text-xs text-os-grey">
+                    <span className="block truncate text-xs text-muted-foreground">
                       {a.context}
                     </span>
                   </span>
                   <time
                     dateTime={a.signedAt}
-                    className="shrink-0 text-xs tabular-nums text-os-grey"
+                    className="shrink-0 text-xs tabular-nums text-muted-foreground"
                   >
                     {new Date(a.signedAt).toLocaleDateString(undefined, {
                       month: "short",
@@ -124,7 +124,7 @@ export function ComplianceBlock({
                   {isSelf ? (
                     <Link
                       to={`/sign/${a.bindingId}`}
-                      className={`${AGREEMENT_ROW} transition-colors hover:bg-os-container`}
+                      className={`${AGREEMENT_ROW} transition-colors hover:bg-muted`}
                     >
                       {body}
                     </Link>
@@ -140,7 +140,7 @@ export function ComplianceBlock({
 
       {staffingForms.length > 0 && (
         <div className="flex flex-col gap-1.5">
-          <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-widest text-os-grey">
+          <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
             <UserCheck className="h-3 w-3" aria-hidden />
             Staffing forms
           </p>
@@ -148,11 +148,11 @@ export function ComplianceBlock({
             {staffingForms.map((f) => (
               <li
                 key={f.slot}
-                className="flex items-baseline justify-between gap-2 rounded-os-item bg-os-raised px-2.5 py-1.5 border border-os-container"
+                className="flex items-baseline justify-between gap-2 rounded-os-item bg-popover px-2.5 py-1.5 border border-border"
               >
                 <span className="min-w-0">
                   <span className="block truncate text-sm text-foreground">{f.slotLabel}</span>
-                  <span className="block truncate text-xs text-os-grey">
+                  <span className="block truncate text-xs text-muted-foreground">
                     {f.submitted && f.submittedAt
                       ? `Submitted ${new Date(f.submittedAt).toLocaleDateString(undefined, {
                           month: "short",
@@ -182,7 +182,7 @@ export function ComplianceBlock({
       {!ce && (
         // Staffed members get the CE line; everyone else gets a word on why
         // it's absent, so its absence doesn't read as "you're fine".
-        <p className="inline-flex items-center gap-1.5 text-xs text-os-grey">
+        <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
           <GraduationCap className="h-3 w-3 shrink-0" aria-hidden />
           No CE credit required — not staffed on a project this term.
         </p>
@@ -192,7 +192,7 @@ export function ComplianceBlock({
 
   if (asCard) {
     return (
-      <article className="rounded-os-card bg-os-card overflow-hidden h-full border border-os-container">
+      <article className="rounded-os-card bg-card overflow-hidden h-full border border-border">
         <div className="flex items-center gap-3 px-5 pt-4 pb-3">
           <span
             className="w-[34px] h-[34px] rounded-lg flex items-center justify-center shrink-0 bg-os-amber/15 text-os-amber"

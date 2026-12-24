@@ -257,7 +257,7 @@ export default function CommunityGallery() {
           <>
             <div ref={sentinel} aria-hidden />
             {loading && (
-              <div className="flex justify-center py-6 text-os-grey">
+              <div className="flex justify-center py-6 text-muted-foreground">
                 <Loader2 className="h-5 w-5 animate-spin" aria-label="Loading more" />
               </div>
             )}
@@ -318,10 +318,10 @@ function AlbumsGrid({ albums }: { albums: AlbumCard[] }) {
 function YearAgoStrip({ yearAgo }: { yearAgo: YearAgo }) {
   const href = galleryFeedHref({ album: yearAgo.albumId });
   return (
-    <section aria-label={`This week in ${yearAgo.year}`} className="flex flex-col gap-3 border-b border-os-container pb-6">
+    <section aria-label={`This week in ${yearAgo.year}`} className="flex flex-col gap-3 border-b border-border pb-6">
       <h2 className="flex flex-wrap items-baseline gap-x-3">
         <span className="text-base font-semibold text-foreground">This week in {yearAgo.year}</span>
-        <span className="text-sm text-os-grey">
+        <span className="text-sm text-muted-foreground">
           {yearAgo.title} · {photoCount(yearAgo.count)}
         </span>
       </h2>
@@ -331,7 +331,7 @@ function YearAgoStrip({ yearAgo }: { yearAgo: YearAgo }) {
             key={p.id}
             to={href}
             aria-label={`Open ${yearAgo.title}`}
-            className="block h-24 shrink-0 overflow-hidden rounded-os-item focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
+            className="block h-24 shrink-0 overflow-hidden rounded-os-item focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             style={{ aspectRatio: `${p.width} / ${p.height}`, backgroundColor: p.color }}
           >
             {p.imageUrl && <img src={p.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />}
@@ -339,7 +339,7 @@ function YearAgoStrip({ yearAgo }: { yearAgo: YearAgo }) {
         ))}
         <Link
           to={href}
-          className="flex h-24 w-24 shrink-0 items-center justify-center rounded-os-item bg-os-container px-2 text-center text-sm font-semibold text-os-accent-ink hover:bg-os-container-hi/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
+          className="flex h-24 w-24 shrink-0 items-center justify-center rounded-os-item bg-muted px-2 text-center text-sm font-semibold text-os-accent-ink hover:bg-os-container-hi/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           Open album
         </Link>
@@ -386,12 +386,12 @@ function FeedEnd({ firstPostAt, onPost }: { firstPostAt: string | null; onPost: 
     : null;
   return (
     <div className="flex flex-col items-center gap-4 pb-4 pt-6">
-      <div className="flex w-full max-w-md items-center gap-4 text-sm text-os-grey">
-        <span className="h-px flex-1 bg-os-container" aria-hidden />
+      <div className="flex w-full max-w-md items-center gap-4 text-sm text-muted-foreground">
+        <span className="h-px flex-1 bg-muted" aria-hidden />
         <span className="shrink-0" suppressHydrationWarning>
           That's everything.{since ? ` First post: ${since}.` : ""}
         </span>
-        <span className="h-px flex-1 bg-os-container" aria-hidden />
+        <span className="h-px flex-1 bg-muted" aria-hidden />
       </div>
       <GalleryPostButton onClick={onPost} />
     </div>

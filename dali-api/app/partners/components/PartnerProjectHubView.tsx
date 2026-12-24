@@ -295,7 +295,7 @@ export function PartnerProjectHubView({
     <div className="flex flex-col gap-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          {contextLine && <p className="text-sm text-os-grey">{contextLine}</p>}
+          {contextLine && <p className="text-sm text-muted-foreground">{contextLine}</p>}
           <PageTitle className="flex items-center gap-2">
             <ProjectIcon iconEmoji={project.iconEmoji} size="lg" />
             <span className="min-w-0 truncate">{project.name}</span>
@@ -341,7 +341,7 @@ export function PartnerProjectHubView({
           Roadmap
         </h2>
         {timelineEpics.length === 0 ? (
-          <div className="rounded-os-card bg-os-card p-5 text-sm text-os-grey border border-os-container">
+          <div className="rounded-os-card bg-card p-5 text-sm text-muted-foreground border border-border">
             Nothing on the roadmap yet. Work will appear here once the team
             plans it.
           </div>
@@ -365,11 +365,11 @@ export function PartnerProjectHubView({
           <Folder className="h-4 w-4" /> Drive
         </h2>
         {isDriveEmpty ? (
-          <div className="rounded-os-card bg-os-card p-5 text-sm text-os-grey border border-os-container">
+          <div className="rounded-os-card bg-card p-5 text-sm text-muted-foreground border border-border">
             The team hasn't shared any documents or files yet.
           </div>
         ) : (
-          <div className="rounded-os-card bg-os-card divide-y divide-os-container border border-os-container">
+          <div className="rounded-os-card bg-card divide-y divide-border border border-border">
             {drive.folders.map((f) => (
               <DriveFolderRow
                 key={f.id}
@@ -394,7 +394,7 @@ export function PartnerProjectHubView({
           <h2 className={cn(chrome.sectionTitle, "mb-3")}>
             Your DALI team{currentTermCode ? ` · ${termCodeLabel(currentTermCode)}` : ""}
           </h2>
-          <div className="rounded-os-card bg-os-card p-5 grid gap-x-6 gap-y-4 sm:grid-cols-2 border border-os-container">
+          <div className="rounded-os-card bg-card p-5 grid gap-x-6 gap-y-4 sm:grid-cols-2 border border-border">
             {team.map((m) => (
               <div key={m.name} className="flex items-center gap-3 min-w-0">
                 <Avatar photoUrl={m.photoUrl} name={m.name} size="md" />
@@ -465,7 +465,7 @@ function WrapUpPanels({ wrapUp }: { wrapUp: PartnerWrapUp }) {
 
   return (
     <>
-      <section className="rounded-os-card bg-os-card p-5 border border-os-container">
+      <section className="rounded-os-card bg-card p-5 border border-border">
         <h2 className={cn(chrome.sectionTitle, "mb-2")}>Continue next term</h2>
         {open ? (
           <p className="text-sm text-foreground">A request for another term is already open.</p>
@@ -486,7 +486,7 @@ function WrapUpPanels({ wrapUp }: { wrapUp: PartnerWrapUp }) {
       </section>
 
       {survey && (
-        <section className="rounded-os-card bg-os-card p-5 border border-os-container">
+        <section className="rounded-os-card bg-card p-5 border border-border">
           <h2 className={cn(chrome.sectionTitle, "mb-3")}>Project survey</h2>
           <PartnerSurveyForm
             surveyForm={survey}

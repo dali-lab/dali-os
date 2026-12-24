@@ -53,7 +53,7 @@ export function SowStatePanel({
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-3">
           <Pill dot={STATE_TONE[sowState]}>{sowState}</Pill>
-          <p className="text-sm text-os-grey">{STATE_HINT[sowState]}</p>
+          <p className="text-sm text-muted-foreground">{STATE_HINT[sowState]}</p>
         </div>
         {canEdit && sowState === "Draft" && (
           <Button variant="primary" onClick={() => void move("Shared")} disabled={moving}>

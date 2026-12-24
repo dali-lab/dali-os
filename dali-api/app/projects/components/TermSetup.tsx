@@ -101,7 +101,7 @@ export function TermSetup({ termId, termCode }: { termId: string; termCode: stri
             </p>
           )}
         </section>
-        <hr className="border-os-container" />
+        <hr className="border-border" />
         <section className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h3 className="text-sm font-medium text-foreground">Agreements{forTerm}</h3>

@@ -55,7 +55,7 @@ export function DeckPicker({ open, onClose, onPick }: { open: boolean; onClose: 
         />
         <div className="mt-3 max-h-80 overflow-y-auto" aria-busy={decks === null}>
           {decks === null ? (
-            <p className="px-2 py-6 text-center text-sm text-os-grey">Loading decks…</p>
+            <p className="px-2 py-6 text-center text-sm text-muted-foreground">Loading decks…</p>
           ) : decks.length === 0 ? (
             query.trim() ? (
               <EmptyState art="search" title="No decks match this search">
@@ -78,7 +78,7 @@ export function DeckPicker({ open, onClose, onPick }: { open: boolean; onClose: 
                     <Presentation className="h-4 w-4 shrink-0 text-os-muted" aria-hidden />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium text-foreground">{deck.title || "Untitled deck"}</span>
-                      <span className="block text-xs text-os-grey">{updated(deck.updatedAt)}</span>
+                      <span className="block text-xs text-muted-foreground">{updated(deck.updatedAt)}</span>
                     </span>
                   </button>
                 </li>

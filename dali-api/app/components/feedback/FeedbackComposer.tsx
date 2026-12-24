@@ -169,9 +169,9 @@ export function useFeedbackComposer({
             Send feedback
           </h2>
           {previewUrl && (
-            <div className="relative overflow-hidden rounded-os-item border border-os-container bg-os-well">
+            <div className="relative overflow-hidden rounded-os-item border border-border bg-os-well">
               <img src={previewUrl} alt="Screenshot" className="max-h-56 w-full object-contain" />
-              <div className="absolute right-1.5 top-1.5 flex gap-1 rounded-os-item bg-os-card/90 p-0.5">
+              <div className="absolute right-1.5 top-1.5 flex gap-1 rounded-os-item bg-card/90 p-0.5">
                 <IconButton label="Retake" icon={Camera} onClick={() => startCapture(true)} />
                 <IconButton
                   label="Remove screenshot"

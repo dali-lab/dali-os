@@ -98,7 +98,7 @@ export function CalendarSettingsModal({
                 className={cn(
                   "flex w-full items-center gap-2 rounded-os-item px-2.5 py-2 text-left text-sm transition-colors",
                   s.id === section
-                    ? "bg-os-container text-foreground"
+                    ? "bg-muted text-foreground"
                     : "text-foreground/80 hover:bg-muted",
                 )}
               >

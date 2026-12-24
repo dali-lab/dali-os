@@ -168,7 +168,7 @@ function CardShell({
   children: React.ReactNode;
 }) {
   return (
-    <section className="flex min-h-[260px] flex-col gap-5 rounded-os-card bg-os-card p-8 border border-os-container">
+    <section className="flex min-h-[260px] flex-col gap-5 rounded-os-card bg-card p-8 border border-border">
       <div>
         <h2 className="text-2xl font-semibold text-foreground">{title}</h2>
         {blurb && <p className="mt-2 text-base text-muted-foreground">{blurb}</p>}

@@ -46,13 +46,13 @@ export function HistoryDrawer({
       )}
       {fetcher.data?.error && <p className="p-5 text-sm text-destructive">{fetcher.data.error}</p>}
       {revisions && revisions.length === 0 && (
-        <div className="flex flex-col items-center gap-2 px-6 py-16 text-center text-sm text-os-grey">
+        <div className="flex flex-col items-center gap-2 px-6 py-16 text-center text-sm text-muted-foreground">
           <History className="h-6 w-6 text-os-muted" aria-hidden />
           Changes you and others make will show up here.
         </div>
       )}
       {revisions && revisions.length > 0 && (
-        <ol className="divide-y divide-os-container">
+        <ol className="divide-y divide-border">
           {revisions.map((r, i) => {
             const { label, icon: Icon } = KIND[r.kind];
             return (
@@ -65,7 +65,7 @@ export function HistoryDrawer({
                   <span className="ml-auto shrink-0 text-xs text-os-muted">{when(r.createdAt)}</span>
                 </div>
                 {r.author && (
-                  <p className="mt-1.5 flex items-center gap-1.5 text-xs text-os-grey">
+                  <p className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
                     <Avatar photoUrl={r.author.photoUrl} name={r.author.name} size="xs" />
                     {r.author.name}
                   </p>

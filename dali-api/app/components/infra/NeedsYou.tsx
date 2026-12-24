@@ -139,8 +139,8 @@ export function NeedsYou({
 
   return (
     <section aria-label="Needs you" className="flex flex-col gap-3">
-      <h2 className="px-1 text-xs font-semibold uppercase tracking-widest text-os-grey">Needs you</h2>
-      <div className="rounded-os-card bg-os-card border border-os-container">
+      <h2 className="px-1 text-xs font-semibold uppercase tracking-widest text-muted-foreground">Needs you</h2>
+      <div className="rounded-os-card bg-card border border-border">
         {items.length === 0 ? (
           <EmptyState>Nothing needs attention right now.</EmptyState>
         ) : (
@@ -148,7 +148,7 @@ export function NeedsYou({
             {items.map((item) => (
               <li
                 key={item.id}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 border-t border-os-container px-4 py-3 first:border-t-0 sm:grid-cols-[6.5rem_1fr_auto] sm:gap-4 sm:px-5"
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 border-t border-border px-4 py-3 first:border-t-0 sm:grid-cols-[6.5rem_1fr_auto] sm:gap-4 sm:px-5"
               >
                 <span className="col-span-2 sm:col-span-1">
                   <Pill dot={TAG_TONE[item.tag]}>
@@ -157,14 +157,14 @@ export function NeedsYou({
                 </span>
                 <span className="min-w-0">
                   <span className="block text-base font-medium text-foreground">{item.title}</span>
-                  <span className="block text-sm text-os-grey">{item.subtitle}</span>
+                  <span className="block text-sm text-muted-foreground">{item.subtitle}</span>
                 </span>
                 <span className="flex items-center gap-2">
                   <Primary item={item} onOpen={() => setOpenId(item.id)} />
                   {item.projectId && (
                     <Link
                       to={`/projects/${item.projectId}/infrastructure`}
-                      className="px-2 text-sm text-os-grey hover:text-foreground"
+                      className="px-2 text-sm text-muted-foreground hover:text-foreground"
                       aria-label={`Open ${item.title}`}
                     >
                       Open

@@ -93,7 +93,7 @@ export function RolesDomainsPage({ data }: { data: Data }) {
 
       <section aria-labelledby="domains-heading" className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3 px-1">
-          <h2 id="domains-heading" className="text-sm font-semibold text-os-grey">
+          <h2 id="domains-heading" className="text-sm font-semibold text-muted-foreground">
             <button
               type="button"
               aria-expanded={domainsOpen}
@@ -122,15 +122,15 @@ export function RolesDomainsPage({ data }: { data: Data }) {
                 aria-pressed={on}
                 onClick={() => setDomainId(on ? null : d.id)}
                 className={cn(
-                  "flex flex-col gap-2 rounded-os-card border bg-os-card px-5 py-4 text-left transition-colors",
+                  "flex flex-col gap-2 rounded-os-card border bg-card px-5 py-4 text-left transition-colors",
                   on ? "border-os-accent-ink" : "border-transparent hover:bg-os-card-hover",
                 )}
               >
                 <span className="flex items-baseline justify-between gap-2">
                   <span className="font-semibold text-foreground">{d.name}</span>
-                  <span className="text-sm tabular-nums text-os-grey">{people.length}</span>
+                  <span className="text-sm tabular-nums text-muted-foreground">{people.length}</span>
                 </span>
-                <span className="truncate text-sm text-os-grey">
+                <span className="truncate text-sm text-muted-foreground">
                   {leads.length ? (
                     `Led by ${leads.map((m) => m.name.split(" ")[0]).join(", ")}`
                   ) : (
@@ -198,7 +198,7 @@ export function RolesDomainsPage({ data }: { data: Data }) {
             {shown.map((m) => (
               <tr
                 key={m.id}
-                className="cursor-pointer border-t border-os-container transition-colors hover:bg-os-card-hover"
+                className="cursor-pointer border-t border-border transition-colors hover:bg-os-card-hover"
                 onClick={() => setSelectedId(m.id)}
               >
                 <td className="px-4 py-3.5 pl-6">
@@ -249,7 +249,7 @@ export function RolesDomainsPage({ data }: { data: Data }) {
                           key={d.domainId}
                           className={cn(
                             "whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs",
-                            d.leadAssignmentId ? "bg-os-accent-ink/15 text-os-accent-ink" : "bg-os-well text-os-grey",
+                            d.leadAssignmentId ? "bg-os-accent-ink/15 text-os-accent-ink" : "bg-os-well text-muted-foreground",
                             domainId === d.domainId && "ring-1 ring-os-accent-ink/60",
                           )}
                         >
@@ -267,7 +267,7 @@ export function RolesDomainsPage({ data }: { data: Data }) {
               </tr>
             ))}
             {visible.length === 0 && (
-              <tr className="border-t border-os-container">
+              <tr className="border-t border-border">
                 <td colSpan={5} className="px-6 py-12 text-center text-sm text-os-muted">
                   No one matches these filters.
                 </td>
@@ -418,7 +418,7 @@ function MemberAccessDrawer({
             {term && <span className="text-xs text-os-muted">{term}</span>}
           </div>
           {m.coreTitles.length === 0 ? (
-            <p className="text-sm text-os-grey">
+            <p className="text-sm text-muted-foreground">
               {viewerIsAdmin ? "Not on Core this term. Add a title to make them Core." : "Not on Core this term."}
             </p>
           ) : (
@@ -479,7 +479,7 @@ function MemberAccessDrawer({
               Level decides staffing and notifies them{term ? ` · leads are for ${term}` : ""}
             </span>
           </div>
-          <ul className="flex flex-col divide-y divide-os-container rounded-os-item bg-os-well">
+          <ul className="flex flex-col divide-y divide-border rounded-os-item bg-os-well">
             {domains.map((d) => {
               const membership = m.domains.find((x) => x.domainId === d.id);
               const options: { value: Level | ""; label: string }[] = [
@@ -488,7 +488,7 @@ function MemberAccessDrawer({
               ];
               return (
                 <li key={d.id} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-4 px-4 py-3">
-                  <span className={cn("text-sm", membership ? "font-semibold text-foreground" : "text-os-grey")}>{d.name}</span>
+                  <span className={cn("text-sm", membership ? "font-semibold text-foreground" : "text-muted-foreground")}>{d.name}</span>
                   <Select<Level | "">
                     value={membership?.level ?? ""}
                     ariaLabel={`${d.name} level`}
@@ -515,7 +515,7 @@ function MemberAccessDrawer({
               <p className="text-xs text-os-muted">Lead roles from other terms</p>
               <ul className="flex flex-wrap gap-2">
                 {m.otherLeads.map((l) => (
-                  <li key={l.id} className="flex items-center gap-1 rounded-full bg-os-well py-1 pl-3 pr-1 text-sm text-os-grey">
+                  <li key={l.id} className="flex items-center gap-1 rounded-full bg-os-well py-1 pl-3 pr-1 text-sm text-muted-foreground">
                     {domainName(l.domainId)} · {l.term}
                     {viewerIsAdmin ? (
                     <button
@@ -523,7 +523,7 @@ function MemberAccessDrawer({
                       disabled={act.busy}
                       onClick={() => act.run({ intent: "remove-domain-lead", assignmentId: l.id }, "Lead role removed")}
                       aria-label={`Remove ${domainName(l.domainId)} lead for ${l.term}`}
-                      className="rounded-full p-1 transition-colors hover:bg-os-container"
+                      className="rounded-full p-1 transition-colors hover:bg-muted"
                     >
                       <X className="h-3 w-3" />
                     </button>
@@ -579,7 +579,7 @@ function ManageDomainsModal({
         onClose={onClose}
       />
       <div className="flex flex-col gap-5">
-        <ul className="flex flex-col divide-y divide-os-container rounded-os-item bg-os-well">
+        <ul className="flex flex-col divide-y divide-border rounded-os-item bg-os-well">
           {domains.map((d) => (
             <li key={d.id} className="flex items-center gap-3 px-4 py-3">
               <div className="min-w-0 flex-1">

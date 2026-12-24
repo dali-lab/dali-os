@@ -65,7 +65,7 @@ function RequestButton({
         <Icon className="h-3.5 w-3.5" />
         {done ? copy.sentLabel : copy.label}
       </button>
-      {state.state === "cooldown" && <p className="max-w-[16rem] text-right text-xs text-os-grey">{cooldownCopy(kind, state.opensAt)}</p>}
+      {state.state === "cooldown" && <p className="max-w-[16rem] text-right text-xs text-muted-foreground">{cooldownCopy(kind, state.opensAt)}</p>}
       {fetcher.data?.error && <p className="text-xs text-destructive">{fetcher.data.error}</p>}
     </div>
   );

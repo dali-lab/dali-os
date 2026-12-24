@@ -86,7 +86,7 @@ export function SpaceHeader({ space, actions, readOnly = false }: { space: Heade
   return (
     <header data-testid="space-header" className="flex flex-wrap items-center gap-4">
       {Fixed ? (
-        <span aria-hidden className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-os-container text-foreground">
+        <span aria-hidden className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground">
           <Fixed className="h-6 w-6" />
         </span>
       ) : (

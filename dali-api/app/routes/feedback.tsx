@@ -182,7 +182,7 @@ function Byline({
           Alum
         </Pill>
       )}
-      <span className="text-xs text-os-grey" suppressHydrationWarning>
+      <span className="text-xs text-muted-foreground" suppressHydrationWarning>
         {relativeTime(at)}
       </span>
       {pagePath && <span className="truncate text-xs text-os-muted">on {pagePath}</span>}
@@ -233,7 +233,7 @@ function PostCard({ post, tagAlumni }: { post: Post; tagAlumni: boolean }) {
           href={post.screenshotUrl}
           target="_blank"
           rel="noreferrer"
-          className="block overflow-hidden rounded-os-item border border-os-container bg-os-well"
+          className="block overflow-hidden rounded-os-item border border-border bg-os-well"
         >
           <img
             src={post.screenshotUrl}

@@ -86,7 +86,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 function Notice({ icon, children }: { icon?: ReactNode; children: ReactNode }) {
   return (
-    <p className="flex items-start gap-2.5 rounded-lg bg-os-raised px-3 py-2.5 text-sm text-os-grey border border-os-container">
+    <p className="flex items-start gap-2.5 rounded-lg bg-popover px-3 py-2.5 text-sm text-muted-foreground border border-border">
       <span className="mt-0.5 shrink-0">{icon ?? <Info className="h-4 w-4" aria-hidden />}</span>
       <span>{children}</span>
     </p>
@@ -151,7 +151,7 @@ function WindowsEditor({
             value={minuteToTime(w.startMinute)}
             onChange={(v) => update(i, { startMinute: timeToMinute(v, w.startMinute) })}
           />
-          <span className="text-sm text-os-grey">to</span>
+          <span className="text-sm text-muted-foreground">to</span>
           <TimeField
             ariaLabel="End time"
             value={minuteToTime(w.endMinute)}
@@ -201,25 +201,25 @@ function GuestPreview({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
-        <h2 className="text-xs font-semibold uppercase tracking-widest text-os-grey">What guests see</h2>
+        <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">What guests see</h2>
         {link && (
           <a href={link.url} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-os-accent-ink hover:underline">
             Open booking page
           </a>
         )}
       </div>
-      <div className="rounded-os-card border border-os-container bg-os-card">
-        <div className="flex items-center gap-3 border-b border-os-container p-4">
+      <div className="rounded-os-card border border-border bg-card">
+        <div className="flex items-center gap-3 border-b border-border p-4">
           <Avatar name={hostName} photoUrl={hostPhotoUrl} size="md" />
           <div className="min-w-0">
             <p className="truncate text-base font-bold text-foreground">{draft.title.trim() || "Untitled link"}</p>
-            <p className="truncate text-sm text-os-grey">
+            <p className="truncate text-sm text-muted-foreground">
               {hostName} · {draft.durations.length ? durationsLabel(draft.durations) : "No length yet"} · {where}
             </p>
           </div>
         </div>
         <div className="p-4">
-          <p className="text-xs font-semibold uppercase tracking-widest text-os-grey">Available days</p>
+          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Available days</p>
           <div className="mt-3 flex items-center justify-between">
             <p className="text-lg font-bold text-foreground">
               {formatInTimeZone(new Date(Date.UTC(year, month, 1)), "UTC", { month: "long", year: "numeric" })}
@@ -250,7 +250,7 @@ function GuestPreview({
           </div>
         </div>
       </div>
-      <p className="text-sm text-os-grey">Highlighted days have open times under the hours and limits you set.</p>
+      <p className="text-sm text-muted-foreground">Highlighted days have open times under the hours and limits you set.</p>
     </div>
   );
 }
@@ -345,7 +345,7 @@ export function LinkEditor(props: LinkEditorProps) {
       >
         <PageTitle>{link ? link.title : "New booking link"}</PageTitle>
         {link && (
-          <div className="flex items-center justify-between gap-3 rounded-lg border border-os-container px-4 py-3">
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-4 py-3">
             <div className="flex min-w-0 items-start gap-3">
               <span
                 aria-hidden
@@ -356,7 +356,7 @@ export function LinkEditor(props: LinkEditorProps) {
                   {paused ? "Paused" : "Taking bookings"} · {upcoming} upcoming
                 </p>
                 {link.nextBookingAt && (
-                  <p className="truncate text-sm text-os-grey">
+                  <p className="truncate text-sm text-muted-foreground">
                     Next:{" "}
                     {formatInTimeZone(link.nextBookingAt, props.timezone, {
                       weekday: "short",
@@ -391,7 +391,7 @@ export function LinkEditor(props: LinkEditorProps) {
               { value: "OfficeHours", label: KIND_LABEL.OfficeHours },
             ]}
           />
-          <p className="text-sm text-os-grey">
+          <p className="text-sm text-muted-foreground">
             {draft.kind === "OneOnOne" ? "One guest books each time." : "Several guests can share a time, up to the seats you set."}
           </p>
           {draft.kind === "OfficeHours" && (
@@ -426,8 +426,8 @@ export function LinkEditor(props: LinkEditorProps) {
                 <span className="os-field-label">Link</span>
                 <span
                   className={cn(
-                    "flex items-center rounded-lg border bg-os-field focus-within:border-os-focus",
-                    failure?.field === "slug" ? "border-destructive" : "border-os-container",
+                    "flex items-center rounded-lg border bg-os-field focus-within:border-ring",
+                    failure?.field === "slug" ? "border-destructive" : "border-border",
                   )}
                 >
                   <span className="shrink-0 pl-3 font-mono text-sm text-os-muted">/book/{handle}/</span>
@@ -448,7 +448,7 @@ export function LinkEditor(props: LinkEditorProps) {
               </label>
               {errorFor("slug") && <FieldError>{errorFor("slug")}</FieldError>}
               {slugChanged && (
-                <p className="text-sm text-os-grey">
+                <p className="text-sm text-muted-foreground">
                   The old link, /book/{handle}/{link!.slug}, keeps working and opens this one.
                 </p>
               )}
@@ -568,7 +568,7 @@ export function LinkEditor(props: LinkEditorProps) {
                   <button type="button" className="text-os-accent-ink hover:underline" onClick={() => set("windows", props.workingWindows)}>
                     Copy working hours
                   </button>
-                  <button type="button" className="text-os-grey hover:underline" onClick={() => set("windows", [])}>
+                  <button type="button" className="text-muted-foreground hover:underline" onClick={() => set("windows", [])}>
                     Clear
                   </button>
                 </div>
@@ -623,13 +623,13 @@ export function LinkEditor(props: LinkEditorProps) {
           />
         </Section>
 
-        <div className="sticky bottom-0 -mx-4 mt-auto flex items-center gap-3 border-t border-os-container bg-os-bg px-4 py-3">
+        <div className="sticky bottom-0 -mx-4 mt-auto flex items-center gap-3 border-t border-border bg-background px-4 py-3">
           {link ? (
             <>
               <Button variant="ghost" tone="danger" onClick={() => actions.requestDelete(link)}>
                 Delete link
               </Button>
-              <span className="ml-auto text-sm text-os-grey" aria-live="polite">
+              <span className="ml-auto text-sm text-muted-foreground" aria-live="polite">
                 {changes > 0 ? `${changes} unsaved ${changes === 1 ? "change" : "changes"}` : ""}
               </span>
               <Button type="submit" disabled={saving || changes === 0}>

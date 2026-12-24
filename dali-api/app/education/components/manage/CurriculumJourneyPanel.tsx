@@ -32,20 +32,20 @@ export function CurriculumJourneyPanel({
   return (
     <section>
       <h2 className="text-lg font-semibold">Journey</h2>
-      <p className="mt-1 max-w-xl text-sm text-os-grey">
+      <p className="mt-1 max-w-xl text-sm text-muted-foreground">
         The self-paced curriculum learners follow between sessions. It shows on the course hub with each student's
         progress.
       </p>
 
       {journey ? (
-        <div className="mt-4 overflow-hidden rounded-os-card bg-os-card border border-os-container">
+        <div className="mt-4 overflow-hidden rounded-os-card bg-card border border-border">
           <div className="flex flex-wrap items-center gap-3 px-4 py-4 sm:px-5">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-os-item bg-os-accent-ink/15 text-os-accent-ink">
               <Map className="h-5 w-5" aria-hidden />
             </span>
             <div className="min-w-0 flex-1">
               <div className="font-semibold text-foreground">{journey.title}</div>
-              <div className="text-xs text-os-grey">
+              <div className="text-xs text-muted-foreground">
                 {journey.domainName} · {journey.isPublished ? "Published" : "Not published"} · {journey.moduleCount}{" "}
                 {journey.moduleCount === 1 ? "module" : "modules"}
               </div>
@@ -68,8 +68,8 @@ export function CurriculumJourneyPanel({
               </Button>
             </Form>
           </div>
-          <div className="flex flex-col gap-2.5 border-t border-os-container px-4 py-4 sm:px-5">
-            <span className="text-xs font-semibold text-os-grey">Who can see it</span>
+          <div className="flex flex-col gap-2.5 border-t border-border px-4 py-4 sm:px-5">
+            <span className="text-xs font-semibold text-muted-foreground">Who can see it</span>
             <div className="max-w-sm">
               <Segmented
                 ariaLabel="Journey visibility"
@@ -97,7 +97,7 @@ export function CurriculumJourneyPanel({
       ) : pairableJourneys.length > 0 ? (
         <JourneyPairPicker journeys={pairableJourneys} />
       ) : (
-        <p className="mt-4 rounded-os-card border border-dashed border-os-container-hi p-4 text-sm italic text-os-grey">
+        <p className="mt-4 rounded-os-card border border-dashed border-os-container-hi p-4 text-sm italic text-muted-foreground">
           No journeys you can pair yet. Create one in Journeys, or duplicate one to make your own copy.
         </p>
       )}
@@ -133,7 +133,7 @@ function JourneyPairPicker({ journeys }: { journeys: PairableJourney[] }) {
   const count = `${shown.length} ${shown.length === 1 ? "journey" : "journeys"}`;
 
   return (
-    <div className="mt-4 flex flex-col gap-3 rounded-os-card bg-os-card p-4 sm:p-5 border border-os-container">
+    <div className="mt-4 flex flex-col gap-3 rounded-os-card bg-card p-4 sm:p-5 border border-border">
       <div className="flex flex-wrap gap-2">
         <SearchInput
           containerClassName="min-w-56 flex-1"
@@ -158,22 +158,22 @@ function JourneyPairPicker({ journeys }: { journeys: PairableJourney[] }) {
         </div>
       </div>
 
-      <p className="text-xs font-semibold uppercase tracking-wide text-os-grey">
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
         {domain === ALL_DOMAINS ? count : `${count} in ${domain}`}
       </p>
 
       {pageRows.length === 0 ? (
-        <p className="py-4 text-center text-sm text-os-grey">No journeys match.</p>
+        <p className="py-4 text-center text-sm text-muted-foreground">No journeys match.</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {pageRows.map((j) => (
-            <li key={j.id} className="flex items-center gap-3 rounded-os-item border border-os-container px-3 py-3 sm:px-4">
+            <li key={j.id} className="flex items-center gap-3 rounded-os-item border border-border px-3 py-3 sm:px-4">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-os-item bg-os-accent-ink/15 text-os-accent-ink">
                 <Map className="h-4 w-4" aria-hidden />
               </span>
               <div className="min-w-0 flex-1">
                 <div className="truncate font-semibold text-foreground">{j.title}</div>
-                <div className="text-xs text-os-grey">
+                <div className="text-xs text-muted-foreground">
                   {j.domainName} · {j.moduleCount} {j.moduleCount === 1 ? "module" : "modules"} ·{" "}
                   {j.publishedAt ? publishedLabel(j.publishedAt) : "Draft"}
                 </div>

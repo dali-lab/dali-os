@@ -107,7 +107,7 @@ export function FormBindingRow({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-sm font-medium text-foreground">{title}</p>
-          <p className="text-sm text-os-grey">{description}</p>
+          <p className="text-sm text-muted-foreground">{description}</p>
         </div>
         {binding && (
           <Link to={`/forms/edit/${binding.formId}`} className="shrink-0 text-sm text-os-accent-ink hover:underline">
@@ -116,7 +116,7 @@ export function FormBindingRow({
         )}
       </div>
       {locked ? (
-        <p className="text-sm text-os-grey">{locked}</p>
+        <p className="text-sm text-muted-foreground">{locked}</p>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
           <bind.Form

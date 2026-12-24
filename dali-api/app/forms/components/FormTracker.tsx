@@ -46,7 +46,7 @@ export function FormTracker({
           style={{ width: `${(counts.responded / counts.expected) * 100}%` }}
         />
       </div>
-      <span className="text-os-grey">
+      <span className="text-muted-foreground">
         <strong className="font-semibold text-foreground">
           {counts.responded} of {counts.expected}
         </strong>{" "}
@@ -115,7 +115,7 @@ function TrackerModal({ formId, onClose }: { formId: string; onClose: () => void
       {!list ? (
         <>
           <ModalHeader titleId={TITLE_ID} title="Not responded" onClose={onClose} />
-          <p className="text-sm text-os-grey">
+          <p className="text-sm text-muted-foreground">
             {loader.state === "idle" && loader.data ? "Nobody is expected to respond." : "Loading…"}
           </p>
         </>
@@ -167,18 +167,18 @@ function TrackerModal({ formId, onClose }: { formId: string; onClose: () => void
                 <Avatar photoUrl={p.photoUrl} name={p.name} size="compact" />
                 <span className="min-w-0 flex-1 truncate text-sm text-foreground">{p.name}</span>
                 {p.dismissed && (
-                  <span className="rounded-full bg-os-well px-2 py-0.5 text-xs text-os-grey">
+                  <span className="rounded-full bg-os-well px-2 py-0.5 text-xs text-muted-foreground">
                     Dismissed
                   </span>
                 )}
-                <span className="max-w-[40%] truncate text-right text-xs text-os-grey">
+                <span className="max-w-[40%] truncate text-right text-xs text-muted-foreground">
                   {p.sources.join(", ")}
                 </span>
               </li>
             ))}
           </ul>
           <div className="mt-6 flex items-center justify-between gap-4">
-            <p className="text-xs text-os-grey">
+            <p className="text-xs text-muted-foreground">
               {block ? reminderBlockMessage(block, lastRemindedAt, now) : dismissedNote(dismissed)}
             </p>
             <Button className="shrink-0" onClick={startComposing} disabled={block !== null}>

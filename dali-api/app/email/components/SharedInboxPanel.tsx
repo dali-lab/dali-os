@@ -69,12 +69,12 @@ export function SharedInboxPanel<T extends SharedInboxThread>({
             {rowIcon ? (
               rowIcon(t)
             ) : dominant === "inbound" ? (
-              <ArrowDownLeft className="h-4 w-4 shrink-0 text-os-grey" />
+              <ArrowDownLeft className="h-4 w-4 shrink-0 text-muted-foreground" />
             ) : (
-              <ArrowUpRight className="h-4 w-4 shrink-0 text-os-grey" />
+              <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground" />
             )}
             <span className="text-sm font-medium text-foreground truncate">{t.subject || emptyLabel}</span>
-            <span className="ml-auto shrink-0 text-xs text-os-grey">
+            <span className="ml-auto shrink-0 text-xs text-muted-foreground">
               {formatDateShort(t.firstAt, tz)}
               {t.firstAt !== t.lastAt ? ` – ${formatDateShort(t.lastAt, tz)}` : ""} ·{" "}
               {rowDetail ? rowDetail(t) : `${count} message${count === 1 ? "" : "s"}`}
@@ -88,7 +88,7 @@ export function SharedInboxPanel<T extends SharedInboxThread>({
               <button
                 type="button"
                 onClick={() => setOpenIndexId(t.indexId)}
-                className={`${PANEL_ROW} flex w-full items-center gap-2 text-left transition-colors hover:bg-os-container`}
+                className={`${PANEL_ROW} flex w-full items-center gap-2 text-left transition-colors hover:bg-muted`}
               >
                 {content}
               </button>

@@ -327,7 +327,7 @@ export function LayoutOS({
             seeAllProps.onClick(e)
             closeBellPanel()
           }}
-          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold text-os-accent-ink hover:bg-os-container"
+          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold text-os-accent-ink hover:bg-muted"
         >
           See all
           <ArrowRight strokeWidth={1.5} className="h-[15px] w-[15px]" aria-hidden />
@@ -342,7 +342,7 @@ export function LayoutOS({
         type="button"
         onClick={toggleRail}
         aria-label="Show sidebar"
-        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-os-grey transition-colors hover:bg-os-hover hover:text-foreground"
+        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-os-hover hover:text-foreground"
       >
         <PanelLeft strokeWidth={1.5} className="h-[18px] w-[18px]" />
       </button>
@@ -401,7 +401,7 @@ export function LayoutOS({
         } as React.CSSProperties
       }
       className={cn(
-        'os-shell flex min-h-screen min-h-dvh flex-col bg-os-bg pt-os-topbar text-foreground md:flex-row md:pt-0',
+        'os-shell flex min-h-screen min-h-dvh flex-col bg-background pt-os-topbar text-foreground md:flex-row md:pt-0',
         // `min-h-dvh` alone is a floor, so a page taller than the window still
         // grows the document — every `min-h-0`/`flex-1` below here can only
         // shrink against a *definite* height. A `fitViewport` page gets one, so
@@ -413,7 +413,7 @@ export function LayoutOS({
       )}
     >
       {!hideRail && (
-        <aside className={`fixed inset-y-0 left-0 ${Z.shell} hidden w-[264px] flex-col border-r border-os-container bg-os-nav md:flex`}>
+        <aside className={`fixed inset-y-0 left-0 ${Z.shell} hidden w-[264px] flex-col border-r border-border bg-os-nav md:flex`}>
           <div className="os-rail-scale h-full">{renderRail(true)}</div>
           <RailEdgeHandle onToggle={toggleRail} />
         </aside>
@@ -424,7 +424,7 @@ export function LayoutOS({
         <div className="flex items-center gap-3">
           <button
             type="button"
-            className="-ml-1.5 inline-flex items-center justify-center p-1.5 text-os-grey hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
+            className="-ml-1.5 inline-flex items-center justify-center p-1.5 text-muted-foreground hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
             aria-label={mobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileNavOpen}
             aria-controls="os-mobile-nav"
@@ -445,7 +445,7 @@ export function LayoutOS({
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
-            className="inline-flex items-center justify-center p-1.5 text-os-grey hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
+            className="inline-flex items-center justify-center p-1.5 text-muted-foreground hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
             aria-label="Search"
             title="Search (⌘K)"
           >
@@ -454,7 +454,7 @@ export function LayoutOS({
           <button
             type="button"
             {...tabClickProps({ url: '/notifications', label: 'My Tasks' })}
-            className="relative inline-flex items-center justify-center p-1.5 text-os-grey hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
+            className="relative inline-flex items-center justify-center p-1.5 text-muted-foreground hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
             aria-label={`My Tasks, ${taskCount} open`}
           >
             <Bell className="h-5 w-5" />
@@ -509,7 +509,7 @@ export function LayoutOS({
         )}
         {/* Sticky because the page bar carries the document toolbar, which used
             to stick on its own (.doc-topbar). */}
-        <div ref={shellHeaderRef} className={`relative sticky top-os-topbar ${Z.shell} shrink-0 bg-os-bg md:top-0`}>
+        <div ref={shellHeaderRef} className={`relative sticky top-os-topbar ${Z.shell} shrink-0 bg-background md:top-0`}>
           {showTabs && (
             <div className="hidden md:block">
               <DesktopTabStrip leading={hideRail ? railToggle : undefined} initial={tabsSnapshot} />

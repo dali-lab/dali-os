@@ -133,7 +133,7 @@ export function Segmented<T extends string>({
             onClick={() => pick(o.value)}
             onKeyDown={(e) => onKeyDown(e, i)}
             className={cn(
-              "relative inline-flex items-center justify-center font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus",
+              "relative inline-flex items-center justify-center font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               "whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50",
               look === "tiles" &&
                 cn(
@@ -152,7 +152,7 @@ export function Segmented<T extends string>({
                     ? cn("text-foreground", !thumb && THUMB)
                     : o.tone === "warning"
                       ? "text-os-amber enabled:hover:bg-os-amber/10"
-                      : "text-os-grey enabled:hover:text-foreground",
+                      : "text-muted-foreground enabled:hover:text-foreground",
                 ),
             )}
           >

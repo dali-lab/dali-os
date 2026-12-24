@@ -85,7 +85,7 @@ export const PARTNER_STAGE_DOT: Record<PartnerStage, string> = {
   Interview: "bg-os-accent",
   Deciding: "bg-os-accent",
   Accepted: "bg-os-green",
-  Rejected: "bg-os-red",
+  Rejected: "bg-destructive",
 };
 
 export function PartnerStagePill({ stage, size = "sm" }: { stage: PartnerStage; size?: PillSize }) {

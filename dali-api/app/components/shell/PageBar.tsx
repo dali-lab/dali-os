@@ -21,7 +21,7 @@ import { RecordingPill } from '~/components/meeting-recorder/RecordingPill'
 import { useIsMobile } from '~/hooks/useIsMobile'
 
 export const PAGE_BAR_BUTTON =
-  'flex h-os-pagebar-btn w-os-pagebar-btn shrink-0 items-center justify-center rounded-lg text-os-grey touch:min-h-[40px] touch:min-w-[40px] transition-[background-color,color,transform] duration-100 hover:bg-os-hover hover:text-foreground motion-safe:active:scale-[0.94] disabled:opacity-40'
+  'flex h-os-pagebar-btn w-os-pagebar-btn shrink-0 items-center justify-center rounded-lg text-muted-foreground touch:min-h-[40px] touch:min-w-[40px] transition-[background-color,color,transform] duration-100 hover:bg-os-hover hover:text-foreground motion-safe:active:scale-[0.94] disabled:opacity-40'
 
 export type PageStar = {
   favorited: boolean
@@ -105,7 +105,7 @@ export function PageBar({
       className={cn(
         // Without the tab strip the bar is taller for air at the window edge;
         // content stays centered so the divider gap matches the top gap.
-        'flex shrink-0 items-center justify-between gap-3 border-b border-os-container bg-os-bg pl-5 pr-3',
+        'flex shrink-0 items-center justify-between gap-3 border-b border-border bg-background pl-5 pr-3',
         tabs ? 'h-os-pagebar' : 'h-[54px]',
       )}
     >

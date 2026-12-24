@@ -85,7 +85,7 @@ export function urgency(sendBy: string, today: string): Urgency {
 export const URGENCY_TEXT: Record<Urgency, string> = {
   overdue: "text-destructive",
   soon: "text-os-amber",
-  later: "text-os-grey",
+  later: "text-muted-foreground",
 };
 
 export function sendByLabel(sendBy: string, today: string): string {

@@ -476,7 +476,7 @@ function FigmaCheckbox({ userId, invited }: { userId: string; invited: boolean }
   return (
     <span onClick={(e) => e.stopPropagation()}>
       <Checkbox
-        className="inline-flex cursor-pointer items-center gap-2 text-sm text-os-grey"
+        className="inline-flex cursor-pointer items-center gap-2 text-sm text-muted-foreground"
         checked={checked}
         disabled={fetcher.state !== "idle"}
         onChange={() =>
@@ -533,7 +533,7 @@ function StartTermCell({
         buttonClassName="w-32" size="sm"
       />
       {fetcher.data?.error && (
-        <span className="text-xs text-os-red">{fetcher.data.error}</span>
+        <span className="text-xs text-destructive">{fetcher.data.error}</span>
       )}
     </span>
   );
@@ -814,7 +814,7 @@ export default function HiringOnboarding() {
       )}
 
       {!selectedCycleId ? (
-        <div className={cn(panel, "py-16 text-center text-base text-os-grey")}>
+        <div className={cn(panel, "py-16 text-center text-base text-muted-foreground")}>
           No application cycles yet.
         </div>
       ) : rows.length === 0 ? (
@@ -823,7 +823,7 @@ export default function HiringOnboarding() {
         <div className={cn(panel, "overflow-hidden")}>
           <div className="overflow-x-auto">
             <table className="w-full text-sm min-w-[900px]">
-              <thead className="text-left text-xs text-os-grey">
+              <thead className="text-left text-xs text-muted-foreground">
                 <tr>
                   <th className="px-6 py-4 font-medium">Member</th>
                   {allCycles && <th className="px-6 py-4 font-medium">Cycle</th>}
@@ -846,7 +846,7 @@ export default function HiringOnboarding() {
                   <tr
                     key={`${r.userId}-${r.cycleId}-${r.domainKey}`}
                     onClick={() => navigate(`/members/${r.userId}`)}
-                    className="cursor-pointer border-t border-os-container transition-colors hover:bg-os-card-hover"
+                    className="cursor-pointer border-t border-border transition-colors hover:bg-os-card-hover"
                   >
                     <td className="px-6 py-3.5">
                       <div className="flex min-w-0 items-center gap-3">
@@ -865,7 +865,7 @@ export default function HiringOnboarding() {
                         </Link>
                       </div>
                     </td>
-                    {allCycles && <td className="px-6 py-3.5 text-os-grey">{r.cycleName}</td>}
+                    {allCycles && <td className="px-6 py-3.5 text-muted-foreground">{r.cycleName}</td>}
                     <td className="px-6 py-3.5">
                       <StartTermCell row={r} candidates={startTermCandidates} />
                     </td>

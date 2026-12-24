@@ -195,7 +195,7 @@ function DailyUsage({
       <fetcher.Form method="post" className="flex flex-wrap items-center gap-2">
         <input type="hidden" name="intent" value="save-cap" />
         <input type="hidden" name="id" value={integrationId} />
-        <label className="flex items-center gap-1.5 text-xs text-os-grey">
+        <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
           Daily cap
           <InfoTip content="Maximum emails this sender may send per UTC day. Leave blank for uncapped." />
           <TextInput
@@ -253,13 +253,13 @@ function SenderRow({ sender: s, canConnect }: { sender: SenderInfo; canConnect: 
   };
 
   return (
-    <li className="grid items-start gap-4 border-t border-os-container px-6 py-5 first:border-t-0 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1.4fr)_auto]">
+    <li className="grid items-start gap-4 border-t border-border px-6 py-5 first:border-t-0 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1.4fr)_auto]">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <p className="font-semibold text-foreground">{s.label}</p>
           <Pill tone={state.tone}>{state.label}</Pill>
         </div>
-        <p className="mt-0.5 text-sm text-os-grey">{s.description}</p>
+        <p className="mt-0.5 text-sm text-muted-foreground">{s.description}</p>
         {s.sendAsEmail ? (
           <p className="mt-1 truncate font-mono text-xs text-os-muted">{s.sendAsEmail}</p>
         ) : (
@@ -278,12 +278,12 @@ function SenderRow({ sender: s, canConnect }: { sender: SenderInfo; canConnect: 
           </p>
         )}
         {s.sendAsEmail && s.purpose === "Hiring" && !s.hostsMeet && (
-          <p className="mt-2 text-xs text-os-grey">
+          <p className="mt-2 text-xs text-muted-foreground">
             Reconnect to grant Calendar access. Online interviews get their Google Meet links from this account.
           </p>
         )}
         {s.sendAsEmail && s.purpose === "Hiring" && !s.readsInbox && (
-          <p className="mt-2 text-xs text-os-grey">
+          <p className="mt-2 text-xs text-muted-foreground">
             Reconnect to grant inbox read access. The applicant email index and thread viewer use it instead of a
             member&apos;s own sign-in.
           </p>

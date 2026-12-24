@@ -48,7 +48,7 @@ export function DriveBulkBar({
       data-testid="drive-bulk-bar"
       onClick={(e) => e.stopPropagation()}
     >
-      <span className="whitespace-nowrap rounded-full bg-os-container px-2.5 py-1 text-xs font-medium text-foreground">
+      <span className="whitespace-nowrap rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-foreground">
         {selectedCount} selected
       </span>
       {hasDownloadable(selectedItems) && (

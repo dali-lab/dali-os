@@ -20,7 +20,7 @@ export function PlanningApplicationPanel({
   return (
     <div className="flex flex-col gap-4">
       {info.continues && (
-        <p className="rounded-os-card bg-os-container/40 p-3 text-sm text-foreground">
+        <p className="rounded-os-card bg-muted/40 p-3 text-sm text-foreground">
           Return of{" "}
           <Link to={`/projects/${info.continues.projectId}`} className="font-medium text-os-accent-ink hover:underline">
             {info.continues.name}

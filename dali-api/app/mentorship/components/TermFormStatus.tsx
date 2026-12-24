@@ -83,7 +83,7 @@ export function FormStateBadge({ done, label, size = "md" }: { done: boolean; la
         className={cn(
           "flex shrink-0 items-center justify-center rounded-full",
           size === "sm" ? "h-3 w-3" : "h-4 w-4",
-          done ? "bg-os-green" : "bg-white ring-1 ring-os-container",
+          done ? "bg-os-green" : "bg-white ring-1 ring-border",
         )}
       >
         {done ? (
@@ -127,9 +127,9 @@ export function WeekFormsDialog({
           <section
             key={`${s.role}-${s.personId}`}
             aria-label={ROLE_FORM_LABEL[s.role]}
-            className="flex min-w-0 flex-col gap-3 rounded-xl bg-os-container/40 p-4"
+            className="flex min-w-0 flex-col gap-3 rounded-xl bg-muted/40 p-4"
           >
-            <header className="flex flex-col gap-0.5 border-b border-os-container pb-3">
+            <header className="flex flex-col gap-0.5 border-b border-border pb-3">
               <span className="text-sm font-semibold text-foreground">{s.formName ?? ROLE_FORM_LABEL[s.role]}</span>
               <span className="text-xs text-muted-foreground">
                 {[s.personName, s.role === "mentor" ? "Mentor" : "Mentee", s.response && formDate(s.response.submittedAt)]
@@ -153,7 +153,7 @@ export function WeekFormsDialog({
                 ))}
               </dl>
             ) : (
-              <p className="text-sm text-os-grey">Not submitted yet.</p>
+              <p className="text-sm text-muted-foreground">Not submitted yet.</p>
             )}
           </section>
         ))}
@@ -211,7 +211,7 @@ export function LinkFormsModal({
             role="tablist"
             aria-label="Domains"
             aria-orientation="vertical"
-            className="flex shrink-0 gap-0.5 overflow-x-auto border-b border-os-container pb-2 sm:w-44 sm:flex-col sm:overflow-visible sm:border-b-0 sm:border-r sm:pb-0 sm:pr-3"
+            className="flex shrink-0 gap-0.5 overflow-x-auto border-b border-border pb-2 sm:w-44 sm:flex-col sm:overflow-visible sm:border-b-0 sm:border-r sm:pb-0 sm:pr-3"
           >
             {domains.map((d) => (
               <button
@@ -223,8 +223,8 @@ export function LinkFormsModal({
                 className={cn(
                   "shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm transition-colors sm:whitespace-normal",
                   d.id === domainId
-                    ? "bg-os-container font-semibold text-foreground"
-                    : "text-os-grey hover:text-foreground",
+                    ? "bg-muted font-semibold text-foreground"
+                    : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 {d.label}

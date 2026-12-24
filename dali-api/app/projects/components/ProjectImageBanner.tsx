@@ -264,7 +264,7 @@ export function ProjectImageBanner({
         className="hidden"
       />
 
-      {error && <p className="text-xs text-os-red">{error}</p>}
+      {error && <p className="text-xs text-destructive">{error}</p>}
 
       <PhotoCropModal
         open={cropSrc !== null}

@@ -26,7 +26,7 @@ export function StepEditor({
   return (
     <li className="os-glass-well rounded-os-item p-3">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="flex items-center gap-2 text-xs font-medium tabular-nums text-os-grey">
+        <span className="flex items-center gap-2 text-xs font-medium tabular-nums text-muted-foreground">
           Step {index + 1}
           {passesWithStarter && step.check.trim() && (
             <Tooltip content="Learners won't need to change anything to pass it.">

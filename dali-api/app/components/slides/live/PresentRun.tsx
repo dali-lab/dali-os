@@ -158,7 +158,7 @@ export function PresentFollower({ pageId, deck, onLeave }: { pageId: string; dec
   const follow = useFollowDeck(pageId);
   if (!follow.active || !follow.presenter) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 text-sm text-os-grey" role="status">
+      <div className="flex h-full flex-col items-center justify-center gap-3 text-sm text-muted-foreground" role="status">
         <p>{follow.ready ? "Nobody is presenting right now." : "Checking for a presentation..."}</p>
         <Link to={deckUrl(pageId)}>
           <Button variant="secondary">

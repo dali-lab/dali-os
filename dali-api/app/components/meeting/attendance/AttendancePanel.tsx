@@ -19,7 +19,7 @@ function Section({ title, count, children }: { title: string; count: number; chi
   if (count === 0) return null;
   return (
     <section className="flex flex-col gap-1" aria-label={title}>
-      <h3 className="px-2 text-xs font-semibold uppercase tracking-[0.08em] text-os-grey">
+      <h3 className="px-2 text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
         {title} · {count}
       </h3>
       {children}
@@ -57,7 +57,7 @@ function Row({
             {you && <span className="text-os-muted"> (you)</span>}
           </span>
         </AttendanceHoverCard>
-        {reasonLine && <p className="truncate text-xs text-os-grey">{reasonLine}</p>}
+        {reasonLine && <p className="truncate text-xs text-muted-foreground">{reasonLine}</p>}
       </div>
       {note && <span className="hidden shrink-0 text-xs text-os-muted sm:inline">{note}</span>}
       {row.status === "Here" && row.late && <LatePill />}
@@ -139,16 +139,16 @@ export function AttendancePanel({
       <div className="flex flex-col gap-2 px-2">
         <p className="text-2xl font-semibold tabular-nums text-foreground">
           {summary.here}
-          <span className="font-normal text-os-grey"> of {summary.denominator} here</span>
+          <span className="font-normal text-muted-foreground"> of {summary.denominator} here</span>
         </p>
         <ProgressBar pct={pct} />
         {counts && (
-          <p className="text-xs text-os-grey" data-testid="attendance-summary-line">
+          <p className="text-xs text-muted-foreground" data-testid="attendance-summary-line">
             {counts}
           </p>
         )}
         {locked && (
-          <p className="flex items-center gap-1.5 text-xs text-os-grey">
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <Lock className="h-3.5 w-3.5" aria-hidden /> {lockedLine(data.changeWindowEndsAt)}
           </p>
         )}
@@ -173,7 +173,7 @@ export function AttendancePanel({
                   <Avatar photoUrl={photoById.get(q.userId) ?? null} name={q.name} size="compact" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm text-foreground">{q.name}</p>
-                    <p className="truncate text-xs text-os-grey">“{q.reason}”</p>
+                    <p className="truncate text-xs text-muted-foreground">“{q.reason}”</p>
                   </div>
                 </div>
               )}
@@ -243,9 +243,9 @@ export function AttendancePanel({
         </ul>
       </Section>
 
-      {rows.length === 0 && <p className="px-2 text-sm text-os-grey">Nobody is invited to this meeting yet.</p>}
+      {rows.length === 0 && <p className="px-2 text-sm text-muted-foreground">Nobody is invited to this meeting yet.</p>}
 
-      <p className="border-t border-os-container px-2 pt-3 text-xs text-os-muted">{TIMES_RULE}</p>
+      <p className="border-t border-border px-2 pt-3 text-xs text-os-muted">{TIMES_RULE}</p>
     </div>
   );
 }

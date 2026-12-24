@@ -384,7 +384,7 @@ export function EventComposer({
             Sticky + opaque so it stays grabbable if the form scrolls. */}
         <div
           data-drag-handle
-          className="sticky top-0 z-[1] flex cursor-move select-none items-center justify-between rounded-t-xl border-b border-os-container bg-os-well px-4 py-2.5"
+          className="sticky top-0 z-[1] flex cursor-move select-none items-center justify-between rounded-t-xl border-b border-border bg-os-well px-4 py-2.5"
         >
           <div className="flex items-center gap-1.5">
             <GripVertical className="h-4 w-4 text-os-muted" />
@@ -394,14 +394,14 @@ export function EventComposer({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded-os-item p-1.5 text-os-grey transition-colors hover:bg-os-container hover:text-foreground"
+            className="rounded-os-item p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {dests.length === 0 ? (
-          <p className="px-4 py-5 text-sm text-os-grey">
+          <p className="px-4 py-5 text-sm text-muted-foreground">
             Connect a Google Calendar you can write to first (Settings → Calendar).
           </p>
         ) : (
@@ -492,7 +492,7 @@ export function EventComposer({
 
             {/* When — all-day toggle + start/end */}
             <div className="flex items-start gap-3">
-              <Clock className="mt-2 h-4 w-4 shrink-0 text-os-grey" />
+              <Clock className="mt-2 h-4 w-4 shrink-0 text-muted-foreground" />
               <div className="flex min-w-0 flex-1 flex-col gap-2">
                 <label className="flex items-center gap-2 text-sm text-foreground">
                   <Checkbox checked={allDay} onChange={() => setAllDay((v) => !v)} /> All day
@@ -500,7 +500,7 @@ export function EventComposer({
                 {allDay ? (
                   <div className="flex items-center gap-2 text-sm">
                     <DateField mode="date" value={dStart} onChange={setDStart} ariaLabel="Start date" className="min-w-0 flex-1" />
-                    <span className="text-os-grey">to</span>
+                    <span className="text-muted-foreground">to</span>
                     <DateField mode="date" value={dEnd} onChange={setDEnd} ariaLabel="End date" className="min-w-0 flex-1" />
                   </div>
                 ) : (
@@ -508,13 +508,13 @@ export function EventComposer({
                     <DateField mode="date" value={date} onChange={setDate} ariaLabel="Date" className="w-full" />
                     <div className="flex items-center gap-2">
                       <TimeComboField value={startTime} onChange={setStartTime} ariaLabel="Start time" className="min-w-0 flex-1" />
-                      <span className="text-os-grey">–</span>
+                      <span className="text-muted-foreground">–</span>
                       <TimeComboField value={endTime} onChange={setEndTime} ariaLabel="End time" className="min-w-0 flex-1" />
                     </div>
                   </div>
                 )}
                 {guestCtx?.notes && base && startIso !== base.startIso && (
-                  <p className="text-xs text-os-grey">{RESCHEDULE_NOTES_LINE}</p>
+                  <p className="text-xs text-muted-foreground">{RESCHEDULE_NOTES_LINE}</p>
                 )}
                 {/* The popover is too narrow for the availability grid; hand
                     off to the full editor, which draws it beside the form. */}
@@ -532,10 +532,10 @@ export function EventComposer({
 
             {/* Calendar destination */}
             <div className="flex items-center gap-3">
-              <CalendarIcon className="h-4 w-4 shrink-0 text-os-grey" />
+              <CalendarIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
               <div className="min-w-0 flex-1">
                 {editing ? (
-                  <span className={"block py-1.5 text-sm text-os-grey"}>
+                  <span className={"block py-1.5 text-sm text-muted-foreground"}>
                     {dests.find((d) => d.value === destination)?.label ?? "This calendar"}
                   </span>
                 ) : (
@@ -550,14 +550,14 @@ export function EventComposer({
               </div>
             </div>
 
-            <div className="my-0.5 border-t border-os-container" />
+            <div className="my-0.5 border-t border-border" />
 
             {/* Guests — only for a DALI meeting the viewer manages. Editing the
                 list here reconciles the roster, notifies added/removed guests,
                 and re-syncs the Google event via the meeting update path. */}
             {canManageMeeting && (
               <div className="flex items-start gap-3">
-                <UsersRound className="mt-2 h-4 w-4 shrink-0 text-os-grey" />
+                <UsersRound className="mt-2 h-4 w-4 shrink-0 text-muted-foreground" />
                 <div className="min-w-0 flex-1">
                   {guestCtx ? (
                     <ParticipantPicker
@@ -575,7 +575,7 @@ export function EventComposer({
                       onChangeGuestEmails={guestCtx.meeting.googleSynced ? setGuestEmails : undefined}
                     />
                   ) : (
-                    <span className="text-sm text-os-grey">Loading guests…</span>
+                    <span className="text-sm text-muted-foreground">Loading guests…</span>
                   )}
                 </div>
               </div>
@@ -583,7 +583,7 @@ export function EventComposer({
 
             {/* Location */}
             <div className="flex items-center gap-3">
-              <MapPin className="h-4 w-4 shrink-0 text-os-grey" />
+              <MapPin className="h-4 w-4 shrink-0 text-muted-foreground" />
               <TextInput
                 name="location"
                 value={location}
@@ -596,7 +596,7 @@ export function EventComposer({
             {/* Google Meet, for an event saved without one */}
             {canAddMeet && (
               <div className="flex items-center gap-3">
-                <Video className="h-4 w-4 shrink-0 text-os-grey" />
+                <Video className="h-4 w-4 shrink-0 text-muted-foreground" />
                 {addMeet && <input type="hidden" name="addMeet" value="1" />}
                 <Checkbox
                   checked={addMeet}
@@ -609,7 +609,7 @@ export function EventComposer({
 
             {/* Description */}
             <div className="flex items-start gap-3">
-              <AlignLeft className="mt-2 h-4 w-4 shrink-0 text-os-grey" />
+              <AlignLeft className="mt-2 h-4 w-4 shrink-0 text-muted-foreground" />
               <TextArea
                 name="description"
                 value={description}
@@ -623,9 +623,9 @@ export function EventComposer({
             {/* Repeat */}
             {isRecurring && !trackedLocked ? (
               <div className="flex items-start gap-3">
-                <Repeat className="mt-0.5 h-4 w-4 shrink-0 text-os-grey" />
+                <Repeat className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                 <div className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
-                  <span className="text-os-grey">Repeating event. Apply to</span>
+                  <span className="text-muted-foreground">Repeating event. Apply to</span>
                   <Segmented
                     className="w-fit"
                     ariaLabel="Repeating event. Apply to"
@@ -641,7 +641,7 @@ export function EventComposer({
               </div>
             ) : !editing ? (
               <div className="flex items-center gap-3">
-                <Repeat className="h-4 w-4 shrink-0 text-os-grey" />
+                <Repeat className="h-4 w-4 shrink-0 text-muted-foreground" />
                 <div className="min-w-0 flex-1">
                   <RepeatField
                     value={repeat}
@@ -683,7 +683,7 @@ export function EventComposer({
 
             {fetcher.data?.error && <p className="text-xs text-destructive">{fetcher.data.error}</p>}
             {editing && !canEdit && !(passThrough && access === null) && (
-              <p className="text-xs text-os-grey">{tracked ? trackedMessage : "This event is read-only."}</p>
+              <p className="text-xs text-muted-foreground">{tracked ? trackedMessage : "This event is read-only."}</p>
             )}
             {editing && tracked && !trackedLocked && <p className="text-xs text-muted-foreground">{TRACKED_SAVES_TO_GOOGLE}</p>}
 

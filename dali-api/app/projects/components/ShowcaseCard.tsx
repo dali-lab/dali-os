@@ -10,7 +10,7 @@ export function ShowcaseCard({ showcase }: { showcase: ShowcaseCardData }) {
   return (
     <Link
       to={`/projects/${showcase.id}/showcase`}
-      className="group flex h-full flex-col overflow-hidden rounded-os-card bg-os-card transition-[background-color,transform,box-shadow] duration-300 ease-[cubic-bezier(0.2,0.8,0.3,1)] hover:bg-os-card-hover hover:shadow-[0_12px_28px_-10px_var(--color-os-shadow)] hover:duration-200 motion-safe:hover:-translate-y-1 border border-os-container"
+      className="group flex h-full flex-col overflow-hidden rounded-os-card bg-card transition-[background-color,transform,box-shadow] duration-300 ease-[cubic-bezier(0.2,0.8,0.3,1)] hover:bg-os-card-hover hover:shadow-[0_12px_28px_-10px_var(--color-os-shadow)] hover:duration-200 motion-safe:hover:-translate-y-1 border border-border"
     >
       <div className="relative min-h-0 flex-1 overflow-hidden">
         {showcase.coverUrl ? (
@@ -35,9 +35,9 @@ export function ShowcaseCard({ showcase }: { showcase: ShowcaseCardData }) {
       <div className="flex flex-col gap-1.5 p-4">
         <span className="truncate text-lg text-foreground">{showcase.name}</span>
         {showcase.tagline && (
-          <span className="line-clamp-2 text-sm text-os-grey">{showcase.tagline}</span>
+          <span className="line-clamp-2 text-sm text-muted-foreground">{showcase.tagline}</span>
         )}
-        <span className="flex min-w-0 items-center gap-2 text-xs text-os-grey">
+        <span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
           {showcase.year && <span className="shrink-0 font-semibold">{showcase.year}</span>}
           {showcase.partners.length > 0 && (
             <span className="truncate">{showcase.partners.join(", ")}</span>

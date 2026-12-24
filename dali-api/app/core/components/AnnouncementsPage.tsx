@@ -130,7 +130,7 @@ export function AnnouncementsPage({ data }: { data: AnnouncementsData }) {
               key={a.id}
               className={cn(
                 "grid gap-4 px-6 py-5 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_auto] md:items-center",
-                i > 0 && "border-t border-os-container",
+                i > 0 && "border-t border-border",
               )}
             >
               <div className="min-w-0">
@@ -138,7 +138,7 @@ export function AnnouncementsPage({ data }: { data: AnnouncementsData }) {
                   <span className="min-w-0 truncate font-semibold text-foreground">{a.title}</span>
                   <Pill dot={STATUS[a.status].dot}>{STATUS[a.status].label}</Pill>
                 </p>
-                {a.body && <p className="mt-0.5 truncate text-sm text-os-grey">{a.body}</p>}
+                {a.body && <p className="mt-0.5 truncate text-sm text-muted-foreground">{a.body}</p>}
                 <p className="mt-1.5 text-xs text-os-muted">
                   {a.audience} · {a.author} ·{" "}
                   {a.status === "sent" ? `Sent ${fmt(a.sendAt, DAY)}` : `${a.status === "failed" ? "Was due to send" : "Sends"} ${fmt(a.sendAt, WHEN)}`}
@@ -149,7 +149,7 @@ export function AnnouncementsPage({ data }: { data: AnnouncementsData }) {
               {a.status === "sent" ? (
                 <Completion done={a.completed} total={a.recipients} due={a.dueAt} title={a.title} />
               ) : (
-                <div className="text-sm text-os-grey">
+                <div className="text-sm text-muted-foreground">
                   {a.recipients} {a.recipients === 1 ? "recipient" : "recipients"}
                   {a.dueAt && <span className="text-os-muted"> · due {fmt(a.dueAt, DAY)}</span>}
                 </div>
@@ -178,7 +178,7 @@ function Completion({ done, total, due, title }: { done: number; total: number; 
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex justify-between text-sm">
-        <span className="text-os-grey">{due ? `Done · due ${fmt(due, DAY)}` : "Seen"}</span>
+        <span className="text-muted-foreground">{due ? `Done · due ${fmt(due, DAY)}` : "Seen"}</span>
         <span className="tabular-nums text-foreground">
           {done}/{total}
         </span>
@@ -189,7 +189,7 @@ function Completion({ done, total, due, title }: { done: number; total: number; 
         aria-valuemin={0}
         aria-valuemax={total}
         aria-valuenow={done}
-        className="h-1.5 overflow-hidden rounded-full bg-os-container"
+        className="h-1.5 overflow-hidden rounded-full bg-muted"
       >
         <div className="h-full rounded-full bg-os-accent" style={{ width: `${pct}%` }} />
       </div>
@@ -427,13 +427,13 @@ export function Composer({
             editable
             onChange={setBodyBlocks}
             placeholder="Select text to format it or add a link"
-            className="min-h-[8rem] rounded-lg border border-os-container bg-os-raised px-1 py-1.5 text-sm text-foreground focus-within:border-os-accent-ink"
+            className="min-h-[8rem] rounded-lg border border-border bg-popover px-1 py-1.5 text-sm text-foreground focus-within:border-os-accent-ink"
           />
           <span className="text-xs text-os-muted">Formatting and links carry through to the email.</span>
         </div>
 
         <fieldset className="flex flex-col gap-3">
-          <legend className="mb-2 text-sm text-os-grey">Send to</legend>
+          <legend className="mb-2 text-sm text-muted-foreground">Send to</legend>
           <div className="flex flex-wrap gap-2">
             <ToggleChip on={allMembers} onToggle={() => setAllMembers((v) => !v)}>
               Whole lab · {data.members.length}
@@ -486,7 +486,7 @@ export function Composer({
           <DateField mode="datetime-local" value={dueAt} onChange={setDueAt} ariaLabel="Due date" className="sm:w-64" buttonClassName="w-full" />
         </label>
 
-        <div className="flex flex-col gap-3 rounded-os-item bg-os-raised p-4 border border-os-container">
+        <div className="flex flex-col gap-3 rounded-os-item bg-popover p-4 border border-border">
           <div className="flex items-center justify-between gap-4">
             <span className="text-sm text-foreground">Schedule for later</span>
             <Toggle tone="os" checked={sendLater} onChange={(e) => setSendLater(e.target.checked)} aria-label="Schedule for later" />

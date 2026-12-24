@@ -130,7 +130,7 @@ export function FileViewer({ files, index, onIndexChange, open, onClose }: Props
       {files.length > 1 && (
         <>
           <IconButton label="Previous" icon={ChevronLeft} disabled={index === 0} onClick={() => go(-1)} />
-          <span className="text-sm tabular-nums text-os-grey">
+          <span className="text-sm tabular-nums text-muted-foreground">
             {index + 1} of {files.length}
           </span>
           <IconButton label="Next" icon={ChevronRight} disabled={index === files.length - 1} onClick={() => go(1)} />
@@ -139,7 +139,7 @@ export function FileViewer({ files, index, onIndexChange, open, onClose }: Props
       {zoomable && (
         <>
           <IconButton label="Zoom out" shortcut="-" icon={ZoomOut} disabled={zoom.scale <= MIN_SCALE} onClick={() => setZoom((z) => zoomBy(z, 1 / ZOOM_STEP))} />
-          <span className="w-12 text-center text-sm tabular-nums text-os-grey" aria-live="polite">
+          <span className="w-12 text-center text-sm tabular-nums text-muted-foreground" aria-live="polite">
             {Math.round(zoom.scale * 100)}%
           </span>
           <IconButton label="Zoom in" shortcut="+" icon={ZoomIn} disabled={zoom.scale >= MAX_SCALE} onClick={() => setZoom((z) => zoomBy(z, ZOOM_STEP))} />
@@ -174,7 +174,7 @@ export function FileViewer({ files, index, onIndexChange, open, onClose }: Props
         onDoubleClick={(e) => zoomable && setZoom((z) => toggleZoom(z, fromCenter(e.clientX, e.clientY)))}
       >
         {!file.src ? (
-          <p className="text-sm text-os-grey">Preview isn't available right now.</p>
+          <p className="text-sm text-muted-foreground">Preview isn't available right now.</p>
         ) : file.kind === "pdf" ? (
           <iframe src={file.src} title={file.title} className="h-full w-full" />
         ) : (

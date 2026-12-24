@@ -53,7 +53,7 @@ export function StudioLabSummary({
           {KIND_LABELS[studio.kind]} lab · {detail}
         </p>
         <h4 className="mt-1 font-semibold">{studio.title || "Untitled lab"}</h4>
-        {studio.brief && <p className="mt-1 line-clamp-3 text-sm leading-6 text-os-grey">{studio.brief}</p>}
+        {studio.brief && <p className="mt-1 line-clamp-3 text-sm leading-6 text-muted-foreground">{studio.brief}</p>}
       </div>
 
       <div className="grid gap-2">
@@ -89,7 +89,7 @@ export function StudioLabSummary({
         )}
       </section>
 
-      <section className="border-t border-os-container pt-5">
+      <section className="border-t border-border pt-5">
         <button type="button" onClick={remove} className={buttonClasses("ghost", "md")}>
           <Trash2 className="h-3.5 w-3.5" aria-hidden />
           Remove lab

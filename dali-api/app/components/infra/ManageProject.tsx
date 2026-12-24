@@ -75,10 +75,10 @@ const FLY_PRESETS: { label: string; value: string }[] = [
 ];
 
 const subTable = {
-  wrap: "overflow-x-auto rounded-os-item border border-os-container",
+  wrap: "overflow-x-auto rounded-os-item border border-border",
   th: "whitespace-nowrap px-4 py-2.5 text-left text-xs font-semibold text-os-muted",
   td: "px-4 py-2.5 text-sm",
-  row: "border-t border-os-container",
+  row: "border-t border-border",
 };
 
 function FlySection({ project: p, data, infra }: { project: ProjectFleet; data: ManageContext; infra: InfraApi }) {
@@ -157,7 +157,7 @@ function FlySection({ project: p, data, infra }: { project: ProjectFleet; data: 
                 <ExternalIconLink href={consoleUrl.flyApp(app.name)} label="Open in Fly" />
                 {isProtected && <Pill>Protected</Pill>}
               </span>
-              <span className="flex items-center gap-2 text-xs text-os-grey">
+              <span className="flex items-center gap-2 text-xs text-muted-foreground">
                 {app.status && <Pill tone={app.status === "deployed" ? "ok" : "idle"}>{app.status}</Pill>}
                 {plural(app.machines.length, "machine")} · {volumeSummary(app.volumes)}
                 {data.isAdmin && canWrite && !isProtected && (
@@ -188,10 +188,10 @@ function FlySection({ project: p, data, infra }: { project: ProjectFleet; data: 
                           <ExternalIconLink href={consoleUrl.flyMachine(app.name, m.id)} label="Open machine in Fly" />
                         </span>
                       </td>
-                      <td className={cn(subTable.td, "text-os-grey")}>
+                      <td className={cn(subTable.td, "text-muted-foreground")}>
                         {m.cpuKind} {m.cpus}x · {fmtBytes(m.memoryMb * 1024 * 1024)}
                       </td>
-                      <td className={cn(subTable.td, "font-mono text-xs uppercase text-os-grey")}>{m.region}</td>
+                      <td className={cn(subTable.td, "font-mono text-xs uppercase text-muted-foreground")}>{m.region}</td>
                       <td className={subTable.td}>
                         <Pill tone={stateTone(m.state)}>{m.state}</Pill>
                       </td>
@@ -331,7 +331,7 @@ function NeonProjectCard({ project: p, np, data, infra }: { project: ProjectFlee
           <ExternalIconLink href={consoleUrl.neonProject(np.id)} label="Open in Neon" />
           {isProtected && <Pill>Protected</Pill>}
         </span>
-        <span className="flex items-center gap-2 text-xs text-os-grey">
+        <span className="flex items-center gap-2 text-xs text-muted-foreground">
           {np.regionId} · pg{np.pgVersion ?? "?"} · {plural(np.branches.length, "branch", "branches")}
           {p.neonCost?.byProject[np.id] != null && ` · est. ${fmtUsd(p.neonCost.byProject[np.id])} this month`}
           {canManage && (
@@ -392,7 +392,7 @@ function NeonProjectCard({ project: p, np, data, infra }: { project: ProjectFlee
               <span
                 key={b.id}
                 className={cn(
-                  "inline-flex items-center gap-1 rounded-full border border-os-container py-0.5 text-xs text-foreground",
+                  "inline-flex items-center gap-1 rounded-full border border-border py-0.5 text-xs text-foreground",
                   canManage ? "pl-2.5 pr-1" : "px-2.5",
                 )}
               >
@@ -450,14 +450,14 @@ function EndpointRow({ project: p, np, e, infra, endpointAction }: { project: Pr
         <span className="ml-1.5 font-sans text-xs text-os-muted">{e.type}</span>
       </td>
       <td className={subTable.td}>
-        <span className="inline-flex items-center gap-1 text-os-grey">
+        <span className="inline-flex items-center gap-1 text-muted-foreground">
           <NumInput value={minCu} onChange={setMinCu} label={`${e.id} minimum CU`} />
           to
           <NumInput value={maxCu} onChange={setMaxCu} label={`${e.id} maximum CU`} /> CU
         </span>
       </td>
       <td className={subTable.td}>
-        <span className="inline-flex items-center gap-1 text-os-grey">
+        <span className="inline-flex items-center gap-1 text-muted-foreground">
           <NumInput value={timeout} onChange={setTimeoutS} width="w-16" label={`${e.id} suspend timeout in seconds`} /> s
         </span>
       </td>
@@ -497,7 +497,7 @@ function QuotaSummary({ np }: { np: NeonProject }) {
   if (q.writtenDataBytes) parts.push(`written ${fmtBytes(q.writtenDataBytes)}`);
   if (q.dataTransferBytes) parts.push(`egress ${fmtBytes(q.dataTransferBytes)}`);
   if (q.logicalSizeBytes) parts.push(`size ${fmtBytes(q.logicalSizeBytes)}`);
-  return <span className="text-xs text-os-grey">Limits: {parts.length ? parts.join(" · ") : "none (unlimited)"}</span>;
+  return <span className="text-xs text-muted-foreground">Limits: {parts.length ? parts.join(" · ") : "none (unlimited)"}</span>;
 }
 
 function QuotaEditor({ project: p, np, infra, onClose }: { project: ProjectFleet; np: NeonProject; infra: InfraApi; onClose: () => void }) {
@@ -524,7 +524,7 @@ function QuotaEditor({ project: p, np, infra, onClose }: { project: ProjectFleet
     onClose();
   }
 
-  const field = "flex flex-col gap-1 text-xs text-os-grey";
+  const field = "flex flex-col gap-1 text-xs text-muted-foreground";
   return (
     <div className={cn(subTable.row, "flex flex-wrap items-end gap-4 bg-os-amber/5 px-4 py-3")}>
       <label className={field}>

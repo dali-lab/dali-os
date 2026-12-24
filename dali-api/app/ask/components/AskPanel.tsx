@@ -148,7 +148,7 @@ function StarterRow({ question, onAsk }: { question: string; onAsk: (question: s
     <button
       type="button"
       onClick={() => onAsk(question)}
-      className="flex items-center gap-2.5 rounded-lg border border-os-container px-3 py-2.5 text-left text-sm leading-[18px] text-foreground transition-colors hover:bg-os-card-hover"
+      className="flex items-center gap-2.5 rounded-lg border border-border px-3 py-2.5 text-left text-sm leading-[18px] text-foreground transition-colors hover:bg-os-card-hover"
     >
       <ArrowRight className="h-3.5 w-3.5 shrink-0 text-os-accent-ink" aria-hidden />
       <span className="flex-1">{question}</span>
@@ -160,7 +160,7 @@ function AskEmpty({ starters, onAsk }: { starters: Starters; onAsk: (question: s
   if (starters.reading && starters.topic) {
     return (
       <div className="flex flex-1 flex-col gap-3.5 pt-4 md:px-4">
-        <p className="flex items-center gap-1.5 self-start rounded-full bg-os-well px-2.5 py-1 text-xs font-semibold leading-4 text-os-grey">
+        <p className="flex items-center gap-1.5 self-start rounded-full bg-os-well px-2.5 py-1 text-xs font-semibold leading-4 text-muted-foreground">
           <FileText className="h-3 w-3" aria-hidden />
           Reading: {starters.reading}
         </p>
@@ -176,7 +176,7 @@ function AskEmpty({ starters, onAsk }: { starters: Starters; onAsk: (question: s
             <button
               type="button"
               onClick={() => onAsk(starters.also as string)}
-              className="flex items-center gap-2.5 rounded-os-item px-0.5 py-2 text-left text-sm leading-[18px] text-os-grey transition-colors hover:text-foreground"
+              className="flex items-center gap-2.5 rounded-os-item px-0.5 py-2 text-left text-sm leading-[18px] text-muted-foreground transition-colors hover:text-foreground"
             >
               <MessageCircle className="h-3.5 w-3.5 shrink-0" aria-hidden />
               {starters.also}
@@ -236,11 +236,11 @@ function Turn({ turn, onRetry }: { turn: AskTurn; onRetry: () => void }) {
       {turn.text && <AskAnswer text={turn.text} sources={turn.sources} />}
       {turn.status === "stopped" && <p className="text-sm text-os-muted">Stopped.</p>}
       {turn.status === "limited" && turn.retryAt && (
-        <div className="flex gap-3 rounded-os-card bg-os-card px-4 py-3.5 border border-os-container" role="status">
+        <div className="flex gap-3 rounded-os-card bg-card px-4 py-3.5 border border-border" role="status">
           <Clock className="mt-0.5 h-[18px] w-[18px] shrink-0 text-os-amber" aria-hidden />
           <div className="flex flex-col gap-1">
             <p className="text-sm font-bold text-foreground">You've used today's questions</p>
-            <p className="text-sm text-os-grey">
+            <p className="text-sm text-muted-foreground">
               You can ask again after {resetTime(turn.retryAt)}. Search still works as usual.
             </p>
           </div>
@@ -278,12 +278,12 @@ function Sources({ sources }: { sources: CitedSource[] }) {
             <li key={source.ref}>
               <Link
                 to={source.url}
-                className="flex items-center gap-3 rounded-os-item bg-os-card px-3 py-2.5 transition-colors hover:bg-os-card-hover"
+                className="flex items-center gap-3 rounded-os-item bg-card px-3 py-2.5 transition-colors hover:bg-os-card-hover"
               >
-                <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-md bg-os-raised text-xs font-bold text-os-accent-ink">
+                <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-md bg-popover text-xs font-bold text-os-accent-ink">
                   {source.n}
                 </span>
-                <Icon className="h-4 w-4 shrink-0 text-os-grey" aria-hidden />
+                <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                 <span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{source.title}</span>
                 <span className="shrink-0 text-sm text-os-muted">{sourceMeta(source)}</span>
               </Link>

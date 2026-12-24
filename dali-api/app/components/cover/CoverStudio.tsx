@@ -55,7 +55,7 @@ export function CoverStudio({
       <ModalHeader titleId="cover-studio-title" title={heading} subtitle={subtitle} onClose={onClose} className="!mb-4" />
       <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div>
-          <div className="overflow-hidden rounded-os-item border border-os-container">
+          <div className="overflow-hidden rounded-os-item border border-border">
             {preview ? (
               preview(cover)
             ) : parsed ? (
@@ -87,13 +87,13 @@ export function CoverStudio({
                 >
                   <span
                     style={{ backgroundColor: cardColorHex(parsed?.card) }}
-                    className={`block overflow-hidden rounded-lg border p-1.5 transition-shadow group-hover/thumb:shadow-md group-focus-visible/thumb:ring-2 group-focus-visible/thumb:ring-os-focus ${selected ? "border-os-accent-ink ring-1 ring-os-accent-ink" : "border-os-container"}`}
+                    className={`block overflow-hidden rounded-lg border p-1.5 transition-shadow group-hover/thumb:shadow-md group-focus-visible/thumb:ring-2 group-focus-visible/thumb:ring-ring ${selected ? "border-os-accent-ink ring-1 ring-os-accent-ink" : "border-border"}`}
                   >
                     <span className="block aspect-[5/6] overflow-hidden rounded-md">
                       <CoverTile url={url} />
                     </span>
                   </span>
-                  <span className="text-xs text-os-grey">{pt.name}</span>
+                  <span className="text-xs text-muted-foreground">{pt.name}</span>
                 </button>
               );
             })}
@@ -115,7 +115,7 @@ export function CoverStudio({
               disabled={!parsed}
               onClick={() => parsed && setCover(buildCoverUrl(parsed.id, c.id))}
               style={{ backgroundColor: c.hex }}
-              className={`h-6 w-6 rounded-full transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus disabled:opacity-40 ${on ? "ring-2 ring-os-accent-ink ring-offset-2 ring-offset-os-card" : ""}`}
+              className={`h-6 w-6 rounded-full transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 ${on ? "ring-2 ring-os-accent-ink ring-offset-2 ring-offset-card" : ""}`}
             />
           );
         })}
@@ -128,7 +128,7 @@ export function CoverStudio({
             onClick={() => fileRef.current?.click()}
             className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-foreground hover:bg-os-hover disabled:opacity-60"
           >
-            <ImagePlus className="h-4 w-4 text-os-grey" aria-hidden />
+            <ImagePlus className="h-4 w-4 text-muted-foreground" aria-hidden />
             {uploading ? "Uploading" : "Upload an image"}
           </button>
         )}
@@ -168,7 +168,7 @@ export function CoverStudio({
       <ModalFooter
         onCancel={onClose}
         cancelDisabled={working}
-        className="!mt-4 max-md:sticky max-md:-bottom-[20px] max-md:z-10 max-md:-mx-[20px] max-md:-mb-[20px] max-md:bg-os-raised max-md:px-[20px] max-md:py-3 max-md:shadow-[0_-1px_0_var(--color-os-container)]"
+        className="!mt-4 max-md:sticky max-md:-bottom-[20px] max-md:z-10 max-md:-mx-[20px] max-md:-mb-[20px] max-md:bg-popover max-md:px-[20px] max-md:py-3 max-md:shadow-[0_-1px_0_var(--color-os-container)]"
       >
         <Button variant="primary" disabled={working || submitDisabled} onClick={submit}>
           {submitLabel}

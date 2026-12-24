@@ -47,7 +47,7 @@ export const DAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 // badge on every row. Pending is a hollow ring — nothing to report yet.
 export const ATTENDEE_DOT: Record<EventAttendeeDTO["status"], string> = {
   Accepted: "bg-os-green",
-  Declined: "bg-os-red",
+  Declined: "bg-destructive",
   Tentative: "bg-os-amber",
   Pending: "border border-muted-foreground/60",
 };

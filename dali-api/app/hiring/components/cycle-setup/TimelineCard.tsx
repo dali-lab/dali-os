@@ -182,7 +182,7 @@ export function TimelineCard({
     return (
       <div
         key={blockKey(b)}
-        className="flex flex-wrap items-center justify-between gap-3 rounded-os-item bg-os-raised px-3 py-3 border border-os-container"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-os-item bg-popover px-3 py-3 border border-border"
       >
         <span className="flex items-center gap-2">
           {handle && !structureLocked ? (
@@ -190,7 +190,7 @@ export function TimelineCard({
               type="button"
               {...handle}
               aria-label={`Drag ${blockLabel(b)}`}
-              className="cursor-grab touch-none rounded-md p-1 text-os-grey hover:text-foreground active:cursor-grabbing"
+              className="cursor-grab touch-none rounded-md p-1 text-muted-foreground hover:text-foreground active:cursor-grabbing"
             >
               <GripVertical className="h-4 w-4" aria-hidden />
             </button>
@@ -210,7 +210,7 @@ export function TimelineCard({
             <span className="min-w-[6.5rem] text-sm font-semibold text-foreground">{blockLabel(b)}</span>
           )}
         </span>
-        <span className="flex flex-wrap items-center gap-2 text-sm text-os-grey">
+        <span className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           Week {weekInput(i, 0, b)} to {weekInput(i, 1, b)}
           <Tooltip content={blocked}>
             <span>
@@ -219,7 +219,7 @@ export function TimelineCard({
                 disabled={blocked !== null}
                 onClick={() => setDraft((t) => t.filter((x) => x !== b))}
                 aria-label={`Remove ${blockLabel(b)}`}
-                className="rounded-os-item p-1.5 text-os-grey transition-colors hover:bg-os-container hover:text-foreground disabled:opacity-20 disabled:hover:bg-transparent"
+                className="rounded-os-item p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-20 disabled:hover:bg-transparent"
               >
                 <X className="h-4 w-4" />
               </button>

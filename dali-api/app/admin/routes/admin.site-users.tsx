@@ -182,7 +182,7 @@ function LastSeen({ lastSeen }: { lastSeen: SiteUser["lastSeen"] }) {
   if (lastSeen.online) return <span className="text-os-green">Online</span>;
   return (
     <Tooltip content={new Date(lastSeen.at).toLocaleString()}>
-      <span className="text-os-grey">{relativeTime(lastSeen.at)}</span>
+      <span className="text-muted-foreground">{relativeTime(lastSeen.at)}</span>
     </Tooltip>
   );
 }
@@ -266,7 +266,7 @@ export default function AdminSiteUsers() {
                           </div>
                         </div>
                       </td>
-                      <td className={cn(adminTable.td, "text-os-grey")}>{u.kind}</td>
+                      <td className={cn(adminTable.td, "text-muted-foreground")}>{u.kind}</td>
                       <td className={cn(adminTable.td, "whitespace-nowrap")}>
                         <LastSeen lastSeen={u.lastSeen} />
                       </td>

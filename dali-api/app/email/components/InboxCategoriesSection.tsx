@@ -109,7 +109,7 @@ function CategoryModal({
               {inboxes.map((a) => (
                 <span
                   key={a}
-                  className="inline-flex items-center gap-1 rounded-full bg-os-container py-0.5 pl-2.5 pr-1 text-xs text-foreground"
+                  className="inline-flex items-center gap-1 rounded-full bg-muted py-0.5 pl-2.5 pr-1 text-xs text-foreground"
                 >
                   {a}
                   <IconButton
@@ -285,7 +285,7 @@ export function InboxCategoriesSection({ data, canEdit }: { data: InboxCategoryD
                     )
                   ) : (
                     c.inboxes.map((i) => (
-                      <span key={i.id} className="rounded-full bg-os-container px-2.5 py-0.5 text-xs text-foreground">
+                      <span key={i.id} className="rounded-full bg-muted px-2.5 py-0.5 text-xs text-foreground">
                         {i.address}
                         <span className="ml-1.5 text-muted-foreground">{i.signedIn} signed in</span>
                       </span>

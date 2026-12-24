@@ -155,7 +155,7 @@ export function ActivityTeamsEditor({
       </div>
 
       {scoring === "Team" && (
-        <div className="flex flex-col gap-3 border-t border-os-container pt-5">
+        <div className="flex flex-col gap-3 border-t border-border pt-5">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="mr-auto text-sm font-semibold text-foreground">
               Teams <span className="font-normal text-os-muted">{teams.length}</span>
@@ -196,7 +196,7 @@ export function ActivityTeamsEditor({
           </div>
 
           {roster.length === 0 && (
-            <p className="rounded-os-item border border-dashed border-os-container px-4 py-5 text-center text-sm text-os-muted">
+            <p className="rounded-os-item border border-dashed border-border px-4 py-5 text-center text-sm text-os-muted">
               No one is in this activity's audience yet. Set the audience (a group,
               a role, or everyone) and the people in it show up here to pair up.
             </p>
@@ -204,7 +204,7 @@ export function ActivityTeamsEditor({
 
           {teams.length === 0 ? (
             roster.length > 0 && (
-              <p className="rounded-os-item border border-dashed border-os-container px-4 py-5 text-center text-sm text-os-muted">
+              <p className="rounded-os-item border border-dashed border-border px-4 py-5 text-center text-sm text-os-muted">
                 No teams yet. Auto-assign pairs up all {roster.length} of them, or
                 add a team and pick people by hand.
               </p>
@@ -214,7 +214,7 @@ export function ActivityTeamsEditor({
               {teams.map((team, i) => (
                 <div
                   key={team.id}
-                  className="flex flex-col gap-2.5 rounded-os-item border border-os-container p-3"
+                  className="flex flex-col gap-2.5 rounded-os-item border border-border p-3"
                 >
                   <div className="flex items-center gap-2">
                     <Users className="h-4 w-4 shrink-0 text-os-muted" />
@@ -254,14 +254,14 @@ export function ActivityTeamsEditor({
                     {team.memberIds.map((id) => (
                       <span
                         key={id}
-                        className="inline-flex items-center gap-1 rounded-full border border-os-container py-1 pl-3 pr-1 text-sm text-foreground"
+                        className="inline-flex items-center gap-1 rounded-full border border-border py-1 pl-3 pr-1 text-sm text-foreground"
                       >
                         {nameByUserId[id] ?? "Former member"}
                         <button
                           type="button"
                           onClick={() => onTeamsChange(removeFromTeams(teams, id))}
                           aria-label={`Remove ${nameByUserId[id] ?? "member"} from ${team.name}`}
-                          className="rounded-full p-0.5 text-os-muted transition-colors hover:bg-os-container hover:text-foreground"
+                          className="rounded-full p-0.5 text-os-muted transition-colors hover:bg-muted hover:text-foreground"
                         >
                           <X className="h-3.5 w-3.5" />
                         </button>
@@ -282,7 +282,7 @@ export function ActivityTeamsEditor({
           )}
 
           {unassigned.length > 0 && teams.length > 0 && (
-            <p className="text-sm text-os-grey">
+            <p className="text-sm text-muted-foreground">
               <span className="font-medium text-foreground">
                 Not on a team ({unassigned.length}):
               </span>{" "}

@@ -132,7 +132,7 @@ function HistoryNavButtons({ tabs }: { tabs: boolean }) {
   const navBtn = (enabled: boolean) =>
     `flex h-8 w-8 items-center justify-center rounded-full transition-colors ${
       enabled
-        ? "text-os-muted hover:text-foreground hover:bg-os-card"
+        ? "text-os-muted hover:text-foreground hover:bg-card"
         : "text-os-muted/30 cursor-default"
     }`;
 
@@ -213,7 +213,7 @@ function HistoryNavButtons({ tabs }: { tabs: boolean }) {
       {historyMenu && entries.length > 0 && (
         <div
           data-floating-menu
-          className={`fixed ${Z.popover} bg-os-raised border border-border rounded-md shadow-lg py-1 min-w-[260px] max-w-[440px] text-xs`}
+          className={`fixed ${Z.popover} bg-popover border border-border rounded-md shadow-lg py-1 min-w-[260px] max-w-[440px] text-xs`}
           style={{ left: historyMenu.x, top: historyMenu.y }}
           onClick={(e) => e.stopPropagation()}
         >

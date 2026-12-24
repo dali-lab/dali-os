@@ -87,7 +87,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
     );
   }
   return (
-    <div className="os-shell min-h-screen bg-os-bg text-foreground">
+    <div className="os-shell min-h-screen bg-background text-foreground">
       <nav className="os-nav-edge-b flex h-16 items-center bg-os-nav px-4 sm:px-6">
         <Link to="/portal" className="font-os-logo text-2xl font-semibold text-os-accent-ink">
           dali.os

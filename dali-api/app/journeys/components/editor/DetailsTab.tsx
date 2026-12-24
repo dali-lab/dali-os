@@ -52,7 +52,7 @@ export function DetailsTab({
       />
       <FormField label="Estimated time" value={mod.duration} placeholder="20 min" onChange={(duration) => update({ duration })} />
 
-      <section className="border-t border-os-container pt-5">
+      <section className="border-t border-border pt-5">
         <h4 className="os-field-label">Prerequisites</h4>
         {prerequisites.length === 0 ? (
           <p className="mt-2 text-sm text-os-muted">None. Learners can start here.</p>
@@ -84,7 +84,7 @@ export function DetailsTab({
         {unlocks.length > 0 && <p className="mt-3 text-xs text-os-muted">Unlocks: {unlocks.map(moduleTitle).join(", ")}</p>}
       </section>
 
-      <section className="border-t border-os-container pt-5">
+      <section className="border-t border-border pt-5">
         <button type="button" onClick={handleDelete} className={buttonClasses("ghost", "md")}>
           <Trash2 className="h-3.5 w-3.5" aria-hidden />
           Delete module

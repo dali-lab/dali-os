@@ -445,7 +445,7 @@ export default function InterviewDetailPage() {
   })
   const editorClass = cn(
     'rounded-lg border border-os-field-edge bg-os-field',
-    isCompleted ? 'opacity-75' : 'focus-within:ring-2 focus-within:ring-os-focus',
+    isCompleted ? 'opacity-75' : 'focus-within:ring-2 focus-within:ring-ring',
   )
   const sessionExpired = (
     <p className="rounded-os-item bg-os-amber/10 px-3 py-2 text-sm text-os-amber">
@@ -524,7 +524,7 @@ export default function InterviewDetailPage() {
                   features="notes"
                   density="compact"
                   placeholder="If we reject this candidate, what feedback should we provide?"
-                  className="rounded-lg border border-os-field-edge bg-os-field focus-within:ring-2 focus-within:ring-os-focus"
+                  className="rounded-lg border border-os-field-edge bg-os-field focus-within:ring-2 focus-within:ring-ring"
                   collab={{
                     documentName: `review:${review.id}:rejectionRationale`,
                     token: collabToken,
@@ -540,7 +540,7 @@ export default function InterviewDetailPage() {
 
       <DetailCard title="Interview" subtitle={timeRange}>
         <div className="flex flex-col gap-5 px-6 pb-6">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-os-grey">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
               <MapPin className="h-4 w-4" aria-hidden />
               {interview.room?.name ?? 'Online'}
@@ -570,7 +570,7 @@ export default function InterviewDetailPage() {
             <div className="rounded-os-item bg-os-amber/10 px-4 py-3">
               <div className="text-xs font-bold uppercase tracking-[1px] text-os-amber">Interview prep note</div>
               <p className="mt-1 whitespace-pre-wrap text-sm text-foreground">{prepNote}</p>
-              <p className="mt-1 text-xs text-os-grey">Set by leads during Initial delibs.</p>
+              <p className="mt-1 text-xs text-muted-foreground">Set by leads during Initial delibs.</p>
             </div>
           )}
 
@@ -635,14 +635,14 @@ export default function InterviewDetailPage() {
             }}
           </RecordingMount>
 
-          <div className="border-t border-os-container pt-4">
+          <div className="border-t border-border pt-4">
             <h3 className={cn(heading, 'mb-3')}>
               Joint recommendation
               <InfoTip content="One recommendation for both interviewers. Either of you can mark it complete." />
             </h3>
             {isCompleted ? (
               <div className="flex flex-wrap items-center gap-3">
-                <span className="inline-flex items-center gap-2 rounded-os-item bg-os-raised px-4 py-2 border border-os-container">
+                <span className="inline-flex items-center gap-2 rounded-os-item bg-popover px-4 py-2 border border-border">
                   <Check className="h-4 w-4 text-os-accent-ink" aria-hidden />
                   <span className="text-sm font-medium text-foreground">
                     {interview.recommendation ?? recommendation}
@@ -650,7 +650,7 @@ export default function InterviewDetailPage() {
                 </span>
                 <ReopenButton canReopen={!!isCore} reopening={completing} onReopen={handleReopen} />
                 {interview.recommendationNotes && (
-                  <p className="w-full text-sm text-os-grey">{interview.recommendationNotes}</p>
+                  <p className="w-full text-sm text-muted-foreground">{interview.recommendationNotes}</p>
                 )}
               </div>
             ) : (

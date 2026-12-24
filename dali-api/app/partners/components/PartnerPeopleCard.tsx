@@ -7,7 +7,7 @@ export function PartnerPeopleCard({ title, people }: { title: string; people: Pa
   const chrome = useOsChrome();
   if (people.length === 0) return null;
   return (
-    <section className="rounded-os-card bg-os-card p-5 border border-os-container">
+    <section className="rounded-os-card bg-card p-5 border border-border">
       <h2 className={cn(chrome.sectionTitle, "mb-3")}>{title}</h2>
       <ul className="flex flex-col gap-3">
         {people.map((p) => (

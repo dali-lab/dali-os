@@ -31,12 +31,12 @@ export function SessionModules({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="text-os-grey">Journey modules:</span>
+      <span className="text-muted-foreground">Journey modules:</span>
       {linked.map((m) => (
-        <span key={m.id} className="inline-flex items-center gap-1.5 rounded-full bg-os-container px-3 py-1">
+        <span key={m.id} className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1">
           <span className="text-foreground">{m.title}</span>
           {studentCount > 0 && (
-            <span className="text-os-grey">
+            <span className="text-muted-foreground">
               {finishedCount(m.id)}/{studentCount} done
             </span>
           )}
@@ -44,13 +44,13 @@ export function SessionModules({
             type="button"
             onClick={() => save(current.filter((id) => id !== m.id))}
             aria-label={`Unlink ${m.title} from this session`}
-            className="text-os-grey transition-colors hover:text-destructive"
+            className="text-muted-foreground transition-colors hover:text-destructive"
           >
             <X className="h-3.5 w-3.5" />
           </button>
         </span>
       ))}
-      {linked.length === 0 && <span className="text-os-grey">None linked.</span>}
+      {linked.length === 0 && <span className="text-muted-foreground">None linked.</span>}
       {available.length > 0 && (
         <Select
           value=""
@@ -58,7 +58,7 @@ export function SessionModules({
           placeholder="Link module"
           ariaLabel="Link a journey module"
           options={available.map((m) => ({ value: m.id, label: m.title }))}
-          buttonClassName="inline-flex items-center gap-1 rounded-full bg-os-container px-3 py-1 text-sm text-os-grey transition-colors hover:text-foreground" bare
+          buttonClassName="inline-flex items-center gap-1 rounded-full bg-muted px-3 py-1 text-sm text-muted-foreground transition-colors hover:text-foreground" bare
         />
       )}
     </div>

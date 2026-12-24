@@ -124,7 +124,7 @@ export function CanvasToolbar({
         {visible.map(({ id, label, key, icon: Icon }, i) => (
           <Fragment key={id}>
             {!toolAllowed(id, "learner") && toolAllowed(visible[i - 1]?.id ?? "select", "learner") && (
-              <span className="mx-1 h-6 w-px bg-os-container" aria-hidden />
+              <span className="mx-1 h-6 w-px bg-muted" aria-hidden />
             )}
             <Tooltip content={`${label} · ${key}`} placement="top">
               <button
@@ -134,7 +134,7 @@ export function CanvasToolbar({
                 onClick={() => onTool(id)}
                 className={cn(
                   "grid h-10 w-10 place-items-center rounded-os-item transition-colors",
-                  tool === id ? "bg-os-accent text-os-on-accent" : "text-os-grey hover:bg-os-hover-strong hover:text-foreground",
+                  tool === id ? "bg-os-accent text-os-on-accent" : "text-muted-foreground hover:bg-os-hover-strong hover:text-foreground",
                 )}
               >
                 <Icon className="h-[18px] w-[18px]" />

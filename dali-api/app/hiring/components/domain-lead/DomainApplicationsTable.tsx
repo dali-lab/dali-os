@@ -354,7 +354,7 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
                   ) : prePill ? (
                     <PrePipelinePillBadge pill={prePill} />
                   ) : (
-                    <span className="text-xs text-os-grey">—</span>
+                    <span className="text-xs text-muted-foreground">—</span>
                   )}
                 </td>
                 <td className="px-6 py-4 text-right">
@@ -368,7 +368,7 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
                       {finalizingId === draftToFinalize.id ? "Finalizing…" : "Finalize"}
                     </button>
                   ) : (
-                    <span className="text-xs text-os-grey">—</span>
+                    <span className="text-xs text-muted-foreground">—</span>
                   )}
                   </div>
                 </td>
@@ -376,14 +376,14 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
             );
           })}
           {displayedApps.length === 0 && (
-            <tr><td colSpan={isUnderReview && canAssignReviewers ? 5 : 4} className="px-6 py-8 text-center text-os-grey text-sm">
+            <tr><td colSpan={isUnderReview && canAssignReviewers ? 5 : 4} className="px-6 py-8 text-center text-muted-foreground text-sm">
               {filter === "finalize" ? "No applications need finalization." : "No applications."}
             </td></tr>
           )}
         </tbody>
       </table>
       </div>
-      <ul className="sm:hidden -mx-6 divide-y divide-os-container border-t border-os-container">
+      <ul className="sm:hidden -mx-6 divide-y divide-border border-t border-border">
         {displayedApps.map((app) => {
           const da = app.domainApplications[0];
           const reviews = da?.reviews ?? [];
@@ -424,7 +424,7 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
                 )}
               </div>
               <div>
-                <div className="text-xs font-bold text-os-grey uppercase tracking-wider mb-1">Reviewers</div>
+                <div className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1">Reviewers</div>
                 <ReviewerAssignmentCell
                   domainApplicationId={da?.id}
                   reviews={reviews}
@@ -434,7 +434,7 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
                 />
               </div>
               <div>
-                <div className="text-xs font-bold text-os-grey uppercase tracking-wider mb-1">Decisions</div>
+                <div className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1">Decisions</div>
                 {pills.length > 0 ? (
                   <div className="flex flex-wrap gap-1">
                     {pills.map((pill, i) => (
@@ -444,7 +444,7 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
                 ) : prePill ? (
                   <PrePipelinePillBadge pill={prePill} />
                 ) : (
-                  <span className="text-xs text-os-grey">—</span>
+                  <span className="text-xs text-muted-foreground">—</span>
                 )}
               </div>
               {canFinalize && draftToFinalize && (
@@ -462,7 +462,7 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
           );
         })}
         {displayedApps.length === 0 && (
-          <li className="px-6 py-8 text-center text-os-grey text-sm">
+          <li className="px-6 py-8 text-center text-muted-foreground text-sm">
             {filter === "finalize" ? "No applications need finalization." : "No applications."}
           </li>
         )}

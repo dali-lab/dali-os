@@ -741,7 +741,7 @@ function InterviewsSection({
             <div className="rounded-os-item bg-os-amber/10 px-4 py-3">
               <div className="text-xs font-bold uppercase tracking-[1px] text-os-amber">Interview prep note</div>
               <p className="mt-1 text-sm text-foreground whitespace-pre-wrap">{interviewPrepNote}</p>
-              <p className="mt-1 text-xs text-os-grey">Set by leads during Initial delibs.</p>
+              <p className="mt-1 text-xs text-muted-foreground">Set by leads during Initial delibs.</p>
             </div>
           )}
           {rounds.map((round) => {
@@ -754,7 +754,7 @@ function InterviewsSection({
                 {showRounds && (
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <h3 className="text-sm font-semibold text-foreground">{round.label}</h3>
-                    <span className="text-xs text-os-grey">
+                    <span className="text-xs text-muted-foreground">
                       {interviewers.length > 0 ? interviewers.join(", ") : "No interviewers assigned"}
                     </span>
                   </div>

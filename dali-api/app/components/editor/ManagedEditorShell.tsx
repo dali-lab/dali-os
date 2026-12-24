@@ -34,7 +34,7 @@ function SaveStateBadge({ state }: { state: SaveState }) {
   const cls =
     state === "saving" ? "text-muted-foreground"
     : state === "saved" ? "text-os-green"
-    : "text-os-red";
+    : "text-destructive";
   return (
     <span className={`text-xs font-medium ${cls} transition-colors`}>
       {label}

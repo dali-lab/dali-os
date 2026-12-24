@@ -73,7 +73,7 @@ function Bars({ title, info, rows, total }: { title: string; info?: string; rows
       <ul className="flex flex-col gap-3">
         {rows.map((r) => (
           <li key={r.key} className="grid grid-cols-[minmax(0,12rem)_minmax(0,1fr)_4.5rem] items-center gap-3 text-sm">
-            <span className="truncate text-os-grey">{r.label}</span>
+            <span className="truncate text-muted-foreground">{r.label}</span>
             <MiniBar fraction={r.count / max} className="h-1.5" />
             <span className="text-right tabular-nums text-foreground">
               {r.count.toLocaleString()}
@@ -164,8 +164,8 @@ export default function AdminGames() {
                     </td>
                     <td className={cn(adminTable.td, "text-right tabular-nums text-foreground")}>{p.runs.toLocaleString()}</td>
                     <td className={cn(adminTable.td, "text-right tabular-nums text-foreground")}>{p.best.toLocaleString()}</td>
-                    <td className={cn(adminTable.td, "text-right tabular-nums text-os-grey")}>{p.medianScore.toLocaleString()}</td>
-                    <td className={cn(adminTable.td, "whitespace-nowrap text-right text-os-grey")}>{formatDay(p.lastPlayed)}</td>
+                    <td className={cn(adminTable.td, "text-right tabular-nums text-muted-foreground")}>{p.medianScore.toLocaleString()}</td>
+                    <td className={cn(adminTable.td, "whitespace-nowrap text-right text-muted-foreground")}>{formatDay(p.lastPlayed)}</td>
                   </tr>
                 ))}
               </tbody>

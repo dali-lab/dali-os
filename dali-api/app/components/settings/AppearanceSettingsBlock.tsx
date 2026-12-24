@@ -62,13 +62,13 @@ export function AppearanceSettingsBlock() {
               setThemePreference(value);
             }}
             className={cn(
-              "flex flex-col gap-3 rounded-os-item border-2 bg-os-card p-3 text-left transition-colors",
+              "flex flex-col gap-3 rounded-os-item border-2 bg-card p-3 text-left transition-colors",
               selected ? "border-os-accent-ink" : "border-transparent hover:border-os-container-hi",
             )}
           >
             <ThemePreview theme={value} />
             <span className="flex items-center gap-2 text-sm text-foreground">
-              <Icon className={cn("h-4 w-4", selected ? "text-os-accent-ink" : "text-os-grey")} aria-hidden />
+              <Icon className={cn("h-4 w-4", selected ? "text-os-accent-ink" : "text-muted-foreground")} aria-hidden />
               {label}
             </span>
           </button>
@@ -91,7 +91,7 @@ function ThemePreview({ theme }: { theme: ThemePreference }) {
     </div>
   );
   return (
-    <div className="flex h-20 overflow-hidden rounded-lg border border-os-container" aria-hidden>
+    <div className="flex h-20 overflow-hidden rounded-lg border border-border" aria-hidden>
       {theme !== "dark" && half(false)}
       {theme !== "light" && half(true)}
     </div>

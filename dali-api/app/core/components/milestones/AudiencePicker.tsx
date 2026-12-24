@@ -21,7 +21,7 @@ export const MAX_STACKED = 3;
 
 function Glyph({ icon: Icon }: { icon: LucideIcon }) {
   return (
-    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-os-well text-os-grey">
+    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-os-well text-muted-foreground">
       <Icon className="h-3 w-3" aria-hidden />
     </span>
   );
@@ -111,11 +111,11 @@ export function AudienceTrigger({
                 name={o.name}
                 photoUrl={o.photoUrl}
                 size="xs"
-                className={cn("ring-2 ring-os-card", i > 0 && "-ml-1.5")}
+                className={cn("ring-2 ring-card", i > 0 && "-ml-1.5")}
               />
             ))}
             {extra > 0 && (
-              <span className="-ml-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-os-container px-1 text-[10px] font-semibold text-os-fg ring-2 ring-os-card">
+              <span className="-ml-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-muted px-1 text-[10px] font-semibold text-foreground ring-2 ring-card">
                 +{extra}
               </span>
             )}
@@ -123,7 +123,7 @@ export function AudienceTrigger({
         ) : (
           <Glyph icon={lab ? Users : audience.allProjects || projects.length > 0 ? FolderKanban : UsersRound} />
         )}
-        <span className={cn("truncate", lab && "text-os-grey")}>{summary}</span>
+        <span className={cn("truncate", lab && "text-muted-foreground")}>{summary}</span>
       </span>
       <ChevronDown
         className={cn(

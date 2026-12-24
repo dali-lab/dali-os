@@ -37,7 +37,7 @@ export function TrackEventButton({
         <input type="hidden" name="linkId" value={trackable.linkId} />
         <input type="hidden" name="calendarId" value={trackable.calendarId} />
         <button type="submit" disabled={busy} className={className}>
-          <CalendarPlus className="h-4 w-4 shrink-0 text-os-grey" />
+          <CalendarPlus className="h-4 w-4 shrink-0 text-muted-foreground" />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="leading-5">{busy ? "Adding…" : "Track in DALI OS"}</span>
             <span className="text-xs font-normal leading-4 text-os-muted">

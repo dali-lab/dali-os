@@ -47,7 +47,7 @@ export function TargetDomainsCard({
                 onChange={() => toggle(d.id)}
                 className={cn(
                   "rounded-os-item border px-3 py-2 text-sm",
-                  checked ? "border-os-accent-ink bg-os-accent-ink/15" : "border-os-container",
+                  checked ? "border-os-accent-ink bg-os-accent-ink/15" : "border-border",
                   locked ? "opacity-50" : "cursor-pointer",
                 )}
               />
@@ -59,7 +59,7 @@ export function TargetDomainsCard({
       {cycleDomains.length > 0 && (
         <ul className="flex flex-col gap-2">
           {cycleDomains.map((d) => (
-            <li key={d.domainId} className="flex flex-wrap items-center justify-between gap-3 rounded-os-item bg-os-raised px-4 py-3 border border-os-container">
+            <li key={d.domainId} className="flex flex-wrap items-center justify-between gap-3 rounded-os-item bg-popover px-4 py-3 border border-border">
               <span className="flex flex-col gap-1">
                 <span className="flex items-center gap-2 text-sm text-foreground">
                   {!d.isReady && <NotReadyIcon />}

@@ -167,7 +167,7 @@ export function ChipsEditor({
                     }}
                   />
                   <div className="flex flex-col gap-1.5">
-                    <span className="text-sm font-semibold text-os-grey">Color</span>
+                    <span className="text-sm font-semibold text-muted-foreground">Color</span>
                     <ToneSwatches label="Link color" value={it.tone || "neutral"} onPick={(tn) => setItem(i, { tone: tn })} />
                   </div>
                   {popError && <PopoverError>{popError}</PopoverError>}

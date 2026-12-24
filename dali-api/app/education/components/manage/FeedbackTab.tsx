@@ -55,7 +55,7 @@ export function FeedbackTab({ data }: { data: ManageOfferingLoaderData }) {
           </ManageSection>
 
           <div className="os-form flex items-center gap-3">
-            <span className="text-sm text-os-grey">Session</span>
+            <span className="text-sm text-muted-foreground">Session</span>
             <Select
               value={feedbackSessionId ?? ""}
               onChange={(value) =>
@@ -73,7 +73,7 @@ export function FeedbackTab({ data }: { data: ManageOfferingLoaderData }) {
           </div>
 
           {!sessionFeedback ? (
-            <p className="rounded-os-card bg-os-card px-6 py-5 text-sm italic text-os-grey border border-os-container">
+            <p className="rounded-os-card bg-card px-6 py-5 text-sm italic text-muted-foreground border border-border">
               No session-feedback form is bound yet. Pick one above.
             </p>
           ) : (
@@ -152,21 +152,21 @@ export function FeedbackResults({
           {title}
         </h2>
         {rate !== null && (
-          <p className="mt-1 text-sm text-os-grey">
+          <p className="mt-1 text-sm text-muted-foreground">
             {results.responded} of {results.eligible} responded ({rate}%)
           </p>
         )}
         {anonymizedNote && (
-          <p className="mt-0.5 text-sm text-os-grey">
+          <p className="mt-0.5 text-sm text-muted-foreground">
             Responses are anonymized and shown in a shuffled order.
           </p>
         )}
       </div>
-      <div className="flex flex-col gap-5 rounded-os-card bg-os-card p-5 border border-os-container">
+      <div className="flex flex-col gap-5 rounded-os-card bg-card p-5 border border-border">
       {results.submissions.length === 0 ? (
         <ResponsesEmptyState>Feedback shows up here as people submit the form.</ResponsesEmptyState>
       ) : anonymizedNote && results.responded < 3 ? (
-        <p className="text-sm italic text-os-grey">
+        <p className="text-sm italic text-muted-foreground">
           Only {results.responded} response{results.responded === 1 ? "" : "s"} so far.
           Individual responses stay hidden until at least 3, to keep them anonymous.
         </p>
@@ -175,7 +175,7 @@ export function FeedbackResults({
           <div key={q.key}>
             <h3 className="text-sm font-semibold text-foreground">{q.label}</h3>
             {(q.average !== null || q.tally) && (
-              <p className="mt-1 text-sm text-os-grey">
+              <p className="mt-1 text-sm text-muted-foreground">
                 {q.average !== null && (
                   <span className="font-semibold text-foreground">avg {q.average.toFixed(1)}</span>
                 )}
@@ -190,11 +190,11 @@ export function FeedbackResults({
                 return (
                   <li
                     key={s.id}
-                    className="whitespace-pre-wrap rounded-os-item bg-os-raised px-3.5 py-2.5 text-sm text-foreground border border-os-container"
+                    className="whitespace-pre-wrap rounded-os-item bg-popover px-3.5 py-2.5 text-sm text-foreground border border-border"
                   >
                     <AnswerValue value={row.value} files={row.files} kind={row.kind} />
                     {s.submitterName && (
-                      <span className="text-os-grey"> · {s.submitterName}</span>
+                      <span className="text-muted-foreground"> · {s.submitterName}</span>
                     )}
                   </li>
                 );

@@ -195,7 +195,7 @@ export function GallerySearch({
 
 function SectionLabel({ children }: { children: string }) {
   return (
-    <p className="px-2.5 pb-1 pt-2 text-xs font-semibold uppercase tracking-widest text-os-grey first:pt-1">
+    <p className="px-2.5 pb-1 pt-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground first:pt-1">
       {children}
     </p>
   );

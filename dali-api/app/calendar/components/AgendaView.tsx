@@ -154,11 +154,11 @@ export function AgendaView({
 
 function EmptyRangeArt() {
   return (
-    <div data-empty-agenda-art className="w-20 overflow-hidden rounded-md border border-os-container bg-os-nav" aria-hidden>
+    <div data-empty-agenda-art className="w-20 overflow-hidden rounded-md border border-border bg-os-nav" aria-hidden>
       <div className="h-2.5 bg-os-accent/70" />
       <div className="grid grid-cols-5 gap-0.5 p-1.5">
         {Array.from({ length: 10 }, (_, i) => (
-          <div key={i} className="h-2.5 rounded-[2px] bg-os-container/70" />
+          <div key={i} className="h-2.5 rounded-[2px] bg-muted/70" />
         ))}
       </div>
     </div>

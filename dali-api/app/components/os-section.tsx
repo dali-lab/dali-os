@@ -22,7 +22,7 @@ export function RecordHeader({
     <header className="flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
         <PageTitle>{title}</PageTitle>
-        {description && <div className="mt-1.5 max-w-2xl text-sm text-os-grey">{description}</div>}
+        {description && <div className="mt-1.5 max-w-2xl text-sm text-muted-foreground">{description}</div>}
       </div>
       {actions}
     </header>

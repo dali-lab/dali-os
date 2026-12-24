@@ -483,7 +483,7 @@ export function CorePicker({ member }: { member: Member }) {
             type="button"
             disabled={submitting || !value.trim()}
             onClick={() => void submitTitle(value)}
-            className="inline-flex items-center px-1.5 py-0.5 rounded-md text-xs bg-os-green text-os-bg hover:bg-os-green disabled:opacity-60"
+            className="inline-flex items-center px-1.5 py-0.5 rounded-md text-xs bg-os-green text-background hover:bg-os-green disabled:opacity-60"
             aria-label="Add Core title"
           >
             <Check className="w-3 h-3" />

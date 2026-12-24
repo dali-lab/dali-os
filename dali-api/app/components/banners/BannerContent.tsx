@@ -25,8 +25,8 @@ export type BannerView = {
 
 const TONE_SURFACE: Record<BannerTone, string> = {
   Accent: "bg-os-accent text-os-on-accent",
-  Amber: "bg-os-amber text-os-bg",
-  Card: "bg-os-card text-foreground",
+  Amber: "bg-os-amber text-background",
+  Card: "bg-card text-foreground",
 };
 
 export const BANNER_CARD_WIDTH = 880;
@@ -53,7 +53,7 @@ export function BannerContent({
   onCta?: () => void;
 }) {
   const onTone = banner.kind === "Text" && banner.tone !== "Card";
-  const toneInk = banner.tone === "Accent" ? "text-os-on-accent" : "text-os-bg";
+  const toneInk = banner.tone === "Accent" ? "text-os-on-accent" : "text-background";
   const text = hasBannerText(banner) && (
     <div className="flex flex-col gap-3">
       {banner.headline && (
@@ -68,7 +68,7 @@ export function BannerContent({
         </h2>
       )}
       {banner.body && (
-        <p className={cn("max-w-prose whitespace-pre-line text-base leading-relaxed", onTone ? `${toneInk} opacity-80` : "text-os-grey")}>
+        <p className={cn("max-w-prose whitespace-pre-line text-base leading-relaxed", onTone ? `${toneInk} opacity-80` : "text-muted-foreground")}>
           {banner.body}
         </p>
       )}
@@ -84,7 +84,7 @@ export function BannerContent({
             }}
             className={
               onTone
-                ? "inline-flex items-center gap-1.5 rounded-full bg-os-raised px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-os-nav"
+                ? "inline-flex items-center gap-1.5 rounded-full bg-popover px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-os-nav"
                 : buttonClasses("primary")
             }
           >
@@ -112,7 +112,7 @@ export function BannerContent({
   if (banner.kind === "Poster") {
     const maxHeight = text ? "max-h-[60vh]" : "max-h-[80vh]";
     return (
-      <div className="bg-os-card">
+      <div className="bg-card">
         {banner.mediaUrl ? (
           <div className="flex justify-center bg-os-well">
             <img
@@ -130,7 +130,7 @@ export function BannerContent({
   }
   if (banner.kind === "Video") {
     return (
-      <div className="bg-os-card">
+      <div className="bg-card">
         {banner.videoUrl ? (
           <video
             key={banner.videoUrl}
@@ -150,7 +150,7 @@ export function BannerContent({
     );
   }
   return (
-    <div className="bg-os-card">
+    <div className="bg-card">
       {media("aspect-[16/9]")}
       {text && <div className="p-8">{text}</div>}
     </div>
@@ -171,14 +171,14 @@ export function BannerFooter({
 }) {
   const os = useOsChrome();
   return (
-    <div className="flex items-center justify-between gap-4 border-t border-os-container bg-os-card px-6 py-4">
+    <div className="flex items-center justify-between gap-4 border-t border-border bg-card px-6 py-4">
       {snoozeOffered(banner) ? (
         <Checkbox
           tone="os"
           checked={snooze ?? false}
           onChange={(e) => onSnoozeChange?.(e.target.checked)}
           disabled={!onSnoozeChange}
-          label={<span className="text-sm text-os-grey">Don't show again today</span>}
+          label={<span className="text-sm text-muted-foreground">Don't show again today</span>}
         />
       ) : (
         <span className="text-xs text-os-muted">From {banner.author}</span>
@@ -211,7 +211,7 @@ export function BannerOverlay({
       labelledBy={titleId}
       layer={Z.popover}
       containerClassName={cn(
-        "relative isolate my-auto w-full overflow-hidden rounded-os-card border border-os-container bg-os-raised shadow-[0_24px_64px_var(--color-os-shadow)]",
+        "relative isolate my-auto w-full overflow-hidden rounded-os-card border border-border bg-popover shadow-[0_24px_64px_var(--color-os-shadow)]",
         bannerCardWidth(banner) === POSTER_CARD_WIDTH ? "max-w-[480px]" : "max-w-[880px]",
       )}
     >

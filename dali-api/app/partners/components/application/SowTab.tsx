@@ -30,12 +30,12 @@ export function SowTab({
             features="sow"
             editable={canEdit}
             placeholder="Draft the statement of work…"
-            className="rounded-xl border bg-os-card py-2"
+            className="rounded-xl border bg-card py-2"
             collab={{ documentName: `partnersow:${applicationId}:body`, token: collabToken, userName }}
           />
         </PresenceProvider>
       ) : (
-        <p className="text-sm text-os-grey">Sign in again to edit the statement of work.</p>
+        <p className="text-sm text-muted-foreground">Sign in again to edit the statement of work.</p>
       )}
     </div>
   );

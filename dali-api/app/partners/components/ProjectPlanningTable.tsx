@@ -29,7 +29,7 @@ function ProjectRow({
   );
   const rowClass = cn(
     GRID,
-    "border-t border-os-container py-2.5 text-left text-sm transition-colors hover:bg-os-card-hover",
+    "border-t border-border py-2.5 text-left text-sm transition-colors hover:bg-os-card-hover",
     !row.counted && "opacity-45",
   );
   return (
@@ -55,7 +55,7 @@ function Group({
   if (rows.length === 0) return null;
   return (
     <>
-      <div className="flex items-center gap-2 border-t border-os-container px-4 py-2 text-xs font-medium text-muted-foreground">
+      <div className="flex items-center gap-2 border-t border-border px-4 py-2 text-xs font-medium text-muted-foreground">
         {label}
         <span className="rounded-full bg-os-accent px-2 py-0.5 font-bold tabular-nums text-os-on-accent">
           {rows.length}
@@ -82,13 +82,13 @@ export function ProjectPlanningTable({
   const { renewing, fresh, totals } = model;
   if (renewing.length === 0 && fresh.length === 0 && maintaining.length === 0) {
     return (
-      <div className="rounded-os-card bg-os-card p-5 text-sm text-muted-foreground border border-os-container">
+      <div className="rounded-os-card bg-card p-5 text-sm text-muted-foreground border border-border">
         No projects or applications for {termCode} yet.
       </div>
     );
   }
   return (
-    <div className="overflow-x-auto rounded-os-card bg-os-card border border-os-container">
+    <div className="overflow-x-auto rounded-os-card bg-card border border-border">
       <div className="min-w-[840px]">
         <div className={cn(GRID, "py-2.5 text-xs font-medium text-muted-foreground")}>
           <span>Project</span>
@@ -110,7 +110,7 @@ export function ProjectPlanningTable({
             <div className={cn(GRID, "border-t border-os-container-hi pb-1 pt-3 text-xs font-medium text-muted-foreground")}>
               <span className="flex items-center gap-2">
                 Maintaining
-                <span className="rounded-full bg-os-container/70 px-2 py-0.5 tabular-nums text-foreground">
+                <span className="rounded-full bg-muted/70 px-2 py-0.5 tabular-nums text-foreground">
                   {maintaining.length}
                 </span>
               </span>
@@ -123,7 +123,7 @@ export function ProjectPlanningTable({
                 onClick={() => onRowClick("project", m.projectId)}
                 className={cn(
                   GRID,
-                  "w-full border-t border-os-container py-2.5 text-left text-sm transition-colors hover:bg-os-card-hover",
+                  "w-full border-t border-border py-2.5 text-left text-sm transition-colors hover:bg-os-card-hover",
                 )}
               >
                 <span className="flex min-w-0 items-center gap-2 font-medium text-foreground">

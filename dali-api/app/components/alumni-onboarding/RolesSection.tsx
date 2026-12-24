@@ -37,8 +37,8 @@ function ProjectRow({ row, roles }: { row: ProjectRoleRow; roles: RolesView }) {
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="truncate text-[15px] font-semibold leading-[18px] text-foreground">{row.name}</div>
-          <div className="text-sm text-os-grey">{row.terms.join(", ")}</div>
-          {row.editable && row.role ? <div className="text-sm text-os-grey">On record: {row.role}</div> : null}
+          <div className="text-sm text-muted-foreground">{row.terms.join(", ")}</div>
+          {row.editable && row.role ? <div className="text-sm text-muted-foreground">On record: {row.role}</div> : null}
         </div>
         {row.editable ? (
           <Select
@@ -61,7 +61,7 @@ function ProjectRow({ row, roles }: { row: ProjectRoleRow; roles: RolesView }) {
             }}
           />
         ) : (
-          <span className="text-sm text-os-grey">{row.role}</span>
+          <span className="text-sm text-muted-foreground">{row.role}</span>
         )}
       </div>
       {showAll && row.editable ? (
@@ -148,7 +148,7 @@ export function ReportCorrection({ className }: { className?: string }) {
   const { formClass } = useOsChrome();
   if (sent) {
     return (
-      <p role="status" className={cn("text-sm text-os-grey", className)}>
+      <p role="status" className={cn("text-sm text-muted-foreground", className)}>
         Sent to DALI staff, who update the record.
       </p>
     );

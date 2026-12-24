@@ -399,7 +399,7 @@ export function RubricDetail() {
                                   type="button"
                                   aria-label="Remove criterion"
                                   onClick={() => void handleRemoveCriterion(c.key)}
-                                  className="p-1.5 text-os-red hover:bg-os-red/10 rounded-md"
+                                  className="p-1.5 text-destructive hover:bg-destructive/10 rounded-md"
                                 >
                                   <Trash2 className="w-4 h-4" />
                                 </button>
@@ -449,7 +449,7 @@ export function RubricDetail() {
                                 type="button"
                                 aria-label="Remove criterion"
                                 onClick={() => void handleRemoveCriterion(c.key)}
-                                className="p-1.5 text-muted-foreground/70 hover:text-os-red rounded-md hover:bg-os-red/10"
+                                className="p-1.5 text-muted-foreground/70 hover:text-destructive rounded-md hover:bg-destructive/10"
                               >
                                 <Trash2 className="w-4 h-4" />
                               </button>

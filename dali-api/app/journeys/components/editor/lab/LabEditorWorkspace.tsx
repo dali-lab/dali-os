@@ -32,7 +32,7 @@ export function LabEditorWorkspace({ lab, onChange }: { lab: Lab; onChange: (fn:
   const startFile = lab.defaultFile && lab.defaultFile in lab.files ? lab.defaultFile : "";
 
   const files = (
-    <div className="flex h-full flex-col bg-os-bg">
+    <div className="flex h-full flex-col bg-background">
       <div className="min-h-0 flex-1">
         <FileTree
           files={lab.files}
@@ -53,7 +53,7 @@ export function LabEditorWorkspace({ lab, onChange }: { lab: Lab; onChange: (fn:
           }}
         />
       </div>
-      <div className="os-form shrink-0 border-t border-os-container p-3">
+      <div className="os-form shrink-0 border-t border-border p-3">
         <div className={fieldLabel}>
           <span className="os-field-label">Learners start in</span>
           <Select
@@ -79,7 +79,7 @@ export function LabEditorWorkspace({ lab, onChange }: { lab: Lab; onChange: (fn:
   );
 
   const settings = (
-    <div className="flex h-full flex-col bg-os-bg">
+    <div className="flex h-full flex-col bg-background">
       <div className="shrink-0 px-4 pt-1.5">
         <Tabs
           size="sm"
@@ -104,7 +104,7 @@ export function LabEditorWorkspace({ lab, onChange }: { lab: Lab; onChange: (fn:
           />
           <section>
             <div className="flex items-center justify-between">
-              <h4 className="text-xs font-medium text-os-grey">Guided steps</h4>
+              <h4 className="text-xs font-medium text-muted-foreground">Guided steps</h4>
               <button type="button" onClick={() => setSteps((s) => [...s, createStep()])} className={buttonClasses("ghost", "sm")}>
                 <Plus className="h-3.5 w-3.5" aria-hidden />
                 Add step

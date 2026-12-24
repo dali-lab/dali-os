@@ -62,7 +62,7 @@ export function DelibsView({
         }
       >
         {(delibsSessions?.length ?? 0) === 0 ? (
-          <p className="text-sm text-os-grey">
+          <p className="text-sm text-muted-foreground">
             No active deliberations. Once your Domain Lead opens a delibs
             session, you'll see a live, read-only view of the buckets here.
           </p>
@@ -107,7 +107,7 @@ function DelibsSessionView({
       <div className="flex items-center justify-between mb-3">
         <h3 className="font-semibold text-foreground">
           {session.domain?.name ?? 'Domain'} · {session.roundLabel}
-          {showCycle && <span className="font-normal text-os-grey"> · {session.cycleName}</span>}
+          {showCycle && <span className="font-normal text-muted-foreground"> · {session.cycleName}</span>}
         </h3>
       </div>
       <div
@@ -135,7 +135,7 @@ function DelibsSessionView({
                       className={cn(BOARD_CARD_CLASS, 'flex w-full cursor-pointer items-center gap-2 p-3 text-left transition-colors hover:bg-os-card-hover')}
                     >
                       {col === 'Waitlist' && (
-                        <span className="w-4 text-xs font-semibold text-os-grey">{i + 1}.</span>
+                        <span className="w-4 text-xs font-semibold text-muted-foreground">{i + 1}.</span>
                       )}
                       <span className="text-sm font-medium text-foreground">{label}</span>
                       <span className="ml-auto">
@@ -145,7 +145,7 @@ function DelibsSessionView({
                   )
                 })}
                 {ids.length === 0 && (
-                  <p className="py-6 text-center text-sm text-os-grey">Empty</p>
+                  <p className="py-6 text-center text-sm text-muted-foreground">Empty</p>
                 )}
               </div>
             </div>

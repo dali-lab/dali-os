@@ -65,7 +65,7 @@ export function AttendanceDrawer({
         />
       )}
       {scanning && (
-        <div className="shrink-0 border-t border-os-container px-4 py-3">
+        <div className="shrink-0 border-t border-border px-4 py-3">
           <AttendeeScanner meetingId={data.meetingId} occurrenceStart={data.occurrenceStart} onMarked={att.markScanned} />
         </div>
       )}

@@ -41,14 +41,14 @@ export function WalletSettingsBlock({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-5 rounded-os-card bg-os-card p-5 sm:flex-row sm:items-center sm:justify-between border border-os-container">
+      <div className="flex flex-col gap-5 rounded-os-card bg-card p-5 sm:flex-row sm:items-center sm:justify-between border border-border">
         <div className="flex items-center gap-4">
           <SettingsIconTile accent>
             <Wallet className="h-5 w-5" />
           </SettingsIconTile>
           <div>
             <p className="font-semibold text-foreground">DALI membership pass</p>
-            <p className="text-sm text-os-grey">
+            <p className="text-sm text-muted-foreground">
               {wallet.apple || wallet.google
                 ? "Show it at a meeting to check in without signing in."
                 : "Wallet passes aren't set up on this server yet."}

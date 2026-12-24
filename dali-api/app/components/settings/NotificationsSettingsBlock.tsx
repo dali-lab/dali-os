@@ -232,7 +232,7 @@ export function NotificationsSettingsBlock({
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex max-w-xl flex-col gap-1 text-sm text-os-grey">
+        <div className="flex max-w-xl flex-col gap-1 text-sm text-muted-foreground">
           <p>Choose where each notification reaches you. Locked ones are required.</p>
           {isMember && (
             <>
@@ -254,7 +254,7 @@ export function NotificationsSettingsBlock({
         </div>
         {isMember && (
           <div className="flex items-center gap-3">
-            <span className="text-sm text-os-grey">Digests arrive at</span>
+            <span className="text-sm text-muted-foreground">Digests arrive at</span>
             <Segmented
               ariaLabel="Digest time"
               value={String(hour)}
@@ -289,7 +289,7 @@ export function NotificationsSettingsBlock({
             const expanded = open.includes(area);
             const groupId = `notif-${area.replace(/\W+/g, "-").toLowerCase()}`;
             return (
-              <section key={area} className="rounded-os-card bg-os-card border border-os-container" aria-labelledby={groupId}>
+              <section key={area} className="rounded-os-card bg-card border border-border" aria-labelledby={groupId}>
                 <button
                   type="button"
                   aria-expanded={expanded}
@@ -323,7 +323,7 @@ export function NotificationsSettingsBlock({
                       return (
                         <li
                           key={eventType}
-                          className={cn(COLS, ROW_STACK, "border-t border-os-container px-6 py-3.5")}
+                          className={cn(COLS, ROW_STACK, "border-t border-border px-6 py-3.5")}
                         >
                           <div className="min-w-0 max-md:basis-full">
                             <p className="text-sm text-foreground">{def.label}</p>
@@ -406,7 +406,7 @@ export function NotificationsSettingsBlock({
         <div className={cn("pointer-events-none sticky bottom-6 flex justify-center", Z.sticky)}>
           <div
             role="status"
-            className="pointer-events-auto flex items-center gap-4 rounded-full border border-os-container bg-os-raised py-2 pl-5 pr-2 shadow-[0_16px_40px_var(--color-os-shadow)]"
+            className="pointer-events-auto flex items-center gap-4 rounded-full border border-border bg-popover py-2 pl-5 pr-2 shadow-[0_16px_40px_var(--color-os-shadow)]"
           >
             <span className="text-sm text-foreground">Unsaved changes</span>
             <button type="button" className={buttonClasses("secondary")} onClick={() => setDraft(saved)}>

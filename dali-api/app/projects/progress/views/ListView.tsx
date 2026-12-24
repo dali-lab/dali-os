@@ -114,7 +114,7 @@ function Cell({ task, column, blockers, lookups, sprints, todayMs, memberPhotos,
         <button
           type="button"
           onClick={onOpen}
-          className="block max-w-[20rem] truncate text-left font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
+          className="block max-w-[20rem] truncate text-left font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {alumName}
           {classYear && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{classYear}</span>}
@@ -263,7 +263,7 @@ export function ListView({ tasks, allTasks, sprint, display, openTask }: ListVie
                       <button
                         type="button"
                         onClick={() => openTask(t.id)}
-                        className="block max-w-[28rem] truncate text-left font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
+                        className="block max-w-[28rem] truncate text-left font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         {t.title}
                       </button>

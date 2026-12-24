@@ -107,7 +107,7 @@ export function EditableSection({
                     onClick={cancel}
                     disabled={busy}
                     aria-label="Cancel"
-                    className="inline-flex items-center rounded-full px-3.5 py-1.5 text-sm font-semibold text-os-grey transition-colors hover:bg-os-container hover:text-foreground disabled:opacity-60"
+                    className="inline-flex items-center rounded-full px-3.5 py-1.5 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-60"
                   >
                     Cancel
                   </button>

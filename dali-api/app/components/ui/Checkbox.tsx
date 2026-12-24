@@ -12,7 +12,7 @@ export type CheckboxTone = "brand" | "os" | "success" | "warning";
 
 const CHECKED_TONE: Record<CheckboxTone, string> = {
   brand: "peer-checked:border-accent-coral peer-checked:bg-accent-coral peer-focus-visible:ring-accent-coral/40",
-  os: "peer-checked:border-os-accent-ink peer-checked:bg-os-accent peer-focus-visible:ring-os-focus",
+  os: "peer-checked:border-os-accent-ink peer-checked:bg-os-accent peer-focus-visible:ring-ring",
   success: "peer-checked:border-os-green peer-checked:bg-os-green peer-focus-visible:ring-os-green/40",
   warning: "peer-checked:border-os-amber peer-checked:bg-os-amber peer-focus-visible:ring-os-amber/40",
 };

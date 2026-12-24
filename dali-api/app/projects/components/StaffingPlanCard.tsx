@@ -54,13 +54,13 @@ export function StaffingPlanCount({
         ) : (
           <p className="text-muted-foreground">No spots planned.</p>
         )}
-        <dl className="flex flex-col gap-1.5 border-t border-os-container pt-3">
+        <dl className="flex flex-col gap-1.5 border-t border-border pt-3">
           <Fact term="Team size" value={String(plan.total)} />
           {plan.pi && <Fact term="PI" value={plan.pi} />}
           {plan.funding && <Fact term="Funding" value={fundingLabel(plan.funding)} />}
         </dl>
         {plan.note && (
-          <p className="whitespace-pre-line border-t border-os-container pt-3 text-muted-foreground">{plan.note}</p>
+          <p className="whitespace-pre-line border-t border-border pt-3 text-muted-foreground">{plan.note}</p>
         )}
       </div>
     </Popover>

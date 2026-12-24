@@ -302,7 +302,7 @@ function FormSettingsFields({
             label="Remind people 1 day before closing"
           />
           {!hasCloseTime && (
-            <p className="pl-[26px] text-xs text-os-grey">Set a close time to use this.</p>
+            <p className="pl-[26px] text-xs text-muted-foreground">Set a close time to use this.</p>
           )}
         </div>
         {windowDirty && (
@@ -331,7 +331,7 @@ function FormSettingsFields({
               setMessageDirty(true);
             }}
             placeholder="Shown after someone submits. Add links or next steps."
-            className="rounded-os-item bg-os-raised py-2 border border-os-container"
+            className="rounded-os-item bg-popover py-2 border border-border"
           />
           {messageDirty && (
             <Button
@@ -355,7 +355,7 @@ function FormSettingsFields({
         {isPublic && (
           <p
             className={`pl-[26px] text-xs ${
-              hasEmailQuestion ? "text-os-grey" : "text-os-amber"
+              hasEmailQuestion ? "text-muted-foreground" : "text-os-amber"
             }`}
           >
             {hasEmailQuestion
@@ -365,7 +365,7 @@ function FormSettingsFields({
         )}
       </div>
 
-      <p className="text-sm text-os-grey">Who can fill this form is set under Share.</p>
+      <p className="text-sm text-muted-foreground">Who can fill this form is set under Share.</p>
 
       {err && <div className="text-destructive text-xs">{err}</div>}
     </div>

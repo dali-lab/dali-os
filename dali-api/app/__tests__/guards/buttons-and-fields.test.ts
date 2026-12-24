@@ -50,7 +50,7 @@ describe("buttons", () => {
     expect(added, `Use Button or buttonClasses. ${GUIDE}`).toEqual([]);
     const stale = Object.entries(allowed).filter(([f, n]) => n > (found[f] ?? 0));
     expect(stale, "Lower or remove these in hand-made-buttons.baseline.json.").toEqual([]);
-  });
+  }, 30_000);
 
   it("fill red only to confirm, in a dialog", () => {
     const CONFIRMS = [

@@ -10,7 +10,7 @@ export function ReactionBar({ onReact }: { onReact: (emoji: string) => Promise<b
     return () => clearTimeout(t);
   }, [cooling]);
   return (
-    <div role="group" aria-label="React" className="inline-flex items-center gap-1 rounded-full border border-os-container bg-os-raised px-2 py-1 shadow-lg">
+    <div role="group" aria-label="React" className="inline-flex items-center gap-1 rounded-full border border-border bg-popover px-2 py-1 shadow-lg">
       {REACTIONS.map((emoji) => (
         <button
           key={emoji}

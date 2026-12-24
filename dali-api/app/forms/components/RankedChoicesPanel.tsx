@@ -44,7 +44,7 @@ export function RankedChoicesPanel({
   return (
     <div className="flex flex-col gap-3">
       <span className={heading}>Ranked choices</span>
-      <span className="text-xs text-os-grey">
+      <span className="text-xs text-muted-foreground">
         When Core edits a response, these choices can be reordered. Each choice moves with its answers.
       </span>
       {blocks.length === 0 && suggestion.length > 0 && (
@@ -54,7 +54,7 @@ export function RankedChoicesPanel({
       )}
       <ol className="flex flex-col gap-3">
         {blocks.map((block, i) => (
-          <li key={i} className="flex flex-col gap-2 rounded-os-item bg-os-raised p-3 border border-os-container">
+          <li key={i} className="flex flex-col gap-2 rounded-os-item bg-popover p-3 border border-border">
             <div className="flex items-center gap-2">
               <span className="text-sm font-semibold text-foreground">Choice {i + 1}</span>
               <IconButton

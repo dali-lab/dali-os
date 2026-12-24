@@ -288,7 +288,7 @@ function NeedsAttentionCard({
             )}
           </div>
           {fetcher.data?.error && (
-            <p className="mt-1.5 text-xs text-os-red">{fetcher.data.error}</p>
+            <p className="mt-1.5 text-xs text-destructive">{fetcher.data.error}</p>
           )}
         </div>
       </div>
@@ -397,7 +397,7 @@ function RemindButton({ binding, tz }: { binding: ConsoleBinding; tz: string }) 
           <Clock className="w-3 h-3" /> {timeAgo(binding.lastRemindedAt)}
         </p>
       )}
-      {fetcher.data?.error && <p className="mt-1 text-xs text-os-red">{fetcher.data.error}</p>}
+      {fetcher.data?.error && <p className="mt-1 text-xs text-destructive">{fetcher.data.error}</p>}
     </div>
   );
 }

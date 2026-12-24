@@ -31,7 +31,7 @@ function Row({
   children?: ReactNode;
 }) {
   return (
-    <li data-testid={testId} className="flex h-10 items-center gap-3 rounded-lg bg-os-raised pr-2 text-sm">
+    <li data-testid={testId} className="flex h-10 items-center gap-3 rounded-lg bg-popover pr-2 text-sm">
       <span aria-hidden className={cn("h-full w-[3px] shrink-0 rounded-l-lg", edge && "bg-[var(--os-epic-edge)]")} />
       <span
         className={cn("w-60 shrink-0 truncate", bold ? "font-bold text-[var(--os-epic-title)]" : "text-foreground")}
@@ -305,7 +305,7 @@ export function CheckInBanner({
   if (needLook > 0) counts.push(`${needLook} need a look`);
 
   return (
-    <div data-testid="check-in" className="flex flex-col gap-2 rounded-os-item bg-os-card p-3 text-sm">
+    <div data-testid="check-in" className="flex flex-col gap-2 rounded-os-item bg-card p-3 text-sm">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="font-bold text-foreground">
           {wrapUp ? `Sprint ${wrapUp.previous.number} wrapped up` : "Needs a look"}

@@ -35,9 +35,9 @@ function shownColumns(visible: Record<PlanColumn, boolean>): PlanColumn[] {
 const DASH = <span className="text-muted-foreground">—</span>;
 const ROW = "border-b border-border last:border-b-0";
 const LINK =
-  "block max-w-[28rem] truncate text-left text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus";
+  "block max-w-[28rem] truncate text-left text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const ADD =
-  "flex items-center gap-1.5 rounded-os-item px-1 py-0.5 text-xs text-os-grey hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus";
+  "flex items-center gap-1.5 rounded-os-item px-1 py-0.5 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 function useColSpan(): number {
   return 1 + shownColumns(useContext(ColumnsContext)).length;

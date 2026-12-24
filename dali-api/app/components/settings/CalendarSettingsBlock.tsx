@@ -56,7 +56,7 @@ function LinkedAccountRow({ link }: { link: CalendarLinkDTO }) {
             {link.displayName ?? link.externalEmail}
             {syncError ? <Pill dot="waiting">Not syncing</Pill> : <Pill dot="done">Syncing</Pill>}
           </p>
-          <p className="truncate text-sm text-os-grey">{link.externalEmail}</p>
+          <p className="truncate text-sm text-muted-foreground">{link.externalEmail}</p>
         </div>
         {syncError?.needsReconnect ? (
           <a href={CALENDAR_CONNECT_URL} target="_top" rel="noopener" className={buttonClasses("primary")}>
@@ -108,7 +108,7 @@ function LinkedAccountRow({ link }: { link: CalendarLinkDTO }) {
           {calendars.map((c) => (
             <li
               key={c.id}
-              className="flex items-center gap-2 rounded-full bg-os-well px-3 py-1 text-sm text-os-grey"
+              className="flex items-center gap-2 rounded-full bg-os-well px-3 py-1 text-sm text-muted-foreground"
             >
               <span
                 className="h-2 w-2 rounded-full"

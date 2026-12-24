@@ -13,11 +13,11 @@ export function namesLine(people: AccessPerson[], tail: { one: string; many: str
 }
 
 function Count({ have, of }: { have: number | null; of: number }) {
-  if (have == null) return <span className="text-os-grey">Unknown</span>;
+  if (have == null) return <span className="text-muted-foreground">Unknown</span>;
   return <span className={have === of ? "font-medium text-os-green" : "font-medium text-os-amber"}>{have} of {of}</span>;
 }
 
-const row = "grid grid-cols-[6rem_5rem_1fr_auto] items-center gap-3 border-t border-os-container py-3 first:border-t-0";
+const row = "grid grid-cols-[6rem_5rem_1fr_auto] items-center gap-3 border-t border-border py-3 first:border-t-0";
 const ext = "inline-flex items-center gap-1";
 
 function NeonRow({ a, hasFly }: { a: NeonAccess; hasFly: boolean }) {
@@ -25,7 +25,7 @@ function NeonRow({ a, hasFly }: { a: NeonAccess; hasFly: boolean }) {
     <div className={row}>
       <span className="font-semibold text-foreground">Neon</span>
       <Count have={a.have} of={a.of} />
-      <span className="text-os-grey">Added from staffing{hasFly ? "" : " · no Fly app yet"}</span>
+      <span className="text-muted-foreground">Added from staffing{hasFly ? "" : " · no Fly app yet"}</span>
       <span />
     </div>
   );
@@ -39,7 +39,7 @@ function FlyRow({ a }: { a: FlyAccess }) {
     <div className={row}>
       <span className="font-semibold text-foreground">Fly</span>
       <Count have={a.have} of={a.of} />
-      <span className="text-os-grey">
+      <span className="text-muted-foreground">
         {a.have == null ? (
           "Org members couldn't be read"
         ) : a.missing.length > 0 ? (
@@ -82,8 +82,8 @@ function VaultRow({ a, groupUrl, onManage, projectId }: { a: VaultAccess; groupU
       <span className="font-semibold text-foreground">Vaultwarden</span>
       <Count have={a.have} of={a.of} />
       <span className="flex min-w-0 flex-col gap-0.5">
-        <span className={gaps.length ? "text-os-amber" : "text-os-grey"}>{gaps.length ? gaps.join(" · ") : "Everyone has access"}</span>
-        <span className="text-xs text-os-grey">
+        <span className={gaps.length ? "text-os-amber" : "text-muted-foreground"}>{gaps.length ? gaps.join(" · ") : "Everyone has access"}</span>
+        <span className="text-xs text-muted-foreground">
           Group "{a.group.name}" · {a.group.collections} {a.group.collections === 1 ? "collection" : "collections"}, {a.group.items} items
           {groupUrl && (
             <>
@@ -124,7 +124,7 @@ export function TeamAccessStrip({
 }) {
   if (!access.neon && !access.fly && !access.vault) return null;
   return (
-    <section aria-label="Team access" className="rounded-os-card bg-os-card px-5 py-4 text-sm border border-os-container">
+    <section aria-label="Team access" className="rounded-os-card bg-card px-5 py-4 text-sm border border-border">
       <h2 className="mb-2 font-medium text-foreground">Team access</h2>
       {access.neon && <NeonRow a={access.neon} hasFly={hasFly} />}
       {access.fly && <FlyRow a={access.fly} />}

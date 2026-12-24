@@ -84,7 +84,7 @@ export function SessionsSettingsBlock({
                 {label}
                 {isCurrent && <Pill dot="active">This device</Pill>}
               </p>
-              <p className="truncate text-sm text-os-grey" title={s.userAgent ?? undefined}>
+              <p className="truncate text-sm text-muted-foreground" title={s.userAgent ?? undefined}>
                 {s.kind.type === "oauth" && s.device !== "Unknown device" && <>{s.device} · </>}
                 Signed in {new Date(s.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
                 {s.ip && (

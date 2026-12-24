@@ -75,7 +75,7 @@ export default function BlogPostPage() {
       <div className="flex items-center gap-3 py-4">
         <Link
           to="/stories"
-          className="mr-auto inline-flex items-center gap-1.5 text-sm text-os-grey hover:text-foreground"
+          className="mr-auto inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
           Stories
@@ -109,8 +109,8 @@ export default function BlogPostPage() {
       </div>
       <div className="border-b border-border pb-4">
         <h1 className="text-3xl font-semibold leading-tight text-foreground">{post.title}</h1>
-        {post.summary && <p className="mt-3 text-lg text-os-grey">{post.summary}</p>}
-        <p className="mt-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-os-grey">
+        {post.summary && <p className="mt-3 text-lg text-muted-foreground">{post.summary}</p>}
+        <p className="mt-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           {post.author}
           {post.date && <span className="font-normal normal-case tracking-normal">{post.date}</span>}
         </p>

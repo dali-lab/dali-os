@@ -310,7 +310,7 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
       onClose={onClose}
       labelledBy="version-history-title"
       disableEscape={restoring}
-      containerClassName="bg-os-raised rounded-xl shadow-2xl border border-border w-[min(900px,92vw)] h-[min(640px,86dvh)] flex overflow-hidden flex-col sm:flex-row"
+      containerClassName="bg-popover rounded-xl shadow-2xl border border-border w-[min(900px,92vw)] h-[min(640px,86dvh)] flex overflow-hidden flex-col sm:flex-row"
     >
       <>
         {/* Left: version list */}
@@ -428,7 +428,7 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
             </>
           )}
           {error && (
-            <div className="px-6 py-2 text-xs text-os-red border-t border-os-red/20 bg-os-red/10">
+            <div className="px-6 py-2 text-xs text-destructive border-t border-destructive/20 bg-destructive/10">
               {error}
             </div>
           )}

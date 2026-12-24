@@ -29,18 +29,18 @@ export function ToggleChip({
       title={title}
       onClick={onToggle}
       className={cn(
-        "inline-flex items-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus",
+        "inline-flex items-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         locked ? "cursor-default" : "disabled:cursor-not-allowed disabled:opacity-50",
         shape === "circle"
           ? cn(
               "h-10 w-10 justify-center rounded-full text-sm font-medium",
-              on ? "bg-os-accent text-os-on-accent" : "bg-os-well text-os-grey",
+              on ? "bg-os-accent text-os-on-accent" : "bg-os-well text-muted-foreground",
             )
           : cn(
               "gap-1.5 rounded-lg border px-3 py-1.5 text-sm",
               on
                 ? "border-os-accent-ink bg-os-accent-ink/15 text-os-accent-ink"
-                : "border-os-container text-os-grey hover:border-os-container-hi hover:text-foreground",
+                : "border-border text-muted-foreground hover:border-os-container-hi hover:text-foreground",
             ),
       )}
     >

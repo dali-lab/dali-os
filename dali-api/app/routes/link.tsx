@@ -82,15 +82,15 @@ const SSO_BUTTON =
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="os-shell min-h-screen bg-os-bg text-foreground flex items-center justify-center px-4 py-10">
+    <div className="os-shell min-h-screen bg-background text-foreground flex items-center justify-center px-4 py-10">
       <div className="w-full max-w-md">
         <div className="text-center">
           <span className="font-os-logo text-2xl font-semibold text-os-accent-ink">dali.os</span>
         </div>
-        <div className="mt-6 rounded-os-card bg-os-card p-8 border border-os-container">
+        <div className="mt-6 rounded-os-card bg-card p-8 border border-border">
           {children}
         </div>
-        <p className="mt-6 text-center text-xs text-os-grey">
+        <p className="mt-6 text-center text-xs text-muted-foreground">
           Manage paired devices under Settings → Your devices.
         </p>
       </div>

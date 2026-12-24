@@ -95,7 +95,7 @@ function GalleryTile({
           <Link
             to={href}
             className={cn(
-              "block overflow-hidden rounded-os-item focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus",
+              "block overflow-hidden rounded-os-item focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               post.hidden && "opacity-50",
             )}
             style={{ aspectRatio: `${post.width} / ${post.height}`, backgroundColor: post.color }}
@@ -111,13 +111,13 @@ function GalleryTile({
           </Link>
         </GalleryImageMenu>
         {post.hidden && (
-          <span className="pointer-events-none absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-os-raised/90 px-2 py-0.5 text-xs font-semibold text-foreground">
+          <span className="pointer-events-none absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-popover/90 px-2 py-0.5 text-xs font-semibold text-foreground">
             <EyeOff className="h-3.5 w-3.5" aria-hidden />
             Hidden
           </span>
         )}
         <div className="absolute inset-x-2.5 bottom-2.5 flex items-center justify-between opacity-0 transition-opacity focus-within:opacity-100 group-hover/tile:opacity-100 touch:hidden">
-          <div className="flex items-center gap-1 rounded-full bg-os-card/95 p-0.5 shadow-sm">
+          <div className="flex items-center gap-1 rounded-full bg-card/95 p-0.5 shadow-sm">
             <ReactionPicker
               palette={GALLERY_EMOJI}
               onReact={(emoji, imageUrl) => {
@@ -133,13 +133,13 @@ function GalleryTile({
               <Link
                 to={href}
                 aria-label="Comment"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus focus-visible:ring-offset-1"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
               >
                 <MessageCircle className="h-4 w-4" aria-hidden />
               </Link>
             </Tooltip>
           </div>
-          <div className="rounded-full bg-os-card/95 p-0.5 shadow-sm">
+          <div className="rounded-full bg-card/95 p-0.5 shadow-sm">
             <GalleryPostMenu post={post} similar />
           </div>
         </div>
@@ -160,7 +160,7 @@ function GalleryTile({
         </Link>
       )}
       {(!hideByline || top || post.commentCount > 0) && (
-        <div className="flex items-center gap-2 px-0.5 text-xs text-os-grey">
+        <div className="flex items-center gap-2 px-0.5 text-xs text-muted-foreground">
           {hideByline ? (
             <span className="flex-1" />
           ) : (

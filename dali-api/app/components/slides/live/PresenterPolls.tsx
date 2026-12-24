@@ -30,20 +30,20 @@ export function PresenterPolls({ polls, state, reactionsOff, joinHidden = false,
         const result = state.polls[id];
         const closed = result?.closed ?? false;
         return (
-          <section key={id} className="flex flex-col gap-2 rounded-os-item border border-os-container bg-os-card p-3" data-poll={id}>
-            <h3 className="text-sm font-medium text-os-fg">{poll.question}</h3>
-            <ul className="flex flex-col gap-1 text-xs text-os-grey">
+          <section key={id} className="flex flex-col gap-2 rounded-os-item border border-border bg-card p-3" data-poll={id}>
+            <h3 className="text-sm font-medium text-foreground">{poll.question}</h3>
+            <ul className="flex flex-col gap-1 text-xs text-muted-foreground">
               {poll.options.map((option, i) => (
                 <li key={i} className="flex justify-between gap-2">
                   <span className="truncate">{option}</span>
-                  <span className="tabular-nums text-os-fg" data-poll-count={i}>
+                  <span className="tabular-nums text-foreground" data-poll-count={i}>
                     {result?.counts[i] ?? 0}
                   </span>
                 </li>
               ))}
             </ul>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs text-os-grey">
+              <span className="text-xs text-muted-foreground">
                 {result?.total ?? 0} {(result?.total ?? 0) === 1 ? "vote" : "votes"}
               </span>
               <span className="flex gap-1">

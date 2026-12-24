@@ -30,7 +30,7 @@ export function MaterialPageBody({
       );
     }
     return (
-      <div className="rounded-os-card bg-os-card p-2 border border-os-container">
+      <div className="rounded-os-card bg-card p-2 border border-border">
         <p className="px-2 pb-1 pt-1 text-xs text-muted-foreground">
           Shared doc. Everyone enrolled can edit, and changes save automatically.
         </p>
@@ -56,7 +56,7 @@ export function MaterialPageBody({
   }
 
   return (
-    <div className="rounded-os-card bg-os-card p-5 border border-os-container">
+    <div className="rounded-os-card bg-card p-5 border border-border">
       {countWords(content) === 0 ? (
         <p className="text-sm text-muted-foreground italic">Nothing written here yet.</p>
       ) : (

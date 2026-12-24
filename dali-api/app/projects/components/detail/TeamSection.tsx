@@ -37,7 +37,7 @@ function TeamTermGroup({
         {team.members.map((m) => (
           <div
             key={m.assignmentId}
-            className="flex items-center gap-3 rounded-os-item bg-os-container/40 p-3"
+            className="flex items-center gap-3 rounded-os-item bg-muted/40 p-3"
           >
             <Avatar photoUrl={m.photoUrl} name={m.name} size="sm" />
             <div className="min-w-0 flex-1">
@@ -55,7 +55,7 @@ function TeamTermGroup({
                   title={`Change ${m.name}'s level on their profile`}
                   className="flex-shrink-0"
                 >
-                  <Pill className="transition-colors hover:bg-os-container">
+                  <Pill className="transition-colors hover:bg-muted">
                     Mentor
                   </Pill>
                 </Link>
@@ -98,7 +98,7 @@ export function PrincipalInvestigatorsSection({
       <h2 className={sectionTitle}>
         Principal Investigators
       </h2>
-      <div className="flex flex-col gap-2 rounded-os-card bg-os-container/40 p-3">
+      <div className="flex flex-col gap-2 rounded-os-card bg-muted/40 p-3">
         {rows.map((t) => {
           const pi = pisByTerm[t.id] ?? null;
           const isCurrent = currentTermId !== null && t.id === currentTermId;
@@ -178,7 +178,7 @@ export function TeamSection({
                 type="button"
                 onClick={() => setShowPrevious((v) => !v)}
                 aria-expanded={showPrevious}
-                className="flex w-full items-center gap-2 rounded-os-item bg-os-container/40 px-3 py-2.5 text-left text-sm font-semibold text-os-grey transition-colors hover:text-foreground"
+                className="flex w-full items-center gap-2 rounded-os-item bg-muted/40 px-3 py-2.5 text-left text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground"
               >
                 {showPrevious ? (
                   <ChevronDown className="h-4 w-4 flex-shrink-0" />

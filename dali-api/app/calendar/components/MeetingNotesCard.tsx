@@ -101,7 +101,7 @@ export function MeetingNotesCard({
       {audience && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           {audience.showFaces && <NoteFaces people={audience.people} total={audience.total} />}
-          <p className="text-sm text-os-grey">{audience.sentence}</p>
+          <p className="text-sm text-muted-foreground">{audience.sentence}</p>
         </div>
       )}
       {notebook && (
@@ -110,7 +110,7 @@ export function MeetingNotesCard({
         </Link>
       )}
       {rows.length > 0 && (
-        <ul className="flex flex-col divide-y divide-os-container overflow-hidden rounded-os-item bg-os-raised">
+        <ul className="flex flex-col divide-y divide-border overflow-hidden rounded-os-item bg-popover">
           {rows.map((row) => (
             <li key={row.originalStart} className="flex items-center gap-4 px-4 py-2.5">
               <span
@@ -124,7 +124,7 @@ export function MeetingNotesCard({
               <span
                 className={cn(
                   "min-w-0 flex-1 truncate text-sm",
-                  row.kind === "cancelled" || (!row.noteId && row.kind !== "upcoming") ? "text-os-muted" : "text-os-grey",
+                  row.kind === "cancelled" || (!row.noteId && row.kind !== "upcoming") ? "text-os-muted" : "text-muted-foreground",
                 )}
               >
                 {rowCaption(row)}

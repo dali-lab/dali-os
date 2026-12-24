@@ -101,7 +101,7 @@ export function RecordPromptBanner({
         <button
           type="button"
           onClick={notNow}
-          className="rounded-full px-3 py-1.5 text-sm text-muted-foreground hover:bg-os-container"
+          className="rounded-full px-3 py-1.5 text-sm text-muted-foreground hover:bg-muted"
         >
           Not now
         </button>
@@ -113,7 +113,7 @@ export function RecordPromptBanner({
               <button
                 type="button"
                 aria-label="More options"
-                className="rounded-full p-1.5 text-muted-foreground hover:bg-os-container"
+                className="rounded-full p-1.5 text-muted-foreground hover:bg-muted"
               >
                 <MoreHorizontal className="h-4 w-4" />
               </button>

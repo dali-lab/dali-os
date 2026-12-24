@@ -50,7 +50,7 @@ export function TopBarAccountMenu({
         <button
           type="button"
           aria-label={`Account: ${userName}`}
-          className="inline-flex h-[40px] w-[40px] items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
+          className="inline-flex h-[40px] w-[40px] items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <AccountAvatar photoUrl={photoUrl} initials={initials} className="h-8 w-8 text-xs" />
         </button>

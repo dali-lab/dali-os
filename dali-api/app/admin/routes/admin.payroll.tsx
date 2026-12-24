@@ -393,11 +393,11 @@ function FiguresPanel({ rec, periods }: { rec: ReconciliationResult; periods: Pe
       <Figure
         size="lg"
         label="External (excluded)"
-        value={<span className="text-os-grey">{formatUsd(summary.externalPay)}</span>}
+        value={<span className="text-muted-foreground">{formatUsd(summary.externalPay)}</span>}
         detail={`${summary.externalHours.toLocaleString()} hrs`}
       />
-      <div className="flex flex-col justify-center gap-2 text-sm lg:border-l lg:border-os-container lg:pl-6">
-        <p className="font-mono text-xs text-os-grey">
+      <div className="flex flex-col justify-center gap-2 text-sm lg:border-l lg:border-border lg:pl-6">
+        <p className="font-mono text-xs text-muted-foreground">
           <span className="text-foreground">DALI {formatUsd(summary.daliPay)}</span>
           {" + "}External {formatUsd(summary.externalPay)}
           {" = CSV total "}
@@ -445,7 +445,7 @@ function ChartStringWarning({
           {projects.map((p) => (
             <li key={p.projectId} className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
               <span className="font-semibold text-foreground">{p.name}</span>
-              <span className="text-xs text-os-grey">Last own string in {p.lastOwnTermCode}</span>
+              <span className="text-xs text-muted-foreground">Last own string in {p.lastOwnTermCode}</span>
               <ChartStringEntry projectId={p.projectId} projectName={p.name} termId={termId} />
             </li>
           ))}
@@ -531,7 +531,7 @@ function ChartStringEntry({
 
 const TH = adminTable.th;
 const TH_NUM = cn(adminTable.th, "text-right");
-const TD = cn(adminTable.td, "text-os-grey");
+const TD = cn(adminTable.td, "text-muted-foreground");
 const TD_NUM = cn(adminTable.td, "text-right tabular-nums text-foreground");
 const TD_PRIMARY = cn(adminTable.td, "font-semibold text-foreground");
 
@@ -791,7 +791,7 @@ function NotesModal({
       ) : (
         <ul className="flex flex-col gap-3">
           {notes.map((n, i) => (
-            <li key={i} className="rounded-os-item bg-os-raised px-3.5 py-3 text-sm border border-os-container">
+            <li key={i} className="rounded-os-item bg-popover px-3.5 py-3 text-sm border border-border">
               <p className="whitespace-pre-wrap text-foreground">{n.note}</p>
               <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-os-muted">
                 <span className="font-mono">{n.payPeriodName}</span>
@@ -885,7 +885,7 @@ function ProjectsPanel({
             })}
           </tbody>
           <tfoot>
-            <tr className="border-t border-os-container">
+            <tr className="border-t border-border">
               <td className={TD_PRIMARY} colSpan={2}>
                 Grand total (DALI projects)
               </td>
@@ -1165,7 +1165,7 @@ function DiscCard({
       </div>
       <div className="relative overflow-x-auto">{children}</div>
       {footer && (
-        <div className="flex items-start gap-2 border-t border-os-container px-6 py-3 text-xs text-os-muted">
+        <div className="flex items-start gap-2 border-t border-border px-6 py-3 text-xs text-os-muted">
           {footer}
         </div>
       )}
@@ -1190,7 +1190,7 @@ function ExternalPanel({ rec }: { rec: ReconciliationResult }) {
           aria-expanded={open}
           className="flex w-full items-center gap-3 px-6 py-4 text-left"
         >
-          <ChevronRight className={cn("h-4 w-4 text-os-grey transition-transform", open && "rotate-90")} />
+          <ChevronRight className={cn("h-4 w-4 text-muted-foreground transition-transform", open && "rotate-90")} />
           <span className="flex-1 text-sm font-semibold text-foreground">
             External, not DALI: {people} people · {ext.totalHours.toLocaleString()} hrs · {formatUsd(ext.totalPay)}{" "}
             <span className="font-normal text-os-muted">(excluded from DALI totals)</span>

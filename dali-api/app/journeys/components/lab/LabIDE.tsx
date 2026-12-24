@@ -102,14 +102,14 @@ export function LabIDE({
   );
 
   return (
-    <div className="flex h-full flex-col bg-os-bg text-foreground">
-      <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-os-container px-3">
+    <div className="flex h-full flex-col bg-background text-foreground">
+      <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-border px-3">
         <div className="flex min-w-0 items-center gap-3">
           <button type="button" onClick={onExit} className={buttonClasses("ghost")}>
             <ArrowLeft className="h-4 w-4" aria-hidden />
             {exitLabel}
           </button>
-          <span className="h-5 w-px bg-os-container" aria-hidden />
+          <span className="h-5 w-px bg-muted" aria-hidden />
           <div className="min-w-0">
             <h1 className="truncate text-base font-bold">{title}</h1>
             {subtitle && <p className="truncate text-xs text-os-muted">{subtitle}</p>}
@@ -122,11 +122,11 @@ export function LabIDE({
               {lab.steps.map((s) => (
                 <span
                   key={s.id}
-                  className={cn("h-1.5 w-5 rounded-full", runtime.results[s.id] ? "bg-os-green" : "bg-os-container")}
+                  className={cn("h-1.5 w-5 rounded-full", runtime.results[s.id] ? "bg-os-green" : "bg-muted")}
                 />
               ))}
             </span>
-            <span className="text-xs tabular-nums text-os-grey">
+            <span className="text-xs tabular-nums text-muted-foreground">
               {passed}/{lab.steps.length} checks
             </span>
           </div>
@@ -153,7 +153,7 @@ export function LabIDE({
       <div className="flex min-h-0 flex-1">
         <nav
           aria-label="Lab panels"
-          className="flex w-12 shrink-0 flex-col items-center gap-1 border-r border-os-container bg-os-nav py-2"
+          className="flex w-12 shrink-0 flex-col items-center gap-1 border-r border-border bg-os-nav py-2"
         >
           {SIDE_ITEMS.map(({ id, label, icon: Icon }) => (
             <button
@@ -165,7 +165,7 @@ export function LabIDE({
               onClick={() => setSide(side === id ? null : id)}
               className={cn(
                 "grid h-10 w-10 place-items-center rounded-os-item transition-colors",
-                side === id ? "bg-os-container text-foreground" : "text-os-muted hover:text-foreground",
+                side === id ? "bg-muted text-foreground" : "text-os-muted hover:text-foreground",
               )}
             >
               <Icon className="h-[18px] w-[18px]" aria-hidden />
@@ -183,7 +183,7 @@ export function LabIDE({
               minSecond={40}
               className="h-full"
               first={
-                <div className="h-full bg-os-bg">
+                <div className="h-full bg-background">
                   {side === "guide" ? (
                     <LabGuide lab={lab} results={runtime.results} checking={runtime.checking} />
                   ) : (

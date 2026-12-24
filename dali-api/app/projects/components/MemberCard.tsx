@@ -63,7 +63,7 @@ export function MemberCard(props: Props) {
 
   if (card.isExternalMentor) {
     return (
-      <div className="flex select-none flex-col gap-2 rounded-os-item border border-os-container bg-os-raised p-2.5">
+      <div className="flex select-none flex-col gap-2 rounded-os-item border border-border bg-popover p-2.5">
         <CardHeader {...props} fullName={fullName} />
         <Pill className="self-start">
           External mentor
@@ -88,12 +88,12 @@ export function MemberCard(props: Props) {
       }}
       aria-label={`View ${fullName}'s bid`}
       className={cn(
-        "flex select-none flex-col gap-2 rounded-os-item border bg-os-raised p-2.5",
+        "flex select-none flex-col gap-2 rounded-os-item border bg-popover p-2.5",
         card.possibleHire
           ? stale
             ? "border-dashed border-os-amber"
             : "border-dashed border-os-container-hi"
-          : "border-os-container",
+          : "border-border",
         canManage ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
         isDragging
           ? "opacity-40"

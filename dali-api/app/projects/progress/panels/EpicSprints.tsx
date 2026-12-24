@@ -119,7 +119,7 @@ function SprintsMenu({
         </ul>
       )}
       {strip.length > 0 && (
-        <div className="mt-1 flex flex-col gap-2 border-t border-os-container px-2 pt-2.5">
+        <div className="mt-1 flex flex-col gap-2 border-t border-border px-2 pt-2.5">
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-sm font-semibold text-foreground">Pick sprints</span>
             <span className="text-xs text-muted-foreground">Click the first, then the last</span>

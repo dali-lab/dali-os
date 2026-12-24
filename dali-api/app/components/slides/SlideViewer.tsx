@@ -62,7 +62,7 @@ export function SlideStepper<S extends { id: string; title?: string; notes?: str
     return () => window.removeEventListener("keydown", onKey, true);
   }, [go, presenting]);
 
-  if (!slide) return <p className="p-10 text-os-grey">This module doesn't have any slides yet.</p>;
+  if (!slide) return <p className="p-10 text-muted-foreground">This module doesn't have any slides yet.</p>;
 
   return (
     <div className="h-full min-h-0 overflow-y-auto">
@@ -77,7 +77,7 @@ export function SlideStepper<S extends { id: string; title?: string; notes?: str
           </button>
         </div>
 
-        <div className="mt-3 overflow-hidden rounded-os-item ring-1 ring-os-container" aria-live="polite" aria-label={`Slide ${index + 1}`}>
+        <div className="mt-3 overflow-hidden rounded-os-item ring-1 ring-border" aria-live="polite" aria-label={`Slide ${index + 1}`}>
           {renderSlide(slide, index + 1)}
         </div>
 
@@ -99,7 +99,7 @@ export function SlideStepper<S extends { id: string; title?: string; notes?: str
                 <span
                   className={cn(
                     "h-1.5 w-full rounded-full transition-colors",
-                    i <= index ? "bg-os-accent" : "bg-os-container group-hover:bg-os-container-hi",
+                    i <= index ? "bg-os-accent" : "bg-muted group-hover:bg-os-container-hi",
                   )}
                 />
               </button>
@@ -120,8 +120,8 @@ export function SlideStepper<S extends { id: string; title?: string; notes?: str
         <p className="mt-2 text-xs text-os-muted touch:hidden">Use the ← and → keys to move between slides.</p>
 
         {slide.notes?.trim() && (
-          <section className="mt-10 max-w-3xl border-t border-os-container pt-6" aria-labelledby="slide-notes">
-            <h3 id="slide-notes" className="text-xs font-medium text-os-grey">
+          <section className="mt-10 max-w-3xl border-t border-border pt-6" aria-labelledby="slide-notes">
+            <h3 id="slide-notes" className="text-xs font-medium text-muted-foreground">
               Notes
             </h3>
             <p className="mt-2 whitespace-pre-line leading-7 text-foreground/85">{slide.notes}</p>

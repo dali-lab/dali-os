@@ -22,7 +22,7 @@ function Row({ row, fleet, manage }: { row: ProjectRow; fleet: ProjectFleet | un
   const [open, setOpen] = useState(false);
   const icon = ICON[row.icon];
   return (
-    <li className="border-t border-os-container">
+    <li className="border-t border-border">
       <div className={cn(COLS, "px-4 py-3 md:px-5")} data-testid="infra-project-row">
         <span title={icon.label} role="img" aria-label={icon.label}>
           {icon.node}
@@ -39,8 +39,8 @@ function Row({ row, fleet, manage }: { row: ProjectRow; fleet: ProjectFleet | un
           </span>
           {(row.isProtected || row.note) && (
             <span className="text-sm">
-              {row.isProtected && <span className="text-os-grey">Protected</span>}
-              {row.isProtected && row.note && <span className="text-os-grey"> · </span>}
+              {row.isProtected && <span className="text-muted-foreground">Protected</span>}
+              {row.isProtected && row.note && <span className="text-muted-foreground"> · </span>}
               {row.note && <span className="text-os-amber">{row.note}</span>}
             </span>
           )}
@@ -58,7 +58,7 @@ function Row({ row, fleet, manage }: { row: ProjectRow; fleet: ProjectFleet | un
         </Link>
       </div>
       {open && fleet && (
-        <div className="border-t border-os-container px-5 py-5">
+        <div className="border-t border-border px-5 py-5">
           <ManageProject project={fleet} data={manage} />
         </div>
       )}
@@ -85,8 +85,8 @@ export function ProjectsTable({
   const header = "text-xs text-os-muted";
   return (
     <section aria-label="Projects" className="flex flex-col gap-3">
-      <h2 className="px-1 text-xs font-semibold uppercase tracking-widest text-os-grey">Projects</h2>
-      <div className="rounded-os-card bg-os-card border border-os-container">
+      <h2 className="px-1 text-xs font-semibold uppercase tracking-widest text-muted-foreground">Projects</h2>
+      <div className="rounded-os-card bg-card border border-border">
         <div className={cn(COLS, "px-4 py-3 md:px-5")}>
           <span />
           <span className={header}>Project</span>
@@ -102,8 +102,8 @@ export function ProjectsTable({
           ))}
         </ul>
         {withoutInfra.length > 0 && (
-          <div className="border-t border-os-container px-5 py-3">
-            <div className="flex items-center justify-between gap-3 text-sm text-os-grey">
+          <div className="border-t border-border px-5 py-3">
+            <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
               <span>
                 {withoutInfra.length} {withoutInfra.length === 1 ? "project" : "projects"} without infrastructure ·{" "}
                 {namesLine(withoutInfra.map((p) => p.name))}

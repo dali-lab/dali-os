@@ -250,7 +250,7 @@ export function ManageMaterials({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
-        <p className="text-sm text-os-grey">
+        <p className="text-sm text-muted-foreground">
           Materials are read-only for students; shared docs are co-edited live. Drag a material or
           uploaded file onto a folder to file it.
         </p>
@@ -312,7 +312,7 @@ export function ManageMaterials({
       )}
 
       {empty ? (
-        <p className="text-sm italic text-os-grey">
+        <p className="text-sm italic text-muted-foreground">
           Nothing here yet. Materials, shared docs, and uploaded files show up for students on
           the session list students see. Attach each to a session, or leave it for the whole course.
         </p>
@@ -321,7 +321,7 @@ export function ManageMaterials({
         // carry the difference rather than two separate sections.
         <ul
           {...dropProps("root")}
-          className={`divide-y divide-os-container rounded-os-card bg-os-card ring-inset ${
+          className={`divide-y divide-border rounded-os-card bg-card ring-inset ${
             dropTarget === "root" ? "ring-2 ring-os-accent-ink" : ""
           }`}
         >
@@ -337,9 +337,9 @@ export function ManageMaterials({
                 // A folder is a container, so it gets no link — only the
                 // materials inside it open.
                 <div className="flex items-center gap-2">
-                  <Folder className="h-4 w-4 shrink-0 text-os-grey" aria-hidden />
+                  <Folder className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                   <span className="text-sm font-medium text-foreground">{p.title}</span>
-                  <span className="text-sm text-os-grey">
+                  <span className="text-sm text-muted-foreground">
                     {p.children.length} {p.children.length === 1 ? "item" : "items"}
                   </span>
                   <div className="ml-auto">
@@ -676,7 +676,7 @@ function FileRow({
 }) {
   return (
     <div className="flex min-w-0 flex-1 items-center gap-2">
-      <Paperclip className="h-4 w-4 shrink-0 text-os-grey" aria-hidden />
+      <Paperclip className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
       <a
         href={href}
         target="_blank"
@@ -685,7 +685,7 @@ function FileRow({
       >
         {title}
       </a>
-      <span className="shrink-0 rounded-full bg-os-well px-2.5 py-0.5 text-xs font-semibold text-os-grey">
+      <span className="shrink-0 rounded-full bg-os-well px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
         File
       </span>
       <div className="ml-auto shrink-0">
@@ -728,12 +728,12 @@ function DocRow({
         className="group flex min-w-0 items-center gap-2 text-left"
       >
         <Icon
-          className={`h-4 w-4 shrink-0 ${shared ? "text-[var(--area)]" : "text-os-grey"}`}
+          className={`h-4 w-4 shrink-0 ${shared ? "text-[var(--area)]" : "text-muted-foreground"}`}
           aria-hidden
         />
         <span
           className={`truncate text-sm group-hover:text-[var(--area)] ${
-            nested ? "text-os-grey" : "font-medium text-foreground"
+            nested ? "text-muted-foreground" : "font-medium text-foreground"
           }`}
         >
           {title}
@@ -788,17 +788,17 @@ export function ManageAssignments({
         </Button>
       </div>
       {assignments.length === 0 && (
-        <p className="text-sm italic text-os-grey">
+        <p className="text-sm italic text-muted-foreground">
           No assignments yet. Enrolled students see these under the Assignments tab of the
           course hub.
         </p>
       )}
       {assignments.map((a) => (
-        <details key={a.id} className="rounded-os-card bg-os-card px-6 py-5 border border-os-container">
+        <details key={a.id} className="rounded-os-card bg-card px-6 py-5 border border-border">
           <summary className="flex items-center justify-between gap-4 cursor-pointer list-none">
             <div>
               <span className="text-sm font-semibold text-foreground">{a.title}</span>
-              <span className="ml-2 text-sm text-os-grey">
+              <span className="ml-2 text-sm text-muted-foreground">
                 {a.sessionSequence != null && `Session ${a.sessionSequence} · `}
                 {a.dueAt ? `Due ${formatDateTime(a.dueAt, tz)}` : "No due date"}
               </span>
@@ -811,7 +811,7 @@ export function ManageAssignments({
             </Link>
           </summary>
 
-          <div className="os-form mt-4 flex flex-col gap-4 border-t border-os-container pt-4">
+          <div className="os-form mt-4 flex flex-col gap-4 border-t border-border pt-4">
             <Form method="post" className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr_20ch_auto] items-end">
               <input type="hidden" name="intent" value="update-assignment" />
               <input type="hidden" name="assignmentId" value={a.id} />
@@ -884,7 +884,7 @@ export function ManageAssignments({
                   />
                 </PresenceProvider>
               ) : (
-                <p className="mt-1.5 text-sm italic text-os-grey">
+                <p className="mt-1.5 text-sm italic text-muted-foreground">
                   Sign in again to edit instructions.
                 </p>
               )}
@@ -1009,15 +1009,15 @@ export function ManageAnnouncements({
       </AddFormModal>
 
       {announcements.map((a) => (
-        <div key={a.id} className="rounded-os-card bg-os-card p-5 border border-os-container">
-          <p className="text-sm text-os-grey">
+        <div key={a.id} className="rounded-os-card bg-card p-5 border border-border">
+          <p className="text-sm text-muted-foreground">
             {a.authorName} · {formatDateTime(a.sentAt, tz)}
           </p>
           <p className="text-sm text-foreground whitespace-pre-wrap mt-1">{a.body}</p>
         </div>
       ))}
       {announcements.length === 0 && (
-        <p className="text-sm italic text-os-grey">Nothing sent yet.</p>
+        <p className="text-sm italic text-muted-foreground">Nothing sent yet.</p>
       )}
     </div>
   );

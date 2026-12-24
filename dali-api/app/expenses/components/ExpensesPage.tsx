@@ -113,7 +113,7 @@ export function ExpensesPage({ data }: { data: ExpensesLoaderData }) {
     <div className="flex flex-col gap-5">
       <header className="flex flex-col gap-1">
         <PageTitle hidden>{review ? "Expense review" : "Expenses"}</PageTitle>
-        {!review && <p className="text-sm text-os-grey">Drop a receipt and the details fill in automatically.</p>}
+        {!review && <p className="text-sm text-muted-foreground">Drop a receipt and the details fill in automatically.</p>}
       </header>
 
       {tabs.length > 1 && <Tabs items={tabs} label="Expenses sections" />}
@@ -127,7 +127,7 @@ export function ExpensesPage({ data }: { data: ExpensesLoaderData }) {
           {data.charge && (
             <div className={cn(panel, "flex flex-col gap-1 p-4")}>
               <p className="text-sm font-semibold text-foreground">Needs a receipt</p>
-              <p className="text-sm text-os-grey">
+              <p className="text-sm text-muted-foreground">
                 <span className="font-mono text-foreground">{data.charge.merchant}</span> · {formatCents(data.charge.amountCents)} on{" "}
                 {formatDay(data.charge.postedAt)} · {data.charge.cardNickname} ··{data.charge.cardLast4}
               </p>
@@ -187,7 +187,7 @@ export function ExpensesPage({ data }: { data: ExpensesLoaderData }) {
           <section className={cn(panel, "p-2")} aria-label="Waiting on approval">
             <ExpenseList rows={data.rows} onOpen={open} selectedId={data.expense?.id} showFiler empty={<EmptyState title="Nothing is waiting on you" />} />
           </section>
-          <section className={cn(panel, "p-5")}>{card ?? <p className="text-sm text-os-grey">Pick an expense to review.</p>}</section>
+          <section className={cn(panel, "p-5")}>{card ?? <p className="text-sm text-muted-foreground">Pick an expense to review.</p>}</section>
         </div>
       )}
 
@@ -272,7 +272,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   const { card } = useOsChrome();
   return (
     <div className={cn(card, "flex flex-col gap-1 p-4")}>
-      <span className="text-xs text-os-grey">{label}</span>
+      <span className="text-xs text-muted-foreground">{label}</span>
       <span className="text-2xl font-bold tabular-nums text-foreground">{value}</span>
     </div>
   );
@@ -280,11 +280,11 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 export function ReadingCard({ count }: { count: number }) {
   return (
-    <div role="status" aria-live="polite" className="flex animate-pulse flex-col gap-3 rounded-os-card bg-os-card p-6 border border-os-container">
+    <div role="status" aria-live="polite" className="flex animate-pulse flex-col gap-3 rounded-os-card bg-card p-6 border border-border">
       <p className="text-sm font-medium text-foreground">Reading {count} {count === 1 ? "receipt" : "receipts"}</p>
-      <div className="h-4 w-1/2 rounded-md bg-os-container" />
-      <div className="h-4 w-2/3 rounded-md bg-os-container" />
-      <div className="h-4 w-1/3 rounded-md bg-os-container" />
+      <div className="h-4 w-1/2 rounded-md bg-muted" />
+      <div className="h-4 w-2/3 rounded-md bg-muted" />
+      <div className="h-4 w-1/3 rounded-md bg-muted" />
     </div>
   );
 }

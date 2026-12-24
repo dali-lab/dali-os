@@ -255,7 +255,7 @@ function ContactDetailsFields({ contact, editing }: { contact: LoaderContact; ed
           />
         </DetailEditRow>
         <div className="col-span-2 flex flex-col gap-2 py-3">
-          <span className="flex items-center gap-2.5 text-sm text-os-grey">
+          <span className="flex items-center gap-2.5 text-sm text-muted-foreground">
             <Pencil className={ic} />
             Notes
           </span>
@@ -300,7 +300,7 @@ function ContactDetailsFields({ contact, editing }: { contact: LoaderContact; ed
         {contact.preferredChannel ? PARTNER_CHANNEL_LABELS[contact.preferredChannel] : dash}
       </DetailRow>
       <div className="flex flex-col gap-2 py-3">
-        <span className="flex items-center gap-2.5 text-sm text-os-grey">
+        <span className="flex items-center gap-2.5 text-sm text-muted-foreground">
           <Pencil className={ic} />
           Notes
         </span>
@@ -375,7 +375,7 @@ export default function PartnerContactDetail() {
               <PageTitle className="truncate">
                 {contact.name}
               </PageTitle>
-              {subtitle && <span className="text-sm text-os-grey">{subtitle}</span>}
+              {subtitle && <span className="text-sm text-muted-foreground">{subtitle}</span>}
             </div>
             {canEdit && tab !== "details" && (
               <button type="button" onClick={() => setTab("details")} className={buttonClasses("secondary")}>
@@ -389,23 +389,23 @@ export default function PartnerContactDetail() {
               <Link
                 key={m.id}
                 to={`/core/partners/orgs/${m.org.id}`}
-                className="inline-flex items-center gap-1.5 rounded-full bg-os-well px-3 py-[5px] text-sm font-semibold text-foreground transition-colors hover:bg-os-container"
+                className="inline-flex items-center gap-1.5 rounded-full bg-os-well px-3 py-[5px] text-sm font-semibold text-foreground transition-colors hover:bg-muted"
               >
-                <Building2 className="h-3.5 w-3.5 text-os-grey" aria-hidden />
+                <Building2 className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
                 {m.org.name}
               </Link>
             ))}
             {contact.email && (
               <a
                 href={`mailto:${contact.email}`}
-                className="inline-flex items-center gap-1.5 text-sm text-os-grey transition-colors hover:text-foreground"
+                className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
               >
                 <MailIcon className="h-3.5 w-3.5" aria-hidden />
                 {contact.email}
               </a>
             )}
             {contact.phone && (
-              <span className="inline-flex items-center gap-1.5 text-sm text-os-grey">
+              <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
                 <Phone className="h-3.5 w-3.5" aria-hidden />
                 {contact.phone}
               </span>
@@ -415,14 +415,14 @@ export default function PartnerContactDetail() {
                 href={contact.linkedinUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 text-sm text-os-grey transition-colors hover:text-foreground"
+                className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
               >
                 <Linkedin className="h-3.5 w-3.5" aria-hidden />
                 LinkedIn
               </a>
             )}
             {contact.preferredChannel && (
-              <span className="inline-flex items-center gap-1.5 text-sm text-os-grey">
+              <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
                 <MessageSquare className="h-3.5 w-3.5" aria-hidden />
                 Prefers {PARTNER_CHANNEL_LABELS[contact.preferredChannel]}
               </span>
@@ -461,15 +461,15 @@ export default function PartnerContactDetail() {
         {tab === "applications" && (
           <section className={os.sectionShell}>
             <h2 className={os.sectionTitle}>Applications</h2>
-            <div className="rounded-os-card bg-os-card px-5 border border-os-container">
+            <div className="rounded-os-card bg-card px-5 border border-border">
               {applications.length === 0 ? (
-                <p className="py-6 text-sm text-os-grey">No applications.</p>
+                <p className="py-6 text-sm text-muted-foreground">No applications.</p>
               ) : (
                 <ul>
                   {applications.map((a) => (
                     <li
                       key={a.id}
-                      className="flex items-center gap-3 border-b border-os-container py-3 last:border-0"
+                      className="flex items-center gap-3 border-b border-border py-3 last:border-0"
                     >
                       <Link
                         to={`/core/partners/applications/${a.id}`}
@@ -489,15 +489,15 @@ export default function PartnerContactDetail() {
         {tab === "meetings" && (
           <section className={os.sectionShell}>
             <h2 className={os.sectionTitle}>Meetings</h2>
-            <div className="rounded-os-card bg-os-card px-5 border border-os-container">
+            <div className="rounded-os-card bg-card px-5 border border-border">
               {meetings.length === 0 ? (
-                <p className="py-6 text-sm text-os-grey">No meetings yet.</p>
+                <p className="py-6 text-sm text-muted-foreground">No meetings yet.</p>
               ) : (
                 <ul>
                   {meetings.map((m) => (
                     <li
                       key={m.id}
-                      className="flex flex-wrap items-center gap-3 border-b border-os-container py-3 last:border-0"
+                      className="flex flex-wrap items-center gap-3 border-b border-border py-3 last:border-0"
                     >
                       <Link
                         to={`/core/partners/applications/${m.applicationId}`}
@@ -505,7 +505,7 @@ export default function PartnerContactDetail() {
                       >
                         {m.applicationTitle}
                       </Link>
-                      <span className="text-xs text-os-grey">
+                      <span className="text-xs text-muted-foreground">
                         {new Date(m.scheduledAt).toLocaleString("en-US", {
                           dateStyle: "medium",
                           timeStyle: "short",
@@ -527,11 +527,11 @@ export default function PartnerContactDetail() {
         {tab === "email" && (
           <section className={os.sectionShell}>
             <h2 className={os.sectionTitle}>Email</h2>
-            <div className={cn("rounded-os-card bg-os-card border border-os-container", os.panelPad)}>
+            <div className={cn("rounded-os-card bg-card border border-border", os.panelPad)}>
               {threads.length > 0 ? (
                 <PartnerEmailPanel contactId={contact.id} threads={threads} />
               ) : (
-                <p className="text-sm text-os-grey">No email history with partners@ yet.</p>
+                <p className="text-sm text-muted-foreground">No email history with partners@ yet.</p>
               )}
             </div>
           </section>

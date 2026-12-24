@@ -43,7 +43,7 @@ describe("sameColourFillAndText", () => {
     expect(sameColourFillAndText("border-os-amber/30 bg-os-amber/10 text-os-amber")).toEqual([]);
     expect(sameColourFillAndText("text-os-green hover:bg-os-green")).toEqual([]);
     expect(sameColourFillAndText("bg-destructive text-destructive-foreground")).toEqual([]);
-    expect(sameColourFillAndText("bg-os-accent text-os-bg")).toEqual([]);
+    expect(sameColourFillAndText("bg-os-accent text-background")).toEqual([]);
   });
 });
 

@@ -55,15 +55,15 @@ export default function PartnerOnboarding({ actionData }: Route.ComponentProps) 
   useOsShellRoot(true);
 
   return (
-    <div className="os-shell flex min-h-screen items-center justify-center bg-os-bg px-6 py-12 text-foreground">
-      <div className="w-full max-w-md rounded-os-card bg-os-card p-8 border border-os-container">
+    <div className="os-shell flex min-h-screen items-center justify-center bg-background px-6 py-12 text-foreground">
+      <div className="w-full max-w-md rounded-os-card bg-card p-8 border border-border">
         <span className="font-os-logo text-2xl font-semibold text-os-accent-ink">
           dali.os
         </span>
         <h1 className="font-heading text-3xl font-bold text-foreground mt-6 mb-2">
           You're signed in
         </h1>
-        <p className="text-os-grey mb-8">
+        <p className="text-muted-foreground mb-8">
           as <span className="font-medium text-foreground">{email}</span>.
           Tell us your name and you're all set.
         </p>

@@ -224,7 +224,7 @@ export default function ResourcesHubDoc() {
               <li key={m.id} className="min-w-0">
                 <Link
                   to={hubDocPath(hub.id, m.id)}
-                  className="flex h-11 items-center gap-2.5 rounded-os-item bg-os-card px-3 text-sm font-semibold text-foreground transition-colors hover:bg-os-card-hover"
+                  className="flex h-11 items-center gap-2.5 rounded-os-item bg-card px-3 text-sm font-semibold text-foreground transition-colors hover:bg-os-card-hover"
                 >
                   <PageIcon iconEmoji={m.iconEmoji} />
                   <span className="min-w-0 flex-1 truncate">{m.title}</span>

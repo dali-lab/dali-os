@@ -46,7 +46,7 @@ export function summaryPill(summary: LedgerSummary): { tone: StatusMeaning; labe
 export function LedgerCard({ check, onUse }: { check: LedgerCheck; onUse: (value: string) => void }) {
   if (check.status === "unavailable" || !check.summary) {
     return (
-      <div className="rounded-os-card bg-os-card p-4 text-sm text-os-grey border border-os-container">
+      <div className="rounded-os-card bg-card p-4 text-sm text-muted-foreground border border-border">
         Dartmouth's ledger didn't answer. The string can still be saved, and it is checked again each day.
       </div>
     );
@@ -55,7 +55,7 @@ export function LedgerCard({ check, onUse }: { check: LedgerCheck; onUse: (value
   const pill = summaryPill(s);
   const now = new Date();
   return (
-    <div className="flex flex-col gap-3 rounded-os-card bg-os-card p-4 border border-os-container" data-testid="ledger-card">
+    <div className="flex flex-col gap-3 rounded-os-card bg-card p-4 border border-border" data-testid="ledger-card">
       <div className="flex items-center justify-between gap-3">
         <span className="text-sm font-bold text-foreground">
           {s.kind === "GL" ? s.description ?? "General ledger line" : s.grant ? s.grant.projectName : "This grant"}
@@ -64,21 +64,21 @@ export function LedgerCard({ check, onUse }: { check: LedgerCheck; onUse: (value
       </div>
       {s.kind === "PTAEO" && s.grant && (
         <dl className="grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-1.5 text-sm">
-          <dt className="text-os-grey">Award</dt>
+          <dt className="text-muted-foreground">Award</dt>
           <dd className="text-foreground">
             {[s.grant.awardNumber, formatAwardEnd(s.grant.awardEnd, now)].filter(Boolean).join(" · ")}
           </dd>
-          <dt className="text-os-grey">Org</dt>
+          <dt className="text-muted-foreground">Org</dt>
           <dd className="text-foreground">{[s.grant.org, s.grant.orgName].filter(Boolean).join(" ")}</dd>
           {s.grant.sponsor && (
             <>
-              <dt className="text-os-grey">Sponsor</dt>
+              <dt className="text-muted-foreground">Sponsor</dt>
               <dd className="text-foreground">{s.grant.sponsor}</dd>
             </>
           )}
           {s.payrollOk !== null && (
             <>
-              <dt className="text-os-grey">Payroll</dt>
+              <dt className="text-muted-foreground">Payroll</dt>
               <dd className={s.payrollOk ? "text-foreground" : "font-semibold text-os-amber"}>
                 {s.payrollOk
                   ? "Accepted"
@@ -91,7 +91,7 @@ export function LedgerCard({ check, onUse }: { check: LedgerCheck; onUse: (value
         </dl>
       )}
       {s.kind === "PTAEO" && !s.found && (
-        <p className="text-sm text-os-grey">
+        <p className="text-sm text-muted-foreground">
           New awards appear after OSP sets them up. Admin gets a notification when this one does.
         </p>
       )}
@@ -99,20 +99,20 @@ export function LedgerCard({ check, onUse }: { check: LedgerCheck; onUse: (value
         <dl className="grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-1.5 text-sm">
           {s.reason && (
             <>
-              <dt className="text-os-grey">Why</dt>
+              <dt className="text-muted-foreground">Why</dt>
               <dd className="text-foreground">{s.reason}</dd>
             </>
           )}
           {s.dartmouthSays && (
             <>
-              <dt className="text-os-grey">Dartmouth says</dt>
-              <dd className="italic text-os-grey">{s.dartmouthSays}</dd>
+              <dt className="text-muted-foreground">Dartmouth says</dt>
+              <dd className="italic text-muted-foreground">{s.dartmouthSays}</dd>
             </>
           )}
         </dl>
       )}
       {s.suggestion && (
-        <div className="flex items-center justify-between gap-3 border-t border-os-container pt-3">
+        <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
           <span className="font-mono text-xs text-foreground">{s.suggestion}</span>
           <Button type="button" variant="secondary" onClick={() => onUse(s.suggestion as string)}>
             Use this string
@@ -120,7 +120,7 @@ export function LedgerCard({ check, onUse }: { check: LedgerCheck; onUse: (value
         </div>
       )}
       {check.status === "warning" && (
-        <p className="border-t border-os-container pt-3 text-sm text-os-grey">
+        <p className="border-t border-border pt-3 text-sm text-muted-foreground">
           It can still be saved as typed, for example while Dartmouth is about to open it.
         </p>
       )}
@@ -148,7 +148,7 @@ export function LedgerRowStatus({
         <StatusPill tone="stopped">Not valid</StatusPill>
         {s?.suggestion && s.kind === "PTAEO" && s.grant && (
           <>
-            <span className="text-os-grey">
+            <span className="text-muted-foreground">
               Dartmouth has {s.suggestion.split(".").slice(0, 3).join(".")}, {s.grant.projectName}.
             </span>
             <button type="button" className="font-semibold text-os-accent-ink hover:underline" onClick={() => onUse(s.suggestion as string)}>
@@ -172,13 +172,13 @@ export function LedgerRowStatus({
       : s.grant
         ? grantLine(s.grant)
         : "New awards appear after OSP sets them up.";
-  if (!loud) return text ? <span className="text-xs text-os-grey">{text}</span> : null;
+  if (!loud) return text ? <span className="text-xs text-muted-foreground">{text}</span> : null;
   const pill = summaryPill(s);
   const payrollOff = s.kind === "PTAEO" && s.payrollOk === false;
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
       <StatusPill tone={payrollOff && pill.tone === "done" ? "waiting" : pill.tone}>{pill.label}</StatusPill>
-      {text && <span className="text-os-grey">{text}</span>}
+      {text && <span className="text-muted-foreground">{text}</span>}
       {payrollOff && <span className="text-os-amber">Payroll not accepted</span>}
     </div>
   );
@@ -271,7 +271,7 @@ export function GrantPicker({ onPick }: { onPick: (grant: GrantRow) => void }) {
           <span className="flex w-full min-w-0 items-center gap-3">
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="truncate font-medium text-foreground">{g.projectName}</span>
-              <span className="truncate text-xs text-os-grey">
+              <span className="truncate text-xs text-muted-foreground">
                 <span className="font-mono">{g.pta}</span>
                 {g.sponsor ? ` · ${g.sponsor}` : ""}
               </span>
@@ -279,7 +279,7 @@ export function GrantPicker({ onPick }: { onPick: (grant: GrantRow) => void }) {
             <span className="flex shrink-0 flex-col items-end gap-0.5">
               <StatusPill tone={grantTone(status)}>{status}</StatusPill>
               {end && (
-                <span className={status !== "Closed" && hasEnded(g.awardEnd) ? "text-xs text-os-amber" : "text-xs text-os-grey"}>{end}</span>
+                <span className={status !== "Closed" && hasEnded(g.awardEnd) ? "text-xs text-os-amber" : "text-xs text-muted-foreground"}>{end}</span>
               )}
             </span>
           </span>

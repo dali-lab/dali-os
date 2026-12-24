@@ -83,7 +83,7 @@ export function OpenMeetingNoteButton({
       <button type="button" className={className} disabled={note.pending} onClick={note.open}>
         {label ?? (
           <>
-            <FileText className="h-3.5 w-3.5 text-os-grey" /> Meeting note
+            <FileText className="h-3.5 w-3.5 text-muted-foreground" /> Meeting note
           </>
         )}
       </button>
@@ -120,7 +120,7 @@ export function AddMeetingNoteButton({
       <button type="button" className={className} onClick={() => setOpen(true)}>
         {label ?? (
           <>
-            <Plus className="h-3.5 w-3.5 text-os-grey" /> Add meeting note
+            <Plus className="h-3.5 w-3.5 text-muted-foreground" /> Add meeting note
           </>
         )}
       </button>

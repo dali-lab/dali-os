@@ -79,7 +79,7 @@ export function ThreadView({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className={`sticky top-0 ${Z.sticky} -mb-4 flex items-start gap-3 bg-os-bg pb-4`}>
+      <div className={`sticky top-0 ${Z.sticky} -mb-4 flex items-start gap-3 bg-background pb-4`}>
         <div className="min-w-0 flex-1">
           <h2 className="text-2xl font-medium text-foreground">
             {messages[0]?.subject || "(no subject)"}
@@ -101,7 +101,7 @@ export function ThreadView({
               return next;
             });
           return (
-            <article key={m.id} className="rounded-os-card bg-os-card border border-os-container">
+            <article key={m.id} className="rounded-os-card bg-card border border-border">
               <button
                 type="button"
                 aria-expanded={open}
@@ -141,7 +141,7 @@ export function ThreadView({
                           </>
                         );
                         const chipClass =
-                          "inline-flex max-w-full items-center gap-1 rounded-full bg-os-container px-2.5 py-0.5 text-xs text-foreground";
+                          "inline-flex max-w-full items-center gap-1 rounded-full bg-muted px-2.5 py-0.5 text-xs text-foreground";
                         // A part whose bytes came inline (no attachmentId) can't be
                         // fetched from Gmail, so it stays a plain, non-clickable chip.
                         return att.attachmentId ? (
@@ -192,7 +192,7 @@ export function ThreadView({
         <ApplicantLinkSection accountId={accountId} threadId={threadId} link={thread.applicantLink} />
       )}
 
-      <section className="flex flex-col gap-2 rounded-os-card bg-os-card p-4 border border-os-container" aria-label="Private comments">
+      <section className="flex flex-col gap-2 rounded-os-card bg-card p-4 border border-border" aria-label="Private comments">
         <h3 className="flex items-center gap-1.5 text-xs font-semibold text-os-muted">
           <Lock className="h-3.5 w-3.5" />
           Private comments. Only people with this inbox see them.

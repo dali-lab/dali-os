@@ -82,7 +82,7 @@ export function PresentStage({ slideIds, index, onIndexChange, step, stepsOf, is
   };
 
   return (
-    <div ref={root} className="relative flex h-full w-full items-center justify-center bg-os-bg" data-testid="present-stage">
+    <div ref={root} className="relative flex h-full w-full items-center justify-center bg-background" data-testid="present-stage">
       <div
         className="cursor-pointer"
         style={{ width, aspectRatio: "16 / 9" }}
@@ -100,7 +100,7 @@ export function PresentStage({ slideIds, index, onIndexChange, step, stepsOf, is
       <div className="absolute right-3 top-3 flex items-center gap-2">
         {hasCustomCode && <PauseCustomCodeButton />}
         {desktop ? (
-          <span className="rounded-os-item bg-os-card px-2.5 py-1 text-xs text-os-grey">Press ⌃⌘F for full screen</span>
+          <span className="rounded-os-item bg-card px-2.5 py-1 text-xs text-muted-foreground">Press ⌃⌘F for full screen</span>
         ) : (
           typeof document !== "undefined" &&
           document.fullscreenEnabled && (
@@ -112,7 +112,7 @@ export function PresentStage({ slideIds, index, onIndexChange, step, stepsOf, is
         )}
       </div>
       {touchControls && (
-        <div data-testid="present-touch-controls" className="absolute left-3 top-3 z-10 hidden items-center gap-1 rounded-os-item bg-os-raised p-1 shadow-lg touch:flex">
+        <div data-testid="present-touch-controls" className="absolute left-3 top-3 z-10 hidden items-center gap-1 rounded-os-item bg-popover p-1 shadow-lg touch:flex">
           {navigable && <IconButton label="Previous slide" icon={ChevronLeft} onClick={() => go("prev")} className="min-h-10 min-w-10" />}
           {navigable && <IconButton label="Next slide" icon={ChevronRight} onClick={() => go("next")} className="min-h-10 min-w-10" />}
           {onExit && <IconButton label="End presentation" icon={X} onClick={() => go("exit")} className="min-h-10 min-w-10" />}

@@ -589,7 +589,7 @@ export function FormDetail() {
               />
             ) : (
               <div className="py-12 flex justify-center">
-                <Loader2 className="w-5 h-5 animate-spin text-os-grey" />
+                <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
               </div>
             )
           ) : view === "results" ? (
@@ -603,13 +603,13 @@ export function FormDetail() {
               />
             ) : (
               <div className="py-12 flex justify-center">
-                <Loader2 className="w-5 h-5 animate-spin text-os-grey" />
+                <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
               </div>
             )
           ) : (
-            <div className="rounded-os-card bg-os-card p-5 space-y-4 border border-os-container">
+            <div className="rounded-os-card bg-card p-5 space-y-4 border border-border">
               {!isEmptyBlocks(selectedVersion.description) && (
-                <div className="px-4 py-3 rounded-os-item bg-os-raised border border-os-container">
+                <div className="px-4 py-3 rounded-os-item bg-popover border border-border">
                   {/* Keyed per version: DocEditor reads initialContent once,
                       so switching versions must remount it. */}
                   <DocEditor
@@ -633,7 +633,7 @@ export function FormDetail() {
                         startEditing();
                       }
                     }}
-                    className="relative p-4 rounded-os-item border border-os-container cursor-pointer transition-colors hover:border-os-container-hi hover:bg-os-well/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
+                    className="relative p-4 rounded-os-item border border-border cursor-pointer transition-colors hover:border-os-container-hi hover:bg-os-well/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     style={nestingStyle(selectedVersion.questions, q)}
                   >
                     {nestingStyle(selectedVersion.questions, q) && (
@@ -684,7 +684,7 @@ export function FormDetail() {
                           {[...q.data.options, ...(q.data.allowOther ? ["Other"] : [])].map((opt) => (
                             <span
                               key={opt}
-                              className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-os-well text-os-grey border border-os-container"
+                              className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-os-well text-muted-foreground border border-border"
                             >
                               {opt}
                             </span>
@@ -716,7 +716,7 @@ export function FormDetail() {
           )}
         </div>
       ) : (
-        <div className="text-center py-12 rounded-os-card bg-os-card border border-os-container">
+        <div className="text-center py-12 rounded-os-card bg-card border border-border">
           <FileText className="mx-auto h-12 w-12 text-muted-foreground/70" />
           <h3 className="mt-2 text-sm font-medium text-foreground">No versions</h3>
           <div className="mt-6">
@@ -756,8 +756,8 @@ function DraftStatus({ status, onRetry }: { status: AutosaveStatus; onRetry: () 
       </button>
     );
   }
-  if (status === "saving") return <span className="text-sm text-os-grey">Saving…</span>;
-  if (status === "saved") return <span className="text-sm text-os-grey">Saved</span>;
+  if (status === "saving") return <span className="text-sm text-muted-foreground">Saving…</span>;
+  if (status === "saved") return <span className="text-sm text-muted-foreground">Saved</span>;
   return null;
 }
 
@@ -799,7 +799,7 @@ function FormVersionMenu({
   const rowClass = (active: boolean) =>
     cn(
       "w-full text-left px-3 py-2.5 rounded-os-item transition-colors",
-      active ? "bg-os-accent-ink/15" : "hover:bg-os-container",
+      active ? "bg-os-accent-ink/15" : "hover:bg-muted",
     );
   return (
     <Popover
@@ -831,7 +831,7 @@ function FormVersionMenu({
                 <Pencil className="w-3.5 h-3.5 text-os-accent-ink" />
                 Draft
               </div>
-              <div className="text-xs text-os-grey mt-0.5">
+              <div className="text-xs text-muted-foreground mt-0.5">
                 {draftQuestionCount} {draftQuestionCount === 1 ? "question" : "questions"} · saved automatically
               </div>
             </button>
@@ -850,9 +850,9 @@ function FormVersionMenu({
               </button>
             )
           )}
-          {versions.length > 0 && <div className="h-px bg-os-container my-1" />}
+          {versions.length > 0 && <div className="h-px bg-muted my-1" />}
           {versions.length === 0 && (
-            <p className="px-3 py-2 text-sm text-os-grey">No versions yet.</p>
+            <p className="px-3 py-2 text-sm text-muted-foreground">No versions yet.</p>
           )}
           {[...versions].reverse().map((v) => (
             <div key={v.id} className={cn(rowClass(v.id === selectedVersionId), "group")}>
@@ -873,11 +873,11 @@ function FormVersionMenu({
                       Live
                     </span>
                   )}
-                  <span className="text-xs text-os-grey">
+                  <span className="text-xs text-muted-foreground">
                     {v.questions.length} {v.questions.length === 1 ? "question" : "questions"}
                   </span>
                 </div>
-                <div className="mt-1 flex items-center gap-3 text-xs text-os-grey">
+                <div className="mt-1 flex items-center gap-3 text-xs text-muted-foreground">
                   <span className="inline-flex items-center gap-1 min-w-0">
                     <Clock className="w-3 h-3 shrink-0" />
                     <span className="truncate">{formatDateShort(v.createdAt, tz)}</span>
@@ -908,7 +908,7 @@ function FormVersionMenu({
                       close();
                     }}
                     aria-label={`Edit v${v.versionNumber}`}
-                    className="ml-auto p-1.5 rounded-full text-os-grey hover:bg-os-container-hi hover:text-foreground"
+                    className="ml-auto p-1.5 rounded-full text-muted-foreground hover:bg-os-container-hi hover:text-foreground"
                   >
                     <Pencil className="w-3.5 h-3.5" />
                   </button>
@@ -932,7 +932,7 @@ function FormVersionMenu({
                         <button
                           type="submit"
                           aria-label={`Delete v${v.versionNumber}`}
-                          className="p-1.5 rounded-full text-os-grey hover:bg-destructive/10 hover:text-destructive"
+                          className="p-1.5 rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>

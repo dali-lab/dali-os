@@ -50,7 +50,7 @@ export function editingElement(el: Element | null): HTMLElement | null {
 }
 
 const HEADER_BUTTON =
-  "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-os-grey transition-colors hover:bg-os-hover hover:text-foreground";
+  "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-os-hover hover:text-foreground";
 
 export type PanelCrumb = { id: string; label: string; color?: string; onSelect?: () => void };
 
@@ -220,7 +220,7 @@ function PanelFrameInner({
       data-side-panel={panel.type}
       style={{ "--side-panel-w": `${width}px`, "--panel-top": `${bar.top}px` } as React.CSSProperties}
       className={cn(
-        "fixed inset-0 z-40 flex flex-col bg-os-raised motion-safe:animate-side-panel-in",
+        "fixed inset-0 z-40 flex flex-col bg-popover motion-safe:animate-side-panel-in",
         record
           ? "lg:inset-auto lg:bottom-0 lg:right-0 lg:top-[var(--panel-top)] lg:z-30 lg:w-[var(--side-panel-w)] lg:border-l lg:border-border lg:shadow-[-8px_0_24px_var(--color-os-hover)]"
           : "md:inset-auto md:bottom-0 md:right-0 md:top-[var(--panel-top)] md:z-30 md:w-[var(--side-panel-w)] md:border-l md:border-border md:shadow-[-8px_0_24px_var(--color-os-hover)]",
@@ -238,7 +238,7 @@ function PanelFrameInner({
       />
       <div
         style={{ height: bar.height }}
-        className="flex shrink-0 items-center gap-1 border-b border-os-container px-2"
+        className="flex shrink-0 items-center gap-1 border-b border-border px-2"
       >
         <Tooltip
           content={
@@ -264,7 +264,7 @@ function PanelFrameInner({
             role="heading"
             aria-level={2}
             tabIndex={-1}
-            className="ml-1 flex min-w-0 items-center gap-1.5 text-sm font-normal text-os-grey outline-none"
+            className="ml-1 flex min-w-0 items-center gap-1.5 text-sm font-normal text-muted-foreground outline-none"
           >
             {icon && <span aria-hidden className="shrink-0">{icon}</span>}
             {crumbs?.length ? (
@@ -291,7 +291,7 @@ function PanelFrameInner({
         )}
         <div className="flex-1" />
         {nav?.position && (
-          <span aria-live="polite" className="shrink-0 px-1 text-xs tabular-nums text-os-grey">
+          <span aria-live="polite" className="shrink-0 px-1 text-xs tabular-nums text-muted-foreground">
             {nav.position}
           </span>
         )}
@@ -345,7 +345,7 @@ function PanelFrameInner({
           <Link
             to={fullPage}
             onClick={() => setKeptSidePanel(null)}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-sm text-os-grey transition-colors hover:bg-os-hover hover:text-foreground"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-sm text-muted-foreground transition-colors hover:bg-os-hover hover:text-foreground"
           >
             <SquareArrowOutUpRight className="h-3.5 w-3.5" aria-hidden />
             Open in Help

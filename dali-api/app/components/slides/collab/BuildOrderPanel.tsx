@@ -53,19 +53,19 @@ function Row({ row, stepLabel, first, selected, editable, onMode, onDelay, onEff
       className={cn(
         "flex flex-col gap-1.5 rounded-os-item border p-1.5",
         row.mode === "with" && "ml-4",
-        selected ? "border-os-accent-ink bg-os-hover" : "border-os-container",
+        selected ? "border-os-accent-ink bg-os-hover" : "border-border",
         isDragging && "opacity-60",
       )}
     >
-      {stepLabel && <span className="text-xs font-medium text-os-grey">{stepLabel}</span>}
+      {stepLabel && <span className="text-xs font-medium text-muted-foreground">{stepLabel}</span>}
       <div className="flex items-center gap-1">
-        <button type="button" aria-label={`Drag ${row.label}`} disabled={!editable} className="shrink-0 cursor-grab text-os-grey disabled:cursor-default" {...attributes} {...listeners}>
+        <button type="button" aria-label={`Drag ${row.label}`} disabled={!editable} className="shrink-0 cursor-grab text-muted-foreground disabled:cursor-default" {...attributes} {...listeners}>
           <GripVertical className="h-4 w-4" aria-hidden />
         </button>
-        <button type="button" onClick={onSelect} className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-sm text-os-fg" aria-label={`Select ${row.label}`}>
-          <Icon className="h-4 w-4 shrink-0 text-os-grey" aria-hidden />
+        <button type="button" onClick={onSelect} className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-sm text-foreground" aria-label={`Select ${row.label}`}>
+          <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
           <span className="truncate">{row.label}</span>
-          {row.bullets && <span className="shrink-0 text-xs text-os-grey">{row.span} bullets</span>}
+          {row.bullets && <span className="shrink-0 text-xs text-muted-foreground">{row.span} bullets</span>}
         </button>
         {editable && <IconButton label={`Remove ${row.label} from builds`} icon={X} onClick={onRemove} />}
       </div>
@@ -74,7 +74,7 @@ function Row({ row, stepLabel, first, selected, editable, onMode, onDelay, onEff
           <Select ariaLabel={`Start ${row.label}`} value={row.mode} options={modes} onChange={(v) => onMode(v as BuildMode)} />
           <Select ariaLabel={`Effect ${row.label}`} value={row.effect} options={EFFECT_OPTIONS} onChange={(v) => onEffect(v as BuildEffect)} />
           {row.mode === "after" && (
-            <label className="flex items-center justify-between gap-2 text-xs text-os-grey">
+            <label className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
               Delay in seconds
               <input
                 type="number"
@@ -84,7 +84,7 @@ function Row({ row, stepLabel, first, selected, editable, onMode, onDelay, onEff
                 value={row.delay / 1000}
                 aria-label={`Delay ${row.label}`}
                 onChange={(e) => onDelay(clampDelay(Number(e.target.value) * 1000))}
-                className="w-16 rounded-os-item border border-os-container bg-os-field px-1.5 py-1 text-right text-sm text-os-fg"
+                className="w-16 rounded-os-item border border-border bg-os-field px-1.5 py-1 text-right text-sm text-foreground"
               />
             </label>
           )}
@@ -97,7 +97,7 @@ function Row({ row, stepLabel, first, selected, editable, onMode, onDelay, onEff
 export function BuildOrderPanel({ slide, selection, editable, onApply, onEffect, onSelect }: BuildOrderPanelProps) {
   const rows = buildRows(slide);
   const sensors = useSlideSortSensors(4);
-  if (rows.length === 0) return <p className="text-sm text-os-grey">Nothing builds on this slide. Choose a step under Appears for an item.</p>;
+  if (rows.length === 0) return <p className="text-sm text-muted-foreground">Nothing builds on this slide. Choose a step under Appears for an item.</p>;
 
   const apply = (next: BuildRow[]) => onApply(planBuilds(next));
   const patchRow = (id: string, patch: Partial<BuildRow>) => apply(rows.map((r) => (r.id === id ? { ...r, ...patch } : r)));

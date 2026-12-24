@@ -4,7 +4,7 @@ export function ProgressRing({ fraction, className }: { fraction: number; classN
   const clamped = Math.max(0, Math.min(1, fraction));
   return (
     <svg viewBox="0 0 20 20" aria-hidden className={className} data-progress-ring={clamped}>
-      <circle cx="10" cy="10" r="7.5" fill="none" strokeWidth="2.5" className="stroke-os-container" />
+      <circle cx="10" cy="10" r="7.5" fill="none" strokeWidth="2.5" className="stroke-border" />
       <circle
         cx="10"
         cy="10"

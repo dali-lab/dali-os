@@ -115,13 +115,13 @@ export function RecordingRail({ rec }: { rec: UseMeetingRecording }) {
             tabIndex={-1}
             className="flex items-center gap-2 text-sm font-bold text-foreground outline-none"
           >
-            <Mic className="h-4 w-4 text-os-grey" aria-hidden />
+            <Mic className="h-4 w-4 text-muted-foreground" aria-hidden />
             {title}
             {state === "recording" && (
-              <span className="flex items-center gap-1.5 text-xs font-medium text-os-red">
+              <span className="flex items-center gap-1.5 text-xs font-medium text-destructive">
                 <span className="relative flex h-2 w-2" aria-hidden>
-                  <span className="absolute inset-0 animate-ping rounded-full bg-os-red opacity-60 motion-reduce:animate-none" />
-                  <span className="relative h-2 w-2 rounded-full bg-os-red" />
+                  <span className="absolute inset-0 animate-ping rounded-full bg-destructive opacity-60 motion-reduce:animate-none" />
+                  <span className="relative h-2 w-2 rounded-full bg-destructive" />
                 </span>
                 Live
               </span>
@@ -189,7 +189,7 @@ function ProcessingProgress({ rec }: { rec: UseMeetingRecording }) {
     <div data-testid="processing-progress" className="flex w-full max-w-[16rem] flex-col items-center gap-2">
       <p className="text-sm font-medium text-foreground">{d.title}</p>
       <p className="text-xs tabular-nums text-muted-foreground">{d.detail}</p>
-      <div className="h-1 w-full overflow-hidden rounded-full bg-os-container" aria-hidden>
+      <div className="h-1 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
         <div
           className="h-full rounded-full bg-[var(--area)] transition-[width] duration-500 ease-out"
           style={{ width: `${Math.round(d.fraction * 100)}%` }}
@@ -244,15 +244,15 @@ function RailSteps({ state }: { state: RailState }) {
                   ? "bg-[var(--area)]"
                   : now
                     ? state === "recording" && i === 0
-                      ? "bg-os-red"
+                      ? "bg-destructive"
                       : "bg-[color-mix(in_srgb,var(--area)_45%,transparent)]"
-                    : "bg-os-container",
+                    : "bg-muted",
               )}
             />
             <span
               className={cn(
                 "flex items-center gap-1 text-xs",
-                now ? "font-semibold text-foreground" : done ? "text-os-grey" : "text-os-muted",
+                now ? "font-semibold text-foreground" : done ? "text-muted-foreground" : "text-os-muted",
               )}
             >
               {done && <Check strokeWidth={2.5} className="h-3 w-3 text-[var(--area)]" aria-hidden />}
@@ -475,7 +475,7 @@ function RailActions({ rec, state }: { rec: UseMeetingRecording; state: RailStat
             <button
               type="button"
               onClick={() => void rec.stopAndTranscribe()}
-              className="flex h-9 flex-1 items-center justify-center gap-2 rounded-lg border border-[color-mix(in_srgb,var(--color-os-red)_55%,transparent)] bg-[color-mix(in_srgb,var(--color-os-red)_14%,transparent)] text-sm font-semibold text-os-red transition-[background-color,transform] duration-100 ease-out hover:bg-[color-mix(in_srgb,var(--color-os-red)_22%,transparent)] motion-safe:active:scale-[0.98] motion-reduce:transition-none"
+              className="flex h-9 flex-1 items-center justify-center gap-2 rounded-lg border border-[color-mix(in_srgb,var(--color-os-red)_55%,transparent)] bg-[color-mix(in_srgb,var(--color-os-red)_14%,transparent)] text-sm font-semibold text-destructive transition-[background-color,transform] duration-100 ease-out hover:bg-[color-mix(in_srgb,var(--color-os-red)_22%,transparent)] motion-safe:active:scale-[0.98] motion-reduce:transition-none"
             >
               <Square className="h-3 w-3 fill-current" aria-hidden /> Stop
             </button>
@@ -647,13 +647,13 @@ function railBodyFor(rec: UseMeetingRecording, state: RailState): ReactNode {
     case "starting":
       if (nativeStartStuck(rec)) {
         return (
-          <p className="rounded-xl bg-os-raised px-3 py-3 text-sm text-foreground border border-os-container">
+          <p className="rounded-xl bg-popover px-3 py-3 text-sm text-foreground border border-border">
             If it keeps happening, quit and reopen the DALI OS app.
           </p>
         );
       }
       return appHandoffStuck(rec) ? (
-        <p className="rounded-xl bg-os-raised px-3 py-3 text-sm text-foreground border border-os-container">
+        <p className="rounded-xl bg-popover px-3 py-3 text-sm text-foreground border border-border">
           Update the DALI OS app, or record in this browser.
         </p>
       ) : null;
@@ -663,13 +663,13 @@ function railBodyFor(rec: UseMeetingRecording, state: RailState): ReactNode {
 
     case "stopping":
       return rec.stopStuck ? (
-        <p className="rounded-xl bg-os-raised px-3 py-3 text-sm text-foreground border border-os-container">
+        <p className="rounded-xl bg-popover px-3 py-3 text-sm text-foreground border border-border">
           The app may have quit before it finished uploading.
         </p>
       ) : null;
 
     case "review":
-      return rec.error ? <p className="rounded-xl bg-os-raised px-3 py-3 text-sm text-foreground border border-os-container">{rec.error}</p> : null;
+      return rec.error ? <p className="rounded-xl bg-popover px-3 py-3 text-sm text-foreground border border-border">{rec.error}</p> : null;
 
     case "ready": {
       const unnamed = unassignedSpeakerCount(rec);
@@ -693,10 +693,10 @@ const CHANNEL_META: Record<Channel, { label: string; icon: typeof Mic }> = {
 /** Exported for the top-bar narrow-canvas live Popover. */
 export function RecordingBody({ rec }: { rec: UseMeetingRecording }) {
   return (
-    <div className="flex flex-col gap-4 border-t border-os-container pt-4">
+    <div className="flex flex-col gap-4 border-t border-border pt-4">
       <div>
-        <p className="flex items-center gap-1.5 text-xs font-semibold text-os-red">
-          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-os-red motion-reduce:animate-none" aria-hidden />
+        <p className="flex items-center gap-1.5 text-xs font-semibold text-destructive">
+          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-destructive motion-reduce:animate-none" aria-hidden />
           Recording
         </p>
         <p className="mt-1 text-3xl font-semibold leading-none tabular-nums text-foreground">
@@ -721,8 +721,8 @@ export function RecordingBody({ rec }: { rec: UseMeetingRecording }) {
               const meta = CHANNEL_META[ch];
               return (
                 <li key={ch} className="flex items-center gap-2.5">
-                  <meta.icon className="h-4 w-4 shrink-0 text-os-grey" aria-hidden />
-                  <span className="w-[76px] shrink-0 text-xs text-os-grey">{meta.label}</span>
+                  <meta.icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                  <span className="w-[76px] shrink-0 text-xs text-muted-foreground">{meta.label}</span>
                   <LevelTrace level={rec.levels[ch] ?? 0} />
                   {rec.stalled[ch] && <span className="shrink-0 text-xs text-destructive">Upload stalled</span>}
                 </li>

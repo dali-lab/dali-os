@@ -8,7 +8,7 @@ export type ModuleView = "lesson" | "slides" | "lab" | "quiz";
 const rowClass = (active: boolean) =>
   cn(
     "flex w-full items-start gap-3 rounded-os-item px-3 py-2.5 text-left text-sm transition-colors",
-    active ? "bg-os-card text-foreground" : "text-os-grey hover:text-foreground",
+    active ? "bg-card text-foreground" : "text-muted-foreground hover:text-foreground",
   );
 
 export function ModuleOutline({
@@ -37,7 +37,7 @@ export function ModuleOutline({
   }
 
   return (
-    <nav aria-label="Module contents" className="border-b border-os-container pb-4 lg:overflow-y-auto lg:border-b-0 lg:border-r lg:pb-0 lg:pr-4">
+    <nav aria-label="Module contents" className="border-b border-border pb-4 lg:overflow-y-auto lg:border-b-0 lg:border-r lg:pb-0 lg:pr-4">
       <p className="px-3 text-xs font-medium text-os-muted">
         Lesson · {mod.pages.length} {mod.pages.length === 1 ? "page" : "pages"}
       </p>
@@ -71,7 +71,7 @@ export function ModuleOutline({
       )}
 
       {activities.length > 0 && (
-        <div className="mt-4 border-t border-os-container pt-4">
+        <div className="mt-4 border-t border-border pt-4">
           <p className="px-3 text-xs font-medium text-os-muted">Practice</p>
           <ul className="mt-2 space-y-1">
             {activities.map(({ id, icon: Icon, title, meta, done }) => (

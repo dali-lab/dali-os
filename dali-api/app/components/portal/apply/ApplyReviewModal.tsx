@@ -64,7 +64,7 @@ export function ApplyReviewModal({
 
       <div className="space-y-5">
         {startTermOptions.length > 0 && (
-          <div className="rounded-os-card bg-os-card px-5 py-4 border border-os-container">
+          <div className="rounded-os-card bg-card px-5 py-4 border border-border">
             <h4 className="text-xs font-bold text-foreground uppercase tracking-wider mb-1">
               Start term
             </h4>
@@ -77,7 +77,7 @@ export function ApplyReviewModal({
           </div>
         )}
 
-        <div className="rounded-os-card bg-os-card px-5 py-4 border border-os-container">
+        <div className="rounded-os-card bg-card px-5 py-4 border border-border">
           <h4 className="text-xs font-bold text-foreground uppercase tracking-wider mb-1">
             Domains
           </h4>
@@ -109,7 +109,7 @@ export function ApplyReviewModal({
         {(() => {
           const { before: beforeQuestions } = visibleGeneralParts(formQuestions as Question[], answers);
           return beforeQuestions.length > 0 ? (
-            <div className="rounded-os-card bg-os-card px-5 py-4 border border-os-container">
+            <div className="rounded-os-card bg-card px-5 py-4 border border-border">
               <h4 className="text-xs font-bold text-foreground uppercase tracking-wider mb-4">
                 General questions
               </h4>
@@ -162,7 +162,7 @@ export function ApplyReviewModal({
         {(() => {
           const { after: afterQuestions } = visibleGeneralParts(formQuestions as Question[], answers);
           return afterQuestions.length > 0 ? (
-            <div className="rounded-os-card bg-os-card px-5 py-4 border border-os-container">
+            <div className="rounded-os-card bg-card px-5 py-4 border border-border">
               <h4 className="text-xs font-bold text-foreground uppercase tracking-wider mb-4">
                 Anything else
               </h4>
