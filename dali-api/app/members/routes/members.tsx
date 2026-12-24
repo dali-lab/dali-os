@@ -39,7 +39,6 @@ import {
   Plus,
 } from "lucide-react";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
-import { SearchInput } from "~/components/ui/SearchInput";
 import { Segmented } from "~/components/ui/Segmented";
 import {
   ColumnFilters,
@@ -47,7 +46,6 @@ import {
   type FilterColumn,
 } from "~/projects/components/ColumnFilters";
 import type { ColumnFilter } from "~/projects/lib/submission-filters";
-import { cn } from "~/lib/cn";
 import {
   MembersTable,
   type MemberRow,
@@ -401,40 +399,29 @@ export default function MembersList() {
         </Form>
       )}
 
-      {/* Active/Alumni is a scope switch, not a filter, but it belongs with the
-          rest of the controls rather than on a row of its own — a lone segmented
-          control above the toolbar read as a second, competing tab bar, which is
-          exactly what the design does away with. Leading the row keeps it first
-          in reading order and first in the tab order. */}
-      <div className={cn("flex items-center gap-3 flex-wrap", "gap-4 pt-2")}>
-        <StatusTabs status={status} />
-        <SearchInput
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={status === "alumni" ? "Search alumni by name or email" : "Search by name or email"}
-          containerClassName="flex-1 min-w-[200px] max-w-[420px]"
-        />
-        <div className="min-w-[220px] flex-1">
-          <ColumnFilters
-            columns={FILTER_COLUMNS}
-            rows={rows}
-            filters={columnFilters.filters}
-            onChange={columnFilters.setFilters}
-            shownCount={filtered.length}
-            noun={status === "alumni" ? ["alum", "alumni"] : ["member", "members"]}
-          />
-        </div>
-        {canEdit && !creating && (
-          <button
-            type="button"
-            onClick={() => setCreating(true)}
-            className={buttonClasses("primary")}
-          >
-            <Plus className="h-[17px] w-[17px]" strokeWidth={3} aria-hidden />
-            New member
-          </button>
-        )}
-      </div>
+      <ColumnFilters
+        lead={<StatusTabs status={status} />}
+        search={{
+          value: query,
+          onChange: setQuery,
+          placeholder: status === "alumni" ? "Search alumni by name or email" : "Search by name or email",
+        }}
+        columns={FILTER_COLUMNS}
+        rows={rows}
+        filters={columnFilters.filters}
+        onChange={columnFilters.setFilters}
+        shownCount={filtered.length}
+        noun={status === "alumni" ? ["alum", "alumni"] : ["member", "members"]}
+        end={
+          canEdit &&
+          !creating && (
+            <Button variant="primary" onClick={() => setCreating(true)}>
+              <Plus className="h-4 w-4" aria-hidden />
+              New member
+            </Button>
+          )
+        }
+      />
 
       {filtered.length === 0 ? (
         status === "alumni" && rows.length === 0 ? (

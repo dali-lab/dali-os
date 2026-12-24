@@ -24,6 +24,8 @@ import {
   MAX_ATTACHMENT_BYTES,
   STATUS_DOT,
   URGENCY_TEXT,
+  daysAgo,
+  formatDay,
   imageCount,
   sendByLabel,
   statusLabel,
@@ -47,14 +49,12 @@ export function SubmissionList({
   viewerId,
   today,
   onOpen,
-  showStatus = false,
 }: {
   submissions: ListservRow[];
   isLead: boolean;
   viewerId: string;
   today: string;
   onOpen: (id: string) => void;
-  showStatus?: boolean;
 }) {
   const os = useOsChrome();
   return (
@@ -96,7 +96,12 @@ export function SubmissionList({
                   {sendByLabel(s.sendBy, today)}
                 </span>
               )}
-              {showStatus && <Pill dot={STATUS_DOT[s.status]}>{statusLabel(s.status, isLead)}</Pill>}
+              {s.sentOn && (
+                <span className="hidden shrink-0 text-sm text-os-grey sm:block">
+                  {formatDay(s.sentOn)} · {daysAgo(s.sentOn, today)}
+                </span>
+              )}
+              <Pill dot={STATUS_DOT[s.status]}>{statusLabel(s.status, isLead)}</Pill>
               <ChevronRight className="h-4 w-4 shrink-0 text-os-muted" />
             </button>
           </li>

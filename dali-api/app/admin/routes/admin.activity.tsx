@@ -1,4 +1,8 @@
-import { Form, Link, redirect, useLoaderData } from "react-router";
+import { Bot, CalendarRange, Layers, ScrollText } from "lucide-react";
+import { FilterBar, choiceFilter, dateRangeFilter } from "~/components/FilterBar";
+import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
+import { useSearchParamState } from "~/hooks/useSearchParamState";
+import { Link, redirect, useLoaderData } from "react-router";
 import { useMemo, useState } from "react";
 import type { Route } from "./+types/admin.activity";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
@@ -23,15 +27,12 @@ import {
   activeFilterParams,
   hasAnyFilter,
 } from "~/lib/audit-query";
-import { X, ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { PagerLinks } from "~/components/ui/Pager";
 import { offsetPage, offsetWindow, parsePageParam } from "~/lib/pagination";
-import { Tooltip, InfoTip, Select, Combobox } from "~/components/ui/floating";
-import { SearchInput } from "~/components/ui/SearchInput";
-import { Toggle } from "~/components/ui/Toggle";
-import { DateField } from "~/components/ui/DateField";
+import { Tooltip, InfoTip } from "~/components/ui/floating";
 import { useOsChrome } from "~/components/os-chrome";
-import { Pill, type Tone } from "~/admin/components/console-ui";
+import { Pill } from "~/admin/components/console-ui";
 import { ActivityEmpty } from "~/admin/components/AdminEmptyStates";
 import {
   AuditActorAvatar,
@@ -41,7 +42,6 @@ import {
   type AuditPerson,
 } from "~/admin/components/AuditActor";
 import { loadPeopleById } from "~/admin/lib/people.server";
-import { Button, buttonClasses } from "~/components/ui/Button";
 
 export const handle = adminHandle("audit-log");
 
@@ -127,15 +127,6 @@ function displayTarget(
   return targetId ? <ShortId id={targetId} /> : <span className="text-os-muted">—</span>;
 }
 
-// Maps an audit action string to a status tone by keyword.
-function toneForAction(action: string): Tone {
-  const a = action.toLowerCase();
-  if (/delete|remove|archive|cancel|revoke|disable/.test(a)) return "bad";
-  if (/grant|create|add|accept|enable|promote/.test(a)) return "ok";
-  if (/update|edit|toggle|flag|set|config/.test(a)) return "warn";
-  return "idle";
-}
-
 function groupByDay<T extends { createdAt: string }>(
   entries: T[],
   now: Date,
@@ -190,7 +181,7 @@ function TimelineEntry({ e, areaLabel }: { e: EntryRow; areaLabel: string }) {
           )}
         </p>
         <span className="hidden sm:block">
-          <Pill tone={toneForAction(e.action)}>{areaLabel}</Pill>
+          <Pill>{areaLabel}</Pill>
         </span>
         <time
           dateTime={e.createdAt}
@@ -232,12 +223,17 @@ export default function AdminConsoleActivity() {
   const { page, hasNext, filters, anyFilter, actions, areas, entries, now } =
     useLoaderData<typeof loader>();
   const { panel } = useOsChrome();
-  const [action, setAction] = useState<string>(filters.action ?? "");
-  const actionOptions = useMemo(
-    () => [{ value: "", label: "All actions" }, ...actions.map((a) => ({ value: a, label: a }))],
-    [actions],
-  );
-  const areaOptions = useMemo(() => [{ value: "", label: "All areas" }, ...areas], [areas]);
+  const [, setSearchParams] = useQueuedSearchParams();
+  const [person, setPerson] = useSearchParamState("person", { debounceMs: 300, resets: "page" });
+  const patch = (next: Record<string, string>) =>
+    setSearchParams((prev) => {
+      for (const [key, value] of Object.entries(next)) {
+        if (value) prev.set(key, value);
+        else prev.delete(key);
+      }
+      prev.delete("page");
+      return prev;
+    });
   const areaLabelOf = useMemo(() => new Map(areas.map((a) => [a.value, a.label])), [areas]);
 
   function pageHref(nextPage: number): string {
@@ -248,79 +244,53 @@ export default function AdminConsoleActivity() {
   }
 
   const groups = groupByDay(entries, new Date(now));
-  const label = "flex flex-col gap-1.5 text-xs font-semibold text-os-muted";
 
   return (
     <div className="flex flex-col gap-6">
       <AdminSectionHeader section="insights" />
 
-      <Form method="get" className={cn(panel, "flex flex-col gap-4 p-5")}>
-        <div className="grid gap-3 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
-          <div className={label}>
-            <span className="inline-flex items-center gap-1">
-              Person
-              <InfoTip content="Matches as actor or target. Returns events where this person did something or had something done to them. An IP address matches requests from it; a partial one like 129.170 matches the range." />
-            </span>
-            <SearchInput
-              size="sm"
-              name="person"
-              defaultValue={filters.person ?? ""}
-              placeholder="Name, email, id, or IP"
-              aria-label="Person or IP"
-            />
-          </div>
-          <div className={label}>
-            Area
-            <Select name="area" defaultValue={filters.area ?? ""} options={areaOptions} ariaLabel="Area" />
-          </div>
-          <div className={label}>
-            Action
-            <Combobox
-              value={action}
-              options={actionOptions}
-              onChange={setAction}
-              ariaLabel="Action"
-              placeholder="All actions"
-              className="w-full"
-            />
-            <input type="hidden" name="action" value={action} />
-          </div>
-        </div>
-        <div className="flex flex-wrap items-end gap-3">
-          <label className={label}>
-            From
-            <DateField mode="date" name="from" defaultValue={filters.from ?? ""} ariaLabel="From date" />
-          </label>
-          <label className={label}>
-            To
-            <DateField mode="date" name="to" defaultValue={filters.to ?? ""} ariaLabel="To date" />
-          </label>
-          <div className="pb-1.5">
-            <Toggle
-              tone="os"
-              name="mcpReads"
-              value="1"
-              defaultChecked={filters.mcpReads}
-              label="Include MCP reads"
-            />
-          </div>
-          <span className="flex-1" />
-          {anyFilter && (
-            <Link to="?" className={buttonClasses("secondary")}>
-              <X className="h-4 w-4" />
-              Clear filters
-            </Link>
-          )}
-          <Button variant="primary" type="submit">
-            Apply
-          </Button>
-        </div>
-      </Form>
-
-      <div className="flex items-center gap-3 px-1 text-xs text-os-muted">
-        <Pill>Page {page}</Pill>
-        <span>Times in {APPLICATION_TZ_LABEL}</span>
-      </div>
+      <FilterBar
+        search={{ value: person, onChange: setPerson, placeholder: "Name, email, id or IP", label: "Person or IP" }}
+        columns={[
+          choiceFilter({
+            key: "area",
+            label: "Area",
+            icon: Layers,
+            value: filters.area ?? null,
+            options: areas,
+            onChange: (area) => patch({ area: area ?? "" }),
+          }),
+          choiceFilter({
+            key: "action",
+            label: "Action",
+            icon: ScrollText,
+            value: filters.action ?? null,
+            options: actions.map((a) => ({ value: a, label: a })),
+            onChange: (action) => patch({ action: action ?? "" }),
+          }),
+          dateRangeFilter({
+            key: "date",
+            label: "Date",
+            icon: CalendarRange,
+            from: filters.from ?? "",
+            to: filters.to ?? "",
+            onChange: patch,
+          }),
+          choiceFilter({
+            key: "mcpReads",
+            label: "MCP reads",
+            icon: Bot,
+            value: filters.mcpReads ? "1" : null,
+            options: [{ value: "1", label: "Included" }],
+            onChange: (next) => patch({ mcpReads: next ?? "" }),
+          }),
+        ]}
+        onClearAll={() => patch({ area: "", action: "", from: "", to: "", mcpReads: "" })}
+        count={`Page ${page} · Times in ${APPLICATION_TZ_LABEL}`}
+        end={
+          <InfoTip content="A person matches as the one who acted or the one it was done to. An IP address matches requests from it; a partial one like 129.170 matches the range." />
+        }
+      />
 
       {entries.length === 0 ? (
         <div className={panel}>

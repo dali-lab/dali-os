@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { filterColumns } from "~/components/__tests__/filter-bar-helpers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BoardKind, ProgressTimelineData } from "../types";
 import { boardData, byLabel, cleanup, click, defaultOptions, mockFetch, q, render } from "./harness";
@@ -140,8 +141,7 @@ describe("toolbar order", () => {
 
   it("opens Filter and Display on the Timeline", async () => {
     await mount("/?view=timeline");
-    await click(button("Filter"));
-    expect(q('[aria-label="Owner"]')).not.toBeNull();
+    expect(await filterColumns()).toContain("Owner");
     await click(button("Display"));
     expect(document.body.textContent).toContain("Show stories expanded");
     expect(document.body.textContent).toContain("Show milestones");

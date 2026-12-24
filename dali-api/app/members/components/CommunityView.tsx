@@ -3,7 +3,8 @@ import { HuntSpot } from "~/components/activities/HuntSpot";
 import { useFetcher, useNavigate, useSearchParams } from "react-router";
 import { ChevronDown, Coffee, FileText } from "lucide-react";
 import { Popover } from "~/components/ui/floating";
-import { FilterToggleRow, filterPanelClass } from "~/components/ui/filter-panel";
+import { Toggle } from "~/components/ui/Toggle";
+import { OS_PANEL_CLASS } from "~/components/ui/floating/styles";
 import { CommunityColumn, DEFAULT_EVENT_FILTERS, type CommunityTab, type PeopleSort } from "~/members/components/CommunityColumn";
 import { CommunityMap, type MapPlace } from "~/members/components/CommunityMap";
 import { EventPanel } from "~/members/components/EventPanel";
@@ -45,11 +46,13 @@ function OpenToSwitch({
     <div className="flex items-center gap-2.5">
       <Icon className="h-4 w-4 shrink-0 text-os-grey" aria-hidden />
       <div className="min-w-0 flex-1">
-        <FilterToggleRow
+        <Toggle
           label={label}
+          className="w-full flex-row-reverse justify-between"
+          labelClassName="text-xs text-os-grey"
           checked={on}
-          onChange={(checked) =>
-            fetcher.submit({ intent: "open-to", field, value: checked ? "on" : "off" }, { method: "post" })
+          onChange={(e) =>
+            fetcher.submit({ intent: "open-to", field, value: e.target.checked ? "on" : "off" }, { method: "post" })
           }
         />
       </div>
@@ -75,7 +78,7 @@ function OpenToMenu({ openTo }: { openTo: CommunityViewData["openTo"] }) {
           <ChevronDown className="h-3.5 w-3.5 text-os-grey" aria-hidden />
         </button>
       }
-      panelClassName={filterPanelClass()}
+      panelClassName={`${OS_PANEL_CLASS} w-72 p-3`}
     >
       <div className="flex flex-col gap-3">
         <div>

@@ -100,7 +100,7 @@ export function bySendBy(a: { sendBy: string | null }, b: { sendBy: string | nul
 }
 
 export const STATUS_DOT: Record<ListservStatus, StatusMeaning> = {
-  Submitted: "active",
+  Submitted: "waiting",
   ChangesRequested: "waiting",
   Approved: "active",
   Sent: "done",

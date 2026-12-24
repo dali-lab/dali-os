@@ -70,7 +70,7 @@ describe("InterviewsTab", () => {
     expect(container.textContent).toContain("Interview schedule");
     expect(container.textContent).toContain("Ada Lovelace");
     expect(container.textContent).toContain("Design");
-    expect(container.textContent).toContain("1 applicant.");
+    expect(container.textContent).toContain("1 applicant");
   });
 
   it("replaces the schedule with the confidentiality gate until the agreement is signed", () => {

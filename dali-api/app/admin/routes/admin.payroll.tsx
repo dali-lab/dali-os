@@ -1,5 +1,8 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
-import { redirect, useFetcher, useLoaderData } from "react-router";
+import { redirect, useFetcher, useLoaderData, useSearchParams } from "react-router";
+import { FilterBar } from "~/components/FilterBar";
+import { Tabs, type TabItem } from "~/components/ui/Tabs";
+import { useSearchParamChoice } from "~/hooks/useSearchParamState";
 import type { Route } from "./+types/admin.payroll";
 import {
   BarChart,
@@ -11,6 +14,14 @@ import {
   CartesianGrid,
 } from "recharts";
 import {
+  Building2,
+  ChartColumn,
+  FolderKanban,
+  Hash,
+  Table2,
+  TriangleAlert,
+  Wallet,
+  type LucideIcon,
   Download,
   Upload,
   ChevronRight,
@@ -35,11 +46,10 @@ import {
   type TimesheetNoteView,
 } from "~/admin/lib/payroll-reconcile.server";
 import type { JobBreakdown } from "~/admin/lib/payroll-collation";
-import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
+import { adminHandle } from "~/admin/adminNav";
 import { Figure, Pill, adminTable } from "~/admin/components/console-ui";
 import { PayrollEmpty } from "~/admin/components/AdminEmptyStates";
 import { TermFilter } from "~/components/TermFilter";
-import { SearchInput } from "~/components/ui/SearchInput";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { useOsChrome } from "~/components/os-chrome";
 import { formatUsd } from "~/lib/money";
@@ -53,7 +63,7 @@ import { Button, buttonClasses } from "~/components/ui/Button";
 export const handle = adminHandle("reconcile");
 
 export const meta: Route.MetaFunction = () => [
-  { title: "Reconcile · Payroll · Admin · DALI OS" },
+  { title: "Reconcile · Admin · DALI OS" },
 ];
 
 export type PeriodSummary = {
@@ -234,19 +244,14 @@ export async function action({ request }: Route.ActionArgs) {
   }
 }
 
-type TabKey =
-  | "summary"
-  | "payroll-data"
-  | "projects"
-  | "chart-strings"
-  | "discrepancies"
-  | "external"
-  | "budget";
+const VIEWS = ["summary", "payroll-data", "projects", "chart-strings", "discrepancies", "external", "budget"] as const;
+type TabKey = (typeof VIEWS)[number];
 
 export default function PayrollReconcile() {
   const data = useLoaderData<typeof loader>();
   const { panel, bodyText } = useOsChrome();
-  const [tab, setTab] = useState<TabKey>("summary");
+  const [searchParams] = useSearchParams();
+  const [tab] = useSearchParamChoice<TabKey>("view", VIEWS, "summary");
   const [uploadOpen, setUploadOpen] = useState(false);
   const [chartWarningDismissed, setChartWarningDismissed] = useState(false);
 
@@ -265,55 +270,52 @@ export default function PayrollReconcile() {
     rec !== null &&
     (rec.summary.totalHours > 0 || rec.summary.totalPay > 0);
 
-  const tabs: { key: TabKey; label: string; badge?: string; alert?: boolean }[] = [
-    { key: "summary", label: "Summary" },
-    { key: "payroll-data", label: "Payroll data" },
-    { key: "projects", label: "Project summaries" },
-    { key: "chart-strings", label: "Chart strings" },
-    {
-      key: "discrepancies",
-      label: "Discrepancies",
-      badge: discrepancyCount > 0 ? String(discrepancyCount) : undefined,
-      alert: true,
-    },
-    {
-      key: "external",
-      label: "External",
-      badge: rec && rec.external.totalHours > 0 ? `${rec.external.totalHours} hrs` : undefined,
-    },
-    { key: "budget", label: "Budget" },
-  ];
+  const viewHref = (view: TabKey) => {
+    const next = new URLSearchParams(searchParams);
+    if (view === "summary") next.delete("view");
+    else next.set("view", view);
+    return `?${next}`;
+  };
+  const view = (key: TabKey, label: string, icon: LucideIcon, rest: Partial<TabItem> = {}): TabItem => ({
+    label,
+    icon,
+    href: viewHref(key),
+    active: tab === key,
+    ...rest,
+  });
 
   return (
-    <div className="flex flex-col gap-8">
-      <AdminSectionHeader
-        section="payroll"
-        actions={
+    <div className="flex flex-col gap-6">
+      <h1 className="sr-only">Reconcile</h1>
+      <Tabs
+        label="Reconcile views"
+        items={[
+          view("summary", "Summary", ChartColumn),
+          view("payroll-data", "Payroll data", Table2),
+          view("projects", "Project summaries", FolderKanban),
+          view("chart-strings", "Chart strings", Hash),
+          view("discrepancies", "Discrepancies", TriangleAlert, { count: discrepancyCount, countTone: "warning" }),
+          view("external", "External", Building2),
+          view("budget", "Budget", Wallet),
+        ]}
+      />
+      <FilterBar
+        lead={<TermFilter terms={data.terms} selected={data.selected} />}
+        columns={[]}
+        end={
           <>
-            <TermFilter terms={data.terms} selected={data.selected} />
-            <button type="button" className={buttonClasses("primary")} onClick={() => setUploadOpen(true)}>
-              <Upload className="h-4 w-4" strokeWidth={2.5} /> Import TimesheetX
-            </button>
+            <InfoTip content="Headline totals are DALI only. Hours on job IDs outside DALI show under External and don't count toward them." />
             {hasData && (
-              <UiTooltip content="Export the current view as CSV">
-                <a
-                  href={csvHref(tab)}
-                  download
-                  data-discover="false"
-                  aria-label="Export CSV"
-                  className={buttonClasses("primary")}
-                >
-                  <Download className="h-4 w-4" /> Export
-                </a>
-              </UiTooltip>
+              <a href={csvHref(tab)} download data-discover="false" className={buttonClasses("secondary")}>
+                <Download className="h-4 w-4" aria-hidden /> Export CSV
+              </a>
             )}
+            <Button onClick={() => setUploadOpen(true)}>
+              <Upload className="h-4 w-4" aria-hidden /> Import TimesheetX
+            </Button>
           </>
         }
       />
-
-      <p className={cn(bodyText, "-mt-2")}>
-        Headline totals are DALI only. External (non-DALI job IDs) is reported but excluded.
-      </p>
 
       {data.missingChartStrings.length > 0 && !chartWarningDismissed && data.selected && (
         <ChartStringWarning
@@ -341,42 +343,7 @@ export default function PayrollReconcile() {
         <>
           <FiguresPanel rec={rec!} periods={data.periods} />
 
-          <div className="flex flex-col gap-4">
-            <div
-              role="tablist"
-              aria-label="Reconcile views"
-              className="inline-flex max-w-full self-start overflow-x-auto rounded-full border border-border bg-muted/40 p-1"
-            >
-              {tabs.map((t) => (
-                <button
-                  key={t.key}
-                  role="tab"
-                  type="button"
-                  aria-selected={tab === t.key}
-                  onClick={() => setTab(t.key)}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus",
-                    tab === t.key
-                      ? "bg-background text-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {t.label}
-                  {t.badge && (
-                    <span
-                      className={cn(
-                        "tabular-nums",
-                        t.alert ? "font-semibold text-os-amber" : "opacity-60",
-                      )}
-                    >
-                      {t.badge}
-                    </span>
-                  )}
-                </button>
-              ))}
-            </div>
-
-            <div role="tabpanel">
+          <div>
               {tab === "summary" && <SummaryPanel rec={rec!} periods={data.periods} />}
               {tab === "payroll-data" && <PayrollDataPanel rec={rec!} />}
               {tab === "projects" && (
@@ -391,7 +358,6 @@ export default function PayrollReconcile() {
               {tab === "discrepancies" && <DiscrepanciesPanel rec={rec!} />}
               {tab === "external" && <ExternalPanel rec={rec!} />}
               {tab === "budget" && <PayrollBudgetPanel term={data.selected} />}
-            </div>
           </div>
         </>
       )}
@@ -736,12 +702,7 @@ function PayrollDataPanel({ rec }: { rec: ReconciliationResult }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <SearchInput
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search students…"
-        containerClassName="max-w-xs"
-      />
+      <FilterBar search={{ value: query, onChange: setQuery, placeholder: "Search students" }} columns={[]} />
       <div className={adminTable.wrap}>
         <table className="w-full min-w-[760px]">
           <thead>

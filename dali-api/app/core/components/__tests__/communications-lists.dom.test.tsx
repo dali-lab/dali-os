@@ -1,0 +1,201 @@
+// @vitest-environment jsdom
+import { act, type ComponentType } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { appliedFilters, pickFilter } from "~/components/__tests__/filter-bar-helpers";
+import { DialogProvider } from "~/components/ui/dialog";
+import { ToastProvider } from "~/components/ui/toast";
+
+vi.mock("~/lib/db.server");
+vi.mock("~/components/doc", () => ({ DocEditor: () => null }));
+
+import { AnnouncementsPage, type AnnouncementItem, type AnnouncementsData } from "../AnnouncementsPage";
+import { BannersList, sortBanners } from "../banners/BannersList";
+import { ListservPage, sortSubmissions } from "../listserv/ListservPage";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let host: HTMLDivElement;
+let root: Root;
+let router: ReturnType<typeof createMemoryRouter>;
+beforeEach(() => {
+  host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+});
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+  vi.unstubAllGlobals();
+});
+
+async function mount(Page: ComponentType, url = "/") {
+  router = createMemoryRouter(
+    [
+      {
+        path: "*",
+        element: (
+          <ToastProvider>
+            <DialogProvider>
+              <Page />
+            </DialogProvider>
+          </ToastProvider>
+        ),
+      },
+    ],
+    { initialEntries: [url] },
+  );
+  await act(async () => root.render(<RouterProvider router={router} />));
+}
+const text = () => host.textContent ?? "";
+const rows = () => [...host.querySelectorAll("ul > li")].map((r) => r.textContent ?? "");
+const search = () => router.state.location.search;
+
+const item = (id: string, over: Partial<AnnouncementItem> = {}): AnnouncementItem => ({
+  id,
+  title: `Title ${id}`,
+  body: null,
+  status: "sent",
+  lastError: null,
+  author: "Ada",
+  audience: "Whole lab",
+  sendAt: "2026-03-01T12:00:00Z",
+  dueAt: null,
+  ccDartmouth: false,
+  recipients: 10,
+  completed: 4,
+  ...over,
+});
+const announcements = (over: Partial<AnnouncementsData> = {}): AnnouncementsData => ({
+  members: [],
+  groups: [],
+  publishedForms: [],
+  pending: [item("p", { status: "scheduled" })],
+  sent: [item("s"), item("f", { status: "failed", lastError: "The form was unpublished." })],
+  sentNextCursor: null,
+  matching: 3,
+  total: 3,
+  ...over,
+});
+
+describe("Announcements", () => {
+  it("is one list, unsent first, with a status on every row", async () => {
+    const data = announcements();
+    await mount(() => <AnnouncementsPage data={data} />);
+    expect(rows().map((r) => r.match(/Scheduled|Didn't send|Sent/)?.[0])).toEqual(["Scheduled", "Sent", "Didn't send"]);
+    expect(text()).toContain("The form was unpublished.");
+    expect(text()).toContain("3 announcements");
+  });
+
+  it("opens an old ?view=sent link on that filter", async () => {
+    const data = announcements({ pending: [], matching: 1 });
+    await mount(() => <AnnouncementsPage data={data} />, "/?view=sent");
+    expect(appliedFilters()).toEqual({ Status: "Sent" });
+    expect(text()).toContain("1 of 3 announcements");
+  });
+
+  it("loads more with the search and status that are on", async () => {
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => Response.json({ items: [item("older")], nextCursor: null }));
+    vi.stubGlobal("fetch", fetchMock);
+    const data = announcements({ pending: [], sentNextCursor: "2026|x", matching: 40 });
+    await mount(() => <AnnouncementsPage data={data} />, "/?view=sent&q=demo");
+    const more = [...host.querySelectorAll("button")].find((b) => /more/i.test(b.textContent ?? ""))!;
+    await act(async () => more.click());
+    const url = new URL(fetchMock.mock.calls[0][0], "http://x");
+    expect(Object.fromEntries(url.searchParams)).toEqual({ q: "demo", view: "sent", cursor: "2026|x" });
+    expect(text()).toContain("Title older");
+  });
+
+  it("tells an empty list from a filter with no matches", async () => {
+    const none = announcements({ pending: [], sent: [], matching: 0, total: 0 });
+    await mount(() => <AnnouncementsPage data={none} />);
+    expect(text()).toContain("No announcements yet");
+    act(() => root.unmount());
+    root = createRoot(host);
+    const filtered = announcements({ pending: [], sent: [], matching: 0 });
+    await mount(() => <AnnouncementsPage data={filtered} />, "/?q=zzz");
+    expect(text()).toContain("No announcements match");
+  });
+});
+
+const submission = (id: string, status: string, over: Record<string, unknown> = {}) => ({
+  id,
+  status,
+  subject: `Subject ${id}`,
+  content: [],
+  attachments: [],
+  sendBy: null,
+  sentOn: null,
+  note: null,
+  feedback: null,
+  submittedAt: "2026-03-01T12:00:00Z",
+  submitter: { id: "u1", name: "Grace Hopper" },
+  ...over,
+});
+const listserv = {
+  viewerId: "me",
+  isAdmin: false,
+  isLead: true,
+  lead: { id: "me", name: "Me" },
+  fromAddress: "dali@dartmouth.edu",
+  candidates: [],
+  today: "2026-03-10",
+  submissions: [
+    submission("old", "Submitted"),
+    submission("sent", "Sent", { sentOn: "2026-03-09" }),
+    submission("ready", "Approved", { submittedAt: "2026-03-05T12:00:00Z" }),
+  ],
+};
+const Listserv = () => <ListservPage data={listserv as never} />;
+
+describe("Listserv", () => {
+  it("lists everything, unsent first and newest first, and keeps the ready to send summary", async () => {
+    await mount(Listserv);
+    expect(text()).toContain("1 email ready to send");
+    expect(rows().map((r) => r.match(/Subject (\w+?)(?=Grace)/)?.[1])).toEqual(["ready", "old", "sent"]);
+    expect(rows().map((r) => r.match(/Ready to send|Needs review|Sent$/)?.[0])).toEqual(["Ready to send", "Needs review", "Sent"]);
+  });
+
+  it("opens an old ?view=sent link on that filter, and ?view=queue on everything", async () => {
+    await mount(Listserv, "/?view=sent");
+    expect(rows()).toHaveLength(1);
+    act(() => root.unmount());
+    root = createRoot(host);
+    await mount(Listserv, "/?view=queue");
+    expect(rows()).toHaveLength(3);
+  });
+
+  it("filters by status into the URL", async () => {
+    await mount(Listserv);
+    await pickFilter("Status", "Needs review");
+    expect(search()).toBe("?view=submitted");
+    expect(rows()).toHaveLength(1);
+    expect(text()).toContain("1 of 3 emails");
+  });
+
+  it("sorts sent emails by the day they went out", () => {
+    const sorted = sortSubmissions([
+      { id: 1, status: "Sent" as const, submittedAt: "2026-05-01", sentOn: "2026-05-02" },
+      { id: 2, status: "Sent" as const, submittedAt: "2026-04-01", sentOn: "2026-05-09" },
+    ]);
+    expect(sorted.map((s) => s.id)).toEqual([2, 1]);
+  });
+});
+
+describe("Banners", () => {
+  it("sorts live first, then scheduled, drafts and ended, newest first in each", () => {
+    const sorted = sortBanners([
+      { id: "ended", status: "ended" as const, startsAt: "2026-05-09" },
+      { id: "live-old", status: "live" as const, startsAt: "2026-05-01" },
+      { id: "draft", status: "draft" as const, startsAt: "2026-06-01" },
+      { id: "live-new", status: "live" as const, startsAt: "2026-05-05" },
+      { id: "scheduled", status: "scheduled" as const, startsAt: "2026-07-01" },
+    ]);
+    expect(sorted.map((b) => b.id)).toEqual(["live-new", "live-old", "scheduled", "draft", "ended"]);
+  });
+
+  it("shows an empty state of its own", async () => {
+    await mount(() => <BannersList data={{ banners: [], groups: [], now: "2026-05-05T00:00:00Z" }} />);
+    expect(text()).toContain("No banners yet");
+  });
+});

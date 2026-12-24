@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { useConfirmSubmit, useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
-import { ResultsSwitch, resultsViewParams, type ResultsView } from "~/forms/components/ResultsControls";
+import { ResultsTabs, type ResultsView } from "~/forms/components/ResultsControls";
 import { PageBarTitle, PageBarMenuItems, PageBarPortal, pageBarTextButton } from "~/components/shell/page-bar-slot";
 import { PageBarShareButton } from "~/components/shell/PageBarShareButton";
 import { PageTitleHeader } from "~/components/doc-chrome/PageTitleHeader";
@@ -353,21 +353,15 @@ export function FormDetail() {
 
   const resultsView: ResultsView = view === "results" ? (showSummary ? "summary" : "responses") : "questions";
   const lead = selectedVersion ? (
-    <ResultsSwitch
+    <ResultsTabs
       view={resultsView}
+      versionNumber={selectedVersion.versionNumber}
       responseCount={selectedVersion.submissionCount}
       byline={`v${selectedVersion.versionNumber} · published by ${selectedVersion.createdByName}, ${formatInTimeZone(
         selectedVersion.createdAt,
         tz,
         { month: "short", day: "numeric", year: "numeric" },
       )}`}
-      onChange={(next) => {
-        setIsEditing(false);
-        setSearchParams(resultsViewParams(searchParams, next, selectedVersion.versionNumber), {
-          replace: true,
-          preventScrollReset: true,
-        });
-      }}
     />
   ) : null;
 
@@ -581,7 +575,7 @@ export function FormDetail() {
         />
       ) : selectedVersion ? (
         <div className="space-y-4">
-          {view !== "results" && lead}
+          {lead}
 
           {view === "results" && showSummary ? (
             summary && summary.versionId === selectedVersion.id ? (
@@ -591,16 +585,12 @@ export function FormDetail() {
                 versionNumber={selectedVersion.versionNumber}
                 data={summary}
                 tracker={tracker}
-                lead={lead}
                 totalCount={selectedVersion.submissionCount}
               />
             ) : (
-              <>
-                {lead}
-                <div className="py-12 flex justify-center">
-                  <Loader2 className="w-5 h-5 animate-spin text-os-grey" />
-                </div>
-              </>
+              <div className="py-12 flex justify-center">
+                <Loader2 className="w-5 h-5 animate-spin text-os-grey" />
+              </div>
             )
           ) : view === "results" ? (
             results && results.versionId === selectedVersion.id ? (
@@ -610,15 +600,11 @@ export function FormDetail() {
                 versionNumber={selectedVersion.versionNumber}
                 results={results}
                 tracker={tracker}
-                lead={lead}
               />
             ) : (
-              <>
-                {lead}
-                <div className="py-12 flex justify-center">
-                  <Loader2 className="w-5 h-5 animate-spin text-os-grey" />
-                </div>
-              </>
+              <div className="py-12 flex justify-center">
+                <Loader2 className="w-5 h-5 animate-spin text-os-grey" />
+              </div>
             )
           ) : (
             <div className="rounded-os-card bg-os-card p-5 space-y-4 border border-os-container">

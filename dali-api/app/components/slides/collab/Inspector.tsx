@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Segmented } from "~/components/ui/Segmented";
+import { Tabs } from "~/components/ui/Tabs";
 import { Button } from "~/components/ui/Button";
 import { Select } from "~/components/ui/floating";
 import { Toggle } from "~/components/ui/Toggle";
@@ -173,15 +173,14 @@ export function Inspector({
 
   return (
     <aside aria-label="Inspector" className="flex min-h-0 w-62 shrink-0 flex-col gap-4 overflow-y-auto border-l border-os-container p-3 max-md:absolute max-md:inset-y-0 max-md:right-0 max-md:z-30 max-md:max-w-full max-md:bg-os-raised max-md:shadow-lg">
-      <Segmented
-        ariaLabel="Inspector"
-        fullWidth
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: "slide", label: "Slide" },
-          { value: "text", label: elementTabLabel(slide, selection) },
-          { value: "deck", label: "Deck" },
+      <Tabs
+        size="sm"
+        label="Inspector"
+        stretch
+        items={[
+          { label: "Slide", active: tab === "slide", onClick: () => setTab("slide") },
+          { label: elementTabLabel(slide, selection), active: tab === "text", onClick: () => setTab("text") },
+          { label: "Deck", active: tab === "deck", onClick: () => setTab("deck") },
         ]}
       />
       {tab === "slide" && (

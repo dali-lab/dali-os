@@ -27,7 +27,7 @@ When several notifications of the same kind arrive, such as a few meeting invite
 
 - **Project work**: tasks assigned to you on projects.
 - **General**: everything else waiting on you, such as meeting invites, mentions, partner opportunities, forms and timesheet reminders.
-- **History**: everything you were sent. Filter it by **All**, **Open** and **Cleared**.
+- **History**: everything you were sent. Search it, or use **Filter** to show only what is open or cleared.
 
 Each row has the buttons to deal with it right there. A project task has **Mark done**. A form reminder opens the form, and you can dismiss it. A plain notification has **Dismiss**.
 

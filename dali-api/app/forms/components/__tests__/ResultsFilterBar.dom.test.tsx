@@ -205,9 +205,9 @@ describe("ResultsFilterBar", () => {
     expect(answers()).toEqual(["bio:answered"]);
   });
 
-  it("clears every answer filter and the slot with Clear all but keeps the other params", async () => {
+  it("clears every answer filter and the slot with Clear but keeps the other params", async () => {
     await mount(BASE + "&a=role:is:dev&a=bio:answered&slot=Mon&q=ada&page=2", { slotOptions: ["Mon"] });
-    await click(byText("button", "Clear all"));
+    await click(byText("button", "Clear"));
     expect(answers()).toEqual([]);
     expect(params().get("slot")).toBeNull();
     expect(params().get("q")).toBe("ada");

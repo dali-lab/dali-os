@@ -1,3 +1,4 @@
+import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
 import { Pill } from "~/components/ui/Pill";
 import { useMemo, useState } from "react";
 import { Link, redirect, useLoaderData, useFetcher } from "react-router";
@@ -26,23 +27,11 @@ import { GroupActionsMenu } from "~/members/components/GroupActionsMenu";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { cn } from "~/lib/cn";
 import { GroupRoster, type MemberCardData } from "~/members/components/GroupRoster";
-import {
-  Users,
-  Plus,
-  Trash2,
-  X,
-  ChevronRight,
-  ChevronDown,
-  Archive,
-  ArchiveRestore,
-  ExternalLink,
-} from "lucide-react";
+import { ListChecks, Plus, Trash2, ChevronRight, ChevronDown, Archive, ArchiveRestore, ExternalLink } from "lucide-react";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { Radio } from "~/components/ui/Radio";
 import { PersonPicker } from "~/components/ui/PersonPicker";
-import { SearchInput } from "~/components/ui/SearchInput";
-import { Segmented } from "~/components/ui/Segmented";
 import {
   GROUP_KIND_ORDER,
   GROUP_KIND_LABELS,
@@ -285,7 +274,7 @@ function memberLabel(m: MemberCardData) {
   return name || m.daliEmail || m.id;
 }
 
-type StatusFilter = "active" | "archived" | "all";
+type GroupStatus = "active" | "archived";
 
 export default function AdminConsoleGroups() {
   const { groups, members, terms, canManage, viewerId } = useLoaderData<typeof loader>();
@@ -295,7 +284,7 @@ export default function AdminConsoleGroups() {
   );
   const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState("");
-  const [status, setStatus] = useState<StatusFilter>("active");
+  const [status, setStatus] = useState<GroupStatus | null>("active");
   const [selectedGroupIds, setSelectedGroupIds] = useState<Set<string>>(() => new Set());
   const toggleGroup = (id: string) =>
     setSelectedGroupIds((prev) => {
@@ -308,11 +297,11 @@ export default function AdminConsoleGroups() {
   const selectedMemberIds = [...new Set(selectedGroups.flatMap((g: GroupRow) => g.memberIds))];
 
   const q = query.trim().toLowerCase();
-  const visibleGroups = groups.filter((g: GroupRow) => {
+  const listedGroups = groups.filter((g: GroupRow) => !isEmptyAutoGroup(g));
+  const visibleGroups = listedGroups.filter((g: GroupRow) => {
     if (status === "active" && g.archived) return false;
     if (status === "archived" && !g.archived) return false;
     if (q && !g.name.toLowerCase().includes(q)) return false;
-    if (isEmptyAutoGroup(g)) return false;
     return true;
   });
 
@@ -320,31 +309,31 @@ export default function AdminConsoleGroups() {
     <div className="space-y-6">
       <h1 className="sr-only">Groups</h1>
 
-      <div className={cn("flex flex-wrap items-center gap-2", "gap-4 pt-2 pb-2")}>
-        {groups.length > 0 && (
-          <>
-            <StatusTabs status={status} onChange={setStatus} />
-            <SearchInput
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search groups by name"
-              containerClassName="flex-1 min-w-[12rem] max-w-[420px]"
-            />
-            <span className="text-xs text-muted-foreground ml-auto">
-              {visibleGroups.length} {visibleGroups.length === 1 ? "group" : "groups"}
-              {visibleGroups.length !== groups.length ? ` of ${groups.length}` : ""}
-            </span>
-          </>
-        )}
-        <button
-          type="button"
-          onClick={() => setCreating(true)}
-          className={cn(buttonClasses("primary"), groups.length === 0 && "ml-auto")}
-        >
-          <Plus className="h-4 w-4" strokeWidth={3} aria-hidden />
-          New group
-        </button>
-      </div>
+      {groups.length > 0 && (
+        <FilterBar
+          search={{ value: query, onChange: setQuery, placeholder: "Search groups by name" }}
+          columns={[
+            choiceFilter({
+              key: "status",
+              label: "Status",
+              icon: ListChecks,
+              value: status,
+              options: [
+                { value: "active", label: "Active", count: listedGroups.filter((g) => !g.archived).length },
+                { value: "archived", label: "Archived", count: listedGroups.filter((g) => g.archived).length },
+              ],
+              onChange: setStatus,
+            }),
+          ]}
+          count={filterCountText(visibleGroups.length, listedGroups.length, ["group", "groups"])}
+          end={
+            <Button onClick={() => setCreating(true)}>
+              <Plus className="h-4 w-4" aria-hidden />
+              New group
+            </Button>
+          }
+        />
+      )}
 
       <div className="space-y-5">
         {groups.length === 0 && (
@@ -359,8 +348,8 @@ export default function AdminConsoleGroups() {
         {groups.length > 0 && visibleGroups.length === 0 && (
           <EmptyState art="search" title="No groups match">
             {q
-              ? `No ${status === "all" ? "" : status + " "}groups match "${query.trim()}".`
-              : `No ${status} groups.`}
+              ? `No ${status ? `${status} ` : ""}groups match "${query.trim()}".`
+              : `No ${status ?? ""} groups.`}
           </EmptyState>
         )}
         {GROUP_KIND_ORDER.map((kind) => {
@@ -414,27 +403,6 @@ export default function AdminConsoleGroups() {
         />
       </Modal>
     </div>
-  );
-}
-
-function StatusTabs({
-  status,
-  onChange,
-}: {
-  status: StatusFilter;
-  onChange: (s: StatusFilter) => void;
-}) {
-  return (
-    <Segmented<StatusFilter>
-      value={status}
-      onChange={onChange}
-      ariaLabel="Group status"
-      options={[
-        { value: "active", label: "Active" },
-        { value: "archived", label: "Archived" },
-        { value: "all", label: "All" },
-      ]}
-    />
   );
 }
 
@@ -663,13 +631,8 @@ function GroupCard({
               content="System-managed group — membership updates automatically from assignments. Cannot be edited or deleted."
               variant="rich"
             >
-              <span
-                className={cn(
-                  "font-semibold uppercase tracking-wide",
-                  "rounded-[6px] bg-os-accent/25 px-2.5 py-0.5 text-xs text-os-accent",
-                )}
-              >
-                Auto
+              <span>
+                <Pill>Auto</Pill>
               </span>
             </Tooltip>
           )}

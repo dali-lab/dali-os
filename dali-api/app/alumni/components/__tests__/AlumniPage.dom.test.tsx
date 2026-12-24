@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { filterOptions, openFilter, pickFilter, removeFilter } from "~/components/__tests__/filter-bar-helpers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -71,8 +72,6 @@ async function render(url = "/core/alumni?tab=roster") {
 
 const text = () => container.textContent ?? "";
 const names = () => [...container.querySelectorAll("[data-testid=roster-name]")].map((e) => e.textContent);
-const stageChip = (label: string) =>
-  [...container.querySelectorAll<HTMLButtonElement>("[aria-label='Filter by stage'] button")].find((b) => b.textContent!.startsWith(label))!;
 const buttonOrNull = (label: string) => [...container.querySelectorAll("button")].find((b) => b.textContent?.trim() === label) ?? null;
 const button = (label: string) => buttonOrNull(label)!;
 const click = (el: Element) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
@@ -95,12 +94,11 @@ describe("Alumni page", () => {
     expect(container.querySelector("table")).toBeNull();
   });
 
-  it("shows the roster on ?tab=roster with each stage count in the strip", async () => {
+  it("shows the roster on ?tab=roster with each stage count in the filter", async () => {
     await render();
     expect(names()).toEqual(["Ada", "Alan", "Edsger", "Grace"]);
-    expect(stageChip("Not invited").textContent).toContain("1");
-    expect(stageChip("Onboarded").textContent).toContain("1");
-    expect(stageChip("Link expired").textContent).toContain("1");
+    await openFilter("Stage");
+    expect(filterOptions()).toEqual(expect.arrayContaining(["Not invited1", "Onboarded1", "Link expired1"]));
   });
 
   it("marks an alum whose only address is a Dartmouth one", async () => {
@@ -109,11 +107,11 @@ describe("Alumni page", () => {
     expect(text()).toContain("alan@dali.dartmouth.edu");
   });
 
-  it("filters by a stage chip and clears it on a second click", async () => {
+  it("filters by stage and clears it from the chip", async () => {
     await render();
-    await click(stageChip("Invited"));
+    await pickFilter("Stage", "Invited");
     expect(names()).toEqual(["Grace"]);
-    await click(stageChip("Invited"));
+    await removeFilter("Stage");
     expect(names()).toHaveLength(4);
   });
 

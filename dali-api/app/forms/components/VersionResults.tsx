@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useFetcher, useRevalidator, useSearchParams } from "react-router";
-import { SearchInput } from "~/components/ui/SearchInput";
 import { PagerLinks } from "~/components/ui/Pager";
 import type {
   ResponseRow,
@@ -118,13 +117,11 @@ export function VersionResults({
   versionNumber,
   results,
   tracker = null,
-  lead,
 }: {
   formId: string;
   versionNumber: number;
   results: VersionResponses;
   tracker?: TrackerCounts | null;
-  lead: ReactNode;
 }) {
   const {
     isPartnerApplicationForm,
@@ -230,7 +227,6 @@ export function VersionResults({
 
       {totalCount === 0 ? (
         <>
-          {lead}
           {trackerLine}
           <div className="rounded-os-card bg-os-card border border-os-container">
             <ResponsesEmptyState>{`Answers to v${versionNumber} show up here as people submit the form.`}</ResponsesEmptyState>
@@ -238,30 +234,24 @@ export function VersionResults({
         </>
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-2">
-            {lead}
-            <div className="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto">
-              <SearchInput
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search by name, email or answer"
-                aria-label="Search responses by name, email or answer"
-                size="sm"
-                containerClassName="w-full sm:w-64 min-w-[12rem]"
-              />
+          <ResultsFilterBar
+            search={{
+              value: query,
+              onChange: setQuery,
+              placeholder: "Search by name, email or answer",
+              label: "Search responses by name, email or answer",
+            }}
+            questions={filterQuestions}
+            slotOptions={slotOptions}
+            count={responseCountText(matchCount, totalCount)}
+            end={
               <ExportCsvLink
                 formId={formId}
                 versionNumber={versionNumber}
                 searchParams={searchParams}
                 matching={narrowed ? matchCount : undefined}
               />
-            </div>
-          </div>
-
-          <ResultsFilterBar
-            questions={filterQuestions}
-            slotOptions={slotOptions}
-            count={responseCountText(matchCount, totalCount)}
+            }
           />
 
           {trackerLine}

@@ -39,8 +39,8 @@ An album is a named group of photos, such as an event. Anyone can start an album
 
 ### Browse and search
 
-- **All** shows everyone's posts. **Albums** shows the albums.
-- **Filter** narrows the feed to one person, one term, or both. You are first in the list, so pick **You** to see your own posts. Each list only shows people and terms that have photos, with how many, and picking one narrows the other list to match. Each pick shows as a chip next to the button. Clear a chip to drop that filter.
+- The **Posts** tab shows everyone's posts. The **Albums** tab shows the albums.
+- **Filter** narrows the feed to one person, one term, or both. You are first in the list, so pick **You** to see your own posts. Each list only shows people and terms that have photos, with how many, and picking one narrows the other list to match. Each pick shows as a chip next to the button. Click the **x** on a chip to drop that filter.
 - A term runs until the next one starts, so photos from a break count toward the term before it.
 - The search box finds posts by caption, album name and people by name. Pick a person to see only their posts. Searching keeps the person and term you picked.
 - Search also finds photos by what is in them, so "whiteboard" or "group photo outside" works even when nobody wrote a caption. This applies to searches of 4 or more characters. New photos can take a few minutes before search sees what is in them.

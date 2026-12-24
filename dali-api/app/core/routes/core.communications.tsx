@@ -3,7 +3,7 @@ import type { Route } from "./+types/core.communications";
 import { coreClusterByKey, coreHandle } from "~/core/coreNav";
 import { requireCommsViewer } from "~/core/lib/communications.server";
 import { useFeatureFlags } from "~/components/FeatureFlags";
-import { Tabs } from "~/components/ui/Tabs";
+import { PageRowControlsScope, PageTabRow } from "~/components/os-page";
 
 export const handle = coreHandle("communications");
 
@@ -24,10 +24,12 @@ export default function CoreCommunicationsLayout() {
     .filter((s) => !s.flag || flags[s.flag])
     .map((s) => ({ label: s.label, icon: s.icon, href: s.to, active: pathname === s.to || pathname.startsWith(`${s.to}/`) }));
   return (
-    <div className="flex flex-col gap-6">
-      <h1 className="sr-only">{cluster.label}</h1>
-      <Tabs items={tabs} label="Communications tools" />
-      <Outlet />
-    </div>
+    <PageRowControlsScope>
+      <div className="flex flex-col gap-6">
+        <h1 className="sr-only">{cluster.label}</h1>
+        <PageTabRow tabs={tabs} label="Communications tools" />
+        <Outlet />
+      </div>
+    </PageRowControlsScope>
   );
 }

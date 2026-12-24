@@ -2,6 +2,7 @@
 // declares which flags exist; the FeatureFlag row is authoritative for
 // targeting once saved.
 
+import { FilterBar, filterCountText } from "~/components/FilterBar";
 import { ToggleChip } from "~/components/ui/ToggleChip";
 import { redirect, useFetcher, useLoaderData, useRevalidator } from "react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -21,7 +22,6 @@ import { fullName } from "~/lib/display";
 import { cn } from "~/lib/cn";
 import { ROLE_TARGETS, type RoleTarget } from "~/lib/feature-flags";
 import { listFlagsForAdmin, type AdminFlagView } from "~/lib/feature-flags.server";
-import { SearchInput } from "~/components/ui/SearchInput";
 import { Toggle } from "~/components/ui/Toggle";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { Radio } from "~/components/ui/Radio";
@@ -385,12 +385,10 @@ export default function AdminFeatureFlags() {
           or a named person. Turn the switch off to turn it off for everyone at once. Open a flag to
           choose who gets it.
         </p>
-        <SearchInput
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search flags"
-          aria-label="Search flags"
-          containerClassName="md:w-80"
+        <FilterBar
+          search={{ value: query, onChange: setQuery, placeholder: "Search flags" }}
+          columns={[]}
+          count={filterCountText(visible.length, flags.length, ["flag", "flags"])}
         />
       </div>
       <ul className={panel}>

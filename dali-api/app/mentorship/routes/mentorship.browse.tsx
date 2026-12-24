@@ -37,7 +37,6 @@ import { Tooltip } from "~/components/ui/floating";
 import { TermFilter } from "~/components/TermFilter";
 import { browseTermId } from "../lib/browse-term";
 import { ALL_TERMS, type TermOption } from "~/lib/terms.shared";
-import { SearchInput } from "~/components/ui/SearchInput";
 import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
 import { buildGrid, type MentorGridResult } from "../lib/mentor-grid.server";
@@ -524,25 +523,15 @@ export default function MentorshipBrowse() {
         />
       )}
 
-      <div className="flex items-center gap-3 flex-wrap">
-        <SearchInput
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search mentors and mentees…"
-          aria-label="Search mentors and mentees"
-          containerClassName="flex-1 min-w-[200px] max-w-[420px]"
-        />
-        <div className="min-w-[220px] flex-1">
-          <ColumnFilters
-            columns={FILTER_COLUMNS}
-            rows={allRows}
-            filters={columnFilters.filters}
-            onChange={columnFilters.setFilters}
-            shownCount={shownCount}
-            noun={["pair", "pairs"]}
-          />
-        </div>
-      </div>
+      <ColumnFilters
+        search={{ value: query, onChange: setQuery, placeholder: "Search mentors and mentees" }}
+        columns={FILTER_COLUMNS}
+        rows={allRows}
+        filters={columnFilters.filters}
+        onChange={columnFilters.setFilters}
+        shownCount={shownCount}
+        noun={["pair", "pairs"]}
+      />
 
       {linkFormsOpen && data.termForms && data.filters.termId && (
         <LinkFormsModal

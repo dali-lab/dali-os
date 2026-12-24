@@ -73,7 +73,7 @@ Open the three-dot menu at the top and choose **Form settings**.
 
 ## Read responses
 
-Open a version and use the switch at the top to move between **Questions**, **Summary** and **Responses**. The count beside Responses is how many people answered.
+Open a version and use the tabs at the top to move between **Questions**, **Summary** and **Responses**. The count beside Responses is how many people answered.
 
 - **Summary** charts each question. Scale and number questions show count, average, lowest and highest. Choice questions show how many picked each option.
 - **Responses** lists each submission. Search by name, email or answer, open a row to read the full answer in the side panel (select **Edit** there to change it, and use the arrows or **J** and **K** to move between responses), or use **Delete response** (this can't be undone). Deleting a response also removes what it fed: a project bids response takes the member's bids for that cycle with it, an intent to work response takes their intent, and an application response deletes the application. The confirm lists what goes. A response can't be deleted once its partner application became a project, or while its course application is approved, waitlisted or has attendance.
@@ -84,7 +84,7 @@ In Responses, **Member columns** adds columns about each respondent's time in th
 
 ### Filter by answer
 
-Select **Filter** under the switch in Summary or Responses, pick a question, then choose what to match. Each active filter shows as a pill beside the button. Select the middle of a pill to change it, **×** to remove it, or **Clear all** to remove every filter. Filters stay when you switch between Summary and Responses, and they start over when you switch to another version.
+Select **Filter** under the tabs in Summary or Responses, pick a question, then choose what to match. Each active filter shows as a pill beside the button. Select the middle of a pill to change it, **×** to remove it, or **Clear** to remove every filter and the search. Filters stay when you switch between Summary and Responses, and they start over when you switch to another version.
 
 - Choice, scale and project questions: pick one or more options. A response matches if it has any of them. If the question has an Other choice, you can pick **Other** to find typed-in answers.
 - Text, email and link questions: **Contains** finds a word or phrase, ignoring capitals.

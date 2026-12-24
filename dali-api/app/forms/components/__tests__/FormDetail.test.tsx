@@ -242,27 +242,27 @@ describe("FormDetail", () => {
     };
     const buttons = () => [...container.querySelectorAll("button")].map((b) => b.textContent);
 
-    it("shows the summary under the three-way switch", async () => {
+    it("shows the summary under the tabs", async () => {
       await mount(loaderData({ results: null, summary } as never), url);
       expect(container.querySelector("table")).toBeNull();
-      const radios = [...container.querySelectorAll("[role=radiogroup][aria-label='Form view'] [role=radio]")];
+      const radios = [...container.querySelectorAll("nav[aria-label='Form view'] a")];
       expect(radios.map((r) => r.textContent?.replace(/\d+$/, ""))).toEqual(["Questions", "Summary", "Responses"]);
-      expect(radios.filter((r) => r.getAttribute("aria-checked") === "true").map((r) => r.textContent)).toEqual(["Summary"]);
+      expect(radios.filter((r) => r.getAttribute("aria-current") === "page").map((r) => r.textContent)).toEqual(["Summary"]);
       expect(container.textContent).toContain("3 answered, 1 skipped");
     });
 
     it("shows the table under the toggle on the Responses view", async () => {
       await mount(loaderData({ results: table, summary: null } as never), `${url}&show=responses`);
       expect(container.querySelector("table")).not.toBeNull();
-      const checked = container.querySelector("[role=radiogroup][aria-label='Form view'] [aria-checked=true]");
+      const checked = container.querySelector("nav[aria-label='Form view'] [aria-current=page]");
       expect(checked?.textContent).toMatch(/^Responses/);
     });
 
     const pick = async (label: string) => {
-      const radio = [...container.querySelectorAll("[role=radiogroup][aria-label='Form view'] [role=radio]")].find((el) =>
+      const radio = [...container.querySelectorAll("nav[aria-label='Form view'] a")].find((el) =>
         el.textContent?.startsWith(label),
       );
-      await act(async () => void radio!.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+      await act(async () => void radio!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
     };
     const search = () => new URLSearchParams(container.querySelector("[data-testid=search]")!.textContent!);
 
@@ -307,7 +307,7 @@ describe("FormDetail", () => {
     const click = async (el: Element | undefined) => {
       expect(el).toBeTruthy();
       await act(async () => {
-        el!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        el!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
       });
     };
     const wait = (ms: number) => act(async () => void (await new Promise((r) => setTimeout(r, ms))));
@@ -431,7 +431,7 @@ describe("FormDetail", () => {
     const click = async (el: Element | null | undefined) => {
       expect(el).toBeTruthy();
       await act(async () => {
-        el!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        el!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
       });
     };
     const actions = () => container.querySelector("[data-testid=actions]")!;
@@ -474,7 +474,7 @@ describe("FormDetail", () => {
     it("viewing a published version: Preview, Copy link, Share, then a filled New version", async () => {
       await mount(published());
       expect(actionLabels()).toEqual(["Preview", "Copy form link", "Share", "New version"]);
-      expect(actions().querySelector("button:last-child")!.className).toContain("bg-accent-coral");
+      expect(actions().querySelector("button:last-child")!.className).toContain("dali-btn--primary");
     });
 
     it("drafting: the primary is Publish, not New version", async () => {
@@ -583,16 +583,16 @@ describe("FormDetail", () => {
 
     it("leaves the results view with the answer filters cleared", async () => {
       await mount(loaderData(), "/forms/edit/f1?view=results&version=1&show=responses&q=ada&a=k:is:A");
-      const questions = [...container.querySelectorAll("[role=radiogroup][aria-label='Form view'] [role=radio]")].find(
+      const questions = [...container.querySelectorAll("nav[aria-label='Form view'] a")].find(
         (el) => el.textContent === "Questions",
       );
-      await act(async () => void questions!.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+      await act(async () => void questions!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
       expect(container.querySelector("[data-testid=search]")!.textContent).toBe("");
     });
 
-    it("uses one Segmented control for Questions, Summary and Responses", async () => {
+    it("has one tab row for Questions, Summary and Responses", async () => {
       await mount(loaderData());
-      const group = container.querySelector("[role=radiogroup][aria-label='Form view']")!;
+      const group = container.querySelector("nav[aria-label='Form view']")!;
       expect(group.textContent).toContain("Questions");
       expect(group.textContent).toContain("Summary");
       expect(group.textContent).toContain("Responses");

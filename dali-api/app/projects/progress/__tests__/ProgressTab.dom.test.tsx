@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { appliedFilters } from "~/components/__tests__/filter-bar-helpers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -147,10 +148,9 @@ describe("ProgressTab", () => {
     expect(container.textContent).not.toContain("Filter");
   });
 
-  it("shows a count badge for active filters", async () => {
+  it("shows the active filters as chips", async () => {
     await render("Standard", "/?owner=u1&overdue=1");
-    const filter = container.querySelector<HTMLElement>("[aria-label^='Filter']")!;
-    expect(filter.getAttribute("aria-label")).toBe("Filter, 2 active");
+    expect(Object.keys(appliedFilters())).toEqual(["Owner", "Due"]);
   });
 
   it("opens the task panel from ?task= and from ?side=", async () => {

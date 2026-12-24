@@ -35,4 +35,4 @@ Referrals for project partners don't go in this feed. Use [Refer a partner](/ref
 
 ## Filter the feed
 
-Use **Show** to see Everything, Jobs or Coffee chats. You can delete your own posts and comments, and Core can delete any.
+Use **Filter** to show only jobs or only coffee chats. You can delete your own posts and comments, and Core can delete any.

@@ -1,9 +1,11 @@
-import { buttonClasses } from "~/components/ui/Button";
+import { PageRowControls } from "~/components/os-page";
 import { useMemo, useState } from "react";
-import { useSearchParamChoice } from "~/hooks/useSearchParamState";
+import { useSearchParamChoice, useSearchParamState } from "~/hooks/useSearchParamState";
 import { Link, useNavigate } from "react-router";
-import { Eye, Plus } from "lucide-react";
-import { Tabs } from "~/components/ui/Tabs";
+import { Eye, ListChecks, Info, Plus } from "lucide-react";
+import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { InfoTip } from "~/components/ui/floating";
 import { IconButton } from "~/components/ui/IconButton";
 import { useOsChrome } from "~/components/os-chrome";
 import { BannerOverlay } from "~/components/banners/BannerContent";
@@ -21,8 +23,12 @@ import {
 import type { BannerDTO, BannerStats } from "~/core/lib/banners.server";
 
 type Row = BannerDTO & { stats: BannerStats; untilFormName: string | null };
-const FILTERS = ["all", "draft", "scheduled", "live", "ended"] as const satisfies readonly ("all" | BannerStatus)[];
-type Filter = (typeof FILTERS)[number];
+const STATUSES = ["live", "scheduled", "draft", "ended"] as const satisfies readonly BannerStatus[];
+
+/** Live and scheduled banners first, then drafts, then ended ones, each newest first. */
+export function sortBanners<T extends { status: BannerStatus; startsAt: string }>(rows: readonly T[]): T[] {
+  return [...rows].sort((a, b) => STATUSES.indexOf(a.status) - STATUSES.indexOf(b.status) || b.startsAt.localeCompare(a.startsAt));
+}
 
 const KIND_TEXT: Record<BannerDTO["kind"], string> = { Image: "Image", Poster: "Poster", Video: "Video", Text: "Text" };
 const DAY: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" };
@@ -41,40 +47,54 @@ export function BannersList({
 }) {
   const os = useOsChrome();
   const navigate = useNavigate();
-  const [filter, setFilter] = useSearchParamChoice<Filter>("status", FILTERS, "all");
+  const [status, setStatus] = useSearchParamChoice<BannerStatus | "">("status", STATUSES, "");
+  const [query, setQuery] = useSearchParamState("q", { debounceMs: 300 });
   const [preview, setPreview] = useState<Row | null>(null);
   const now = useMemo(() => new Date(data.now), [data.now]);
   const groupName = (id: string) => data.groups.find((g) => g.id === id)?.name ?? "A group";
 
-  const withStatus = useMemo(() => data.banners.map((b) => ({ ...b, status: bannerStatus(b, now) })), [data.banners, now]);
-  const count = (s: BannerStatus) => withStatus.filter((b) => b.status === s).length;
-  const visible = filter === "all" ? withStatus : withStatus.filter((b) => b.status === filter);
-  const filters: { value: Filter; label: string; count: number }[] = [
-    { value: "all", label: "All", count: withStatus.length },
-    { value: "live", label: "Live", count: count("live") },
-    { value: "scheduled", label: "Scheduled", count: count("scheduled") },
-    { value: "draft", label: "Drafts", count: count("draft") },
-    { value: "ended", label: "Ended", count: count("ended") },
-  ];
+  const withStatus = useMemo(() => sortBanners(data.banners.map((b) => ({ ...b, status: bannerStatus(b, now) }))), [data.banners, now]);
+  const q = query.trim().toLowerCase();
+  const visible = withStatus.filter(
+    (b) => (!status || b.status === status) && (!q || b.name.toLowerCase().includes(q) || (b.headline ?? "").toLowerCase().includes(q)),
+  );
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Tabs
-          size="sm"
-          label="Banner status"
-          items={filters.map((f) => ({ label: f.label, count: f.count, active: filter === f.value, onClick: () => setFilter(f.value) }))}
-        />
-        <button type="button" className={buttonClasses("primary")} onClick={() => navigate("/core/communications/banners/new")}>
-          <Plus className="h-4 w-4" strokeWidth={3} /> New banner
-        </button>
-      </div>
+      <PageRowControls
+        controls={[
+          { kind: "custom", key: "about", label: "About", icon: Info, render: () => <InfoTip content="Banners take over the screen when people open DALI OS or visit a page. They can close one, or hide it for the rest of the day." /> },
+          { key: "new", label: "New banner", icon: Plus, primary: true, onClick: () => navigate("/core/communications/banners/new") },
+        ]}
+      />
+      <FilterBar
+        search={{ value: query, onChange: setQuery, placeholder: "Search banners" }}
+        columns={[
+          choiceFilter({
+            key: "status",
+            label: "Status",
+            icon: ListChecks,
+            value: status || null,
+            options: STATUSES.map((value) => ({
+              value,
+              label: STATUS_LABEL[value],
+              count: withStatus.filter((b) => b.status === value).length,
+            })),
+            onChange: (next) => setStatus(next ?? ""),
+          }),
+        ]}
+        count={filterCountText(visible.length, withStatus.length, ["banner", "banners"])}
+      />
 
-      <p className={os.bodyText}>
-        Banners take over the screen when people open DALI OS or visit a page. They can close it, and can choose to hide
-        it for the rest of the day.
-      </p>
-
+      {withStatus.length === 0 ? (
+        <EmptyState art="easel" title="No banners yet">
+          Banners you make show up here.
+        </EmptyState>
+      ) : visible.length === 0 ? (
+        <EmptyState art="search" title="No banners match">
+          Banners that match the search and filter show up here.
+        </EmptyState>
+      ) : (
       <ul className={cn(os.panel, "overflow-hidden")}>
         {visible.map((b, i) => (
           <li
@@ -107,12 +127,8 @@ export function BannersList({
             <IconButton label={`Preview ${b.name}`} icon={Eye} onClick={() => setPreview(b)} />
           </li>
         ))}
-        {visible.length === 0 && (
-          <li className="px-6 py-14 text-center text-sm text-os-muted">
-            {withStatus.length === 0 ? "No banners yet." : "No banners here."}
-          </li>
-        )}
       </ul>
+      )}
 
       {preview && <BannerOverlay banner={preview} preview onClose={() => setPreview(null)} />}
     </div>

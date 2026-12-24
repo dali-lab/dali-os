@@ -1,9 +1,11 @@
+import { PageRowControls } from "~/components/os-page";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { personOption } from "~/components/ui/PersonPicker";
-import { useSearchParamChoice } from "~/hooks/useSearchParamState";
+import { useSearchParamChoice, useSearchParamState } from "~/hooks/useSearchParamState";
 import { useFetcher } from "react-router";
-import { Check, Copy, Hourglass, MessageSquareWarning, Pencil, Plus, Send, Trash2, Undo2 } from "lucide-react";
-import { PageTabRow } from "~/components/os-page";
+import { Check, Copy, ListChecks, MessageSquareWarning, Pencil, Plus, Settings, Trash2, Undo2 } from "lucide-react";
+import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { Drawer } from "~/components/ui/Drawer";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { Checkbox } from "~/components/ui/Checkbox";
@@ -46,8 +48,20 @@ export type ListservData = {
 };
 
 type ActionData = { ok: true; done: string; count?: number; sentOn?: string } | { ok: false; error: string };
-const VIEWS = ["queue", "sent"] as const;
-type View = (typeof VIEWS)[number];
+const STATUS_BY_PARAM = {
+  submitted: "Submitted",
+  changes: "ChangesRequested",
+  ready: "Approved",
+  sent: "Sent",
+} as const satisfies Record<string, ListservStatus>;
+type StatusParam = keyof typeof STATUS_BY_PARAM;
+const STATUS_PARAMS = Object.keys(STATUS_BY_PARAM) as StatusParam[];
+
+/** Unsent emails first, then sent ones, each newest first. */
+export function sortSubmissions<T extends { status: ListservStatus; submittedAt: string; sentOn: string | null }>(rows: readonly T[]): T[] {
+  const when = (s: T) => s.sentOn ?? s.submittedAt;
+  return [...rows].sort((a, b) => Number(a.status === "Sent") - Number(b.status === "Sent") || when(b).localeCompare(when(a)));
+}
 
 /** Runs one listserv action and toasts its outcome once. */
 function useListservAction(onDone?: (d: Extract<ActionData, { ok: true }>) => void) {
@@ -76,7 +90,8 @@ export function ListservPage({ data }: { data: ListservData }) {
   const toast = useToast();
   const { isLead, viewerId, today } = data;
   const leadName = data.lead?.name ?? "The outreach lead";
-  const [view, setView] = useSearchParamChoice<View>("view", VIEWS, "queue");
+  const [status, setStatus] = useSearchParamChoice<StatusParam | "">("view", STATUS_PARAMS, "");
+  const [query, setQuery] = useSearchParamState("q", { debounceMs: 300 });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [composer, setComposer] = useState<{ open: boolean; editing: ListservRow | null }>({ open: false, editing: null });
   const [markOpen, setMarkOpen] = useState(false);
@@ -90,17 +105,16 @@ export function ListservPage({ data }: { data: ListservData }) {
   const lastSentOn = sent.map((s) => s.sentOn!).sort().pop();
   const selected = data.submissions.find((s) => s.id === selectedId) ?? null;
 
-  const groups: { status: ListservStatus; title: string; empty: string }[] = isLead
-    ? [
-        { status: "Submitted", title: "Needs review", empty: "Nothing waiting for review." },
-        { status: "ChangesRequested", title: "Waiting on the submitter", empty: "" },
-        { status: "Approved", title: "Ready to send", empty: "Approve emails to add them here." },
-      ]
-    : [
-        { status: "ChangesRequested", title: "Changes requested", empty: "" },
-        { status: "Submitted", title: "In review", empty: "" },
-        { status: "Approved", title: "Approved, going out soon", empty: "" },
-      ];
+  const q = query.trim().toLowerCase();
+  const visible = useMemo(
+    () =>
+      sortSubmissions(data.submissions).filter(
+        (s) =>
+          (!status || s.status === STATUS_BY_PARAM[status]) &&
+          (!q || s.subject.toLowerCase().includes(q) || s.submitter.name.toLowerCase().includes(q)),
+      ),
+    [data.submissions, status, q],
+  );
 
   const marked = useListservAction((d) => {
     setMarkOpen(false);
@@ -113,22 +127,33 @@ export function ListservPage({ data }: { data: ListservData }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageTabRow
-        label="Listserv view"
-        tabs={[
-          { label: "In progress", icon: Hourglass, count: queue.length, active: view === "queue", onClick: () => setView("queue") },
-          { label: "Sent", icon: Send, count: sent.length, active: view === "sent", onClick: () => setView("sent") },
-        ]}
+      <PageRowControls
         controls={[
-          { key: "submit", label: "Submit an email", icon: Plus, primary: true, onClick: () => setComposer({ open: true, editing: null }) },
+          ...(data.isAdmin
+            ? [{ key: "settings", label: "Listserv settings", icon: Settings, onClick: () => setConfigOpen(true) }]
+            : []),
+          { key: "new", label: "Submit an email", icon: Plus, primary: true, onClick: () => setComposer({ open: true, editing: null }) },
         ]}
-        onSettings={data.isAdmin ? () => setConfigOpen(true) : undefined}
+      />
+      <FilterBar
+        search={{ value: query, onChange: setQuery, placeholder: "Search by subject or person" }}
+        columns={[
+          choiceFilter({
+            key: "status",
+            label: "Status",
+            icon: ListChecks,
+            value: status || null,
+            options: STATUS_PARAMS.map((value) => ({
+              value,
+              label: statusLabel(STATUS_BY_PARAM[value], isLead),
+              count: data.submissions.filter((s) => s.status === STATUS_BY_PARAM[value]).length,
+            })),
+            onChange: (next) => setStatus(next ?? ""),
+          }),
+        ]}
+        count={filterCountText(visible.length, data.submissions.length, ["email", "emails"])}
       />
 
-      {view === "sent" ? (
-        <SentHistory sent={sent} isLead={isLead} viewerId={viewerId} today={today} onOpen={setSelectedId} />
-      ) : (
-        <>
           <section className={cn(os.panel, "grid gap-6 p-6 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] md:items-center")}>
             {isLead ? (
               <div>
@@ -177,36 +202,16 @@ export function ListservPage({ data }: { data: ListservData }) {
             </div>
           </section>
 
-          {queue.length === 0 ? (
-            <div className={cn(os.panel, "px-6 py-14 text-center")}>
-              <p className="font-semibold text-foreground">All caught up</p>
-              <p className="mt-1 text-sm text-os-muted">New submissions show up here.</p>
-            </div>
-          ) : (
-            groups.map((g) => {
-              const items = queue
-                .filter((s) => s.status === g.status)
-                .sort(
-                  (a, b) =>
-                    (isLead ? 0 : Number(b.submitter.id === viewerId) - Number(a.submitter.id === viewerId)) ||
-                    bySendBy(a, b),
-                );
-              if (items.length === 0 && !g.empty) return null;
-              return (
-                <section key={g.status} className="flex flex-col gap-2" aria-label={g.title}>
-                  <h2 className="px-1 text-sm font-semibold text-os-grey">
-                    {g.title} <span className="font-normal text-os-muted">· {items.length}</span>
-                  </h2>
-                  {items.length === 0 ? (
-                    <div className={cn(os.panel, "px-6 py-5 text-sm text-os-muted")}>{g.empty}</div>
-                  ) : (
-                    <SubmissionList submissions={items} isLead={isLead} viewerId={viewerId} today={today} onOpen={setSelectedId} />
-                  )}
-                </section>
-              );
-            })
-          )}
-        </>
+      {data.submissions.length === 0 ? (
+        <EmptyState art="inbox-tray" title="No emails yet">
+          Emails submitted for the listserv show up here.
+        </EmptyState>
+      ) : visible.length === 0 ? (
+        <EmptyState art="search" title="No emails match">
+          Emails that match the search and filter show up here.
+        </EmptyState>
+      ) : (
+        <SubmissionList submissions={visible} isLead={isLead} viewerId={viewerId} today={today} onOpen={setSelectedId} />
       )}
 
       <SubmissionDetail
@@ -229,7 +234,6 @@ export function ListservPage({ data }: { data: ListservData }) {
         onClose={() => setComposer((c) => ({ ...c, open: false }))}
         onDone={(edited) => {
           setComposer({ open: false, editing: null });
-          setView("queue");
           toast.success(edited ? "Submission updated" : `Submitted. ${leadName} will review it`);
         }}
       />
@@ -245,46 +249,6 @@ export function ListservPage({ data }: { data: ListservData }) {
       />
 
       {data.isAdmin && <ConfigModal open={configOpen} data={data} onClose={() => setConfigOpen(false)} />}
-    </div>
-  );
-}
-
-function SentHistory({
-  sent,
-  isLead,
-  viewerId,
-  today,
-  onOpen,
-}: {
-  sent: ListservRow[];
-  isLead: boolean;
-  viewerId: string;
-  today: string;
-  onOpen: (id: string) => void;
-}) {
-  const os = useOsChrome();
-  const days = [...new Set(sent.map((s) => s.sentOn!))].sort().reverse();
-  if (days.length === 0) {
-    return <div className={cn(os.panel, "px-6 py-14 text-center text-sm text-os-muted")}>Nothing has been marked as sent yet.</div>;
-  }
-  return (
-    <div className="flex flex-col gap-6">
-      {days.map((day) => {
-        const items = sent.filter((s) => s.sentOn === day);
-        return (
-          <section key={day} className="flex flex-col gap-2" aria-label={`Sent ${formatDay(day)}`}>
-            <div className="flex flex-wrap items-baseline justify-between gap-2 px-1">
-              <h2 className="text-sm font-semibold text-os-grey">
-                Sent {formatDay(day)} <span className="font-normal text-os-muted">· {daysAgo(day, today)}</span>
-              </h2>
-              <span className="text-xs text-os-muted">
-                {items.length} {items.length === 1 ? "email" : "emails"}
-              </span>
-            </div>
-            <SubmissionList submissions={items} isLead={isLead} viewerId={viewerId} today={today} onOpen={onOpen} />
-          </section>
-        );
-      })}
     </div>
   );
 }

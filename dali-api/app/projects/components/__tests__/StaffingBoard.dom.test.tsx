@@ -8,8 +8,8 @@ const dialog = { confirm };
 vi.mock("react-router", () => ({
   Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
   useRevalidator: () => ({ revalidate: vi.fn(), state: "idle" }),
-  useSearchParams: () => [new URLSearchParams(), vi.fn()],
 }));
+vi.mock("~/hooks/useQueuedSearchParams", () => ({ useQueuedSearchParams: () => [new URLSearchParams(), vi.fn()] }));
 vi.mock("~/components/ui/dialog", () => ({ useDialog: () => dialog }));
 vi.mock("~/components/ui/toast", () => ({ useToast: () => toast }));
 vi.mock("~/hooks/useEventStream", () => ({ useEventStream: () => {} }));

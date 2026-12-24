@@ -86,7 +86,7 @@ async function mount(entry: string, data: unknown) {
     [
       {
         path: "/forms/edit/f1",
-        element: createElement("div", null, createElement(VersionResults, { formId: "f1", versionNumber: 2, results: data as never, lead: null }), createElement(Where)),
+        element: createElement("div", null, createElement(VersionResults, { formId: "f1", versionNumber: 2, results: data as never }), createElement(Where)),
       },
     ],
     { initialEntries: [entry] },

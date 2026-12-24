@@ -62,7 +62,7 @@ export function DriveFilters<T extends DriveTypeFilter>({
   const columns = useMemo<FilterColumn[]>(
     () => [
       ...(terms.length > 0 && onTermChange
-        ? [{ key: "term", label: "Term", icon: CalendarDays, hideCounts: true, order: [...termLabels.keys()], optionLabel: (v: string) => termLabels.get(v) ?? v }]
+        ? [{ key: "term", label: "Term", scope: true, icon: CalendarDays, hideCounts: true, order: [...termLabels.keys()], optionLabel: (v: string) => termLabels.get(v) ?? v }]
         : []),
       { key: "type", label: "Type", icon: Layers, order: typeOptions.map((o) => o.value), optionLabel: (v) => typeLabels.get(v) ?? v },
       ...(tags.length > 0 ? [{ key: "tag", label: "Tags", icon: TagIcon, order: tags.map((t) => t.id), optionLabel: (v: string) => tagLabels.get(v) ?? v }] : []),

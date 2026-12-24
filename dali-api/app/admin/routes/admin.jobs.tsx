@@ -1,3 +1,5 @@
+import { ListChecks } from "lucide-react";
+import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
 import { formatMonthDayTime } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { redirect, useFetcher, useLoaderData, useRevalidator } from "react-router";
@@ -23,8 +25,6 @@ import { jobHealth, lastRunSummary, type JobHealth } from "~/jobs/health";
 import { filterCounts, formatInterval, matchesJobFilter, matchesJobQuery, sortJobs, type JobFilter } from "~/admin/lib/jobs-list";
 import { SidePanelContent } from "~/components/side-panel/SidePanelContent";
 import { useRecordPanel } from "~/components/side-panel/use-side-panel";
-import { SearchInput } from "~/components/ui/SearchInput";
-import { Segmented } from "~/components/ui/Segmented";
 import { Tooltip, InfoTip } from "~/components/ui/floating";
 import { Button, buttonClasses } from "~/components/ui/Button";
 
@@ -482,25 +482,23 @@ export default function AdminJobs() {
           <InfoTip content="Partial failures means some of a run's work did not go through. Overdue means the job has not run on schedule. Run now never overlaps a run in progress. History keeps runs that did work, failed, or were run by hand." />
         </p>
         {jobs.length > 0 && (
-          <div className="flex flex-col gap-3 md:flex-row md:items-center">
-            <SearchInput
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search jobs"
-              aria-label="Search jobs"
-              containerClassName="md:w-80"
-            />
-            <Segmented<JobFilter>
-              ariaLabel="Filter jobs"
-              value={filter}
-              onChange={setFilter}
-              options={[
-                { value: "all", label: "All", count: counts.all },
-                { value: "attention", label: "Needs attention", count: counts.attention },
-                { value: "paused", label: "Paused", count: counts.paused },
-              ]}
-            />
-          </div>
+          <FilterBar
+            search={{ value: query, onChange: setQuery, placeholder: "Search jobs" }}
+            columns={[
+              choiceFilter({
+                key: "status",
+                label: "Status",
+                icon: ListChecks,
+                value: filter === "all" ? null : filter,
+                options: [
+                  { value: "attention", label: "Needs attention", count: counts.attention },
+                  { value: "paused", label: "Paused", count: counts.paused },
+                ],
+                onChange: (next) => setFilter(next ?? "all"),
+              }),
+            ]}
+            count={filterCountText(visible.length, jobs.length, ["job", "jobs"])}
+          />
         )}
       </div>
       {jobs.length === 0 ? (

@@ -13,7 +13,7 @@ The [Admin overview](/admin) shows what needs attention right now. Each sidebar 
 
 ## Platform
 
-**Jobs** ([/admin/platform/jobs](/admin/platform/jobs)) lists the background jobs that run on a schedule, such as digests, reminders and scheduled announcements. Each row shows a status, the schedule and next run, and what the last run did: how many items it handled, how many failed, and a short note. Search by name, or filter to **Needs attention** or **Paused**.
+**Jobs** ([/admin/platform/jobs](/admin/platform/jobs)) lists the background jobs that run on a schedule, such as digests, reminders and scheduled announcements. Each row shows a status, the schedule and next run, and what the last run did: how many items it handled, how many failed, and a short note. Search by name, or use **Filter** to show only jobs that need attention or are paused.
 
 - **Healthy**: the last run finished with nothing failed.
 - **Partial failures**: some of the last run's work did not go through. The job's details show a sample of the errors, and the job tries that work again on its next run.
@@ -47,16 +47,17 @@ Failing, partial failures and overdue jobs are listed first and show up on the A
 
 ## Accounts
 
-**Site users** lists every account. Admins can sign in as another person for support and testing. The session lasts an hour, then you're back as yourself on the page you were viewing. In the desktop app you get a fresh set of tabs while signed in as someone else, and your own tabs come back when you stop. This tab and **Payroll** are only visible to admins.
+**Site users** lists every account. Admins can sign in as another person for support and testing. The session lasts an hour, then you're back as yourself on the page you were viewing. In the desktop app you get a fresh set of tabs while signed in as someone else, and your own tabs come back when you stop. This tab, **Hire setup** and **Reconcile** are only visible to admins.
 
 **Security** lists blocked addresses and trusted networks for sign-in. Core can read the rules, and only admins can change them.
 
 ## Other sections
 
-- **Payroll** (admins only): **Hire setup** builds the term's payroll export, and **Reconcile** compares TimesheetX hours to staffing.
+- **Hire setup** (admins only) builds the term's payroll export.
+- **Reconcile** (admins only) compares TimesheetX hours to staffing. Its tabs are Summary, Payroll data, Project summaries, Chart strings, Discrepancies, External and Budget, and each has its own link.
 - **Rooms**: bookable rooms and the iPad displays outside them.
 - **Onboarding**: author and run time-boxed onboarding activities, like the scavenger hunt. Each hunt code can show on a page: pick a spot under **Shows on**. A hidden spot always shows its code there. A task spot shows it only after the member does the task during the hunt, like reacting to a gallery photo or starting a recording. A check-in code can name a meeting: anyone marked here for it gets the code, even if they scanned in before the hunt started.
 
 ## Who can do what
 
-Core and Admin can both open Admin, edit jobs and feature flags, and retry messages in the outbox. Only admins can use Payroll and Site users, connect email senders, change Security rules and shared inbox categories, and change lab access, Core titles and domain leads and create or delete domains in [Roles & domains](/core/access).
+Core and Admin can both open Admin, edit jobs and feature flags, and retry messages in the outbox. Only admins can use Hire setup, Reconcile and Site users, connect email senders, change Security rules and shared inbox categories, and change lab access, Core titles and domain leads and create or delete domains in [Roles & domains](/core/access).

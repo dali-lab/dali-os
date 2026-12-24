@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
+import { useMemo } from "react";
 import { NoApplicationCyclesState } from "~/hiring/components/HiringEmptyStates";
 import { useRememberedSearch } from "~/hooks/useRememberedSearch";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
@@ -17,25 +18,16 @@ import {
   type ApplicationSort,
 } from "~/hiring/lib/application-filters";
 import { isAdminOnlyCycle } from "~/hiring/lib/applicant-groups";
-import { redirect, useLoaderData, useSearchParams, type ShouldRevalidateFunctionArgs } from "react-router";
-import { SlidersHorizontal } from "lucide-react";
-import { SearchInput } from "~/components/ui/SearchInput";
+import { redirect, useLoaderData, type ShouldRevalidateFunctionArgs } from "react-router";
+import { CalendarDays, GitCommitHorizontal, Layers, ListChecks, MailOpen } from "lucide-react";
 import type { Route } from "./+types/applications";
 import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { getUserRoles } from "~/lib/roles";
 import { prisma } from "~/lib/db.server";
 import { getEngagementSummaries, type EngagementSummary } from "~/hiring/lib/email-engagement.server";
-import { Popover, Select } from "~/components/ui/floating";
-import {
-  FilterCountBadge,
-  FilterGroup,
-  FilterPill,
-  FilterResetButton,
-  FilterSectionLabel,
-  customizeButtonClass,
-  filterPanelClass,
-} from "~/components/ui/filter-panel";
+import { Select } from "~/components/ui/floating";
+import { FilterBar, choiceFilter, filterCountText, listFilter } from "~/components/FilterBar";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { formatDateShort } from "~/lib/display";
@@ -377,15 +369,10 @@ function joinNames(users: { firstName: string | null; lastName: string | null; d
 
 const STATUSES = ["Submitted", "Draft", "Withdrawn"] as const;
 
-// Toggle one value in a multi-select filter.
-function toggle<T extends string>(list: T[], value: T): T[] {
-  return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
-}
-
 export default function ApplicationsDatabase() {
   const data = useLoaderData<typeof loader>();
   const { panel } = useOsChrome();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useQueuedSearchParams();
   const selectedCycleId = data.gate === "ok" ? data.selectedCycleId : null;
   // Opening an applicant and coming back (or returning days later from the
   // sidebar) lands on the same cycle and view.
@@ -398,8 +385,6 @@ export default function ApplicationsDatabase() {
       replace: true,
       preventScrollReset: true,
     });
-  const setDomainIds = (f: (prev: string[]) => string[]) => patch({ domainIds: f(domainIds) });
-  const setStatuses = (f: (prev: string[]) => string[]) => patch({ statuses: f(statuses) });
   const setStage = (next: string | null | ((prev: string | null) => string | null)) =>
     patch({ stage: typeof next === "function" ? next(stage) : next });
 
@@ -469,138 +454,91 @@ export default function ApplicationsDatabase() {
   // Only worth offering the domain filter when there's more than one domain
   // to choose between (Core/Admin, or a reviewer covering multiple domains).
   const showDomainFilter = data.domainOptions.length > 1;
-  const activeFilterCount =
-    activeDomainIds.length +
-    statuses.length +
-    engagement.length +
-    activeEventIds.length +
-    (stage ? 1 : 0);
-  const engagementOptions = ENGAGEMENT_FILTERS;
+  const filterColumns = [
+    listFilter({
+      key: "status",
+      label: "Status",
+      icon: ListChecks,
+      values: statuses,
+      options: STATUSES.map((s) => ({ value: s as string, label: s })),
+      onChange: (statuses) => patch({ statuses }),
+    }),
+    ...(data.showPipeline && slices.length > 0
+      ? [
+          choiceFilter({
+            key: "stage",
+            label: "Stage",
+            icon: GitCommitHorizontal,
+            value: stage,
+            options: slices.map((s) => ({ value: s.status, label: s.label, count: s.count })),
+            onChange: (stage) => patch({ stage }),
+          }),
+        ]
+      : []),
+    listFilter({
+      key: "engagement",
+      label: "Engagement",
+      icon: MailOpen,
+      values: engagement,
+      options: ENGAGEMENT_FILTERS.map((e) => ({ value: e.key, label: e.label })),
+      onChange: (engagement) => patch({ engagement }),
+    }),
+    ...(eventOptions.length > 0
+      ? [
+          listFilter({
+            key: "event",
+            label: "Attended event",
+            icon: CalendarDays,
+            values: activeEventIds,
+            options: eventOptions.map((e) => ({ value: e.id, label: `${e.title} · ${formatDateShort(e.startsAt)}` })),
+            onChange: (eventIds) => patch({ eventIds }),
+          }),
+        ]
+      : []),
+    ...(showDomainFilter
+      ? [
+          listFilter({
+            key: "domain",
+            label: "Domain",
+            icon: Layers,
+            values: activeDomainIds,
+            options: data.domainOptions.map((d) => ({ value: d.id, label: d.name })),
+            onChange: (domainIds) => patch({ domainIds }),
+          }),
+        ]
+      : []),
+  ];
 
   return (
     <div className="flex flex-col gap-4">
       {title}
 
-      <div className="flex items-center gap-3 flex-wrap">
-        <Select
-          ariaLabel="Cycle"
-          value={data.selectedCycleId}
-          onChange={(cycleId) => {
-            const next = new URLSearchParams(searchParams);
-            next.set("cycle", cycleId);
-            for (const key of CYCLE_SCOPED_PARAMS) next.delete(key);
-            setSearchParams(next);
-          }}
-          options={data.cycles.map((c) => ({ value: c.id, label: `${c.name} · ${c.status}` }))}
-          buttonClassName="w-full sm:w-72" size="sm"
-        />
-        <SearchInput
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search by name or email"
-          aria-label="Search applicants by name or email"
-          // Fixed width, not flex-1: a growing search field would slide the
-          // Filter pill (and its open panel) whenever the count text changes.
-          containerClassName="w-full sm:w-80"
-        />
-        <Popover
-          ariaLabel="Filter applications"
-          panelClassName={filterPanelClass()}
-          trigger={
-            <button
-              type="button"
-              className={customizeButtonClass(activeFilterCount > 0)}
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />
-              Filter
-              <FilterCountBadge count={activeFilterCount} />
-            </button>
-          }
-        >
-          <div className="flex flex-col gap-3">
-            <div className="flex items-center justify-between">
-              <FilterSectionLabel>Filters</FilterSectionLabel>
-              {activeFilterCount > 0 && (
-                <FilterResetButton
-                  onClick={() =>
-                    patch({ domainIds: [], statuses: [], stage: null, engagement: [], eventIds: [] })
-                  }
-                />
-              )}
-            </div>
-            <FilterGroup label="Status">
-              {STATUSES.map((st) => (
-                <FilterPill
-                  key={st}
-                  selected={statuses.includes(st)}
-                  onClick={() => setStatuses((prev) => toggle(prev, st))}
-                >
-                  {st}
-                </FilterPill>
-              ))}
-            </FilterGroup>
-            {data.showPipeline && slices.length > 0 && (
-              <FilterGroup label="Stage">
-                {slices.map((s) => (
-                  <FilterPill
-                    key={s.status}
-                    selected={stage === s.status}
-                    onClick={() => setStage((prev) => (prev === s.status ? null : s.status))}
-                  >
-                    {s.label}
-                  </FilterPill>
-                ))}
-              </FilterGroup>
-            )}
-            <FilterGroup label="Engagement">
-              {engagementOptions.map((e) => (
-                <FilterPill
-                  key={e.key}
-                  selected={engagement.includes(e.key)}
-                  onClick={() => patch({ engagement: toggle(engagement, e.key) })}
-                >
-                  {e.label}
-                </FilterPill>
-              ))}
-            </FilterGroup>
-            {eventOptions.length > 0 && (
-              <FilterGroup label="Attended event">
-                {eventOptions.map((e) => (
-                  <FilterPill
-                    key={e.id}
-                    selected={eventIds.includes(e.id)}
-                    onClick={() => patch({ eventIds: toggle(eventIds, e.id) })}
-                  >
-                    {e.title} · {formatDateShort(e.startsAt)}
-                  </FilterPill>
-                ))}
-              </FilterGroup>
-            )}
-            {showDomainFilter && (
-              <FilterGroup label="Domain">
-                {data.domainOptions.map((d) => (
-                  <FilterPill
-                    key={d.id}
-                    selected={domainIds.includes(d.id)}
-                    onClick={() => setDomainIds((prev) => toggle(prev, d.id))}
-                  >
-                    {d.name}
-                  </FilterPill>
-                ))}
-              </FilterGroup>
-            )}
-          </div>
-        </Popover>
-        <span className="ml-auto text-base text-os-grey tabular-nums">
-          {filteredRows.length}{" "}
-          {filteredRows.length === 1 ? "application" : "applications"}
-          {filteredRows.length !== rows.length ? ` of ${rows.length}` : ""}
-          {" · "}
-          {filteredApplicants}{" "}
-          {filteredApplicants === 1 ? "applicant" : "applicants"}
-          {filteredApplicants !== totalApplicants ? ` of ${totalApplicants}` : ""}
-        </span>
-      </div>
+      <FilterBar
+        lead={
+          <Select
+            ariaLabel="Cycle"
+            value={data.selectedCycleId}
+            onChange={(cycleId) => {
+              const next = new URLSearchParams(searchParams);
+              next.set("cycle", cycleId);
+              for (const key of CYCLE_SCOPED_PARAMS) next.delete(key);
+              setSearchParams(next);
+            }}
+            options={data.cycles.map((c) => ({ value: c.id, label: `${c.name} · ${c.status}` }))}
+            buttonClassName="w-full sm:w-56"
+            size="sm"
+          />
+        }
+        search={{
+          value: query,
+          onChange: setQuery,
+          placeholder: "Search by name or email",
+          label: "Search applicants by name or email",
+        }}
+        columns={filterColumns}
+        onClearAll={() => patch({ domainIds: [], statuses: [], stage: null, engagement: [], eventIds: [] })}
+        count={`${filterCountText(filteredRows.length, rows.length, ["application", "applications"])} · ${filterCountText(filteredApplicants, totalApplicants, ["applicant", "applicants"])}`}
+      />
 
       {data.showPipeline && rows.length > 0 && (
         <section className={cn(panel, "p-6 flex flex-col gap-2")}>

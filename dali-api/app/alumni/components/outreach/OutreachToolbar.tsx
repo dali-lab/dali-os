@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { ChevronDown, Pencil, Plus } from "lucide-react";
 import { Menu, MenuItem, MenuSeparator } from "~/components/ui/floating";
-import { SearchInput } from "~/components/ui/SearchInput";
 import { useProgress } from "~/projects/progress/context";
 import { useBoardFilters } from "~/projects/progress/hooks";
 import { InitiativeDialog } from "./InitiativeDialog";
@@ -58,19 +57,5 @@ export function InitiativeFilter() {
         />
       )}
     </div>
-  );
-}
-
-export function OutreachSearch() {
-  const { filters, setFilters } = useBoardFilters();
-  return (
-    <SearchInput
-      size="sm"
-      containerClassName="w-48"
-      aria-label="Search alumni"
-      placeholder="Search"
-      value={filters.query}
-      onChange={(e) => setFilters({ query: e.target.value })}
-    />
   );
 }

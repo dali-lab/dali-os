@@ -36,7 +36,7 @@ Under **For your next meetings** you see up to two meetings coming up, with thei
 
 **Past** groups ended projects and courses by the term they ended in. You can see a past space if you were on the team or in the course, if you were a term's lead on the project, or if you are in Core or Admin. You can open, search and copy anything in it, but nothing can be edited, renamed, moved or deleted, and nothing can be added. Core and Admin can still edit everything in a past space.
 
-Use **All terms**, **Projects and courses** and **Only mine** to narrow the list.
+Search by name, or use **Filter** to narrow the list by term or kind, or to spaces you were on.
 
 ## Copy something out of a read-only space
 

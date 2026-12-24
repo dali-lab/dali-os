@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { appliedFilters, filterOptions, openFilter, pickFilter, removeFilter } from "~/components/__tests__/filter-bar-helpers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -94,8 +95,6 @@ async function mount(data: unknown = DATA, entry = "/admin/payroll/hire-setup") 
 const text = () => document.body.textContent ?? "";
 const csvHref = () =>
   Array.from(document.querySelectorAll<HTMLAnchorElement>("a")).find((a) => a.textContent?.includes("Export CSV"))!.getAttribute("href")!;
-const radio = (label: string) =>
-  Array.from(document.querySelectorAll<HTMLButtonElement>("[role='radio']")).find((b) => b.textContent?.startsWith(label))!;
 const rowNames = () =>
   Array.from(document.querySelectorAll("tbody tr")).map((tr) => tr.querySelector("td:nth-child(2) p")?.textContent);
 async function click(el: Element) {
@@ -125,11 +124,12 @@ describe("Payroll hire setup page", () => {
 
   it("role filter shows counts and narrows the table", async () => {
     await mount();
-    const labels = Array.from(document.querySelectorAll("[role='radio']")).map((r) => r.textContent);
-    expect(labels).toEqual(["All5", "Projects2", "Core1", "Instructors1", "Technigala1"]);
-    await click(radio("Core"));
+    await openFilter("Role");
+    expect(filterOptions()).toEqual(["Projects2", "Core1", "Instructors1", "Technigala1"]);
+    await pickFilter("Role", "Core");
     expect(rowNames()).toEqual(["Alan Turing"]);
-    await click(radio("Projects"));
+    expect(text()).toContain("1 of 5 hires");
+    await pickFilter("Role", "Projects");
     expect(rowNames()).toEqual(["Ada Lovelace", "Grace Hopper"]);
   });
 
@@ -159,14 +159,14 @@ describe("Payroll hire setup page", () => {
     expect(text()).toContain("4 rows in the export");
   });
 
-  it("select all and clear all work per opt-in role", async () => {
+  it("check all and uncheck all work per opt-in role", async () => {
     await mount();
-    await click(radio("Instructors"));
+    await pickFilter("Role", "Instructors");
     expect(text()).toContain("1 of 1 included");
-    await click(Array.from(document.querySelectorAll("button")).find((b) => b.textContent === "Clear all")!);
+    await click(Array.from(document.querySelectorAll("button")).find((b) => b.textContent === "Uncheck all")!);
     expect(text()).toContain("0 of 1 included");
     expect(new URL(csvHref(), "http://x").searchParams.get("instructor")).toBeNull();
-    await click(Array.from(document.querySelectorAll("button")).find((b) => b.textContent === "Select all")!);
+    await click(Array.from(document.querySelectorAll("button")).find((b) => b.textContent === "Check all")!);
     expect(new URL(csvHref(), "http://x").searchParams.get("instructor")).toBe("u-ins");
   });
 
@@ -190,10 +190,10 @@ describe("Payroll hire setup page", () => {
 
   it("domain and level filters show for project rows, with clear and a summary", async () => {
     await mount({ ...DATA, selectedDomainIds: ["d-eng"], selectedLevels: ["P1"] });
-    expect(text()).toContain("Clear filter");
+    expect(appliedFilters()).toEqual({ Domain: "Engineering", Level: "P1" });
     expect(text()).toContain("Project assignments narrowed to Engineering · P1");
-    await click(radio("Core"));
-    expect(text()).not.toContain("Clear filter");
+    await removeFilter("Level");
+    expect(loaderSpy.mock.lastCall![0].searchParams.get("level")).toBeNull();
   });
 
   it("switching the term reloads that term and drops the old term's domain and level picks", async () => {

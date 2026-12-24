@@ -2,16 +2,17 @@
 // and text search. Heavy columns (bodyHtml, attachments) are left out: the
 // retention janitor zeroes them after send and they don't help triage.
 
+import { ListChecks } from "lucide-react";
+import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
+import { useSearchParamChoice, useSearchParamState } from "~/hooks/useSearchParamState";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { useEffect, useState } from "react";
-import { Form, redirect, useFetcher, useLoaderData, useSearchParams } from "react-router";
+import { redirect, useFetcher, useLoaderData } from "react-router";
 import { ChevronDown, Hash, Mail, RotateCw, X } from "lucide-react";
 import type { Route } from "./+types/admin.outbound-messages";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
 import { Pill, type Tone } from "~/admin/components/console-ui";
 import { OutboundEmpty } from "~/admin/components/AdminEmptyStates";
-import { SearchInput } from "~/components/ui/SearchInput";
-import { Segmented } from "~/components/ui/Segmented";
 import { Tooltip } from "~/components/ui/floating";
 import { PagerLinks } from "~/components/ui/Pager";
 import { offsetPage, offsetWindow, parsePageParam } from "~/lib/pagination";
@@ -369,19 +370,10 @@ type StatusFilter = "" | (typeof STATUSES)[number];
 export default function AdminOutboundMessages() {
   const { messages, statusFilter, q, counts, total, matching, page, hasNext } = useLoaderData<typeof loader>();
   const { panel } = useOsChrome();
-  const [, setSearchParams] = useSearchParams();
+  const [query, setQuery] = useSearchParamState("q", { debounceMs: 300, resets: "page" });
+  const [status, setStatus] = useSearchParamChoice<StatusFilter>("status", STATUSES, "", { resets: "page" });
   const [open, setOpen] = useState<string | null>(null);
   const failed = counts.Dead ?? 0;
-
-  function onStatusChange(next: StatusFilter) {
-    setSearchParams((prev) => {
-      const params = new URLSearchParams(prev);
-      if (next) params.set("status", next);
-      else params.delete("status");
-      params.delete("page");
-      return params;
-    });
-  }
 
   function pageHref(nextPage: number): string {
     const params = new URLSearchParams();
@@ -400,38 +392,21 @@ export default function AdminOutboundMessages() {
     <div className="flex flex-col gap-6">
       <AdminSectionHeader section="messaging" />
 
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="max-w-full overflow-x-auto">
-          <Segmented<StatusFilter>
-            ariaLabel="Message status"
-            value={(statusFilter as StatusFilter) || ""}
-            onChange={onStatusChange}
-            options={[
-              { value: "", label: "All", count: total },
-              ...STATUSES.map((s) => ({ value: s, label: statusView(s).label, count: counts[s] ?? 0 })),
-            ]}
-          />
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Form method="get" role="search" className="flex items-center gap-2">
-            <SearchInput
-              size="sm"
-              name="q"
-              defaultValue={q}
-              aria-label="Search messages"
-              placeholder="Search target, recipient, event, subject"
-              containerClassName="min-w-[240px] sm:w-72"
-            />
-            {statusFilter && <input type="hidden" name="status" value={statusFilter} />}
-            <button type="submit" className={buttonClasses("secondary")}>
-              Search
-            </button>
-          </Form>
-          {failed > 0 && (statusFilter === "" || statusFilter === "Dead") && (
-            <RetryAllButton count={failed} q={q} />
-          )}
-        </div>
-      </div>
+      <FilterBar
+        search={{ value: query, onChange: setQuery, placeholder: "Search recipient, event or subject", label: "Search messages" }}
+        columns={[
+          choiceFilter({
+            key: "status",
+            label: "Status",
+            icon: ListChecks,
+            value: status || null,
+            options: STATUSES.map((s) => ({ value: s, label: statusView(s).label, count: counts[s] ?? 0 })),
+            onChange: (next) => setStatus(next ?? ""),
+          }),
+        ]}
+        count={filterCountText(matching, total, ["message", "messages"])}
+        end={failed > 0 && (statusFilter === "" || statusFilter === "Dead") && <RetryAllButton count={failed} q={q} />}
+      />
 
       <ul className={panel}>
         {messages.map((m) => (

@@ -1,3 +1,5 @@
+import { FilterBar, filterCountText } from "~/components/FilterBar";
+import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { useState } from "react";
 import {
   Form,
@@ -40,7 +42,6 @@ import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { PagerLinks } from "~/components/ui/Pager";
 import { Pill } from "~/components/ui/Pill";
 import { ProgressBar } from "~/components/ui/ProgressBar";
-import { SearchInput } from "~/components/ui/SearchInput";
 import { Segmented } from "~/components/ui/Segmented";
 import { Select } from "~/components/ui/floating";
 import { useConfirmSubmit } from "~/components/ui/dialog";
@@ -279,6 +280,7 @@ function ResponseModal({ row, onClose }: { row: CeStatusRow; onClose: () => void
 
 export default function CECompliance() {
   const data = useLoaderData<typeof loader>();
+  const [query, setQuery] = useSearchParamState("q", { debounceMs: 300, resets: "page" });
   const { terms, selected, termId, rows, editing, viewing } = data;
   const actionData = useActionData<{ error?: string; reminded?: number }>();
   const chrome = useOsChrome();
@@ -359,15 +361,11 @@ export default function CECompliance() {
         </p>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Form method="get" className="w-full max-w-sm">
-          <input type="hidden" name="term" value={selected} />
-          <SearchInput name="q" defaultValue={data.q} placeholder="Search members" aria-label="Search members" />
-        </Form>
-        <p className="text-xs text-os-grey">
-          Showing {data.shown} of {data.total}
-        </p>
-      </div>
+      <FilterBar
+        search={{ value: query, onChange: setQuery, placeholder: "Search members" }}
+        columns={[]}
+        count={filterCountText(data.shown, data.total, ["member", "members"])}
+      />
 
       {rows.length === 0 ? (
         <EmptyState art="search" title={data.q ? "No matches" : "No members this term"}>

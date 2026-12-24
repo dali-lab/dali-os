@@ -1,3 +1,5 @@
+import { HardDrive } from "lucide-react";
+import { FilterBar, choiceFilter } from "~/components/FilterBar";
 import { FileText, ClipboardList, Paperclip, Folder, Trash2, RotateCcw, X } from "lucide-react";
 import { useState, useEffect, useMemo } from "react";
 import { LocationLink } from "~/components/drive/LocationLink";
@@ -11,7 +13,6 @@ import { Modal } from "~/components/Modal";
 import { LoadMore } from "~/components/ui/Pager";
 import { fetchCursorPage, useLoadMore } from "~/hooks/useLoadMore";
 import { modalCardClass } from "~/components/os-chrome";
-import { Select } from "~/components/ui/floating";
 import { Button } from "~/components/ui/Button";
 import { itemCount } from "~/components/drive/move-batch";
 
@@ -35,7 +36,6 @@ const ALL_DRIVES = "all";
 export function trashDriveOptions(scopes: Array<{ id: string }>): Array<{ value: string; label: string }> {
   const has = (test: (id: string) => boolean) => scopes.some((s) => test(s.id));
   return [
-    { value: ALL_DRIVES, label: "All drives" },
     ...(has((id) => id === "mine") ? [{ value: "mine", label: "My Drive" }] : []),
     ...(has((id) => id === "lab" || id === "mentorship") ? [{ value: "lab", label: "Lab-wide" }] : []),
     ...(has((id) => id === "core") ? [{ value: "core", label: "Core" }] : []),
@@ -193,7 +193,18 @@ export function TrashPanel({
       </div>
       <div className="flex items-center justify-between gap-3 mb-3">
         <div data-testid="trash-drive-filter">
-          <Select<string> value={drive} onChange={setDrive} ariaLabel="Filter Trash by drive" options={driveOptions} />
+          <FilterBar
+            columns={[
+              choiceFilter({
+                key: "drive",
+                label: "Drive",
+                icon: HardDrive,
+                value: drive === ALL_DRIVES ? null : drive,
+                options: driveOptions,
+                onChange: (next) => setDrive(next ?? ALL_DRIVES),
+              }),
+            ]}
+          />
         </div>
         <Button type="button" variant="secondary" data-testid="trash-empty" disabled={items.length === 0} onClick={() => void emptyAll()}>
           Empty trash

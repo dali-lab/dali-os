@@ -21,7 +21,7 @@ import { TOUCH_HIT_AREA } from "~/components/ui/touch-target";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { fieldTriggerClass } from "../field-styles";
 import { usePanelClass } from "./os-styles";
-import type { SelectOption } from "./Select";
+import { EDGE_CLASS, type SelectOption } from "./Select";
 import { SEARCH_THRESHOLD, matchesQuery } from "./search";
 
 // Select's plural: the same panel and the same option rows, but a pick toggles
@@ -79,6 +79,7 @@ function OptionRow<T extends string>({
         />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex min-w-0 items-center gap-1.5 font-medium text-foreground">
+            {option.edge && <span aria-hidden className={cn("h-3.5 w-[3px] shrink-0 rounded-full", EDGE_CLASS[option.edge])} />}
             {option.icon}
             <span className="truncate">{option.label}</span>
           </span>

@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
+import { openFilter } from "~/components/__tests__/filter-bar-helpers";
 import { afterEach, describe, expect, it } from "vitest";
-import { boardData, byLabel, cleanup, click, render } from "./harness";
+import { boardData, cleanup, render } from "./harness";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 afterEach(cleanup);
 
-const filterButton = () => [...document.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent?.trim().startsWith("Filter")) ?? null;
 const options = () => [...document.querySelectorAll<HTMLElement>("[role=option], [role=menuitemcheckbox]")];
 
 describe("Owner filter", () => {
@@ -20,8 +20,7 @@ describe("Owner filter", () => {
         ],
       },
     });
-    await click(filterButton());
-    await click(byLabel("Owner"));
+    await openFilter("Owner");
     const [ada, grace] = options();
     expect(ada!.textContent).toContain("Ada Lovelace");
     expect(ada!.querySelector("img")?.getAttribute("src")).toBe("https://img.example/ada.png");

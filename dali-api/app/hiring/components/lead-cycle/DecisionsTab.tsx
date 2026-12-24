@@ -11,7 +11,8 @@ import { Pill } from "~/components/ui/Pill";
 import { SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
 import { NavSection } from "~/hiring/components/cycle-setup/SectionNav";
 import { ConfidentialityGate } from "~/hiring/components/ConfidentialityGate";
-import { FilterSelect } from "~/hiring/components/lead-cycle/InterviewCoverage";
+import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
+import { Gavel, Layers } from "lucide-react";
 import { DecisionEmailPreviewModal, decisionPreviewRecipient } from "~/hiring/components/lead-cycle/LeadCycleModals";
 import { joinNames, acceptPreemptionWarning } from "~/hiring/components/lead-cycle/DomainOverridePanel";
 import { FIRST_INTERVIEW_ROUND_ID } from "~/hiring/lib/cycle-timeline";
@@ -331,26 +332,17 @@ export function DecisionList({ kind, decisions, ctx }: { kind: DecisionSlice; de
         }
       >
         {(showDomainFilter || showTypeFilter) && (
-          <div className="flex flex-wrap items-center gap-2">
-            {showDomainFilter && (
-              <FilterSelect label="Domain" value={domainFilter} onChange={setDomainFilter} allLabel="All domains" values={availableDomains} />
-            )}
-            {showTypeFilter && (
-              <FilterSelect label="Decision" value={typeFilter} onChange={setTypeFilter} allLabel="All decisions" values={availableTypes} />
-            )}
-            {filtersActive && (
-              <button
-                type="button"
-                onClick={() => {
-                  setDomainFilter("all");
-                  setTypeFilter("all");
-                }}
-                className={buttonClasses("ghost")}
-              >
-                Clear
-              </button>
-            )}
-          </div>
+          <FilterBar
+            columns={[
+              ...(showDomainFilter
+                ? [choiceFilter({ key: "domain", label: "Domain", icon: Layers, value: domainFilter === "all" ? null : domainFilter, options: availableDomains.map((v) => ({ value: v, label: v })), onChange: (v) => setDomainFilter(v ?? "all") })]
+                : []),
+              ...(showTypeFilter
+                ? [choiceFilter({ key: "type", label: "Decision", icon: Gavel, value: typeFilter === "all" ? null : typeFilter, options: availableTypes.map((v) => ({ value: v, label: v })), onChange: (v) => setTypeFilter(v ?? "all") })]
+                : []),
+            ]}
+            count={filterCountText(filteredDecisions.length, scoped.length, ["decision", "decisions"])}
+          />
         )}
         {scoped.length > 0 && (
           <div className="flex flex-col gap-2">

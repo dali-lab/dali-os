@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { appliedFilters, clearFilters, filterColumns, filterOptions, openFilter } from "~/components/__tests__/filter-bar-helpers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import type { TaskBoardOptions } from "~/projects/lib/task-board";
@@ -65,10 +66,6 @@ async function mountPlan(opts: { canEdit?: boolean; kind?: BoardKind; query?: st
 
 const rowTitles = (kind: string) =>
   [...document.querySelectorAll(`tr[data-row="${kind}"] td:first-child`)].map((td) => td.textContent?.trim());
-
-function displayFilterLabel() {
-  return [...document.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Filter"))?.getAttribute("aria-label");
-}
 
 function displayButton() {
   return [...document.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Display"));
@@ -249,7 +246,7 @@ describe("Plan list mode", () => {
     expect(params.get("view")).toBe("list");
     expect(stored().showDone).toBe(true);
     expect(document.querySelectorAll('[data-view="list"] tbody tr')).toHaveLength(2);
-    expect(displayFilterLabel()).toBe("Filter, 2 active");
+    expect(Object.keys(appliedFilters())).toEqual(["Epic", "Story"]);
   });
 
   it("lists every loose task the count promises even when done tasks were hidden", async () => {
@@ -261,37 +258,30 @@ describe("Plan list mode", () => {
     expect(document.querySelectorAll('[data-view="list"] tbody tr')).toHaveLength(2);
   });
 
-  it("offers the epic filter and No story in the Filter button, and clears them", async () => {
+  it("offers the epic filter and No story, and clears them", async () => {
     await render({ url: "/?view=list&epic=e1&story=none", options, tasks, data: data(), flags: ON });
-    await click(q('[aria-label="Filter, 2 active"]'));
-    expect(q('[aria-label="Epic"]')?.textContent).toContain("Accounts");
-    expect(q('[aria-label="Story"]')?.textContent).toContain("No story");
-    await click([...document.querySelectorAll("button")].find((b) => b.textContent === "Clear")!);
-    expect(q('[aria-label="Filter"]')).toBeTruthy();
+    expect(appliedFilters()).toEqual({ Epic: "Accounts", Story: "No story" });
+    await clearFilters();
+    expect(appliedFilters()).toEqual({});
   });
 
-  it("searches the Epic and Story filters by typing", async () => {
+  it("searches the Epic filter by typing", async () => {
     await render({ url: "/?view=list&epic=e1", options, tasks, data: data(), flags: ON });
-    await click(q('[aria-label="Filter, 1 active"]'));
-    await click(q('[aria-label="Epic"]'));
-    const search = q<HTMLInputElement>("input[aria-label='Search epics']")!;
-    const rows = () => [...document.querySelectorAll("[role=option]")].map((o) => o.textContent);
-    expect(rows()).toEqual(["Any epic", "Accounts", "Shipped"]);
+    await openFilter("Epic");
+    const search = q<HTMLInputElement>("input[aria-label='Search epic']")!;
+    expect(filterOptions()).toEqual(["Accounts", "Shipped"]);
     setValue(search, "ship");
     await flush();
-    expect(rows()).toEqual(["Shipped"]);
+    expect(filterOptions()).toEqual(["Shipped"]);
     expect(document.querySelector("[role=option] [class*='os-epic-edge']")).not.toBeNull();
     setValue(search, "zzz");
     await flush();
     expect(document.body.textContent).toContain("No matches");
-    await click(q('[aria-label="Story"]'));
-    expect(q("input[aria-label='Search stories']")).not.toBeNull();
   });
 
-  it("has no epic filter in the Filter button with the flag off", async () => {
+  it("has no epic filter with the flag off", async () => {
     await render({ url: "/?view=list", options, tasks, data: data(), flags: {} });
-    await click(q('[aria-label="Filter"]'));
-    expect(q('[aria-label="Epic"]')).toBeNull();
+    expect(await filterColumns()).not.toContain("Epic");
   });
 
   it("rolls up only filtered tasks and hides epics and stories with none", async () => {

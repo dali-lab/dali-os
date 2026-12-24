@@ -109,8 +109,9 @@ async function mount(data: unknown = LOADER_DATA) {
 }
 
 const text = () => document.body.textContent ?? "";
+const tabs = () => Array.from(document.querySelectorAll<HTMLAnchorElement>("nav[aria-label='Reconcile views'] a"));
 const tab = (name: string) =>
-  Array.from(document.querySelectorAll<HTMLButtonElement>("[role='tab']")).find((b) => b.textContent?.startsWith(name))!;
+  tabs().find((b) => b.textContent?.startsWith(name))!;
 async function click(el: Element) {
   await act(async () => (el as HTMLElement).click());
   await act(async () => {});
@@ -136,20 +137,20 @@ describe("Payroll reconcile page", () => {
     expect(text()).toContain("1 pay period · 12 entries · Last import by Admin User");
   });
 
-  it("has all seven views, with the discrepancy count and external hours as badges", async () => {
+  it("has all seven views, with the discrepancy count, and a URL each", async () => {
     await mount();
-    const tabs = Array.from(document.querySelectorAll("[role='tab']")).map((t) => t.textContent);
-    expect(tabs).toEqual([
-      "Summary", "Payroll data", "Project summaries", "Chart strings", "Discrepancies2", "External5 hrs", "Budget",
+    expect(tabs().map((t) => t.textContent)).toEqual([
+      "Summary", "Payroll data", "Project summaries", "Chart strings", "Discrepancies2", "External", "Budget",
     ]);
-    expect(tab("Summary").getAttribute("aria-selected")).toBe("true");
+    expect(tab("Summary").getAttribute("aria-current")).toBe("page");
+    expect(tab("Discrepancies").getAttribute("href")).toContain("view=discrepancies");
     expect(text()).toContain("Pay periods");
     expect(text()).toContain("Hours by project");
   });
 
   it("export links to the CSV for the current view", async () => {
     await mount();
-    const link = () => document.querySelector<HTMLAnchorElement>("a[aria-label='Export CSV']")!;
+    const link = () => [...document.querySelectorAll<HTMLAnchorElement>("a")].find((a) => a.textContent?.includes("Export CSV"))!;
     expect(link().getAttribute("href")).toBe("/admin/payroll.csv?view=summary&term=term-26s");
     await click(tab("Chart strings"));
     expect(link().getAttribute("href")).toBe("/admin/payroll.csv?view=chart-strings&term=term-26s");
@@ -209,7 +210,7 @@ describe("Payroll reconcile page", () => {
     const alert = document.querySelector("[role='alert']")!;
     expect(alert.textContent).toContain("1 staffed project with no chart string this term");
     expect(alert.textContent).toContain("Export still works");
-    expect(document.querySelector("a[aria-label='Export CSV']")).not.toBeNull();
+    expect([...document.querySelectorAll("a")].some((a) => a.textContent?.includes("Export CSV"))).toBe(true);
 
     await click(Array.from(alert.querySelectorAll("button")).find((b) => b.textContent?.includes("Missing · Add"))!);
     const input = document.querySelector<HTMLInputElement>("input[aria-label='Chart string for zebraMD']")!;

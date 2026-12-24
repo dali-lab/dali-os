@@ -42,7 +42,7 @@ async function mount(d: unknown, entry = "/forms/edit/f1?view=results&version=2"
         element: createElement(
           "div",
           null,
-          createElement(VersionSummary, { formId: "f1", versionNumber: 2, data: d as never, tracker: tracker as never, lead: null, totalCount }),
+          createElement(VersionSummary, { formId: "f1", versionNumber: 2, data: d as never, tracker: tracker as never, totalCount }),
           createElement(Where),
         ),
       },

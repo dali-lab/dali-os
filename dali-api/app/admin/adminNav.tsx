@@ -10,7 +10,6 @@ import {
   Inbox,
   LayoutDashboard,
   Mail,
-  Receipt,
   Scale,
   ScrollText,
   SendHorizonal,
@@ -53,14 +52,24 @@ export const ADMIN_OVERVIEW = {
 
 export const ADMIN_SECTIONS: AdminSection[] = [
   section({
-    key: "payroll",
-    label: "Payroll",
-    path: "/admin/payroll",
-    description: "Set up the term's hires, then reconcile TimesheetX actuals against staffing.",
-    icon: Receipt,
+    key: "hire-setup",
+    label: "Hire setup",
+    path: "/admin/payroll/hire-setup",
+    description: "The per-term payroll export: project, Core, Instructor and Technigala hires.",
+    icon: UserPlus,
     adminOnly: true,
     sections: [
       { key: "hire-setup", label: "Hire setup", to: "/admin/payroll/hire-setup", icon: UserPlus, description: "The per-term payroll export: project, Core, Instructor and Technigala hires." },
+    ],
+  }),
+  section({
+    key: "reconcile",
+    label: "Reconcile",
+    path: "/admin/payroll/reconcile",
+    description: "TimesheetX actuals against DALI OS staffing, by project and student.",
+    icon: Scale,
+    adminOnly: true,
+    sections: [
       { key: "reconcile", label: "Reconcile", to: "/admin/payroll/reconcile", icon: Scale, description: "TimesheetX actuals against DALI OS staffing, by project and student." },
     ],
   }),

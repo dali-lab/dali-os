@@ -1,3 +1,5 @@
+import { CalendarDays, Layers, RefreshCw } from "lucide-react";
+import { FilterBar, choiceFilter } from "~/components/FilterBar";
 import { memberActor } from "~/lib/events/emit.server";
 import { NoAcceptedApplicantsState } from "~/hiring/components/HiringEmptyStates";
 import {
@@ -766,50 +768,48 @@ export default function HiringOnboarding() {
       )}
 
       {cycles.length > 0 && (
-        <div className="flex flex-wrap items-center gap-3">
-          {(terms.length > 1 || (terms.length === 1 && hasUntermed)) && (
-            <Select
-              ariaLabel="Starts"
-              value={selectedTermId ?? ""}
-              placeholder="Any start"
-              // Leaves the cycle filter alone: the two are independent, so
-              // picking both intersects instead of one resetting the other.
-              onChange={(v) => setParam("term", v || null)}
-              options={[
-                { value: "", label: "Any start" },
-                ...terms.map((t) => ({ value: t.id, label: t.code })),
-                ...(hasUntermed ? [{ value: "none", label: "No start set" }] : []),
-              ]}
-              buttonClassName="w-full sm:w-44" size="sm"
-            />
-          )}
-          <Select
-            ariaLabel="Cycle"
-            value={cycleValue}
-            onChange={(v) => setParam("cycle", v || null)}
-            options={[
-              { value: "all", label: "All cycles" },
-              ...cycles.map((c) => ({ value: c.id, label: c.name })),
-            ]}
-            buttonClassName="w-full sm:w-64" size="sm"
-          />
-          {domains.length > 0 && (
-            <Select
-              ariaLabel="Domain"
-              value={selectedDomain ?? ""}
-              placeholder="All domains"
-              onChange={(v) => setParam("domain", v || null)}
-              options={[
-                { value: "", label: "All domains" },
-                ...domains.map((d) => ({ value: d.key, label: d.label })),
-              ]}
-              buttonClassName="w-full sm:w-56" size="sm"
-            />
-          )}
-          <span className="ml-auto text-base text-os-grey tabular-nums">
-            {rows.length} {rows.length === 1 ? "member" : "members"}
-          </span>
-        </div>
+        <FilterBar
+          columns={[
+            choiceFilter({
+              key: "cycle",
+              label: "Cycle",
+              icon: RefreshCw,
+              scope: true,
+              value: cycleValue === "all" ? null : cycleValue || null,
+              options: cycles.map((c) => ({ value: c.id, label: c.name })),
+              onChange: (id) => setParam("cycle", id ?? "all"),
+            }),
+            ...(terms.length > 1 || (terms.length === 1 && hasUntermed)
+              ? [
+                  choiceFilter({
+                    key: "term",
+                    label: "Starts",
+                    icon: CalendarDays,
+                    value: selectedTermId ?? null,
+                    options: [
+                      ...terms.map((t) => ({ value: t.id, label: t.code })),
+                      ...(hasUntermed ? [{ value: "none", label: "No start set" }] : []),
+                    ],
+                    onChange: (id) => setParam("term", id),
+                  }),
+                ]
+              : []),
+            ...(domains.length > 0
+              ? [
+                  choiceFilter({
+                    key: "domain",
+                    label: "Domain",
+                    icon: Layers,
+                    value: selectedDomain ?? null,
+                    options: domains.map((d) => ({ value: d.key, label: d.label })),
+                    onChange: (key) => setParam("domain", key),
+                  }),
+                ]
+              : []),
+          ]}
+          onClearAll={() => setParams({ term: null, domain: null })}
+          count={`${rows.length} ${rows.length === 1 ? "member" : "members"}`}
+        />
       )}
 
       {!selectedCycleId ? (

@@ -39,8 +39,8 @@ import {
   type ProvisionTargets,
 } from "~/lib/infra/provision.server";
 import { NewProjectInfraFields } from "~/projects/components/NewProjectInfraFields";
-import { ViewToggle, useViewPreference } from "~/components/ViewToggle";
-import { Button, buttonClasses } from "~/components/ui/Button";
+import { useViewPreference } from "~/components/ViewToggle";
+import { Button } from "~/components/ui/Button";
 import { ProjectCoverImage } from "~/projects/components/ProjectCoverImage";
 import { OsProjectCard, OsStatusTag, PublicPill } from "~/projects/components/OsProjectCard";
 import { ProjectIcon } from "~/components/ProjectIcon";
@@ -48,9 +48,6 @@ import { ProjectIconPicker } from "~/projects/components/ProjectIconPicker";
 import { CalendarRange, CircleDot, Globe, Handshake, Plus } from "lucide-react";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
-import { cn } from "~/lib/cn";
-import { Pill } from "~/components/ui/Pill";
-import { SearchInput } from "~/components/ui/SearchInput";
 import { TextArea } from "~/components/ui/TextArea";
 import { TextInput } from "~/components/ui/TextInput";
 import {
@@ -88,6 +85,7 @@ function filterColumns(
     {
       key: "term",
       label: "Term",
+      scope: true,
       icon: CalendarRange,
       order: termFilterOrder(
         terms.map((t) => ({ id: t.code, code: t.code, isCurrent: t.code === currentTermCode })),
@@ -534,24 +532,15 @@ export default function ProjectsListPage() {
         </Form>
       </Modal>
 
-      <div className={cn("flex items-center gap-3 flex-wrap", "gap-4 pt-2 pb-4")}>
-        <SearchInput
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search by project or partner name"
-          containerClassName="flex-1 min-w-[260px] max-w-[420px]"
-        />
-        <div className="min-w-[220px] flex-1">
-          <ColumnFilters
-            columns={columns}
-            rows={filterRows}
-            filters={columnFilters.filters}
-            onChange={columnFilters.setFilters}
-            shownCount={filtered.length}
-            noun={["project", "projects"]}
-          />
-        </div>
-      </div>
+      <ColumnFilters
+        search={{ value: query, onChange: setQuery, placeholder: "Search by project or partner name" }}
+        columns={columns}
+        rows={filterRows}
+        filters={columnFilters.filters}
+        onChange={columnFilters.setFilters}
+        shownCount={filtered.length}
+        noun={["project", "projects"]}
+      />
 
       {filtered.length === 0 && !(rows.length === 0 && canEdit) ? (
         <ProjectsEmpty

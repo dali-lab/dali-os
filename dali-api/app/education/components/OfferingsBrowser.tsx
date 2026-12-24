@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
+import { useMemo, useState, type ComponentProps } from "react";
+import { Link, useNavigate } from "react-router";
 import { CalendarDays, Check, Shapes } from "lucide-react";
 import type { OfferingType } from "~/education/lib/offering-type";
 import { OfferingTypeTile } from "~/education/components/OfferingTypeTile";
 import { OfferingCoverArt } from "~/education/components/OfferingCover";
-import { SearchInput } from "~/components/ui/SearchInput";
+import { filterCountText } from "~/components/FilterBar";
 import { ColumnFilters, type FilterColumn } from "~/projects/components/ColumnFilters";
 import type { ColumnFilter } from "~/projects/lib/submission-filters";
 import { pickedValue } from "~/projects/components/StaffingFilters";
@@ -70,7 +71,11 @@ function OfferingFilters({
   termId,
   defaultTerm,
   onTermChange,
-}: {
+  search,
+  count,
+  end,
+}: Pick<ComponentProps<typeof ColumnFilters>, "search" | "end"> & {
+  count: string;
   types: OfferingType[];
   onTypesChange: (next: OfferingType[]) => void;
   terms: TermOption[];
@@ -82,7 +87,7 @@ function OfferingFilters({
   const columns = useMemo<FilterColumn[]>(
     () => [
       { key: "type", label: "Type", icon: Shapes, hideCounts: true, order: TYPES.map((t) => t.value), optionLabel: (v) => TYPES.find((t) => t.value === v)?.label ?? v },
-      { key: "term", label: "Term", icon: CalendarDays, hideCounts: true, order: [...termLabels.keys()], optionLabel: (v) => termLabels.get(v) ?? v },
+      { key: "term", label: "Term", scope: true, icon: CalendarDays, hideCounts: true, order: [...termLabels.keys()], optionLabel: (v) => termLabels.get(v) ?? v },
     ],
     [termLabels],
   );
@@ -99,6 +104,15 @@ function OfferingFilters({
       }}
       shownCount={0}
       showCount={false}
+      search={search}
+      end={
+        <>
+          <p className="text-[12px] text-os-muted" aria-live="polite">
+            {count}
+          </p>
+          {end}
+        </>
+      }
     />
   );
 }
@@ -280,7 +294,7 @@ export function OfferingsBrowser({
   title?: string | null;
 }) {
   const chrome = useOsChrome();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useQueuedSearchParams();
   const [query, setQuery] = useState("");
   const [types, setTypes] = useState<OfferingType[]>([]);
   const [view, setView] = useViewPreference("education.offerings.view", "card");
@@ -308,38 +322,21 @@ export function OfferingsBrowser({
     <div className="flex flex-col gap-5">
       {title && <h1 className="sr-only">{title}</h1>}
 
-      <div className="flex flex-wrap items-center gap-3">
-        <SearchInput
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search by course name"
-          containerClassName="flex-1 min-w-[240px] max-w-[420px]"
-        />
-        <OfferingFilters
-          types={types}
-          onTypesChange={setTypes}
-          terms={terms}
-          termId={selectedTerm}
-          defaultTerm={defaultTerm}
-          onTermChange={(id) => {
-            const next = new URLSearchParams(searchParams);
-            next.set("term", id);
-            setSearchParams(next, { replace: true });
-          }}
-        />
-        {anyFilter && (
-          <button
-            type="button"
-            onClick={clearAll}
-            className="text-sm font-medium text-os-grey hover:text-foreground"
-          >
-            Clear all
-          </button>
-        )}
-        <div className="ml-auto">
-          <ViewToggle value={view} onChange={setView} />
-        </div>
-      </div>
+      <OfferingFilters
+        search={{ value: query, onChange: setQuery, placeholder: "Search by course name" }}
+        count={filterCountText(shown.length, offerings.length, ["course", "courses"])}
+        types={types}
+        onTypesChange={setTypes}
+        terms={terms}
+        termId={selectedTerm}
+        defaultTerm={defaultTerm}
+        onTermChange={(id) => {
+          const next = new URLSearchParams(searchParams);
+          next.set("term", id);
+          setSearchParams(next, { replace: true });
+        }}
+        end={<ViewToggle value={view} onChange={setView} />}
+      />
 
       {shown.length === 0 ? (
         <div className={chrome.panel}>

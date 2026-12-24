@@ -107,7 +107,7 @@ export function AllExpensesFilters({
       column("status", "Status", ListChecks, statusLabels),
       ...(cards.length > 0 ? [column("card", "Card", CreditCard, cardLabels)] : []),
       ...(categories.length > 0 ? [column("category", "Category", Tag, categoryLabels)] : []),
-      ...(terms.length > 0 ? [column("term", "Term", CalendarDays, termLabels)] : []),
+      ...(terms.length > 0 ? [{ ...column("term", "Term", CalendarDays, termLabels), scope: true }] : []),
       {
         key: "purchased",
         label: "Purchased",
@@ -133,26 +133,26 @@ export function AllExpensesFilters({
   }, [cards, categories, terms]);
   const filters = useMemo(() => expenseFilterState(params), [params]);
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <ColumnFilters
-        columns={columns}
-        rows={[]}
-        filters={filters}
-        onChange={(next) => {
-          const changes = expenseFilterChanges(next, params);
-          if (Object.keys(changes).length > 0) onChange(changes);
-        }}
-        shownCount={0}
-        showCount={false}
-      />
-      <span className="ml-auto flex items-center gap-2">
-        <a className={buttonClasses("secondary")} href={exportHref("csv", "all", params)}>
-          <Download className="h-3.5 w-3.5" aria-hidden /> Export CSV
-        </a>
-        <a className={buttonClasses("secondary")} href={exportHref("pdf", "all", params)}>
-          <Download className="h-3.5 w-3.5" aria-hidden /> Receipts PDF
-        </a>
-      </span>
-    </div>
+    <ColumnFilters
+      columns={columns}
+      rows={[]}
+      filters={filters}
+      onChange={(next) => {
+        const changes = expenseFilterChanges(next, params);
+        if (Object.keys(changes).length > 0) onChange(changes);
+      }}
+      shownCount={0}
+      showCount={false}
+      end={
+        <>
+          <a className={buttonClasses("secondary")} href={exportHref("csv", "all", params)}>
+            <Download className="h-3.5 w-3.5" aria-hidden /> Export CSV
+          </a>
+          <a className={buttonClasses("secondary")} href={exportHref("pdf", "all", params)}>
+            <Download className="h-3.5 w-3.5" aria-hidden /> Receipts PDF
+          </a>
+        </>
+      }
+    />
   );
 }

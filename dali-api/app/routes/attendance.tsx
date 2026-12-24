@@ -1,3 +1,4 @@
+import { FilterBar } from "~/components/FilterBar";
 import { useEffect, useMemo, useState } from "react";
 import { Link, redirect, useFetcher, useLoaderData, useSearchParams } from "react-router";
 import {
@@ -23,7 +24,6 @@ import { parseOccurrenceParam } from "~/calendar/lib/meeting-occurrences";
 import { formatDateShort, formatTimeOnly } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { NoAttendanceEventsState, NoAttendanceMatchState } from "~/components/attendance/AttendanceEmptyStates";
-import { SearchInput } from "~/components/ui/SearchInput";
 import { LoadMore } from "~/components/ui/Pager";
 import { fetchCursorPage, useLoadMore } from "~/hooks/useLoadMore";
 import { Menu, Select } from "~/components/ui/floating";
@@ -204,23 +204,11 @@ export default function AttendancePage() {
       ) : (
         <>
           <div className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <SearchInput
-                size="sm"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search by event, organizer, project, or attendee…"
-                aria-label="Search attendance events"
-                containerClassName="min-w-48 flex-1"
-              />
-              <Select
-                value={sort}
-                options={sorts}
-                onChange={setSort}
-                ariaLabel="Sort attendees"
-                align="right"
-              />
-            </div>
+            <FilterBar
+              search={{ value: query, onChange: setQuery, placeholder: "Search attendance events" }}
+              columns={[]}
+              end={<Select value={sort} options={sorts} onChange={setSort} ariaLabel="Sort attendees" align="right" size="sm" />}
+            />
             <p className="text-xs text-muted-foreground">{RULE_LINE}</p>
           </div>
           {events.length === 0 ? (

@@ -1,7 +1,8 @@
+import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
-import { Link, useSearchParams, useRevalidator } from "react-router";
+import { Link, useRevalidator } from "react-router";
 import { useEventStream } from "~/hooks/useEventStream";
 import type { TermOption } from "~/lib/terms.shared";
 import type { DragEndEvent } from "@dnd-kit/core";
@@ -27,9 +28,8 @@ import {
   type Assignment,
   type Preference,
 } from "../lib/staffing-board";
-import { AlertCircle, X } from "lucide-react";
-import { Button, buttonClasses } from "~/components/ui/Button";
-import { SearchInput } from "~/components/ui/SearchInput";
+import { AlertCircle } from "lucide-react";
+import { Button } from "~/components/ui/Button";
 import { ProjectIcon } from "~/components/ProjectIcon";
 import { cn } from "~/lib/cn";
 import { MemberCard } from "./MemberCard";
@@ -116,7 +116,7 @@ export function StaffingBoard({
 }: Props) {
   const dialog = useDialog();
   const toast = useToast();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useQueuedSearchParams();
   const revalidator = useRevalidator();
   const [assignments, setAssignments] = useState<Assignment[]>(initialAssignments);
   // Optimistic copy of the server card order; drag updates it immediately and
@@ -879,100 +879,49 @@ export function StaffingBoard({
     );
   }
 
+  const patchParam = (key: string, value: string) =>
+    setSearchParams(
+      (prev) => {
+        if (value) prev.set(key, value);
+        else prev.delete(key);
+        return prev;
+      },
+      { replace: true },
+    );
+
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-          <div className="relative">
-            <SearchInput
-              size="sm"
-              containerClassName="w-56 sm:w-72"
-              value={boardQuery}
-              onChange={(e) => setBoardQuery(e.target.value)}
-              placeholder="Search people, domains, application…"
-              aria-label="Search the board"
-            />
-            {boardQuery && (
-              <button
-                type="button"
-                onClick={() => setBoardQuery("")}
-                aria-label="Clear search"
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground rounded p-0.5"
-              >
-                <X className="w-3.5 h-3.5" aria-hidden />
-              </button>
+      <StaffingFilters
+        search={{ value: boardQuery, onChange: setBoardQuery, placeholder: "Search people, domains, application", label: "Search the board" }}
+        shown={visibleMembers.length}
+        total={membersForBoard.length}
+        domains={domains}
+        domainId={selectedDomainId}
+        onDomainChange={(id) => patchParam("domain", id)}
+        terms={terms}
+        termId={termId}
+        onTermChange={(id) => patchParam("term", id)}
+        project={filteredProject ? { name: filteredProject.name, onClear: () => patchParam("project", "") } : null}
+        end={
+          <>
+            {canManage && <TermSetup termId={termId} termCode={termCode} />}
+            {canManage && (
+              <AddMemberFlow
+                cycleId={cycleId}
+                projects={projects.map((p) => ({ id: p.id, name: p.name, iconEmoji: p.iconEmoji }))}
+                members={membersForBoard}
+                assignments={assignments}
+                domains={domains}
+                onStaffToProject={(userId, projectId) => void addMemberToProject(userId, projectId)}
+                onExternalMentorAdded={() => loadExternalMentorsRef.current()}
+              />
             )}
-          </div>
-          <StaffingFilters
-            domains={domains}
-            domainId={selectedDomainId}
-            onDomainChange={(id) =>
-              setSearchParams(
-                (prev) => {
-                  if (id) prev.set("domain", id);
-                  else prev.delete("domain");
-                  return prev;
-                },
-                { replace: true },
-              )
-            }
-            terms={terms}
-            termId={termId}
-            onTermChange={(id) =>
-              setSearchParams(
-                (prev) => {
-                  prev.set("term", id);
-                  return prev;
-                },
-                { replace: true },
-              )
-            }
-          />
-          {boardQuery.trim() && (
-            <span className="text-xs text-muted-foreground whitespace-nowrap">
-              {visibleMembers.length} of {membersForBoard.length} shown
-            </span>
-          )}
-          {filteredProject && (
-            <button
-              type="button"
-              className={buttonClasses("secondary")}
-              aria-label={`Show every project, not only ${filteredProject.name}`}
-              onClick={() =>
-                setSearchParams(
-                  (prev) => {
-                    prev.delete("project");
-                    return prev;
-                  },
-                  { replace: true },
-                )
-              }
-            >
-              Only {filteredProject.name}
-              <X className="w-3.5 h-3.5 text-muted-foreground" aria-hidden />
-            </button>
-          )}
-        </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          {canManage && <TermSetup termId={termId} termCode={termCode} />}
-          {canManage && (
-            <AddMemberFlow
-              cycleId={cycleId}
-              projects={projects.map((p) => ({ id: p.id, name: p.name, iconEmoji: p.iconEmoji }))}
-              members={membersForBoard}
-              assignments={assignments}
-              domains={domains}
-              onStaffToProject={(userId, projectId) => void addMemberToProject(userId, projectId)}
-              onExternalMentorAdded={() => loadExternalMentorsRef.current()}
-            />
-          )}
-          {canManage && projects.length > 0 && (
-            <Button onClick={() => setFinalizeAllOpen(true)}>
-              Finalize projects
-            </Button>
-          )}
-        </div>
-      </div>
+            {canManage && projects.length > 0 && (
+              <Button onClick={() => setFinalizeAllOpen(true)}>Finalize projects</Button>
+            )}
+          </>
+        }
+      />
 
       {driftedProjects.length > 0 && (
         <div

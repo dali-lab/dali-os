@@ -54,12 +54,12 @@ describe("groups empty states", () => {
     expect(art(el)).toBe("huddle");
     expect(el.textContent).toContain("No groups yet");
     const buttons = [...el.querySelectorAll("button")].filter((b) => b.textContent?.trim() === "New group");
-    expect(buttons).toHaveLength(2);
+    expect(buttons).toHaveLength(1);
   });
 
   it("offers New group to members who aren't Core", async () => {
     const el = await mount("/g", AdminConsoleGroups, { groups: [], members: [], terms: [], canManage: false, viewerId: "me" }, "/g");
     expect(el.textContent).toContain("No groups yet");
-    expect([...el.querySelectorAll("button")].filter((b) => b.textContent?.trim() === "New group")).toHaveLength(2);
+    expect([...el.querySelectorAll("button")].filter((b) => b.textContent?.trim() === "New group")).toHaveLength(1);
   });
 });

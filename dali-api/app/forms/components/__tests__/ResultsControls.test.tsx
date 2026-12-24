@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
+import { createMemoryRouter, RouterProvider } from "react-router";
 import { createRoot, type Root } from "react-dom/client";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -9,7 +10,7 @@ vi.mock("~/components/ui/floating", () => ({
   Tooltip: ({ children }: { children: React.ReactNode }) => children,
 }));
 
-import { ExportCsvLink, ResultsSwitch, resultsViewParams } from "~/forms/components/ResultsControls";
+import { ExportCsvLink, ResultsTabs, resultsViewParams } from "~/forms/components/ResultsControls";
 
 let container: HTMLDivElement | undefined;
 let root: Root | undefined;
@@ -58,23 +59,20 @@ describe("resultsViewParams", () => {
   });
 });
 
-describe("ResultsSwitch", () => {
-  it("is one control with three options, a count on Responses and the byline beside it", async () => {
-    const onChange = vi.fn();
-    await render(
-      createElement(ResultsSwitch, {
-        view: "summary",
-        responseCount: 49,
-        byline: "v3 · published by Ada, Nov 5, 2026",
-        onChange,
-      }),
-    );
-    const radios = [...container!.querySelectorAll("[role=radiogroup] [role=radio]")];
-    expect(radios.map((r) => r.textContent)).toEqual(["Questions", "Summary", "Responses49"]);
-    expect(radios.map((r) => r.getAttribute("aria-checked"))).toEqual(["false", "true", "false"]);
+describe("ResultsTabs", () => {
+  it("is three link tabs, a count on Responses and the byline under them", async () => {
+    const element = createElement(ResultsTabs, {
+      view: "summary",
+      versionNumber: 3,
+      responseCount: 49,
+      byline: "v3 · published by Ada, Nov 5, 2026",
+    });
+    await render(createElement(RouterProvider, { router: createMemoryRouter([{ path: "*", element }]) }));
+    const tabs = [...container!.querySelectorAll("a")];
+    expect(tabs.map((t) => t.textContent)).toEqual(["Questions", "Summary", "Responses49"]);
+    expect(tabs.map((t) => t.getAttribute("aria-current"))).toEqual([null, "page", null]);
+    expect(tabs[2].getAttribute("href")).toBe("/?view=results&version=3&show=responses");
     expect(container!.textContent).toContain("v3 · published by Ada, Nov 5, 2026");
-    await act(async () => void radios[2].dispatchEvent(new MouseEvent("click", { bubbles: true })));
-    expect(onChange).toHaveBeenCalledWith("responses");
   });
 });
 

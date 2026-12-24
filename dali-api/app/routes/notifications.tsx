@@ -1,13 +1,15 @@
+import { ListChecks } from "lucide-react";
+import { FilterBar, choiceFilter } from "~/components/FilterBar";
+import { Pill } from "~/components/ui/Pill";
+import type { StatusMeaning } from "~/lib/status-meaning";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLoaderData, useSearchParams, type ShouldRevalidateFunctionArgs } from "react-router";
 import { useSearchParamChoice, useSearchParamState } from "~/hooks/useSearchParamState";
 import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
 import { Briefcase, ExternalLink, History, Inbox, RotateCcw } from "lucide-react";
-import { SearchInput } from "~/components/ui/SearchInput";
 import { LoadMore } from "~/components/ui/Pager";
 import { fetchCursorPage, useLoadMore } from "~/hooks/useLoadMore";
 import { PageTabRow } from "~/components/os-page";
-import { Tabs } from "~/components/ui/Tabs";
 import { getUserRoles } from "~/lib/roles";
 import { requireLabViewer } from "~/lib/lab-viewer.server";
 import {
@@ -118,14 +120,12 @@ export async function loader({ request }: Route.LoaderArgs) {
   };
 }
 
-// History state as the status line's leading dot (quiet, like other status
-// pills), not a tinted chip.
-const STATE_DOT: Record<NotificationState, string> = {
-  Open: "bg-os-accent",
-  Submitted: "bg-os-green",
-  Cleared: "bg-os-grey",
-  Cancelled: "bg-destructive",
-  Expired: "bg-os-muted",
+const STATE_MEANING: Record<NotificationState, StatusMeaning> = {
+  Open: "active",
+  Submitted: "done",
+  Cleared: "unset",
+  Cancelled: "stopped",
+  Expired: "unset",
 };
 
 // Group history rows into Today / Yesterday / <date> buckets, preserving the
@@ -262,31 +262,24 @@ export function HistoryTab({
     return out;
   }, [items, tz]);
 
-  const tabs: { key: "all" | "open" | "cleared"; label: string }[] = [
-    { key: "all", label: "All" },
-    { key: "open", label: `Open (${counts.open})` },
-    { key: "cleared", label: `Cleared (${counts.cleared})` },
-  ];
-
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-4">
-        <Tabs
-          size="sm"
-          label="Status"
-          items={tabs.map((t) => ({
-            label: t.label,
-            active: status === t.key,
-            onClick: () => setStatus(t.key),
-          }))}
-        />
-        <SearchInput
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Search notifications…"
-          containerClassName="flex-1 min-w-[200px] max-w-[420px]"
-        />
-      </div>
+      <FilterBar
+        search={{ value: q, onChange: setQ, placeholder: "Search notifications" }}
+        columns={[
+          choiceFilter({
+            key: "status",
+            label: "Status",
+            icon: ListChecks,
+            value: status === "all" ? null : status,
+            options: [
+              { value: "open", label: "Open", count: counts.open },
+              { value: "cleared", label: "Cleared", count: counts.cleared },
+            ],
+            onChange: (next) => setStatus(next ?? "all"),
+          }),
+        ]}
+      />
 
       {items.length === 0 ? (
         loading ? (
@@ -314,14 +307,8 @@ export function HistoryTab({
                     body={n.body}
                     meta={
                       <Meta
-                        lead={
-                          <i
-                            className={`h-2 w-2 shrink-0 rounded-full ${STATE_DOT[n.state]}`}
-                            aria-hidden
-                          />
-                        }
+                        lead={<Pill dot={STATE_MEANING[n.state]}>{n.state}</Pill>}
                         text={[
-                          n.state,
                           n.sender,
                           `sent ${timeLabel(n.sentAt, tz)}`,
                           n.clearedAt && `cleared ${timeLabel(n.clearedAt, tz)}`,

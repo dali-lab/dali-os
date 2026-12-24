@@ -1,10 +1,10 @@
+import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Modal } from "~/components/Modal";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { IconButton } from "~/components/ui/IconButton";
 import { PagerLinks } from "~/components/ui/Pager";
-import { Segmented } from "~/components/ui/Segmented";
 import { Tabs, type TabItem } from "~/components/ui/Tabs";
 import { useToast } from "~/components/ui/toast";
 import { ClipboardCheck, CreditCard, Receipt, Rows3, X } from "lucide-react";
@@ -102,6 +102,7 @@ export function ExpensesPage({ data }: { data: ExpensesLoaderData }) {
 
   const noReceiptCharge: NoReceiptCharge | null = data.charge;
   const stats = expenseStats(data.rows);
+  const recent = filterRows(data.rows, paidFilter);
 
   useEffect(() => {
     if (!noReceiptOpen) submitAfterCreate.current = false;
@@ -142,20 +143,40 @@ export function ExpensesPage({ data }: { data: ExpensesLoaderData }) {
             />
           )}
           <section className={cn(panel, "flex flex-col gap-2 p-2")}>
-            <div className="flex items-center justify-between px-3 pt-2">
-              <h2 className="text-sm font-semibold text-foreground">Recent</h2>
-              <Segmented
-                ariaLabel="Filter by payment"
-                value={paidFilter}
-                onChange={setPaidFilter}
-                options={[
-                  { value: "all", label: "All" },
-                  { value: "STAFF_CARD", label: "Staff card" },
-                  { value: "OWN_CARD", label: "Personal card" },
-                ]}
-              />
-            </div>
-            <ExpenseList rows={filterRows(data.rows, paidFilter)} onOpen={open} empty={<EmptyState art="receipt" title="No expenses yet">Receipts you file or drop on this page show up here with their status.</EmptyState>} />
+            <h2 className="px-3 pt-2 text-sm font-semibold text-foreground">Recent</h2>
+            {data.rows.length > 0 && (
+              <div className="px-3 pb-1">
+                <FilterBar
+                  columns={[
+                    choiceFilter({
+                      key: "paid",
+                      label: "Paid with",
+                      icon: CreditCard,
+                      value: paidFilter === "all" ? null : paidFilter,
+                      options: [
+                        { value: "STAFF_CARD", label: "Staff card" },
+                        { value: "OWN_CARD", label: "Personal card" },
+                      ],
+                      onChange: (next) => setPaidFilter(next ?? "all"),
+                    }),
+                  ]}
+                  count={filterCountText(recent.length, data.rows.length, ["expense", "expenses"])}
+                />
+              </div>
+            )}
+            <ExpenseList
+              rows={recent}
+              onOpen={open}
+              empty={
+                data.rows.length > 0 ? (
+                  <EmptyState art="search" title="No expenses match" />
+                ) : (
+                  <EmptyState art="receipt" title="No expenses yet">
+                    Receipts you file or drop on this page show up here with their status.
+                  </EmptyState>
+                )
+              }
+            />
           </section>
         </>
       )}

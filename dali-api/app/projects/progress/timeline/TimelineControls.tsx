@@ -2,9 +2,9 @@ import { useState } from "react";
 import { ChevronLeft, ChevronRight, MoreHorizontal } from "lucide-react";
 import { useProgressView } from "../hooks";
 import { useSearchParams } from "react-router";
-import { Menu, MenuItem } from "~/components/ui/floating";
+import { Menu, MenuItem , Select } from "~/components/ui/floating";
 import { IconButton } from "~/components/ui/IconButton";
-import { Segmented } from "~/components/ui/Segmented";
+import { Toggle } from "~/components/ui/Toggle";
 import { useEpicManagement, useProgress } from "../context";
 import { CarryoverDialog } from "./CarryoverDialog";
 import {
@@ -138,13 +138,15 @@ function LegacyTimelineControls() {
   const next = stepTerm(codes, shown, 1);
   return (
     <div className="flex flex-1 flex-wrap items-center gap-2" data-timeline-controls>
-      <Segmented
-        ariaLabel="Timeline zoom"
+      <Select
+        ariaLabel="Timeline range"
+        size="sm"
+        buttonClassName="w-36"
         value={zoom}
         onChange={setZoom}
         options={[
-          { value: "term", label: "Term" },
-          boardKind === "EducationBoard" ? { value: "year", label: "Year" } : { value: "all", label: "All terms" },
+          { value: "term", label: "One term" },
+          boardKind === "EducationBoard" ? { value: "year", label: "Whole year" } : { value: "all", label: "All terms" },
         ]}
       />
       {zoom === "term" && shown && (
@@ -155,15 +157,12 @@ function LegacyTimelineControls() {
         </div>
       )}
       {zoom === "term" && boardKind === "Standard" && (
-        <Segmented
-          ariaLabel="Epics shown"
+        <Toggle
+          tone="os"
           className="ml-auto"
-          value={epicScope}
-          onChange={setEpicScope}
-          options={[
-            { value: "term", label: "This term" },
-            { value: "all", label: "All epics" },
-          ]}
+          label="Epics from other terms"
+          checked={epicScope === "all"}
+          onChange={(e) => setEpicScope(e.target.checked ? "all" : "term")}
         />
       )}
       <CarryoverMenu />

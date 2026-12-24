@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { AREA_TONES, areaToneVars } from "~/lib/nav-areas";
 import { APP_CSS, contrast, over, rgb, token, type Mode } from "./lib/contrast";
 import { appSourceFiles, parseAppFile, readAppFile } from "./lib/source";
-import baseline from "./all-switches.baseline.json";
 
 const GUIDE = "See STYLE_GUIDE.md 6.6.";
 const files = appSourceFiles();
@@ -32,7 +31,6 @@ describe("tab bars", () => {
     "components/ui/Tabs.tsx": "the component",
     "journeys/components/lab/EditorTabs.tsx": "open files in a code editor",
     "mentorship/components/TermFormStatus.tsx": "a side list of people",
-    "admin/routes/admin.payroll.tsx": "moves to its own page in the filters part",
   };
 
   it("come from Tabs, never built in a page", () => {
@@ -82,14 +80,14 @@ describe("a switch with an All option is a filter", () => {
   // "all" here is an answer that is sent, not a filter that is off.
   const NOT_A_FILTER = new Set(["calendar/components/composer.tsx"]);
 
-  it("only shrinks", () => {
+  it("so none is left", () => {
     const found = Object.fromEntries(
       matching(/<Segmented\b/)
         .filter((f) => !NOT_A_FILTER.has(f))
         .map((f) => [f, allSwitches(f)] as const)
         .filter(([, n]) => n > 0),
     );
-    expect(found, `Use a filter button instead. Do not add to all-switches.baseline.json: it only shrinks. ${GUIDE}`).toEqual(baseline);
+    expect(found, `Use a filter button instead. ${GUIDE}`).toEqual({});
   });
 });
 

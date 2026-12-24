@@ -126,13 +126,13 @@ describe("ColumnFilters", () => {
     expect(container.textContent).toContain("3 members");
   });
 
-  it("clears every filter at once", async () => {
+  it("clears every filter at once with Clear", async () => {
     await mount([
       { columnKey: "domain", values: ["Design"] },
       { columnKey: "role", values: ["Developer"] },
     ]);
     expect(all(PILL)).toHaveLength(2);
-    await click(byText("button", "Clear all"));
+    await click(byText("button", "Clear"));
     expect(all(PILL)).toHaveLength(0);
   });
 

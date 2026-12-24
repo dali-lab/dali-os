@@ -1,3 +1,5 @@
+import { ListChecks } from "lucide-react";
+import { FilterBar, choiceFilter } from "~/components/FilterBar";
 import type { StatusMeaning } from "~/lib/status-meaning";
 import { useState } from "react";
 import { Modal } from "~/components/Modal";
@@ -5,7 +7,6 @@ import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { Pill } from "~/components/ui/Pill";
-import { Segmented } from "~/components/ui/Segmented";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { Select } from "~/components/ui/floating";
@@ -159,17 +160,22 @@ export function CardsTab({
 
       {selected && (
         <section className={cn(panel, "flex flex-col gap-2 p-2")} aria-label="Charges">
-          <div className="flex items-center justify-between px-3 pt-2">
-            <h2 className="text-sm font-semibold text-foreground">Charges</h2>
-            <Segmented
-              ariaLabel="Filter charges"
-              value={tab.chargeFilter}
-              onChange={(v) => patchParams({ charges: v === "all" ? null : v })}
-              options={[
-                { value: "all", label: "All" },
-                { value: "needs", label: "Needs a receipt" },
-                { value: "waiting", label: "Waiting on review" },
-                { value: "matched", label: "Matched" },
+          <h2 className="px-3 pt-2 text-sm font-semibold text-foreground">Charges</h2>
+          <div className="px-3 pb-1">
+            <FilterBar
+              columns={[
+                choiceFilter({
+                  key: "status",
+                  label: "Status",
+                  icon: ListChecks,
+                  value: tab.chargeFilter === "all" ? null : tab.chargeFilter,
+                  options: [
+                    { value: "needs", label: "Needs a receipt" },
+                    { value: "waiting", label: "Waiting on review" },
+                    { value: "matched", label: "Matched" },
+                  ],
+                  onChange: (next) => patchParams({ charges: next }),
+                }),
               ]}
             />
           </div>

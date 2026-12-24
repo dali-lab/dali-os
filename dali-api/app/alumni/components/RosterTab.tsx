@@ -1,7 +1,9 @@
+import { GraduationCap, ListChecks } from "lucide-react";
+import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
 import type { StatusMeaning } from "~/lib/status-meaning";
 import { useMemo, useState } from "react";
 import { useRevalidator } from "react-router";
-import { ListFilter, Send, SlidersHorizontal } from "lucide-react";
+import { Send, SlidersHorizontal } from "lucide-react";
 import { PageRowControls } from "~/components/os-page";
 import { useOsChrome } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
@@ -9,7 +11,6 @@ import { Checkbox } from "~/components/ui/Checkbox";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { Pill } from "~/components/ui/Pill";
 import { SortableTh } from "~/components/ui/SortableTh";
-import { Select } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { useRowSelection } from "~/hooks/useRowSelection";
@@ -138,21 +139,6 @@ export function RosterTab({ rows }: { rows: RosterRow[] }) {
   }
 
   const controls = [
-    { kind: "search" as const, key: "search", label: "Search alumni", value: query, onChange: setQuery },
-    {
-      kind: "custom" as const,
-      key: "year",
-      label: "Class year",
-      icon: ListFilter,
-      render: () => (
-        <Select<string>
-          ariaLabel="Class year"
-          value={classYear === null ? "" : String(classYear)}
-          onChange={(v) => setYearParam(v)}
-          options={[{ value: "", label: "All class years" }, ...years.map((y) => ({ value: String(y), label: String(y) }))]}
-        />
-      ),
-    },
     {
       kind: "custom" as const,
       key: "display",
@@ -174,30 +160,28 @@ export function RosterTab({ rows }: { rows: RosterRow[] }) {
     <div className="flex flex-col gap-4">
       <PageRowControls controls={controls} />
 
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by stage">
-          {ROSTER_STAGES.map((s) => (
-            <button
-              key={s}
-              type="button"
-              aria-pressed={stage === s}
-              onClick={() => setStageParam(stage === s ? "" : s)}
-              className={cn(
-                "inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm transition-colors",
-                stage === s ? "border-os-accent bg-os-accent/15 text-foreground" : "border-os-container text-os-grey hover:border-os-container-hi hover:text-foreground",
-              )}
-            >
-              {ROSTER_STAGE_LABELS[s]}
-              <span className="font-semibold tabular-nums text-foreground">{counts[s]}</span>
-            </button>
-          ))}
-        </div>
-        <div className="flex h-1 w-full overflow-hidden rounded-full bg-os-container" aria-hidden>
-          {ROSTER_STAGES.map((s) => (
-            <span key={s} data-stage={s} className="h-full bg-os-accent first:rounded-l-full last:rounded-r-full" style={{ width: `${rows.length ? (counts[s] / rows.length) * 100 : 0}%`, opacity: 0.35 + ROSTER_STAGES.indexOf(s) * 0.16 }} />
-          ))}
-        </div>
-      </div>
+      <FilterBar
+        search={{ value: query, onChange: setQuery, placeholder: "Search alumni" }}
+        columns={[
+          choiceFilter({
+            key: "stage",
+            label: "Stage",
+            icon: ListChecks,
+            value: stage,
+            options: ROSTER_STAGES.map((s) => ({ value: s, label: ROSTER_STAGE_LABELS[s], count: counts[s] })),
+            onChange: (next) => setStageParam(next ?? ""),
+          }),
+          choiceFilter({
+            key: "year",
+            label: "Class year",
+            icon: GraduationCap,
+            value: classYear === null ? null : String(classYear),
+            options: years.map((y) => ({ value: String(y), label: String(y) })),
+            onChange: (next) => setYearParam(next ?? ""),
+          }),
+        ]}
+        count={filterCountText(shown.length, rows.length, ["alum", "alumni"])}
+      />
 
       <div className={cn("relative overflow-x-auto", os.panel)}>
         <table className="w-full min-w-[720px] text-sm">

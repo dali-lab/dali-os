@@ -79,7 +79,7 @@ async function open(over: Record<string, unknown> = {}) {
             createElement(
               SidePanelSlotProvider,
               null,
-              createElement(VersionResults, { formId: "f1", versionNumber: 1, results: data as never, lead: null }),
+              createElement(VersionResults, { formId: "f1", versionNumber: 1, results: data as never }),
             ),
           ),
         ),

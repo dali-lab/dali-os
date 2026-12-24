@@ -1,3 +1,5 @@
+import { ChartNoAxesColumnIncreasing, Layers, Users } from "lucide-react";
+import { FilterBar, choiceFilter, filterCountText, listFilter } from "~/components/FilterBar";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ShouldRevalidateFunctionArgs } from "react-router";
 import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
@@ -24,7 +26,6 @@ import { logAuditEvent } from "~/lib/audit";
 import { AlertTriangle, Download, Plus, Trash2 } from "lucide-react";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { useDialog } from "~/components/ui/dialog";
-import { Segmented } from "~/components/ui/Segmented";
 import { Popover, Tooltip, InfoTip } from "~/components/ui/floating";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { useOsChrome } from "~/components/os-chrome";
@@ -41,7 +42,7 @@ import {
   type PayrollRow,
   type RoleCandidate,
 } from "~/admin/lib/payroll-export";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 
 type AddableMember = { id: string; name: string; netId: string | null };
 
@@ -53,7 +54,7 @@ function parseCsvParam(raw: string | null): string[] {
 export const handle = adminHandle("hire-setup");
 
 export const meta: Route.MetaFunction = () => [
-  { title: "Hire setup · Payroll · Admin · DALI OS" },
+  { title: "Hire setup · Admin · DALI OS" },
 ];
 
 export async function action({ request }: Route.ActionArgs) {
@@ -283,7 +284,7 @@ export default function PayrollExport() {
   if (!data.selectedTermId) {
     return (
       <div className="flex flex-col gap-8">
-        <AdminSectionHeader section="payroll" />
+        <AdminSectionHeader section="hire-setup" />
         <div className={panel}>
           <PayrollEmpty title="No terms found">Seed terms before generating a payroll export.</PayrollEmpty>
         </div>
@@ -358,12 +359,9 @@ export default function PayrollExport() {
   if (technigalaSelected.size > 0) csvParams.set("technigala", [...technigalaSelected].join(","));
   const csvHref = `/admin/payroll-export.csv?${csvParams.toString()}`;
 
-  function toggleFilterValue(key: "domain" | "level", value: string) {
+  function setCsvParam(key: "domain" | "level", values: string[]) {
     const params = new URLSearchParams(searchParams);
-    const current = new Set(parseCsvParam(params.get(key)));
-    if (current.has(value)) current.delete(value);
-    else current.add(value);
-    if (current.size > 0) params.set(key, [...current].join(","));
+    if (values.length > 0) params.set(key, values.join(","));
     else params.delete(key);
     submit(params, { method: "get" });
   }
@@ -414,7 +412,7 @@ export default function PayrollExport() {
   return (
     <div className="flex flex-col gap-8">
       <AdminSectionHeader
-        section="payroll"
+        section="hire-setup"
         actions={
           <>
             <TermFilter
@@ -464,84 +462,70 @@ export default function PayrollExport() {
       )}
 
       <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Segmented<RoleView>
-            ariaLabel="Filter by role"
-            value={view}
-            onChange={setView}
-            options={[
-              { value: "all", label: "All", count: rows.length },
-              { value: "Project", label: "Projects", count: projectRows.length },
-              { value: "Core", label: "Core", count: coreCandidates.length },
-              { value: "Instructor", label: "Instructors", count: instructorCandidates.length },
-              { value: "Technigala", label: "Technigala", count: technigalaHires.length },
-            ]}
-          />
-          {optIn && optIn.total > 0 && (
-            <div className="flex items-center gap-3 text-sm text-os-grey">
-              <span className="tabular-nums">
-                {optIn.set.size} of {optIn.total} included
-              </span>
-              <button
-                type="button"
-                className={buttonClasses("secondary")}
-                onClick={() =>
-                  optIn.setter(optInAll ? new Set() : new Set(optInIds(view as Exclude<Role, "Project">)))
-                }
-              >
-                {optInAll ? "Clear all" : "Select all"}
-              </button>
-            </div>
-          )}
-        </div>
-
-        {(view === "all" || view === "Project") && (
-          <div className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="mr-1 text-xs font-semibold text-os-muted">Domain</span>
-                {termDomains.length === 0 ? (
-                  <span className="text-xs text-os-muted">None this term</span>
-                ) : (
-                  termDomains.map((d) => (
-                    <FilterPill
-                      key={d.id}
-                      label={d.displayName}
-                      active={selectedDomainIds.includes(d.id)}
-                      onClick={() => toggleFilterValue("domain", d.id)}
-                    />
-                  ))
-                )}
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="mr-1 text-xs font-semibold text-os-muted">Level</span>
-                {ALL_LEVELS.map((l) => (
-                  <FilterPill
-                    key={l}
-                    label={l}
-                    active={selectedLevels.includes(l)}
-                    onClick={() => toggleFilterValue("level", l)}
-                  />
-                ))}
-              </div>
-              {filterActive && (
-                <button
-                  type="button"
-                  onClick={clearFilters}
-                  className="text-sm text-os-accent transition-colors hover:text-os-accent-hover"
+        <FilterBar
+          columns={[
+            choiceFilter({
+              key: "role",
+              label: "Role",
+              icon: Users,
+              value: view === "all" ? null : view,
+              options: [
+                { value: "Project", label: "Projects", count: projectRows.length },
+                { value: "Core", label: "Core", count: coreCandidates.length },
+                { value: "Instructor", label: "Instructors", count: instructorCandidates.length },
+                { value: "Technigala", label: "Technigala", count: technigalaHires.length },
+              ],
+              onChange: (next) => setView(next ?? "all"),
+            }),
+            ...(termDomains.length > 0
+              ? [
+                  listFilter({
+                    key: "domain",
+                    label: "Domain",
+                    icon: Layers,
+                    values: selectedDomainIds,
+                    options: termDomains.map((d) => ({ value: d.id, label: d.displayName })),
+                    onChange: (next) => setCsvParam("domain", next),
+                  }),
+                ]
+              : []),
+            listFilter({
+              key: "level",
+              label: "Level",
+              icon: ChartNoAxesColumnIncreasing,
+              values: selectedLevels,
+              options: ALL_LEVELS.map((l) => ({ value: l, label: l })),
+              onChange: (next) => setCsvParam("level", next),
+            }),
+          ]}
+          onClearAll={() => {
+            setView("all");
+            if (filterActive) clearFilters();
+          }}
+          count={filterCountText(visible.length, rows.length, ["hire", "hires"])}
+          end={
+            optIn &&
+            optIn.total > 0 && (
+              <span className="flex items-center gap-3 text-sm text-os-grey">
+                <span className="tabular-nums">
+                  {optIn.set.size} of {optIn.total} included
+                </span>
+                <Button
+                  variant="secondary"
+                  onClick={() => optIn.setter(optInAll ? new Set() : new Set(optInIds(view as Exclude<Role, "Project">)))}
                 >
-                  Clear filter
-                </button>
-              )}
-            </div>
-            {filterActive && (
-              <p className="text-xs text-os-grey">
-                Project assignments narrowed to <strong className="text-foreground">{filterSummary}</strong>.
-                Core, Instructor and Technigala selections are unaffected, so check them to include those people
-                too (for example PMs plus Core).
-              </p>
-            )}
-          </div>
+                  {optInAll ? "Uncheck all" : "Check all"}
+                </Button>
+              </span>
+            )
+          }
+        />
+        {filterActive && (
+          <p className="text-xs text-os-grey">
+            Project assignments narrowed to <strong className="text-foreground">{filterSummary}</strong>. Core,
+            Instructor and Technigala selections are unaffected, so check them to include those people too (for example
+            PMs plus Core).
+          </p>
         )}
 
         <div className={adminTable.wrap}>
@@ -630,9 +614,9 @@ export default function PayrollExport() {
                           <div className="flex flex-col items-start gap-1">
                             {r.warnings.map((w) => (
                               <Tooltip key={w} content={w}>
-                                <span className="inline-flex max-w-[11rem]">
-                                  <Pill tone="warn" className="whitespace-normal! py-1 leading-snug">
-                                    {w}
+                                <span className="inline-grid max-w-[11rem]">
+                                  <Pill tone="warn">
+                                    <span className="truncate">{w}</span>
                                   </Pill>
                                 </span>
                               </Tooltip>
@@ -667,32 +651,6 @@ export default function PayrollExport() {
         </div>
       </div>
     </div>
-  );
-}
-
-function FilterPill({
-  label,
-  active,
-  onClick,
-}: {
-  label: string;
-  active: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={cn(
-        "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
-        active
-          ? "border-os-accent/30 bg-os-accent/15 text-os-accent"
-          : "border-os-container text-os-grey hover:border-os-container-hi hover:text-foreground",
-      )}
-    >
-      {label}
-    </button>
   );
 }
 

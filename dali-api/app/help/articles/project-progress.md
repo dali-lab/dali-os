@@ -70,7 +70,7 @@ Select a story or an epic to open its panel beside the page. Stories keep notes,
 
 ## Filter and Display
 
-**Filter** narrows what the Board and List show: owner, story, **Overdue only** and **Dependencies**. Pick **Blocked** to see work that is waiting on something that isn't done, or **Blocking** to see work other open work is waiting on. A count on the button shows how many filters are on, and **Clear** removes them.
+**Filter** narrows what the Board and List show: owner, story, due (**Overdue**) and dependencies. Under **Dependencies**, pick **Blocked** to see work that is waiting on something that isn't done, or **Blocking** to see work other open work is waiting on. What is on shows as a chip beside the button. Remove one with its **x**, or remove them all with **Clear**.
 
 **Display** changes the layout. On the Board it sets what the columns group by (status, story or owner), which card details show, whether empty groups show, and **Show done**. On the List it chooses the columns, including **Blocked by**, which names what each task is waiting on. Your Display choices are remembered for you on that board.
 

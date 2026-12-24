@@ -1,8 +1,9 @@
+import { ClipboardCheck } from "lucide-react";
+import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
 import { useState } from "react";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
-import { Segmented } from "~/components/ui/Segmented";
 import { MultiSelect } from "~/components/ui/floating";
 import { useToast } from "~/components/ui/toast";
 import {
@@ -31,16 +32,22 @@ export function IntentGroupBar({
   onChange: (next: IntentFilter) => void;
 }) {
   return (
-    <Segmented<IntentFilter>
-      ariaLabel="Missing bids by intent"
-      value={value}
-      onChange={onChange}
-      className="self-start"
-      options={INTENT_FILTERS.map((f) => ({
-        value: f,
-        label: INTENT_FILTER_LABEL[f],
-        count: filterByIntent(people, f).length,
-      }))}
+    <FilterBar
+      columns={[
+        choiceFilter({
+          key: "intent",
+          label: "Intent",
+          icon: ClipboardCheck,
+          value: value === "all" ? null : value,
+          options: INTENT_FILTERS.filter((f) => f !== "all").map((f) => ({
+            value: f,
+            label: INTENT_FILTER_LABEL[f],
+            count: filterByIntent(people, f).length,
+          })),
+          onChange: (next) => onChange(next ?? "all"),
+        }),
+      ]}
+      count={filterCountText(filterByIntent(people, value).length, people.length, ["person", "people"])}
     />
   );
 }

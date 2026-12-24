@@ -45,7 +45,7 @@ For a closed term, the totals come from who was expected when it closed. Terms c
 
 ## Compare project bids with intent to work
 
-For project bids, **Missing** also includes anyone who said yes or unsure on intent to work for that term, even if they aren't on the active member list. Once anyone has answered intent to work for the term, the list starts on **Said yes**, the people who said they'll work this term and haven't bid. Switch to **Unsure**, **No intent response** or **Everyone** to see the rest. Under **Everyone**, each person shows what they answered.
+For project bids, **Missing** also includes anyone who said yes or unsure on intent to work for that term, even if they aren't on the active member list. Once anyone has answered intent to work for the term, the list starts filtered to **Said yes**, the people who said they'll work this term and haven't bid. Use **Filter** to pick **Unsure** or **No intent response**, or remove the filter to see everyone and what each person answered.
 
 Below the list, a line names anyone who bid without saying yes, so you can check with them.
 

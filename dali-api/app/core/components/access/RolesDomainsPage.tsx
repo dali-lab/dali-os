@@ -1,13 +1,13 @@
+import { Layers, Shield } from "lucide-react";
+import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
 import { buttonClasses } from "~/components/ui/Button";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { ChevronRight, Plus, Settings2, Trash2, X } from "lucide-react";
-import { Tabs } from "~/components/ui/Tabs";
 import { OsPageHeader } from "~/components/os-section";
 import { Avatar } from "~/components/ui/Avatar";
 import { Drawer } from "~/components/ui/Drawer";
 import { IconButton } from "~/components/ui/IconButton";
-import { SearchInput } from "~/components/ui/SearchInput";
 import { Segmented } from "~/components/ui/Segmented";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { Combobox, Select, Tooltip } from "~/components/ui/floating";
@@ -150,36 +150,36 @@ export function RolesDomainsPage({ data }: { data: Data }) {
         </div>
       </section>
 
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <SearchInput
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search by name, email or Core title"
-          containerClassName="w-full md:w-80"
-        />
-        <Tabs
-          size="sm"
-          label="Role"
-          className="no-scrollbar max-w-full overflow-x-auto"
-          items={(
-            [
-              ["all", "Everyone"],
-              ["admins", "Admin & staff"],
-              ["core", "Core"],
-              ["leads", "Domain leads"],
-            ] as const
-          ).map(([key, label]) => ({ label, count: count(key), active: role === key, onClick: () => setRole(key) }))}
-        />
-      </div>
-
-      {activeDomain && (
-        <p className="-mt-4 flex items-center gap-2 px-1 text-sm text-os-grey">
-          Showing people in <span className="font-semibold text-foreground">{activeDomain.name}</span>
-          <button type="button" onClick={() => setDomainId(null)} className="text-os-accent transition-colors hover:text-os-accent-hover">
-            Show all domains
-          </button>
-        </p>
-      )}
+      <FilterBar
+        search={{ value: query, onChange: setQuery, placeholder: "Search by name, email or Core title" }}
+        columns={[
+          choiceFilter({
+            key: "role",
+            label: "Role",
+            icon: Shield,
+            value: role === "all" ? null : role,
+            options: [
+              { value: "admins", label: "Admin and staff", count: count("admins") },
+              { value: "core", label: "Core", count: count("core") },
+              { value: "leads", label: "Domain leads", count: count("leads") },
+            ],
+            onChange: (next) => setRole(next ?? "all"),
+          }),
+          choiceFilter({
+            key: "domain",
+            label: "Domain",
+            icon: Layers,
+            value: domainId,
+            options: cards.map((d) => ({ value: d.id, label: d.name, count: domainRoster(data.members, d.id).people.length })),
+            onChange: setDomainId,
+          }),
+        ]}
+        onClearAll={() => {
+          setRole("all");
+          setDomainId(null);
+        }}
+        count={filterCountText(visible.length, data.members.length, ["person", "people"])}
+      />
 
       <div className={cn(os.panel, "relative no-scrollbar overflow-x-auto")}>
         <table className="w-full min-w-[820px]">

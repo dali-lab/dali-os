@@ -1,8 +1,12 @@
+import { PageRowControls } from "~/components/os-page";
 import { useMemo, useState } from "react";
-import { useSearchParamChoice } from "~/hooks/useSearchParamState";
+import { useSearchParamChoice, useSearchParamState } from "~/hooks/useSearchParamState";
 import { useFetcher, useRevalidator, useSearchParams } from "react-router";
-import { Clock, ExternalLink, Plus, Send, X } from "lucide-react";
-import { PageTabRow } from "~/components/os-page";
+import { ExternalLink, ListChecks, Info, Plus, X } from "lucide-react";
+import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import type { AnnouncementStatus } from "~/core/lib/announcements-sent.server";
+import type { StatusMeaning } from "~/lib/status-meaning";
 import { LoadMore } from "~/components/ui/Pager";
 import { fetchCursorPage, useLoadMore } from "~/hooks/useLoadMore";
 import { Drawer } from "~/components/ui/Drawer";
@@ -10,7 +14,7 @@ import { Toggle } from "~/components/ui/Toggle";
 import { DateField } from "~/components/ui/DateField";
 import { ToggleChip } from "~/components/ui/ToggleChip";
 import { IconButton } from "~/components/ui/IconButton";
-import { Combobox } from "~/components/ui/floating";
+import { Combobox, InfoTip } from "~/components/ui/floating";
 import { PersonPicker } from "~/components/ui/PersonPicker";
 import { useConfirmSubmit, useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
@@ -22,32 +26,39 @@ import { cn } from "~/lib/cn";
 import { TextInput } from "~/components/ui/TextInput";
 import { Button, buttonClasses } from "~/components/ui/Button";
 
-type Base = {
+export type AnnouncementItem = {
   id: string;
   title: string;
   body: string | null;
+  status: AnnouncementStatus;
+  lastError: string | null;
   author: string;
   audience: string;
   sendAt: string;
   dueAt: string | null;
   ccDartmouth: boolean;
   recipients: number;
+  completed: number;
 };
 
 export type AnnouncementsData = {
   members: { id: string; name: string; email: string | null }[];
   groups: { id: string; name: string; systemKey: string | null; memberCount: number }[];
   publishedForms: { id: string; name: string }[];
-  scheduled: (Base & { lastError: string | null })[];
-  sent: SentItem[];
+  pending: AnnouncementItem[];
+  sent: AnnouncementItem[];
   sentNextCursor: string | null;
-  sentTotal: number;
+  /** Announcements that match the search and filter, and all of them. */
+  matching: number;
+  total: number;
 };
 
-export type SentItem = Base & { completed: number };
-
-const VIEWS = ["scheduled", "sent"] as const;
-type View = (typeof VIEWS)[number];
+const STATUS: Record<AnnouncementStatus, { label: string; dot: StatusMeaning }> = {
+  scheduled: { label: "Scheduled", dot: "queued" },
+  sent: { label: "Sent", dot: "done" },
+  failed: { label: "Didn't send", dot: "stopped" },
+};
+const STATUSES = Object.keys(STATUS) as AnnouncementStatus[];
 
 const WHEN: Intl.DateTimeFormatOptions = { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" };
 const DAY: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" };
@@ -64,87 +75,96 @@ export function AnnouncementsPage({ data }: { data: AnnouncementsData }) {
   const seedFormId = data.publishedForms.some((f) => f.id === searchParams.get("formId"))
     ? searchParams.get("formId")!
     : "";
-  const [view, setView] = useSearchParamChoice<View>("view", VIEWS, "scheduled");
+  const [status, setStatus] = useSearchParamChoice<AnnouncementStatus | "">("view", STATUSES, "");
+  const [query, setQuery] = useSearchParamState("q", { debounceMs: 300 });
   const [composing, setComposing] = useState(Boolean(seedFormId));
-  const { items: sent, pager: sentPager } = useLoadMore<SentItem>({
+  const applied = new URLSearchParams();
+  for (const key of ["q", "view"]) if (searchParams.get(key)) applied.set(key, searchParams.get(key)!);
+  const { items: sent, pager } = useLoadMore<AnnouncementItem>({
     items: data.sent,
     nextCursor: data.sentNextCursor,
-    fetchPage: (cursor) => fetchCursorPage<SentItem>(`/api/announcements/sent?cursor=${encodeURIComponent(cursor)}`),
+    fetchPage: (cursor) => fetchCursorPage<AnnouncementItem>(`/api/announcements/sent?${new URLSearchParams([...applied, ["cursor", cursor]])}`),
     idOf: (a) => a.id,
-    total: data.sentTotal,
+    resetKey: applied.toString(),
+    total: data.matching - data.pending.length,
   });
-  const visible = view === "scheduled" ? data.scheduled : sent;
+  const items = [...data.pending, ...sent];
 
   return (
     <div className="flex flex-col gap-5">
-      <PageTabRow
-        label="Announcement status"
-        tabs={[
-          { label: "Scheduled", icon: Clock, count: data.scheduled.length, active: view === "scheduled", onClick: () => setView("scheduled") },
-          { label: "Sent", icon: Send, count: data.sentTotal, active: view === "sent", onClick: () => setView("sent") },
-        ]}
+      <PageRowControls
         controls={[
+          { kind: "custom", key: "about", label: "About", icon: Info, render: () => <InfoTip content="Announcements reach lab members in the app, by email and Slack DM, and land in their Tasks." /> },
           { key: "new", label: "New announcement", icon: Plus, primary: true, onClick: () => setComposing(true) },
         ]}
       />
+      <FilterBar
+        search={{ value: query, onChange: setQuery, placeholder: "Search announcements" }}
+        columns={[
+          choiceFilter({
+            key: "status",
+            label: "Status",
+            icon: ListChecks,
+            value: status || null,
+            options: STATUSES.map((value) => ({ value, label: STATUS[value].label })),
+            onChange: (next) => setStatus(next ?? ""),
+          }),
+        ]}
+        count={filterCountText(data.matching, data.total, ["announcement", "announcements"])}
+      />
 
-      <p className={os.bodyText}>
-        Announcements reach lab members in the app, by email and Slack DM, and land in their Tasks.
-      </p>
-
-      <ul className={os.panel}>
-        {visible.map((a, i) => (
-          <li
-            key={a.id}
-            className={cn(
-              "grid gap-4 px-6 py-5 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_auto] md:items-center",
-              i > 0 && "border-t border-os-container",
-            )}
-          >
-            <div className="min-w-0">
-              <p className="font-semibold text-foreground">{a.title}</p>
-              {a.body && <p className="mt-0.5 truncate text-sm text-os-grey">{a.body}</p>}
-              <p className="mt-1.5 text-xs text-os-muted">
-                {a.audience} · {a.author} ·{" "}
-                {view === "scheduled" ? `Sends ${fmt(a.sendAt, WHEN)}` : `Sent ${fmt(a.sendAt, DAY)}`}
-                {a.ccDartmouth && " · CC Dartmouth email"}
-              </p>
-              {"lastError" in a && a.lastError && (
-                <p className="mt-1 text-xs text-destructive">Didn't send: {a.lastError}</p>
+      {items.length === 0 ? (
+        data.total === 0 ? (
+          <EmptyState art="paper-plane" title="No announcements yet">
+            Announcements you send or schedule show up here.
+          </EmptyState>
+        ) : (
+          <EmptyState art="search" title="No announcements match">
+            Announcements that match the search and filter show up here.
+          </EmptyState>
+        )
+      ) : (
+        <ul className={os.panel}>
+          {items.map((a, i) => (
+            <li
+              key={a.id}
+              className={cn(
+                "grid gap-4 px-6 py-5 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_auto] md:items-center",
+                i > 0 && "border-t border-os-container",
               )}
-            </div>
-            {"completed" in a ? (
-              <Completion done={a.completed} total={a.recipients} due={a.dueAt} title={a.title} />
-            ) : (
-              <div className="text-sm text-os-grey">
-                {a.recipients} recipients
-                {a.dueAt && <span className="text-os-muted"> · due {fmt(a.dueAt, DAY)}</span>}
+            >
+              <div className="min-w-0">
+                <p className="flex flex-wrap items-center gap-2">
+                  <span className="min-w-0 truncate font-semibold text-foreground">{a.title}</span>
+                  <Pill dot={STATUS[a.status].dot}>{STATUS[a.status].label}</Pill>
+                </p>
+                {a.body && <p className="mt-0.5 truncate text-sm text-os-grey">{a.body}</p>}
+                <p className="mt-1.5 text-xs text-os-muted">
+                  {a.audience} · {a.author} ·{" "}
+                  {a.status === "sent" ? `Sent ${fmt(a.sendAt, DAY)}` : `${a.status === "failed" ? "Was due to send" : "Sends"} ${fmt(a.sendAt, WHEN)}`}
+                  {a.ccDartmouth && " · CC Dartmouth email"}
+                </p>
+                {a.lastError && <p className="mt-1 text-xs text-destructive">{a.lastError}</p>}
               </div>
-            )}
-            <div className="flex justify-start md:justify-end">
-              {"completed" in a ? (
-                <Pill dot={a.recipients > 0 && a.completed === a.recipients ? "done" : "unset"}>
-                  {a.recipients ? Math.round((a.completed / a.recipients) * 100) : 0}%
-                </Pill>
+              {a.status === "sent" ? (
+                <Completion done={a.completed} total={a.recipients} due={a.dueAt} title={a.title} />
               ) : (
-                !a.lastError && <CancelScheduled id={a.id} />
+                <div className="text-sm text-os-grey">
+                  {a.recipients} {a.recipients === 1 ? "recipient" : "recipients"}
+                  {a.dueAt && <span className="text-os-muted"> · due {fmt(a.dueAt, DAY)}</span>}
+                </div>
               )}
-            </div>
-          </li>
-        ))}
-        {visible.length === 0 && (
-          <li className="px-6 py-14 text-center text-sm text-os-muted">Nothing {view} yet.</li>
-        )}
-      </ul>
-      {view === "sent" && <LoadMore {...sentPager} />}
+              <div className="flex justify-start md:justify-end">{a.status === "scheduled" && <CancelScheduled id={a.id} />}</div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <LoadMore {...pager} />
 
       <Composer
         open={composing}
         onClose={() => setComposing(false)}
-        onDone={(scheduled) => {
-          setComposing(false);
-          setView(scheduled ? "scheduled" : "sent");
-        }}
+        onDone={() => setComposing(false)}
         data={data}
         seedFormId={seedFormId}
         seedAllMembers={searchParams.get("audience") === "all"}
@@ -257,7 +277,7 @@ export function Composer({
 }: {
   open: boolean;
   onClose: () => void;
-  onDone: (scheduled: boolean) => void;
+  onDone: () => void;
   data: AnnouncementsData;
   seedFormId: string;
   seedAllMembers: boolean;
@@ -362,7 +382,7 @@ export function Composer({
       toast.success(out.scheduled ? "Announcement scheduled" : `Sent to ${out.count ?? 0} people`);
       reset();
       revalidator.revalidate();
-      onDone(Boolean(out.scheduled));
+      onDone();
     } catch {
       toast.error("Network error. Try again.");
     } finally {

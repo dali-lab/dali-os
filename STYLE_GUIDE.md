@@ -14,7 +14,7 @@ Where it lives:
 | `dali-api/app/app.css`                          | The tokens (`--color-os-*`, `--radius-os-*`, `--font-os`), the light-mode palette, the accent, and the `.os-*` component rules                                  |
 | `dali-api/app/components/os-chrome.ts`          | `useOsChrome()`, the page dress as class strings, and `modalCardClass(size)`                                                                                    |
 | `dali-api/app/components/os-page.tsx`           | Hub-page parts: `PageTabRow`, `PageRowControls`, `DetailRow`, `DetailEditRow`, `OS_DETAIL_CARD`, `HeroClusterLabel`                                             |
-| `dali-api/app/components/ui/floating/styles.ts` | Popover, menu, select and filter-pill dress (`OS_SURFACE_CLASS`, `OS_PANEL_CLASS`, `OS_FILTER_PILL_CLASS`)                                                      |
+| `dali-api/app/components/ui/floating/styles.ts` | Popover, menu and select dress (`OS_SURFACE_CLASS`, `OS_PANEL_CLASS`)                                                      |
 | `dali-api/app/components/LayoutOS.tsx`          | The member shell: rail, page bar, mobile top bar and drawer, and the per-page accent                                                                            |
 | `dali-api/app/components/shell/`                | `Rail`, `PageBar` (+ `page-bar-slot.tsx`, `OverflowMenu`, `PageBarTitleCrumb`), `AreaTile`, `RailEdgeHandle`, `RoutedPage`, `rail-model.ts`                     |
 | `dali-api/app/lib/nav-areas.ts`                 | The nav sections and their area tones (`AREA_TONES`, `areaTint`, `areaInk`)                                                                                     |
@@ -540,19 +540,34 @@ Nothing is deleted, but the red button and the focus-on-Cancel are the point.
 
 `Select`, `Menu`, `ContextMenu`, `Popover`, `Combobox` and `MultiSelect`
 already wear `OS_PANEL_CLASS` / `OS_MENU_ITEM_CLASS`. A hand-rolled popover
-uses `chrome.popover` (`OS_SURFACE_CLASS`). Page toolbar filters use
-`OS_FILTER_PILL_CLASS` plus a width. The rail's area and account menus are the
-one exception: `osMenuClass` / `osMenuItemClass` in `os-shell-chrome.ts`.
+uses `chrome.popover` (`OS_SURFACE_CLASS`). The rail's area and account menus
+are the one exception: `osMenuClass` / `osMenuItemClass` in
+`os-shell-chrome.ts`.
 
-Picking a member is `PersonPicker` (`ui/PersonPicker.tsx`): `mode="multi"` is a searchable `MultiSelect` with removable chips, the default single mode is a `Combobox` that shows the chosen person and takes `onQueryChange` with `filterLocally={false}` when `people` comes from a search. Rows are an avatar, the name and a secondary line (email or handle). Don't hand-roll a member list; mixed pickers that add groups or typed addresses (the calendar `ParticipantPicker`) reuse `PersonLabel` for the member row.
+**People.** Picking a member is `PersonPicker` (`ui/PersonPicker.tsx`): `mode="multi"` is a searchable `MultiSelect` with removable chips, the default single mode is a `Combobox` that shows the chosen person and takes `onQueryChange` with `filterLocally={false}` when `people` comes from a search. Rows are an avatar, the name and a secondary line. Don't hand-roll a member list; mixed pickers that add groups or typed addresses reuse `PersonLabel` for the member row.
 
-A row of per-column filters (Filter button with count badge, pills, Clear all,
-result count) is `FilterBar` in `app/components/FilterBar.tsx`. Pass it columns
-with a `renderPicker`; `ColumnFilters` (value lists over rows) and the form
-results bar (`ResultsFilterBar`) are built on it. A single "Filters" button
-that opens a panel is `FiltersPopover` from `ui/filter-panel.tsx`, filled with
-`FilterField`, `FilterGroup`, `FilterToggleRow` and `FilterPill`, with
-`FilterCountBadge` and `FilterResetButton`.
+**Filters.** The row above a list is one component, `FilterBar`
+(`app/components/FilterBar.tsx`). It draws, in order: `lead` (a switch or
+picker that decides which list this is), search at 280px, the grey Filter
+button, a chip per applied filter, Clear, then at the right end the count and
+`end` (a list or board switch, exports, and the page's action when the page
+has no tabs).
+
+- Build columns with `choiceFilter` (one value), `listFilter` (several) or
+  `dateRangeFilter`. When filters come from the rows themselves, use
+  `ColumnFilters`, which draws the same row.
+- Chips are grey: 32px, 8px corners, a 1px `os-container-hi` line, the name in
+  `os-grey` and the value at 600. Never the section color.
+- Clear removes the filters and the search. A column marked `scope` (a term)
+  says what the page is about, so Clear leaves it.
+- The count comes from `filterCountText`: "18 applications", or "4 of 18
+  applications" when filtered.
+- Keep filters in the URL with `useSearchParamChoice`, `useSearchParamState`
+  or `useColumnFilters({ inUrl: true })`, so a filtered page can be linked.
+  Pass `resets: "page"` on a paged list. When a list loads in pages, the
+  search and filters run on the server.
+- A list of things with a status shows it on every row and offers a Status
+  filter. Unsent or active items come first, then newest first.
 
 ### 6.5 Status badges and chips
 

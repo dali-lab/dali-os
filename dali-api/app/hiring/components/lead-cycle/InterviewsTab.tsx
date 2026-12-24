@@ -1,3 +1,5 @@
+import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
+import { Layers, ListChecks } from "lucide-react";
 import { INTERVIEW_STATUS_TONES } from "~/hiring/lib/labels";
 import { useState } from "react";
 import { Link } from "react-router";
@@ -15,7 +17,7 @@ import { Pill } from "~/components/ui/Pill";
 import { SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
 import { NoInterviewsState } from "~/hiring/components/HiringEmptyStates";
 import { ConfidentialityGate } from "~/hiring/components/ConfidentialityGate";
-import { DURATION_OPTIONS, BUFFER_OPTIONS, HOUR_OPTIONS, formatHour, BookableSlotsCard, FilterSelect, CoverageHeatmap } from "~/hiring/components/lead-cycle/InterviewCoverage";
+import { DURATION_OPTIONS, BUFFER_OPTIONS, HOUR_OPTIONS, formatHour, BookableSlotsCard, CoverageHeatmap } from "~/hiring/components/lead-cycle/InterviewCoverage";
 import { RoomHoldConflictModal } from "~/hiring/components/lead-cycle/LeadCycleModals";
 import { reassignInterviewer, type ReassignTarget } from "~/hiring/components/lead-cycle/interview-actions";
 import type { LeadCycleDataState } from "~/hiring/components/lead-cycle/use-lead-cycle-data";
@@ -206,38 +208,27 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
     <div className="flex flex-col gap-6">
       <SetupCard
         title="Schedule"
-        description={
-          totalAll === 0
-            ? undefined
-            : filtersActive
-              ? `Showing ${totalRows} of ${totalAll}.`
-              : `${totalAll} applicant${totalAll === 1 ? '' : 's'}.`
-        }
       >
         {hasAnyRows && (
-          <div className="flex flex-wrap items-center gap-3">
-            {showDomainFilter && (
-              <FilterSelect label="Domain" value={interviewDomainFilter} onChange={setInterviewDomainFilter} allLabel="All domains" values={availableDomains} />
-            )}
-            {showStatusFilter && (
-              <FilterSelect label="Status" value={interviewStatusFilter} onChange={setInterviewStatusFilter} allLabel="All statuses" values={availableStatuses} />
-            )}
-            {filtersActive && (
-              <button
-                type="button"
-                onClick={() => { setInterviewDomainFilter('all'); setInterviewStatusFilter('all') }}
-                className={buttonClasses('ghost')}
-              >
-                Clear
-              </button>
-            )}
-            <Checkbox
-              checked={showCancelledInterviews}
-              onChange={(e) => setShowCancelledInterviews(e.target.checked)}
-              label={`Show cancelled${hiddenCancelledCount > 0 && !showCancelledInterviews ? ` (${hiddenCancelledCount})` : ''}`}
-              className="text-sm text-os-grey select-none"
-            />
-          </div>
+          <FilterBar
+            columns={[
+              ...(showDomainFilter
+                ? [choiceFilter({ key: 'domain', label: 'Domain', icon: Layers, value: interviewDomainFilter === 'all' ? null : interviewDomainFilter, options: availableDomains.map(asOption), onChange: (v) => setInterviewDomainFilter(v ?? 'all') })]
+                : []),
+              ...(showStatusFilter
+                ? [choiceFilter({ key: 'status', label: 'Status', icon: ListChecks, value: interviewStatusFilter === 'all' ? null : interviewStatusFilter, options: availableStatuses.map(asOption), onChange: (v) => setInterviewStatusFilter(v ?? 'all') })]
+                : []),
+            ]}
+            count={filterCountText(totalRows, totalAll, ['applicant', 'applicants'])}
+            end={
+              <Checkbox
+                checked={showCancelledInterviews}
+                onChange={(e) => setShowCancelledInterviews(e.target.checked)}
+                label={`Show cancelled${hiddenCancelledCount > 0 && !showCancelledInterviews ? ` (${hiddenCancelledCount})` : ''}`}
+                className="text-sm text-os-grey select-none"
+              />
+            }
+          />
         )}
         {!hasAnyRows && <NoInterviewsState filtered={false} />}
         {hasAnyRows && (
@@ -429,6 +420,8 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
     </div>
   );
 }
+
+const asOption = (v: string) => ({ value: v, label: v })
 
 export function InterviewsTab({
   data,

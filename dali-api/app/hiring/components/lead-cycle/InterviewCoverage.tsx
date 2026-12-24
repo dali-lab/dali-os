@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { cn } from "~/lib/cn";
-import { Select, type SelectOption } from "~/components/ui/floating";
 import { useOsChrome } from "~/components/os-chrome";
 import { buttonClasses } from "~/components/ui/Button";
 import { SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
@@ -80,27 +79,6 @@ export function BookableSlotsCard({ coverage }: { coverage: CoverageData | null 
         </div>
       )}
     </SetupCard>
-  )
-}
-
-// A list filter: "all" plus each value present in the list.
-export function FilterSelect({ label, value, onChange, allLabel, values }: {
-  label: string
-  value: string
-  onChange: (v: string) => void
-  allLabel: string
-  values: string[]
-}) {
-  return (
-    <div className="w-48">
-      <Select
-        ariaLabel={label}
-        value={value}
-        onChange={onChange}
-        options={[{ value: 'all', label: allLabel }, ...values.map((v): SelectOption => ({ value: v, label: v }))]}
-        buttonClassName="w-full"
-      />
-    </div>
   )
 }
 

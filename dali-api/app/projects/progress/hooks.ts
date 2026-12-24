@@ -1,5 +1,6 @@
+import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
-import { useSearchParams, type SetURLSearchParams } from "react-router";
+import { type SetURLSearchParams } from "react-router";
 import { recordPanelWriteOptions } from "~/components/side-panel/use-side-panel";
 import { useFeatureFlag } from "~/components/FeatureFlags";
 import { useProgress } from "./context";
@@ -51,7 +52,7 @@ const URL_WRITE = { replace: true, preventScrollReset: true } as const;
 type WriteOptions = Parameters<SetURLSearchParams>[1];
 
 function useParamWriter(options: () => WriteOptions = () => URL_WRITE) {
-  const [, setSearchParams] = useSearchParams();
+  const [, setSearchParams] = useQueuedSearchParams();
   return useCallback(
     (mutate: (params: URLSearchParams) => void) =>
       setSearchParams((prev) => {
@@ -75,7 +76,7 @@ export function useProgressView(): {
 } {
   const { boardKind } = useProgress();
   const unified = useFeatureFlag("epic-story-management");
-  const [params] = useSearchParams();
+  const [params] = useQueuedSearchParams();
   const write = useParamWriter();
   const { prefs } = useDisplayPrefs();
   const view = parseView(params.get(PARAMS.view), boardKind, unified);
@@ -130,7 +131,7 @@ export type SprintSelection = {
 export function useSprintSelection(): SprintSelection {
   const { data } = useProgress();
   const { view } = useProgressView();
-  const [params] = useSearchParams();
+  const [params] = useQueuedSearchParams();
   const write = useParamWriter();
   const all = allSprintsAvailable(view) && isAllSprintsParam(params.get(PARAMS.sprint));
   const sprints = useMemo(() => flattenSprints(data.terms), [data.terms]);
@@ -180,7 +181,7 @@ export function useDueFilter(): {
   scope: <T extends { dueAt: string | null; status: ProgressTask["status"] }>(tasks: readonly T[]) => T[];
 } {
   const { boardKind, data } = useProgress();
-  const [params] = useSearchParams();
+  const [params] = useQueuedSearchParams();
   const write = useParamWriter();
   const due = parseDue(params.get(PARAMS.due));
   const active = usesDueFilter(boardKind);
@@ -202,7 +203,7 @@ export function useBoardFilters(): {
 } {
   const { boardKind, data } = useProgress();
   const attentionOn = !!data.attention;
-  const [params] = useSearchParams();
+  const [params] = useQueuedSearchParams();
   const write = useParamWriter();
   const paramString = params.toString();
   const filters = useMemo(
@@ -269,7 +270,7 @@ export function useDisplayPrefs(boardKind?: BoardKind): {
   const ctx = useProgress();
   const kind = boardKind ?? ctx.boardKind;
   const boardId = ctx.projectId;
-  const [params] = useSearchParams();
+  const [params] = useQueuedSearchParams();
   const write = useParamWriter();
   const stored = useSyncExternalStore(
     subscribeDisplay,
@@ -354,7 +355,7 @@ export function useSidePanel(): {
   openEpic: (id: string) => void;
   close: () => void;
 } {
-  const [params] = useSearchParams();
+  const [params] = useQueuedSearchParams();
   const write = useParamWriter();
   const side = params.get(PARAMS.side);
   const alias = params.get(PARAMS.taskAlias);

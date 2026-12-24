@@ -44,7 +44,7 @@ Set when the banner starts and stops showing. A published banner is **Scheduled*
 
 ## Stats
 
-The banners list shows views, clicks and how many people hid each banner for the day. Use the eye button on a row to preview a banner.
+The banners list puts live and scheduled banners first, then drafts and ended ones. Search by name, or use **Filter** to pick a status. The list shows views, clicks and how many people hid each banner for the day. Use the eye button on a row to preview a banner.
 
 ## Show until they fill a form
 

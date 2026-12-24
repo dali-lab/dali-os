@@ -4,11 +4,16 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 
 const navigate = vi.fn();
-vi.mock("react-router", () => ({ useNavigate: () => navigate }));
+vi.mock("react-router", () => ({
+  useNavigate: () => navigate,
+  Link: ({ to, prefetch: _p, preventScrollReset: _s, ...rest }: { to: string; prefetch?: string; preventScrollReset?: boolean }) => <a href={to} {...rest} />,
+}));
 vi.mock("~/components/ui/Avatar", () => ({ Avatar: () => null }));
 const search = vi.hoisted(() => vi.fn((_props: { filters: unknown }) => null));
 vi.mock("../GallerySearch", () => ({ GallerySearch: search }));
-vi.mock("../GalleryFilterMenu", () => ({ GalleryFilterMenu: () => null }));
+vi.mock("../GalleryFilterMenu", () => ({
+  useGalleryFilterColumns: () => [{ key: "by", label: "Person", count: 1, summary: "Ada", onClear: () => {}, renderPicker: () => null }],
+}));
 
 import { GalleryNavRow, GalleryPostButton } from "../GalleryNavRow";
 import type { GalleryPerson } from "~/community/lib/gallery.server";
@@ -46,55 +51,12 @@ describe("GalleryNavRow", () => {
     expect(onPost).toHaveBeenCalledOnce();
   });
 
-  it("shows no person chip on the unfiltered feed", () => {
-    act(() => root.render(<GalleryNavRow onPost={() => {}} />));
-    expect(button("Stop showing only Ada's posts")).toBeUndefined();
-  });
-
-  it("clears a person filter back to the feed, keeping the search", () => {
+  it("Clear drops the filters and keeps the search", () => {
     act(() =>
-      root.render(
-        <GalleryNavRow
-          person={ada}
-          results={{ q: "lab", people: [], posts: [] }}
-          onPost={() => {}}
-        />,
-      ),
+      root.render(<GalleryNavRow person={ada} term="24S" results={{ q: "lab", people: [], posts: [] }} onPost={() => {}} />),
     );
-
-    expect(container.textContent).toContain("Ada");
-    act(() => button("Stop showing only Ada's posts")!.click());
-    expect(navigate).toHaveBeenCalledWith("/community/gallery?q=lab");
-  });
-
-  it("has no Mine segment", () => {
-    act(() => root.render(<GalleryNavRow onPost={() => {}} />));
-    const radios = [...container.querySelectorAll("[role=radio]")].map((r) => r.textContent);
-    expect(radios).toEqual(["All", "Albums"]);
-  });
-
-  it("labels your own person pill You", () => {
-    act(() => root.render(<GalleryNavRow person={ada} userId="u1" onPost={() => {}} />));
-    expect(container.textContent).toContain("You");
-    expect(container.textContent).not.toContain("Ada");
-    expect(button("Stop showing only your posts")).toBeDefined();
-  });
-
-  it("shows a term pill that clears back to the person and search", () => {
-    act(() =>
-      root.render(
-        <GalleryNavRow person={ada} term="24S" results={{ q: "lab", people: [], posts: [] }} onPost={() => {}} />,
-      ),
-    );
-    expect(container.textContent).toContain("24S");
-    act(() => button("Stop showing only 24S")!.click());
-    expect(navigate).toHaveBeenLastCalledWith("/community/gallery?by=u1&q=lab");
-  });
-
-  it("keeps the term when the person pill is cleared", () => {
-    act(() => root.render(<GalleryNavRow person={ada} term="24S" onPost={() => {}} />));
-    act(() => button("Stop showing only Ada's posts")!.click());
-    expect(navigate).toHaveBeenLastCalledWith("/community/gallery?term=24S");
+    act(() => button("Clear")!.click());
+    expect(navigate).toHaveBeenLastCalledWith("/community/gallery?q=lab");
   });
 
   it("hands search the person and term to keep", () => {
@@ -103,22 +65,22 @@ describe("GalleryNavRow", () => {
   });
 });
 
-describe("GalleryNavRow albums", () => {
-  it("goes to the albums grid from the Albums segment", () => {
-    act(() => root.render(<GalleryNavRow onPost={() => {}} />));
-    act(() => button("Albums")!.click());
-    expect(navigate).toHaveBeenLastCalledWith("/community/gallery?view=albums");
+describe("GalleryNavRow tabs", () => {
+  const tabs = () => [...container.querySelectorAll<HTMLAnchorElement>("nav a")];
+
+  it("links Posts, keeping the search, and Albums", () => {
+    act(() => root.render(<GalleryNavRow results={{ q: "lab", people: [], posts: [] }} onPost={() => {}} />));
+    expect(tabs().map((t) => [t.textContent, t.getAttribute("href")])).toEqual([
+      ["Posts", "/community/gallery?q=lab"],
+      ["Albums", "/community/gallery?view=albums"],
+    ]);
+    expect(tabs()[0].getAttribute("aria-current")).toBe("page");
   });
 
-  it("marks Albums active on the grid and on an album page, and goes back to All from there", () => {
+  it("marks Albums on the grid and on an album page", () => {
     act(() => root.render(<GalleryNavRow albums postLabel="Add photos" onPost={() => {}} />));
-    const radio = (name: string) =>
-      [...container.querySelectorAll("[role=radio]")].find((b) => b.textContent === name)!;
-    expect(radio("Albums").getAttribute("aria-checked")).toBe("true");
-    expect(radio("All").getAttribute("aria-checked")).toBe("false");
+    expect(tabs().map((t) => t.getAttribute("aria-current"))).toEqual([null, "page"]);
     expect(button("Add photos")).toBeDefined();
-    act(() => button("All")!.click());
-    expect(navigate).toHaveBeenLastCalledWith("/community/gallery");
   });
 });
 

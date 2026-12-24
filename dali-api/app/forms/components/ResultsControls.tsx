@@ -1,5 +1,6 @@
-import { Download } from "lucide-react";
-import { Segmented } from "~/components/ui/Segmented";
+import { useSearchParams } from "react-router";
+import { ChartColumn, ClipboardList, Download, Inbox, type LucideIcon } from "lucide-react";
+import { Tabs } from "~/components/ui/Tabs";
 import { buttonClasses } from "~/components/ui/Button";
 import { Tooltip } from "~/components/ui/floating";
 
@@ -20,30 +21,36 @@ export function resultsViewParams(
   return next;
 }
 
-export function ResultsSwitch({
+export function ResultsTabs({
   view,
+  versionNumber,
   responseCount,
   byline,
-  onChange,
 }: {
   view: ResultsView;
+  versionNumber: number;
   responseCount: number;
   byline: string;
-  onChange: (view: ResultsView) => void;
 }) {
+  const [searchParams] = useSearchParams();
+  const tab = (to: ResultsView, label: string, icon: LucideIcon, count?: number) => ({
+    label,
+    icon,
+    count,
+    active: view === to,
+    href: `?${resultsViewParams(searchParams, to, versionNumber)}`,
+  });
   return (
-    <div className="flex items-center gap-3">
-      <Segmented
-        ariaLabel="Form view"
-        value={view}
-        onChange={onChange}
-        options={[
-          { value: "questions", label: "Questions" },
-          { value: "summary", label: "Summary" },
-          { value: "responses", label: "Responses", count: responseCount },
+    <div className="flex flex-col gap-2">
+      <Tabs
+        label="Form view"
+        items={[
+          tab("questions", "Questions", ClipboardList),
+          tab("summary", "Summary", ChartColumn),
+          tab("responses", "Responses", Inbox, responseCount),
         ]}
       />
-      <span className="text-xs text-muted-foreground">{byline}</span>
+      <p className="text-xs text-os-muted">{byline}</p>
     </div>
   );
 }

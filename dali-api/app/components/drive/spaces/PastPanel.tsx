@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import { CalendarDays, FolderKanban, Lock, User } from "lucide-react";
-import { SearchInput } from "~/components/ui/SearchInput";
 import { ColumnFilters, useColumnFilters, type FilterColumn } from "~/projects/components/ColumnFilters";
 import { groupPastByTerm, pastMembersLabel, pastRowLine, type PastSpace } from "~/drive/lib/space-ui";
 import { SpaceTile } from "./SpaceTile";
@@ -46,25 +45,16 @@ export function PastPanel({ onOpenSpace }: { onOpenSpace: (space: PastSpace) => 
           Spaces from projects and courses that have ended. You can open, search and copy anything here, but nothing can be edited.
         </p>
       </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <SearchInput
-          data-testid="past-search"
-          aria-label="Search past spaces"
-          placeholder="Search past spaces"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          containerClassName="min-w-[260px] max-w-[420px] flex-1"
+      <div data-testid="past-filters">
+        <ColumnFilters
+          search={{ value: query, onChange: setQuery, placeholder: "Search past spaces" }}
+          columns={PAST_COLUMNS}
+          rows={rows}
+          filters={columnFilters.filters}
+          onChange={columnFilters.setFilters}
+          shownCount={filtered.length}
+          noun={["space", "spaces"]}
         />
-        <div data-testid="past-filters" className="min-w-[220px] flex-1">
-          <ColumnFilters
-            columns={PAST_COLUMNS}
-            rows={rows}
-            filters={columnFilters.filters}
-            onChange={columnFilters.setFilters}
-            shownCount={filtered.length}
-            noun={["space", "spaces"]}
-          />
-        </div>
       </div>
       {fetched.status === "error" && <p className="text-[13px] text-muted-foreground">Couldn't load past spaces.</p>}
       {fetched.status === "ready" && groups.length === 0 && <p className="text-[13px] text-muted-foreground">No past spaces match.</p>}

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { appliedFilters, filterOptions, openFilter, pickFilter, removeFilter } from "~/components/__tests__/filter-bar-helpers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -274,26 +275,23 @@ describe("project bids", () => {
     d.row.binding = binding({ published: true, closedAt: null, otherBidFormIds: [] }) as never;
     return d;
   };
-  const radio = (label: string) =>
-    [...document.querySelectorAll<HTMLElement>("[role='radio']")].find((r) => r.textContent?.startsWith(label))!;
-
   it("starts the missing list on people who said yes, with a count per intent group", async () => {
     const el = await mount(bidsData(), "/core/term-forms/project-bids?term=t27w&view=missing");
     expect(el.textContent).toContain("Ada Yes");
     expect(el.textContent).toContain("Kim Yes");
     expect(el.textContent).not.toContain("Lin Unsure");
     expect(el.textContent).not.toContain("Ola Off");
-    expect(radio("Said yes").getAttribute("aria-checked")).toBe("true");
-    expect(radio("Said yes").textContent).toContain("2");
-    expect(radio("Unsure").textContent).toContain("1");
-    expect(radio("Everyone").textContent).toContain("4");
     expect(button("Remind 2 people")).toBeDefined();
+    expect(appliedFilters()).toEqual({ Intent: "Said yes" });
+    expect(el.textContent).toContain("2 of 4 people");
+    await openFilter("Intent");
+    expect(filterOptions()).toEqual(["Said yes2", "Unsure1", "No intent response0"]);
   });
 
-  it("shows each person's intent only under Everyone", async () => {
+  it("shows each person's intent only when the filter is off", async () => {
     const el = await mount(bidsData(), "/core/term-forms/project-bids?term=t27w&view=missing");
     expect(el.textContent).not.toContain("Said no");
-    await act(async () => radio("Everyone").click());
+    await removeFilter("Intent");
     expect(el.textContent).toContain("Ola Off");
     expect(el.textContent).toContain("Said no");
     expect(button("Remind 4 people")).toBeDefined();
@@ -310,7 +308,7 @@ describe("project bids", () => {
     const fetchMock = vi.fn().mockResolvedValue(Response.json({ ok: true, sent: 1 }));
     vi.stubGlobal("fetch", fetchMock);
     await mount(bidsData(), "/core/term-forms/project-bids?term=t27w&view=missing");
-    await act(async () => radio("Unsure").click());
+    await pickFilter("Intent", "Unsure");
     await act(async () => button("Remind 1 person")!.click());
     expect(document.body.textContent).toContain("Lin Unsure");
     await act(async () => button("Send reminder")!.click());
@@ -342,7 +340,7 @@ describe("project bids", () => {
     const d = bidsData({ hasIntent: false });
     const el = await mount(d, "/core/term-forms/project-bids?term=t27w&view=missing");
     expect(el.textContent).toContain("Ola Off");
-    expect(radio("Said yes")).toBeUndefined();
+    expect(document.querySelector("[data-slot=filter-bar]")).toBeNull();
   });
 });
 

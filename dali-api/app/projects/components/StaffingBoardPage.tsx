@@ -1,15 +1,15 @@
+import { Layers } from "lucide-react";
 import { useMemo, useState, type ComponentProps, type ReactNode } from "react";
 import { useFilteredList } from "~/hooks/useFilteredList";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { Button } from "~/components/ui/Button";
-import { SearchInput } from "~/components/ui/SearchInput";
 import { TermFilter } from "~/components/TermFilter";
 import { useOsChrome } from "~/components/os-chrome";
 import { ColumnFilters, useColumnFilters } from "~/projects/components/ColumnFilters";
 import { BoardCsvLink, BoardTable, type BoardRow } from "~/projects/components/BoardTable";
 import { BoardSettings } from "~/projects/components/BoardSettings";
 import { AddResponseDialog } from "~/projects/components/AddResponseDialog";
-import { DomainFilter } from "~/projects/components/DomainFilter";
+import { choiceFilter } from "~/components/FilterBar";
 import type { Slot } from "~/projects/lib/form-slots";
 import type { SlotBoardLoad } from "~/projects/lib/slot-board-page.server";
 import type { ResolvedRow } from "~/projects/lib/submission-view.server";
@@ -127,34 +127,38 @@ function Loaded<R extends Row>({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-3">
-        <SearchInput
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search by name or email"
-          aria-label="Search submissions"
-          containerClassName="flex-1 min-w-[200px] max-w-[420px]"
-        />
-        {!termForm && <TermFilter terms={data.termOptions} selected={data.selectedTerm} />}
-        <DomainFilter domains={domains} value={domainId} onChange={setDomainId} />
-        <div className="min-w-[220px] flex-1">
-          <ColumnFilters
-            columns={data.tableColumns}
-            rows={data.submissions}
-            filters={columnFilters.filters}
-            onChange={columnFilters.setFilters}
-            shownCount={filtered.length}
-          />
-        </div>
-        {!data.noFormConnected && (
-          <BoardCsvLink slot={slot} matching={filtered.length} total={data.submissions.length} />
-        )}
-        {!termForm && data.canManage && data.cycle.id && data.binding && (
-          <Button variant="secondary" onClick={() => setAdding(true)}>
-            Add response
-          </Button>
-        )}
-      </div>
+      <ColumnFilters
+        lead={!termForm && <TermFilter terms={data.termOptions} selected={data.selectedTerm} />}
+        search={{ value: search, onChange: setSearch, placeholder: "Search by name or email", label: "Search submissions" }}
+        extraColumns={[
+          choiceFilter({
+            key: "domain",
+            label: "Domain",
+            icon: Layers,
+            value: domainId || null,
+            options: domains.map((d) => ({ value: d.id, label: d.name })),
+            onChange: (id) => setDomainId(id ?? ""),
+          }),
+        ]}
+        columns={data.tableColumns}
+        rows={data.submissions}
+        filters={columnFilters.filters}
+        onChange={columnFilters.setFilters}
+        shownCount={filtered.length}
+        noun={["response", "responses"]}
+        end={
+          <>
+            {!data.noFormConnected && (
+              <BoardCsvLink slot={slot} matching={filtered.length} total={data.submissions.length} />
+            )}
+            {!termForm && data.canManage && data.cycle.id && data.binding && (
+              <Button variant="secondary" onClick={() => setAdding(true)}>
+                Add response
+              </Button>
+            )}
+          </>
+        }
+      />
 
       <div className="overflow-hidden rounded-os-card bg-os-card border border-os-container">
         {data.noFormConnected ? (

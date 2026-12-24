@@ -3,9 +3,11 @@ import { Z } from "~/components/ui/z";
 import { ChevronDown, ChevronRight, ListFilter, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Button } from "~/components/ui/Button";
-import { Popover } from "~/components/ui/floating";
+import { DateField } from "~/components/ui/DateField";
+import { MultiSelectList, Popover, type MultiSelectOption, type SelectOption } from "~/components/ui/floating";
 import { isInFloatingLayer } from "~/components/ui/floating/outside";
 import { OS_PANEL_CLASS, OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
+import { SearchInput } from "~/components/ui/SearchInput";
 import { cn } from "~/lib/cn";
 
 export type FilterBarColumn = {
@@ -24,9 +26,120 @@ export type FilterBarColumn = {
   status?: string;
   /** Removes this column's filter. */
   onClear: () => void;
+  /** Says which data the page is about (a term), so Clear leaves it alone. */
+  scope?: boolean;
   /** The picker body, shown in the menu's second stage and in the pill's popover. */
   renderPicker: (opts: { autoFocus: boolean }) => ReactNode;
 };
+
+export type FilterSearch = { value: string; onChange: (value: string) => void; placeholder: string; label?: string };
+
+type ChoiceOption<T extends string> = SelectOption<T> & { count?: number };
+
+const toListOptions = <T extends string>(options: readonly ChoiceOption<T>[]): MultiSelectOption<T>[] =>
+  options.map(({ count, ...option }) => ({
+    ...option,
+    trailing:
+      count === undefined ? undefined : (
+        <span className="ml-auto pl-2 text-xs tabular-nums text-os-muted">{count}</span>
+      ),
+  }));
+
+/** A filter that holds one value, or none. */
+export function choiceFilter<T extends string>({
+  value,
+  options,
+  onChange,
+  ...column
+}: Pick<FilterBarColumn, "key" | "label" | "icon" | "scope"> & {
+  value: T | null;
+  options: readonly ChoiceOption<T>[];
+  onChange: (next: T | null) => void;
+}): FilterBarColumn {
+  return {
+    ...column,
+    count: value === null ? 0 : 1,
+    summary: options.find((o) => o.value === value)?.label ?? value ?? "",
+    onClear: () => onChange(null),
+    renderPicker: ({ autoFocus }) => (
+      <MultiSelectList
+        values={value === null ? [] : [value]}
+        options={toListOptions(options)}
+        onToggle={(v) => onChange(v === value ? null : v)}
+        ariaLabel={column.label}
+        searchPlaceholder={`Search ${column.label.toLowerCase()}`}
+        autoFocus={autoFocus}
+      />
+    ),
+  };
+}
+
+export function listFilter<T extends string>({
+  values,
+  options,
+  onChange,
+  ...column
+}: Pick<FilterBarColumn, "key" | "label" | "icon" | "scope"> & {
+  values: readonly T[];
+  options: readonly ChoiceOption<T>[];
+  onChange: (next: T[]) => void;
+}): FilterBarColumn {
+  const names = values.map((v) => options.find((o) => o.value === v)?.label ?? v);
+  return {
+    ...column,
+    count: values.length,
+    summary: names.length <= 2 ? names.join(", ") : `${names[0]} +${names.length - 1}`,
+    detail: names.join(", "),
+    onClear: () => onChange([]),
+    renderPicker: ({ autoFocus }) => (
+      <MultiSelectList
+        values={[...values]}
+        options={toListOptions(options)}
+        onToggle={(v) => onChange(values.includes(v) ? values.filter((x) => x !== v) : [...values, v])}
+        onClear={() => onChange([])}
+        clearLabel={`Clear ${column.label.toLowerCase()}`}
+        ariaLabel={column.label}
+        searchPlaceholder={`Search ${column.label.toLowerCase()}`}
+        autoFocus={autoFocus}
+      />
+    ),
+  };
+}
+
+const DAY: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" };
+const dayText = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", DAY);
+
+/** Between two days (YYYY-MM-DD), either of them open. */
+export function dateRangeFilter({
+  from,
+  to,
+  onChange,
+  ...column
+}: Pick<FilterBarColumn, "key" | "label" | "icon"> & {
+  from: string;
+  to: string;
+  onChange: (next: { from: string; to: string }) => void;
+}): FilterBarColumn {
+  return {
+    ...column,
+    count: from || to ? 1 : 0,
+    status: "1 applied",
+    summary: from && to ? `${dayText(from)} to ${dayText(to)}` : from ? `From ${dayText(from)}` : to ? `Until ${dayText(to)}` : "",
+    onClear: () => onChange({ from: "", to: "" }),
+    renderPicker: () => (
+      <div className="flex flex-col gap-2 p-1.5">
+        <DateField mode="date" ariaLabel={`${column.label} from`} placeholder="From" value={from} onChange={(v) => onChange({ from: v, to })} />
+        <DateField mode="date" ariaLabel={`${column.label} to`} placeholder="To" value={to} onChange={(v) => onChange({ from, to: v })} />
+      </div>
+    ),
+  };
+}
+
+/** "18 applications", or "4 of 18 applications" when some are filtered out. */
+export function filterCountText(shown: number, total: number, [one, many]: readonly [string, string]) {
+  const number = shown === total ? `${total}` : `${shown} of ${total}`;
+  return `${number} ${total === 1 ? one : many}`;
+}
 
 function useDismiss(ref: RefObject<HTMLElement | null>, open: boolean, onClose: () => void) {
   useEffect(() => {
@@ -54,15 +167,25 @@ const MENU_CLASS = cn(
   OS_SURFACE_CLASS,
 );
 
+/** The row above a list: search, Filter and what it applies, then the count and `end`. */
 export function FilterBar({
   columns,
   onClearAll,
+  search,
+  lead,
   count,
+  end,
 }: {
   columns: FilterBarColumn[];
-  onClearAll: () => void;
-  /** Right-aligned line, e.g. "12 of 49 responses". */
+  /** Defaults to clearing each column. */
+  onClearAll?: () => void;
+  search?: FilterSearch;
+  /** Before the search: a switch or term picker that decides which list this is. */
+  lead?: ReactNode;
+  /** Right-aligned line from `filterCountText`. */
   count?: ReactNode;
+  /** After the count: a list or board switch, exports, the page's action when it has no tabs. */
+  end?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [stageKey, setStageKey] = useState<string | null>(null);
@@ -76,23 +199,38 @@ export function FilterBar({
   const stage = columns.find((c) => c.key === stageKey) ?? null;
   const active = columns.filter((c) => c.count > 0);
   const activeCount = active.reduce((n, c) => n + c.count, 0);
+  const clearable = active.some((c) => !c.scope) || !!search?.value;
+  const clear = () => {
+    if (onClearAll) onClearAll();
+    else for (const c of active) if (!c.scope) c.onClear();
+    if (search?.value) search.onChange("");
+  };
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div data-slot="filter-bar" className="flex min-w-0 flex-wrap items-center gap-2">
+      {lead}
+      {search && (
+        <SearchInput
+          value={search.value}
+          onChange={(e) => search.onChange(e.target.value)}
+          placeholder={search.placeholder}
+          aria-label={search.label ?? search.placeholder}
+          containerClassName="min-w-[160px] flex-1 sm:w-[280px] sm:flex-none"
+        />
+      )}
+      {columns.length > 0 && (
       <div ref={ref} className="relative">
         <Button
           variant="secondary"
-          disabled={columns.length === 0}
-          title={columns.length === 0 ? "No columns to filter yet" : undefined}
           onClick={() => (open ? close() : setOpen(true))}
           aria-haspopup="menu"
           aria-expanded={open}
-          className={cn("h-8", open && "border-os-container-hi bg-os-hover")}
+          className={open ? "bg-os-btn-hover" : undefined}
         >
           <ListFilter className="h-4 w-4" aria-hidden />
           Filter
           {activeCount > 0 && (
-            <span className="-mr-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-os-accent px-1.5 text-xs font-bold text-os-on-accent">
+            <span className="-mr-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-os-container px-1.5 text-xs font-bold text-foreground">
               {activeCount}
             </span>
           )}
@@ -112,7 +250,7 @@ export function FilterBar({
                 {col.prefix && <span className="shrink-0 text-xs text-os-muted">{col.prefix}</span>}
                 <span className="truncate">{col.label}</span>
                 <span className="ml-auto flex items-center gap-1.5">
-                  {col.count > 0 && <span className="text-xs font-semibold text-os-accent">{col.count}</span>}
+                  {col.count > 0 && <span className="text-xs font-semibold text-foreground">{col.count}</span>}
                   <ChevronRight className="h-3.5 w-3.5 text-os-muted" aria-hidden />
                 </span>
               </button>
@@ -133,7 +271,7 @@ export function FilterBar({
                 {stage.label}
               </span>
               {stage.count > 0 && (
-                <span className="text-xs font-semibold text-os-accent">
+                <span className="text-xs font-semibold text-foreground">
                   {stage.status ?? `${stage.count} selected`}
                 </span>
               )}
@@ -144,30 +282,34 @@ export function FilterBar({
           </div>
         )}
       </div>
-
-      {active.length > 0 && <span className="mx-0.5 h-5 w-px bg-os-container" aria-hidden />}
+      )}
 
       {active.map((col) => (
-        <FilterPill key={col.key} column={col} />
+        <FilterChip key={col.key} column={col} />
       ))}
-      {active.length > 0 && (
-        <Button variant="ghost" onClick={onClearAll}>
-          Clear all
+      {clearable && (
+        <Button variant="ghost" onClick={clear}>
+          Clear
         </Button>
       )}
 
-      {count != null && (
-        <p className="ml-auto text-xs text-muted-foreground" aria-live="polite">
-          {count}
-        </p>
+      {(count != null || end) && (
+        <div className="ml-auto flex flex-wrap items-center gap-3">
+          {count != null && (
+            <p className="text-[12px] text-os-muted" aria-live="polite">
+              {count}
+            </p>
+          )}
+          {end}
+        </div>
       )}
     </div>
   );
 }
 
-function FilterPill({ column }: { column: FilterBarColumn }) {
+function FilterChip({ column }: { column: FilterBarColumn }) {
   return (
-    <div className="flex h-8 items-center overflow-hidden rounded-lg border border-os-container bg-os-card text-sm transition-colors touch:h-[42px]">
+    <div className="flex h-8 items-center overflow-hidden rounded-[8px] border border-os-container-hi text-[13px] transition-colors touch:h-[42px]">
       <span className="flex h-full items-center gap-1.5 pl-2.5 pr-2 text-os-grey">
         {column.icon && <column.icon className="h-3.5 w-3.5" aria-hidden />}
         {column.label}

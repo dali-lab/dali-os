@@ -21,7 +21,8 @@ import { CSS } from "@dnd-kit/utilities";
 import { Tooltip } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import { Button } from "~/components/ui/Button";
-import { FilterPill } from "~/components/ui/filter-panel";
+import { FilterBar, choiceFilter } from "~/components/FilterBar";
+import { RefreshCw } from "lucide-react";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import type { Route } from "./+types/waitlists";
@@ -117,43 +118,31 @@ export default function WaitlistsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <div className="flex items-end justify-end gap-4">
-          <h1 className="sr-only">Waitlists</h1>
-          <div className="flex items-center gap-4">
-            <span className="text-base text-os-grey tabular-nums">
-              {entries.length} waitlisted
-            </span>
-            {shownEntries.length > 0 && (
-              <Button variant="secondary" onClick={() => setRemovingAll(true)}>
-                Remove all from waitlist
-              </Button>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {cycleOptions.length > 1 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <FilterPill
-            size="md"
-            selected={!filtering}
-            onClick={() => setCycleFilter("all")}
-          >
-            All cycles ({entries.length})
-          </FilterPill>
-          {cycleOptions.map((c) => (
-            <FilterPill
-              key={c.id}
-              size="md"
-              selected={cycleFilter === c.id}
-              onClick={() => setCycleFilter(c.id)}
-            >
-              {c.name} ({c.count})
-            </FilterPill>
-          ))}
-        </div>
-      )}
+      <h1 className="sr-only">Waitlists</h1>
+      <FilterBar
+        columns={
+          cycleOptions.length > 1
+            ? [
+                choiceFilter({
+                  key: "cycle",
+                  label: "Cycle",
+                  icon: RefreshCw,
+                  value: filtering ? cycleFilter : null,
+                  options: cycleOptions.map((c) => ({ value: c.id, label: c.name, count: c.count })),
+                  onChange: (id) => setCycleFilter(id ?? "all"),
+                }),
+              ]
+            : []
+        }
+        count={`${filtering ? `${shownEntries.length} of ${entries.length}` : entries.length} waitlisted`}
+        end={
+          shownEntries.length > 0 && (
+            <Button variant="secondary" onClick={() => setRemovingAll(true)}>
+              Remove all from waitlist
+            </Button>
+          )
+        }
+      />
 
       {visibleDomains.length === 0 ? (
         <div className="rounded-os-card bg-os-card px-6 py-12 text-center text-base text-os-grey border border-os-container">

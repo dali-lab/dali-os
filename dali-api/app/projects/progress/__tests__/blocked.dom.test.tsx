@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
+import { pickFilter } from "~/components/__tests__/filter-bar-helpers";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ProgressTimelineData } from "../types";
 import type { TaskBoardOptions, TaskCardModel } from "~/projects/lib/task-board";
-import { boardData, byLabel, cleanup, click, defaultOptions, mockFetch, q, render, sprints, task } from "./harness";
+import { boardData, cleanup, click, defaultOptions, mockFetch, render, sprints, task } from "./harness";
 import { dotOf } from "./status-dots";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -148,11 +149,7 @@ describe("Blocked mark on the Outline", () => {
 });
 
 describe("Dependencies filter", () => {
-  async function filterTo(option: string) {
-    await click(byLabel("Filter") ?? [...document.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent?.includes("Filter")) ?? null);
-    const radio = [...document.querySelectorAll<HTMLElement>("[role=radio]")].find((r) => r.textContent?.trim() === option);
-    await click(radio ?? null);
-  }
+  const filterTo = (option: string) => pickFilter("Dependencies", option);
 
   it("narrows the Board to blocked tasks and back", async () => {
     await mount("/");
@@ -178,12 +175,5 @@ describe("Dependencies filter", () => {
     expect(rowOf("Search")).toBeTruthy();
     expect(rowOf("Logout story")).toBeTruthy();
     expect(rowOf("Login story")).toBeFalsy();
-  });
-
-  it("explains what Blocked means", async () => {
-    await mount("/");
-    await filterTo("Blocked");
-    expect(document.body.textContent).toContain("Blocked means something it waits on isn't done.");
-    expect(q("[data-blocked-mark]")).toBeTruthy();
   });
 });

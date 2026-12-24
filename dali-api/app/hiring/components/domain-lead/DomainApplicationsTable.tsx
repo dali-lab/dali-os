@@ -1,12 +1,13 @@
+import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
 import { useState } from "react";
-import { Link, useSearchParams, useRevalidator } from "react-router";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { Link, useRevalidator } from "react-router";
+import { ChevronDown, ChevronUp, Gavel } from "lucide-react";
 import { useToast } from "~/components/ui/toast";
 import { summarizeDecisionPills, synthesizePrePipelinePill, currentDecisionId } from "~/hiring/lib/decision-pills";
 import { Tooltip, InfoTip } from "~/components/ui/floating";
-import { SearchInput } from "~/components/ui/SearchInput";
-import { buttonClasses } from "~/components/ui/Button";
-import { Tabs } from "~/components/ui/Tabs";
+import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
+import { StatusMark } from "~/components/ui/Pill";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import type { EngagementSummary } from "~/hiring/lib/email-engagement.server";
 import { ApplicantEngagementChip } from "~/hiring/components/ApplicantEmailPanel";
 import { canAssignReviewersIn } from "~/hiring/lib/domain-windows";
@@ -33,7 +34,7 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
   // already exists does not. Keeping the two apart is what lets a closed
   // cycle's leftover Drafts still be finalized. See canFinalize above.
   const canFinalize = true;
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useQueuedSearchParams();
   const revalidator = useRevalidator();
   // Which draft is currently being finalized — disables its Finalize button so a
   // double-click can't POST twice (the append-only Decision model would otherwise
@@ -156,49 +157,44 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        {/* The way into the finalize filter, so it outlives the cycle being
-            live: a closed cycle still shows it while anything is left to
-            finalize, and drops it once nothing is. */}
-        {(isUnderReview || finalizableApps.length > 0) && (
-          <Tabs
-            label="Applicants"
-            size="sm"
-            items={[
-              { label: "All applicants", count: apps.length, active: filter === "all", onClick: () => setFilter("all") },
-              { label: "Needs finalization", count: finalizableApps.length, active: filter === "finalize", onClick: () => setFilter("finalize") },
-            ]}
-          />
-        )}
-        <SearchInput
-          value={query}
-          onChange={e => setQuery(e.target.value)}
-          placeholder="Search applicants..."
-          aria-label="Search applicants by name"
-          size="sm"
-          containerClassName="flex-1 min-w-[12rem] max-w-xs"
-        />
-        {(query || sortKey !== "none") && (
-          <button
-            type="button"
-            onClick={() => {
-              setSearchParams(prev => {
-                const sp = new URLSearchParams(prev);
-                sp.delete("q");
-                sp.delete("sort");
-                sp.delete("dir");
-                return sp;
-              }, { preventScrollReset: true });
-            }}
-            className="text-xs text-os-grey hover:text-foreground"
-          >
-            Reset
-          </button>
-        )}
-        <span className="text-xs text-os-grey tabular-nums">
-          {displayedApps.length} of {baseApps.length}
-        </span>
-        <div className="ml-auto flex items-center gap-2">
+      {filter === "all" && finalizableApps.length > 0 && (
+        <p className="flex flex-wrap items-center gap-2 text-sm text-foreground">
+          <StatusMark meaning="waiting" />
+          {finalizableApps.length === 1 ? "1 decision needs" : `${finalizableApps.length} decisions need`} finalization.
+          <Button variant="ghost" size="sm" onClick={() => setFilter("finalize")}>
+            Show {finalizableApps.length === 1 ? "it" : "them"}
+          </Button>
+        </p>
+      )}
+      <FilterBar
+        search={{ value: query, onChange: setQuery, placeholder: "Search applicants", label: "Search applicants by name" }}
+        columns={
+          isUnderReview || finalizableApps.length > 0 || filter === "finalize"
+            ? [
+                choiceFilter({
+                  key: "finalize",
+                  label: "Decision",
+                  icon: Gavel,
+                  value: filter === "finalize" ? "finalize" : null,
+                  options: [{ value: "finalize", label: "Needs finalization", count: finalizableApps.length }],
+                  onChange: (v) => setFilter(v ?? "all"),
+                }),
+              ]
+            : []
+        }
+        onClearAll={() =>
+          setSearchParams(
+            (prev) => {
+              const sp = new URLSearchParams(prev);
+              for (const key of ["app_filter", "q"]) sp.delete(key);
+              return sp;
+            },
+            { replace: true, preventScrollReset: true },
+          )
+        }
+        count={filterCountText(displayedApps.length, apps.length, ["applicant", "applicants"])}
+        end={
+          <>
           {canFinalize && filter === "finalize" && finalizableApps.length > 0 && (
             <button
               onClick={async () => {
@@ -256,8 +252,9 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
               </span>
             </Tooltip>
           )}
-        </div>
-      </div>
+          </>
+        }
+      />
       <div className="hidden sm:block -mx-6 overflow-x-auto">
       <table className="w-full text-sm min-w-[640px]">
         <thead className={OS_TABLE_HEAD}>

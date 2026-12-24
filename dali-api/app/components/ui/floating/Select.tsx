@@ -54,7 +54,7 @@ export type SelectOption<T extends string = string> = {
   context?: { text: string; accent?: string };
 };
 
-const EDGE_CLASS = {
+export const EDGE_CLASS = {
   epic: "bg-[var(--os-epic-edge)]",
   story: "bg-[var(--os-story-edge)]",
 } as const;

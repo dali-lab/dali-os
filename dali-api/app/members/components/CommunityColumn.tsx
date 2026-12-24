@@ -1,32 +1,16 @@
 import type { ReactNode } from "react";
 import { Link, useFetcher } from "react-router";
-import { Coffee, Plus } from "lucide-react";
+import { CalendarDays, Clock, Coffee, FolderKanban, GraduationCap, MapPin, Plus, Shapes, UserRound, Users } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
 import { Button } from "~/components/ui/Button";
 import { LoadMore } from "~/components/ui/Pager";
-import { Segmented } from "~/components/ui/Segmented";
-import {
-  FilterGroup,
-  FilterPill,
-  FilterToggleRow,
-  FiltersPopover,
-} from "~/components/ui/filter-panel";
+import { Tabs } from "~/components/ui/Tabs";
+import { FilterBar, choiceFilter, listFilter } from "~/components/FilterBar";
 import { Select } from "~/components/ui/floating";
 import { useClientSlice } from "~/hooks/useClientSlice";
 import { cn } from "~/lib/cn";
 import { CommunitySearch } from "~/members/components/CommunitySearch";
-import {
-  DEFAULT_EVENT_WINDOW_DAYS,
-  NO_PEOPLE_FILTERS,
-  countEventFilters,
-  countPeopleFilters,
-  whyLine,
-  type CommunityPerson,
-  type CommunityPlace,
-  type CommunityViewer,
-  type EventFilters,
-  type PeopleFilters,
-} from "~/members/lib/community";
+import { DEFAULT_EVENT_WINDOW_DAYS, NO_PEOPLE_FILTERS, whyLine, type CommunityPerson, type CommunityPlace, type CommunityViewer, type EventFilters, type PeopleFilters } from "~/members/lib/community";
 import type { CommunityEvent, CommunityFilterOptions } from "~/members/lib/community.server";
 import {
   eventDateBlock,
@@ -48,7 +32,6 @@ export const DEFAULT_EVENT_FILTERS: Omit<EventFilters, "query"> = {
 };
 
 const WHO_OPTIONS = [
-  { value: "all", label: "Everyone" },
   { value: "alumni", label: "Alumni" },
   { value: "students", label: "Students" },
 ] as const;
@@ -59,141 +42,115 @@ const OPEN_TO_OPTIONS = [
 ] as const;
 
 const WINDOW_OPTIONS = [
-  { value: "any", label: "Any time" },
   { value: "7", label: "Next 7 days" },
   { value: "30", label: "Next 30 days" },
   { value: "90", label: "Next 3 months" },
 ];
 const HOST_OPTIONS = [
-  { value: "all", label: "Alumni and DALI" },
-  { value: "alumni", label: "Alumni events" },
-  { value: "dali", label: "DALI events" },
+  { value: "alumni", label: "Alumni" },
+  { value: "dali", label: "DALI" },
 ] as const;
 const MODE_OPTIONS = [
-  { value: "all", label: "In person and online" },
   { value: "inPerson", label: "In person" },
   { value: "online", label: "Online" },
 ] as const;
 
-const toggled = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
-
-function PeopleFilterPanel({
-  filters,
-  onChange,
-  options,
-}: {
-  filters: PeopleFilters;
-  onChange: (next: PeopleFilters) => void;
-  options: CommunityFilterOptions;
-}) {
+function peopleFilterColumns(filters: PeopleFilters, onChange: (next: PeopleFilters) => void, options: CommunityFilterOptions) {
   const set = (patch: Partial<PeopleFilters>) => onChange({ ...filters, ...patch });
-  return (
-    <>
-      <FilterGroup label="Who">
-        {WHO_OPTIONS.map((o) => (
-          <FilterPill key={o.value} selected={filters.who === o.value} onClick={() => set({ who: o.value })}>
-            {o.label}
-          </FilterPill>
-        ))}
-      </FilterGroup>
-      {options.classYears.length > 0 && (
-        <FilterGroup label="Class">
-          {options.classYears.map((c) => (
-            <FilterPill
-              key={c.value}
-              selected={filters.classYears.includes(c.value)}
-              onClick={() => set({ classYears: toggled(filters.classYears, c.value) })}
-            >
-              {c.value}
-            </FilterPill>
-          ))}
-        </FilterGroup>
-      )}
-      {options.roles.length > 0 && (
-        <FilterGroup label="Role at DALI">
-          {options.roles.map((r) => (
-            <FilterPill
-              key={r.value}
-              selected={filters.roles.includes(r.value)}
-              onClick={() => set({ roles: toggled(filters.roles, r.value) })}
-            >
-              {r.value}
-            </FilterPill>
-          ))}
-        </FilterGroup>
-      )}
-      {options.projects.length > 0 && (
-        <FilterGroup label="Project">
-          {options.projects.map((pr) => (
-            <FilterPill
-              key={pr.id}
-              selected={filters.projectIds.includes(pr.id)}
-              onClick={() => set({ projectIds: toggled(filters.projectIds, pr.id) })}
-            >
-              {pr.name}, {pr.term}
-            </FilterPill>
-          ))}
-        </FilterGroup>
-      )}
-      <FilterGroup label="Open to">
-        {OPEN_TO_OPTIONS.map((o) => (
-          <FilterPill
-            key={o.value}
-            selected={filters.openTo.includes(o.value)}
-            onClick={() => set({ openTo: toggled(filters.openTo, o.value) })}
-          >
-            {o.label}
-          </FilterPill>
-        ))}
-      </FilterGroup>
-      <FilterToggleRow
-        label="Active this week"
-        checked={filters.activeThisWeek}
-        onChange={(activeThisWeek) => set({ activeThisWeek })}
-      />
-    </>
-  );
+  return [
+    choiceFilter({
+      key: "who",
+      label: "Who",
+      icon: Users,
+      value: filters.who === "all" ? null : filters.who,
+      options: WHO_OPTIONS,
+      onChange: (who) => set({ who: who ?? "all" }),
+    }),
+    ...(options.classYears.length > 0
+      ? [
+          listFilter({
+            key: "class",
+            label: "Class",
+            icon: GraduationCap,
+            values: filters.classYears.map(String),
+            options: options.classYears.map((c) => ({ value: String(c.value), label: String(c.value) })),
+            onChange: (years) => set({ classYears: years.map(Number) }),
+          }),
+        ]
+      : []),
+    ...(options.roles.length > 0
+      ? [
+          listFilter({
+            key: "role",
+            label: "Role at DALI",
+            icon: Shapes,
+            values: filters.roles,
+            options: options.roles.map((r) => ({ value: r.value, label: r.value })),
+            onChange: (roles) => set({ roles }),
+          }),
+        ]
+      : []),
+    ...(options.projects.length > 0
+      ? [
+          listFilter({
+            key: "project",
+            label: "Project",
+            icon: FolderKanban,
+            values: filters.projectIds,
+            options: options.projects.map((p) => ({ value: p.id, label: `${p.name}, ${p.term}` })),
+            onChange: (projectIds) => set({ projectIds }),
+          }),
+        ]
+      : []),
+    listFilter({
+      key: "open-to",
+      label: "Open to",
+      icon: Coffee,
+      values: filters.openTo,
+      options: OPEN_TO_OPTIONS,
+      onChange: (openTo) => set({ openTo }),
+    }),
+    choiceFilter({
+      key: "active",
+      label: "Active",
+      icon: Clock,
+      value: filters.activeThisWeek ? "week" : null,
+      options: [{ value: "week", label: "This week" }],
+      onChange: (next) => set({ activeThisWeek: next === "week" }),
+    }),
+  ];
 }
 
 type EventFilterValues = Omit<EventFilters, "query">;
 
-function EventFilterPanel({
-  filters,
-  onChange,
-}: {
-  filters: EventFilterValues;
-  onChange: (next: EventFilterValues) => void;
-}) {
-  const windowValue = filters.withinDays == null ? "any" : String(filters.withinDays);
-  return (
-    <>
-      <FilterGroup label="Date window">
-        {WINDOW_OPTIONS.map((o) => (
-          <FilterPill
-            key={o.value}
-            selected={windowValue === o.value}
-            onClick={() => onChange({ ...filters, withinDays: o.value === "any" ? null : Number(o.value) })}
-          >
-            {o.label}
-          </FilterPill>
-        ))}
-      </FilterGroup>
-      <FilterGroup label="Hosted by">
-        {HOST_OPTIONS.map((o) => (
-          <FilterPill key={o.value} selected={filters.host === o.value} onClick={() => onChange({ ...filters, host: o.value })}>
-            {o.label}
-          </FilterPill>
-        ))}
-      </FilterGroup>
-      <FilterGroup label="Where">
-        {MODE_OPTIONS.map((o) => (
-          <FilterPill key={o.value} selected={filters.mode === o.value} onClick={() => onChange({ ...filters, mode: o.value })}>
-            {o.label}
-          </FilterPill>
-        ))}
-      </FilterGroup>
-    </>
-  );
+function eventFilterColumns(filters: EventFilterValues, onChange: (next: EventFilterValues) => void) {
+  return [
+    choiceFilter({
+      key: "date",
+      label: "Date",
+      icon: CalendarDays,
+      scope: true,
+      value: filters.withinDays == null ? null : String(filters.withinDays),
+      options: WINDOW_OPTIONS,
+      onChange: (days) => onChange({ ...filters, withinDays: days === null ? null : Number(days) }),
+    }),
+    choiceFilter({
+      key: "host",
+      label: "Hosted by",
+      icon: UserRound,
+      value: filters.host === "all" ? null : filters.host,
+      options: HOST_OPTIONS,
+      onChange: (host) => onChange({ ...filters, host: host ?? "all" }),
+    }),
+    choiceFilter({
+      key: "where",
+      label: "Where",
+      icon: MapPin,
+      value: filters.mode === "all" ? null : filters.mode,
+      options: MODE_OPTIONS,
+      onChange: (mode) => onChange({ ...filters, mode: mode ?? "all" }),
+    }),
+  ];
 }
 
 function ActivityMarker({ activity }: { activity: CommunityPerson["activity"] }) {
@@ -380,41 +337,40 @@ export function CommunityColumn(p: CommunityColumnProps) {
         <h1 className="font-heading text-2xl font-medium text-foreground">{p.title}</h1>
       </header>
 
-      <Segmented
-        value={p.tab}
-        onChange={p.onTab}
-        options={[
-          { value: "people", label: "People", count: p.peopleCount },
-          { value: "events", label: "Events", count: p.eventsCount },
-        ]}
-        ariaLabel="Show"
-        fullWidth
+      <Tabs
+        size="sm"
+        label="Show"
+        stretch
         className="shrink-0"
+        items={[
+          { label: "People", count: p.peopleCount, active: peopleTab, onClick: () => p.onTab("people") },
+          { label: "Events", count: p.eventsCount, active: !peopleTab, onClick: () => p.onTab("events") },
+        ]}
       />
 
-      <div className="flex items-center gap-2">
-        <div className="min-w-0 flex-1">
-          <CommunitySearch
-            tab={p.tab}
-            value={p.query}
-            onChange={p.onQuery}
-            placeName={p.placeHead?.label ?? null}
-            onClearPlace={p.onClearPlace}
-            places={p.searchPlaces}
-            people={p.searchPeople}
-            onPickPlace={p.onPickPlace}
-          />
-        </div>
-        {peopleTab ? (
-          <FiltersPopover count={countPeopleFilters(p.peopleFilters)} onReset={() => p.onPeopleFilters(NO_PEOPLE_FILTERS)}>
-            <PeopleFilterPanel filters={p.peopleFilters} onChange={p.onPeopleFilters} options={p.filterOptions} />
-          </FiltersPopover>
-        ) : (
-          <FiltersPopover count={countEventFilters(p.eventFilters)} onReset={() => p.onEventFilters(DEFAULT_EVENT_FILTERS)}>
-            <EventFilterPanel filters={p.eventFilters} onChange={p.onEventFilters} />
-          </FiltersPopover>
-        )}
-      </div>
+      <CommunitySearch
+        tab={p.tab}
+        value={p.query}
+        onChange={p.onQuery}
+        placeName={p.placeHead?.label ?? null}
+        onClearPlace={p.onClearPlace}
+        places={p.searchPlaces}
+        people={p.searchPeople}
+        onPickPlace={p.onPickPlace}
+      />
+      <FilterBar
+        key={p.tab}
+        columns={
+          peopleTab
+            ? peopleFilterColumns(p.peopleFilters, p.onPeopleFilters, p.filterOptions)
+            : eventFilterColumns(p.eventFilters, p.onEventFilters)
+        }
+        onClearAll={() =>
+          peopleTab
+            ? p.onPeopleFilters(NO_PEOPLE_FILTERS)
+            : p.onEventFilters({ ...DEFAULT_EVENT_FILTERS, withinDays: p.eventFilters.withinDays })
+        }
+      />
 
       {p.placeHead && (
         <div className="flex flex-col gap-1">

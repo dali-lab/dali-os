@@ -1,6 +1,5 @@
 import { ResponsesEmptyState } from "~/forms/components/ResponsesEmptyState";
 import { useSearchParams } from "react-router";
-import type { ReactNode } from "react";
 import { ResultsFilterBar, responseCountText, useAnswerFilters } from "~/forms/components/ResultsFilterBar";
 import { FormTracker } from "~/forms/components/FormTracker";
 import { ExportCsvLink, resultsViewParams } from "~/forms/components/ResultsControls";
@@ -137,14 +136,12 @@ export function VersionSummary({
   versionNumber,
   data,
   tracker = null,
-  lead,
   totalCount,
 }: {
   formId: string;
   versionNumber: number;
   data: VersionSummaryData;
   tracker?: TrackerCounts | null;
-  lead: ReactNode;
   // Every response to the version, before filters; defaults to what the summary covers.
   totalCount?: number;
 }) {
@@ -169,9 +166,11 @@ export function VersionSummary({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        {lead}
-        <div className="sm:ml-auto">
+      <ResultsFilterBar
+        questions={filterQuestions}
+        slotOptions={slotOptions}
+        count={responseCountText(summary.total, Math.max(totalCount ?? summary.total, summary.total))}
+        end={
           <ExportCsvLink
             formId={formId}
             versionNumber={versionNumber}
@@ -179,13 +178,7 @@ export function VersionSummary({
             search={false}
             matching={narrowed ? summary.total : undefined}
           />
-        </div>
-      </div>
-
-      <ResultsFilterBar
-        questions={filterQuestions}
-        slotOptions={slotOptions}
-        count={responseCountText(summary.total, Math.max(totalCount ?? summary.total, summary.total))}
+        }
       />
 
       {tracker && <FormTracker formId={formId} counts={tracker} />}

@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router";
-import { FilterBar, type FilterBarColumn } from "~/components/FilterBar";
+import { useQueuedSearchParams } from "~/hooks/useQueuedSearchParams";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+
+import { FilterBar, filterCountText, type FilterBarColumn, type FilterSearch } from "~/components/FilterBar";
 import { MultiSelectList } from "~/components/ui/floating";
 import { DateField } from "~/components/ui/DateField";
 import { FormField } from "~/components/ui/FormField";
@@ -16,7 +17,7 @@ import {
 import { NUMBER_PATTERN } from "~/forms/lib/version-summary";
 
 export function useAnswerFilters(questions: FilterableQuestion[]) {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useQueuedSearchParams();
   const active = useMemo(() => parseAnswerFilters(searchParams, questions), [searchParams, questions]);
   const update = (change: (current: AnswerFilter[]) => AnswerFilter[]) =>
     setSearchParams((prev) => withAnswerFilters(prev, change(parseAnswerFilters(prev, questions))), {
@@ -37,8 +38,7 @@ export function useAnswerFilters(questions: FilterableQuestion[]) {
 }
 
 export function responseCountText(matching: number, total: number) {
-  const noun = total === 1 ? "response" : "responses";
-  return matching === total ? `${total} ${noun}` : `${matching} of ${total} ${noun}`;
+  return filterCountText(matching, total, ["response", "responses"]);
 }
 
 function useDebounced(value: string, apply: (value: string) => void) {
@@ -191,12 +191,16 @@ export function ResultsFilterBar({
   questions,
   slotOptions,
   count,
+  search,
+  end,
 }: {
   questions: FilterableQuestion[];
   slotOptions: string[];
   count: string;
+  search?: FilterSearch;
+  end?: ReactNode;
 }) {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useQueuedSearchParams();
   const { active, setFilter } = useAnswerFilters(questions);
   const slot = searchParams.get("slot") ?? "";
 
@@ -249,13 +253,11 @@ export function ResultsFilterBar({
     });
   }
 
-  if (columns.length === 0) return null;
-
   const clearAll = () => {
     const next = withAnswerFilters(searchParams, []);
     next.delete("slot");
     setSearchParams(next, { replace: true, preventScrollReset: true });
   };
 
-  return <FilterBar columns={columns} onClearAll={clearAll} count={count} />;
+  return <FilterBar search={search} columns={columns} onClearAll={clearAll} count={count} end={end} />;
 }

@@ -1,6 +1,8 @@
-import { useRef } from "react";
+import { UserRound } from "lucide-react";
+import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
+import { useSearchParamChoice, useSearchParamState } from "~/hooks/useSearchParamState";
 import { userTextWhere } from "~/lib/person-search";
-import { Form, redirect, useLoaderData, useSearchParams, useSubmit } from "react-router";
+import { redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/admin.site-users";
 import type { Prisma } from "~/generated/prisma/client";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
@@ -14,8 +16,6 @@ import { resolvePhotoUrl } from "~/lib/photo";
 import { derivePresenceState } from "~/lib/presence";
 import { relativeTime } from "~/lib/relative-time";
 import { Avatar } from "~/components/ui/Avatar";
-import { SearchInput } from "~/components/ui/SearchInput";
-import { Segmented } from "~/components/ui/Segmented";
 import { Tooltip } from "~/components/ui/floating";
 import { PagerLinks } from "~/components/ui/Pager";
 import { offsetPage, offsetWindow, parsePageParam } from "~/lib/pagination";
@@ -187,34 +187,12 @@ function LastSeen({ lastSeen }: { lastSeen: SiteUser["lastSeen"] }) {
   );
 }
 
-type KindFilter = "all" | SiteUserKind;
-
 export default function AdminSiteUsers() {
   const { users, total, all, counts, kind, q, page, hasNext, viewerUserId } = useLoaderData<typeof loader>();
   const { panel } = useOsChrome();
-  const submit = useSubmit();
-  const [, setSearchParams] = useSearchParams();
-  const formRef = useRef<HTMLFormElement>(null);
   useImpersonateErrorToast();
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Replace so the back button isn't buried under every keystroke.
-  function onSearchChange() {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      if (formRef.current) submit(formRef.current, { replace: true });
-    }, 250);
-  }
-
-  function onKindChange(next: KindFilter) {
-    setSearchParams((prev) => {
-      const params = new URLSearchParams(prev);
-      if (next === "all") params.delete("kind");
-      else params.set("kind", next);
-      params.delete("page");
-      return params;
-    });
-  }
+  const [query, setQuery] = useSearchParamState("q", { debounceMs: 250, resets: "page" });
+  const [kindParam, setKind] = useSearchParamChoice<SiteUserKind | "">("kind", SITE_USER_KINDS, "", { resets: "page" });
 
   function pageHref(nextPage: number): string {
     const params = new URLSearchParams();
@@ -231,43 +209,29 @@ export default function AdminSiteUsers() {
     <div className="flex flex-col gap-6">
       <AdminSectionHeader section="accounts" />
 
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <Form method="get" ref={formRef} role="search" className="lg:w-80">
-          <label htmlFor="site-user-search" className="sr-only">
-            Search users by name or email
-          </label>
-          <SearchInput
-            id="site-user-search"
-            name="q"
-            defaultValue={q}
-            onChange={onSearchChange}
-            placeholder="Search by name or email"
-          />
-          {kind && <input type="hidden" name="kind" value={kind} />}
-        </Form>
-        <div className="max-w-full overflow-x-auto">
-          <Segmented<KindFilter>
-            ariaLabel="Account type"
-            value={kind ?? "all"}
-            onChange={onKindChange}
-            options={[
-              { value: "all", label: "All", count: all },
-              ...SITE_USER_KINDS.map((k) => ({ value: k, label: k, count: counts[k] })),
-            ]}
-          />
-        </div>
-      </div>
+      <FilterBar
+        search={{ value: query, onChange: setQuery, placeholder: "Search by name or email", label: "Search users by name or email" }}
+        columns={[
+          choiceFilter({
+            key: "kind",
+            label: "Type",
+            icon: UserRound,
+            value: kindParam || null,
+            options: SITE_USER_KINDS.map((k) => ({ value: k, label: k, count: counts[k] })),
+            onChange: (next) => setKind(next ?? ""),
+          }),
+        ]}
+        count={filterCountText(total, all, ["user", "users"])}
+      />
 
       <div className="flex flex-col gap-2">
-        <p className="text-xs text-os-muted">
-          {total === 0
-            ? "No users match that search."
-            : total > PAGE_SIZE
-              ? users.length === 0
-                ? `No users on this page. ${total} in all.`
-                : `Showing ${firstShown}-${firstShown + users.length - 1} of ${total}`
-              : `${total} ${total === 1 ? "user" : "users"}`}
-        </p>
+        {total > PAGE_SIZE && (
+          <p className="text-xs text-os-muted">
+            {users.length === 0
+              ? `No users on this page. ${total} in all.`
+              : `Showing ${firstShown}-${firstShown + users.length - 1} of ${total}`}
+          </p>
+        )}
 
         <div className={cn(panel, "relative overflow-x-auto")}>
           {users.length === 0 ? (

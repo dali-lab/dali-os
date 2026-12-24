@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { appliedFilters, filterOptions, openFilter } from "~/components/__tests__/filter-bar-helpers";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TaskBoardOptions } from "~/projects/lib/task-board";
@@ -158,15 +159,13 @@ describe("Education board cards and filters", () => {
     expect(q('[data-parent="offering"]')).toBeNull();
   });
 
-  it("filters to an offering from the URL and lists the offering in the Filter popover", async () => {
+  it("filters to an offering from the URL and lists offerings in the Offering filter", async () => {
     await mount("/?due=all&offering=o2");
     expect(cardTitles().join(" | ")).toContain("Order snacks");
     expect(cardTitles().join(" | ")).not.toContain("Book the room");
-    await click(byLabel("Filter, 1 active"));
-    expect(byLabel("Offering")).not.toBeNull();
-    await click(byLabel("Offering"));
-    const labels = [...document.querySelectorAll("[role=option]")].map((o) => o.textContent ?? "");
-    expect(labels.some((l) => l.startsWith("Any offering"))).toBe(true);
+    expect(appliedFilters()).toMatchObject({ Offering: "Figma workshop" });
+    await openFilter("Offering");
+    const labels = filterOptions().map((l) => l ?? "");
     expect(labels.some((l) => l.startsWith("Intro to Design"))).toBe(true);
     expect(labels.some((l) => l.startsWith("Winter fellowship"))).toBe(false);
   });
@@ -222,10 +221,10 @@ describe("Education timeline", () => {
     expect(q('[data-row="o3"]')).not.toBeNull();
   });
 
-  it("offers Term and Year zoom", async () => {
+  it("offers one term or the whole year", async () => {
     await mount("/?view=timeline");
-    const labels = [...document.querySelectorAll('[aria-label="Timeline zoom"] [role=radio]')].map((r) => r.textContent);
-    expect(labels).toEqual(["Term", "Year"]);
+    await click(byLabel("Timeline range"));
+    expect([...document.querySelectorAll("[role=option]")].map((o) => o.textContent)).toEqual(["One term", "Whole year"]);
   });
 
   it("filters the board to an offering when its row is clicked", async () => {

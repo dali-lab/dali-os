@@ -229,7 +229,8 @@ describe("Admin area", () => {
     const admin = areasFor(REGROUP).find((a) => a.key === "admin")!;
     expect(admin.subtabs.map((t) => t.label)).toEqual([
       "Overview",
-      "Payroll",
+      "Hire setup",
+      "Reconcile",
       "Accounts",
       "Messaging",
       "Insights",
@@ -239,10 +240,10 @@ describe("Admin area", () => {
     ]);
   });
 
-  it("hides Payroll from Core members who aren't admins", () => {
+  it("hides the payroll pages from Core members who aren't admins", () => {
     const admin = areasFor(REGROUP).find((a) => a.key === "admin")!;
-    expect(visibleSubtabs(admin, CORE).map((t) => t.label)).not.toContain("Payroll");
-    expect(visibleSubtabs(admin, { ...CORE, isAdmin: true }).map((t) => t.label)).toContain("Payroll");
+    expect(visibleSubtabs(admin, CORE).map((t) => t.label)).not.toEqual(expect.arrayContaining(["Reconcile"]));
+    expect(visibleSubtabs(admin, { ...CORE, isAdmin: true }).map((t) => t.label)).toEqual(expect.arrayContaining(["Hire setup", "Reconcile"]));
   });
 
   it("carries the attention counts on Messaging, Platform and Infrastructure only", () => {
@@ -264,7 +265,7 @@ describe("Admin area", () => {
     const admin = areasFor(REGROUP).find((a) => a.key === "admin")!;
     expect(activeSubtabHref(admin, "/admin")).toBe("/admin");
     expect(activeSubtabHref(admin, "/admin/messaging/outbox")).toBe("/admin/messaging");
-    expect(activeSubtabHref(admin, "/admin/payroll/reconcile")).toBe("/admin/payroll");
+    expect(activeSubtabHref(admin, "/admin/payroll/reconcile")).toBe("/admin/payroll/reconcile");
     expect(activeSubtabHref(admin, "/admin/onboarding/abc")).toBe("/admin/onboarding");
   });
 });

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { appliedFilters } from "~/components/__tests__/filter-bar-helpers";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -79,7 +80,7 @@ describe("RolesDomainsPage domain cards", () => {
     await act(async () => toggle().click());
     await act(async () => card("iOS").click());
     await act(async () => toggle().click());
-    expect(container.textContent).toContain("Showing people in iOS");
+    expect(appliedFilters()).toEqual({ Domain: "iOS" });
     expect(container.textContent).toContain("Grace Hopper");
     expect(container.textContent).not.toContain("Ada Lovelace");
   });

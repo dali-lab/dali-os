@@ -72,9 +72,8 @@ describe("RolesDomainsPage roster slice", () => {
     expect(loadMore()).toBeUndefined();
   });
 
-  it("keeps the role tab counts on the full set", () => {
-    expect(container.textContent).toContain("Everyone");
-    expect(container.textContent).toMatch(/Everyone\s*90/);
+  it("counts everyone, not just the slice shown", () => {
+    expect(container.textContent).toContain("90 people");
   });
 
   it("returns to the first slice when the domain filter changes", async () => {

@@ -79,9 +79,9 @@ describe("trash helpers", () => {
   });
 
   it("offers only the drives the viewer has", () => {
-    expect(trashDriveOptions([{ id: "mine" }, { id: "core" }, { id: "projects-all" }]).map((o) => o.value)).toEqual(["all", "mine", "core", "projects"]);
-    expect(trashDriveOptions([{ id: "lab" }, { id: "mentorship" }]).map((o) => o.value)).toEqual(["all", "lab"]);
-    expect(trashDriveOptions([{ id: "shared" }]).map((o) => o.value)).toEqual(["all"]);
+    expect(trashDriveOptions([{ id: "mine" }, { id: "core" }, { id: "projects-all" }]).map((o) => o.value)).toEqual(["mine", "core", "projects"]);
+    expect(trashDriveOptions([{ id: "lab" }, { id: "mentorship" }]).map((o) => o.value)).toEqual(["lab"]);
+    expect(trashDriveOptions([{ id: "shared" }]).map((o) => o.value)).toEqual([]);
   });
 });
 

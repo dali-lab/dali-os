@@ -1,6 +1,7 @@
+import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
 import { useState } from "react";
-import { Link } from "react-router";
-import { ExternalLink, Plus } from "lucide-react";
+import { Link, useSearchParams } from "react-router";
+import { ExternalLink, Plus, Shapes } from "lucide-react";
 import type { OpportunityFeedPost, OpportunityShow } from "~/community/lib/opportunities-feed.server";
 import type { loadOpportunitiesPage } from "~/community/lib/opportunities-feed.server";
 import { OpportunityPostCard } from "~/community/components/opportunities/OpportunityPostCard";
@@ -68,35 +69,10 @@ function Feed({ data }: { data: OpportunitiesPageData }) {
   );
 }
 
-const SHOW_OPTIONS: Array<{ value: OpportunityShow; label: string; to: string }> = [
-  { value: "all", label: "Everything", to: "?" },
-  { value: "jobs", label: "Jobs", to: "?show=jobs" },
-  { value: "chats", label: "Coffee chats", to: "?show=chats" },
-];
-
 function SideColumn({ data }: { data: OpportunitiesPageData }) {
   const { card, panelPad, heading } = useOsChrome();
-  const counts = { all: data.counts.all, jobs: data.counts.jobs, chats: data.counts.chats };
   return (
     <aside className="flex flex-col gap-4 lg:w-[340px]">
-      <nav aria-label="Show" className={cn(card, panelPad, "flex flex-col gap-1")}>
-        <h2 className={cn(heading, "mb-2")}>Show</h2>
-        {SHOW_OPTIONS.map((option) => (
-          <Link
-            key={option.value}
-            to={option.to}
-            replace
-            aria-current={data.show === option.value ? "page" : undefined}
-            className={cn(
-              "flex items-center justify-between rounded-os-item px-3 py-1.5 text-sm transition-colors",
-              data.show === option.value ? "bg-os-accent/15 text-os-accent" : "text-os-grey hover:bg-muted hover:text-foreground",
-            )}
-          >
-            <span>{option.label}</span>
-            <span className="text-xs">{counts[option.value]}</span>
-          </Link>
-        ))}
-      </nav>
       {data.referrals.length > 0 && (
         <section aria-label="Your referrals" className={cn(card, panelPad, "flex flex-col gap-3")}>
           <h2 className={heading}>Your referrals</h2>
@@ -125,6 +101,7 @@ function SideColumn({ data }: { data: OpportunitiesPageData }) {
 
 export function OpportunitiesView({ data }: { data: OpportunitiesPageData }) {
   const { card, panelPad } = useOsChrome();
+  const [, setParams] = useSearchParams();
   const [composing, setComposing] = useState<ComposerKind | null>(null);
   const defaultKind: ComposerKind = data.canPostJob ? "Job" : "ChatAsk";
   const chip =
@@ -150,6 +127,22 @@ export function OpportunitiesView({ data }: { data: OpportunitiesPageData }) {
               <ExternalLink className="h-3 w-3" aria-hidden />
             </Link>
           </div>
+          <FilterBar
+            columns={[
+              choiceFilter({
+                key: "show",
+                label: "Kind",
+                icon: Shapes,
+                value: data.show === "all" ? null : data.show,
+                options: [
+                  { value: "jobs", label: "Jobs", count: data.counts.jobs },
+                  { value: "chats", label: "Coffee chats", count: data.counts.chats },
+                ],
+                onChange: (next) => setParams(next ? { show: next } : {}, { replace: true }),
+              }),
+            ]}
+            count={filterCountText(data.counts[data.show], data.counts.all, ["post", "posts"])}
+          />
           <Feed key={data.show} data={data} />
         </div>
         <div className="order-1 flex flex-col gap-4 lg:order-2">

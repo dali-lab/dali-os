@@ -42,7 +42,7 @@ A cycle can be set to blind review. While it is on, applicants appear as "Applic
 
 ## Browse applications
 
-[Applications](/hiring/applications) lists every application you can see, one row per applicant and domain. Reviewers and domain leads only see the domains they review. Core and admins see every domain, except that Lab members cycles are open only to admins and the reviewers assigned to them. On a Lab members cycle, only an admin can set the roster, run deliberations, or finalize and release decisions. Pick a cycle at the top, search by name or email, and use **Filters** for status, stage, engagement and domain. Click a row to open a read-only page with the answers, scores, interviews and decisions. Reviewers see released decisions only; Core and domain leads also see drafts.
+[Applications](/hiring/applications) lists every application you can see, one row per applicant and domain. Reviewers and domain leads only see the domains they review. Core and admins see every domain, except that Lab members cycles are open only to admins and the reviewers assigned to them. On a Lab members cycle, only an admin can set the roster, run deliberations, or finalize and release decisions. Pick a cycle at the top, search by name or email, and use **Filter** for status, stage, engagement, attended event and domain. Click a row to open a read-only page with the answers, scores, interviews and decisions. Reviewers see released decisions only; Core and domain leads also see drafts.
 
 ## Interviews
 
