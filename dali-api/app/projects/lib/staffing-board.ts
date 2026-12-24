@@ -554,3 +554,69 @@ export function listNames(names: string[]): string {
   if (names.length <= 2) return names.join(" and ");
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
+
+export type FinalizeStatus = {
+  label: string;
+  dot: "neutral" | "warning" | "success";
+  /** Set when a possible hire has to be accepted or removed first. */
+  blocked: string | null;
+  /** Ticked by default when finalizing several projects. */
+  due: boolean;
+  finalized: boolean;
+};
+
+export function finalizeStatus(
+  assignments: Assignment[],
+  projectId: string,
+  possibleHires: string[],
+): FinalizeStatus {
+  if (possibleHires.length > 0) {
+    const n = possibleHires.length;
+    return {
+      label: `${n} possible hire${n === 1 ? "" : "s"}`,
+      dot: "warning",
+      blocked: `Accept or remove ${listNames(possibleHires)} to finalize`,
+      due: false,
+      finalized: false,
+    };
+  }
+  const { state, pending } = projectFinalizeState(assignments, projectId);
+  if (state === "finalized") {
+    return { label: "Finalized", dot: "success", blocked: null, due: false, finalized: true };
+  }
+  if (state === "drifted") {
+    return {
+      label: `${pending} change${pending === 1 ? "" : "s"} to finalize`,
+      dot: "warning",
+      blocked: null,
+      due: true,
+      finalized: false,
+    };
+  }
+  return { label: "Not finalized", dot: "neutral", blocked: null, due: state === "unfinalized", finalized: false };
+}
+
+/** Undo one member's failed save without touching anyone else's rows, which may have changed since. */
+export function restoreMemberRows<T extends { userId: string; projectId: string }>(
+  current: T[],
+  before: T[],
+  userId: string,
+  projectIds: readonly (string | null)[],
+): T[] {
+  const affected = (a: T) => a.userId === userId && projectIds.includes(a.projectId);
+  return [...current.filter((a) => !affected(a)), ...before.filter(affected)];
+}
+
+type OrderRow = { userId: string; columnKey: string; sortKey: number };
+
+export function restoreColumnOrder(
+  current: OrderRow[],
+  before: OrderRow[],
+  userId: string,
+  fromColumn: string,
+  toColumn: string,
+): OrderRow[] {
+  const affected = (o: OrderRow) =>
+    o.columnKey === toColumn || (o.userId === userId && o.columnKey === fromColumn);
+  return [...current.filter((o) => !affected(o)), ...before.filter(affected)];
+}

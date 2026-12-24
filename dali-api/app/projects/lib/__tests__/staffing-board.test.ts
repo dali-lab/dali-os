@@ -19,6 +19,9 @@ import {
   type Assignment,
   type BoardWaitlistEntry,
   type MemberInput,
+  finalizeStatus,
+  restoreColumnOrder,
+  restoreMemberRows,
 } from "../staffing-board";
 
 function member(overrides: Partial<MemberInput> = {}): MemberInput {
@@ -707,5 +710,62 @@ describe("takeOffConfirm", () => {
 
   it("doesn't mention outside systems for someone only proposed", () => {
     expect(takeOffConfirm(base).description).not.toContain("Slack");
+  });
+});
+
+describe("finalizeStatus", () => {
+  const at = (status: "Proposed" | "Confirmed", userId = "u1") => ({
+    userId,
+    projectId: "p1",
+    domainId: "d1",
+    level: "P1" as const,
+    status,
+  });
+
+  it.each([
+    ["nobody placed", [], { label: "Not finalized", dot: "neutral", due: false, finalized: false }],
+    ["proposed", [at("Proposed")], { label: "Not finalized", dot: "neutral", due: true, finalized: false }],
+    ["finalized", [at("Confirmed")], { label: "Finalized", dot: "success", due: false, finalized: true }],
+    [
+      "changed since",
+      [at("Confirmed"), at("Proposed", "u2")],
+      { label: "1 change to finalize", dot: "warning", due: true, finalized: false },
+    ],
+  ])("%s", (_name, assignments, expected) => {
+    expect(finalizeStatus(assignments, "p1", [])).toEqual({ ...expected, blocked: null });
+  });
+
+  it("is blocked by a possible hire, whatever else is placed", () => {
+    expect(finalizeStatus([at("Confirmed")], "p1", ["Ada Lovelace", "Alan Turing"])).toEqual({
+      label: "2 possible hires",
+      dot: "warning",
+      blocked: "Accept or remove Ada Lovelace and Alan Turing to finalize",
+      due: false,
+      finalized: false,
+    });
+  });
+});
+
+describe("undoing a failed save", () => {
+  it("puts back only that member's rows on the projects involved", () => {
+    const r = (userId: string, projectId: string) => ({ userId, projectId });
+    const before = [r("u1", "p1"), r("u1", "p3")];
+    const current = [r("u1", "p2"), r("u1", "p3"), r("u2", "p2")];
+    expect(restoreMemberRows(current, before, "u1", ["p1", "p2", null])).toEqual([
+      r("u1", "p3"),
+      r("u2", "p2"),
+      r("u1", "p1"),
+    ]);
+  });
+
+  it("puts back the order of the target column and the member's old spot", () => {
+    const o = (userId: string, columnKey: string, sortKey: number) => ({ userId, columnKey, sortKey });
+    const before = [o("u1", "p1", 0), o("u2", "p2", 0)];
+    const current = [o("u3", "p1", 1), o("u1", "p2", 0), o("u2", "p2", 1)];
+    expect(restoreColumnOrder(current, before, "u1", "p1", "p2")).toEqual([
+      o("u3", "p1", 1),
+      o("u1", "p1", 0),
+      o("u2", "p2", 0),
+    ]);
   });
 });

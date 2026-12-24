@@ -1,4 +1,4 @@
-import { redirect, useLoaderData } from "react-router";
+import { Link, redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/core.staffing";
 import { coreHandle } from "~/core/coreNav";
 import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
@@ -495,8 +495,11 @@ export default function StaffingPage() {
 
       {!data.bidsFormBound && (
         <div className="rounded-os-item border border-os-amber/40 bg-os-amber/10 px-3 py-2 text-sm text-os-amber">
-          No Project Bids form is connected for this term — connect one on the
-          Project Bids page.
+          This term has no Project Bids form. One can be connected on the{" "}
+          <Link to="/core/project-bids" className="underline underline-offset-2 hover:opacity-80">
+            Project Bids page
+          </Link>
+          .
         </div>
       )}
 

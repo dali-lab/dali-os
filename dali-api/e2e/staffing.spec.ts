@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { confirmDialog, openDialog } from './helpers';
+import { confirmDialog } from './helpers';
 import {
   createStaffingFixture,
   deleteStaffingFixture,
@@ -79,7 +79,11 @@ test.describe('Staffing board and finalize', () => {
   test('taking a confirmed member off the project removes them from the roster', async ({ page, loginAs }) => {
     await loginAs({ daliEmail: MANAGER });
     await page.goto('/core/staffing', { waitUntil: 'domcontentloaded' });
-    await openDialog(page, `Remove ${f.fullName} from project`);
+    await expect(async () => {
+      const remove = page.getByRole('menuitem', { name: `Remove from ${f.projectName}` });
+      if (!(await remove.isVisible())) await page.getByRole('button', { name: `Actions for ${f.fullName}` }).click();
+      await remove.click({ timeout: 3000 });
+    }).toPass({ timeout: 60_000 });
     const assign = page.waitForResponse(
       (r) => r.url().includes('/api/staffing/assign') && r.request().method() === 'POST',
     );
