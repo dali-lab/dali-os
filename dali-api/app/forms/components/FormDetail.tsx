@@ -39,7 +39,7 @@ import { VersionSummary } from "~/forms/components/VersionSummary";
 import { DocEditor } from "~/components/doc";
 import { isEmptyBlocks } from "~/lib/blocks";
 import { useDraftAutosave, type AutosaveStatus } from "~/forms/lib/use-draft-autosave";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { Menu, Popover, Tooltip } from "~/components/ui/floating";
 import type { Question } from "~/types";
 import type { loader } from "~/forms/routes/forms.edit.$formId";
@@ -400,18 +400,18 @@ export function FormDetail() {
           : "Save your changes as a new version and make it live at the share link."
       }
     >
-      <Button variant="primary" size="sm" disabled={busySaving} onClick={() => void publishEdits()}>
+      <Button variant="primary" disabled={busySaving} onClick={() => void publishEdits()}>
         {publishingEdits ? (managing ? "Saving…" : "Publishing…") : managing ? "Save version" : "Publish"}
       </Button>
     </Tooltip>
   ) : managing ? null : !form.published && form.versions.length > 0 ? (
     <Tooltip content={publishToggle.error ?? "Make the latest version live at the share link."} placement="bottom">
-      <Button variant="primary" size="sm" disabled={publishToggle.busy} onClick={() => void publishToggle.toggle()}>
+      <Button variant="primary" disabled={publishToggle.busy} onClick={() => void publishToggle.toggle()}>
         {publishToggle.busy ? "Saving…" : "Publish"}
       </Button>
     </Tooltip>
   ) : form.published && selectedVersion ? (
-    <Button variant="primary" size="sm" onClick={() => startEditing()}>
+    <Button variant="primary" onClick={() => startEditing()}>
       {hasDraft ? <Pencil className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
       {hasDraft ? "Continue editing draft" : "New version"}
     </Button>
@@ -734,7 +734,7 @@ export function FormDetail() {
           <FileText className="mx-auto h-12 w-12 text-muted-foreground/70" />
           <h3 className="mt-2 text-sm font-medium text-foreground">No versions</h3>
           <div className="mt-6">
-            <Button variant="primary" size="sm" onClick={() => startEditing()}>
+            <Button variant="primary" onClick={() => startEditing()}>
               <Plus className="w-4 h-4" />
               Build form
             </Button>
@@ -909,7 +909,7 @@ function FormVersionMenu({
                     onResults(v);
                     close();
                   }}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-os-container text-foreground hover:bg-os-container-hi transition-colors"
+                  className={buttonClasses("secondary", "sm")}
                 >
                   Results
                   <span className="tabular-nums opacity-70">{v.submissionCount}</span>

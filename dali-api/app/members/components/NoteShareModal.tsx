@@ -267,7 +267,7 @@ export function NoteShareModal({
               onClick={() =>
                 void run({ intent: "withdraw", pageId: note.id }, () => setListing("None"))
               }
-              className={buttonClasses("ghost", "sm")}
+              className={buttonClasses("ghost")}
             >
               Withdraw
             </button>
@@ -289,7 +289,7 @@ export function NoteShareModal({
               onClick={() =>
                 void run({ intent: "propose", pageId: note.id }, () => setListing("Proposed"))
               }
-              className={buttonClasses("secondary", "sm")}
+              className={buttonClasses("secondary")}
             >
               Propose
             </button>
@@ -316,7 +316,7 @@ export function NoteShareModal({
           <Trash2 className="w-4 h-4" />
           Delete page
         </button>
-        <button type="button" onClick={onClose} className={buttonClasses("primary", "sm")}>
+        <button type="button" onClick={onClose} className={buttonClasses("primary")}>
           Done
         </button>
       </div>

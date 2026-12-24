@@ -149,7 +149,7 @@ function MultiView({ slide, selection, freeform, editable }: { slide: RenderSlid
     <>
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-sm font-medium" data-selection-count>{selectionNoun(slide, selection)}</h3>
-        <Button variant="ghost" size="xs" onClick={freeform.onDeselect}>
+        <Button variant="ghost" size="sm" onClick={freeform.onDeselect}>
           Deselect
         </Button>
       </div>
@@ -168,11 +168,11 @@ function MultiView({ slide, selection, freeform, editable }: { slide: RenderSlid
       </Section>
       <Section title="Distribute">
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" size="sm" disabled={!editable || boxes.length < 3} onClick={() => freeform.onDistribute("x")}>
+          <Button variant="secondary" disabled={!editable || boxes.length < 3} onClick={() => freeform.onDistribute("x")}>
             <AlignHorizontalSpaceBetween className="h-3.5 w-3.5" aria-hidden />
             Across
           </Button>
-          <Button variant="secondary" size="sm" disabled={!editable || boxes.length < 3} onClick={() => freeform.onDistribute("y")}>
+          <Button variant="secondary" disabled={!editable || boxes.length < 3} onClick={() => freeform.onDistribute("y")}>
             <AlignVerticalSpaceBetween className="h-3.5 w-3.5" aria-hidden />
             Down
           </Button>
@@ -186,17 +186,17 @@ function MultiView({ slide, selection, freeform, editable }: { slide: RenderSlid
       <Section title="Arrange">
         <div className="flex flex-wrap gap-2">
           {allOneGroup ? (
-            <Button variant="secondary" size="sm" disabled={!editable} onClick={freeform.onUngroup}>
+            <Button variant="secondary" disabled={!editable} onClick={freeform.onUngroup}>
               <Ungroup className="h-3.5 w-3.5" aria-hidden />
               Ungroup
             </Button>
           ) : (
-            <Button variant="secondary" size="sm" disabled={!editable || leaves.length < 2} onClick={freeform.onGroup}>
+            <Button variant="secondary" disabled={!editable || leaves.length < 2} onClick={freeform.onGroup}>
               <Group className="h-3.5 w-3.5" aria-hidden />
               Group
             </Button>
           )}
-          <Button variant="secondary" size="sm" disabled={!editable} onClick={freeform.onDuplicate}>
+          <Button variant="secondary" disabled={!editable} onClick={freeform.onDuplicate}>
             <Copy className="h-3.5 w-3.5" aria-hidden />
             Duplicate
           </Button>
@@ -225,7 +225,7 @@ export function ElementView({ slide, themeId, selection, editable, freeform }: {
       {slot && isDetached(el) && (
         <div role="note" className="flex flex-col items-start gap-1.5 rounded-lg border border-os-container bg-os-hover p-2 text-xs text-os-grey">
           <span>Moved off the {slot.slot} slot. It keeps its spot if you change layouts.</span>
-          <Button variant="ghost" size="xs" disabled={!editable} onClick={() => freeform.onSnapBack(el.id)}>
+          <Button variant="ghost" size="sm" disabled={!editable} onClick={() => freeform.onSnapBack(el.id)}>
             Snap back to layout
           </Button>
         </div>
@@ -241,12 +241,12 @@ export function ElementView({ slide, themeId, selection, editable, freeform }: {
       <SnapToggles prefs={freeform.prefs} onPrefs={freeform.onPrefs} />
       {editable && (
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" size="sm" onClick={freeform.onDuplicate}>
+          <Button variant="secondary" onClick={freeform.onDuplicate}>
             <Copy className="h-3.5 w-3.5" aria-hidden />
             Duplicate
           </Button>
           {!el.slot && (
-            <Button variant="secondary" size="sm" onClick={freeform.onDelete}>
+            <Button variant="secondary" onClick={freeform.onDelete}>
               <Trash2 className="h-3.5 w-3.5" aria-hidden />
               Delete
             </Button>

@@ -174,13 +174,12 @@ function SummarySection({
             <Button
               type="button"
               variant="secondary"
-              size="sm"
               onClick={() => setEditing(false)}
               disabled={saving}
             >
               Cancel
             </Button>
-            <Button type="button" variant="primary" size="sm" onClick={() => void save()} disabled={saving}>
+            <Button type="button" variant="primary" onClick={() => void save()} disabled={saving}>
               Save
             </Button>
           </div>

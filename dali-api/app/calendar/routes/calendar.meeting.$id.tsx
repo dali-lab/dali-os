@@ -558,14 +558,14 @@ function ProposalRow({ meetingId, proposal: p }: { meetingId: string; proposal: 
         </p>
       </div>
       <div className="flex items-center gap-2">
-        <Button variant="primary" size="sm"
+        <Button variant="primary"
           type="button"
           disabled={busy}
           onClick={() => respond("accept")}
         >
           Accept
         </Button>
-        <button type="button" disabled={busy} onClick={() => respond("decline")} className="os-btn-ghost py-1.5">
+        <button type="button" disabled={busy} onClick={() => respond("decline")} className={buttonClasses("ghost")}>
           Decline
         </button>
       </div>
@@ -698,7 +698,7 @@ function MeetingProjectModal({
         {fetcher.data?.error && <p className="text-sm text-destructive">{fetcher.data.error}</p>}
       </div>
       <ModalFooter onCancel={onClose}>
-        <Button variant="primary" size="md" type="button" disabled={!canSubmit} onClick={submit}>
+        <Button variant="primary" type="button" disabled={!canSubmit} onClick={submit}>
           {submitting ? "Saving…" : "Save"}
         </Button>
       </ModalFooter>
@@ -848,7 +848,7 @@ export default function CalendarMeetingPage() {
         )}
         <div className="flex flex-wrap items-center gap-3">
           {d.meetingUrl && (
-            <a href={d.meetingUrl} target="_blank" rel="noreferrer" className={buttonClasses("primary", "md")}>
+            <a href={d.meetingUrl} target="_blank" rel="noreferrer" className={buttonClasses("primary")}>
               <Video className="h-4 w-4" /> Join Google Meet
             </a>
           )}

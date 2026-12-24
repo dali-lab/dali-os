@@ -6,6 +6,7 @@
 // See referral-quiz.ts for the quiz content and payouts, and
 // referrals.server.ts for the persistence helpers.
 
+import { buttonClasses } from "~/components/ui/Button";
 import { Radio } from "~/components/ui/Radio";
 import { useMemo, useState } from "react";
 import { Form, redirect, useLoaderData } from "react-router";
@@ -241,7 +242,7 @@ function Quiz({ actionData }: { actionData: ActionData | undefined }) {
         <div className="flex items-center justify-end gap-3">
           <button
             type="submit"
-            className="inline-flex items-center gap-2 rounded-full bg-foreground px-4 py-2 text-sm font-medium text-background hover:opacity-90"
+            className={buttonClasses("primary")}
           >
             <Check className="h-4 w-4" />
             Submit answers

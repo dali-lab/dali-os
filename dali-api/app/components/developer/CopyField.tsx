@@ -17,7 +17,7 @@ export function CopyField({ value, label }: { value: string; label: string }) {
       <code aria-label={label} className="min-w-0 flex-1 select-all break-all font-mono text-[13px] text-foreground">
         {value}
       </code>
-      <Button size="sm" variant="secondary" onClick={copy}>
+      <Button variant="secondary" onClick={copy}>
         <Copy className="h-3.5 w-3.5" aria-hidden />
         Copy
       </Button>

@@ -160,7 +160,7 @@ function WindowsEditor({
         </div>
       ))}
       <div>
-        <Button variant="ghost" size="sm" onClick={() => onChange([...windows, NEW_WINDOW])}>
+        <Button variant="ghost" onClick={() => onChange([...windows, NEW_WINDOW])}>
           <Plus className="h-3.5 w-3.5" /> Add a window
         </Button>
       </div>
@@ -371,7 +371,7 @@ export function LinkEditor(props: LinkEditorProps) {
               <Link to={`${BOOKING_LINKS_PATH}?link=${link.id}#bookings`} className="text-sm font-semibold text-os-accent hover:underline">
                 See bookings
               </Link>
-              <Button variant="ghost" size="sm" onClick={() => actions.setPaused(link.id, !paused)}>
+              <Button variant="ghost" onClick={() => actions.setPaused(link.id, !paused)}>
                 {paused ? "Resume link" : "Pause link"}
               </Button>
             </div>
@@ -636,7 +636,7 @@ export function LinkEditor(props: LinkEditorProps) {
             </>
           ) : (
             <>
-              <Link to={BOOKING_LINKS_PATH} className={cn(buttonClasses("ghost", "md"), "ml-auto")}>
+              <Link to={BOOKING_LINKS_PATH} className={cn(buttonClasses("ghost"), "ml-auto")}>
                 Cancel
               </Link>
               <Button type="submit" disabled={saving}>

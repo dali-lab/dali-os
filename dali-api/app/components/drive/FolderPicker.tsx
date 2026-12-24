@@ -701,14 +701,14 @@ export function FolderPicker(props: FolderPickerProps) {
             "Select a destination"
           )}
         </p>
-        <button type="button" onClick={onClose} className={buttonClasses("secondary", "sm")}>
+        <button type="button" onClick={onClose} className={buttonClasses("secondary")}>
           Cancel
         </button>
         <button
           type="button"
           disabled={!canConfirm}
           onClick={() => void confirm()}
-          className={buttonClasses("primary", "sm")}
+          className={buttonClasses("primary")}
         >
           {confirmLabel}
         </button>

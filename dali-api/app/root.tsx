@@ -195,7 +195,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
       <ErrorScreen heading={heading} description={description} stack={stack}>
         {/* Plain anchors, not <Link>: a full-document load is the robust way out
             even when a render crash has wedged the client router. */}
-        <a href="/" className={buttonClasses("primary", "md")}>
+        <a href="/" className={buttonClasses("primary")}>
           Go to home
         </a>
         {!notFound && (
@@ -204,7 +204,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
             onClick={() => {
               if (typeof window !== "undefined") window.location.reload();
             }}
-            className={buttonClasses("secondary", "md")}
+            className={buttonClasses("secondary")}
           >
             Reload page
           </button>

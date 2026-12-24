@@ -450,7 +450,7 @@ export function DeletedSlideNotice({ by, onRestore }: { by: string | null; onRes
     <div className="flex min-h-0 flex-1 items-center justify-center">
       <div role="status" className="flex items-center gap-3 rounded-os-card border border-os-container bg-os-card px-4 py-3 text-sm">
         <span>{by ? `Deleted by ${by}` : "This slide was deleted"}</span>
-        <Button variant="secondary" size="sm" onClick={onRestore}>
+        <Button variant="secondary" onClick={onRestore}>
           <RotateCcw className="h-3.5 w-3.5" aria-hidden />
           Restore
         </Button>

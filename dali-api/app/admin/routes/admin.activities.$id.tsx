@@ -41,7 +41,7 @@ import {
   updateActivity,
 } from "~/lib/activities.server";
 import { fullName } from "~/lib/display";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 
 export const handle = {
   breadcrumbTrail: (data: unknown) => {
@@ -279,7 +279,7 @@ export default function AdminActivityEditor() {
   const kindLabel = activityKindLabel(activity.kind);
 
   const saveButton = (
-    <Button variant="primary" size="sm" type="submit" form={FORM_ID} name="intent" value="save">
+    <Button variant="primary" type="submit" form={FORM_ID} name="intent" value="save">
       Save changes
     </Button>
   );
@@ -327,11 +327,11 @@ export default function AdminActivityEditor() {
               </span>
             </Tooltip>
             {activity.status !== "Published" ? (
-              <button type="submit" form={FORM_ID} name="intent" value="publish" className={actionBtn()}>
+              <button type="submit" form={FORM_ID} name="intent" value="publish" className={buttonClasses("secondary")}>
                 Publish
               </button>
             ) : (
-              <button type="submit" form={FORM_ID} name="intent" value="unpublish" className={actionBtn()}>
+              <button type="submit" form={FORM_ID} name="intent" value="unpublish" className={buttonClasses("secondary")}>
                 Unpublish
               </button>
             )}

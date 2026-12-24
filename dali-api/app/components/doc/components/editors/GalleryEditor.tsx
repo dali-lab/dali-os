@@ -87,7 +87,7 @@ export function GalleryEditor({
         <button type="button" className="dali-cmp-mini dali-cmp-cancel" onClick={onClose}>
           Cancel
         </button>
-        <button type="button" className={buttonClasses("primary", "sm", "dali-cmp-done")} onClick={tryDone}>
+        <button type="button" className={buttonClasses("primary", "md", "dali-cmp-done")} onClick={tryDone}>
           Done
         </button>
       </div>
@@ -196,12 +196,12 @@ export function GalleryEditor({
                 />
                 {tab === "upload" ? (
                   <div className="flex items-center gap-2">
-                    <Button variant="secondary" size="sm" disabled={uploading} onClick={() => fileRef.current?.click()}>
+                    <Button variant="secondary" disabled={uploading} onClick={() => fileRef.current?.click()}>
                       <ImagePlus size={14} strokeWidth={1.5} aria-hidden />
                       {uploading ? "Uploading" : it.image ? "Replace image" : "Upload image"}
                     </Button>
                     {it.image && (
-                      <Button variant="ghost" size="xs" onClick={() => setItem(i, { image: "" })}>
+                      <Button variant="ghost" size="sm" onClick={() => setItem(i, { image: "" })}>
                         Remove image
                       </Button>
                     )}

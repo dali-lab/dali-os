@@ -118,7 +118,7 @@ export function QuizTab({
       )}
 
       <section className="border-t border-os-container pt-5">
-        <button type="button" onClick={() => void removeQuiz()} className={buttonClasses("ghost", "sm", "hover:text-destructive")}>
+        <button type="button" onClick={() => void removeQuiz()} className={buttonClasses("ghost", "md")}>
           <Trash2 className="h-3.5 w-3.5" aria-hidden />
           Remove quiz
         </button>

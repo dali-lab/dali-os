@@ -1,4 +1,4 @@
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { canEditGroup } from "~/members/lib/group-access";
 import {
@@ -390,11 +390,11 @@ export default function MembersList() {
             <button
               type="button"
               onClick={() => setCreating(false)}
-              className="os-btn-ghost"
+              className={buttonClasses("ghost")}
             >
               Cancel
             </button>
-            <Button type="submit" variant="primary" size="md">
+            <Button type="submit" variant="primary">
               Create
             </Button>
           </div>
@@ -428,7 +428,7 @@ export default function MembersList() {
           <button
             type="button"
             onClick={() => setCreating(true)}
-            className="os-add-btn !font-medium"
+            className={buttonClasses("secondary", "md", "!font-medium")}
           >
             <Plus className="h-[17px] w-[17px]" strokeWidth={3} aria-hidden />
             New member

@@ -89,7 +89,7 @@ export default function PortalEducation() {
               art="grad-cap"
               title="You're not in a course yet"
               actions={
-                <Button variant="primary" size="sm" onClick={() => setSearchParams({ tab: "browse" }, { replace: true })}>
+                <Button variant="primary" onClick={() => setSearchParams({ tab: "browse" }, { replace: true })}>
                   Browse offerings
                 </Button>
               }

@@ -423,10 +423,10 @@ export default function PayrollExport() {
               includeAll={false}
               replace
               clearOnChange={["domain", "level"]}
-              buttonClassName={cn(actionBtn(), "justify-between")}
+              buttonClassName={cn(buttonClasses("secondary"), "justify-between")}
             />
             <TechnigalaPicker options={addOptions} onPick={addTechnigala} />
-            <a href={csvHref} download data-discover="false" className={buttonClasses("primary", "sm")}>
+            <a href={csvHref} download data-discover="false" className={buttonClasses("primary")}>
               <Download className="h-4 w-4" /> Export CSV
             </a>
           </>
@@ -484,7 +484,7 @@ export default function PayrollExport() {
               </span>
               <button
                 type="button"
-                className={actionBtn()}
+                className={buttonClasses("secondary")}
                 onClick={() =>
                   optIn.setter(optInAll ? new Set() : new Set(optInIds(view as Exclude<Role, "Project">)))
                 }
@@ -711,7 +711,7 @@ function TechnigalaPicker({
       align="right"
       ariaLabel="Add a Technigala hire"
       trigger={
-        <button type="button" className="os-add-btn py-2" aria-label="Add a Technigala hire">
+        <button type="button" className={buttonClasses("secondary")} aria-label="Add a Technigala hire">
           <Plus className="h-4 w-4" strokeWidth={3} aria-hidden /> Technigala hire
         </button>
       }

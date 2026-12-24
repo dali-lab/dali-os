@@ -211,7 +211,7 @@ function DailyUsage({
             className="w-24"
           />
         </label>
-        <button type="submit" disabled={busy} className={cn(actionBtn(), "px-2.5 py-1 text-xs disabled:opacity-50")}>
+        <button type="submit" disabled={busy} className={cn(buttonClasses("secondary"), "px-2.5 py-1 text-xs disabled:opacity-50")}>
           {busy ? "Saving…" : "Save"}
         </button>
         {fetcher.data?.error && <span className="text-xs text-destructive">{fetcher.data.error}</span>}
@@ -309,7 +309,7 @@ function SenderRow({ sender: s, canConnect }: { sender: SenderInfo; canConnect: 
         {canConnect && (
           <a
             href={`/admin/authorize-gmail?purpose=${s.purpose}`}
-            className={s.sendAsEmail ? actionBtn() : buttonClasses("primary", "sm")}
+            className={s.sendAsEmail ? buttonClasses("secondary") : buttonClasses("primary")}
           >
             {s.sendAsEmail ? "Reconnect" : "Connect"}
           </a>

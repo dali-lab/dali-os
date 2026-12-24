@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Form, useFetcher } from "react-router";
 import { Plus } from "lucide-react";
 import { Select } from "~/components/ui/floating";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { DateField } from "~/components/ui/DateField";
 import { useOsChrome } from "~/components/os-chrome";
 import { useToast } from "~/components/ui/toast";
@@ -87,7 +87,7 @@ export function InvoicesPanel({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className={os.sectionTitle}>Invoices</h2>
         {canEdit && !adding && (
-          <button type="button" onClick={() => setAdding(true)} className={os.quietBtn}>
+          <button type="button" onClick={() => setAdding(true)} className={buttonClasses("secondary", "sm")}>
             <Plus className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />
             Add invoice
           </button>
@@ -132,10 +132,10 @@ export function InvoicesPanel({
               <TextArea resize="none" name="note" rows={2} placeholder="Internal note…" />
             </label>
             <div className="flex gap-2">
-              <Button type="submit" variant="primary" size="sm">
+              <Button type="submit" variant="primary">
                 Save invoice
               </Button>
-              <Button type="button" variant="secondary" size="sm" onClick={() => setAdding(false)}>
+              <Button type="button" variant="secondary" onClick={() => setAdding(false)}>
                 Cancel
               </Button>
             </div>

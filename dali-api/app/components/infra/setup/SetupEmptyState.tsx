@@ -33,7 +33,7 @@ export function SetupEmptyState({
         <h2 className="font-heading text-2xl font-medium text-foreground">Nothing is set up for this project yet</h2>
         {canSetUp && (
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="primary" size="sm" onClick={() => setOpen(true)}>
+            <Button variant="primary" onClick={() => setOpen(true)}>
               Set up infrastructure
             </Button>
             {onLinkExisting && (

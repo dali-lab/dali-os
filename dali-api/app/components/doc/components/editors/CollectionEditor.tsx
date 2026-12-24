@@ -132,7 +132,7 @@ function CollectionForm({
         <button type="button" className="dali-cmp-mini dali-cmp-cancel" onClick={onCancel}>
           Cancel
         </button>
-        <button type="button" className={buttonClasses("primary", "sm")} disabled={!canSubmit} onClick={submit}>
+        <button type="button" className={buttonClasses("primary")} disabled={!canSubmit} onClick={submit}>
           {submitLabel}
         </button>
       </div>
@@ -210,7 +210,7 @@ export function CollectionEditor({
         <button type="button" className="dali-cmp-mini dali-cmp-cancel" onClick={onClose}>
           Cancel
         </button>
-        <button type="button" className={buttonClasses("primary", "sm", "dali-cmp-done")} onClick={done}>
+        <button type="button" className={buttonClasses("primary", "md", "dali-cmp-done")} onClick={done}>
           Done
         </button>
       </div>

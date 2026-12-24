@@ -104,7 +104,7 @@ export function ActivityTab({
           />
           {error && <p className="text-xs text-destructive">{error}</p>}
           <div className="flex justify-end">
-            <Button variant="primary" size="sm" onClick={() => void postNote()} disabled={!note.trim() || posting}>
+            <Button variant="primary" onClick={() => void postNote()} disabled={!note.trim() || posting}>
               {posting ? "Posting…" : "Add note"}
             </Button>
           </div>

@@ -57,13 +57,13 @@ export function EditorToolbar({
       {focus && <span aria-hidden className="mx-1 h-5 w-px bg-os-container" />}
       {onInsert && <InsertMenu armed={armed !== null} onInsert={onInsert} />}
       {focus && onExitFocus && (
-        <Button variant="ghost" size="sm" onClick={onExitFocus} className="ml-auto">
+        <Button variant="ghost" onClick={onExitFocus} className="ml-auto">
           <Minimize2 className="h-3.5 w-3.5" aria-hidden />
           Exit focus
         </Button>
       )}
       {!focus && onGrid && (
-        <Button variant="ghost" size="sm" aria-pressed={grid} onClick={onGrid} className="ml-auto">
+        <Button variant="ghost" aria-pressed={grid} onClick={onGrid} className="ml-auto">
           <GridIcon className="h-3.5 w-3.5" aria-hidden />
           Grid
         </Button>

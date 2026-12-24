@@ -60,14 +60,14 @@ export function WalletSettingsBlock({
         {(wallet.apple || wallet.google) && (
           <div className="flex flex-wrap gap-2">
             {wallet.apple && (
-              <a href="/api/wallet/apple/pass" className={buttonClasses("primary", "sm")}>
+              <a href="/api/wallet/apple/pass" className={buttonClasses("primary")}>
                 Add to Apple Wallet
               </a>
             )}
             {wallet.google && (
               <button
                 type="button"
-                className={actionBtn()}
+                className={buttonClasses("secondary")}
                 onClick={() => void addToGoogle()}
                 disabled={googleBusy}
               >

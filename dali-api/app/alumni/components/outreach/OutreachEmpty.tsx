@@ -20,7 +20,7 @@ export function NoInitiatives() {
         title="No initiatives yet"
         actions={
           canEdit && (
-            <Button size="sm" onClick={() => setOpen(true)}>
+            <Button onClick={() => setOpen(true)}>
               New initiative
             </Button>
           )
@@ -44,12 +44,12 @@ export function NoMatches() {
         actions={
           <>
             {filters.query && (
-              <Button size="sm" variant="secondary" onClick={() => setFilters({ query: "" })}>
+              <Button variant="secondary" onClick={() => setFilters({ query: "" })}>
                 Clear search
               </Button>
             )}
             {hasFilters && (
-              <Button size="sm" variant="secondary" onClick={() => setFilters({ owners: [], initiative: null, overdue: false })}>
+              <Button variant="secondary" onClick={() => setFilters({ owners: [], initiative: null, overdue: false })}>
                 Clear filters
               </Button>
             )}
@@ -82,7 +82,7 @@ export function EmptyInitiativeColumn({ initiative }: { initiative: OutreachInit
         <div data-no-roles className="flex items-center justify-between gap-2 px-1 text-sm text-muted-foreground">
           <span>No roles yet</span>
           {canEdit && (
-            <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>
+            <Button variant="ghost" onClick={() => setOpen(true)}>
               Add role
             </Button>
           )}

@@ -104,7 +104,7 @@ export function LabIDE({
     <div className="flex h-full flex-col bg-os-bg text-foreground">
       <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-os-container px-3">
         <div className="flex min-w-0 items-center gap-3">
-          <button type="button" onClick={onExit} className={buttonClasses("ghost", "sm")}>
+          <button type="button" onClick={onExit} className={buttonClasses("ghost")}>
             <ArrowLeft className="h-4 w-4" aria-hidden />
             {exitLabel}
           </button>
@@ -129,7 +129,7 @@ export function LabIDE({
               {passed}/{lab.steps.length} checks
             </span>
           </div>
-          <button type="button" onClick={() => void confirmReset()} className={buttonClasses("ghost", "sm")}>
+          <button type="button" onClick={() => void confirmReset()} className={buttonClasses("ghost")}>
             <RotateCcw className="h-3.5 w-3.5" aria-hidden />
             Reset
           </button>
@@ -144,7 +144,7 @@ export function LabIDE({
               disabled={!allPassed}
               onClick={onComplete}
               title={allPassed ? undefined : "Pass every check to finish"}
-              className={buttonClasses("primary", "sm")}
+              className={buttonClasses("primary")}
             >
               {completeLabel}
             </button>

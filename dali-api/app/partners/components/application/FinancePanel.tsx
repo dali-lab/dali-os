@@ -123,7 +123,7 @@ export function FinancePanel({
             />
           </RailField>
           <div className="flex items-center gap-2">
-            <Button variant="secondary" size="xs" onClick={() => void save()} disabled={saving}>
+            <Button variant="secondary" size="sm" onClick={() => void save()} disabled={saving}>
               {saving ? "Saving…" : "Save deal terms"}
             </Button>
             {error && <p className="text-xs text-destructive">{error}</p>}

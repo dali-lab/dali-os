@@ -719,13 +719,13 @@ export function ShareDialog({
             type="button"
             onClick={copyLink}
             disabled={isForm && !fillUrl}
-            className={buttonClasses("secondary", "sm")}
+            className={buttonClasses("secondary")}
           >
             {copied ? "Copied!" : "Copy link"}
           </button>
           {isForm && !fillUrl && <span className="text-xs text-muted-foreground">Publish to get a link</span>}
         </div>
-        <button type="button" onClick={onClose} className={buttonClasses("primary", "sm")}>
+        <button type="button" onClick={onClose} className={buttonClasses("primary")}>
           Done
         </button>
       </div>

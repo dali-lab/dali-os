@@ -1,3 +1,4 @@
+import { buttonClasses } from "~/components/ui/Button";
 import { List } from "lucide-react";
 import type { TocHeading } from "~/components/doc";
 import { Popover } from "~/components/ui/floating";
@@ -31,7 +32,7 @@ export function DocToc({
         popover,
       )}
       trigger={
-        <button type="button" className={actionBtn()}>
+        <button type="button" className={buttonClasses("secondary")}>
           <List className={actionIcon} />{" "}
           <span className="hidden sm:inline">Contents</span>
         </button>

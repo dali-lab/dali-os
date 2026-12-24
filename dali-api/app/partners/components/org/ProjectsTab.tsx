@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Form, Link } from "react-router";
 import { Plus, Settings2, Unlink } from "lucide-react";
 import { Select } from "~/components/ui/floating";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { useOsChrome } from "~/components/os-chrome";
@@ -25,7 +25,7 @@ export function ProjectsTab({ org, linkableProjects, canEdit }: Props) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className={os.sectionTitle}>Funded projects</h2>
         {canEdit && linkableProjects.length > 0 && (
-          <button type="button" onClick={() => setLinking((v) => !v)} className={os.quietBtn}>
+          <button type="button" onClick={() => setLinking((v) => !v)} className={buttonClasses("secondary", "sm")}>
             <Plus className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />
             Link project
           </button>
@@ -128,7 +128,7 @@ export function ProjectsTab({ org, linkableProjects, canEdit }: Props) {
                       >
                         <input type="hidden" name="intent" value="project-end" />
                         <input type="hidden" name="projectPartnerId" value={pp.id} />
-                        <Button type="submit" variant="secondary" size="sm">
+                        <Button type="submit" variant="secondary">
                           End partnership
                         </Button>
                       </Form>

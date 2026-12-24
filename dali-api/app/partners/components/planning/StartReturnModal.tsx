@@ -71,10 +71,10 @@ export function StartReturnModal({
         </label>
         {error && <p className="text-xs text-destructive">{error}</p>}
         <div className="flex items-center justify-end gap-2 pt-2">
-          <Button variant="ghost" size="sm" onClick={onClose} disabled={busy}>
+          <Button variant="ghost" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
-          <Button size="sm" onClick={submit} disabled={busy || !projectId || termIds.length === 0}>
+          <Button onClick={submit} disabled={busy || !projectId || termIds.length === 0}>
             {busy ? "Starting" : "Start return"}
           </Button>
         </div>

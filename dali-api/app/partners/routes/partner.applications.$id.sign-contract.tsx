@@ -6,6 +6,7 @@
 // cohorts, so the generic /sign/:bindingId route would always redirect them
 // away (see partner-contract.server.ts's header comment).
 
+import { buttonClasses } from "~/components/ui/Button";
 import { redirect, Link, useLoaderData, useActionData } from "react-router";
 import { ShieldCheck, Download } from "lucide-react";
 import type { Route } from "./+types/partner.applications.$id.sign-contract";
@@ -134,7 +135,7 @@ export default function SignPartnerContract() {
         <div className="flex items-center gap-3">
           <a
             href={`/sign/${data.bindingId}/pdf`}
-            className="inline-flex items-center gap-1 px-4 py-2 text-sm font-medium rounded-md text-foreground bg-card border border-border hover:bg-muted/50"
+            className={buttonClasses("secondary")}
           >
             <Download className="h-4 w-4" /> Download PDF
           </a>

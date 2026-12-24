@@ -136,7 +136,7 @@ export function ResponsePanel({
           {record.subtitle && <p className="text-xs text-muted-foreground">{record.subtitle}</p>}
         </div>
         {!editing && record.canEdit && (
-          <Button variant="secondary" size="sm" onClick={() => setEditingId(record.id)}>
+          <Button variant="secondary" onClick={() => setEditingId(record.id)}>
             Edit
           </Button>
         )}

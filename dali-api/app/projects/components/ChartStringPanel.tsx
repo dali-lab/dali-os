@@ -9,6 +9,7 @@
  * Core-only. The rows never reach a non-Core payload at all (the loader sends
  * an empty list), so there is nothing here to hide client-side. */
 
+import { buttonClasses } from "~/components/ui/Button";
 import { useState } from "react";
 import { useFetcher } from "react-router";
 import { Info, Plus, History, AlertTriangle } from "lucide-react";
@@ -384,14 +385,14 @@ export function ChartStringPanel({
             <button
               type="submit"
               disabled={busy}
-              className="rounded-os-item bg-os-accent px-3 py-2 text-sm text-os-on-accent disabled:opacity-50"
+              className={buttonClasses("primary")}
             >
               {busy ? "Saving…" : "Save"}
             </button>
             <button
               type="button"
               onClick={() => setAdding(false)}
-              className="rounded-os-item border border-os-container px-3 py-2 text-sm text-os-grey"
+              className={buttonClasses("secondary")}
             >
               Cancel
             </button>

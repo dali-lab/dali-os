@@ -276,7 +276,7 @@ export default function EmailPage() {
         <HuntSpot spot="email-inbox" />
         <div className="ml-auto flex items-center gap-2">
           <IconButton label="Inboxes" icon={Settings2} onClick={() => setAccountsOpen(true)} />
-          <Button size="sm" onClick={() => setComposing("new")} disabled={connected.length === 0}>
+          <Button onClick={() => setComposing("new")} disabled={connected.length === 0}>
             <PenSquare className="h-3.5 w-3.5" />
             Compose
           </Button>
@@ -475,12 +475,12 @@ export default function EmailPage() {
                 <div className="flex flex-col items-center gap-3 p-6 text-center">
                   <p className="text-sm text-os-muted">Sign in to {openInbox.address} to see its mail here.</p>
                   {openInbox.kind === "Personal" ? (
-                    <Button variant="secondary" size="sm" onClick={() => setConsentOpen(true)}>
+                    <Button variant="secondary" onClick={() => setConsentOpen(true)}>
                       Connect
                     </Button>
                   ) : (
                     <a
-                      className={buttonClasses("secondary", "sm")}
+                      className={buttonClasses("secondary")}
                       href={connectHref(
                         openInbox.kind === "Shared" ? `shared:${openInbox.id}` : `project:${openInbox.projectId}`,
                       )}
@@ -535,7 +535,6 @@ export default function EmailPage() {
             {readerOpen && (
               <Button
                 variant="ghost"
-                size="sm"
                 className="mb-2 md:hidden"
                 onClick={() => (composing ? setComposing(null) : navigate(withParams({ t: null })))}
               >

@@ -39,7 +39,7 @@ function Byline({ post }: { post: Post }) {
 
 function DoneButton({ label }: { label: string }) {
   return (
-    <Button variant="secondary" size="sm" disabled className="shrink-0">
+    <Button variant="secondary" disabled className="shrink-0">
       <Check className="h-4 w-4" aria-hidden />
       {label}
     </Button>
@@ -112,7 +112,7 @@ function JobAttachment({ post }: { post: Post }) {
         responded ? (
           <DoneButton label="Interested" />
         ) : (
-          <Button size="sm" className="shrink-0" onClick={() => setAsking(true)}>
+          <Button className="shrink-0" onClick={() => setAsking(true)}>
             I'm interested
           </Button>
         )
@@ -152,7 +152,6 @@ function ChatAttachment({ post }: { post: Post }) {
           <DoneButton label="Offered" />
         ) : (
           <Button
-            size="sm"
             className="shrink-0"
             onClick={() => respond.submit({ intent: "offer-chat", postId: post.id }, { method: "post" })}
           >
@@ -201,13 +200,13 @@ function StillOpenPrompt({ post }: { post: Post }) {
     <div className="flex flex-wrap items-center gap-2 rounded-os-item bg-os-raised px-3 py-2 text-sm text-foreground border border-os-container">
       <span className="mr-auto">Is this still open?</span>
       <Button
-        size="xs"
+        size="sm"
         variant="secondary"
         onClick={() => act.submit({ intent: "keep-open", postId: post.id }, { method: "post" })}
       >
         Still open
       </Button>
-      <Button size="xs" variant="secondary" onClick={() => act.submit({ intent: "close", postId: post.id }, { method: "post" })}>
+      <Button size="sm" variant="secondary" onClick={() => act.submit({ intent: "close", postId: post.id }, { method: "post" })}>
         Filled
       </Button>
     </div>

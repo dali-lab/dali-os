@@ -1,3 +1,4 @@
+import { buttonClasses } from "~/components/ui/Button";
 import { useState, type ChangeEvent } from "react";
 import {
   ArrowDown,
@@ -253,7 +254,7 @@ export function EmailBodyEditor({
             <p className="text-sm font-semibold text-foreground">Add an image</p>
             <IconButton label="Close image picker" icon={X} onClick={() => setPicking(false)} />
           </div>
-          <label className={cn(os.actionBtn(), "cursor-pointer self-start", uploading && "pointer-events-none opacity-50")}>
+          <label className={cn(buttonClasses("secondary"), "cursor-pointer self-start", uploading && "pointer-events-none opacity-50")}>
             <Upload className={os.actionIcon} /> {uploading ? "Uploading…" : "Upload from computer"}
             <input type="file" accept="image/*" className="sr-only" onChange={onUpload} />
           </label>
@@ -274,7 +275,7 @@ export function EmailBodyEditor({
             />
             <button
               type="button"
-              className={os.actionBtn()}
+              className={buttonClasses("secondary")}
               disabled={!/^https:\/\//.test(url.trim())}
               onClick={() => addImage(url.trim())}
             >
@@ -287,7 +288,7 @@ export function EmailBodyEditor({
       <div className="flex flex-wrap gap-2 border-t border-os-container pt-3">
         <button
           type="button"
-          className={os.actionBtn()}
+          className={buttonClasses("secondary")}
           onClick={() => onChange([...blocks, { id: newBlockId(), type: "text", text: "" }])}
         >
           <Type className={os.actionIcon} /> Text
@@ -359,7 +360,7 @@ export function AttachmentsField({
           ))}
         </ul>
       )}
-      <label className={cn(os.actionBtn(), "cursor-pointer self-start", uploading > 0 && "pointer-events-none opacity-50")}>
+      <label className={cn(buttonClasses("secondary"), "cursor-pointer self-start", uploading > 0 && "pointer-events-none opacity-50")}>
         <Paperclip className={os.actionIcon} /> {uploading > 0 ? "Uploading…" : "Attach files"}
         <input type="file" multiple className="sr-only" onChange={onFiles} />
       </label>

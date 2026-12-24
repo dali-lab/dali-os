@@ -37,7 +37,7 @@ export function AcceptForm({
       </p>
       {error && <p className="text-xs text-destructive">{error}</p>}
       <div className="flex gap-2">
-        <Button variant="primary" size="sm" onClick={() => void confirm()} disabled={saving}>
+        <Button variant="primary" onClick={() => void confirm()} disabled={saving}>
           {saving ? "Accepting…" : "Confirm accept"}
         </Button>
         <button type="button" onClick={onCancel} className="text-xs text-muted-foreground hover:underline">

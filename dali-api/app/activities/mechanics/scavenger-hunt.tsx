@@ -123,7 +123,7 @@ function Surface({
           <button
             type="submit"
             disabled={busy || !code.trim() || !active}
-            className={buttonClasses("primary", "md")}
+            className={buttonClasses("primary")}
           >
             {busy ? "Checking…" : "Submit"}
           </button>
@@ -527,7 +527,7 @@ function AdminEditor({ value, onChange }: AdminEditorProps) {
           <h3 className="text-sm font-semibold text-foreground">
             Codes ({cfg.codes.length})
           </h3>
-          <button type="button" onClick={addCode} className={buttonClasses("secondary", "sm")}>
+          <button type="button" onClick={addCode} className={buttonClasses("secondary")}>
             <Plus className="h-3.5 w-3.5" /> Add code
           </button>
         </div>
@@ -572,7 +572,7 @@ function AdminEditor({ value, onChange }: AdminEditorProps) {
                     type="button"
                     onClick={() => removeCode(i)}
                     aria-label="Remove code"
-                    className={buttonClasses("ghost", "sm")}
+                    className={buttonClasses("ghost")}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>

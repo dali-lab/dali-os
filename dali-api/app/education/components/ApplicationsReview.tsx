@@ -283,7 +283,7 @@ function ApplicationDetail({
             <input type="hidden" name="intent" value="decide-application" />
             <input type="hidden" name="applicationId" value={a.id} />
             <input type="hidden" name="status" value={s} />
-            <Button type="submit" size="sm" variant={s === "Approved" ? "primary" : "secondary"}>
+            <Button type="submit" variant={s === "Approved" ? "primary" : "secondary"}>
               {s === "Approved" ? "Approve" : s === "Waitlisted" ? "Waitlist" : "Reject"}
             </Button>
           </Form>

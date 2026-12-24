@@ -18,7 +18,7 @@ export function FollowChip({ presenterName, index, total, onBrowse }: FollowChip
         Following {presenterName} · Slide {index + 1} of {total}
       </span>
       <span aria-hidden>·</span>
-      <Button variant="ghost" size="xs" onClick={onBrowse}>
+      <Button variant="ghost" size="sm" onClick={onBrowse}>
         Browse on my own
       </Button>
     </div>

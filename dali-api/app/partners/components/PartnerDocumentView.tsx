@@ -1,3 +1,4 @@
+import { buttonClasses } from "~/components/ui/Button";
 import { useState } from "react";
 import { useOsChrome } from "~/components/os-chrome";
 import { History } from "lucide-react";
@@ -49,7 +50,7 @@ export function PartnerDocumentView({
                   onClick={() => setHistoryOpen(true)}
                   title="Version history"
                   aria-label="Version history"
-                  className="ml-auto inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+                  className={buttonClasses("secondary", "sm", "ml-auto")}
                 >
                   <History className="h-3.5 w-3.5" /> History
                 </button>

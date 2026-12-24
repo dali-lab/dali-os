@@ -319,7 +319,6 @@ export default function PortalApplication() {
               </div>
               <Button
                 variant="secondary"
-                size="md"
                 className="shrink-0"
                 onClick={() => void withdraw()}
                 disabled={submittingWithdraw}

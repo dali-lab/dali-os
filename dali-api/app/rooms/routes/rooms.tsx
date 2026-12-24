@@ -25,7 +25,7 @@ import { NoRoomsState } from "~/rooms/components/NoRoomsState";
 import { BookingModal, type BookingDraft } from "~/rooms/components/BookingModal";
 import { repeatTermOptions } from "~/calendar/lib/repeat-terms.server";
 import { requestCancel, withoutCancelled, type CancelScope } from "~/rooms/lib/optimistic-cancel";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import {
   atTime,
   bookingAccess,
@@ -252,11 +252,11 @@ export default function RoomsPage() {
             <IconButton label="Next day" icon={ChevronRight} onClick={() => setDate(shiftDay(dateKey, 1))} />
           </div>
           {dateKey !== todayKey && (
-            <button type="button" className="os-btn-ghost" onClick={() => setDate(todayKey)}>
+            <button type="button" className={buttonClasses("ghost")} onClick={() => setDate(todayKey)}>
               Today
             </button>
           )}
-          <Button variant="primary" size="md" type="button" className="ml-auto" onClick={openDraftNext}>
+          <Button variant="primary" type="button" className="ml-auto" onClick={openDraftNext}>
             Book
           </Button>
         </div>

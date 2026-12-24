@@ -55,7 +55,7 @@ export function DesktopBanner() {
             : "Get the DALI OS desktop app for tabs and native notifications."}
       </span>
       {state === "visible" && (
-        <a href="/download" className={buttonClasses("primary", "sm")}>
+        <a href="/download" className={buttonClasses("primary")}>
           <Download className="w-3.5 h-3.5" />
           Download
         </a>
@@ -64,7 +64,7 @@ export function DesktopBanner() {
         <button
           type="button"
           onClick={openInApp}
-          className={buttonClasses("secondary", "sm")}
+          className={buttonClasses("secondary")}
         >
           Open in app
         </button>
@@ -72,7 +72,7 @@ export function DesktopBanner() {
       {state === "fallback" && (
         <a
           href="/download"
-          className={buttonClasses("primary", "sm")}
+          className={buttonClasses("primary")}
         >
           <Download className="w-3.5 h-3.5" />
           Download

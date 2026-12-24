@@ -127,7 +127,7 @@ export function AttendancePanel({
         deadlineIso={deadline}
         onSave={(c) => att.change(row, c)}
         trigger={
-          <Button variant="secondary" size="xs" aria-label={`Change ${row.name}`}>
+          <Button variant="secondary" size="sm" aria-label={`Change ${row.name}`}>
             Change
           </Button>
         }

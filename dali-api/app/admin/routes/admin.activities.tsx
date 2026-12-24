@@ -28,7 +28,7 @@ import {
   createActivity,
   listActivitiesForAdmin,
 } from "~/lib/activities.server";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 
 export const handle = adminHandle("onboarding");
 
@@ -142,10 +142,10 @@ function NewActivityModal({
         <p className="text-xs text-os-muted">It starts now and runs for a week. Change the window after.</p>
         {actionData?.error && <p className="text-sm text-destructive">{actionData.error}</p>}
         <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className={actionBtn()}>
+          <button type="button" onClick={onClose} className={buttonClasses("secondary")}>
             Cancel
           </button>
-          <Button variant="primary" size="sm" type="submit" disabled={submitting}>
+          <Button variant="primary" type="submit" disabled={submitting}>
             {submitting ? "Creating…" : "Create"}
           </Button>
         </div>
@@ -172,7 +172,7 @@ export default function AdminActivities() {
           <h2 id="activities-title" className={sectionTitle}>
             Activities
           </h2>
-          <button type="button" className="os-add-btn" onClick={() => setCreating(true)}>
+          <button type="button" className={buttonClasses("secondary")} onClick={() => setCreating(true)}>
             <Plus className="h-4 w-4" strokeWidth={3} /> New activity
           </button>
         </div>

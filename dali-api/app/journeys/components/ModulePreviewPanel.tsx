@@ -115,7 +115,7 @@ export function ModulePreviewPanel({
   const action = locked ? (
     <p className="text-sm text-os-grey">Finish {missing.map(moduleTitle).join(" and ")} to unlock.</p>
   ) : (
-    <Link to={moduleHref} className={buttonClasses(status === "completed" ? "secondary" : "primary", "md")}>
+    <Link to={moduleHref} className={buttonClasses(status === "completed" ? "secondary" : "primary")}>
       {status === "completed" ? "Review module" : "Start module"}
     </Link>
   );

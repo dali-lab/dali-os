@@ -140,7 +140,7 @@ export default function HiringLeadDashboard() {
     <div className="flex flex-col gap-4">
       <header className="flex items-center justify-end gap-4">
         <h1 className="sr-only">Cycles</h1>
-        <button type="button" className="os-add-btn" onClick={() => setShowModal(true)}>
+        <button type="button" className={buttonClasses("secondary")} onClick={() => setShowModal(true)}>
           <Plus className="h-[17px] w-[17px]" strokeWidth={3} aria-hidden />
           New cycle
         </button>

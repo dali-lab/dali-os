@@ -1,3 +1,4 @@
+import { buttonClasses } from "~/components/ui/Button";
 import { Fragment, useState } from "react";
 
 import { FileText, Frown, Meh, Plus, Send, Smile, Trash2 } from "lucide-react";
@@ -225,7 +226,7 @@ function MentorGroup({
               type="button"
               onClick={nudge.onNudge}
               disabled={nudge.busy}
-              className="os-edit-btn ml-auto shrink-0 !gap-1.5 !px-4 !py-1.5 !text-xs disabled:opacity-50"
+              className={buttonClasses("secondary", "sm", "ml-auto shrink-0")}
             >
               <Send className="h-3.5 w-3.5 text-os-grey" aria-hidden />
               {nudge.busy ? "Sending…" : "Nudge"}

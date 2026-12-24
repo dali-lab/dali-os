@@ -110,7 +110,7 @@ function MembersBanner({ doc, banner }: { doc: { id: string; title: string }; ba
       </p>
       {banner.canShare && (
         <>
-          <Button size="sm" onClick={() => setOpen(true)}>
+          <Button onClick={() => setOpen(true)}>
             <Share2 className="h-3.5 w-3.5" aria-hidden /> Share
           </Button>
           <ShareDialog
@@ -150,7 +150,7 @@ function TrashState({ docId }: { docId: string }) {
       art="default"
       title="This doc is in the trash"
       actions={
-        <Button size="sm" onClick={() => void restore()} disabled={busy}>
+        <Button onClick={() => void restore()} disabled={busy}>
           {busy ? "Restoring…" : "Restore"}
         </Button>
       }
@@ -195,7 +195,7 @@ export default function ResourcesHubDoc() {
               title="Nothing written yet"
               actions={
                 canEditDoc ? (
-                  <Button size="sm" onClick={() => void navigate(`/documents/${doc.id}`)}>
+                  <Button onClick={() => void navigate(`/documents/${doc.id}`)}>
                     Write it in Drive
                   </Button>
                 ) : undefined

@@ -783,7 +783,7 @@ export function ManageAssignments({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex justify-end">
-        <Button type="button" size="sm" onClick={() => setAddOpen(true)}>
+        <Button type="button" onClick={() => setAddOpen(true)}>
           Add assignment
         </Button>
       </div>
@@ -805,7 +805,7 @@ export function ManageAssignments({
             </div>
             <Link
               to={`/education/manage/assignments/${a.id}`}
-              className={buttonClasses("secondary", "sm")}
+              className={buttonClasses("secondary")}
             >
               Submissions ({a._count.submissions})
             </Link>
@@ -857,7 +857,7 @@ export function ManageAssignments({
                 />
               </label>
               <div className="flex justify-end">
-                <Button type="submit" variant="secondary" size="sm">
+                <Button type="submit" variant="secondary">
                   Save
                 </Button>
               </div>
@@ -902,7 +902,7 @@ export function ManageAssignments({
               >
                 <input type="hidden" name="intent" value="delete-assignment" />
                 <input type="hidden" name="assignmentId" value={a.id} />
-                <Button type="submit" variant="ghost" size="sm">
+                <Button type="submit" variant="ghost">
                   Delete assignment
                 </Button>
               </Form>
@@ -984,7 +984,7 @@ export function ManageAnnouncements({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex justify-end">
-        <Button type="button" size="sm" onClick={() => setComposeOpen(true)}>
+        <Button type="button" onClick={() => setComposeOpen(true)}>
           New announcement
         </Button>
       </div>

@@ -145,7 +145,7 @@ export function FormBindingRow({
                 buttonClassName="w-full"
               />
             </div>
-            <Button type="submit" variant="secondary" size="sm" disabled={bind.state !== "idle"}>
+            <Button type="submit" variant="secondary" disabled={bind.state !== "idle"}>
               {binding ? "Change" : "Use form"}
             </Button>
           </bind.Form>
@@ -155,7 +155,7 @@ export function FormBindingRow({
               {hidden.map(([name, value]) => (
                 <input key={name} type="hidden" name={name} value={value} />
               ))}
-              <Button type="submit" variant="secondary" size="sm" disabled={make.state !== "idle"}>
+              <Button type="submit" variant="secondary" disabled={make.state !== "idle"}>
                 {create.label}
               </Button>
             </make.Form>
@@ -175,7 +175,7 @@ export function FormBindingRow({
               {hidden.map(([name, value]) => (
                 <input key={name} type="hidden" name={name} value={value} />
               ))}
-              <Button type="submit" variant="secondary" size="sm" disabled={clear.state !== "idle"}>
+              <Button type="submit" variant="secondary" disabled={clear.state !== "idle"}>
                 Remove
               </Button>
             </clear.Form>

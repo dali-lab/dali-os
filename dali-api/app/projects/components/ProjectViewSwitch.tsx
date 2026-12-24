@@ -1,3 +1,4 @@
+import { buttonClasses } from "~/components/ui/Button";
 import { Link } from "react-router";
 import { Building2, Globe, Handshake, PanelsTopLeft } from "lucide-react";
 import { PageBarMenuItems, usePageBarSlot } from "~/components/shell/page-bar-slot";
@@ -65,7 +66,7 @@ export function ProjectViewSwitch({
       {others.map((key) => {
         const { label, icon: Icon, href } = VIEWS[key];
         return (
-          <Link key={key} to={href(projectId)} className="os-edit-btn">
+          <Link key={key} to={href(projectId)} className={buttonClasses("secondary")}>
             <Icon className="w-4 h-4" />
             {label}
           </Link>

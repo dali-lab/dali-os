@@ -58,7 +58,7 @@ export function DraftSection({ cycle, domainId, linkedChallengeForms, allForms, 
         </div>
         <Form method="post" preventScrollReset>
           {hidden("unmark-ready")}
-          <button type="submit" className={buttonClasses("secondary", "md")}>
+          <button type="submit" className={buttonClasses("secondary")}>
             Edit challenges
           </button>
         </Form>
@@ -97,7 +97,7 @@ export function DraftSection({ cycle, domainId, linkedChallengeForms, allForms, 
             type="button"
             disabled={creatingChallenge}
             onClick={() => setPicking(true)}
-            className={buttonClasses("secondary", "md")}
+            className={buttonClasses("secondary")}
           >
             <Plus className="h-4 w-4" aria-hidden />
             {creatingChallenge ? "Adding…" : "Add challenge form"}
@@ -107,7 +107,7 @@ export function DraftSection({ cycle, domainId, linkedChallengeForms, allForms, 
           <Form method="post" preventScrollReset>
             {hidden("mark-ready")}
             <Tooltip content="Tells the hiring lead this domain's challenge is set.">
-              <button type="submit" className={buttonClasses("primary", "md")}>
+              <button type="submit" className={buttonClasses("primary")}>
                 Mark as ready
               </button>
             </Tooltip>
@@ -157,7 +157,7 @@ export function RubricPicker({ cycleId, domainId, options, selectedId, locked }:
           buttonClassName={rowTrigger(formTrigger)}
         />
       </div>
-      <button type="submit" className={buttonClasses("primary", "md")}>
+      <button type="submit" className={buttonClasses("primary")}>
         Save
       </button>
     </Form>

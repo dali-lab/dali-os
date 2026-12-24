@@ -59,7 +59,7 @@ export function InfraStatusBanners({
         icon={<AlertTriangle className="h-6 w-6 shrink-0 text-os-amber" aria-hidden />}
         title={`Fly apps were last checked ${shortDate(view.flyStaleSince)}`}
         detail={`The ${flyOrg ?? "Fly"} org token stopped working ${shortDate(view.flyStaleSince)}`}
-        action={core ? <Button size="sm" onClick={onPasteToken}>Paste a new token</Button> : undefined}
+        action={core ? <Button onClick={onPasteToken}>Paste a new token</Button> : undefined}
       />,
     );
   }
@@ -71,7 +71,7 @@ export function InfraStatusBanners({
         icon={<OctagonAlert className="h-6 w-6 shrink-0 text-destructive" aria-hidden />}
         title={line.headline}
         detail={line.detail}
-        action={level === "stopped" && core ? <Button size="sm" onClick={onRaiseLimit}>Raise limit</Button> : undefined}
+        action={level === "stopped" && core ? <Button onClick={onRaiseLimit}>Raise limit</Button> : undefined}
       />,
     );
   } else if (!view.flyStaleSince) {

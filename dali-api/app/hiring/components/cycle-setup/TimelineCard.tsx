@@ -249,7 +249,7 @@ export function TimelineCard({
         <Menu
           ariaLabel="Add to timeline"
           trigger={
-            <button type="button" className={cn(buttonClasses("secondary", "md"), "w-full")}>
+            <button type="button" className={cn(buttonClasses("secondary"), "w-full")}>
               <Plus className="h-3.5 w-3.5" aria-hidden /> Add
             </button>
           }
@@ -277,12 +277,12 @@ export function TimelineCard({
           onClick={() =>
             fetcher.submit({ intent: "set-timeline", timeline: JSON.stringify(draft) }, { method: "post" })
           }
-          className={buttonClasses("primary", "md")}
+          className={buttonClasses("primary")}
         >
           {busy ? "Saving…" : "Save"}
         </button>
         {dirty && (
-          <button type="button" onClick={() => setDraft(timeline)} className={buttonClasses("secondary", "md")}>
+          <button type="button" onClick={() => setDraft(timeline)} className={buttonClasses("secondary")}>
             Discard
           </button>
         )}
@@ -291,7 +291,7 @@ export function TimelineCard({
             type="button"
             disabled={busy || structureLocked}
             onClick={() => fetcher.submit({ intent: "set-timeline", reset: "1" }, { method: "post" })}
-            className={buttonClasses("secondary", "md")}
+            className={buttonClasses("secondary")}
           >
             Reset to default
           </button>

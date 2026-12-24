@@ -293,7 +293,7 @@ export function EpicPanel({ id }: EpicPanelProps) {
           ))}
         </ul>
         {canEdit && !epic.archived && !detail?.archivedAt && (
-          <Button variant="secondary" size="sm" className="self-start" onClick={() => newTask.open({ epicId: id })}>
+          <Button variant="secondary" className="self-start" onClick={() => newTask.open({ epicId: id })}>
             <Plus className="h-3.5 w-3.5" aria-hidden />
             Add task
           </Button>
@@ -346,7 +346,7 @@ function AddStoryRow({ onAdd }: { onAdd: (title: string) => Promise<boolean> }) 
   const [adding, setAdding] = useState(false);
   if (!adding) {
     return (
-      <Button variant="ghost" size="sm" className="self-start" onClick={() => setAdding(true)}>
+      <Button variant="ghost" className="self-start" onClick={() => setAdding(true)}>
         <Plus className="h-3.5 w-3.5" aria-hidden />
         Add story
       </Button>

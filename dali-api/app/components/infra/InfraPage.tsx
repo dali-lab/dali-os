@@ -108,7 +108,7 @@ export function InfraPage({
   const stopped = view?.status.stopped[0] ?? null;
 
   const ext = (href: string, label: string) => (
-    <a key={label} href={href} target="_blank" rel="noreferrer" className={buttonClasses("secondary", "md", "gap-1.5")}>
+    <a key={label} href={href} target="_blank" rel="noreferrer" className={buttonClasses("secondary", "md")}>
       {label} <ExternalLink className="h-3.5 w-3.5" aria-hidden />
     </a>
   );

@@ -67,7 +67,7 @@ export function MeetingRecorder({
       aria-pressed={rec.phase !== "idle" ? rec.open : undefined}
       data-recording={live || undefined}
       className={cn(
-        settled ? "os-edit-btn os-edit-btn--strong h-8" : buttonClasses("primary", "sm"),
+        settled ? "os-edit-btn os-edit-btn--strong h-8" : buttonClasses("primary"),
       )}
     >
       {processing ? <ProgressRing fraction={processing.fraction} className={actionIcon} /> : <Mic className={actionIcon} />}
@@ -108,7 +108,7 @@ function LivePopoverBody({ rec }: { rec: UseMeetingRecording }) {
         <button
           type="button"
           onClick={() => void rec.stop()}
-          className={buttonClasses("secondary", "sm")}
+          className={buttonClasses("secondary")}
         >
           <Square className="h-3 w-3 fill-current" /> Stop
         </button>

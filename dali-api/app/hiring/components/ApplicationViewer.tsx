@@ -358,7 +358,7 @@ function AnnotatableField({
                   onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) handleSave(); if (e.key === 'Escape') setPopover(null) }}
                 />
                 <div className="flex gap-2 mt-2">
-                  <Button size="sm" variant="primary" className="flex-1" onClick={handleSave}>
+                  <Button variant="primary" className="flex-1" onClick={handleSave}>
                     {popover.annotationId ? 'Update' : 'Highlight'}
                   </Button>
                   {popover.annotationId && (

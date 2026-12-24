@@ -389,7 +389,6 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
         <div>
           <Button
             variant="ghost"
-            size="sm"
             onClick={async () => {
               const ok = await dialog.confirm({
                 title: "Delete this task?",
@@ -444,7 +443,7 @@ function GithubField({
           <span>Issue #{task.githubIssueNumber}</span>
         )}
         {canEdit && (
-          <Button variant="ghost" size="xs" onClick={() => void save(`/api/tasks/${taskId}/github`, "DELETE")}>
+          <Button variant="ghost" size="sm" onClick={() => void save(`/api/tasks/${taskId}/github`, "DELETE")}>
             Unlink
           </Button>
         )}
@@ -455,7 +454,7 @@ function GithubField({
   return (
     <div className="flex items-center gap-2">
       <Select ariaLabel="Repository" value={repo} options={repos.map((r) => ({ value: r, label: r }))} onChange={setRepo} />
-      <Button variant="secondary" size="sm" onClick={() => void save(`/api/tasks/${taskId}/github`, "POST", { repo })}>
+      <Button variant="secondary" onClick={() => void save(`/api/tasks/${taskId}/github`, "POST", { repo })}>
         Create issue
       </Button>
     </div>
@@ -508,7 +507,7 @@ function FilesField({
               {f.title}
             </Link>
             {canEdit && (
-              <Button variant="ghost" size="xs" onClick={() => void save(`/api/tasks/${taskId}/files`, "DELETE", { fileId: f.id })}>
+              <Button variant="ghost" size="sm" onClick={() => void save(`/api/tasks/${taskId}/files`, "DELETE", { fileId: f.id })}>
                 Unlink
               </Button>
             )}

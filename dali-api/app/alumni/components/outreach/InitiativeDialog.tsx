@@ -163,7 +163,7 @@ export function InitiativeDialog({
               <IconButton label="Remove role" icon={Trash2} onClick={() => setRoles((cur) => cur.filter((_, j) => j !== i))} />
             </div>
           ))}
-          <Button variant="ghost" size="sm" className="self-start" onClick={() => setRoles((cur) => [...cur, { title: "", slots: "" }])}>
+          <Button variant="ghost" className="self-start" onClick={() => setRoles((cur) => [...cur, { title: "", slots: "" }])}>
             <Plus className="h-3.5 w-3.5" aria-hidden />
             Add role
           </Button>

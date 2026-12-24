@@ -140,7 +140,7 @@ export function SlidesTab({
           </button>
         </div>
         <section className="border-t border-os-container pt-5">
-          <button type="button" onClick={() => void unlinkDeck()} className={buttonClasses("ghost", "sm", "hover:text-destructive")}>
+          <button type="button" onClick={() => void unlinkDeck()} className={buttonClasses("ghost", "md")}>
             <Unlink className="h-3.5 w-3.5" aria-hidden />
             Unlink deck
           </button>
@@ -203,7 +203,7 @@ export function SlidesTab({
       subtitle="Changes save to your draft as you type"
       onClose={() => setOpenAt(undefined)}
       actions={
-        <button type="button" onClick={() => setPreviewIndex(0)} disabled={slides.length === 0} className={buttonClasses("primary", "sm")}>
+        <button type="button" onClick={() => setPreviewIndex(0)} disabled={slides.length === 0} className={buttonClasses("primary")}>
           <Eye className="h-3.5 w-3.5" aria-hidden />
           Preview
         </button>
@@ -281,7 +281,7 @@ export function SlidesTab({
       </section>
 
       <section className="border-t border-os-container pt-5">
-        <button type="button" onClick={() => void removeAll()} className={buttonClasses("ghost", "sm", "hover:text-destructive")}>
+        <button type="button" onClick={() => void removeAll()} className={buttonClasses("ghost", "md")}>
           <Trash2 className="h-3.5 w-3.5" aria-hidden />
           Remove slides
         </button>

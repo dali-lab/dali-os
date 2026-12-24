@@ -150,7 +150,7 @@ function Loaded<R extends Row>({
           <BoardCsvLink slot={slot} matching={filtered.length} total={data.submissions.length} />
         )}
         {!termForm && data.canManage && data.cycle.id && data.binding && (
-          <Button variant="secondary" size="sm" className="h-8" onClick={() => setAdding(true)}>
+          <Button variant="secondary" onClick={() => setAdding(true)}>
             Add response
           </Button>
         )}

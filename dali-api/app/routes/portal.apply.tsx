@@ -714,7 +714,7 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
   const reusing = reuseFetcher.state !== "idle";
   const creating = createFetcher.state !== "idle";
   const waitlistedButton = waitlistedApplications.length > 0 && (
-    <Button type="button" variant="secondary" size="sm" onClick={() => setShowWaitlistedModal(true)} disabled={reusing}>
+    <Button type="button" variant="secondary" onClick={() => setShowWaitlistedModal(true)} disabled={reusing}>
       Use waitlisted application
     </Button>
   );
@@ -912,7 +912,7 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
             ) : autosave.status === "error" ? (
               <>
                 <span className="text-destructive">{autosave.error}</span>
-                <Button type="button" variant="ghost" size="xs" onClick={() => void autosave.saveNow()}>
+                <Button type="button" variant="ghost" size="sm" onClick={() => void autosave.saveNow()}>
                   Try again
                 </Button>
               </>

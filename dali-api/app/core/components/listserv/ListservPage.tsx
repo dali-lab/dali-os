@@ -32,7 +32,7 @@ import type { ListservRow } from "~/core/lib/listserv.server";
 import { AttachmentsField, EmailBody, EmailBodyEditor, SubmissionList, newBlockId } from "./parts";
 import { TextInput } from "~/components/ui/TextInput";
 import { TextArea } from "~/components/ui/TextArea";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 
 export type ListservData = {
   viewerId: string;
@@ -167,7 +167,7 @@ export function ListservPage({ data }: { data: ListservData }) {
                 </p>
               </div>
               {isLead && (
-                <Button variant="primary" size="sm" type="button"
+                <Button variant="primary" type="button"
                   className="self-start" disabled={ready.length === 0}
                   onClick={() => setMarkOpen(true)}
                 >
@@ -354,7 +354,7 @@ function SubmissionDetail({
   if (s && sent) {
     footer = isLead ? (
       <div className="flex justify-end">
-        <button type="button" className={os.actionBtn()} disabled={act.busy} onClick={() => act.run({ intent: "unmark-sent", id: s.id })}>
+        <button type="button" className={buttonClasses("secondary")} disabled={act.busy} onClick={() => act.run({ intent: "unmark-sent", id: s.id })}>
           <Undo2 className={os.actionIcon} /> Mark as not sent
         </button>
       </div>
@@ -377,10 +377,10 @@ function SubmissionDetail({
           aria-label="Requested changes"
         />
         <div className="flex justify-end gap-2">
-          <button type="button" className={os.actionBtn()} onClick={() => setAsking(false)}>
+          <button type="button" className={buttonClasses("secondary")} onClick={() => setAsking(false)}>
             Cancel
           </button>
-          <Button variant="primary" size="sm" type="submit" disabled={!feedback.trim() || act.busy}>
+          <Button variant="primary" type="submit" disabled={!feedback.trim() || act.busy}>
             Send feedback
           </Button>
         </div>
@@ -392,10 +392,10 @@ function SubmissionDetail({
         <div className="flex gap-2">
           {isOwn && (
             <>
-              <button type="button" className={os.actionBtn()} onClick={() => onEdit(s)}>
+              <button type="button" className={buttonClasses("secondary")} onClick={() => onEdit(s)}>
                 <Pencil className={os.actionIcon} /> Edit
               </button>
-              <button type="button" className={os.actionBtn()} disabled={act.busy} onClick={withdraw}>
+              <button type="button" className={buttonClasses("secondary")} disabled={act.busy} onClick={withdraw}>
                 <Trash2 className={os.actionIcon} /> Withdraw
               </button>
             </>
@@ -405,21 +405,21 @@ function SubmissionDetail({
           <div className="flex gap-2">
             {s.status === "Approved" ? (
               <>
-                <button type="button" className={os.actionBtn()} disabled={act.busy} onClick={() => act.run({ intent: "unapprove", id: s.id })}>
+                <button type="button" className={buttonClasses("secondary")} disabled={act.busy} onClick={() => act.run({ intent: "unapprove", id: s.id })}>
                   Undo approval
                 </button>
-                <Button variant="primary" size="sm" type="button" onClick={() => onMarkSent(s.id)}>
+                <Button variant="primary" type="button" onClick={() => onMarkSent(s.id)}>
                   <Check className={os.actionIcon} /> Mark as sent
                 </Button>
               </>
             ) : (
               <>
                 {s.status !== "ChangesRequested" && (
-                  <button type="button" className={os.actionBtn()} onClick={() => setAsking(true)}>
+                  <button type="button" className={buttonClasses("secondary")} onClick={() => setAsking(true)}>
                     <MessageSquareWarning className={os.actionIcon} /> Request changes
                   </button>
                 )}
-                <Button variant="primary" size="sm" type="button" disabled={act.busy} onClick={() => act.run({ intent: "approve", id: s.id })}>
+                <Button variant="primary" type="button" disabled={act.busy} onClick={() => act.run({ intent: "approve", id: s.id })}>
                   <Check className={os.actionIcon} /> Approve
                 </Button>
               </>
@@ -446,7 +446,7 @@ function SubmissionDetail({
               )}
             </div>
             {isLead && (
-              <button type="button" className={os.actionBtn()} onClick={copy}>
+              <button type="button" className={buttonClasses("secondary")} onClick={copy}>
                 <Copy className={os.actionIcon} /> Copy email
               </button>
             )}
@@ -564,10 +564,10 @@ function SubmissionComposer({
         <div className="flex items-center justify-between gap-3">
           <p className="text-xs text-os-muted">Sent from {fromAddress}</p>
           <div className="flex gap-2">
-            <button type="button" className={os.actionBtn()} onClick={onClose}>
+            <button type="button" className={buttonClasses("secondary")} onClick={onClose}>
               Cancel
             </button>
-            <Button variant="primary" size="sm" type="button" disabled={save.busy} onClick={submit}>
+            <Button variant="primary" type="button" disabled={save.busy} onClick={submit}>
               {editing?.status === "ChangesRequested" ? "Resubmit" : editing ? "Save changes" : "Submit for review"}
             </Button>
           </div>
@@ -627,7 +627,7 @@ function SubmissionComposer({
               buttonClassName={os.formTrigger}
             />
             {draft.sendBy && (
-              <button type="button" className={os.actionBtn()} onClick={() => setDraft((d) => ({ ...d, sendBy: "" }))}>
+              <button type="button" className={buttonClasses("secondary")} onClick={() => setDraft((d) => ({ ...d, sendBy: "" }))}>
                 Clear
               </button>
             )}
@@ -718,10 +718,10 @@ function MarkSentModal({
           />
         </div>
         <div className="flex justify-end gap-2">
-          <button type="button" className={os.actionBtn()} onClick={onClose}>
+          <button type="button" className={buttonClasses("secondary")} onClick={onClose}>
             Cancel
           </button>
-          <Button variant="primary" size="sm" type="button"
+          <Button variant="primary" type="button"
             disabled={picked.length === 0 || busy}
             onClick={() => onConfirm(picked, sentOn)}>
             <Check className={os.actionIcon} /> Mark {picked.length} as sent
@@ -767,10 +767,10 @@ function ConfigModal({ open, data, onClose }: { open: boolean; data: ListservDat
           <TextInput value={fromAddress} onChange={(e) => setFromAddress(e.target.value)} type="email" />
         </label>
         <div className="flex justify-end gap-2">
-          <button type="button" className={os.actionBtn()} onClick={onClose}>
+          <button type="button" className={buttonClasses("secondary")} onClick={onClose}>
             Cancel
           </button>
-          <Button variant="primary" size="sm" type="button"
+          <Button variant="primary" type="button"
             disabled={save.busy}
             onClick={() => save.run({ intent: "set-config", leadUserId, fromAddress })}>
             Save

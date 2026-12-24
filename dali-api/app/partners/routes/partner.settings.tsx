@@ -431,7 +431,7 @@ function TeamSection({ org }: { org: OrgData }) {
       info="Anyone on the team can edit the organization and invite people. The primary contact manages who is on it."
       action={
         !inviting && (
-          <Button variant="secondary" size="sm" onClick={() => setInviting(true)}>
+          <Button variant="secondary" onClick={() => setInviting(true)}>
             Invite teammate
           </Button>
         )
@@ -447,10 +447,10 @@ function TeamSection({ org }: { org: OrgData }) {
           </div>
           <FormError error={invite.error} />
           <div className="flex gap-2">
-            <Button type="submit" size="sm" disabled={invite.busy}>
+            <Button type="submit" disabled={invite.busy}>
               Send invite
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => setInviting(false)}>
+            <Button variant="ghost" onClick={() => setInviting(false)}>
               Cancel
             </Button>
           </div>

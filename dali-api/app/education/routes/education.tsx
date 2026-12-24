@@ -93,7 +93,7 @@ export default function EducationHub() {
             art="grad-cap"
             title="You're not in a course yet"
             actions={
-              <Link to="/education/offerings" className={buttonClasses("primary", "sm")}>
+              <Link to="/education/offerings" className={buttonClasses("primary")}>
                 Browse offerings
               </Link>
             }

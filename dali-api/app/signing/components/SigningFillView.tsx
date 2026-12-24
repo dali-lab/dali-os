@@ -122,7 +122,7 @@ export function SigningFillView({
                 {filledCount}/{totalRequired}
               </span>
             </div>
-            <Button size="sm" onClick={jumpToNext}>
+            <Button onClick={jumpToNext}>
               <ArrowDown className="h-3.5 w-3.5" />
               {filledCount === 0 ? "Start signing" : "Next field"}
             </Button>

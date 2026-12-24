@@ -110,7 +110,7 @@ export function FinalizeDraftButton({
       type="button"
       onClick={finalize}
       disabled={busy}
-      className={buttonClasses("primary", "md")}
+      className={buttonClasses("primary")}
     >
       {busy ? "Finalizing…" : "Finalize"}
     </button>
@@ -178,7 +178,7 @@ export function StageMoveControl({ domainApplicationId }: { domainApplicationId:
         type="button"
         onClick={move}
         disabled={!type || busy}
-        className={buttonClasses("secondary", "md")}
+        className={buttonClasses("secondary")}
       >
         {busy ? "Moving…" : "Move"}
       </button>

@@ -76,7 +76,6 @@ export default function StoriesLayout() {
           {canCurate && (
             <Button
               variant="primary"
-              size="sm"
               onClick={() => setEditing((on) => !on)}
               aria-pressed={editing}
             >
@@ -86,7 +85,6 @@ export default function StoriesLayout() {
           )}
           <Button
             variant="primary"
-            size="sm"
             onClick={() =>
               fetcher.submit({ intent: "createPost" }, { method: "post", action: "/stories" })
             }

@@ -129,22 +129,22 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
         <PageBarPortal slot="actions">
           <div className="flex items-center gap-1.5">
             {canOpen && (
-              <Button size="sm" className="h-8" onClick={() => setDialog("open")}>
+              <Button onClick={() => setDialog("open")}>
                 Open for {seasonName(term!.code)}
               </Button>
             )}
             {canClose && (
-              <Button variant="secondary" size="sm" className="h-8" onClick={() => void closeForm()}>
+              <Button variant="secondary" onClick={() => void closeForm()}>
                 Close
               </Button>
             )}
             {canReopen && (
-              <Button variant="secondary" size="sm" className="h-8" onClick={() => setDialog("reopen")}>
+              <Button variant="secondary" onClick={() => setDialog("reopen")}>
                 Reopen
               </Button>
             )}
             {binding && (
-              <Button variant="secondary" size="sm" className="h-8" onClick={() => setAdding(true)}>
+              <Button variant="secondary" onClick={() => setAdding(true)}>
                 Add response
               </Button>
             )}

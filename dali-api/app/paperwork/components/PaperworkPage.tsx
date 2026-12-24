@@ -69,7 +69,7 @@ function Waiting({ items }: { items: WaitingItem[] }) {
                 <span className="truncate text-sm font-semibold text-foreground">{item.title}</span>
                 <span className="text-sm text-os-grey">{item.detail}</span>
               </div>
-              <Link to={item.action.href} className={buttonClasses(i === 0 ? "primary" : "secondary", "sm")}>
+              <Link to={item.action.href} className={buttonClasses(i === 0 ? "primary" : "secondary")}>
                 {item.action.label}
               </Link>
             </li>

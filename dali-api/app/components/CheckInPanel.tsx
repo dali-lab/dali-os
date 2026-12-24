@@ -94,7 +94,6 @@ export function CheckInPanel({
           {(present || phase === "open") && (
             <Button
               variant="primary"
-              size="md"
               onClick={checkIn}
               disabled={present || submitting}
               className="shrink-0"
@@ -135,13 +134,13 @@ export function CheckInPanel({
               <button
                 type="button"
                 onClick={() => setQrOpen(true)}
-                className={buttonClasses("secondary", "sm")}
+                className={buttonClasses("secondary")}
               >
                 <Maximize2 className="w-3.5 h-3.5" aria-hidden />
                 Fullscreen
               </button>
               {resolvedQrPdfHref && (
-                <a href={resolvedQrPdfHref} className={buttonClasses("secondary", "sm")}>
+                <a href={resolvedQrPdfHref} className={buttonClasses("secondary")}>
                   <Download className="w-3.5 h-3.5" aria-hidden />
                   Download PDF
                 </a>
@@ -267,7 +266,7 @@ function QrFullscreenOverlay({
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
           {qrPdfHref && (
-            <a href={qrPdfHref} className={buttonClasses("secondary", "sm")}>
+            <a href={qrPdfHref} className={buttonClasses("secondary")}>
               <Download className="w-3.5 h-3.5" aria-hidden />
               PDF
             </a>
@@ -275,7 +274,7 @@ function QrFullscreenOverlay({
           <button
             type="button"
             onClick={() => void toggleNativeFullscreen()}
-            className={buttonClasses("secondary", "sm")}
+            className={buttonClasses("secondary")}
             aria-label={isNativeFullscreen ? "Exit display fullscreen" : "Enter display fullscreen"}
           >
             {isNativeFullscreen ? (

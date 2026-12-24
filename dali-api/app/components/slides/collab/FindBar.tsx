@@ -51,10 +51,10 @@ export function FindBar({ find }: { find: DeckFind }) {
       <div className="flex items-center justify-between gap-2">
         <Toggle tone="os" label="Match case" checked={find.matchCase} onChange={(e) => find.setMatchCase(e.target.checked)} />
         <div className="flex gap-1.5">
-          <Button variant="secondary" size="xs" disabled={total === 0} onClick={find.replaceCurrent}>
+          <Button variant="secondary" size="sm" disabled={total === 0} onClick={find.replaceCurrent}>
             Replace
           </Button>
-          <Button variant="secondary" size="xs" disabled={total === 0} onClick={find.replaceAll}>
+          <Button variant="secondary" size="sm" disabled={total === 0} onClick={find.replaceAll}>
             Replace all
           </Button>
         </div>

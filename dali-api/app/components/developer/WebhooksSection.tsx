@@ -57,7 +57,7 @@ function WebhookRow({ hook, detailBase }: { hook: WebhookRowDTO; detailBase: str
           )}
         </p>
       </div>
-      <Link to={`${detailBase}/${hook.id}`} className={buttonClasses("secondary", "sm")}>
+      <Link to={`${detailBase}/${hook.id}`} className={buttonClasses("secondary")}>
         Open
       </Link>
     </li>
@@ -90,7 +90,7 @@ export function WebhooksSection({
       description="DALI OS calls your URL when something happens, like a task moving or a form getting a response. You only hear about things you can see."
       action={
         <div className="flex flex-wrap items-center gap-4">
-          <Button size="md" onClick={() => setCreating(true)} disabled={atLimit}>
+          <Button onClick={() => setCreating(true)} disabled={atLimit}>
             Add webhook
           </Button>
           <Link to={DEVELOPER_DOCS.webhooks} className="text-sm text-os-accent hover:text-os-accent-hover">

@@ -72,7 +72,7 @@ export function ApplicationStatusNotice({
       <p className="text-sm font-semibold text-foreground">{notice.title}</p>
       <p className="text-sm text-os-grey">{notice.body}</p>
       {status === "Approved" && courseHref && (
-        <Link to={courseHref} className={buttonClasses("primary", "sm", "w-full justify-center")}>
+        <Link to={courseHref} className={buttonClasses("primary", "md", "w-full")}>
           Open course
         </Link>
       )}

@@ -466,7 +466,7 @@ export function FinalizeModal({
                 type="button"
                 disabled={savingFields || running}
                 onClick={saveFields}
-                className={buttonClasses("primary", "sm")}
+                className={buttonClasses("primary")}
               >
                 {savingFields ? "Saving…" : "Save fields"}
               </button>
@@ -474,7 +474,7 @@ export function FinalizeModal({
                 type="button"
                 disabled={savingFields || running}
                 onClick={cancelFields}
-                className="px-3 py-1.5 text-sm font-medium rounded-md border border-border hover:bg-muted disabled:opacity-60 transition-colors"
+                className={buttonClasses("secondary")}
               >
                 Cancel
               </button>
@@ -488,7 +488,6 @@ export function FinalizeModal({
         <div className="flex gap-2">
           <Button
             variant="primary"
-            size="sm"
             disabled={running || savingFields || selected.size === 0}
             onClick={() => void run([...selected])}
           >

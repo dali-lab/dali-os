@@ -90,7 +90,7 @@ export function WorkspaceSettingsBlock() {
             <p className="text-[15px] text-foreground">Tabs</p>
             <p className="mt-0.5 text-sm text-os-grey">Tabs are in the desktop app.</p>
           </div>
-          <a href="/download" className={cn(buttonClasses("secondary", "sm"), "shrink-0")}>
+          <a href="/download" className={cn(buttonClasses("secondary"), "shrink-0")}>
             Download
           </a>
         </div>

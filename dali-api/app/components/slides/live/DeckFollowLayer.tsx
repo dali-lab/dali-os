@@ -36,7 +36,7 @@ export function DeckFollowLayer({ pageId, viewerId, canEdit, token, deck, childr
           <span>{presenterName} is presenting</span>
           <Button
             variant="secondary"
-            size="xs"
+            size="sm"
             onClick={() => {
               setAccepted(true);
               follow.follow();

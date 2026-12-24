@@ -358,7 +358,7 @@ export default function DelibsKanban() {
           {isClosed ? (
             <Pill>Closed</Pill>
           ) : (
-            <button type="button" onClick={confirmClose} disabled={closing} className={buttonClasses("primary", "md")}>
+            <button type="button" onClick={confirmClose} disabled={closing} className={buttonClasses("primary")}>
               {closing ? "Closing…" : "Close delibs"}
             </button>
           )}

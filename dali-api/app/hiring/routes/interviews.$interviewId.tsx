@@ -667,7 +667,7 @@ export default function InterviewDetailPage() {
                 <button
                   onClick={handleMarkComplete}
                   disabled={!recommendation || completing}
-                  className={buttonClasses('primary', 'md')}
+                  className={buttonClasses('primary')}
                 >
                   {completing ? 'Completing…' : 'Mark complete'}
                 </button>

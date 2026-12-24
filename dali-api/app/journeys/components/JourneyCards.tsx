@@ -62,11 +62,11 @@ export function JourneyFeatureCard({ journey, href, creator }: { journey: Journe
           {journey.description && <p className="mt-2 max-w-xl leading-7 text-os-grey">{journey.description}</p>}
           <JourneyFacts journey={journey} creator={creator} className="mt-3 text-sm text-os-muted" />
           <div className="mt-auto flex flex-wrap items-center gap-2 pt-8">
-            <Link to={first ? `${href}/${first.id}` : href} className={buttonClasses("primary", "md")}>
+            <Link to={first ? `${href}/${first.id}` : href} className={buttonClasses("primary")}>
               Start
               <ArrowRight className="h-4 w-4" aria-hidden />
             </Link>
-            <Link to={href} className={buttonClasses("secondary", "md")} aria-label={`Open the ${journeyTitle(journey)} map`}>
+            <Link to={href} className={buttonClasses("secondary")} aria-label={`Open the ${journeyTitle(journey)} map`}>
               Open map
             </Link>
           </div>
@@ -130,11 +130,11 @@ export function JourneyInProgressCard({
           <span className="block truncate text-foreground/85">{next?.title ?? "Pick any open module"}</span>
         </p>
         <div className="mt-4 flex items-center gap-2">
-          <Link to={next ? `${href}/${next.id}` : href} className={buttonClasses("primary", "md")}>
+          <Link to={next ? `${href}/${next.id}` : href} className={buttonClasses("primary")}>
             Continue
             <ArrowRight className="h-4 w-4" aria-hidden />
           </Link>
-          <Link to={href} className={buttonClasses("secondary", "md")} aria-label={`Open the ${journeyTitle(journey)} map`}>
+          <Link to={href} className={buttonClasses("secondary")} aria-label={`Open the ${journeyTitle(journey)} map`}>
             Open map
           </Link>
         </div>

@@ -47,10 +47,10 @@ export function PresenterPolls({ polls, state, reactionsOff, joinHidden = false,
                 {result?.total ?? 0} {(result?.total ?? 0) === 1 ? "vote" : "votes"}
               </span>
               <span className="flex gap-1">
-                <Button variant="secondary" size="xs" onClick={() => (closed ? onOpen(id) : onClose(id))}>
+                <Button variant="secondary" size="sm" onClick={() => (closed ? onOpen(id) : onClose(id))}>
                   {closed ? "Reopen voting" : "Close voting"}
                 </Button>
-                <Button variant="ghost" size="xs" onClick={() => onReset(id)} disabled={(result?.total ?? 0) === 0}>
+                <Button variant="ghost" size="sm" onClick={() => onReset(id)} disabled={(result?.total ?? 0) === 0}>
                   Reset
                 </Button>
               </span>

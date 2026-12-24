@@ -26,7 +26,7 @@ export function ImpersonationBanner({
           : "Everything you do is recorded against your admin account."}
       </span>
       <form method="post" action="/admin/stop-impersonating" className="shrink-0">
-        <button type="submit" className={buttonClasses("secondary", "sm")}>
+        <button type="submit" className={buttonClasses("secondary")}>
           Stop impersonating
         </button>
       </form>

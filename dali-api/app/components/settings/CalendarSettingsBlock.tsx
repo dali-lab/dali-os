@@ -21,7 +21,7 @@ const CALENDAR_ACTION = "/settings/calendar";
  *  the workspace iframe, so it opens in the top window. */
 export function AddGoogleAccountButton() {
   return (
-    <a href={CALENDAR_CONNECT_URL} target="_top" rel="noopener" className="os-add-btn">
+    <a href={CALENDAR_CONNECT_URL} target="_top" rel="noopener" className={buttonClasses("secondary")}>
       <Plus className="h-4 w-4" strokeWidth={3} aria-hidden /> Google account
     </a>
   );
@@ -61,14 +61,14 @@ function LinkedAccountRow({ link }: { link: CalendarLinkDTO }) {
           <p className="truncate text-sm text-os-grey">{link.externalEmail}</p>
         </div>
         {syncError?.needsReconnect ? (
-          <a href={CALENDAR_CONNECT_URL} target="_top" rel="noopener" className={buttonClasses("primary", "sm")}>
+          <a href={CALENDAR_CONNECT_URL} target="_top" rel="noopener" className={buttonClasses("primary")}>
             Reconnect
           </a>
         ) : (
           calendars.length > 0 && (
             <button
               type="button"
-              className={actionBtn()}
+              className={buttonClasses("secondary")}
               aria-expanded={open}
               onClick={() => setOpen((o) => !o)}
             >

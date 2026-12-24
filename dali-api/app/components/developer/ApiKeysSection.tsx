@@ -119,7 +119,7 @@ export function ApiKeysSection({
       description={description}
       action={
         <div className="flex flex-wrap items-center gap-4">
-          <Button size="md" onClick={() => setCreating(true)} disabled={atLimit}>
+          <Button onClick={() => setCreating(true)} disabled={atLimit}>
             Create key
           </Button>
           <Link to={DEVELOPER_DOCS.apiKeys} className="text-sm text-os-accent hover:text-os-accent-hover">

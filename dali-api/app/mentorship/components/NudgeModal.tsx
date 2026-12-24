@@ -4,7 +4,7 @@ import { Modal } from "~/components/Modal";
 import { useToast } from "~/components/ui/toast";
 import { modalCardClass } from "~/components/os-chrome";
 import { TextArea } from "~/components/ui/TextArea";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 
 // Core-only bulk nudge: Slack-DM every mentor who hasn't filled in their notes
 // in the current term/filter view. The recipient list is computed by the host
@@ -150,10 +150,10 @@ export function NudgeModal({
       </div>
 
       <div className="flex items-center justify-end gap-2 px-5 sm:px-6 py-4 border-t border-border">
-        <button type="button" onClick={onClose} className="os-btn-ghost">
+        <button type="button" onClick={onClose} className={buttonClasses("ghost")}>
           Cancel
         </button>
-        <Button variant="primary" size="md" type="button"
+        <Button variant="primary" type="button"
           onClick={send}
           disabled={busy || recipients.length === 0}
          >

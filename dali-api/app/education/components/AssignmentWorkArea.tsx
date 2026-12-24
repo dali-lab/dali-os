@@ -253,7 +253,6 @@ export function AssignmentWorkArea({
                   </p>
                   <Button
                     type="submit"
-                    size="sm"
                     className="self-start"
                     disabled={navigation.state !== "idle" || !submission?.contentDocId}
                   >
@@ -298,7 +297,6 @@ export function AssignmentWorkArea({
               <form onSubmit={onSubmit}>
                 <Button
                   type="submit"
-                  size="sm"
                   disabled={navigation.state !== "idle"}
                 >
                   Mark complete
@@ -355,7 +353,6 @@ export function AssignmentWorkArea({
               )}
               <Button
                 type="submit"
-                size="sm"
                 className="self-start"
                 disabled={navigation.state !== "idle" || pastDue}
               >
@@ -421,7 +418,6 @@ export function AssignmentWorkArea({
                     <Button
                       type="button"
                       variant="secondary"
-                      size="sm"
                       disabled={uploading}
                       onClick={() => fileRef.current?.click()}
                     >
@@ -457,7 +453,6 @@ export function AssignmentWorkArea({
               )}
               <Button
                 type="submit"
-                size="sm"
                 className="self-start"
                 disabled={navigation.state !== "idle" || uploading || pastDue}
               >

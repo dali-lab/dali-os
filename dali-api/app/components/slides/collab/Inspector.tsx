@@ -192,11 +192,11 @@ export function Inspector({
           {imageSlot && editable && (
             <Section title="Image">
               <div className="flex flex-wrap gap-2">
-                <Button variant="secondary" size="sm" onClick={onPickImage}>
+                <Button variant="secondary" onClick={onPickImage}>
                   {image?.src ? "Replace image" : "Add image"}
                 </Button>
                 {image?.src && (
-                  <Button variant="ghost" size="sm" onClick={onClearImage}>
+                  <Button variant="ghost" onClick={onClearImage}>
                     Remove
                   </Button>
                 )}
@@ -291,11 +291,11 @@ export function Inspector({
           {onDownloadPdf && (
             <Section title="Export">
               <div className="flex flex-wrap gap-2">
-                <Button variant="secondary" size="sm" onClick={() => onDownloadPdf(false)}>
+                <Button variant="secondary" onClick={() => onDownloadPdf(false)}>
                   Download PDF
                 </Button>
                 {editable && (
-                  <Button variant="secondary" size="sm" onClick={() => onDownloadPdf(true)}>
+                  <Button variant="secondary" onClick={() => onDownloadPdf(true)}>
                     Download PDF with notes
                   </Button>
                 )}
@@ -306,12 +306,12 @@ export function Inspector({
             <Section title="PowerPoint">
               <div className="flex flex-wrap gap-2">
                 {downloadHref && (
-                  <Button variant="secondary" size="sm" onClick={() => window.location.assign(downloadHref)}>
+                  <Button variant="secondary" onClick={() => window.location.assign(downloadHref)}>
                     Download PowerPoint
                   </Button>
                 )}
                 {editable && onImport && (
-                  <Button variant="secondary" size="sm" disabled={importing} onClick={onImport}>
+                  <Button variant="secondary" disabled={importing} onClick={onImport}>
                     Import slides
                   </Button>
                 )}

@@ -137,7 +137,7 @@ export function ShowIfEditor({
         />
       ))}
       {rule && sources.length > 0 && (
-        <Button type="button" variant="ghost" size="sm" onClick={addCondition}>
+        <Button type="button" variant="ghost" onClick={addCondition}>
           <Plus className="w-3.5 h-3.5" />
           Add condition
         </Button>

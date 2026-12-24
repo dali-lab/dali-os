@@ -86,7 +86,7 @@ export function ContractPanel({
   }
 
   const withdrawButton = status.state === "Sent" && canSend && (
-    <Button variant="secondary" size="xs" onClick={() => void withdraw()} disabled={sending} className="self-start">
+    <Button variant="secondary" size="sm" onClick={() => void withdraw()} disabled={sending} className="self-start">
       Withdraw contract
     </Button>
   );
@@ -126,7 +126,7 @@ export function ContractPanel({
               />
               <Button
                 variant="secondary"
-                size="xs"
+                size="sm"
                 onClick={() => void send()}
                 disabled={sending}
                 className="self-start"
@@ -196,7 +196,6 @@ export function ContractPanel({
               />
               <Button
                 variant="primary"
-                size="sm"
                 onClick={() => void send()}
                 disabled={sending}
                 className="self-start"

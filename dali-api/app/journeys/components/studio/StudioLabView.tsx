@@ -114,7 +114,7 @@ export function StudioLabView({
         disabled={!ready || busy}
         onClick={onComplete}
         title={ready ? undefined : "Finish the checklist first"}
-        className={buttonClasses("primary", "sm")}
+        className={buttonClasses("primary")}
       >
         {completeLabel}
       </button>
@@ -133,7 +133,7 @@ export function StudioLabView({
         disabled={!ready || busy}
         onClick={onSubmit}
         title={ready ? undefined : "Finish the automatic checks and self-checks first"}
-        className={buttonClasses("primary", "sm")}
+        className={buttonClasses("primary")}
       >
         <Send className="h-3.5 w-3.5" aria-hidden />
         {status === "changes-requested" ? "Resubmit for review" : "Submit for review"}
@@ -148,7 +148,7 @@ export function StudioLabView({
     <div className="flex h-full flex-col bg-os-bg text-foreground">
       <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-os-container px-3">
         <div className="flex min-w-0 items-center gap-3">
-          <button type="button" onClick={onExit} className={buttonClasses("ghost", "sm")}>
+          <button type="button" onClick={onExit} className={buttonClasses("ghost")}>
             <ArrowLeft className="h-4 w-4" aria-hidden />
             {exitLabel}
           </button>
@@ -170,7 +170,7 @@ export function StudioLabView({
           </span>
           {extraAction}
           {!locked && !isCompleted && (
-            <button type="button" onClick={handleReset} disabled={busy} className={buttonClasses("ghost", "sm")}>
+            <button type="button" onClick={handleReset} disabled={busy} className={buttonClasses("ghost")}>
               <RotateCcw className="h-3.5 w-3.5" aria-hidden />
               Reset
             </button>
@@ -216,7 +216,7 @@ export function StudioLabView({
                     </p>
                   ))}
                 </div>
-                <button type="button" onClick={() => setPanel("checks")} className={buttonClasses("secondary", "sm", "mt-6")}>
+                <button type="button" onClick={() => setPanel("checks")} className={buttonClasses("secondary", "md", "mt-6")}>
                   <ListChecks className="h-3.5 w-3.5" aria-hidden />
                   See what's checked
                 </button>

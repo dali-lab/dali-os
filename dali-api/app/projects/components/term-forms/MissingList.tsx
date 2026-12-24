@@ -28,7 +28,7 @@ export function MissingList({
     <div className="flex flex-col gap-3">
       {canManage && (
         <div className="flex flex-wrap items-center gap-3">
-          <Button variant="secondary" size="sm" className="h-8" onClick={onRemind} disabled={remindDisabledReason !== null}>
+          <Button variant="secondary" onClick={onRemind} disabled={remindDisabledReason !== null}>
             {remindLabel(people.length)}
           </Button>
           {remindDisabledReason && <span className="text-xs text-muted-foreground">{remindDisabledReason}</span>}
@@ -45,7 +45,7 @@ export function MissingList({
               <span className="shrink-0 text-xs text-muted-foreground">{INTENT_ANSWER_LABEL[p.intent]}</span>
             )}
             {canManage && (
-              <Button variant="ghost" size="xs" onClick={onAddResponse}>
+              <Button variant="ghost" size="sm" onClick={onAddResponse}>
                 Add response
               </Button>
             )}

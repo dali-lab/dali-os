@@ -338,7 +338,7 @@ function AddMeetingNoteModal({
             >
               Cancel
             </button>
-            <Button variant="primary" size="md"
+            <Button variant="primary"
               type="button"
               onClick={submit}
               disabled={!valid || submitting}

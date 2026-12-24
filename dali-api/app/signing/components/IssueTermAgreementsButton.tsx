@@ -108,7 +108,6 @@ export function IssueTermAgreementsButton({
   return (
     <Button
       variant={variant}
-      size="sm"
       onClick={() => void onClick()}
       disabled={busy}
       className={className}

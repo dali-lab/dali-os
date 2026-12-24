@@ -97,10 +97,10 @@ export function ChangeForm({
       {error && <p className="text-xs text-destructive">{error}</p>}
       {deadlineIso && <p className="text-xs text-os-muted">{deadlineLine(deadlineIso)}</p>}
       <div className="flex justify-end gap-2">
-        <Button variant="secondary" size="sm" onClick={onCancel} disabled={saving}>
+        <Button variant="secondary" onClick={onCancel} disabled={saving}>
           Cancel
         </Button>
-        <Button size="sm" onClick={() => void save()} disabled={saving}>
+        <Button onClick={() => void save()} disabled={saving}>
           Save
         </Button>
       </div>

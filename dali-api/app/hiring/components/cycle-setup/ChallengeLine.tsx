@@ -23,7 +23,7 @@ export function ChallengeFormPicker({ pickable, onAdd, onCancel }: {
   onCancel: () => void;
 }) {
   const { formTrigger } = useOsChrome();
-  const small = buttonClasses("secondary", "sm");
+  const small = buttonClasses("secondary");
   return (
     <div className="flex flex-wrap items-center gap-2">
       {pickable.length > 0 && (
@@ -65,7 +65,7 @@ export function ChallengeLine({
   const dialog = useDialog();
   const busy = fetcher.state !== "idle";
   const [picking, setPicking] = useState(false);
-  const small = buttonClasses("secondary", "sm");
+  const small = buttonClasses("secondary");
   const tried = useRef<string | null>(null);
   const add = (formId?: string, allowMove?: boolean) => {
     setPicking(false);

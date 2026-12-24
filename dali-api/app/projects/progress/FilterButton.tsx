@@ -28,7 +28,7 @@ export function FilterButton() {
     <Popover
       ariaLabel="Filter tasks"
       trigger={
-        <Button variant="secondary" size="sm" aria-label={count ? `Filter, ${count} active` : "Filter"}>
+        <Button variant="secondary" aria-label={count ? `Filter, ${count} active` : "Filter"}>
           <ListFilter className="h-3.5 w-3.5" aria-hidden />
           Filter
           {count > 0 && (
@@ -129,7 +129,7 @@ export function FilterButton() {
           />
         )}
         <div className="flex justify-end">
-          <Button variant="ghost" size="sm" disabled={count === 0} onClick={clear}>
+          <Button variant="ghost" disabled={count === 0} onClick={clear}>
             Clear
           </Button>
         </div>

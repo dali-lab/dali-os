@@ -4,7 +4,7 @@ import { useFetcher } from "react-router";
 import { Pencil, Plus, Trash2, UsersRound, X } from "lucide-react";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { MultiSelect } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
@@ -141,7 +141,7 @@ function CategoryModal({
               }}
               className="min-w-0 flex-1"
             />
-            <Button type="button" variant="secondary" size="sm" onClick={addAddress}>
+            <Button type="button" variant="secondary" onClick={addAddress}>
               Add
             </Button>
           </div>
@@ -154,7 +154,7 @@ function CategoryModal({
                   key={a}
                   type="button"
                   onClick={() => setInboxes((xs) => [...xs, a])}
-                  className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-foreground hover:bg-os-hover"
+                  className={buttonClasses("secondary", "sm")}
                 >
                   <Plus className="h-3 w-3" />
                   {a}
@@ -189,7 +189,7 @@ function CategoryModal({
         </p>
         {fetcher.data?.error && <p className="text-sm text-destructive">{fetcher.data.error}</p>}
         <ModalFooter onCancel={onClose} className="mt-2">
-          <Button type="submit" size="sm" disabled={busy}>
+          <Button type="submit" disabled={busy}>
             {category ? "Save" : "Create"}
           </Button>
         </ModalFooter>
@@ -231,7 +231,7 @@ export function InboxCategoriesSection({ data, canEdit }: { data: InboxCategoryD
       <header className="flex items-center gap-3">
         <h2 className={sectionTitle}>Categories</h2>
         {canEdit && (
-          <Button size="sm" className="ml-auto" onClick={() => setEditing("new")}>
+          <Button className="ml-auto" onClick={() => setEditing("new")}>
             <Plus className="h-3.5 w-3.5" />
             New category
           </Button>

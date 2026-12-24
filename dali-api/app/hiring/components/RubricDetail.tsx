@@ -272,7 +272,7 @@ export function RubricDetail() {
         !isCreatingVersion ? (
           <button
             onClick={handleStartCreate}
-            className={buttonClasses("primary", "sm")}
+            className={buttonClasses("primary")}
           >
             <Plus className="w-4 h-4" />
             New Version
@@ -331,7 +331,7 @@ export function RubricDetail() {
                 <input type="hidden" name="criteria" value={JSON.stringify(criteria)} />
                 <button
                   type="submit"
-                  className={buttonClasses("primary", "sm")}
+                  className={buttonClasses("primary")}
                 >
                   Save Version
                 </button>
@@ -407,7 +407,7 @@ export function RubricDetail() {
                               <button
                                 type="button"
                                 onClick={commitEdit}
-                                className={buttonClasses("primary", "sm")}
+                                className={buttonClasses("primary")}
                               >
                                 Done
                               </button>

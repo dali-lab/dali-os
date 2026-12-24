@@ -276,7 +276,7 @@ function PlaceControl({
   }
   if (!canPlace) return null;
   return (
-    <Button size="xs" variant={primary ? "primary" : "secondary"} onClick={onPlace} className="flex-shrink-0">
+    <Button size="sm" variant={primary ? "primary" : "secondary"} onClick={onPlace} className="flex-shrink-0">
       Place here
     </Button>
   );

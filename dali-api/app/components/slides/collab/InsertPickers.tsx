@@ -73,7 +73,7 @@ export function VideoUrlModal({ open, current = "", title = "Add a video", confi
       >
         <FormField label="Video link" value={value} onChange={setValue} placeholder="https://www.youtube.com/watch?v=" hint={touched && !valid ? "Paste a YouTube link." : "Paste a YouTube link. It plays when you present."} />
         <ModalFooter onCancel={onClose}>
-          <Button type="submit" size="sm" disabled={!valid}>
+          <Button type="submit" disabled={!valid}>
             {confirmLabel}
           </Button>
         </ModalFooter>

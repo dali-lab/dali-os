@@ -8,7 +8,7 @@ export function ConflictResolution({ conflicts, onResolve }: { conflicts: MergeC
   useEffect(() => setDismissed(false), [conflicts]);
   if (dismissed) {
     return (
-      <button type="button" onClick={() => setDismissed(false)} className={buttonClasses("secondary", "md")}>
+      <button type="button" onClick={() => setDismissed(false)} className={buttonClasses("secondary")}>
         Resolve conflict
       </button>
     );

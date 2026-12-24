@@ -1,3 +1,4 @@
+import { buttonClasses } from "~/components/ui/Button";
 import { Fragment, useState, useEffect, useRef, type CSSProperties, type MutableRefObject, type ReactNode } from 'react'
 import { Menu, MenuItem, MenuSeparator, MultiSelect, Select, Tooltip, InfoTip } from "~/components/ui/floating";
 import { extractPlaceholders, placeholder } from "~/lib/template-variables";
@@ -1137,7 +1138,7 @@ export function FormBuilderTab({
               <Trash2 className="w-4 h-4" />
             </button>
           </Tooltip>
-          <Button variant="primary" size="sm" onClick={handleDoneEditing}>
+          <Button variant="primary" onClick={handleDoneEditing}>
             Done
           </Button>
         </div>
@@ -1430,7 +1431,7 @@ export function FormBuilderTab({
               </div>
             )}
             {onDiscard && (
-              <button type="button" onClick={onDiscard} className="os-btn-ghost">
+              <button type="button" onClick={onDiscard} className={buttonClasses("ghost")}>
                 Discard draft
               </button>
             )}

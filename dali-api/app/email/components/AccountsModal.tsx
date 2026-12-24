@@ -66,7 +66,7 @@ export function AccountsModal({
   // Optimistic: flip the switch before the loader catches up.
   const pendingSubscribe = (categoryId: string) =>
     fetcher.formData?.get("categoryId") === categoryId ? fetcher.formData.get("intent") === "subscribe" : null;
-  const connectBtn = buttonClasses("secondary", "sm");
+  const connectBtn = buttonClasses("secondary");
 
   return (
     <Modal open onClose={onClose} labelledBy="mail-accounts-title" containerClassName={modalCardClass("max-w-lg")}>
@@ -85,7 +85,7 @@ export function AccountsModal({
                     onClick={() => disconnect(personalInbox.id, personalInbox.address)}
                   />
                 ) : (
-                  <Button variant="secondary" size="sm" onClick={onConnectPersonal}>
+                  <Button variant="secondary" onClick={onConnectPersonal}>
                     {personalInbox.syncError ? "Reconnect" : "Connect"}
                   </Button>
                 )}

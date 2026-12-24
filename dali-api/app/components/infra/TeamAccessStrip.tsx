@@ -52,12 +52,12 @@ function FlyRow({ a }: { a: FlyAccess }) {
       </span>
       <span className="flex gap-2">
         {emails.length > 0 && (
-          <Button variant="secondary" size="sm" onClick={copy}>
+          <Button variant="secondary" onClick={copy}>
             Copy email
           </Button>
         )}
         {a.missing.length > 0 && (
-          <a href={`https://fly.io/dashboard/${encodeURIComponent(a.orgSlug)}/members`} target="_blank" rel="noreferrer" className={buttonClasses("primary", "sm")}>
+          <a href={`https://fly.io/dashboard/${encodeURIComponent(a.orgSlug)}/members`} target="_blank" rel="noreferrer" className={buttonClasses("primary")}>
             Invite in Fly <ExternalLink className="h-3 w-3" aria-hidden />
           </a>
         )}
@@ -96,11 +96,11 @@ function VaultRow({ a, groupUrl, onManage, projectId }: { a: VaultAccess; groupU
         </span>
       </span>
       <span className="flex gap-2">
-        <Button variant="secondary" size="sm" onClick={onManage}>
+        <Button variant="secondary" onClick={onManage}>
           Manage
         </Button>
         {a.notInGroup.length > 0 && (
-          <Button size="sm" onClick={add} disabled={busy}>
+          <Button onClick={add} disabled={busy}>
             Add to group
           </Button>
         )}

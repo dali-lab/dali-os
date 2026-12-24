@@ -256,7 +256,7 @@ export function StoryPanel({ id }: StoryPanelProps) {
           {own.length === 0 && <li className="text-xs text-muted-foreground">No tasks yet.</li>}
         </ul>
         {canEdit && !archivedParent && (
-          <Button variant="secondary" size="sm" className="self-start" onClick={() => newTask.open({ storyId: id })}>
+          <Button variant="secondary" className="self-start" onClick={() => newTask.open({ storyId: id })}>
             <Plus className="h-3.5 w-3.5" aria-hidden />
             Add task
           </Button>

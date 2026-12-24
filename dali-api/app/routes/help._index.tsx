@@ -40,7 +40,7 @@ export default function HelpIndex({ loaderData }: Route.ComponentProps) {
         <button
           type="button"
           onClick={() => window.dispatchEvent(new Event("dali:start-tour"))}
-          className={buttonClasses("secondary", "sm", "mt-4")}
+          className={buttonClasses("secondary", "md", "mt-4")}
         >
           <Compass className="h-4 w-4" aria-hidden />
           Start guide

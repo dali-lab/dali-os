@@ -275,7 +275,6 @@ export default function BlogWritePage() {
         {post.status !== "published" && publishLabel !== "Withdraw" ? <CoinBadge reason="story" /> : null}
         <Button
           variant="primary"
-          size="sm"
           disabled={fetcher.state !== "idle"}
           onClick={() =>
             submit({

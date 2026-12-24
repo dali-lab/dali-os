@@ -14,7 +14,7 @@ import { EventDetailBody } from "~/calendar/components/WeekGrid";
 import { roleOptionKey, parseRoleOptionKey } from "~/calendar/components/role-fields";
 import { useSubmitBackground } from "~/calendar/lib/background-submissions";
 import { TextArea } from "~/components/ui/TextArea";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
 
 // Shown wherever time can be logged but the user holds no paid role. Every
@@ -164,11 +164,11 @@ function TimesheetEntryForm({
         <button
           type="button"
           onClick={onClose}
-          className="rounded-full border border-border px-4 py-2 text-sm font-medium hover:bg-muted"
+          className={buttonClasses("secondary")}
         >
           Cancel
         </button>
-        <Button variant="primary" size="md"
+        <Button variant="primary"
           type="submit"
           disabled={!canSubmit}
         >
@@ -474,11 +474,11 @@ export function TimesheetEditPopover({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-3 py-2 text-sm font-medium rounded-md border border-border hover:bg-muted"
+                className={buttonClasses("secondary")}
               >
                 Cancel
               </button>
-              <Button variant="primary" size="md"
+              <Button variant="primary"
                 type="submit"
                 disabled={!canSubmit}
               >

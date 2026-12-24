@@ -8,6 +8,7 @@
 // reconciles it in saveActivityTeams. Nothing here writes on its own, so an
 // abandoned edit is just a page the operator never saved.
 
+import { buttonClasses } from "~/components/ui/Button";
 import { useMemo } from "react";
 import { Shuffle, Trash2, UserPlus, Users, X } from "lucide-react";
 import { Select, Tooltip } from "~/components/ui/floating";
@@ -169,7 +170,7 @@ export function ActivityTeamsEditor({
                   type="button"
                   onClick={autoAssign}
                   disabled={unassigned.length === 0}
-                  className={cn(actionBtn(), "disabled:pointer-events-none disabled:opacity-50")}
+                  className={cn(buttonClasses("secondary"), "disabled:pointer-events-none disabled:opacity-50")}
                 >
                   <Shuffle className="h-4 w-4" /> Auto-assign ({unassigned.length})
                 </button>
@@ -183,12 +184,12 @@ export function ActivityTeamsEditor({
                   { id: newTeamId(), name: defaultTeamName(teams.length), memberIds: [] },
                 ])
               }
-              className={actionBtn()}
+              className={buttonClasses("secondary")}
             >
               <UserPlus className="h-4 w-4" /> New team
             </button>
             {teams.length > 0 && (
-              <button type="button" onClick={clearTeams} className={actionBtn()}>
+              <button type="button" onClick={clearTeams} className={buttonClasses("secondary")}>
                 Clear all
               </button>
             )}

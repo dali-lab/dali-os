@@ -158,7 +158,7 @@ function NotebookControls({
                 </button>
               </Tooltip>
             ) : (
-              <button type="button" className={buttonClasses("secondary", "xs")}>
+              <button type="button" className={buttonClasses("secondary", "sm")}>
                 <Plus className="h-3.5 w-3.5" aria-hidden /> Add
               </button>
             )
@@ -197,7 +197,7 @@ function NotebookControls({
               <button
                 type="button"
                 aria-label="Notebook options"
-                className={iconOnly ? "os-icon-btn" : buttonClasses("ghost", "xs")}
+                className={iconOnly ? "os-icon-btn" : buttonClasses("ghost", "sm")}
               >
                 <MoreHorizontal className="h-4 w-4" aria-hidden />
               </button>
@@ -344,13 +344,13 @@ function SetTemplateModal({
         options={[{ value: "", label: "Default template" }, ...templates.map((t) => ({ value: t.id, label: t.title }))]}
       />
       <div className="mt-6 flex items-center justify-end gap-2">
-        <button type="button" onClick={onClose} className={buttonClasses("ghost", "sm")}>
+        <button type="button" onClick={onClose} className={buttonClasses("ghost")}>
           Cancel
         </button>
         <button
           type="button"
           disabled={saving}
-          className={buttonClasses("primary", "sm")}
+          className={buttonClasses("primary")}
           onClick={async () => {
             setSaving(true);
             const ok = await run(
@@ -402,18 +402,18 @@ function SetNoteDateModal({
           type="button"
           disabled={saving || !tab.date}
           onClick={() => void save(null)}
-          className={buttonClasses("ghost", "sm")}
+          className={buttonClasses("ghost")}
         >
           Clear date
         </button>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={onClose} className={buttonClasses("ghost", "sm")}>
+          <button type="button" onClick={onClose} className={buttonClasses("ghost")}>
             Cancel
           </button>
           <button
             type="button"
             disabled={saving || !value}
-            className={buttonClasses("primary", "sm")}
+            className={buttonClasses("primary")}
             onClick={() => void save(value)}
           >
             Save
@@ -548,7 +548,7 @@ function TabMenu({
           <button
             type="button"
             aria-label={`Options for ${tab.label}`}
-            className={lone ? buttonClasses("ghost", "xs") : cn(
+            className={lone ? buttonClasses("ghost", "sm") : cn(
               "shrink-0 rounded-full p-1 transition-opacity hover:bg-os-container-hi focus-visible:opacity-100 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100",
               current ? "text-os-accent" : "text-os-grey hover:text-foreground lg:opacity-0 lg:touch:opacity-100",
             )}

@@ -140,7 +140,7 @@ export default function CycleConfidentialityPage() {
         {next && (
           <Link
             to={next}
-            className={buttonClasses("primary", "md")}
+            className={buttonClasses("primary")}
           >
             Continue
           </Link>
@@ -189,7 +189,7 @@ export default function CycleConfidentialityPage() {
         <button
           type="submit"
           disabled={empty}
-          className={buttonClasses("primary", "md")}
+          className={buttonClasses("primary")}
         >
           I agree and sign
         </button>

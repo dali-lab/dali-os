@@ -1,3 +1,4 @@
+import { buttonClasses } from "~/components/ui/Button";
 import { useRef, useState } from "react";
 import { useFetcher, useRevalidator } from "react-router";
 import { Select } from "~/components/ui/floating";
@@ -87,7 +88,7 @@ export function SessionMaterials({
         type="button"
         disabled={uploading}
         onClick={() => fileInputRef.current?.click()}
-        className="inline-flex items-center gap-1.5 rounded-full bg-os-container px-3 py-1 text-sm text-os-grey transition-colors hover:text-foreground disabled:opacity-60"
+        className={buttonClasses("secondary")}
       >
         <Upload className="h-3.5 w-3.5" aria-hidden />
         {uploading ? "Uploading…" : "Upload"}

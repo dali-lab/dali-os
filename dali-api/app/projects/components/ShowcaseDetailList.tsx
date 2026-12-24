@@ -90,7 +90,7 @@ export function ShowcaseDetailList({
               setRows([...rows, { key: nextKey, item: "", description: "" }]);
               setNextKey(nextKey + 1);
             }}
-            className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded border border-dashed border-border text-muted-foreground hover:text-foreground hover:border-solid"
+            className={buttonClasses("secondary", "sm")}
           >
             <Plus className="w-3.5 h-3.5" />
             Add section
@@ -98,7 +98,7 @@ export function ShowcaseDetailList({
           <button
             type="submit"
             disabled={saving}
-            className={buttonClasses("primary", "sm")}
+            className={buttonClasses("primary")}
           >
             {saving ? "Saving…" : "Save sections"}
           </button>

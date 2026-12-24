@@ -1,3 +1,4 @@
+import { buttonClasses } from "~/components/ui/Button";
 import { useMemo, useState } from "react";
 import { useSearchParamChoice } from "~/hooks/useSearchParamState";
 import { Link, useNavigate } from "react-router";
@@ -64,7 +65,7 @@ export function BannersList({
           label="Banner status"
           items={filters.map((f) => ({ label: f.label, count: f.count, active: filter === f.value, onClick: () => setFilter(f.value) }))}
         />
-        <button type="button" className="os-add-btn" onClick={() => navigate("/core/communications/banners/new")}>
+        <button type="button" className={buttonClasses("secondary")} onClick={() => navigate("/core/communications/banners/new")}>
           <Plus className="h-4 w-4" strokeWidth={3} /> New banner
         </button>
       </div>

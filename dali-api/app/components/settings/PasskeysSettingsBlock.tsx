@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { KeyRound, Pencil, Plus } from "lucide-react";
 import { useDialog } from "~/components/ui/dialog";
 import { IconButton } from "~/components/ui/IconButton";
@@ -182,7 +182,7 @@ export function AddPasskeyButton({ state }: { state: PasskeysState }) {
   return (
     <button
       type="button"
-      className="os-add-btn"
+      className={buttonClasses("secondary")}
       onClick={() => void state.addPasskey()}
       disabled={state.busy}
     >
@@ -233,10 +233,10 @@ export function PasskeysList({ state }: { state: PasskeysState }) {
                       aria-label="Passkey name"
                       className="min-w-48 flex-1"
                     />
-                    <Button type="submit" variant="primary" size="sm" disabled={savingRename}>
+                    <Button type="submit" variant="primary" disabled={savingRename}>
                       Save
                     </Button>
-                    <button type="button" className={actionBtn()} onClick={state.cancelRename}>
+                    <button type="button" className={buttonClasses("secondary")} onClick={state.cancelRename}>
                       Cancel
                     </button>
                   </form>

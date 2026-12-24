@@ -531,7 +531,7 @@ export default function ProjectsListPage() {
               setCreating(false);
             }}
           >
-            <Button variant="primary" size="md" type="submit">
+            <Button variant="primary" type="submit">
               Create
             </Button>
           </ModalFooter>

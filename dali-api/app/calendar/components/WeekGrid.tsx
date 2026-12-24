@@ -370,7 +370,7 @@ export function EventRsvpControl({
             </div>
           </div>
           <ModalFooter onCancel={() => setProposeOpen(false)}>
-            <Button variant="primary" size="md"
+            <Button variant="primary"
               type="button"
               disabled={proposing || !proposeDate || !proposeTime}
               onClick={submitProposal}

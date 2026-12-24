@@ -264,10 +264,10 @@ export function PartnerApplicationModal({
                   aria-label="Application title"
                   className="min-w-0 flex-1 text-lg"
                 />
-                <Button type="button" variant="secondary" size="sm" onClick={() => setEditingTitle(false)}>
+                <Button type="button" variant="secondary" onClick={() => setEditingTitle(false)}>
                   Cancel
                 </Button>
-                <Button type="submit" variant="primary" size="sm" disabled={!titleDraft.trim()}>
+                <Button type="submit" variant="primary" disabled={!titleDraft.trim()}>
                   Save
                 </Button>
               </form>
@@ -548,12 +548,11 @@ export function PartnerApplicationModal({
           <div className="ml-auto flex items-center gap-3">
             {isCreate ? (
               <div className="flex gap-2">
-                <button type="button" onClick={() => void guardedClose()} className={buttonClasses("secondary", "sm")}>
+                <button type="button" onClick={() => void guardedClose()} className={buttonClasses("secondary")}>
                   Cancel
                 </button>
                 <Button
                   variant="primary"
-                  size="sm"
                   onClick={() => void submitCreate()}
                   disabled={!newTitle.trim() || !contactEmail.trim() || creating}
                 >

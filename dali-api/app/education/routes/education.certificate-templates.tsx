@@ -197,7 +197,6 @@ export default function CertificateTemplatesPage() {
           />
           <Button
             type="button"
-            size="sm"
             disabled={uploading}
             onClick={() => fileInputRef.current?.click()}
           >
@@ -245,7 +244,7 @@ export default function CertificateTemplatesPage() {
               <div className="flex shrink-0 items-center gap-2">
                 <Link
                   to={`/education/certificate-templates/${t.id}`}
-                  className={buttonClasses("secondary", "sm")}
+                  className={buttonClasses("secondary")}
                 >
                   Edit
                 </Link>

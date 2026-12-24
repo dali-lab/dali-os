@@ -79,10 +79,10 @@ function CommentBody({
       />
       {editing && (
         <div className="flex gap-2">
-          <Button size="sm" onClick={() => void save()} disabled={empty}>
+          <Button onClick={() => void save()} disabled={empty}>
             Save
           </Button>
-          <Button size="sm" variant="ghost" onClick={cancel}>
+          <Button variant="ghost" onClick={cancel}>
             Cancel
           </Button>
         </div>
@@ -182,7 +182,7 @@ function ReplyComposer({ thread, editor }: { thread: ThreadData; editor: BlockNo
       />
       {!empty && (
         <div className="flex justify-end">
-          <Button size="sm" onClick={() => void save()}>
+          <Button onClick={() => void save()}>
             Save
           </Button>
         </div>

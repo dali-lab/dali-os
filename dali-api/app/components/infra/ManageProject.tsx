@@ -259,7 +259,7 @@ function NeonSection({ project: p, data, infra }: { project: ProjectFleet; data:
       <div className="flex items-center justify-between">
         <h3 className="text-xs font-semibold text-os-muted">Neon</h3>
         {data.isAdmin && (
-          <button type="button" disabled={infra.busy} onClick={createProject} className={cn(actionBtn(), "disabled:opacity-50")}>
+          <button type="button" disabled={infra.busy} onClick={createProject} className={cn(buttonClasses("secondary"), "disabled:opacity-50")}>
             <Plus className="h-4 w-4" /> New project
           </button>
         )}
@@ -540,7 +540,7 @@ function QuotaEditor({ project: p, np, infra, onClose }: { project: ProjectFleet
         Branch size (GB)
         <NumInput value={sizeGb} onChange={setSizeGb} width="w-20" />
       </label>
-      <button type="button" disabled={infra.busy} onClick={save} className={buttonClasses("primary", "sm")}>
+      <button type="button" disabled={infra.busy} onClick={save} className={buttonClasses("primary")}>
         Save limits
       </button>
       <span className="text-xs text-os-muted">0 or blank means unlimited</span>

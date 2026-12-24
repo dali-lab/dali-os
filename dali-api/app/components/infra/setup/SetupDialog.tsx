@@ -360,7 +360,7 @@ export function SetupDialog({
 
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <ModalFooter onCancel={onClose} cancelDisabled={busy}>
-            <Button type="submit" variant="primary" size="sm" disabled={!ready || busy}>
+            <Button type="submit" variant="primary" disabled={!ready || busy}>
               {busy ? "Setting up…" : "Set up"}
             </Button>
           </ModalFooter>

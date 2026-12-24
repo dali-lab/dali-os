@@ -128,21 +128,21 @@ function OfferingAction({ offering, base, block = false }: { offering: BrowseOff
   const width = block ? "w-full justify-center" : "";
   if (offering.canManage) {
     return (
-      <Link to={`/education/manage/${offering.id}`} className={buttonClasses("primary", "sm", width)}>
+      <Link to={`/education/manage/${offering.id}`} className={buttonClasses("primary", "md", width)}>
         Manage
       </Link>
     );
   }
   if (offering.myStatus === "Approved") {
     return (
-      <Link to={`${base}/${offering.id}/hub`} className={buttonClasses("primary", "sm", width)}>
+      <Link to={`${base}/${offering.id}/hub`} className={buttonClasses("primary", "md", width)}>
         Open course
       </Link>
     );
   }
   if (offering.signedUp) {
     return (
-      <Link to={`${base}/${offering.id}`} className={buttonClasses("secondary", "sm", width)}>
+      <Link to={`${base}/${offering.id}`} className={buttonClasses("secondary", "md", width)}>
         <Check className="h-3.5 w-3.5" aria-hidden />
         {offering.myStatus === "Submitted"
           ? "Under review"
@@ -154,13 +154,13 @@ function OfferingAction({ offering, base, block = false }: { offering: BrowseOff
   }
   if (offering.signUpsOpen) {
     return (
-      <Link to={`${base}/${offering.id}`} className={buttonClasses("primary", "sm", width)}>
+      <Link to={`${base}/${offering.id}`} className={buttonClasses("primary", "md", width)}>
         Sign up
       </Link>
     );
   }
   return (
-    <Link to={`${base}/${offering.id}`} className={buttonClasses("secondary", "sm", width)}>
+    <Link to={`${base}/${offering.id}`} className={buttonClasses("secondary", "md", width)}>
       View
     </Link>
   );
@@ -355,7 +355,7 @@ export function OfferingsBrowser({
               art="search"
               title="No offerings match"
               actions={
-                <Button variant="secondary" size="sm" onClick={clearAll}>
+                <Button variant="secondary" onClick={clearAll}>
                   Clear filters
                 </Button>
               }

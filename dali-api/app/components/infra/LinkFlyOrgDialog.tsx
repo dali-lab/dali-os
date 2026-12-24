@@ -129,7 +129,7 @@ export function LinkFlyOrgDialog({
         </div>
         {error && <p className="text-sm text-destructive">{error}</p>}
         <ModalFooter onCancel={onClose} cancelDisabled={busy}>
-          <Button type="submit" variant="primary" size="sm" disabled={busy || !orgValid || !token.trim()}>
+          <Button type="submit" variant="primary" disabled={busy || !orgValid || !token.trim()}>
             {busy ? "Checking…" : projectId ? "Link" : "Save token"}
           </Button>
         </ModalFooter>

@@ -103,7 +103,7 @@ export function ActivityLauncher() {
             <span className="font-medium">{activities.length} activities are live</span>
           )}
         </span>
-        <button type="button" onClick={onOpen} className={buttonClasses("primary", "sm")}>
+        <button type="button" onClick={onOpen} className={buttonClasses("primary")}>
           {cta}
         </button>
       </div>

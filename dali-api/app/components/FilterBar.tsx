@@ -81,7 +81,6 @@ export function FilterBar({
     <div className="flex flex-wrap items-center gap-2">
       <div ref={ref} className="relative">
         <Button
-          size="sm"
           variant="secondary"
           disabled={columns.length === 0}
           title={columns.length === 0 ? "No columns to filter yet" : undefined}
@@ -152,7 +151,7 @@ export function FilterBar({
         <FilterPill key={col.key} column={col} />
       ))}
       {active.length > 0 && (
-        <Button variant="ghost" size="sm" className="h-8" onClick={onClearAll}>
+        <Button variant="ghost" onClick={onClearAll}>
           Clear all
         </Button>
       )}

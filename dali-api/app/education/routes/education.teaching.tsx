@@ -57,10 +57,10 @@ export default function Teaching() {
         <div className="flex flex-wrap items-center gap-2">
           {isCore && (
             <>
-              <Link to="/education/certificate-templates" className={buttonClasses("secondary", "sm")}>
+              <Link to="/education/certificate-templates" className={buttonClasses("secondary")}>
                 Certificate templates
               </Link>
-              <Link to="/education/manage/new" className={buttonClasses("primary", "sm")}>
+              <Link to="/education/manage/new" className={buttonClasses("primary")}>
                 <Plus className="h-4 w-4" aria-hidden />
                 New offering
               </Link>
@@ -107,7 +107,7 @@ export default function Teaching() {
                   {action ? (
                     <Link
                       to={`/education/manage/${o.id}?tab=${action.section}`}
-                      className={buttonClasses(action.urgent ? "primary" : "secondary", "sm", "self-start sm:self-auto")}
+                      className={buttonClasses(action.urgent ? "primary" : "secondary", "md", "self-start sm:self-auto")}
                     >
                       {action.label}
                     </Link>

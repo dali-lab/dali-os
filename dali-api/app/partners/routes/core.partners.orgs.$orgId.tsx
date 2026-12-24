@@ -1,3 +1,4 @@
+import { buttonClasses } from "~/components/ui/Button";
 import { loadPartnerOrgDetail } from "../lib/org-detail.server";
 import { cn } from "~/lib/cn";
 import { SettingsTab } from "../components/org/SettingsTab";
@@ -150,7 +151,7 @@ export default function PartnerOrgDetail() {
               </span>
             </div>
             {canEdit && tab !== "settings" && (
-              <button type="button" onClick={() => setTab("settings")} className={os.actionBtn()}>
+              <button type="button" onClick={() => setTab("settings")} className={buttonClasses("secondary")}>
                 <Pencil className="h-3.5 w-3.5" />
                 Edit
               </button>

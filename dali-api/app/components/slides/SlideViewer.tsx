@@ -71,7 +71,7 @@ export function SlideStepper<S extends { id: string; title?: string; notes?: str
           <p className="text-sm tabular-nums text-os-muted">
             Slides · {index + 1} of {total}
           </p>
-          <button type="button" onClick={() => setPresenting(true)} className={buttonClasses("ghost", "sm")}>
+          <button type="button" onClick={() => setPresenting(true)} className={buttonClasses("ghost")}>
             <Maximize2 className="h-3.5 w-3.5" aria-hidden />
             Present
           </button>

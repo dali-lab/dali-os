@@ -43,11 +43,11 @@ export function HiringNote({ note, canEdit }: { note: string | null; canEdit: bo
               setDraft(note ?? "");
               setEditing(false);
             }}
-            className={buttonClasses("ghost", "sm")}
+            className={buttonClasses("ghost")}
           >
             Cancel
           </button>
-          <button type="submit" disabled={saving} className={buttonClasses("primary", "sm")}>
+          <button type="submit" disabled={saving} className={buttonClasses("primary")}>
             {saving ? "Saving…" : "Save"}
           </button>
         </div>

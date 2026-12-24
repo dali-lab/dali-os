@@ -195,7 +195,7 @@ export function TrashPanel({
         <div data-testid="trash-drive-filter">
           <Select<string> value={drive} onChange={setDrive} ariaLabel="Filter Trash by drive" options={driveOptions} />
         </div>
-        <Button type="button" variant="secondary" size="sm" data-testid="trash-empty" disabled={items.length === 0} onClick={() => void emptyAll()}>
+        <Button type="button" variant="secondary" data-testid="trash-empty" disabled={items.length === 0} onClick={() => void emptyAll()}>
           Empty trash
         </Button>
       </div>

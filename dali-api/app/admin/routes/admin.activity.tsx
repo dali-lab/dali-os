@@ -42,7 +42,7 @@ import {
   type AuditPerson,
 } from "~/admin/components/AuditActor";
 import { loadPeopleById } from "~/admin/lib/people.server";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 
 export const handle = adminHandle("audit-log");
 
@@ -307,12 +307,12 @@ export default function AdminConsoleActivity() {
           </div>
           <span className="flex-1" />
           {anyFilter && (
-            <Link to="?" className={actionBtn()}>
+            <Link to="?" className={buttonClasses("secondary")}>
               <X className="h-4 w-4" />
               Clear filters
             </Link>
           )}
-          <Button variant="primary" size="sm" type="submit">
+          <Button variant="primary" type="submit">
             Apply
           </Button>
         </div>

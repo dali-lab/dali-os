@@ -240,7 +240,7 @@ function RunButton({ job, controls }: { job: JobView; controls: JobControls }) {
       type="button"
       disabled={controls.busy || Boolean(job.lockedUntil)}
       onClick={controls.runNow}
-      className={cn(controls.failing ? buttonClasses("primary", "sm") : actionBtn(), "disabled:opacity-50")}
+      className={cn(controls.failing ? buttonClasses("primary") : buttonClasses("secondary"), "disabled:opacity-50")}
     >
       {controls.running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
       {controls.running ? "Running…" : controls.failing ? "Retry now" : "Run now"}
@@ -304,7 +304,7 @@ function JobPanel({
       footer={
         <div className="flex items-center justify-end gap-3">
           {dirty && (
-            <Button variant="primary" size="sm" type="button" disabled={controls.busy} onClick={save}>
+            <Button variant="primary" type="button" disabled={controls.busy} onClick={save}>
               {saveFetcher.state !== "idle" ? "Saving…" : "Save"}
             </Button>
           )}

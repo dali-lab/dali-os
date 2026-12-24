@@ -398,7 +398,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                 action={
                   canFinalize && finalizableCount > 0 ? (
                     <Tooltip content="Drafts from the final round. Finalizing hands them to the hiring lead to release.">
-                      <button type="button" onClick={finalizeAll} className={buttonClasses("primary", "md")}>
+                      <button type="button" onClick={finalizeAll} className={buttonClasses("primary")}>
                         Finalize all ({finalizableCount})
                       </button>
                     </Tooltip>
@@ -558,7 +558,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                                   {canFinalize && row.daId && finalizableByDaId.has(row.daId) ? (
                                     <button
                                       onClick={(e) => { e.stopPropagation(); finalizeOne(row.daId); }}
-                                      className={buttonClasses("secondary", "xs")}
+                                      className={buttonClasses("secondary", "sm")}
                                     >
                                       Finalize
                                     </button>
@@ -605,7 +605,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                               <div className="flex flex-wrap items-center gap-2">
                                 <button
                                   onClick={(e) => { e.stopPropagation(); finalizeOne(row.daId); }}
-                                  className={buttonClasses("secondary", "xs")}
+                                  className={buttonClasses("secondary", "sm")}
                                 >
                                   Finalize
                                 </button>

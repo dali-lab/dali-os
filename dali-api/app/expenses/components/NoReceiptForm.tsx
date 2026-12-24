@@ -117,7 +117,7 @@ export function NoReceiptForm({
           }}
         />
         <div>
-          <Button variant="secondary" size="sm" onClick={() => picker.current?.click()}>
+          <Button variant="secondary" onClick={() => picker.current?.click()}>
             Choose files
           </Button>
         </div>

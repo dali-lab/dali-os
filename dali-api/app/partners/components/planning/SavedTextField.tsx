@@ -94,10 +94,10 @@ export function SavedTextField({
         )}
         {dirty && (
           <>
-            <Button variant="ghost" size="sm" disabled={busy} onClick={() => setDraft(value ?? "")}>
+            <Button variant="ghost" disabled={busy} onClick={() => setDraft(value ?? "")}>
               Cancel
             </Button>
-            <Button size="sm" disabled={busy} onClick={save}>
+            <Button disabled={busy} onClick={save}>
               {busy ? "Saving" : saveLabel}
             </Button>
           </>

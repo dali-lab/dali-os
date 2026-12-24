@@ -1,3 +1,4 @@
+import { buttonClasses } from "~/components/ui/Button";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
@@ -258,7 +259,7 @@ export function ModalFooter({
         type="button"
         onClick={onCancel}
         disabled={cancelDisabled}
-        className="os-btn-ghost disabled:cursor-not-allowed disabled:opacity-60"
+        className={buttonClasses("ghost")}
       >
         {cancelLabel}
       </button>

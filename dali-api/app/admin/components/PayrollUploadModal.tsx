@@ -122,7 +122,7 @@ export function PayrollUploadModal({
         {result && result.ok && <ImportSummary result={result} />}
 
         <ModalFooter onCancel={onClose} cancelLabel={result?.ok ? "Close" : "Cancel"}>
-          <Button variant="primary" size="sm" type="submit"
+          <Button variant="primary" type="submit"
             disabled={submitting}
            >
             {submitting ? "Uploading…" : "Upload"}

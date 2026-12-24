@@ -26,7 +26,7 @@ export function CancelledMeetingBanner({ meeting }: { meeting: CancelledMeeting 
       <p className="text-sm text-foreground">{cancelledMeetingLine(meeting)}</p>
       <Link
         to={meetingOccurrenceHref(meeting.meetingId, meeting.occurrenceIso)}
-        className={buttonClasses("ghost", "xs", "shrink-0 font-semibold text-os-accent")}
+        className={buttonClasses("ghost", "sm", "shrink-0")}
       >
         Meeting page
       </Link>

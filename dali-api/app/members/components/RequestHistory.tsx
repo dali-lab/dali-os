@@ -37,10 +37,10 @@ function WaitingActions({ id, firstName }: { id: string; firstName: string }) {
 
   return (
     <div className="mt-1 flex flex-wrap items-center gap-2">
-      <Button size="xs" onClick={() => answer("accept")} disabled={busy}>
+      <Button size="sm" onClick={() => answer("accept")} disabled={busy}>
         Accept
       </Button>
-      <Button size="xs" variant="secondary" onClick={() => setDeclining(true)} disabled={busy}>
+      <Button size="sm" variant="secondary" onClick={() => setDeclining(true)} disabled={busy}>
         Decline
       </Button>
       {!declining && fetcher.data?.error && <p className="text-xs text-destructive">{fetcher.data.error}</p>}

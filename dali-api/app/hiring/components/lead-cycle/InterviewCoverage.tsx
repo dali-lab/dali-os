@@ -186,7 +186,7 @@ export function CoverageHeatmap({ coverage }: { coverage: CoverageData | null })
       description={`${totalFreeHours.toFixed(0)} interviewer-hours offered · ${totalBooked} booked · ${slotHours < 1 ? `${coverage.slotDurationMinutes} min` : `${slotHours} h`} slots`}
       action={
         hiddenCount > 0 && (
-          <button type="button" onClick={() => setShowEmpty((v) => !v)} className={buttonClasses('ghost', 'sm')}>
+          <button type="button" onClick={() => setShowEmpty((v) => !v)} className={buttonClasses('ghost')}>
             {showEmpty ? `Hide ${hiddenCount} empty slot${hiddenCount === 1 ? '' : 's'}` : `Show ${hiddenCount} empty slot${hiddenCount === 1 ? '' : 's'}`}
           </button>
         )

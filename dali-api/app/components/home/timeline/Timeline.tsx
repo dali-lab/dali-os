@@ -141,7 +141,6 @@ function EventAction({ event }: { event: TimelineEvent }) {
   return (
     <Button
       variant="ghost"
-      size="sm"
       disabled={fetcher.state !== "idle"}
       onClick={() =>
         fetcher.submit({ intent: "rsvp", eventId: event.id, going: "true" }, { method: "post", action: "/community" })

@@ -45,12 +45,12 @@ export function NoEditAccess({
       )}
       <div className="mt-8 flex flex-wrap gap-3">
         {viewHref && (
-          <Link to={viewHref} className={buttonClasses("primary", "md")}>
+          <Link to={viewHref} className={buttonClasses("primary")}>
             Open journey
           </Link>
         )}
         {duplicate}
-        <Link to={backHref} className={buttonClasses(viewHref ? "ghost" : "secondary", "md")}>
+        <Link to={backHref} className={buttonClasses(viewHref ? "ghost" : "secondary")}>
           Back to journeys
         </Link>
       </div>

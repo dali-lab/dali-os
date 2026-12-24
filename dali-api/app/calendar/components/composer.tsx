@@ -38,7 +38,7 @@ import { TextArea } from "~/components/ui/TextArea";
 import { confirmGuestChange, NotesConfirmBody } from "~/calendar/components/NotesConfirmBody";
 import { guestChanges, notesStayLine, RESCHEDULE_NOTES_LINE } from "~/calendar/lib/notes-audience";
 import { fullName } from "~/lib/display";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 
 export type ComposerState =
   // anchor is the on-screen rect of the clicked event / dragged slot / New
@@ -690,7 +690,7 @@ export function EventComposer({
             {editing && tracked && !trackedLocked && <p className="text-xs text-muted-foreground">{TRACKED_SAVES_TO_GOOGLE}</p>}
 
             <div className="mt-1 flex items-center gap-2 border-t border-os-container pt-3">
-              <Button variant="primary" size="sm"
+              <Button variant="primary"
                 type="submit"
                 disabled={!canSubmit || submitting || (editing && !canEdit)}
               >
@@ -702,7 +702,7 @@ export function EventComposer({
                     type="button"
                     disabled={submitting}
                     onClick={() => void confirmDeleteEvent()}
-                    className="rounded-os-item border border-os-container px-3 py-1.5 text-sm font-medium text-destructive transition-colors hover:border-destructive/40 disabled:opacity-50"
+                    className={buttonClasses("secondary", "md", undefined, false, "danger")}
                   >
                     {trackedLocked ? STOP_TRACKING_LABEL : "Delete"}
                   </button>
@@ -711,7 +711,7 @@ export function EventComposer({
                       type="button"
                       disabled={submitting}
                       onClick={() => void confirmDeleteEvent(true)}
-                      className="ml-2 rounded-os-item border border-os-container px-3 py-1.5 text-sm font-medium text-destructive transition-colors hover:border-destructive/40 disabled:opacity-50"
+                      className={buttonClasses("secondary", "md", "ml-2", false, "danger")}
                     >
                       {STOP_TRACKING_LABEL}
                     </button>

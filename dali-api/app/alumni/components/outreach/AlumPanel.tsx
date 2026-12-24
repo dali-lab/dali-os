@@ -141,7 +141,7 @@ function AlumPanelBody({ id }: { id: string }) {
               {days === null ? "Not emailed yet" : days === 0 ? "Today" : `${days} days ago`}
             </span>
             {canEdit && (
-              <Button variant="secondary" size="xs" onClick={() => setComposing(true)}>
+              <Button variant="secondary" size="sm" onClick={() => setComposing(true)}>
                 <Mail className="h-3.5 w-3.5" aria-hidden />
                 Send follow-up
               </Button>

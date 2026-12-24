@@ -180,7 +180,7 @@ export function MemberFormFillView({
 
   const continueButton = next ? (
     <div className="mt-6">
-      <Button variant="primary" size="sm" onClick={() => navigate(next)}>
+      <Button variant="primary" onClick={() => navigate(next)}>
         Continue
       </Button>
     </div>
@@ -281,7 +281,7 @@ function FormDoneButton() {
   if (!exit) return null;
   return (
     <div className="mt-6">
-      <Button variant="primary" size="sm" onClick={exit}>
+      <Button variant="primary" onClick={exit}>
         Done
       </Button>
     </div>

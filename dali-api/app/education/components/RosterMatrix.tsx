@@ -136,7 +136,6 @@ export function RosterMatrix({
           {view === "attendance" && active && (
             <Button
               type="button"
-              size="sm"
               variant={marking ? "secondary" : "primary"}
               onClick={() => setMarking(!marking)}
             >
@@ -462,7 +461,7 @@ function MarkingList({
         ))}
       </ul>
       <div className="flex items-center gap-2 border-t border-os-container px-5 py-4">
-        <Button type="submit" size="sm">
+        <Button type="submit">
           Save attendance
         </Button>
       </div>

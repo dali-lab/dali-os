@@ -158,7 +158,7 @@ export function SetupTab({
                   buttonClassName={rowTrigger(os.formTrigger)}
                 />
               </div>
-              <button type="submit" className={buttonClasses('primary', 'md', 'h-9')}>
+              <button type="submit" className={buttonClasses('primary', 'md')}>
                 <Plus className="w-4 h-4" aria-hidden /> Add
               </button>
             </Form>

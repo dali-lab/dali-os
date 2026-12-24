@@ -186,7 +186,7 @@ export function DeadlineMenu({
             className="h-8"
           />
           {typedError && <p className="text-xs text-destructive">That date was not recognized.</p>}
-          <Button variant="ghost" size="sm" onClick={() => setGrid(true)}>
+          <Button variant="ghost" onClick={() => setGrid(true)}>
             Other date…
           </Button>
         </>
@@ -286,7 +286,7 @@ export function DeadlineMonth({
           setFocusKey(dateKey(next.y, next.m, next.d));
         }}
       />
-      <Button variant="ghost" size="sm" onClick={onBack}>
+      <Button variant="ghost" onClick={onBack}>
         Back to suggestions
       </Button>
     </div>

@@ -64,11 +64,11 @@ export function BackgroundSection({
         })}
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" size="sm" disabled={!editable} onClick={onPickImage}>
+        <Button variant="secondary" disabled={!editable} onClick={onPickImage}>
           {bg?.kind === "image" ? "Replace image" : "Image background"}
         </Button>
         {bg?.kind === "image" && (
-          <Button variant="ghost" size="sm" disabled={!editable} onClick={() => onChange(null)}>
+          <Button variant="ghost" disabled={!editable} onClick={() => onChange(null)}>
             Remove
           </Button>
         )}
@@ -127,7 +127,7 @@ export function TransitionSection({
               ? "Matching items glide to their new place. The rest fade."
               : `Plays when you arrive at this slide. About ${DEFAULT_TRANSITION_MS[kind] / 1000} seconds by default.`}
           </p>
-          <Button variant="secondary" size="sm" onClick={onPreview}>
+          <Button variant="secondary" onClick={onPreview}>
             <Play className="h-3.5 w-3.5" aria-hidden />
             Preview
           </Button>

@@ -1,4 +1,4 @@
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { useEffect, useId, useRef, useState } from "react";
 import { useFetcher, useNavigate } from "react-router";
 import { LayoutGrid, MoreHorizontal } from "lucide-react";
@@ -150,12 +150,11 @@ export function MoveToAlbumDialog({
         <AlbumCombobox value={album} onChange={setAlbum} autoFocus />
       </div>
       <div className="mt-6 flex items-center justify-end gap-2">
-        <button type="button" onClick={onClose} className="os-btn-ghost">
+        <button type="button" onClick={onClose} className={buttonClasses("ghost")}>
           Cancel
         </button>
         <Button
           variant="primary"
-          size="md"
           disabled={!changed}
           onClick={() => album && onMove(album)}
         >

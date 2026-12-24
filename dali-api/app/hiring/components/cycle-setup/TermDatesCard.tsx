@@ -124,7 +124,7 @@ export function TermDatesCard({
             buttonClassName={termTrigger}
           />
         </div>
-        <button type="submit" disabled={fetcher.state !== "idle"} className={buttonClasses("primary", "md", "h-9")}>
+        <button type="submit" disabled={fetcher.state !== "idle"} className={buttonClasses("primary", "md")}>
           {fetcher.state !== "idle" ? "Saving…" : "Save"}
         </button>
       </div>

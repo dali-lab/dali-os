@@ -117,7 +117,7 @@ export default function AskPanel({
     >
       {turns.length > 0 && (
         <PageBarPortal slot="actions">
-          <Button variant="secondary" size="sm" onClick={() => thread.reset()}>
+          <Button variant="secondary" onClick={() => thread.reset()}>
             Start over
           </Button>
         </PageBarPortal>
@@ -256,7 +256,7 @@ function Turn({ turn, onRetry }: { turn: AskTurn; onRetry: () => void }) {
             {turn.error}
           </p>
           <div className="pl-7">
-            <Button size="sm" onClick={onRetry}>
+            <Button onClick={onRetry}>
               Try again
             </Button>
           </div>

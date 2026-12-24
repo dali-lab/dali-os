@@ -21,7 +21,7 @@ export function OpenRoleCard({
       {showInitiative && <span className="truncate text-xs text-muted-foreground">{openRole.initiative.title}</span>}
       <span className="font-medium text-foreground">{openRoleLabel(openRole)}</span>
       {editable && (
-        <Button variant="ghost" size="xs" className="self-start" onClick={onAdd}>
+        <Button variant="ghost" size="sm" className="self-start" onClick={onAdd}>
           <Plus className="h-3.5 w-3.5" aria-hidden />
           {openRole.open === 1 ? "Add alum" : "Add alums"}
         </Button>

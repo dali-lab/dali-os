@@ -40,12 +40,12 @@ export function QuizView({
 
   const action = result ? (
     result.passed ? (
-      <button type="button" onClick={onContinue} className={buttonClasses("primary", "md")}>
+      <button type="button" onClick={onContinue} className={buttonClasses("primary")}>
         {continueLabel}
         <ArrowRight className="h-4 w-4" aria-hidden />
       </button>
     ) : (
-      <button type="button" onClick={handleRetry} className={buttonClasses("primary", "md")}>
+      <button type="button" onClick={handleRetry} className={buttonClasses("primary")}>
         <RotateCcw className="h-4 w-4" aria-hidden />
         Try again
       </button>
@@ -121,7 +121,7 @@ export function QuizView({
               <p className="text-sm text-os-grey">
                 <span className="tabular-nums text-foreground">{state.answered}</span> of {total} answered
               </p>
-              <button type="submit" disabled={!state.canSubmit} className={buttonClasses("primary", "md")}>
+              <button type="submit" disabled={!state.canSubmit} className={buttonClasses("primary")}>
                 Check answers
               </button>
             </>

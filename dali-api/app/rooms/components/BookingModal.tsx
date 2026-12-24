@@ -196,7 +196,7 @@ export function BookingModal({
           />
         </label>
         <ModalFooter onCancel={onClose}>
-          <Button variant="primary" size="md" type="submit" disabled={!valid || repeatNeedsEnd || saving}>
+          <Button variant="primary" type="submit" disabled={!valid || repeatNeedsEnd || saving}>
             {edit ? "Save" : "Book"}
           </Button>
         </ModalFooter>

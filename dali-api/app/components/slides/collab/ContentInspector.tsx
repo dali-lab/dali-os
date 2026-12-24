@@ -117,12 +117,12 @@ export function ChartGrid({ chart, editable, onChange }: { chart: ChartSpec; edi
       </div>
       {editable && (
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" size="xs" disabled={labels.length >= MAX_CHART_CATEGORIES} onClick={addRow}>
+          <Button variant="secondary" size="sm" disabled={labels.length >= MAX_CHART_CATEGORIES} onClick={addRow}>
             <Plus className="h-3 w-3" aria-hidden />
             Row
           </Button>
           {chart.type !== "pie" && (
-            <Button variant="secondary" size="xs" disabled={series.length >= MAX_CHART_SERIES} onClick={addSeries}>
+            <Button variant="secondary" size="sm" disabled={series.length >= MAX_CHART_SERIES} onClick={addSeries}>
               <Plus className="h-3 w-3" aria-hidden />
               Series
             </Button>
@@ -160,7 +160,7 @@ function IconSection({ element, editable, onPick }: { element: RenderElement; ed
   const Icon = element.icon ? ICONS[element.icon] : null;
   return (
     <Section title="Icon">
-      <Button variant="secondary" size="sm" disabled={!editable} onClick={() => setOpen(true)}>
+      <Button variant="secondary" disabled={!editable} onClick={() => setOpen(true)}>
         {Icon && <Icon className="h-3.5 w-3.5" aria-hidden />}
         Change icon
       </Button>
@@ -184,7 +184,7 @@ function VideoSection({ element, editable, onChange }: { element: RenderElement;
   return (
     <Section title="Video">
       <p className="break-all text-xs text-os-grey">{element.videoUrl}</p>
-      <Button variant="secondary" size="sm" disabled={!editable} onClick={() => setOpen(true)}>
+      <Button variant="secondary" disabled={!editable} onClick={() => setOpen(true)}>
         Change video
       </Button>
       {open && (
@@ -227,7 +227,7 @@ export function PollSection({ element, editable, onChange }: { element: RenderEl
         {editable && (
           <Button
             variant="secondary"
-            size="xs"
+            size="sm"
             disabled={poll.options.length >= MAX_POLL_OPTIONS}
             onClick={() => onChange({ ...poll, options: [...poll.options, `Option ${poll.options.length + 1}`] })}
           >
@@ -308,10 +308,10 @@ export function HtmlSection({ element, editable, freeform }: { element: RenderEl
         </div>
         {tooLong && <p role="alert" className="text-xs text-os-accent">Custom HTML is limited to {MAX_HTML_CHARS / 1000} KB. The last change was not saved.</p>}
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" size="sm" onClick={() => reloadHtml(element.id)}>
+          <Button variant="secondary" onClick={() => reloadHtml(element.id)}>
             Reload
           </Button>
-          <Button variant="secondary" size="sm" aria-pressed={interacting} onClick={() => freeform.onInteract?.(interacting ? null : element.id)}>
+          <Button variant="secondary" aria-pressed={interacting} onClick={() => freeform.onInteract?.(interacting ? null : element.id)}>
             {interacting ? "Stop interacting" : "Interact"}
           </Button>
         </div>

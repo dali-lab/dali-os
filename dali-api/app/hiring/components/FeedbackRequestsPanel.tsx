@@ -98,7 +98,7 @@ export function FeedbackRequestsPanel({ cycleId, domainId }: { cycleId: string; 
                   {r.answeredByName ? ` by ${r.answeredByName}` : ""}
                 </span>
               ) : (
-                <Button variant="secondary" size="sm" onClick={() => markAnswered(r.id)} disabled={marking === r.id}>
+                <Button variant="secondary" onClick={() => markAnswered(r.id)} disabled={marking === r.id}>
                   {marking === r.id ? "Saving…" : "Mark answered"}
                 </Button>
               )}

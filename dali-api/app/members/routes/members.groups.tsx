@@ -36,7 +36,7 @@ import {
   ArchiveRestore,
   ExternalLink,
 } from "lucide-react";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { Radio } from "~/components/ui/Radio";
 import { PersonPicker } from "~/components/ui/PersonPicker";
@@ -578,11 +578,11 @@ function CreateGroupForm({
           <button
             type="button"
             onClick={onDone}
-            className="os-btn-ghost"
+            className={buttonClasses("ghost")}
           >
             Cancel
           </button>
-          <Button type="submit" variant="primary" size="md" disabled={!canSubmit}>
+          <Button type="submit" variant="primary" disabled={!canSubmit}>
             Create group
           </Button>
         </div>

@@ -398,7 +398,7 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
                       type="button"
                       onClick={handleRestore}
                       disabled={restoring}
-                      className={buttonClasses("primary", "xs")}
+                      className={buttonClasses("primary", "sm")}
                     >
                       {restoring ? "Restoring..." : "Restore this version"}
                     </button>

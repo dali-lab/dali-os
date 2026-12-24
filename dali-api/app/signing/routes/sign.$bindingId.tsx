@@ -285,7 +285,7 @@ export default function SignBindingPage() {
           art="page-seal"
           title={data.closed === "rescinded" ? `${data.name} was withdrawn` : `${data.name} is closed`}
           actions={
-            <Link to="/sign" className={buttonClasses("secondary", "sm")}>
+            <Link to="/sign" className={buttonClasses("secondary")}>
               Documents to sign
             </Link>
           }
@@ -323,13 +323,13 @@ export default function SignBindingPage() {
         <div className="flex items-center gap-3">
           <Link
             to={data.next ?? "/sign"}
-            className={buttonClasses("primary", "md")}
+            className={buttonClasses("primary")}
           >
             Continue
           </Link>
           <a
             href={`/sign/${data.bindingId}/pdf`}
-            className={buttonClasses("secondary", "md")}
+            className={buttonClasses("secondary")}
           >
             <Download className="w-4 h-4" /> Download PDF
           </a>

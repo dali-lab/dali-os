@@ -41,7 +41,6 @@ export function SprintPicker() {
             {allSprintsAvailable(view) && !all && (
               <Button
                 variant="ghost"
-                size="sm"
                 onClick={() => {
                   setAll();
                   close();
@@ -53,7 +52,6 @@ export function SprintPicker() {
             {!isCurrent && current && (
               <Button
                 variant="ghost"
-                size="sm"
                 onClick={() => {
                   setSprint(current.startsOn);
                   close();

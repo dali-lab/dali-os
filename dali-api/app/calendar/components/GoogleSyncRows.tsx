@@ -7,7 +7,7 @@ import { CALENDAR_CONNECT_URL } from "~/calendar/lib/sync-error";
 import { updatedFromGoogleText } from "~/calendar/lib/google-sync-copy";
 import type { GoogleSyncState } from "~/calendar/lib/google-sync-state.server";
 
-const linkClass = buttonClasses("ghost", "xs", "shrink-0 font-semibold text-os-accent");
+const linkClass = buttonClasses("ghost", "sm", "shrink-0");
 
 export function GoogleUpdatedLine({ updated }: { updated: GoogleSyncState["updated"] }) {
   if (!updated) return null;
@@ -73,13 +73,12 @@ export function GoogleSyncRows({ meetingId, state }: { meetingId: string; state:
             <div className="flex shrink-0 items-center gap-2">
               <Button
                 variant="secondary"
-                size="sm"
                 disabled={busy}
                 onClick={() => fetcher.submit({ intent: "keep-maybe-deleted" }, { method: "post", action: `/calendar/meeting/${meetingId}` })}
               >
                 Keep meeting
               </Button>
-              <Button variant="secondary" tone="danger" size="sm" disabled={busy} onClick={() => void cancelInDali()}>
+              <Button variant="secondary" tone="danger" disabled={busy} onClick={() => void cancelInDali()}>
                 Cancel in DALI OS
               </Button>
             </div>

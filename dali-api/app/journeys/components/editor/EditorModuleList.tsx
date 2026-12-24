@@ -155,7 +155,7 @@ function DropZone({ id, label, children }: { id: string; label: string; children
 
 function AddRow({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className={buttonClasses("ghost", "xs", "mt-1")}>
+    <button type="button" onClick={onClick} className={buttonClasses("ghost", "sm", "mt-1")}>
       <Plus className="h-3.5 w-3.5" aria-hidden />
       {label}
     </button>
@@ -358,7 +358,7 @@ function ModuleCard({
                   icon={<Presentation className={ICON} aria-hidden />}
                   kind="Slides"
                   actions={
-                    <button type="button" onClick={() => togglePanel("slides")} aria-expanded={panel === "slides"} className={buttonClasses("ghost", "xs")}>
+                    <button type="button" onClick={() => togglePanel("slides")} aria-expanded={panel === "slides"} className={buttonClasses("ghost", "sm")}>
                       {panel === "slides" ? "Done" : "Edit"}
                     </button>
                   }
@@ -385,7 +385,7 @@ function ModuleCard({
                   icon={<Folder className={ICON} aria-hidden />}
                   kind="Assignment"
                   actions={
-                    <button type="button" onClick={() => togglePanel("lab")} aria-expanded={panel === "lab"} className={buttonClasses("ghost", "xs")}>
+                    <button type="button" onClick={() => togglePanel("lab")} aria-expanded={panel === "lab"} className={buttonClasses("ghost", "sm")}>
                       {panel === "lab" ? "Done" : "Edit"}
                     </button>
                   }
@@ -409,7 +409,7 @@ function ModuleCard({
                   icon={<ListChecks className={ICON} aria-hidden />}
                   kind="Quiz"
                   actions={
-                    <button type="button" onClick={() => togglePanel("quiz")} aria-expanded={panel === "quiz"} className={buttonClasses("ghost", "xs")}>
+                    <button type="button" onClick={() => togglePanel("quiz")} aria-expanded={panel === "quiz"} className={buttonClasses("ghost", "sm")}>
                       {panel === "quiz" ? "Done" : "Edit"}
                     </button>
                   }
@@ -428,7 +428,7 @@ function ModuleCard({
           </DropZone>
 
           <div className="flex justify-end px-2">
-            <button type="button" onClick={deleteModule} className={buttonClasses("ghost", "sm", "hover:text-destructive")}>
+            <button type="button" onClick={deleteModule} className={buttonClasses("ghost", "md")}>
               <Trash2 className="h-3.5 w-3.5" aria-hidden />
               Delete module
             </button>

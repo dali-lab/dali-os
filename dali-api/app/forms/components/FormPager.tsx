@@ -88,7 +88,7 @@ export function FormPagerNav({
   return (
     <div className="flex items-center gap-3 pt-2">
       {!isFirst && (
-        <Button type="button" variant="secondary" size="sm" onClick={goBack}>
+        <Button type="button" variant="secondary" onClick={goBack}>
           Back
         </Button>
       )}
@@ -102,7 +102,6 @@ export function FormPagerNav({
           <Button
             type="button"
             variant="primary"
-            size="sm"
             onClick={() => {
               const missing = goNext(getValue);
               if (missing) onInvalid?.(missing);

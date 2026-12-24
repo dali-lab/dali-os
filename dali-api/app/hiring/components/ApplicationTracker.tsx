@@ -213,7 +213,7 @@ export function ApplicationOpenView({ cycleName, applyHref }: { cycleName: strin
       <p className="text-muted-foreground mb-8 leading-relaxed">
         The {cycleName} cycle is accepting applications.
       </p>
-      <Link to={applyHref} className={buttonClasses("primary", "md")}>
+      <Link to={applyHref} className={buttonClasses("primary")}>
         Start application
       </Link>
     </div>
@@ -232,7 +232,7 @@ export function ApplicationDraftView({ cycleName, applyHref }: { cycleName: stri
       <p className="text-muted-foreground mb-8 leading-relaxed">
         You have a draft application for {cycleName}. Submit it before the deadline to be considered.
       </p>
-      <Link to={applyHref} className={buttonClasses("primary", "md")}>
+      <Link to={applyHref} className={buttonClasses("primary")}>
         Continue application
       </Link>
     </div>
@@ -260,7 +260,7 @@ export function NotSubmittedView({
           : `You haven't submitted for this domain yet${closeLabel ? `. It closes ${closeLabel}` : ""}.`}
       </p>
       {!closed && (
-        <Link to={applyHref} className={buttonClasses("primary", "md")}>
+        <Link to={applyHref} className={buttonClasses("primary")}>
           Edit application
         </Link>
       )}
@@ -296,7 +296,7 @@ export function WithdrawnView({
         </p>
         {reopenHref && (
           <div className="mt-6">
-            <Link to={reopenHref} className={buttonClasses("primary", "md")}>
+            <Link to={reopenHref} className={buttonClasses("primary")}>
               Reopen application
             </Link>
           </div>
@@ -519,7 +519,6 @@ export function InvitedToInterviewView({
 
           <Button
             variant="primary"
-            size="md"
             onClick={handleConfirm}
             disabled={!selectedSlot || booking}
           >
@@ -678,7 +677,6 @@ export function InterviewScheduledView({
 
             <Button
               variant="primary"
-              size="md"
               onClick={handleConfirmReschedule}
               disabled={!selectedRescheduleSlotId || confirmingReschedule}
               className="mr-3"
@@ -687,7 +685,7 @@ export function InterviewScheduledView({
             </Button>
           </>
         )}
-        <Button variant="ghost" size="md" onClick={exitRescheduling}>
+        <Button variant="ghost" onClick={exitRescheduling}>
           Keep current time
         </Button>
       </div>
@@ -750,12 +748,12 @@ export function InterviewScheduledView({
       {now !== null && !started && (
         <div className="flex flex-wrap items-center gap-3">
           {canReschedule && (
-            <Button variant="secondary" size="md" onClick={() => setRescheduling(true)}>
+            <Button variant="secondary" onClick={() => setRescheduling(true)}>
               Reschedule
             </Button>
           )}
           {canCancel && (
-            <Button variant="ghost" tone="danger" size="md" onClick={() => void handleCancel()} disabled={cancelling}>
+            <Button variant="ghost" tone="danger" onClick={() => void handleCancel()} disabled={cancelling}>
               {cancelling ? "Cancelling…" : `Cancel and withdraw from ${domainApp.domainName}`}
             </Button>
           )}
@@ -917,7 +915,7 @@ export function DomainApplicationCard({
               <PendingView />
               {onWithdraw && (
                 <div className="flex justify-center pb-8">
-                  <Button variant="ghost" size="sm" tone="danger" onClick={onWithdraw} disabled={withdrawing}>
+                  <Button variant="ghost" tone="danger" onClick={onWithdraw} disabled={withdrawing}>
                     {withdrawing ? "Withdrawing…" : `Withdraw from ${da.domainName}`}
                   </Button>
                 </div>

@@ -255,7 +255,7 @@ export function DecisionList({ kind, decisions, ctx }: { kind: DecisionSlice; de
   const rowActions = (d: PendingDecision) => {
     if (d.stage === "Draft") {
       return (
-        <button type="button" onClick={() => finalizeDecisions([d.id])} disabled={finalizing} className={buttonClasses("secondary", "sm")}>
+        <button type="button" onClick={() => finalizeDecisions([d.id])} disabled={finalizing} className={buttonClasses("secondary")}>
           Finalize
         </button>
       );
@@ -278,7 +278,7 @@ export function DecisionList({ kind, decisions, ctx }: { kind: DecisionSlice; de
               type="button"
               onClick={() => confirmReleaseOne(d)}
               disabled={releasing === d.id || releasingAll || !hasBinding || noTerm}
-              className={buttonClasses("primary", "sm")}
+              className={buttonClasses("primary")}
             >
               {releasing === d.id ? "Releasing…" : "Release"}
             </button>
@@ -310,7 +310,7 @@ export function DecisionList({ kind, decisions, ctx }: { kind: DecisionSlice; de
                 type="button"
                 onClick={() => finalizeDecisions(drafts.map((d) => d.id))}
                 disabled={finalizing}
-                className={buttonClasses("secondary", "md")}
+                className={buttonClasses("secondary")}
               >
                 {finalizing ? "Finalizing…" : `Finalize all (${drafts.length})`}
               </button>
@@ -322,7 +322,7 @@ export function DecisionList({ kind, decisions, ctx }: { kind: DecisionSlice; de
                     type="button"
                     onClick={releaseAll}
                     disabled={releasable.length === 0 || releasingAll}
-                    className={buttonClasses("primary", "md")}
+                    className={buttonClasses("primary")}
                   >
                     {releasingAll ? "Releasing…" : `Release ${filtersActive ? "shown" : "all"} (${releasable.length})`}
                   </button>
@@ -347,7 +347,7 @@ export function DecisionList({ kind, decisions, ctx }: { kind: DecisionSlice; de
                   setDomainFilter("all");
                   setTypeFilter("all");
                 }}
-                className={buttonClasses("ghost", "sm")}
+                className={buttonClasses("ghost")}
               >
                 Clear
               </button>
@@ -466,7 +466,7 @@ export function DecisionsTab({
               <h3 className={os.sectionTitle}>Complete the cycle</h3>
               <p className={os.bodyText}>Once every decision is out, mark the cycle complete.</p>
             </div>
-            <button type="button" onClick={onComplete} className={buttonClasses("primary", "md")}>
+            <button type="button" onClick={onComplete} className={buttonClasses("primary")}>
               Complete cycle
             </button>
           </section>

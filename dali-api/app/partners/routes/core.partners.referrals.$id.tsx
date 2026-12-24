@@ -1,6 +1,7 @@
 // Core-only detail for one PartnerReferral: the referrer's fields, Core notes,
 // the reached-out toggle and the link to the resulting application.
 
+import { buttonClasses } from "~/components/ui/Button";
 import { Form, Link, redirect, useFetcher, useLoaderData } from "react-router";
 import {
   ArrowLeft,
@@ -282,7 +283,7 @@ export default function ReferralDetail() {
           <div className="flex items-center justify-end">
             <button
               type="submit"
-              className="rounded-full bg-foreground px-4 py-1.5 text-sm font-medium text-background hover:opacity-90"
+              className={buttonClasses("primary")}
             >
               Save notes
             </button>

@@ -63,7 +63,7 @@ export function TermSetup({ termId, termCode }: { termId: string; termCode: stri
       ariaLabel={`Term setup${forTerm}`}
       panelClassName={cn(OS_PANEL_CLASS, "w-[22rem] max-w-[calc(100vw-1rem)]")}
       trigger={
-        <Button variant="secondary" size="sm">
+        <Button variant="secondary">
           Term setup
           <ChevronDown className="h-3.5 w-3.5" aria-hidden />
         </Button>
@@ -89,7 +89,6 @@ export function TermSetup({ termId, termCode }: { termId: string; termCode: stri
             />
             <Button
               variant="secondary"
-              size="sm"
               disabled={running || !channel.trim()}
               onClick={() => void createChannel()}
             >

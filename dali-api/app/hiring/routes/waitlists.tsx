@@ -125,7 +125,7 @@ export default function WaitlistsPage() {
               {entries.length} waitlisted
             </span>
             {shownEntries.length > 0 && (
-              <Button variant="secondary" size="sm" onClick={() => setRemovingAll(true)}>
+              <Button variant="secondary" onClick={() => setRemovingAll(true)}>
                 Remove all from waitlist
               </Button>
             )}
@@ -247,7 +247,6 @@ function RemoveAllModal({
                 {sends ? (
                   <Button
                     variant="secondary"
-                    size="sm"
                     aria-expanded={open}
                     onClick={() => setPreviewing(open ? null : e.domainApplicationId)}
                   >
@@ -351,7 +350,6 @@ function DomainSection({
           {canReorder && (
             <Button
               variant="secondary"
-              size="sm"
               onClick={() => saveOrder(rows.map((r) => r.domainApplicationId))}
             >
               Keep this order
@@ -499,12 +497,12 @@ function WaitlistRow({
 
       <div className="flex shrink-0 items-center gap-2">
         <Tooltip content="Runs the full release: member promotion, account setup, and the acceptance email, even if the cycle is closed.">
-          <Button size="sm" onClick={onAccept} disabled={busy}>
+          <Button onClick={onAccept} disabled={busy}>
             <Check className="h-4 w-4" aria-hidden />
             Accept
           </Button>
         </Tooltip>
-        <Button variant="secondary" size="sm" onClick={onRemove} disabled={busy}>
+        <Button variant="secondary" onClick={onRemove} disabled={busy}>
           Remove from waitlist
         </Button>
       </div>

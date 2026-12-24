@@ -117,7 +117,7 @@ export function AgreementsConsole() {
           </h2>
           <div className="flex flex-wrap items-center justify-end gap-2">
             {pastCount > 0 && (
-              <Button variant="ghost" size="xs" onClick={() => setShowPast((v) => !v)}>
+              <Button variant="ghost" size="sm" onClick={() => setShowPast((v) => !v)}>
                 {showPast ? "Hide past terms" : `Show past terms (${pastCount})`}
               </Button>
             )}
@@ -131,7 +131,7 @@ export function AgreementsConsole() {
                 label={`Issue all${termCode ? ` for ${termCode}` : ""}`}
               />
             )}
-            <Link to="/drive?type=agreement" className={cn(buttonClasses("secondary", "sm"), "h-9")}>
+            <Link to="/drive?type=agreement" className={cn(buttonClasses("secondary"), "h-9")}>
               <FileSignature className="w-4 h-4" /> Open in Drive
             </Link>
           </div>
@@ -179,7 +179,7 @@ export function AgreementsConsole() {
                 <li key={a.id}>
                   <Link
                     to={driveHref(a.id)}
-                    className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-3 py-2 hover:bg-muted/40 group"
+                    className={buttonClasses("secondary", "md", "justify-between")}
                   >
                     <div className="min-w-0">
                       <p className="font-medium text-foreground truncate group-hover:text-os-accent transition-colors">
@@ -275,13 +275,13 @@ function NeedsAttentionCard({
                   content="Puts this version in force: sends a sign request to everyone in the agreement's audience and starts tracking completion."
                   variant="rich"
                 >
-                  <Button type="submit" size="sm" disabled={activating}>
+                  <Button type="submit" disabled={activating}>
                     <Zap className="w-3.5 h-3.5" /> {activating ? "Activating…" : "Put in force"}
                   </Button>
                 </Tooltip>
               </fetcher.Form>
             ) : (
-              <Link to={driveHref(agreement.id)} className={buttonClasses("secondary", "sm")}>
+              <Link to={driveHref(agreement.id)} className={buttonClasses("secondary")}>
                 <PenLine className="w-3.5 h-3.5" /> Open in Drive
               </Link>
             )}
@@ -384,7 +384,7 @@ function RemindButton({ binding, tz }: { binding: ConsoleBinding; tz: string }) 
           variant="rich"
         >
           <span>
-            <Button type="submit" variant="secondary" size="sm" disabled={sending || throttled || justSent}>
+            <Button type="submit" variant="secondary" disabled={sending || throttled || justSent}>
               {justSent ? <CheckCircle2 className="w-3.5 h-3.5 text-os-green" /> : <Send className="w-3.5 h-3.5" />}
               {sending ? "Sending…" : justSent ? "Sent" : "Remind"}
             </Button>

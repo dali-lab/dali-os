@@ -20,7 +20,7 @@ import {
   type RenewalRole,
 } from "../../lib/partner-renewals";
 import { TextInput } from "~/components/ui/TextInput";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 
 export type TermOption = { id: string; code: string };
 export type DomainOption = { id: string; name: string };
@@ -218,7 +218,7 @@ export function RenewalEditorFields({
           Open project
         </Link>
         <span className="flex-1" />
-        <button type="button" className="os-btn-ghost" onClick={onCancel}>
+        <button type="button" className={buttonClasses("ghost")} onClick={onCancel}>
           Cancel
         </button>
         <Button

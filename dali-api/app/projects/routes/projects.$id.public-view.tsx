@@ -297,7 +297,7 @@ function ChipList({
             setNextKey(nextKey + 1);
           }}
           aria-label={`Add ${label.toLowerCase()}`}
-          className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-xs rounded border border-dashed border-border text-muted-foreground hover:text-foreground hover:border-solid"
+          className={buttonClasses("secondary", "sm")}
         >
           <Plus className="w-3 h-3" />
           {label}
@@ -373,7 +373,7 @@ export default function ProjectPublicView() {
             />
             <button
               type="submit"
-              className="px-3 py-1.5 text-sm font-medium rounded-md border border-border hover:bg-muted/50 transition-colors"
+              className={buttonClasses("secondary")}
             >
               Set
             </button>
@@ -527,7 +527,7 @@ export default function ProjectPublicView() {
               <button
                 type="submit"
                 disabled={saving}
-                className={buttonClasses("primary", "sm")}
+                className={buttonClasses("primary")}
               >
                 {saving ? "Saving…" : "Save card"}
               </button>

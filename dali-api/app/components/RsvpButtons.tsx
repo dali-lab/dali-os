@@ -85,7 +85,7 @@ export function RsvpButtons({
           onClick={() => sendRsvp(answer)}
           disabled={chosen !== null}
           aria-pressed={chosen === answer}
-          className={buttonClasses((chosen ?? "accepted") === answer ? "primary" : "secondary", size, "gap-1")}
+          className={buttonClasses((chosen ?? "accepted") === answer ? "primary" : "secondary", size)}
         >
           <Icon className={iconCls} />
           {label}

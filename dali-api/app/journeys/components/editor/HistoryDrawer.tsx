@@ -81,7 +81,7 @@ export function HistoryDrawer({
                   <p className="mt-2 text-sm text-os-muted">{i === revisions.length - 1 ? "Earliest saved version" : "No visible changes"}</p>
                 )}
                 {canRestore && i > 0 && (
-                  <button type="button" onClick={() => onRestore(r.id)} className={buttonClasses("ghost", "xs", "mt-2")}>
+                  <button type="button" onClick={() => onRestore(r.id)} className={buttonClasses("ghost", "sm", "mt-2")}>
                     <RotateCcw className="h-3.5 w-3.5" aria-hidden />
                     Restore this version
                   </button>

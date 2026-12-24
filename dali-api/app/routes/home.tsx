@@ -230,7 +230,7 @@ export default function Home() {
           greeting={`${greeting}, ${firstName}`}
           detail={week ? `Week ${week.index} of ${week.term}` : timeline?.gap ? termGapLine(timeline.gap) : undefined}
           action={
-            <Link to="/projects" className={buttonClasses("primary", "md")}>
+            <Link to="/projects" className={buttonClasses("primary")}>
               {!week && timeline?.gap?.last ? `See ${timeline.gap.last}'s projects` : "See this term's projects"}
             </Link>
           }

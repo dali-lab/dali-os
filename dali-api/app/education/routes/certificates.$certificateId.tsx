@@ -116,14 +116,14 @@ export default function CertificatePage() {
         <div className="flex justify-center gap-3 print:hidden">
           <a
             href={`/education/certificates/${certificate.id}/pdf`}
-            className={buttonClasses("primary", "sm")}
+            className={buttonClasses("primary")}
           >
             Download PDF
           </a>
           <button
             type="button"
             onClick={() => window.print()}
-            className={buttonClasses("secondary", "sm")}
+            className={buttonClasses("secondary")}
           >
             Print
           </button>

@@ -127,7 +127,7 @@ export function ClassChangeNotice({ c }: { c: MemberClassDTO }) {
       <div className="flex shrink-0 items-center gap-2">
         <Button
           variant="secondary"
-          size="xs"
+          size="sm"
           disabled={updating}
           onClick={() => refresh.submit({ intent: "class-refresh", classId: c.id }, { method: "post" })}
         >
@@ -327,7 +327,7 @@ function AddButton({
     <button
       type="button"
       disabled={disabled}
-      className={buttonClasses("ghost", "xs")}
+      className={buttonClasses("ghost", "sm")}
       title={hitHasTimes(hit) ? "Add this class" : "Set its times, then add it"}
       onClick={() => {
         if (!hitHasTimes(hit)) return onAddYourself();
@@ -697,10 +697,10 @@ function ClassForm({
       {fetcher.data?.error && <p className="text-xs text-destructive">{fetcher.data.error}</p>}
 
       <div className="flex items-center gap-2">
-        <Button type="submit" size="sm" disabled={!canSubmit || submitting}>
+        <Button type="submit" disabled={!canSubmit || submitting}>
           {editing ? "Save class" : "Add class"}
         </Button>
-        <Button variant="ghost" size="sm" onClick={onCancel}>
+        <Button variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
       </div>
@@ -722,7 +722,7 @@ function NotTakingClasses({ termId, termCode, optedOut }: { termId: string; term
           <p className="text-sm font-semibold text-foreground">You're not taking classes in {termCode}</p>
           <p className="text-[13px] text-os-grey">We won't remind you to add classes this term.</p>
         </div>
-        <Button variant="secondary" size="sm" disabled={pending} onClick={() => submit(true)}>
+        <Button variant="secondary" disabled={pending} onClick={() => submit(true)}>
           I'm taking classes
         </Button>
       </div>

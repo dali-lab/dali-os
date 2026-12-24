@@ -187,10 +187,10 @@ export function VaultManageDialog({
               searchable
             />
             <div className="flex justify-end gap-2">
-              <Button variant="ghost" size="sm" onClick={() => setEditing(false)} disabled={busy}>
+              <Button variant="ghost" onClick={() => setEditing(false)} disabled={busy}>
                 Cancel
               </Button>
-              <Button size="sm" onClick={saveCollections} disabled={busy}>
+              <Button onClick={saveCollections} disabled={busy}>
                 Save
               </Button>
             </div>

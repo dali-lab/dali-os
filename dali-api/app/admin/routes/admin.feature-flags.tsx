@@ -356,10 +356,9 @@ function FlagRow({
           </div>
 
           <div className="flex items-center gap-3">
-            <Button variant="primary" size="sm" type="button"
+            <Button variant="primary" type="button"
               disabled={busy || !dirty}
-              onClick={saveDraft}
-              className="disabled:cursor-not-allowed disabled:opacity-50">
+              onClick={saveDraft}>
               {save.fetcher.state !== "idle" ? "Saving…" : "Save"}
             </Button>
             {error && <span className="text-xs text-destructive">{error}</span>}

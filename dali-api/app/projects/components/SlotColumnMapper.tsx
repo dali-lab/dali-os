@@ -38,7 +38,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { Select, Tooltip } from "~/components/ui/floating";
 import { TextInput } from "~/components/ui/TextInput";
@@ -530,7 +530,7 @@ export function SlotColumnMapper({
                       aria-label={`Remove ${c.label}`}
                       onClick={() => remove(c.uid)}
                       disabled={saving}
-                      className="px-2 py-1 text-xs border border-border rounded-md text-destructive disabled:opacity-40"
+                      className={buttonClasses("secondary", "sm", undefined, false, "danger")}
                     >
                       Remove
                     </button>
@@ -574,7 +574,7 @@ export function SlotColumnMapper({
                 }
                 disabled={saving}
                 title="Fills whichever term this cycle is for, so the same form can be re-bound each round without re-mapping."
-                className="px-3 py-1.5 text-sm font-medium rounded-md border border-border text-foreground hover:bg-muted disabled:opacity-60"
+                className={buttonClasses("secondary")}
               >
                 + {opt.def.defaultLabel} (this cycle's term)
               </button>
@@ -584,7 +584,7 @@ export function SlotColumnMapper({
                 type="button"
                 onClick={() => addRoleColumn(opt.def, opt.termId)}
                 disabled={saving}
-                className="px-3 py-1.5 text-sm font-medium rounded-md border border-border text-foreground hover:bg-muted disabled:opacity-60"
+                className={buttonClasses("secondary")}
               >
                 + {opt.def.defaultLabel} ({opt.termCode})
               </button>
@@ -594,7 +594,7 @@ export function SlotColumnMapper({
                 type="button"
                 onClick={() => addRoleColumn(opt.def)}
                 disabled={saving}
-                className="px-3 py-1.5 text-sm font-medium rounded-md border border-border text-foreground hover:bg-muted disabled:opacity-60"
+                className={buttonClasses("secondary")}
               >
                 + {opt.def.defaultLabel}
               </button>
@@ -606,7 +606,7 @@ export function SlotColumnMapper({
               type="button"
               onClick={() => addBuiltin(name)}
               disabled={saving}
-              className="px-3 py-1.5 text-sm font-medium rounded-md border border-border text-foreground hover:bg-muted disabled:opacity-60"
+              className={buttonClasses("secondary")}
             >
               + {def.defaultLabel}
             </button>
@@ -615,7 +615,7 @@ export function SlotColumnMapper({
             type="button"
             onClick={addDisplayColumn}
             disabled={saving || questions.length === 0}
-            className="px-3 py-1.5 text-sm font-medium rounded-md border border-border text-foreground hover:bg-muted disabled:opacity-60"
+            className={buttonClasses("secondary")}
           >
             + Extra column
           </button>
@@ -634,7 +634,6 @@ export function SlotColumnMapper({
             )}
           <Button
             variant="primary"
-            size="sm"
             onClick={save}
             disabled={saving || missing.length > 0}
           >

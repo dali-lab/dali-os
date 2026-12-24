@@ -53,7 +53,7 @@ export function ConfidentialityAgreementDetail() {
               />
               <button
                 type="submit"
-                className={buttonClasses("primary", "md")}
+                className={buttonClasses("primary")}
               >
                 Save
               </button>
@@ -63,7 +63,7 @@ export function ConfidentialityAgreementDetail() {
                   setDraftName(agreement.name);
                   setIsRenaming(false);
                 }}
-                className="px-3 py-2 text-sm font-medium text-foreground/80 bg-card border border-border rounded-md hover:bg-muted/50"
+                className={buttonClasses("secondary")}
               >
                 Cancel
               </button>
@@ -95,7 +95,7 @@ export function ConfidentialityAgreementDetail() {
           <button
             type="button"
             onClick={handleStartCreate}
-            className={buttonClasses("primary", "md")}
+            className={buttonClasses("primary")}
           >
             <Plus className="w-4 h-4 mr-2" />
             New Version
@@ -177,14 +177,14 @@ export function ConfidentialityAgreementDetail() {
                 <button
                   type="button"
                   onClick={() => setIsCreatingVersion(false)}
-                  className="px-3 py-2 text-sm font-medium text-foreground/80 bg-card border border-border rounded-md hover:bg-muted/50"
+                  className={buttonClasses("secondary")}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isEmptyBody(draftBody)}
-                  className={buttonClasses("primary", "md")}
+                  className={buttonClasses("primary")}
                 >
                   Save Version
                 </button>

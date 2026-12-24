@@ -79,7 +79,7 @@ function DeleteResponse({ row, onDeleted }: { row: BoardRow; onDeleted: () => vo
     >
       <input type="hidden" name="intent" value="delete-response" />
       <input type="hidden" name="submissionId" value={row.submissionId} />
-      <Button type="submit" variant="destructive" size="sm" disabled={fetcher.state !== "idle"}>
+      <Button type="submit" variant="destructive" disabled={fetcher.state !== "idle"}>
         {fetcher.state !== "idle" ? "Deleting…" : "Delete response"}
       </Button>
       {error && <span className="text-xs text-destructive">{error}</span>}
@@ -113,12 +113,11 @@ function StatusAnswersDialog({
         onChange={setStatusMap}
       />
       <div className="mt-4 flex justify-end gap-2">
-        <Button variant="secondary" size="sm" onClick={onClose}>
+        <Button variant="secondary" onClick={onClose}>
           Cancel
         </Button>
         <Button
           variant="primary"
-          size="sm"
           onClick={() => {
             onSave(statusMap);
             onClose();

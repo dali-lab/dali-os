@@ -625,7 +625,7 @@ function TrashedNoteBanner({ pageId, canRestore }: { pageId: string; canRestore:
         This note is in the trash, so it's read-only.
       </p>
       {canRestore && (
-        <Button size="sm" onClick={() => void restore()} disabled={restoring}>
+        <Button onClick={() => void restore()} disabled={restoring}>
           {restoring ? "Restoring…" : "Restore"}
         </Button>
       )}
@@ -646,7 +646,7 @@ function WhiteboardLink({ pageId }: { pageId: string }) {
     );
   }
   return (
-    <Link to={to} aria-label="Whiteboard" className={buttonClasses("primary", "sm", "gap-1.5")}>
+    <Link to={to} aria-label="Whiteboard" className={buttonClasses("primary", "md")}>
       <Shapes className={actionIcon} />
       <span className="hidden sm:inline">Whiteboard</span>
     </Link>

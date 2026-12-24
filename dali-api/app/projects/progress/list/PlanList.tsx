@@ -144,7 +144,7 @@ function TitleCell({
       {archived && <ArchivedTag />}
       {blockers.length > 0 && <BlockedMark blockers={blockers} />}
       {archived && canEdit && (
-        <Button variant="ghost" size="xs" onClick={onRestore} aria-label={`Restore ${title}`}>
+        <Button variant="ghost" size="sm" onClick={onRestore} aria-label={`Restore ${title}`}>
           Restore
         </Button>
       )}
@@ -316,7 +316,7 @@ export function PlanList({ tasks, filtered, hiddenEpicIds }: { tasks: ProgressTa
                 art="search"
                 title="No epics match"
                 actions={
-                  <Button variant="secondary" size="sm" onClick={clearFilters}>
+                  <Button variant="secondary" onClick={clearFilters}>
                     Clear filters
                   </Button>
                 }
@@ -329,7 +329,7 @@ export function PlanList({ tasks, filtered, hiddenEpicIds }: { tasks: ProgressTa
                 title="No epics yet"
                 actions={
                   canEdit && !addingEpic ? (
-                    <Button variant="secondary" size="sm" onClick={() => setAddingEpic(true)}>
+                    <Button variant="secondary" onClick={() => setAddingEpic(true)}>
                       <Plus className="h-3.5 w-3.5" aria-hidden />
                       New epic
                     </Button>

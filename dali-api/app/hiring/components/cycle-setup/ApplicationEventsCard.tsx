@@ -110,7 +110,7 @@ export function ApplicationEventsCard({
       description="Help hours, socials and info sessions for this cycle."
       action={
         !creating && (
-          <button type="button" onClick={() => setCreating(true)} className={buttonClasses("secondary", "sm")}>
+          <button type="button" onClick={() => setCreating(true)} className={buttonClasses("secondary")}>
             <Plus className="h-3.5 w-3.5" aria-hidden />
             New event
           </button>
@@ -302,7 +302,7 @@ function EventRow({
             type="button"
             onClick={toggleCheckIn}
             disabled={checkInFetcher.state !== "idle"}
-            className={buttonClasses(checkInOpen ? "primary" : "secondary", "sm")}
+            className={buttonClasses(checkInOpen ? "primary" : "secondary")}
           >
             {checkInOpen ? "Close check-in" : "Open check-in"}
           </button>
@@ -311,7 +311,7 @@ function EventRow({
               type="button"
               onClick={toggleBroadcast}
               disabled={!checkInOpen || broadcastFetcher.state !== "idle"}
-              className={buttonClasses("secondary", "sm")}
+              className={buttonClasses("secondary")}
             >
               {broadcasting ? "Take off iPads" : "Show on iPads"}
             </button>
@@ -321,7 +321,7 @@ function EventRow({
               type="button"
               onClick={() => void sendAnnouncement()}
               disabled={!announcementTemplateBound || announceFetcher.state !== "idle"}
-              className={buttonClasses("secondary", "sm")}
+              className={buttonClasses("secondary")}
             >
               {announceFetcher.state !== "idle"
                 ? "Sending…"
@@ -330,14 +330,14 @@ function EventRow({
                   : "Send announcement"}
             </button>
           </Tooltip>
-          <button type="button" onClick={toggleExpanded} aria-expanded={expanded} className={buttonClasses("secondary", "sm")}>
+          <button type="button" onClick={toggleExpanded} aria-expanded={expanded} className={buttonClasses("secondary")}>
             Attendance
           </button>
           <Menu
             align="right"
             ariaLabel="Event actions"
             trigger={
-              <button type="button" className={buttonClasses("secondary", "sm")} aria-label="More actions">
+              <button type="button" className={buttonClasses("secondary")} aria-label="More actions">
                 <MoreHorizontal className="h-4 w-4" aria-hidden />
               </button>
             }
@@ -523,10 +523,10 @@ function EventForm({
         <p className="text-xs text-destructive">{validationError ?? fetcher.data?.error}</p>
       )}
       <div className="flex items-center justify-end gap-2">
-        <button type="button" onClick={onClose} disabled={submitting} className={buttonClasses("secondary", "sm")}>
+        <button type="button" onClick={onClose} disabled={submitting} className={buttonClasses("secondary")}>
           Cancel
         </button>
-        <button type="submit" disabled={submitting} className={buttonClasses("primary", "sm")}>
+        <button type="submit" disabled={submitting} className={buttonClasses("primary")}>
           {submitting ? "Saving…" : mode === "create" ? "Create event" : "Save"}
         </button>
       </div>

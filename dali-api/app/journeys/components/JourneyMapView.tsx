@@ -115,7 +115,7 @@ export function JourneyMapView({ data, links }: { data: JourneyMapData; links: L
             <span className="font-medium text-foreground">This journey was updated.</span> You're still on the version
             you started.
           </p>
-          <button type="button" onClick={handleAdopt} disabled={adopt.state !== "idle"} className={buttonClasses("primary", "sm")}>
+          <button type="button" onClick={handleAdopt} disabled={adopt.state !== "idle"} className={buttonClasses("primary")}>
             Switch to the newest version
           </button>
         </div>
@@ -135,7 +135,7 @@ export function JourneyMapView({ data, links }: { data: JourneyMapData; links: L
           </div>
           {role && !preview && links.edit && (
             <div className="flex shrink-0 items-center gap-2">
-              <Link to={links.edit} className={buttonClasses("secondary", "sm")}>
+              <Link to={links.edit} className={buttonClasses("secondary")}>
                 <Pencil className="h-3.5 w-3.5" aria-hidden />
                 Edit journey
               </Link>

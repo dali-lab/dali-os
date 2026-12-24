@@ -43,7 +43,7 @@ function ActionCell({ action, row }: { action: RowAction; row: TermFormRow }) {
   return (
     <Link
       to={termFormHref(row.slot, row.term.id, { action: action.kind })}
-      className={cn(buttonClasses(action.primary ? "primary" : "secondary", "sm"), "whitespace-nowrap")}
+      className={cn(buttonClasses(action.primary ? "primary" : "secondary"), "whitespace-nowrap")}
     >
       {action.label}
     </Link>

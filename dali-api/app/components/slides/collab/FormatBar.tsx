@@ -62,16 +62,16 @@ export function FormatBar({
       className="flex items-center gap-0.5 whitespace-nowrap rounded-os-card border border-os-container bg-os-raised p-1 shadow-[0_8px_24px_var(--color-os-shadow)]"
     >
       {element?.locked ? (
-        <Button variant="ghost" size="xs" onClick={handlers.unlock}>
+        <Button variant="ghost" size="sm" onClick={handlers.unlock}>
           <LockOpen className="h-3.5 w-3.5" aria-hidden />
           Unlock
         </Button>
       ) : cropping && element ? (
         <>
-          <Button variant="ghost" size="xs" onClick={() => handlers.resetCrop(element.id)}>
+          <Button variant="ghost" size="sm" onClick={() => handlers.resetCrop(element.id)}>
             Reset crop
           </Button>
-          <Button variant="ghost" size="xs" onClick={handlers.doneCrop}>
+          <Button variant="ghost" size="sm" onClick={handlers.doneCrop}>
             <Check className="h-3.5 w-3.5" aria-hidden />
             Done
           </Button>
@@ -83,7 +83,7 @@ export function FormatBar({
               <Menu
                 ariaLabel="Text style"
                 trigger={
-                  <Button variant="ghost" size="xs">
+                  <Button variant="ghost" size="sm">
                     {TEXT_STYLE_LABELS[element.textStyle ?? "body"]}
                   </Button>
                 }

@@ -146,10 +146,10 @@ export function AllExpensesFilters({
         showCount={false}
       />
       <span className="ml-auto flex items-center gap-2">
-        <a className={buttonClasses("secondary", "sm")} href={exportHref("csv", "all", params)}>
+        <a className={buttonClasses("secondary")} href={exportHref("csv", "all", params)}>
           <Download className="h-3.5 w-3.5" aria-hidden /> Export CSV
         </a>
-        <a className={buttonClasses("secondary", "sm")} href={exportHref("pdf", "all", params)}>
+        <a className={buttonClasses("secondary")} href={exportHref("pdf", "all", params)}>
           <Download className="h-3.5 w-3.5" aria-hidden /> Receipts PDF
         </a>
       </span>

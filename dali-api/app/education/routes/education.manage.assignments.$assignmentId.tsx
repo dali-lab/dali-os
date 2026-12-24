@@ -269,7 +269,7 @@ export default function GradeAssignment() {
                   <span className="text-xs font-semibold text-muted-foreground">Grade</span>
                   <TextInput name="grade" defaultValue={s.grade ?? ""} placeholder="Complete" className="mt-1 w-40" />
                 </label>
-                <Button type="submit" variant="secondary" size="sm">
+                <Button type="submit" variant="secondary">
                   {s.gradedAt ? "Update grade" : "Release grade"}
                 </Button>
               </Form>

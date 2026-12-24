@@ -305,7 +305,7 @@ export function PartnerActivityFeed({
             <button
               type="button"
               onClick={() => setComposing((v) => !v)}
-              className={buttonClasses("ghost", "sm")}
+              className={buttonClasses("ghost")}
             >
               <Plus className="w-3.5 h-3.5" /> Add note
             </button>
@@ -340,14 +340,14 @@ export function PartnerActivityFeed({
                 setComposing(false);
                 setNote("");
               }}
-              className={buttonClasses("ghost", "sm")}
+              className={buttonClasses("ghost")}
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={!note.trim()}
-              className={buttonClasses("primary", "sm")}
+              className={buttonClasses("primary")}
             >
               Add note
             </button>

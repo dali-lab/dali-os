@@ -6,7 +6,7 @@ import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { IconButton } from "~/components/ui/IconButton";
 import { DateField } from "~/components/ui/DateField";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { useToast } from "~/components/ui/toast";
 import { InfoTip } from "~/components/ui/floating";
 import { AlbumCombobox, type AlbumSelection } from "./AlbumCombobox";
@@ -330,11 +330,11 @@ export function NewGalleryPostsDialog({
               Add photos
             </Button>
           )}
-          <button type="button" onClick={onClose} className="os-btn-ghost ml-auto">
+          <button type="button" onClick={onClose} className={buttonClasses("ghost", "md", "ml-auto")}>
             Cancel
           </button>
           <CoinBadge reason="photo" />
-          <Button variant="primary" size="md" onClick={post} disabled={!canPost}>
+          <Button variant="primary" onClick={post} disabled={!canPost}>
             {posting ? "Posting…" : ready.length > 1 ? `Post ${ready.length}` : "Post"}
           </Button>
         </div>

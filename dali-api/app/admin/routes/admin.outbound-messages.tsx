@@ -26,7 +26,7 @@ import { redirectToLogin } from "~/lib/login-next";
 import { isCore, isAdmin } from "~/lib/roles";
 import { outboxSearchWhere, subjectForViewer } from "~/lib/outbound-keys.server";
 import { formatMonthDayTime, fullName } from "~/lib/display";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 
 export const handle = adminHandle("outbox");
 
@@ -302,7 +302,7 @@ function MessageItem({ msg, open, onToggle }: { msg: MessageRow; open: boolean; 
             {(msg.status === "Dead" || msg.status === "Pending") && (
               <div className="flex flex-wrap gap-2">
                 {msg.status === "Dead" && (
-                  <Button variant="primary" size="sm" type="button"
+                  <Button variant="primary" type="button"
                     disabled={busy}
                     onClick={() => fetcher.submit({ intent: "retry", id: msg.id }, { method: "post" })}
                    >
@@ -314,7 +314,7 @@ function MessageItem({ msg, open, onToggle }: { msg: MessageRow; open: boolean; 
                   type="button"
                   disabled={busy}
                   onClick={() => void cancel()}
-                  className={cn(actionBtn(), "disabled:opacity-50")}
+                  className={cn(buttonClasses("secondary"), "disabled:opacity-50")}
                 >
                   <X className="h-4 w-4" />
                   {pendingIntent === "cancel" ? "Canceling…" : "Cancel send"}
@@ -355,7 +355,7 @@ function RetryAllButton({ count, q }: { count: number; q: string }) {
   }
 
   return (
-    <Button variant="primary" size="sm" type="button"
+    <Button variant="primary" type="button"
       disabled={fetcher.state !== "idle"}
       onClick={() => void retryAll()}
      >
@@ -424,7 +424,7 @@ export default function AdminOutboundMessages() {
               containerClassName="min-w-[240px] sm:w-72"
             />
             {statusFilter && <input type="hidden" name="status" value={statusFilter} />}
-            <button type="submit" className={actionBtn()}>
+            <button type="submit" className={buttonClasses("secondary")}>
               Search
             </button>
           </Form>

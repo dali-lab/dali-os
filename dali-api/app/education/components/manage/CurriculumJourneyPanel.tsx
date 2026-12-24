@@ -50,7 +50,7 @@ export function CurriculumJourneyPanel({
                 {journey.moduleCount === 1 ? "module" : "modules"}
               </div>
             </div>
-            <Link to={`/journeys/${journey.domainSlug}/${journey.id}`} className={buttonClasses("secondary", "sm")}>
+            <Link to={`/journeys/${journey.domainSlug}/${journey.id}`} className={buttonClasses("secondary")}>
               <ExternalLink className="h-3.5 w-3.5" aria-hidden />
               Open in Journeys
             </Link>
@@ -63,7 +63,7 @@ export function CurriculumJourneyPanel({
               })}
             >
               <input type="hidden" name="intent" value="unpair-journey" />
-              <Button type="submit" variant="ghost" size="sm">
+              <Button type="submit" variant="ghost">
                 Unpair
               </Button>
             </Form>
@@ -181,7 +181,7 @@ function JourneyPairPicker({ journeys }: { journeys: PairableJourney[] }) {
               <Form method="post">
                 <input type="hidden" name="intent" value="pair-journey" />
                 <input type="hidden" name="journeyId" value={j.id} />
-                <Button type="submit" variant="secondary" size="sm" aria-label={`Pair ${j.title}`}>
+                <Button type="submit" variant="secondary" aria-label={`Pair ${j.title}`}>
                   Pair
                 </Button>
               </Form>

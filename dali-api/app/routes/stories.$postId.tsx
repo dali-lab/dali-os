@@ -94,7 +94,6 @@ export default function BlogPostPage() {
         {canApprove && post.status === "review" && (
           <Button
             variant="primary"
-            size="sm"
             disabled={fetcher.state !== "idle"}
             onClick={() =>
               fetcher.submit(

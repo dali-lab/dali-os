@@ -87,10 +87,10 @@ function About({
             autoFocus
           />
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" size="sm" onClick={() => setEditing(false)}>
+            <Button type="button" variant="ghost" onClick={() => setEditing(false)}>
               Cancel
             </Button>
-            <Button type="submit" size="sm">
+            <Button type="submit">
               Save
             </Button>
           </div>
@@ -388,7 +388,7 @@ function ChangePiDialog({
         <input type="hidden" name="termId" value={termId} />
         <Select name="piUserId" ariaLabel="Principal investigator" defaultValue={pi?.userId ?? ""} options={options} />
         <ModalFooter onCancel={onClose}>
-          <Button type="submit" size="sm">
+          <Button type="submit">
             Save
           </Button>
         </ModalFooter>
@@ -413,7 +413,7 @@ function AddLinkDialog({
         <input type="hidden" name="intent" value="details" />
         <DetailsEditOs project={project} canEditFinance={false} canEditIntegrations={canEditIntegrations} />
         <ModalFooter onCancel={onClose}>
-          <Button type="submit" size="sm">
+          <Button type="submit">
             Save
           </Button>
         </ModalFooter>

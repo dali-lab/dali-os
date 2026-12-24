@@ -1,3 +1,4 @@
+import { buttonClasses } from "~/components/ui/Button";
 import { useEffect, useRef, useState } from "react";
 import { Form, Link } from "react-router";
 import { Select } from "~/components/ui/floating";
@@ -274,7 +275,7 @@ export function PartnersSection({
           />
           <button
             type="submit"
-            className="h-9 rounded-lg bg-os-accent text-os-on-accent text-sm font-medium px-4 hover:opacity-90 transition"
+            className={buttonClasses("primary")}
           >
             Link
           </button>

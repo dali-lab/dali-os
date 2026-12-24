@@ -248,7 +248,7 @@ export function TimelineEditor({
         <button type="button" className="dali-cmp-mini dali-cmp-cancel" onClick={onClose}>
           Cancel
         </button>
-        <button type="button" className={buttonClasses("primary", "sm", "dali-cmp-done")} onClick={() => onSave(followCurrent(draft, draft.items.filter((it) => (it.label ?? "").trim() || (it.details ?? "").trim())))}>
+        <button type="button" className={buttonClasses("primary", "md", "dali-cmp-done")} onClick={() => onSave(followCurrent(draft, draft.items.filter((it) => (it.label ?? "").trim() || (it.details ?? "").trim())))}>
           Done
         </button>
       </div>

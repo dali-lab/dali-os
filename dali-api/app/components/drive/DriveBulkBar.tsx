@@ -54,7 +54,6 @@ export function DriveBulkBar({
       {hasDownloadable(selectedItems) && (
         <Button
           variant="secondary"
-          size="sm"
           disabled={downloading}
           data-testid="drive-bulk-download"
           onClick={onBulkDownload}
@@ -65,7 +64,6 @@ export function DriveBulkBar({
       {onBulkMove && (
         <Button
           variant="secondary"
-          size="sm"
           data-testid="drive-bulk-move"
           onClick={() => onBulkMove(selectedItems)}
         >
@@ -75,7 +73,6 @@ export function DriveBulkBar({
       {onBulkDelete && (
         <Button
           variant="destructive"
-          size="sm"
           data-testid="drive-bulk-delete"
           onClick={() => onBulkDelete(selectedItems)}
         >

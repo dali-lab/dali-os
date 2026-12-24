@@ -26,7 +26,7 @@ import { renderEmail } from "~/lib/email";
 import { MailBody } from "~/email/components/MailBody";
 import { renderTemplateMailAt } from "~/email/lib/template-mail";
 import { extractPlaceholders, TEMPLATE_VARIABLES_REGISTRY } from "~/lib/template-variables";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 
 const TITLE_ID = "admin-email-editor-title";
 
@@ -216,7 +216,7 @@ function TemplatePanel({
       <input type="hidden" name="key" value={templateKey} />
       <input type="hidden" name="versionId" value={v.id} />
       <input type="hidden" name="stay" value="1" />
-      <button type="submit" className={os.actionBtn()} disabled={busy}>
+      <button type="submit" className={buttonClasses("secondary")} disabled={busy}>
         {label}
       </button>
     </fetcher.Form>
@@ -275,13 +275,13 @@ function TemplatePanel({
           <div className="flex gap-2">
             <button
               type="button"
-              className={os.actionBtn()}
+              className={buttonClasses("secondary")}
               disabled={busy || (!subject.trim() && !body.trim())}
               onClick={() => submit("send-test")}
             >
               <Send className={os.actionIcon} /> Send test
             </button>
-            <Button variant="primary" size="sm" type="button" disabled={busy || !dirty} onClick={() => submit("save")}>
+            <Button variant="primary" type="button" disabled={busy || !dirty} onClick={() => submit("save")}>
               Save
             </Button>
             {onClose && (
@@ -350,7 +350,7 @@ function TemplatePanel({
               </span>
             </p>
             <div className="flex gap-2">
-              <button type="button" className={os.actionBtn()} onClick={() => view(null)}>
+              <button type="button" className={buttonClasses("secondary")} onClick={() => view(null)}>
                 Back to current
               </button>
               {restoreForm(viewing, "Restore this version")}

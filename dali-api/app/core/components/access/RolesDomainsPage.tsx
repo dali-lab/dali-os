@@ -1,3 +1,4 @@
+import { buttonClasses } from "~/components/ui/Button";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { ChevronRight, Plus, Settings2, Trash2, X } from "lucide-react";
@@ -105,7 +106,7 @@ export function RolesDomainsPage({ data }: { data: Data }) {
             </button>
           </h2>
           {data.viewerIsAdmin && (
-            <button type="button" className={os.actionBtn()} onClick={() => setManageOpen(true)}>
+            <button type="button" className={buttonClasses("secondary")} onClick={() => setManageOpen(true)}>
               <Settings2 className={os.actionIcon} /> Manage domains
             </button>
           )}
@@ -457,7 +458,7 @@ function MemberAccessDrawer({
                 onChange={setTitle}
               />
             </div>
-            <button type="button" className={os.actionBtn()} disabled={act.busy} onClick={addTitle}>
+            <button type="button" className={buttonClasses("secondary")} disabled={act.busy} onClick={addTitle}>
               <Plus className={os.actionIcon} /> Add
             </button>
           </div>
@@ -622,7 +623,7 @@ function ManageDomainsModal({
               aria-label="New domain name"
               className="flex-1"
             />
-            <button type="submit" className={os.actionBtn()} disabled={!name.trim() || taken || act.busy}>
+            <button type="submit" className={buttonClasses("secondary")} disabled={!name.trim() || taken || act.busy}>
               <Plus className={os.actionIcon} /> Add domain
             </button>
           </div>

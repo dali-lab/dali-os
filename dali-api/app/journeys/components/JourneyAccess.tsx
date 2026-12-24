@@ -94,7 +94,7 @@ function AddPeopleForm({ journeyId, people }: { journeyId: string; people: Journ
         <div className="w-32">
           <Select ariaLabel="Access for the new person" value={role} options={ROLE_OPTIONS} onChange={setRole} />
         </div>
-        <button type="button" onClick={add} disabled={!userId || fetcher.state !== "idle"} className={buttonClasses("primary", "md")}>
+        <button type="button" onClick={add} disabled={!userId || fetcher.state !== "idle"} className={buttonClasses("primary")}>
           Add
         </button>
       </div>

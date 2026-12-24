@@ -63,7 +63,7 @@ export function InsertMenu({ armed, onInsert }: { armed: boolean; onInsert: (ite
     <Menu
       ariaLabel="Insert"
       trigger={
-        <Button variant="ghost" size="sm" aria-pressed={armed}>
+        <Button variant="ghost" aria-pressed={armed}>
           <Plus className={ICON} aria-hidden />
           Insert
         </Button>

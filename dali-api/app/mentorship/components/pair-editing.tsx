@@ -232,7 +232,7 @@ export function AddPairForm({
         ]}
         buttonClassName="min-w-[10rem]"
       />
-      <Button variant="primary" size="md" type="button"
+      <Button variant="primary" type="button"
         disabled={!canAdd || busy}
         onClick={() => {
           onAdd({

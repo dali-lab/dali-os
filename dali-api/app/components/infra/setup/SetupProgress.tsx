@@ -202,10 +202,10 @@ export function SetupProgress({
               )}
               {failed && canManage && (
                 <div className="flex shrink-0 items-center gap-2">
-                  <Button variant="ghost" size="sm" disabled={busy} onClick={() => send({ intent: "skip", step: key })}>
+                  <Button variant="ghost" disabled={busy} onClick={() => send({ intent: "skip", step: key })}>
                     Skip
                   </Button>
-                  <Button variant="secondary" size="sm" disabled={busy} onClick={() => send({ intent: "retry", step: key })}>
+                  <Button variant="secondary" disabled={busy} onClick={() => send({ intent: "retry", step: key })}>
                     Retry
                   </Button>
                 </div>
@@ -222,7 +222,6 @@ export function SetupProgress({
           {run.flyInvite.emails.length > 0 && (
             <Button
               variant="secondary"
-              size="sm"
               onClick={() => {
                 void navigator.clipboard?.writeText(run.flyInvite!.emails.join(", "));
                 toast.success("Copied the team's email addresses.");
@@ -239,27 +238,27 @@ export function SetupProgress({
 
       <div className="flex flex-wrap items-center justify-end gap-3">
         {canManage && run.status === "running" && (
-          <Button variant="ghost" size="sm" disabled={busy || run.cancelRequested} onClick={() => send({ intent: "cancel" })}>
+          <Button variant="ghost" disabled={busy || run.cancelRequested} onClick={() => send({ intent: "cancel" })}>
             {run.cancelRequested ? "Stopping after this step" : "Cancel setup"}
           </Button>
         )}
         {canRemove && (
-          <Button variant="ghost" size="sm" tone="danger" disabled={busy} onClick={remove}>
+          <Button variant="ghost" tone="danger" disabled={busy} onClick={remove}>
             Remove what setup created
           </Button>
         )}
         {canManage && run.status === "cancelled" && (
-          <Button variant="primary" size="sm" disabled={busy} onClick={() => send({ intent: "resume" })}>
+          <Button variant="primary" disabled={busy} onClick={() => send({ intent: "resume" })}>
             Resume setup
           </Button>
         )}
         {run.status === "finished" &&
           (infrastructureHref ? (
-            <a href={infrastructureHref} className={buttonClasses("primary", "sm")}>
+            <a href={infrastructureHref} className={buttonClasses("primary")}>
               View infrastructure
             </a>
           ) : (
-            <Button variant="primary" size="sm" onClick={onViewInfrastructure}>
+            <Button variant="primary" onClick={onViewInfrastructure}>
               View infrastructure
             </Button>
           ))}

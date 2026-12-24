@@ -148,7 +148,7 @@ export function StatementUpload({
             )}
           </span>
           {lastBatch && (
-            <Button size="xs" variant="ghost" disabled={busy} onClick={() => onUndo(lastBatch)}>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => onUndo(lastBatch)}>
               Undo upload
             </Button>
           )}

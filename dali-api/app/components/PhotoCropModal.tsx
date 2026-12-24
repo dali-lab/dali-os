@@ -207,7 +207,7 @@ export function PhotoCropModal({
           type="button"
           onClick={onCancel}
           disabled={processing}
-          className="px-3 py-1.5 text-sm font-medium rounded-md border border-border text-foreground hover:bg-muted transition-colors disabled:opacity-60"
+          className={buttonClasses("secondary")}
         >
           Cancel
         </button>
@@ -215,7 +215,7 @@ export function PhotoCropModal({
           type="button"
           onClick={handleConfirm}
           disabled={processing || !area}
-          className={buttonClasses("primary", "sm")}
+          className={buttonClasses("primary")}
         >
           {processing ? "Processing…" : "Confirm"}
         </button>

@@ -182,7 +182,7 @@ export function ThreadView({
         />
       ) : (
         <div>
-          <Button variant="secondary" size="sm" onClick={() => setReplying(true)}>
+          <Button variant="secondary" onClick={() => setReplying(true)}>
             <Reply className="h-3.5 w-3.5" />
             Reply
           </Button>
@@ -228,7 +228,7 @@ export function ThreadView({
             wrapperClassName="relative min-w-0 flex-1"
             className="w-full rounded-lg border border-os-field-edge bg-os-field px-3 py-2 text-sm text-foreground outline-none"
           />
-          <Button variant="secondary" size="sm" onClick={postComment} disabled={!comment.trim()}>
+          <Button variant="secondary" onClick={postComment} disabled={!comment.trim()}>
             Comment
           </Button>
         </div>

@@ -106,7 +106,7 @@ export function RecordStartSheet({ rec, consent }: { rec: UseMeetingRecording; c
           type="button"
           onClick={() => void (rec.useDesktopApp ? rec.startDesktop() : rec.startBrowser())}
           disabled={blocked}
-          className={buttonClasses("primary", "sm")}
+          className={buttonClasses("primary")}
         >
           <Mic className="h-3.5 w-3.5" /> Start recording
         </button>

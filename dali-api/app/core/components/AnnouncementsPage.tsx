@@ -20,7 +20,7 @@ import { Pill } from "~/components/ui/Pill";
 import { orderGroupsForPicker } from "~/lib/group-kind";
 import { cn } from "~/lib/cn";
 import { TextInput } from "~/components/ui/TextInput";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 
 type Base = {
   id: string;
@@ -240,7 +240,7 @@ function CancelScheduled({ id }: { id: string }) {
     >
       <input type="hidden" name="intent" value="cancel-scheduled" />
       <input type="hidden" name="id" value={id} />
-      <button type="submit" disabled={fetcher.state !== "idle"} className={os.actionBtn()}>
+      <button type="submit" disabled={fetcher.state !== "idle"} className={buttonClasses("secondary")}>
         Cancel send
       </button>
     </fetcher.Form>
@@ -377,10 +377,10 @@ export function Composer({
       title="New announcement"
       footer={
         <div className="flex justify-end gap-2">
-          <button type="button" className={os.actionBtn()} onClick={close}>
+          <button type="button" className={buttonClasses("secondary")} onClick={close}>
             Cancel
           </button>
-          <Button variant="primary" size="sm" type="button" onClick={send} disabled={sending}>
+          <Button variant="primary" type="button" onClick={send} disabled={sending}>
             {sending ? "Sending…" : sendLater ? "Schedule" : "Send now"}
           </Button>
         </div>

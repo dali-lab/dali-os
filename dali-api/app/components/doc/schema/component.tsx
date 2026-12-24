@@ -126,7 +126,7 @@ function ComponentForm({
             ))}
             <button
               type="button"
-              className="os-add-btn os-add-btn--sm self-start"
+              className={buttonClasses("secondary", "sm", "self-start")}
               onClick={() => setItems([...draft.items, {}])}
             >
               <Plus className="h-4 w-4" />
@@ -138,7 +138,7 @@ function ComponentForm({
           <button type="button" className="dali-cmp-mini dali-cmp-cancel" onClick={onClose}>
             Cancel
           </button>
-          <button type="submit" className={buttonClasses("primary", "sm", "dali-cmp-done")}>
+          <button type="submit" className={buttonClasses("primary", "md", "dali-cmp-done")}>
             Done
           </button>
         </div>

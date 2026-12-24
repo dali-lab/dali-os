@@ -127,7 +127,7 @@ export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
           <div className="flex items-center gap-1">
             <IconButton label={view === "week" ? "Previous week" : "Previous month"} icon={ChevronLeft} onClick={() => step(-1)} />
             <IconButton label={view === "week" ? "Next week" : "Next month"} icon={ChevronRight} onClick={() => step(1)} />
-            <Button variant="ghost" size="sm" onClick={() => setFocusDay(today)}>
+            <Button variant="ghost" onClick={() => setFocusDay(today)}>
               Today
             </Button>
           </div>
@@ -194,7 +194,7 @@ export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
                     </div>
                   )}
                 </div>
-                <Button variant="secondary" size="sm" onClick={() => openEdit(s.id)}>
+                <Button variant="secondary" onClick={() => openEdit(s.id)}>
                   Edit
                 </Button>
               </div>

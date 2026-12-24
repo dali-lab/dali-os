@@ -804,7 +804,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
           <button
             type="button"
             onClick={goToday}
-            className="rounded-md border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted"
+            className={buttonClasses("secondary")}
           >
             Today
           </button>
@@ -867,7 +867,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
                 </button>
               </Tooltip>
 
-              <button type="button" onClick={() => startCreate()} className={buttonClasses("primary", "md")}>
+              <button type="button" onClick={() => startCreate()} className={buttonClasses("primary")}>
                 <Plus className="h-4 w-4 stroke-[3]" />
                 {timesheetCreateMode ? "Log hours" : "Add event"}
               </button>

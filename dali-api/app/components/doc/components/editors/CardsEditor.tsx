@@ -274,7 +274,7 @@ export function CardsEditor({
         <button type="button" className="dali-cmp-mini dali-cmp-cancel" onClick={onClose}>
           Cancel
         </button>
-        <button type="button" className={buttonClasses("primary", "sm", "dali-cmp-done")} onClick={() => onSave({ ...draft, items: draft.items.filter((it) => it.title?.trim() || it.tag?.trim() || it.meta?.trim()) })}>
+        <button type="button" className={buttonClasses("primary", "md", "dali-cmp-done")} onClick={() => onSave({ ...draft, items: draft.items.filter((it) => it.title?.trim() || it.tag?.trim() || it.meta?.trim()) })}>
           Done
         </button>
       </div>

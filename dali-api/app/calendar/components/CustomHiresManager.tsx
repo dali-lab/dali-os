@@ -159,7 +159,7 @@ export function CustomHiresManager({
               placeholder="e.g. Baker Library front desk"
               className="flex-1 rounded-full"
             />
-            <Button variant="primary" size="sm"
+            <Button variant="primary"
               type="submit"
               disabled={!label.trim()}
               className="shrink-0"

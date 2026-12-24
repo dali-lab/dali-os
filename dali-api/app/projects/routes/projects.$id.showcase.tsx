@@ -1,3 +1,4 @@
+import { buttonClasses } from "~/components/ui/Button";
 import { Link, useLoaderData } from "react-router";
 import { useOsChrome } from "~/components/os-chrome";
 import { Building2, ExternalLink } from "lucide-react";
@@ -57,7 +58,7 @@ export default function ProjectShowcase() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <h1 className={pageTitle}>{showcase.name}</h1>
           {canSwitchViews && (
-            <Link to={`/projects/${showcase.id}`} className="os-edit-btn shrink-0">
+            <Link to={`/projects/${showcase.id}`} className={buttonClasses("secondary", "md", "shrink-0")}>
               <Building2 className="h-4 w-4" />
               Internal view
             </Link>
@@ -76,7 +77,7 @@ export default function ProjectShowcase() {
                 href={l.url}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-os-container px-3 text-sm font-semibold text-os-accent transition-colors hover:bg-os-hover"
+                className={buttonClasses("secondary")}
               >
                 {l.label}
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden />

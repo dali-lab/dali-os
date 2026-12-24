@@ -127,7 +127,6 @@ export function TermFormSettingsModal(props: TermFormSettingsProps) {
               <TimeField value={closeTime} onChange={setCloseTime} ariaLabel="Close time" />
               <Button
                 variant="secondary"
-                size="sm"
                 disabled={!closeChanged || pending !== null}
                 onClick={() =>
                   void post("dates", { intent: "set-close-date", closesAt: closesAt ?? "" }, closesAt ? "Close date saved." : "Close date cleared.")
@@ -165,7 +164,6 @@ export function TermFormSettingsModal(props: TermFormSettingsProps) {
           <div>
             <Button
               variant="secondary"
-              size="sm"
               tone="danger"
               disabled={responded > 0 || pending !== null}
               onClick={() => void undoOpening()}

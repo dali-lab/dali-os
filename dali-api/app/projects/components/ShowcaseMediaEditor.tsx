@@ -216,7 +216,7 @@ export function ShowcaseMediaEditor({
             type="button"
             onClick={() => fileRef.current?.click()}
             disabled={uploading}
-            className="inline-flex items-center gap-1 px-2 py-1 text-xs rounded border border-dashed border-border text-muted-foreground hover:text-foreground hover:border-solid disabled:opacity-60"
+            className={buttonClasses("secondary", "sm")}
           >
             {uploading ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -228,7 +228,7 @@ export function ShowcaseMediaEditor({
           <button
             type="submit"
             disabled={saving || uploading}
-            className={buttonClasses("primary", "sm")}
+            className={buttonClasses("primary")}
           >
             {saving ? "Saving…" : "Save media"}
           </button>

@@ -283,7 +283,7 @@ function PossibleHireBody({ card, onAccept }: { card: MemberCardModel; onAccept?
       </p>
       {placed && onAccept && (
         <CardControls>
-          <Button size="xs" onClick={onAccept}>
+          <Button size="sm" onClick={onAccept}>
             Accept
           </Button>
         </CardControls>

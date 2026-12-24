@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Form } from "react-router";
 import { Megaphone, Reply, Trash2 } from "lucide-react";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { cn } from "~/lib/cn";
 import { Avatar } from "~/components/ui/Avatar";
 import { useConfirmSubmit } from "~/components/ui/dialog";
@@ -76,7 +76,7 @@ export function OfferingDiscussion({
             Announcements notify every enrollee in-app and by email.
           </p>
           <div className="ml-auto">
-            <Button type="button" size="sm" onClick={() => setComposing(true)}>
+            <Button type="button" onClick={() => setComposing(true)}>
               New announcement
             </Button>
           </div>
@@ -169,11 +169,11 @@ export function OfferingDiscussion({
                   <button
                     type="button"
                     onClick={() => setReplyTo(null)}
-                    className="os-btn-ghost"
+                    className={buttonClasses("ghost")}
                   >
                     Cancel
                   </button>
-                  <Button type="submit" size="sm">
+                  <Button type="submit">
                     Reply
                   </Button>
                 </div>

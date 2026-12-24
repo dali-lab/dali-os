@@ -79,7 +79,7 @@ export function EventPanel({
               <p className="truncate text-sm text-foreground">{event.host.name}</p>
               <p className="truncate text-xs text-os-grey">{event.host.currentJob ?? "Host"}</p>
             </div>
-            <Link to={`/members/${event.host.id}`} className={buttonClasses("secondary", "sm")}>
+            <Link to={`/members/${event.host.id}`} className={buttonClasses("secondary")}>
               View profile
             </Link>
           </div>
@@ -124,21 +124,21 @@ export function EventPanel({
               <Check className="h-4 w-4" aria-hidden />
               You're going
             </span>
-            <a href={`/community/events/${event.id}/calendar.ics`} className={buttonClasses("secondary", "sm")}>
+            <a href={`/community/events/${event.id}/calendar.ics`} className={buttonClasses("secondary")}>
               Add to calendar
             </a>
-            <Button variant="ghost" size="sm" onClick={() => rsvp.submit(rsvpForm(false), { method: "post" })}>
+            <Button variant="ghost" onClick={() => rsvp.submit(rsvpForm(false), { method: "post" })}>
               Can't go
             </Button>
           </>
         ) : (
-          <Button size="sm" onClick={() => rsvp.submit(rsvpForm(true), { method: "post" })}>
+          <Button onClick={() => rsvp.submit(rsvpForm(true), { method: "post" })}>
             Going
           </Button>
         )}
         {event.canManage && (
           <div className="ml-auto flex items-center gap-1.5">
-            <Button variant="secondary" size="sm" onClick={() => onEdit(event)}>
+            <Button variant="secondary" onClick={() => onEdit(event)}>
               Edit
             </Button>
             <cancel.Form
@@ -153,7 +153,7 @@ export function EventPanel({
             >
               <input type="hidden" name="intent" value="cancel-event" />
               <input type="hidden" name="eventId" value={event.id} />
-              <Button type="submit" variant="destructive" size="sm">
+              <Button type="submit" variant="destructive">
                 Cancel event
               </Button>
             </cancel.Form>

@@ -1,3 +1,4 @@
+import { buttonClasses } from "~/components/ui/Button";
 import { useRef } from "react";
 import {
   Form,
@@ -376,7 +377,7 @@ export default function PartnerContactDetail() {
               {subtitle && <span className="text-[13px] text-os-grey">{subtitle}</span>}
             </div>
             {canEdit && tab !== "details" && (
-              <button type="button" onClick={() => setTab("details")} className={os.actionBtn()}>
+              <button type="button" onClick={() => setTab("details")} className={buttonClasses("secondary")}>
                 <Pencil className="h-3.5 w-3.5" />
                 Edit
               </button>

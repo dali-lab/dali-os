@@ -169,12 +169,11 @@ function ChangeCoverDialog({
         ))}
       </ul>
       <div className="mt-6 flex items-center justify-end gap-2">
-        <button type="button" onClick={onClose} className="os-btn-ghost">
+        <button type="button" onClick={onClose} className={buttonClasses("ghost")}>
           Cancel
         </button>
         <Button
           variant="primary"
-          size="md"
           disabled={!picked || picked === album.coverPostId}
           onClick={() => picked && onPick(picked)}
         >

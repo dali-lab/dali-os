@@ -41,8 +41,8 @@ export function MeetingStrip({
   children?: ReactNode;
 }) {
   const { actionBtn, actionIcon } = useOsChrome();
-  const secondary = cn(actionBtn(), BTN);
-  const primary = buttonClasses("primary", "sm", BTN);
+  const secondary = cn(buttonClasses("secondary"), BTN);
+  const primary = buttonClasses("primary", "md", BTN);
 
   const attendanceContent = (
     <>

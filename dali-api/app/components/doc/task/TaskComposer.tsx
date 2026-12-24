@@ -298,7 +298,7 @@ export function TaskComposer({
           <span className={cn("ml-auto pr-1.5 text-xs", error ? "text-os-red" : "text-muted-foreground")} role={error ? "alert" : undefined}>
             {error ?? "Esc to cancel"}
           </span>
-          <button type="button" onClick={() => void submit()} disabled={!canSubmit} className={buttonClasses("primary", "sm")}>
+          <button type="button" onClick={() => void submit()} disabled={!canSubmit} className={buttonClasses("primary")}>
             {busy ? "Adding…" : error ? "Try again" : "Add task"}
           </button>
         </div>

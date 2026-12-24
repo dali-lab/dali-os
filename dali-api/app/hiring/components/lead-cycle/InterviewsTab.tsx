@@ -228,7 +228,7 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
               <button
                 type="button"
                 onClick={() => { setInterviewDomainFilter('all'); setInterviewStatusFilter('all') }}
-                className={buttonClasses('ghost', 'sm')}
+                className={buttonClasses('ghost')}
               >
                 Clear
               </button>
@@ -262,7 +262,7 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
                         type="button"
                         onClick={() => reopenScheduling(p.domainApplication.id, u.firstName ?? undefined)}
                         disabled={reopeningId === p.domainApplication.id}
-                        className={buttonClasses('secondary', 'sm')}
+                        className={buttonClasses('secondary')}
                       >
                         {reopeningId === p.domainApplication.id ? 'Saving…' : 'Let them rebook'}
                       </button>
@@ -273,7 +273,7 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
                             type="button"
                             onClick={() => resendInvite(p.domainApplication.id, u.firstName ?? undefined)}
                             disabled={!reminderTemplateBound || resendingInviteId === p.domainApplication.id}
-                            className={buttonClasses('secondary', 'sm')}
+                            className={buttonClasses('secondary')}
                           >
                             {resendingInviteId === p.domainApplication.id ? 'Sending…' : 'Resend invite'}
                           </button>
@@ -304,7 +304,7 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
                         <button
                           type="button"
                           onClick={() => cancelInterview(interview)}
-                          className={buttonClasses('ghost', 'sm')}
+                          className={buttonClasses('ghost')}
                         >
                           Cancel interview
                         </button>
@@ -579,7 +579,7 @@ export function InterviewsTab({
             type="button"
             onClick={() => saveConfig()}
             disabled={configSaving || !config.interviewStartDate || !config.interviewEndDate}
-            className={buttonClasses('primary', 'md')}
+            className={buttonClasses('primary')}
           >
             {configSaving ? 'Saving…' : configSaved ? 'Saved' : 'Save'}
           </button>

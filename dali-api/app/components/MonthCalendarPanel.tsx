@@ -1,3 +1,4 @@
+import { buttonClasses } from "~/components/ui/Button";
 import { Link } from "react-router";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "~/lib/cn";
@@ -103,7 +104,7 @@ export function MonthCalendarPanel({
             <Link
               to={monthHref(0)}
               prefetch="intent"
-              className="px-2 py-1 text-xs font-medium rounded-md border border-border text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+              className={buttonClasses("secondary", "sm")}
             >
               Today
             </Link>

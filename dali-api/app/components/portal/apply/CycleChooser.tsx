@@ -29,7 +29,7 @@ export function CycleChooser({
           art="job"
           title="No applications are open right now"
           actions={
-            <Link to="/portal" className={buttonClasses("secondary", "md")}>
+            <Link to="/portal" className={buttonClasses("secondary")}>
               Back to portal
             </Link>
           }

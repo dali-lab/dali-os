@@ -1,3 +1,4 @@
+import { buttonClasses } from "~/components/ui/Button";
 import { useEffect, useMemo, useState } from "react";
 import {
   redirect,
@@ -461,7 +462,7 @@ export default function MentorshipBrowse() {
                   type="button"
                   onClick={() => setLinkFormsOpen(true)}
                   disabled={!data.filters.termId}
-                  className="os-edit-btn disabled:opacity-50"
+                  className={buttonClasses("secondary")}
                 >
                   <Link2 className="w-4 h-4 text-os-grey" aria-hidden />
                   Link forms
@@ -473,7 +474,7 @@ export default function MentorshipBrowse() {
             <button
               type="button"
               onClick={() => setNudgeOpen(true)}
-              className="os-edit-btn"
+              className={buttonClasses("secondary")}
             >
               <Send className={cn("w-4 h-4", "text-os-grey")} aria-hidden />
               Message unfilled
@@ -483,7 +484,7 @@ export default function MentorshipBrowse() {
             <button
               type="button"
               onClick={() => setTemplatesOpen(true)}
-              className="os-edit-btn"
+              className={buttonClasses("secondary")}
             >
               <LayoutTemplate
                 className={cn("w-4 h-4", "text-os-grey")}

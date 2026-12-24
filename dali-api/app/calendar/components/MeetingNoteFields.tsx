@@ -147,7 +147,7 @@ function FilingOptions({
       {error && <p className="text-xs text-destructive">{error}</p>}
       {/* One entry point: the picker pane, whose list leads with New notebook. */}
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="secondary" size="sm" onClick={onSearch}>
+        <Button variant="secondary" onClick={onSearch}>
           <Search className="h-3.5 w-3.5" aria-hidden />
           Pick a notebook
         </Button>
@@ -422,7 +422,6 @@ function LegacyMeetingNoteFields({
         {place.kind === "new" && (
           <Button
             variant="secondary"
-            size="sm"
             onClick={() => {
               setFolderError(null);
               setFolderOpen(true);

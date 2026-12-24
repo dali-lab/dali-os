@@ -292,7 +292,7 @@ function FormView({
 
       <div className="flex flex-wrap items-center gap-3">
         {!pager.isFirst && (
-          <Button type="button" variant="secondary" size="sm" onClick={pager.goBack} disabled={busy}>
+          <Button type="button" variant="secondary" onClick={pager.goBack} disabled={busy}>
             Back
           </Button>
         )}
@@ -304,21 +304,19 @@ function FormView({
         <Button
           type="button"
           variant="secondary"
-          size="sm"
           onClick={() => submitForm("save-draft")}
           disabled={busy}
         >
           {busy && fetcher.formData?.get("intent") === "save-draft" ? "Saving…" : "Save draft"}
         </Button>
         {pager.isLast ? (
-          <Button type="button" variant="primary" size="sm" onClick={() => submitForm("submit")} disabled={busy}>
+          <Button type="button" variant="primary" onClick={() => submitForm("submit")} disabled={busy}>
             {busy && fetcher.formData?.get("intent") === "submit" ? "Submitting…" : "Submit"}
           </Button>
         ) : (
           <Button
             type="button"
             variant="primary"
-            size="sm"
             onClick={() => {
               const missing = pager.goNext((q) => answers[q.key]);
               if (missing) setError(`"${missing.data.label}" is required.`);

@@ -244,7 +244,7 @@ export function EnhanceBlockActions({
             aria-label={`Keep change: ${label}`}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => rec.keepBlock(active.id)}
-            className={buttonClasses("ghost", "xs", "gap-1 text-xs font-bold")}
+            className={buttonClasses("ghost", "sm")}
           >
             <Check className="h-3 w-3 text-os-accent" aria-hidden /> Keep
           </button>
@@ -253,7 +253,7 @@ export function EnhanceBlockActions({
             aria-label={`Revert change: ${label}`}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => rec.revertBlock(active.id)}
-            className={buttonClasses("ghost", "xs", "gap-1 text-xs font-bold")}
+            className={buttonClasses("ghost", "sm")}
           >
             <Undo2 className="h-3 w-3" aria-hidden /> Revert
           </button>

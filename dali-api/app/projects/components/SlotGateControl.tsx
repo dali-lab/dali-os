@@ -64,7 +64,6 @@ export function SlotGateControl({
             <Button
               type="submit"
               variant="primary"
-              size="sm"
               disabled={saving || !dirty}
             >
               {saving ? "Saving…" : "Save"}

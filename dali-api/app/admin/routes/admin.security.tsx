@@ -23,7 +23,7 @@ import { useDialog } from "~/components/ui/dialog";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { TextInput } from "~/components/ui/TextInput";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 
 export const handle = adminHandle("security");
 
@@ -270,7 +270,7 @@ function AddRuleForm({ kind }: { kind: IpRuleKind }) {
               ]}
             />
           </div>
-          <Button variant="primary" size="sm" type="submit" disabled={busy}>
+          <Button variant="primary" type="submit" disabled={busy}>
             Block
           </Button>
         </div>
@@ -279,7 +279,7 @@ function AddRuleForm({ kind }: { kind: IpRuleKind }) {
           {reasonInput}
           <div className="flex gap-2">
             {cidrInput}
-            <button type="submit" disabled={busy} className={cn(actionBtn(), "disabled:opacity-50")}>
+            <button type="submit" disabled={busy} className={cn(buttonClasses("secondary"), "disabled:opacity-50")}>
               <Plus className="h-4 w-4" /> Trust
             </button>
           </div>

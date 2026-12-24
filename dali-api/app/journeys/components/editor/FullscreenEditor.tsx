@@ -64,7 +64,7 @@ export function FullscreenEditor({
     >
       <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-os-container px-3">
         <div className="flex min-w-0 items-center gap-3">
-          <button type="button" onClick={onClose} className={buttonClasses("secondary", "sm")}>
+          <button type="button" onClick={onClose} className={buttonClasses("secondary")}>
             <Check className="h-3.5 w-3.5" aria-hidden />
             {doneLabel}
           </button>

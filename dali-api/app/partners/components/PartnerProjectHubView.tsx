@@ -312,7 +312,7 @@ export function PartnerProjectHubView({
                 href={deploymentUrl}
                 target="_blank"
                 rel="noreferrer"
-                className={buttonClasses("secondary", "md")}
+                className={buttonClasses("secondary")}
               >
                 <ExternalLink className="h-4 w-4" /> Open latest build
               </a>

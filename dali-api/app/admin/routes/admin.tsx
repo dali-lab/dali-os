@@ -1,3 +1,4 @@
+import { buttonClasses } from "~/components/ui/Button";
 import { Link, redirect, useLoaderData } from "react-router";
 import { AlertCircle, AlertTriangle, ArrowRight } from "lucide-react";
 import type { Route } from "./+types/admin";
@@ -260,7 +261,7 @@ export default function AdminOverview() {
                         <p className="mt-1 break-words text-sm text-os-grey">{item.detail}</p>
                         <p className="mt-2 text-xs text-os-muted">{item.where}</p>
                       </div>
-                      <Link to={item.to} className={cn(actionBtn(), "shrink-0")}>
+                      <Link to={item.to} className={cn(buttonClasses("secondary"), "shrink-0")}>
                         {item.action}
                       </Link>
                     </li>

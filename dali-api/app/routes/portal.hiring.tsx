@@ -338,10 +338,10 @@ export default function Portal() {
 function ElsewhereActions() {
   return (
     <>
-      <Link to="/portal/education?tab=browse" className={buttonClasses("primary", "md")}>
+      <Link to="/portal/education?tab=browse" className={buttonClasses("primary")}>
         Browse courses
       </Link>
-      <Link to="/portal/applications" className={buttonClasses("secondary", "md")}>
+      <Link to="/portal/applications" className={buttonClasses("secondary")}>
         My applications
       </Link>
     </>
@@ -364,7 +364,7 @@ function EditBanner({
       className={`rounded-os-item border border-os-accent/35 bg-os-accent/15 px-5 py-4 flex items-center justify-between gap-4 ${className ?? ""}`}
     >
       <p className="text-sm text-os-accent">{children}</p>
-      <Link to={href} className={buttonClasses("primary", "sm", "shrink-0")}>
+      <Link to={href} className={buttonClasses("primary", "md", "shrink-0")}>
         {cta}
       </Link>
     </div>

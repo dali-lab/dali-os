@@ -174,7 +174,7 @@ export function FinalizeAllModal({
             ))}
           </fieldset>
           <ModalFooter onCancel={onClose} cancelDisabled={running}>
-            <Button size="sm" disabled={running || selected.length === 0} onClick={() => void run()}>
+            <Button disabled={running || selected.length === 0} onClick={() => void run()}>
               {running ? "Finalizing…" : `Finalize ${plural(selected.length, "project")}`}
             </Button>
           </ModalFooter>
@@ -267,7 +267,7 @@ function Results({
       )}
 
       <div className="mt-6 flex justify-end">
-        <Button size="sm" onClick={onClose}>
+        <Button onClick={onClose}>
           Done
         </Button>
       </div>

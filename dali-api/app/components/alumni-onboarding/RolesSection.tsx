@@ -177,7 +177,7 @@ export function ReportCorrection({ className }: { className?: string }) {
           <RoleError error={fetcher.data?.error} />
           <div className="flex items-center justify-between gap-3">
             <span className="text-sm text-os-muted">This goes to DALI staff, who update the record.</span>
-            <Button type="submit" size="sm" disabled={fetcher.state !== "idle"}>
+            <Button type="submit" disabled={fetcher.state !== "idle"}>
               Send
             </Button>
           </div>

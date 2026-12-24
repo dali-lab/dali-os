@@ -174,7 +174,7 @@ function ReviewCard({
           to={`/hiring/reviewer/application/${appId}`}
           className={buttonClasses(
             status === 'submitted' ? 'secondary' : 'primary',
-            'sm',
+            "md",
             status === 'submitted' ? 'w-full' : 'w-full hover:brightness-110',
           )}
           // The action wears its column's status colour (the same fill/ink the

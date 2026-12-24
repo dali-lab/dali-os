@@ -11,7 +11,7 @@ export function ReopenButton({
 }) {
   if (!canReopen) return null
   return (
-    <button onClick={onReopen} disabled={reopening} className={buttonClasses('secondary', 'md')}>
+    <button onClick={onReopen} disabled={reopening} className={buttonClasses('secondary')}>
       {reopening ? 'Reopening…' : 'Reopen'}
     </button>
   )

@@ -671,7 +671,7 @@ export function Meta({
 }
 
 export const ctaClass = (primary: boolean) =>
-  buttonClasses(primary ? "primary" : "secondary", "sm", "os-cta");
+  buttonClasses(primary ? "primary" : "secondary", "md", "os-cta");
 export const ctaIcon = "h-[15px] w-[15px] [stroke-width:1.5]";
 
 export function CtaLink({

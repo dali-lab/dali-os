@@ -94,7 +94,6 @@ export function PasskeyEnrollmentPrompt() {
         <Button
           ref={setUpRef}
           variant="primary"
-          size="md"
           onClick={() => void setUpPasskey()}
           disabled={busy}
           className="w-full"

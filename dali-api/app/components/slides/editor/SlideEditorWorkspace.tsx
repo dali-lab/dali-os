@@ -59,7 +59,7 @@ export function SlideEditorWorkspace({
           <button
             type="button"
             onClick={() => insertAfter(createSlide("content"), index >= 0 ? index : slides.length - 1)}
-            className={buttonClasses("ghost", "sm")}
+            className={buttonClasses("ghost")}
           >
             <Plus className="h-3.5 w-3.5" aria-hidden />
             Add

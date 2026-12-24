@@ -66,7 +66,7 @@ function TaskRow({
   const mine = task.assignees.some((a) => a.id === currentUserId);
   const first = mine ? undefined : task.assignees[0];
   const secondary = (label: string, onClick: () => void) => (
-    <Button key={label} variant="secondary" size="xs" onClick={onClick}>
+    <Button key={label} variant="secondary" size="sm" onClick={onClick}>
       {label}
     </Button>
   );
@@ -96,7 +96,7 @@ function TaskRow({
         <Menu
           ariaLabel={`Assign ${task.title}`}
           trigger={
-            <Button variant="secondary" size="xs">
+            <Button variant="secondary" size="sm">
               Assign
             </Button>
           }
@@ -151,7 +151,7 @@ function PastEndRow({ epics, editable, actions }: { epics: PastEndEpic[]; editab
         align="right"
         ariaLabel="Epics past their end"
         trigger={
-          <Button variant="secondary" size="xs">
+          <Button variant="secondary" size="sm">
             Review
           </Button>
         }
@@ -163,11 +163,11 @@ function PastEndRow({ epics, editable, actions }: { epics: PastEndEpic[]; editab
             editable && (
               <>
                 {e.suggestedEnd && (
-                  <Button variant="ghost" size="xs" onClick={() => void actions.extendEpic(e, e.suggestedEnd!)}>
+                  <Button variant="ghost" size="sm" onClick={() => void actions.extendEpic(e, e.suggestedEnd!)}>
                     Extend to sprint {e.suggestedEnd.number}
                   </Button>
                 )}
-                <Button variant="ghost" size="xs" onClick={() => void actions.markEpicDone(e)}>
+                <Button variant="ghost" size="sm" onClick={() => void actions.markEpicDone(e)}>
                   Mark done
                 </Button>
               </>
@@ -192,7 +192,7 @@ function NoTasksRow({ epics, editable, actions }: { epics: NoTaskEpic[]; editabl
         align="right"
         ariaLabel="Epics with no tasks"
         trigger={
-          <Button variant="secondary" size="xs">
+          <Button variant="secondary" size="sm">
             Review
           </Button>
         }
@@ -203,10 +203,10 @@ function NoTasksRow({ epics, editable, actions }: { epics: NoTaskEpic[]; editabl
           render={(e) =>
             editable && (
               <>
-                <Button variant="ghost" size="xs" onClick={() => void actions.addEpicTask(e)}>
+                <Button variant="ghost" size="sm" onClick={() => void actions.addEpicTask(e)}>
                   Add task
                 </Button>
-                <Button variant="ghost" size="xs" onClick={() => void actions.pushEpicBack(e)}>
+                <Button variant="ghost" size="sm" onClick={() => void actions.pushEpicBack(e)}>
                   Push back a sprint
                 </Button>
               </>
@@ -239,7 +239,7 @@ function AutoClosedRow({
             align="right"
             ariaLabel="Closed backlog tasks"
             trigger={
-              <Button variant="secondary" size="xs">
+              <Button variant="secondary" size="sm">
                 Review
               </Button>
             }
@@ -248,14 +248,14 @@ function AutoClosedRow({
               {tasks.map((t) => (
                 <li key={t.id} className="flex items-center gap-2 rounded-os-item px-2 py-1.5">
                   <span className="min-w-0 flex-1 truncate text-sm text-foreground">{t.title}</span>
-                  <Button variant="ghost" size="xs" onClick={() => void actions.undoAutoClose(t)}>
+                  <Button variant="ghost" size="sm" onClick={() => void actions.undoAutoClose(t)}>
                     Undo
                   </Button>
                 </li>
               ))}
             </ul>
           </Popover>
-          <Button variant="secondary" size="xs" onClick={() => void actions.undoAllAutoClosed(tasks)}>
+          <Button variant="secondary" size="sm" onClick={() => void actions.undoAllAutoClosed(tasks)}>
             Undo all
           </Button>
         </>
@@ -317,7 +317,7 @@ export function CheckInBanner({
               align="right"
               ariaLabel="Moved tasks"
               trigger={
-                <Button variant="ghost" size="xs">
+                <Button variant="ghost" size="sm">
                   Review moved tasks
                 </Button>
               }
@@ -326,10 +326,10 @@ export function CheckInBanner({
                 {wrapUp.moved.map((t) => (
                   <li key={t.id} className="flex items-center gap-2 rounded-os-item px-2 py-1.5">
                     <span className="min-w-0 flex-1 truncate text-sm text-foreground">{t.title}</span>
-                    <Button variant="ghost" size="xs" onClick={() => onSplit(t)}>
+                    <Button variant="ghost" size="sm" onClick={() => onSplit(t)}>
                       Split
                     </Button>
-                    <Button variant="ghost" size="xs" onClick={() => onToBacklog(t)}>
+                    <Button variant="ghost" size="sm" onClick={() => onToBacklog(t)}>
                       To backlog
                     </Button>
                   </li>
@@ -337,7 +337,7 @@ export function CheckInBanner({
               </ul>
             </Popover>
           )}
-          <Button variant="ghost" size="xs" onClick={onDismiss}>
+          <Button variant="ghost" size="sm" onClick={onDismiss}>
             Dismiss
           </Button>
         </div>

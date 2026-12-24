@@ -2,6 +2,7 @@
 // Warm, or FullPitch. Requires that the member has passed the quiz; if not,
 // bounce back to /refer which renders it.
 
+import { buttonClasses } from "~/components/ui/Button";
 import { useState } from "react";
 import { Form, Link, redirect, useLoaderData, useNavigation } from "react-router";
 import { ArrowLeft, Handshake, Rocket, Snowflake } from "lucide-react";
@@ -220,7 +221,7 @@ export default function NewReferral({ actionData }: Route.ComponentProps) {
           <button
             type="submit"
             disabled={submitting}
-            className="inline-flex items-center gap-2 rounded-full bg-foreground px-4 py-2 text-sm font-medium text-background hover:opacity-90 disabled:opacity-50"
+            className={buttonClasses("primary")}
           >
             {submitting ? "Submitting…" : "Submit referral"}
           </button>

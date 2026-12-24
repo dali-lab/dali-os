@@ -138,7 +138,7 @@ export function TagPicker({
           trigger={
             <button
               type="button"
-              className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded border border-dashed border-border text-muted-foreground hover:text-foreground hover:border-foreground/40"
+              className={buttonClasses("secondary", "sm")}
             >
               <Plus className="w-3 h-3" /> Tag
             </button>
@@ -186,7 +186,7 @@ export function TagPicker({
                   type="button"
                   disabled={busy || !newLabel.trim()}
                   onClick={() => void createTag()}
-                  className={buttonClasses("primary", "xs")}
+                  className={buttonClasses("primary", "sm")}
                 >
                   Add
                 </button>

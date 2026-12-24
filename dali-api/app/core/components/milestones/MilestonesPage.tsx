@@ -241,11 +241,11 @@ function TermBody({ page }: { page: MilestonesPageData }) {
               actions={
                 <>
                   {page.previousTerm && (
-                    <Button size="sm" onClick={() => send({ intent: "fill", termId: term.id })}>
+                    <Button onClick={() => send({ intent: "fill", termId: term.id })}>
                       Fill from last term
                     </Button>
                   )}
-                  <Button size="sm" variant="secondary" onClick={() => setBlank(true)}>
+                  <Button variant="secondary" onClick={() => setBlank(true)}>
                     Start blank
                   </Button>
                 </>

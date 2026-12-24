@@ -38,7 +38,7 @@ import {
 import type { BannerDTO } from "~/core/lib/banners.server";
 import { TextInput } from "~/components/ui/TextInput";
 import { TextArea } from "~/components/ui/TextArea";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 
 type EditorData = {
   banner: BannerDTO | null;
@@ -186,10 +186,10 @@ export function BannerEditor({ data }: { data: EditorData }) {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {existing && <IconButton label="Delete banner" icon={Trash2} tone="destructive" onClick={remove} disabled={busy} />}
-          <button type="button" className={os.actionBtn()} disabled={busy} onClick={() => persist(false)}>
+          <button type="button" className={buttonClasses("secondary")} disabled={busy} onClick={() => persist(false)}>
             {existing?.published ? "Unpublish" : "Save draft"}
           </button>
-          <Button variant="primary" size="sm" type="button" disabled={busy} onClick={() => persist(true)}>
+          <Button variant="primary" type="button" disabled={busy} onClick={() => persist(true)}>
             {existing?.published ? "Save changes" : startsLater ? "Schedule" : "Publish now"}
           </Button>
         </div>
@@ -479,7 +479,7 @@ export function BannerEditor({ data }: { data: EditorData }) {
           <div className="flex flex-col gap-3">
             <div className="flex items-center justify-between">
               <h2 className={os.sectionTitle}>Preview</h2>
-              <button type="button" className={os.actionBtn()} onClick={() => setFullPreview(true)}>
+              <button type="button" className={buttonClasses("secondary")} onClick={() => setFullPreview(true)}>
                 <Maximize2 className={os.actionIcon} /> Full size
               </button>
             </div>

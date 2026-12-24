@@ -53,7 +53,7 @@ export function OfferingPageView({
           <h1 className="font-heading text-2xl font-bold text-foreground">{page.title}</h1>
         </div>
         {isManager && (
-          <Link to={`/documents/${page.id}`} className={buttonClasses("secondary", "sm")}>
+          <Link to={`/documents/${page.id}`} className={buttonClasses("secondary")}>
             Open in editor
           </Link>
         )}

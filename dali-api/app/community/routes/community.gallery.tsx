@@ -424,7 +424,6 @@ function NewPostsPill({ newestAt, enabled }: { newestAt: string | null; enabled:
       {show && (
         <Button
           variant="primary"
-          size="md"
           onClick={() => {
             setDismissedFor(newestAt);
             anchor.current?.scrollIntoView({ behavior: "smooth", block: "start" });

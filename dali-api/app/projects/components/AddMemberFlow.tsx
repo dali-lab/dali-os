@@ -220,7 +220,7 @@ export function AddMemberFlow({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className={buttonClasses("secondary", "sm")}
+        className={buttonClasses("secondary")}
       >
         Add member
       </button>
@@ -303,7 +303,7 @@ export function AddMemberFlow({
                               key={p.id}
                               type="button"
                               onClick={() => staffOn(p.id)}
-                              className="inline-flex items-center gap-1.5 px-2 py-1 text-xs rounded border border-border bg-os-well hover:bg-muted transition-colors"
+                              className={buttonClasses("secondary", "sm")}
                             >
                               <ProjectIcon iconEmoji={p.iconEmoji} />
                               <span className="truncate max-w-[10rem]">{p.name}</span>
@@ -318,10 +318,10 @@ export function AddMemberFlow({
                         {selected.name} hasn&apos;t bid this cycle. Add them to the board — they land
                         in Unassigned, ready to staff onto a project.
                       </p>
-                      <Button variant="primary" size="md" type="button"
+                      <Button variant="primary" type="button"
                         disabled={busy}
                         onClick={addToBoard}
-                        className="self-start disabled:opacity-50">
+                        className="self-start">
                         {busy ? "Adding…" : "Add to board"}
                       </Button>
                     </section>
@@ -375,10 +375,10 @@ export function AddMemberFlow({
                       buttonClassName={selectClass}
                     />
                   </label>
-                  <Button variant="primary" size="md" type="button"
+                  <Button variant="primary" type="button"
                     disabled={!mentorProjectId || !mentorDomainId || busy}
                     onClick={addExternalMentor}
-                    className="self-end disabled:opacity-50">
+                    className="self-end">
                     {busy ? "Adding…" : "Add mentor"}
                   </Button>
                 </section>

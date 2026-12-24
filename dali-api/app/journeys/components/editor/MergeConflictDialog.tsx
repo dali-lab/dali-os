@@ -73,7 +73,7 @@ export function MergeConflictDialog({
         {mine.length === 0 ? "Keeping everyone else's version." : `Keeping your version of ${mine.length} of ${count}.`} Closing leaves your edits unsaved.
       </p>
       <ModalFooter onCancel={onClose} cancelLabel="Not now">
-        <button type="button" className={buttonClasses("primary", "md")} onClick={() => onResolve(new Set(mine.map((c) => c.id)))}>
+        <button type="button" className={buttonClasses("primary")} onClick={() => onResolve(new Set(mine.map((c) => c.id)))}>
           Apply and save
         </button>
       </ModalFooter>

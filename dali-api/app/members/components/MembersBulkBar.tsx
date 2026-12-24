@@ -84,19 +84,19 @@ export function MembersBulkBar({
         <span className="whitespace-nowrap rounded-full bg-os-container px-2.5 py-1 text-xs font-medium text-foreground shadow-[inset_0_1px_2px_var(--color-os-shadow)]">
           {selected.length} selected
         </span>
-        <Button variant="secondary" size="sm" className={RAISED} onClick={() => setModal("group")}>
+        <Button variant="secondary" className={RAISED} onClick={() => setModal("group")}>
           <UsersRound className="h-3.5 w-3.5" aria-hidden /> <span className="max-md:sr-only">Add to group</span>
         </Button>
-        <Button variant="secondary" size="sm" className={RAISED} onClick={() => setModal("message")}>
+        <Button variant="secondary" className={RAISED} onClick={() => setModal("message")}>
           <Mail className="h-3.5 w-3.5" aria-hidden /> <span className="max-md:sr-only">Email</span>
         </Button>
-        <Button variant="secondary" size="sm" className={RAISED} onClick={schedule}>
+        <Button variant="secondary" className={RAISED} onClick={schedule}>
           <CalendarPlus className="h-3.5 w-3.5" aria-hidden /> <span className="max-md:sr-only">Schedule</span>
         </Button>
-        <Button variant="secondary" size="sm" className={RAISED} onClick={() => void copyEmails()}>
+        <Button variant="secondary" className={RAISED} onClick={() => void copyEmails()}>
           <Copy className="h-3.5 w-3.5" aria-hidden /> <span className="max-md:sr-only">Copy emails</span>
         </Button>
-        <Button variant="secondary" size="sm" className={RAISED} onClick={exportCsv}>
+        <Button variant="secondary" className={RAISED} onClick={exportCsv}>
           <Download className="h-3.5 w-3.5" aria-hidden /> <span className="max-md:sr-only">Export CSV</span>
         </Button>
         {canEdit && (
@@ -104,7 +104,7 @@ export function MembersBulkBar({
             align="right"
             ariaLabel="Roles and status"
             trigger={
-              <Button variant="secondary" size="sm" className={RAISED} type="button">
+              <Button variant="secondary" className={RAISED} type="button">
                 <MoreHorizontal className="h-3.5 w-3.5" aria-hidden /> <span>Roles</span>
               </Button>
             }

@@ -486,7 +486,7 @@ function CardEditControls({
         >
           Cancel
         </button>
-        <Button variant="primary" size="sm" onClick={onSave} disabled={busy}>
+        <Button variant="primary" onClick={onSave} disabled={busy}>
           Save
         </Button>
       </div>
@@ -496,7 +496,7 @@ function CardEditControls({
     <button
       type="button"
       onClick={onEdit}
-      className="inline-flex items-center gap-1 text-[12px] font-semibold text-os-grey hover:text-foreground border border-os-container hover:border-os-container-hi px-2.5 py-1 rounded-full transition-colors"
+      className={buttonClasses("secondary", "sm")}
     >
       <Pencil className="w-3 h-3" />
       Edit
@@ -1402,7 +1402,7 @@ function GroupsCard({
               <Link
                 key={g.id}
                 to="/members/groups"
-                className="inline-flex items-center gap-1.5 rounded-full bg-os-container px-3 py-[5px] text-[13px] font-semibold text-foreground hover:bg-os-container-hi transition-colors"
+                className={buttonClasses("secondary")}
               >
                 {g.name}
                 {g.kind === "lab" && (
@@ -1936,7 +1936,7 @@ function AddEligibility({
           <button
             type="submit"
             disabled={submitting || !domainId}
-            className={buttonClasses("primary", "sm")}
+            className={buttonClasses("primary")}
           >
             Add
           </button>

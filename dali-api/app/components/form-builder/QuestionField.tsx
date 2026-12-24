@@ -1,3 +1,4 @@
+import { buttonClasses } from "~/components/ui/Button";
 import { useId, useRef, useState } from "react";
 import { ChevronDown, ExternalLink, Paperclip, Upload } from "lucide-react";
 import { Checkbox } from "~/components/ui/Checkbox";
@@ -460,7 +461,7 @@ function ReferenceProjectCard({
                   onClick={() => {
                     window.location.href = `/documents/${card.sowPageId}`;
                   }}
-                  className="self-start inline-flex items-center gap-1.5 mt-0.5 text-xs font-medium px-2.5 py-1 rounded-full border border-os-accent/40 text-os-accent hover:bg-os-accent/10"
+                  className={buttonClasses("secondary", "sm", "self-start mt-0.5")}
                 >
                   <ExternalLink className="w-3 h-3" />
                   Statement of Work

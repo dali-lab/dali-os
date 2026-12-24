@@ -80,11 +80,11 @@ export function QuizEditorWorkspace({ quiz, onChange }: { quiz: Quiz; onChange: 
           {quiz.questions.length === 0 && <li className="px-3 py-2 text-sm text-os-muted">No questions yet.</li>}
         </ol>
         <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-os-container p-3">
-          <button type="button" onClick={() => addQuestion("multiple-choice")} className={buttonClasses("secondary", "sm", "px-2")}>
+          <button type="button" onClick={() => addQuestion("multiple-choice")} className={buttonClasses("secondary", "md")}>
             <CircleDot className="h-3.5 w-3.5" aria-hidden />
             Multiple choice
           </button>
-          <button type="button" onClick={() => addQuestion("short-answer")} className={buttonClasses("secondary", "sm", "px-2")}>
+          <button type="button" onClick={() => addQuestion("short-answer")} className={buttonClasses("secondary", "md")}>
             <PenLine className="h-3.5 w-3.5" aria-hidden />
             Short answer
           </button>

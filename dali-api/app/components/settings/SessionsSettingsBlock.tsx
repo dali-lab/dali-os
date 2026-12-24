@@ -1,3 +1,4 @@
+import { buttonClasses } from "~/components/ui/Button";
 import { Form, useNavigation } from "react-router";
 import { Bot, Laptop, Monitor, Smartphone } from "lucide-react";
 import { cn } from "~/lib/cn";
@@ -119,7 +120,7 @@ export function SessionsSettingsBlock({
               >
                 <input type="hidden" name="intent" value="revoke-one" />
                 <input type="hidden" name="sessionId" value={s.id} />
-                <button type="submit" disabled={submitting} className={actionBtn()}>
+                <button type="submit" disabled={submitting} className={buttonClasses("secondary")}>
                   {kind === "mcp" ? "Revoke" : "Sign out"}
                 </button>
               </Form>

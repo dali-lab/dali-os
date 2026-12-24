@@ -92,10 +92,10 @@ export function TimeZonePrompt({
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Button size="sm" onClick={update} disabled={busy}>
+          <Button onClick={update} disabled={busy}>
             Update
           </Button>
-          <Button variant="secondary" size="sm" onClick={keep} disabled={busy}>
+          <Button variant="secondary" onClick={keep} disabled={busy}>
             Keep {formatZoneLabel(userTimeZone).split(" · ")[0]}
           </Button>
         </div>

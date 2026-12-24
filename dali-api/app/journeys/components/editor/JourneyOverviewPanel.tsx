@@ -110,7 +110,7 @@ export function JourneyOverviewPanel({
         <section className="mt-6 border-t border-os-container pt-5">
           {isOwner ? (
             <>
-              <button type="button" onClick={onDelete} className={buttonClasses("ghost", "sm", "hover:text-destructive")}>
+              <button type="button" onClick={onDelete} className={buttonClasses("ghost", "md")}>
                 <Trash2 className="h-3.5 w-3.5" aria-hidden />
                 Delete journey
               </button>

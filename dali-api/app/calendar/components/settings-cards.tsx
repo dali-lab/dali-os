@@ -14,7 +14,7 @@ import { pendingForm } from "~/calendar/lib/fetcher-pending";
 import { DAY_LABELS } from "~/calendar/lib/event-block";
 import type { CalendarLinkDTO, WhDay } from "~/calendar/lib/types";
 import { TextInput } from "~/components/ui/TextInput";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 
 /* ------------------------------------------------------------------ */
 /* SectionHeader                                                       */
@@ -94,7 +94,6 @@ export function GeneralCalendarPrompt({ links, calendarName }: { links: Calendar
       ) : (
         <Button
           variant="primary"
-          size="sm"
           disabled={busy}
           onClick={() => (accounts.length === 1 ? subscribe(accounts[0].id) : setPicking(true))}
           className="self-start"
@@ -427,7 +426,7 @@ function DayRow({ day, locked }: { day: WhDay; locked: boolean }) {
           <button
             type="button"
             onClick={addSegment}
-            className="self-start inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-md border border-dashed border-border text-muted-foreground hover:bg-muted transition-colors"
+            className={buttonClasses("secondary", "sm", "self-start")}
           >
             <Plus className="w-3 h-3" /> Add segment
           </button>

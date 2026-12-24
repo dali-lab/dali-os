@@ -191,7 +191,7 @@ export default function HiringLeadCycleDetails() {
           type="button"
           onClick={runNextStatus}
           disabled={statusUpdating || !draftChecklistMet}
-          className={buttonClasses('primary', 'md')}
+          className={buttonClasses('primary')}
         >
           {statusUpdating ? 'Updating…' : nextStatusLabel}
           <ArrowRight className="w-4 h-4" aria-hidden />

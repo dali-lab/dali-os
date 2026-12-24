@@ -409,7 +409,7 @@ function EventCard({ event: loaded, sort }: { event: AttendanceEvent; sort: Atte
             event.started && (event.canChange || !event.isPast) && (
               <Link
                 to={meetingOccurrenceHref(event.meetingId, event.occurrenceStart)}
-                className={buttonClasses("secondary", "xs")}
+                className={buttonClasses("secondary", "sm")}
               >
                 Mark attendance
               </Link>
@@ -611,7 +611,7 @@ function RosterSection({
         </ul>
       )}
       {visible.length < rows.length && (
-        <Button variant="ghost" size="xs" className="self-start" onClick={() => setShowAll(true)}>
+        <Button variant="ghost" size="sm" className="self-start" onClick={() => setShowAll(true)}>
           Show all {rows.length}
         </Button>
       )}
@@ -660,7 +660,7 @@ function RosterRow({
             initial={row.status === "Excused" ? "excused" : row.late ? "here-late" : "here"}
             onSave={(change) => onSave(row, change)}
             trigger={
-              <Button variant="ghost" size="xs" aria-label={`Change ${row.name}`}>
+              <Button variant="ghost" size="sm" aria-label={`Change ${row.name}`}>
                 Change
               </Button>
             }

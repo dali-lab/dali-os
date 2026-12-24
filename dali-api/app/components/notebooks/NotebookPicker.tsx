@@ -160,7 +160,7 @@ export function NotebookPicker({
       <ModalHeader titleId={titleId} title={heading} onClose={onClose} />
       {body}
       <div className="mt-4 flex items-center justify-end gap-3">
-        <button type="button" onClick={onClose} className={buttonClasses("ghost", "sm")}>
+        <button type="button" onClick={onClose} className={buttonClasses("ghost")}>
           Cancel
         </button>
       </div>

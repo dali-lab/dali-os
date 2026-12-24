@@ -29,7 +29,7 @@ export function AskForReceipt({
   return (
     <Popover
       ariaLabel="Who had the card?"
-      trigger={<Button size="xs" variant="secondary" disabled={busy}>Ask for receipt</Button>}
+      trigger={<Button size="sm" variant="secondary" disabled={busy}>Ask for receipt</Button>}
     >
       {(close) => (
         <AskPanel
@@ -85,8 +85,8 @@ function AskPanel({
         />
       </div>
       <div className="flex justify-end gap-2">
-        <Button size="sm" variant="ghost" onClick={onCancel}>Cancel</Button>
-        <Button size="sm" disabled={!choice} onClick={() => onSend(target.userId)}>{target.label}</Button>
+        <Button variant="ghost" onClick={onCancel}>Cancel</Button>
+        <Button disabled={!choice} onClick={() => onSend(target.userId)}>{target.label}</Button>
       </div>
     </div>
   );

@@ -217,7 +217,7 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
                 }
                 revalidator.revalidate();
               }}
-              className={buttonClasses("primary", "sm")}
+              className={buttonClasses("primary")}
             >
               Finalize all ({finalizableApps.length})
             </button>
@@ -249,7 +249,7 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
                     }
                   }}
                   disabled={!canAssignReviewers || cycleReviewersForDomain.length === 0}
-                  className={buttonClasses("secondary", "sm")}
+                  className={buttonClasses("secondary")}
                 >
                   Auto-assign reviewers
                 </button>
@@ -366,7 +366,7 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
                     <button
                       onClick={() => handleFinalize(draftToFinalize.id)}
                       disabled={finalizingId === draftToFinalize.id}
-                      className={buttonClasses("secondary", "xs")}
+                      className={buttonClasses("secondary", "sm")}
                     >
                       {finalizingId === draftToFinalize.id ? "Finalizing…" : "Finalize"}
                     </button>
@@ -455,7 +455,7 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
                   <button
                     onClick={() => handleFinalize(draftToFinalize.id)}
                     disabled={finalizingId === draftToFinalize.id}
-                    className={buttonClasses("secondary", "xs")}
+                    className={buttonClasses("secondary", "sm")}
                   >
                     {finalizingId === draftToFinalize.id ? "Finalizing…" : "Finalize"}
                   </button>

@@ -113,7 +113,7 @@ export function LedgerCard({ check, onUse }: { check: LedgerCheck; onUse: (value
       {s.suggestion && (
         <div className="flex items-center justify-between gap-3 border-t border-os-container pt-3">
           <span className="font-mono text-xs text-foreground">{s.suggestion}</span>
-          <Button type="button" variant="secondary" size="sm" onClick={() => onUse(s.suggestion as string)}>
+          <Button type="button" variant="secondary" onClick={() => onUse(s.suggestion as string)}>
             Use this string
           </Button>
         </div>

@@ -49,7 +49,7 @@ function BarShell({
 
 function ghost(onClick: () => void, label: string) {
   return (
-    <button type="button" onClick={onClick} className={buttonClasses("ghost", "sm")}>
+    <button type="button" onClick={onClick} className={buttonClasses("ghost")}>
       {label}
     </button>
   );
@@ -90,7 +90,7 @@ function tasksBar(rec: UseMeetingRecording, draft: ActionItemDraft | null): BarC
           title={`Added ${plural(draft.created, "task")}`}
           actions={
             draft.boardProjectId ? (
-              <Link to={`/projects/${draft.boardProjectId}?tab=progress`} className={buttonClasses("ghost", "sm")}>
+              <Link to={`/projects/${draft.boardProjectId}?tab=progress`} className={buttonClasses("ghost")}>
                 View board
               </Link>
             ) : null
@@ -116,7 +116,7 @@ function tasksBar(rec: UseMeetingRecording, draft: ActionItemDraft | null): BarC
               type="button"
               onClick={() => void draft.create()}
               disabled={draft.busy || draft.addableCount === 0}
-              className={buttonClasses("primary", "sm")}
+              className={buttonClasses("primary")}
             >
               {draft.busy ? <Spinner label="Adding" className="text-current" /> : "Add all"}
             </button>
@@ -230,7 +230,7 @@ function barContent(
                     <IconButton label="Discard recording" icon={Trash2} tone="destructive" onClick={() => void rec.discard()} />
                   )}
                   {rec.drives && !rec.finalized && (
-                    <button type="button" onClick={() => void rec.retryProcessing()} className={buttonClasses("primary", "sm")}>
+                    <button type="button" onClick={() => void rec.retryProcessing()} className={buttonClasses("primary")}>
                       Try again
                     </button>
                   )}
@@ -266,7 +266,7 @@ function barContent(
               rec.canEdit ? (
                 <>
                   {ghost(() => rec.revertAll(), "Revert all")}
-                  <button type="button" onClick={() => rec.keepAll()} className={buttonClasses("primary", "sm")}>
+                  <button type="button" onClick={() => rec.keepAll()} className={buttonClasses("primary")}>
                     Keep all
                   </button>
                   <BarMenu rec={rec} enhanceAgain={() => void rec.revertAllAndEnhanceAgain()} />
@@ -293,7 +293,7 @@ function barContent(
             actions={
               <>
                 {ghost(rec.dismissStalePreview, "Cancel")}
-                <button type="button" onClick={rec.reloadStalePreview} className={buttonClasses("primary", "sm")}>
+                <button type="button" onClick={rec.reloadStalePreview} className={buttonClasses("primary")}>
                   Reload preview
                 </button>
               </>

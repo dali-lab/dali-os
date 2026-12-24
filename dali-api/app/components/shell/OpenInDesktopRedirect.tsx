@@ -40,11 +40,11 @@ export function OpenInDesktopRedirect() {
       </h2>
       <div className="mt-6 flex justify-end gap-2">
         {state === "fallback" && (
-          <a href="/download" className={buttonClasses("primary", "sm")}>
+          <a href="/download" className={buttonClasses("primary")}>
             Download
           </a>
         )}
-        <button type="button" onClick={stay} className={buttonClasses("secondary", "sm")}>
+        <button type="button" onClick={stay} className={buttonClasses("secondary")}>
           Stay in browser
         </button>
       </div>

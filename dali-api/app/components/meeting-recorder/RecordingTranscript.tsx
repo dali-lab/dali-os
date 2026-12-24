@@ -195,7 +195,7 @@ function SpeakerChip({ speakerKey, rec }: { speakerKey: string; rec: UseMeetingR
               setEditingOther(false);
               setOtherText("");
             }}
-            className={buttonClasses("secondary", "sm")}
+            className={buttonClasses("secondary")}
           >
             Save
           </button>

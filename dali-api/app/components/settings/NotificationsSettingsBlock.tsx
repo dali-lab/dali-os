@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Z } from "~/components/ui/z";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { Link, useFetcher } from "react-router";
 import { ChevronDown } from "lucide-react";
 import {
@@ -413,12 +413,11 @@ export function NotificationsSettingsBlock({
             className="pointer-events-auto flex items-center gap-4 rounded-full border border-os-container bg-os-raised py-2 pl-5 pr-2 shadow-[0_16px_40px_var(--color-os-shadow)]"
           >
             <span className="text-sm text-foreground">Unsaved changes</span>
-            <button type="button" className={actionBtn()} onClick={() => setDraft(saved)}>
+            <button type="button" className={buttonClasses("secondary")} onClick={() => setDraft(saved)}>
               Discard
             </button>
             <Button
               variant="primary"
-              size="sm"
               disabled={saveFetcher.state !== "idle"}
               onClick={() =>
                 saveFetcher.submit(choicesToFormData(draft), {

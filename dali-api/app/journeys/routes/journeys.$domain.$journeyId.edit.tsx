@@ -178,10 +178,10 @@ function PublishedLockScreen({
         </p>
         {lifecycle.data && !lifecycle.data.ok && <p className="mt-3 text-sm text-destructive">{lifecycle.data.error}</p>}
         <div className="mt-5 flex flex-wrap items-center gap-2">
-          <button type="button" onClick={handleUnpublish} disabled={busy} className={buttonClasses("primary", "md")}>
+          <button type="button" onClick={handleUnpublish} disabled={busy} className={buttonClasses("primary")}>
             Unpublish to edit
           </button>
-          <Link to={journeyPath(domain.slug, journey.id)} className={buttonClasses("secondary", "md")}>
+          <Link to={journeyPath(domain.slug, journey.id)} className={buttonClasses("secondary")}>
             <Eye className="h-4 w-4" aria-hidden />
             View live
           </Link>
@@ -349,21 +349,21 @@ function JourneyEditor({
           <AccessButton journeyId={draft.id} variant="button" size="md" />
           {state === "conflict" && pending && <ConflictResolution conflicts={pending.conflicts} onResolve={resolve} />}
           {state === "conflict" && !pending && (
-            <button type="button" onClick={() => revalidate()} className={buttonClasses("secondary", "md")}>
+            <button type="button" onClick={() => revalidate()} className={buttonClasses("secondary")}>
               Reload
             </button>
           )}
           {state === "error" && (
-            <button type="button" onClick={retry} className={buttonClasses("secondary", "md")} title={error ?? undefined}>
+            <button type="button" onClick={retry} className={buttonClasses("secondary")} title={error ?? undefined}>
               Try again
             </button>
           )}
           {hasChanges && (isLive || isOwner) && (
-            <button type="button" onClick={handleDiscard} className={buttonClasses("secondary", "md")}>
+            <button type="button" onClick={handleDiscard} className={buttonClasses("secondary")}>
               Discard
             </button>
           )}
-          <button type="button" onClick={() => setHistoryOpen(true)} className={buttonClasses("secondary", "md")}>
+          <button type="button" onClick={() => setHistoryOpen(true)} className={buttonClasses("secondary")}>
             <History className="h-4 w-4" aria-hidden />
             History
           </button>
@@ -372,13 +372,13 @@ function JourneyEditor({
             onClick={() => navigate(previewPath(domain.slug, draft.id))}
             disabled={state !== "saved"}
             title={state === "saved" ? "See the draft as a learner, with every module open" : "Wait for your changes to save"}
-            className={buttonClasses("secondary", "md")}
+            className={buttonClasses("secondary")}
           >
             <MonitorPlay className="h-4 w-4" aria-hidden />
             Preview
           </button>
           {isLive && (
-            <Link to={journeyPath(domain.slug, draft.id)} className={buttonClasses("secondary", "md")}>
+            <Link to={journeyPath(domain.slug, draft.id)} className={buttonClasses("secondary")}>
               <Eye className="h-4 w-4" aria-hidden />
               View live
             </Link>
@@ -388,7 +388,7 @@ function JourneyEditor({
             onClick={publish}
             disabled={!hasChanges || issues.length > 0 || publishing || state === "conflict"}
             title={issues.length > 0 ? "Fix the listed issues first" : undefined}
-            className={buttonClasses("primary", "md")}
+            className={buttonClasses("primary")}
           >
             Publish
           </button>
@@ -408,7 +408,7 @@ function JourneyEditor({
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         {layout === "list" ? (
-          <button type="button" onClick={handleAddModule} className={buttonClasses("secondary", "sm")}>
+          <button type="button" onClick={handleAddModule} className={buttonClasses("secondary")}>
             <Plus className="h-3.5 w-3.5" aria-hidden />
             Add module
           </button>
@@ -440,12 +440,12 @@ function JourneyEditor({
                 }}
               />
               <div className="absolute left-4 top-4 flex flex-wrap items-center gap-2" data-graph-controls>
-            <button type="button" onClick={handleAddModule} className={buttonClasses("secondary", "sm")}>
+            <button type="button" onClick={handleAddModule} className={buttonClasses("secondary")}>
               <Plus className="h-3.5 w-3.5" aria-hidden />
               {selected ? "Add module after this" : "Add module"}
             </button>
             {selectedEdgeId && (
-              <button type="button" onClick={handleRemoveSelectedEdge} className={buttonClasses("secondary", "sm", undefined, false, "danger")}>
+              <button type="button" onClick={handleRemoveSelectedEdge} className={buttonClasses("secondary", "md", undefined, false, "danger")}>
                 <Unlink2 className="h-3.5 w-3.5" aria-hidden />
                 Remove dependency
               </button>

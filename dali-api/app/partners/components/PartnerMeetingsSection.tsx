@@ -79,7 +79,7 @@ export function PartnerMeetingsSection({
       <div className="mb-2 flex items-center justify-between gap-3">
         <h2 className={chrome.sectionTitle}>Meetings</h2>
         {onRequest && (
-          <Button variant="secondary" size="sm" onClick={onRequest}>
+          <Button variant="secondary" onClick={onRequest}>
             <CalendarPlus className="h-3.5 w-3.5" /> Request a meeting
           </Button>
         )}

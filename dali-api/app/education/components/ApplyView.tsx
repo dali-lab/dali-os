@@ -81,11 +81,11 @@ export function ApplyView({
             actions={
               <>
                 {myStatus === "Approved" && (
-                  <Link to={`${surface.base}/${offering.id}/hub`} className={buttonClasses("primary", "sm")}>
+                  <Link to={`${surface.base}/${offering.id}/hub`} className={buttonClasses("primary")}>
                     Open course
                   </Link>
                 )}
-                <Link to={`${surface.base}/${offering.id}`} className={buttonClasses("secondary", "sm")}>
+                <Link to={`${surface.base}/${offering.id}`} className={buttonClasses("secondary")}>
                   Back to offering
                 </Link>
               </>

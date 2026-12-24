@@ -135,7 +135,7 @@ export function InterviewsView({
         <div className="flex items-center gap-2">
           {isPast ? (
             <>
-              <Link to={`/hiring/interviews/${interview.id}`} className={buttonClasses('secondary', 'sm')}>
+              <Link to={`/hiring/interviews/${interview.id}`} className={buttonClasses('secondary')}>
                 View notes
               </Link>
               <Pill dot={interview.status === 'Completed' ? 'success' : 'warning'}>
@@ -144,12 +144,11 @@ export function InterviewsView({
             </>
           ) : (
             <>
-              <Link to={`/hiring/interviews/${interview.id}`} className={buttonClasses('primary', 'sm')}>
+              <Link to={`/hiring/interviews/${interview.id}`} className={buttonClasses('primary')}>
                 Open interview
               </Link>
               <Button
                 variant="secondary"
-                size="sm"
                 onClick={() => handleDeclineInterview(interview.id)}
                 disabled={decliningId === interview.id}
               >
@@ -175,7 +174,7 @@ export function InterviewsView({
           <p className={bodyText}>
             Interviews are booked based on your DALI OS calendar availability. Please confirm your calendar is up to date.
           </p>
-          <Link to="/settings/calendar" className={buttonClasses('primary', 'sm')}>
+          <Link to="/settings/calendar" className={buttonClasses('primary')}>
             <CalendarDays className="w-4 h-4" aria-hidden />
             Calendar settings
           </Link>

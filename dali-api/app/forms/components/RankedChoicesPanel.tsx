@@ -48,7 +48,7 @@ export function RankedChoicesPanel({
         When Core edits a response, these choices can be reordered. Each choice moves with its answers.
       </span>
       {blocks.length === 0 && suggestion.length > 0 && (
-        <Button variant="secondary" size="sm" className="self-start" onClick={() => setBlocks(suggestion)}>
+        <Button variant="secondary" className="self-start" onClick={() => setBlocks(suggestion)}>
           Fill in from this form
         </Button>
       )}
@@ -87,7 +87,6 @@ export function RankedChoicesPanel({
       <div className="flex flex-wrap items-center gap-2">
         <Button
           variant="secondary"
-          size="sm"
           onClick={() => setBlocks((bs) => [...bs, { choiceKey: "", followUpKeys: [] }])}
         >
           <Plus className="h-3.5 w-3.5" aria-hidden />
@@ -96,7 +95,6 @@ export function RankedChoicesPanel({
         {dirty && (
           <Button
             variant="primary"
-            size="sm"
             disabled={!!problem || fetcher.state !== "idle"}
             onClick={() =>
               fetcher.submit(

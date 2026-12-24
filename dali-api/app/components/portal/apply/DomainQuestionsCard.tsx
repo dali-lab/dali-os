@@ -79,7 +79,6 @@ export function DomainQuestionsCard({
           <Button
             type="button"
             variant="secondary"
-            size="sm"
             onClick={() => stopReusing(domainId, domain.name)}
             disabled={reusing}
           >

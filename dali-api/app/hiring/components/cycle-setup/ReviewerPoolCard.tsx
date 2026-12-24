@@ -108,7 +108,7 @@ export function ReviewerPoolCard({
               <button
                 type="button"
                 onClick={() => void resetToDefault()}
-                className={buttonClasses("secondary", "sm")}
+                className={buttonClasses("secondary")}
               >
                 Reset to graduating Core seniors
               </button>

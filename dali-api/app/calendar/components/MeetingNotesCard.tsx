@@ -7,7 +7,7 @@ import { APPLICATION_TZ, formatInTimeZone } from "~/lib/timezone";
 import { cn } from "~/lib/cn";
 import type { NotesStream, StreamRow } from "~/calendar/lib/notes-stream";
 
-const startClass = buttonClasses("ghost", "xs", "font-semibold text-os-accent");
+const startClass = buttonClasses("ghost", "sm");
 
 export function rowDate(startIso: string): string {
   return formatInTimeZone(startIso, APPLICATION_TZ, { month: "short", day: "numeric" });
@@ -93,7 +93,7 @@ export function MeetingNotesCard({
       <div className="flex items-center justify-between gap-3">
         <h2 className={sectionTitle}>Notes</h2>
         {canChange && (
-          <Button variant="ghost" size="xs" onClick={onChange} className="font-semibold text-os-accent">
+          <Button variant="ghost" size="sm" onClick={onChange}>
             Change
           </Button>
         )}

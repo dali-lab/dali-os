@@ -128,7 +128,7 @@ export function DomainOverridePanel({
         type="button"
         onClick={() => setShowRubricPreview(true)}
         aria-label="Preview"
-        className={buttonClasses('secondary', 'sm', 'px-2')}
+        className={buttonClasses('secondary', "md")}
       >
         <Eye className="w-3.5 h-3.5" />
       </button>
@@ -179,7 +179,7 @@ export function DomainOverridePanel({
               />
               <input type="hidden" name="domainId" value={domain.domainId} />
               <input type="hidden" name="confirm" value="true" />
-              <button type="submit" className={buttonClasses(isReady ? 'ghost' : 'secondary', 'sm')}>
+              <button type="submit" className={buttonClasses(isReady ? 'ghost' : 'secondary')}>
                 {isReady ? 'Unmark ready' : 'Force ready'}
               </button>
             </Form>
@@ -203,7 +203,7 @@ export function DomainOverridePanel({
               <input type="hidden" name="intent" value="notify-domain-added" />
               <input type="hidden" name="domainId" value={domain.domainId} />
               <input type="hidden" name="confirm" value="true" />
-              <button type="submit" className={buttonClasses('secondary', 'sm')}>
+              <button type="submit" className={buttonClasses('secondary')}>
                 Email applicants
               </button>
             </Form>
@@ -256,7 +256,7 @@ export function DomainOverridePanel({
           closeDateEditable &&
           !editingClose && (
             <>
-              <button type="button" onClick={() => setEditingClose(true)} className={buttonClasses('secondary', 'sm')}>
+              <button type="button" onClick={() => setEditingClose(true)} className={buttonClasses('secondary')}>
                 {domain.closeDate ? 'Change' : 'Set'}
               </button>
               {domain.closeDate && (
@@ -269,7 +269,7 @@ export function DomainOverridePanel({
                       { method: 'post', preventScrollReset: true },
                     )
                   }
-                  className={buttonClasses('ghost', 'sm')}
+                  className={buttonClasses('ghost')}
                 >
                   Clear
                 </button>
@@ -291,7 +291,7 @@ export function DomainOverridePanel({
                 className="w-44"
                 buttonClassName={rowTrigger(os.formTrigger)}
               />
-              <button type="submit" disabled={closeFetcher.state !== 'idle'} className={buttonClasses('primary', 'sm', 'h-9')}>
+              <button type="submit" disabled={closeFetcher.state !== 'idle'} className={buttonClasses('primary', "md")}>
                 Save
               </button>
               <button
@@ -300,7 +300,7 @@ export function DomainOverridePanel({
                   setCloseValue(toYmd(domain.closeDate));
                   setEditingClose(false);
                 }}
-                className={buttonClasses('secondary', 'sm', 'h-9')}
+                className={buttonClasses('secondary', "md")}
               >
                 Cancel
               </button>
@@ -321,7 +321,7 @@ export function DomainOverridePanel({
               {rubricLocked && <Pill>Locked, reviews assigned</Pill>}
               {currentRubric && !editingRubric && previewButton}
               {!rubricLocked && !editingRubric && rubricOptions.length > 0 && (
-                <button type="button" onClick={() => setEditingRubric(true)} className={buttonClasses('secondary', 'sm')}>
+                <button type="button" onClick={() => setEditingRubric(true)} className={buttonClasses('secondary')}>
                   {currentRubric ? 'Change' : 'Set rubric'}
                 </button>
               )}
@@ -357,7 +357,7 @@ export function DomainOverridePanel({
                   />
                 </div>
                 {selectedRubricId && previewButton}
-                <button type="submit" className={buttonClasses('primary', 'md', 'h-9')}>
+                <button type="submit" className={buttonClasses('primary', 'md')}>
                   Save
                 </button>
                 <button
@@ -366,7 +366,7 @@ export function DomainOverridePanel({
                     setSelectedRubricId(domain.rubricVersionId ?? '');
                     setEditingRubric(false);
                   }}
-                  className={buttonClasses('secondary', 'md', 'h-9')}
+                  className={buttonClasses('secondary', 'md')}
                 >
                   Cancel
                 </button>

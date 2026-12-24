@@ -223,7 +223,7 @@ export function ExtensionSection({
           <button
             type="submit"
             disabled={!Number.isFinite(amount) || amount <= 0}
-            className={buttonClasses("primary", "md", "h-9")}
+            className={buttonClasses("primary", "md")}
           >
             {extensionActive ? "Update extension" : "Set extension"}
           </button>
@@ -236,7 +236,7 @@ export function ExtensionSection({
             aria-label="Resend deadline-extension email to draft applicants"
           >
             <input type="hidden" name="intent" value="resend-extension-notice" />
-            <button type="submit" className={buttonClasses("secondary", "sm")}>
+            <button type="submit" className={buttonClasses("secondary")}>
               {extensionNoticeSentAt ? "Resend extension notice" : "Send extension notice now"}
             </button>
           </Form>
@@ -258,7 +258,7 @@ export function ExtensionSection({
             })}
           >
             <input type="hidden" name="intent" value="remove-extension" />
-            <button type="submit" className={buttonClasses("ghost", "sm", undefined, false, "danger")}>
+            <button type="submit" className={buttonClasses("ghost", "md", undefined, false, "danger")}>
               Remove extension
             </button>
           </Form>

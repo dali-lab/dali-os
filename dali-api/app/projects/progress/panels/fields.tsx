@@ -339,7 +339,7 @@ export function CommentThread({ url, canPost }: { url: string; canPost: boolean 
           />
           {error && <p className="text-xs text-destructive">{error}</p>}
           <div className="flex justify-end">
-            <Button variant="secondary" size="sm" onClick={() => void post()} disabled={!draft.trim() || posting}>
+            <Button variant="secondary" onClick={() => void post()} disabled={!draft.trim() || posting}>
               Comment
             </Button>
           </div>
@@ -445,7 +445,7 @@ export function ArchivedBanner({
         <p className="text-xs text-muted-foreground">{archivedNote(archivedAt, archivedBy)}</p>
       </div>
       {canRestore && (
-        <Button variant="secondary" size="sm" onClick={onRestore}>
+        <Button variant="secondary" onClick={onRestore}>
           Restore
         </Button>
       )}

@@ -26,7 +26,6 @@ export function DocsLayout({
       <div className="md:hidden">
         <Button
           variant="secondary"
-          size="md"
           data-testid="docs-mobile-nav"
           aria-haspopup="dialog"
           onClick={() => setMenuOpen(true)}

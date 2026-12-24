@@ -988,7 +988,7 @@ export function StaffingBoard({
             />
           )}
           {canManage && projects.length > 0 && (
-            <Button size="sm" onClick={() => setFinalizeAllOpen(true)}>
+            <Button onClick={() => setFinalizeAllOpen(true)}>
               Finalize projects
             </Button>
           )}

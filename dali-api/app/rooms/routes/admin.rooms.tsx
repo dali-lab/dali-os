@@ -24,7 +24,7 @@ import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
 import { useOsChrome } from "~/components/os-chrome";
 import { Select } from "~/components/ui/floating";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
@@ -279,7 +279,7 @@ export default function AdminRoomsPage() {
       <AdminSectionHeader
         section="rooms"
         actions={
-          <button type="button" className="os-add-btn" onClick={() => setEditing("new")}>
+          <button type="button" className={buttonClasses("secondary")} onClick={() => setEditing("new")}>
             <Plus className="h-4 w-4" aria-hidden />
             Add room
           </button>
@@ -431,7 +431,7 @@ function RoomCard({
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <span className="os-field-label">Door displays</span>
-            <button type="button" className="os-add-btn os-add-btn--sm" onClick={() => onEditDisplay(null)}>
+            <button type="button" className={buttonClasses("secondary", "sm")} onClick={() => onEditDisplay(null)}>
               <Plus className="h-3.5 w-3.5" aria-hidden />
               Add display
             </button>
@@ -529,7 +529,7 @@ function RoomModal({ room, onClose }: { room: LoaderRoom | "new" | null; onClose
           <TextInput type="number" name="capacity" min={1} max={1000} defaultValue={existing?.capacity ?? ""} />
         </label>
         <ModalFooter onCancel={onClose}>
-          <Button variant="primary" size="md" type="submit" disabled={busy}>
+          <Button variant="primary" type="submit" disabled={busy}>
             {existing ? "Save" : "Add room"}
           </Button>
         </ModalFooter>
@@ -610,7 +610,7 @@ function DisplayModal({
           )}
         </div>
         <ModalFooter onCancel={onClose}>
-          <Button variant="primary" size="md" type="submit" disabled={busy || others.length === 0}>
+          <Button variant="primary" type="submit" disabled={busy || others.length === 0}>
             {display ? "Save" : "Get setup code"}
           </Button>
         </ModalFooter>
@@ -633,7 +633,7 @@ function SetupCodeModal({ setup, onClose }: { setup: SetupResult | null; onClose
         {setup ? new Date(setup.expiresAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : ""}.
       </p>
       <div className="os-modal-footer mt-6">
-        <Button variant="primary" size="md" type="button" onClick={onClose}>
+        <Button variant="primary" type="button" onClick={onClose}>
           Done
         </Button>
       </div>

@@ -59,7 +59,6 @@ export function ChallengePreview({ description, questions }: ChallengePreviewPro
                 <Button
                   type="button"
                   variant="secondary"
-                  size="sm"
                   onClick={() => setIndex((i) => Math.max(0, i - 1))}
                 >
                   Back
@@ -72,7 +71,6 @@ export function ChallengePreview({ description, questions }: ChallengePreviewPro
                 <Button
                   type="button"
                   variant="primary"
-                  size="sm"
                   className="ml-auto"
                   onClick={() => setIndex((i) => Math.min(pages.length - 1, i + 1))}
                 >

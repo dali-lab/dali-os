@@ -73,7 +73,7 @@ export function StudentDashboard({
                     {c.offeringTitle} · {formatSessionWhen(c.datetime, c.endsAt, tz)}
                   </p>
                 </div>
-                <Link to={paths.checkIn(c.sessionId)} className={buttonClasses("primary", "sm")}>
+                <Link to={paths.checkIn(c.sessionId)} className={buttonClasses("primary")}>
                   Check in
                 </Link>
               </li>
@@ -97,7 +97,7 @@ export function StudentDashboard({
                   {a.offeringId && (
                     <Link
                       to={paths.assignment(a.offeringId, a.assignmentId)}
-                      className={buttonClasses("secondary", "sm")}
+                      className={buttonClasses("secondary")}
                     >
                       Open
                     </Link>

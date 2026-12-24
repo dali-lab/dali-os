@@ -137,7 +137,7 @@ export function AdminSignatureButton({ editor }: { editor: DocEditorInstance | n
           content="Inserts a pre-signed supervisor counter-signature bound to a named person. Their name is baked into the document at issuance, and the member never fills this field."
           variant="rich"
         >
-          <Button variant="secondary" size="xs" disabled={!editor}>
+          <Button variant="secondary" size="sm" disabled={!editor}>
             <PenLine className="w-3 h-3" /> Supervisor signature
           </Button>
         </Tooltip>
@@ -186,7 +186,7 @@ function SigningInsertControls({
         <Tooltip key={type} content={FIELD_TYPE_TIP[type] ?? `Insert ${FIELD_LABEL[type]} field`}>
           <Button
             variant="ghost"
-            size="xs"
+            size="sm"
             disabled={!editor}
             onMouseDown={(e) => {
               e.preventDefault();
@@ -203,7 +203,7 @@ function SigningInsertControls({
           ariaLabel="Insert mentee field"
           trigger={
             <Tooltip content="Insert a field the mentee fills when they countersign, after their mentor signs.">
-              <Button variant="secondary" size="xs" disabled={!editor}>
+              <Button variant="secondary" size="sm" disabled={!editor}>
                 + Mentee field
                 <ChevronDown className="w-3 h-3" />
               </Button>
@@ -226,7 +226,7 @@ function SigningInsertControls({
         ariaLabel="Insert merge variable"
         trigger={
           <Tooltip content="Insert a {{variable}} that resolves at sign time, such as {{term}}, {{name}} or {{today}}.">
-            <Button variant="secondary" size="xs" disabled={!editor}>
+            <Button variant="secondary" size="sm" disabled={!editor}>
               + Variable
               <ChevronDown className="w-3 h-3" />
             </Button>
@@ -544,7 +544,7 @@ export function SigningDocumentDetail() {
         </button>
       )}
       {!isCreating && (
-        <Button size="sm" onClick={startCreate}>
+        <Button onClick={startCreate}>
           {tailDraftEditable ? <PenLine className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
           {tailDraftEditable ? "Edit draft" : "New version"}
         </Button>
@@ -663,7 +663,7 @@ export function SigningDocumentDetail() {
                   <Form method="post">
                     <input type="hidden" name="intent" value="publish" />
                     <input type="hidden" name="versionId" value={selectedVersion.id} />
-                    <Button type="submit" size="sm">
+                    <Button type="submit">
                       <CheckCircle2 className="w-4 h-4" /> Publish
                     </Button>
                   </Form>
@@ -691,7 +691,7 @@ export function SigningDocumentDetail() {
                           <input type="hidden" name="intent" value="activate" />
                           <input type="hidden" name="versionId" value={selectedVersion.id} />
                           <Tooltip content="Send a sign request to everyone in the audience who hasn't signed yet. Members who already signed are skipped." variant="rich">
-                            <Button type="submit" variant="secondary" size="sm">
+                            <Button type="submit" variant="secondary">
                               <Send className="w-4 h-4" /> Re-send to unsigned
                             </Button>
                           </Tooltip>
@@ -701,7 +701,7 @@ export function SigningDocumentDetail() {
                   }
                   return (
                     <Tooltip content="Put this version in force: send sign requests to everyone in the configured audience and start tracking completion." variant="rich">
-                      <Button size="sm" onClick={() => void putInForce(selectedVersion.id)}>
+                      <Button onClick={() => void putInForce(selectedVersion.id)}>
                         <Zap className="w-4 h-4" /> Put in force
                       </Button>
                     </Tooltip>
@@ -719,7 +719,7 @@ export function SigningDocumentDetail() {
                   >
                     <input type="hidden" name="intent" value="delete-version" />
                     <input type="hidden" name="versionId" value={selectedVersion.id} />
-                    <Button type="submit" variant="secondary" size="sm">
+                    <Button type="submit" variant="secondary">
                       <Trash2 className="w-4 h-4" /> Delete
                     </Button>
                   </Form>
@@ -833,7 +833,7 @@ export function BindingsPanel() {
               {b.rescindedAt ? (
                 <Pill size="xs" tone="warning">Rescinded</Pill>
               ) : isMemberScope(b.scopeKey) && !document.archivedAt ? (
-                <Button variant="secondary" size="xs" onClick={() => void rescind(b.id, context)}>
+                <Button variant="secondary" size="sm" onClick={() => void rescind(b.id, context)}>
                   <Undo2 className="w-3.5 h-3.5" /> Rescind
                 </Button>
               ) : null}

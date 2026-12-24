@@ -20,7 +20,7 @@ export function SectionNameModal({ title, initial = "", confirmLabel, onSubmit, 
       >
         <FormField label="Section name" value={value} onChange={setValue} placeholder="Introduction" />
         <ModalFooter onCancel={onClose}>
-          <Button type="submit" size="sm" disabled={!name}>
+          <Button type="submit" disabled={!name}>
             {confirmLabel}
           </Button>
         </ModalFooter>

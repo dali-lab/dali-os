@@ -131,11 +131,11 @@ export function CardsTab({
             <span className="ml-auto flex gap-2">
               {selected && !selected.archived && (
                 <>
-                  <Button variant="secondary" size="sm" onClick={() => setCardModal({ card: selected })}>Edit card</Button>
-                  <Button variant="ghost" size="sm" onClick={() => archive(selected.id)}>Archive card</Button>
+                  <Button variant="secondary" onClick={() => setCardModal({ card: selected })}>Edit card</Button>
+                  <Button variant="ghost" onClick={() => archive(selected.id)}>Archive card</Button>
                 </>
               )}
-              <Button size="sm" onClick={() => setCardModal({ card: null })}>Add card</Button>
+              <Button onClick={() => setCardModal({ card: null })}>Add card</Button>
             </span>
           )}
         </div>
@@ -226,7 +226,7 @@ export function CardsTab({
         <section className={cn(panel, "flex flex-col gap-2 p-4")} aria-label="Categories">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-foreground">Categories</h2>
-            <Button size="sm" variant="secondary" onClick={() => setCategoryModal({ category: null })}>Add category</Button>
+            <Button variant="secondary" onClick={() => setCategoryModal({ category: null })}>Add category</Button>
           </div>
           <ul className="flex flex-col divide-y divide-os-container">
             {categories.map((c) => (
@@ -237,8 +237,8 @@ export function CardsTab({
                   <Pill size="xs">Archived</Pill>
                 ) : (
                   <>
-                    <Button size="xs" variant="ghost" onClick={() => setCategoryModal({ category: c })}>Edit</Button>
-                    <Button size="xs" variant="ghost" onClick={() => actions.submit("category-archive", { id: c.id })}>Archive</Button>
+                    <Button size="sm" variant="ghost" onClick={() => setCategoryModal({ category: c })}>Edit</Button>
+                    <Button size="sm" variant="ghost" onClick={() => actions.submit("category-archive", { id: c.id })}>Archive</Button>
                   </>
                 )}
               </li>
@@ -330,7 +330,7 @@ function ChargeItem({
       {charge.state === "needs_receipt" && (
         <span className="flex items-center gap-2">
           <AskForReceipt charge={charge} holders={holders} busy={busy} onSend={onAsk} />
-          {canFile && <Button size="xs" variant="ghost" onClick={onFile}>File without receipt</Button>}
+          {canFile && <Button size="sm" variant="ghost" onClick={onFile}>File without receipt</Button>}
           {candidates.length > 0 && (
             <Select
               ariaLabel={`Match ${charge.merchant} to an expense`}
@@ -347,8 +347,8 @@ function ChargeItem({
       )}
       {(charge.state === "matched" || charge.state === "waiting") && (
         <span className="flex items-center gap-2">
-          <Button size="xs" variant="ghost" onClick={onOpen}>Open</Button>
-          {charge.state === "matched" && <Button size="xs" variant="ghost" disabled={busy} onClick={onUnmatch}>Unmatch</Button>}
+          <Button size="sm" variant="ghost" onClick={onOpen}>Open</Button>
+          {charge.state === "matched" && <Button size="sm" variant="ghost" disabled={busy} onClick={onUnmatch}>Unmatch</Button>}
         </span>
       )}
       <Pill tone={pill.tone} size="sm">{pill.label}</Pill>
@@ -402,7 +402,7 @@ export function NoCardsState({ onAdd }: { onAdd?: () => void }) {
     <EmptyState
       art="card-plus"
       title="No cards yet"
-      actions={onAdd && <Button size="sm" onClick={onAdd}>Add card</Button>}
+      actions={onAdd && <Button onClick={onAdd}>Add card</Button>}
     >
       Staff cards added here get their statements and charges matched to receipts.
     </EmptyState>

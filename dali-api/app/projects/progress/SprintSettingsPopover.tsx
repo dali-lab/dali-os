@@ -109,10 +109,10 @@ export function SprintSettingsPopover({
       </div>
       {editable && (
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" size="sm" onClick={onClose}>
+          <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button size="sm" disabled={!canSave} onClick={save}>
+          <Button disabled={!canSave} onClick={save}>
             {saving ? "Saving" : "Save"}
           </Button>
         </div>

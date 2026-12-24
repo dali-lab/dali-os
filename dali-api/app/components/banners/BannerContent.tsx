@@ -85,7 +85,7 @@ export function BannerContent({
             className={
               onTone
                 ? "inline-flex items-center gap-1.5 rounded-full bg-os-raised px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-os-nav"
-                : buttonClasses("primary", "md")
+                : buttonClasses("primary")
             }
           >
             {banner.ctaLabel}
@@ -183,7 +183,7 @@ export function BannerFooter({
       ) : (
         <span className="text-xs text-os-muted">From {banner.author}</span>
       )}
-      <button type="button" className={os.actionBtn()} onClick={onClose} tabIndex={onClose ? undefined : -1}>
+      <button type="button" className={buttonClasses("secondary")} onClick={onClose} tabIndex={onClose ? undefined : -1}>
         Close
       </button>
     </div>

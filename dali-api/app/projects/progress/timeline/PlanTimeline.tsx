@@ -349,11 +349,11 @@ export function PlanTimeline(props: PlanTimelineProps) {
           actions={
             planEdit ? (
               <>
-                <Button size="sm" onClick={startEpic}>
+                <Button onClick={startEpic}>
                   New epic
                 </Button>
                 {plan.onBringOver && (
-                  <Button size="sm" variant="secondary" onClick={plan.onBringOver}>
+                  <Button variant="secondary" onClick={plan.onBringOver}>
                     Bring over unfinished epics
                   </Button>
                 )}
@@ -608,12 +608,12 @@ export function PlanTimeline(props: PlanTimelineProps) {
                     actions={
                       <>
                         {overrun.onExtend && (
-                          <Button variant="secondary" size="xs" onClick={overrun.onExtend}>
+                          <Button variant="secondary" size="sm" onClick={overrun.onExtend}>
                             {overrun.extendLabel ?? "Extend"}
                           </Button>
                         )}
                         {overrun.onMarkDone && (
-                          <Button variant="secondary" size="xs" onClick={overrun.onMarkDone}>
+                          <Button variant="secondary" size="sm" onClick={overrun.onMarkDone}>
                             Mark done
                           </Button>
                         )}

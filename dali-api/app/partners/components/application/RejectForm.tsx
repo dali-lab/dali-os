@@ -74,7 +74,7 @@ export function RejectForm({
       </label>
       {error && <p className="text-xs text-destructive">{error}</p>}
       <div className="flex gap-2">
-        <Button variant="destructive" size="sm" onClick={() => void submit()} disabled={saving}>
+        <Button variant="destructive" onClick={() => void submit()} disabled={saving}>
           {saving ? "Rejecting…" : "Reject"}
         </Button>
         <button type="button" onClick={onCancel} className="text-xs text-muted-foreground hover:underline">

@@ -85,11 +85,11 @@ function ImageForm({ onAdd }: { onAdd: (src: string, alt: string) => void }) {
         }}
       />
       <Tooltip content="Upload an image">
-        <button type="button" aria-label="Upload an image" disabled={uploading} onClick={() => fileRef.current?.click()} className={buttonClasses("ghost", "sm")}>
+        <button type="button" aria-label="Upload an image" disabled={uploading} onClick={() => fileRef.current?.click()} className={buttonClasses("ghost")}>
           <Upload className="h-4 w-4" aria-hidden />
         </button>
       </Tooltip>
-      <button type="submit" disabled={!src.trim() || uploading} className={buttonClasses("primary", "sm")}>
+      <button type="submit" disabled={!src.trim() || uploading} className={buttonClasses("primary")}>
         Add
       </button>
     </form>

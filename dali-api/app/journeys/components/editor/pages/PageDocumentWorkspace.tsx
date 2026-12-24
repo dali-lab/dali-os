@@ -46,7 +46,7 @@ export function PageDocumentWorkspace({
       <aside aria-label="Pages" className="hidden w-72 shrink-0 flex-col border-r border-os-container md:flex">
         <div className="flex h-12 shrink-0 items-center justify-between pl-5 pr-3">
           <h3 className="text-xs font-medium text-os-grey">Pages, in reading order</h3>
-          <button type="button" onClick={addPage} className={buttonClasses("ghost", "xs")}>
+          <button type="button" onClick={addPage} className={buttonClasses("ghost", "sm")}>
             <Plus className="h-3.5 w-3.5" aria-hidden />
             Add
           </button>

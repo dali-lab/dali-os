@@ -90,11 +90,11 @@ export function RecordPromptBanner({
       </p>
       <div className="flex items-center gap-1.5">
         {recordHref ? (
-          <Link to={recordHref} className={buttonClasses("primary", "md", "text-sm")}>
+          <Link to={recordHref} className={buttonClasses("primary", "md")}>
             Record
           </Link>
         ) : (
-          <Button variant="primary" size="md" type="button" onClick={onRecord} className="text-sm">
+          <Button variant="primary" type="button" onClick={onRecord}>
             Record
           </Button>
         )}

@@ -121,7 +121,7 @@ export function ProjectMentorshipTab({
               canOpenStaffing ? (
                 <Link
                   to={staffingHref(projectId, currentTermId)}
-                  className={buttonClasses("secondary", "sm")}
+                  className={buttonClasses("secondary")}
                 >
                   Open staffing
                 </Link>

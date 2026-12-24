@@ -162,10 +162,10 @@ export default function PortalApplications() {
           className="rounded-os-card bg-os-card py-12 border border-os-container"
           actions={
             <>
-              <Link to="/portal/hiring" className={buttonClasses("primary", "md")}>
+              <Link to="/portal/hiring" className={buttonClasses("primary")}>
                 Apply to DALI
               </Link>
-              <Link to="/portal/education?tab=browse" className={buttonClasses("secondary", "md")}>
+              <Link to="/portal/education?tab=browse" className={buttonClasses("secondary")}>
                 Browse courses
               </Link>
             </>

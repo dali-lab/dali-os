@@ -1,3 +1,4 @@
+import { buttonClasses } from "~/components/ui/Button";
 import { Check, FileSignature, GraduationCap, Shield, TriangleAlert, UserCheck } from "lucide-react";
 import { Link } from "react-router";
 import { InfoTip } from "~/components/ui/floating";
@@ -167,7 +168,7 @@ export function ComplianceBlock({
                 {isSelf && (
                   <a
                     href={f.fillLink}
-                    className="shrink-0 rounded-full border border-os-container px-3 py-1 text-[11px] font-semibold text-os-grey transition-colors hover:border-os-container-hi hover:text-foreground"
+                    className={buttonClasses("secondary", "sm", "shrink-0")}
                   >
                     {f.submitted ? "View / update" : "Open form"}
                   </a>

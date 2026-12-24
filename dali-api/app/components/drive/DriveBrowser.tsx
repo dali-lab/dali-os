@@ -971,7 +971,6 @@ export function DriveBrowser({
                 <span className={cn("hidden touch:inline-flex", inRow && "ml-auto")}>
                   <Button
                     variant="secondary"
-                    size="sm"
                     data-testid="drive-select-mode"
                     aria-pressed={selecting}
                     onClick={(e) => {

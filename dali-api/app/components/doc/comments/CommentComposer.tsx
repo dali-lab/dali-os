@@ -80,10 +80,10 @@ export function CommentComposer({
         />
       </div>
       <div className="flex items-center justify-end gap-2">
-        <Button variant="ghost" size="sm" onClick={cancel}>
+        <Button variant="ghost" onClick={cancel}>
           Cancel
         </Button>
-        <Button size="sm" disabled={isEmpty || saving} onClick={() => void save()}>
+        <Button disabled={isEmpty || saving} onClick={() => void save()}>
           Comment
         </Button>
       </div>

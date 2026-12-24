@@ -90,7 +90,7 @@ export function StudioLabSummary({
       </section>
 
       <section className="border-t border-os-container pt-5">
-        <button type="button" onClick={remove} className={buttonClasses("ghost", "sm", "hover:text-destructive")}>
+        <button type="button" onClick={remove} className={buttonClasses("ghost", "md")}>
           <Trash2 className="h-3.5 w-3.5" aria-hidden />
           Remove lab
         </button>
@@ -102,7 +102,7 @@ export function StudioLabSummary({
         subtitle="Changes save to your draft as you go"
         onClose={() => setEditing(false)}
         actions={
-          <button type="button" onClick={() => setTesting(true)} className={buttonClasses("primary", "sm")}>
+          <button type="button" onClick={() => setTesting(true)} className={buttonClasses("primary")}>
             <Play className="h-3.5 w-3.5" aria-hidden />
             Try as a learner
           </button>

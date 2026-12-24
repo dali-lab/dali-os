@@ -3,7 +3,7 @@ import { Checkbox } from "~/components/ui/Checkbox";
 import { Form, useNavigate } from "react-router";
 import { Trash2 } from "lucide-react";
 import { useDialog } from "~/components/ui/dialog";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { TextInput } from "~/components/ui/TextInput";
 import {
   DomainScopesSegment,
@@ -50,7 +50,7 @@ export function SaveAsTemplateSection({
           label="Include Overview page"
           className="pb-2 text-xs text-muted-foreground"
         />
-        <Button type="submit" size="sm">
+        <Button type="submit">
           Save template
         </Button>
       </Form>
@@ -138,7 +138,7 @@ export function DeleteProjectSection({
         type="button"
         onClick={onDelete}
         disabled={busy}
-        className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-destructive/40 px-3 py-1.5 text-sm font-medium text-destructive hover:bg-destructive/10 disabled:opacity-50"
+        className={buttonClasses("secondary", "md", "mt-3", false, "danger")}
       >
         <Trash2 className="h-4 w-4" aria-hidden />
         {busy ? "Deleting…" : "Delete project"}

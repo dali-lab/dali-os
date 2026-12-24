@@ -593,7 +593,7 @@ export function DateField({
                   })}
                 </div>
                 {mode === "datetime-local" && (
-                  <Button size="xs" onClick={close} className="ml-auto shrink-0">
+                  <Button size="sm" onClick={close} className="ml-auto shrink-0">
                     Done
                   </Button>
                 )}

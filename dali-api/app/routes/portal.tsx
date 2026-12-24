@@ -200,7 +200,7 @@ function CycleAction({ cycle }: { cycle: HiringCycle }) {
   const { action } = portalCycleCard(cycle);
   if (!action) return null;
   return (
-    <Link to={action.href} className={buttonClasses("primary", "md")}>
+    <Link to={action.href} className={buttonClasses("primary")}>
       {action.label}
     </Link>
   );
@@ -255,7 +255,7 @@ export default function PortalHome() {
               actions={
                 <Link
                   to={hasApplications ? "/portal/applications" : "/portal/education?tab=browse"}
-                  className={buttonClasses("secondary", "md")}
+                  className={buttonClasses("secondary")}
                 >
                   {hasApplications ? "View my applications" : "Browse education"}
                 </Link>
@@ -306,7 +306,7 @@ export default function PortalHome() {
               art="grad-cap"
               title="Nothing open for registration"
               actions={
-                <Link to="/portal/education?tab=browse" className={buttonClasses("secondary", "md")}>
+                <Link to="/portal/education?tab=browse" className={buttonClasses("secondary")}>
                   Browse offerings
                 </Link>
               }
@@ -318,21 +318,21 @@ export default function PortalHome() {
               {education.enrolledCount > 0 && (
                 <Link
                   to="/portal/education?tab=courses"
-                  className={buttonClasses("primary", "md")}
+                  className={buttonClasses("primary")}
                 >
                   My courses
                 </Link>
               )}
               <Link
                 to="/portal/education?tab=browse"
-                className={buttonClasses(education.enrolledCount > 0 ? "secondary" : "primary", "md")}
+                className={buttonClasses(education.enrolledCount > 0 ? "secondary" : "primary")}
               >
                 Browse offerings
               </Link>
               {education.pendingCount > 0 && (
                 <Link
                   to="/portal/applications"
-                  className="inline-flex items-center rounded-full border border-os-container px-3 py-1 text-sm font-medium text-os-grey hover:text-foreground"
+                  className={buttonClasses("secondary")}
                 >
                   {plural(education.pendingCount, "application")} pending
                 </Link>
@@ -358,7 +358,7 @@ export default function PortalHome() {
                   ? `/education/manage/${teaching.offerings[0].id}`
                   : "/education/manage"
               }
-              className={buttonClasses("primary", "md")}
+              className={buttonClasses("primary")}
             >
               {teaching.offerings.length === 1
                 ? "Manage my offering"

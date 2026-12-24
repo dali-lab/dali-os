@@ -35,7 +35,7 @@ export function ConfidentialityAgreementPicker({
       description="Everyone must sign this before seeing applications. Without one, no one can."
       action={
         currentBinding && !editing ? (
-          <button type="button" onClick={() => setEditing(true)} className={buttonClasses("secondary", "sm")}>
+          <button type="button" onClick={() => setEditing(true)} className={buttonClasses("secondary")}>
             Change
           </button>
         ) : null
@@ -91,11 +91,11 @@ export function ConfidentialityAgreementPicker({
               buttonClassName={rowTrigger(formTrigger)}
             />
           </div>
-          <button type="submit" className={buttonClasses("primary", "md", "h-9")}>
+          <button type="submit" className={buttonClasses("primary", "md")}>
             Save
           </button>
           {currentBinding && (
-            <button type="button" onClick={() => setEditing(false)} className={buttonClasses("secondary", "md", "h-9")}>
+            <button type="button" onClick={() => setEditing(false)} className={buttonClasses("secondary", "md")}>
               Cancel
             </button>
           )}

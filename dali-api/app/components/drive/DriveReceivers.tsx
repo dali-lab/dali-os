@@ -126,11 +126,11 @@ export function DriveReceivers({
                   </span>
                 </span>
                 <div className="ml-auto flex items-center gap-1.5">
-                  <Button variant="secondary" size="xs" disabled={busy} onClick={() => setPicking(slot)}>
+                  <Button variant="secondary" size="sm" disabled={busy} onClick={() => setPicking(slot)}>
                     Change
                   </Button>
                   {slot.folder && (
-                    <Button variant="ghost" size="xs" disabled={busy} onClick={() => void clear(slot)}>
+                    <Button variant="ghost" size="sm" disabled={busy} onClick={() => void clear(slot)}>
                       Clear
                     </Button>
                   )}

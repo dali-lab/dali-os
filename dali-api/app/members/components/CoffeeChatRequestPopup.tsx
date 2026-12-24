@@ -184,7 +184,7 @@ export function CoffeeChatRequestPopup() {
             <div className="mt-4 flex items-center justify-between gap-3 rounded-os-card bg-os-card px-3 py-2 border border-os-container">
               <span className="min-w-0 truncate text-sm text-foreground">{email}</span>
               <Button
-                size="xs"
+                size="sm"
                 variant="secondary"
                 onClick={() => {
                   void navigator.clipboard?.writeText(email).then(() => toast.success("Email copied."));
@@ -201,7 +201,7 @@ export function CoffeeChatRequestPopup() {
               Close
             </Button>
             {email && (
-              <a href={`mailto:${email}`} className={buttonClasses("primary", "md")}>
+              <a href={`mailto:${email}`} className={buttonClasses("primary")}>
                 Email {sender.firstName}
               </a>
             )}

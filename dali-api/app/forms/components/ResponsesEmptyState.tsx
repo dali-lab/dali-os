@@ -21,7 +21,7 @@ export function ResponsesEmptyState({
         className={className}
         actions={
           onClear && (
-            <Button variant="secondary" size="sm" onClick={onClear}>
+            <Button variant="secondary" onClick={onClear}>
               Clear filters
             </Button>
           )

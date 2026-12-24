@@ -19,7 +19,7 @@ export function InterviewSlotsNotice({
       ) : status === "error" ? (
         <div className="flex flex-col items-center gap-3">
           <p className="text-muted-foreground">Interview times couldn't be loaded.</p>
-          <Button variant="secondary" size="sm" onClick={onRetry}>
+          <Button variant="secondary" onClick={onRetry}>
             Try again
           </Button>
         </div>

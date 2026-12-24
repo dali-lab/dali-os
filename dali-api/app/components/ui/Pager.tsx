@@ -25,7 +25,7 @@ export function LoadMore({ hasMore, onLoadMore, loading, failed, shown, total, c
         </p>
       )}
       {failed && <p className="text-xs text-os-muted">Couldn't load more. Try again.</p>}
-      <Button variant="secondary" size="sm" onClick={() => void onLoadMore()} disabled={loading}>
+      <Button variant="secondary" onClick={() => void onLoadMore()} disabled={loading}>
         {loading ? "Loading…" : "Load more"}
       </Button>
     </div>

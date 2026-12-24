@@ -36,7 +36,7 @@ export function ApplicantEmailPanel({
         composeTo ? (
           <Link
             to={`/email?compose=${encodeURIComponent(composeTo)}&from=${encodeURIComponent(APPLICATIONS_FROM_EMAIL)}`}
-            className={buttonClasses("secondary", "sm")}
+            className={buttonClasses("secondary")}
           >
             <PenLine className="h-3.5 w-3.5" aria-hidden />
             Write email

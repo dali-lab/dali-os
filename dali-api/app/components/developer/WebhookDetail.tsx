@@ -114,17 +114,17 @@ export function WebhookDetail({ detail }: { detail: Detail }) {
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="secondary" size="md" disabled={busy || webhook.disabled} onClick={() => submit({ intent: "test" })}>
+            <Button variant="secondary" disabled={busy || webhook.disabled} onClick={() => submit({ intent: "test" })}>
               Send test event
             </Button>
-            <Button variant="secondary" size="md" disabled={busy} onClick={() => submit({ intent: webhook.disabled ? "enable" : "disable" })}>
+            <Button variant="secondary" disabled={busy} onClick={() => submit({ intent: webhook.disabled ? "enable" : "disable" })}>
               {webhook.disabled ? "Turn on" : "Turn off"}
             </Button>
             <Menu
               align="right"
               ariaLabel="More actions"
               trigger={
-                <Button variant="secondary" size="md" aria-label="More actions">
+                <Button variant="secondary" aria-label="More actions">
                   <MoreHorizontal className="h-4 w-4" aria-hidden />
                 </Button>
               }
@@ -156,7 +156,7 @@ export function WebhookDetail({ detail }: { detail: Detail }) {
             <FormField label="URL" name="url" type="url" mono value={url} onChange={setUrl} autoComplete="off" />
             {urlChanged && (
               <div className="flex justify-end">
-                <Button type="submit" size="sm" disabled={busy}>
+                <Button type="submit" disabled={busy}>
                   Save URL
                 </Button>
               </div>
@@ -179,7 +179,7 @@ export function WebhookDetail({ detail }: { detail: Detail }) {
             <EventPicker groups={eventGroups} value={events} onChange={setEvents} />
             {eventsChanged && (
               <div className="flex justify-end">
-                <Button size="sm" disabled={busy || events.length === 0} onClick={() => submit({ intent: "update-events", eventTypes: events })}>
+                <Button disabled={busy || events.length === 0} onClick={() => submit({ intent: "update-events", eventTypes: events })}>
                   Save events
                 </Button>
               </div>

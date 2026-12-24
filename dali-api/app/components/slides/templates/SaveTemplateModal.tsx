@@ -55,7 +55,7 @@ export function SaveTemplateModal({ open, kind, slideCount, defaultTitle, canSav
           </p>
         )}
         <ModalFooter onCancel={onClose}>
-          <Button type="submit" size="sm" disabled={!valid || busy}>
+          <Button type="submit" disabled={!valid || busy}>
             Save
           </Button>
         </ModalFooter>

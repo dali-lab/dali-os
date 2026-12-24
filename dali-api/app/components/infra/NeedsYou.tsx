@@ -22,7 +22,7 @@ import { useInfraAction } from "./useInfraAction";
 const TAG_TONE: Record<NeedsTag, PillTone> = { Access: "accent", Limit: "warning", Cleanup: "neutral", "No owner": "neutral" };
 
 const external = (href: string, label: string) => (
-  <a href={href} target="_blank" rel="noreferrer" className={buttonClasses("secondary", "sm")}>
+  <a href={href} target="_blank" rel="noreferrer" className={buttonClasses("secondary")}>
     {label} <ExternalLink className="h-3 w-3" aria-hidden />
   </a>
 );
@@ -38,7 +38,7 @@ function Primary({ item, onOpen }: { item: NeedsItem; onOpen: () => void }) {
         <>
           {external(a.href, "Invite in Fly")}
           {a.emails.length > 0 && (
-            <Button variant="ghost" size="sm" onClick={() => copyEmails(a.emails)}>
+            <Button variant="ghost" onClick={() => copyEmails(a.emails)}>
               Copy email
             </Button>
           )}
@@ -51,7 +51,6 @@ function Primary({ item, onOpen }: { item: NeedsItem; onOpen: () => void }) {
       return (
         <Button
           variant="secondary"
-          size="sm"
           disabled={busy}
           onClick={() =>
             batch(
@@ -70,43 +69,43 @@ function Primary({ item, onOpen }: { item: NeedsItem; onOpen: () => void }) {
     }
     case "raise-limit":
       return (
-        <Button variant="secondary" size="sm" onClick={onOpen}>
+        <Button variant="secondary" onClick={onOpen}>
           Raise limit
         </Button>
       );
     case "assign-databases":
       return (
-        <Button variant="secondary" size="sm" onClick={onOpen}>
+        <Button variant="secondary" onClick={onOpen}>
           Review matches
         </Button>
       );
     case "vault-remove":
       return (
-        <Button variant="secondary" size="sm" onClick={onOpen}>
+        <Button variant="secondary" onClick={onOpen}>
           Review {a.people.length}
         </Button>
       );
     case "cleanup-branches":
       return (
-        <Button variant="secondary" size="sm" onClick={onOpen}>
+        <Button variant="secondary" onClick={onOpen}>
           Review {a.databases.reduce((n, d) => n + d.branches.length, 0)}
         </Button>
       );
     case "cleanup-apps":
       return (
-        <Button variant="secondary" size="sm" onClick={onOpen}>
+        <Button variant="secondary" onClick={onOpen}>
           Review {a.apps.length}
         </Button>
       );
     case "link-fly-orgs":
       return (
-        <Button variant="secondary" size="sm" onClick={onOpen}>
+        <Button variant="secondary" onClick={onOpen}>
           Review {a.orgs.length}
         </Button>
       );
     case "vault-groups":
       return (
-        <Button variant="secondary" size="sm" onClick={onOpen}>
+        <Button variant="secondary" onClick={onOpen}>
           Review {a.groups.length}
         </Button>
       );

@@ -114,7 +114,7 @@ export default function CertificateTemplateEditorRoute() {
       {/* Header */}
       <div className="flex items-center gap-3">
         <h1 className="text-xl font-semibold text-foreground">{name}</h1>
-        <Button type="button" variant="ghost" size="sm" onClick={handleRename}>
+        <Button type="button" variant="ghost" onClick={handleRename}>
           Rename
         </Button>
         {renameFetcher.data && "error" in renameFetcher.data && (

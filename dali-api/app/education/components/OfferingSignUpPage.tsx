@@ -72,7 +72,7 @@ function About({ html }: { html: string }) {
         <button
           type="button"
           onClick={() => setExpanded((v) => !v)}
-          className="inline-flex w-fit items-center gap-1 rounded-full border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-os-hover"
+          className={buttonClasses("secondary", "md", "w-fit")}
         >
           {expanded ? "Show less" : "Read more"}
           <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", expanded && "rotate-180")} aria-hidden />
@@ -122,8 +122,7 @@ function WithdrawButton({ approved }: { approved: boolean }) {
       <Button
         type="button"
         variant="ghost"
-        size="sm"
-        className="w-full justify-center"
+        className="w-full"
         disabled={pending}
         onClick={async () => {
           const ok = await confirm({
@@ -309,7 +308,7 @@ export function OfferingSignUpPage({
           )}
           <div className="flex flex-col gap-2">
             {isManager && (
-              <Link to={`/education/manage/${offering.id}`} className={buttonClasses("primary", "sm", "w-full justify-center")}>
+              <Link to={`/education/manage/${offering.id}`} className={buttonClasses("primary", "md", "w-full")}>
                 Manage
               </Link>
             )}
@@ -323,7 +322,7 @@ export function OfferingSignUpPage({
               <div className="flex items-center gap-2">
                 <Link
                   to={`${base}/${offering.id}/apply`}
-                  className={buttonClasses(isManager || myStatus === "Submitted" ? "secondary" : "primary", "sm", "w-full justify-center")}
+                  className={buttonClasses(isManager || myStatus === "Submitted" ? "secondary" : "primary", "md", "w-full")}
                 >
                   <CalendarDays className="h-4 w-4" aria-hidden />
                   {myStatus === "Submitted" ? (reviewed ? "Edit application" : "Edit sign-up") : signUpLabel}
@@ -335,7 +334,7 @@ export function OfferingSignUpPage({
               !isManager &&
               myStatus !== "Rejected" && (
                 <span
-                  className={cn(buttonClasses("secondary", "sm", "w-full justify-center"), "pointer-events-none opacity-60")}
+                  className={cn(buttonClasses("secondary", "md", "w-full"), "pointer-events-none opacity-60")}
                   aria-disabled
                 >
                   {opensAt ? `Opens ${formatDateShort(opensAt, tz)}` : "Sign-ups closed"}

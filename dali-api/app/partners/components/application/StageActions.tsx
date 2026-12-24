@@ -141,19 +141,19 @@ export function StageActions({
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-end gap-2">
         {canReject && (
-          <Button variant="secondary" size="sm" onClick={() => toggle("reject")}>
+          <Button variant="secondary" onClick={() => toggle("reject")}>
             Reject
           </Button>
         )}
 
         {(stage === "Interview" || stage === "Deciding") && (
-          <Button variant="secondary" size="sm" onClick={() => toggle("learn-more")}>
+          <Button variant="secondary" onClick={() => toggle("learn-more")}>
             Request more info
           </Button>
         )}
 
         {stage === "New" && (
-          <Button variant="primary" size="sm" onClick={onOpenSchedule}>
+          <Button variant="primary" onClick={onOpenSchedule}>
             Schedule interview
           </Button>
         )}
@@ -161,7 +161,6 @@ export function StageActions({
         {stage === "Interview" && (
           <Button
             variant="secondary"
-            size="sm"
             onClick={() => void moveToDeciding()}
             disabled={movingToDeciding}
           >
@@ -170,13 +169,13 @@ export function StageActions({
         )}
 
         {(stage === "Interview" || stage === "Deciding") && (
-          <Button variant="primary" size="sm" onClick={() => toggle("accept")}>
+          <Button variant="primary" onClick={() => toggle("accept")}>
             Accept
           </Button>
         )}
 
         {stage === "Accepted" && !application.resultingProjectId && (
-          <Button variant="primary" size="sm" onClick={() => void promote()} disabled={promoting}>
+          <Button variant="primary" onClick={() => void promote()} disabled={promoting}>
             {application.continuesProject
               ? promoting
                 ? "Reopening…"
@@ -228,7 +227,7 @@ export function StageActions({
           </label>
           {learnMoreError && <p className="text-xs text-destructive">{learnMoreError}</p>}
           <div className="flex gap-2">
-            <Button variant="secondary" size="sm" onClick={() => void sendLearnMore()} disabled={learnMoreBusy}>
+            <Button variant="secondary" onClick={() => void sendLearnMore()} disabled={learnMoreBusy}>
               {learnMoreBusy ? "Sending…" : "Send request"}
             </Button>
             <button

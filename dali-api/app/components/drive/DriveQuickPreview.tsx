@@ -64,7 +64,7 @@ export function DriveQuickPreview({ item, onClose }: { item: DriveItem; onClose:
             {item.href && (
               <a
                 href={item.href}
-                className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-sm text-foreground hover:bg-muted/60"
+                className={buttonClasses("secondary")}
               >
                 <FolderOpen className="h-3.5 w-3.5" /> Open
               </a>
@@ -95,7 +95,7 @@ export function DriveQuickPreview({ item, onClose }: { item: DriveItem; onClose:
               {item.href && (
                 <a
                   href={item.href}
-                  className={buttonClasses("primary", "sm")}
+                  className={buttonClasses("primary")}
                 >
                   <FolderOpen className="h-3.5 w-3.5" /> Open
                 </a>

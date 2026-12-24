@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Form, Link } from "react-router";
 import { ArrowRightLeft, Mail, Plus, Star, UserMinus, X } from "lucide-react";
 import { Select, Combobox } from "~/components/ui/floating";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { useOsChrome } from "~/components/os-chrome";
@@ -33,11 +33,11 @@ export function ContactsTab({ org, pendingInvites, otherOrgs, allContacts, canEd
         <h2 className={os.sectionTitle}>{org.isIndividual ? "Contact" : "Members"}</h2>
         {!org.isIndividual && canEdit && (
           <div className="flex items-center gap-2">
-            <button type="button" onClick={() => setAddingContact((v) => !v)} className={os.quietBtn}>
+            <button type="button" onClick={() => setAddingContact((v) => !v)} className={buttonClasses("secondary", "sm")}>
               <Plus className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />
               Add existing contact
             </button>
-            <button type="button" onClick={() => setInviting((v) => !v)} className={os.quietBtn}>
+            <button type="button" onClick={() => setInviting((v) => !v)} className={buttonClasses("secondary", "sm")}>
               <Plus className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />
               Invite member
             </button>
@@ -132,7 +132,7 @@ export function ContactsTab({ org, pendingInvites, otherOrgs, allContacts, canEd
                   })}
                 >
                   <input type="hidden" name="intent" value="send-signin-link" />
-                  <button type="submit" className={os.actionBtn()}>
+                  <button type="submit" className={buttonClasses("secondary")}>
                     {soleContact.userId ? "Resend sign-in link" : "Send sign-in link"}
                   </button>
                 </Form>
@@ -229,13 +229,12 @@ export function ContactsTab({ org, pendingInvites, otherOrgs, allContacts, canEd
                       options={otherOrgs.map((o) => ({ value: o.id, label: o.name }))}
                       buttonClassName={cn(os.formTrigger, "flex-1 border-os-container")}
                     />
-                    <Button type="submit" variant="primary" size="sm">
+                    <Button type="submit" variant="primary">
                       Move
                     </Button>
                     <Button
                       type="button"
                       variant="secondary"
-                      size="sm"
                       onClick={() => setMovingId(null)}
                     >
                       Cancel

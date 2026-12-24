@@ -44,7 +44,7 @@ export function NeedsCoreList({
               {item.icon === "level-up" ? <ArrowUpCircle className="h-4 w-4" aria-hidden /> : <CalendarClock className="h-4 w-4" aria-hidden />}
             </span>
             <span className="min-w-0 flex-1 text-sm font-semibold text-foreground">{item.text}</span>
-            <Link to={item.href} className={buttonClasses("secondary", "sm")}>
+            <Link to={item.href} className={buttonClasses("secondary")}>
               {item.action}
             </Link>
           </li>

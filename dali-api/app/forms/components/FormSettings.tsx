@@ -308,7 +308,6 @@ function FormSettingsFields({
         {windowDirty && (
           <Button
             variant="secondary"
-            size="sm"
             onClick={saveWindow}
             className="self-start"
           >
@@ -337,7 +336,6 @@ function FormSettingsFields({
           {messageDirty && (
             <Button
               variant="secondary"
-              size="sm"
               onClick={saveMessage}
               className="self-start mt-1"
             >

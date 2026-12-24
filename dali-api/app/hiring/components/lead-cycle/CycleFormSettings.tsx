@@ -96,7 +96,7 @@ export function GeneralApplicationSection({
     createdBy: rv.createdBy,
   });
   const currentRubric = rubricVersionOptions.find((rv) => rv.id === currentRubricVersionId);
-  const small = buttonClasses("secondary", "sm");
+  const small = buttonClasses("secondary");
 
   return (
     <SetupCard title="General application">
@@ -154,7 +154,7 @@ export function GeneralApplicationSection({
                     buttonClassName={rowTrigger(os.formTrigger)}
                   />
                 </div>
-                <button type="submit" className={buttonClasses("primary", "sm")}>
+                <button type="submit" className={buttonClasses("primary")}>
                   Save
                 </button>
                 <button type="button" onClick={() => setEditingRubric(false)} className={small}>

@@ -1,3 +1,4 @@
+import { buttonClasses } from "~/components/ui/Button";
 import { useEffect, useRef, useState } from "react";
 import {
   MAX_UPLOAD_BYTES,
@@ -191,7 +192,7 @@ export function PhotoUploadField({
                 type="button"
                 disabled={uploading}
                 onClick={() => fileRef.current?.click()}
-                className="px-3 py-1.5 text-xs font-medium rounded-md border border-border text-foreground hover:bg-muted transition-colors disabled:opacity-60"
+                className={buttonClasses("secondary", "sm")}
               >
                 {previewUrl ? "Replace" : "Upload photo"}
               </button>

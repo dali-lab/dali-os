@@ -655,17 +655,17 @@ export function LaunchWelcome({
 
           <div className="flex items-center justify-end gap-2 pt-1">
             {isFinal ? (
-              <Button size="sm" onClick={finishAndGoHome}>
+              <Button onClick={finishAndGoHome}>
                 Back to home
               </Button>
             ) : arrived ? (
               <>
                 {current?.arrivedAction && (
-                  <Button variant="secondary" size="sm" onClick={current.arrivedAction.onClick}>
+                  <Button variant="secondary" onClick={current.arrivedAction.onClick}>
                     {current.arrivedAction.label}
                   </Button>
                 )}
-                <Button ref={nextButtonRef} size="sm" onClick={advance}>
+                <Button ref={nextButtonRef} onClick={advance}>
                   Next
                   <ArrowRight className="w-4 h-4" />
                 </Button>

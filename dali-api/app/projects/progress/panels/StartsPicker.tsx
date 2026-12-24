@@ -68,13 +68,12 @@ export function StartsPicker({
                   </li>
                 ))}
               </ul>
-              <Button variant="ghost" size="sm" onClick={() => setGrid(true)}>
+              <Button variant="ghost" onClick={() => setGrid(true)}>
                 Other date…
               </Button>
               {value && (
                 <Button
                   variant="ghost"
-                  size="sm"
                   onClick={() => {
                     onChange(null);
                     close();

@@ -419,7 +419,7 @@ function FollowerLiveActions({ rec }: { rec: UseMeetingRecording }) {
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {rec.canStopOthers && (
-        <button type="button" onClick={() => void rec.stop()} className={buttonClasses("secondary", "sm")}>
+        <button type="button" onClick={() => void rec.stop()} className={buttonClasses("secondary")}>
           <Square className="h-3 w-3 fill-current" /> Stop
         </button>
       )}
@@ -437,7 +437,7 @@ function RailActions({ rec, state }: { rec: UseMeetingRecording; state: RailStat
         return (
           <div className="flex flex-wrap items-center gap-1.5">
             <IconButton label="Cancel" icon={Trash2} tone="destructive" onClick={rec.cancelStart} />
-            <button type="button" onClick={() => void rec.retryDesktopStart()} className={buttonClasses("primary", "sm")}>
+            <button type="button" onClick={() => void rec.retryDesktopStart()} className={buttonClasses("primary")}>
               Try again
             </button>
           </div>
@@ -447,10 +447,10 @@ function RailActions({ rec, state }: { rec: UseMeetingRecording; state: RailStat
         return (
           <div className="flex flex-wrap items-center gap-1.5">
             <IconButton label="Cancel" icon={Trash2} tone="destructive" onClick={rec.cancelStart} />
-            <a href="/download" className={buttonClasses("secondary", "sm")}>
+            <a href="/download" className={buttonClasses("secondary")}>
               <Download className="h-3.5 w-3.5" /> Get the app
             </a>
-            <button type="button" onClick={rec.switchToBrowserAfterUnreachable} className={buttonClasses("primary", "sm")}>
+            <button type="button" onClick={rec.switchToBrowserAfterUnreachable} className={buttonClasses("primary")}>
               Record in this browser instead
             </button>
           </div>
@@ -458,7 +458,7 @@ function RailActions({ rec, state }: { rec: UseMeetingRecording; state: RailStat
       }
       if (rec.drives) {
         return (
-          <button type="button" onClick={rec.cancelStart} className={buttonClasses("secondary", "sm")}>
+          <button type="button" onClick={rec.cancelStart} className={buttonClasses("secondary")}>
             Cancel
           </button>
         );
@@ -469,7 +469,7 @@ function RailActions({ rec, state }: { rec: UseMeetingRecording; state: RailStat
       if (rec.drives) {
         return (
           <div className="flex items-center gap-2">
-            <button type="button" onClick={() => void rec.stop()} className={cn(buttonClasses("secondary", "md"), "h-9 shrink-0")}>
+            <button type="button" onClick={() => void rec.stop()} className={cn(buttonClasses("secondary"), "h-9 shrink-0")}>
               <Pause className="h-3.5 w-3.5" aria-hidden /> Pause
             </button>
             <button
@@ -490,7 +490,7 @@ function RailActions({ rec, state }: { rec: UseMeetingRecording; state: RailStat
         return (
           <div className="flex flex-wrap items-center gap-1.5">
             <IconButton label="Discard recording" icon={Trash2} tone="destructive" onClick={() => void rec.discard()} />
-            <button type="button" onClick={() => void rec.finishAndTranscribe()} className={buttonClasses("primary", "sm")}>
+            <button type="button" onClick={() => void rec.finishAndTranscribe()} className={buttonClasses("primary")}>
               Transcribe anyway
             </button>
           </div>
@@ -502,7 +502,7 @@ function RailActions({ rec, state }: { rec: UseMeetingRecording; state: RailStat
           {rec.canDiscard && (
             <IconButton label="Discard recording" icon={Trash2} tone="destructive" onClick={() => void rec.discard()} />
           )}
-          <button type="button" onClick={() => void rec.finishAndTranscribe()} className={buttonClasses("primary", "sm")}>
+          <button type="button" onClick={() => void rec.finishAndTranscribe()} className={buttonClasses("primary")}>
             Transcribe anyway
           </button>
         </div>
@@ -512,11 +512,11 @@ function RailActions({ rec, state }: { rec: UseMeetingRecording; state: RailStat
       if (!rec.canEdit || !rec.drives) return null;
       return (
         <div className="flex flex-wrap items-center gap-1.5">
-          <button type="button" onClick={() => void rec.resume()} className={buttonClasses("secondary", "sm")}>
+          <button type="button" onClick={() => void rec.resume()} className={buttonClasses("secondary")}>
             <Play className="h-3.5 w-3.5" aria-hidden /> Resume
           </button>
           <IconButton label="Discard recording" icon={Trash2} tone="destructive" onClick={() => void rec.discard()} />
-          <button type="button" onClick={() => void rec.finishAndTranscribe()} className={buttonClasses("primary", "sm")}>
+          <button type="button" onClick={() => void rec.finishAndTranscribe()} className={buttonClasses("primary")}>
             Stop and transcribe
           </button>
         </div>
@@ -538,7 +538,7 @@ function RailActions({ rec, state }: { rec: UseMeetingRecording; state: RailStat
         <div className="flex flex-wrap items-center gap-1.5">
           {rec.canDiscard && <IconButton label="Discard recording" icon={Trash2} tone="destructive" onClick={() => void rec.discard()} />}
           {rec.drives && !rec.finalized && (
-            <button type="button" onClick={() => void rec.retryProcessing()} className={buttonClasses("primary", "sm")}>
+            <button type="button" onClick={() => void rec.retryProcessing()} className={buttonClasses("primary")}>
               Try again
             </button>
           )}
@@ -558,7 +558,7 @@ function RailActions({ rec, state }: { rec: UseMeetingRecording; state: RailStat
               type="button"
               onClick={() => rec.insert(null)}
               disabled={rec.busy}
-              className={buttonClasses("secondary", "sm")}
+              className={buttonClasses("secondary")}
             >
               Insert transcript
             </button>
@@ -567,7 +567,7 @@ function RailActions({ rec, state }: { rec: UseMeetingRecording; state: RailStat
             type="button"
             onClick={!rec.aiEnabled ? () => rec.insert(null) : () => void rec.enhanceNow()}
             disabled={!rec.hasTranscript || rec.busy}
-            className={buttonClasses("primary", "sm")}
+            className={buttonClasses("primary")}
           >
             {label}
           </button>
@@ -577,7 +577,7 @@ function RailActions({ rec, state }: { rec: UseMeetingRecording; state: RailStat
 
     case "generating":
       return (
-        <button type="button" onClick={rec.cancelEnhanceGenerating} className={buttonClasses("secondary", "sm")}>
+        <button type="button" onClick={rec.cancelEnhanceGenerating} className={buttonClasses("secondary")}>
           Cancel
         </button>
       );
@@ -588,7 +588,7 @@ function RailActions({ rec, state }: { rec: UseMeetingRecording; state: RailStat
         <div className="flex flex-wrap items-center gap-1.5">
           {rec.canDiscard && <IconButton label="Discard recording" icon={Trash2} tone="destructive" onClick={() => void rec.discard()} />}
           <Tooltip content={ENHANCE_AGAIN_TIP} variant="rich">
-            <button type="button" onClick={() => void rec.enhanceNow()} className={buttonClasses("primary", "sm")}>
+            <button type="button" onClick={() => void rec.enhanceNow()} className={buttonClasses("primary")}>
               Enhance again
             </button>
           </Tooltip>
@@ -604,7 +604,7 @@ function RailActions({ rec, state }: { rec: UseMeetingRecording; state: RailStat
               type="button"
               onClick={() => void rec.enhanceNow()}
               disabled={!rec.hasTranscript || rec.busy}
-              className={buttonClasses("primary", "sm")}
+              className={buttonClasses("primary")}
             >
               Enhance notes
             </button>
@@ -615,10 +615,10 @@ function RailActions({ rec, state }: { rec: UseMeetingRecording; state: RailStat
     case "stalePreview":
       return (
         <div className="flex flex-wrap items-center gap-1.5">
-          <button type="button" onClick={rec.dismissStalePreview} className={buttonClasses("secondary", "sm")}>
+          <button type="button" onClick={rec.dismissStalePreview} className={buttonClasses("secondary")}>
             Cancel
           </button>
-          <button type="button" onClick={rec.reloadStalePreview} className={buttonClasses("primary", "sm")}>
+          <button type="button" onClick={rec.reloadStalePreview} className={buttonClasses("primary")}>
             Reload preview
           </button>
         </div>

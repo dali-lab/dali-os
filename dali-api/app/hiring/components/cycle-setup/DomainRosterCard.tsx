@@ -90,7 +90,7 @@ export function DomainRosterCard({
           <input type="hidden" name="domainId" value={selected} />
           {cycleId && <input type="hidden" name="cycleId" value={cycleId} />}
           {interviewRoundId && <input type="hidden" name="interviewRoundId" value={interviewRoundId} />}
-          <button type="submit" className={buttonClasses("secondary", "md")}>
+          <button type="submit" className={buttonClasses("secondary")}>
             <Users className="h-3.5 w-3.5" aria-hidden /> Add all mentors
           </button>
         </Form>

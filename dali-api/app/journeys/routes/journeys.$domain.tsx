@@ -148,7 +148,7 @@ export default function DomainJourneys({ loaderData }: Route.ComponentProps) {
             )}
           </div>
           {waitingReviews !== null && (
-            <Link to={`${JOURNEYS_HOME}/reviews`} className={buttonClasses("secondary", "sm")}>
+            <Link to={`${JOURNEYS_HOME}/reviews`} className={buttonClasses("secondary")}>
               <Inbox className="h-3.5 w-3.5" aria-hidden />
               Reviews
               {waitingReviews > 0 && (

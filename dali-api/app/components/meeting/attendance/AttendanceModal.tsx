@@ -230,7 +230,7 @@ export function AttendanceModal({
           <span className="font-medium text-foreground">{summary.here}</span> of {summary.of} here
           {summary.excused > 0 && ` · ${summary.excused} excused`}
         </p>
-        <Button variant="secondary" size="sm" disabled={targets.length === 0 || bulkBusy} onClick={() => void markEveryone()}>
+        <Button variant="secondary" disabled={targets.length === 0 || bulkBusy} onClick={() => void markEveryone()}>
           Mark everyone here
         </Button>
       </div>

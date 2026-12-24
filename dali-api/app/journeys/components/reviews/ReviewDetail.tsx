@@ -51,7 +51,7 @@ export function ReviewDetail({ entry }: { entry: ReviewEntry }) {
         </div>
         <div className="flex shrink-0 items-center gap-3">
           {pill && <Pill dot={pill.dot}>{pill.label}</Pill>}
-          <Link to={entry.labHref} className={buttonClasses("primary", "sm")}>
+          <Link to={entry.labHref} className={buttonClasses("primary")}>
             <FlaskConical className="h-3.5 w-3.5" aria-hidden />
             Try the lab
           </Link>
@@ -81,7 +81,7 @@ export function ReviewDetail({ entry }: { entry: ReviewEntry }) {
               disabled={!note.trim() || busy}
               title={note.trim() ? undefined : "Say what to change in the feedback"}
               onClick={() => decide("changes-requested")}
-              className={buttonClasses("ghost", "md")}
+              className={buttonClasses("ghost")}
             >
               <X className="h-4 w-4" aria-hidden />
               Request changes
@@ -90,7 +90,7 @@ export function ReviewDetail({ entry }: { entry: ReviewEntry }) {
               type="button"
               disabled={busy}
               onClick={() => decide("approved")}
-              className={buttonClasses("primary", "md")}
+              className={buttonClasses("primary")}
             >
               <Check className="h-4 w-4" aria-hidden />
               Approve

@@ -1,5 +1,6 @@
 // Confirmation page after a member submits a referral.
 
+import { buttonClasses } from "~/components/ui/Button";
 import { Link } from "react-router";
 import { Check } from "lucide-react";
 import type { Route } from "./+types/refer.done";
@@ -33,13 +34,13 @@ export default function ReferDone() {
       <div className="flex items-center gap-3">
         <Link
           to="/refer"
-          className="rounded-full bg-foreground px-4 py-2 text-sm font-medium text-background hover:opacity-90"
+          className={buttonClasses("primary")}
         >
           Refer another partner
         </Link>
         <Link
           to="/"
-          className="rounded-full border border-os-container px-4 py-2 text-sm text-foreground hover:bg-os-container/30"
+          className={buttonClasses("secondary")}
         >
           Back to home
         </Link>

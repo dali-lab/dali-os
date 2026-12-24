@@ -161,7 +161,7 @@ export function DocsArticle({
       </div>
       {action ? (
         <div className="mt-8 border-t border-os-container pt-[18px]">
-          <Link to={action.to} className={buttonClasses("secondary", "sm")}>
+          <Link to={action.to} className={buttonClasses("secondary")}>
             <ExternalLink size={14} aria-hidden />
             {action.label}
           </Link>

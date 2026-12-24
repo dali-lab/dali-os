@@ -128,7 +128,7 @@ function AddMeetingWhiteboardModal({
           >
             Cancel
           </button>
-          <Button variant="primary" size="md"
+          <Button variant="primary"
             type="button"
             onClick={submit}
             disabled={submitting}

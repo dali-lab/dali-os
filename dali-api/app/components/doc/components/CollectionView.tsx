@@ -1,3 +1,4 @@
+import { buttonClasses } from "~/components/ui/Button";
 import { useEffect, useId, useState } from "react";
 import {
   BookOpen,
@@ -133,7 +134,7 @@ function ResourceOverlay({ item, onClose }: { item: Record<string, string>; onCl
             href={href}
             target={internal ? undefined : "_blank"}
             rel={internal ? undefined : "noopener noreferrer"}
-            className="os-btn-ghost inline-flex items-center gap-1.5 text-sm"
+            className={buttonClasses("ghost")}
           >
             Open original
             <ExternalLink className="h-3.5 w-3.5" aria-hidden />

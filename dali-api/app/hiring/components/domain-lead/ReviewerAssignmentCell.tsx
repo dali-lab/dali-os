@@ -185,14 +185,14 @@ export function ReviewerAssignmentCell({ domainApplicationId, reviews, cycleRevi
           <button
             onClick={addReviewer}
             disabled={!selectedReviewerId}
-            className={buttonClasses("primary", "xs")}
+            className={buttonClasses("primary", "sm")}
           >
             Add
           </button>
           <button
             type="button"
             onClick={() => { setAdding(false); setSelectedReviewerId(""); }}
-            className={buttonClasses("ghost", "xs")}
+            className={buttonClasses("ghost", "sm")}
           >
             Cancel
           </button>

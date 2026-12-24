@@ -27,7 +27,7 @@ export function NewTaskButton() {
   if (!canEdit) return null;
   if (planning) return <NewSplitButton onTask={() => newTask.open()} />;
   return (
-    <Button size="sm" className="shrink-0 whitespace-nowrap" disabled={boardKind === "AlumniOutreach" && !!outreach?.initiatives.every((i) => i.archived)} onClick={() => newTask.open()} aria-keyshortcuts="C">
+    <Button className="shrink-0" disabled={boardKind === "AlumniOutreach" && !!outreach?.initiatives.every((i) => i.archived)} onClick={() => newTask.open()} aria-keyshortcuts="C">
       <Plus className="h-3.5 w-3.5" aria-hidden />
       {boardKind === "AlumniOutreach" ? "Add alum" : "New task"}
       <kbd className={KBD}>C</kbd>
@@ -56,7 +56,7 @@ function NewSplitButton({ onTask }: { onTask: () => void }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const segment = buttonClasses("primary", "sm", "shrink-0 whitespace-nowrap");
+  const segment = buttonClasses("primary", "md", "shrink-0");
   return (
     <div className="inline-flex shrink-0 items-center" data-new-split>
       <button type="button" className={cn(segment, "rounded-r-none!")} onClick={onTask} aria-keyshortcuts="C">

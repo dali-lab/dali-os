@@ -122,7 +122,7 @@ export function AddResponseDialog({
             doneContent={
               <div className="flex flex-col items-center gap-3">
                 <p className="text-sm text-muted-foreground">Saved as {person.name}'s response.</p>
-                <Button variant="primary" size="sm" onClick={close}>
+                <Button variant="primary" onClick={close}>
                   Done
                 </Button>
               </div>

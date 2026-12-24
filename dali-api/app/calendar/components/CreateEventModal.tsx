@@ -845,7 +845,7 @@ export function CreateEventModal({
                 >
                   Cancel
                 </button>
-                <Button variant="primary" size="md"
+                <Button variant="primary"
                   type="submit"
                   disabled={!canSubmitEvent || eventFetcher.state !== "idle"}
                 >
@@ -1077,7 +1077,7 @@ export function CreateEventModal({
                 >
                   Cancel
                 </button>
-                <Button variant="primary" size="md"
+                <Button variant="primary"
                   type="submit"
                   disabled={!canSubmitMeeting}
                 >

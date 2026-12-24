@@ -90,12 +90,12 @@ export function LevelUpAction({
             targetLevel: tp.targetLevel,
           })
         }
-        className={buttonClasses("primary", "xs")}
+        className={buttonClasses("primary", "sm")}
       >
         Level Up → {tp.targetLevel}
       </button>
       {canDismiss && (
-        <button type="button" onClick={() => void dismiss()} className={buttonClasses("secondary", "xs")}>
+        <button type="button" onClick={() => void dismiss()} className={buttonClasses("secondary", "sm")}>
           Dismiss
         </button>
       )}

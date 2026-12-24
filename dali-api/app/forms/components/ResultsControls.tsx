@@ -103,7 +103,7 @@ export function CsvLink({
           : "Export the responses that match the current search and filters as CSV"
       }
     >
-      <a href={href} download className={buttonClasses("secondary", "sm", "h-8")}>
+      <a href={href} download className={buttonClasses("secondary", "md")}>
         <Download className="h-4 w-4" aria-hidden />
         {matching === undefined ? "Export" : `Export ${matching}`}
       </a>

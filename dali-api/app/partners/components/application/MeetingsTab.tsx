@@ -229,7 +229,7 @@ function LogMeetingForm({
       />
       {error && <p className="text-xs text-destructive">{error}</p>}
       <div className="flex gap-2">
-        <Button type="submit" variant="primary" size="sm" disabled={saving}>
+        <Button type="submit" variant="primary" disabled={saving}>
           {saving ? "Logging…" : "Log meeting"}
         </Button>
       </div>
@@ -282,10 +282,10 @@ function PendingRequestRow({
       </div>
       {canEdit && (
         <div className="flex shrink-0 gap-2">
-          <Button variant="primary" size="xs" onClick={() => void respond("accept")} disabled={busy !== null}>
+          <Button variant="primary" size="sm" onClick={() => void respond("accept")} disabled={busy !== null}>
             {busy === "accept" ? "Accepting…" : "Accept"}
           </Button>
-          <Button variant="secondary" size="xs" onClick={() => void respond("decline")} disabled={busy !== null}>
+          <Button variant="secondary" size="sm" onClick={() => void respond("decline")} disabled={busy !== null}>
             {busy === "decline" ? "Declining…" : "Decline"}
           </Button>
         </div>
@@ -385,7 +385,7 @@ function MeetingRow({
           />
           {error && <p className="text-xs text-destructive">{error}</p>}
           <div className="flex gap-2">
-            <Button variant="primary" size="sm" onClick={() => void saveDebrief()} disabled={saving}>
+            <Button variant="primary" onClick={() => void saveDebrief()} disabled={saving}>
               {saving ? "Saving…" : "Save debrief"}
             </Button>
             <button type="button" onClick={() => setDebriefOpen(false)} className="text-xs text-muted-foreground hover:underline">

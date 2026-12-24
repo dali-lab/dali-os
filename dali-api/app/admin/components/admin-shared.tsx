@@ -1,3 +1,4 @@
+import { buttonClasses } from "~/components/ui/Button";
 import { useState, useEffect, useRef } from "react";
 import { useFetcher } from "react-router";
 import { Shield, ChevronDown, X, Check, Plus, Briefcase, LogIn } from "lucide-react";
@@ -168,7 +169,7 @@ export function DomainLeadPicker({
           trigger={
             <button
               type="button"
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-muted text-muted-foreground hover:bg-muted"
+              className={buttonClasses("secondary", "sm")}
             >
               + Domain
               <ChevronDown className="w-3 h-3" />
@@ -347,7 +348,7 @@ export function ImpersonateButton({
             type="button"
             disabled={disabled || submitting}
             onClick={() => void handleClick()}
-            className={cn(actionBtn(), "disabled:cursor-not-allowed disabled:opacity-50")}
+            className={cn(buttonClasses("secondary"), "disabled:cursor-not-allowed disabled:opacity-50")}
           >
             <LogIn className={actionIcon} />
             Log in as
@@ -492,7 +493,7 @@ export function CorePicker({ member }: { member: Member }) {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-muted text-muted-foreground hover:bg-muted"
+          className={buttonClasses("secondary", "sm")}
         >
           <Plus className="w-3 h-3" />
           Title

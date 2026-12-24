@@ -1066,13 +1066,13 @@ function Header({
               aria-label="Application title"
               className="min-w-0 flex-1 font-heading text-xl font-bold"
             />
-            <button type="submit" className={buttonClasses("primary", "sm")}>
+            <button type="submit" className={buttonClasses("primary")}>
               Save
             </button>
             <button
               type="button"
               onClick={() => setEditing(false)}
-              className={buttonClasses("secondary", "sm")}
+              className={buttonClasses("secondary")}
             >
               Cancel
             </button>
@@ -1161,7 +1161,7 @@ function DetailsSection({
         <div className="flex justify-end">
           <button
             type="submit"
-            className={buttonClasses("primary", "sm")}
+            className={buttonClasses("primary")}
           >
             Save changes
           </button>
@@ -1274,10 +1274,10 @@ function DomainScopeEditRow({
         className="rounded-xl border bg-os-card py-2"
       />
       <div className="flex justify-end gap-2">
-        <button type="button" onClick={onCancel} className={buttonClasses("secondary", "sm")}>
+        <button type="button" onClick={onCancel} className={buttonClasses("secondary")}>
           Cancel
         </button>
-        <button type="submit" disabled={busy} className={buttonClasses("primary", "sm")}>
+        <button type="submit" disabled={busy} className={buttonClasses("primary")}>
           Save
         </button>
       </div>

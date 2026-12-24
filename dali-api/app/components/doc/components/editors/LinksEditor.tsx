@@ -223,7 +223,7 @@ function ResourceForm({
         <button type="button" className="dali-cmp-mini dali-cmp-cancel" onClick={onCancel}>
           Cancel
         </button>
-        <button type="button" className={buttonClasses("primary", "sm")} disabled={!canSubmit} onClick={submit}>
+        <button type="button" className={buttonClasses("primary")} disabled={!canSubmit} onClick={submit}>
           {submitLabel}
         </button>
       </div>
@@ -442,7 +442,7 @@ export function LinksEditor({
         </button>
         <button
           type="button"
-          className={buttonClasses("primary", "sm", "dali-cmp-done")}
+          className={buttonClasses("primary", "md", "dali-cmp-done")}
           onClick={() => {
             const commit = commitRef.current?.() ?? { kind: "skip" as const };
             if (commit.kind === "blocked") return;

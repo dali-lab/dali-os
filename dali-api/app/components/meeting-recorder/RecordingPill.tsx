@@ -90,7 +90,7 @@ export function RecordingPill() {
         {session.href ? (
           <Link
             to={session.href}
-            className={buttonClasses("primary", "sm")}
+            className={buttonClasses("primary")}
           >
             Finish in note
             <ArrowRight aria-hidden className="h-3 w-3" />

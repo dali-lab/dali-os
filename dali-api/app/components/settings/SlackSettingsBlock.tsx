@@ -75,7 +75,7 @@ export function SlackSettingsBlock({
       ) : (
         <fetcher.Form method="post" action={SLACK_ACTION}>
           <input type="hidden" name="intent" value="connect" />
-          <Button type="submit" variant="primary" size="sm" disabled={busy || !configured}>
+          <Button type="submit" variant="primary" disabled={busy || !configured}>
             {busy ? "Connecting…" : "Connect Slack"}
           </Button>
         </fetcher.Form>

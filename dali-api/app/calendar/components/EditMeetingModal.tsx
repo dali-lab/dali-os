@@ -626,7 +626,7 @@ export function EditMeetingModal({
 
       {ctx && !loadError && !ctx.meeting.editLockedReason && (
         <ModalFooter onCancel={onClose} cancelLabel="Cancel">
-          <Button variant="primary" size="md"
+          <Button variant="primary"
             type="button"
             onClick={save}
             disabled={!canSave}

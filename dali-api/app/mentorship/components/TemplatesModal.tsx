@@ -165,7 +165,7 @@ export function TemplatesModal({
           }`}
         >
           <div className="p-3 border-b border-border">
-            <Button variant="primary" size="md" type="button" onClick={createTemplate} disabled={busy} className="w-full">
+            <Button variant="primary" type="button" onClick={createTemplate} disabled={busy} className="w-full">
               <Plus className="w-4 h-4" aria-hidden />
               New template
             </Button>

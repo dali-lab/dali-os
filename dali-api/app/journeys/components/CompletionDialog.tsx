@@ -60,10 +60,10 @@ export function CompletionDialog({
       )}
       {open && <HuntSpotCard spot="journeys-module" onEnter={onClose} className="mt-6" />}
       <div className="mt-8 flex flex-wrap gap-3">
-        <Link to={basePath} className={buttonClasses("primary", "md")}>
+        <Link to={basePath} className={buttonClasses("primary")}>
           Back to journey
         </Link>
-        <button type="button" onClick={onClose} className={buttonClasses("ghost", "md")}>
+        <button type="button" onClick={onClose} className={buttonClasses("ghost")}>
           Stay here
         </button>
       </div>

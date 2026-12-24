@@ -192,7 +192,7 @@ function CodeCard({
         {code}
       </p>
       <div className="flex gap-2">
-        <button type="button" onClick={copy} className={buttonClasses("secondary", "sm")}>
+        <button type="button" onClick={copy} className={buttonClasses("secondary")}>
           {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
           {copied ? "Copied" : "Copy"}
         </button>
@@ -202,7 +202,7 @@ function CodeCard({
             onEnter?.();
             openActivity({ id: huntId, prefill: code });
           }}
-          className={cn(buttonClasses("primary", "sm"), "flex-1")}
+          className={cn(buttonClasses("primary"), "flex-1")}
         >
           Enter code
         </button>

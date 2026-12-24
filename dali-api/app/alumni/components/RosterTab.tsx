@@ -228,12 +228,12 @@ export function RosterTab({ rows }: { rows: RosterRow[] }) {
                     actions={
                       <>
                         {query.trim() && (
-                          <Button size="sm" variant="secondary" onClick={() => setQuery("")}>
+                          <Button variant="secondary" onClick={() => setQuery("")}>
                             Clear search
                           </Button>
                         )}
                         {stage && (
-                          <Button size="sm" variant="ghost" onClick={() => setStageParam("")}>
+                          <Button variant="ghost" onClick={() => setStageParam("")}>
                             Show every stage
                           </Button>
                         )}

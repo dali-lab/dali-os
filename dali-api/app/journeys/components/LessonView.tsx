@@ -40,14 +40,14 @@ export function LessonView({
   let finalAction;
   if (hasLab(mod)) {
     finalAction = (
-      <button type="button" onClick={onOpenLab} className={buttonClasses("primary", "md")}>
+      <button type="button" onClick={onOpenLab} className={buttonClasses("primary")}>
         <FlaskConical className="h-4 w-4" aria-hidden />
         Open the lab
       </button>
     );
   } else if (mod.quiz) {
     finalAction = (
-      <button type="button" onClick={onOpenQuiz} className={buttonClasses("primary", "md")}>
+      <button type="button" onClick={onOpenQuiz} className={buttonClasses("primary")}>
         <ListChecks className="h-4 w-4" aria-hidden />
         Take the quiz
       </button>
@@ -56,7 +56,7 @@ export function LessonView({
     finalAction = (
       <span className="inline-flex items-center gap-2">
         <CoinBadge reason="journey_step" />
-        <button type="button" onClick={onComplete} disabled={completing} className={buttonClasses("primary", "md")}>
+        <button type="button" onClick={onComplete} disabled={completing} className={buttonClasses("primary")}>
           <Check className="h-4 w-4" aria-hidden />
           Mark module complete
         </button>
@@ -64,7 +64,7 @@ export function LessonView({
     );
   } else {
     finalAction = (
-      <Link to={backHref} className={buttonClasses("secondary", "md")}>
+      <Link to={backHref} className={buttonClasses("secondary")}>
         Back to journey
       </Link>
     );
@@ -88,7 +88,7 @@ export function LessonView({
         </div>
         <footer className="mt-14 flex items-center justify-between gap-4 border-t border-os-container pt-6">
           {pageIndex > 0 ? (
-            <button type="button" onClick={() => onPageChange(pageIndex - 1)} className={buttonClasses("ghost", "md")}>
+            <button type="button" onClick={() => onPageChange(pageIndex - 1)} className={buttonClasses("ghost")}>
               <ArrowLeft className="h-4 w-4" aria-hidden />
               Previous
             </button>
@@ -98,7 +98,7 @@ export function LessonView({
           {isLast ? (
             finalAction
           ) : (
-            <button type="button" onClick={() => onPageChange(pageIndex + 1)} className={buttonClasses("secondary", "md")}>
+            <button type="button" onClick={() => onPageChange(pageIndex + 1)} className={buttonClasses("secondary")}>
               Next page
               <ArrowRight className="h-4 w-4" aria-hidden />
             </button>

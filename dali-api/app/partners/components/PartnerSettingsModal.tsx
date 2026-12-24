@@ -199,7 +199,7 @@ function FollowUpSection({ data, onSaved }: { data: SettingsData; onSaved: () =>
         </span>
       </div>
       {save.data?.error && <p className="text-sm text-destructive">{save.data.error}</p>}
-      <Button type="submit" variant="primary" size="sm" disabled={save.state !== "idle"} className="self-end">
+      <Button type="submit" variant="primary" disabled={save.state !== "idle"} className="self-end">
         {save.state !== "idle" ? "Saving…" : "Save"}
       </Button>
     </save.Form>
@@ -240,7 +240,7 @@ function MaintenancePricesSection({
         ))}
       </div>
       {save.data?.error && <p className="text-sm text-destructive">{save.data.error}</p>}
-      <Button type="submit" variant="primary" size="sm" disabled={save.state !== "idle"} className="self-end">
+      <Button type="submit" variant="primary" disabled={save.state !== "idle"} className="self-end">
         {save.state !== "idle" ? "Saving…" : "Save prices"}
       </Button>
     </save.Form>

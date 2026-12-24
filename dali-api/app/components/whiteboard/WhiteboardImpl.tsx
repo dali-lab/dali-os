@@ -1,3 +1,4 @@
+import { buttonClasses } from "~/components/ui/Button";
 import "@excalidraw/excalidraw/index.css";
 import { Z } from "~/components/ui/z";
 import "./whiteboard.css";
@@ -278,7 +279,7 @@ export default function WhiteboardImpl(props: WhiteboardEditorProps) {
               type="button"
               onClick={() => setDiagramOpen(true)}
               title="Insert a diagram from Mermaid"
-              className="ml-2 inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1.5 text-sm text-os-grey shadow-sm transition-colors hover:bg-os-hover"
+              className={buttonClasses("secondary", "md", "ml-2")}
             >
               <Workflow className="h-4 w-4" /> Insert diagram
             </button>

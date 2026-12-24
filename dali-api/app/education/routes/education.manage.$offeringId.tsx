@@ -149,7 +149,7 @@ export default function ManageOffering() {
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <Link to={`/education/${offering.id}/hub?as=student`} className={buttonClasses("ghost", "sm")}>
+          <Link to={`/education/${offering.id}/hub?as=student`} className={buttonClasses("ghost")}>
             Student view
           </Link>
           {stage === "Draft" && !offering.closedOutAt && (
@@ -162,7 +162,7 @@ export default function ManageOffering() {
               <Form method="post">
                 <input type="hidden" name="intent" value="set-status" />
                 <input type="hidden" name="status" value="Published" />
-                <Button type="submit" size="sm" disabled={left > 0} title={left > 0 ? "Finish the setup checklist first" : undefined}>
+                <Button type="submit" disabled={left > 0} title={left > 0 ? "Finish the setup checklist first" : undefined}>
                   Publish
                 </Button>
               </Form>
@@ -172,13 +172,13 @@ export default function ManageOffering() {
             <Form method="post">
               <input type="hidden" name="intent" value="set-status" />
               <input type="hidden" name="status" value="Draft" />
-              <Button type="submit" variant="secondary" size="sm">
+              <Button type="submit" variant="secondary">
                 Unpublish
               </Button>
             </Form>
           )}
           {stage === "Ended" && (
-            <Button type="button" size="sm" onClick={() => setSection("closeout")}>
+            <Button type="button" onClick={() => setSection("closeout")}>
               Close out
             </Button>
           )}
@@ -193,7 +193,7 @@ export default function ManageOffering() {
               })}
             >
               <input type="hidden" name="intent" value="reopen-offering" />
-              <Button type="submit" variant="secondary" size="sm">
+              <Button type="submit" variant="secondary">
                 Reopen
               </Button>
             </Form>

@@ -244,7 +244,7 @@ export default function PortalSettings({ actionData }: Route.ComponentProps) {
             <TimeZoneField defaultValue={me.timeZone} />
             {fieldError("timeZone")}
           </div>
-          <Button type="submit" variant="primary" size="md" className="self-start" disabled={savingProfile}>
+          <Button type="submit" variant="primary" className="self-start" disabled={savingProfile}>
             {savingProfile ? "Saving…" : "Save profile"}
           </Button>
         </Form>

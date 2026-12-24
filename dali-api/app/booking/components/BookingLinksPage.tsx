@@ -45,11 +45,11 @@ export function BookingPageBar({ url, onCopy }: { url: string; onCopy: () => voi
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <span className="text-sm text-os-grey">Your booking page</span>
         <code className="truncate rounded-lg bg-os-raised px-2.5 py-1 text-[13px] text-foreground border border-os-container">{shortUrl(url)}</code>
-        <Button variant="ghost" size="sm" onClick={onCopy}>
+        <Button variant="ghost" onClick={onCopy}>
           Copy
         </Button>
       </div>
-      <Link to={NEW_LINK_PATH} className={buttonClasses("primary", "sm")}>
+      <Link to={NEW_LINK_PATH} className={buttonClasses("primary")}>
         <Plus className={chrome.actionIcon} /> New link
       </Link>
     </div>
@@ -78,11 +78,11 @@ function LinkRow({
         {paused ? <Pill size="sm">Paused</Pill> : upcomingLabel(link.upcomingCount)}
       </span>
       {paused ? (
-        <Button variant="secondary" size="sm" onClick={() => actions.setPaused(link.id, false)}>
+        <Button variant="secondary" onClick={() => actions.setPaused(link.id, false)}>
           Resume
         </Button>
       ) : (
-        <Button variant="secondary" size="sm" onClick={() => actions.copyLink(link.url)}>
+        <Button variant="secondary" onClick={() => actions.copyLink(link.url)}>
           Copy link
         </Button>
       )}
@@ -203,7 +203,7 @@ function FirstVisit({
           <Button onClick={onCreateGeneral} disabled={creating}>
             Create a General meeting link
           </Button>
-          <Link to={NEW_LINK_PATH} className={buttonClasses("secondary", "md")}>
+          <Link to={NEW_LINK_PATH} className={buttonClasses("secondary")}>
             Start from scratch
           </Link>
         </div>

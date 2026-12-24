@@ -147,7 +147,7 @@ export function DecisionEmailPreviewModal({ recipient, type, email, slot, dates,
           <button
             type="button"
             onClick={onClose}
-            className="px-3 py-2 text-sm font-medium text-foreground/80 bg-card border border-border rounded-md hover:bg-muted/50"
+            className={buttonClasses("secondary")}
           >
             Close
           </button>
@@ -199,7 +199,7 @@ export function RoomHoldConflictModal({ conflicts, timezone, saving, onKeep, onO
           type="button"
           onClick={onOverride}
           disabled={saving}
-          className={buttonClasses('destructive', 'md')}
+          className={buttonClasses('destructive')}
         >
           {saving ? 'Releasing…' : 'Release them and hold the rooms'}
         </button>
@@ -297,14 +297,14 @@ export function CompleteConfirmModal({ cycleId, onClose, onCompleted, onError }:
             <div className="flex justify-end gap-2 pt-2">
               <button
                 onClick={onClose}
-                className="px-3 py-2 text-sm font-medium text-foreground/80 bg-card border border-border rounded-md hover:bg-muted/50"
+                className={buttonClasses("secondary")}
               >
                 Go back
               </button>
               <button
                 onClick={forceComplete}
                 disabled={submitting}
-                className="px-3 py-2 text-sm font-medium text-destructive bg-destructive/10 border border-destructive/40 rounded-md hover:bg-destructive/15 disabled:opacity-50"
+                className={buttonClasses("secondary", "md", undefined, false, "danger")}
               >
                 {submitting ? 'Closing...' : 'Force Close'}
               </button>

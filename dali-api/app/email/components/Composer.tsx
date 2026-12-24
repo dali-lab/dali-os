@@ -373,11 +373,11 @@ export function Composer({
               : liveSuggestion.text}
           </p>
           <div className="flex items-center gap-2">
-            <Button size="xs" onClick={acceptSuggestion}>
+            <Button size="sm" onClick={acceptSuggestion}>
               <Check className="h-3.5 w-3.5" />
               Use edit
             </Button>
-            <Button variant="ghost" size="xs" onClick={() => setSuggestion(null)}>
+            <Button variant="ghost" size="sm" onClick={() => setSuggestion(null)}>
               <X className="h-3.5 w-3.5" />
               Dismiss
             </Button>
@@ -485,10 +485,10 @@ export function Composer({
         )}
         <div className="ml-auto flex items-center gap-2">
           <IconButton label="Discard draft" icon={Trash2} tone="destructive" onClick={discard} disabled={busy} />
-          <Button variant="secondary" size="sm" onClick={() => submit("saveDraft")} disabled={busy}>
+          <Button variant="secondary" onClick={() => submit("saveDraft")} disabled={busy}>
             Save draft
           </Button>
-          <Button size="sm" onClick={() => submit("send")} disabled={busy || aiBusy || uploading > 0 || !to.trim()}>
+          <Button onClick={() => submit("send")} disabled={busy || aiBusy || uploading > 0 || !to.trim()}>
             <Send className="h-3.5 w-3.5" />
             Send
           </Button>

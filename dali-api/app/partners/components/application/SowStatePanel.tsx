@@ -55,12 +55,12 @@ export function SowStatePanel({
           <p className="text-sm text-os-grey">{STATE_HINT[sowState]}</p>
         </div>
         {canEdit && sowState === "Draft" && (
-          <Button variant="primary" size="sm" onClick={() => void move("Shared")} disabled={moving}>
+          <Button variant="primary" onClick={() => void move("Shared")} disabled={moving}>
             {moving ? "Sharing…" : "Share with partner"}
           </Button>
         )}
         {canEdit && sowState === "Shared" && (
-          <Button variant="secondary" size="sm" onClick={() => void move("Accepted")} disabled={moving}>
+          <Button variant="secondary" onClick={() => void move("Accepted")} disabled={moving}>
             {moving ? "Saving…" : "Mark accepted"}
           </Button>
         )}

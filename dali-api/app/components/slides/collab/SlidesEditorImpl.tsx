@@ -681,7 +681,7 @@ function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canMo
             ) : deletedHere ? (
               <DeletedSlideNotice by={snap.deletedBy[selectedId!] ?? null} onRestore={() => undeleteSlide(deck.doc, selectedId!)} />
             ) : (
-              <EmptyState art="blank-slide" title="No slides yet" actions={<Button size="sm" onClick={() => add("title")}>New slide</Button>}>Slides added to this deck show up here and in the strip.</EmptyState>
+              <EmptyState art="blank-slide" title="No slides yet" actions={<Button onClick={() => add("title")}>New slide</Button>}>Slides added to this deck show up here and in the strip.</EmptyState>
             )}
           </div>
           )}

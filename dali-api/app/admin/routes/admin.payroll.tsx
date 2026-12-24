@@ -291,7 +291,7 @@ export default function PayrollReconcile() {
         actions={
           <>
             <TermFilter terms={data.terms} selected={data.selected} />
-            <button type="button" className="os-add-btn py-2" onClick={() => setUploadOpen(true)}>
+            <button type="button" className={buttonClasses("secondary")} onClick={() => setUploadOpen(true)}>
               <Upload className="h-4 w-4" strokeWidth={2.5} /> Import TimesheetX
             </button>
             {hasData && (
@@ -301,7 +301,7 @@ export default function PayrollReconcile() {
                   download
                   data-discover="false"
                   aria-label="Export CSV"
-                  className={buttonClasses("primary", "sm")}
+                  className={buttonClasses("primary")}
                 >
                   <Download className="h-4 w-4" /> Export
                 </a>
@@ -332,7 +332,7 @@ export default function PayrollReconcile() {
           <button
             type="button"
             onClick={() => setUploadOpen(true)}
-            className="os-add-btn mt-5 py-2"
+            className={buttonClasses("secondary", "md", "mt-5")}
           >
             <Upload className="h-4 w-4" strokeWidth={2.5} /> Upload CSV
           </button>
@@ -551,10 +551,10 @@ function ChartStringEntry({
         aria-label={`Chart string for ${projectName}`}
         className="w-60"
       />
-      <Button variant="primary" size="sm" type="submit" disabled={saving}>
+      <Button variant="primary" type="submit" disabled={saving}>
         {saving ? "Saving…" : "Save"}
       </Button>
-      <button type="button" onClick={() => setEditing(false)} className={actionBtn()}>
+      <button type="button" onClick={() => setEditing(false)} className={buttonClasses("secondary")}>
         Cancel
       </button>
       {result && !result.ok && <span className="w-full text-xs text-destructive">{result.error}</span>}

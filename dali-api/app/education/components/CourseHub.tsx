@@ -206,7 +206,7 @@ export function CourseHub({
                   </p>
                 )}
               </div>
-              <Link to={journey.href} className={cn(buttonClasses("primary", "sm"), "shrink-0")}>
+              <Link to={journey.href} className={cn(buttonClasses("primary"), "shrink-0")}>
                 {journey.started ? "Continue journey" : "Start journey"}
               </Link>
             </section>
@@ -219,7 +219,7 @@ export function CourseHub({
               </p>
               <a
                 href={`/education/certificates/${data.myCertificateId}`}
-                className={buttonClasses("primary", "sm") + " shrink-0"}
+                className={buttonClasses("primary") + " shrink-0"}
               >
                 View certificate
               </a>
@@ -449,7 +449,7 @@ function NewPostForm() {
       />
       <FormError error={error} />
       <div className="mt-2">
-        <Button type="submit" size="sm" disabled={pending}>
+        <Button type="submit" disabled={pending}>
           {pending ? "Posting…" : "Post"}
         </Button>
       </div>
@@ -576,10 +576,10 @@ function ReplyForm({ parentId }: { parentId: string }) {
       />
       <FormError error={error} />
       <div className="flex gap-2">
-        <Button type="submit" size="sm" variant="secondary" disabled={pending}>
+        <Button type="submit" variant="secondary" disabled={pending}>
           {pending ? "Replying…" : "Reply"}
         </Button>
-        <Button type="button" size="sm" variant="ghost" onClick={() => setOpen(false)}>
+        <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
           Cancel
         </Button>
       </div>
@@ -625,7 +625,7 @@ function SessionCheckInButton({
   }
   return (
     <div className="flex flex-col items-end gap-1">
-      <Button type="button" size="sm" onClick={checkIn} disabled={submitting}>
+      <Button type="button" onClick={checkIn} disabled={submitting}>
         {submitting ? "Checking in…" : "Check in"}
       </Button>
       {error && <span className="text-[11px] text-destructive">{error}</span>}
@@ -774,7 +774,7 @@ function SessionTimeline({
                 <span key={m.id} className="inline-flex items-center gap-2">
                   {m.done && <Check className="h-3 w-3 text-os-green" aria-label="Finished" />}
                   <span className="text-foreground">{m.title}</span>
-                  <Link to={m.href} className={buttonClasses("secondary", "sm")}>
+                  <Link to={m.href} className={buttonClasses("secondary")}>
                     {m.done ? "Review module" : "Start module"}
                   </Link>
                 </span>
@@ -836,7 +836,7 @@ function SessionTimeline({
             <div className="flex items-center gap-1">
               <IconButton label={view === "week" ? "Previous week" : "Previous month"} icon={ChevronLeft} onClick={() => step(-1)} />
               <IconButton label={view === "week" ? "Next week" : "Next month"} icon={ChevronRight} onClick={() => step(1)} />
-              <Button variant="ghost" size="sm" onClick={() => setFocusDay(today)}>
+              <Button variant="ghost" onClick={() => setFocusDay(today)}>
                 Today
               </Button>
               <h3 className="ml-2 font-heading text-[17px] font-semibold text-foreground">

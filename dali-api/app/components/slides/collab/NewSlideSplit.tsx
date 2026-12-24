@@ -59,7 +59,7 @@ export function NewSlideSplit({
 }) {
   return (
     <div className={cn("flex items-center", className)}>
-      <Button variant={variant} size="sm" className="min-w-0 flex-1" onClick={() => onAdd(layoutId ?? "content")}>
+      <Button variant={variant} className="min-w-0 flex-1" onClick={() => onAdd(layoutId ?? "content")}>
         <Plus className="h-3.5 w-3.5" aria-hidden />
         New slide
       </Button>

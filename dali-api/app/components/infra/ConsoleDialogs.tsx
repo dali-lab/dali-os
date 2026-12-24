@@ -70,7 +70,7 @@ export function RemovalsDialog({ open, onClose, people }: { open: boolean; onClo
                   {p.lastTerm ? ` · last staffed in ${p.lastTerm}` : ""}
                 </span>
               </span>
-              <Button variant="secondary" size="sm" disabled={busy} onClick={() => remove(p)}>
+              <Button variant="secondary" disabled={busy} onClick={() => remove(p)}>
                 Remove
               </Button>
             </li>
@@ -306,7 +306,6 @@ export function AssignDialog({
             </span>
             <Button
               variant="secondary"
-              size="sm"
               disabled={busy}
               onClick={() =>
                 run(
@@ -356,7 +355,7 @@ export function OrgsDialog({
                     : "A token is saved and no project uses it"}
               </span>
             </span>
-            <Button variant="secondary" size="sm" onClick={() => onLink(o)}>
+            <Button variant="secondary" onClick={() => onLink(o)}>
               {o.reason === "no-token" ? "Paste token" : "Link"}
             </Button>
           </li>

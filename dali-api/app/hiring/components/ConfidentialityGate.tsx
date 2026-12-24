@@ -57,7 +57,7 @@ export function ConfidentialityGate({
       </p>
       <Link
         to={href}
-        className={buttonClasses("primary", "md")}
+        className={buttonClasses("primary")}
       >
         Sign agreement
       </Link>

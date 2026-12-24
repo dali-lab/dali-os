@@ -122,11 +122,10 @@ export function PlanBlock({
           {error && <p className="mr-auto text-xs text-destructive">{error}</p>}
           {dirty && spotsFields && (
             <>
-              <Button variant="ghost" size="sm" disabled={savingSpots} onClick={() => setDraft(spots)}>
+              <Button variant="ghost" disabled={savingSpots} onClick={() => setDraft(spots)}>
                 Cancel
               </Button>
               <Button
-                size="sm"
                 disabled={savingSpots}
                 onClick={() =>
                   post(spotsFetcher, spotsFields, {

@@ -129,19 +129,19 @@ export function PresenterView({
         )}
         <span className="flex items-center gap-1 text-os-grey">
           Elapsed <span className="tabular-nums text-os-fg">{formatElapsed(now - base)}</span>
-          <Button variant="ghost" size="xs" onClick={() => setBase(Date.now())}>
+          <Button variant="ghost" size="sm" onClick={() => setBase(Date.now())}>
             Reset
           </Button>
         </span>
         <span className="ml-auto text-os-grey">{clock}</span>
         {followerCount != null && <span className="text-os-grey">{followerCount} following</span>}
         {shareUrl && (
-          <Button variant="secondary" size="xs" onClick={copy}>
+          <Button variant="secondary" size="sm" onClick={copy}>
             {copied ? "Copied" : "Copy link"}
           </Button>
         )}
         {actions}
-        <Button variant="destructive" size="xs" onClick={onEnd}>
+        <Button variant="destructive" size="sm" onClick={onEnd}>
           End
         </Button>
       </header>
@@ -154,11 +154,11 @@ export function PresenterView({
             {overlay}
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="secondary" size="sm" disabled={index <= 0 && here.step <= 0} onClick={() => move("prev")}>
+            <Button variant="secondary" disabled={index <= 0 && here.step <= 0} onClick={() => move("prev")}>
               <ChevronLeft className="h-4 w-4" aria-hidden />
               Back
             </Button>
-            <Button variant="primary" size="sm" disabled={!nextId} onClick={() => move("next")}>
+            <Button variant="primary" disabled={!nextId} onClick={() => move("next")}>
               {stepNext ? "Next step" : "Next slide"}
               <ChevronRight className="h-4 w-4" aria-hidden />
             </Button>
@@ -195,10 +195,10 @@ export function PresenterView({
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wide text-os-grey">Notes</span>
             <span className="flex items-center gap-1">
-              <Button variant="ghost" size="xs" aria-label="Smaller notes" disabled={noteSize <= NOTES_MIN} onClick={() => setNoteSize((s) => s - 2)}>
+              <Button variant="ghost" size="sm" aria-label="Smaller notes" disabled={noteSize <= NOTES_MIN} onClick={() => setNoteSize((s) => s - 2)}>
                 A−
               </Button>
-              <Button variant="ghost" size="xs" aria-label="Larger notes" disabled={noteSize >= NOTES_MAX} onClick={() => setNoteSize((s) => s + 2)}>
+              <Button variant="ghost" size="sm" aria-label="Larger notes" disabled={noteSize >= NOTES_MAX} onClick={() => setNoteSize((s) => s + 2)}>
                 A+
               </Button>
             </span>

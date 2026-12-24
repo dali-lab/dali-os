@@ -2,7 +2,7 @@ import { useId, type ReactNode } from "react";
 import { Form } from "react-router";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 
 // Every "add X" on the manage page opens one of these instead of expanding a
 // form under the list. Inline composers pushed the content you were reading out
@@ -57,7 +57,7 @@ export function AddFormModal({
         ))}
         {children}
         <div className="flex items-center justify-end gap-2 pt-2">
-          <button type="button" onClick={onClose} className="os-btn-ghost">
+          <button type="button" onClick={onClose} className={buttonClasses("ghost")}>
             Cancel
           </button>
           <Button type="submit">{submitLabel}</Button>

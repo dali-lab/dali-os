@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { ImagePlus } from "lucide-react";
 import { modalCardClass } from "~/components/os-chrome";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { CARD_COLORS, COVER_PATTERNS, CoverTile, buildCoverUrl, cardColorHex, parseCover } from "./CoverPattern";
 
@@ -137,7 +137,7 @@ export function CoverStudio({
             type="button"
             disabled={working}
             onClick={() => setCover("")}
-            className="ml-auto rounded-lg border border-os-container px-3 py-1 text-sm text-foreground hover:bg-os-hover disabled:opacity-60"
+            className={buttonClasses("secondary", "md", "ml-auto")}
           >
             Remove cover
           </button>
@@ -170,7 +170,7 @@ export function CoverStudio({
         cancelDisabled={working}
         className="!mt-4 max-md:sticky max-md:-bottom-[20px] max-md:z-10 max-md:-mx-[20px] max-md:-mb-[20px] max-md:bg-os-raised max-md:px-[20px] max-md:py-3 max-md:shadow-[0_-1px_0_var(--color-os-container)]"
       >
-        <Button variant="primary" size="sm" disabled={working || submitDisabled} onClick={submit}>
+        <Button variant="primary" disabled={working || submitDisabled} onClick={submit}>
           {submitLabel}
         </Button>
       </ModalFooter>

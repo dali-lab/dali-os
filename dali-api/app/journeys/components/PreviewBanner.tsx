@@ -12,7 +12,7 @@ export function PreviewBanner({ editHref }: { editHref: string }) {
           Nothing you do here is saved.
         </span>
       </p>
-      <Link to={editHref} className={buttonClasses("secondary", "sm")}>
+      <Link to={editHref} className={buttonClasses("secondary")}>
         <Pencil className="h-3.5 w-3.5" aria-hidden />
         Back to editor
       </Link>

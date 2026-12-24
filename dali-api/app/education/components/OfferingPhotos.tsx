@@ -80,7 +80,6 @@ export function OfferingPhotosField({ photos }: { photos: OfferingPhoto[] }) {
         <Button
           type="button"
           variant="secondary"
-          size="sm"
           disabled={uploading || keys.length >= MAX_PHOTOS}
           onClick={() => fileRef.current?.click()}
         >

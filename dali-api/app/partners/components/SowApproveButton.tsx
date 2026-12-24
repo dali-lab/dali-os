@@ -30,7 +30,7 @@ export function SowApproveButton({ label }: { label: "Approve" | "Approve change
   return (
     <div className="flex flex-col items-end gap-1">
       <Tooltip content={SOW_APPROVE_TOOLTIP} variant="rich">
-        <Button size="md" onClick={onClick} disabled={busy}>
+        <Button onClick={onClick} disabled={busy}>
           {label}
         </Button>
       </Tooltip>

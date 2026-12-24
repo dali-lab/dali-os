@@ -32,7 +32,7 @@ export function TransitionPreview({ previous, slide, themeId, onClose }: { previ
         />
       </div>
       <div className="mt-3 flex justify-end">
-        <Button variant="secondary" size="sm" onClick={() => setRun((n) => n + 1)}>
+        <Button variant="secondary" onClick={() => setRun((n) => n + 1)}>
           Play again
         </Button>
       </div>

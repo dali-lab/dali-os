@@ -7,7 +7,7 @@ import { cn } from "~/lib/cn";
 import { buttonClasses } from "~/components/ui/Button";
 import { deckUrl, presenterUrl, presentUrl } from "./urls";
 
-const SEGMENT = buttonClasses("primary", "sm", "h-8");
+const SEGMENT = buttonClasses("primary", "md");
 
 export interface PresentMenuProps {
   pageId: string;

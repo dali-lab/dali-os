@@ -77,7 +77,7 @@ export function CalendarsPanel({
   const card = cn(panel, cardPad);
   // The design's rounded action pill, one size down — these sit beside a section
   // heading and inside a card, not on a page header.
-  const action = buttonClasses("primary", "sm", "shrink-0");
+  const action = buttonClasses("primary", "md", "shrink-0");
 
   return (
     <div className="flex w-full flex-col gap-7">
@@ -264,7 +264,7 @@ function AddCalendarForm({ linkId }: { linkId: string }) {
         <button
           type="submit"
           disabled={name.trim() === "" || fetcher.state !== "idle"}
-          className="rounded-md border border-border px-2 py-1 text-xs text-foreground hover:bg-muted disabled:opacity-50"
+          className={buttonClasses("secondary", "sm")}
         >
           Add
         </button>
@@ -511,7 +511,7 @@ function SubCalendarPanelRow({
           <button
             type="submit"
             form={renameFormId}
-            className="rounded-md border border-border px-2 py-0.5 text-xs text-foreground hover:bg-muted"
+            className={buttonClasses("secondary", "sm")}
           >
             Save
           </button>

@@ -322,7 +322,7 @@ export function CertificateTemplateEditor({
             <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3">
               <p className="text-xs font-semibold text-muted-foreground">Add field</p>
               {availableKeys.map((key) => (
-                <Button key={key} type="button" variant="secondary" size="sm" className="justify-start" onClick={() => addField(key)}>
+                <Button key={key} type="button" variant="secondary" className="justify-start" onClick={() => addField(key)}>
                   {CERTIFICATE_FIELD_LABELS[key]}
                 </Button>
               ))}
@@ -353,7 +353,7 @@ export function CertificateTemplateEditor({
           </div>
 
           {selected.length > 0 && (
-            <Button type="button" variant="secondary" size="sm" onClick={removeSelected}>
+            <Button type="button" variant="secondary" onClick={removeSelected}>
               <Trash2 className="h-3.5 w-3.5" aria-hidden />
               {selected.length > 1 ? "Remove fields" : "Remove field"}
             </Button>

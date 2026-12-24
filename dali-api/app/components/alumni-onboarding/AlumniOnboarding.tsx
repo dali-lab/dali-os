@@ -106,10 +106,10 @@ function useRowSave(onSaved: () => void) {
 function EditorActions({ saving, onCancel, label = "Save" }: { saving: boolean; onCancel: () => void; label?: string }) {
   return (
     <div className="flex items-center gap-2">
-      <Button type="submit" size="sm" disabled={saving}>
+      <Button type="submit" disabled={saving}>
         {label}
       </Button>
-      <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
+      <Button type="button" variant="ghost" onClick={onCancel}>
         Cancel
       </Button>
     </div>
@@ -149,7 +149,7 @@ function AddChip({
         type="button"
         disabled={disabled}
         onClick={() => setAdding(true)}
-        className="inline-flex items-center rounded-lg border border-dashed border-os-container-hi px-3 py-1.5 text-sm text-os-muted transition-colors hover:text-foreground disabled:opacity-50"
+        className={buttonClasses("secondary")}
       >
         + {label}
       </button>
@@ -173,7 +173,7 @@ function AddChip({
         }}
         className="h-8 w-44"
       />
-      <Button type="button" size="sm" onClick={commit}>
+      <Button type="button" onClick={commit}>
         Add
       </Button>
     </span>
@@ -300,7 +300,7 @@ function JobRow({ job, last }: { job: WorkJob; last?: boolean }) {
           <remove.Form method="post">
             <input type="hidden" name="intent" value="remove-work" />
             <input type="hidden" name="id" value={job.id} />
-            <Button type="submit" size="sm" variant="ghost" disabled={remove.state !== "idle"}>
+            <Button type="submit" variant="ghost" disabled={remove.state !== "idle"}>
               Remove this job
             </Button>
           </remove.Form>
@@ -822,7 +822,7 @@ function DoneStep({ data }: { data: OnboardingView }) {
         <Link to="/" className={buttonClasses("primary", "md", undefined, true)}>
           Go to DALI OS
         </Link>
-        <Link to="/profile" className={buttonClasses("ghost", "md")}>
+        <Link to="/profile" className={buttonClasses("ghost")}>
           Edit profile
         </Link>
       </div>
@@ -855,7 +855,7 @@ function ProfileCard({ data }: { data: OnboardingView }) {
 
 function FinishLater({ next }: { next: string | null }) {
   return (
-    <Link to={onboardingExitPath(next)} className={buttonClasses("ghost", "md")}>
+    <Link to={onboardingExitPath(next)} className={buttonClasses("ghost")}>
       Finish later
       <X className="size-4" aria-hidden />
     </Link>

@@ -42,7 +42,7 @@ export function PlanningProjectModal({ onClose, ...props }: PlanningProjectProps
         <Link to={`/projects/${project.id}`} className="text-sm font-medium text-os-accent hover:underline">
           Open project →
         </Link>
-        <Button variant="ghost" size="sm" onClick={onClose}>
+        <Button variant="ghost" onClick={onClose}>
           Close
         </Button>
       </div>

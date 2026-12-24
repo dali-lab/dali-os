@@ -97,11 +97,11 @@ export default function CoffeeChat() {
         )}
 
         <div className="flex flex-wrap gap-2">
-          <Link to={`/members/${chat.other.id}`} className={buttonClasses(chat.status === "Accepted" ? "primary" : "secondary", "md")}>
+          <Link to={`/members/${chat.other.id}`} className={buttonClasses(chat.status === "Accepted" ? "primary" : "secondary")}>
             View profile
           </Link>
           {chat.status === "Accepted" && chat.other.email && (
-            <a href={`mailto:${chat.other.email}`} className={buttonClasses("secondary", "md")}>
+            <a href={`mailto:${chat.other.email}`} className={buttonClasses("secondary")}>
               Email {firstName}
             </a>
           )}
