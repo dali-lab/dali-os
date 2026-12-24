@@ -295,7 +295,7 @@ export function TaskComposer({
         </div>
         {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
         <div className="flex items-center gap-2">
-          <span className={cn("ml-auto pr-1.5 text-xs", error ? "text-os-danger" : "text-muted-foreground")} role={error ? "alert" : undefined}>
+          <span className={cn("ml-auto pr-1.5 text-xs", error ? "text-os-red" : "text-muted-foreground")} role={error ? "alert" : undefined}>
             {error ?? "Esc to cancel"}
           </span>
           <button type="button" onClick={() => void submit()} disabled={!canSubmit} className={buttonClasses("primary", "sm")}>

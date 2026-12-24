@@ -792,7 +792,7 @@ the hub's band through a view transition (`hub-band`, `hub-title`,
 ## 10. Accessibility
 
 - Focus: fields show the accent border (`SearchInput` a soft accent ring),
-  buttons a 2px accent ring. Never remove focus without a replacement.
+  buttons a 2px `os-focus` ring with a 2px gap. Never remove focus without a replacement.
 - Icon-only controls need a label (`IconButton` requires one).
 - Clickable cards are real links or buttons.
 - Touch targets are 40px on touch screens. `IconButton`, `Button` `sm`/`xs`,

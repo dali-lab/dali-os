@@ -190,7 +190,7 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
             {reuse ? ` It reuses the ${seasonName(reuse.termCode)} form, so last term's questions and columns carry over.` : ""}
           </p>
           {openingForm && (
-            <div className="mt-4 inline-flex items-center gap-3 rounded-os-field border border-os-container bg-os-bg px-3 py-2 text-sm">
+            <div className="mt-4 inline-flex items-center gap-3 rounded-os-item border border-os-container bg-os-bg px-3 py-2 text-sm">
               <span className="font-medium text-foreground">{openingForm}</span>
               {!chosenForm && reuse && (
                 <span className="text-os-grey">

@@ -2341,10 +2341,6 @@ html.os-shell > body::-webkit-scrollbar-track {
   background: var(--color-os-hover);
   color: var(--color-os-fg);
 }
-.os-shell .dali-btn--secondary.dali-btn--danger,
-.os-shell .dali-btn--ghost.dali-btn--danger {
-  color: var(--color-os-red);
-}
 .os-shell .dali-btn--ghost {
   color: var(--color-os-grey);
   font-weight: 500;
@@ -2353,8 +2349,12 @@ html.os-shell > body::-webkit-scrollbar-track {
   background: var(--color-os-hover);
   color: var(--color-os-fg);
 }
+.os-shell .dali-btn--secondary.dali-btn--danger,
+.os-shell .dali-btn--ghost.dali-btn--danger {
+  color: var(--color-os-red);
+}
 .os-shell .dali-btn:focus-visible {
-  box-shadow: 0 0 0 2px var(--color-os-accent);
+  box-shadow: 0 0 0 2px var(--color-os-bg), 0 0 0 4px var(--color-os-focus);
 }
 .os-shell .os-cta {
   height: 26px;
@@ -2412,7 +2412,7 @@ html.os-shell > body::-webkit-scrollbar-track {
 .os-edit-btn[aria-pressed="true"] {
   background: var(--color-os-accent);
   border-color: var(--color-os-accent);
-  color: var(--color-os-bg);
+  color: var(--color-os-on-accent);
 }
 
 /* One size down, for a toggle in a section's control row — mirrors

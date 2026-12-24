@@ -244,7 +244,7 @@ export function SetupProgress({
           </Button>
         )}
         {canRemove && (
-          <Button variant="ghost" size="sm" className="text-destructive" disabled={busy} onClick={remove}>
+          <Button variant="ghost" size="sm" tone="danger" disabled={busy} onClick={remove}>
             Remove what setup created
           </Button>
         )}

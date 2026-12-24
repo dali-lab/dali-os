@@ -626,7 +626,7 @@ export function LinkEditor(props: LinkEditorProps) {
         <div className="sticky bottom-0 -mx-4 mt-auto flex items-center gap-3 border-t border-os-container bg-os-bg px-4 py-3">
           {link ? (
             <>
-              <Button variant="ghost" onClick={() => actions.requestDelete(link)} className="text-destructive hover:text-destructive">
+              <Button variant="ghost" tone="danger" onClick={() => actions.requestDelete(link)}>
                 Delete link
               </Button>
               <span className="ml-auto text-sm text-os-grey" aria-live="polite">

@@ -13,7 +13,7 @@ export function CopyField({ value, label }: { value: string; label: string }) {
     }
   }
   return (
-    <div className="flex items-center gap-2 rounded-os-field bg-os-well py-1.5 pl-3 pr-1.5">
+    <div className="flex items-center gap-2 rounded-os-item bg-os-well py-1.5 pl-3 pr-1.5">
       <code aria-label={label} className="min-w-0 flex-1 select-all break-all font-mono text-[13px] text-foreground">
         {value}
       </code>
