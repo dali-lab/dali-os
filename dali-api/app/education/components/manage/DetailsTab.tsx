@@ -14,6 +14,7 @@ import { DocEditor } from "~/components/doc";
 import { PresenceProvider } from "~/components/collab/PresenceProvider";
 import { formatDateShort } from "~/lib/display";
 import { SetupChecklist, StudioFact } from "./StudioChrome";
+import { issuesCertificates } from "~/education/lib/offering-type";
 import { setupChecklist, type SetupItem, type StudioSection } from "~/education/lib/studio-model";
 
 import type { ManageOfferingLoaderData } from "~/education/routes/education.manage.$offeringId";
@@ -48,7 +49,7 @@ export function buildSetupItems(data: ManageOfferingLoaderData, tz: string) {
     requiresReview: offering.requiresReview,
     journeyTitle: journey?.title ?? null,
     journeyModuleCount: journey?.moduleCount ?? null,
-    certificateSummary: certificateSummary(offering),
+    certificateSummary: issuesCertificates(offering.type) ? certificateSummary(offering) : null,
   });
 }
 
@@ -84,7 +85,9 @@ export function OverviewTab({
           value={offering.requiresReview ? "Reviewed" : "Auto-approve"}
           note={offering.requiresReview ? "You approve each applicant" : "First come, first seated"}
         />
-        <StudioFact label="Certificate" value={certificateSummary(offering)} note="Excused counts as attended" />
+        {issuesCertificates(offering.type) && (
+          <StudioFact label="Certificate" value={certificateSummary(offering)} note="Excused counts as attended" />
+        )}
       </section>
 
       <ManageSection title="Description">

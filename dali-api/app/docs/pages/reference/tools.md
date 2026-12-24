@@ -379,7 +379,7 @@ Mark yourself present. Pass meetingId for a SelfCheckIn meeting (allowed within 
 
 ### `close_out_education_offering`
 
-Issue completion certificates, grant instructor CE credits, and send close-out emails for an offering. Idempotent — only issues missing certificates; already-issued ones are skipped. Instructor or Core only. Preview first with the preview action. Refuses to close out an offering that hasn't finished running unless allowEarly is set.
+Close out and archive an offering: issue completion certificates and email them to students, and grant instructor CE credits. Workshops issue no certificates. Idempotent — only issues missing certificates; already-issued ones are skipped. Instructor or Core only. Preview first with the preview action. Refuses to close out an offering that hasn't finished running unless allowEarly is set.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow

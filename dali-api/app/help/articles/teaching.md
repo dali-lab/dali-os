@@ -23,7 +23,7 @@ A new offering is a draft and nobody sees it. Add sessions, then click **Publish
 
 ## Details
 
-On the **Details** tab you can edit the course details and description (**Save details**). Next to the title, click **Add cover** (or the pencil on an existing cover) to pick a pattern or upload an image; it shows on the offering's card and at the top of its page. Under the description, **Posters and photos** takes up to 20 images, which show in a gallery on the offering page and save as soon as you add or remove one. You can also set the feedback forms, and edit the application form with **Edit form**. Core also assigns instructors (**Save instructors**), invites an external instructor by name and NetID (**Invite**), views decision emails, and picks the completion certificate design. The offering type is locked after it is created.
+On the **Details** tab you can edit the course details and description (**Save details**). Next to the title, click **Add cover** (or the pencil on an existing cover) to pick a pattern or upload an image; it shows on the offering's card and at the top of its page. Under the description, **Posters and photos** takes up to 20 images, which show in a gallery on the offering page and save as soon as you add or remove one. You can also set the feedback forms, and edit the application form with **Edit form**. Core also assigns instructors (**Save instructors**), invites an external instructor by name and NetID (**Invite**), views decision emails, and, for miniseries and fellowships, picks the completion certificate design. The offering type is locked after it is created.
 
 ## Sessions
 
@@ -89,4 +89,4 @@ Core designs completion certificates in [Certificate templates](/education/certi
 
 ## Close out
 
-When the course is done, click **Close out course** at the top. Everyone approved who met the attendance requirement gets a certificate and a notification, and the course is archived. Excused absences count toward the requirement. Fix attendance first, because you can re-run close-out later and it only issues missing certificates. If the course has not finished, the confirmation warns you before you continue. **Reopen** unarchives it and keeps certificates already issued.
+When the course is done, click **Close out course** at the top. For a miniseries or fellowship, everyone approved who met the attendance requirement gets a certificate and a notification, and the course is archived. A workshop is archived without certificates. Excused absences count toward the requirement. Fix attendance first, because you can re-run close-out later and it only issues missing certificates. If the course has not finished, the confirmation warns you before you continue. **Reopen** unarchives it and keeps certificates already issued.
