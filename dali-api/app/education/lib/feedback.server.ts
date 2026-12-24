@@ -4,7 +4,7 @@ import type { Prisma } from "~/generated/prisma/client";
 import { notify } from "~/lib/notify.server";
 import { logAuditEvent } from "~/lib/audit";
 import { withEventsTx, type EventTx } from "~/lib/events/emit.server";
-import { emitOfferingUpdated } from "./offering-events.server";
+import { emitOfferingUpdated } from "~/lib/offering-events.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import type { Question } from "~/types";
 import { buildAnswerLabelMaps, buildResponseGrid, unionQuestions } from "~/forms/lib/answer-rows.server";

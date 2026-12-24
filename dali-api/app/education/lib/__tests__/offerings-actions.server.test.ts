@@ -8,7 +8,10 @@ vi.mock("~/lib/db.server", () => {
       educationSession: model("findUnique", "findFirst", "findMany", "create", "createManyAndReturn", "update", "delete", "deleteMany"),
       educationApplication: model("findMany", "groupBy"),
       educationInviteCancellation: model("createMany"),
-      educationAssignment: model("findMany"),
+      emsCancellationReminder: model("create"),
+      educationAssignment: model("findMany", "delete"),
+      page: model("updateMany"),
+      projectFile: model("updateMany"),
       educationSubmission: model("findMany"),
       instructorAssignment: model("deleteMany", "createMany", "findMany", "findFirst", "create"),
       term: model("findFirst"),
@@ -787,13 +790,13 @@ describe("runOfferingAction: sessions", () => {
     const del = () => run({ intent: "delete-session", sessionId: "s1" });
 
     it("404s for a session in another offering", async () => {
-      sessionDb.findUnique.mockResolvedValue({ offeringId: "other", _count: { attendances: 0 } });
+      sessionDb.findUnique.mockResolvedValue({ offeringId: "other", _count: { attendances: 0 }, assignments: [] });
       expect(await del()).toEqual({ error: "Session not found", status: 404 });
       expect(sessionDb.delete).not.toHaveBeenCalled();
     });
 
     it("refuses once attendance has been recorded", async () => {
-      sessionDb.findUnique.mockResolvedValue({ offeringId: "o1", _count: { attendances: 3 } });
+      sessionDb.findUnique.mockResolvedValue({ offeringId: "o1", _count: { attendances: 3 }, assignments: [] });
       expect(await del()).toEqual({
         error: "This session has attendance records and can't be deleted",
         status: 400,
@@ -802,7 +805,7 @@ describe("runOfferingAction: sessions", () => {
     });
 
     it("deletes an unattended session, audits, and recomputes dates", async () => {
-      sessionDb.findUnique.mockResolvedValue({ offeringId: "o1", _count: { attendances: 0 } });
+      sessionDb.findUnique.mockResolvedValue({ offeringId: "o1", _count: { attendances: 0 }, assignments: [] });
       expect(await del()).toEqual({ ok: true });
       expect(sessionDb.delete).toHaveBeenCalledWith({ where: { id: "s1" } });
       expect(emit).toHaveBeenCalledExactlyOnceWith(p, {
@@ -819,8 +822,19 @@ describe("runOfferingAction: sessions", () => {
       expect(p.educationInviteCancellation.createMany).not.toHaveBeenCalled();
     });
 
+    it("refuses once a student has submitted work for one of its assignments", async () => {
+      sessionDb.findUnique.mockResolvedValue({
+        offeringId: "o1",
+        _count: { attendances: 0 },
+        assignments: [{ id: "a1", _count: { submissions: 0 } }, { id: "a2", _count: { submissions: 1 } }],
+      });
+      expect(await del()).toMatchObject({ status: 400, error: expect.stringContaining("already submitted work") });
+      expect(p.educationAssignment.delete).not.toHaveBeenCalled();
+      expect(sessionDb.delete).not.toHaveBeenCalled();
+    });
+
     it("queues the session's calendar invite for cancellation", async () => {
-      sessionDb.findUnique.mockResolvedValue({ offeringId: "o1", inviteEventId: "ev1", _count: { attendances: 0 } });
+      sessionDb.findUnique.mockResolvedValue({ offeringId: "o1", inviteEventId: "ev1", _count: { attendances: 0 }, assignments: [] });
       expect(await del()).toEqual({ ok: true });
       expect(p.educationInviteCancellation.createMany).toHaveBeenCalledWith({
         data: [{ eventId: "ev1" }],

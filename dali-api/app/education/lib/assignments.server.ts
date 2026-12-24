@@ -147,6 +147,20 @@ export async function updateAssignment(args: {
   return { ok: true, id: args.assignmentId };
 }
 
+export async function deleteAssignmentRow(
+  db: EventTx,
+  args: { assignmentId: string; offeringId: string; actorId: string; request?: Request },
+): Promise<void> {
+  await db.educationAssignment.delete({ where: { id: args.assignmentId } });
+  await emit(db, {
+    type: "education.assignment.deleted",
+    entityId: args.assignmentId,
+    actor: memberActor(args.actorId),
+    data: { offeringId: args.offeringId },
+    request: args.request,
+  });
+}
+
 export async function deleteAssignment(args: {
   assignmentId: string;
   offeringId: string;
@@ -161,14 +175,7 @@ export async function deleteAssignment(args: {
   if (submissions > 0)
     return { error: "Students have already submitted work, so this assignment can't be deleted.", status: 400 };
   await withEventsTx(tx, async (db) => {
-    await db.educationAssignment.delete({ where: { id: args.assignmentId } });
-    await emit(db, {
-      type: "education.assignment.deleted",
-      entityId: args.assignmentId,
-      actor: memberActor(args.actorId),
-      data: { offeringId: args.offeringId },
-      request: args.request,
-    });
+    await deleteAssignmentRow(db, args);
   });
   return { ok: true };
 }

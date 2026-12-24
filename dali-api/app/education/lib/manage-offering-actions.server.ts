@@ -28,7 +28,7 @@ import type {
 } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
 import { isEmsApprovalStatus } from "~/education/lib/ems-booking";
-import { removeEducationEmsBooking, setEducationEmsApproval } from "~/education/lib/ems-booking.server";
+import { clearEmsCancellationReminder, removeEducationEmsBooking, setEducationEmsApproval } from "~/education/lib/ems-booking.server";
 import { APPLICATION_TZ, zonedDateTimeLocalToUtc } from "~/lib/timezone";
 
 
@@ -419,6 +419,12 @@ const removeEmsBookingHandler: ManageContentHandler = async ({ formData, offerin
   return removed ? { ok: true } : fail({ error: "Booking not found", status: 404 });
 };
 
+const clearEmsReminderHandler: ManageContentHandler = async ({ formData, offeringId, userId, request }) => {
+  if (!(await isCore(userId, request))) return fail({ error: "Only Core can mark rooms as cancelled", status: 403 });
+  const cleared = await clearEmsCancellationReminder(offeringId, String(formData.get("reminderId") ?? ""));
+  return cleared ? { ok: true } : fail({ error: "Reminder not found", status: 404 });
+};
+
 export const MANAGE_CONTENT_ACTIONS = {
   "decide-application": decideApplicationHandler,
   "approve-all-pending": approveAllPendingHandler,
@@ -453,6 +459,7 @@ export const MANAGE_CONTENT_ACTIONS = {
   "set-session-modules": setSessionModulesHandler,
   "set-ems-approval": setEmsApprovalHandler,
   "remove-ems-booking": removeEmsBookingHandler,
+  "clear-ems-reminder": clearEmsReminderHandler,
 } satisfies Record<string, ManageContentHandler>;
 
 export type ManageContentIntent = keyof typeof MANAGE_CONTENT_ACTIONS;

@@ -32,6 +32,7 @@ const makeData = (sessions: unknown[], extra: Record<string, unknown> = {}) =>
     journeyActivity: null,
     repeatTerms: [],
     emsBookings: {},
+    emsReminders: [],
     isCore: false,
     ...extra,
   }) as never;
@@ -307,6 +308,41 @@ describe("SessionsTab room bookings", () => {
     expect(dialog()?.textContent).toContain("Past");
     expect(dialog()?.textContent).toContain("No upcoming sessions");
     expect(bookLink()).toBeUndefined();
+  });
+});
+
+describe("SessionsTab rooms to cancel", () => {
+  const emsReminders = [
+    {
+      id: "r1",
+      emsReservationId: 77,
+      summaryUrl: "https://dartmouth.emscloudservice.com/web/ReservationSummary.aspx?data=x",
+      roomName: "ECSC B12",
+      sessionTitle: "Kickoff",
+      datetime: "2027-01-13T23:30:00Z",
+      endsAt: "2027-01-14T01:00:00Z",
+    },
+  ];
+  const section = () => document.body.querySelector('[aria-label="Rooms to cancel in EMS"]');
+
+  it("lets Core clear a reminder, even with no sessions left", async () => {
+    await mount(makeData([], { isCore: true, emsReminders }));
+    expect(section()?.textContent).toContain("ECSC B12 · Kickoff");
+    expect(section()?.querySelector("a")?.getAttribute("href")).toContain("ReservationSummary");
+    await click(buttonByText(/^Mark as cancelled$/));
+    await act(async () => {});
+    expect(actionCalls).toEqual([{ intent: "clear-ems-reminder", reminderId: "r1" }]);
+  });
+
+  it("is read only for instructors who aren't Core", async () => {
+    await mount(makeData(twoSessions, { emsReminders }));
+    expect(section()?.textContent).toContain("Ask Core to cancel them.");
+    expect(buttonByText(/^Mark as cancelled$/)).toBeUndefined();
+  });
+
+  it("is hidden when there is nothing to cancel", async () => {
+    await mount(makeData(twoSessions));
+    expect(section()).toBeNull();
   });
 });
 
