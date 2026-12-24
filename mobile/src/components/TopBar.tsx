@@ -20,7 +20,7 @@ export function TopBar({ title, actions, onOpenProfile }: TopBarProps) {
   return (
     <View style={[tw`border-b border-slate-200 bg-white`, { paddingTop: insets.top }]}>
       <View style={tw`h-12 flex-row items-center justify-between gap-3 px-4`}>
-        <Text accessibilityRole="header" numberOfLines={1} style={tw`flex-1 font-heading text-xl text-navy`}>
+        <Text accessibilityRole="header" numberOfLines={1} style={tw`flex-1 font-bold text-xl text-navy`}>
           {title}
         </Text>
         <View style={tw`flex-row items-center gap-1`}>

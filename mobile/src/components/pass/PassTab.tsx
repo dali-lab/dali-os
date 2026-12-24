@@ -66,18 +66,18 @@ export function PassTab({ onOpenProfile }: { onOpenProfile: () => void }) {
           <View style={tw`overflow-hidden rounded-3xl`}>
             <View style={tw`flex-row items-center justify-between px-5 pb-3 pt-5`}>
               <Logo tone="white" width={96} />
-              <Text style={tw`font-eyebrow text-[11px] uppercase tracking-widest text-pale-teal`}>Member pass</Text>
+              <Text style={tw`text-[11px] uppercase tracking-widest text-pale-teal`}>Member pass</Text>
             </View>
             <View style={tw`h-9 overflow-hidden`}>
               <TilePattern rows={1} columns={10} tileSize={36} layout="grid" seed={5} />
             </View>
             <View style={tw`px-5 pt-4`}>
-              <Text style={tw`font-eyebrow text-[10px] uppercase tracking-widest text-white/60`}>Member</Text>
-              <Text style={tw`font-heading text-2xl text-white`}>{data.name}</Text>
+              <Text style={tw`text-[10px] uppercase tracking-widest text-white/60`}>Member</Text>
+              <Text style={tw`font-bold text-2xl text-white`}>{data.name}</Text>
               <View style={tw`mt-3 flex-row gap-3`}>
                 {fields.map((f) => (
                   <View key={f.label} style={tw`flex-1`}>
-                    <Text style={tw`font-eyebrow text-[10px] uppercase tracking-widest text-white/60`}>{f.label}</Text>
+                    <Text style={tw`text-[10px] uppercase tracking-widest text-white/60`}>{f.label}</Text>
                     <Text style={tw`text-sm font-bold text-white`}>{f.value}</Text>
                   </View>
                 ))}
@@ -102,7 +102,7 @@ export function PassTab({ onOpenProfile }: { onOpenProfile: () => void }) {
                   <Maximize2 size={12} color={colors.white} />
                 </View>
               </Pressable>
-              <Text style={tw`mt-3 font-eyebrow text-xs tracking-widest text-white`}>{data.passId}</Text>
+              <Text style={tw`mt-3 text-xs tracking-widest text-white`}>{data.passId}</Text>
               {data.validThrough ? <Text style={tw`mt-1 text-[11px] text-white/70`}>Valid through {data.validThrough}</Text> : null}
             </View>
           </View>
@@ -160,8 +160,8 @@ export function PassTab({ onOpenProfile }: { onOpenProfile: () => void }) {
             <View style={tw`mt-6 rounded-3xl border border-slate-200 p-4`}>
               <QRCode value={data.qrPayload} size={248} color={colors.coolBlack} backgroundColor={colors.white} ecl="M" />
             </View>
-            <Text style={tw`mt-5 font-heading text-xl text-navy`}>{data.name}</Text>
-            <Text style={tw`font-eyebrow text-xs tracking-widest text-slate-500`}>{data.passId}</Text>
+            <Text style={tw`mt-5 font-bold text-xl text-navy`}>{data.name}</Text>
+            <Text style={tw`text-xs tracking-widest text-slate-500`}>{data.passId}</Text>
             <Text style={tw`mt-6 text-center text-sm text-slate-500`}>Hold up to the scanner · Tap anywhere to close</Text>
           </Pressable>
         </Modal>

@@ -23,12 +23,6 @@ module.exports = {
         'light-purple': '#E68FBE',
         purple: '#CA60AC',
       },
-      fontFamily: {
-        heading: 'Inter_700Bold',
-        body: 'PTSans_400Regular',
-        eyebrow: 'DMMono_400Regular',
-        mono: 'DMMono_400Regular',
-      },
     },
   },
 };

@@ -45,7 +45,7 @@ export function ProfileSheet({ open, onClose, onSignOut, onOpenExpenses }: Profi
       <View style={tw`flex-row items-center gap-4`}>
         <Avatar name={me.name} size="lg" />
         <View style={tw`flex-1`}>
-          <Text style={tw`font-heading text-xl text-cool-black`}>{me.name}</Text>
+          <Text style={tw`font-bold text-xl text-cool-black`}>{me.name}</Text>
           <Text style={tw`text-sm text-slate-500`}>
             {[me.title, me.term && `Term ${me.term}`].filter(Boolean).join(' · ')}
           </Text>

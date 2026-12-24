@@ -40,7 +40,7 @@ export function WeekStrip({ weekStart, selected, events, onSelect, onPrev, onNex
                 tw`flex-1 items-center gap-1 rounded-xl py-1.5`,
                 isSelected ? tw`bg-navy` : pressed ? tw`bg-slate-100` : null,
               ]}>
-              <Text style={[tw`font-eyebrow text-[10px] uppercase`, isSelected ? tw`text-pale-blue` : tw`text-slate-400`]}>
+              <Text style={[tw`text-[10px] uppercase`, isSelected ? tw`text-pale-blue` : tw`text-slate-400`]}>
                 {format(day, 'EEEEE')}
               </Text>
               <Text style={[tw`text-base font-bold`, isSelected ? tw`text-white` : isToday ? tw`text-teal` : tw`text-cool-black`]}>

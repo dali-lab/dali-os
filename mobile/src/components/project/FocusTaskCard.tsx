@@ -50,12 +50,12 @@ export function FocusTaskCard({ task, epic, onOpen, onChangeStatus }: FocusTaskC
               <Text style={[tw`text-xs font-bold`, tw.style(STATUS_META[task.status].text)]}>{STATUS_META[task.status].label}</Text>
             </View>
             {epic ? (
-              <Text numberOfLines={1} style={tw`flex-1 font-eyebrow text-[11px] uppercase tracking-wider text-slate-400`}>
+              <Text numberOfLines={1} style={tw`flex-1 text-[11px] uppercase tracking-wider text-slate-400`}>
                 {epic.name}
               </Text>
             ) : null}
           </View>
-          <Text style={tw`mt-2 font-heading text-lg leading-snug text-cool-black`}>{task.title}</Text>
+          <Text style={tw`mt-2 font-bold text-lg leading-snug text-cool-black`}>{task.title}</Text>
           {task.description ? (
             <Text numberOfLines={2} style={tw`mt-1 text-sm text-dark-gray`}>
               {task.description}

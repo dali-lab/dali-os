@@ -4,9 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as ExpoSplash from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
-import { Inter_700Bold } from '@expo-google-fonts/inter';
-import { PTSans_400Regular, PTSans_700Bold } from '@expo-google-fonts/pt-sans';
-import { DMMono_400Regular, DMMono_500Medium } from '@expo-google-fonts/dm-mono';
+import { Mulish_400Regular, Mulish_600SemiBold, Mulish_700Bold } from '@expo-google-fonts/mulish';
 import { tw } from './theme';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { DataProvider, useData } from './contexts/DataContext';
@@ -31,7 +29,7 @@ ExpoSplash.preventAutoHideAsync();
 type Stage = 'landing' | 'syncing' | 'app';
 
 export default function App() {
-  const [fontsLoaded] = useFonts({ Inter_700Bold, PTSans_400Regular, PTSans_700Bold, DMMono_400Regular, DMMono_500Medium });
+  const [fontsLoaded] = useFonts({ Mulish_400Regular, Mulish_600SemiBold, Mulish_700Bold });
 
   if (!fontsLoaded) return null;
 

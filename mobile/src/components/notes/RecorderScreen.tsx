@@ -70,11 +70,11 @@ export function RecorderScreen() {
               <View style={tw`h-1.5 w-1.5 rounded-full bg-white`} />
             </Blink>
           ) : null}
-          <Text style={[tw`font-eyebrow text-[11px] uppercase tracking-widest`, isRecording || busy || failed ? tw`text-white` : tw`text-dark-navy`]}>
+          <Text style={[tw`text-[11px] uppercase tracking-widest`, isRecording || busy || failed ? tw`text-white` : tw`text-dark-navy`]}>
             {status}
           </Text>
         </View>
-        <Text accessibilityLabel={`Recorded ${formatElapsed(elapsed)}`} style={[tw`mt-3 font-heading text-5xl text-white`, { fontVariant: ['tabular-nums'] }]}>
+        <Text accessibilityLabel={`Recorded ${formatElapsed(elapsed)}`} style={[tw`mt-3 font-bold text-5xl text-white`, { fontVariant: ['tabular-nums'] }]}>
           {formatElapsed(elapsed)}
         </Text>
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={tw`mt-5 h-16 flex-row items-center gap-[3px]`}>

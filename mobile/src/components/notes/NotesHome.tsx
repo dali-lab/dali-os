@@ -139,26 +139,26 @@ export function NotesHome({ onOpenProfile, onError }: { onOpenProfile: () => voi
                     <Mic size={18} color={colors.white} />
                   </View>
                   <View style={tw`flex-1`}>
-                    <Text style={tw`font-eyebrow text-[10px] uppercase tracking-widest text-pale-coral`}>
+                    <Text style={tw`text-[10px] uppercase tracking-widest text-pale-coral`}>
                       {active.phase === 'recording' ? 'Recording' : active.phase === 'paused' ? 'Paused' : active.phase === 'failed' ? 'Couldn’t process' : 'Processing'}
                     </Text>
                     <Text numberOfLines={1} style={tw`text-sm font-bold text-white`}>
                       {active.title}
                     </Text>
                   </View>
-                  <Text style={[tw`font-heading text-lg text-white`, { fontVariant: ['tabular-nums'] }]}>{formatElapsed(elapsedSeconds(active, now.getTime()))}</Text>
+                  <Text style={[tw`font-bold text-lg text-white`, { fontVariant: ['tabular-nums'] }]}>{formatElapsed(elapsedSeconds(active, now.getTime()))}</Text>
                 </Pressable>
               ) : !recordingEnabled ? (
                 <View style={tw`rounded-2xl border border-slate-200 bg-white p-4`}>
-                  <Text style={tw`font-heading text-lg text-cool-black`}>Recording isn’t on for you yet</Text>
+                  <Text style={tw`font-bold text-lg text-cool-black`}>Recording isn’t on for you yet</Text>
                   <Text style={tw`mt-1 text-sm text-slate-500`}>Your meeting notes still show up here.</Text>
                 </View>
               ) : (
                 <View style={tw`gap-3`}>
                   {suggestion ? (
                     <View style={tw`rounded-2xl border border-slate-200 bg-white p-4`}>
-                      <Text style={tw`font-eyebrow text-[11px] uppercase tracking-widest text-teal`}>{formatCountdown(suggestion.start)}</Text>
-                      <Text style={tw`mt-1 font-heading text-lg leading-snug text-cool-black`}>{suggestion.title}</Text>
+                      <Text style={tw`text-[11px] uppercase tracking-widest text-teal`}>{formatCountdown(suggestion.start)}</Text>
+                      <Text style={tw`mt-1 font-bold text-lg leading-snug text-cool-black`}>{suggestion.title}</Text>
                       <View style={tw`mt-1 gap-0.5`}>
                         <View style={tw`flex-row items-center gap-1.5`}>
                           <Clock size={13} color={colors.slate500} />

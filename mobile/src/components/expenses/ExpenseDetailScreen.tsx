@@ -65,7 +65,7 @@ function missing(f: FormState): string | null {
   return null;
 }
 
-const inputStyle = [tw`mt-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-cool-black`, { fontFamily: fonts.body }];
+const inputStyle = [tw`mt-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-cool-black`, { fontFamily: fonts.regular }];
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (

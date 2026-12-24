@@ -38,8 +38,8 @@ export function LandingScreen() {
 
       <View style={[tw`flex-1 px-6 pt-6`, { paddingBottom: 32 + insets.bottom }]}>
         <Rise delay={200}>
-          <Text style={tw`font-heading text-[32px] leading-tight text-white`}>
-            Your lab, <Text style={tw`font-heading text-pale-coral`}>in your pocket.</Text>
+          <Text style={tw`font-bold text-[32px] leading-tight text-white`}>
+            Your lab, <Text style={tw`font-bold text-pale-coral`}>in your pocket.</Text>
           </Text>
         </Rise>
 
@@ -85,8 +85,8 @@ function PairingPanel({ code, onReopen, onCancel }: { code: string; onReopen: ()
   return (
     <Rise delay={0}>
       <View style={tw`rounded-2xl bg-white/10 p-5`}>
-        <Text style={tw`font-eyebrow text-[11px] uppercase tracking-widest text-pale-teal`}>Your sign-in code</Text>
-        <Text accessibilityLabel={`Sign-in code ${code.split('').join(' ')}`} style={[tw`mt-2 font-mono text-3xl text-white`, { letterSpacing: 4 }]}>
+        <Text style={tw`text-[11px] uppercase tracking-widest text-pale-teal`}>Your sign-in code</Text>
+        <Text accessibilityLabel={`Sign-in code ${code.split('').join(' ')}`} style={[tw`mt-2 text-3xl text-white`, { letterSpacing: 4 }]}>
           {code}
         </Text>
         <Text style={tw`mt-2 text-sm text-white/75`}>Check that DALI OS shows this code, then tap Approve.</Text>

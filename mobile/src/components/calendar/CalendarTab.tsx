@@ -113,9 +113,9 @@ export function CalendarTab({ onOpenProfile, onRecordMeeting, onTakeNotes, onVie
 
         <View style={tw`px-4 pt-5`}>
           <View style={tw`flex-row items-baseline justify-between`}>
-            <Text accessibilityRole="header" style={tw`font-heading text-lg text-navy`}>
+            <Text accessibilityRole="header" style={tw`font-bold text-lg text-navy`}>
               {formatDayLabel(selectedDate)}
-              {isToday ? <Text style={tw`font-body text-sm text-slate-500`}>{`  ${format(today, 'EEE, MMM d')}`}</Text> : null}
+              {isToday ? <Text style={tw`text-sm text-slate-500`}>{`  ${format(today, 'EEE, MMM d')}`}</Text> : null}
             </Text>
             <Text style={tw`text-xs text-slate-400`}>
               {dayEvents.length} meeting{dayEvents.length === 1 ? '' : 's'}
@@ -124,7 +124,7 @@ export function CalendarTab({ onOpenProfile, onRecordMeeting, onTakeNotes, onVie
 
           {allDay.map((e) => (
             <View key={e.id} style={tw`mt-2 self-start rounded-full bg-coral px-3 py-1`}>
-              <Text style={tw`font-eyebrow text-[11px] uppercase tracking-wider text-white`}>{e.title}</Text>
+              <Text style={tw`text-[11px] uppercase tracking-wider text-white`}>{e.title}</Text>
             </View>
           ))}
 

@@ -56,7 +56,7 @@ export function LoadingScreen({
               opacity: slide,
               transform: [{ translateY: slide.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }],
             }}>
-            <Text style={[tw`font-mono text-xs uppercase text-pale-teal`, { letterSpacing: 2.6 }]}>
+            <Text style={[tw`text-xs uppercase text-pale-teal`, { letterSpacing: 2.6 }]}>
               {message}
               {pct !== undefined ? ` · ${Math.round(pct)}%` : ''}
             </Text>
@@ -76,7 +76,7 @@ export function LoadingScreen({
 
       {footer ? (
         <View style={tw`absolute bottom-10 left-0 right-0 items-center`}>
-          <Text style={[tw`font-mono text-[10px] uppercase text-pale-teal opacity-70`, { letterSpacing: 2 }]}>{footer}</Text>
+          <Text style={[tw`text-[10px] uppercase text-pale-teal opacity-70`, { letterSpacing: 2 }]}>{footer}</Text>
         </View>
       ) : null}
     </View>

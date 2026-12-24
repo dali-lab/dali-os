@@ -15,8 +15,8 @@ export function UpNextCard({ event, onOpen }: { event: CalendarEvent; onOpen: ()
   return (
     <View style={tw`px-4 pt-4`}>
       <View style={tw`rounded-2xl bg-teal p-4`}>
-        <Text style={tw`font-eyebrow text-[11px] uppercase tracking-widest text-white/85`}>Up next · {formatCountdown(event.start)}</Text>
-        <Text style={tw`mt-1.5 font-heading text-xl leading-snug text-white`}>{event.title}</Text>
+        <Text style={tw`text-[11px] uppercase tracking-widest text-white/85`}>Up next · {formatCountdown(event.start)}</Text>
+        <Text style={tw`mt-1.5 font-bold text-xl leading-snug text-white`}>{event.title}</Text>
         <View style={tw`mt-2 gap-1`}>
           <View style={tw`flex-row items-center gap-1.5`}>
             <Clock size={14} color={SOFT_WHITE} />

@@ -104,7 +104,7 @@ export function EventDetailSheet({ event, onClose, onRsvp, onRecord, onTakeNotes
             <View style={[tw`h-2.5 w-2.5 rounded-full`, tw.style(CATEGORY_META[shown.category].bar)]} />
             <Eyebrow>{CATEGORY_META[shown.category].label}</Eyebrow>
           </View>
-          <Text style={tw`mt-1.5 font-heading text-xl leading-snug text-cool-black`}>{shown.title}</Text>
+          <Text style={tw`mt-1.5 font-bold text-xl leading-snug text-cool-black`}>{shown.title}</Text>
 
           <View style={tw`mt-4 gap-2.5`}>
             <Detail icon={Calendar}>{format(new Date(shown.start), 'EEEE, MMMM d')}</Detail>

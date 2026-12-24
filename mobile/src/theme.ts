@@ -32,11 +32,9 @@ export const colors = {
 };
 
 export const fonts = {
-  heading: 'Inter_700Bold',
-  body: 'PTSans_400Regular',
-  bodyBold: 'PTSans_700Bold',
-  mono: 'DMMono_400Regular',
-  monoMedium: 'DMMono_500Medium',
+  regular: 'Mulish_400Regular',
+  semibold: 'Mulish_600SemiBold',
+  bold: 'Mulish_700Bold',
 };
 
 export const shadow = {

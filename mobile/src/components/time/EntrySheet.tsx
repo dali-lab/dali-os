@@ -203,7 +203,7 @@ export function EntrySheet({ open, entry, onClose, onSaved }: EntrySheetProps) {
         placeholder="What did you work on?"
         placeholderTextColor={colors.slate400}
         accessibilityLabel="Note"
-        style={[tw`mt-1.5 min-h-20 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-cool-black`, { fontFamily: fonts.body, textAlignVertical: 'top' }]}
+        style={[tw`mt-1.5 min-h-20 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-cool-black`, { fontFamily: fonts.regular, textAlignVertical: 'top' }]}
       />
       <Text style={tw`mt-1 text-right text-[11px] text-slate-400`}>
         {note.length}/{MAX_NOTE_LENGTH}

@@ -50,7 +50,7 @@ export function BottomSheet({ open, onClose, title, description, children, foote
           <View style={tw`mt-2 h-1 w-10 self-center rounded-full bg-slate-200`} />
           <View style={tw`flex-row items-start justify-between gap-3 px-5 pb-3 pt-3`}>
             <View style={tw`flex-1`}>
-              <Text accessibilityRole="header" style={tw`font-heading text-lg text-navy`}>
+              <Text accessibilityRole="header" style={tw`font-bold text-lg text-navy`}>
                 {title}
               </Text>
               {description ? <Text style={tw`mt-0.5 text-sm text-slate-500`}>{description}</Text> : null}

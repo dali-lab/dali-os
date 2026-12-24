@@ -338,7 +338,7 @@ export function NoteDetailScreen({ recordingId, onBack }: { recordingId: string;
               return (
                 <View key={`${l.at}-${l.speaker}`}>
                   <Text style={[tw`text-xs font-bold`, { color: SPEAKER_COLORS[colorIndex % SPEAKER_COLORS.length] }]}>
-                    {(l.speaker && note.speakerNames[l.speaker]) || 'Speaker'} <Text style={tw`font-body text-slate-400`}>{formatTimestamp(l.at)}</Text>
+                    {(l.speaker && note.speakerNames[l.speaker]) || 'Speaker'} <Text style={tw`text-slate-400`}>{formatTimestamp(l.at)}</Text>
                   </Text>
                   <Text style={tw`mt-0.5 text-[15px] leading-snug text-dark-gray`}>{l.text}</Text>
                 </View>

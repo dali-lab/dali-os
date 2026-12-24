@@ -38,7 +38,7 @@ export function EventRow({ event, onOpen }: { event: CalendarEvent; onOpen: () =
           </View>
         ) : null}
         <View style={tw`mt-1 flex-row items-center gap-2`}>
-          <Text style={tw`font-eyebrow text-[11px] uppercase tracking-wider text-slate-400`}>{CATEGORY_META[event.category].label}</Text>
+          <Text style={tw`text-[11px] uppercase tracking-wider text-slate-400`}>{CATEGORY_META[event.category].label}</Text>
           {event.rsvp === 'needs_action' ? <Text style={tw`text-[11px] font-bold text-coral`}>{RSVP_LABEL.needs_action}</Text> : null}
           {event.rsvp === 'tentative' ? <Text style={tw`text-[11px] font-bold text-dark-gray`}>Maybe</Text> : null}
           {isNow ? <Text style={tw`text-[11px] font-bold text-teal`}>Now</Text> : null}

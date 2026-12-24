@@ -29,8 +29,8 @@ export function ProjectHeader({ project, inReviewCount, daysLeft, onStartTimer }
       <View style={tw`overflow-hidden rounded-2xl bg-navy p-5`}>
         <TilePattern rows={2} columns={3} tileSize={36} seed={11} density={0.75} style={tw`absolute right-0 top-0`} />
         <View>
-          <Text style={tw`font-eyebrow text-[11px] uppercase tracking-widest text-pale-teal`}>Your project</Text>
-          <Text accessibilityRole="header" style={tw`mt-1 font-heading text-3xl text-white`}>
+          <Text style={tw`text-[11px] uppercase tracking-widest text-pale-teal`}>Your project</Text>
+          <Text accessibilityRole="header" style={tw`mt-1 font-bold text-3xl text-white`}>
             {project.name}
           </Text>
           <View style={tw`mt-2 flex-row flex-wrap items-center gap-1.5`}>
@@ -40,7 +40,7 @@ export function ProjectHeader({ project, inReviewCount, daysLeft, onStartTimer }
             </View>
             {project.terms.map((t) => (
               <View key={t} style={tw`rounded-full border border-white/25 px-2 py-0.5`}>
-                <Text style={tw`font-eyebrow text-[11px] text-white`}>{t}</Text>
+                <Text style={tw`text-[11px] text-white`}>{t}</Text>
               </View>
             ))}
           </View>

@@ -79,7 +79,7 @@ export function TimerCard({ onMessage }: { onMessage: (message: string) => void 
               {running ? <Pulse /> : null}
               <View style={[tw`h-2.5 w-2.5 rounded-full`, running ? tw`bg-light-green` : tw`bg-white/40`]} />
             </View>
-            <Text accessibilityRole="header" style={tw`font-eyebrow text-[11px] uppercase tracking-widest text-pale-teal`}>
+            <Text accessibilityRole="header" style={tw`text-[11px] uppercase tracking-widest text-pale-teal`}>
               {running ? 'Clocked in' : 'Clocked out'}
             </Text>
           </View>
@@ -88,7 +88,7 @@ export function TimerCard({ onMessage }: { onMessage: (message: string) => void 
 
         <Text
           accessibilityLabel={running ? `Elapsed ${formatElapsed(elapsed)}` : 'Timer not running'}
-          style={[tw`mt-3 font-heading text-[56px] leading-[60px]`, running ? tw`text-white` : tw`text-white/35`, { fontVariant: ['tabular-nums'] }]}>
+          style={[tw`mt-3 font-bold text-[56px] leading-[60px]`, running ? tw`text-white` : tw`text-white/35`, { fontVariant: ['tabular-nums'] }]}>
           {formatElapsed(elapsed)}
         </Text>
 
@@ -123,7 +123,7 @@ export function TimerCard({ onMessage }: { onMessage: (message: string) => void 
           placeholder="What are you working on?"
           placeholderTextColor="rgba(255,255,255,0.5)"
           accessibilityLabel="What are you working on?"
-          style={[tw`mt-4 rounded-xl border border-white/15 bg-white/10 px-3 py-2.5 text-sm text-white`, { fontFamily: fonts.body }]}
+          style={[tw`mt-4 rounded-xl border border-white/15 bg-white/10 px-3 py-2.5 text-sm text-white`, { fontFamily: fonts.regular }]}
         />
 
         <View style={tw`mt-4`}>

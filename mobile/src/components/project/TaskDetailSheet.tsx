@@ -48,7 +48,7 @@ export function TaskDetailSheet({ task, epics, onClose, onChangeStatus }: TaskDe
       {shown ? (
         <>
           {epic ? <Eyebrow style={tw`text-teal`}>{epic.name}</Eyebrow> : null}
-          <Text style={tw`mt-1 font-heading text-xl leading-snug text-cool-black`}>{shown.title}</Text>
+          <Text style={tw`mt-1 font-bold text-xl leading-snug text-cool-black`}>{shown.title}</Text>
           {shown.description ? <Text style={tw`mt-2 text-sm text-dark-gray`}>{shown.description}</Text> : null}
 
           <View style={tw`mt-5`}>

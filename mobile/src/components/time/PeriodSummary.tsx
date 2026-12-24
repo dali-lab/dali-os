@@ -61,7 +61,7 @@ export function PeriodSummary({ period, today, roles, entries, runningHours, run
           </View>
         </View>
 
-        <Text style={[tw`mt-3 font-heading text-3xl text-navy`, { fontVariant: ['tabular-nums'] }]}>{formatHours(total)}</Text>
+        <Text style={[tw`mt-3 font-bold text-3xl text-navy`, { fontVariant: ['tabular-nums'] }]}>{formatHours(total)}</Text>
         <Text style={tw`text-xs text-slate-500`}>logged this period</Text>
 
         {byRole.length > 0 ? (

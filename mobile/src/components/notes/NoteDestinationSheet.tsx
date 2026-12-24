@@ -91,7 +91,7 @@ export function NoteDestinationSheet({ open, title, onClose, onPick }: NoteDesti
           accessibilityLabel="Search notebooks"
           autoCorrect={false}
           returnKeyType="search"
-          style={[tw`flex-1 text-sm text-cool-black`, { fontFamily: fonts.body }]}
+          style={[tw`flex-1 text-sm text-cool-black`, { fontFamily: fonts.regular }]}
         />
       </View>
 

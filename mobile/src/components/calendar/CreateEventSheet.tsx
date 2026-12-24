@@ -24,7 +24,7 @@ interface CreateEventSheetProps {
   onCreated: (message: string) => void;
 }
 
-const inputStyle = [tw`mt-1.5 h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm text-cool-black`, { fontFamily: fonts.body }];
+const inputStyle = [tw`mt-1.5 h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm text-cool-black`, { fontFamily: fonts.regular }];
 
 /** The next quarter hour today, or 9:00 AM on a future day. */
 function nextSlot(day: Date): Date {
@@ -205,7 +205,7 @@ export function CreateEventSheet({ open, day, onClose, onCreated }: CreateEventS
           placeholderTextColor={colors.slate400}
           accessibilityLabel="Search people to invite"
           autoCorrect={false}
-          style={[tw`flex-1 text-sm text-cool-black`, { fontFamily: fonts.body }]}
+          style={[tw`flex-1 text-sm text-cool-black`, { fontFamily: fonts.regular }]}
         />
         {searching ? <ActivityIndicator size="small" color={colors.teal} /> : null}
       </View>
