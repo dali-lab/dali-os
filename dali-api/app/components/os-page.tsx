@@ -223,7 +223,7 @@ export function PageRowControls({ controls }: { controls: PageRowControl[] }) {
 const CONTROL_BASE =
   "inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap text-[13px] font-medium transition-colors disabled:pointer-events-none disabled:opacity-50";
 export const PAGE_ROW_PRIMARY_CLASS =
-  "ml-1.5 gap-[5px] rounded-full bg-os-accent-fill px-2.5 font-semibold text-os-accent-label hover:opacity-90";
+  "ml-1.5 gap-[5px] rounded-full bg-os-accent px-2.5 font-semibold text-os-on-accent hover:bg-os-accent-hover";
 const GLYPH_CLASS =
   "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-os-grey touch:min-h-[40px] touch:min-w-[40px] transition-colors hover:bg-os-hover hover:text-foreground";
 const DIVIDER = <span aria-hidden className="mx-1 h-[18px] w-px shrink-0 bg-os-container" />;

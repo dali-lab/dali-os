@@ -66,12 +66,45 @@ describe("accent ink, on-accent label and focus ring", () => {
   });
 });
 
+describe("shell buttons", () => {
+  it("draw focus in the focus color with a gap, not the pastel fill", () => {
+    const rule = block(".os-shell .dali-btn:focus-visible");
+    expect(rule).toContain("var(--color-os-focus)");
+    expect(rule).not.toContain("var(--color-os-accent)");
+  });
+
+  it("label a pressed edit button with the on-accent token", () => {
+    expect(block('.os-edit-btn[aria-pressed="true"]')).toContain("color: var(--color-os-on-accent);");
+  });
+
+  it("keep the danger label red while a ghost button is hovered", () => {
+    expect(css.indexOf(".os-shell .dali-btn--ghost.dali-btn--danger {")).toBeGreaterThan(
+      css.indexOf(".os-shell .dali-btn--ghost:hover {"),
+    );
+  });
+});
+
 describe("app sources", () => {
   const files = sources(".");
 
   it("build primary actions from Button, not the retired classes", () => {
     const offenders = files.filter((f) => /\bos-btn-primary\b|\bos-btn-tint\b|\bactionBtnPrimary\b/.test(read(f)));
     expect(offenders).toEqual([]);
+  });
+
+  it("only use os color and radius classes that have a token", () => {
+    const tokens = new Set([...css.matchAll(/--(?:color|radius)-(os-[a-z0-9-]+)\s*:/g)].map((m) => m[1]));
+    const classes =
+      /(?<![\w-])(?:bg|text|border(?:-[trblxyse])?|ring|fill|stroke|from|to|via|outline|divide|rounded(?:-[trbl]{1,2})?)-(os-[a-z0-9-]+)/g;
+    const offenders = files.flatMap((f) =>
+      [...read(f).matchAll(classes)].filter((m) => !tokens.has(m[1])).map((m) => `${f}: ${m[0]}`),
+    );
+    expect(offenders).toEqual([]);
+  });
+
+  it("mark a quiet danger button with tone, which the shell rules read", () => {
+    const pattern = /buttonClasses\("(?:ghost|secondary)", "\w+", "text-destructive|<Button variant="(?:ghost|secondary)"[^>]*className="text-destructive/;
+    expect(files.filter((f) => pattern.test(read(f)))).toEqual([]);
   });
 
   it("never draw focus with the accent fill", () => {

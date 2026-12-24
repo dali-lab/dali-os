@@ -118,7 +118,7 @@ function TierPicker() {
                 "hover:bg-os-card-hover",
               )}
             >
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-os-container text-os-ink">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-os-container text-foreground">
                 <Icon className="h-5 w-5" />
               </div>
               <div className="flex min-w-0 flex-1 flex-col">

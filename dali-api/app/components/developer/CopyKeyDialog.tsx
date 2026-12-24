@@ -25,7 +25,7 @@ export function CopyKeyDialog({ raw, onClose }: { raw: string; onClose: () => vo
         <CopyField value={raw} label="API key" />
         <div className="flex flex-col gap-2">
           <p className="text-sm font-semibold text-os-grey">Try it</p>
-          <pre className="overflow-x-auto rounded-os-field bg-os-well px-3 py-2.5 font-mono text-xs leading-5 text-os-grey">
+          <pre className="overflow-x-auto rounded-os-item bg-os-well px-3 py-2.5 font-mono text-xs leading-5 text-os-grey">
             {curlExample(origin)}
           </pre>
           <Link to={DEVELOPER_DOCS.apiKeys} className="text-sm text-os-accent hover:text-os-accent-hover">

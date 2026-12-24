@@ -258,7 +258,7 @@ export function ExtensionSection({
             })}
           >
             <input type="hidden" name="intent" value="remove-extension" />
-            <button type="submit" className={buttonClasses("ghost", "sm", "text-destructive")}>
+            <button type="submit" className={buttonClasses("ghost", "sm", undefined, false, "danger")}>
               Remove extension
             </button>
           </Form>

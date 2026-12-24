@@ -119,7 +119,7 @@ export default function NewReferral({ actionData }: Route.ComponentProps) {
       </div>
 
       <header className="flex items-start gap-4">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-os-container text-os-ink">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-os-container text-foreground">
           <Icon className="h-6 w-6" />
         </div>
         <div className="flex flex-col gap-1">

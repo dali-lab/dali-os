@@ -446,7 +446,7 @@ function JourneyEditor({
               {selected ? "Add module after this" : "Add module"}
             </button>
             {selectedEdgeId && (
-              <button type="button" onClick={handleRemoveSelectedEdge} className={buttonClasses("secondary", "sm", "text-destructive")}>
+              <button type="button" onClick={handleRemoveSelectedEdge} className={buttonClasses("secondary", "sm", undefined, false, "danger")}>
                 <Unlink2 className="h-3.5 w-3.5" aria-hidden />
                 Remove dependency
               </button>

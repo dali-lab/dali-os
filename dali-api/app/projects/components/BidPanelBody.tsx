@@ -94,7 +94,7 @@ export function BidPanelBody({
             {member.domainLevels!.map((d) => (
               <li
                 key={d.domainId}
-                className="rounded-os-badge border border-border px-2 py-0.5 text-xs font-semibold text-foreground"
+                className="rounded-[6px] border border-border px-2 py-0.5 text-xs font-semibold text-foreground"
               >
                 {d.domainName} <span className="font-medium text-muted-foreground">{d.level}</span>
               </li>
@@ -169,7 +169,7 @@ export function BidPanelBody({
                 </span>
               )}
               onChange={(projectId) => projectId && onPlace(projectId)}
-              className="w-full rounded-os-field border border-dashed border-border px-3 py-2 text-sm text-foreground hover:bg-muted/40"
+              className="w-full rounded-os-item border border-dashed border-border px-3 py-2 text-sm text-foreground hover:bg-muted/40"
             />
           )}
         </section>

@@ -52,7 +52,7 @@ function DeliveryDetail({ delivery, onClose }: { delivery: DeliveryRowDTO; onClo
         )}
       </dl>
       <p className="mb-1.5 mt-5 text-sm font-semibold text-os-grey">Event data</p>
-      <pre className="max-h-60 overflow-auto rounded-os-field bg-os-well px-3 py-2.5 font-mono text-xs leading-5 text-os-grey">
+      <pre className="max-h-60 overflow-auto rounded-os-item bg-os-well px-3 py-2.5 font-mono text-xs leading-5 text-os-grey">
         {JSON.stringify(delivery.data, null, 2)}
       </pre>
       <div className="mt-6 flex justify-end">
