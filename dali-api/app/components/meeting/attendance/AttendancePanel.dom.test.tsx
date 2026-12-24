@@ -75,6 +75,7 @@ let root: Root;
 let fetchMock: ReturnType<typeof vi.fn>;
 
 async function mount(d: AttendancePanelData, now = new Date("2026-12-17T20:05:00.000Z")) {
+  vi.spyOn(Date, "now").mockReturnValue(now.getTime());
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -123,6 +124,7 @@ afterEach(() => {
   container.remove();
   document.body.innerHTML = "";
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("AttendancePanel", () => {
