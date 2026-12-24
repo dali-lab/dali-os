@@ -1,0 +1,62 @@
+[
+  {
+    "id": 1,
+    "first": "A",
+    "second": "B",
+    "why": "Eligibility checks prevent the failed save while keeping the shortcut for team members."
+  },
+  {
+    "id": 2,
+    "first": "B",
+    "second": "A",
+    "why": "A PM can assign the sole contributor in one click while unowned stories remain clearly visible."
+  },
+  {
+    "id": 3,
+    "first": "A",
+    "second": "C",
+    "why": "Matching sprint numbers and dates eliminate mental conversion without adding a second time scale."
+  },
+  {
+    "id": 4,
+    "first": "B",
+    "second": "E",
+    "why": "Showing both the epic window and actual work lets me spot commitments outside the intended range."
+  },
+  {
+    "id": 5,
+    "first": "C",
+    "second": "A",
+    "why": "Keyboard nesting speeds up bulk planning while visible controls keep the hierarchy discoverable."
+  },
+  {
+    "id": 6,
+    "first": "C",
+    "second": "A",
+    "why": "I can assess carryover and gaps in the current term before adding more work."
+  },
+  {
+    "id": 7,
+    "first": "A",
+    "second": "D",
+    "why": "The live interval confirms my intended duration without competing ranked suggestions."
+  },
+  {
+    "id": 8,
+    "first": "C",
+    "second": "A",
+    "why": "Partial conflicts and unknown calendars matter when judging attendance for the full meeting."
+  },
+  {
+    "id": 9,
+    "first": "E",
+    "second": "A",
+    "why": "A term-wide editor lets me compare outcomes across epics and fill gaps without opening each story."
+  },
+  {
+    "id": 10,
+    "first": "A",
+    "second": "B",
+    "why": "Filterable counts take me straight from a readiness concern to the rows that need a decision."
+  }
+]

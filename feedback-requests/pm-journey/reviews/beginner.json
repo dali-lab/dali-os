@@ -1,0 +1,296 @@
+[
+  {
+    "step": "P00",
+    "severity": 3,
+    "problem": "The default Progress screen has no Plan tab. Someone following planning instructions could search in vain.",
+    "fix": "Match the help and onboarding to the features enabled for that project."
+  },
+  {
+    "step": "P01",
+    "severity": 2,
+    "problem": "Start term beneath the project name sounds like an action. I cannot tell if it opens an existing plan or starts a new one.",
+    "fix": "Label historical metadata “Started in 26S” and give the actual planning action its own verb."
+  },
+  {
+    "step": "P02",
+    "severity": 3,
+    "problem": "The empty board suggests adding tasks. Plan looks like a small view switch, so I could skip the planning step entirely.",
+    "fix": "Offer “Plan this term” in the empty board with a one-line explanation."
+  },
+  {
+    "step": "P03",
+    "severity": 3,
+    "problem": "The main button still says New task in Plan. The first step for a new goal sits below all the existing rows.",
+    "fix": "Make New epic the primary action in Plan and keep New task on the task board."
+  },
+  {
+    "step": "P03",
+    "severity": 2,
+    "problem": "I cannot tell which existing work to revisit. The timeline shows counts but no guidance on what should carry over.",
+    "fix": "Offer a review of unfinished work before starting the next term."
+  },
+  {
+    "step": "P05",
+    "severity": 3,
+    "problem": "Epic, Story and Task appear as peers with shortcuts. I need to know which contains which before I start.",
+    "fix": "Add a concrete example under each type and show the parent required for each."
+  },
+  {
+    "step": "P05b",
+    "severity": 2,
+    "problem": "The epic input opens far from the menu and a week tooltip competes for attention.",
+    "fix": "Bring the field into view, suppress unrelated tooltips and focus the name."
+  },
+  {
+    "step": "P06",
+    "severity": 2,
+    "problem": "After naming an epic I see no save button or keyboard hint. I have to guess how to commit it.",
+    "fix": "Provide an Add button and show Enter to save and Escape to cancel."
+  },
+  {
+    "step": "P07",
+    "severity": 3,
+    "problem": "A second blank Epic field opens after Enter. I might type the first story there and accidentally create a second epic.",
+    "fix": "Offer Add story after saving and make Add another epic an explicit choice."
+  },
+  {
+    "step": "P08",
+    "severity": 3,
+    "problem": "A tiny plus appears on hover. I would not know to hover, or whether it creates a story or a task.",
+    "fix": "Show a persistent Add story action on the new epic."
+  },
+  {
+    "step": "P09",
+    "severity": 2,
+    "problem": "Story name gives no hint about how a story differs from the work I will assign.",
+    "fix": "Suggest a user capability, such as “Sign in with email,” in the placeholder."
+  },
+  {
+    "step": "P10",
+    "severity": 2,
+    "problem": "Indentation is the main cue separating the named epic and story. Both say Backlog.",
+    "fix": "Label the row types and show a connector between parent and child."
+  },
+  {
+    "step": "P10a",
+    "severity": 3,
+    "problem": "All terms and 26S look like filters. I do not know which term will own a new epic or how to start another term.",
+    "fix": "Display the destination term with dates beside New epic and explain how another term becomes available."
+  },
+  {
+    "step": "P11",
+    "severity": 3,
+    "problem": "The obvious Add task button sits under Tasks without a story. The story has no equally clear way to add its first task.",
+    "fix": "Put Add task directly on the story and label the other path Add standalone task."
+  },
+  {
+    "step": "P11",
+    "severity": 2,
+    "problem": "A new epic already has two assigned sprints and a Backlog status. I cannot tell whether those dates are commitments.",
+    "fix": "Preview the default dates before saving and define what Backlog means for scheduled work."
+  },
+  {
+    "step": "P12",
+    "severity": 4,
+    "problem": "The timeline highlights week 5 while the current sprint is 6. I could plan work a week late when comparing views.",
+    "fix": "Show the same sprint IDs and calendar dates on the axis and picker."
+  },
+  {
+    "step": "P12",
+    "severity": 3,
+    "problem": "Rest of term ends at sprint 13, but the visible manual choices stop at 7. I cannot see how to pick sprint 10.",
+    "fix": "Wrap the full set of sprints onto multiple rows, each with its date range."
+  },
+  {
+    "step": "P12",
+    "severity": 2,
+    "problem": "Next 2 sprints includes this sprint. I might assume the range starts next week.",
+    "fix": "Rename it “This sprint and next” and retain the dates."
+  },
+  {
+    "step": "P13",
+    "severity": 2,
+    "problem": "The picker closes and only sprint numbers remain. I have to reopen it to confirm the end date.",
+    "fix": "Keep the date range beside the selected sprint range."
+  },
+  {
+    "step": "P15",
+    "severity": 2,
+    "problem": "No owner looks like a completed choice. I get no cue that assigning someone is still outstanding.",
+    "fix": "Include unowned work in a planning checklist with a direct link to assign it."
+  },
+  {
+    "step": "P16",
+    "severity": 3,
+    "problem": "I only learn where to describe the goal after reopening an epic and adding optional fields separately.",
+    "fix": "Show Outcome and Success metric together when creating the epic, with a skip option."
+  },
+  {
+    "step": "P17",
+    "severity": 2,
+    "problem": "Tab moves to the next field without a visible saved state. I cannot tell if I can safely leave.",
+    "fix": "Display Saving and Saved in the panel header and offer retry on failure."
+  },
+  {
+    "step": "P20",
+    "severity": 3,
+    "problem": "The story has a long outlined bar but says Not planned. I cannot tell how to schedule it or whether the epic dates apply.",
+    "fix": "Explain how tasks determine story timing and label any inherited outline as the epic window."
+  },
+  {
+    "step": "P20",
+    "severity": 2,
+    "problem": "The epic owner is absent from the story. I might assume Ada is responsible for both.",
+    "fix": "Show “Story unassigned” with an option to use the epic owner."
+  },
+  {
+    "step": "P21",
+    "severity": 2,
+    "problem": "Done when, Success metric and Tasks serve different purposes, yet all look like lists of things to add.",
+    "fix": "Show an example of a pass condition and distinguish it from an assigned action."
+  },
+  {
+    "step": "P23",
+    "severity": 2,
+    "problem": "The checklist and task totals measure different things. I cannot tell if checking a criterion changes the story status.",
+    "fix": "Label the two counts as checks and tasks and explain what marks a story done."
+  },
+  {
+    "step": "P24",
+    "severity": 3,
+    "problem": "A task starts in Sprint 6 with a Sunday deadline even though its story says Not planned.",
+    "fix": "Explain where the default dates come from and offer a clear unscheduled choice."
+  },
+  {
+    "step": "P25",
+    "severity": 2,
+    "problem": "The task header names only the project. The story and epic are in a small chip among unrelated settings.",
+    "fix": "Place project, epic and story in a single path above the task title."
+  },
+  {
+    "step": "P27",
+    "severity": 3,
+    "problem": "Choosing Ada leaves Someone (you) +1. I cannot verify who will receive the work without reopening the menu.",
+    "fix": "Show both names as removable selections and indicate that multiple people can be selected."
+  },
+  {
+    "step": "P28",
+    "severity": 4,
+    "problem": "The form selected an off-team editor automatically, then rejected submission. The error sits outside the dialog and names nobody.",
+    "fix": "Default to unassigned for off-team editors and flag invalid names next to Assignee before submit."
+  },
+  {
+    "step": "P29",
+    "severity": 4,
+    "problem": "The invalid default is absent from the menu. I cannot see a way to remove it without losing my draft.",
+    "fix": "List every selected person even if ineligible and provide Remove while keeping the rest of the draft."
+  },
+  {
+    "step": "M01",
+    "severity": 2,
+    "problem": "Add event is prominent but finding shared availability starts with a sidebar search. I do not know which path to use.",
+    "fix": "Add “Find a meeting time” to the calendar actions and point it at the people picker."
+  },
+  {
+    "step": "M02",
+    "severity": 2,
+    "problem": "A name alone does not identify a colleague with a similar name or show what selecting them will do.",
+    "fix": "Show a team or address and a “Compare schedules” hint in each result."
+  },
+  {
+    "step": "M03",
+    "severity": 3,
+    "problem": "Three numbered recommendations occupy one morning with no explanation. Other days look less selectable.",
+    "fix": "Remove ranked overlays and show every day with equal weight."
+  },
+  {
+    "step": "M03",
+    "severity": 3,
+    "problem": "Dark green, light green and gray lack a key. Pale green might mean everyone is free with a lower preference.",
+    "fix": "Label the scale with participant counts from none to everyone and distinguish missing data."
+  },
+  {
+    "step": "M05",
+    "severity": 3,
+    "problem": "Hovering leaves “Pick a time” on screen. I cannot compare who is available before committing to a slot.",
+    "fix": "On hover or focus, show the time and available and unavailable names in one stable place."
+  },
+  {
+    "step": "M06",
+    "severity": 2,
+    "problem": "The hour and quarter-hour lines look similar and the small drag label overlaps numbered badges.",
+    "fix": "Emphasize hours, fade subdivisions and float a white time label above the drag."
+  },
+  {
+    "step": "M07",
+    "severity": 4,
+    "problem": "The selection spans 75 minutes while Best times still says 30 minutes. I could send a longer invitation than intended.",
+    "fix": "Show the actual duration next to the selected range and keep it synchronized with edits."
+  },
+  {
+    "step": "M07",
+    "severity": 2,
+    "problem": "Available shows two people, while the form says one person. The organizer is implicit.",
+    "fix": "Use “You and Theo” and label invitees separately from total participants."
+  },
+  {
+    "step": "M09",
+    "severity": 4,
+    "problem": "Create meeting gives no advance notice that a teammate will be notified.",
+    "fix": "Use “Send invite to Theo” with date, time, zone and duration directly above the button."
+  },
+  {
+    "step": "M10",
+    "severity": 2,
+    "problem": "Meeting created and Creating appear together. I cannot tell whether the invitation has finished sending.",
+    "fix": "Replace the pending state with a confirmed event summary and a View meeting action."
+  },
+  {
+    "step": "P30",
+    "severity": 2,
+    "problem": "The large project header means I can only see part of the outline. My new epic is below the fold.",
+    "fix": "Collapse the cover in Plan and offer Jump to recent work."
+  },
+  {
+    "step": "P31",
+    "severity": 2,
+    "problem": "Dashes appear in both Sprints and Tasks done. I cannot tell missing information from zero work.",
+    "fix": "Use “Unscheduled” and “No tasks” with direct actions to fill those gaps."
+  },
+  {
+    "step": "P32",
+    "severity": 2,
+    "problem": "The story panel hides the Owner column in the outline. I lose the epic owner while assigning the story.",
+    "fix": "Show the epic owner beside the parent name inside the panel."
+  },
+  {
+    "step": "P33",
+    "severity": 3,
+    "problem": "The new task defaults to Marcus even though Ada owns the epic. I could accidentally assign work to myself.",
+    "fix": "Offer “Assign to me” and “Use epic owner” as explicit choices."
+  },
+  {
+    "step": "P35",
+    "severity": 2,
+    "problem": "Task created confirms success but the new task row omits the assignee and due date. I cannot verify the handoff.",
+    "fix": "Show the selected assignee and deadline on the new task row with an Edit action."
+  },
+  {
+    "step": "P36",
+    "severity": 4,
+    "problem": "The story panel says No owner, but the outline lists Marcus under Owner. I could miss a gap in responsibility.",
+    "fix": "Keep “No story owner” visible and label Marcus separately as the task assignee."
+  },
+  {
+    "step": "P36",
+    "severity": 3,
+    "problem": "Only task counts appear in Outline. I cannot check the actual task under its story during a team review.",
+    "fix": "Let me expand the story to see task names, due dates and assignees."
+  },
+  {
+    "step": "P37",
+    "severity": 2,
+    "problem": "Switching to Timeline collapses Account access, so the story I just scheduled disappears from view.",
+    "fix": "Keep the active epic expanded and bring the selected story into view across layouts."
+  }
+]

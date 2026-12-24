@@ -1,0 +1,62 @@
+[
+  {
+    "id": 1,
+    "first": "B",
+    "second": "A",
+    "why": "Starting unassigned avoids both a blocked submission and accidentally taking a teammate’s task."
+  },
+  {
+    "id": 2,
+    "first": "B",
+    "second": "D",
+    "why": "Seeing Unowned and a named action together tells me what I need to fix without forcing a choice."
+  },
+  {
+    "id": 3,
+    "first": "A",
+    "second": "C",
+    "why": "Matching numbers and dates let me check the sprint without converting week numbers."
+  },
+  {
+    "id": 4,
+    "first": "D",
+    "second": "B",
+    "why": "An explicit action makes the missing schedule clear and offers an immediate next step."
+  },
+  {
+    "id": 5,
+    "first": "A",
+    "second": "D",
+    "why": "Named actions stay beside each parent even when I return later to add more work."
+  },
+  {
+    "id": 6,
+    "first": "B",
+    "second": "C",
+    "why": "A walkthrough introduces carryover and confirms the term before I commit work to it."
+  },
+  {
+    "id": 7,
+    "first": "A",
+    "second": "D",
+    "why": "A floating duration shows me exactly what I will book even when I drag past the expected end."
+  },
+  {
+    "id": 8,
+    "first": "A",
+    "second": "C",
+    "why": "A fixed list lets me compare slots before choosing and verify who can attend the entire meeting."
+  },
+  {
+    "id": 9,
+    "first": "A",
+    "second": "D",
+    "why": "Inline prompts teach the purpose of each field and confirm the changes were saved."
+  },
+  {
+    "id": 10,
+    "first": "A",
+    "second": "E",
+    "why": "Direct filters make incomplete work visible and let me fix the most urgent gaps first."
+  }
+]

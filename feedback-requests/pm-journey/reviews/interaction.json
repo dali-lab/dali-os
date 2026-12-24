@@ -1,0 +1,320 @@
+[
+  {
+    "step": "P00",
+    "severity": 2,
+    "problem": "Timeline sits beside Board and List here but moves behind Plan in the enabled version. Returning PMs may lose their route.",
+    "fix": "Give returning users a one-time link to Plan from the old position."
+  },
+  {
+    "step": "P01",
+    "severity": 2,
+    "problem": "Start term on several project cards looks actionable even though the PM is trying to open an existing term.",
+    "fix": "Label metadata Started in 26S and make Open project the clear action."
+  },
+  {
+    "step": "P02",
+    "severity": 3,
+    "problem": "An empty task board gives no hint that four epics already exist in Plan. A PM could begin duplicating work.",
+    "fix": "Show View 4 existing epics beside the empty sprint."
+  },
+  {
+    "step": "P03",
+    "severity": 3,
+    "problem": "New task remains primary on Plan while New epic sits below the last row. The easiest click skips the hierarchy.",
+    "fix": "Make New epic primary in Plan and keep New task primary in Tasks."
+  },
+  {
+    "step": "P03",
+    "severity": 2,
+    "problem": "Entering Plan replaces the dated sprint with a term code and a partial strip of weeks. It is hard to get the full term in view.",
+    "fix": "Offer Fit term and retain the current date range in the toolbar."
+  },
+  {
+    "step": "P05",
+    "severity": 2,
+    "problem": "The menu lists three types without indicating which parent is needed or where the item will appear.",
+    "fix": "Preview a one-line destination under each item, including Choose epic if none is selected."
+  },
+  {
+    "step": "P05b",
+    "severity": 2,
+    "problem": "The editor opens far from the menu and the pointer leaves an unrelated week tooltip on top of the chart.",
+    "fix": "Scroll the input into view and suppress chart tooltips while typing."
+  },
+  {
+    "step": "P06",
+    "severity": 3,
+    "problem": "The name field lacks an explicit commit action. The first Enter also accepts dates the PM has not seen.",
+    "fix": "Add a visible Save action with an editable sprint preview and a keyboard hint."
+  },
+  {
+    "step": "P07",
+    "severity": 3,
+    "problem": "After Enter the next blank epic input looks ready for a child. Escape is required on this path to switch levels.",
+    "fix": "Select the new epic and offer Add story and Add another epic as distinct actions."
+  },
+  {
+    "step": "P08",
+    "severity": 3,
+    "problem": "The unlabeled plus only appears on hover in this sequence. A PM must guess whether it inserts a sibling or child.",
+    "fix": "Keep Add story on the selected row and expose the same action to keyboard and touch."
+  },
+  {
+    "step": "P09",
+    "severity": 2,
+    "problem": "The field loses the Story name placeholder while typing. Indentation alone carries its relationship to the epic.",
+    "fix": "Show Story under Account access above the draft until saved."
+  },
+  {
+    "step": "P10a",
+    "severity": 3,
+    "problem": "The term dropdown lists All terms and 26S without dates or an obvious indication of where new work lands.",
+    "fix": "Show the active term and dates with each draft. Require one destination in an all-terms view."
+  },
+  {
+    "step": "P11",
+    "severity": 2,
+    "problem": "Opening the drawer changes the timeline scale and strips the week label. The point just clicked moves away.",
+    "fix": "Keep the active row and date anchored and make fit-to-term an explicit zoom control."
+  },
+  {
+    "step": "P11",
+    "severity": 3,
+    "problem": "The only visible Add task button in the epic panel creates work outside a story, even with a story already listed.",
+    "fix": "Add a task action per story and explicitly name the separate Add ungrouped task action."
+  },
+  {
+    "step": "P11",
+    "severity": 2,
+    "problem": "The status hint allows both automatic and manual control without saying which takes precedence next time a child changes.",
+    "fix": "Show Auto or Manual alongside status and offer Restore automatic status."
+  },
+  {
+    "step": "P12",
+    "severity": 4,
+    "problem": "Sprints 6–7 line up with chart columns 5 and 6. A PM matching numbers can place work a week late.",
+    "fix": "Use the same dated sprint identifiers in the picker, chart, task dialog and outline."
+  },
+  {
+    "step": "P12",
+    "severity": 3,
+    "problem": "The picker visibly ends at 7 while Rest of term reaches 13. A custom range ending in 10 has no obvious target.",
+    "fix": "Show every sprint in a wrapping grid with dates and a highlighted start and end."
+  },
+  {
+    "step": "P13",
+    "severity": 2,
+    "problem": "The sprint choice immediately stretches the bar with no visible way to revert that change in place.",
+    "fix": "Offer Undo with the previous dates after each schedule change."
+  },
+  {
+    "step": "P16",
+    "severity": 2,
+    "problem": "Outcome and Success metric require separate reveals, which move the story list each time.",
+    "fix": "Open both fields together under Define success and keep the story list anchored."
+  },
+  {
+    "step": "P17",
+    "severity": 3,
+    "problem": "Tab moves focus but there is no visible confirmation that an outcome has persisted before opening another item.",
+    "fix": "Show Saving, Saved or Retry beside the changed fields and keep unsaved values on failure."
+  },
+  {
+    "step": "P20",
+    "severity": 4,
+    "problem": "Selecting an unplanned story outlines the entire parent interval as if it were a committed schedule.",
+    "fix": "Highlight the row label and leave the bar empty until actual dates exist."
+  },
+  {
+    "step": "P20",
+    "severity": 2,
+    "problem": "The parent appears both as a breadcrumb and an Epic selector. Navigating and changing the parent look similar.",
+    "fix": "Use a distinct Move to epic command and retain the breadcrumb for navigation."
+  },
+  {
+    "step": "P21",
+    "severity": 2,
+    "problem": "Done when first reveals another Add item action. There is no example of what belongs there.",
+    "fix": "Keep a first criterion input visible with an example of a testable result."
+  },
+  {
+    "step": "P22",
+    "severity": 2,
+    "problem": "The previous fields saved on blur but this criterion needs Enter on this path. The plus still resembles a blank input.",
+    "fix": "Offer an explicit Add button and show Enter to add while editing."
+  },
+  {
+    "step": "P23",
+    "severity": 2,
+    "problem": "Done when reports its own progress independently from task progress. It is unclear which governs completion.",
+    "fix": "Label the two counters and show how unchecked criteria affect closing the story."
+  },
+  {
+    "step": "P24",
+    "severity": 3,
+    "problem": "Creating the next level switches from inline editing to a dialog over a drawer. The parent details sit behind it.",
+    "fix": "Start a compact task row inside the story and expand only for optional properties."
+  },
+  {
+    "step": "P25",
+    "severity": 2,
+    "problem": "The project is in the header but the two parents appear in reverse order among editable task properties.",
+    "fix": "Use one persistent Project › Epic › Story path and a separate Change parent action."
+  },
+  {
+    "step": "P26",
+    "severity": 3,
+    "problem": "The task picker looks like the earlier single-owner picker. Choosing another person adds them instead of replacing the default.",
+    "fix": "Show checkboxes with an Assignees heading, the current selection count and a Done action."
+  },
+  {
+    "step": "P27",
+    "severity": 3,
+    "problem": "The newly chosen teammate collapses into +1, hiding the very name the PM needs to verify.",
+    "fix": "Keep both names visible as removable selections and expand long lists on demand."
+  },
+  {
+    "step": "P28",
+    "severity": 4,
+    "problem": "The off-team editor is preselected and creation fails after all details are entered. The problem could be caught on open.",
+    "fix": "Default to self only for eligible members. Otherwise show Unassigned and validate before submission."
+  },
+  {
+    "step": "P28",
+    "severity": 3,
+    "problem": "A temporary error appears outside the modal, far from Assignee, and does not name the invalid selection.",
+    "fix": "Keep an inline error in the dialog, identify the person and focus the correction action."
+  },
+  {
+    "step": "P29",
+    "severity": 4,
+    "problem": "Reopening the picker still omits the invalid user, leaving no visible way to remove them and retry the same draft.",
+    "fix": "List every selected person, even if ineligible, with Remove and Clear all controls."
+  },
+  {
+    "step": "P30",
+    "severity": 2,
+    "problem": "The returning epic is initially outside the visible list. A teammate reopening the project must locate it again.",
+    "fix": "Offer a direct story link and a jump-to-item search that expands its ancestor."
+  },
+  {
+    "step": "P31",
+    "severity": 2,
+    "problem": "Outline offers Add story on the epic but no visible Add task on a story. The PM must open another panel.",
+    "fix": "Expose Add task directly on the focused story row."
+  },
+  {
+    "step": "P32",
+    "severity": 2,
+    "problem": "Opening the panel clips the outline at Sprints, hiding ownership just as the PM is managing assignments.",
+    "fix": "Collapse secondary columns first and keep owner in the selected row summary."
+  },
+  {
+    "step": "P34",
+    "severity": 4,
+    "problem": "A first task defaults to a sprint and To do. Saving it also schedules the story and changes parent statuses without a preview.",
+    "fix": "Preview affected story and epic changes above Create task and allow a backlog task instead."
+  },
+  {
+    "step": "P35",
+    "severity": 3,
+    "problem": "After saving, the task row only shows title and status. Assignee and due date cannot be verified in the same place.",
+    "fix": "Show the task assignee and due date with Edit and Undo on creation."
+  },
+  {
+    "step": "P36",
+    "severity": 4,
+    "problem": "The story panel says No owner but Outline displays Marcus B. under Owner. The PM can mistake a contributor for the owner.",
+    "fix": "Keep Unassigned in Owner. Show contributors separately with an explicit Assign as owner action."
+  },
+  {
+    "step": "P37",
+    "severity": 3,
+    "problem": "Switching layouts collapses the just-reviewed story and returns to the top. Verifying the task requires finding it again.",
+    "fix": "Carry expanded rows, selection and scroll position across Outline and Timeline."
+  },
+  {
+    "step": "M01",
+    "severity": 2,
+    "problem": "Add event is prominent while availability search is buried below the mini calendar. Scheduling has two unclear entry points.",
+    "fix": "Offer Find a time together beside Add event and route both entry points to the same picker."
+  },
+  {
+    "step": "M02",
+    "severity": 2,
+    "problem": "Selecting a search result immediately opens a modal. The row gives no preview of that transition.",
+    "fix": "Label the action Check availability and identify the person with a team or role."
+  },
+  {
+    "step": "M03",
+    "severity": 3,
+    "problem": "Three ranked Wednesday times and markers compete with equivalent green areas across the week.",
+    "fix": "Remove rankings from the default grid and let the organizer choose the day directly."
+  },
+  {
+    "step": "M03",
+    "severity": 2,
+    "problem": "The week header shows day numbers without a month or year while navigating the modal.",
+    "fix": "Place the full date range beside Today and retain it as the week changes."
+  },
+  {
+    "step": "M03",
+    "severity": 3,
+    "problem": "Green shades have no count legend. Partial availability requires interpreting color without knowing who is missing.",
+    "fix": "Label the scale from zero to all available and show free and unavailable names for each focused slot."
+  },
+  {
+    "step": "M05",
+    "severity": 3,
+    "problem": "Hovering still leaves two Pick a time prompts. Inspecting availability and selecting a time are hard to distinguish.",
+    "fix": "Preview the time and names on hover or focus. Explain click for a slot and drag for a range."
+  },
+  {
+    "step": "M06",
+    "severity": 3,
+    "problem": "Rank badges collide with the floating time and quarter-hour lines compete with hour boundaries while dragging.",
+    "fix": "Hide badges, soften subdivisions and keep a white start–end label above the selection."
+  },
+  {
+    "step": "M06",
+    "severity": 2,
+    "problem": "When remains blank and the picker still asks for a time while the drag is in progress.",
+    "fix": "Mirror the draft range and duration in When while dragging. Let Escape restore the prior range."
+  },
+  {
+    "step": "M07",
+    "severity": 3,
+    "problem": "A 75-minute selection leaves 30-minute suggestions visible. The actual duration must be calculated manually.",
+    "fix": "Show 75 min beside the selected range and hide suggestions once a range is chosen."
+  },
+  {
+    "step": "M07",
+    "severity": 2,
+    "problem": "Everyone’s free replaces the time inside the chosen block. It is unclear how to fine-tune the existing range.",
+    "fix": "Keep times visible with start and end handles, keyboard adjustments and Clear selection."
+  },
+  {
+    "step": "M08",
+    "severity": 2,
+    "problem": "One person in the form and two available under the grid use different totals without identifying the organizer.",
+    "fix": "Separate You from Guests and display a consistent availability denominator."
+  },
+  {
+    "step": "M09",
+    "severity": 4,
+    "problem": "Create meeting does not say that submitting will notify the guest. This consequence appears only after submission.",
+    "fix": "Use Create and notify 1 guest with a compact date, time, zone and recipient summary."
+  },
+  {
+    "step": "M09",
+    "severity": 2,
+    "problem": "The three add-ons have round selectors that resemble a mutually exclusive choice.",
+    "fix": "Use labeled square checkboxes for optional additions and preview where each artifact will go."
+  },
+  {
+    "step": "M10",
+    "severity": 2,
+    "problem": "The success message reports delivery while the footer still says Creating. The final state appears unresolved.",
+    "fix": "Replace the pending action with View meeting when the confirmation appears."
+  }
+]

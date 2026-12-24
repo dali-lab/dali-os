@@ -1,0 +1,12 @@
+[
+{"id":1,"first":"A","second":"B","why":"Visible names make the default easy to verify while eligible teammates keep their shortcut."},
+{"id":2,"first":"D","second":"A","why":"Two labeled lines distinguish roles without adding another column to the already clipped table."},
+{"id":3,"first":"A","second":"C","why":"Matching numbers with dates let people compare the grid and picker without learning two scales."},
+{"id":4,"first":"A","second":"B","why":"Removing the range leaves a clean gap that cannot be mistaken for a commitment."},
+{"id":5,"first":"A","second":"C","why":"Visible actions on the parent row show exactly where work will land and remove the ambiguous empty row."},
+{"id":6,"first":"A","second":"C","why":"The project, dated term and primary action should be readable together above the first row."},
+{"id":7,"first":"A","second":"B","why":"An opaque range label stays legible over every shade of green and eliminates competing markers."},
+{"id":8,"first":"A","second":"E","why":"A fixed list supports comparison across slots without obscuring the grid or relying on green intensity."},
+{"id":9,"first":"A","second":"C","why":"Grouping fields with their save state gives the goal visual priority without adding another screen."},
+{"id":10,"first":"A","second":"C","why":"Clickable totals summarize the gaps while keeping the team’s working outline in view."}
+]

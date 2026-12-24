@@ -1,0 +1,302 @@
+[
+  {
+    "step": "P00",
+    "severity": 2,
+    "problem": "The narrow backlog rail rotates its label and count, making board totals harder to compare.",
+    "fix": "Keep the label and count horizontal in a compact header."
+  },
+  {
+    "step": "P01",
+    "severity": 2,
+    "problem": "Six large, nearly identical cards leave project names low in each tile and hard to scan without artwork.",
+    "fix": "Use shorter cards with a title-first fallback and stable status placement."
+  },
+  {
+    "step": "P02",
+    "severity": 3,
+    "problem": "The empty cover reserves about a third of the screen, pushing planning controls well below the project breadcrumb.",
+    "fix": "Collapse missing covers and offer a compact working header on Progress."
+  },
+  {
+    "step": "P02",
+    "severity": 2,
+    "problem": "Three sets of similar segmented controls obscure the relationship between section, work mode and layout.",
+    "fix": "Use larger work tabs and move the smaller view selector into a separate toolbar group."
+  },
+  {
+    "step": "P03",
+    "severity": 3,
+    "problem": "New task dominates the Plan toolbar while New epic sits in small gray text at the bottom of the list.",
+    "fix": "Make New epic primary in Plan and keep other types in a labeled menu."
+  },
+  {
+    "step": "P03",
+    "severity": 2,
+    "problem": "The chart shows only weeks 3 to 7 with no overview of where those weeks sit in the term.",
+    "fix": "Provide a Fit term view and indicate work continuing outside the visible range."
+  },
+  {
+    "step": "P03",
+    "severity": 2,
+    "problem": "The second epic name gets cut off while the first completed bar has no status text.",
+    "fix": "Allow the name column to expand and show a completion check beside narrow bars."
+  },
+  {
+    "step": "P05",
+    "severity": 2,
+    "problem": "Three flat menu items with shortcuts give no visual cue that a task can belong to a story within an epic.",
+    "fix": "Use a small tree diagram or a parent description under each option."
+  },
+  {
+    "step": "P05b",
+    "severity": 2,
+    "problem": "After choosing Epic the Week 7 tooltip covers the grid far from the new input, attracting attention to an unrelated date.",
+    "fix": "Suppress incidental chart tooltips while inline entry has focus."
+  },
+  {
+    "step": "P06",
+    "severity": 2,
+    "problem": "Typing replaces the only visible indication of whether the row is an epic or a story.",
+    "fix": "Keep a type label beside the draft and show its parent where applicable."
+  },
+  {
+    "step": "P07",
+    "severity": 3,
+    "problem": "The fresh blank Epic name field draws more attention than the row just saved, obscuring the next step.",
+    "fix": "Briefly highlight the saved row and show Add story and Add another epic beside it."
+  },
+  {
+    "step": "P08",
+    "severity": 3,
+    "problem": "The tiny plus appears beside an ellipsis on hover with no visible indication of which level it adds.",
+    "fix": "Show a persistent Add story affordance on the active epic."
+  },
+  {
+    "step": "P10",
+    "severity": 3,
+    "problem": "The epic and story share almost the same typography, grid lines and identical backlog labels.",
+    "fix": "Use semibold epic rows and inset stories under a branch guide."
+  },
+  {
+    "step": "P10a",
+    "severity": 2,
+    "problem": "The term is repeated in the header and toolbar, and neither dropdown option visibly marks the current selection.",
+    "fix": "Use a single dated term selector and a check beside the active option."
+  },
+  {
+    "step": "P11",
+    "severity": 2,
+    "problem": "Opening details compresses the grid, removes the week prefix, wraps actions and strips bar labels simultaneously.",
+    "fix": "Use a stable compact view that preserves labeled units and status beside each row."
+  },
+  {
+    "step": "P11",
+    "severity": 2,
+    "problem": "Sprints looks like static bold text beside visibly interactive Status and Owner controls.",
+    "fix": "Give editable fields consistent disclosure arrows and focus treatments."
+  },
+  {
+    "step": "P11",
+    "severity": 2,
+    "problem": "The story row shows a dashed circle, an empty bar and 0/0 with no explanation of the missing attributes.",
+    "fix": "Show No owner and No tasks until the first task makes a progress bar meaningful."
+  },
+  {
+    "step": "P12",
+    "severity": 4,
+    "problem": "The picker highlights sprints 6 and 7 above a timeline outline under 5 and 6, creating an off-by-one scheduling risk.",
+    "fix": "Use the same sprint numbers and date ranges across both surfaces."
+  },
+  {
+    "step": "P12",
+    "severity": 3,
+    "problem": "Rest of term ends at 13 but the visible custom picker ends at 7 without exposing how to find later sprints.",
+    "fix": "Show all 13 choices in two rows with a date preview for the range."
+  },
+  {
+    "step": "P13",
+    "severity": 2,
+    "problem": "The expanded epic range appears as an empty outline with no endpoint dates to verify the change.",
+    "fix": "Show start and end dates beside the selected bar and in the panel."
+  },
+  {
+    "step": "P16",
+    "severity": 2,
+    "problem": "The outcome editor gets a prominent tinted panel while its companion success metric remains a small button below.",
+    "fix": "Group both prompts in one Goal section with matching text fields."
+  },
+  {
+    "step": "P19",
+    "severity": 2,
+    "problem": "After leaving the metric field, the focus ring moves to a story with no visible indication that the metric saved.",
+    "fix": "Keep a quiet Saved or Retry indicator in the panel header."
+  },
+  {
+    "step": "P20",
+    "severity": 4,
+    "problem": "A strong blue bar spans the entire epic for a selected story labeled Not planned, implying an actual commitment.",
+    "fix": "Highlight the row label and reserve solid bars for scheduled work. Label any inherited window."
+  },
+  {
+    "step": "P20",
+    "severity": 1,
+    "problem": "The parent appears in the breadcrumb and again above the story title, crowding the editing panel.",
+    "fix": "Let the parent breadcrumb open the move menu and remove the duplicate row."
+  },
+  {
+    "step": "P21",
+    "severity": 2,
+    "problem": "Add item looks like a subdued text link with little indication that it accepts a completion criterion.",
+    "fix": "Show a text field with an example and a visible Add control."
+  },
+  {
+    "step": "P23",
+    "severity": 2,
+    "problem": "Task progress and checklist progress display different totals with little explanation of what counts as done.",
+    "fix": "Name each total explicitly and place each beside its section heading."
+  },
+  {
+    "step": "P24",
+    "severity": 1,
+    "problem": "The required asterisk is isolated at the far edge of a wide borderless title field.",
+    "fix": "Put Required directly next to a persistent title label."
+  },
+  {
+    "step": "P25",
+    "severity": 2,
+    "problem": "Status, sprint, assignee and story share one row of similar chips while the related due date wraps to another row.",
+    "fix": "Place hierarchy above the title and group sprint with due date in the next row."
+  },
+  {
+    "step": "P27",
+    "severity": 3,
+    "problem": "The assignee pill keeps Someone (you) prominent and hides the deliberately selected person behind +1.",
+    "fix": "Display individual removable names and label the picker Assignees."
+  },
+  {
+    "step": "P28",
+    "severity": 4,
+    "problem": "The task error appears far below the modal on the dimmed page while the invalid assignee still looks valid.",
+    "fix": "Show the offending name inside the form with a persistent inline error and Remove action."
+  },
+  {
+    "step": "P29",
+    "severity": 4,
+    "problem": "The checked list only displays an eligible teammate, so the preselected off-team editor cannot be identified or cleared there.",
+    "fix": "Default to unassigned for off-team editors and expose any stale selections in a removable group."
+  },
+  {
+    "step": "P31",
+    "severity": 2,
+    "problem": "Child names start slightly to the left of their parent text, making long groups difficult to trace in Outline.",
+    "fix": "Indent story text beyond the epic title and align Add story with the children."
+  },
+  {
+    "step": "P32",
+    "severity": 3,
+    "problem": "The open panel cuts a sprint range in half and hides progress and ownership columns without an obvious overflow cue.",
+    "fix": "Switch to a compact row layout with metadata on a second line before columns clip."
+  },
+  {
+    "step": "P35",
+    "severity": 2,
+    "problem": "The created task row shows only title and status, leaving the owner and due date unclear after submission.",
+    "fix": "Include an assignee and due date in the new row and briefly highlight it."
+  },
+  {
+    "step": "P36",
+    "severity": 4,
+    "problem": "The Owner column shows Marcus B. for a story marked No owner in its panel. Text color alone cannot explain the difference.",
+    "fix": "Keep No story owner visible and show Task assignee separately."
+  },
+  {
+    "step": "P37",
+    "severity": 3,
+    "problem": "The new story disappears under a collapsed epic on return to Timeline, making its actual sprint hard to check.",
+    "fix": "Keep the last edited branch expanded and scroll its task range into view."
+  },
+  {
+    "step": "M01",
+    "severity": 2,
+    "problem": "Meet with resembles a secondary sidebar search, while the prominent Add event competes with the meeting path.",
+    "fix": "Place a visible Find a time action beside Add event."
+  },
+  {
+    "step": "M02",
+    "severity": 1,
+    "problem": "The search result shows a bare name without the avatar or team cues that could distinguish matching names.",
+    "fix": "Include initials and an identifying project or role in results."
+  },
+  {
+    "step": "M03",
+    "severity": 3,
+    "problem": "Green intensity carries availability without a scale, so lighter slots are hard to interpret before selection.",
+    "fix": "Use a count legend from 0 of 2 through 2 of 2 and show names on hover and focus."
+  },
+  {
+    "step": "M03",
+    "severity": 3,
+    "problem": "Three colored rankings occupy the calendar and repeat below it, competing with actual availability.",
+    "fix": "Remove numbered overlays and chips from the default view."
+  },
+  {
+    "step": "M03",
+    "severity": 2,
+    "problem": "The header lists weekdays and dates without a month or year once the calendar behind is covered.",
+    "fix": "Show the full week range and time zone above the grid."
+  },
+  {
+    "step": "M03",
+    "severity": 1,
+    "problem": "Two similar instructions above and below Best times leave substantial unused space under the grid.",
+    "fix": "Use one persistent availability line directly beneath the grid."
+  },
+  {
+    "step": "M05",
+    "severity": 3,
+    "problem": "The hovered slot offers no clear identity breakdown before committing a time.",
+    "fix": "Show the hovered day, interval and available people in the persistent detail line."
+  },
+  {
+    "step": "M06",
+    "severity": 3,
+    "problem": "Quarter-hour stripes compete with the hour lines, making drag endpoints difficult to count.",
+    "fix": "Use stronger hour boundaries and faint quarter-hour rules for all green shades."
+  },
+  {
+    "step": "M06",
+    "severity": 3,
+    "problem": "The small live time label crosses a ranked marker and extends beyond the selected day.",
+    "fix": "Float an opaque white time label above the range with start, end and duration."
+  },
+  {
+    "step": "M07",
+    "severity": 3,
+    "problem": "The green Everyone’s free callout covers part of the selected block and replaces its exact time.",
+    "fix": "Keep the range on the block and move attendance details into the strip below."
+  },
+  {
+    "step": "M07",
+    "severity": 3,
+    "problem": "The 30-minute suggestions remain visible after a 75-minute selection with no explicit duration in When.",
+    "fix": "Replace recommendations with a prominent selected duration and synchronized time fields."
+  },
+  {
+    "step": "M07",
+    "severity": 2,
+    "problem": "The form says 1 person while the grid lists 2 available, leaving the organizer’s inclusion ambiguous.",
+    "fix": "Label the form 1 guest and the grid 2 of 2 including you."
+  },
+  {
+    "step": "M09",
+    "severity": 2,
+    "problem": "Optional add-ons occupy the area nearest Create meeting, separating the send action from the schedule and guest list.",
+    "fix": "Place a compact date, time, zone and recipient summary next to Send invite."
+  },
+  {
+    "step": "M10",
+    "severity": 2,
+    "problem": "A small success line appears while the action still says Creating, giving conflicting completion cues.",
+    "fix": "Replace the action with one clear sent state showing the recipient count and time."
+  }
+]

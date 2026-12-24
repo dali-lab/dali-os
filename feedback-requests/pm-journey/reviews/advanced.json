@@ -1,0 +1,296 @@
+[
+  {
+    "step": "P01",
+    "severity": 2,
+    "problem": "Start term sits next to 26S on active and archived projects alike. It can read as an action to start the next cycle.",
+    "fix": "Use Started in 26S for metadata. Reserve Start next term for an actual action."
+  },
+  {
+    "step": "P02",
+    "severity": 3,
+    "problem": "An empty sprint board gives no hint of the four epics visible on Plan. A returning PM could duplicate existing work.",
+    "fix": "Show a link to the current term with its epic count and unplanned work in the empty board."
+  },
+  {
+    "step": "P03",
+    "severity": 3,
+    "problem": "The default view shows five weeks and clips work at both ends. A PM cannot compare the whole term at once.",
+    "fix": "Offer Fit term and Current sprint zoom levels with visible dates and term boundaries."
+  },
+  {
+    "step": "P03",
+    "severity": 3,
+    "problem": "The timeline shows completion but no ownership or workload. Work that overlaps for one person can look feasible.",
+    "fix": "Add an owner column and an optional workload row showing assignments per sprint."
+  },
+  {
+    "step": "P03",
+    "severity": 2,
+    "problem": "One bar is labeled In progress 2/6, another solid bar has no label. Their different widths obscure the denominator.",
+    "fix": "Put status and task counts in a fixed column independent of bar width."
+  },
+  {
+    "step": "P05",
+    "severity": 2,
+    "problem": "Even on Plan, New task gets the primary button. The arrow separates Epic and Story from the work they belong to.",
+    "fix": "Use New epic on Plan and keep a labeled child action on each parent."
+  },
+  {
+    "step": "P05b",
+    "severity": 1,
+    "problem": "The week tooltip appears over the timeline while naming an epic. It describes navigating away during creation.",
+    "fix": "Suppress incidental hover tips while an inline name field is active."
+  },
+  {
+    "step": "P06",
+    "severity": 3,
+    "problem": "A name is the only input before the epic lands on a two-sprint schedule. A brainstorming item can look committed.",
+    "fix": "Show the proposed sprint dates beside the draft with a choice to leave it unscheduled."
+  },
+  {
+    "step": "P07",
+    "severity": 2,
+    "problem": "After Enter the next blank epic field is ready, but the save and exit conventions are implicit.",
+    "fix": "Offer Enter to add another, Esc to finish and a short Undo action."
+  },
+  {
+    "step": "P08",
+    "severity": 2,
+    "problem": "An unlabeled plus appears on hover. The distinction between a sibling epic and a child story is easy to miss.",
+    "fix": "Show Add story on selected or focused epic rows."
+  },
+  {
+    "step": "P10a",
+    "severity": 3,
+    "problem": "The term picker lists All terms and 26S without dates or an explanation of which term receives new work.",
+    "fix": "Label the active term with dates and name the destination on every draft in All terms."
+  },
+  {
+    "step": "P11",
+    "severity": 3,
+    "problem": "The visible Add task creates work outside a story. The task action inside the existing story takes a separate lookup.",
+    "fix": "Place Add task beside each story. Label the separate action Add task without story."
+  },
+  {
+    "step": "P11",
+    "severity": 2,
+    "problem": "The progress bar reads 0 of 0 tasks done even though one story exists. Unscoped work resembles stalled delivery.",
+    "fix": "Show Needs task breakdown until the first task exists. Separate story and task counts."
+  },
+  {
+    "step": "P11",
+    "severity": 2,
+    "problem": "Status is both derived and manually editable. The explanation leaves unclear which takes precedence after a change.",
+    "fix": "Distinguish Automatic from Manual status and offer Reset to automatic."
+  },
+  {
+    "step": "P12",
+    "severity": 4,
+    "problem": "Sprints 6–7 align with columns 5–6. The compressed grid drops the week label and invites an off-by-one commitment.",
+    "fix": "Use matching sprint numbers on both surfaces, with dates and week aliases beneath."
+  },
+  {
+    "step": "P12",
+    "severity": 3,
+    "problem": "Rest of term extends to sprint 13 but Pick sprints only shows 1–7 here. Later custom ranges are hard to discover.",
+    "fix": "Show all 13 choices in two rows and preview the start and end dates as the range changes."
+  },
+  {
+    "step": "P12",
+    "severity": 2,
+    "problem": "Next 2 sprints includes this sprint. A PM planning work after the current cycle could pull it forward.",
+    "fix": "Label it This and next sprint. Show both date ranges."
+  },
+  {
+    "step": "P13",
+    "severity": 3,
+    "problem": "After extending the epic, the story’s dashed range changes with it. The panel gives no explanation of what moved.",
+    "fix": "Summarize the effect on child schedules and identify any work outside the new range."
+  },
+  {
+    "step": "P14",
+    "severity": 2,
+    "problem": "The owner picker lists names alone. There is no visible check for work already assigned in the proposed period.",
+    "fix": "Include current assignments for the selected sprints beside each eligible owner."
+  },
+  {
+    "step": "P16",
+    "severity": 2,
+    "problem": "Outcome and Success metric need separate reveals for every epic, adding repeated work during setup.",
+    "fix": "Offer a compact planning template with both fields together and optional defaults."
+  },
+  {
+    "step": "P19",
+    "severity": 2,
+    "problem": "After tabbing away, the metric still looks editable with no saved state. A handoff depends on knowing it persisted.",
+    "fix": "Provide a quiet, accessible save status with retry and preserve the text on error."
+  },
+  {
+    "step": "P20",
+    "severity": 4,
+    "problem": "The story reads Not planned while a blue outline spans the epic’s entire date range. It can look fully allocated.",
+    "fix": "Label the parent window separately and render an unscheduled story as Unplanned until tasks set dates."
+  },
+  {
+    "step": "P20",
+    "severity": 2,
+    "problem": "The story has No owner even though its epic has one. It is easy to mistake accountability at the two levels.",
+    "fix": "Show the epic owner as a named suggestion with a one-click assignment."
+  },
+  {
+    "step": "P20",
+    "severity": 2,
+    "problem": "Depends on has a faint Add action with no visible explanation of what the story may depend on.",
+    "fix": "Show eligible scope and explain when another story is needed first."
+  },
+  {
+    "step": "P22",
+    "severity": 2,
+    "problem": "An acceptance criterion looks like ordinary text before Enter. The metric above used a different save gesture.",
+    "fix": "Display Add criterion and Enter to save beside the input. Preserve drafts on blur."
+  },
+  {
+    "step": "P23",
+    "severity": 3,
+    "problem": "Done when has a separate completion count, but status refers only to tasks. It is unclear when acceptance is required.",
+    "fix": "Surface unchecked criteria alongside task completion and warn before closing an unaccepted story."
+  },
+  {
+    "step": "P24",
+    "severity": 3,
+    "problem": "The task defaults to To do, Sprint 6 and a Sunday deadline on an unplanned story. A draft can enter active work.",
+    "fix": "Group schedule defaults in a summary with an explicit Backlog or Schedule choice."
+  },
+  {
+    "step": "P27",
+    "severity": 3,
+    "problem": "Someone (you) +1 hides the teammate just selected. The singular Assignee label suggests replacement.",
+    "fix": "Name every selection as a removable chip under Assignees and show the count."
+  },
+  {
+    "step": "P28",
+    "severity": 3,
+    "problem": "The off-team error sits behind the modal near the bottom corner. It does not identify the invalid person.",
+    "fix": "Place the error inside the dialog beside the selected name and focus that field."
+  },
+  {
+    "step": "P29",
+    "severity": 4,
+    "problem": "The off-team editor stays assigned but is absent from the list. Choosing an eligible teammate still blocks creation.",
+    "fix": "Preselect only eligible people and let editors remove any invalid selection without losing the draft."
+  },
+  {
+    "step": "P30",
+    "severity": 2,
+    "problem": "Outline groups epics and stories under Epic or story. The story titles are barely indented relative to their parents.",
+    "fix": "Use a branch guide and align story titles under the parent name, with clear type labels on focus."
+  },
+  {
+    "step": "P31",
+    "severity": 2,
+    "problem": "Blockers appear on individual rows only in this view. There is no visible total of at-risk work for term review.",
+    "fix": "Add a selectable count of blocked stories and flag parent epics with blocked children."
+  },
+  {
+    "step": "P31",
+    "severity": 3,
+    "problem": "Outline shows status and task totals but no indication of outcomes, success metrics or acceptance coverage.",
+    "fix": "Offer a planning review view with missing goals, acceptance criteria, owners and dates linked to the fields."
+  },
+  {
+    "step": "P32",
+    "severity": 2,
+    "problem": "Opening the story hides the Owner and Tasks done columns and cuts off longer sprint values in the adjacent plan.",
+    "fix": "Use a compact row layout with a second metadata line when the panel opens."
+  },
+  {
+    "step": "P33",
+    "severity": 2,
+    "problem": "The task dialog sits above the disabled story panel, separating a quick entry from its acceptance criterion.",
+    "fix": "Offer inline task entry under the story. Keep the full dialog for detailed editing."
+  },
+  {
+    "step": "P35",
+    "severity": 3,
+    "problem": "The first task changes both parent statuses to To do. Task created alone does not call out the plan changes.",
+    "fix": "Include the resulting story sprint and rolled-up status in the save message with a link to review."
+  },
+  {
+    "step": "P35",
+    "severity": 2,
+    "problem": "The saved task row shows title and status but omits its assignee and due date, making verification another step.",
+    "fix": "Show the assignee and deadline inline beside each saved task."
+  },
+  {
+    "step": "P36",
+    "severity": 4,
+    "problem": "Outline shows Marcus B. under Owner while the story panel says No owner. The task assignee can be mistaken for the accountable person.",
+    "fix": "Keep Unowned visible, label task assignees separately and offer an explicit Assign Marcus action."
+  },
+  {
+    "step": "P37",
+    "severity": 3,
+    "problem": "Switching to Timeline collapses Account access and moves back to the top. Verifying the just-created story requires finding it again.",
+    "fix": "Preserve expanded rows and focus the last reviewed item when changing layouts."
+  },
+  {
+    "step": "M01",
+    "severity": 2,
+    "problem": "An empty week appears above No calendars linked yet. The PM cannot tell whether colleagues’ busy times are reliable.",
+    "fix": "Show calendar connection status and label availability based on working hours alone."
+  },
+  {
+    "step": "M02",
+    "severity": 2,
+    "problem": "The result shows a name alone, making it hard to verify a recipient before adding them.",
+    "fix": "Include an avatar and a team or email disambiguator on each match."
+  },
+  {
+    "step": "M03",
+    "severity": 3,
+    "problem": "Three all-free slots are ranked on Wednesday alone. The order and whether other days qualify are unclear.",
+    "fix": "Remove the numbered recommendations. Let the PM select a day directly on the weekly grid."
+  },
+  {
+    "step": "M03",
+    "severity": 2,
+    "problem": "The week header shows day numbers without a month or year, especially risky around late December.",
+    "fix": "Put the full date range beside Today, including both years at a year boundary."
+  },
+  {
+    "step": "M05",
+    "severity": 3,
+    "problem": "Hover still shows Pick a time. Without a color key, lighter green does not tell a PM who is missing.",
+    "fix": "Show free counts in a legend and preview names on hover, keyboard focus or tap."
+  },
+  {
+    "step": "M06",
+    "severity": 2,
+    "problem": "Hour lines compete with quarter-hour lines, badges and a drag label. Matching the selection to a boundary takes effort.",
+    "fix": "Emphasize hour lines, fade subdivisions and float the live time range above the selection."
+  },
+  {
+    "step": "M07",
+    "severity": 4,
+    "problem": "The 30 min suggestion filter remains beside a 75-minute selection. The actual duration is never explicit.",
+    "fix": "Show 75 min beside When and on the selected range. Hide competing suggestion controls."
+  },
+  {
+    "step": "M07",
+    "severity": 2,
+    "problem": "Available counts two people while the invite field counts one. The organizer is included only on one side.",
+    "fix": "Use 1 guest plus you and label the organizer in the availability list."
+  },
+  {
+    "step": "M09",
+    "severity": 4,
+    "problem": "Create meeting gives no clear notice that a guest will be notified. The time zone appears far from the final action.",
+    "fix": "Use Send invite to 1 guest beside a summary of recipient, local date, time zone and duration."
+  },
+  {
+    "step": "M10",
+    "severity": 2,
+    "problem": "Meeting created appears while the button still says Creating. The result provides no event link in this state.",
+    "fix": "Show one completion state with the time, invited guest and a link to the calendar event."
+  }
+]

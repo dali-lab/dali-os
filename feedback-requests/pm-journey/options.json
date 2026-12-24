@@ -1,0 +1,122 @@
+[
+ {
+  "id": 1,
+  "step": "P26–29",
+  "issue": "An ineligible default blocks task creation",
+  "options": [
+   "Default to self only for team members. Otherwise start unassigned and show all selected names.",
+   "Always start unassigned and offer Assign to me if eligible.",
+   "Ask off-team editors to pick a valid owner before opening the task form.",
+   "Preserve the default but show an inline Remove invalid person action before submission.",
+   "On rejection, retain the draft and offer Retry with Ada only."
+  ]
+ },
+ {
+  "id": 2,
+  "step": "P35–36",
+  "issue": "A task assignee looks like the story owner",
+  "options": [
+   "Show Unowned in Owner and move task assignees to a separate column.",
+   "Keep Owner strictly for story ownership. Offer Assign Marcus beside Unowned when there is a sole assignee.",
+   "Require an owner when the first task is created.",
+   "Group two explicit lines under People for accountable owner and contributors.",
+   "Show an unowned badge and move contributor names to the task count popover."
+  ]
+ },
+ {
+  "id": 3,
+  "step": "P03 · P12–13 · P37",
+  "issue": "Week and sprint numbers differ by one",
+  "options": [
+   "Give the grid and picker identical sprint numbers with start dates under each.",
+   "Use date ranges as the primary scale with sprint numbers on hover and focus.",
+   "Keep academic weeks and add a synchronized sprint row.",
+   "Add a Weeks or Sprints toggle and remember the last choice.",
+   "Show a sticky translation above the selected range, such as Week 5 equals Sprint 6."
+  ]
+ },
+ {
+  "id": 4,
+  "step": "P20 · P31 · P35",
+  "issue": "An unplanned story looks scheduled",
+  "options": [
+   "Use a dash for unscheduled work and show the parent window in the side panel only.",
+   "Show the parent window as a dashed band labeled Epic window, with a separate solid task bar.",
+   "Place unplanned stories in a separate lane until they have a task.",
+   "Replace the outlined range with a Schedule story action in the name cell.",
+   "Use an explicit date-source badge on each row for inherited, task-derived or manual dates."
+  ]
+ },
+ {
+  "id": 5,
+  "step": "P03 · P05–10",
+  "issue": "Creating a sibling or a child is easy to confuse",
+  "options": [
+   "Keep Add story on every epic and Add task on every story. After Enter stop repeat entry by default.",
+   "After saving, offer Add story and Another epic in the next row.",
+   "Use an indented outline editor where Tab nests and Enter creates a sibling, with visible button equivalents.",
+   "Use one guided form for epic, first story and first task with a hierarchy preview.",
+   "Keep the split menu but show the full destination path above each new row."
+  ]
+ },
+ {
+  "id": 6,
+  "step": "P01–03 · P10a",
+  "issue": "The term and starting point are easy to miss",
+  "options": [
+   "On Plan, put project, term dates and New epic in a compact header with a scope check.",
+   "Offer a Start term plan walkthrough with term confirmation, carryover and first epic.",
+   "Lead with Outline and a term summary showing gaps and an Add epic row.",
+   "Add a Plan this term action to each project card for eligible editors.",
+   "Keep the timeline and add a dismissible prompt that points to term selection and creation."
+  ]
+ },
+ {
+  "id": 7,
+  "step": "M04–07",
+  "issue": "Suggestions compete with the selected interval",
+  "options": [
+   "Hide rankings. Float a white time and duration label above the drag and sync the form on release.",
+   "Put suggestions behind Find a time and replace them with the selected range once dragging starts.",
+   "Pick duration first, then click a valid start with a preview of the end.",
+   "Keep free dragging but snap two labeled handles to quarter hours and collapse suggestions on selection.",
+   "Let people type start and end above the grid and use the grid only to preview conflicts."
+  ]
+ },
+ {
+  "id": 8,
+  "step": "M03 · M05–09",
+  "issue": "It takes work to tell who is free for the whole meeting",
+  "options": [
+   "Put a count and named Free or Busy lists beside the grid for hover, focus and the full selected interval.",
+   "Show a compact participant-by-time strip for the selected day.",
+   "Pin a named availability card to the selected slot with partial conflicts and unknowns.",
+   "Add a Everyone free filter with an explicit unknown-calendar count.",
+   "Add one availability row per participant beneath the selected range and a conflict summary at Create."
+  ]
+ },
+ {
+  "id": 9,
+  "step": "P11 · P16–23",
+  "issue": "Outcome and acceptance criteria are easy to skip",
+  "options": [
+   "Show a compact inline Outcome, Measure and Done when prompt at the relevant level, with save feedback.",
+   "Offer a reusable planning template that preloads the relevant prompts.",
+   "Use a readiness checklist linking to missing details in the panel.",
+   "Ask for the outcome when naming an epic and a criterion when naming a story, both skippable.",
+   "Provide an editable table for outcomes, metrics and criteria across the whole term."
+  ]
+ },
+ {
+  "id": 10,
+  "step": "P30–37",
+  "issue": "A PM has to piece together whether the term is ready",
+  "options": [
+   "Show an Outline summary of unowned, unscheduled and empty items with filters to fix them.",
+   "Offer a Review plan screen grouped by sprint with owner and scope gaps.",
+   "Show exception icons with text on affected rows in both views.",
+   "Generate a shareable draft summary with unresolved decisions before sharing.",
+   "Add a guided review queue that jumps between incomplete items and remembers skips."
+  ]
+ }
+]

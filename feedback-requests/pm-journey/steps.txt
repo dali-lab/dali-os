@@ -1,0 +1,50 @@
+P00 Default before enabling planning
+P01 Find a returning project
+P02 Open DALI OS in Progress
+P03 Switch to Plan
+P05 Open the arrow beside New task
+P05b Choose Epic
+P06 Type the epic name
+P07 Press Enter to save
+P08 Exit repeat entry with Escape and hover the epic
+P08b Use the plus to start a story
+P09 Name the story
+P10 Press Enter and exit repeat entry
+P10a Check which term is active
+P11 Open the epic
+M01 Open Calendar
+M02 Search for a teammate
+M03 Select the teammate
+M04 Name the meeting
+M05 Hover Wednesday morning
+M06 Drag out a time
+M07 Release and check the selection
+M08 Enter the location
+M09 Add an agenda and check the invite
+M10 Create the meeting with simulated delivery
+P12 Inspect sprint choices
+P13 Select Rest of term
+P14 Open the owner picker
+P15 Check the default of No owner
+P16 Assign Ada and open Outcome
+P17 Write the outcome and tab out
+P18 Add a success metric
+P19 Specify a measurable target
+P20 Open the story from the epic
+P21 Reveal Done when
+P22 Write an acceptance criterion
+P23 Press Enter to save the criterion
+P24 Start a task from inside the story
+P25 Name the task and inspect its parent
+P26 Open Assignee
+P27 Select Ada and check the new label
+P28 Try to create the task as an off-team editor
+P29 Reopen Assignee to look for the invalid person
+P30 Switch to a team member and open Plan › Outline
+P31 Expand Account access
+P32 Reopen Sign in with email
+P33 Start the task with an eligible default
+P34 Confirm the name, owner, sprint and due date
+P35 Create the task and check the story
+P36 Close the panel and check the outline
+P37 Return to Timeline and check the schedule

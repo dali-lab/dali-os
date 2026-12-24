@@ -1,0 +1,62 @@
+[
+  {
+    "id": 1,
+    "first": "A",
+    "second": "B",
+    "why": "Eligibility checks prevent a dead end and visible names make multi-select changes easy to verify."
+  },
+  {
+    "id": 2,
+    "first": "B",
+    "second": "D",
+    "why": "A single explicit assignment action resolves a gap without silently promoting a contributor."
+  },
+  {
+    "id": 3,
+    "first": "A",
+    "second": "C",
+    "why": "Identical sprint labels and dates eliminate conversion each time the user moves between views."
+  },
+  {
+    "id": 4,
+    "first": "D",
+    "second": "A",
+    "why": "A visible scheduling action makes the empty state useful and avoids drawing a misleading bar."
+  },
+  {
+    "id": 5,
+    "first": "A",
+    "second": "B",
+    "why": "Parent-specific actions keep the next click predictable and protect against accidental repeat entry."
+  },
+  {
+    "id": 6,
+    "first": "A",
+    "second": "C",
+    "why": "A persistent scope check keeps the destination visible during creation and on return visits."
+  },
+  {
+    "id": 7,
+    "first": "A",
+    "second": "D",
+    "why": "The range stays legible during the gesture and releasing commits one unambiguous choice."
+  },
+  {
+    "id": 8,
+    "first": "A",
+    "second": "C",
+    "why": "The same named feedback supports exploration by mouse or keyboard and verification after release."
+  },
+  {
+    "id": 9,
+    "first": "A",
+    "second": "C",
+    "why": "Inline prompts remove extra clicks and save feedback confirms when the user can move on."
+  },
+  {
+    "id": 10,
+    "first": "A",
+    "second": "C",
+    "why": "Filtered counts let a PM find and resolve gaps in the same view without losing their place."
+  }
+]

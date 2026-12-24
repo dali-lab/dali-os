@@ -1,0 +1,62 @@
+[
+  {
+    "id": 1,
+    "first": "A",
+    "second": "B",
+    "why": "Eligible teammates keep the shortcut and off-team editors can see exactly who will receive work."
+  },
+  {
+    "id": 2,
+    "first": "A",
+    "second": "B",
+    "why": "Separate columns let me scan ownership gaps while checking who is already doing the work."
+  },
+  {
+    "id": 3,
+    "first": "A",
+    "second": "C",
+    "why": "Matching numbers and visible dates let me check commitments without translating weeks in my head."
+  },
+  {
+    "id": 4,
+    "first": "B",
+    "second": "E",
+    "why": "A labeled epic window preserves planning context while a solid bar signals actual scheduled work."
+  },
+  {
+    "id": 5,
+    "first": "A",
+    "second": "C",
+    "why": "Named actions on the parent make placement obvious and avoid an unwanted blank sibling."
+  },
+  {
+    "id": 6,
+    "first": "C",
+    "second": "A",
+    "why": "An outline with gaps shows what carried over before I decide which epic to add."
+  },
+  {
+    "id": 7,
+    "first": "A",
+    "second": "D",
+    "why": "Seeing the actual duration during a drag helps me catch a 75-minute selection meant to take 30 minutes."
+  },
+  {
+    "id": 8,
+    "first": "A",
+    "second": "C",
+    "why": "Named lists let me compare times before selecting and verify everyone remains free for the full slot."
+  },
+  {
+    "id": 9,
+    "first": "A",
+    "second": "C",
+    "why": "Visible prompts with save feedback let me capture intent while writing and move straight to the next story."
+  },
+  {
+    "id": 10,
+    "first": "A",
+    "second": "B",
+    "why": "Clickable gap counts turn plan review into a short list of corrections in the same view."
+  }
+]
