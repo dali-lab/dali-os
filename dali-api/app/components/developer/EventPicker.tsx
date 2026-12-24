@@ -25,7 +25,7 @@ export function EventPicker({
         <span className="text-sm font-semibold text-os-grey">Events</span>
         <span className="text-xs text-os-muted">{value.length} chosen</span>
       </div>
-      <div className="divide-y divide-os-container/70 rounded-os-card bg-os-card" role="group" aria-label="Events">
+      <div className="divide-y divide-os-container rounded-os-card bg-os-card border border-os-container" role="group" aria-label="Events">
         {groups.map((group) => {
           const chosen = group.events.filter((e) => value.includes(e.type)).length;
           const expanded = open[group.area] ?? false;

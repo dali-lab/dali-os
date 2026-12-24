@@ -169,7 +169,7 @@ export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
       </div>
 
       {offering.sessions.length === 0 && (
-        <p className="rounded-os-card bg-os-card px-6 py-4 text-sm text-os-grey">
+        <p className="rounded-os-card bg-os-card px-6 py-4 text-sm text-os-grey border border-os-container">
           No sessions yet.{" "}
           {isMultiSession(offering.type)
             ? `A ${offering.type.toLowerCase()} needs at least one session before it can publish. Click a day to add one, and set it to repeat to add the rest.`
@@ -180,7 +180,7 @@ export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
       {view === "list" ? (
         <ul className="flex flex-col gap-3">
           {offering.sessions.map((s) => (
-            <li key={s.id} className="rounded-os-card bg-os-card p-5">
+            <li key={s.id} className="rounded-os-card bg-os-card p-5 border border-os-container">
               <div className="mb-3 flex items-start justify-between gap-4">
                 <div className="min-w-0">
                   <h3 className="font-heading text-[17px] font-semibold text-foreground">{sessionLabel(s)}</h3>

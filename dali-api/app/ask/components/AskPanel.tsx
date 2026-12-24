@@ -236,7 +236,7 @@ function Turn({ turn, onRetry }: { turn: AskTurn; onRetry: () => void }) {
       {turn.text && <AskAnswer text={turn.text} sources={turn.sources} />}
       {turn.status === "stopped" && <p className="text-[13px] text-os-muted">Stopped.</p>}
       {turn.status === "limited" && turn.retryAt && (
-        <div className="flex gap-3 rounded-os-card bg-os-card px-4 py-3.5" role="status">
+        <div className="flex gap-3 rounded-os-card bg-os-card px-4 py-3.5 border border-os-container" role="status">
           <Clock className="mt-0.5 h-[18px] w-[18px] shrink-0 text-os-amber" aria-hidden />
           <div className="flex flex-col gap-1">
             <p className="text-sm font-bold text-foreground">You've used today's questions</p>

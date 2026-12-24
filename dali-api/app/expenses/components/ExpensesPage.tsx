@@ -258,7 +258,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 export function ReadingCard({ count }: { count: number }) {
   return (
-    <div role="status" aria-live="polite" className="flex animate-pulse flex-col gap-3 rounded-os-card bg-os-card p-6">
+    <div role="status" aria-live="polite" className="flex animate-pulse flex-col gap-3 rounded-os-card bg-os-card p-6 border border-os-container">
       <p className="text-sm font-medium text-foreground">Reading {count} {count === 1 ? "receipt" : "receipts"}</p>
       <div className="h-4 w-1/2 rounded bg-os-container" />
       <div className="h-4 w-2/3 rounded bg-os-container" />

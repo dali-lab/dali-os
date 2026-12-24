@@ -52,7 +52,7 @@ export function SearchResults({
         <span className="hidden @2xl:inline">Modified</span>
         <span aria-hidden="true" />
       </div>
-      <div className="flex flex-col divide-y divide-border/50">
+      <div className="flex flex-col divide-y divide-border">
         {hits.map((hit) => (
           <ContextMenu
             key={`${hit.scope.id}:${hit.item.id}`}

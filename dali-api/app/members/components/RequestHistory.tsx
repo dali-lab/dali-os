@@ -65,7 +65,7 @@ export function RequestHistory({ entries, firstName }: { entries: RequestHistory
         {entries.map((entry) => {
           const Icon = KIND_ICON[entry.kind];
           return (
-            <li key={entry.id} className="flex items-start gap-2 rounded-os-card bg-os-card px-3 py-2">
+            <li key={entry.id} className="flex items-start gap-2 rounded-os-card bg-os-card px-3 py-2 border border-os-container">
               <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-os-grey" aria-hidden />
               <div className="min-w-0 flex-1">
                 <p className="text-[13px] font-medium text-foreground">{historyTitle(entry, firstName)}</p>

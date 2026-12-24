@@ -116,7 +116,7 @@ export function BidPanelBody({
           {ranked.length > 0 && (
             <>
               <h3 className={SECTION_TITLE}>Ranked projects</h3>
-              <ol className="rounded-os-card bg-os-card divide-y divide-border overflow-hidden">
+              <ol className="rounded-os-card bg-os-card divide-y divide-border overflow-hidden border border-os-container">
                 {ranked.map((p, i) => (
                   <li
                     key={p.projectId}
@@ -225,7 +225,7 @@ function ProjectAnswersCard({
   const [open, setOpen] = useState(defaultOpen);
   const canOpen = fields.length > 0;
   return (
-    <div className="rounded-os-card bg-os-card">
+    <div className="rounded-os-card bg-os-card border border-os-container">
       <button
         type="button"
         aria-expanded={canOpen ? open : undefined}

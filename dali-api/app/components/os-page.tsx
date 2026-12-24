@@ -29,7 +29,7 @@ import { cn } from "~/lib/cn";
 // two pages state a fact the same way.
 
 /** The card the rows sit in. Rows supply their own hairline. */
-export const OS_DETAIL_CARD = "rounded-os-card bg-os-card px-5";
+export const OS_DETAIL_CARD = "rounded-os-card bg-os-card px-5 border border-os-container";
 
 /** Sizing for the glyph a row's label carries. */
 export const OS_DETAIL_ICON = "h-[17px] w-[17px] text-os-grey";

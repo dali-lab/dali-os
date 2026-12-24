@@ -82,13 +82,13 @@ export function ProjectPlanningTable({
   const { renewing, fresh, totals } = model;
   if (renewing.length === 0 && fresh.length === 0 && maintaining.length === 0) {
     return (
-      <div className="rounded-os-card bg-os-card p-5 text-sm text-muted-foreground">
+      <div className="rounded-os-card bg-os-card p-5 text-sm text-muted-foreground border border-os-container">
         No projects or applications for {termCode} yet.
       </div>
     );
   }
   return (
-    <div className="overflow-x-auto rounded-os-card bg-os-card">
+    <div className="overflow-x-auto rounded-os-card bg-os-card border border-os-container">
       <div className="min-w-[840px]">
         <div className={cn(GRID, "py-2.5 text-xs font-medium text-muted-foreground")}>
           <span>Project</span>

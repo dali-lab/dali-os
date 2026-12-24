@@ -197,7 +197,7 @@ export function RolesDomainsPage({ data }: { data: Data }) {
             {shown.map((m) => (
               <tr
                 key={m.id}
-                className="cursor-pointer border-t border-os-container/70 transition-colors hover:bg-os-card-hover"
+                className="cursor-pointer border-t border-os-container transition-colors hover:bg-os-card-hover"
                 onClick={() => setSelectedId(m.id)}
               >
                 <td className="px-4 py-3.5 pl-6">
@@ -266,7 +266,7 @@ export function RolesDomainsPage({ data }: { data: Data }) {
               </tr>
             ))}
             {visible.length === 0 && (
-              <tr className="border-t border-os-container/70">
+              <tr className="border-t border-os-container">
                 <td colSpan={5} className="px-6 py-12 text-center text-sm text-os-muted">
                   No one matches these filters.
                 </td>
@@ -478,7 +478,7 @@ function MemberAccessDrawer({
               Level decides staffing and notifies them{term ? ` · leads are for ${term}` : ""}
             </span>
           </div>
-          <ul className="flex flex-col divide-y divide-os-container/70 rounded-os-item bg-os-well">
+          <ul className="flex flex-col divide-y divide-os-container rounded-os-item bg-os-well">
             {domains.map((d) => {
               const membership = m.domains.find((x) => x.domainId === d.id);
               const options: { value: Level | ""; label: string }[] = [
@@ -578,7 +578,7 @@ function ManageDomainsModal({
         onClose={onClose}
       />
       <div className="flex flex-col gap-5">
-        <ul className="flex flex-col divide-y divide-os-container/70 rounded-os-item bg-os-well">
+        <ul className="flex flex-col divide-y divide-os-container rounded-os-item bg-os-well">
           {domains.map((d) => (
             <li key={d.id} className="flex items-center gap-3 px-4 py-3">
               <div className="min-w-0 flex-1">

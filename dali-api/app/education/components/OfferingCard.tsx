@@ -199,7 +199,7 @@ export function OfferingCard({
   return (
     <div className="relative group">
       <Link to={to} className="block">
-        <div className="h-full rounded-os-card bg-os-card p-5 transition-colors group-hover:bg-os-card-hover">
+        <div className="h-full rounded-os-card bg-os-card p-5 transition-colors group-hover:bg-os-card-hover border border-os-container">
           <div className="flex items-start justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
               <TypeBadge type={offering.type} />

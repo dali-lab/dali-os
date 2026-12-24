@@ -177,13 +177,13 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
       </div>
 
       {!term && (
-        <p className="rounded-os-card bg-os-card px-5 py-8 text-sm text-muted-foreground">
+        <p className="rounded-os-card bg-os-card px-5 py-8 text-sm text-muted-foreground border border-os-container">
           Next term isn't set up yet. Add it in Admin, then open {config.label.toLowerCase()} for it here.
         </p>
       )}
 
       {term && !binding && (
-        <section className="rounded-os-card bg-os-card px-6 py-5">
+        <section className="rounded-os-card bg-os-card px-6 py-5 border border-os-container">
           <h2 className="text-base font-semibold text-foreground">
             {config.label} isn't open for {termLabel(term.code)}
           </h2>

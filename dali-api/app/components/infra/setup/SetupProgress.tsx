@@ -175,7 +175,7 @@ export function SetupProgress({
         </span>
       </div>
 
-      <ol className="overflow-hidden rounded-os-card bg-os-card">
+      <ol className="overflow-hidden rounded-os-card bg-os-card border border-os-container">
         {steps.map(({ key, state }) => {
           const failed = state.status === "failed";
           const muted = state.status === "not_started" || state.status === "skipped";

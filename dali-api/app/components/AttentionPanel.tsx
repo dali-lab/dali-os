@@ -541,7 +541,7 @@ function FeedStack({
   return (
     <section data-feed-stack={stack.eventType} data-open="0" className="relative flex flex-col">
       <div className="relative pb-3">
-        <div className="relative z-10 rounded-os-card bg-os-card">{renderCard(front!)}</div>
+        <div className="relative z-10 rounded-os-card bg-os-card border border-os-container">{renderCard(front!)}</div>
         <span aria-hidden className={cn(layer, "inset-x-2.5 bottom-1.5 z-[5]")} />
         {rest.length > 1 && <span aria-hidden className={cn(layer, "inset-x-5 bottom-0 z-0 opacity-70")} />}
       </div>

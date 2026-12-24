@@ -469,7 +469,7 @@ export default function AdminConsoleAnalytics() {
           {mcpTotals.calls === 0 ? (
             <AnalyticsEmpty title={`No MCP tool calls in ${rangePhrase}`}>Calls from connected clients show up here.</AnalyticsEmpty>
           ) : (
-            <div className="grid divide-y divide-os-container/70 md:grid-cols-2 md:divide-x md:divide-y-0">
+            <div className="grid divide-y divide-os-container md:grid-cols-2 md:divide-x md:divide-y-0">
               {[
                 { title: "Tool", rows: mcpTools },
                 { title: "Client", rows: mcpClients },

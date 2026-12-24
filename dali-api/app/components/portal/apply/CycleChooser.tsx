@@ -42,7 +42,7 @@ export function CycleChooser({
             <li key={c.id}>
               <Link
                 to={c.href}
-                className="flex items-center justify-between gap-4 rounded-os-card bg-os-card px-5 py-4 hover:bg-os-card-hover transition-colors"
+                className="flex items-center justify-between gap-4 rounded-os-card bg-os-card px-5 py-4 hover:bg-os-card-hover transition-colors border border-os-container"
               >
                 <span className="font-medium text-foreground">{c.name}</span>
                 {c.closesOn && <span className="text-sm text-muted-foreground">Closes {c.closesOn}</span>}

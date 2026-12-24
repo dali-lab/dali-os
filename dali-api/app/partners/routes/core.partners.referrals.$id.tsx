@@ -158,7 +158,7 @@ export default function ReferralDetail() {
         </div>
       </header>
 
-      <section className="rounded-os-card bg-os-card">
+      <section className="rounded-os-card bg-os-card border border-os-container">
         <div className="flex items-center justify-between border-b border-os-container px-5 py-3">
           <span className="text-sm font-medium text-foreground">Status</span>
           <fetcher.Form method="post">
@@ -198,7 +198,7 @@ export default function ReferralDetail() {
         )}
       </section>
 
-      <section className="flex flex-col gap-2 rounded-os-card bg-os-card px-5 py-4">
+      <section className="flex flex-col gap-2 rounded-os-card bg-os-card px-5 py-4 border border-os-container">
         <div className="flex items-center justify-between">
           <span className="text-sm font-medium text-foreground">
             Partner application
@@ -233,7 +233,7 @@ export default function ReferralDetail() {
         </p>
       </section>
 
-      <section className="rounded-os-card bg-os-card">
+      <section className="rounded-os-card bg-os-card border border-os-container">
         <FieldRow label="Partner name" value={referral.partnerName} />
         <FieldRow
           label="Partner email"
@@ -249,7 +249,7 @@ export default function ReferralDetail() {
         )}
       </section>
 
-      <section className="rounded-os-card bg-os-card px-5 py-4">
+      <section className="rounded-os-card bg-os-card px-5 py-4 border border-os-container">
         <div className="mb-3 flex items-center gap-2 text-sm font-medium text-foreground">
           <UserCircle2 className="h-4 w-4" />
           Referred by
@@ -264,7 +264,7 @@ export default function ReferralDetail() {
         )}
       </section>
 
-      <section className="rounded-os-card bg-os-card px-5 py-4">
+      <section className="rounded-os-card bg-os-card px-5 py-4 border border-os-container">
         <Form method="post" className="flex flex-col gap-3">
           <input type="hidden" name="intent" value="save-notes" />
           <label className="flex flex-col gap-1.5">

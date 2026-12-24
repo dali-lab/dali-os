@@ -43,7 +43,7 @@ export function ItemChecklist({
 
   return (
     <div data-checklist className="flex items-start gap-1">
-      <div className="min-w-0 flex-1 rounded-os-item border border-os-container/60 bg-os-bg px-2 py-1">
+      <div className="min-w-0 flex-1 rounded-os-item border border-os-container bg-os-bg px-2 py-1">
         <ul className="flex flex-col">
           {items.map((item) => (
             <li key={item.id} className="group/item flex items-center gap-1">
@@ -102,7 +102,7 @@ export function ItemChecklist({
             className={ROW_FIELD}
           />
         </div>
-        {footer && <div className="mt-1 border-t border-os-container/60 pt-1">{footer}</div>}
+        {footer && <div className="mt-1 border-t border-os-container pt-1">{footer}</div>}
       </div>
       <IconButton label="Remove checklist" icon={X} onClick={onClear} />
     </div>

@@ -67,7 +67,7 @@ export default function AdminServiceAccounts() {
         actions={<Button onClick={() => setCreating(true)}>New service account</Button>}
       />
       {accounts.length === 0 ? (
-        <div className="rounded-os-card bg-os-card px-6 py-9 text-center">
+        <div className="rounded-os-card bg-os-card px-6 py-9 text-center border border-os-container">
           <p className="font-semibold text-foreground">No service accounts</p>
           <p className="mt-1 text-sm text-os-muted">Add one for a kiosk, a website or a bot that should keep working when people graduate.</p>
         </div>

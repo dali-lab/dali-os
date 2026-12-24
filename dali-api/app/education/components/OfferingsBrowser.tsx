@@ -173,7 +173,7 @@ function sessionsLabel(n: number) {
 function OfferingCard({ offering, base }: { offering: BrowseOffering; base: Base }) {
   const tz = useUserTimeZone();
   return (
-    <article className="flex flex-col overflow-hidden rounded-os-card bg-os-card">
+    <article className="flex flex-col overflow-hidden rounded-os-card bg-os-card border border-os-container">
       <OfferingCoverArt src={offering.coverSrc} className="h-[150px]">
         {!offering.coverSrc && (
           <div className="absolute inset-0 flex items-center justify-center">
@@ -216,7 +216,7 @@ function OfferingsTable({ offerings, base }: { offerings: BrowseOffering[]; base
   const tz = useUserTimeZone();
   const navigate = useNavigate();
   return (
-    <div className="overflow-x-auto rounded-os-card bg-os-card">
+    <div className="overflow-x-auto rounded-os-card bg-os-card border border-os-container">
       <table className="w-full min-w-[640px] text-sm">
         <thead className="text-xs uppercase tracking-wide text-os-grey">
           <tr>

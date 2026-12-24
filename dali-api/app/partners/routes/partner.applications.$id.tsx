@@ -247,7 +247,7 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
         <div className="flex min-w-0 flex-col gap-6">
           {canEditDetails && (
-            <section className="rounded-os-card bg-os-card p-5">
+            <section className="rounded-os-card bg-os-card p-5 border border-os-container">
               <Form method="post" className="os-form flex flex-col gap-4">
                 <div>
                   <label className="os-field-label mb-1.5 block">Title</label>
@@ -261,7 +261,7 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
           )}
 
           {status && approval && session && (
-            <section className="rounded-os-card bg-os-card p-5">
+            <section className="rounded-os-card bg-os-card p-5 border border-os-container">
               <PartnerSowEditor
                 applicationId={application.id}
                 collabToken={session.collabToken}
@@ -305,7 +305,7 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
           <PartnerEmailsSection emails={emails} replyTo={daliContact?.email ?? null} />
 
           {formAnswers.length > 0 && (
-            <section className="rounded-os-card bg-os-card p-5">
+            <section className="rounded-os-card bg-os-card p-5 border border-os-container">
               <h2 className={cn(chrome.sectionTitle, "mb-3")}>Application answers</h2>
               <dl className="flex flex-col gap-4">
                 {formAnswers.map((row) => (
@@ -330,7 +330,7 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
           />
           <PartnerPeopleCard title="DALI contact" people={daliContact ? [daliContact] : []} />
           {contractStatus.state !== "NotSent" && (
-            <section className="rounded-os-card bg-os-card p-5">
+            <section className="rounded-os-card bg-os-card p-5 border border-os-container">
               <h2 className={cn(chrome.sectionTitle, "mb-3")}>Contract</h2>
               {contractStatus.state === "Sent" && !isContractSigner && (
                 <p className="text-sm text-os-grey">

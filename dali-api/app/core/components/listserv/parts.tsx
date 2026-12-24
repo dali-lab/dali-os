@@ -61,7 +61,7 @@ export function SubmissionList({
       {submissions.map((s, i) => {
         const images = imageCount(s.content);
         return (
-          <li key={s.id} className={cn(i > 0 && "border-t border-os-container/70")}>
+          <li key={s.id} className={cn(i > 0 && "border-t border-os-container")}>
             <button
               type="button"
               onClick={() => onOpen(s.id)}
@@ -284,7 +284,7 @@ export function EmailBodyEditor({
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2 border-t border-os-container/70 pt-3">
+      <div className="flex flex-wrap gap-2 border-t border-os-container pt-3">
         <button
           type="button"
           className={os.actionBtn()}

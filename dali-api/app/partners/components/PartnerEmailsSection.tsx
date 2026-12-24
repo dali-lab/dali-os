@@ -75,7 +75,7 @@ export function PartnerEmailsSection({ emails, replyTo }: { emails: PartnerEmail
       return next;
     });
   return (
-    <section className="rounded-os-card bg-os-card p-5">
+    <section className="rounded-os-card bg-os-card p-5 border border-os-container">
       <h2 className={cn(chrome.sectionTitle, "mb-1")}>From the DALI team</h2>
       <ul className="divide-y divide-os-container">
         {emails.map((e) => (

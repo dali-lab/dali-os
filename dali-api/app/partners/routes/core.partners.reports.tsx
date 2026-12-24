@@ -314,7 +314,7 @@ export default function PartnerReports() {
         </Panel>
 
         <Panel title="Time to decision">
-          <div className="flex flex-col divide-y divide-os-container/70">
+          <div className="flex flex-col divide-y divide-os-container">
             {[
               {
                 label: "Applied to accepted",

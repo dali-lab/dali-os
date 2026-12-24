@@ -21,7 +21,7 @@ export function OptionalGuestsField({
     onChange(on ? [...optionalIds.filter((x) => x !== id), id] : optionalIds.filter((x) => x !== id));
 
   return (
-    <section aria-label="Optional guests" className="rounded-os-card bg-os-card p-3">
+    <section aria-label="Optional guests" className="rounded-os-card bg-os-card p-3 border border-os-container">
       <div className="mb-1 flex items-center justify-between">
         <h3 className="text-sm font-semibold text-foreground">Optional guests</h3>
         <span className="text-xs text-muted-foreground">{optional.size > 0 ? `${optional.size} optional` : "Optional"}</span>

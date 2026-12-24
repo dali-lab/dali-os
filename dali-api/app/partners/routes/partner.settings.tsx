@@ -292,7 +292,7 @@ function useSettingsFetcher(successMessage: string, onSuccess?: () => void) {
 function Section({ title, info, action, children }: { title: string; info?: string; action?: ReactNode; children: ReactNode }) {
   const chrome = useOsChrome();
   return (
-    <section className="flex flex-col gap-4 rounded-os-card bg-os-card p-5">
+    <section className="flex flex-col gap-4 rounded-os-card bg-os-card p-5 border border-os-container">
       <div className="flex items-center justify-between gap-3">
         <h2 className={cn(chrome.sectionTitle, "flex items-center gap-1.5")}>
           {title}

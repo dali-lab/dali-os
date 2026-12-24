@@ -77,7 +77,7 @@ export default function Teaching() {
             {stage === "Ended" ? "Ended · needs close-out" : stage}
             <span className="text-xs font-medium text-os-muted">{group.length}</span>
           </h2>
-          <ul className="flex flex-col divide-y divide-os-container overflow-hidden rounded-os-card bg-os-card">
+          <ul className="flex flex-col divide-y divide-os-container overflow-hidden rounded-os-card bg-os-card border border-os-container">
             {group.map((o) => {
               const action = teachingNextAction({
                 stage,

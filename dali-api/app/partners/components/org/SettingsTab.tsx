@@ -238,7 +238,7 @@ function MergeOrgCard({
   return (
     <section className={os.sectionShell}>
       <h2 className={os.sectionTitle}>Merge into another organization</h2>
-      <div className={cn("rounded-os-card bg-os-card", os.panelPad, "flex flex-col gap-3")}>
+      <div className={cn("rounded-os-card bg-os-card border border-os-container", os.panelPad, "flex flex-col gap-3")}>
         <p className="text-sm text-os-grey">
           Members, applications, project links, activity, invites, and invoices move to the
           organization you pick. This organization is deleted. It can't be undone.

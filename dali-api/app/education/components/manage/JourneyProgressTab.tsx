@@ -5,7 +5,7 @@ import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { formatDateShort } from "~/lib/display";
 import type { ManageOfferingLoaderData } from "~/education/routes/education.manage.$offeringId";
 
-const EMPTY_CLASS = "rounded-os-card bg-os-card px-6 py-5 text-sm italic text-os-grey";
+const EMPTY_CLASS = "rounded-os-card bg-os-card px-6 py-5 text-sm italic text-os-grey border border-os-container";
 
 export function JourneyProgressTab({ data }: { data: ManageOfferingLoaderData }) {
   const { journeyActivity: activity, offering } = data;
@@ -26,7 +26,7 @@ export function JourneyProgressTab({ data }: { data: ManageOfferingLoaderData })
       <p className="text-sm text-os-grey">
         {started} of {activity.students.length} students have started the journey.
       </p>
-      <div className="relative overflow-x-auto rounded-os-card bg-os-card">
+      <div className="relative overflow-x-auto rounded-os-card bg-os-card border border-os-container">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-os-container">

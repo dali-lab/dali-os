@@ -29,7 +29,7 @@ type Data = Awaited<ReturnType<typeof loader>>;
 
 function InvoiceRows({ invoices }: { invoices: Data["invoices"] }) {
   if (invoices.length === 0) {
-    return <p className="rounded-os-card bg-os-card p-4 text-sm text-os-grey">No invoices have been issued yet.</p>;
+    return <p className="rounded-os-card bg-os-card p-4 text-sm text-os-grey border border-os-container">No invoices have been issued yet.</p>;
   }
   return (
     <ul className="flex flex-col gap-2">
@@ -39,7 +39,7 @@ function InvoiceRows({ invoices }: { invoices: Data["invoices"] }) {
           .filter(Boolean)
           .join(" · ");
         return (
-          <li key={inv.id} className="flex items-center gap-4 rounded-os-card bg-os-card p-4">
+          <li key={inv.id} className="flex items-center gap-4 rounded-os-card bg-os-card p-4 border border-os-container">
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium text-foreground">{title}</p>
               {detail && <p className="truncate text-xs text-os-grey">{detail}</p>}
@@ -64,7 +64,7 @@ function InvoiceRows({ invoices }: { invoices: Data["invoices"] }) {
 function AgreementRows({ agreements }: { agreements: Data["agreements"] }) {
   if (agreements.length === 0) {
     return (
-      <p className="rounded-os-card bg-os-card p-4 text-sm text-os-grey">
+      <p className="rounded-os-card bg-os-card p-4 text-sm text-os-grey border border-os-container">
         Statements of work and contracts appear here once the DALI team shares them.
       </p>
     );
@@ -72,7 +72,7 @@ function AgreementRows({ agreements }: { agreements: Data["agreements"] }) {
   return (
     <ul className="flex flex-col gap-2">
       {agreements.map((a) => (
-        <li key={a.key} className="flex items-center gap-4 rounded-os-card bg-os-card p-4">
+        <li key={a.key} className="flex items-center gap-4 rounded-os-card bg-os-card p-4 border border-os-container">
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-2 truncate text-sm font-medium text-foreground">
               {a.iconEmoji && <span aria-hidden>{a.iconEmoji}</span>}

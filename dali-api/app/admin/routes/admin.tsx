@@ -242,7 +242,7 @@ export default function AdminOverview() {
                 Nothing needs attention. No failed messages and no failing jobs.
               </p>
             ) : (
-              <ul className={cn(panel, "divide-y divide-os-container/70")}>
+              <ul className={cn(panel, "divide-y divide-os-container")}>
                 {attention.map((item) => {
                   const Icon = item.severity === "red" ? AlertCircle : AlertTriangle;
                   return (
@@ -282,7 +282,7 @@ export default function AdminOverview() {
                 Configure <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
-            <ul className={cn(panel, "divide-y divide-os-container/70")}>
+            <ul className={cn(panel, "divide-y divide-os-container")}>
               {senders.map((s) => (
                 <li key={s.purpose} className="grid items-center gap-3 px-6 py-4 sm:grid-cols-[10rem_minmax(0,1fr)_auto]">
                   <span className="font-semibold text-foreground">{s.label}</span>

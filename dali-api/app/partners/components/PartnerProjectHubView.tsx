@@ -340,7 +340,7 @@ export function PartnerProjectHubView({
           Roadmap
         </h2>
         {timelineEpics.length === 0 ? (
-          <div className="rounded-os-card bg-os-card p-5 text-sm text-os-grey">
+          <div className="rounded-os-card bg-os-card p-5 text-sm text-os-grey border border-os-container">
             Nothing on the roadmap yet. Work will appear here once the team
             plans it.
           </div>
@@ -364,11 +364,11 @@ export function PartnerProjectHubView({
           <Folder className="h-4 w-4" /> Drive
         </h2>
         {isDriveEmpty ? (
-          <div className="rounded-os-card bg-os-card p-5 text-sm text-os-grey">
+          <div className="rounded-os-card bg-os-card p-5 text-sm text-os-grey border border-os-container">
             The team hasn't shared any documents or files yet.
           </div>
         ) : (
-          <div className="rounded-os-card bg-os-card divide-y divide-os-container">
+          <div className="rounded-os-card bg-os-card divide-y divide-os-container border border-os-container">
             {drive.folders.map((f) => (
               <DriveFolderRow
                 key={f.id}
@@ -393,7 +393,7 @@ export function PartnerProjectHubView({
           <h2 className={cn(chrome.sectionTitle, "mb-3")}>
             Your DALI team{currentTermCode ? ` · ${termCodeLabel(currentTermCode)}` : ""}
           </h2>
-          <div className="rounded-os-card bg-os-card p-5 grid gap-x-6 gap-y-4 sm:grid-cols-2">
+          <div className="rounded-os-card bg-os-card p-5 grid gap-x-6 gap-y-4 sm:grid-cols-2 border border-os-container">
             {team.map((m) => (
               <div key={m.name} className="flex items-center gap-3 min-w-0">
                 <Avatar photoUrl={m.photoUrl} name={m.name} size="md" />
@@ -464,7 +464,7 @@ function WrapUpPanels({ wrapUp }: { wrapUp: PartnerWrapUp }) {
 
   return (
     <>
-      <section className="rounded-os-card bg-os-card p-5">
+      <section className="rounded-os-card bg-os-card p-5 border border-os-container">
         <h2 className={cn(chrome.sectionTitle, "mb-2")}>Continue next term</h2>
         {open ? (
           <p className="text-sm text-foreground">A request for another term is already open.</p>
@@ -485,7 +485,7 @@ function WrapUpPanels({ wrapUp }: { wrapUp: PartnerWrapUp }) {
       </section>
 
       {survey && (
-        <section className="rounded-os-card bg-os-card p-5">
+        <section className="rounded-os-card bg-os-card p-5 border border-os-container">
           <h2 className={cn(chrome.sectionTitle, "mb-3")}>Project survey</h2>
           <PartnerSurveyForm
             surveyForm={survey}

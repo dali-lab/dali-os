@@ -70,7 +70,7 @@ export function SetupChecklist({ items, onNav }: { items: SetupItem[]; onNav: (s
           {done} of {items.length} done
         </span>
       </div>
-      <ul className="mt-4 flex flex-col divide-y divide-os-container overflow-hidden rounded-os-card bg-os-card">
+      <ul className="mt-4 flex flex-col divide-y divide-os-container overflow-hidden rounded-os-card bg-os-card border border-os-container">
         {items.map((i) => (
           <li key={i.key}>
             <button type="button" onClick={() => onNav(i.to)} className="group flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-os-hover sm:px-5">

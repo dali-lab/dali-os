@@ -154,7 +154,7 @@ function RuleRow({ rule, canEdit }: { rule: Rule; canEdit: boolean }) {
   };
 
   return (
-    <li className="flex items-start gap-4 border-t border-os-container/70 px-6 py-4 first:border-t-0">
+    <li className="flex items-start gap-4 border-t border-os-container px-6 py-4 first:border-t-0">
       {!isBlock && <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-os-green" aria-hidden />}
       <div className="min-w-0 flex-1">
         <p className="break-all font-mono text-sm text-foreground">{rule.cidr}</p>
@@ -309,7 +309,7 @@ function RuleSection({
 }) {
   const { panel, sectionTitle, bodyText } = useOsChrome();
   const form = canEdit && (
-    <div className={cn("p-4", kind === "block" ? "border-b" : "border-t", "border-os-container/70")}>
+    <div className={cn("p-4", kind === "block" ? "border-b" : "border-t", "border-os-container")}>
       <AddRuleForm kind={kind} />
     </div>
   );

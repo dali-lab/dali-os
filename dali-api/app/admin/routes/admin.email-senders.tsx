@@ -254,7 +254,7 @@ function SenderRow({ sender: s, canConnect }: { sender: SenderInfo; canConnect: 
   };
 
   return (
-    <li className="grid items-start gap-4 border-t border-os-container/70 px-6 py-5 first:border-t-0 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1.4fr)_auto]">
+    <li className="grid items-start gap-4 border-t border-os-container px-6 py-5 first:border-t-0 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1.4fr)_auto]">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <p className="font-semibold text-foreground">{s.label}</p>

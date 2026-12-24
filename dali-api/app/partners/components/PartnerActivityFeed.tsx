@@ -297,7 +297,7 @@ export function PartnerActivityFeed({
   if (flat) return listWithMore;
 
   return (
-    <section className="rounded-os-card bg-os-card">
+    <section className="rounded-os-card bg-os-card border border-os-container">
       <header className="flex items-center justify-between gap-2 px-4 py-3 border-b border-border">
         <h2 className="text-sm font-semibold text-foreground">Activity</h2>
         {canEdit && (

@@ -89,7 +89,7 @@ export default function ProjectShowcase() {
       {showcase.details.length > 0 && (
         <section className="grid gap-5 md:grid-cols-2" aria-label="About this project">
           {showcase.details.map((d) => (
-            <div key={d.item} className="flex flex-col gap-2 rounded-os-card bg-os-card p-6">
+            <div key={d.item} className="flex flex-col gap-2 rounded-os-card bg-os-card p-6 border border-os-container">
               <h2 className="font-heading text-lg font-semibold text-foreground">{d.item}</h2>
               <p className="whitespace-pre-line text-sm leading-relaxed text-os-grey">
                 {d.description}

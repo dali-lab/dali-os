@@ -33,7 +33,7 @@ function FactCard({
   detail?: string | null;
 }) {
   return (
-    <div className="flex items-center gap-3 rounded-os-card bg-os-card px-4 py-3">
+    <div className="flex items-center gap-3 rounded-os-card bg-os-card px-4 py-3 border border-os-container">
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-os-item bg-background text-[color:var(--os-accent-ink)]">
         <Icon className="h-4 w-4" aria-hidden />
       </span>
@@ -250,7 +250,7 @@ export function OfferingSignUpPage({
             {n === 0 ? (
               <p className="text-sm text-os-grey">Session times will be posted here.</p>
             ) : (
-              <ol className="divide-y divide-border rounded-os-card bg-os-card px-4">
+              <ol className="divide-y divide-border rounded-os-card bg-os-card px-4 border border-os-container">
                 {sessions.map((s) => (
                   <li
                     key={s.id}
@@ -287,7 +287,7 @@ export function OfferingSignUpPage({
           )}
         </div>
 
-        <aside className="flex flex-col gap-3 rounded-os-card bg-os-card p-4 lg:sticky lg:top-6">
+        <aside className="flex flex-col gap-3 rounded-os-card bg-os-card p-4 lg:sticky lg:top-6 border border-os-container">
           <div>
             <p className="font-semibold text-foreground">{schedule.range}</p>
             <p className="text-sm text-os-grey">

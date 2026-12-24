@@ -92,7 +92,7 @@ export function DeliveriesTable({ deliveries }: { deliveries: DeliveryRowDTO[] }
         <span className="text-xs text-os-muted">Kept for 30 days</span>
       </div>
       {deliveries.length === 0 ? (
-        <div className="rounded-os-card bg-os-card px-6 py-9 text-center text-sm text-os-muted">
+        <div className="rounded-os-card bg-os-card px-6 py-9 text-center text-sm text-os-muted border border-os-container">
           Nothing has been sent yet. Send a test event to see one here.
         </div>
       ) : (

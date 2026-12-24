@@ -433,7 +433,7 @@ function ReferenceProjectCard({
           {expanded && (
             <div
               id={detailsId}
-              className="mt-2 pt-2 border-t border-border/60 flex flex-col gap-1.5"
+              className="mt-2 pt-2 border-t border-border flex flex-col gap-1.5"
             >
               {card.challenges.length > 0 && (
                 <dl className="flex flex-col gap-3">

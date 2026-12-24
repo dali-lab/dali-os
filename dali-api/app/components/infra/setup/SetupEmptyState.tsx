@@ -44,7 +44,7 @@ export function SetupEmptyState({
           </div>
         )}
       </div>
-      <ul className="overflow-hidden rounded-os-card bg-os-card">
+      <ul className="overflow-hidden rounded-os-card bg-os-card border border-os-container">
         {PARTS.map(({ icon: Icon, title, text }) => (
           <li key={title} className="flex items-start gap-3 border-b border-os-container px-4 py-3 last:border-b-0">
             <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-os-container">

@@ -95,7 +95,7 @@ export function InfraUsage({
         {errorShare30 != null && <Figure value={fmtShare(errorShare30)} label="server errors" />}
       </div>
       {metric && (
-        <div className="flex flex-col gap-3 rounded-os-card bg-os-card p-4">
+        <div className="flex flex-col gap-3 rounded-os-card bg-os-card p-4 border border-os-container">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Segmented<ChartMetric>
               ariaLabel="Chart metric"

@@ -280,7 +280,7 @@ export default function ManageOffering() {
           {section === "applications" && (
             <div className="flex flex-col gap-3">
               {applications.length === 0 ? (
-                <p className="rounded-os-card bg-os-card px-6 py-5 text-sm italic text-os-grey">No applications yet.</p>
+                <p className="rounded-os-card bg-os-card px-6 py-5 text-sm italic text-os-grey border border-os-container">No applications yet.</p>
               ) : (
                 <>
                   <div className="flex flex-wrap items-center gap-2">
@@ -318,7 +318,7 @@ export default function ManageOffering() {
 
           {section === "waitlist" &&
             (waitlisted.length === 0 ? (
-              <p className="rounded-os-card bg-os-card px-6 py-5 text-sm italic text-os-grey">
+              <p className="rounded-os-card bg-os-card px-6 py-5 text-sm italic text-os-grey border border-os-container">
                 Nobody is waitlisted. When the course fills, new approvals land here in order.
               </p>
             ) : (
@@ -419,7 +419,7 @@ export default function ManageOffering() {
                 </p>
               </section>
               {actionData?.closeOutPreview && (
-                <div className="flex flex-col gap-1 rounded-os-card bg-os-card px-5 py-4 text-sm">
+                <div className="flex flex-col gap-1 rounded-os-card bg-os-card px-5 py-4 text-sm border border-os-container">
                   <p className="font-semibold text-foreground">
                     Close-out preview — {actionData.closeOutPreview.eligible.length} would get a certificate
                     {actionData.closeOutPreview.alreadyIssued > 0 && `, ${actionData.closeOutPreview.alreadyIssued} already issued`}

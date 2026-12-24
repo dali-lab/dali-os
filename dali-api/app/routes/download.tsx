@@ -84,7 +84,7 @@ export default function DownloadPage({ loaderData }: Route.ComponentProps) {
         </h1>
         <p className="mt-2 text-os-grey">Fast, minimal, and browser-free.</p>
 
-        <div className="mt-8 rounded-os-card bg-os-card p-8">
+        <div className="mt-8 rounded-os-card bg-os-card p-8 border border-os-container">
           {isMobile ? (
             <div data-testid="download-mobile" className="flex flex-col gap-4">
               <p className="text-sm text-os-grey">

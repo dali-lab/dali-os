@@ -38,7 +38,7 @@ export function CurriculumJourneyPanel({
       </p>
 
       {journey ? (
-        <div className="mt-4 overflow-hidden rounded-os-card bg-os-card">
+        <div className="mt-4 overflow-hidden rounded-os-card bg-os-card border border-os-container">
           <div className="flex flex-wrap items-center gap-3 px-4 py-4 sm:px-5">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-os-item bg-os-accent/15 text-os-accent">
               <Map className="h-5 w-5" aria-hidden />
@@ -133,7 +133,7 @@ function JourneyPairPicker({ journeys }: { journeys: PairableJourney[] }) {
   const count = `${shown.length} ${shown.length === 1 ? "journey" : "journeys"}`;
 
   return (
-    <div className="mt-4 flex flex-col gap-3 rounded-os-card bg-os-card p-4 sm:p-5">
+    <div className="mt-4 flex flex-col gap-3 rounded-os-card bg-os-card p-4 sm:p-5 border border-os-container">
       <div className="flex flex-wrap gap-2">
         <SearchInput
           containerClassName="min-w-56 flex-1"

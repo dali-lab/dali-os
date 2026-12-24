@@ -76,7 +76,7 @@ export function PastPanel({ onOpenSpace }: { onOpenSpace: (space: PastSpace) => 
               {group.spaces.length} {group.spaces.length === 1 ? "space" : "spaces"}
             </span>
           </h2>
-          <ul className="flex flex-col divide-y divide-border/50 os-glass os-glass-gloss rounded-xl">
+          <ul className="flex flex-col divide-y divide-border os-glass os-glass-gloss rounded-xl">
             {group.spaces.map((s) => (
               <li key={s.id}>
                 <button

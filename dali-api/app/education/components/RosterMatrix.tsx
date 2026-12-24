@@ -157,7 +157,7 @@ export function RosterMatrix({
           onSaved={() => setMarking(false)}
         />
       ) : view === "attendance" ? (
-        <div className="relative overflow-x-auto rounded-os-card bg-os-card">
+        <div className="relative overflow-x-auto rounded-os-card bg-os-card border border-os-container">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-os-container">
@@ -288,7 +288,7 @@ function PerformanceTable({
         Completion is attendance-based — assignment scores are informational only and do not gate
         course completion.
       </p>
-      <div className="relative overflow-x-auto rounded-os-card bg-os-card">
+      <div className="relative overflow-x-auto rounded-os-card bg-os-card border border-os-container">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-os-container">
@@ -421,7 +421,7 @@ function MarkingList({
         // for marking a session is seeing it land in the overview.
         queueMicrotask(onSaved);
       }}
-      className="os-form rounded-os-card bg-os-card"
+      className="os-form rounded-os-card bg-os-card border border-os-container"
     >
       <input type="hidden" name="intent" value="save-attendance" />
       <input type="hidden" name="sessionId" value={sessionId} />

@@ -190,7 +190,7 @@ export default function AdminActivities() {
                 key={a.id}
                 className={cn(
                   "grid gap-4 px-6 py-5 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_auto] md:items-center",
-                  i > 0 && "border-t border-os-container/70",
+                  i > 0 && "border-t border-os-container",
                 )}
               >
                 <Link to={`/admin/onboarding/${a.id}`} className="group min-w-0">

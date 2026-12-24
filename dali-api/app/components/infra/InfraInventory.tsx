@@ -96,7 +96,7 @@ function Database({ db, stale }: { db: NeonDatabaseView; stale: boolean }) {
   const cost = db.thisMonth != null ? `${money(db.thisMonth)} this month, est.` : null;
   if (db.folded) {
     return (
-      <li className="overflow-hidden rounded-os-card bg-os-card" aria-label={`${db.name}, ${db.region}`}>
+      <li className="overflow-hidden rounded-os-card bg-os-card border border-os-container" aria-label={`${db.name}, ${db.region}`}>
         <button type="button" className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-os-hover" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
           <Moon className="h-4 w-4 shrink-0 text-os-grey" aria-hidden />
           <span className="flex min-w-0 flex-1 flex-col">
@@ -121,7 +121,7 @@ function Database({ db, stale }: { db: NeonDatabaseView; stale: boolean }) {
     );
   }
   return (
-    <li className="overflow-hidden rounded-os-card bg-os-card" aria-label={`${db.name}, ${db.region}`}>
+    <li className="overflow-hidden rounded-os-card bg-os-card border border-os-container" aria-label={`${db.name}, ${db.region}`}>
       <div className="flex flex-wrap items-baseline gap-3 px-4 py-3">
         <DatabaseMeta db={db} />
         <span className="text-xs text-os-grey">{[plural(db.branchCount, "branch", "branches"), cost].filter(Boolean).join(" · ")}</span>
@@ -150,7 +150,7 @@ export function InfraInventory({ fly, databases, flyStale }: { fly: FlyListView 
       {fly && fly.rows.length > 0 && (
         <section aria-label="Apps on Fly" className="flex flex-col gap-2">
           <SectionHead title="Apps on Fly" detail={[fly.org ? `${fly.org} org` : null, plural(fly.total, "app", "apps")].filter(Boolean).join(" · ")} />
-          <ul className="divide-y divide-os-container overflow-hidden rounded-os-card bg-os-card">
+          <ul className="divide-y divide-os-container overflow-hidden rounded-os-card bg-os-card border border-os-container">
             {fly.rows.map((r) => (
               <Row key={r.key} row={r} stale={flyStale} />
             ))}

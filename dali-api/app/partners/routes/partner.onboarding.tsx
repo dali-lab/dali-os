@@ -56,7 +56,7 @@ export default function PartnerOnboarding({ actionData }: Route.ComponentProps) 
 
   return (
     <div className="os-shell flex min-h-screen items-center justify-center bg-os-bg px-6 py-12 text-foreground">
-      <div className="w-full max-w-md rounded-os-card bg-os-card p-8">
+      <div className="w-full max-w-md rounded-os-card bg-os-card p-8 border border-os-container">
         <span className="font-os-logo text-2xl font-semibold text-os-accent">
           dali.os
         </span>

@@ -207,7 +207,7 @@ function FlagRow({
   const panelId = `flag-${flag.key}-editor`;
 
   return (
-    <li className={cn(!first && "border-t border-os-container/70")}>
+    <li className={cn(!first && "border-t border-os-container")}>
       <div className="flex items-center gap-4 px-6 py-4">
         <button
           type="button"
@@ -251,7 +251,7 @@ function FlagRow({
       {open && (
         <div
           id={panelId}
-          className="flex flex-col gap-5 border-t border-os-container/70 px-6 py-5 sm:pl-13"
+          className="flex flex-col gap-5 border-t border-os-container px-6 py-5 sm:pl-13"
         >
           {!enabled && (
             <p className={bodyText}>

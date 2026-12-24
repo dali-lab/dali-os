@@ -94,7 +94,7 @@ export function InvoicesPanel({
         )}
       </div>
 
-      <div className="rounded-os-card bg-os-card px-5">
+      <div className="rounded-os-card bg-os-card px-5 border border-os-container">
         {adding && canEdit && (
           <Form
             method="post"

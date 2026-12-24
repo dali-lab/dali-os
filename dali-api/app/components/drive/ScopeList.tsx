@@ -47,7 +47,7 @@ export function ScopeList({
   }
 
   return (
-    <div className="flex flex-col divide-y divide-border/50" data-testid="drive-listing">
+    <div className="flex flex-col divide-y divide-border" data-testid="drive-listing">
       {scopes.map((scope) => (
         <ScopeRow key={scope.id} scope={scope} focused={focusId === scope.id} dragging={dragging} onOpen={onOpen} />
       ))}

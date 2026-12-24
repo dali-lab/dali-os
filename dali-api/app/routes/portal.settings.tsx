@@ -148,7 +148,7 @@ export default function PortalSettings({ actionData }: Route.ComponentProps) {
         <p role="alert" className="text-sm text-destructive bg-destructive/10 rounded-lg px-4 py-3">{error}</p>
       )}
 
-      <section className="rounded-os-card bg-os-card p-5">
+      <section className="rounded-os-card bg-os-card p-5 border border-os-container">
         <h2 className={cn(chrome.sectionTitle, "mb-4")}>Profile</h2>
         <Form method="post" className="os-form flex flex-col gap-4">
           <PhotoUploadField
@@ -250,7 +250,7 @@ export default function PortalSettings({ actionData }: Route.ComponentProps) {
         </Form>
       </section>
 
-      <section className="rounded-os-card bg-os-card p-5">
+      <section className="rounded-os-card bg-os-card p-5 border border-os-container">
         <h2 className={cn(chrome.sectionTitle, "mb-4")}>Appearance</h2>
         <AppearanceSettingsBlock />
       </section>
@@ -262,7 +262,7 @@ export default function PortalSettings({ actionData }: Route.ComponentProps) {
         </section>
       )}
 
-      <section className="rounded-os-card bg-os-card p-5">
+      <section className="rounded-os-card bg-os-card p-5 border border-os-container">
         <h2 className={cn(chrome.sectionTitle, "mb-4")}>Passkeys</h2>
         <PasskeysSettingsBlock />
       </section>

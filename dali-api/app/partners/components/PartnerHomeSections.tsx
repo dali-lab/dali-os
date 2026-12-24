@@ -34,7 +34,7 @@ export function WaitingOnYou({ items }: { items: WaitingItem[] }) {
         {items.map((item) => {
           const Icon = WAITING_ICON[item.kind];
           return (
-            <li key={item.key} className="flex items-center gap-4 rounded-os-card bg-os-card p-4">
+            <li key={item.key} className="flex items-center gap-4 rounded-os-card bg-os-card p-4 border border-os-container">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-os-item bg-os-accent/15 text-os-accent">
                 <Icon className="h-5 w-5" aria-hidden />
               </span>
@@ -63,7 +63,7 @@ export function ProjectCards({ projects }: { projects: HomeProjectCard[] }) {
           <Link
             key={p.id}
             to={`/partner/projects/${p.id}`}
-            className="group flex flex-col gap-1.5 rounded-os-card bg-os-card p-4 transition-colors hover:bg-os-card-hover"
+            className="group flex flex-col gap-1.5 rounded-os-card bg-os-card p-4 transition-colors hover:bg-os-card-hover border border-os-container"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="flex min-w-0 items-center gap-2 font-heading font-semibold text-foreground transition-colors group-hover:text-os-accent">
@@ -92,7 +92,7 @@ export function ApplicationRows({ applications }: { applications: HomeApplicatio
         <li key={a.id}>
           <Link
             to={`/partner/applications/${a.id}`}
-            className="flex items-center gap-4 rounded-os-card bg-os-card p-4 transition-colors hover:bg-os-card-hover"
+            className="flex items-center gap-4 rounded-os-card bg-os-card p-4 transition-colors hover:bg-os-card-hover border border-os-container"
           >
             <div className="min-w-0 flex-1">
               <p className="flex items-center gap-2 truncate text-sm font-medium text-foreground">

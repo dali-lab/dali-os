@@ -171,7 +171,7 @@ export function BannerFooter({
 }) {
   const os = useOsChrome();
   return (
-    <div className="flex items-center justify-between gap-4 border-t border-os-container/70 bg-os-card px-6 py-4">
+    <div className="flex items-center justify-between gap-4 border-t border-os-container bg-os-card px-6 py-4">
       {snoozeOffered(banner) ? (
         <Checkbox
           tone="os"

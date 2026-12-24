@@ -430,7 +430,7 @@ function FiguresPanel({ rec, periods }: { rec: ReconciliationResult; periods: Pe
         value={<span className="text-os-grey">{formatUsd(summary.externalPay)}</span>}
         detail={`${summary.externalHours.toLocaleString()} hrs`}
       />
-      <div className="flex flex-col justify-center gap-2 text-sm lg:border-l lg:border-os-container/70 lg:pl-6">
+      <div className="flex flex-col justify-center gap-2 text-sm lg:border-l lg:border-os-container lg:pl-6">
         <p className="font-mono text-xs text-os-grey">
           <span className="text-foreground">DALI {formatUsd(summary.daliPay)}</span>
           {" + "}External {formatUsd(summary.externalPay)}
@@ -1205,7 +1205,7 @@ function DiscCard({
       </div>
       <div className="relative overflow-x-auto">{children}</div>
       {footer && (
-        <div className="flex items-start gap-2 border-t border-os-container/70 px-6 py-3 text-xs text-os-muted">
+        <div className="flex items-start gap-2 border-t border-os-container px-6 py-3 text-xs text-os-muted">
           {footer}
         </div>
       )}

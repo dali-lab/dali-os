@@ -87,7 +87,7 @@ function Shell({ children }: { children: React.ReactNode }) {
         <div className="text-center">
           <span className="font-os-logo text-2xl font-semibold text-os-accent">dali.os</span>
         </div>
-        <div className="mt-6 rounded-os-card bg-os-card p-8">
+        <div className="mt-6 rounded-os-card bg-os-card p-8 border border-os-container">
           {children}
         </div>
         <p className="mt-6 text-center text-xs text-os-grey">

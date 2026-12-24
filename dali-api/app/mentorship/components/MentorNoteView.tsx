@@ -162,7 +162,7 @@ export function MentorNoteView({
       </div>
 
       {/* Subtle rule between the structured vibe check and the free-text notes. */}
-      <hr className={cn("border-0 border-t border-border/60", overlay ? "" : "mx-3 sm:mx-[54px]")} />
+      <hr className={cn("border-0 border-t border-border", overlay ? "" : "mx-3 sm:mx-[54px]")} />
 
       {data.canEdit && data.collabToken ? (
         <DocEditor

@@ -69,7 +69,7 @@ export default function PartnerReferralsList() {
       {filtered.length === 0 ? (
         <ReferralsEmpty filtered={referrals.length > 0} />
       ) : (
-        <div className="overflow-hidden rounded-os-card bg-os-card">
+        <div className="overflow-hidden rounded-os-card bg-os-card border border-os-container">
           <table className="w-full text-sm">
             <thead className="border-b border-os-container text-left text-xs text-os-grey">
               <tr>

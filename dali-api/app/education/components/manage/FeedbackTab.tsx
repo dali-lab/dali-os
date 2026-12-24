@@ -73,7 +73,7 @@ export function FeedbackTab({ data }: { data: ManageOfferingLoaderData }) {
           </div>
 
           {!sessionFeedback ? (
-            <p className="rounded-os-card bg-os-card px-6 py-5 text-sm italic text-os-grey">
+            <p className="rounded-os-card bg-os-card px-6 py-5 text-sm italic text-os-grey border border-os-container">
               No session-feedback form is bound yet. Pick one above.
             </p>
           ) : (
@@ -162,7 +162,7 @@ export function FeedbackResults({
           </p>
         )}
       </div>
-      <div className="flex flex-col gap-5 rounded-os-card bg-os-card p-5">
+      <div className="flex flex-col gap-5 rounded-os-card bg-os-card p-5 border border-os-container">
       {results.submissions.length === 0 ? (
         <ResponsesEmptyState>Feedback shows up here as people submit the form.</ResponsesEmptyState>
       ) : anonymizedNote && results.responded < 3 ? (

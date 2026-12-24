@@ -156,7 +156,7 @@ export default function WaitlistsPage() {
       )}
 
       {visibleDomains.length === 0 ? (
-        <div className="rounded-os-card bg-os-card px-6 py-12 text-center text-base text-os-grey">
+        <div className="rounded-os-card bg-os-card px-6 py-12 text-center text-base text-os-grey border border-os-container">
           No one is on a waitlist.
         </div>
       ) : (

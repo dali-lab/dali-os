@@ -71,7 +71,7 @@ function ThreadCard({
       ref={ref}
       data-thread-id={thread.root.id}
       data-focused={focused ? "true" : undefined}
-      className={`group rounded-lg border px-3 py-2.5 text-sm ${focused ? "border-os-accent" : "border-border/60"}`}
+      className={`group rounded-lg border px-3 py-2.5 text-sm ${focused ? "border-os-accent" : "border-border"}`}
     >
       <button type="button" onClick={onOpen} className="block w-full text-left" aria-label={`Open comment by ${thread.root.author}`}>
         {label && <span className="mb-1 block text-[11px] text-muted-foreground">{capitalize(label)}</span>}

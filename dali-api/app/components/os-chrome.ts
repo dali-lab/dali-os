@@ -21,9 +21,9 @@ export function modalCardClass(size?: string) {
 export function useOsChrome() {
   return {
     /** A panel surface: a settings card, an inline form, a section header. */
-    card: "rounded-os-card bg-os-card",
+    card: "rounded-os-card bg-os-card border border-os-container",
     /** A page's large surfaces — a full-width table, a grid, a long form. */
-    panel: "rounded-os-card bg-os-card",
+    panel: "rounded-os-card bg-os-card border border-os-container",
     /** A hand-rolled popover: the dress the floating primitives wear. */
     popover: OS_SURFACE_CLASS,
     pageTitle: "font-os text-2xl font-bold text-foreground",

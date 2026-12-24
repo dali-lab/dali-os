@@ -232,7 +232,7 @@ export function VersionResults({
         <>
           {lead}
           {trackerLine}
-          <div className="rounded-os-card bg-os-card">
+          <div className="rounded-os-card bg-os-card border border-os-container">
             <ResponsesEmptyState>{`Answers to v${versionNumber} show up here as people submit the form.`}</ResponsesEmptyState>
           </div>
         </>
@@ -266,7 +266,7 @@ export function VersionResults({
 
           {trackerLine}
 
-          <div className="rounded-os-card bg-os-card overflow-hidden">
+          <div className="rounded-os-card bg-os-card overflow-hidden border border-os-container">
             {rows.length === 0 ? (
               <ResponsesEmptyState filtered onClear={narrowed ? clearFilters : undefined} />
             ) : (

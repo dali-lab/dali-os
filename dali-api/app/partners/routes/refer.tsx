@@ -114,7 +114,7 @@ function TierPicker() {
               key={tier}
               href={`/refer/new?tier=${tier}`}
               className={cn(
-                "group flex items-center gap-4 rounded-os-card bg-os-card px-5 py-4 transition",
+                "group flex items-center gap-4 rounded-os-card bg-os-card px-5 py-4 transition border border-os-container",
                 "hover:bg-os-card-hover",
               )}
             >
@@ -191,7 +191,7 @@ function Quiz({ actionData }: { actionData: ActionData | undefined }) {
             <fieldset
               key={q.id}
               className={cn(
-                "rounded-os-card bg-os-card px-5 py-4",
+                "rounded-os-card bg-os-card px-5 py-4 border border-os-container",
                 isWrong && "ring-1 ring-os-amber/60",
               )}
             >

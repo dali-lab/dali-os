@@ -430,7 +430,7 @@ function WeekCard({
           ? "border-os-accent"
           : isSelected
             ? "border-[color-mix(in_srgb,var(--area-tint)_60%,var(--color-os-card))]"
-            : "border-os-container/70",
+            : "border-os-container",
         isSelected
           ? "bg-[color-mix(in_srgb,var(--area-tint)_45%,var(--color-os-card))]"
           : "bg-os-card hover:bg-[color-mix(in_srgb,var(--area-tint)_22%,var(--color-os-card))]",

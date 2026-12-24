@@ -89,7 +89,7 @@ export function MonthCalendarPanel({
   const rows = Math.ceil(days.length / 7);
 
   return (
-    <section className="bg-card rounded-os-card p-4">
+    <section className="bg-card rounded-os-card p-4 border border-os-container">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div>
           <h2 className="inline-flex items-center gap-2 font-heading font-semibold text-foreground">

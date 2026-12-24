@@ -196,7 +196,7 @@ export function CourseHub({
       {tab === "overview" && (
         <div className="flex flex-col gap-5">
           {journey && (
-            <section className="flex flex-wrap items-center justify-between gap-4 rounded-os-card bg-os-card px-5 py-4">
+            <section className="flex flex-wrap items-center justify-between gap-4 rounded-os-card bg-os-card px-5 py-4 border border-os-container">
               <div className="min-w-0">
                 <p className="text-xs font-semibold uppercase tracking-widest text-os-grey">Course journey</p>
                 <p className="mt-1 truncate font-heading text-[17px] font-semibold text-foreground">{journey.title}</p>
@@ -236,7 +236,7 @@ export function CourseHub({
               </p>
             </section>
           )}
-          <section className="rounded-os-card bg-os-card p-5">
+          <section className="rounded-os-card bg-os-card p-5 border border-os-container">
             <h2 className={chrome.sectionTitle}>
               About this course
             </h2>
@@ -328,7 +328,7 @@ function ResourceChip({ r, basePath }: { r: TimelineResource; basePath: string }
 function ResourceCard({ r, basePath }: { r: TimelineResource; basePath: string }) {
   const Icon = RESOURCE_ICON[r.kind];
   const className =
-    "group flex items-center gap-3 rounded-os-card bg-os-card px-5 py-3.5 transition-colors hover:bg-os-card-hover";
+    "group flex items-center gap-3 rounded-os-card bg-os-card px-5 py-3.5 transition-colors hover:bg-os-card-hover border border-os-container";
   const inner = (
     <>
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-os-item bg-os-accent/10 text-os-accent">
@@ -382,7 +382,7 @@ function PeopleTab({
       <h2 className={cn(chrome.sectionTitle, "mb-3")}>
         {label} · {people.length}
       </h2>
-      <ul className="divide-y divide-os-container rounded-os-card bg-os-card">
+      <ul className="divide-y divide-os-container rounded-os-card bg-os-card border border-os-container">
         {people.map((p) => (
           <li key={p.id} className="flex items-center gap-3 px-4 py-2.5">
             <Avatar photoUrl={p.photoUrl} name={p.name} size="sm" />
@@ -437,7 +437,7 @@ function NewPostForm() {
     if (fetcher.state === "idle" && fetcher.data?.ok) setBody("");
   }, [fetcher.state, fetcher.data]);
   return (
-    <fetcher.Form method="post" className="os-form rounded-os-card bg-os-card p-5">
+    <fetcher.Form method="post" className="os-form rounded-os-card bg-os-card p-5 border border-os-container">
       <input type="hidden" name="intent" value="post-discussion" />
       <TextArea
         name="body"
@@ -471,7 +471,7 @@ export function DiscussionBoard({
       <NewPostForm />
 
       {threads.map((t) => (
-        <div key={t.id} className="rounded-os-card bg-os-card p-5">
+        <div key={t.id} className="rounded-os-card bg-os-card p-5 border border-os-container">
           <PostBody
             post={t}
             currentUserId={currentUserId}
@@ -792,7 +792,7 @@ function SessionTimeline({
 
   if (sessions.length === 0 && allResources.length === 0 && assignments.length === 0) {
     return (
-      <div className="rounded-os-card bg-os-card">
+      <div className="rounded-os-card bg-os-card border border-os-container">
         <EmptyState art="term-calendar" title="Nothing scheduled yet">
           Sessions, materials and assignments show up here once your instructor adds them.
         </EmptyState>
@@ -804,7 +804,7 @@ function SessionTimeline({
     <div className="flex flex-col gap-4">
       {/* Header strip: where the student stands + what's next. */}
       {sessions.length > 0 && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-os-card bg-os-card px-5 py-3.5 text-sm">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-os-card bg-os-card px-5 py-3.5 text-sm border border-os-container">
           <span className="text-foreground">
             <strong className="font-semibold">
               {present}/{held}
@@ -864,7 +864,7 @@ function SessionTimeline({
           {sessions.map((s) => (
             <li
               key={s.id}
-              className={cn("rounded-os-card bg-os-card p-5", s.id === nextId ? "ring-2 ring-os-accent/40" : "")}
+              className={cn("rounded-os-card bg-os-card p-5 border border-os-container", s.id === nextId ? "ring-2 ring-os-accent/40" : "")}
             >
               {sessionCard(s)}
             </li>
@@ -889,7 +889,7 @@ function SessionTimeline({
       )}
 
       {(generalResources.length > 0 || generalAssignments.length > 0) && (
-        <section className="rounded-os-card bg-os-card p-5">
+        <section className="rounded-os-card bg-os-card p-5 border border-os-container">
           <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-os-grey">
             Whole course
           </h3>

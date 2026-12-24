@@ -589,7 +589,7 @@ function AboutCard({
     <Form method="post" ref={formRef} className="h-full">
       <input type="hidden" name="intent" value="profile" />
       <PersonalHiddenFields member={member} exclude={ABOUT_FIELDS} />
-      <article className="rounded-os-card bg-os-card overflow-hidden h-full">
+      <article className="rounded-os-card bg-os-card overflow-hidden h-full border border-os-container">
         <CardHeader
           icon={<UserIcon className="w-[17px] h-[17px]" />}
           tone="violet"
@@ -765,7 +765,7 @@ function AlumniDetailsCard({
     <Form method="post" ref={formRef} className="h-full">
       <input type="hidden" name="intent" value="update-alumni-details" />
       <input type="hidden" name="askMeAbout" value={JSON.stringify(splitTopics(topicsText))} />
-      <article className="rounded-os-card bg-os-card overflow-hidden h-full">
+      <article className="rounded-os-card bg-os-card overflow-hidden h-full border border-os-container">
         <CardHeader
           icon={<Sparkles className="w-[17px] h-[17px]" />}
           tone="violet"
@@ -880,7 +880,7 @@ function ContactCard({
     <Form method="post" ref={formRef} className="h-full">
       <input type="hidden" name="intent" value="profile" />
       <PersonalHiddenFields member={member} exclude={CONTACT_FIELDS} />
-      <article className="rounded-os-card bg-os-card overflow-hidden h-full">
+      <article className="rounded-os-card bg-os-card overflow-hidden h-full border border-os-container">
         <CardHeader
           icon={<Mail className="w-[17px] h-[17px]" />}
           tone="teal"
@@ -1053,7 +1053,7 @@ function DomainsCard({
   const available = allDomains.filter((d) => !assignedDomainIds.has(d.id));
 
   return (
-    <article className="rounded-os-card bg-os-card overflow-hidden h-full">
+    <article className="rounded-os-card bg-os-card overflow-hidden h-full border border-os-container">
       <CardHeader
         icon={<Layers className="w-[17px] h-[17px]" />}
         tone="pink"
@@ -1137,7 +1137,7 @@ function WorkExperienceCard({
   }
 
   return (
-    <article className="rounded-os-card bg-os-card overflow-hidden sm:col-span-2">
+    <article className="rounded-os-card bg-os-card overflow-hidden sm:col-span-2 border border-os-container">
       <CardHeader
         icon={<Briefcase className="w-[17px] h-[17px]" />}
         tone="blue"
@@ -1385,7 +1385,7 @@ function GroupsCard({
   groups: ProfilePageData["groups"];
 }) {
   return (
-    <article className="rounded-os-card bg-os-card overflow-hidden h-full">
+    <article className="rounded-os-card bg-os-card overflow-hidden h-full border border-os-container">
       <CardHeader
         icon={<UsersRound className="w-[17px] h-[17px]" />}
         tone="amber"
@@ -1427,7 +1427,7 @@ function WalletCard() {
   const revoking = revokeFetcher.state !== "idle";
 
   return (
-    <article className="rounded-os-card bg-os-card overflow-hidden h-full">
+    <article className="rounded-os-card bg-os-card overflow-hidden h-full border border-os-container">
       <CardHeader
         icon={<Wallet className="w-[17px] h-[17px]" />}
         tone="cyan"

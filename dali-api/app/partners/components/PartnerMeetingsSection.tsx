@@ -75,7 +75,7 @@ export function PartnerMeetingsSection({
   const empty = upcoming.length === 0 && past.length === 0 && pendingRequests.length === 0 && declinedRequests.length === 0;
 
   return (
-    <section id="meetings" className="scroll-mt-24 rounded-os-card bg-os-card p-5">
+    <section id="meetings" className="scroll-mt-24 rounded-os-card bg-os-card p-5 border border-os-container">
       <div className="mb-2 flex items-center justify-between gap-3">
         <h2 className={chrome.sectionTitle}>Meetings</h2>
         {onRequest && (

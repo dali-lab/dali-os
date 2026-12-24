@@ -1282,7 +1282,7 @@ export function FormBuilderTab({
                       ) : (
                         <div
                           onClick={() => handleEdit(q)}
-                          className={`flex items-start gap-4 p-4 rounded-os-item border cursor-pointer group transition-colors duration-150 hover:border-os-container-hi ${activeId ? 'border-os-container/60' : 'border-os-container'}`}
+                          className={`flex items-start gap-4 p-4 rounded-os-item border cursor-pointer group transition-colors duration-150 hover:border-os-container-hi ${activeId ? 'border-os-container' : 'border-os-container'}`}
                         >
                           <div
                             {...dragHandleProps}
@@ -1509,7 +1509,7 @@ function ComponentLibrary({
   const groups = offeredGroups(allowCheckbox, query.trim().toLowerCase())
 
   return (
-    <aside className="w-full lg:w-72 flex-shrink-0 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto rounded-os-card bg-os-card p-4 space-y-5">
+    <aside className="w-full lg:w-72 flex-shrink-0 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto rounded-os-card bg-os-card p-4 space-y-5 border border-os-container">
       <SearchInput
         value={query}
         onChange={(e) => setQuery(e.target.value)}
@@ -1574,7 +1574,7 @@ function ComponentTile({
 function CanvasDropZone({ children }: { children: ReactNode }) {
   const { setNodeRef } = useDroppable({ id: CANVAS_ID })
   return (
-    <div ref={setNodeRef} className="os-form flex-1 min-w-0 w-full rounded-os-card bg-os-card p-5 space-y-4">
+    <div ref={setNodeRef} className="os-form flex-1 min-w-0 w-full rounded-os-card bg-os-card p-5 space-y-4 border border-os-container">
       {children}
     </div>
   )

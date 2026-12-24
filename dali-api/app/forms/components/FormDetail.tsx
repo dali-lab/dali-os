@@ -621,7 +621,7 @@ export function FormDetail() {
               </>
             )
           ) : (
-            <div className="rounded-os-card bg-os-card p-5 space-y-4">
+            <div className="rounded-os-card bg-os-card p-5 space-y-4 border border-os-container">
               {!isEmptyBlocks(selectedVersion.description) && (
                 <div className="px-4 py-3 rounded-os-item bg-os-well">
                   {/* Keyed per version: DocEditor reads initialContent once,
@@ -730,7 +730,7 @@ export function FormDetail() {
           )}
         </div>
       ) : (
-        <div className="text-center py-12 rounded-os-card bg-os-card">
+        <div className="text-center py-12 rounded-os-card bg-os-card border border-os-container">
           <FileText className="mx-auto h-12 w-12 text-muted-foreground/70" />
           <h3 className="mt-2 text-sm font-medium text-foreground">No versions</h3>
           <div className="mt-6">

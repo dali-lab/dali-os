@@ -454,7 +454,7 @@ function studyLine(data: OnboardingView): string | null {
 function DaliRecord({ data }: { data: OnboardingView }) {
   const { dali } = data;
   return (
-    <div className="mt-4 flex flex-col gap-3 rounded-os-card bg-os-card px-4 pb-3 pt-3.5">
+    <div className="mt-4 flex flex-col gap-3 rounded-os-card bg-os-card px-4 pb-3 pt-3.5 border border-os-container">
       <div className="flex items-center justify-between pb-1">
         <span className="text-sm font-bold text-os-muted">On record at DALI</span>
       </div>

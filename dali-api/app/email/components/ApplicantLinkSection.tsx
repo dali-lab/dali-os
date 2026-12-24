@@ -107,7 +107,7 @@ export function ApplicantLinkSection({
   const listId = "applicant-link-suggestions";
 
   return (
-    <section className="flex items-center gap-2 rounded-os-card bg-os-card px-4 py-3">
+    <section className="flex items-center gap-2 rounded-os-card bg-os-card px-4 py-3 border border-os-container">
       {link ? (
         <>
           <Avatar name={link.name} photoUrl={link.photoUrl} userId={link.userId} size="xs" />

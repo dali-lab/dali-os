@@ -40,7 +40,7 @@ export function OfferingTimeline({ columns, rows, todayMs, onSelect, emptyText }
               onClick={() => row.id !== NO_OFFERING_ROW && onSelect(row.id)}
               style={{ height: ROW_H }}
               className={cn(
-                "flex w-full min-w-0 flex-col justify-center border-t border-border/60 pr-2 text-left",
+                "flex w-full min-w-0 flex-col justify-center border-t border-border pr-2 text-left",
                 row.id !== NO_OFFERING_ROW && "hover:bg-muted/40",
                 row.muted && "opacity-60",
               )}
@@ -90,7 +90,7 @@ export function OfferingTimeline({ columns, rows, todayMs, onSelect, emptyText }
             .map((d) => ({ ...d, at: placeDay(columns, d.dateMs) }))
             .filter((d): d is typeof d & { at: number } => d.at !== null);
           return (
-            <div key={row.id} data-row={row.id} style={{ height: ROW_H }} className="relative border-t border-border/60">
+            <div key={row.id} data-row={row.id} style={{ height: ROW_H }} className="relative border-t border-border">
               {placement && (
                 <HoverCard model={row.hover}>
                   <button
@@ -138,7 +138,7 @@ export function OfferingTimeline({ columns, rows, todayMs, onSelect, emptyText }
           {columns.map((c, i) => (
             <span
               key={c.key}
-              className="absolute inset-y-0 border-l border-border/50"
+              className="absolute inset-y-0 border-l border-border"
               style={{ left: `${(starts[i]! / total) * 100}%`, width: `${(c.weight / total) * 100}%` }}
             />
           ))}

@@ -55,7 +55,7 @@ export function StudentDashboard({
   return (
     <div className="flex flex-col gap-8">
       {hasNext && (
-        <section className="rounded-os-card bg-os-card p-5">
+        <section className="rounded-os-card bg-os-card p-5 border border-os-container">
           <h2 className={cn(chrome.sectionTitle, "mb-3")}>
             What&apos;s next
           </h2>
@@ -121,7 +121,7 @@ export function StudentDashboard({
                 <Link
                   key={c.offeringId}
                   to={paths.course(c.offeringId)}
-                  className="flex flex-col gap-3 rounded-os-card bg-os-card p-5 transition-colors hover:bg-os-card-hover"
+                  className="flex flex-col gap-3 rounded-os-card bg-os-card p-5 transition-colors hover:bg-os-card-hover border border-os-container"
                 >
                   <div>
                     <p className="font-heading text-lg font-semibold text-foreground">{c.title}</p>

@@ -75,10 +75,10 @@ const FLY_PRESETS: { label: string; value: string }[] = [
 ];
 
 const subTable = {
-  wrap: "overflow-x-auto rounded-os-item border border-os-container/70",
+  wrap: "overflow-x-auto rounded-os-item border border-os-container",
   th: "whitespace-nowrap px-4 py-2.5 text-left text-xs font-semibold text-os-muted",
   td: "px-4 py-2.5 text-sm",
-  row: "border-t border-os-container/70",
+  row: "border-t border-os-container",
 };
 
 function FlySection({ project: p, data, infra }: { project: ProjectFleet; data: ManageContext; infra: InfraApi }) {

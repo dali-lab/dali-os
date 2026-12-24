@@ -89,7 +89,7 @@ export function ReviewSummary({
               return (
                 <li
                   key={key}
-                  className="flex items-center justify-between text-sm border-b border-border/60 py-1"
+                  className="flex items-center justify-between text-sm border-b border-border py-1"
                 >
                   <span className="text-muted-foreground">{criterion?.label ?? key}</span>
                   <span className="font-medium text-foreground">

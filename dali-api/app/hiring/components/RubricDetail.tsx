@@ -415,7 +415,7 @@ export function RubricDetail() {
                           </div>
                         ) : (
                           <div
-                            className={`bg-card border border-border rounded-lg p-4 flex gap-3 group transition-opacity ${isDragging ? 'opacity-40' : ''} ${activeId ? 'border-border/60' : ''}`}
+                            className={`bg-card border border-border rounded-lg p-4 flex gap-3 group transition-opacity ${isDragging ? 'opacity-40' : ''} ${activeId ? 'border-border' : ''}`}
                           >
                             {/* Drag handle */}
                             <div

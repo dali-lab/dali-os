@@ -31,7 +31,7 @@ export function SlackSettingsBlock({
   }, [fetcher.state, fetcher.data, toast]);
 
   return (
-    <div className="flex flex-wrap items-center gap-4 rounded-os-card bg-os-card px-6 py-5">
+    <div className="flex flex-wrap items-center gap-4 rounded-os-card bg-os-card px-6 py-5 border border-os-container">
       <SettingsIconTile>
         <Hash className="h-4 w-4" />
       </SettingsIconTile>

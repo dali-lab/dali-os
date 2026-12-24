@@ -87,7 +87,7 @@ export function HoverBody({ model }: { model: HoverModel }) {
           </p>
           {model.notes && <p className="text-xs text-foreground">{model.notes}</p>}
           {model.also && model.also.length > 0 && (
-            <ul className="flex flex-col gap-1 border-t border-border/60 pt-1.5">
+            <ul className="flex flex-col gap-1 border-t border-border pt-1.5">
               {model.also.map((t, i) => (
                 <li key={i} className="text-xs font-medium text-foreground">
                   {t}

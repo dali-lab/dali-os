@@ -78,7 +78,7 @@ export function BannersList({
         {visible.map((b, i) => (
           <li
             key={b.id}
-            className={cn("flex items-center gap-2 pr-4 transition-colors hover:bg-os-card-hover", i > 0 && "border-t border-os-container/70")}
+            className={cn("flex items-center gap-2 pr-4 transition-colors hover:bg-os-card-hover", i > 0 && "border-t border-os-container")}
           >
             <Link to={`/core/communications/banners/${b.id}`} className="flex min-w-0 flex-1 items-center gap-5 py-4 pl-6">
               <Thumb banner={b} />

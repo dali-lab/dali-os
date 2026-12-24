@@ -153,7 +153,7 @@ export function InfraPage({
           onStarted={started}
         />
       ) : !view ? (
-        <div className="rounded-os-card bg-os-card p-6 text-sm text-os-grey">
+        <div className="rounded-os-card bg-os-card p-6 text-sm text-os-grey border border-os-container">
           <p>No cloud infrastructure is linked to this project yet.</p>
           {core && <p className="mt-1">Use the gear to link a Fly org or a Neon database.</p>}
         </div>
@@ -177,7 +177,7 @@ export function InfraPage({
             />
           )}
           {!core && data.ownLine && (
-            <section aria-label="Your access" className="rounded-os-card bg-os-card px-5 py-4 text-sm">
+            <section aria-label="Your access" className="rounded-os-card bg-os-card px-5 py-4 text-sm border border-os-container">
               <h2 className="font-medium text-foreground">Your access</h2>
               <p className="mt-1 text-os-grey">{data.ownLine}</p>
             </section>
@@ -185,7 +185,7 @@ export function InfraPage({
           {(view.fly?.rows.length ?? 0) > 0 || view.databases.length > 0 ? (
             <InfraInventory fly={view.fly} databases={view.databases} flyStale={view.flyStaleSince !== null} />
           ) : (
-            <div className="rounded-os-card bg-os-card p-6 text-sm text-os-grey">
+            <div className="rounded-os-card bg-os-card p-6 text-sm text-os-grey border border-os-container">
               {view.checkedAt ? "Nothing is linked yet. Use the gear to pick apps and databases." : "The first check hasn't run yet. It runs about once an hour."}
             </div>
           )}

@@ -30,7 +30,7 @@ export function ThisWeekCards({ summary }: { summary: ThisWeekSummary }) {
   return (
     <div className="grid gap-3 sm:grid-cols-3" data-this-week>
       {cards.map((c) => (
-        <div key={c.key} data-card={c.key} className="rounded-os-card bg-os-card p-4">
+        <div key={c.key} data-card={c.key} className="rounded-os-card bg-os-card p-4 border border-os-container">
           <p className="text-sm font-medium text-foreground">{c.title}</p>
           {"caption" in c && c.caption && <p className="mt-1 text-xs text-muted-foreground">{c.caption}</p>}
         </div>

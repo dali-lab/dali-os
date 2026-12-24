@@ -717,12 +717,12 @@ export function InterviewScheduledView({
           </div>
           <StatusBadge label="Scheduled" variant="green" />
         </div>
-        <div className="pt-4 border-t border-border/60">
+        <div className="pt-4 border-t border-border">
           <span className="text-xs text-muted-foreground uppercase tracking-wider font-medium">Location</span>
           <p className="text-sm text-foreground mt-1">{formatInterviewLocation(interview.room)}</p>
         </div>
         {!interview.room && (interview.videoUrl || interview.zoomJoinUrl) && (
-          <div className="pt-4 border-t border-border/60">
+          <div className="pt-4 border-t border-border">
             <span className="text-xs text-muted-foreground uppercase tracking-wider font-medium">Meeting link</span>
             <a href={interview.videoUrl ?? interview.zoomJoinUrl ?? undefined} target="_blank" rel="noopener noreferrer"
                className="flex items-center gap-1.5 text-sm text-os-accent hover:underline mt-1">

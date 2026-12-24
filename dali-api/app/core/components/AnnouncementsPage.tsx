@@ -98,7 +98,7 @@ export function AnnouncementsPage({ data }: { data: AnnouncementsData }) {
             key={a.id}
             className={cn(
               "grid gap-4 px-6 py-5 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_auto] md:items-center",
-              i > 0 && "border-t border-os-container/70",
+              i > 0 && "border-t border-os-container",
             )}
           >
             <div className="min-w-0">

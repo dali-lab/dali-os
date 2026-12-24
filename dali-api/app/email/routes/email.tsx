@@ -291,7 +291,7 @@ export default function EmailPage() {
       )}
 
       {inboxes.length === 0 ? (
-        <div className="mx-auto mt-10 flex max-w-md flex-col items-center gap-3 rounded-os-card bg-os-card p-8 text-center">
+        <div className="mx-auto mt-10 flex max-w-md flex-col items-center gap-3 rounded-os-card bg-os-card p-8 text-center border border-os-container">
           <Inbox className="h-8 w-8 text-os-muted" />
           <p className="font-heading text-xl font-medium text-foreground">One inbox for all your mail</p>
           <p className="text-sm text-os-muted">
@@ -444,7 +444,7 @@ export default function EmailPage() {
               </p>
             )}
 
-            <div className={cn("min-h-0 flex-1 overflow-y-auto rounded-os-card bg-os-card py-2 pl-2 pr-3", loadingList && "opacity-60")}>
+            <div className={cn("min-h-0 flex-1 overflow-y-auto rounded-os-card bg-os-card py-2 pl-2 pr-3 border border-os-container", loadingList && "opacity-60")}>
               {data.view === "drafts" ? (
                 data.drafts.length === 0 ? (
                   <p className="p-6 text-center text-sm text-os-muted">No drafts</p>

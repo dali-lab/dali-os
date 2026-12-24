@@ -42,7 +42,7 @@ export function RoleFilterRow({
               className={`flex items-center gap-1.5 px-2 py-1 rounded-full border text-xs transition-colors ${
                 active
                   ? "border-border bg-muted/60 text-foreground"
-                  : "border-border/50 text-muted-foreground opacity-50"
+                  : "border-border text-muted-foreground opacity-50"
               }`}
             >
               <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: color.dot }} />

@@ -10,7 +10,7 @@ export function ShowcaseCard({ showcase }: { showcase: ShowcaseCardData }) {
   return (
     <Link
       to={`/projects/${showcase.id}/showcase`}
-      className="group flex h-full flex-col overflow-hidden rounded-os-card bg-os-card transition-[background-color,transform,box-shadow] duration-300 ease-[cubic-bezier(0.2,0.8,0.3,1)] hover:bg-os-card-hover hover:shadow-[0_12px_28px_-10px_var(--color-os-shadow)] hover:duration-200 motion-safe:hover:-translate-y-1"
+      className="group flex h-full flex-col overflow-hidden rounded-os-card bg-os-card transition-[background-color,transform,box-shadow] duration-300 ease-[cubic-bezier(0.2,0.8,0.3,1)] hover:bg-os-card-hover hover:shadow-[0_12px_28px_-10px_var(--color-os-shadow)] hover:duration-200 motion-safe:hover:-translate-y-1 border border-os-container"
     >
       <div className="relative min-h-0 flex-1 overflow-hidden">
         {showcase.coverUrl ? (

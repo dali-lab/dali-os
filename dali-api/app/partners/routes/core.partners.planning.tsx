@@ -303,7 +303,7 @@ export default function PartnersPlanning() {
       <PageRowControls controls={rowControls} />
 
       {!data.termId ? (
-        <div className="rounded-os-card bg-os-card p-5 text-sm text-muted-foreground">No terms exist yet.</div>
+        <div className="rounded-os-card bg-os-card p-5 text-sm text-muted-foreground border border-os-container">No terms exist yet.</div>
       ) : view === "project" ? (
         <ProjectPlanningTable
           model={projectModel}
@@ -312,7 +312,7 @@ export default function PartnersPlanning() {
           maintaining={data.maintaining}
         />
       ) : data.intentSetup.kind !== "ready" ? (
-        <div className="rounded-os-card bg-os-card p-5 text-sm text-muted-foreground">
+        <div className="rounded-os-card bg-os-card p-5 text-sm text-muted-foreground border border-os-container">
           {intentSetupMessage(data.intentSetup, termCode)}{" "}
           <Link to={termHref} className="text-foreground underline">
             Open intent to work

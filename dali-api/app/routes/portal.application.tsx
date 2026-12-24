@@ -330,7 +330,7 @@ export default function PortalApplication() {
           ) : null}
 
           {/* General questions */}
-          <div className="rounded-os-card bg-os-card px-6 py-5">
+          <div className="rounded-os-card bg-os-card px-6 py-5 border border-os-container">
             <h2 className="font-heading text-sm font-bold text-foreground uppercase tracking-wider mb-5">
               General questions
             </h2>

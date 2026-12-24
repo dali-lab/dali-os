@@ -156,7 +156,7 @@ function Loaded<R extends Row>({
         )}
       </div>
 
-      <div className="overflow-hidden rounded-os-card bg-os-card">
+      <div className="overflow-hidden rounded-os-card bg-os-card border border-os-container">
         {data.noFormConnected ? (
           <div className="px-4 py-8 text-center text-sm text-muted-foreground">
             Connect a form from the ⋯ menu above so members can submit.

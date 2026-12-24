@@ -94,7 +94,7 @@ export default function PartnerSowPage() {
         userName={session.userName}
         userId={session.currentUserId}
         editable={isApplicant}
-        className="rounded-os-card bg-os-card py-2"
+        className="rounded-os-card bg-os-card py-2 border border-os-container"
         above={
           <div className="mb-2 flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">

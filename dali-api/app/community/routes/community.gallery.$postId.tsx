@@ -108,7 +108,7 @@ function PostCloseup({ post }: { post: GalleryPostDetail }) {
   const portrait = post.height > post.width;
 
   return (
-    <article className="mx-auto grid w-full max-w-[1040px] overflow-hidden rounded-os-card bg-os-card md:grid-cols-[minmax(0,1.25fr)_minmax(320px,1fr)]">
+    <article className="mx-auto grid w-full max-w-[1040px] overflow-hidden rounded-os-card bg-os-card md:grid-cols-[minmax(0,1.25fr)_minmax(320px,1fr)] border border-os-container">
       <div
         className="flex items-center justify-center"
         style={{ backgroundColor: post.color }}

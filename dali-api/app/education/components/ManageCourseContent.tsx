@@ -794,7 +794,7 @@ export function ManageAssignments({
         </p>
       )}
       {assignments.map((a) => (
-        <details key={a.id} className="rounded-os-card bg-os-card px-6 py-5">
+        <details key={a.id} className="rounded-os-card bg-os-card px-6 py-5 border border-os-container">
           <summary className="flex items-center justify-between gap-4 cursor-pointer list-none">
             <div>
               <span className="text-sm font-semibold text-foreground">{a.title}</span>
@@ -1009,7 +1009,7 @@ export function ManageAnnouncements({
       </AddFormModal>
 
       {announcements.map((a) => (
-        <div key={a.id} className="rounded-os-card bg-os-card p-5">
+        <div key={a.id} className="rounded-os-card bg-os-card p-5 border border-os-container">
           <p className="text-sm text-os-grey">
             {a.authorName} · {formatDateTime(a.sentAt, tz)}
           </p>

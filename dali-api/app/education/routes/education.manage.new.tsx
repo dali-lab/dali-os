@@ -60,7 +60,7 @@ export default function NewOffering() {
 
       <Form
         method="post"
-        className="os-form flex flex-col gap-4 rounded-os-card bg-os-card p-5"
+        className="os-form flex flex-col gap-4 rounded-os-card bg-os-card p-5 border border-os-container"
       >
         <OfferingFields />
         {actionData?.error && (

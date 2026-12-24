@@ -63,7 +63,7 @@ export default function PartnerInvite({ actionData }: Route.ComponentProps) {
 
   return (
     <div className="os-shell flex min-h-screen items-center justify-center bg-os-bg px-6 text-foreground">
-      <div className="w-full max-w-sm rounded-os-card bg-os-card p-8 text-center">
+      <div className="w-full max-w-sm rounded-os-card bg-os-card p-8 text-center border border-os-container">
         <span className="font-os-logo text-2xl font-semibold text-os-accent">
           dali.os
         </span>

@@ -58,7 +58,7 @@ function HowItWorks() {
       </h2>
       <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {STEPS.map((s) => (
-          <li key={s.n} className="rounded-os-card bg-os-card p-5">
+          <li key={s.n} className="rounded-os-card bg-os-card p-5 border border-os-container">
             <span className="flex items-center justify-center h-8 w-8 rounded-full bg-os-accent/15 text-os-accent font-heading font-bold text-sm">
               {s.n}
             </span>
@@ -105,7 +105,7 @@ export default function PartnerHome() {
       </h1>
 
       {isFresh && (
-        <section className="flex flex-col items-center rounded-os-card bg-os-card p-8 text-center sm:p-10">
+        <section className="flex flex-col items-center rounded-os-card bg-os-card p-8 text-center sm:p-10 border border-os-container">
           <h2 className="font-heading text-2xl font-bold text-foreground">
             Have an idea?
           </h2>

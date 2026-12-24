@@ -154,7 +154,7 @@ export function ActivityTeamsEditor({
       </div>
 
       {scoring === "Team" && (
-        <div className="flex flex-col gap-3 border-t border-os-container/70 pt-5">
+        <div className="flex flex-col gap-3 border-t border-os-container pt-5">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="mr-auto text-sm font-semibold text-foreground">
               Teams <span className="font-normal text-os-muted">{teams.length}</span>

@@ -22,7 +22,7 @@ export function MissingList({
   showIntent?: boolean;
 }) {
   if (people.length === 0) {
-    return <p className="rounded-os-card bg-os-card px-4 py-8 text-center text-sm text-muted-foreground">{emptyLabel}</p>;
+    return <p className="rounded-os-card bg-os-card px-4 py-8 text-center text-sm text-muted-foreground border border-os-container">{emptyLabel}</p>;
   }
   return (
     <div className="flex flex-col gap-3">
@@ -34,7 +34,7 @@ export function MissingList({
           {remindDisabledReason && <span className="text-xs text-muted-foreground">{remindDisabledReason}</span>}
         </div>
       )}
-      <ul className="overflow-hidden rounded-os-card bg-os-card">
+      <ul className="overflow-hidden rounded-os-card bg-os-card border border-os-container">
         {people.map((p) => (
           <li key={p.userId} className="flex items-center gap-3 border-b border-os-container px-4 py-3 last:border-0">
             <div className="min-w-0 flex-1">

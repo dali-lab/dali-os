@@ -28,7 +28,7 @@ const FRAME = {
   portal: {
     wrapper: "max-w-2xl mx-auto px-4 sm:px-6 py-8 flex flex-col gap-4",
     h1: "mt-1",
-    card: "bg-os-card rounded-os-card",
+    card: "bg-os-card rounded-os-card border border-os-container",
   },
 } as const;
 

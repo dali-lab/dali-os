@@ -279,7 +279,7 @@ export function Composer({
   };
 
   return (
-    <div className="flex flex-col gap-2 rounded-os-card bg-os-card p-3">
+    <div className="flex flex-col gap-2 rounded-os-card bg-os-card p-3 border border-os-container">
       {!threadId && !draftId && connected.length > 1 && (
         <Select
           ariaLabel="From"

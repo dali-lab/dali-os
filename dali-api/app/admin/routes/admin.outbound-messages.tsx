@@ -233,7 +233,7 @@ function MessageItem({ msg, open, onToggle }: { msg: MessageRow; open: boolean; 
   }
 
   return (
-    <li className="border-t border-os-container/70 first:border-t-0">
+    <li className="border-t border-os-container first:border-t-0">
       <button
         type="button"
         onClick={onToggle}

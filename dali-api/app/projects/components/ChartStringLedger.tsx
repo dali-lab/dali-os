@@ -45,7 +45,7 @@ export function summaryPill(summary: LedgerSummary): { tone: PillTone; label: st
 export function LedgerCard({ check, onUse }: { check: LedgerCheck; onUse: (value: string) => void }) {
   if (check.status === "unavailable" || !check.summary) {
     return (
-      <div className="rounded-os-card bg-os-card p-4 text-sm text-os-grey">
+      <div className="rounded-os-card bg-os-card p-4 text-sm text-os-grey border border-os-container">
         Dartmouth's ledger didn't answer. The string can still be saved, and it is checked again each day.
       </div>
     );
@@ -54,7 +54,7 @@ export function LedgerCard({ check, onUse }: { check: LedgerCheck; onUse: (value
   const pill = summaryPill(s);
   const now = new Date();
   return (
-    <div className="flex flex-col gap-3 rounded-os-card bg-os-card p-4" data-testid="ledger-card">
+    <div className="flex flex-col gap-3 rounded-os-card bg-os-card p-4 border border-os-container" data-testid="ledger-card">
       <div className="flex items-center justify-between gap-3">
         <span className="text-sm font-bold text-foreground">
           {s.kind === "GL" ? s.description ?? "General ledger line" : s.grant ? s.grant.projectName : "This grant"}

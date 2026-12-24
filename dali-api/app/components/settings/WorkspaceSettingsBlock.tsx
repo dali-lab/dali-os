@@ -48,7 +48,7 @@ export function WorkspaceSettingsBlock() {
   }, []);
 
   return (
-    <div className="rounded-os-card bg-os-card divide-y divide-os-container/70">
+    <div className="rounded-os-card bg-os-card divide-y divide-os-container border border-os-container">
       {inDesktopApp && (
         <div className="flex flex-col gap-3 px-6 py-5">
           <div>
@@ -156,7 +156,7 @@ export function PresenceSettingsBlock({ hideActivity }: { hideActivity: boolean 
     : hideActivity;
 
   return (
-    <div className="rounded-os-card bg-os-card">
+    <div className="rounded-os-card bg-os-card border border-os-container">
       <SettingRow
         label="Appear away"
         help="Hide your online dot from other members. You still get notifications."

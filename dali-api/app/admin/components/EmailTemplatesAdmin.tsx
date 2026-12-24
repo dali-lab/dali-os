@@ -376,7 +376,7 @@ function TemplatePanel({
                 key={v.id}
                 className={cn(
                   "flex items-center gap-4 px-6 py-3",
-                  i > 0 && "border-t border-os-container/70",
+                  i > 0 && "border-t border-os-container",
                   shown && "bg-os-hover",
                 )}
               >

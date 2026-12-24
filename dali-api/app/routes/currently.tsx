@@ -327,7 +327,7 @@ function StatBand({ tiles }: { tiles: Tile[] }) {
           key={t.label}
           className={cn(
             "flex min-w-44 flex-1 items-center gap-4 px-6 py-4",
-            i > 0 && "border-l border-os-container/60",
+            i > 0 && "border-l border-os-container",
           )}
         >
           <span

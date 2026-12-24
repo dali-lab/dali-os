@@ -282,7 +282,7 @@ export function DocCommentsPanel({
                   <li
                     key={root.id}
                     data-comment-id={root.id}
-                    className="group border-b border-border/60 py-3 text-sm last:border-b-0"
+                    className="group border-b border-border py-3 text-sm last:border-b-0"
                   >
                     <CommentHead comment={root} />
                     <div className="mt-1 pl-7 leading-relaxed text-foreground">

@@ -116,7 +116,7 @@ export function PlanningTable({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="overflow-x-auto rounded-os-card bg-os-card">
+      <div className="overflow-x-auto rounded-os-card bg-os-card border border-os-container">
         <div className="min-w-[720px]">
           <div className={cn(GRID, "py-2.5 text-xs font-medium text-muted-foreground")}>
             <span>Domain</span>

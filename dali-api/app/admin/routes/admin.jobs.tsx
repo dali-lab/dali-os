@@ -151,7 +151,7 @@ function JobHistory({ name }: { name: string }) {
     return <p className="text-xs text-os-muted">No runs recorded yet. Runs that do nothing are not kept.</p>;
   }
   return (
-    <ul className="flex flex-col divide-y divide-os-container/70 text-xs">
+    <ul className="flex flex-col divide-y divide-os-container text-xs">
       {runs.map((run) => (
         <li key={run.id} className="flex flex-col gap-1 py-2.5 first:pt-0 last:pb-0">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">

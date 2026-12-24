@@ -84,7 +84,7 @@ export default function PortalEducation() {
             }}
           />
         ) : (
-          <div className="bg-os-card rounded-os-card">
+          <div className="bg-os-card rounded-os-card border border-os-container">
             <EmptyState
               art="grad-cap"
               title="You're not in a course yet"

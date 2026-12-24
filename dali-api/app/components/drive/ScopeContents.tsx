@@ -152,7 +152,7 @@ export function ScopeContents({
             {!spaces && <SortHeader label="Size" active={sort.key === "size"} dir={sort.dir} onClick={() => onToggleSort("size")} align="right" testid="drive-sort-size" className={listColumn(spaces, isSharedSpace).inlineFlex} />}
             <span aria-hidden="true" />
           </div>
-          <div className={`flex flex-col ${spaces ? "" : "divide-y divide-border/50"}`}>
+          <div className={`flex flex-col ${spaces ? "" : "divide-y divide-border"}`}>
             {files.map((item) => (
               <ListRow
                 key={item.id}

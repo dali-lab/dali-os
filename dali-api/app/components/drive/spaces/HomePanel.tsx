@@ -125,7 +125,7 @@ function useDebounced(value: string, ms: number) {
 function SearchResults({ rows, onOpen }: { rows: HomeSearchRow[]; onOpen: (href: string) => void }) {
   if (rows.length === 0) return <p className="text-[13px] text-muted-foreground">No matches.</p>;
   return (
-    <ul data-testid="home-search-results" className="flex flex-col divide-y divide-border/50">
+    <ul data-testid="home-search-results" className="flex flex-col divide-y divide-border">
       {rows.map((r) => (
         <li key={r.id}>
           <button type="button" onClick={() => onOpen(r.href)} className="flex w-full flex-col gap-0.5 rounded-md px-2 py-2 text-left hover:bg-os-hover">
@@ -216,7 +216,7 @@ export function HomePanel({ spaces, onOpen }: { spaces: SpaceLink[]; onOpen: (hr
               Documents you star from their top bar or the Drive menu show up here.
             </EmptyState>
           ) : (
-            <ul className="flex flex-col divide-y divide-border/50">
+            <ul className="flex flex-col divide-y divide-border">
               {data.starred.map((item) => (
                 <li key={item.id}>
                   <button

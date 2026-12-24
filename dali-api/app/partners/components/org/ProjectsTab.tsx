@@ -32,7 +32,7 @@ export function ProjectsTab({ org, linkableProjects, canEdit }: Props) {
         )}
       </div>
 
-      <div className="rounded-os-card bg-os-card px-5">
+      <div className="rounded-os-card bg-os-card px-5 border border-os-container">
         {linking && canEdit && (
           <Form
             method="post"

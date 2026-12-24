@@ -1005,7 +1005,7 @@ export default function PartnerApplicationDetail() {
           </p>
         ))}
       {tab === "details" && (
-        <div className="rounded-os-card bg-os-card p-5">
+        <div className="rounded-os-card bg-os-card p-5 border border-os-container">
           <DetailsLayout>
             {propertyRail}
             {details}

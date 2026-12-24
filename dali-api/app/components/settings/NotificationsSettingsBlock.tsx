@@ -290,7 +290,7 @@ export function NotificationsSettingsBlock({
             const expanded = open.includes(area);
             const groupId = `notif-${area.replace(/\W+/g, "-").toLowerCase()}`;
             return (
-              <section key={area} className="rounded-os-card bg-os-card" aria-labelledby={groupId}>
+              <section key={area} className="rounded-os-card bg-os-card border border-os-container" aria-labelledby={groupId}>
                 <button
                   type="button"
                   aria-expanded={expanded}
@@ -324,7 +324,7 @@ export function NotificationsSettingsBlock({
                       return (
                         <li
                           key={eventType}
-                          className={cn(COLS, ROW_STACK, "border-t border-os-container/70 px-6 py-3.5")}
+                          className={cn(COLS, ROW_STACK, "border-t border-os-container px-6 py-3.5")}
                         >
                           <div className="min-w-0 max-md:basis-full">
                             <p className="text-sm text-foreground">{def.label}</p>

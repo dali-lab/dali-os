@@ -159,7 +159,7 @@ export function ListservPage({ data }: { data: ListservData }) {
                 </p>
               </div>
             )}
-            <div className="flex flex-col gap-3 md:border-l md:border-os-container/70 md:pl-6">
+            <div className="flex flex-col gap-3 md:border-l md:border-os-container md:pl-6">
               <div className="text-sm">
                 <p className="text-os-muted">Last sent</p>
                 <p className="text-foreground">
@@ -687,7 +687,7 @@ function MarkSentModal({
           Tick the emails you sent from <span className="text-foreground">{fromAddress}</span>. Submitters see they went
           out, and they move to Sent.
         </p>
-        <ul className="flex flex-col divide-y divide-os-container/70 rounded-os-item bg-os-well">
+        <ul className="flex flex-col divide-y divide-os-container rounded-os-item bg-os-well">
           {ready.map((s) => (
             <li key={s.id} className="px-4 py-3">
               <Checkbox

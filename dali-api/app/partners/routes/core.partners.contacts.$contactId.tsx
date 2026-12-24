@@ -459,7 +459,7 @@ export default function PartnerContactDetail() {
         {tab === "applications" && (
           <section className={os.sectionShell}>
             <h2 className={os.sectionTitle}>Applications</h2>
-            <div className="rounded-os-card bg-os-card px-5">
+            <div className="rounded-os-card bg-os-card px-5 border border-os-container">
               {applications.length === 0 ? (
                 <p className="py-6 text-sm text-os-grey">No applications.</p>
               ) : (
@@ -487,7 +487,7 @@ export default function PartnerContactDetail() {
         {tab === "meetings" && (
           <section className={os.sectionShell}>
             <h2 className={os.sectionTitle}>Meetings</h2>
-            <div className="rounded-os-card bg-os-card px-5">
+            <div className="rounded-os-card bg-os-card px-5 border border-os-container">
               {meetings.length === 0 ? (
                 <p className="py-6 text-sm text-os-grey">No meetings yet.</p>
               ) : (
@@ -525,7 +525,7 @@ export default function PartnerContactDetail() {
         {tab === "email" && (
           <section className={os.sectionShell}>
             <h2 className={os.sectionTitle}>Email</h2>
-            <div className={cn("rounded-os-card bg-os-card", os.panelPad)}>
+            <div className={cn("rounded-os-card bg-os-card border border-os-container", os.panelPad)}>
               {threads.length > 0 ? (
                 <PartnerEmailPanel contactId={contact.id} threads={threads} />
               ) : (

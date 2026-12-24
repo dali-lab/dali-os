@@ -45,7 +45,7 @@ export function ContactsTab({ org, pendingInvites, otherOrgs, allContacts, canEd
         )}
       </div>
 
-      <div className="rounded-os-card bg-os-card px-5">
+      <div className="rounded-os-card bg-os-card px-5 border border-os-container">
         {addingContact && canEdit && !org.isIndividual && (
           <Form
             method="post"

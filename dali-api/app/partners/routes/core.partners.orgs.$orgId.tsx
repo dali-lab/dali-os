@@ -208,7 +208,7 @@ export default function PartnerOrgDetail() {
         {tab === "applications" && (
           <section className={os.sectionShell}>
             <h2 className={os.sectionTitle}>Applications</h2>
-            <div className="rounded-os-card bg-os-card px-5">
+            <div className="rounded-os-card bg-os-card px-5 border border-os-container">
               {org.applications.length === 0 ? (
                 <p className="py-6 text-sm text-os-grey">No applications.</p>
               ) : (
@@ -243,7 +243,7 @@ export default function PartnerOrgDetail() {
           <>
             <section className={os.sectionShell}>
               <h2 className={os.sectionTitle}>Deal terms</h2>
-              <div className="rounded-os-card bg-os-card px-5">
+              <div className="rounded-os-card bg-os-card px-5 border border-os-container">
                 {org.applications.filter((a) => a.stage === "Accepted").length === 0 ? (
                   <p className="py-6 text-sm text-os-grey">No accepted applications yet.</p>
                 ) : (
@@ -278,7 +278,7 @@ export default function PartnerOrgDetail() {
 
             <section className={os.sectionShell}>
               <h2 className={os.sectionTitle}>Chart strings</h2>
-              <div className="rounded-os-card bg-os-card px-5">
+              <div className="rounded-os-card bg-os-card px-5 border border-os-container">
                 {chartStrings.length === 0 ? (
                   <p className="py-6 text-sm text-os-grey">No chart strings on file.</p>
                 ) : (

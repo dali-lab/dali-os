@@ -388,7 +388,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
         )}
         {lines.map((line) =>
           line.type === "group" ? (
-            <div key="group-unscheduled" data-group="unscheduled" style={{ height: GROUP_H }} className="flex items-end border-t border-border/60 pb-1 text-xs font-medium text-muted-foreground">
+            <div key="group-unscheduled" data-group="unscheduled" style={{ height: GROUP_H }} className="flex items-end border-t border-border pb-1 text-xs font-medium text-muted-foreground">
               {line.label}
             </div>
           ) : line.type === "pick-story" ? (
@@ -408,7 +408,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
               />
             </div>
           ) : line.type === "add-story" ? (
-            <div key={`add-${line.epicId}`} data-add-story={line.epicId} style={{ height: STORY_ROW_H }} className="flex items-center border-t border-border/60 pl-5 pr-1">
+            <div key={`add-${line.epicId}`} data-add-story={line.epicId} style={{ height: STORY_ROW_H }} className="flex items-center border-t border-border pl-5 pr-1">
               <NameField
                 key={`story-${focusNonce}`}
                 label="New story"
@@ -445,7 +445,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
           ),
         )}
         {planEdit && (
-          <div data-new-epic style={{ height: ROW_H }} className="flex items-center gap-1 border-t border-border/60 pr-1">
+          <div data-new-epic style={{ height: ROW_H }} className="flex items-center gap-1 border-t border-border pr-1">
             {newEpicField || (
               <button
                 type="button"
@@ -517,13 +517,13 @@ export function PlanTimeline(props: PlanTimelineProps) {
 
           {lines.map((line) => {
             if (line.type === "group") {
-              return <div key="group-unscheduled" style={{ height: GROUP_H }} className="relative border-t border-border/60" />;
+              return <div key="group-unscheduled" style={{ height: GROUP_H }} className="relative border-t border-border" />;
             }
             if (line.type === "pick-story") {
               return <div key="pick-story" style={{ height: STORY_ROW_H }} className="relative" />;
             }
             if (line.type === "add-story") {
-              return <div key={`add-${line.epicId}`} style={{ height: STORY_ROW_H }} className="relative border-t border-border/60" />;
+              return <div key={`add-${line.epicId}`} style={{ height: STORY_ROW_H }} className="relative border-t border-border" />;
             }
             const row = line.row;
             const live = drag?.id === row.id ? drag.span : null;
@@ -544,7 +544,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
               .filter(Boolean)
               .join("  ");
             return (
-              <div key={row.id} data-row={row.id} style={{ height: h }} className="relative border-t border-border/60">
+              <div key={row.id} data-row={row.id} style={{ height: h }} className="relative border-t border-border">
                 {placement && (
                   <HoverCard model={row.hover}>
                     <div
@@ -706,7 +706,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
           )}
 
           {planEdit && (
-            <div style={{ height: ROW_H }} className="relative z-[1] flex items-center border-t border-border/60 px-2 text-xs text-muted-foreground">
+            <div style={{ height: ROW_H }} className="relative z-[1] flex items-center border-t border-border px-2 text-xs text-muted-foreground">
               {addingEpic && NEW_EPIC_HINT}
             </div>
           )}
@@ -715,7 +715,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
             {columns.map((c, i) => (
               <span
                 key={c.key}
-                className="absolute inset-y-0 border-l border-border/50"
+                className="absolute inset-y-0 border-l border-border"
                 style={{ left: `${(starts[i]! / total) * 100}%`, width: `${(c.weight / total) * 100}%` }}
               />
             ))}
@@ -783,7 +783,7 @@ function LabelCell({
       style={{ height: nested ? STORY_ROW_H : ROW_H }}
       onKeyDown={plan ? openContextMenuFromKeyboard : undefined}
       className={cn(
-        "group/label flex items-center gap-1 border-t border-border/60 pr-1",
+        "group/label flex items-center gap-1 border-t border-border pr-1",
         nested && "pl-5",
         selected && "bg-muted/40",
       )}

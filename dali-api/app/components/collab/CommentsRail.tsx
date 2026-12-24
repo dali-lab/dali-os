@@ -275,7 +275,7 @@ export function CommentsRail({
               <li
                 key={t.root.id}
                 data-comment-id={t.root.id}
-                className="group border-b border-border/60 py-3 last:border-b-0"
+                className="group border-b border-border py-3 last:border-b-0"
               >
                 <button
                   type="button"

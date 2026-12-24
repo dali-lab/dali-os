@@ -191,7 +191,7 @@ export function ComplianceBlock({
 
   if (asCard) {
     return (
-      <article className="rounded-os-card bg-os-card overflow-hidden h-full">
+      <article className="rounded-os-card bg-os-card overflow-hidden h-full border border-os-container">
         <div className="flex items-center gap-3 px-5 pt-4 pb-3">
           <span
             className="w-[34px] h-[34px] rounded-[10px] flex items-center justify-center shrink-0 bg-os-amber/15 text-os-amber"

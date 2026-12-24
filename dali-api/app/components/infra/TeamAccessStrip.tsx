@@ -124,7 +124,7 @@ export function TeamAccessStrip({
 }) {
   if (!access.neon && !access.fly && !access.vault) return null;
   return (
-    <section aria-label="Team access" className="rounded-os-card bg-os-card px-5 py-4 text-sm">
+    <section aria-label="Team access" className="rounded-os-card bg-os-card px-5 py-4 text-sm border border-os-container">
       <h2 className="mb-2 font-medium text-foreground">Team access</h2>
       {access.neon && <NeonRow a={access.neon} hasFly={hasFly} />}
       {access.fly && <FlyRow a={access.fly} />}

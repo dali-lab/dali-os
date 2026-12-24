@@ -22,7 +22,7 @@ function Row({ row, fleet, manage }: { row: ProjectRow; fleet: ProjectFleet | un
   const [open, setOpen] = useState(false);
   const icon = ICON[row.icon];
   return (
-    <li className="border-t border-os-container/70">
+    <li className="border-t border-os-container">
       <div className={cn(COLS, "px-4 py-3 md:px-5")} data-testid="infra-project-row">
         <span title={icon.label} role="img" aria-label={icon.label}>
           {icon.node}
@@ -58,7 +58,7 @@ function Row({ row, fleet, manage }: { row: ProjectRow; fleet: ProjectFleet | un
         </Link>
       </div>
       {open && fleet && (
-        <div className="border-t border-os-container/70 px-5 py-5">
+        <div className="border-t border-os-container px-5 py-5">
           <ManageProject project={fleet} data={manage} />
         </div>
       )}
@@ -86,7 +86,7 @@ export function ProjectsTable({
   return (
     <section aria-label="Projects" className="flex flex-col gap-3">
       <h2 className="px-1 text-xs font-semibold uppercase tracking-widest text-os-grey">Projects</h2>
-      <div className="rounded-os-card bg-os-card">
+      <div className="rounded-os-card bg-os-card border border-os-container">
         <div className={cn(COLS, "px-4 py-3 md:px-5")}>
           <span />
           <span className={header}>Project</span>
@@ -102,7 +102,7 @@ export function ProjectsTable({
           ))}
         </ul>
         {withoutInfra.length > 0 && (
-          <div className="border-t border-os-container/70 px-5 py-3">
+          <div className="border-t border-os-container px-5 py-3">
             <div className="flex items-center justify-between gap-3 text-sm text-os-grey">
               <span>
                 {withoutInfra.length} {withoutInfra.length === 1 ? "project" : "projects"} without infrastructure ·{" "}
