@@ -22,10 +22,11 @@ export type Arrow = {
   state: ArrowState;
   d: string;
   mid: { x: number; y: number };
+  start: { x: number; y: number };
 };
 
-const LEAD = 8;
-const MIN_RUN = 14;
+const LEAD = 12;
+const MIN_RUN = 20;
 
 function iso(ms: number | null): string | null {
   return ms === null ? null : new Date(ms).toISOString();
@@ -73,6 +74,7 @@ export function dependencyArrows(lines: readonly ArrowLine[], columns: readonly 
         state,
         d: route(from, to, { top: dep.top, bottom: dep.top + dep.h }),
         mid: { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 },
+        start: from,
       });
     }
   }

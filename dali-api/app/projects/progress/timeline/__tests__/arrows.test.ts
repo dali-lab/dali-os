@@ -32,6 +32,20 @@ describe("dependencyArrows", () => {
     expect(arrow!.d).toMatch(/M \d+(\.\d+)? 20 /);
   });
 
+  it("starts at the blocker's end and runs 12px out before its first turn", () => {
+    const [arrow] = dependencyArrows([line(e1), line(e2)], columns, 1000);
+    const [, x, y] = arrow!.d.match(/^M ([\d.]+) ([\d.]+) H ([\d.]+)/)!.map(Number) as [number, number, number];
+    expect(arrow!.start).toEqual({ x, y });
+    expect(y).toBe(20);
+    expect(Number(arrow!.d.match(/^M [\d.]+ [\d.]+ H ([\d.]+)/)![1])).toBe(x + 12);
+  });
+
+  it("jogs 12px past the blocker before routing between the rows when they overlap", () => {
+    const early = row("e2", "epic", "2026-04-13", "2026-05-10", ["e1"]);
+    const [arrow] = dependencyArrows([line(e1), line(early)], columns, 1000);
+    expect(Number(arrow!.d.match(/^M [\d.]+ [\d.]+ H ([\d.]+)/)![1])).toBe(arrow!.start.x + 12);
+  });
+
   it("marks a dependent that starts before the blocker ends as a conflict and routes around the row", () => {
     const early = row("e2", "epic", "2026-04-13", "2026-05-10", ["e1"]);
     const [arrow] = dependencyArrows([line(e1), line(early)], columns, 1000);
