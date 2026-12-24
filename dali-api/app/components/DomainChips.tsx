@@ -51,7 +51,7 @@ const OS_ROLE_STEMS: [string, keyof typeof OS_ROLE_CHIPS][] = [
   ["product", "violet"],
   ["writing", "indigo"],
   ["design", "pink"],
-  ["arvr", "blue"],
+  ["game", "blue"],
   ["uiux", "pink"],
   ["data", "amber"],
   ["dev", "teal"],
