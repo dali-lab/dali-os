@@ -211,7 +211,7 @@ export default function DomainJourneys({ loaderData }: Route.ComponentProps) {
 
         {visibleDrafts.length > 0 && (
           <section aria-labelledby="drafts-heading" className="mt-10">
-            <h2 id="drafts-heading" className="flex items-center gap-2  text-lg font-semibold text-foreground">
+            <h2 id="drafts-heading" className="flex items-center gap-2 text-lg font-semibold text-foreground">
               <span className="h-2 w-2 rounded-full bg-os-amber" aria-hidden />
               Unpublished drafts
               <span className="text-sm font-normal text-os-muted">{visibleDrafts.length}</span>

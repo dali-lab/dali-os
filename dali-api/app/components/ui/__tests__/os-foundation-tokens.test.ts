@@ -122,7 +122,7 @@ describe("app sources", () => {
   });
 
   it("dialog titles are 18px", () => {
-    expect(MODAL_TITLE_CLASS).toContain("text-[18px]");
+    expect(MODAL_TITLE_CLASS).toContain("text-lg");
   });
 });
 

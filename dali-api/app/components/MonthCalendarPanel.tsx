@@ -93,7 +93,7 @@ export function MonthCalendarPanel({
     <section className="bg-card rounded-os-card p-4 border border-os-container">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div>
-          <h2 className="inline-flex items-center gap-2  font-semibold text-foreground">
+          <h2 className="inline-flex items-center gap-2 font-semibold text-foreground">
             <CalendarDays className="w-4 h-4 text-os-accent" />
             {monthLabel}
           </h2>

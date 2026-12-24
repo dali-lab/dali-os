@@ -408,7 +408,7 @@ export function AttendeeScanner({
               ) : (
                 <CheckCircle2 className="w-16 h-16" aria-hidden />
               )}
-              <p className="text-lg  font-bold">
+              <p className="text-lg font-bold">
                 {result.member.firstName} {result.member.lastName}
               </p>
               <p className="text-sm opacity-90">Marked present</p>

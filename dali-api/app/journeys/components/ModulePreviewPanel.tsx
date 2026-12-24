@@ -128,7 +128,7 @@ export function ModulePreviewPanel({
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 px-6 pt-5">
         <div className="min-w-0 max-w-2xl">
           <StatusChip status={status} />
-          <h2 className="mt-3  text-lg font-semibold">{moduleTitle(mod)}</h2>
+          <h2 className="mt-3 text-lg font-semibold">{moduleTitle(mod)}</h2>
           {mod.summary && <p className="mt-2 text-sm leading-6 text-os-grey">{mod.summary}</p>}
           <p className="mt-3 flex items-center gap-1.5 text-sm text-os-muted">
             <Clock className="h-4 w-4" aria-hidden />

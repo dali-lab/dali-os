@@ -284,7 +284,7 @@ export function OfferingCard({
               )}
             </div>
           </div>
-          <h3 className="mt-3  text-lg font-semibold text-foreground">
+          <h3 className="mt-3 text-lg font-semibold text-foreground">
             {offering.title}
           </h3>
           <p className="mt-1 text-sm text-os-grey">

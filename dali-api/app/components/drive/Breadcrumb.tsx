@@ -57,7 +57,7 @@ export function Breadcrumb({
             e.stopPropagation();
             onNavigate(null, null);
           }}
-          className={`inline-flex items-center gap-1.5 rounded px-1.5 py-0.5 hover:bg-muted/50 ${
+          className={`inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 hover:bg-muted/50 ${
             currentScope ? "text-muted-foreground hover:text-foreground" : "font-medium text-foreground"
           }`}
         >

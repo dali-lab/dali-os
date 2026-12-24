@@ -60,10 +60,10 @@ function HowItWorks() {
       <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {STEPS.map((s) => (
           <li key={s.n} className="rounded-os-card bg-os-card p-5 border border-os-container">
-            <span className="flex items-center justify-center h-8 w-8 rounded-full bg-os-accent/15 text-os-accent  font-bold text-sm">
+            <span className="flex items-center justify-center h-8 w-8 rounded-full bg-os-accent/15 text-os-accent font-bold text-sm">
               {s.n}
             </span>
-            <p className="mt-3  font-semibold text-foreground">
+            <p className="mt-3 font-semibold text-foreground">
               {s.title}
             </p>
             <p className="mt-1 text-sm text-os-grey">{s.desc}</p>

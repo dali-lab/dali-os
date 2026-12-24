@@ -1,3 +1,4 @@
+import { PAGE_TITLE_CLASS } from "~/components/PageTitle";
 import { Children, isValidElement, type ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
 import { Link } from "react-router";
@@ -53,7 +54,7 @@ export function DocsArticle({
 }) {
   return (
     <article className="min-w-0 max-w-[760px] flex-1">
-      <h1 className={`font-medium tracking-tight text-os-fg ${compact ? "text-3xl" : "text-3xl"}`}>{title}</h1>
+      <h1 className={PAGE_TITLE_CLASS}>{title}</h1>
       {description ? <p className="mt-3 text-base leading-[22px] text-os-grey">{description}</p> : null}
       <div className="mt-5 text-base leading-[25px] text-os-fg [word-break:break-word]">
         <ReactMarkdown
@@ -62,7 +63,7 @@ export function DocsArticle({
             h2: ({ children }) => {
               const { id } = headingProps(children);
               return (
-                <h2 id={id} className="mt-9 mb-3 scroll-mt-6  text-lg font-semibold text-os-fg">
+                <h2 id={id} className="mt-9 mb-3 scroll-mt-6 text-lg font-semibold text-os-fg">
                   <Anchored id={id}>{children}</Anchored>
                 </h2>
               );
@@ -80,7 +81,7 @@ export function DocsArticle({
               }
               const { id } = headingProps(children);
               return (
-                <h3 id={id} className="mt-6 mb-2 scroll-mt-6  text-base font-semibold text-os-fg">
+                <h3 id={id} className="mt-6 mb-2 scroll-mt-6 text-base font-semibold text-os-fg">
                   <Anchored id={id}>{children}</Anchored>
                 </h3>
               );

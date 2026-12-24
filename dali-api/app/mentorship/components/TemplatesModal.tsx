@@ -372,7 +372,7 @@ function TemplateDetail({
           }}
           aria-label="Template name"
           placeholder="Template name"
-          className="min-w-0 flex-1 rounded-none border-b border-transparent  text-base font-semibold text-foreground focus:border-os-accent"
+          className="min-w-0 flex-1 rounded-none border-b border-transparent text-base font-semibold text-foreground focus:border-os-accent"
         />
         <span className="text-xs text-muted-foreground whitespace-nowrap">
           {status === "saving"

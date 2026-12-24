@@ -57,7 +57,7 @@ function HubCardLink({
     >
       <div className="flex min-w-0 flex-1 flex-col justify-between gap-4">
         <div className="min-w-0">
-          <h2 className="w-fit  text-lg font-semibold leading-tight [overflow-wrap:anywhere]" style={name(HUB_TRANSITION.title)}>
+          <h2 className="w-fit text-lg font-semibold leading-tight [overflow-wrap:anywhere]" style={name(HUB_TRANSITION.title)}>
             {title}
           </h2>
           {description && <p className="mt-1.5 line-clamp-3 text-sm opacity-80 [overflow-wrap:anywhere]">{description}</p>}

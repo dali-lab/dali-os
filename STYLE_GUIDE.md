@@ -212,46 +212,34 @@ hardcode an area hex in a component; read it through `var(--area)`,
 
 ## 3. Typography
 
-Two faces inside the shell: **Mulish** for body and controls (`--font-os`,
-mapped onto `font-sans`) and **Plus Jakarta Sans** for headings
-(`--font-os-logo`, mapped onto `font-heading`, so `h1`–`h6` pick it up). The
-wordmark also uses Plus Jakarta Sans.
+Mulish for everything. Plus Jakarta Sans (`font-os-logo`) is only the `dali.os`
+wordmark. Six sizes, in fixed px:
 
-Sizes below are rendered pixels at the 15px root.
+| Size | Class | Use |
+|---|---|---|
+| 12 | `text-xs` | Small text: hints, counts, tags, table headers |
+| 13 | `text-sm` | Body and controls |
+| 15 | `text-base` | Section title |
+| 18 | `text-lg` | Dialog title |
+| 24 | `text-2xl` | Page title |
+| 32 | `text-3xl` | Bands and big numbers |
 
-| Role                       | Class                 | Size / weight                                           |
-| -------------------------- | --------------------- | ------------------------------------------------------- |
-| Page title                 | `PageTitle`           | 24px, bold, Mulish (§5.3 says which pages have one)     |
-| Section title              | `chrome.sectionTitle` | `text-base` (15px), semibold, heading face              |
-| Dialog title               | `MODAL_TITLE_CLASS` (via `ModalHeader`) | 18px, bold |
-| Panel eyebrow              | `chrome.heading`      | `text-xs`, semibold, uppercase, `tracking-widest`, grey |
-| Section header in a dialog | `.os-section-header`  | 12px, bold, uppercase                                   |
-| Field caption              | `.os-field-label`     | 13px, semibold, sentence case |
-| Tab label                  | `Tabs`                | 13px, medium; bold on the open tab                      |
-| Body                       | `chrome.bodyText`     | `text-sm` (13px), grey                                  |
-| Controls, buttons, menus   |                       | 13px (12px for `--sm`)                                  |
-
-A section title and a panel eyebrow are different jobs: content pages title
-their sections, settings panels label theirs with the eyebrow.
-
-A page title must name `font-os`: a bare `h1`–`h6` takes the heading face
-from the base layer. Older pages write titles as literal `font-heading
-text-4xl`, `text-[32px]` or `text-[19px]`. A patch at the end of `app.css`
-renders the first two as the page title and the third at the section-title size
-(keeping the heading face); `text-4xl` with `md:text-5xl` or `text-dark-blue`
-is left alone. Use the `chrome` strings in new code.
+- Weights are 400, 500, 600 and 700. The rail is 14px.
+- No `text-[Npx]`. Two exceptions: a count in a badge is 10px, and calendar
+  cells, week grids and score grids may use 10 to 11px where 12 cuts a label off.
+- `app/__tests__/guards/type-and-corners.test.ts` lists those grids, and the
+  screens with a dress of their own.
 
 ---
 
 ## 4. Shape and spacing
 
-| Token              | Value | Use                                                                   |
-| ------------------ | ----- | --------------------------------------------------------------------- |
-| `rounded-os-card`  | 12px  | Cards, panels, dialogs, popovers and menus (`OS_SURFACE_CLASS`)       |
-| `rounded-os-item`  | 8px   | Nested wells, icon buttons                                            |
-| `rounded-lg` / 8px | 8px   | Buttons, fields, item rows, filter pills, rail rows, page-bar buttons |
-| 6px                | 6px   | Type badges, label chips                                              |
-| `rounded-full`     | pill  | Status pills, avatars, toggles, count badges                          |
+| Corner | Class | Use |
+|---|---|---|
+| 12px | `rounded-os-card`, `rounded-xl` | Cards, dialogs, menus |
+| 8px | `rounded-os-item`, `rounded-lg` | Controls 30px and taller, wells |
+| 6px | `rounded-md` | Anything smaller or nested |
+| Round | `rounded-full` | People, tags, toggles, count badges |
 
 Padding: panels `p-5` (`chrome.panelPad`), smaller cards `p-4`
 (`chrome.cardPad`), dialogs 20px (built into `.os-modal-card`). Fields sit 20px

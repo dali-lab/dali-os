@@ -504,7 +504,7 @@ function RankBadge({ rank, tied }: { rank: number; tied: boolean }) {
   const badge = (
     <span
       className={cn(
-        "relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full  text-lg font-semibold tabular-nums",
+        "relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-lg font-semibold tabular-nums",
         tied ? "bg-os-amber/15 text-os-amber" : "bg-os-accent/15 text-os-accent",
       )}
     >

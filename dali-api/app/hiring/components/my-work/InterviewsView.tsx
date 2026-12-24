@@ -115,7 +115,7 @@ export function InterviewsView({
           <div className="min-w-0">
             <h3
               className={cn(
-                'truncate  text-lg font-semibold',
+                'truncate text-lg font-semibold',
                 isPast ? 'text-os-grey' : 'text-foreground',
               )}
             >

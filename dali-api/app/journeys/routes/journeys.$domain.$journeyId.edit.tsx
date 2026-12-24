@@ -340,7 +340,7 @@ function JourneyEditor({
                 allowEmpty
                 fit
                 onSave={(title) => edit((j) => ({ ...j, title }))}
-                className="max-w-full  text-2xl font-semibold"
+                className="max-w-full text-2xl font-semibold"
               />
             </PageTitle>
             <SaveStatus state={state} isLive={isLive} hasChanges={hasChanges} justPublished={justPublished} overlap={!!pending} />

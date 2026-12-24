@@ -140,7 +140,7 @@ export function Figure({
       <p className="text-xs font-semibold text-os-muted">{label}</p>
       <p
         className={cn(
-          "mt-1.5  font-semibold tabular-nums text-foreground",
+          "mt-1.5 font-semibold tabular-nums text-foreground",
           size === "lg" ? "text-3xl" : "text-2xl",
         )}
       >

@@ -170,7 +170,7 @@ function TitleField({ title, onSave }: { title: string; onSave: (title: string) 
       }}
       // Same inline gutter as the editor below (its block-handle column),
       // so the title sits flush with the body text.
-      className="overflow-hidden px-3 sm:px-[54px]  text-3xl font-semibold leading-tight text-foreground"
+      className="overflow-hidden px-3 sm:px-[54px] text-3xl font-semibold leading-tight text-foreground"
     />
   );
 }

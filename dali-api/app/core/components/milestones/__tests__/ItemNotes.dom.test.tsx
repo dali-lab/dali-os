@@ -51,7 +51,7 @@ describe("ItemNotes", () => {
   it("sets notes in small text on a short white box", () => {
     setup();
     expect(editor.className).toBe(NOTES_EDITOR_CLASS);
-    expect(NOTES_EDITOR_CLASS).toContain("[&_.bn-editor]:!text-[13px]");
+    expect(NOTES_EDITOR_CLASS).toContain("[&_.bn-editor]:!text-sm");
     expect(NOTES_EDITOR_CLASS).toContain("bg-os-field");
   });
 

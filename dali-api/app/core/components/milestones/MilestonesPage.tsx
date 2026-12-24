@@ -155,7 +155,7 @@ function TermToolbar({ page }: { page: MilestonesPageData }) {
             <ChevronLeft className="h-4 w-4" aria-hidden />
           </span>
         )}
-        <span className="min-w-24 text-center  text-lg font-semibold text-foreground">
+        <span className="min-w-24 text-center text-lg font-semibold text-foreground">
           {term ? term.label : page.missingLabel}
         </span>
         {term && page.nextCode ? (

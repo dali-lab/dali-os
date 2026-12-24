@@ -275,7 +275,7 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
                   e.stopPropagation();
                   setEditingLabelId(isEditingLabel ? null : v.id);
                 }}
-                className={`shrink-0 p-0.5 rounded text-muted-foreground/60 hover:text-foreground hover:bg-muted opacity-0 group-hover:opacity-100 touch:opacity-100 touch:p-2 transition-opacity ${
+                className={`shrink-0 p-0.5 rounded-md text-muted-foreground/60 hover:text-foreground hover:bg-muted opacity-0 group-hover:opacity-100 touch:opacity-100 touch:p-2 transition-opacity ${
                   isEditingLabel || v.label ? "opacity-100" : ""
                 } ${isSelected ? "opacity-100" : ""}`}
                 aria-label={v.label ? "Rename version" : "Name this version"}

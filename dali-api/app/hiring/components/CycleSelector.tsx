@@ -22,7 +22,7 @@ export function CycleSelector({
               next.set("cycle", c.id);
               setSearchParams(next, { replace: true });
             }}
-            className={`px-3 py-1.5 rounded font-medium transition ${
+            className={`px-3 py-1.5 rounded-lg font-medium transition ${
               isActive
                 ? "bg-os-accent/15 text-os-accent"
                 : "text-muted-foreground hover:text-foreground"

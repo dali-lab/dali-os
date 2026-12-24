@@ -365,7 +365,7 @@ function DayRow({ day, locked }: { day: WhDay; locked: boolean }) {
         type="button"
         onClick={toggleEnabled}
         disabled={busy}
-        className={`mt-1.5 w-4 h-4 rounded border flex items-center justify-center transition-colors flex-shrink-0 ${
+        className={`mt-1.5 w-4 h-4 rounded-md border flex items-center justify-center transition-colors flex-shrink-0 ${
           enabled ? "bg-os-accent border-os-accent text-os-on-accent" : "border-border bg-os-field"
         }`}
         aria-label={`${DAY_LABELS[day.dayOfWeek]} enabled`}

@@ -1415,8 +1415,19 @@ html.os-shell {
   --color-primary-foreground: var(--color-os-bg);
   --color-text-secondary: var(--color-os-grey);
 
+  /* One face, and one scale in fixed px: 12 small, 13 body and controls,
+     15 section title, 18 dialog title, 24 page title, 32 display. */
   --font-sans: var(--font-os);
-  --font-heading: var(--font-os-logo);
+  --font-heading: var(--font-os);
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 15px;
+  --text-lg: 18px;
+  --text-2xl: 24px;
+  --text-3xl: 32px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
 
   --radius: var(--radius-os-item);
 
@@ -1929,8 +1940,8 @@ html.os-shell > body::-webkit-scrollbar-track {
   border-radius: 50%;
   background: var(--os-incomplete-fill);
   color: var(--os-incomplete-ink);
-  font-size: 11px;
-  font-weight: 900;
+  font-size: 12px;
+  font-weight: 700;
   line-height: 1;
 }
 .os-shell .os-quick-add-row {
@@ -2250,29 +2261,6 @@ html:root .bg-os-accent\/20 {
 html:root .bg-os-accent\/25 {
   background-color: color-mix(in srgb, var(--os-accent-ink) 25%, transparent);
 }
-/* Page/section titles written as literal classes (the useOsChrome hook gates
-   its own strings): the old 36px heading dress renders as the page title — the
-   text-2xl size, bold, in the shell body face. Spared: responsive display
-   headings (banners) and the brand-dressed heroes (certificates). */
-html:root .font-heading.text-4xl:not(.md\:text-5xl):not(.text-dark-blue) {
-  font-family: var(--font-os);
-  font-size: var(--text-2xl);
-  line-height: var(--tw-leading, var(--text-2xl--line-height));
-  font-weight: 700;
-}
-html:root .font-heading.text-\[19px\] {
-  font-size: var(--text-base);
-  line-height: var(--tw-leading, var(--text-base--line-height));
-}
-/* Hero titles written at a literal 32px (project, member profile) take the
-   same title dress as the 36px page headings above. */
-html:root .font-heading.text-\[32px\] {
-  font-family: var(--font-os);
-  font-size: var(--text-2xl);
-  line-height: var(--tw-leading, var(--text-2xl--line-height));
-  font-weight: 700;
-}
-
 /* Community map: event pins drawn as date blocks. Alumni events sit on the
    yellow accent, DALI events on the pink one. */
 .community-event-pin {
@@ -2282,7 +2270,7 @@ html:root .font-heading.text-\[32px\] {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  border-radius: 10px;
+  border-radius: 8px;
   color: var(--color-navy-deep);
   cursor: pointer;
   box-shadow: 0 2px 8px var(--color-os-shadow);

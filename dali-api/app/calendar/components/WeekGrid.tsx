@@ -2007,7 +2007,7 @@ export function WeekGrid({
                   style={{ top, height: heightHours * HOUR_PX }}
                 >
                   <div
-                    className={`absolute left-0 px-1 py-0.5 rounded bg-white/75 text-[11px] font-semibold leading-none whitespace-nowrap text-os-accent ${
+                    className={`absolute left-0 px-1 py-0.5 rounded-md bg-white/75 text-[11px] font-semibold leading-none whitespace-nowrap text-os-accent ${
                       captionBelow ? "top-1" : "bottom-full mb-1"
                     }`}
                   >
@@ -2033,14 +2033,14 @@ export function WeekGrid({
                   // Body drag moves the whole block; the edge handles below
                   // resize it (they stopPropagation so they win over this).
                   onPointerDown={resizable ? startMove : undefined}
-                  className={`absolute left-0 right-0 rounded-sm z-[3] ${entryColor ? "" : "border-2 border-os-accent bg-os-accent/15"} ${
+                  className={`absolute left-0 right-0 rounded-md z-[3] ${entryColor ? "" : "border-2 border-os-accent bg-os-accent/15"} ${
                     resizable ? (move ? "cursor-grabbing" : "cursor-grab") : "pointer-events-none"
                   }`}
                   style={{ top, height }}
                 >
                   {/* Caption above the top edge — see drag-preview note. */}
                   <div
-                    className={`absolute left-0 px-1 py-0.5 rounded bg-white/75 text-[11px] font-semibold leading-none whitespace-nowrap text-os-accent pointer-events-none ${
+                    className={`absolute left-0 px-1 py-0.5 rounded-md bg-white/75 text-[11px] font-semibold leading-none whitespace-nowrap text-os-accent pointer-events-none ${
                       top < 16 ? "top-1" : "bottom-full mb-1"
                     }`}
                   >

@@ -182,7 +182,7 @@ export function ProjectHeader({
   // so the hero never swaps into a differently-shaped editor. A viewer who
   // can't edit gets the same three elements, read-only.
   const nameColor = band ? "text-os-on-band" : "text-foreground";
-  const nameFont = cn("text-3xl", band ? "font-semibold tracking-[-0.02em]" : "font-medium");
+  const nameFont = band ? "text-3xl font-semibold tracking-[-0.02em]" : "text-2xl font-bold";
   const nameClasses = cn(nameFont, nameColor);
   const titleCluster = (
     <>

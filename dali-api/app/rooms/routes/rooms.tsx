@@ -342,7 +342,7 @@ function DayTimeline({
           <div className="sticky left-0 z-[1] w-16 shrink-0 bg-os-card" />
           {rooms.map((r) => (
             <div key={r.id} className={cn(ROOM_COLUMN, "px-3")}>
-              <h2 className="truncate  text-base font-semibold text-foreground">{r.name}</h2>
+              <h2 className="truncate text-base font-semibold text-foreground">{r.name}</h2>
               <p className="truncate text-xs text-os-muted" title={r.description ?? undefined}>
                 {[r.capacity ? `Seats ${r.capacity}` : null, r.description].filter(Boolean).join(" · ") ||
                   "\u00a0"}

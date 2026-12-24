@@ -66,7 +66,7 @@ export function ProjectCards({ projects }: { projects: HomeProjectCard[] }) {
             className="group flex flex-col gap-1.5 rounded-os-card bg-os-card p-4 transition-colors hover:bg-os-card-hover border border-os-container"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="flex min-w-0 items-center gap-2  font-semibold text-foreground transition-colors group-hover:text-os-accent">
+              <span className="flex min-w-0 items-center gap-2 font-semibold text-foreground transition-colors group-hover:text-os-accent">
                 {p.iconEmoji ? (
                   <span aria-hidden>{p.iconEmoji}</span>
                 ) : (

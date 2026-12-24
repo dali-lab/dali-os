@@ -1066,7 +1066,7 @@ function Header({
               defaultValue={application.title}
               autoFocus
               aria-label="Application title"
-              className="min-w-0 flex-1  text-lg font-bold"
+              className="min-w-0 flex-1 text-lg font-bold"
             />
             <button type="submit" className={buttonClasses("primary")}>
               Save

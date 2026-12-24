@@ -33,7 +33,7 @@ export function ShowcaseCard({ showcase }: { showcase: ShowcaseCardData }) {
         )}
       </div>
       <div className="flex flex-col gap-1.5 p-4">
-        <span className="truncate  text-lg text-foreground">{showcase.name}</span>
+        <span className="truncate text-lg text-foreground">{showcase.name}</span>
         {showcase.tagline && (
           <span className="line-clamp-2 text-sm text-os-grey">{showcase.tagline}</span>
         )}

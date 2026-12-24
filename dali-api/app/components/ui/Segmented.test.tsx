@@ -78,7 +78,7 @@ describe("Segmented", () => {
   it("is a grey box that never takes the section color", () => {
     mount("a");
     const group = container.querySelector("[role='radiogroup']")!;
-    expect(group.className.split(" ")).toEqual(expect.arrayContaining(["h-[28px]", "rounded-[8px]", "bg-os-well"]));
+    expect(group.className.split(" ")).toEqual(expect.arrayContaining(["h-[28px]", "rounded-lg", "bg-os-well"]));
     expect(radios()[0]!.className).toContain("bg-os-switch-thumb");
     expect(radios()[1]!.className).not.toContain("bg-os-switch-thumb");
     expect(group.outerHTML).not.toContain("os-accent");
@@ -89,7 +89,7 @@ describe("Segmented", () => {
     try {
       mount("a");
       const thumb = container.querySelector("[aria-hidden=true]");
-      expect(thumb?.classList.contains("rounded-[6px]")).toBe(true);
+      expect(thumb?.classList.contains("rounded-md")).toBe(true);
       expect(thumb?.classList.contains("motion-reduce:transition-none")).toBe(true);
     } finally {
       width.mockRestore();

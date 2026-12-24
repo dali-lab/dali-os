@@ -699,7 +699,7 @@ export function RecordingBody({ rec }: { rec: UseMeetingRecording }) {
           <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-os-red motion-reduce:animate-none" aria-hidden />
           Recording
         </p>
-        <p className="mt-1  text-3xl font-semibold leading-none tabular-nums text-foreground">
+        <p className="mt-1 text-3xl font-semibold leading-none tabular-nums text-foreground">
           {formatClock(rec.elapsed)}
         </p>
         {rec.remote && (

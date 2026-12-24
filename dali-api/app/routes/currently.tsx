@@ -458,7 +458,7 @@ function StoryCard({ post, first }: { post: Story; first: boolean }) {
         className="aspect-[3/2] w-full rounded-lg object-cover md:aspect-auto md:min-h-0 md:flex-1"
       />
       <div className="flex min-w-0 flex-col gap-1.5">
-        <h3 className="line-clamp-2  text-lg font-semibold leading-tight text-foreground group-hover:underline">
+        <h3 className="line-clamp-2 text-lg font-semibold leading-tight text-foreground group-hover:underline">
           {post.title}
         </h3>
         <p className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wider text-os-grey">

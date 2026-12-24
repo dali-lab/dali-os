@@ -78,7 +78,7 @@ export function LessonView({
         <p className="text-sm tabular-nums text-os-muted">
           Page {pageIndex + 1} of {mod.pages.length}
         </p>
-        <h2 className="mt-2  text-3xl font-semibold">{page.title}</h2>
+        <h2 className="mt-2 text-2xl font-bold">{page.title}</h2>
         <div className="mt-8">
           {richDocIsEmpty(page.content) ? (
             <p className="text-os-muted">This page doesn't have any content yet.</p>

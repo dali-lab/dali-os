@@ -143,7 +143,7 @@ function Story({
           <h2
             className={cn(
               "font-semibold leading-tight text-foreground group-hover:underline",
-              size === "lead" ? "text-3xl xl:text-3xl" : "text-lg",
+              size === "lead" ? "text-3xl" : "text-lg",
             )}
           >
             {post.title}

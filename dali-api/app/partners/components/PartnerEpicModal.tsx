@@ -26,7 +26,7 @@ export function PartnerEpicModal({ epic, onClose }: { epic: PartnerEpicDetail | 
           <div className="mb-4 flex items-start justify-between gap-3">
             <div className="flex min-w-0 flex-1 items-center gap-2">
               <span className="os-type-badge os-type-badge--epic flex-shrink-0">Epic</span>
-              <h2 id="epic-detail-title" className="truncate  text-lg font-bold text-foreground">
+              <h2 id="epic-detail-title" className="truncate text-lg font-bold text-foreground">
                 {epic.title}
               </h2>
             </div>

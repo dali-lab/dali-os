@@ -58,7 +58,7 @@ export function QuizView({
         <p className="text-sm text-os-muted">
           Quiz · {total} {total === 1 ? "question" : "questions"} · Pass with {quiz.passingScore}%
         </p>
-        <h2 className="mt-2 text-3xl font-semibold tracking-tight">{quiz.title}</h2>
+        <h2 className="mt-2 text-2xl font-bold">{quiz.title}</h2>
         {quiz.intro && <p className="mt-3 max-w-2xl leading-7 text-os-grey">{quiz.intro}</p>}
         {alreadyPassed && !result && (
           <p className="mt-5 flex items-center gap-2 text-sm text-os-green">

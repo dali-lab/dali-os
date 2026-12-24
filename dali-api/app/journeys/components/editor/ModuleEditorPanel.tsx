@@ -45,7 +45,7 @@ export function ModuleEditorPanel({
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs text-os-muted">Editing module</p>
-            <h2 className="mt-0.5 truncate  text-lg font-semibold">{moduleTitle(mod)}</h2>
+            <h2 className="mt-0.5 truncate text-lg font-semibold">{moduleTitle(mod)}</h2>
           </div>
           <IconButton label="Close module editor" icon={X} onClick={onClose} />
         </div>

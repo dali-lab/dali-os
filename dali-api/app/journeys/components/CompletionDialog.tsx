@@ -24,7 +24,7 @@ export function CompletionDialog({
   return (
     <Modal open={open} onClose={onClose} labelledBy="completion-title">
       <CheckCircle2 className="h-10 w-10 text-os-green" aria-hidden />
-      <h2 id="completion-title" className="mt-4  text-2xl font-semibold">
+      <h2 id="completion-title" className="mt-4 text-2xl font-semibold">
         Module complete
       </h2>
       <p className="mt-2 text-os-grey">

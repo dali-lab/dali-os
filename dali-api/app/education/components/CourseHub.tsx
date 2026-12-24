@@ -200,7 +200,7 @@ export function CourseHub({
             <section className="flex flex-wrap items-center justify-between gap-4 rounded-os-card bg-os-card px-5 py-4 border border-os-container">
               <div className="min-w-0">
                 <p className="text-xs font-semibold uppercase tracking-widest text-os-grey">Course journey</p>
-                <p className="mt-1 truncate  text-lg font-semibold text-foreground">{journey.title}</p>
+                <p className="mt-1 truncate text-lg font-semibold text-foreground">{journey.title}</p>
                 {journey.total > 0 && (
                   <p className="mt-1 text-xs text-os-grey">
                     {journey.done} of {journey.total} modules complete
@@ -840,7 +840,7 @@ function SessionTimeline({
               <Button variant="ghost" onClick={() => setFocusDay(today)}>
                 Today
               </Button>
-              <h3 className="ml-2  text-lg font-semibold text-foreground">
+              <h3 className="ml-2 text-lg font-semibold text-foreground">
                 {view === "month" ? formatMonthLabel(monthOf(focusDay)) : formatWeekLabel(focusDay)}
               </h3>
             </div>

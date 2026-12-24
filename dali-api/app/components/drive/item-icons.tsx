@@ -62,9 +62,7 @@ export function glyphIcon(glyph: ItemGlyph, item: DriveItem, size: IconSize): Re
           badge={
             <span
               data-testid="notebook-tab-count"
-              className={`min-w-3.5 px-0.5 text-center font-semibold leading-3.5 tabular-nums text-muted-foreground ${
-                size === "sm" ? "text-xs" : "text-xs"
-              }`}
+              className="min-w-3.5 px-0.5 text-[10px] text-center font-semibold leading-3.5 tabular-nums text-muted-foreground"
             >
               {glyph.tabs}
             </span>

@@ -8,7 +8,7 @@ import { editPath, journeyPath } from "~/journeys/lib/paths";
 export function MyJourneys({ journeys }: { journeys: MyJourney[] }) {
   return (
     <Card className="p-4">
-      <h2 id="my-journeys-heading" className="flex items-center gap-2  text-base font-semibold text-foreground">
+      <h2 id="my-journeys-heading" className="flex items-center gap-2 text-base font-semibold text-foreground">
         My journeys
         <span className="text-sm font-normal text-os-muted">{journeys.length}</span>
       </h2>
