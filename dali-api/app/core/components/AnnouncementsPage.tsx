@@ -123,7 +123,7 @@ export function AnnouncementsPage({ data }: { data: AnnouncementsData }) {
             )}
             <div className="flex justify-start md:justify-end">
               {"completed" in a ? (
-                <Pill dot={a.recipients > 0 && a.completed === a.recipients ? "success" : "neutral"}>
+                <Pill dot={a.recipients > 0 && a.completed === a.recipients ? "done" : "unset"}>
                   {a.recipients ? Math.round((a.completed / a.recipients) * 100) : 0}%
                 </Pill>
               ) : (

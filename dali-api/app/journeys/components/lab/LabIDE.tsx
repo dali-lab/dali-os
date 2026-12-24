@@ -1,5 +1,6 @@
+import { Pill } from "~/components/ui/Pill";
 import { useState } from "react";
-import { ArrowLeft, BookOpenCheck, Check, FolderTree, RotateCcw } from "lucide-react";
+import { ArrowLeft, BookOpenCheck, FolderTree, RotateCcw } from "lucide-react";
 import type { Lab } from "~/journeys/lib/types";
 import { buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
@@ -134,10 +135,7 @@ export function LabIDE({
             Reset
           </button>
           {isCompleted ? (
-            <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-os-green/15 px-3 text-sm font-medium text-os-green">
-              <Check className="h-3.5 w-3.5" aria-hidden />
-              Completed
-            </span>
+            <Pill dot="done">Completed</Pill>
           ) : (
             <button
               type="button"

@@ -1,3 +1,4 @@
+import { STATUS_DOT as STATUS_DOT_CLASS } from "~/lib/status-meaning";
 import { PROJECT_STATUSES } from "~/projects/lib/project-lifecycle";
 import { useRef, useState } from "react";
 import { Form, Link, useSubmit } from "react-router";
@@ -33,7 +34,6 @@ import { Toggle } from "~/components/ui/Toggle";
 import { EditableSection } from "~/components/EditableSection";
 import { Markdown } from "~/components/Markdown";
 import { type ProjectStatus } from "~/projects/lib/project-lifecycle";
-import { DOT_TONES } from "~/components/ui/Pill";
 import { PROJECT_STATUS_TONES, StatusBadge } from "~/projects/components/detail/StatusBadge";
 import { type LoaderData } from "~/projects/components/detail/types";
 
@@ -120,7 +120,7 @@ export function StatusSegment({
               options={PROJECT_STATUSES.map((s) => ({ value: s, label: s }))}
               triggerIcon={
                 <span
-                  className={cn("h-2 w-2 shrink-0 rounded-full", DOT_TONES[PROJECT_STATUS_TONES[status]])}
+                  className={cn("h-2 w-2 shrink-0 rounded-full", STATUS_DOT_CLASS[PROJECT_STATUS_TONES[status]])}
                   aria-hidden
                 />
               }

@@ -2,6 +2,9 @@ import { useMemo } from 'react'
 import { useRevalidator } from 'react-router'
 import { EyeOff, ListOrdered } from 'lucide-react'
 import { Section } from '~/hiring/components/Section'
+import { BOARD_CARD_CLASS, BOARD_COLUMN_CLASS, BOARD_HEADER_CLASS, ColumnTitle } from '~/components/board/column'
+import { DELIBS_COLUMN_MEANING } from '~/hiring/lib/labels'
+import { cn } from '~/lib/cn'
 import { Pill } from '~/components/ui/Pill'
 import { ApplicantPanel, delibsOrder } from '~/hiring/components/delibs/ApplicantPanel'
 import { useRecordPanel } from '~/components/side-panel/use-side-panel'
@@ -51,7 +54,7 @@ export function DelibsView({
         icon={<ListOrdered className="w-4 h-4 text-os-accent" />}
         badge={
           (delibsSessions?.length ?? 0) > 0 ? (
-            <Pill dot="accent">
+            <Pill dot="active">
               <EyeOff className="w-3 h-3" aria-hidden />
               Live · Read-only
             </Pill>
@@ -83,20 +86,6 @@ export function DelibsView({
   )
 }
 
-// Every round's columns share one palette (the names don't collide).
-// The same status tokens the domain lead's board uses, so the mirror reads
-// like the board it mirrors (and survives dark mode).
-const COLUMN_TOKENS: Record<string, string> = {
-  'No Decision': 'backlog',
-  Interview: 'todo',
-  Advance: 'todo',
-  Accept: 'done',
-  Waitlist: 'review',
-  Reject: 'cancelled',
-}
-
-const token = (name: string, part: 'fill' | 'ink') => `var(--os-status-${name}-${part})`
-
 function DelibsSessionView({
   session,
   showCycle,
@@ -126,18 +115,13 @@ function DelibsSessionView({
       >
         {columns.map((col) => {
           const ids = columnOrder[col] ?? []
-          const name = COLUMN_TOKENS[col] ?? 'backlog'
           return (
-            <div key={col} className="flex min-h-[160px] flex-col rounded-os-item bg-os-card">
-              <div
-                className="flex items-center justify-between gap-2 rounded-t-os-item px-3 py-2"
-                style={{ background: token(name, 'fill'), color: token(name, 'ink') }}
-              >
-                <h4 className="text-sm font-semibold">{col}</h4>
-                <span className="rounded-full border border-current/30 px-2 py-0.5 text-xs font-medium tabular-nums">
-                  {ids.length}
-                </span>
-              </div>
+            <div key={col} className={cn(BOARD_COLUMN_CLASS, 'min-h-[160px]')}>
+              <h4 className={BOARD_HEADER_CLASS}>
+                <ColumnTitle meaning={DELIBS_COLUMN_MEANING[col] ?? 'unset'} count={ids.length}>
+                  {col}
+                </ColumnTitle>
+              </h4>
               <div className="flex flex-1 flex-col gap-2 p-2">
                 {ids.map((id, i) => {
                   const da = appMap.get(id)
@@ -148,7 +132,7 @@ function DelibsSessionView({
                       key={id}
                       type="button"
                       onClick={() => onSelect(id)}
-                      className="flex w-full cursor-pointer items-center gap-2 rounded-os-item bg-os-raised p-3 text-left transition hover:brightness-95 border border-os-container"
+                      className={cn(BOARD_CARD_CLASS, 'flex w-full cursor-pointer items-center gap-2 p-3 text-left transition-colors hover:bg-os-card-hover')}
                     >
                       {col === 'Waitlist' && (
                         <span className="w-4 text-xs font-semibold text-os-grey">{i + 1}.</span>

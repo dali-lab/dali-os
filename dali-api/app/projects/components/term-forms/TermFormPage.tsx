@@ -160,9 +160,9 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
 
       <div className="flex flex-wrap items-center gap-3">
         <TermPicker slot={slot} selected={term} picker={picker} />
-        <Pill tone={chip.tone} size="sm">{chip.label}</Pill>
+        <Pill dot={chip.tone}>{chip.label}</Pill>
         {lockLabel && (
-          <Pill tone="warning" size="sm">
+          <Pill dot="waiting">
             {lockLabel}
           </Pill>
         )}

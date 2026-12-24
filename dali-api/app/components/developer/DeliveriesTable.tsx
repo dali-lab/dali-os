@@ -1,3 +1,5 @@
+import type { StatusMeaning } from "~/lib/status-meaning";
+import { StatusMark } from "~/components/ui/Pill";
 import { modalCardClass } from "~/components/os-chrome";
 import { useEffect, useId, useState } from "react";
 import { useFetcher } from "react-router";
@@ -9,12 +11,12 @@ import { cn } from "~/lib/cn";
 import { relativeTime } from "~/lib/relative-time";
 import type { DeliveryRowDTO } from "~/lib/webhook-detail.server";
 
-export type DeliveryTone = "success" | "warning" | "danger";
+export type DeliveryTone = Extract<StatusMeaning, "done" | "waiting" | "stopped">;
 
 export function deliveryTone(d: Pick<DeliveryRowDTO, "status" | "attempts">): DeliveryTone {
-  if (d.status === "gave_up") return "danger";
-  if (d.status === "delivered") return d.attempts > 1 ? "warning" : "success";
-  return "warning";
+  if (d.status === "gave_up") return "stopped";
+  if (d.status === "delivered") return d.attempts > 1 ? "waiting" : "done";
+  return "waiting";
 }
 
 export function deliveryNote(d: DeliveryRowDTO): string {
@@ -25,8 +27,6 @@ export function deliveryNote(d: DeliveryRowDTO): string {
   if (d.status === "pending" || d.status === "failed") return `${entity} · Waiting to retry`;
   return entity;
 }
-
-const DOT = { success: "bg-[var(--os-status-done-edge)]", warning: "bg-[var(--os-status-review-edge)]", danger: "bg-os-red" } as const;
 
 function DeliveryDetail({ delivery, onClose }: { delivery: DeliveryRowDTO; onClose: () => void }) {
   const titleId = useId();
@@ -116,14 +116,14 @@ export function DeliveriesTable({ deliveries }: { deliveries: DeliveryRowDTO[] }
                   <tr key={d.id} className={adminTable.row}>
                     <td className={adminTable.td}>
                       <div className="flex items-start gap-3">
-                        <span className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", DOT[tone])} aria-hidden />
+                        <StatusMark meaning={tone} className="mt-1.5" />
                         <div className="min-w-0">
                           <p className="font-semibold text-foreground">{d.eventLabel}</p>
                           <p className="text-xs text-os-muted">{deliveryNote(d)}</p>
                         </div>
                       </div>
                     </td>
-                    <td className={cn(adminTable.td, "font-mono", tone === "danger" ? "font-semibold text-destructive" : "text-os-grey")}>
+                    <td className={cn(adminTable.td, "font-mono", tone === "stopped" ? "font-semibold text-destructive" : "text-os-grey")}>
                       {d.lastStatusCode ?? "None"}
                     </td>
                     <td className={cn(adminTable.td, "whitespace-nowrap text-right text-os-grey")}>{relativeTime(d.createdAt)}</td>

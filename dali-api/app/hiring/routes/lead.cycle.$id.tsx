@@ -205,7 +205,7 @@ export default function HiringLeadCycleDetails() {
     <div className="flex flex-col gap-6">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <h1 className={os.pageTitle}>{cycle?.name ?? 'Cycle'}</h1>
-        <Pill dot={STATUS_TONES[cycleStatus] ?? 'neutral'}>{STATUS_LABELS[cycleStatus] ?? cycleStatus}</Pill>
+        <Pill dot={STATUS_TONES[cycleStatus] ?? 'unset'}>{STATUS_LABELS[cycleStatus] ?? cycleStatus}</Pill>
         <div className="ml-auto flex items-center gap-3">
           <PresenceBar />
           {statusAction}

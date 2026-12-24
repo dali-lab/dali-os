@@ -140,7 +140,7 @@ export function DomainOverridePanel({
         <div className="flex flex-wrap items-center gap-2">
           {!isReady && <NotReadyIcon />}
           <span className="text-sm font-semibold text-foreground">{domainName}</span>
-          {staged && <Pill tone="warning">Not visible to applicants yet</Pill>}
+          {staged && <Pill dot="waiting">Not visible to applicants yet</Pill>}
         </div>
         <div className="flex items-center gap-1">
           {!readyLocked && (

@@ -190,13 +190,13 @@ export function AgreementsConsole() {
                           content={AUDIENCE_OPTIONS.find((o) => o.value === a.audience)?.label ?? a.audience}
                           variant="rich"
                         >
-                          <span><Pill size="xs">{AUDIENCE_SHORT[a.audience] ?? a.audience}</Pill></span>
+                          <span><Pill>{AUDIENCE_SHORT[a.audience] ?? a.audience}</Pill></span>
                         </Tooltip>
-                        <Pill size="xs">{CADENCE_SHORT[a.cadence] ?? a.cadence}</Pill>
-                        <Pill size="xs">{SCOPE_SHORT[a.gateScope] ?? a.gateScope}</Pill>
-                        {a.draftPending && <Pill size="xs" tone="warning">Draft pending</Pill>}
+                        <Pill>{CADENCE_SHORT[a.cadence] ?? a.cadence}</Pill>
+                        <Pill>{SCOPE_SHORT[a.gateScope] ?? a.gateScope}</Pill>
+                        {a.draftPending && <Pill dot="waiting">Draft pending</Pill>}
                         {!a.needsActivation && a.bindings.some((b) => b.isCurrent) && (
-                          <Pill size="xs" tone="success">Issued</Pill>
+                          <Pill dot="done">Issued</Pill>
                         )}
                       </div>
                     </div>
@@ -317,7 +317,7 @@ function BindingRow({
             {agreement.name}
           </Link>
           <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Pill size="xs">{binding.scopeLabel}</Pill>
+            <Pill>{binding.scopeLabel}</Pill>
             <span>v{binding.versionNumber}</span>
           </div>
         </div>

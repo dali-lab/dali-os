@@ -4,9 +4,10 @@
 // green/amber/red dot means the same thing everywhere. Pure client components
 // (no server imports); everything is DALI theme tokens, so light + dark both
 // work.
+import type { StatusMeaning } from "~/lib/status-meaning";
 import type { ReactNode } from "react";
 import { cn } from "~/lib/cn";
-import { Pill as UiPill, type PillTone } from "~/components/ui/Pill";
+import { Pill as UiPill } from "~/components/ui/Pill";
 
 export type Tone = "ok" | "warn" | "bad" | "idle";
 
@@ -109,12 +110,12 @@ export function Sparkline({
   );
 }
 
-const TONE_DOT: Record<Tone, PillTone> = { ok: "success", warn: "warning", bad: "danger", idle: "neutral" };
+const TONE_DOT: Record<Tone, StatusMeaning> = { ok: "done", warn: "waiting", bad: "stopped", idle: "unset" };
 
 /** The status pill: one neutral shape, with the state carried by its dot. */
 export function Pill({ tone, children, className }: { tone?: Tone; children: ReactNode; className?: string }) {
   return (
-    <UiPill size="sm" dot={tone ? TONE_DOT[tone] : undefined} className={className}>
+    <UiPill dot={tone ? TONE_DOT[tone] : undefined} className={className}>
       {children}
     </UiPill>
   );

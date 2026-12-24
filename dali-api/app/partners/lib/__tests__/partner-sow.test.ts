@@ -13,7 +13,7 @@ describe("sowStatus", () => {
   });
   it("shows an approved note and no button once approved", () => {
     expect(sowStatus("Accepted", approved)).toEqual({
-      pill: { label: "Approved", tone: "success" },
+      pill: { label: "Approved", tone: "done" },
       approveLabel: null,
       approvedNote: "Approved by Pat Example on Nov 5, 2026",
     });

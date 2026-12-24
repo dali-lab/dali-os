@@ -2,9 +2,10 @@
 // editor in the Statement of work tab. Posts intent "sow-state" {to} to the
 // application detail route's action (handleSowIntent in partner-finance.server.ts).
 
+import type { StatusMeaning } from "~/lib/status-meaning";
 import { useState } from "react";
 import { Button } from "~/components/ui/Button";
-import { Pill, type PillTone } from "~/components/ui/Pill";
+import { Pill } from "~/components/ui/Pill";
 import { postPartnerApplicationIntent } from "../../lib/partner-detail-fetch";
 
 export type PartnerSowState = "Draft" | "Shared" | "Accepted";
@@ -15,10 +16,10 @@ const STATE_HINT: Record<PartnerSowState, string> = {
   Accepted: "The partner accepted it.",
 };
 
-const STATE_TONE: Record<PartnerSowState, PillTone> = {
-  Draft: "neutral",
-  Shared: "accent",
-  Accepted: "success",
+const STATE_TONE: Record<PartnerSowState, StatusMeaning> = {
+  Draft: "unset",
+  Shared: "active",
+  Accepted: "done",
 };
 
 export function SowStatePanel({

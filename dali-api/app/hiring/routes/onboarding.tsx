@@ -459,7 +459,7 @@ export async function action({ request }: Route.ActionArgs) {
 
 function StatusPill({ ok, label }: { ok: boolean; label: string }) {
   return (
-    <Pill size="sm" tone={ok ? "success" : "neutral"}>
+    <Pill dot={ok ? "done" : "unset"}>
       {label}
     </Pill>
   );

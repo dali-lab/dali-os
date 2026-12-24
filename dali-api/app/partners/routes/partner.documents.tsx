@@ -46,11 +46,11 @@ function InvoiceRows({ invoices }: { invoices: Data["invoices"] }) {
             </div>
             <span className="shrink-0 text-sm font-medium text-foreground">{formatCents(inv.amountCents)}</span>
             {inv.status === "Paid" ? (
-              <Pill size="sm" tone="success">
+              <Pill dot="done">
                 {inv.paidAt ? `Paid ${formatDay(inv.paidAt)}` : "Paid"}
               </Pill>
             ) : (
-              <Pill size="sm" tone="warning">
+              <Pill dot="waiting">
                 {inv.dueAt ? `Due ${formatDay(inv.dueAt)}` : "Due"}
               </Pill>
             )}
@@ -79,7 +79,7 @@ function AgreementRows({ agreements }: { agreements: Data["agreements"] }) {
               <span className="truncate">{a.title}</span>
             </p>
           </div>
-          <Pill size="sm" tone={a.tone === "done" ? "success" : "warning"}>
+          <Pill dot={a.tone === "done" ? "done" : "waiting"}>
             {a.statusLabel}
           </Pill>
           {a.href && a.linkLabel && (

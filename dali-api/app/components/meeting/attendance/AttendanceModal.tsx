@@ -1,3 +1,4 @@
+import { STATUS_DOT as STATUS_DOT_CLASS } from "~/lib/status-meaning";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { Modal, ModalHeader } from "~/components/Modal";
@@ -5,7 +6,6 @@ import { modalCardClass } from "~/components/os-chrome";
 import { AttendeeScanner } from "~/components/AttendeeScanner";
 import { Avatar } from "~/components/ui/Avatar";
 import { Button } from "~/components/ui/Button";
-import { DOT_TONES } from "~/components/ui/Pill";
 import { Segmented } from "~/components/ui/Segmented";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
@@ -33,9 +33,9 @@ import {
 import type { AttendancePanelData, PanelRow } from "./types";
 
 const DOT: Record<AttendanceStatus, string> = {
-  Here: DOT_TONES.success,
-  Absent: DOT_TONES.danger,
-  Excused: DOT_TONES.warning,
+  Here: STATUS_DOT_CLASS.done,
+  Absent: STATUS_DOT_CLASS.stopped,
+  Excused: STATUS_DOT_CLASS.waiting,
 };
 const JUST_NOW_MS = 60_000;
 const NOTE_MAX = 500;

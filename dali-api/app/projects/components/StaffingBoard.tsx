@@ -717,24 +717,7 @@ export function StaffingBoard({
 
   const termCode = terms.find((t) => t.id === termId)?.code ?? "";
 
-  // Columns share one card fill; states separate by weight: the staging column
-  // sits in the darker well, a paused or archived project fades back.
-  const toneClasses: Record<"muted" | "active" | "dim", string> = {
-    muted: "border-transparent bg-os-well",
-    active: "border-transparent bg-os-card",
-    dim: "border-transparent bg-os-card opacity-60",
-  };
-  // pt-1/px on the row (the primitive's default row layout) keeps each column's
-  // top + side borders off the scroll-clip edge so they stay visible.
-  const shell = (tone: "muted" | "active" | "dim") =>
-    cn(
-      "flex-shrink-0 w-full md:w-64 border flex flex-col max-h-[calc(100vh-12rem)]",
-      // A column is a tall container, not a card: the design's 24px card
-      // corner curves away from its own contents at this height, so it takes
-      // the 12px item radius instead.
-      "rounded-os-item",
-      toneClasses[tone],
-    );
+  const shell = (dim = false) => cn("w-full md:w-64 max-h-[calc(100vh-12rem)]", dim && "opacity-60");
   // Only the card list scrolls; the header stays pinned. flex-1 + min-h-0 lets
   // it shrink within the column's max-height so overflow-y kicks in.
   const listClass = "flex flex-col gap-2 p-2 flex-1 min-h-0 overflow-y-auto";
@@ -749,11 +732,10 @@ export function StaffingBoard({
   const columns: KanbanColumn<MemberCardModel>[] = [
     {
       id: UNASSIGNED,
-      title: null,
       cards: unassignedCards,
-      className: shell("muted"),
+      className: shell(),
       listClassName: listClass,
-      headerExtra: (
+      header: (
         <StaffingColumnHeader title="Unassigned">
           <p className="flex min-h-[26px] items-center text-xs text-muted-foreground">
             {unassignedCards.length - waitlistCardCount} to place
@@ -783,7 +765,6 @@ export function StaffingBoard({
         ) : undefined,
     },
     ...shownProjects.map<KanbanColumn<MemberCardModel>>((p) => {
-      const tone = p.status === "Active" ? "active" : "dim";
       // Roster cards first, then external-mentor cards pinned at the end.
       const cards = [
         ...(board[p.id] ?? []),
@@ -792,8 +773,7 @@ export function StaffingBoard({
       const roster = rosterByProject.get(p.id)!;
       return {
         id: p.id,
-        title: null,
-        headerExtra: (
+          header: (
           <StaffingColumnHeader
             title={
               <span className="flex min-w-0 items-center gap-1.5">
@@ -829,7 +809,7 @@ export function StaffingBoard({
           </StaffingColumnHeader>
         ),
         cards,
-        className: shell(tone),
+        className: shell(p.status !== "Active"),
         listClassName: listClass,
         renderEmpty: emptyDropTarget,
       };
@@ -1042,7 +1022,7 @@ export function StaffingBoard({
           const card = activeId ? cardByCardId.get(activeId) : undefined;
           return (
             card && (
-              <div className="cursor-grabbing rounded-os-item shadow-lg">
+              <div className="cursor-grabbing rounded-[8px] shadow-lg">
                 {renderMemberCard(card, { isDragging: false, dragHandleProps: {} })}
               </div>
             )

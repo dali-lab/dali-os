@@ -1,7 +1,7 @@
+import {  } from "~/lib/status-meaning";
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { PILL_TONES } from "../Pill";
 import { MODAL_TITLE_CLASS } from "../../Modal";
 
 const APP = resolve(__dirname, "../../..");
@@ -119,10 +119,6 @@ describe("app sources", () => {
     const pattern = /\bbg-os-accent\s[^"'`]*\btext-(?:os-bg|os-card|white|navy-deep)\b/;
     const offenders = files.filter((f) => pattern.test(read(f)));
     expect(offenders).toEqual([]);
-  });
-
-  it("Pill danger uses one red for chip and dot", () => {
-    expect(PILL_TONES.danger).toBe("bg-os-red/15 text-os-red");
   });
 
   it("dialog titles are 18px", () => {

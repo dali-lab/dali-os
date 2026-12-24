@@ -57,7 +57,7 @@ export function PriorApplicationsPanel({
             <li key={entry.id} className={PANEL_ROW}>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-semibold text-foreground">{entry.cycleName}</span>
-                {typeLabel && <Pill outline>{typeLabel}</Pill>}
+                {typeLabel && <Pill>{typeLabel}</Pill>}
                 <span className="text-xs text-os-grey">
                   {entry.applicationStatus === "Withdrawn"
                     ? "Withdrawn"

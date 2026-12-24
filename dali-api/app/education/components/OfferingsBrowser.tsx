@@ -196,10 +196,10 @@ function OfferingCard({ offering, base }: { offering: BrowseOffering; base: Base
           <p className="mt-0.5 text-sm text-os-grey">{whenLabel(offering, tz)}</p>
         </div>
         <div className="flex flex-wrap gap-1.5">
-          {offering.termCode && <Pill size="sm">{offering.termCode}</Pill>}
-          <Pill size="sm">{sessionsLabel(offering.sessionCount)}</Pill>
+          {offering.termCode && <Pill>{offering.termCode}</Pill>}
+          <Pill>{sessionsLabel(offering.sessionCount)}</Pill>
           {offering.locations.slice(0, 1).map((l) => (
-            <Pill key={l} size="sm">
+            <Pill key={l}>
               {l}
             </Pill>
           ))}
@@ -249,7 +249,7 @@ function OfferingsTable({ offerings, base }: { offerings: BrowseOffering[]; base
               </td>
               <td className="px-5 py-3 text-os-grey">{whenLabel(o, tz)}</td>
               <td className="px-5 py-3">
-                <Pill size="sm" dot={o.signUpsOpen ? "success" : "neutral"}>
+                <Pill dot={o.signUpsOpen ? "done" : "unset"}>
                   {signUpStateLabel(o, tz)}
                 </Pill>
               </td>

@@ -1,10 +1,11 @@
+import type { StatusMeaning } from "~/lib/status-meaning";
 import { useMemo, useState, type ReactNode } from "react";
-import { ArrowLeft, Check, Clock, FileText, ListChecks, Presentation, RotateCcw, Send } from "lucide-react";
+import { ArrowLeft, FileText, ListChecks, Presentation, RotateCcw, Send } from "lucide-react";
 import { DocEditor } from "~/components/doc";
 import { Tabs } from "~/components/ui/Tabs";
 import { buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
-import { Pill, type PillTone } from "~/components/ui/Pill";
+import { Pill } from "~/components/ui/Pill";
 import { cn } from "~/lib/cn";
 import { LESSON_FEATURES } from "~/journeys/lib/doc-features";
 import { evaluateCriteria, KIND_LABELS, needsMentor, readyForReview } from "~/journeys/lib/studio";
@@ -40,10 +41,10 @@ export interface StudioLabViewProps {
   extraAction?: ReactNode;
 }
 
-const STATUS_PILLS: Partial<Record<SubmissionStatus, { label: string; dot: PillTone }>> = {
-  submitted: { label: "Waiting for review", dot: "warning" },
-  approved: { label: "Approved", dot: "success" },
-  "changes-requested": { label: "Changes requested", dot: "danger" },
+const STATUS_PILLS: Partial<Record<SubmissionStatus, { label: string; dot: StatusMeaning }>> = {
+  submitted: { label: "Waiting for review", dot: "waiting" },
+  approved: { label: "Approved", dot: "done" },
+  "changes-requested": { label: "Changes requested", dot: "stopped" },
 };
 
 /** Work is read-only while a mentor reviews it and once it's approved. */
@@ -102,10 +103,7 @@ export function StudioLabView({
   let action: ReactNode;
   if (isCompleted) {
     action = (
-      <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-os-green/15 px-3 text-sm font-medium text-os-green">
-        <Check className="h-3.5 w-3.5" aria-hidden />
-        Completed
-      </span>
+      <Pill dot="done">Completed</Pill>
     );
   } else if (!hasMentor || status === "approved") {
     action = (
@@ -121,10 +119,7 @@ export function StudioLabView({
     );
   } else if (status === "submitted") {
     action = (
-      <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-os-container px-3 text-sm text-os-grey">
-        <Clock className="h-3.5 w-3.5" aria-hidden />
-        Submitted
-      </span>
+      <Pill dot="active">Submitted</Pill>
     );
   } else {
     action = (

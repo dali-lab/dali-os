@@ -1,18 +1,18 @@
-import type { PillTone } from "~/components/ui/Pill";
+import type { StatusMeaning } from "~/lib/status-meaning";
 
 // Per-domain hiring status as the applicant reads it on /portal and
 // /portal/applications: a short label and a dot tone.
-export const HIRING_STATUS: Record<string, { label: string; dot: PillTone }> = {
-  ApplicationOpen: { label: "Not submitted", dot: "neutral" },
-  Pending: { label: "Under review", dot: "warning" },
-  InvitedToInterview: { label: "Interview invite", dot: "accent" },
-  InterviewScheduled: { label: "Interview scheduled", dot: "accent" },
-  PostInterviewPending: { label: "Decision pending", dot: "accent" },
-  Accepted: { label: "Accepted", dot: "success" },
-  AcceptedElsewhere: { label: "Placed elsewhere", dot: "neutral" },
-  Waitlisted: { label: "Waitlisted", dot: "warning" },
-  Rejected: { label: "Not accepted", dot: "danger" },
-  Withdrawn: { label: "Withdrawn", dot: "neutral" },
+export const HIRING_STATUS: Record<string, { label: string; dot: StatusMeaning }> = {
+  ApplicationOpen: { label: "Not submitted", dot: "unset" },
+  Pending: { label: "Under review", dot: "waiting" },
+  InvitedToInterview: { label: "Interview invite", dot: "queued" },
+  InterviewScheduled: { label: "Interview scheduled", dot: "queued" },
+  PostInterviewPending: { label: "Decision pending", dot: "waiting" },
+  Accepted: { label: "Accepted", dot: "done" },
+  AcceptedElsewhere: { label: "Placed elsewhere", dot: "unset" },
+  Waitlisted: { label: "Waitlisted", dot: "waiting" },
+  Rejected: { label: "Not accepted", dot: "stopped" },
+  Withdrawn: { label: "Withdrawn", dot: "unset" },
 };
 
 const DECIDED = new Set(["Accepted", "AcceptedElsewhere", "Waitlisted", "Rejected", "Withdrawn"]);

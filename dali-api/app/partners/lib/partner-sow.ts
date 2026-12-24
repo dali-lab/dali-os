@@ -7,7 +7,7 @@ export type SowApprovalInfo = {
 };
 
 export type SowStatus = {
-  pill: { label: string; tone: "accent" | "success" | "warning" };
+  pill: { label: string; tone: "active" | "done" | "waiting" };
   approveLabel: "Approve" | "Approve changes" | null;
   approvedNote: string | null;
 };
@@ -24,16 +24,16 @@ export function approvedByLine(approval: SowApprovalInfo): string | null {
 export function sowStatus(state: SowState, approval: SowApprovalInfo): SowStatus | null {
   if (state === "Draft") return null;
   if (state === "Shared") {
-    return { pill: { label: "Ready for review", tone: "accent" }, approveLabel: "Approve", approvedNote: null };
+    return { pill: { label: "Ready for review", tone: "waiting" }, approveLabel: "Approve", approvedNote: null };
   }
   if (approval.editedSinceApproval) {
     return {
-      pill: { label: "Changed since approval", tone: "warning" },
+      pill: { label: "Changed since approval", tone: "waiting" },
       approveLabel: "Approve changes",
       approvedNote: approvedByLine(approval),
     };
   }
-  return { pill: { label: "Approved", tone: "success" }, approveLabel: null, approvedNote: approvedByLine(approval) };
+  return { pill: { label: "Approved", tone: "done" }, approveLabel: null, approvedNote: approvedByLine(approval) };
 }
 
 export function sowMetaLine(

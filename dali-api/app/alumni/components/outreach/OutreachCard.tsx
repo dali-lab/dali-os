@@ -4,7 +4,6 @@ import { Menu, Tooltip } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
 import { TASK_STATUSES, type TaskStatus } from "~/projects/lib/task-board";
 import { boardPolicy } from "~/projects/lib/board-policy";
-import { statusAccentFor } from "~/projects/progress/board/BoardTaskCard";
 import type { CardFields } from "~/projects/progress/state";
 import type { ProgressMember, ProgressTask } from "~/projects/progress/types";
 import { classYearLabel, emailChip } from "~/alumni/lib/outreach-model";
@@ -89,7 +88,6 @@ export function OutreachCard({
   return (
     <div className={cn(declined && "opacity-60")} data-declined={declined || undefined}>
       <BoardCard
-        accentEdge={statusAccentFor(task.status).edge}
         dragHandleProps={dragHandleProps}
         isDragging={isDragging}
         onOpen={onOpen}
@@ -110,7 +108,7 @@ export function OutreachCard({
             <OutreachStatusChip status={task.status} editable={editable} onChange={onStatusChange} />
           )}
           {fields.email && chip && (
-            <BoardCardChip tone={chip.stale ? "warn" : "neutral"} title="Days since the last email">
+            <BoardCardChip dot={chip.stale ? "waiting" : undefined} title="Days since the last email">
               {chip.days === 0 ? "Emailed today" : `${chip.days}d since email`}
             </BoardCardChip>
           )}

@@ -97,8 +97,8 @@ describe("rowDetail", () => {
 
 describe("rowChip and rowProgress", () => {
   it("names each state", () => {
-    expect(rowChip(row({ state: "closed" }))).toEqual({ label: "Closed", tone: "success" });
-    expect(rowChip(row({ state: "open" }))).toEqual({ label: "Open", tone: "accent" });
+    expect(rowChip(row({ state: "closed" }))).toEqual({ label: "Closed", tone: "unset" });
+    expect(rowChip(row({ state: "open" }))).toEqual({ label: "Open", tone: "done" });
     expect(rowChip(row({ state: "scheduled" })).label).toBe("Scheduled");
     expect(rowChip(row()).label).toBe("Not open");
   });

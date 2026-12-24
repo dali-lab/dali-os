@@ -344,7 +344,7 @@ function ActiveScanBanner({ scan }: { scan: NonNullable<Awaited<ReturnType<typeo
         <Tablet className="mt-0.5 h-5 w-5 shrink-0 text-os-accent" aria-hidden />
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <Pill dot="success">Scanning on iPads</Pill>
+            <Pill dot="done">Scanning on iPads</Pill>
             <Link to={scan.href} className="truncate font-medium text-foreground underline">
               {scan.title}
             </Link>
@@ -410,7 +410,7 @@ function RoomCard({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className={chrome.sectionTitle}>{room.name}</h2>
-            {room.archived && <Pill dot="neutral">Archived</Pill>}
+            {room.archived && <Pill dot="unset">Archived</Pill>}
           </div>
           <p className={`mt-1 ${chrome.bodyText}`}>
             {[room.description, room.capacity ? `Seats ${room.capacity}` : null].filter(Boolean).join(" · ") ||
@@ -483,12 +483,12 @@ function DisplayStatus({ display: d }: { display: LoaderDisplay }) {
             v{d.appVersion}
           </span>
         )}
-        <Pill dot="success">Seen {timeAgo(d.lastSeenAt)}</Pill>
+        <Pill dot="done">Seen {timeAgo(d.lastSeenAt)}</Pill>
       </>
     );
   }
-  if (d.setupExpired) return <Pill dot="danger">Setup code expired</Pill>;
-  return <Pill dot="warning">Waiting for setup</Pill>;
+  if (d.setupExpired) return <Pill dot="stopped">Setup code expired</Pill>;
+  return <Pill dot="waiting">Waiting for setup</Pill>;
 }
 
 function RoomModal({ room, onClose }: { room: LoaderRoom | "new" | null; onClose: () => void }) {

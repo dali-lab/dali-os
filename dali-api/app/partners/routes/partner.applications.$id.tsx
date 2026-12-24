@@ -1,3 +1,4 @@
+import { STAGE_TONE } from "../lib/partner-home";
 import { useState } from "react";
 import { cn } from "~/lib/cn";
 import { useOsChrome } from "~/components/os-chrome";
@@ -36,7 +37,7 @@ import { Button } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
 import { Tooltip } from "~/components/ui/floating";
 import { PresenceBar } from "~/components/collab/PresenceBar";
-import { NOT_APPLICANT_ERROR, PARTNER_EDITABLE_STAGES, PARTNER_STAGE_LABELS, PARTNER_STAGE_PILL, PARTNER_TRACK_NODES, partnerTrackIndex, type PartnerStage } from "../lib/partner-application";
+import { NOT_APPLICANT_ERROR, PARTNER_EDITABLE_STAGES, PARTNER_STAGE_LABELS, PARTNER_TRACK_NODES, partnerTrackIndex, type PartnerStage } from "../lib/partner-application";
 import { TextInput } from "~/components/ui/TextInput";
 
 export const meta: Route.MetaFunction = ({ data }) => {
@@ -161,17 +162,12 @@ function StageTimeline({ stage, resultingProjectId }: { stage: PartnerStage; res
         return (
           <li key={label} className="flex items-center gap-2">
             {i > 0 && <span className="h-px w-6 bg-border" />}
-            <span
-              className={`rounded-full px-2.5 py-1 ${
-                declinedHere && atDecision
-                  ? PARTNER_STAGE_PILL.Rejected
-                  : i <= activeIndex
-                    ? PARTNER_STAGE_PILL.Accepted
-                    : "bg-muted/40 text-muted-foreground"
-              }`}
+            <Pill
+              dot={declinedHere && atDecision ? "stopped" : i < activeIndex ? "done" : i === activeIndex ? STAGE_TONE[stage] : "unset"}
+              className={i > activeIndex ? "text-os-muted" : undefined}
             >
               {displayLabel}
-            </span>
+            </Pill>
           </li>
         );
       })}
@@ -272,7 +268,7 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
                   <div className="mb-3 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
                       <h2 className={chrome.sectionTitle}>Statement of work</h2>
-                      <Pill tone={status.pill.tone} size="sm">{status.pill.label}</Pill>
+                      <Pill dot={status.pill.tone}>{status.pill.label}</Pill>
                     </div>
                     <div className="flex items-center gap-2">
                       <PresenceBar />

@@ -123,12 +123,12 @@ describe("TaskPanel autosave", () => {
     await render({ url: "/?side=task:t1" });
     await click(byLabel("Status"));
     expect(menuDots()).toEqual({
-      Backlog: "backlog",
-      "To do": "todo",
-      "In progress": "progress",
-      "In review": "review",
+      Backlog: "unset",
+      "To do": "queued",
+      "In progress": "active",
+      "In review": "waiting",
       Done: "done",
-      Cancelled: "cancelled",
+      Cancelled: "stopped",
     });
   });
 
@@ -245,10 +245,10 @@ describe("TaskPanel autosave", () => {
     });
     const links = [...document.querySelectorAll("[data-panel-body=task] li")].filter((li) => dotOf(li));
     expect(Object.fromEntries(links.map((li) => [li.textContent, dotOf(li)]))).toEqual({
-      Copy: "todo",
-      Review: "review",
+      Copy: "queued",
+      Review: "waiting",
       Setup: "done",
-      Party: "backlog",
+      Party: "unset",
     });
   });
 
@@ -440,7 +440,7 @@ describe("StoryPanel", () => {
   });
 
   it.each([
-    ["story:s1", "Status: In progress", "progress"],
+    ["story:s1", "Status: In progress", "active"],
     ["epic:e1", "Status: Done", "done"],
   ])("shows status colors on the %s status button and menu, with none for From its tasks", async (side, label, dot) => {
     await render({ url: `/?side=${side}` });
@@ -449,12 +449,12 @@ describe("StoryPanel", () => {
     await click(trigger);
     expect(menuDots()).toEqual({
       "From its tasks": null,
-      Backlog: "backlog",
-      "To do": "todo",
-      "In progress": "progress",
-      "In review": "review",
+      Backlog: "unset",
+      "To do": "queued",
+      "In progress": "active",
+      "In review": "waiting",
       Done: "done",
-      Cancelled: "cancelled",
+      Cancelled: "stopped",
     });
   });
 
@@ -470,7 +470,7 @@ describe("StoryPanel", () => {
   it("colors the status of each task in a story", async () => {
     await render({ url: "/?side=story:s1" });
     const rows = [...document.querySelectorAll("li")].filter((li) => /thing|Second task/.test(li.textContent ?? ""));
-    expect(rows.map(dotOf)).toEqual(["todo", "done"]);
+    expect(rows.map(dotOf)).toEqual(["queued", "done"]);
   });
 
   it("colors the status of each story and loose task in an epic", async () => {
@@ -479,8 +479,8 @@ describe("StoryPanel", () => {
       tasks: [...defaultTasks, task({ id: "t9", title: "Loose task", epicId: "e1", status: "InReview" })],
     });
     const row = (title: string) => [...document.querySelectorAll("li")].find((li) => li.textContent?.startsWith(title))!;
-    expect(dotOf(row("Login story"))).toBe("progress");
-    expect(dotOf(row("Loose task"))).toBe("review");
+    expect(dotOf(row("Login story"))).toBe("active");
+    expect(dotOf(row("Loose task"))).toBe("waiting");
   });
 
   it("has no priority picker", async () => {

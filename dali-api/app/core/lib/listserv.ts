@@ -1,6 +1,6 @@
+import type { StatusMeaning } from "~/lib/status-meaning";
 import { z } from "zod";
 import { getZonedYMD, APPLICATION_TZ } from "~/lib/timezone";
-import type { PillTone } from "~/components/ui/Pill";
 
 // Client-safe: the listserv page and its server module share these.
 
@@ -99,11 +99,11 @@ export function bySendBy(a: { sendBy: string | null }, b: { sendBy: string | nul
   return (a.sendBy ?? "9999").localeCompare(b.sendBy ?? "9999");
 }
 
-export const STATUS_DOT: Record<ListservStatus, PillTone> = {
-  Submitted: "accent",
-  ChangesRequested: "warning",
-  Approved: "success",
-  Sent: "neutral",
+export const STATUS_DOT: Record<ListservStatus, StatusMeaning> = {
+  Submitted: "active",
+  ChangesRequested: "waiting",
+  Approved: "active",
+  Sent: "done",
 };
 
 export function statusLabel(status: ListservStatus, isLead: boolean): string {

@@ -85,10 +85,10 @@ function delivery(over: Partial<DeliveryRowDTO>): DeliveryRowDTO {
 
 describe("deliveries", () => {
   it("colours the dot by how it went", () => {
-    expect(deliveryTone(delivery({}))).toBe("success");
-    expect(deliveryTone(delivery({ attempts: 3 }))).toBe("warning");
-    expect(deliveryTone(delivery({ status: "pending", attempts: 1 }))).toBe("warning");
-    expect(deliveryTone(delivery({ status: "gave_up", attempts: 5 }))).toBe("danger");
+    expect(deliveryTone(delivery({}))).toBe("done");
+    expect(deliveryTone(delivery({ attempts: 3 }))).toBe("waiting");
+    expect(deliveryTone(delivery({ status: "pending", attempts: 1 }))).toBe("waiting");
+    expect(deliveryTone(delivery({ status: "gave_up", attempts: 5 }))).toBe("stopped");
   });
 
   it("explains retries and gave-up deliveries, and marks test events", () => {

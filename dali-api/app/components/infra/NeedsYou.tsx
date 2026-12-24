@@ -1,9 +1,10 @@
+import type { StatusMeaning } from "~/lib/status-meaning";
 import { useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { Link } from "react-router";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
-import { Pill, type PillTone } from "~/components/ui/Pill";
+import { Pill } from "~/components/ui/Pill";
 import { vaultAddOutcome } from "~/lib/infra/console-messages";
 import type { NeedsAction, NeedsItem, NeedsTag, OrgLink } from "~/lib/infra/console-model";
 import {
@@ -19,7 +20,7 @@ import { RaiseLimitDialog } from "./RaiseLimitDialog";
 import { useCopyEmails } from "./useCopyEmails";
 import { useInfraAction } from "./useInfraAction";
 
-const TAG_TONE: Record<NeedsTag, PillTone> = { Access: "accent", Limit: "warning", Cleanup: "neutral", "No owner": "neutral" };
+const TAG_TONE: Record<NeedsTag, StatusMeaning> = { Access: "active", Limit: "waiting", Cleanup: "unset", "No owner": "unset" };
 
 const external = (href: string, label: string) => (
   <a href={href} target="_blank" rel="noreferrer" className={buttonClasses("secondary")}>
@@ -150,7 +151,7 @@ export function NeedsYou({
                 className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 border-t border-os-container px-4 py-3 first:border-t-0 sm:grid-cols-[6.5rem_1fr_auto] sm:gap-4 sm:px-5"
               >
                 <span className="col-span-2 sm:col-span-1">
-                  <Pill tone={TAG_TONE[item.tag]} size="sm">
+                  <Pill dot={TAG_TONE[item.tag]}>
                     {item.tag}
                   </Pill>
                 </span>

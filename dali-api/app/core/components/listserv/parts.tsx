@@ -72,7 +72,7 @@ export function SubmissionList({
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="truncate font-semibold text-foreground">{s.subject}</span>
-                  {s.submitter.id === viewerId && <Pill tone="accent">Yours</Pill>}
+                  {s.submitter.id === viewerId && <Pill>Yours</Pill>}
                 </span>
                 <span className="mt-0.5 flex items-center gap-3 truncate text-sm text-os-grey">
                   <span className="truncate">{s.submitter.name}</span>

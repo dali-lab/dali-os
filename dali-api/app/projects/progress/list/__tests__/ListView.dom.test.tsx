@@ -298,12 +298,12 @@ describe("ListView", () => {
     await click(checkbox("Select Zeta task"));
     await click([...bar()!.querySelectorAll("button")].find((b) => b.textContent === "Status")!);
     expect(menuDots()).toEqual({
-      Backlog: "backlog",
-      "To do": "todo",
-      "In progress": "progress",
-      "In review": "review",
+      Backlog: "unset",
+      "To do": "queued",
+      "In progress": "active",
+      "In review": "waiting",
       Done: "done",
-      Cancelled: "cancelled",
+      Cancelled: "stopped",
     });
   });
 

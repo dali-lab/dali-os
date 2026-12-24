@@ -72,7 +72,7 @@ export function ReviewSummary({
           <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">
             Overall Recommendation
           </h3>
-          <Pill dot={RECOMMENDATION_TONES[overallRecommendation] ?? "neutral"}>
+          <Pill dot={RECOMMENDATION_TONES[overallRecommendation] ?? "unset"}>
             {overallRecommendation}
           </Pill>
         </div>

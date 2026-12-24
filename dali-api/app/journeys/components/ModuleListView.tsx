@@ -38,7 +38,7 @@ export function ItemRow({
         <span className={locked ? "text-os-muted" : href ? "text-foreground" : "text-os-grey"}>{title}</span>
         {meta && <span className="ml-2 text-xs text-os-muted">{meta}</span>}
       </span>
-      {done && <Pill dot="success">Completed</Pill>}
+      {done && <Pill dot="done">Completed</Pill>}
     </>
   );
   const cls = "flex items-center gap-3 rounded-os-item px-2 py-2.5 text-[13px]";

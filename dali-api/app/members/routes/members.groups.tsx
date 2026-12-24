@@ -1,3 +1,4 @@
+import { Pill } from "~/components/ui/Pill";
 import { useMemo, useState } from "react";
 import { Link, redirect, useLoaderData, useFetcher } from "react-router";
 import { MultiSelect, Tooltip } from "~/components/ui/floating";
@@ -673,14 +674,7 @@ function GroupCard({
             </Tooltip>
           )}
           {group.archived && (
-            <span
-              className={cn(
-                "font-medium uppercase tracking-wide",
-                "rounded-[6px] bg-os-amber/15 px-2.5 py-0.5 text-xs text-os-amber",
-              )}
-            >
-              Archived
-            </span>
+            <Pill dot="unset">Archived</Pill>
           )}
           {group.boundTermCodes.length > 0 && (
             <span

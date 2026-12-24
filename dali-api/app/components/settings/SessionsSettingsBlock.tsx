@@ -82,7 +82,7 @@ export function SessionsSettingsBlock({
             <div className="min-w-0 flex-1">
               <p className="flex flex-wrap items-center gap-2 font-semibold text-foreground">
                 {label}
-                {isCurrent && <Pill dot="accent">This device</Pill>}
+                {isCurrent && <Pill dot="active">This device</Pill>}
               </p>
               <p className="truncate text-sm text-os-grey" title={s.userAgent ?? undefined}>
                 {s.kind.type === "oauth" && s.device !== "Unknown device" && <>{s.device} · </>}

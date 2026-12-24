@@ -1,15 +1,16 @@
+import type { StatusMeaning } from "~/lib/status-meaning";
 import { useFetcher } from "react-router";
 import { ChevronDown } from "lucide-react";
-import { Pill, type PillTone } from "~/components/ui/Pill";
+import { Pill } from "~/components/ui/Pill";
 import { Menu } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import type { EmsApprovalStatus } from "~/generated/prisma/enums";
 import { EMS_APPROVAL_STATUSES, isEmsApprovalStatus, type OfferingEmsBooking } from "~/education/lib/ems-booking";
 
-const STATUS: Record<EmsApprovalStatus, { label: string; tone: PillTone }> = {
-  Confirmed: { label: "Room booked", tone: "success" },
-  Pending: { label: "Room needs approval", tone: "warning" },
-  Denied: { label: "Room denied", tone: "danger" },
+const STATUS: Record<EmsApprovalStatus, { label: string; tone: StatusMeaning }> = {
+  Confirmed: { label: "Room booked", tone: "done" },
+  Pending: { label: "Room needs approval", tone: "waiting" },
+  Denied: { label: "Room denied", tone: "stopped" },
 };
 
 export function SessionEmsTag({ booking, canEdit }: { booking: OfferingEmsBooking; canEdit: boolean }) {
@@ -38,7 +39,7 @@ export function SessionEmsTag({ booking, canEdit }: { booking: OfferingEmsBookin
         <Menu
           trigger={
             <button type="button" aria-label={`EMS status: ${label}`} className="inline-flex items-center">
-              <Pill size="sm" dot={tone}>
+              <Pill dot={tone}>
                 {label}
                 <ChevronDown className="h-3 w-3" aria-hidden />
               </Pill>
@@ -56,7 +57,7 @@ export function SessionEmsTag({ booking, canEdit }: { booking: OfferingEmsBookin
           </Menu.Item>
         </Menu>
       ) : (
-        <Pill size="sm" dot={tone}>
+        <Pill dot={tone}>
           {label}
         </Pill>
       )}

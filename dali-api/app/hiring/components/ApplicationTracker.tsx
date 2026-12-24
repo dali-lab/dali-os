@@ -1,5 +1,6 @@
+import type { StatusMeaning } from "~/lib/status-meaning";
 import { useState, useEffect, useCallback } from "react";
-import { Pill, type PillTone } from "~/components/ui/Pill";
+import { Pill } from "~/components/ui/Pill";
 import { Link } from "react-router";
 import type { DomainApplicationStatus } from "~/types";
 import { InterviewSlotPicker } from "~/hiring/components/InterviewSlotPicker";
@@ -156,11 +157,11 @@ export function DeadlineLine({
           label
         )}
       </span>
-      {showExtension && <Pill outline dot="warning">Deadline extended</Pill>}
+      {showExtension && <Pill dot="waiting">Deadline extended</Pill>}
       {remaining && (
-        <Pill outline
+        <Pill
           dot={
-            remaining.tone === "urgent" ? "danger" : remaining.tone === "warn" ? "warning" : "accent"
+            remaining.tone === "urgent" ? "stopped" : remaining.tone === "warn" ? "waiting" : "active"
           }
         >
           {remaining.label}
@@ -174,17 +175,6 @@ export function DeadlineLine({
 
 const cardBg = "bg-os-card";
 
-function StatusBadge({ label, variant }: { label: string; variant: "blue" | "green" | "yellow" | "red" | "gray" }) {
-  const dots: Record<typeof variant, PillTone> = {
-    blue: "accent",
-    green: "success",
-    yellow: "warning",
-    red: "danger",
-    gray: "neutral",
-  };
-  return <Pill outline dot={dots[variant]}>{label}</Pill>;
-}
-
 function PulsingDot({ color }: { color: string }) {
   return <span className={`w-2 h-2 rounded-full ${color} animate-pulse`} />;
 }
@@ -193,7 +183,7 @@ export function StageIndicator({ stage }: { stage: DomainApplicationStatus }) {
   const status = HIRING_STATUS[stage];
   if (!status) return null;
   return (
-    <Pill outline size="sm" dot={status.dot}>
+    <Pill dot={status.dot}>
       {status.label}
     </Pill>
   );
@@ -713,7 +703,7 @@ export function InterviewScheduledView({
             <p className="text-lg font-bold text-foreground mt-1">{slot.date}</p>
             <p className="text-sm text-foreground">{slot.time}</p>
           </div>
-          <StatusBadge label="Scheduled" variant="green" />
+          <Pill dot="queued">Scheduled</Pill>
         </div>
         <div className="pt-4 border-t border-border">
           <span className="text-xs text-muted-foreground uppercase tracking-wider font-medium">Location</span>

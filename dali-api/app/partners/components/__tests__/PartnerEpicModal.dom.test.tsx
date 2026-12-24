@@ -32,8 +32,8 @@ describe("PartnerEpicModal", () => {
 
   it("colors the epic's and each story's status", () => {
     renderDom(<PartnerEpicModal epic={epic} onClose={() => {}} />);
-    expect(dotOf(document.querySelector("dl"))).toBe("progress");
-    expect([...document.querySelectorAll("li")].map(dotOf)).toEqual(["progress", "backlog"]);
+    expect(dotOf(document.querySelector("dl"))).toBe("active");
+    expect([...document.querySelectorAll("li")].map(dotOf)).toEqual(["active", "unset"]);
   });
 
   it("renders nothing without an epic and closes from the close button", () => {

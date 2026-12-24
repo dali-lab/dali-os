@@ -40,7 +40,7 @@ function WebhookRow({ hook, detailBase }: { hook: WebhookRowDTO; detailBase: str
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-2.5">
           <span className="font-semibold text-foreground">{hook.name}</span>
-          <Pill size="sm" dot={hook.disabled ? "danger" : "success"}>
+          <Pill dot={hook.disabled ? "stopped" : "done"}>
             {hook.disabled ? "Turned off" : "Active"}
           </Pill>
         </p>

@@ -224,7 +224,7 @@ export function OfferingSignUpPage({
         <div className="flex min-w-0 flex-col gap-6">
           <header className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              <Pill size="sm" outline>
+              <Pill>
                 {offering.type} · {n} session{n === 1 ? "" : "s"}
               </Pill>
               {offering.status !== "Published" && <StatusBadge status={offering.status} />}

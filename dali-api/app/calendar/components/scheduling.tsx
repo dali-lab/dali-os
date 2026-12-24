@@ -1,3 +1,4 @@
+import { StatusMark } from "~/components/ui/Pill";
 import { buttonClasses } from "~/components/ui/Button";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -599,14 +600,8 @@ export function OptimalTimePills({
                 {i + 1}
               </span>
               <span>{optimalSlotLabel(s)}</span>
-              <span
-                className={cn(
-                  "rounded-full px-1.5 py-0.5 text-[10px] font-semibold",
-                  allFree
-                    ? "bg-os-green/15 text-os-green"
-                    : "text-muted-foreground",
-                )}
-              >
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-foreground">
+                {allFree && <StatusMark meaning="done" />}
                 {allFree ? "All free" : `${s.freeCount}/${suggestions.knownCount} free`}
               </span>
             </button>

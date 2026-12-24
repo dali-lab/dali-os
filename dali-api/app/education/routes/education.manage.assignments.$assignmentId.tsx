@@ -148,7 +148,7 @@ export default function GradeAssignment() {
               <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
                 {`${s.student.firstName} ${s.student.lastName}`.trim()}
                 {s.needsRegrade && (
-                  <Pill tone="warning" size="xs">
+                  <Pill dot="waiting">
                     Needs regrade
                   </Pill>
                 )}

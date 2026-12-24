@@ -1,8 +1,9 @@
+import type { StatusMeaning } from "~/lib/status-meaning";
 import { Link, useFetcher, useSearchParams } from "react-router";
 import { useEffect, useId, useMemo, useState } from "react";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
-import { Pill, type PillTone } from "~/components/ui/Pill";
+import { Pill } from "~/components/ui/Pill";
 import { PageTabRow } from "~/components/os-page";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { formatDateTime, formatSessionWhen } from "~/lib/display";
@@ -122,10 +123,10 @@ const TABS = [
   { key: "people", label: "People", icon: Users },
 ] as const;
 
-const ATTENDANCE_TONE: Record<string, PillTone> = {
-  Present: "success",
-  Absent: "danger",
-  Excused: "warning",
+const ATTENDANCE_TONE: Record<string, StatusMeaning> = {
+  Present: "done",
+  Absent: "stopped",
+  Excused: "waiting",
 };
 
 export function resolveHubTab(raw: string | null): (typeof TABS)[number]["key"] {
@@ -516,7 +517,7 @@ function PostBody({
       <div className="text-xs text-os-grey flex items-center gap-2">
         <span className="font-semibold text-foreground">{post.authorName}</span>
         {post.isInstructor && (
-          <Pill size="xs" tone="accent">
+          <Pill dot="active">
             Instructor
           </Pill>
         )}
@@ -734,7 +735,7 @@ function SessionTimeline({
               {s.title ? `${s.sequence}. ${s.title}` : `Session ${s.sequence}`}
             </p>
             {s.myAttendance ? (
-              <Pill size="sm" tone={ATTENDANCE_TONE[s.myAttendance] ?? "neutral"}>
+              <Pill dot={ATTENDANCE_TONE[s.myAttendance] ?? "neutral"}>
                 {s.myAttendance}
               </Pill>
             ) : !isManager && s.checkInOpen ? (
@@ -955,18 +956,18 @@ function AssignmentRow({
         {a.title}
       </Link>
       {graded ? (
-        <Pill size="sm" tone="success">
+        <Pill dot="done">
           {a.myScore != null && a.points != null
             ? `${a.myScore}/${a.points}`
             : (a.myGrade ?? (a.myScore != null ? String(a.myScore) : "Graded"))}
         </Pill>
       ) : null}
       {a.needsRegrade ? (
-        <Pill size="sm" tone="warning">
+        <Pill dot="waiting">
           Resubmitted, awaiting regrade
         </Pill>
       ) : graded ? null : a.mySubmittedAt ? (
-        <Pill size="sm" tone="accent">
+        <Pill dot="active">
           Submitted
         </Pill>
       ) : (

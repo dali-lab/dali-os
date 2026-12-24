@@ -46,14 +46,12 @@ function Field({ label, warn, children }: { label: string; warn?: boolean; child
 
 export function PartnerCard({
   card,
-  accentEdge,
   staleDays,
   dragHandleProps = {},
   isDragging,
   onOpen,
 }: {
   card: PartnerCardModel;
-  accentEdge: string;
   staleDays: number;
   dragHandleProps?: Record<string, unknown>;
   isDragging: boolean;
@@ -72,7 +70,6 @@ export function PartnerCard({
 
   return (
     <BoardCard
-      accentEdge={accentEdge}
       dragHandleProps={dragHandleProps}
       isDragging={isDragging}
       onOpen={onOpen}
@@ -91,7 +88,7 @@ export function PartnerCard({
       {(card.targetTerms.length > 0 || card.domains.length > 0) && (
         <div className="mt-2 flex flex-wrap items-center gap-1 text-xs">
           {card.targetTerms.map((t) => (
-            <BoardCardChip key={t.id} tone="accent">
+            <BoardCardChip key={t.id}>
               {t.code}
             </BoardCardChip>
           ))}

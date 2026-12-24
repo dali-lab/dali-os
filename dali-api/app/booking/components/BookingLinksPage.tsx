@@ -75,7 +75,7 @@ function LinkRow({
       </div>
       <span className="hidden w-40 shrink-0 text-sm text-os-grey md:block">{AUDIENCE_LABEL[link.audience]}</span>
       <span className="hidden w-28 shrink-0 text-sm text-foreground sm:block">
-        {paused ? <Pill size="sm">Paused</Pill> : upcomingLabel(link.upcomingCount)}
+        {paused ? <Pill>Paused</Pill> : upcomingLabel(link.upcomingCount)}
       </span>
       {paused ? (
         <Button variant="secondary" onClick={() => actions.setPaused(link.id, false)}>

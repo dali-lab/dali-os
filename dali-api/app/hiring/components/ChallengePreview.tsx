@@ -1,3 +1,4 @@
+import { Pill } from "~/components/ui/Pill";
 import { useMemo, useState } from "react";
 import type { Question } from "~/types";
 import { FormFieldList } from "~/forms/components/FormField";
@@ -47,9 +48,7 @@ export function ChallengePreview({ description, questions }: ChallengePreviewPro
             labelClassName="font-semibold"
             labelSuffix={q =>
               q.data.afterDomains ? (
-                <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-os-amber/15 text-os-amber align-middle">
-                  Shown after domain questions
-                </span>
+                <Pill className="ml-2 align-middle">Shown after domain questions</Pill>
               ) : null
             }
           />

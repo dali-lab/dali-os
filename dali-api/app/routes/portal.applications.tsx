@@ -193,7 +193,7 @@ export default function PortalApplications() {
                       {app.domains.map((d) => {
                         const st = HIRING_STATUS[d.status];
                         return (
-                          <Pill outline key={d.id} dot={st?.dot ?? "neutral"}>
+                          <Pill key={d.id} dot={st?.dot ?? "unset"}>
                             {d.domainName} · {hiringPillLabel(d)}
                           </Pill>
                         );

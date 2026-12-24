@@ -374,7 +374,7 @@ function PerformanceTable({
                         >
                           {display}
                           {sub?.needsRegrade && (
-                            <Pill tone="warning" size="xs" className="ml-1">
+                            <Pill dot="waiting" className="ml-1">
                               Needs regrade
                             </Pill>
                           )}

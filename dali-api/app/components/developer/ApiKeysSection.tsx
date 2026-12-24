@@ -48,11 +48,11 @@ function KeyRow({ keyRow, action }: { keyRow: KeyRowDTO; action: string }) {
         </p>
         <div className="mt-1.5">
           {keyRow.access === "write" ? (
-            <Pill size="sm" dot="warning">
+            <Pill dot="waiting">
               Read and write
             </Pill>
           ) : (
-            <Pill size="sm">Read</Pill>
+            <Pill>Read</Pill>
           )}
         </div>
         <p className="mt-2 text-xs text-os-muted">

@@ -216,7 +216,7 @@ export function ChartStringPanel({
               No {m.termCode} string. This project had its own in {m.lastCode}.
             </span>
             <div className="flex flex-wrap items-center gap-2 text-sm">
-              <Pill size="sm" dot="warning">
+              <Pill dot="waiting">
                 Charges the lab GL
               </Pill>
               <button

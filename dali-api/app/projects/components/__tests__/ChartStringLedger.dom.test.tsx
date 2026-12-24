@@ -69,14 +69,14 @@ describe("missingTerms", () => {
 describe("summaryPill", () => {
   it("uses one word per state", () => {
     expect(summaryPill({ kind: "GL", legal: true, description: null, dartmouthSays: null, reason: null, suggestion: null })).toEqual({
-      tone: "success",
+      tone: "done",
       label: "Valid",
     });
     expect(summaryPill({ kind: "GL", legal: false, description: null, dartmouthSays: null, reason: null, suggestion: null }).label).toBe(
       "Turned off",
     );
     expect(summaryPill(ptaeo({ found: false, grant: null })).label).toBe("Not in Dartmouth yet");
-    expect(summaryPill(ptaeo({ grant: grant({ awardStatus: "AT_RISK" }) }))).toEqual({ tone: "warning", label: "At risk" });
+    expect(summaryPill(ptaeo({ grant: grant({ awardStatus: "AT_RISK" }) }))).toEqual({ tone: "waiting", label: "At risk" });
   });
 });
 

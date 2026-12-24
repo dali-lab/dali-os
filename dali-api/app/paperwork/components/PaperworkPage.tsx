@@ -1,3 +1,4 @@
+import type { StatusMeaning } from "~/lib/status-meaning";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import {
@@ -18,7 +19,7 @@ import {
 } from "lucide-react";
 import { useOsChrome } from "~/components/os-chrome";
 import { buttonClasses } from "~/components/ui/Button";
-import { Pill, type PillTone } from "~/components/ui/Pill";
+import { Pill } from "~/components/ui/Pill";
 import { cn } from "~/lib/cn";
 import type { AnytimeTile, Paperwork, PaperworkStatus, SetupItem, TermRow, WaitingItem } from "../lib/paperwork";
 
@@ -36,10 +37,10 @@ const SETUP_ICONS: Record<SetupItem["id"], LucideIcon> = {
   onboarding: UserRound,
   desktop: Monitor,
 };
-const STATUS: Record<PaperworkStatus, { label: string; tone: PillTone }> = {
-  todo: { label: "To do", tone: "warning" },
-  open: { label: "Open", tone: "accent" },
-  done: { label: "Done", tone: "success" },
+const STATUS: Record<PaperworkStatus, { label: string; tone: StatusMeaning }> = {
+  todo: { label: "To do", tone: "queued" },
+  open: { label: "Open", tone: "active" },
+  done: { label: "Done", tone: "done" },
 };
 
 function Section({ title, meta, children }: { title: string; meta?: string; children: ReactNode }) {
@@ -102,7 +103,7 @@ function ThisTerm({ heading, label, rows }: { heading: Paperwork["termHeading"];
                 <span className="min-w-0 flex-1 basis-[calc(100%-2rem)] truncate text-sm font-semibold text-foreground sm:basis-auto">{row.title}</span>
                 <span className="hidden w-44 shrink-0 text-sm text-os-grey sm:block">{row.detail}</span>
                 <span className="ml-8 shrink-0 sm:ml-0 sm:w-24">
-                  <Pill size="sm" dot={status.tone}>
+                  <Pill dot={status.tone}>
                     {status.label}
                   </Pill>
                 </span>

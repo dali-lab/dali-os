@@ -96,7 +96,7 @@ onto them (`bg-card`, `text-foreground`, `border-border`,
 | `os-muted`        | `#586a7b` | `#a0a0ac` | Tertiary text, placeholders         |
 | `os-green`        | `#0f7a4d` | `#9fe0a8` | Success, active                     |
 | `os-amber`        | `#8f5400` | `#f2b84b` | Warning, in progress                |
-| `os-red`          | `#c0362f` | `#ff6b6b` | Status red: the danger `Pill` dot, `tone="danger"` buttons |
+| `os-red`          | `#c0362f` | `#ff6b6b` | Status red: errors and warnings about loss |
 | `--os-danger-ink` | `#c0362f` | `#ff6b6b` | Errors, required marks, destructive (same values as `os-red`) |
 
 Inside the shell `--color-destructive` is remapped to `os-red` (and
@@ -145,12 +145,8 @@ Record types and statuses carry fill/ink/edge sets defined in `app.css`. Use
 the variables, not new hues:
 
 - Levels: `--os-epic-*`, `--os-story-*`, `--os-task-*`, `--os-sprint-*`
-- Task board columns: `--os-status-{backlog,todo,progress,review,done,cancelled}-{fill,ink,edge}`.
-  Kanban headers read them through `osStatusAccent()`, which prefers the
-  tinted `--os-status-*-header` / `-header-ink` set (a wash of the stage hue
-  over the card: the edge at 22% in dark, 40% for backlog and 50% for
-  cancelled; the fill at 28–30% in light, 40% for backlog and cancelled), with
-  an 8px stage dot (`--os-board-dot`) before the title via `.os-board-title`. Hiring views that read the raw set keep solid bands.
+- The task timeline's plates: `--os-status-{backlog,todo,progress,review,done,cancelled}-{fill,ink,edge}`.
+  Nothing else reads them. Statuses and boards use the dots in §6.5.
 - Categorical chips (see `DomainChips`): `--os-role-{amber,teal,violet,pink,blue,green,orange,magenta,slate,cyan,red,lime,indigo,sand}-{fill,ink}`
 - Smaller sets read only from `app.css`: `--os-partner-{fill,fill-hover,ink}`
   (the partner type badge), `--os-incomplete-{fill,ink}`, `os-add-bg` /
@@ -560,20 +556,31 @@ that opens a panel is `FiltersPopover` from `ui/filter-panel.tsx`, filled with
 
 ### 6.5 Status badges and chips
 
-- Status is **one neutral pill with a colored dot**: `Pill` from
-  `app/components/ui/Pill.tsx` with `dot={tone}` (`size` `xs`, `sm` for dense
-  rows and tables, `md`). The dot reads the status edges: `accent` is the
-  progress edge, `success` the done edge, `warning` the review edge, `danger`
-  `os-red`. `outline` is for applicant-facing pages. Don't tint the whole chip. Existing tinted chips use
-  `tone={tone}` on the same `Pill` until the look is decided.
-- Task, story and epic status has six colors, more than the pill tones hold.
-  Use `StatusDot`, `StatusPill`, `StatusText` or `TASK_STATUS_OPTIONS` from
-  `app/projects/progress/PropertyChip.tsx`, never a tone or a new color list.
-- Tones: `success` (accepted, submitted, completed, open), `accent` (invited,
-  scheduled, in review), `warning` (waitlisted, in progress, awaiting),
-  `danger` (rejected, cancelled), `neutral` (draft, unknown).
-- The filled `tone` variant is reserved for a section header's readiness pill
-  ("Ready", "Locked").
+- **A status is a grey tag with a colored dot and its name**: `Pill` from
+  `app/components/ui/Pill.tsx` with `dot`. 22px, `os-tag`, 8px dot, 12px name
+  in the full text color. Never color alone, and never a colored wash.
+- The dot says what the status means, whatever the page calls it. One map,
+  `StatusMeaning` in `app/lib/status-meaning.ts`, for boards, lists and records:
+
+| Meaning | Dot | Statuses |
+|---|---|---|
+| `unset` | grey | Draft, Backlog, Ended, Cleared, Archived |
+| `queued` | violet | To do, Scheduled, Interview |
+| `active` | teal | New, In progress, Submitted, Ready to send |
+| `waiting` | amber | In review, Needs review, Deciding, Waitlisted |
+| `done` | green | Done, Accepted, Sent, Live, Open for applications |
+| `stopped` | red | Rejected, Cancelled, Overdue |
+
+- "In progress" is teal and "In review" is amber everywhere, hiring included.
+- `Pill` without a dot is a plain label. A domain, term or tag keeps its own
+  chip (`DomainChips`, `BoardCardChip`).
+- Task, story and epic status: `StatusDot`, `StatusPill`, `StatusText` or
+  `TASK_STATUS_OPTIONS` from `app/projects/progress/PropertyChip.tsx`.
+- **Board columns** are a card with a 1px line and 12px corners. The header is
+  the dot, the name at 700 and the count in `os-muted`; no colored header.
+  Cards inside use `os-raised`, 8px corners and a 1px line, with no stripe.
+  `KanbanBoard` draws all of it from a column's `title`, `meaning` and `count`;
+  a board that isn't a `KanbanBoard` uses `app/components/board/column.tsx`.
 - Record type badges: `.os-type-badge--{epic,story,task,partner}` (6px corner).
 
 ### 6.6 Lists, tabs and switches
@@ -804,7 +811,7 @@ the hub's band through a view transition (`hub-band`, `hub-title`,
    with `chrome.sectionShell` and `chrome.sectionTitle`.
 4. Forms in `chrome.formClass`, every input typed, shared field primitives.
 5. Buttons from §6.1, icon-only secondary actions through `IconButton`.
-6. Status as a neutral `Pill` with a dot; empty lists through `EmptyState`.
+6. Status as a grey `Pill` with a dot; empty lists through `EmptyState`.
 7. Dialogs through `Modal` with `ModalHeader` / `ModalFooter`, or
    `useDialog()`; destructive confirms with a verb label.
 8. Dense controls of your own reach 40px on touch.

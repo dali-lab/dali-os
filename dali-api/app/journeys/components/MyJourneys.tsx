@@ -25,7 +25,7 @@ export function MyJourneys({ journeys }: { journeys: MyJourney[] }) {
                 <span className="truncate text-sm font-medium text-foreground">{journeyTitle(j)}</span>
                 <span className="flex items-center gap-2 text-xs text-os-grey">
                   <span className="truncate">{j.domain.name}</span>
-                  <Pill size="xs" dot={j.isPublished ? "success" : "warning"}>{j.isPublished ? "Published" : "Draft"}</Pill>
+                  <Pill dot={j.isPublished ? "done" : "unset"}>{j.isPublished ? "Published" : "Draft"}</Pill>
                   <span className="ml-auto shrink-0">{j.role === "owner" ? "Owner" : "Editor"}</span>
                 </span>
               </Link>

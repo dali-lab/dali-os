@@ -28,8 +28,8 @@ function AvailabilityDetail({ interviewer, windowSet }: { interviewer: CycleInte
   const hours = interviewer.availabilityHours ?? 0;
   return (
     <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-      {hours > 0 ? <span className="text-sm text-os-grey">{hours.toFixed(1)}h free</span> : <Pill tone="warning">No free time</Pill>}
-      {!interviewer.hasCalendar && <Pill tone="warning">No calendar</Pill>}
+      {hours > 0 ? <span className="text-sm text-os-grey">{hours.toFixed(1)}h free</span> : <Pill dot="waiting">No free time</Pill>}
+      {!interviewer.hasCalendar && <Pill dot="waiting">No calendar</Pill>}
     </span>
   );
 }

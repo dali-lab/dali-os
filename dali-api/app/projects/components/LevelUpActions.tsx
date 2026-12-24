@@ -1,3 +1,4 @@
+import { Pill } from "~/components/ui/Pill";
 import { useFetcher, useRevalidator } from "react-router";
 import { useActionErrorToast } from "~/lib/useActionErrorToast";
 import { buttonClasses } from "~/components/ui/Button";
@@ -50,11 +51,8 @@ export function LevelUpAction({
   }
   if (tp.alreadyPromoted) {
     return (
-      <span
-        className="inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-medium bg-os-green/10 text-os-green border border-os-green/30"
-        title={`Already at ${tp.targetLevel} in ${tp.domainName}`}
-      >
-        Promoted ✓
+      <span title={`Already at ${tp.targetLevel} in ${tp.domainName}`}>
+        <Pill dot="done">Promoted</Pill>
       </span>
     );
   }

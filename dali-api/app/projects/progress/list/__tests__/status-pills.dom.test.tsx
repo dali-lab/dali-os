@@ -8,12 +8,12 @@ import { DISPLAY_STORAGE_PREFIX, defaultDisplayPrefs } from "../../state";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const COLORS = {
-  Backlog: "backlog",
-  "To do": "todo",
-  "In progress": "progress",
-  "In review": "review",
+  Backlog: "unset",
+  "To do": "queued",
+  "In progress": "active",
+  "In review": "waiting",
   Done: "done",
-  Cancelled: "cancelled",
+  Cancelled: "stopped",
 };
 
 const cellDots = () =>

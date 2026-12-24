@@ -19,8 +19,9 @@ import { inReviewPipelineFilter } from "~/hiring/lib/application-pipeline-filter
 import { ApplicantPanel, delibsOrder } from "~/hiring/components/delibs/ApplicantPanel";
 import { useRecordPanel } from "~/components/side-panel/use-side-panel";
 import { buttonClasses } from "~/components/ui/Button";
+import { BOARD_CARD_CLASS } from "~/components/board/column";
 import { Pill } from "~/components/ui/Pill";
-import { RECOMMENDATION_TONES } from "~/hiring/lib/labels";
+import { DELIBS_COLUMN_MEANING, RECOMMENDATION_TONES } from "~/hiring/lib/labels";
 import { useOsChrome } from "~/components/os-chrome";
 import { useDialog } from "~/components/ui/dialog";
 import { domainApplicationBlindLabels, blindUser } from "~/hiring/lib/anonymization.server";
@@ -156,19 +157,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
 type DomainApp = any;
 
-// Shared status hues (app.css --os-status-*), so a delibs column reads like the
-// reviews board and the project task board, in both themes.
-const token = (name: string, part: "fill" | "ink" | "edge") => `var(--os-status-${name}-${part})`;
-
-const COLUMN_TOKENS: Record<string, string> = {
-  "No Decision": "backlog",
-  Interview: "todo",
-  Advance: "todo",
-  Accept: "done",
-  Waitlist: "review",
-  Reject: "cancelled",
-};
-
 export default function DelibsKanban() {
   const { session, domainApplications, collabToken, userName, round, columns } =
     useLoaderData<typeof loader>();
@@ -294,23 +282,16 @@ export default function DelibsKanban() {
   const kanbanColumns: KanbanColumn<DomainApp>[] = useMemo(
     () =>
       (columns as string[]).map((col) => {
-        const name = COLUMN_TOKENS[col] ?? "backlog";
         const items = (columnOrder[col] ?? [])
           .map((id) => appMap.get(id))
           .filter((da): da is DomainApp => !!da);
         return {
           id: col,
-          title: <span className="text-sm font-semibold">{col}</span>,
+          title: col,
+          meaning: DELIBS_COLUMN_MEANING[col] ?? "unset",
           cards: items,
-          className: "flex min-h-[400px] w-full flex-col rounded-os-item bg-os-card",
-          headerClassName: "flex items-center justify-between gap-2 rounded-t-os-item px-3 py-2",
-          headerStyle: { background: token(name, "fill"), color: token(name, "ink") },
+          className: "w-full md:min-h-[400px]",
           listClassName: "flex flex-1 flex-col gap-2 p-2",
-          headerExtra: (
-            <span className="rounded-full border border-current/30 px-2 py-0.5 text-xs font-medium tabular-nums">
-              {items.length}
-            </span>
-          ),
           renderEmpty: () => <p className="py-8 text-center text-sm text-os-grey">Empty</p>,
         };
       }),
@@ -372,11 +353,6 @@ export default function DelibsKanban() {
         editable={round?.index === 0}
       />
 
-      {/* Kanban Board. Migrated from native HTML5 drag to @dnd-kit via the
-          shared KanbanBoard primitive: keyboard drag now works, the stray
-          post-drag click is gone (activation-distance sensor), and the drop
-          ring is the shared coral instead of the old blue-400. Per-column
-          color theming is preserved through each column's className. */}
       <KanbanBoard<DomainApp>
         id={`delibs-board-${session.id}`}
         layout="grid"
@@ -458,7 +434,7 @@ function DelibsCard({
   const fmt = (u: any) =>
     u ? `${u.firstName ?? ""} ${u.lastName ?? ""}`.trim() : "";
   const recPill = (rec: string, key: string) => (
-    <Pill key={key} dot={RECOMMENDATION_TONES[rec] ?? "neutral"}>
+    <Pill key={key} dot={RECOMMENDATION_TONES[rec] ?? "unset"}>
       {rec}
     </Pill>
   );
@@ -505,7 +481,7 @@ function DelibsCard({
               }
             }
       }
-      className={`rounded-os-item bg-os-well p-3 transition-all ${
+      className={`${BOARD_CARD_CLASS} p-3 transition-all ${
         overlay
           ? "shadow-lg cursor-grabbing"
           : isClosed
@@ -523,9 +499,7 @@ function DelibsCard({
           </h4>
           <div className="flex items-center gap-2 mt-1">
             {missingReviews ? (
-              <span className="rounded-full bg-os-amber/15 px-2 py-0.5 text-xs font-medium text-os-amber">
-                {missingReviews}
-              </span>
+              <Pill dot="waiting">{missingReviews}</Pill>
             ) : (
               <span className="text-xs text-os-grey">
                 {submittedCount}/{reviewCount} reviews

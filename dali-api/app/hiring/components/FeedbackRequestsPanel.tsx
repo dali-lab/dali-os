@@ -62,7 +62,7 @@ export function FeedbackRequestsPanel({ cycleId, domainId }: { cycleId: string; 
     <SetupCard
       title="Feedback requests"
       description="Applicants who weren't accepted and asked for feedback. Reply to them by email, then mark the request answered."
-      action={open > 0 ? <Pill tone="warning">{open} open</Pill> : undefined}
+      action={open > 0 ? <Pill dot="waiting">{open} open</Pill> : undefined}
     >
       {failed ? (
         <p className="text-sm text-os-red">Couldn't load feedback requests. Refresh to try again.</p>

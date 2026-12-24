@@ -1,0 +1,76 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { STAGE_TONE } from "~/partners/lib/partner-home";
+import { DELIBS_COLUMN_MEANING, REVIEW_STATUS_TONES, STATUS_TONES } from "~/hiring/lib/labels";
+import { HIRING_STATUS } from "~/hiring/lib/portal-cycle-card";
+import { STATUS_DOT, type StatusMeaning } from "~/lib/status-meaning";
+import { TASK_STATUS_MEANING } from "~/projects/progress/PropertyChip";
+import { APP_CSS, contrast, over, token, type Mode } from "./lib/contrast";
+
+const APP = resolve(__dirname, "../..");
+const MEANINGS = Object.keys(STATUS_DOT) as StatusMeaning[];
+
+function sources(dir = ""): string[] {
+  return readdirSync(join(APP, dir)).flatMap((name) => {
+    const rel = join(dir, name);
+    if (name === "__tests__" || name === "generated" || /\.test\.tsx?$/.test(name)) return [];
+    if (statSync(join(APP, rel)).isDirectory()) return sources(rel);
+    return /\.tsx?$/.test(name) ? [rel] : [];
+  });
+}
+const FILES = sources().map((f) => ({ f, src: readFileSync(join(APP, f), "utf8") }));
+const offenders = (re: RegExp) => FILES.filter(({ src }) => re.test(src)).map(({ f }) => f);
+
+describe.each(["light", "dark"] as Mode[])("the status tag in %s", (mode) => {
+  it.each(["os-bg", "os-card", "os-raised"])("reads on %s: every dot at 3:1 and the name at 4.5:1", (ground) => {
+    const tag = mode === "light" ? token("os-tag", mode) : over([255, 255, 255], 0.09, token(ground, mode));
+    for (const m of MEANINGS)
+      expect(contrast(token(`os-dot-${m}`, mode), tag), m).toBeGreaterThanOrEqual(3);
+    expect(contrast(token("os-fg", mode), tag)).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe("one meaning per word", () => {
+  it("in progress is teal and in review is amber on every board", () => {
+    expect(TASK_STATUS_MEANING.InProgress).toBe("active");
+    expect(REVIEW_STATUS_TONES.inProgress).toBe("active");
+    expect(TASK_STATUS_MEANING.InReview).toBe("waiting");
+    expect(STATUS_TONES.UnderReview).toBe("waiting");
+    expect(HIRING_STATUS.Pending.dot).toBe("waiting");
+  });
+
+  it("accepted, rejected and interview match between partners, hiring and delibs", () => {
+    expect([STAGE_TONE.Accepted, HIRING_STATUS.Accepted.dot, DELIBS_COLUMN_MEANING.Accept]).toEqual(["done", "done", "done"]);
+    expect([STAGE_TONE.Rejected, HIRING_STATUS.Rejected.dot, DELIBS_COLUMN_MEANING.Reject]).toEqual(["stopped", "stopped", "stopped"]);
+    expect([STAGE_TONE.Interview, HIRING_STATUS.InterviewScheduled.dot, DELIBS_COLUMN_MEANING.Interview]).toEqual(["queued", "queued", "queued"]);
+  });
+});
+
+describe("old status looks", () => {
+  it("a Pill takes a dot, not a tone, a size or an outline", () => {
+    const uiPill = FILES.filter(({ src }) => /import \{[^}]*\bPill\b[^}]*\} from ["']~\/components\/ui\/Pill["']/.test(src));
+    expect(uiPill.length).toBeGreaterThan(50);
+    expect(uiPill.filter(({ src }) => /<Pill\s[^>]*\s(tone|size|outline)[=\s>]/.test(src)).map(({ f }) => f)).toEqual([]);
+  });
+
+  it("boards have no colored header and cards no stripe", () => {
+    expect(APP_CSS).not.toMatch(/--os-status-\w+-(header|dot)/);
+    expect(offenders(/--os-status-\w+-header|os-board-title|accentEdge|headerStyle/)).toEqual([]);
+  });
+
+  it("every board column comes from the shared column", () => {
+    expect(offenders(/<KanbanBoard[<\s]/).length).toBeGreaterThan(5);
+    const own = FILES.filter(({ src }) => /KanbanColumn</.test(src) && /className: [^\n]*(bg-os-|rounded-)/.test(src));
+    expect(own.map(({ f }) => f)).toEqual([]);
+  });
+
+  it("no small label wears a colored wash to say its state", () => {
+    const isWash = (cls: string) =>
+      /(^|\s)bg-(os-(green|amber|red)|destructive)\/\d+(\s|$)/.test(cls) &&
+      /(^|\s)py-(0\.5|px)(\s|$)/.test(cls) &&
+      /(^|\s)rounded/.test(cls);
+    const found = FILES.filter(({ src }) => [...src.matchAll(/["'`]([^"'`\n]*)["'`]/g)].some((m) => isWash(m[1])));
+    expect(found.map(({ f }) => f)).toEqual([]);
+  });
+});

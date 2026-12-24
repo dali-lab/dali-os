@@ -1,5 +1,6 @@
+import { PROJECT_STATUS_TONES } from "~/projects/components/detail/StatusBadge";
+import type { StatusMeaning } from "~/lib/status-meaning";
 import { Link } from "react-router";
-import { Globe } from "lucide-react";
 import { ProjectCoverImage } from "~/projects/components/ProjectCoverImage";
 import { ProjectIcon } from "~/components/ProjectIcon";
 import { Pill } from "~/components/ui/Pill";
@@ -20,38 +21,27 @@ export type OsProjectCardProject = {
   showcaseStatus: ShowcaseStatusValue | null;
 };
 
-// One plate for every chip a project wears — its status and its publication
-// state alike. They sit side by side in the corner of a card's cover, so a
-// difference between them is visible as a difference: they used to disagree
-// about padding, corner radius and weight all at once.
-const PROJECT_CHIP =
-  "inline-flex items-center gap-1 rounded-full border bg-os-raised/85 px-3 py-[5px] text-xs font-semibold";
-
-// The design's status tag: a translucent plate that reads on any photo, tinted
-// per status.
-export function OsStatusTag({ status }: { status: ProjectStatus }) {
-  const palette: Record<ProjectStatus, string> = {
-    Active: "text-os-green border-os-green/35",
-    Archived: "text-os-grey border-os-grey/35",
-    Paused: "text-os-amber border-os-amber/35",
-  };
-  return <span className={`${PROJECT_CHIP} ${palette[status]}`}>{status}</span>;
+/** The tag sits on a cover photo, so it gets an opaque plate under its grey. */
+function OnCover({ dot, title, children }: { dot: StatusMeaning; title?: string; children: string }) {
+  return (
+    <span title={title} className="inline-flex rounded-full bg-os-raised">
+      <Pill dot={dot}>{children}</Pill>
+    </span>
+  );
 }
 
-// Marks a project as live on dali.website. Only Published gets a badge: it's
-// the state with consequences outside the lab, and badging all five would put a
-// second pill on every row in a list that is mostly not published. The filter
-// covers the other states.
+export function OsStatusTag({ status }: { status: ProjectStatus }) {
+  return <OnCover dot={PROJECT_STATUS_TONES[status]}>{status}</OnCover>;
+}
+
+// Only Published gets a badge: badging all five states would put a second tag
+// on every row in a list that is mostly not published.
 export function PublicPill({ status }: { status: ShowcaseStatusValue | null }) {
   if (status !== "Published") return null;
   return (
-    <span
-      title="Published on dali.website"
-      className={`${PROJECT_CHIP} border-os-accent/35 text-os-accent`}
-    >
-      <Globe className="h-3 w-3" />
+    <OnCover dot="done" title="Published on dali.website">
       Published
-    </span>
+    </OnCover>
   );
 }
 
@@ -101,7 +91,7 @@ export function OsProjectCard({
         </span>
         {project.firstTermCode && (
           <span className="flex items-center gap-2">
-            <Pill size="sm">{project.firstTermCode}</Pill>
+            <Pill>{project.firstTermCode}</Pill>
             <span className="text-xs text-os-grey">Start term</span>
           </span>
         )}

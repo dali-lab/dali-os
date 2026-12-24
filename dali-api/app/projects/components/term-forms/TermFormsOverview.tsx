@@ -100,7 +100,7 @@ export function TermFormsOverview({ rows, needsCore, reuse }: TermFormsOverviewP
                     <ProgressBar pct={progress.pct} tone={row.state === "closed" ? "success" : "accent"} className="mt-1" />
                   )}
                 </div>
-                <div className="max-md:col-start-3 max-md:row-start-1">{row.term && <Pill tone={chip.tone} size="sm">{chip.label}</Pill>}</div>
+                <div className="max-md:col-start-3 max-md:row-start-1">{row.term && <Pill dot={chip.tone}>{chip.label}</Pill>}</div>
                 <div className="flex justify-end max-md:col-span-2 max-md:col-start-2 max-md:justify-start">
                   <ActionCell action={actions[i]} row={row} />
                 </div>

@@ -52,7 +52,7 @@ export function WaitlistedModal({ open, onClose, reusing, options, continuedFrom
                     })}
                   </span>
                 </span>
-                {inUse && <Pill outline>In use</Pill>}
+                {inUse && <Pill>In use</Pill>}
               </button>
             </li>
           );

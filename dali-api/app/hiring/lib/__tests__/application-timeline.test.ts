@@ -76,7 +76,7 @@ describe("buildApplicationTimeline", () => {
     expect(entry).toMatchObject({
       label: "Waitlisted #3",
       badge: "Finalized",
-      tone: "warning",
+      tone: "waiting",
       detail: "Moved without delibs.",
       by: "Sophie Park",
       leadsOnly: true,

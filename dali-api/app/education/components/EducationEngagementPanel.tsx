@@ -48,7 +48,7 @@ export function EducationEngagementPanel({
                 : "Sessions TBD"}
               </span>
               {e.certificateIssuedAt && (
-                <Pill outline dot="success">Certificate earned</Pill>
+                <Pill dot="done">Certificate earned</Pill>
               )}
             </div>
             {e.status === "Approved" && e.attendance.total > 0 && (

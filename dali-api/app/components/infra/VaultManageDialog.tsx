@@ -1,3 +1,4 @@
+import type { StatusMeaning } from "~/lib/status-meaning";
 import { modalCardClass } from "~/components/os-chrome";
 import { useState } from "react";
 import { ExternalLink } from "lucide-react";
@@ -5,17 +6,17 @@ import { Modal, ModalHeader } from "~/components/Modal";
 import { Button } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { MultiSelect } from "~/components/ui/floating";
-import { Pill, type PillTone } from "~/components/ui/Pill";
+import { Pill } from "~/components/ui/Pill";
 import type { VaultManageData, VaultManageMember } from "~/lib/infra/infra-page-types";
 import { useInfraAction } from "./useInfraAction";
 
 const TITLE_ID = "vault-manage-title";
 
-export const MEMBER_STATUS: Record<VaultManageMember["status"], { label: string; tone: PillTone }> = {
-  2: { label: "Confirmed", tone: "success" },
-  1: { label: "Not confirmed", tone: "warning" },
-  0: { label: "Invited", tone: "accent" },
-  [-1]: { label: "Revoked", tone: "neutral" },
+export const MEMBER_STATUS: Record<VaultManageMember["status"], { label: string; tone: StatusMeaning }> = {
+  2: { label: "Confirmed", tone: "done" },
+  1: { label: "Not confirmed", tone: "waiting" },
+  0: { label: "Invited", tone: "queued" },
+  [-1]: { label: "Revoked", tone: "unset" },
 };
 
 const link = "inline-flex items-center gap-1 text-os-accent hover:underline";
@@ -114,7 +115,7 @@ export function VaultManageDialog({
                 </p>
               </div>
               <span>
-                <Pill tone={status.tone} size="sm">
+                <Pill dot={status.tone}>
                   {status.label}
                 </Pill>
               </span>

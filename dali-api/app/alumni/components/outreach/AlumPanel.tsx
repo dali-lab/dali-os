@@ -124,7 +124,7 @@ function AlumPanelBody({ id }: { id: string }) {
         </PanelRow>
         <PanelRow label="DALI OS">
           <div className="flex flex-wrap items-center gap-2">
-            {alum && <Pill size="sm">{ROSTER_STAGE_LABELS[alum.stage]}</Pill>}
+            {alum && <Pill>{ROSTER_STAGE_LABELS[alum.stage]}</Pill>}
             {alum && (
               <Link
                 to={`?tab=roster&q=${encodeURIComponent(alum.name)}`}

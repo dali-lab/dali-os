@@ -40,17 +40,17 @@ export function ReviewModal({ review, rubricCriteria, onClose }: {
             <h2 id="reviewer-detail-title" className="text-lg font-semibold text-foreground">{reviewerName}</h2>
             <div className="mt-1 flex items-center gap-2 text-xs">
               {isSubmitted ? (
-                <Pill dot="success">
+                <Pill dot="done">
                   Submitted
                   {review.submittedAt && (
                     <> · {new Date(review.submittedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</>
                   )}
                 </Pill>
               ) : (
-                <Pill dot="warning">In progress</Pill>
+                <Pill dot="active">In progress</Pill>
               )}
               {review.overallRecommendation && (
-                <Pill dot={RECOMMENDATION_TONES[review.overallRecommendation] ?? "neutral"}>
+                <Pill dot={RECOMMENDATION_TONES[review.overallRecommendation] ?? "unset"}>
                   {review.overallRecommendation}
                 </Pill>
               )}
@@ -78,7 +78,7 @@ export function ReviewModal({ review, rubricCriteria, onClose }: {
                   <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">
                     Recommendation
                   </h3>
-                  <Pill dot={RECOMMENDATION_TONES[review.overallRecommendation] ?? "neutral"}>
+                  <Pill dot={RECOMMENDATION_TONES[review.overallRecommendation] ?? "unset"}>
                     {review.overallRecommendation}
                   </Pill>
                 </div>

@@ -5,11 +5,12 @@
 // modal. See app/partners/lib/partner-contract.server.ts for the server side
 // (handleContractIntent, partnerContractStatus, listPartnerContractDocuments).
 
+import type { StatusMeaning } from "~/lib/status-meaning";
 import { useState } from "react";
 import { FileSignature, FileCheck2, Download } from "lucide-react";
 import { Select } from "~/components/ui/floating";
 import { Button } from "~/components/ui/Button";
-import { Pill, type PillTone } from "~/components/ui/Pill";
+import { Pill } from "~/components/ui/Pill";
 import { useDialog } from "~/components/ui/dialog";
 import { postPartnerApplicationIntent } from "../../lib/partner-detail-fetch";
 import type { PartnerContractStatus } from "../../lib/partner-contract.server";
@@ -21,10 +22,10 @@ const STATE_LABEL: Record<PartnerContractStatus["state"], string> = {
   Signed: "Signed",
 };
 
-const STATE_TONE: Record<PartnerContractStatus["state"], PillTone> = {
-  NotSent: "neutral",
-  Sent: "accent",
-  Signed: "success",
+const STATE_TONE: Record<PartnerContractStatus["state"], StatusMeaning> = {
+  NotSent: "unset",
+  Sent: "active",
+  Signed: "done",
 };
 
 export function ContractPanel({

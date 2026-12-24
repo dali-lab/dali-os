@@ -123,7 +123,7 @@ export function ExpenseCard({
       <section aria-label="Receipts" className="flex flex-col gap-3">
         {expense.noReceipt ? (
           <div className="flex flex-col gap-3 rounded-os-card bg-os-raised p-5 border border-os-container">
-            <Pill tone="warning" size="sm">No receipt</Pill>
+            <Pill dot="waiting">No receipt</Pill>
             {expense.charge && (
               <div className="flex flex-col gap-0.5">
                 <p className="font-mono text-sm text-foreground">{expense.charge.merchant}</p>
@@ -141,8 +141,8 @@ export function ExpenseCard({
 
       <section aria-label="Details" className="os-form flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">
-          <Pill tone={pill.tone} size="sm">{pill.label}</Pill>
-          {expense.noReceipt && <Pill tone="warning" size="sm">No receipt</Pill>}
+          <Pill dot={pill.tone}>{pill.label}</Pill>
+          {expense.noReceipt && <Pill dot="waiting">No receipt</Pill>}
           {!perms.isFiler && <span className="text-xs text-os-grey">Filed by {expense.submitterName}</span>}
         </div>
 

@@ -9,7 +9,6 @@ import {
   useNavigation,
   useSearchParams,
 } from "react-router";
-import { Check } from "lucide-react";
 import { redirectToLogin } from "~/lib/login-next";
 import type { Route } from "./+types/education.compliance";
 import { requireAuth } from "~/lib/auth";
@@ -400,7 +399,7 @@ export default function CECompliance() {
                       </span>
                     </td>
                     <td className="px-4 py-3">
-                      <Pill size="sm" dot={r.compliant ? "success" : "danger"}>
+                      <Pill dot={r.compliant ? "done" : "stopped"}>
                         {r.compliant ? "Met" : "Not yet"}
                       </Pill>
                     </td>
@@ -432,13 +431,12 @@ export default function CECompliance() {
                         <Link
                           to={hrefWith({ view: r.userId, member: null })}
                           preventScrollReset
-                          className="inline-flex items-center gap-1.5 rounded-full bg-os-green/15 px-2.5 py-0.5 text-xs font-medium text-os-green hover:bg-os-green/25"
+                          className="text-xs font-medium text-foreground underline underline-offset-2 hover:text-os-grey"
                         >
-                          <Check className="h-3.5 w-3.5" />
                           View response
                         </Link>
                       ) : (
-                        <Pill size="sm" dot="neutral">
+                        <Pill dot="unset">
                           Not submitted
                         </Pill>
                       )}

@@ -127,7 +127,7 @@ export function CloseDateCard({ cycle, cycleStatus }: { cycle: CloseDateCycle; c
     <SetupCard
       title="Deadline extension"
       description="Adds time after the close date. Applicants see a deadline-extended notice."
-      action={extensionActive ? <Pill tone="accent">Active</Pill> : null}
+      action={extensionActive ? <Pill dot="active">Active</Pill> : null}
     >
       <ExtensionSection
         cycleId={cycle.id}

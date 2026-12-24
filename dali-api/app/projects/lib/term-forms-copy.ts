@@ -1,4 +1,4 @@
-import type { PillTone } from "~/components/ui/Pill";
+import type { StatusMeaning } from "~/lib/status-meaning";
 import type { Slot } from "./form-slots";
 
 export type TermFormSlot = Slot;
@@ -83,11 +83,11 @@ export function rowDetail(row: CopyRow, opts: { reusesFrom?: string | null } = {
   return opts.reusesFrom ? `${base} · Reuses the ${opts.reusesFrom} form` : base;
 }
 
-export function rowChip(row: CopyRow): { label: string; tone: PillTone } {
-  if (row.state === "closed") return { label: "Closed", tone: "success" };
-  if (row.state === "open") return { label: "Open", tone: "accent" };
-  if (row.state === "scheduled") return { label: "Scheduled", tone: "warning" };
-  return { label: "Not open", tone: "neutral" };
+export function rowChip(row: CopyRow): { label: string; tone: StatusMeaning } {
+  if (row.state === "closed") return { label: "Closed", tone: "unset" };
+  if (row.state === "open") return { label: "Open", tone: "done" };
+  if (row.state === "scheduled") return { label: "Scheduled", tone: "queued" };
+  return { label: "Not open", tone: "unset" };
 }
 
 export function rowProgress(row: CopyRow): { text: string; pct: number | null } {

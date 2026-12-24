@@ -26,9 +26,7 @@ function TeamTermGroup({
         {/* "Current" only when this group's term IS the current term —
             the newest group may be a past term on a wrapped project. */}
         {currentTermCode !== null && team.code === currentTermCode && (
-          <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded border border-os-green/40 bg-os-green/15 text-os-green">
-            Current
-          </span>
+          <Pill dot="active" className="ml-2">Current</Pill>
         )}
       </div>
       {/* The design's member cards: avatar, name, and the role as plain text.
@@ -57,12 +55,12 @@ function TeamTermGroup({
                   title={`Change ${m.name}'s level on their profile`}
                   className="flex-shrink-0"
                 >
-                  <Pill tone="accent" size="sm" className="transition-colors hover:bg-os-accent/25">
+                  <Pill className="transition-colors hover:bg-os-container">
                     Mentor
                   </Pill>
                 </Link>
               ) : (
-                <Pill tone="accent" size="sm" className="flex-shrink-0">
+                <Pill className="flex-shrink-0">
                   Mentor
                 </Pill>
               ))}
@@ -112,9 +110,7 @@ export function PrincipalInvestigatorsSection({
               <div className="text-xs font-medium text-muted-foreground">
                 {t.code}
                 {isCurrent && (
-                  <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded border border-os-green/40 bg-os-green/15 text-os-green">
-                    Current
-                  </span>
+                  <Pill dot="active" className="ml-2">Current</Pill>
                 )}
               </div>
               {canEdit ? (

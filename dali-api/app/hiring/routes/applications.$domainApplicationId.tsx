@@ -630,7 +630,7 @@ export default function ApplicationReadOnlyDetail() {
         name={data.applicantName}
         domainName={data.domainName}
         cycleName={data.cycleName}
-        statusSlot={data.lateBy ? <Pill dot="warning">{data.lateBy}</Pill> : undefined}
+        statusSlot={data.lateBy ? <Pill dot="waiting">{data.lateBy}</Pill> : undefined}
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">

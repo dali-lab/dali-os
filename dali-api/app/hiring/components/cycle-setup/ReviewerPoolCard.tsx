@@ -61,7 +61,7 @@ export function ReviewerPoolCard({
       title="Reviewer pool"
       description={`Every reviewer reads every application. Add at least ${MIN_POOL_SIZE}.`}
       action={
-        <Pill tone={meetsMin ? "accent" : "warning"}>
+        <Pill dot={meetsMin ? "active" : "waiting"}>
           {reviewers.length} of {MIN_POOL_SIZE}
         </Pill>
       }

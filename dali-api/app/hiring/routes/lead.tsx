@@ -232,7 +232,7 @@ function isCurrentCycle(cycle: any): boolean {
 }
 
 function StatusBadge({ status }: { status: string }) {
-  return <Pill dot={STATUS_TONES[status] ?? "neutral"}>{STATUS_LABELS[status]}</Pill>;
+  return <Pill dot={STATUS_TONES[status] ?? "unset"}>{STATUS_LABELS[status]}</Pill>;
 }
 
 function cycleMeta(cycle: any): string {

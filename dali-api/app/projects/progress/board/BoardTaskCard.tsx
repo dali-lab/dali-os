@@ -2,7 +2,6 @@ import { CalendarDays } from "lucide-react";
 import { Menu, Tooltip } from "~/components/ui/floating";
 import { Avatar } from "~/components/ui/Avatar";
 import { BoardCard, BoardCardChip, BoardCardMeta, BoardCardMetaRow } from "~/components/board/BoardCard";
-import { osStatusAccent, type OsStatusToken } from "~/components/board/status-accent";
 import { TASK_STATUS_LABELS, type TaskStatus } from "~/projects/lib/task-board";
 import { cn } from "~/lib/cn";
 import type { TaskReason } from "~/projects/lib/attention";
@@ -16,17 +15,6 @@ import { BlockedMark } from "../BlockedMark";
 import { StatusDot } from "../PropertyChip";
 import { StatusMenuItem } from "../StatusMenuItem";
 import { useBlockers } from "../dependencies";
-
-const TOKENS: Record<TaskStatus, OsStatusToken> = {
-  Backlog: "backlog",
-  Todo: "todo",
-  InProgress: "progress",
-  InReview: "review",
-  Done: "done",
-  Cancelled: "cancelled",
-};
-
-export const statusAccentFor = (status: TaskStatus) => osStatusAccent(TOKENS[status]);
 
 const CHIP_STATUSES: TaskStatus[] = ["Todo", "InProgress", "InReview", "Done", "Cancelled"];
 
@@ -156,7 +144,7 @@ export function BoardTaskCard({
         {parent && !statusInParent && !parentEmpty && parentArchived && <ArchivedTag />}
         {showStatusChip && !statusInParent && chip}
         {carry && (
-          <BoardCardChip tone={carry.heavy ? "warn" : "neutral"} title="Moved from an earlier sprint">
+          <BoardCardChip dot={carry.heavy ? "waiting" : undefined} title="Moved from an earlier sprint">
             {carry.label}
           </BoardCardChip>
         )}

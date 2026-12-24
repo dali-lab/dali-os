@@ -65,7 +65,7 @@ export function MemberCard(props: Props) {
     return (
       <div className="flex select-none flex-col gap-2 rounded-os-item border border-os-container bg-os-raised p-2.5">
         <CardHeader {...props} fullName={fullName} />
-        <Pill size="sm" dot="accent" className="self-start">
+        <Pill className="self-start">
           External mentor
         </Pill>
         <DomainText card={card} />
@@ -189,12 +189,12 @@ function MemberBody({
       {(card.unresolvedBid || card.manuallyAdded) && (
         <div className="flex flex-wrap gap-1">
           {card.unresolvedBid && (
-            <Pill size="sm" dot="warning">
+            <Pill dot="waiting">
               Bid unresolved
             </Pill>
           )}
           {card.manuallyAdded && (
-            <Pill size="sm" dot="neutral">
+            <Pill dot="unset">
               Added by hand
             </Pill>
           )}

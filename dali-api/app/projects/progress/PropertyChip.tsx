@@ -1,40 +1,26 @@
-import { Pill } from "~/components/ui/Pill";
-import { cn } from "~/lib/cn";
+import { Pill, StatusMark } from "~/components/ui/Pill";
+import type { StatusMeaning } from "~/lib/status-meaning";
 import { TASK_STATUSES, TASK_STATUS_LABELS, type TaskStatus } from "~/projects/lib/task-board";
 import { ArchivedTag } from "./ArchivedTag";
 
 export const PROPERTY_CHIP =
   "inline-flex h-7 items-center justify-start gap-1.5 rounded-lg border border-os-container bg-transparent px-2.5 text-[13px] font-semibold leading-4 text-os-fg transition-colors hover:bg-os-well disabled:opacity-60";
 
-const STATUS_DOT: Record<TaskStatus, string> = {
-  Backlog: "bg-[var(--os-status-backlog-dot,var(--os-status-backlog-edge))]",
-  Todo: "bg-[var(--os-status-todo-edge)]",
-  InProgress: "bg-[var(--os-status-progress-edge)]",
-  InReview: "bg-[var(--os-status-review-edge)]",
-  Done: "bg-[var(--os-status-done-edge)]",
-  Cancelled: "bg-[var(--os-status-cancelled-edge)]",
+export const TASK_STATUS_MEANING: Record<TaskStatus, StatusMeaning> = {
+  Backlog: "unset",
+  Todo: "queued",
+  InProgress: "active",
+  InReview: "waiting",
+  Done: "done",
+  Cancelled: "stopped",
 };
 
 export function StatusDot({ status, size = "md" }: { status: TaskStatus | null; size?: "sm" | "md" }) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "inline-block shrink-0 rounded-full",
-        size === "sm" ? "h-1.5 w-1.5" : "h-2 w-2",
-        status ? STATUS_DOT[status] : "bg-muted-foreground",
-      )}
-    />
-  );
+  return <StatusMark meaning={status ? TASK_STATUS_MEANING[status] : "unset"} className={size === "sm" ? "h-[6px] w-[6px]" : undefined} />;
 }
 
 export function StatusPill({ status, label }: { status: TaskStatus; label: string }) {
-  return (
-    <Pill size="sm">
-      <StatusDot status={status} />
-      {label}
-    </Pill>
-  );
+  return <Pill dot={TASK_STATUS_MEANING[status]}>{label}</Pill>;
 }
 
 export function StatusText({ status, label = TASK_STATUS_LABELS[status] }: { status: TaskStatus; label?: string }) {

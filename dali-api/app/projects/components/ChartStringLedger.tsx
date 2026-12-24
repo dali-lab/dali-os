@@ -1,5 +1,6 @@
+import type { StatusMeaning } from "~/lib/status-meaning";
 import { useEffect, useRef, useState } from "react";
-import { Pill, type PillTone } from "~/components/ui/Pill";
+import { Pill } from "~/components/ui/Pill";
 import { Button } from "~/components/ui/Button";
 import { Combobox, Select } from "~/components/ui/floating";
 import { parseChartString } from "~/lib/chart-string";
@@ -22,9 +23,9 @@ export type LedgerRowView = {
 
 export type LabLine = { code: string; name: string };
 
-function StatusPill({ tone, children }: { tone: PillTone; children: string }) {
+function StatusPill({ tone, children }: { tone: StatusMeaning; children: string }) {
   return (
-    <Pill size="sm" dot={tone}>
+    <Pill dot={tone}>
       {children}
     </Pill>
   );
@@ -34,9 +35,9 @@ export function grantLine(g: GrantRow, now = new Date()): string {
   return [g.projectName, g.sponsor, formatAwardEnd(g.awardEnd, now)].filter(Boolean).join(" · ");
 }
 
-export function summaryPill(summary: LedgerSummary): { tone: PillTone; label: string } {
-  if (summary.kind === "GL") return summary.legal ? { tone: "success", label: "Valid" } : { tone: "warning", label: "Turned off" };
-  if (!summary.found || !summary.grant) return { tone: "neutral", label: "Not in Dartmouth yet" };
+export function summaryPill(summary: LedgerSummary): { tone: StatusMeaning; label: string } {
+  if (summary.kind === "GL") return summary.legal ? { tone: "done", label: "Valid" } : { tone: "waiting", label: "Turned off" };
+  if (!summary.found || !summary.grant) return { tone: "unset", label: "Not in Dartmouth yet" };
   const status = grantStatus(summary.grant.projectStatus, summary.grant.awardStatus);
   return { tone: grantTone(status), label: status };
 }
@@ -144,7 +145,7 @@ export function LedgerRowStatus({
   if (damaged) {
     return (
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <StatusPill tone="danger">Not valid</StatusPill>
+        <StatusPill tone="stopped">Not valid</StatusPill>
         {s?.suggestion && s.kind === "PTAEO" && s.grant && (
           <>
             <span className="text-os-grey">
@@ -176,7 +177,7 @@ export function LedgerRowStatus({
   const payrollOff = s.kind === "PTAEO" && s.payrollOk === false;
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
-      <StatusPill tone={payrollOff && pill.tone === "success" ? "warning" : pill.tone}>{pill.label}</StatusPill>
+      <StatusPill tone={payrollOff && pill.tone === "done" ? "waiting" : pill.tone}>{pill.label}</StatusPill>
       {text && <span className="text-os-grey">{text}</span>}
       {payrollOff && <span className="text-os-amber">Payroll not accepted</span>}
     </div>

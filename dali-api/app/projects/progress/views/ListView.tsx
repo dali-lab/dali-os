@@ -133,7 +133,7 @@ function Cell({ task, column, blockers, lookups, sprints, todayMs, memberPhotos,
       return blockers.length > 0 ? <span className="block max-w-[16rem] truncate">{blockers.map((b) => b.title).join(", ")}</span> : dash;
     case "moved": {
       const carry = carryLabel(task, task.sprintStartsOn, sprints);
-      return carry ? <Pill size="xs">{carry.label}</Pill> : null;
+      return carry ? <Pill>{carry.label}</Pill> : null;
     }
     default:
       return dash;

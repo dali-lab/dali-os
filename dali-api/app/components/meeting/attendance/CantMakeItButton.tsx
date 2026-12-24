@@ -71,7 +71,7 @@ export function CantMakeItButton({ meetingId, occurrenceStart, meetingTitle, req
   if (current?.state === "Pending") {
     return (
       <div className="flex flex-wrap items-center gap-2" data-testid="cant-make-it-pending">
-        <Pill size="sm" dot="warning">
+        <Pill dot="waiting">
           Can’t make it · pending
         </Pill>
         <span className="min-w-0 truncate text-sm text-muted-foreground">“{current.reason}”</span>

@@ -837,7 +837,7 @@ export default function CalendarMeetingPage() {
         )}
         {d.liveRecordingName && !d.cancelled && (
           <div className="flex flex-wrap items-center gap-2">
-            <Pill tone="danger" dot="danger">
+            <Pill dot="stopped">
               Recording · {d.liveRecordingName}
             </Pill>
           </div>
@@ -1029,7 +1029,7 @@ export default function CalendarMeetingPage() {
             <Users className="h-6 w-6 text-os-accent" /> Attendance
           </h2>
           <div className="flex flex-wrap items-center gap-3">
-            {ipadScan?.on && <Pill dot="success">Scanning on iPads</Pill>}
+            {ipadScan?.on && <Pill dot="done">Scanning on iPads</Pill>}
             {ipadScan && (ipadScan.on || !ipadScan.ended) && (
               <button
                 type="button"

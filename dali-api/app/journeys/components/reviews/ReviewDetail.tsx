@@ -1,19 +1,20 @@
+import type { StatusMeaning } from "~/lib/status-meaning";
 import { useState } from "react";
 import { Link, useFetcher } from "react-router";
 import { Check, FlaskConical, X } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
 import { buttonClasses } from "~/components/ui/Button";
-import { Pill, type PillTone } from "~/components/ui/Pill";
+import { Pill } from "~/components/ui/Pill";
 import { cn } from "~/lib/cn";
 import { relativeTime } from "~/lib/relative-time";
 import type { ReviewEntry } from "~/journeys/lib/studio.server";
 import type { SubmissionStatus } from "~/journeys/lib/studio-types";
 import { TextArea } from "~/components/ui/TextArea";
 
-const STATUS_PILLS: Partial<Record<SubmissionStatus, { label: string; dot: PillTone }>> = {
-  submitted: { label: "Waiting for review", dot: "warning" },
-  approved: { label: "Approved", dot: "success" },
-  "changes-requested": { label: "Changes requested", dot: "danger" },
+const STATUS_PILLS: Partial<Record<SubmissionStatus, { label: string; dot: StatusMeaning }>> = {
+  submitted: { label: "Waiting for review", dot: "waiting" },
+  approved: { label: "Approved", dot: "done" },
+  "changes-requested": { label: "Changes requested", dot: "stopped" },
 };
 
 /** One submission: open the lab to see the work, leave feedback, decide. */

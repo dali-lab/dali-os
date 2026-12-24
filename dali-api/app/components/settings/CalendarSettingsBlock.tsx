@@ -54,7 +54,7 @@ function LinkedAccountRow({ link }: { link: CalendarLinkDTO }) {
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-2 font-semibold text-foreground">
             {link.displayName ?? link.externalEmail}
-            {syncError ? <Pill dot="warning">Not syncing</Pill> : <Pill dot="success">Syncing</Pill>}
+            {syncError ? <Pill dot="waiting">Not syncing</Pill> : <Pill dot="done">Syncing</Pill>}
           </p>
           <p className="truncate text-sm text-os-grey">{link.externalEmail}</p>
         </div>

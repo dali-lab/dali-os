@@ -74,7 +74,7 @@ export function ProjectCards({ projects }: { projects: HomeProjectCard[] }) {
                 )}
                 <span className="truncate">{p.name}</span>
               </span>
-              {p.ended && <Pill size="sm">Wrapped up</Pill>}
+              {p.ended && <Pill>Wrapped up</Pill>}
             </div>
             {p.contextLine && <p className="text-sm text-os-grey">{p.contextLine}</p>}
             {p.nextLine && <p className="text-sm text-os-muted">{p.nextLine}</p>}
@@ -111,7 +111,7 @@ export function ApplicationRows({ applications }: { applications: HomeApplicatio
                 nextMeetingAt: a.nextMeetingAt,
               })}
             </span>
-            <Pill size="sm" tone={STAGE_TONE[a.stage]}>
+            <Pill dot={STAGE_TONE[a.stage]}>
               {PARTNER_STAGE_LABELS[a.stage]}
             </Pill>
           </Link>

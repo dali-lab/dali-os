@@ -1,6 +1,7 @@
 // Core-only detail for one PartnerReferral: the referrer's fields, Core notes,
 // the reached-out toggle and the link to the resulting application.
 
+import { Pill } from "~/components/ui/Pill";
 import { buttonClasses } from "~/components/ui/Button";
 import { Form, Link, redirect, useFetcher, useLoaderData } from "react-router";
 import {
@@ -25,7 +26,7 @@ import {
   linkReferralToApplication,
   listApplicationOptions,
 } from "~/partners/lib/referral-status.server";
-import { REFERRAL_STATUS_LABEL } from "~/partners/lib/referral-status";
+import { REFERRAL_STATUS_LABEL, REFERRAL_STATUS_MEANING } from "~/partners/lib/referral-status";
 import { Combobox } from "~/components/ui/floating";
 import {
   REFERRAL_TIER_BLURB,
@@ -204,9 +205,7 @@ export default function ReferralDetail() {
           <span className="text-sm font-medium text-foreground">
             Partner application
           </span>
-          <span className="rounded-full bg-os-container px-2 py-0.5 text-xs text-os-grey">
-            {REFERRAL_STATUS_LABEL[referral.status]}
-          </span>
+          <Pill dot={REFERRAL_STATUS_MEANING[referral.status]}>{REFERRAL_STATUS_LABEL[referral.status]}</Pill>
         </div>
         <Combobox
           value={referral.partnerApplicationId ?? ""}

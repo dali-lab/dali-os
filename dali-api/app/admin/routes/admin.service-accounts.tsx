@@ -95,7 +95,7 @@ export default function AdminServiceAccounts() {
                         <span className="flex items-center gap-2 font-semibold text-foreground">
                           {a.name}
                           {a.disabled && (
-                            <Pill size="sm" dot="danger">
+                            <Pill dot="stopped">
                               Turned off
                             </Pill>
                           )}
@@ -105,7 +105,7 @@ export default function AdminServiceAccounts() {
                     </Link>
                   </td>
                   <td className={adminTable.td}>
-                    <Pill size="sm">{policyLabel(a.policy, a.projectName)}</Pill>
+                    <Pill>{policyLabel(a.policy, a.projectName)}</Pill>
                   </td>
                   <td className={cn(adminTable.td, "text-foreground")}>{a.responsibleName}</td>
                   <td className={cn(adminTable.td, "tabular-nums text-os-grey")}>

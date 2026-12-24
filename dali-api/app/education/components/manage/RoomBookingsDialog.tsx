@@ -79,7 +79,7 @@ export function RoomBookingsDialog({
                 {booking ? (
                   <SessionEmsTag booking={booking} canEdit={isCore} />
                 ) : (
-                  <Pill size="sm">{past ? "Past" : "No room"}</Pill>
+                  <Pill>{past ? "Past" : "No room"}</Pill>
                 )}
               </div>
             </li>

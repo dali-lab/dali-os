@@ -287,9 +287,9 @@ function EventRow({
         <div className="flex min-w-0 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-semibold text-foreground">{event.title}</span>
-            <Pill tone="accent">{EVENT_KIND_LABELS[event.kind]}</Pill>
-            {announcementPill && <Pill tone="success">{announcementPill}</Pill>}
-            {broadcasting && <Pill tone="accent">On the iPads</Pill>}
+            <Pill>{EVENT_KIND_LABELS[event.kind]}</Pill>
+            {announcementPill && <Pill dot="done">{announcementPill}</Pill>}
+            {broadcasting && <Pill dot="active">On the iPads</Pill>}
           </div>
           <p className="text-xs text-os-grey">
             {formatSessionWhen(event.startsAt, event.endsAt, tz)}

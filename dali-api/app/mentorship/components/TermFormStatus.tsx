@@ -29,7 +29,7 @@ export function TermFormStatus({
   const [open, setOpen] = useState(false);
   if (!response) {
     return (
-      <Pill size="sm" dot="neutral">
+      <Pill dot="unset">
         Not submitted
       </Pill>
     );
@@ -41,7 +41,7 @@ export function TermFormStatus({
         onClick={() => setOpen(true)}
         className="rounded-full transition-opacity hover:opacity-80"
       >
-        <Pill size="sm" dot="success">
+        <Pill dot="done">
           Submitted
         </Pill>
       </button>

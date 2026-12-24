@@ -1,7 +1,8 @@
+import type { StatusMeaning } from "~/lib/status-meaning";
 import { Link } from "react-router";
 import { Avatar } from "~/components/ui/Avatar";
 import { cn } from "~/lib/cn";
-import { Pill, type PillTone } from "~/components/ui/Pill";
+import { Pill } from "~/components/ui/Pill";
 import { applicationNotice } from "~/education/components/ApplicationStatusNotice";
 import { formatDateShort } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
@@ -45,7 +46,7 @@ export function TermBadge({ code }: { code: string | null | undefined }) {
   return (
     <Tooltip content="The term it runs in, from its first session" placement="top">
       <span className="inline-flex">
-        <Pill outline>{code}</Pill>
+        <Pill>{code}</Pill>
       </span>
     </Tooltip>
   );
@@ -56,7 +57,7 @@ export function TypeBadge({ type }: { type: OfferingCardData["type"] }) {
   return (
     <Tooltip content={tip} variant="rich" placement="top">
       <span className="inline-flex">
-        <Pill outline>{type}</Pill>
+        <Pill>{type}</Pill>
       </span>
     </Tooltip>
   );
@@ -68,16 +69,16 @@ const STATUS_TIPS: Record<OfferingCardData["status"], string> = {
   Archived: "Hidden from the hub and closed to new applications. Existing enrollments are preserved.",
 };
 
-const OFFERING_STATUS_TONE: Record<OfferingCardData["status"], PillTone> = {
-  Draft: "neutral",
-  Published: "success",
-  Archived: "warning",
+const OFFERING_STATUS_TONE: Record<OfferingCardData["status"], StatusMeaning> = {
+  Draft: "unset",
+  Published: "done",
+  Archived: "unset",
 };
 
 export function StatusBadge({ status }: { status: OfferingCardData["status"] }) {
   return (
     <Tooltip content={STATUS_TIPS[status]} variant="rich" placement="top">
-      <Pill size="sm" tone={OFFERING_STATUS_TONE[status]}>
+      <Pill dot={OFFERING_STATUS_TONE[status]}>
         {status}
       </Pill>
     </Tooltip>
@@ -101,7 +102,7 @@ export function MyStatusChip({ status }: { status: string | null }) {
   return (
     <Tooltip content={tip} variant="rich" placement="top">
       <span className="inline-flex">
-        <Pill outline dot={style.dot}>
+        <Pill dot={style.dot}>
           {style.label}
         </Pill>
       </span>
@@ -214,7 +215,7 @@ export function OfferingCard({
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
               {pendingCount != null && pendingCount > 0 && (
-                <Pill size="sm" tone="accent">
+                <Pill dot="active">
                   {pendingCount} to review
                 </Pill>
               )}

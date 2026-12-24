@@ -158,7 +158,7 @@ function MemberRow({ member }: { member: Team["members"][number] }) {
         <div className="truncate text-xs text-os-grey">{member.domain}</div>
       </div>
       {member.level === "P3" && (
-        <Pill tone="accent" size="sm" className="flex-shrink-0">
+        <Pill dot="active" className="flex-shrink-0">
           Mentor
         </Pill>
       )}

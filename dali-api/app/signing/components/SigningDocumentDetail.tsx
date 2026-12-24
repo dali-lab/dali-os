@@ -489,7 +489,7 @@ export function SigningDocumentDetail() {
           <InfoTip content="When on, a mentee must countersign this agreement after their mentor signs it. Add a Mentee signature field to the body (Insert row)." />
         </span>
       )}
-      <Pill size="sm">slug: {document.slug}</Pill>
+      <Pill>slug: {document.slug}</Pill>
     </>
   );
 
@@ -675,7 +675,7 @@ export function SigningDocumentDetail() {
                       <>
                         <Tooltip content="This version is already in force. Signatories are tracked in the panel below." variant="rich">
                           <span className="cursor-default select-none">
-                            <Pill tone="accent">
+                            <Pill dot="active">
                               <Zap className="w-4 h-4" /> In force
                             </Pill>
                           </span>
@@ -831,7 +831,7 @@ export function BindingsPanel() {
                 {context} · v{b.version.versionNumber}
               </p>
               {b.rescindedAt ? (
-                <Pill size="xs" tone="warning">Rescinded</Pill>
+                <Pill dot="waiting">Rescinded</Pill>
               ) : isMemberScope(b.scopeKey) && !document.archivedAt ? (
                 <Button variant="secondary" size="sm" onClick={() => void rescind(b.id, context)}>
                   <Undo2 className="w-3.5 h-3.5" /> Rescind

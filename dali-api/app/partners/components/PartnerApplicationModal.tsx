@@ -42,7 +42,7 @@ import { MeetingsTab } from "./application/MeetingsTab";
 import { EvaluationTab } from "./application/EvaluationTab";
 import { EmailTab } from "./application/EmailTab";
 import { PropertyRail } from "./application/PropertyRail";
-import { STAGE_TONE } from "./application/rail";
+import { STAGE_TONE } from "../lib/partner-home";
 import { StageActions } from "./application/StageActions";
 import { DeleteApplicationButton } from "./application/DeleteApplicationButton";
 import { SowTab } from "./application/SowTab";

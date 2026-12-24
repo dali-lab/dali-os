@@ -1,3 +1,4 @@
+import type { StatusMeaning } from "~/lib/status-meaning";
 import { useState, useEffect } from "react";
 import { useRevalidator } from "react-router";
 import { Plus, Trash2 } from "lucide-react";
@@ -6,7 +7,7 @@ import { useToast } from "~/components/ui/toast";
 import { Select, Tooltip } from "~/components/ui/floating";
 import { buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
-import { Pill, type PillTone } from "~/components/ui/Pill";
+import { Pill } from "~/components/ui/Pill";
 import { ReviewModal } from "~/hiring/components/domain-lead/ReviewModal";
 import type { DomainAppReview, CycleReviewerRow, RubricCriterionRow } from "~/hiring/components/domain-lead/table-shared";
 
@@ -118,8 +119,8 @@ export function ReviewerAssignmentCell({ domainApplicationId, reviews, cycleRevi
           ? `${m.firstName} ${m.lastName}`
           : m?.daliEmail ?? "Reviewer";
         const status = getReviewStatus(r);
-        const dot: PillTone =
-          status === "submitted" ? "success" : status === "inProgress" ? "warning" : "neutral";
+        const dot: StatusMeaning =
+          status === "submitted" ? "done" : status === "inProgress" ? "active" : "queued";
         const recommendation = r.overallRecommendation ? `, recommends ${r.overallRecommendation.toLowerCase()}` : "";
         const tooltip =
           status === "submitted"

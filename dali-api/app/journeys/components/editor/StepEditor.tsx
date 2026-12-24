@@ -1,3 +1,4 @@
+import { Pill } from "~/components/ui/Pill";
 import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
 import type { LabStep } from "~/journeys/lib/types";
 import { IconButton } from "~/components/ui/IconButton";
@@ -29,9 +30,8 @@ export function StepEditor({
           Step {index + 1}
           {passesWithStarter && step.check.trim() && (
             <Tooltip content="Learners won't need to change anything to pass it.">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-os-amber/15 px-2 py-0.5 font-normal text-os-amber">
-                <span className="h-1.5 w-1.5 rounded-full bg-os-amber" aria-hidden />
-                Already passes with starter code
+              <span>
+                <Pill dot="waiting">Already passes with starter code</Pill>
               </span>
             </Tooltip>
           )}

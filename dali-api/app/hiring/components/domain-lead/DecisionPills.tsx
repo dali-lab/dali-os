@@ -34,7 +34,7 @@ export function DecisionPillBadge({ pill, isCurrent = false }: { pill: DecisionP
   return (
     <Tooltip content={tooltip} variant="rich">
       <span aria-label={tooltip} className={cn("inline-flex rounded-full", STAGE_TREATMENT[pill.stage], accent)}>
-        <Pill dot={DECISION_TONES[pill.type] ?? "neutral"}>
+        <Pill dot={DECISION_TONES[pill.type] ?? "unset"}>
           {baseLabel}{rankSuffix}{stageSuffix}
         </Pill>
       </span>
@@ -58,7 +58,7 @@ export function PrePipelinePillBadge({ pill }: { pill: PrePipelinePill }) {
   return (
     <Tooltip content={PRE_PIPELINE_TOOLTIPS[pill]} variant="rich">
       <span aria-label={PRE_PIPELINE_TOOLTIPS[pill]} className="inline-flex">
-        <Pill dot="neutral">{PRE_PIPELINE_LABELS[pill]}</Pill>
+        <Pill dot="unset">{PRE_PIPELINE_LABELS[pill]}</Pill>
       </span>
     </Tooltip>
   );

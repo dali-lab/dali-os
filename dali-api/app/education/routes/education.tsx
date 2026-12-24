@@ -34,7 +34,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 export function StatusPill({ status }: { status: string }) {
   const notice = applicationNotice(status);
   return (
-    <Pill size="sm" dot={notice?.dot ?? "neutral"}>
+    <Pill dot={notice?.dot ?? "unset"}>
       {notice?.label ?? status}
     </Pill>
   );

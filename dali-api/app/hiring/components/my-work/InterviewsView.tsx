@@ -138,7 +138,7 @@ export function InterviewsView({
               <Link to={`/hiring/interviews/${interview.id}`} className={buttonClasses('secondary')}>
                 View notes
               </Link>
-              <Pill dot={interview.status === 'Completed' ? 'success' : 'warning'}>
+              <Pill dot={interview.status === 'Completed' ? 'done' : 'queued'}>
                 {interview.status === 'Completed' ? 'Completed' : 'Needs recommendation'}
               </Pill>
             </>

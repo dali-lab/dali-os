@@ -47,8 +47,8 @@ export function ExpenseList({
               </span>
               <span className="hidden w-32 shrink-0 truncate text-xs text-os-grey sm:block">{r.categoryLabel ?? "No category"}</span>
               <span className="hidden w-36 shrink-0 truncate text-xs text-os-grey md:block">{r.cardLabel ?? (r.paidWith === "OWN_CARD" ? "Personal card" : "")}</span>
-              {r.noReceipt && <Pill tone="warning" size="xs">No receipt</Pill>}
-              <Pill tone={pill.tone} size="sm">{pill.label}</Pill>
+              {r.noReceipt && <Pill dot="waiting">No receipt</Pill>}
+              <Pill dot={pill.tone}>{pill.label}</Pill>
               <span className="w-20 shrink-0 text-right text-sm font-medium tabular-nums text-foreground">
                 {r.totalCents === null ? "" : formatCents(r.totalCents)}
               </span>

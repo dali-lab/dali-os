@@ -532,7 +532,7 @@ function EventCard({ event: loaded, sort }: { event: AttendanceEvent; sort: Atte
 function EventHeadStatus({ event, viewer, tz }: { event: AttendanceEvent; viewer: Attendee | null; tz: string }) {
   if (event.attendanceNotTaken) {
     return (
-      <Pill size="sm" dot="neutral">
+      <Pill dot="unset">
         Attendance not taken
       </Pill>
     );

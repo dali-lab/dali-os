@@ -1,3 +1,4 @@
+import { INTERVIEW_STATUS_TONES } from "~/hiring/lib/labels";
 import { useState } from "react";
 import { Link } from "react-router";
 import { cn } from "~/lib/cn";
@@ -199,8 +200,6 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
       {u.firstName} {u.lastName}
     </Link>
   )
-  const statusTone = (status: string) =>
-    status === 'Scheduled' ? 'success' : status === 'Completed' ? 'accent' : 'neutral'
   const showDomainFilter = availableDomains.length > 1
   const showStatusFilter = availableStatuses.length > 1
   return (
@@ -255,7 +254,7 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <Pill dot={p.withdrawn ? 'danger' : 'warning'}>{pendingStatus(p)}</Pill>
+                    <Pill dot={p.withdrawn ? 'stopped' : 'waiting'}>{pendingStatus(p)}</Pill>
                     {p.withdrawn ? (
                       <button
                         type="button"
@@ -298,7 +297,7 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
                       <span className="text-sm text-os-grey">{[domainName, when].filter(Boolean).join(' · ')}</span>
                     </div>
                     <span className="inline-flex items-center gap-2">
-                      <Pill dot={statusTone(interview.status)}>{interview.status}</Pill>
+                      <Pill dot={INTERVIEW_STATUS_TONES[interview.status] ?? 'unset'}>{interview.status}</Pill>
                       {editable && (
                         <button
                           type="button"

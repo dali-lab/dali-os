@@ -53,9 +53,9 @@ describe("grantStatus", () => {
   });
 
   it("maps statuses to pill tones", () => {
-    expect(grantTone("Active")).toBe("success");
-    expect(grantTone("Closed")).toBe("neutral");
-    expect(grantTone("At risk")).toBe("warning");
+    expect(grantTone("Active")).toBe("done");
+    expect(grantTone("Closed")).toBe("unset");
+    expect(grantTone("At risk")).toBe("waiting");
   });
 });
 

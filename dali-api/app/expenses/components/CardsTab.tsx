@@ -1,9 +1,10 @@
+import type { StatusMeaning } from "~/lib/status-meaning";
 import { useState } from "react";
 import { Modal } from "~/components/Modal";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
-import { Pill, type PillTone } from "~/components/ui/Pill";
+import { Pill } from "~/components/ui/Pill";
 import { Segmented } from "~/components/ui/Segmented";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
@@ -32,15 +33,15 @@ export type CardsTabData = {
   groups: GroupRow[];
 };
 
-export const CHARGE_PILL: Record<ChargeRow["state"], { label: string; tone: PillTone }> = {
-  needs_receipt: { label: "Needs a receipt", tone: "warning" },
-  matched: { label: "Matched", tone: "success" },
-  waiting: { label: "Waiting on review", tone: "warning" },
-  refund: { label: "Refund", tone: "neutral" },
+export const CHARGE_PILL: Record<ChargeRow["state"], { label: string; tone: StatusMeaning }> = {
+  needs_receipt: { label: "Needs a receipt", tone: "waiting" },
+  matched: { label: "Matched", tone: "done" },
+  waiting: { label: "Waiting on review", tone: "waiting" },
+  refund: { label: "Refund", tone: "unset" },
 };
 
-export function chargePill(charge: Pick<ChargeRow, "state" | "canReview">): { label: string; tone: PillTone } {
-  return charge.state === "waiting" && charge.canReview ? { label: "Waiting on you", tone: "warning" } : CHARGE_PILL[charge.state];
+export function chargePill(charge: Pick<ChargeRow, "state" | "canReview">): { label: string; tone: StatusMeaning } {
+  return charge.state === "waiting" && charge.canReview ? { label: "Waiting on you", tone: "waiting" } : CHARGE_PILL[charge.state];
 }
 
 export function CardsTab({
@@ -234,7 +235,7 @@ export function CardsTab({
                 <span className="min-w-0 flex-1 truncate text-foreground">{c.label}</span>
                 <span className="font-mono text-xs text-os-grey">{c.chartString ?? ""}</span>
                 {c.archived ? (
-                  <Pill size="xs">Archived</Pill>
+                  <Pill>Archived</Pill>
                 ) : (
                   <>
                     <Button size="sm" variant="ghost" onClick={() => setCategoryModal({ category: c })}>Edit</Button>
@@ -351,7 +352,7 @@ function ChargeItem({
           {charge.state === "matched" && <Button size="sm" variant="ghost" disabled={busy} onClick={onUnmatch}>Unmatch</Button>}
         </span>
       )}
-      <Pill tone={pill.tone} size="sm">{pill.label}</Pill>
+      <Pill dot={pill.tone}>{pill.label}</Pill>
       <span className="w-20 shrink-0 text-right text-sm font-medium tabular-nums text-foreground">{formatCents(charge.amountCents)}</span>
     </li>
   );
@@ -389,7 +390,7 @@ function PendingExpenseItem({
           options={charges.map((c) => ({ value: c.id, label: `${c.merchant} · ${formatCents(c.amountCents)} · ${formatDay(c.postedAt)}` }))}
         />
       )}
-      <Pill tone="success" size="sm">Reviewed</Pill>
+      <Pill dot="done">Reviewed</Pill>
       <span className="w-20 shrink-0 text-right text-sm font-medium tabular-nums text-foreground">
         {expense.totalCents === null ? "" : formatCents(expense.totalCents)}
       </span>

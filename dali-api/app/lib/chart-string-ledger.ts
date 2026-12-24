@@ -1,3 +1,4 @@
+import type { StatusMeaning } from "~/lib/status-meaning";
 import type { ChartStringIssue } from "~/lib/chart-string";
 
 export type LedgerStatus = "ok" | "warning" | "not_found" | "unavailable";
@@ -52,10 +53,10 @@ export function grantStatus(projectStatus: string, awardStatus: string): GrantSt
   return "Active";
 }
 
-export function grantTone(status: GrantStatus): "success" | "warning" | "neutral" {
-  if (status === "Active") return "success";
-  if (status === "Closed") return "neutral";
-  return "warning";
+export function grantTone(status: GrantStatus): StatusMeaning {
+  if (status === "Active") return "done";
+  if (status === "Closed") return "unset";
+  return "waiting";
 }
 
 const DATE_FMT = new Intl.DateTimeFormat("en-US", {

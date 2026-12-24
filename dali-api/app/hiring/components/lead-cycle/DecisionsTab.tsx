@@ -1,3 +1,4 @@
+import { DECISION_TONES } from "~/hiring/lib/labels";
 import { useState } from "react";
 import { Eye } from "lucide-react";
 import { cn } from "~/lib/cn";
@@ -286,8 +287,6 @@ export function DecisionList({ kind, decisions, ctx }: { kind: DecisionSlice; de
       </>
     );
   };
-  const typeTone = (type: string) =>
-    type === "Accepted" ? "success" : type === "Waitlisted" ? "warning" : type === "Rejected" ? "neutral" : "accent";
   const showDomainFilter = availableDomains.length > 1;
   const showTypeFilter = availableTypes.length > 1;
   const previewed = previewDecisionId ? scoped.find((x) => x.id === previewDecisionId) : undefined;
@@ -375,7 +374,7 @@ export function DecisionList({ kind, decisions, ctx }: { kind: DecisionSlice; de
                       onChange={(termId) => setStartTerm(d, termId)}
                     />
                   )}
-                  {kind !== "invites" && <Pill dot={typeTone(d.type)}>{d.type}</Pill>}
+                  {kind !== "invites" && <Pill dot={DECISION_TONES[d.type] ?? "unset"}>{d.type}</Pill>}
                   {d.stage === "Draft" && <Pill>Draft</Pill>}
                   {rowActions(d)}
                 </div>

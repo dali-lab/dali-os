@@ -40,7 +40,6 @@ function render(c: PartnerCardModel, staleDays = 14) {
       null,
       createElement(PartnerCard, {
         card: c,
-        accentEdge: "#ff0000",
         staleDays,
         isDragging: false,
         onOpen: () => {},

@@ -101,9 +101,9 @@ export function ConfidentialityAgreementPicker({
           )}
         </Form>
       )}
-      {!currentBinding && !editing && <Pill tone="warning">No agreement, cycle data is hidden</Pill>}
+      {!currentBinding && !editing && <Pill dot="waiting">No agreement, cycle data is hidden</Pill>}
       {removeBlocked && (
-        <Pill tone="warning">People have signed this agreement, so it can only be changed to another version.</Pill>
+        <Pill dot="waiting">People have signed this agreement, so it can only be changed to another version.</Pill>
       )}
     </SetupCard>
   );

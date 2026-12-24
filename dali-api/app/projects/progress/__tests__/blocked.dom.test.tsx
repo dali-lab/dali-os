@@ -110,7 +110,7 @@ describe("Blocked mark on the Board", () => {
   it("colors each blocker's status in the tooltip", async () => {
     await mount("/");
     await hoverList(cardOf("Ranger admin")!.querySelector<HTMLElement>("[data-blocked-mark]")!);
-    expect([...document.querySelectorAll("[role=tooltip] li")].map(dotOf)).toEqual(["progress", "todo"]);
+    expect([...document.querySelectorAll("[role=tooltip] li")].map(dotOf)).toEqual(["active", "queued"]);
   });
 
   it("shows no mark on an unblocked card or when the blocker is done", async () => {

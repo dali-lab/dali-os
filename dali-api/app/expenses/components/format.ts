@@ -1,23 +1,23 @@
-import type { PillTone } from "~/components/ui/Pill";
+import type { StatusMeaning } from "~/lib/status-meaning";
 import type { ExpenseStatusValue } from "../lib/status";
 
 export type PaidWithValue = "STAFF_CARD" | "OWN_CARD";
 
 type StatusInput = { status: ExpenseStatusValue; paidWith: PaidWithValue | null; matched?: boolean };
 
-export function statusPill({ status, paidWith, matched }: StatusInput): { label: string; tone: PillTone } {
+export function statusPill({ status, paidWith, matched }: StatusInput): { label: string; tone: StatusMeaning } {
   switch (status) {
     case "DRAFT":
-      return { label: "Draft", tone: "neutral" };
+      return { label: "Draft", tone: "unset" };
     case "SUBMITTED":
-      return { label: paidWith === "STAFF_CARD" ? "Waiting on review" : "Waiting on approval", tone: "warning" };
+      return { label: paidWith === "STAFF_CARD" ? "Waiting on review" : "Waiting on approval", tone: "waiting" };
     case "RETURNED":
-      return { label: "Returned", tone: "danger" };
+      return { label: "Returned", tone: "stopped" };
     case "PAID":
-      return { label: "Paid", tone: "success" };
+      return { label: "Paid", tone: "done" };
     case "APPROVED":
-      if (paidWith === "STAFF_CARD") return { label: matched ? "Matched" : "Reviewed", tone: "success" };
-      return { label: "Approved, not paid yet", tone: "accent" };
+      if (paidWith === "STAFF_CARD") return { label: matched ? "Matched" : "Reviewed", tone: "done" };
+      return { label: "Approved, not paid yet", tone: "active" };
   }
 }
 

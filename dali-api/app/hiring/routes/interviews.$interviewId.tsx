@@ -476,7 +476,7 @@ export default function InterviewDetailPage() {
         statusSlot={
           <>
             <PresenceBar />
-            <Pill dot={isCompleted ? 'success' : INTERVIEW_STATUS_TONES[interview.status] ?? 'neutral'}>
+            <Pill dot={isCompleted ? 'done' : INTERVIEW_STATUS_TONES[interview.status] ?? 'unset'}>
               {isCompleted ? 'Completed' : interview.status}
             </Pill>
           </>

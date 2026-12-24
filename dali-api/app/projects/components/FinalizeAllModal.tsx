@@ -1,3 +1,4 @@
+import { type StatusMeaning, STATUS_DOT as STATUS_DOT_CLASS } from "~/lib/status-meaning";
 import { useMemo, useState } from "react";
 import { useRevalidator } from "react-router";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -6,7 +7,6 @@ import { modalCardClass } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { IconButton } from "~/components/ui/IconButton";
-import { DOT_TONES, type PillTone } from "~/components/ui/Pill";
 import { cn } from "~/lib/cn";
 import { PairingReviewPanel } from "~/mentorship/components/PairingReviewPanel";
 import type { FinalizeStatus } from "../lib/staffing-board";
@@ -36,13 +36,13 @@ const STEP_LABELS: Record<Step, string> = {
 };
 const STEP_ORDER = Object.keys(STEP_LABELS) as Step[];
 
-const STEP_DOT: Record<StepResult["status"], PillTone> = { ok: "success", skipped: "neutral", error: "danger" };
+const STEP_DOT: Record<StepResult["status"], StatusMeaning> = { ok: "done", skipped: "unset", error: "stopped" };
 
 const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 const assignmentsOk = (o: ProjectOutcome) => !o.error && o.results?.results?.assignments?.status === "ok";
 
-function Dot({ tone }: { tone: PillTone }) {
-  return <span className={cn("h-2 w-2 shrink-0 rounded-full", DOT_TONES[tone])} aria-hidden />;
+function Dot({ tone }: { tone: StatusMeaning }) {
+  return <span className={cn("h-2 w-2 shrink-0 rounded-full", STATUS_DOT_CLASS[tone])} aria-hidden />;
 }
 
 export function FinalizeAllModal({

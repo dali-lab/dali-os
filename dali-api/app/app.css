@@ -240,6 +240,15 @@
   --color-os-tab-hover:    color-mix(in srgb, var(--color-os-fg) 8%, transparent);
   --color-os-switch-thumb: #40404c;
 
+  /* A status is a grey tag with one of these dots (lib/status-meaning.ts). */
+  --color-os-tag:          rgba(255, 255, 255, 0.09);
+  --color-os-dot-unset:    #9a9aa8;
+  --color-os-dot-queued:   #a48bf0;
+  --color-os-dot-active:   #2fc7c4;
+  --color-os-dot-waiting:  #f2b84b;
+  --color-os-dot-done:     #6ccb95;
+  --color-os-dot-stopped:  #ff6b6b;
+
   --radius-os-card: 12px;
   --radius-os-item: 8px;
 
@@ -1527,6 +1536,13 @@ html.light .os-shell,
      keeps the navy and gives up the density. */
   --color-os-overlay:      rgba(19, 41, 58, 0.38);
   --color-os-switch-thumb: #ffffff;
+  --color-os-tag:          #dfe6ee;
+  --color-os-dot-unset:    #6d7f91;
+  --color-os-dot-queued:   #7c5ce0;
+  --color-os-dot-active:   #00908e;
+  --color-os-dot-waiting:  #a86400;
+  --color-os-dot-done:     #23875b;
+  --color-os-dot-stopped:  #c0362f;
 
   /* Light takes the same three hues at mid tone: vivid enough to be a plate
      rather than a wash, light enough not to be a slab on a page this pale.
@@ -1656,51 +1672,12 @@ html.os-shell {
   --color-os-tab: color-mix(in srgb, var(--mode-accent, #8fb6f2) 24%, transparent);
   --color-os-tab-hover: color-mix(in srgb, var(--color-os-fg) 8%, transparent);
 
-  /* Kanban column headers: a tint of the stage hue, not the 0.8-alpha band,
-     so five solid bands don't compete with the area accent. Read only through
-     osStatusAccent(); the hiring views that share --os-status-* keep bands. */
-  --os-status-backlog-header:   color-mix(in srgb, var(--os-status-backlog-edge) 40%, var(--color-os-card));
-  --os-status-todo-header:      color-mix(in srgb, var(--os-status-todo-edge) 22%, var(--color-os-card));
-  --os-status-progress-header:  color-mix(in srgb, var(--os-status-progress-edge) 22%, var(--color-os-card));
-  --os-status-review-header:    color-mix(in srgb, var(--os-status-review-edge) 22%, var(--color-os-card));
-  --os-status-done-header:      color-mix(in srgb, var(--os-status-done-edge) 22%, var(--color-os-card));
-  --os-status-cancelled-header: color-mix(in srgb, var(--os-status-cancelled-edge) 50%, var(--color-os-card));
-  /* The dark inks are chosen against the band (near-black on amber and
-     green), so on a dark tint the title takes the light tone instead. */
-  --os-status-todo-header-ink:      var(--os-epic-title);
-  --os-status-progress-header-ink:  var(--os-story-title);
-  --os-status-review-header-ink:    var(--os-task-title);
-  --os-status-done-header-ink:      var(--os-status-done-edge);
-  /* The backlog edge is the grey of its own header and vanishes as a dot. */
-  --os-status-backlog-dot:          #9a9aa8;
 }
 html.light .os-shell,
 html.light.os-shell {
   --os-accent-ink: var(--mode-accent-ink, #2f5fb5);
   --color-os-tab: color-mix(in srgb, var(--mode-accent, #8fb6f2) var(--mode-tab-mix, 36%), transparent);
   --color-os-tab-hover: color-mix(in srgb, var(--color-os-fg) 4%, transparent);
-  --os-status-backlog-header:   color-mix(in srgb, var(--os-status-backlog-fill) 40%, var(--color-os-card));
-  --os-status-todo-header:      color-mix(in srgb, var(--os-status-todo-fill) 28%, var(--color-os-card));
-  --os-status-progress-header:  color-mix(in srgb, var(--os-status-progress-fill) 28%, var(--color-os-card));
-  --os-status-review-header:    color-mix(in srgb, var(--os-status-review-fill) 30%, var(--color-os-card));
-  --os-status-done-header:      color-mix(in srgb, var(--os-status-done-fill) 30%, var(--color-os-card));
-  --os-status-cancelled-header: color-mix(in srgb, var(--os-status-cancelled-fill) 40%, var(--color-os-card));
-  --os-status-todo-header-ink:      var(--os-status-todo-ink);
-  --os-status-progress-header-ink:  var(--os-status-progress-ink);
-  --os-status-review-header-ink:    var(--os-status-review-ink);
-  --os-status-done-header-ink:      var(--os-status-done-ink);
-  --os-status-backlog-dot:          var(--os-status-backlog-edge);
-}
-
-.os-board-title::before {
-  content: "";
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-right: 8px;
-  border-radius: 9999px;
-  vertical-align: 1px;
-  background: var(--os-board-dot);
 }
 
 /* The nav is a plane, and on paper a plane wants an edge. In dark the tone

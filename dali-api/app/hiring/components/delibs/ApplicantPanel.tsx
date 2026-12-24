@@ -105,7 +105,7 @@ function ApplicantPanelBody({
             {data.decisions?.length > 0 && (
               <>
                 {" · "}
-                <Pill dot={DECISION_TONES[data.decisions[0].type] ?? "neutral"}>
+                <Pill dot={DECISION_TONES[data.decisions[0].type] ?? "unset"}>
                   {data.decisions[0].type} ({STAGE_LABELS[data.decisions[0].stage] ?? data.decisions[0].stage})
                 </Pill>
               </>
@@ -343,13 +343,13 @@ export function ReviewsSection({
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-medium text-foreground">{name}</span>
                     {isSubmitted ? (
-                      <Pill dot="success">Submitted</Pill>
+                      <Pill dot="done">Submitted</Pill>
                     ) : (
-                      <Pill dot="warning">In progress</Pill>
+                      <Pill dot="active">In progress</Pill>
                     )}
                   </div>
                   {review.overallRecommendation && (
-                    <Pill dot={RECOMMENDATION_TONES[review.overallRecommendation] ?? "neutral"}>
+                    <Pill dot={RECOMMENDATION_TONES[review.overallRecommendation] ?? "unset"}>
                       {review.overallRecommendation}
                     </Pill>
                   )}
@@ -430,7 +430,7 @@ function InterviewSection({ interview }: { interview: any | null }) {
             {new Date(interview.startTime).toLocaleDateString(undefined, { month: "short", day: "numeric" })}{" "}
             {new Date(interview.startTime).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
           </span>
-          <Pill dot={INTERVIEW_STATUS_TONES[interview.status] ?? "neutral"}>{interview.status}</Pill>
+          <Pill dot={INTERVIEW_STATUS_TONES[interview.status] ?? "unset"}>{interview.status}</Pill>
         </div>
         {interview.recommendation && (
           <div className="text-sm">
@@ -505,7 +505,7 @@ function DecisionsSection({ decisions }: { decisions: any[] }) {
           <div key={d.id} className="text-sm">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Pill dot={DECISION_TONES[d.type] ?? "neutral"}>{d.type}</Pill>
+                <Pill dot={DECISION_TONES[d.type] ?? "unset"}>{d.type}</Pill>
                 <span className="text-xs text-muted-foreground">
                   {STAGE_LABELS[d.stage] ?? d.stage}
                 </span>

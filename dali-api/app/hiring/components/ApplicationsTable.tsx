@@ -1,3 +1,4 @@
+import type { StatusMeaning } from "~/lib/status-meaning";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { Link, useNavigate } from "react-router";
 import { LoadMore } from "~/components/ui/Pager";
@@ -14,10 +15,10 @@ function formatDate(iso: string): string {
   });
 }
 
-const STATUS_TONE: Record<string, string> = {
-  Submitted: "bg-os-green/15 text-os-green",
-  Draft: "bg-os-container text-os-grey",
-  Withdrawn: "bg-os-amber/15 text-os-amber",
+const STATUS_DOT: Record<string, StatusMeaning> = {
+  Submitted: "active",
+  Draft: "unset",
+  Withdrawn: "unset",
 };
 
 const SORT_DIRECTIONS = [
@@ -110,20 +111,13 @@ export function ApplicationsTable({
               </td>
               <td className="px-6 py-3.5 text-foreground">{r.domain}</td>
               <td className="px-6 py-3.5">
-                <span
-                  className={cn(
-                    "inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold",
-                    STATUS_TONE[r.status] ?? STATUS_TONE.Draft,
-                  )}
-                >
-                  {r.status}
-                </span>
+                <Pill dot={STATUS_DOT[r.status] ?? "unset"}>{r.status}</Pill>
               </td>
               {columns.some((c) => c.key === "submittedAt") && (
                 <td className="px-6 py-3.5 text-os-grey">
                   <span className="inline-flex items-center gap-2">
                     {r.submittedAt ? formatDate(r.submittedAt) : "—"}
-                    {r.lateBy && <Pill dot="warning">{r.lateBy}</Pill>}
+                    {r.lateBy && <Pill dot="waiting">{r.lateBy}</Pill>}
                   </span>
                 </td>
               )}

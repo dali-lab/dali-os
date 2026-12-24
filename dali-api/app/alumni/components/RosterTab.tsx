@@ -1,3 +1,4 @@
+import type { StatusMeaning } from "~/lib/status-meaning";
 import { useMemo, useState } from "react";
 import { useRevalidator } from "react-router";
 import { ListFilter, Send, SlidersHorizontal } from "lucide-react";
@@ -6,7 +7,7 @@ import { useOsChrome } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
-import { Pill, type PillTone } from "~/components/ui/Pill";
+import { Pill } from "~/components/ui/Pill";
 import { SortableTh } from "~/components/ui/SortableTh";
 import { Select } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
@@ -38,12 +39,12 @@ import {
 } from "~/alumni/lib/roster-rows";
 import { plural, postRosterAction, type NewLinksResponse } from "~/alumni/lib/roster-client";
 
-const STAGE_DOTS: Record<RosterStage, PillTone> = {
-  notInvited: "neutral",
-  invited: "accent",
-  linkExpired: "warning",
-  signedIn: "accent",
-  onboarded: "success",
+const STAGE_DOTS: Record<RosterStage, StatusMeaning> = {
+  notInvited: "unset",
+  invited: "queued",
+  linkExpired: "waiting",
+  signedIn: "active",
+  onboarded: "done",
 };
 
 const TH = "px-4 py-2.5 text-left text-xs font-medium text-muted-foreground";
@@ -256,12 +257,12 @@ export function RosterTab({ rows }: { rows: RosterRow[] }) {
                   <div className="flex flex-wrap items-center gap-2">
                     <span data-testid="roster-name" className="font-medium text-foreground">{r.name}</span>
                     {r.classYear && <span className="text-xs text-muted-foreground">{r.classYear}</span>}
-                    {r.dartmouthOnly && <Pill size="xs">Dartmouth address only</Pill>}
+                    {r.dartmouthOnly && <Pill>Dartmouth address only</Pill>}
                   </div>
                 </td>
                 {columns.stage && (
                   <td className={TD}>
-                    <Pill size="sm" dot={STAGE_DOTS[r.stage]}>{ROSTER_STAGE_LABELS[r.stage]}</Pill>
+                    <Pill dot={STAGE_DOTS[r.stage]}>{ROSTER_STAGE_LABELS[r.stage]}</Pill>
                   </td>
                 )}
                 {columns.contact && <td className={cn(TD, "text-muted-foreground")}>{r.contactEmail ?? "No address"}</td>}

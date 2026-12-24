@@ -1,3 +1,4 @@
+import type { StatusMeaning } from "~/lib/status-meaning";
 import { termCodeLabel } from "~/lib/display";
 import { labWeeks, utcDayMs } from "~/lib/lab-weeks.shared";
 import type { PartnerStage } from "./partner-application";
@@ -129,11 +130,11 @@ export function milestoneLine(
   return `Next: ${milestone.title} on ${formatShortDay(new Date(milestone.startsOn))}`;
 }
 
-export const STAGE_TONE: Record<PartnerStage, "neutral" | "accent" | "success" | "danger"> = {
-  Backlog: "neutral",
-  New: "neutral",
-  Interview: "accent",
-  Deciding: "accent",
-  Accepted: "success",
-  Rejected: "danger",
+export const STAGE_TONE: Record<PartnerStage, StatusMeaning> = {
+  Backlog: "unset",
+  New: "active",
+  Interview: "queued",
+  Deciding: "waiting",
+  Accepted: "done",
+  Rejected: "stopped",
 };

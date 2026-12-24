@@ -145,7 +145,7 @@ export function NeonBranchUsageTable({ rows }: { rows: NeonBranchUsage[] }) {
             <td className="truncate px-3 py-1.5 font-mono text-foreground">
               {b.name}
               {b.preview && (
-                <Pill tone="warning" size="xs" className="ml-1.5 font-sans">
+                <Pill dot="waiting" className="ml-1.5 font-sans">
                   preview
                 </Pill>
               )}

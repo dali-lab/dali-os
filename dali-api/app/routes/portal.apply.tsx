@@ -770,17 +770,17 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
             <h2 className={cn(chrome.pageTitle, "max-sm:break-words max-sm:max-w-full")}>{cycleName} application</h2>
             <div className="flex shrink-0 flex-wrap items-center gap-3 sm:flex-nowrap">
               {submitting ? (
-                <Pill outline>Submitting...</Pill>
+                <Pill>Submitting...</Pill>
               ) : Object.keys(wordCountErrors).length > 0 ? (
-                <Pill outline dot="danger">Action required</Pill>
+                <Pill dot="stopped">Action required</Pill>
               ) : Object.keys(urlWarnings).length > 0 ? (
-                <Pill outline dot="warning">Action required</Pill>
+                <Pill dot="waiting">Action required</Pill>
               ) : isAlreadySubmitted && notSubmittedDomainNames.length > 0 ? (
-                <Pill outline dot="warning">Not submitted: {notSubmittedDomainNames.join(", ")}</Pill>
+                <Pill dot="waiting">Not submitted: {notSubmittedDomainNames.join(", ")}</Pill>
               ) : isAlreadySubmitted ? (
-                <Pill outline dot="success">Submitted</Pill>
+                <Pill dot="done">Submitted</Pill>
               ) : (
-                <Pill outline dot="neutral">Draft</Pill>
+                <Pill dot="unset">Draft</Pill>
               )}
               {waitlistedButton}
             </div>

@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { Link, useRevalidator } from 'react-router'
 import type { DragEndEvent } from '@dnd-kit/core'
 import { KanbanBoard, type KanbanColumn } from '~/components/board/KanbanBoard'
+import { BOARD_CARD_CLASS } from '~/components/board/column'
+import { cn } from '~/lib/cn'
 import { Pill } from '~/components/ui/Pill'
-import { RECOMMENDATION_TONES } from '~/hiring/lib/labels'
+import { RECOMMENDATION_TONES, REVIEW_STATUS_TONES } from '~/hiring/lib/labels'
 import { CheckCircle } from 'lucide-react'
 import { getReviewStatus, type ReviewStatus } from '~/hiring/lib/review-status'
 import { buttonClasses } from '~/components/ui/Button'
@@ -62,16 +64,10 @@ export function ReviewsView({
     const cards = reviews.filter((r) => getReviewStatus(r) === col.status)
     return {
       id: col.status,
-      title: <span className="text-sm font-semibold" style={{ color: token(col.token, 'ink') }}>{col.label}</span>,
+      title: col.label,
+      meaning: REVIEW_STATUS_TONES[col.status],
       cards,
-      headerExtra: (
-        <span className="rounded-full border border-current/30 px-2 py-0.5 text-xs font-medium tabular-nums">
-          {cards.length}
-        </span>
-      ),
-      className: 'flex w-full min-h-[300px] flex-col rounded-os-item bg-os-card md:flex-1',
-      headerClassName: 'flex items-center justify-between gap-2 rounded-t-os-item px-3 py-2',
-      headerStyle: { background: token(col.token, 'fill'), color: token(col.token, 'ink') },
+      className: 'w-full min-h-[300px] md:flex-1',
       listClassName: 'flex flex-1 flex-col gap-2 p-2',
       renderEmpty: () => <p className="py-6 text-center text-sm text-os-grey">{col.empty}</p>,
     }
@@ -88,13 +84,11 @@ export function ReviewsView({
       error={error}
       renderCard={(r, { isDragging, dragHandleProps }) => {
         const status = getReviewStatus(r)
-        const edge = token(COLUMNS.find((c) => c.status === status)!.token, 'edge')
         return (
           <div {...(status === 'submitted' ? dragHandleProps : {})} className={isDragging ? 'opacity-40' : undefined}>
             <ReviewCard
               review={r}
               status={status}
-              edge={edge}
               cycleName={showCycle ? r.cycleName : undefined}
               engagement={emailEngagement[r.domainApplication?.application?.userId]}
             />
@@ -105,15 +99,11 @@ export function ReviewsView({
   )
 }
 
-// Same status tokens (app.css --os-status-*) as the project task board, so a
-// column reads the same in both places and in both themes.
-const COLUMNS: { status: ReviewStatus; label: string; token: string; empty: string }[] = [
-  { status: 'notStarted', label: 'Pending', token: 'todo', empty: 'No pending reviews' },
-  { status: 'inProgress', label: 'In progress', token: 'progress', empty: 'None in progress' },
-  { status: 'submitted', label: 'Submitted', token: 'done', empty: 'No submitted reviews' },
+const COLUMNS: { status: ReviewStatus; label: string; empty: string }[] = [
+  { status: 'notStarted', label: 'Pending', empty: 'No pending reviews' },
+  { status: 'inProgress', label: 'In progress', empty: 'None in progress' },
+  { status: 'submitted', label: 'Submitted', empty: 'No submitted reviews' },
 ]
-
-const token = (name: string, part: 'fill' | 'ink' | 'edge') => `var(--os-status-${name}-${part})`
 
 const ACTION_LABEL: Record<ReviewStatus, string> = {
   notStarted: 'Start review',
@@ -124,13 +114,11 @@ const ACTION_LABEL: Record<ReviewStatus, string> = {
 function ReviewCard({
   review,
   status,
-  edge,
   cycleName,
   engagement,
 }: {
   review: any
   status: ReviewStatus
-  edge: string
   cycleName?: string
   engagement?: EngagementSummary
 }) {
@@ -138,15 +126,9 @@ function ReviewCard({
   const user = da?.application?.user
   const domain = da?.domain ?? da?.challengeVersion?.domain
   const appId = da?.applicationId ?? da?.application?.id
-  const statusToken = COLUMNS.find((c) => c.status === status)!.token
 
   return (
-    // Inline border colour: app.css's unlayered `* { border-color }` outranks
-    // Tailwind border-colour utilities (same as the task board's cards).
-    <div
-      className="flex flex-col gap-2 rounded-os-item border border-l-4 border-transparent bg-os-raised p-3"
-      style={{ borderLeftColor: edge }}
-    >
+    <div className={cn(BOARD_CARD_CLASS, "flex flex-col gap-2 p-3")}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h4 className="truncate font-medium text-foreground">
@@ -164,7 +146,7 @@ function ReviewCard({
       </div>
       {status === 'submitted' && review.overallRecommendation && (
         <span className="self-start">
-          <Pill dot={RECOMMENDATION_TONES[review.overallRecommendation] ?? 'neutral'}>
+          <Pill dot={RECOMMENDATION_TONES[review.overallRecommendation] ?? 'unset'}>
             {review.overallRecommendation}
           </Pill>
         </span>
@@ -172,18 +154,7 @@ function ReviewCard({
       {appId && (
         <Link
           to={`/hiring/reviewer/application/${appId}`}
-          className={buttonClasses(
-            status === 'submitted' ? 'secondary' : 'primary',
-            "md",
-            status === 'submitted' ? 'w-full' : 'w-full hover:brightness-110',
-          )}
-          // The action wears its column's status colour (the same fill/ink the
-          // header uses); inline so it outranks the os primary-accent rule.
-          style={
-            status === 'submitted'
-              ? undefined
-              : { background: token(statusToken, 'fill'), color: token(statusToken, 'ink') }
-          }
+          className={buttonClasses(status === 'submitted' ? 'secondary' : 'primary', 'md', 'w-full')}
         >
           {ACTION_LABEL[status]}
         </Link>

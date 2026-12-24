@@ -193,7 +193,7 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
             />
             {carry && (
               <span className="shrink-0 text-[11px] font-bold">
-                <BoardCardChip tone={carry.heavy ? "bad" : "warn"} title="Moved from an earlier sprint">
+                <BoardCardChip dot={carry.heavy ? "stopped" : "waiting"} title="Moved from an earlier sprint">
                   {carry.label}
                 </BoardCardChip>
               </span>

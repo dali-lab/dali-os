@@ -155,7 +155,7 @@ export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
               <CalendarCheck className="h-4 w-4" aria-hidden />
               Room bookings
               {pendingRooms > 0 && (
-                <Pill size="sm" tone="warning">
+                <Pill dot="waiting">
                   {pendingRooms} pending
                 </Pill>
               )}

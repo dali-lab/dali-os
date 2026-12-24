@@ -1,3 +1,4 @@
+import type { StatusMeaning } from "~/lib/status-meaning";
 import { useState } from "react";
 import { applicationReferenceLabels } from "~/hiring/lib/application-reference-labels.server";
 import { redirect, useLoaderData } from "react-router";
@@ -29,7 +30,7 @@ import {
   ApplicationTimeline,
   StageMoveControl,
 } from "~/hiring/components/ApplicationTimeline";
-import { Pill, type PillTone } from "~/components/ui/Pill";
+import { Pill } from "~/components/ui/Pill";
 import { SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
 import { buildApplicationTimeline } from "~/hiring/lib/application-timeline";
 import { findRound, groupByInterviewRound, parseTimeline } from "~/hiring/lib/cycle-timeline";
@@ -51,17 +52,17 @@ import { RECOMMENDATION_TONES } from "~/hiring/lib/labels";
 
 // One status per application, in the shared pill vocabulary: the dot carries
 // the state and the chip stays quiet.
-const STATUS_BADGE: Record<string, { tone: PillTone; label: string }> = {
-  ApplicationOpen: { tone: "neutral", label: "Draft" },
-  Pending: { tone: "warning", label: "Pending review" },
-  Rejected: { tone: "danger", label: "Rejected" },
-  InvitedToInterview: { tone: "accent", label: "Invited to interview" },
-  InterviewScheduled: { tone: "accent", label: "Interview scheduled" },
-  PostInterviewPending: { tone: "accent", label: "Post-interview" },
-  Accepted: { tone: "success", label: "Accepted" },
-  AcceptedElsewhere: { tone: "neutral", label: "Accepted elsewhere" },
-  Waitlisted: { tone: "warning", label: "Waitlisted" },
-  Withdrawn: { tone: "neutral", label: "Withdrawn" },
+const STATUS_BADGE: Record<string, { tone: StatusMeaning; label: string }> = {
+  ApplicationOpen: { tone: "unset", label: "Draft" },
+  Pending: { tone: "waiting", label: "Pending review" },
+  Rejected: { tone: "stopped", label: "Rejected" },
+  InvitedToInterview: { tone: "queued", label: "Invited to interview" },
+  InterviewScheduled: { tone: "queued", label: "Interview scheduled" },
+  PostInterviewPending: { tone: "waiting", label: "Post-interview" },
+  Accepted: { tone: "done", label: "Accepted" },
+  AcceptedElsewhere: { tone: "unset", label: "Accepted elsewhere" },
+  Waitlisted: { tone: "waiting", label: "Waitlisted" },
+  Withdrawn: { tone: "unset", label: "Withdrawn" },
 };
 
 export const meta: Route.MetaFunction = ({ data }) => {
@@ -547,12 +548,12 @@ function ReviewCard({
         <div className="flex items-center gap-2">
           <Avatar photoUrl={review.reviewerPhotoUrl} name={name} size="sm" className="shrink-0" />
           <span className="text-sm font-medium text-foreground">{name}</span>
-          <Pill dot={isSubmitted ? "success" : "warning"}>
+          <Pill dot={isSubmitted ? "done" : "active"}>
             {isSubmitted ? "Submitted" : "In progress"}
           </Pill>
         </div>
         {review.overallRecommendation && (
-          <Pill dot={RECOMMENDATION_TONES[review.overallRecommendation] ?? "neutral"}>
+          <Pill dot={RECOMMENDATION_TONES[review.overallRecommendation] ?? "unset"}>
             {review.overallRecommendation}
           </Pill>
         )}

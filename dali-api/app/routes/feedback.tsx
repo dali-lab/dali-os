@@ -176,7 +176,7 @@ function Byline({
     <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
       <span className="font-semibold text-foreground">{name}</span>
       {alum && (
-        <Pill size="xs" tone="accent">
+        <Pill dot="active">
           Alum
         </Pill>
       )}

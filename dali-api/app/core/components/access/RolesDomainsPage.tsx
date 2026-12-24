@@ -227,7 +227,7 @@ export function RolesDomainsPage({ data }: { data: Data }) {
                   {m.access === "none" ? (
                     <span className="text-sm text-os-muted">Member</span>
                   ) : (
-                    <Pill dot={m.access === "admin" ? "accent" : "neutral"}>
+                    <Pill dot={m.access === "admin" ? "active" : "unset"}>
                       {ACCESS_OPTIONS.find((o) => o.value === m.access)?.label}
                     </Pill>
                   )}

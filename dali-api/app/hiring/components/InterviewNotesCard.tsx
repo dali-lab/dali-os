@@ -67,7 +67,7 @@ export function InterviewNotesCard({
   const start = new Date(interview.startTime);
   const end = interview.endTime != null ? new Date(interview.endTime) : null;
   const statusLabel = INTERVIEW_STATUS_LABELS[interview.status] ?? interview.status;
-  const statusTone = INTERVIEW_STATUS_TONES[interview.status] ?? "neutral";
+  const statusTone = INTERVIEW_STATUS_TONES[interview.status] ?? "unset";
   const joint =
     interview.jointNotes && !isEmptyBlocks(interview.jointNotes.blocks) ? interview.jointNotes : null;
   const interviewers = interview.interviewers ?? [];
@@ -213,7 +213,7 @@ export function InterviewNotesCard({
           </div>
           {interview.recommendation && (
             <div className="mt-2">
-              <Pill dot={RECOMMENDATION_TONES[interview.recommendation] ?? "neutral"}>
+              <Pill dot={RECOMMENDATION_TONES[interview.recommendation] ?? "unset"}>
                 {interview.recommendation}
               </Pill>
             </div>

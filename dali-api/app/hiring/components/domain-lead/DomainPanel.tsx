@@ -1,3 +1,4 @@
+import type { StatusMeaning } from "~/lib/status-meaning";
 import { useMemo, type ReactNode } from "react";
 import { cn } from "~/lib/cn";
 import { useCurrentMembers } from "~/hiring/lib/current-members";
@@ -13,7 +14,7 @@ import { useDialog } from "~/components/ui/dialog";
 import { useOsChrome } from "~/components/os-chrome";
 import { NavSection, SectionNavLayout } from "~/hiring/components/cycle-setup/SectionNav";
 import { FeedbackRequestsPanel } from "~/hiring/components/FeedbackRequestsPanel";
-import { Pill, type PillTone } from "~/components/ui/Pill";
+import { Pill } from "~/components/ui/Pill";
 import { AlertIcon, SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
 import { DomainRosterCard, type RosterPerson } from "~/hiring/components/cycle-setup/DomainRosterCard";
 import type { EngagementSummary } from "~/hiring/lib/email-engagement.server";
@@ -79,7 +80,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
       {title}
       <div className="flex flex-wrap items-center gap-2">
         {cycle?.statusUpdates[0]?.newStatus && (
-          <Pill dot={STATUS_TONES[cycle.statusUpdates[0].newStatus] ?? "neutral"}>
+          <Pill dot={STATUS_TONES[cycle.statusUpdates[0].newStatus] ?? "unset"}>
             {STATUS_LABELS[cycle.statusUpdates[0].newStatus]}
           </Pill>
         )}
@@ -182,7 +183,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
             <SetupCard
               title="Challenges"
               description="The Drive form applicants answer for this domain."
-              action={isChallengeReady ? <Pill tone="success">Ready</Pill> : <Pill tone="warning">Not ready</Pill>}
+              action={isChallengeReady ? <Pill dot="done">Ready</Pill> : <Pill dot="waiting">Not ready</Pill>}
             >
               <DraftSection
                 cycle={cycle}
@@ -221,7 +222,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
             <SetupCard
               title="Rubric"
               description="The hiring lead's general rubric applies to every application."
-              action={cycle.generalRubricVersionId ? <Pill tone="success">Set</Pill> : <Pill tone="warning">Not set</Pill>}
+              action={cycle.generalRubricVersionId ? <Pill dot="done">Set</Pill> : <Pill dot="waiting">Not set</Pill>}
             >
               {!cycle.generalRubricVersionId && (
                 <p className={os.bodyText}>Reviewers can be assigned once the hiring lead sets it.</p>
@@ -231,7 +232,7 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
             <SetupCard
               title="Rubric"
               description="What reviewers score this domain's challenge on."
-              action={currentRubricVersionId ? <Pill tone="success">Set</Pill> : <Pill tone="warning">Not set</Pill>}
+              action={currentRubricVersionId ? <Pill dot="done">Set</Pill> : <Pill dot="waiting">Not set</Pill>}
             >
               <RubricPicker
                 cycleId={cycle.id}
@@ -494,8 +495,8 @@ export function DomainPanel({ entry, title, allForms, emailEngagement }: { entry
                       ? <PrePipelinePillBadge pill={prePill} />
                       : <span className="text-xs text-muted-foreground">—</span>;
                   };
-                  const statusTone = (row: { booked: boolean; status: string }): PillTone =>
-                    !row.booked ? "warning" : row.status === "Completed" ? "success" : "accent";
+                  const statusTone = (row: { booked: boolean; status: string }): StatusMeaning =>
+                    !row.booked ? "waiting" : row.status === "Completed" ? "done" : "queued";
                   // Clicking a row opens that applicant's review/detail
                   // page — same target as the Reviews table.
                   const openReview = (row: { daId: string | undefined }) => {
@@ -638,9 +639,9 @@ export function FreeTime({ hours, hasCalendar }: { hours: number; hasCalendar?: 
       {hours > 0 ? (
         <span className="text-sm text-os-grey">{hours.toFixed(1)}h free</span>
       ) : (
-        <Pill tone="warning">No free time</Pill>
+        <Pill dot="waiting">No free time</Pill>
       )}
-      {hasCalendar === false && <Pill tone="warning">No calendar</Pill>}
+      {hasCalendar === false && <Pill dot="waiting">No calendar</Pill>}
     </span>
   );
 }

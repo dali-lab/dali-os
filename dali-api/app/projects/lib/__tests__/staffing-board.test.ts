@@ -723,13 +723,13 @@ describe("finalizeStatus", () => {
   });
 
   it.each([
-    ["nobody placed", [], { label: "Not finalized", dot: "neutral", due: false, finalized: false }],
-    ["proposed", [at("Proposed")], { label: "Not finalized", dot: "neutral", due: true, finalized: false }],
-    ["finalized", [at("Confirmed")], { label: "Finalized", dot: "success", due: false, finalized: true }],
+    ["nobody placed", [], { label: "Not finalized", dot: "unset", due: false, finalized: false }],
+    ["proposed", [at("Proposed")], { label: "Not finalized", dot: "unset", due: true, finalized: false }],
+    ["finalized", [at("Confirmed")], { label: "Finalized", dot: "done", due: false, finalized: true }],
     [
       "changed since",
       [at("Confirmed"), at("Proposed", "u2")],
-      { label: "1 change to finalize", dot: "warning", due: true, finalized: false },
+      { label: "1 change to finalize", dot: "waiting", due: true, finalized: false },
     ],
   ])("%s", (_name, assignments, expected) => {
     expect(finalizeStatus(assignments, "p1", [])).toEqual({ ...expected, blocked: null });
@@ -738,7 +738,7 @@ describe("finalizeStatus", () => {
   it("is blocked by a possible hire, whatever else is placed", () => {
     expect(finalizeStatus([at("Confirmed")], "p1", ["Ada Lovelace", "Alan Turing"])).toEqual({
       label: "2 possible hires",
-      dot: "warning",
+      dot: "waiting",
       blocked: "Accept or remove Ada Lovelace and Alan Turing to finalize",
       due: false,
       finalized: false,
