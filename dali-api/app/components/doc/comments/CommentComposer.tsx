@@ -15,6 +15,7 @@ import {
 import { TextSelection } from "@tiptap/pm/state";
 import { useState, type KeyboardEvent } from "react";
 import { Button } from "~/components/ui/Button";
+import { useToast } from "~/components/ui/toast";
 import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
 import { cn } from "~/lib/cn";
 
@@ -32,6 +33,7 @@ export function CommentComposer({
     selector: ({ editor }) => editor.isEmpty,
   });
   const [saving, setSaving] = useState(false);
+  const toast = useToast();
 
   const cancel = () => {
     comments.stopPendingComment();
@@ -50,6 +52,8 @@ export function CommentComposer({
         tr.setSelection(TextSelection.create(tr.doc, tr.selection.to));
       });
       editor.focus();
+    } catch {
+      toast.error("Couldn't save your comment. Try again.");
     } finally {
       setSaving(false);
     }
