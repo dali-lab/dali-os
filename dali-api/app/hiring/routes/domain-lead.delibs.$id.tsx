@@ -342,9 +342,12 @@ export default function DelibsKanban() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <PageTitle>
-            {round.label} · {session.domain.name}
-          </PageTitle>
+          <div className="flex flex-wrap items-center gap-3">
+            <PageTitle>
+              {round.label} · {session.domain.name}
+            </PageTitle>
+            {isClosed && <StatusTag word="Closed" />}
+          </div>
           <p className={os.bodyText}>
             {isClosed
               ? "This round is closed. Reopen it from the domain page to change it."
@@ -353,9 +356,7 @@ export default function DelibsKanban() {
         </div>
         <div className="flex items-center gap-3">
           {saving && <span className="text-sm text-muted-foreground">Saving…</span>}
-          {isClosed ? (
-            <StatusTag word="Closed" />
-          ) : (
+          {!isClosed && (
             <Button onClick={confirmClose} pending={closing}>
               Close delibs
             </Button>

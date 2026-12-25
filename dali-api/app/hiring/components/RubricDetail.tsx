@@ -65,6 +65,8 @@ function SortableCriterionRow({
   )
 }
 
+const criteriaCount = (n: number) => `${n} ${n === 1 ? "criterion" : "criteria"}`;
+
 export function RubricDetail() {
   const { rubric, collabToken } = useLoaderData<typeof loader>()
   const tz = useUserTimeZone()
@@ -401,9 +403,9 @@ export function RubricDetail() {
           </div>
         </div>
       ) : selectedVersion ? (
-        <div className="bg-card rounded-xl border border-border overflow-hidden min-h-[500px]">
+        <div className="bg-card rounded-xl border border-border overflow-hidden">
           <div className="p-6 border-b border-border">
-            <SectionHeading title={`Version ${selectedVersion.versionNumber}`} count={(selectedVersion.criteria as unknown as RubricCriterion[]).length} />
+            <SectionHeading title={`Version ${selectedVersion.versionNumber}`} hint={criteriaCount((selectedVersion.criteria as unknown as RubricCriterion[]).length)} />
             <p className="text-sm text-muted-foreground">
               Saved {formatDateTime(selectedVersion.createdAt, tz)} by {fullName(selectedVersion.createdBy)}
             </p>
