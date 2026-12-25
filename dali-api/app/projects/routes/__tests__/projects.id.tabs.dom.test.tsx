@@ -59,6 +59,8 @@ vi.mock("~/projects/progress/ProgressTab", async () => {
 });
 
 import { renderDom, click } from "~/test-utils/render";
+import { OverflowMenu } from "~/components/shell/OverflowMenu";
+import { PageBarSlotProvider } from "~/components/shell/page-bar-slot";
 import ProjectDetail from "../projects.$id";
 
 function loaderData(over: Record<string, unknown> = {}) {
@@ -81,7 +83,10 @@ function mount(search: string, over: Record<string, unknown> = {}, flags: Record
   return renderDom(
     <FeatureFlagsProvider flags={flags}>
       <MemoryRouter initialEntries={[`/projects/p1${search}`]}>
-        <Page loaderData={loaderData(over)} />
+        <PageBarSlotProvider>
+          <OverflowMenu />
+          <Page loaderData={loaderData(over)} />
+        </PageBarSlotProvider>
       </MemoryRouter>
     </FeatureFlagsProvider>,
   );
@@ -155,30 +160,28 @@ describe("project page tabs", () => {
     expect(container.querySelector('[data-testid="mentorship"]')).toBeNull();
   });
 
-  it("shows settings with no tab selected for ?tab=settings", () => {
+  it("has Settings as the last tab, and ?tab=settings opens it", () => {
     const { container } = mount("?tab=settings");
-    expect(selected(container)).toEqual([]);
+    expect(tabs(container).at(-1)?.textContent).toBe("Settings");
+    expect(selected(container)).toEqual(["Settings"]);
     expect(container.querySelector('[data-testid="settings-view"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="progress-tab"]')).toBeNull();
-    const gear = container.querySelector<HTMLElement>('button[aria-label="Settings"]')!;
-    expect(gear.getAttribute("aria-pressed")).toBe("true");
-  });
-
-  it("puts the gear outside the tablist, and opens settings from it", () => {
-    const { container } = mount("");
-    const gear = container.querySelector<HTMLElement>('button[aria-label="Settings"]')!;
-    expect(gear.closest('[role="tablist"]')).toBeNull();
-    click(gear);
-    expect(container.querySelector('[data-testid="settings-view"]')).not.toBeNull();
-    expect(selected(container)).toEqual([]);
     click(tabs(container).find((t) => t.textContent === "Drive")!);
     expect(container.querySelector('[data-testid="settings-view"]')).toBeNull();
     expect(selected(container)).toEqual(["Drive"]);
   });
 
-  it("hides the gear and ignores ?tab=settings for viewers who cannot see settings", () => {
+  it("opens the Settings tab from the page menu", () => {
+    const { container } = mount("");
+    click(container.querySelector('button[aria-label="More actions"]')!);
+    click([...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((r) => r.textContent === "Settings")!);
+    expect(selected(container)).toEqual(["Settings"]);
+  });
+
+  it("has no settings tab or row, and ignores ?tab=settings, for viewers who cannot see settings", () => {
     const { container } = mount("?tab=settings", { canViewScope: false });
-    expect(container.querySelector('button[aria-label="Settings"]')).toBeNull();
+    expect(tabs(container).map((t) => t.textContent)).not.toContain("Settings");
+    expect(container.querySelector('button[aria-label="More actions"]')).toBeNull();
     expect(container.querySelector('[data-testid="settings-view"]')).toBeNull();
     expect(selected(container)).toEqual(["Progress"]);
   });

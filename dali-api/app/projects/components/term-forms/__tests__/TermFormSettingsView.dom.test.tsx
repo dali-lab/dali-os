@@ -11,12 +11,6 @@ const post = vi.fn();
 const bindingRow = vi.fn();
 vi.mock("~/components/ui/toast", () => ({ useToast: () => toast }));
 vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm }) }));
-vi.mock("~/components/os-chrome", () => ({ modalCardClass: () => "" }));
-vi.mock("~/components/Modal", () => ({
-  Modal: ({ children }: { children: React.ReactNode }) => children,
-  ModalHeader: ({ title, subtitle }: { title: string; subtitle?: string }) =>
-    createElement("div", null, createElement("h2", null, title), createElement("p", null, subtitle)),
-}));
 vi.mock("~/forms/components/FormBindingRow", () => ({
   FormBindingRow: (props: Record<string, unknown>) => {
     bindingRow(props);
@@ -43,11 +37,11 @@ vi.mock("~/projects/lib/term-forms-client", () => ({
   TERM_FORMS_ACTION_URL: "/api/core/term-forms",
 }));
 
-import { TermFormSettingsModal, type TermFormSettingsProps } from "../TermFormSettingsModal";
+import { TermFormSettingsView, type TermFormSettingsProps } from "../TermFormSettingsView";
 
 let root: Root;
 let container: HTMLDivElement;
-const onClose = vi.fn();
+const onUndone = vi.fn();
 const onChanged = vi.fn();
 
 const props = (over: Partial<TermFormSettingsProps> = {}): TermFormSettingsProps =>
@@ -74,7 +68,7 @@ const props = (over: Partial<TermFormSettingsProps> = {}): TermFormSettingsProps
     responded: 58,
     missing: 3,
     gateAudience: null,
-    onClose,
+    onUndone,
     onChanged,
     ...over,
   }) as TermFormSettingsProps;
@@ -83,7 +77,7 @@ async function mount(p: TermFormSettingsProps) {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
-  await act(async () => root.render(createElement(TermFormSettingsModal, p)));
+  await act(async () => root.render(createElement(TermFormSettingsView, p)));
   return container;
 }
 
@@ -101,11 +95,11 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe("TermFormSettingsModal", () => {
-  it("titles the modal with the form and term", async () => {
+describe("TermFormSettingsView", () => {
+  it("names its section after the form, and the term in the form row", async () => {
     const el = await mount(props());
-    expect(el.querySelector("h2")?.textContent).toBe("Intent to work settings");
-    expect(el.textContent).toContain("Winter 2027");
+    expect(el.querySelector("section[aria-label='Intent to work settings']")).not.toBeNull();
+    expect(bindingRow.mock.lastCall![0].description).toBe("What members fill out for Winter 2027.");
   });
 
   it("changes the form through the term forms action, warning when answers are already in", async () => {
@@ -178,12 +172,12 @@ describe("TermFormSettingsModal", () => {
     expect(el.textContent).toContain("Members have already responded. To stop collecting, close the form.");
   });
 
-  it("undoes an opening after confirming, then closes", async () => {
+  it("undoes an opening after confirming, then leaves settings", async () => {
     await mount(props({ responded: 0 }));
     await act(async () => button("Undo opening").click());
     expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ title: "Undo opening Intent to work?", tone: "destructive" }));
     expect(post).toHaveBeenCalledWith({ slot: "intent-to-work", termId: "t27w", intent: "undo-open" });
-    expect(onClose).toHaveBeenCalled();
+    expect(onUndone).toHaveBeenCalled();
   });
 
   it("does nothing when the undo isn't confirmed", async () => {

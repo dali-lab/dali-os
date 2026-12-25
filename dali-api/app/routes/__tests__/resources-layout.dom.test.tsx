@@ -15,11 +15,25 @@ vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm: vi.fn(),
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("~/components/ui/toast", () => ({ useToast: () => toast }));
 
+import { OverflowMenu } from "~/components/shell/OverflowMenu";
+import { PageBarSlotProvider } from "~/components/shell/page-bar-slot";
 import Layout from "../resources-layout";
 import Resources from "../resources.$pageId";
 
 const hub = { id: "p1", title: "Design", coverUrl: "pattern:petal-ledger?d=frame,seal&c=plum", published: true, domainId: "d1" };
 const resources = { docIds: [] as string[], page: { id: "p1", title: "Design", published: true, contentJson: [] }, canEdit: true, aiEnabled: false, collabToken: "t", currentUserId: "u1", userName: "Ada" };
+
+const WithPageMenu = () => (
+  <PageBarSlotProvider>
+    <OverflowMenu />
+    <Layout />
+  </PageBarSlotProvider>
+);
+const menuButton = (c: HTMLElement) => c.querySelector<HTMLElement>('button[aria-label="More actions"]');
+function openDetails(c: HTMLElement) {
+  click(menuButton(c)!);
+  click([...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((r) => r.textContent === "Edit hub details")!);
+}
 
 type Result = Record<string, unknown>;
 function mount(
@@ -30,7 +44,7 @@ function mount(
     [
       {
         path: "/resources/:pageId",
-        Component: Layout,
+        Component: WithPageMenu,
         loader: () => ({ hub: { ...hub, ...over.hub }, canEdit: over.canEdit ?? true, domains: over.domains ?? null }),
         action: over.layoutAction,
         children: [
@@ -64,13 +78,13 @@ describe("Resources layout", () => {
     expect((band as HTMLElement).style.backgroundColor).toBe("var(--art-plum)");
   });
 
-  it("has no tab row, only the page controls and the gear", async () => {
+  it("has no tab row, only the page controls", async () => {
     const { container } = mount("/resources/p1");
     await settle();
     expect(container.querySelector("nav")).toBeNull();
     expect(container.querySelector('[role="tablist"]')).toBeNull();
     expect(container.querySelector('[data-slot="tabs"]')).toBeNull();
-    expect(rowButtons(container)).toEqual(["Preview", "Delete", "Edit hub details"]);
+    expect(rowButtons(container)).toEqual(["Preview", "Delete"]);
   });
 
   it("renders Resources' preview and delete actions, and no Update button, for a published hub", async () => {
@@ -93,20 +107,16 @@ describe("Resources layout", () => {
     expect(rowButtons(container)).toEqual([]);
   });
 
-  it("shows the gear for editors only", async () => {
-    const editor = mount("/resources/p1");
+  it("has nothing in the page menu for a viewer who can't edit", async () => {
+    const { container } = mount("/resources/p1", { canEdit: false });
     await settle();
-    expect(editor.container.querySelector('[aria-label="Edit hub details"]')).not.toBeNull();
-    editor.unmount();
-    const viewer = mount("/resources/p1", { canEdit: false });
-    await settle();
-    expect(viewer.container.querySelector('[aria-label="Edit hub details"]')).toBeNull();
+    expect(menuButton(container)).toBeNull();
   });
 
-  it("opens the hub details editor from the gear", async () => {
+  it("opens the hub details editor from the page menu", async () => {
     const { container } = mount("/resources/p1");
     await settle();
-    click(container.querySelector('[aria-label="Edit hub details"]')!);
+    openDetails(container);
     expect((document.body.querySelector("input") as HTMLInputElement).value).toBe("Design");
     expect(document.body.textContent).toContain("Edit hub details");
   });
@@ -125,7 +135,7 @@ describe("Resources layout", () => {
       },
     });
     await settle();
-    click(container.querySelector('[aria-label="Edit hub details"]')!);
+    openDetails(container);
     const picker = document.body.querySelector<HTMLElement>('[aria-label="Domain"]')!;
     expect(picker.textContent).toContain("Design");
     click(picker);
@@ -139,7 +149,7 @@ describe("Resources layout", () => {
   it("shows no domain picker when the editor can't move the hub", async () => {
     const { container } = mount("/resources/p1");
     await settle();
-    click(container.querySelector('[aria-label="Edit hub details"]')!);
+    openDetails(container);
     expect(document.body.querySelector('[aria-label="Domain"]')).toBeNull();
   });
 
@@ -152,14 +162,13 @@ describe("Resources layout", () => {
   it("does not show an old save error when the editor is opened again", async () => {
     const { container } = mount("/resources/p1", { layoutAction: () => ({ error: "Title is taken." }) });
     await settle();
-    const gear = () => container.querySelector<HTMLElement>('[aria-label="Edit hub details"]')!;
-    click(gear());
+    openDetails(container);
     click([...document.body.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Save")!);
     await settle();
     expect(document.body.textContent).toContain("Title is taken.");
     click([...document.body.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Cancel")!);
     await settle();
-    click(gear());
+    openDetails(container);
     expect(document.body.textContent).not.toContain("Title is taken.");
   });
 

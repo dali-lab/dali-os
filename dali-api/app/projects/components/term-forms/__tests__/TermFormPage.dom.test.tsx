@@ -11,9 +11,9 @@ const toast = Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), info: v
 const confirm = vi.fn();
 vi.mock("~/components/ui/toast", () => ({ useToast: () => toast }));
 vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm }), useConfirmSubmit: () => () => () => undefined }));
-vi.mock("../TermFormSettingsModal", () => ({
-  TermFormSettingsModal: ({ slotLabel, gateAudience }: { slotLabel: string; gateAudience: string | null }) =>
-    createElement("div", { "data-testid": "settings" }, `${slotLabel} settings ${gateAudience ?? "unlocked"}`),
+vi.mock("../TermFormSettingsView", () => ({
+  TermFormSettingsView: ({ slotLabel, gateAudience, onUndone }: { slotLabel: string; gateAudience: string | null; onUndone: () => void }) =>
+    createElement("div", { "data-testid": "settings", onClick: onUndone }, `${slotLabel} settings ${gateAudience ?? "unlocked"}`),
 }));
 vi.mock("~/components/os-chrome", () => ({
   useOsChrome: () => ({ fieldLabel: "", pageTitle: "" }),
@@ -26,7 +26,8 @@ vi.mock("~/components/Modal", () => ({
 }));
 vi.mock("~/components/shell/page-bar-slot", () => ({
   PageBarPortal: ({ children }: { children: React.ReactNode }) => children,
-  PageBarMenuItems: () => null,
+  PageBarMenuItems: ({ items }: { items: ({ key: string; label: string; onSelect?: () => void } | false | null)[] }) =>
+    items.map((i) => i && createElement("button", { key: i.key, type: "button", "data-menu-row": i.key, onClick: i.onSelect }, i.label)),
 }));
 vi.mock("~/projects/components/StaffingBoardPage", () => ({
   StaffingBoardPage: ({ label }: { label: string }) => createElement("div", { "data-testid": "board" }, `${label} board`),
@@ -131,7 +132,7 @@ describe("a closed intent to work form", () => {
     expect(el.textContent).toContain("picker 27W");
     expect(el.textContent).toContain("Closed");
     expect(el.textContent).toContain("Winter intent form · Opened Nov 1, closed Nov 14");
-    expect(el.querySelectorAll("[role='tab']")).toHaveLength(2);
+    expect(el.querySelectorAll("[role='tab']")).toHaveLength(3);
     expect(el.textContent).toMatch(/Responded\s*58/);
     expect(el.textContent).toMatch(/Missing\s*3/);
     expect(el.querySelector('[data-testid="board"]')?.textContent).toBe("Intent to work board");
@@ -220,14 +221,40 @@ describe("level up", () => {
 });
 
 describe("settings", () => {
-  const gear = () => document.querySelector("button[aria-label='Intent to work settings']") as HTMLButtonElement | null;
+  const tabNames = (el: HTMLElement) => [...el.querySelectorAll("[role='tab']")].map((t) => t.textContent?.replace(/\d+$/, ""));
+  const settingsTab = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>("[role='tab']")].find((t) => t.textContent === "Settings")!;
+  const menuRow = (el: HTMLElement) => el.querySelector<HTMLElement>("[data-menu-row='settings']");
 
-  it("puts a settings gear in the page row that opens the settings modal with the lock", async () => {
-    const d = data({ board: { gate: "ok", cycle: { id: "c1" }, binding: { gateAudience: "Group" } } as never });
-    const el = await mount(d);
+  it("is the last tab, in place of the responses, with the lock", async () => {
+    const el = await mount(data({ board: { gate: "ok", cycle: { id: "c1" }, binding: { gateAudience: "Group" } } as never }));
+    expect(tabNames(el)).toEqual(["Responded", "Missing", "Settings"]);
     expect(el.querySelector('[data-testid="settings"]')).toBeNull();
-    await act(async () => gear()!.click());
+    await act(async () => settingsTab(el).click());
     expect(el.querySelector('[data-testid="settings"]')?.textContent).toBe("Intent to work settings Group");
+    expect(el.querySelector('[data-testid="board"]')).toBeNull();
+    expect(settingsTab(el).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("opens from the page menu and from a link", async () => {
+    const el = await mount(data());
+    await act(async () => menuRow(el)!.click());
+    expect(el.querySelector('[data-testid="settings"]')).not.toBeNull();
+    act(() => root.unmount());
+    container.remove();
+    const linked = await mount(data(), "/core/term-forms/intent-to-work?term=t27w&view=settings");
+    expect(linked.querySelector('[data-testid="settings"]')).not.toBeNull();
+  });
+
+  it("goes back to the responses once an opening is undone", async () => {
+    const el = await mount(data(), "/core/term-forms/intent-to-work?term=t27w&view=settings");
+    await act(async () => el.querySelector<HTMLElement>('[data-testid="settings"]')!.click());
+    expect(el.querySelector('[data-testid="board"]')).not.toBeNull();
+  });
+
+  it("can still add a response while settings are open", async () => {
+    const el = await mount(data(), "/core/term-forms/intent-to-work?term=t27w&view=settings");
+    await act(async () => [...el.querySelectorAll("button")].find((b) => b.textContent === "Add response")!.click());
+    expect(el.textContent).toContain("add-response-dialog");
   });
 
   it("shows who the form locks the app for next to the status", async () => {
@@ -235,18 +262,19 @@ describe("settings", () => {
     expect(el.textContent).toContain("Required for mentors");
   });
 
-  it("shows no lock pill when the app isn't locked, and no gear to members who can't manage", async () => {
-    const el = await mount(data({ canManage: false }));
+  it("shows no lock pill when the app isn't locked, and no settings to members who can't manage", async () => {
+    const el = await mount(data({ canManage: false }), "/core/term-forms/intent-to-work?term=t27w&view=settings");
     expect(el.textContent).not.toContain("Required for");
-    expect(gear()).toBeNull();
-    expect(el.querySelectorAll("[role='tab']")).toHaveLength(2);
+    expect(menuRow(el)).toBeNull();
+    expect(tabNames(el)).toEqual(["Responded", "Missing"]);
+    expect(el.querySelector('[data-testid="settings"]')).toBeNull();
   });
 
   it("leaves out the Missing tab when nobody can be counted as missing", async () => {
     const d = data();
     d.row.counts = counts({ missing: null }) as typeof d.row.counts;
     const el = await mount(d);
-    expect(el.querySelectorAll("[role='tab']")).toHaveLength(1);
+    expect(tabNames(el)).toEqual(["Responded", "Settings"]);
   });
 });
 
@@ -256,7 +284,7 @@ describe("project bids", () => {
     d.row.slot = "project-bids";
     const el = await mount(d, "/core/term-forms/project-bids?term=t27w");
     expect(el.querySelector('[data-testid="board"]')?.textContent).toBe("Project bids board");
-    expect(el.querySelectorAll("[role='tab']")).toHaveLength(2);
+    expect(el.querySelectorAll("[role='tab']")).toHaveLength(3);
   });
 
   const bidsData = (over: { hasIntent?: boolean; oddBidders?: unknown[]; otherBidForms?: unknown[] } = {}) => {
