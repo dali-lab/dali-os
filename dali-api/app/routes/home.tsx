@@ -154,7 +154,7 @@ async function loadBirthdaysToday(): Promise<BirthdayPerson[]> {
 
 type HomeTask = { id: string; title: string; detail: string | null; href: string; project: boolean };
 
-/* Project work first, in My Tasks' order (soonest due), then everything else
+/* Project work first, in My tasks' order (soonest due), then everything else
    waiting on the viewer. */
 async function loadHomeTasks(userId: string, request: Request): Promise<HomeTask[]> {
   const [projectTasks, openTasks] = await Promise.all([
@@ -209,7 +209,7 @@ async function loadTermWeek(day: string, request: Request) {
 
 const DAY_MS = 86_400_000;
 
-/* How many tasks home shows. My Tasks has the rest: home is a landing page,
+/* How many tasks home shows. My tasks has the rest: home is a landing page,
    not an index, and an unbounded list pushed everything else off the screen. */
 const HOME_TASK_LIMIT = 6;
 
@@ -252,7 +252,7 @@ export default function Home() {
         belowGreeting={<BirthdayLine people={birthdays} />}
         search={<HomeSearch />}
         background={background}
-        recentsHeading="My Tasks"
+        recentsHeading="My tasks"
         // With nothing to do there is no card row at all, just the search field.
         recents={tasks.map((task) => ({
           id: task.id,

@@ -9,11 +9,13 @@ import { FilterBar, choiceFilter } from "~/components/FilterBar";
 import { Pill, StatusTag } from "~/components/ui/Pill";
 import type { StatusWord } from "~/lib/status-meaning";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useLoaderData, useSearchParams, type ShouldRevalidateFunctionArgs } from "react-router";
+import { useLoaderData, useRevalidator, useSearchParams, type ShouldRevalidateFunctionArgs } from "react-router";
 import { useSearchParamChoice, useSearchParamState } from "~/hooks/useSearchParamState";
 import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
 import { Briefcase, ExternalLink, History, Inbox, RotateCcw } from "lucide-react";
-import { LoadMore } from "~/components/ui/Pager";
+import { ProjectWorkList, type ProjectWorkRow } from "~/components/ProjectWorkList";
+import { SectionHeading } from "~/components/SectionHeading";
+import { LoadMore, type LoadMoreProps } from "~/components/ui/Pager";
 import { fetchCursorPage, useLoadMore } from "~/hooks/useLoadMore";
 import { PageTabRow } from "~/components/os-page";
 import { getUserRoles } from "~/lib/roles";
@@ -48,19 +50,21 @@ import {
   unloadedCounts,
   type AttentionNotification,
   type ClearedKind,
+  type FeedCard,
   type FeedTab,
+  type OnCleared,
 } from "~/components/AttentionPanel";
 import type { ProjectWorkItem } from "~/lib/project-work";
 import type { Route } from "./+types/notifications";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 
 export const meta: Route.MetaFunction = () => [
-  { title: "My Tasks · DALI OS" },
+  { title: "My tasks · DALI OS" },
 ];
 
 export const handle = {
   breadcrumbTrail: (data: unknown, params: URLSearchParams) => [
-    { label: "My Tasks", to: "/notifications" },
+    { label: "My tasks", to: "/notifications" },
     ...((data as { singleFeed?: boolean }).singleFeed ? [] : [tabCrumb(params, "tab", PAGE_TAB_LABELS, "work")]),
   ],
 };
@@ -338,7 +342,6 @@ export function HistoryTab({
                             href={n.link}
                             label={n.title}
                             icon={ExternalLink}
-                            primary
                           >
                             {n.state === "Submitted" ? "View" : "Open"}
                           </CtaLink>
@@ -347,7 +350,7 @@ export function HistoryTab({
                           <button
                             type="button"
                             onClick={() => void markUnread(n.id)}
-                            className={ctaClass(false)}
+                            className={ctaClass}
                           >
                             <RotateCcw className={ctaIcon} aria-hidden />
                             Mark unread
@@ -367,6 +370,42 @@ export function HistoryTab({
   );
 }
 
+/** The tasks by due date, then anything else about project work that isn't one of them. */
+function ProjectWorkTab({
+  cards,
+  finished,
+  pager,
+  onDone,
+  onReopened,
+  onCleared,
+}: {
+  cards: FeedCard[];
+  finished: ProjectWorkItem[];
+  pager: LoadMoreProps;
+  onDone: (item: ProjectWorkItem) => void;
+  onReopened: (item: ProjectWorkItem) => void;
+  onCleared: OnCleared;
+}) {
+  const open = cards.flatMap((c) => (c.type === "project" ? [{ item: c.item, pings: c.pings, done: false }] : []));
+  const updates = cards.filter((c) => c.type !== "project");
+  const rows: ProjectWorkRow[] = [...open, ...finished.map((item) => ({ item, pings: [], done: true }))].sort(
+    (a, b) => (a.item.dueAt ?? "~").localeCompare(b.item.dueAt ?? "~"),
+  );
+  if (rows.length === 0) return <TaskFeed grid cards={updates} tab="work" pager={pager} onCleared={onCleared} />;
+  return (
+    <>
+      <ProjectWorkList rows={rows} onDone={onDone} onReopened={onReopened} />
+      <LoadMore {...pager} />
+      {updates.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <SectionHeading title="Updates" count={updates.length} />
+          <TaskFeed grid cards={updates} onCleared={onCleared} />
+        </section>
+      )}
+    </>
+  );
+}
+
 export default function NotificationsRoute() {
   const data = useLoaderData<typeof loader>();
   const [searchParams] = useSearchParams();
@@ -381,6 +420,7 @@ export default function NotificationsRoute() {
 
   const { tabHref } = useTabHref("tab", ["status", "q"]);
 
+  const revalidator = useRevalidator();
   const [cleared, setCleared] = useState<ReadonlySet<string>>(new Set());
   // Clears the loader's totals do not reflect yet; reset once it revalidates.
   const [pending, setPending] = useState({ task: 0, project: 0 });
@@ -408,6 +448,17 @@ export default function NotificationsRoute() {
 
   const tasks: Task[] = openMore.items.filter((t) => !cleared.has(t.id));
   const projectTasks = projectMore.items.filter((t) => !cleared.has(t.id));
+  const [finished, setFinished] = useState<ProjectWorkItem[]>([]);
+  const onTaskDone = (item: ProjectWorkItem) => {
+    setFinished((prev) => [...prev, item]);
+    onCleared(item.id, "project");
+  };
+  const onTaskReopened = (item: ProjectWorkItem) => {
+    setFinished((prev) => prev.filter((t) => t.id !== item.id));
+    setCleared((prev) => new Set([...prev].filter((id) => id !== item.id)));
+    setPending((prev) => ({ ...prev, project: prev.project - 1 }));
+    revalidator.revalidate();
+  };
   loadedProjects.current = projectTasks.length;
   const notifications = data.notifications.filter((n) => !cleared.has(n.id));
 
@@ -438,7 +489,7 @@ export default function NotificationsRoute() {
 
   return (
     <div className="w-full flex flex-col gap-6">
-      <PageTitle hidden>My Tasks ({count})</PageTitle>
+      <PageTitle hidden>My tasks ({count})</PageTitle>
       {!data.singleFeed && (
         <PageTabRow
           label="Task type"
@@ -459,14 +510,17 @@ export default function NotificationsRoute() {
         </>
       ) : tab === "history" && data.history ? (
         <HistoryTab initial={data.history} initialStatus={initialStatus} />
-      ) : (
-        <TaskFeed
-          grid
-          cards={feed[feedTab]}
-          tab={feedTab}
-          pager={feedTab === "work" ? projectPager : openPager}
+      ) : feedTab === "work" ? (
+        <ProjectWorkTab
+          cards={feed.work}
+          finished={finished}
+          pager={projectPager}
+          onDone={onTaskDone}
+          onReopened={onTaskReopened}
           onCleared={onCleared}
         />
+      ) : (
+        <TaskFeed grid cards={feed.admin} tab="admin" pager={openPager} onCleared={onCleared} />
       )}
     </div>
   );
