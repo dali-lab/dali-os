@@ -167,6 +167,56 @@ describe("applications.tsx loader — attendedEvent engagement signal", () => {
   });
 });
 
+describe("applications.tsx loader: status and reviews in", () => {
+  const submitted = (over: object = {}) => ({ ...baseDomainApp(), submittedAt: new Date("2026-01-01"), ...over });
+  const useCycle = (newStatus: string) =>
+    mockPrisma.applicationCycle.findMany.mockResolvedValue([
+      { id: CYCLE_ID, name: "Fall Cycle", createdAt: new Date("2026-01-01"), applicants: "Students", statusUpdates: [{ newStatus }] },
+    ]);
+  const rejected = [{ stage: "Released", type: "Rejected", interviewRoundId: null }];
+
+  it("asks for each domain application's own submission, which its status depends on", async () => {
+    await callLoader();
+    expect(mockPrisma.domainApplication.findMany.mock.calls[0][0].select.submittedAt).toBe(true);
+  });
+
+  it("gives Core where each application stands and how many reviews are in", async () => {
+    useCycle("UnderReview");
+    mockPrisma.domainApplication.findMany.mockResolvedValue([
+      submitted({
+        decisions: rejected,
+        reviews: [
+          { submittedAt: new Date("2026-01-02"), cycleReviewer: { user: {} } },
+          { submittedAt: null, cycleReviewer: { user: {} } },
+        ],
+      }),
+    ]);
+    const { rows }: any = await callLoader();
+    expect(rows[0].status).toBe("Rejected");
+    expect(rows[0].reviewsIn).toBe("1 of 2");
+  });
+
+  it("calls a domain application nobody submitted not submitted", async () => {
+    useCycle("UnderReview");
+    mockPrisma.domainApplication.findMany.mockResolvedValue([submitted({ submittedAt: null })]);
+    const { rows }: any = await callLoader();
+    expect(rows[0].status).toBe("InProgress");
+  });
+
+  it("never tells a plain reviewer the decision or the review count", async () => {
+    useCycle("UnderReview");
+    vi.mocked(getUserRoles).mockResolvedValue({ isCore: false, isAdmin: false, isDomainLead: false, isInterviewer: false } as any);
+    mockPrisma.cycleReviewer.findMany.mockResolvedValue([{ applicationCycleId: CYCLE_ID, domainId: DOMAIN_ID }]);
+    mockPrisma.domainApplication.findMany.mockResolvedValue([submitted({ decisions: rejected, reviews: [] })]);
+    const { rows }: any = await callLoader();
+    expect(rows[0].status).toBe("Submitted");
+    expect(rows[0].reviewsIn).toBeNull();
+    const { select } = mockPrisma.domainApplication.findMany.mock.calls[0][0];
+    expect(select.decisions).toBeUndefined();
+    expect(select.reviews.select.submittedAt).toBeUndefined();
+  });
+});
+
 describe("applications.tsx loader — reviewer and interviewer columns", () => {
   const person = (firstName: string, lastName: string) => ({ firstName, lastName, daliEmail: null });
 

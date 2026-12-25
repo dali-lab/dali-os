@@ -12,8 +12,11 @@ describe("slice colors", () => {
 
   it("come from the hiring status dots, with edges that follow the mode", () => {
     expect(src).toContain("--color-os-dot-");
-    expect(src).toContain("HIRING_STATUS");
     expect(src).not.toMatch(/#(fff|000)\b/);
+  });
+
+  it("is grey for applications nobody has submitted", () => {
+    expect(stageColor("InProgress")).toBe("var(--color-os-dot-unset)");
   });
 
   it("are different for every stage", () => {
@@ -34,21 +37,21 @@ describe("StatusPie SSR", () => {
             { status: "Accepted", label: "Accepted", count: 3 },
             { status: "Rejected", label: "Rejected", count: 5 },
           ],
-          selectedStatus: null,
-          onSelect: () => {},
+          selected: [],
+          onPick: () => {},
         }),
       ),
     ).not.toThrow();
   });
 
-  it("renders the empty-state message when there are no applications", () => {
+  it("draws nothing when there are no applications", () => {
     const html = renderToString(
       createElement(StatusPie, {
         data: [{ status: "Accepted", label: "Accepted", count: 0 }],
-        selectedStatus: null,
-        onSelect: () => {},
+        selected: [],
+        onPick: () => {},
       }),
     );
-    expect(html).toContain("No applications match the current filter.");
+    expect(html).toBe("");
   });
 });
