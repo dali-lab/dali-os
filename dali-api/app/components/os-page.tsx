@@ -11,9 +11,9 @@ import {
   type ReactNode,
 } from "react";
 import { ChevronDown, MoreHorizontal, Search, Settings, type LucideIcon } from "lucide-react";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
-import { Menu, Popover } from "~/components/ui/floating";
+import { Menu, Popover, Tooltip } from "~/components/ui/floating";
 import { Segmented } from "~/components/ui/Segmented";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { Tabs, type PanelTabItem, type TabItem } from "~/components/ui/Tabs";
@@ -110,6 +110,10 @@ export type PageTabControl = {
   primary?: boolean;
   disabled?: boolean;
   pressed?: boolean;
+  /** The action is running, on a primary button. */
+  pending?: boolean;
+  /** A tooltip on a primary button that says what it will do. */
+  hint?: string;
   /** Key that does the same thing, shown on the button. */
   shortcut?: string;
   /** Other things the button can make, in a menu on its end. */
@@ -244,19 +248,19 @@ export function PageRowButton({
   if (control.primary) {
     const segment = buttonClasses("primary", "md", "shrink-0");
     const main = (
-      <button
-        type="button"
+      <Button
         onClick={control.onClick}
         disabled={control.disabled}
+        pending={control.pending}
         aria-keyshortcuts={control.shortcut}
-        className={cn(segment, control.more && "rounded-r-none!")}
+        className={cn("shrink-0", control.more && "rounded-r-none!")}
       >
         <Icon className="size-icon-sm" aria-hidden />
         {control.label}
         {control.shortcut && <kbd className={KBD_CLASS}>{control.shortcut}</kbd>}
-      </button>
+      </Button>
     );
-    if (!control.more) return main;
+    if (!control.more) return control.hint ? <Tooltip content={control.hint}>{main}</Tooltip> : main;
     return (
       <div className="inline-flex shrink-0 items-center" data-new-split>
         {main}

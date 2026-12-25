@@ -20,7 +20,7 @@ Each hub is a page you read like any document. You can edit it if you are Core, 
 - A new hub starts as a draft. Select **Publish** to let all members see it.
 - Once a hub is published, your changes save as you type and show to members as you edit.
 - Select **Preview** to see the page as members see it, and **Back to editing** to return.
-- Select **Delete** to remove the whole hub.
+- To remove the whole hub, open the page menu (⋯) and select **Delete hub**.
 - To reuse a block from a document or another hub, open its handle menu, select **Copy**, then paste it where you want it in this hub.
 
 A [connected AI assistant](/help/articles/ai-assistants) can read any hub you can see. If you can edit a hub, it can also edit the page, rename the hub, move it to another domain, and publish or unpublish it. It can't change the cover or delete the hub.

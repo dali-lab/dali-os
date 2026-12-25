@@ -1,14 +1,14 @@
 import type { ComponentProps } from "react";
 import { useEffect, useState } from "react";
 import { useRevalidator, useSearchParams } from "react-router";
-import { CircleCheck, CircleDashed, ClipboardList, Files, Settings } from "lucide-react";
+import { CircleCheck, CircleDashed, ClipboardList, Files, Lock, Plus, RotateCcw, Settings } from "lucide-react";
 import { Button } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
 import { Menu } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
-import { PageBarMenuItems, PageBarPortal } from "~/components/shell/page-bar-slot";
-import { PageTabRow } from "~/components/os-page";
+import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
+import { PageTabRow, type PageRowControl } from "~/components/os-page";
 import { StaffingBoardPage } from "~/projects/components/StaffingBoardPage";
 import { AddResponseDialog } from "~/projects/components/AddResponseDialog";
 import { useLevelUpTable } from "~/projects/components/LevelUpActions";
@@ -127,34 +127,13 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
   const remindBlocked =
     row.state !== "open" ? "This form isn't open, so a reminder would link to nothing." : null;
 
+  const controls: PageRowControl[] = [];
+  if (canClose) controls.push({ key: "close", label: "Close", icon: Lock, onClick: () => void closeForm() });
+  if (canReopen) controls.push({ key: "reopen", label: "Reopen", icon: RotateCcw, onClick: () => setDialog("reopen") });
+  if (canManage) controls.push({ key: "add-response", label: "Add response", icon: Plus, primary: true, onClick: () => setAdding(true) });
+
   return (
     <div className="flex flex-col gap-4">
-      {canManage && (
-        <PageBarPortal slot="actions">
-          <div className="flex items-center gap-1.5">
-            {canOpen && (
-              <Button onClick={() => setDialog("open")}>
-                Open for {seasonName(term!.code)}
-              </Button>
-            )}
-            {canClose && (
-              <Button variant="secondary" onClick={() => void closeForm()}>
-                Close
-              </Button>
-            )}
-            {canReopen && (
-              <Button variant="secondary" onClick={() => setDialog("reopen")}>
-                Reopen
-              </Button>
-            )}
-            {binding && (
-              <Button variant="secondary" onClick={() => setAdding(true)}>
-                Add response
-              </Button>
-            )}
-          </div>
-        </PageBarPortal>
-      )}
       {binding && (
         <PageBarMenuItems
           items={[
@@ -228,6 +207,11 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
               </Menu>
             </div>
           )}
+          {canOpen && (
+            <div className="mt-5">
+              <Button onClick={() => setDialog("open")}>Open for {seasonName(term.code)}</Button>
+            </div>
+          )}
         </section>
       )}
 
@@ -242,6 +226,7 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
                   ? [{ label: "Missing", icon: CircleDashed, count: missingCount, active: view === "missing", onClick: () => setView("missing") }]
                   : []),
               ]}
+              controls={controls}
               settings={canManage && { active: view === "settings", onClick: () => setView("settings") }}
             />
           )}

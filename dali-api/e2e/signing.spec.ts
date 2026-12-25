@@ -26,7 +26,7 @@ test.describe('signing agreements', () => {
   test('audience member fills the required field, signs, and Core sees the signature', async ({ page, loginAs }) => {
     // Core sees the signer as outstanding before they sign.
     await loginAs({ daliEmail: 'admin@dali.dartmouth.edu' });
-    await page.goto(`/documents/agreement/${fx.documentId}`, DOM);
+    await page.goto(`/documents/agreement/${fx.documentId}?view=signatures`, DOM);
     await expect(page.getByText('In force and signatories')).toBeVisible();
     await expect(page.getByText('Signed (0)')).toBeVisible();
     await expect(page.getByText(fx.signer.fullName)).toBeVisible();
@@ -56,7 +56,7 @@ test.describe('signing agreements', () => {
 
     // Core now sees the signature in the signatory list.
     await loginAs({ daliEmail: 'admin@dali.dartmouth.edu' });
-    await page.goto(`/documents/agreement/${fx.documentId}`, DOM);
+    await page.goto(`/documents/agreement/${fx.documentId}?view=signatures`, DOM);
     await expect(page.getByText('Signed (1)')).toBeVisible();
     await expect(page.getByRole('link', { name: fx.signer.fullName })).toBeVisible();
   });

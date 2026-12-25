@@ -17,14 +17,17 @@ import {
   ChevronDown,
   CornerDownRight,
   QrCode,
+  Save,
   Settings,
   Unlink,
+  Upload,
   Undo2,
 } from "lucide-react";
 import { useConfirmSubmit, useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
+import type { PageTabControl } from "~/components/os-page";
 import { ResultsTabs, type FormView } from "~/forms/components/ResultsControls";
-import { PageBarTitle, PageBarMenuItems, PageBarPortal, pageBarTextButton } from "~/components/shell/page-bar-slot";
+import { PAGE_BAR_ICON_ON_PHONE, PageBarTitle, PageBarMenuItems, PageBarPortal, pageBarTextButton } from "~/components/shell/page-bar-slot";
 import { PageBarShareButton } from "~/components/shell/PageBarShareButton";
 import { PageTitleHeader } from "~/components/doc-chrome/PageTitleHeader";
 import { FormQrDialog } from "~/forms/components/FormQrDialog";
@@ -48,6 +51,7 @@ import type { loader } from "~/forms/routes/forms.edit.$formId";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { formatInTimeZone } from "~/lib/timezone";
 import { cn } from "~/lib/cn";
+import { useIsMobile } from "~/hooks/useIsMobile";
 import { useOsChrome } from "~/components/os-chrome";
 import { Z } from "~/components/ui/z";
 
@@ -108,6 +112,7 @@ export function FormDetail() {
   const toast = useToast();
   const renameFetcher = useFetcher();
   const [shareOpen, setShareOpen] = useState(false);
+  const narrow = useIsMobile();
   const [qrOpen, setQrOpen] = useState(false);
 
   // Deleting a not-yet-used version (accidental-versioning cleanup). Guarded by
@@ -380,30 +385,39 @@ export function FormDetail() {
   useEffect(() => setIcon(form.iconEmoji ?? null), [form.iconEmoji]);
   const iconFetcher = useFetcher();
 
-  const primary = isEditing ? (
-    <Tooltip
-      content={
-        managing
+  const primary: PageTabControl | null = isEditing
+    ? {
+        key: "save-version",
+        label: managing ? "Save version" : "Publish",
+        icon: managing ? Save : Upload,
+        hint: managing
           ? "Save your changes as a new version. The managing feature uses the latest one."
-          : "Save your changes as a new version and make it live at the share link."
+          : "Save your changes as a new version and make it live at the share link.",
+        pending: busySaving,
+        primary: true,
+        onClick: () => void publishEdits(),
       }
-    >
-      <Button variant="primary" pending={busySaving} onClick={() => void publishEdits()}>
-        {managing ? "Save version" : "Publish"}
-      </Button>
-    </Tooltip>
-  ) : managing ? null : !form.published && form.versions.length > 0 ? (
-    <Tooltip content={publishToggle.error ?? "Make the latest version live at the share link."} placement="bottom">
-      <Button variant="primary" pending={publishToggle.busy} onClick={() => void publishToggle.toggle()}>
-        Publish
-      </Button>
-    </Tooltip>
-  ) : form.published && selectedVersion ? (
-    <Button variant="primary" onClick={() => startEditing()}>
-      {hasDraft ? <Pencil className="size-icon" /> : <Plus className="size-icon" />}
-      {hasDraft ? "Continue editing draft" : "New version"}
-    </Button>
-  ) : null;
+    : managing
+      ? null
+      : !form.published && form.versions.length > 0
+        ? {
+            key: "publish",
+            label: "Publish",
+            icon: Upload,
+            hint: publishToggle.error ?? "Make the latest version live at the share link.",
+            pending: publishToggle.busy,
+            primary: true,
+            onClick: () => void publishToggle.toggle(),
+          }
+        : form.published && selectedVersion
+          ? {
+              key: "edit",
+              label: hasDraft ? "Continue editing draft" : "New version",
+              icon: hasDraft ? Pencil : Plus,
+              primary: true,
+              onClick: () => startEditing(),
+            }
+          : null;
 
   return (
     <div className="space-y-6">
@@ -444,21 +458,21 @@ export function FormDetail() {
           type="button"
           onClick={preview}
           disabled={previewResolving || (!isEditing && !selectedVersion)}
-          className={cn(pageBarTextButton(), "disabled:opacity-40")}
+          className={cn(pageBarTextButton(), PAGE_BAR_ICON_ON_PHONE, "disabled:opacity-40")}
         >
-          {previewResolving ? <Loader2 className="size-icon animate-spin" /> : <Eye className="size-icon" />}
-          Preview
+          {previewResolving ? <Loader2 className="size-icon animate-spin" /> : <Eye className="size-icon" aria-hidden />}
+          <span className="max-md:sr-only">Preview</span>
         </button>
         {!managing && (
           <>
             {fillUrl ? (
-              <button type="button" onClick={() => void copyFillLink()} className={pageBarTextButton()}>
+              <button type="button" onClick={() => void copyFillLink()} className={cn(pageBarTextButton(), "max-md:hidden")}>
                 <Copy className="size-icon" />
                 Copy form link
               </button>
             ) : (
               <Tooltip content="Publish to get a link">
-                <span>
+                <span className="max-md:hidden">
                   <button type="button" disabled className={cn(pageBarTextButton(), "opacity-40")}>
                     <Copy className="size-icon" />
                     Copy form link
@@ -472,23 +486,23 @@ export function FormDetail() {
         {managing && (
           <Tooltip content="This feature decides who can fill the form and when, so publishing and sharing happen there.">
             {managing.href ? (
-              <Link to={managing.href} className={pageBarTextButton()}>
-                <Lock className="size-icon" />
-                Managed by {managing.label}
+              <Link to={managing.href} className={cn(pageBarTextButton(), PAGE_BAR_ICON_ON_PHONE)}>
+                <Lock className="size-icon" aria-hidden />
+                <span className="max-md:sr-only">Managed by {managing.label}</span>
               </Link>
             ) : (
-              <span className={pageBarTextButton()}>
-                <Lock className="size-icon" />
-                Managed by {managing.label}
+              <span className={cn(pageBarTextButton(), PAGE_BAR_ICON_ON_PHONE)}>
+                <Lock className="size-icon" aria-hidden />
+                <span className="max-md:sr-only">Managed by {managing.label}</span>
               </span>
             )}
           </Tooltip>
         )}
-        {primary}
       </PageBarPortal>
       <PageBarMenuItems
         items={[
           { group: "contents", key: "settings", label: "Settings", icon: Settings, to: "?view=settings" },
+          narrow && fillUrl && !managing && { group: "contents", key: "copy-form-link", label: "Copy form link", icon: Copy, onSelect: () => void copyFillLink() },
           fillUrl && !managing && { group: "contents", key: "qr", label: "QR code", icon: QrCode, onSelect: () => setQrOpen(true) },
           hasDraft && { group: "end", key: "discard-draft", label: "Discard draft", icon: Undo2, destructive: true, safety: "asks", onSelect: () => void discardDraft() },
           form.published && !managing && { group: "end", key: "unpublish", label: "Unpublish", icon: Unlink, destructive: true, safety: "asks", onSelect: () => void publishToggle.toggle() },
@@ -511,6 +525,7 @@ export function FormDetail() {
       )}
 
       <ResultsTabs
+        controls={primary ? [primary] : []}
         view={formView}
         version={
           selectedVersion && !isEditing

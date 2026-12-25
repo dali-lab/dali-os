@@ -11,7 +11,8 @@ vi.mock("~/lib/link-preview-limit.server", () => ({}));
 vi.mock("~/lib/collab-token.server", () => ({}));
 vi.mock("~/lib/ai.server", () => ({ isAiEnabled: () => false }));
 vi.mock("~/components/doc", () => ({ DocEditor: () => <div data-testid="editor" />, uploadEditorImage: vi.fn() }));
-vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm: vi.fn(), alert: vi.fn(), prompt: vi.fn() }) }));
+const confirm = vi.hoisted(() => vi.fn());
+vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm, alert: vi.fn(), prompt: vi.fn() }) }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("~/components/ui/toast", () => ({ useToast: () => toast }));
 
@@ -38,7 +39,7 @@ function openDetails(c: HTMLElement) {
 type Result = Record<string, unknown>;
 function mount(
   path: string,
-  over: { pageData?: Partial<typeof resources.page>; canEdit?: boolean; hub?: Partial<typeof hub>; collabToken?: string | null; domains?: { id: string; name: string; taken: boolean }[] | null; layoutAction?: (args: { request: Request }) => Result | Promise<Result>; pageAction?: () => Result } = {},
+  over: { pageData?: Partial<typeof resources.page>; canEdit?: boolean; hub?: Partial<typeof hub>; collabToken?: string | null; domains?: { id: string; name: string; taken: boolean }[] | null; layoutAction?: (args: { request: Request }) => Result | Promise<Result>; pageAction?: (args: { request: Request }) => Result | Promise<Result> } = {},
 ) {
   const router = createMemoryRouter(
     [
@@ -65,6 +66,7 @@ const rowButtons = (c: HTMLElement) => [...row(c).querySelectorAll("button")].ma
 beforeEach(() => {
   toast.success.mockReset();
   toast.error.mockReset();
+  confirm.mockReset();
 });
 
 describe("Resources layout", () => {
@@ -84,13 +86,14 @@ describe("Resources layout", () => {
     expect(container.querySelector("nav")).toBeNull();
     expect(container.querySelector('[role="tablist"]')).toBeNull();
     expect(container.querySelector('[data-slot="tabs"]')).toBeNull();
-    expect(rowButtons(container)).toEqual(["Preview", "Delete"]);
+    expect(rowButtons(container)).toEqual(["Preview"]);
   });
 
-  it("renders Resources' preview and delete actions, and no Update button, for a published hub", async () => {
+  it("renders Preview, and no Update or Delete button, for a published hub", async () => {
     const { container } = mount("/resources/p1");
     await settle();
-    expect(rowButtons(container)).toEqual(expect.arrayContaining(["Preview", "Delete"]));
+    expect(rowButtons(container)).toContain("Preview");
+    expect(rowButtons(container)).not.toContain("Delete");
     expect(rowButtons(container)).not.toContain("Update");
     expect(rowButtons(container)).not.toContain("Publish");
   });
@@ -119,6 +122,26 @@ describe("Resources layout", () => {
     openDetails(container);
     expect((document.body.querySelector("input") as HTMLInputElement).value).toBe("Design");
     expect(document.body.textContent).toContain("Edit hub details");
+  });
+
+  it.each([
+    [true, "delete"],
+    [false, null],
+  ])("deletes from the page menu only once confirmed (%s)", async (answer, intent) => {
+    confirm.mockResolvedValue(answer);
+    let sent: FormDataEntryValue | null = null;
+    const { container } = mount("/resources/p1", {
+      pageAction: async ({ request }) => {
+        sent = (await request.formData()).get("intent");
+        return {};
+      },
+    });
+    await settle();
+    click(menuButton(container)!);
+    click([...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((r) => r.textContent === "Delete hub")!);
+    await settle();
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ title: "Delete this hub?", tone: "destructive" }));
+    expect(sent).toBe(intent);
   });
 
   it("lets an editor move the hub to another domain from the details editor", async () => {

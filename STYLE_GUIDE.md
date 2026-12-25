@@ -276,14 +276,14 @@ Ask: does the person need the page behind it while they use it?
 ### The shell
 
 - `LayoutOS` draws the rail (264px), the page bar (54px) and the page. The bar
-  holds the trail, the page's slots (`page-bar-slot.tsx`), Help, Ask, the star
-  and the menu.
+  holds the trail, Help, Ask, the star, the menu and what you do with the page
+  itself: Share, Preview, Comments, Download, save status (`page-bar-slot.tsx`).
 - Every page has one ⋯ menu, "More actions", even if Copy link is all it holds;
   ⌘K repeats it. Rows go in with `PageBarMenuItems`, each in a `group`, sorted
   by `page-menu.ts`: other views, link, name and place, contents, end, facts.
   About 12 rows, one level of submenu. Any other ⋯ is "Actions for" its thing.
-- What moves work forward is a button by the title, never only in the menu. A
-  row or card with one action shows that button.
+- What moves work forward (Publish, Close) is a button in the page, by the title
+  or in the tab row, never in the bar. A row or card with one action shows it.
 - Dialogs portal to `<body>`, so write shell CSS as `.os-shell .x`.
 - Offset page `sticky` by `var(--os-shell-header-h)`. Full screen: `fitViewport`.
 - Below 768px the rail is a 56px bar and a drawer. Nothing floats over the page.

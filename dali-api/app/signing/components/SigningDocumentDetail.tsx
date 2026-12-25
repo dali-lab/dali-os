@@ -6,7 +6,7 @@ import { NoVersions, NotInForce } from "./SigningEmptyStates";
 import { PersonPicker, type PersonOption } from "~/components/ui/PersonPicker";
 import { useOsChrome } from "~/components/os-chrome";
 import { Form, Link, useLoaderData, useActionData, useSubmit } from "react-router";
-import { Menu, Popover, Select, Tooltip, InfoTip } from "~/components/ui/floating";
+import { Menu, Popover, Select, Tooltip } from "~/components/ui/floating";
 import { nextTermCode } from "~/lib/terms.shared";
 import {
   Plus,
@@ -14,7 +14,6 @@ import {
   ChevronDown,
   User as UserIcon,
   CheckCircle2,
-  Circle,
   Zap,
   Archive,
   Undo2,
@@ -22,6 +21,9 @@ import {
   PenLine,
   Trash2,
   Send,
+  FileText,
+  Settings,
+  Signature,
 } from "lucide-react";
 import {
   DocEditor,
@@ -31,7 +33,8 @@ import {
   type DocEditorInstance,
 } from "~/components/doc";
 import { useConfirmSubmit, useDialog } from "~/components/ui/dialog";
-import { pageBarTextButton } from "~/components/shell/page-bar-slot";
+import { cn } from "~/lib/cn";
+import { PAGE_BAR_ICON_ON_PHONE, pageBarTextButton } from "~/components/shell/page-bar-slot";
 import {
   ManagedEditorShell,
   RestoreVersionButton,
@@ -46,14 +49,9 @@ import { ALL_SIGNING_VARIABLES } from "~/lib/signing-variables";
 import { placeholder } from "~/lib/template-variables";
 import { formatDateTime, fullName, UNKNOWN_LABEL } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
-import {
-  SCOPE_OPTIONS,
-  AUDIENCE_OPTIONS,
-  CADENCE_OPTIONS,
-  SCOPE_SHORT,
-  AUDIENCE_SHORT,
-  CADENCE_SHORT,
-} from "~/signing/lib/document-config";
+import { AgreementSettings } from "./AgreementSettings";
+import { PageTabRow, type PageRowControl } from "~/components/os-page";
+import { useSearchParamChoice } from "~/hooks/useSearchParamState";
 import { RESCIND_NOTE_MAX, isMemberScope } from "~/signing/lib/closed";
 import { recipientSummary } from "~/signing/lib/recipient-summary";
 import type { loader } from "~/signing/routes/core.agreements.$id";
@@ -268,6 +266,7 @@ export function SigningDocumentDetail() {
   const [selectedVersionId, setSelectedVersionId] = useState<string | null>(
     document.versions[0]?.id ?? null,
   );
+  const [view, setView] = useSearchParamChoice<"document" | "signatures" | "settings">("view", ["document", "signatures", "settings"], "document");
   const [isCreating, setIsCreating] = useState(false);
   const [draftName, setDraftName] = useState(document.name);
   const [previewing, setPreviewing] = useState(false);
@@ -347,22 +346,13 @@ export function SigningDocumentDetail() {
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="font-medium">v{v.versionNumber}</span>
-                <div className="flex items-center gap-1.5">
-                  {inForceVersionIds.has(v.id) && (
-                    <span className="text-xs text-os-accent-ink font-medium inline-flex items-center gap-1">
-                      <Zap className="size-icon-sm" /> In force
-                    </span>
-                  )}
-                  {v.publishedAt ? (
-                    <span className="text-xs text-os-green inline-flex items-center gap-1">
-                      <CheckCircle2 className="size-icon-sm" /> published
-                    </span>
-                  ) : (
-                    <span className="text-xs text-muted-foreground inline-flex items-center gap-1">
-                      <Circle className="size-icon-sm" /> draft
-                    </span>
-                  )}
-                </div>
+                {inForceVersionIds.has(v.id) ? (
+                  <Pill dot="done">In force</Pill>
+                ) : v.publishedAt ? (
+                  <Pill dot="queued">Published</Pill>
+                ) : (
+                  <Pill dot="unset">Draft</Pill>
+                )}
               </div>
               <p className="text-xs text-muted-foreground mt-1 inline-flex items-center gap-1">
                 <Clock className="size-icon-sm" />
@@ -392,105 +382,6 @@ export function SigningDocumentDetail() {
           </div>
         );
       })}
-    </>
-  );
-
-  async function changeConfig(
-    field: "gateScope" | "audience" | "cadence",
-    value: string,
-  ) {
-    if (value === document[field]) return;
-    if (boundCount > 0) {
-      const ok = await dialog.confirm({
-        title: "Re-scope this live agreement?",
-        description: `This agreement has ${boundCount} binding${
-          boundCount !== 1 ? "s" : ""
-        } in force. Changing this takes effect immediately for everyone in the new audience.`,
-        confirmLabel: "Change",
-      });
-      if (!ok) return;
-    }
-    submit({ intent: "update", [field]: value }, { method: "post" });
-  }
-
-  function changeKind(value: string) {
-    if (value === (document.kind === "PartnerContract" ? "PartnerContract" : "General")) return;
-    submit({ intent: "update", kind: value }, { method: "post" });
-  }
-
-  async function changeCountersign(value: string) {
-    const next = value === "true";
-    if (next === !!document.requiresMenteeCountersign) return;
-    if (boundCount > 0) {
-      const ok = await dialog.confirm({
-        title: next ? "Require mentee countersignatures?" : "Stop requiring countersignatures?",
-        description: next
-          ? `This agreement has ${boundCount} binding${
-              boundCount !== 1 ? "s" : ""
-            } in force. Mentees of anyone who has signed will be asked to countersign immediately.`
-          : "Mentees will no longer be asked to countersign. Existing countersignatures are kept.",
-        confirmLabel: next ? "Require" : "Turn off",
-      });
-      if (!ok) return;
-    }
-    submit({ intent: "update", requiresMenteeCountersign: String(next) }, { method: "post" });
-  }
-
-  const metaBadges = (
-    <>
-      <ConfigPill
-        label="Enforcement"
-        value={SCOPE_SHORT[document.gateScope] ?? document.gateScope}
-        selected={document.gateScope}
-        options={SCOPE_OPTIONS}
-        onSelect={(v) => changeConfig("gateScope", v)}
-      />
-      <span className="inline-flex items-center gap-1">
-        <ConfigPill
-          label="Audience"
-          value={AUDIENCE_SHORT[document.audience] ?? document.audience}
-          selected={document.audience}
-          options={AUDIENCE_OPTIONS}
-          onSelect={(v) => changeConfig("audience", v)}
-        />
-        <InfoTip content="Who must sign. New members: first term staffed. Returning members: staffed this term. Mentors: P3 and external mentors. Hiring participants: anyone in an active hiring cycle. Active this term: everyone staffed this term." />
-      </span>
-      <ConfigPill
-        label="Cadence"
-        value={CADENCE_SHORT[document.cadence] ?? document.cadence}
-        selected={document.cadence}
-        options={CADENCE_OPTIONS}
-        onSelect={(v) => changeConfig("cadence", v)}
-      />
-      <span className="inline-flex items-center gap-1">
-        <ConfigPill
-          label="Type"
-          value={document.kind === "PartnerContract" ? "Partner contract template" : "General"}
-          selected={document.kind === "PartnerContract" ? "PartnerContract" : "General"}
-          options={[
-            { value: "General", label: "General" },
-            { value: "PartnerContract", label: "Partner contract template" },
-          ]}
-          onSelect={changeKind}
-        />
-        <InfoTip content="Partner contract templates can be picked when you send a contract from a partner application." />
-      </span>
-      {document.audience === "Mentors" && (
-        <span className="inline-flex items-center gap-1">
-          <ConfigPill
-            label="Mentee countersign"
-            value={document.requiresMenteeCountersign ? "Required" : "Off"}
-            selected={document.requiresMenteeCountersign ? "true" : "false"}
-            options={[
-              { value: "false", label: "Off" },
-              { value: "true", label: "Required (mentees countersign)" },
-            ]}
-            onSelect={(v) => changeCountersign(v)}
-          />
-          <InfoTip content="When on, a mentee must countersign this agreement after their mentor signs it. Add a Mentee signature field to the body (Insert row)." />
-        </span>
-      )}
-      <Pill>slug: {document.slug}</Pill>
     </>
   );
 
@@ -536,24 +427,42 @@ export function SigningDocumentDetail() {
     if (ok) submit({ intent: "archive" }, { method: "post" });
   }
 
-  const headerActions = (
-    <>
-      {isCreating && (
-        <button type="button" onClick={() => setPreviewing((p) => !p)} className={pageBarTextButton(previewing)}>
-          <Eye className="size-icon" />
-          {previewing ? "Back to editing" : "Preview as signer"}
-        </button>
-      )}
-      {!isCreating && (
-        <Button onClick={startCreate}>
-          {tailDraftEditable ? <PenLine className="size-icon" /> : <Plus className="size-icon" />}
-          {tailDraftEditable ? "Edit draft" : "New version"}
-        </Button>
-      )}
-    </>
+  const previewButton = isCreating && view === "document" && (
+    <button type="button" onClick={() => setPreviewing((p) => !p)} className={cn(pageBarTextButton(previewing), PAGE_BAR_ICON_ON_PHONE)}>
+      <Eye className="size-icon" aria-hidden />
+      <span className="max-md:sr-only">{previewing ? "Back to editing" : "Preview as signer"}</span>
+    </button>
+  );
+
+  const nextStep = selectedVersion && (!selectedVersion.publishedAt || !inForceVersionIds.has(selectedVersion.id));
+  const controls: PageRowControl[] = isCreating
+    ? []
+    : [
+        {
+          key: "edit",
+          label: tailDraftEditable ? "Edit draft" : "New version",
+          icon: tailDraftEditable ? PenLine : Plus,
+          primary: !nextStep || view !== "document",
+          onClick: () => {
+            setView("document");
+            startCreate();
+          },
+        },
+      ];
+  const tabRow = (
+    <PageTabRow
+      label="Agreement"
+      tabs={[
+        { label: "Document", icon: FileText, active: view === "document", onClick: () => setView("document") },
+        { label: "Signatures", icon: Signature, active: view === "signatures", onClick: () => setView("signatures") },
+      ]}
+      controls={controls}
+      settings={{ active: view === "settings", onClick: () => setView("settings") }}
+    />
   );
 
   const menuItems: PageMenuItem[] = [
+    { group: "contents", key: "settings", label: "Settings", icon: Settings, onSelect: () => setView("settings") },
     { group: "end", key: "archive", label: "Archive", icon: Archive, destructive: true, safety: "asks", onSelect: () => void archiveAgreement() },
   ];
 
@@ -566,13 +475,19 @@ export function SigningDocumentDetail() {
         renameError: actionData?.error,
         onRename: setDraftName,
       }}
-      metaBadges={metaBadges}
       status={status}
-      headerActions={headerActions}
+      headerActions={previewButton}
+      tabRow={tabRow}
+      panel={
+        view === "signatures" ? (
+          <BindingsPanel />
+        ) : view === "settings" ? (
+          <AgreementSettings agreement={{ ...document, kind: document.kind ?? "General", requiresMenteeCountersign: !!document.requiresMenteeCountersign }} inForceCount={boundCount} />
+        ) : null
+      }
       menuItems={menuItems}
       versionSidebar={versionSidebar}
       isDrafting={isCreating}
-      footer={<BindingsPanel />}
     >
       <div className={`${chrome.card} ${chrome.panelPad}`}>
         {isCreating ? (
@@ -588,13 +503,17 @@ export function SigningDocumentDetail() {
                 <label className="block text-sm font-medium text-foreground/80">Body</label>
                 <div className="flex items-center gap-3 text-xs">
                   {termOptions.length > 0 && (
-                    <ConfigPill
-                      label="Preview term"
-                      value={previewTermCode || "None"}
-                      selected={previewTermCode}
-                      options={termOptions}
-                      onSelect={setPreviewTermCode}
-                    />
+                    <>
+                      <span className="text-muted-foreground">Preview term</span>
+                      <Select
+                        size="sm"
+                        align="right"
+                        ariaLabel="Preview term"
+                        value={previewTermCode}
+                        options={termOptions}
+                        onChange={setPreviewTermCode}
+                      />
+                    </>
                   )}
                 </div>
               </div>
@@ -654,9 +573,7 @@ export function SigningDocumentDetail() {
         ) : selectedVersion ? (
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-3">
-              <p className="text-sm text-muted-foreground">
-                v{selectedVersion.versionNumber}
-              </p>
+              <h2 className="text-base font-semibold text-foreground">Version {selectedVersion.versionNumber}</h2>
               <div className="flex items-center gap-2">
                 {!selectedVersion.publishedAt && (
                   <Form method="post">
@@ -671,14 +588,6 @@ export function SigningDocumentDetail() {
                   const alreadyInForce = inForceVersionIds.has(selectedVersion.id);
                   if (alreadyInForce) {
                     return (
-                      <>
-                        <Tooltip content="This version is already in force. Signatories are tracked in the panel below." variant="rich">
-                          <span className="cursor-default select-none">
-                            <Pill dot="active">
-                              <Zap className="size-icon" /> In force
-                            </Pill>
-                          </span>
-                        </Tooltip>
                         <Form
                           method="post"
                           onSubmit={confirmSubmit({
@@ -695,7 +604,6 @@ export function SigningDocumentDetail() {
                             </Button>
                           </Tooltip>
                         </Form>
-                      </>
                     );
                   }
                   return (
@@ -718,7 +626,7 @@ export function SigningDocumentDetail() {
                   >
                     <input type="hidden" name="intent" value="delete-version" />
                     <input type="hidden" name="versionId" value={selectedVersion.id} />
-                    <Button type="submit" variant="secondary">
+                    <Button type="submit" variant="secondary" tone="danger">
                       <Trash2 className="size-icon" /> Delete
                     </Button>
                   </Form>
@@ -741,37 +649,6 @@ export function SigningDocumentDetail() {
         )}
       </div>
     </ManagedEditorShell>
-  );
-}
-
-function ConfigPill({
-  label,
-  value,
-  selected,
-  options,
-  onSelect,
-}: {
-  label: string;
-  value: string;
-  selected: string;
-  options: { value: string; label: string }[];
-  onSelect: (value: string) => void;
-}) {
-  return (
-    <Select
-      value={selected}
-      options={options}
-      onChange={onSelect}
-      ariaLabel={label}
-      buttonClassName="gap-1 rounded-full bg-muted/70 px-2.5 py-0.5 text-xs font-medium transition-colors hover:bg-muted" bare
-      trigger={
-        <>
-          <span className="text-muted-foreground">{label}:</span>
-          <span className="text-foreground">{value}</span>
-          <ChevronDown className="size-icon-sm opacity-60" />
-        </>
-      }
-    />
   );
 }
 
@@ -803,14 +680,14 @@ export function BindingsPanel() {
   if (document.bindings.length === 0) {
     return (
       <div className={`${chrome.card} ${chrome.panelPad}`}>
-        <h3 className={chrome.heading}>In force</h3>
+        <h2 className={chrome.heading}>In force</h2>
         <NotInForce />
       </div>
     );
   }
   return (
     <div className={`${chrome.card} ${chrome.panelPad} space-y-4`}>
-      <h3 className={chrome.heading}>In force and signatories</h3>
+      <h2 className={chrome.heading}>In force and signatories</h2>
       {actionData?.error && <p className="text-xs text-destructive">{actionData.error}</p>}
       {document.bindings.map((b) => {
         const context =

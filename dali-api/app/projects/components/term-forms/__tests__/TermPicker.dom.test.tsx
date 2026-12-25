@@ -38,7 +38,13 @@ function render(selected: { id: string; code: string } | null) {
 describe("TermPicker trigger", () => {
   it("uses the shared select trigger dress", () => {
     const button = render({ id: "t1", code: "26F" });
-    expect(button.className).toBe(fieldTriggerClass("sm"));
+    expect(button.className).toContain(fieldTriggerClass("sm"));
+  });
+
+  it("keeps the chevron on the same line as the term", () => {
+    const { classList } = render({ id: "t1", code: "26F" });
+    expect(classList.contains("inline-flex")).toBe(true);
+    expect(classList.contains("whitespace-nowrap")).toBe(true);
   });
 
   it("names the selected term, or asks for one", () => {

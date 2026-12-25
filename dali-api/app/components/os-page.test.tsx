@@ -182,6 +182,19 @@ describe("PageTabRow", () => {
     expect(buttonLabels(container)).not.toContain("Export");
   });
 
+  it("shows a running primary as busy, with its words kept", () => {
+    const run = vi.fn();
+    const { container } = renderDom(
+      <MemoryRouter>
+        <PageTabRow label="Form" tabs={TABS} controls={[{ key: "publish", label: "Publish", icon: Plus, primary: true, pending: true, hint: "Makes it live.", onClick: run }]} />
+      </MemoryRouter>,
+    );
+    const button = byText(container, "Publish")!;
+    expect(button.getAttribute("aria-busy")).toBe("true");
+    click(button);
+    expect(run).not.toHaveBeenCalled();
+  });
+
   it("always renders the primary after the other controls", () => {
     const { container } = renderDom(
       <PageTabRow

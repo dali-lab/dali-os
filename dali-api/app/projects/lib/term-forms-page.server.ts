@@ -82,19 +82,19 @@ export async function loadTermFormBoardPage(request: Request, slotParam: string 
           otherBidFormIds: bindingRec.otherBidFormIds,
         })
       : null;
-  const [missing, bidForms] = await Promise.all([
+  const [missing, forms] = await Promise.all([
     isRosterSlot(slot) && row.counts?.missingUserIds.length
       ? loadMissingPeople(row.counts.missingUserIds, bidIntent?.intents)
       : Promise.resolve([]),
-    bidIntent && access.canManage ? listSelectableForms() : Promise.resolve([]),
+    access.canManage ? listSelectableForms() : Promise.resolve([]),
   ]);
   return {
     ...base,
     board,
     formMeta: { lastRemindedAt: form?.lastRemindedAt?.toISOString() ?? null },
     missing,
-    bids: bidIntent ? { ...bidIntent.view, formOptions: bidForms.filter((f) => f.id !== bindingRec.formId) } : null,
+    bids: bidIntent ? { ...bidIntent.view, formOptions: forms.filter((f) => f.id !== bindingRec.formId) } : null,
     reuse: null,
-    forms: [],
+    forms,
   };
 }

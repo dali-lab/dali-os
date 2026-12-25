@@ -20,3 +20,14 @@ describe("the page menu", () => {
     expect(shells.filter((f) => !/<PageBar\b(?!\w)[\s\S]*?onCopyLink=[\s\S]*?\/>/.test(readAppFile(f))), GUIDE).toEqual([]);
   });
 });
+
+const PANEL_HEADERS = ["ask/components/AskPanel.tsx"];
+
+describe("the page bar", () => {
+  it("holds no work buttons, which belong in the page", () => {
+    const withButtons = files.filter((f) => !PANEL_HEADERS.includes(f) &&
+      (readAppFile(f).match(/<PageBarPortal slot="actions">[\s\S]*?<\/PageBarPortal>/g) ?? []).some((bar) => /<Button\b|buttonClasses\(/.test(bar)),
+    );
+    expect(withButtons, GUIDE).toEqual([]);
+  });
+});

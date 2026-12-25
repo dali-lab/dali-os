@@ -7,8 +7,8 @@ export type PageBarSlotName = 'status' | 'actions' | 'presence'
 /** A labelled action sitting in the page bar (a page's header action, the doc toolbar). */
 export function pageBarTextButton(active = false): string {
   return active
-    ? 'inline-flex h-os-pagebar-btn items-center justify-center gap-1.5 rounded-lg bg-os-hover-strong px-2 text-sm text-foreground transition-colors'
-    : 'inline-flex h-os-pagebar-btn items-center justify-center gap-1.5 rounded-lg px-2 text-sm text-muted-foreground transition-colors hover:bg-os-hover hover:text-foreground'
+    ? 'inline-flex h-os-pagebar-btn whitespace-nowrap items-center justify-center gap-1.5 rounded-lg bg-os-hover-strong px-2 text-sm text-foreground transition-colors'
+    : 'inline-flex h-os-pagebar-btn whitespace-nowrap items-center justify-center gap-1.5 rounded-lg px-2 text-sm text-muted-foreground transition-colors hover:bg-os-hover hover:text-foreground'
 }
 
 export const PAGE_BAR_ICON_ON_PHONE = 'relative max-md:w-os-pagebar-btn max-md:px-0 touch:min-h-[40px] touch:min-w-[40px]'
