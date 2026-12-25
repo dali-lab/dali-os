@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { useFormDirty } from "~/hooks/useFormDirty";
 import { SaveBar } from "~/components/ui/SaveBar";
 import { Notice } from "~/components/ui/Notice";
@@ -97,11 +98,7 @@ export async function loader({ request }: Route.LoaderArgs) {
           pendingInvites: invites.map((inv) => ({
             id: inv.id,
             email: inv.email,
-            expires: new Date(inv.expiresAt).toLocaleDateString("en-US", {
-              month: "short",
-              day: "numeric",
-              timeZone: dateZone,
-            }),
+            expires: formatDateShort(inv.expiresAt, dateZone),
           })),
         };
       }),
@@ -314,8 +311,8 @@ function ProfileSection({ me, photoPreviewUrl }: Pick<LoaderData, "me" | "photoP
   const form = useFormDirty({ saving: busy, error });
   const { fieldLabel } = useOsChrome();
   return (
-    <Section title="Profile">
       <fetcher.Form key={form.formKey} ref={form.formRef} method="post" className="os-form flex flex-col gap-4">
+      <Section title="Profile">
         <input type="hidden" name="intent" value="profile" />
         <PhotoUploadField
           userId={me.userId}
@@ -338,16 +335,16 @@ function ProfileSection({ me, photoPreviewUrl }: Pick<LoaderData, "me" | "photoP
             <TimeZoneField defaultValue={me.timeZone} />
           </div>
         </div>
+        </Section>
         <SaveBar
-          className="-mx-5 -mb-5 rounded-b-os-card"
           what="profile"
           dirty={form.dirty}
+        changed={form.changed}
           saving={busy}
           error={form.error}
           onDiscard={form.discard}
         />
       </fetcher.Form>
-    </Section>
   );
 }
 
@@ -355,8 +352,8 @@ function OrganizationSection({ org, userId }: { org: OrgData; userId: string }) 
   const { fetcher, error, busy } = useSettingsFetcher("Organization saved");
   const form = useFormDirty({ saving: busy, error });
   return (
-    <Section title={org.name}>
       <fetcher.Form key={form.formKey} ref={form.formRef} method="post" className="os-form flex flex-col gap-4">
+      <Section title={org.name}>
         <input type="hidden" name="intent" value="org" />
         <input type="hidden" name="orgId" value={org.id} />
         <div className="grid gap-4 sm:grid-cols-2">
@@ -380,16 +377,16 @@ function OrganizationSection({ org, userId }: { org: OrgData; userId: string }) 
           defaultChecked={org.showcaseConsent}
           label={`The lab can name ${org.name} and show its projects on the DALI website`}
         />
+        </Section>
         <SaveBar
-          className="-mx-5 -mb-5 rounded-b-os-card"
           what="organization"
           dirty={form.dirty}
+        changed={form.changed}
           saving={busy}
           error={form.error}
           onDiscard={form.discard}
         />
       </fetcher.Form>
-    </Section>
   );
 }
 

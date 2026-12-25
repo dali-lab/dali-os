@@ -232,6 +232,7 @@ export function TimelineCard({
   };
 
   return (
+    <div className="flex flex-col gap-4">
     <SetupCard title="Timeline">
       <div className={cn(formClass, "flex flex-col gap-2")}>
         {head.map((b, i) => row(b, i, null))}
@@ -279,8 +280,8 @@ export function TimelineCard({
         </Button>
       )}
       {!dirty && fetcher.data?.error && <p className="text-sm text-destructive">{fetcher.data.error}</p>}
+    </SetupCard>
       <SaveBar
-        className="-mx-5 -mb-5 rounded-b-os-card"
         dirty={dirty}
         saving={busy}
         disabled={invalid !== null}
@@ -291,7 +292,7 @@ export function TimelineCard({
         }}
         onSave={() => fetcher.submit({ intent: "set-timeline", timeline: JSON.stringify(draft) }, { method: "post" })}
       />
-    </SetupCard>
+    </div>
   );
 }
 

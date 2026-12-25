@@ -1,3 +1,5 @@
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { formatDateShort, formatSessionWhen } from "~/lib/display";
 import { SaveBar } from "~/components/ui/SaveBar";
 import { FilterBar, choiceFilter, filterCountText } from "~/components/FilterBar";
 import { Layers, ListChecks } from "lucide-react";
@@ -36,6 +38,7 @@ type InterviewsState = Pick<
 >;
 
 function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData["hiringEmails"]; state: InterviewsState }) {
+  const tz = useUserTimeZone();
   const os = useOsChrome();
   const toast = useToast();
   const dialog = useDialog();
@@ -244,7 +247,7 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
                   <div className="flex min-w-0 flex-col gap-0.5">
                     {applicantLink(p.domainApplication.id, u)}
                     <span className="text-sm text-muted-foreground">
-                      {[domainFor(p), `Invited ${invited.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`].filter(Boolean).join(' · ')}
+                      {[domainFor(p), `Invited ${formatDateShort(invited)}`].filter(Boolean).join(' · ')}
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -276,7 +279,7 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
               const domainName = interview.domainApplication.domain.name
               const start = new Date(interview.startTime)
               const end = new Date(interview.endTime)
-              const when = `${start.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ${start.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })} to ${end.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`
+              const when = formatSessionWhen(start, end, tz)
               const meetUrl = !interview.room ? (interview.videoUrl ?? interview.zoomJoinUrl) : null
               return (
                 <div key={interview.id} className="flex flex-col gap-3 rounded-os-item bg-popover px-4 py-3 border border-border">
@@ -570,8 +573,17 @@ export function InterviewsTab({
             onChange={(e) => setConfig(c => ({ ...c, holdRooms: e.target.checked }))}
           />
         </div>
+        {holdConflicts && (
+          <RoomHoldConflictModal
+            conflicts={holdConflicts}
+            timezone={config.timezone}
+            saving={configSaving}
+            onKeep={keepTheirBookings}
+            onOverride={() => saveConfig(true)}
+          />
+        )}
+      </SetupCard>
         <SaveBar
-          className="-mx-5 -mb-5 rounded-b-os-card"
           dirty={configChanged || config.id === null}
           note={configChanged ? undefined : 'Copied from the last round. Save to use these settings.'}
           saving={configSaving}
@@ -587,16 +599,6 @@ export function InterviewsTab({
           }
           onSave={() => saveConfig()}
         />
-        {holdConflicts && (
-          <RoomHoldConflictModal
-            conflicts={holdConflicts}
-            timezone={config.timezone}
-            saving={configSaving}
-            onKeep={keepTheirBookings}
-            onOverride={() => saveConfig(true)}
-          />
-        )}
-      </SetupCard>
       </NavSection>
       <NavSection id="schedule" title="Schedule">
         {data.confidentialityRequired ? (

@@ -1,3 +1,4 @@
+import { formatDateShort } from "~/lib/display";
 import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { Notice } from "~/components/ui/Notice";
 import { PageRowControls } from "~/components/os-page";
@@ -481,7 +482,7 @@ function SubmissionDetail({
             <div>
               <dt className="text-xs text-os-muted">Submitted</dt>
               <dd className="text-foreground">
-                {new Date(s.submittedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                {formatDateShort(s.submittedAt)}
               </dd>
             </div>
           </dl>
@@ -738,8 +739,9 @@ function ListservSettings({ data }: { data: ListservData }) {
   return (
     <section
       aria-label="Listserv settings"
-      className={cn("max-w-3xl rounded-os-card border border-border bg-card", os.panelPad, os.formClass, "flex flex-col gap-5")}
+      className={cn("flex max-w-3xl flex-col gap-4", os.formClass)}
     >
+      <div className={cn("rounded-os-card border border-border bg-card", os.panelPad, "flex flex-col gap-5")}>
       <p className="text-sm text-muted-foreground">
         Who reviews submissions and where they go out from. Admins can always review too.
       </p>
@@ -757,8 +759,8 @@ function ListservSettings({ data }: { data: ListservData }) {
         Sends from
         <TextInput value={fromAddress} onChange={(e) => setFromAddress(e.target.value)} type="email" />
       </label>
+      </div>
       <SaveBar
-        className="-mx-5 -mb-5 rounded-b-os-card"
         dirty={leadUserId !== savedLead || fromAddress !== data.fromAddress}
         saving={save.busy}
         error={saveError}

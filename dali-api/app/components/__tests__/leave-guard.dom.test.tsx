@@ -9,13 +9,14 @@ import { SaveBar } from "../ui/SaveBar";
 import { useFormDirty } from "~/hooks/useFormDirty";
 
 const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 0))));
-const asked = () => !!document.querySelector('[role="dialog"]')?.textContent?.includes("Discard changes?");
+const asked = () => !!document.querySelector('[role="dialog"]')?.textContent?.includes("Save your changes?");
 const bar = () => document.querySelector("[data-save-bar]");
 const field = () => document.querySelector<HTMLInputElement>("#name")!;
 let router: ReturnType<typeof createMemoryRouter>;
 let onSave = vi.fn();
 
-function Page({ leaveOn, copied = false }: { leaveOn?: string[]; copied?: boolean }) {
+function Page({ leaveOn, copied = false, refused = false }: { leaveOn?: string[]; copied?: boolean; refused?: boolean }) {
+  const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState("Ada");
   const [name, setName] = useState("Ada");
   const [saving, setSaving] = useState(false);
@@ -24,7 +25,8 @@ function Page({ leaveOn, copied = false }: { leaveOn?: string[]; copied?: boolea
   onSave = vi.fn(() => {
     setSaving(true);
     setTimeout(() => {
-      setSaved(name);
+      if (refused) setError("That name is taken.");
+      else setSaved(name);
       setSaving(false);
     }, 0);
   });
@@ -38,7 +40,8 @@ function Page({ leaveOn, copied = false }: { leaveOn?: string[]; copied?: boolea
       <SaveBar
         dirty={copied || name !== saved}
         saving={saving}
-        error={null}
+        error={error}
+        changed={["Name"]}
         leaveOn={leaveOn}
         onDiscard={copied ? undefined : () => setName(saved)}
         onSave={onSave}
@@ -80,9 +83,38 @@ describe("leaving with unsaved changes", () => {
     await settle();
     expect(field().value).toBe("Ada P");
     await go(to);
-    click(getButton(document.querySelector('[role="dialog"]')!, "Discard"));
+    click(getButton(document, "Leave without saving"));
     await settle();
     expect(router.state.location.pathname + router.state.location.search).not.toBe("/");
+  });
+
+  it("names what changed, and saves before it leaves", async () => {
+    await mount();
+    typeInto(field(), "Ada P");
+    await go(-1);
+    expect(document.querySelector('[role="dialog"]')!.textContent).toContain(
+      "You changed “Name”. If you leave without saving, those changes are lost.",
+    );
+    click(getButton(document, "Save and leave"));
+    expect(router.state.location.pathname).toBe("/");
+    await settle();
+    await settle();
+    expect(router.state.location.pathname).toBe("/before");
+  });
+
+  it("stays, with the reason in the bar, when the save is refused", async () => {
+    await mount({ refused: true });
+    typeInto(field(), "Ada P");
+    await go("/other");
+    click(getButton(document, "Save and leave"));
+    await settle();
+    await settle();
+    await new Promise((r) => setTimeout(r, 350));
+    await settle();
+    expect(router.state.location.pathname).toBe("/");
+    expect(bar()!.textContent).toContain("That name is taken.");
+    await go("/other");
+    expect(asked()).toBe(true);
   });
 
   it("asks the browser before the tab closes, only while there are edits", async () => {
@@ -177,6 +209,57 @@ describe("a refused save", () => {
     expect(document.activeElement?.id).toBe("form");
     type("Ada Q");
     expect(bar()!.textContent).toContain("Unsaved changes");
+  });
+});
+
+describe("a form that submits itself", () => {
+  function FormPage() {
+    const [saving, setSaving] = useState(false);
+    const form = useFormDirty({ saving, error: null });
+    return (
+      <form
+        key={form.formKey}
+        ref={form.formRef}
+        onSubmit={(e) => {
+          e.preventDefault();
+          setSaving(true);
+          setTimeout(() => setSaving(false), 0);
+        }}
+      >
+        <label htmlFor="name">First name</label>
+        <input id="name" name="name" defaultValue="Ada" required />
+        <SaveBar dirty={form.dirty} changed={form.changed} saving={saving} error={form.error} onDiscard={form.discard} />
+      </form>
+    );
+  }
+  const open = async () => {
+    router = createMemoryRouter([
+      { path: "/", element: <DialogProvider><FormPage /><LeaveGuard /></DialogProvider> },
+      { path: "/other", element: <p>other</p> },
+    ]);
+    renderDom(<RouterProvider router={router} />);
+    await settle();
+  };
+
+  it("names the edited field by its label and saves through the form", async () => {
+    await open();
+    typeInto(field(), "Ada P");
+    await go("/other");
+    expect(document.querySelector('[role="dialog"]')!.textContent).toContain("You changed “First name”.");
+    click(getButton(document, "Save and leave"));
+    await settle();
+    await settle();
+    expect(router.state.location.pathname).toBe("/other");
+  });
+
+  it("stays when a field isn't filled in", async () => {
+    await open();
+    typeInto(field(), "");
+    await go("/other");
+    click(getButton(document, "Save and leave"));
+    await settle();
+    expect(router.state.location.pathname).toBe("/");
+    expect(field().value).toBe("");
   });
 });
 

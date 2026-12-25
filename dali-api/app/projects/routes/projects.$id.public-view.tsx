@@ -526,7 +526,7 @@ export default function ProjectPublicView() {
           {canEdit && (
             <>
               <p className="pt-3 text-xs text-muted-foreground">The hero image saves as soon as it uploads.</p>
-              <SaveBar className="mt-3" dirty={cardForm.dirty} saving={saving} error={cardForm.error} onDiscard={cardForm.discard} />
+              <SaveBar className="mt-3" changed={cardForm.changed} dirty={cardForm.dirty} saving={saving} error={cardForm.error} onDiscard={cardForm.discard} />
             </>
           )}
         </Form>

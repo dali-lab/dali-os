@@ -146,9 +146,10 @@ export default function PortalSettings({ actionData }: Route.ComponentProps) {
     <div className="max-w-3xl px-6 py-10 flex flex-col gap-8">
       <PageTitle hidden>Settings</PageTitle>
 
-      <section className="rounded-os-card bg-card p-5 border border-border">
-        <h2 className={cn(chrome.sectionTitle, "mb-4")}>Profile</h2>
         <Form method="post" key={profileForm.formKey} ref={profileForm.formRef} className="os-form flex flex-col gap-4">
+          <section className="rounded-os-card bg-card p-5 border border-border">
+        <h2 className={cn(chrome.sectionTitle, "mb-4")}>Profile</h2>
+          <div className="flex flex-col gap-4">
           <PhotoUploadField
             userId={userId}
             name={`${me.firstName ?? ""} ${me.lastName ?? ""}`.trim()}
@@ -242,15 +243,16 @@ export default function PortalSettings({ actionData }: Route.ComponentProps) {
             <TimeZoneField defaultValue={me.timeZone} />
             {fieldError("timeZone")}
           </div>
+          </div>
+          </section>
           <SaveBar
-            className="-mx-5 -mb-5 rounded-b-os-card"
             dirty={profileForm.dirty}
+            changed={profileForm.changed}
             saving={savingProfile}
             error={profileForm.error}
             onDiscard={profileForm.discard}
           />
         </Form>
-      </section>
 
       <section className="rounded-os-card bg-card p-5 border border-border">
         <h2 className={cn(chrome.sectionTitle, "mb-4")}>Appearance</h2>

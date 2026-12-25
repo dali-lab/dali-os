@@ -17,7 +17,7 @@ import type { Route } from "./+types/partner.applications.$id";
 import { prisma } from "~/lib/db.server";
 import { updatePartnerApplication } from "~/partners/lib/partner-application-update.server";
 import { resolvePhotoUrl } from "~/lib/photo";
-import { fullName, termCodeLabel } from "~/lib/display";
+import { fullName, termCodeLabel, formatDateShort } from "~/lib/display";
 import { requirePartnerAccount } from "~/partners/lib/partner-auth.server";
 import {
   listPartnerApplicationMeetings,
@@ -179,7 +179,7 @@ function StageTimeline({ stage, resultingProjectId }: { stage: PartnerStage; res
 }
 
 const shortDate = (iso: string | Date) =>
-  new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" });
+  formatDateShort(iso);
 
 export default function PartnerApplicationDetail({ actionData }: Route.ComponentProps) {
   const chrome = useOsChrome();
@@ -247,21 +247,19 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
         <div className="flex min-w-0 flex-col gap-6">
           {canEditDetails && (
-            <section className="rounded-os-card bg-card p-5 border border-border">
               <Form key={form.formKey} ref={form.formRef} method="post" className="os-form flex flex-col gap-4">
-                <div>
+                <div className="rounded-os-card bg-card p-5 border border-border">
                   <label className="os-field-label mb-1.5 block">Title</label>
                   <TextInput name="title" defaultValue={application.title} required />
                 </div>
                 <SaveBar
-                  className="-mx-5 -mb-5 rounded-b-os-card"
                   dirty={form.dirty}
+        changed={form.changed}
                   saving={saving}
                   error={form.error}
                   onDiscard={form.discard}
                 />
               </Form>
-            </section>
           )}
 
           {status && approval && session && (

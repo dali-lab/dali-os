@@ -12,8 +12,7 @@ import { DialogContext } from "./dialog-context";
 import { TextArea } from "./TextArea";
 import { TextInput } from "./TextInput";
 import { MODAL_TITLE_CLASS, Modal, ModalFooter } from "~/components/Modal";
-import { buttonClasses } from "~/components/ui/Button";
-import { cn } from "~/lib/cn";
+import { Button, buttonClasses, type ButtonTone, type ButtonVariant } from "~/components/ui/Button";
 
 /**
  * App-wide confirm/prompt dialogs — a styled, accessible, dark-mode-aware
@@ -85,18 +84,36 @@ export interface ChoiceOptions {
   cancelLabel?: string;
 }
 
+export interface ChooseAction<T extends string> {
+  value: T;
+  label: string;
+  variant?: ButtonVariant;
+  tone?: ButtonTone;
+}
+
+export interface ChooseOptions<T extends string> {
+  title: string;
+  description?: ReactNode;
+  cancelLabel?: string;
+  /** The footer buttons after Cancel, left to right. The last one is the main one and takes focus. */
+  actions: ChooseAction<T>[];
+}
+
 export interface DialogApi {
   confirm: (opts: ConfirmOptions) => Promise<boolean>;
   prompt: (opts: PromptOptions) => Promise<string | null>;
   /** Multi-option chooser. Resolves the picked option's value, or null on
    * cancel/dismiss — dismiss is NEVER coerced into an option. */
   choice: (opts: ChoiceOptions) => Promise<string | null>;
+  /** A question with more than one way forward, as footer buttons. Null on cancel. */
+  choose: <T extends string>(opts: ChooseOptions<T>) => Promise<T | null>;
 }
 
 type ActiveDialog =
   | { kind: "confirm"; opts: ConfirmOptions }
   | { kind: "prompt"; opts: PromptOptions }
-  | { kind: "choice"; opts: ChoiceOptions };
+  | { kind: "choice"; opts: ChoiceOptions }
+  | { kind: "choose"; opts: ChooseOptions<string> };
 
 export function DialogProvider({ children }: { children: ReactNode }) {
   const [active, setActive] = useState<ActiveDialog | null>(null);
@@ -142,9 +159,19 @@ export function DialogProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const choose = useCallback(
+    <T extends string>(opts: ChooseOptions<T>) =>
+      new Promise<T | null>((resolve) => {
+        resolverRef.current?.(null);
+        resolverRef.current = resolve as (v: boolean | string | null) => void;
+        setActive({ kind: "choose", opts });
+      }),
+    [],
+  );
+
   const value = useMemo(
-    () => ({ confirm, prompt, choice }),
-    [confirm, prompt, choice],
+    () => ({ confirm, prompt, choice, choose }),
+    [confirm, prompt, choice, choose],
   );
 
   return (
@@ -170,6 +197,9 @@ export function DialogProvider({ children }: { children: ReactNode }) {
           onCancel={() => settle(null)}
           onPick={(v) => settle(v)}
         />
+      )}
+      {active?.kind === "choose" && (
+        <ChooseDialogView opts={active.opts} onCancel={() => settle(null)} onPick={(v) => settle(v)} />
       )}
     </DialogContext.Provider>
   );
@@ -409,6 +439,40 @@ function ChoiceDialogView({
       </div>
       <ModalFooter onCancel={onCancel} cancelLabel={opts.cancelLabel}>
         {null}
+      </ModalFooter>
+    </Modal>
+  );
+}
+
+function ChooseDialogView({
+  opts,
+  onCancel,
+  onPick,
+}: {
+  opts: ChooseOptions<string>;
+  onCancel: () => void;
+  onPick: (value: string) => void;
+}) {
+  const titleId = useId();
+  const mainRef = useRef<HTMLButtonElement>(null);
+  return (
+    <Modal open onClose={onCancel} labelledBy={titleId} initialFocusRef={mainRef}>
+      <h2 id={titleId} className={MODAL_TITLE_CLASS}>
+        {opts.title}
+      </h2>
+      {opts.description && <div className="mt-1 text-sm text-muted-foreground">{opts.description}</div>}
+      <ModalFooter onCancel={onCancel} cancelLabel={opts.cancelLabel}>
+        {opts.actions.map((a, i) => (
+          <Button
+            key={a.value}
+            ref={i === opts.actions.length - 1 ? mainRef : undefined}
+            variant={a.variant}
+            tone={a.tone}
+            onClick={() => onPick(a.value)}
+          >
+            {a.label}
+          </Button>
+        ))}
       </ModalFooter>
     </Modal>
   );

@@ -84,8 +84,9 @@ function PipelineSettingsForm({ data }: { data: PartnerSettingsData }) {
       ref={form.formRef}
       method="post"
       action={SETTINGS_PATH}
-      className={cn("os-form rounded-os-card border border-border bg-card", os.panelPad, "flex flex-col gap-6")}
+      className="os-form flex flex-col gap-4"
     >
+      <div className={cn("rounded-os-card border border-border bg-card", os.panelPad, "flex flex-col gap-6")}>
       <input type="hidden" name="intent" value="settings-save" />
       <section className="flex flex-col gap-4">
         <h2 className="text-base font-semibold text-foreground">Interviews and follow-up</h2>
@@ -128,9 +129,10 @@ function PipelineSettingsForm({ data }: { data: PartnerSettingsData }) {
           ))}
         </div>
       </section>
+      </div>
       <SaveBar
-        className="-mx-5 -mb-5 rounded-b-os-card"
         dirty={form.dirty}
+        changed={form.changed}
         saving={saving}
         error={form.error}
         onDiscard={form.discard}

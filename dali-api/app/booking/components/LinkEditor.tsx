@@ -1,3 +1,4 @@
+import { formatDateTime } from "~/lib/display";
 import { leaveWithoutAsking } from "~/components/leave-guard";
 import { SaveBar } from "~/components/ui/SaveBar";
 import { PageTitle } from "~/components/PageTitle";
@@ -371,13 +372,7 @@ export function LinkEditor(props: LinkEditorProps) {
                 {link.nextBookingAt && (
                   <p className="truncate text-sm text-muted-foreground">
                     Next:{" "}
-                    {formatInTimeZone(link.nextBookingAt, props.timezone, {
-                      weekday: "short",
-                      month: "short",
-                      day: "numeric",
-                      hour: "numeric",
-                      minute: "2-digit",
-                    })}
+                    {formatDateTime(link.nextBookingAt, props.timezone)}
                   </p>
                 )}
               </div>
@@ -641,7 +636,7 @@ export function LinkEditor(props: LinkEditorProps) {
             <Button variant="ghost" tone="danger" className="-ml-3 mb-6 self-start" onClick={() => actions.requestDelete(link)}>
               Delete link
             </Button>
-            <SaveBar className="-mx-4 mt-auto" dirty={changes > 0} saving={saving} error={saveError} onDiscard={discard} />
+            <SaveBar className="mt-auto" dirty={changes > 0} saving={saving} error={saveError} onDiscard={discard} />
           </>
         ) : (
           <div className="sticky bottom-0 -mx-4 mt-auto flex min-h-[56px] items-center gap-2 border-t border-border bg-card px-4 py-2">

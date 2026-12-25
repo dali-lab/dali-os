@@ -5,11 +5,33 @@ import { focusQuietly } from "~/lib/focus-quietly";
 const read = (form: HTMLFormElement) =>
   JSON.stringify([...new FormData(form)].map(([name, value]) => [name, typeof value === "string" ? value : value.name]));
 
+const labelOf = (form: HTMLFormElement, name: string): string | null => {
+  const field = form.elements.namedItem(name);
+  const el = field instanceof RadioNodeList ? field[0] : field;
+  if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement)) return null;
+  const label = el.getAttribute("aria-label") ?? el.labels?.[0]?.textContent;
+  return label?.trim() || null;
+};
+
+const changedLabels = (form: HTMLFormElement, before: string): string[] => {
+  const values = (text: string) => {
+    const byName = new Map<string, string>();
+    for (const [name, value] of JSON.parse(text) as [string, string][]) byName.set(name, `${byName.get(name) ?? ""}\n${value}`);
+    return byName;
+  };
+  const from = values(before);
+  const to = values(read(form));
+  const names = [...new Set([...from.keys(), ...to.keys()])].filter((name) => from.get(name) !== to.get(name));
+  const labels = names.map((name) => labelOf(form, name));
+  return labels.some((label) => label === null) ? [] : (labels as string[]);
+};
+
 /**
  * Whether a form whose fields keep their own values differs from what was last
  * saved. Give the form `formRef` and `formKey`: `discard` remounts it, so each
  * field goes back to its default. `saving` is whether this form is being saved,
- * and `error` why the last save was refused, handed back for the bar until it is discarded.
+ * and `error` why the last save was refused, handed back for the bar until it is
+ * discarded. `changed` holds the edited fields' labels, when each has one.
  */
 export function useFormDirty({ saving, error }: { saving: boolean; error: string | null }) {
   const failed = error !== null;
@@ -20,6 +42,7 @@ export function useFormDirty({ saving, error }: { saving: boolean; error: string
   const wasSaving = useRef(false);
   const [version, setVersion] = useState(0);
   const [dirty, setDirty] = useState(false);
+  const [changed, setChanged] = useState<string[]>([]);
 
   useEffect(() => {
     const form = ref.current;
@@ -28,7 +51,13 @@ export function useFormDirty({ saving, error }: { saving: boolean; error: string
     baseline.current = read(form);
     submitted.current = null;
     setDirty(false);
-    const check = () => setDirty(read(form) !== baseline.current);
+    const check = () => {
+      const edited = read(form) !== baseline.current;
+      setDirty(edited);
+      if (!edited) return;
+      const next = changedLabels(form, baseline.current);
+      setChanged((prev) => (prev.join("\n") === next.join("\n") ? prev : next));
+    };
     const submit = () => {
       submitted.current = read(form);
     };
@@ -61,5 +90,5 @@ export function useFormDirty({ saving, error }: { saving: boolean; error: string
     clearError();
     setVersion((v) => v + 1);
   }, [clearError]);
-  return { dirty, discard, error: shownError, formRef: ref, formKey: version };
+  return { dirty, changed, discard, error: shownError, formRef: ref, formKey: version };
 }

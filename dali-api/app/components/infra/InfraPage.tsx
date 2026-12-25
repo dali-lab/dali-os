@@ -6,7 +6,7 @@ import { useFetcher, useRevalidator, useSearchParams } from "react-router";
 import { useOsChrome } from "~/components/os-chrome";
 import { PageTabRow, type PageRowControl } from "~/components/os-page";
 import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
-import { Button, buttonClasses } from "~/components/ui/Button";
+import { buttonClasses } from "~/components/ui/Button";
 import { SaveBar } from "~/components/ui/SaveBar";
 import { useToast } from "~/components/ui/toast";
 import { useFormDirty } from "~/hooks/useFormDirty";
@@ -53,8 +53,9 @@ function InfraSettings({ data }: { data: InfraPageData }) {
       method="post"
       action="/api/infra/config"
       aria-label="Infrastructure settings"
-      className={cn("os-form max-w-3xl rounded-os-card border border-border bg-card", os.panelPad, "flex flex-col gap-6")}
+      className="os-form flex max-w-3xl flex-col gap-4"
     >
+      <div className={cn("rounded-os-card border border-border bg-card", os.panelPad, "flex flex-col gap-6")}>
       <input type="hidden" name="projectId" value={data.project.id} />
       <InfraConfigFields
         config={config}
@@ -64,9 +65,10 @@ function InfraSettings({ data }: { data: InfraPageData }) {
           vaultGroups: knownOrgs.vaultGroups,
         }}
       />
+      </div>
       <SaveBar
-        className="-mx-5 -mb-5 rounded-b-os-card"
         dirty={form.dirty}
+        changed={form.changed}
         saving={saving}
         error={form.error}
         onDiscard={form.discard}

@@ -101,7 +101,8 @@ export function TermDatesCard({
   };
 
   return (
-    <fetcher.Form method="post" className={cn(panel, panelPad, "flex flex-col gap-4")}>
+    <fetcher.Form method="post" className="flex flex-col gap-4">
+      <div className={cn(panel, panelPad, "flex flex-col gap-4")}>
       <input type="hidden" name="intent" value="save-term-dates" />
       <div className="flex flex-col gap-1">
         <h3 className={sectionTitle}>Term and dates</h3>
@@ -213,7 +214,8 @@ export function TermDatesCard({
           </p>
         </div>
       )}
-      <SaveBar className="-mx-5 -mb-5 rounded-b-os-card" dirty={dirty} saving={saving} error={saveError} onDiscard={discard} />
+      </div>
+      <SaveBar dirty={dirty} saving={saving} error={saveError} onDiscard={discard} />
     </fetcher.Form>
   );
 }

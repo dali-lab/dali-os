@@ -2,6 +2,7 @@
 // operator-editable email: the templates grouped by registry area on the left,
 // the open one's editor, preview and history on the right.
 
+import { formatDateShort } from "~/lib/display";
 import { NoResults } from "~/components/ui/empty-state/NoResults";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFetcher, useSearchParams } from "react-router";
@@ -337,9 +338,9 @@ function TemplatePanel({
             Never filled for this email: {warnings.unfilled.map((t) => `{{${t}}}`).join(", ")}.
           </p>
         )}
-        {!onClose && (
+      </section>
+      {!onClose && (
           <SaveBar
-            className="-mx-5 -mb-5 rounded-b-os-card"
             dirty={dirty}
             saving={busy}
             error={saveError}
@@ -351,8 +352,7 @@ function TemplatePanel({
             }}
             onSave={() => submit("save")}
           />
-        )}
-      </section>
+      )}
 
       <section ref={previewRef} className="flex scroll-mt-6 flex-col gap-3" aria-label="Preview">
         <h2 className="text-sm font-semibold text-muted-foreground">
@@ -434,7 +434,7 @@ function TemplatePanel({
 const EDITOR_ROUTE = "/core/communications/email";
 
 function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  return formatDateShort(iso);
 }
 
 // The same editor, opened over whatever page the email is used on (a hiring
