@@ -264,7 +264,7 @@ export function FilterBar({
           placeholder={search.placeholder}
           aria-label={search.label ?? search.placeholder}
           data-testid={search.testId}
-          containerClassName="min-w-[160px] max-w-full flex-1 sm:shrink sm:grow-0 sm:basis-[280px]"
+          containerClassName="min-w-[160px] max-w-full flex-1 sm:shrink sm:grow-0 sm:w-[280px] sm:basis-auto"
         />
       )}
       {columns.length > 0 && (

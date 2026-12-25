@@ -319,7 +319,6 @@ export const RULES = {
     use: 'PageBarPortal slot="actions", or EditorBar.',
     find: each((e) => e.name === "SaveStatus" && !inside(e, /^(PageBarPortal|SidePanelContent|PanelHeader|ModalHeader|ModalFooter|EditorBar)$/)),
     except: {
-      "routes/resources.$pageId.tsx": "handed to the page bar as a control",
       "education/components/manage/ApplicationsTab.tsx": "beside the one field it saves",
       "components/shell/EditorBar.tsx": "the component",
       "components/DocumentEditor.tsx": "held for the bar of whichever page or panel shows the document",

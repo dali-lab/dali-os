@@ -25,7 +25,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const gate = await requireCoreOrDomainLead(request)
   if (!gate.ok) return gate.response
 
-  const rubric = await prisma.rubric.findUniqueOrThrow({
+  const rubric = await prisma.rubric.findUnique({
     where: { id: params.id },
     include: {
       versions: {
@@ -34,6 +34,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       },
     },
   })
+  if (!rubric) throw new Response('Not found', { status: 404 })
 
   // Session token passed to useSharedArray for the rubric:{id}:draft collab room.
   const collabToken = await getCollabToken(request)

@@ -89,7 +89,7 @@ export function ProjectPlanningTable({
       <div className="min-w-[840px]">
         <div className={cn(GRID, ROWS_HEAD_CLASS)}>
           <span>Project</span>
-          <span>State</span>
+          <span>Status</span>
           <span>PI</span>
           <span>Spots</span>
           <span>Domains</span>

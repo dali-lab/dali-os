@@ -1,3 +1,4 @@
+import { SectionHeading } from "~/components/SectionHeading";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { ROW_CLASS, ROWS_CLASS, ROWS_HEAD_CLASS } from "~/components/ui/Table";
 import { useState } from "react";
@@ -86,7 +87,7 @@ export function ProjectsTable({
   const header = "text-xs";
   return (
     <section aria-label="Projects" className="flex flex-col gap-3">
-      <h2 className="px-1 text-base font-semibold text-foreground">Projects</h2>
+      <SectionHeading title="Projects" />
       {rows.length === 0 && withoutInfra.length === 0 && (
         <EmptyState art="buildings" title="No projects yet">
           Each project's apps, databases and costs show up here.

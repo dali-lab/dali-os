@@ -37,6 +37,7 @@ export function sowStatus(state: SowState, approval: SowApprovalInfo): SowStatus
   return { pill: { label: "Approved", tone: "done" }, approveLabel: null, approvedNote: approvedByLine(approval) };
 }
 
+/** The line under the title. The status itself is the tag beside it. */
 export function sowMetaLine(
   state: SowState,
   approval: SowApprovalInfo,
@@ -45,14 +46,11 @@ export function sowMetaLine(
   const status = sowStatus(state, approval);
   if (!status) return null;
   if (state === "Shared") {
-    if (!shared) return status.pill.label;
+    if (!shared) return null;
     const by = shared.sharedByName ? ` by ${shared.sharedByName}` : "";
-    return `${status.pill.label} · Shared ${dateLabel(shared.sharedAt)}${by}`;
+    return `Shared ${dateLabel(shared.sharedAt)}${by}`;
   }
-  if (approval.editedSinceApproval) {
-    return [status.pill.label, status.approvedNote].filter(Boolean).join(" · ");
-  }
-  return status.approvedNote ?? status.pill.label;
+  return status.approvedNote;
 }
 
 export const SOW_APPROVE_DIALOG = (approveLabel: "Approve" | "Approve changes") => ({

@@ -1,5 +1,5 @@
 import { Spinner } from "~/components/ui/Spinner";
-import { SaveStatus } from "~/components/ui/SaveStatus";
+import { EditorBar } from "~/components/shell/EditorBar";
 import "@blocknote/shadcn/style.css";
 import "~/components/doc/theme.css";
 import "./slide-editor.css";
@@ -569,13 +569,10 @@ function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canMo
         />
       )}
       <DeckDownloadItems pageId={pageId} canExportNotes={canEdit} />
-      <PageBarPortal slot="status">
-        <SaveStatus state={syncState} title={syncState === "offline" ? "Changes will sync when you reconnect." : undefined} />
-      </PageBarPortal>
       <PageBarPortal slot="presence">
         <PresenceBar />
       </PageBarPortal>
-      <PageBarPortal slot="actions">
+      <EditorBar save={syncState}>
         {canComment && (
           <button
             type="button"
@@ -590,7 +587,7 @@ function SlidesEditorBody({ pageId, title, iconEmoji, canEdit, canComment, canMo
         )}
         {canManageAccess && <PageBarShareButton onClick={() => setShareOpen(true)} />}
         {typeof actionsSlot === "function" ? actionsSlot({ currentSlideId: current?.id ?? null }) : actionsSlot}
-      </PageBarPortal>
+      </EditorBar>
       {canManageAccess && (
         <ShareDialog page={{ id: pageId, title, workspaceType }} open={shareOpen} onClose={() => setShareOpen(false)} onChanged={() => revalidator.revalidate()} />
       )}

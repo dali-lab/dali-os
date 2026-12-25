@@ -1,7 +1,8 @@
-import { Pill } from "~/components/ui/Pill";
+import { SectionHeading } from "~/components/SectionHeading";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { ItemMenu } from "~/components/drive/ItemMenu";
 import { formatDateTime } from "~/lib/display";
+import { Pill } from "~/components/ui/Pill";
 import { Notice } from "~/components/ui/Notice";
 import { useRef, useState } from "react";
 import { useLoaderData, useRevalidator, useSearchParams } from "react-router";
@@ -266,7 +267,7 @@ export default function FilePage() {
       <PageBarTitle title={title} onRename={canEdit ? rename : undefined} />
       {selected && (
         <PageBarPortal slot="status">
-          <span className="text-sm text-os-muted">
+          <span className="whitespace-nowrap text-sm text-os-muted max-md:hidden">
             {`${selected.label}, ${formatBytes(selected.sizeBytes)}`}
           </span>
         </PageBarPortal>
@@ -332,9 +333,7 @@ export default function FilePage() {
             </div>
           )}
 
-          <div className="flex items-center justify-between mt-6 mb-2">
-            <h2 className="text-sm font-semibold text-foreground">Versions</h2>
-          </div>
+          <SectionHeading title="Version history" className="mb-2 mt-6" />
 
           {error && (
             <Notice tone="danger" className="mb-2">
@@ -342,7 +341,7 @@ export default function FilePage() {
             </Notice>
           )}
 
-          <ul className="flex flex-col divide-y divide-border border border-border rounded-lg">
+          <ul className="flex flex-col divide-y divide-border overflow-hidden rounded-os-card border border-border bg-card">
             {versions.map((v) => (
               <li
                 key={v.id}
@@ -361,11 +360,11 @@ export default function FilePage() {
                 }`}
               >
                 <div className="min-w-0">
-                  <Pill className="mr-2">{v.label}</Pill>
-                  <span className="text-foreground truncate">{v.fileName}</span>
-                  {v.isCurrent && (
-                    <Pill className="ml-2">Current</Pill>
-                  )}
+                  <span className="flex flex-wrap items-center gap-2">
+                    <Pill>{v.label}</Pill>
+                    <span className="min-w-0 truncate text-foreground">{v.fileName}</span>
+                    {v.isCurrent && <Pill>Current</Pill>}
+                  </span>
                   <div className="text-xs text-muted-foreground">
                     {formatBytes(v.sizeBytes)} · {v.uploadedBy} ·{" "}
                     {formatDateTime(v.createdAt, tz)}

@@ -268,4 +268,12 @@ describe("Payroll reconcile page", () => {
     expect(document.querySelector("input[name='timesheet']")).not.toBeNull();
     expect(document.querySelector("input[name='notes']")).not.toBeNull();
   });
+
+  it("doesn't offer to clear filters when no hours matched a student", async () => {
+    await mount({ ...LOADER_DATA, reconciliation: { ...REC, projects: [] } });
+    await click(tab("Payroll data"));
+    expect(text()).toContain("Hours matched to a staffed student show up here.");
+    expect(text()).not.toContain("No rows match");
+    expect(text()).not.toContain("Clear filters");
+  });
 });

@@ -486,7 +486,7 @@ function WaitlistRow({
             Accept
           </Button>
         </Tooltip>
-        <Button variant="ghost" tone="danger" onClick={onRemove} disabled={busy}>
+        <Button variant="secondary" tone="danger" onClick={onRemove} disabled={busy}>
           Remove from waitlist
         </Button>
       </div>

@@ -39,7 +39,7 @@ export function PresentMenu({ pageId, currentSlideId }: PresentMenuProps) {
     return (
       <Button variant="secondary" disabledReason="Add a slide to present this deck">
         <Presentation className="size-icon" aria-hidden />
-        Present
+        <span className="max-sm:sr-only">Present</span>
       </Button>
     );
   }
@@ -51,7 +51,7 @@ export function PresentMenu({ pageId, currentSlideId }: PresentMenuProps) {
         onClick={() => navigate(presentUrl(pageId, currentSlideId))}
       >
         <Presentation className="size-icon" aria-hidden />
-        Present
+        <span className="max-sm:sr-only">Present</span>
       </button>
       <Menu
         align="right"

@@ -1,8 +1,8 @@
-import { formatDateShort } from "~/lib/display";
-
 // Pure label helpers for challenge/rubric version pickers.
 // Server-side derivation of ChallengeVersion.versionNumber lives in the
 // loaders that consume this — see admin.cycle.$id.tsx and domain-lead.tsx.
+
+import { formatDateShort } from "~/lib/display";
 
 export interface VersionLabelInput {
   name: string;

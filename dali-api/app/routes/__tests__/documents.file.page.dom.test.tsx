@@ -155,6 +155,15 @@ describe("uploaded file page", () => {
   });
 });
 
+describe("uploaded file versions", () => {
+  it("tags the current version with a plain label", async () => {
+    await mount(false);
+    const tag = [...container.querySelectorAll("li span")].find((s) => s.textContent === "Current")!;
+    expect(tag.className).toContain("bg-os-tag");
+    expect(tag.className).not.toContain("accent");
+  });
+});
+
 describe("uploaded file title crumb", () => {
   it("renames with the /api/files/:id rename intent on Enter", async () => {
     const fetchMock = mockFetch();

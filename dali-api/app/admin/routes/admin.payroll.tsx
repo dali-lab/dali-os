@@ -672,6 +672,10 @@ function PayrollDataPanel({ rec }: { rec: ReconciliationResult }) {
     });
   }, [jobs, query, sort]);
 
+  if (jobs.length === 0) {
+    return <PanelEmpty>Hours matched to a staffed student show up here. Check Discrepancies for the rest.</PanelEmpty>;
+  }
+
   return (
     <div className="flex flex-col gap-3">
       <FilterBar search={{ value: query, onChange: setQuery, placeholder: "Search students" }} columns={[]} />
@@ -731,7 +735,7 @@ function PayrollDataPanel({ rec }: { rec: ReconciliationResult }) {
           </tbody>
         </Table>
       <Footnote>
-        Earnings are always the sum of Total_Earnings from the timesheet. The assignment wage is display only.
+        Earnings come from the timesheet. The assignment wage is shown for reference only.
       </Footnote>
 
       <NotesModal job={notesFor} notes={notesFor ? notesForJob(notesFor) : []} onClose={() => setNotesFor(null)} />
@@ -808,7 +812,7 @@ function ProjectsPanel({
   if (projects.length === 0) {
     return (
       <PanelEmpty>
-        No project-attributed hours this term. Uploaded hours may be Core, Instructor, or External. See those views.
+        No hours on a project this term. Hours may be on Core, Instructor or External instead.
       </PanelEmpty>
     );
   }
@@ -975,8 +979,8 @@ function ChartStringsPanel({ rec }: { rec: ReconciliationResult }) {
           </tbody>
         </Table>
       <Footnote>
-        Grouped by the charged chart string. Normalization ignores the drifting first segment, so the same downstream
-        account collapses to one project.
+        Grouped by the chart string that was charged. The first part of a chart string can change, so it is ignored when
+        matching a project.
       </Footnote>
     </div>
   );
@@ -1187,8 +1191,7 @@ function ExternalPanel({ rec }: { rec: ReconciliationResult }) {
         )}
       </section>
       <Footnote>
-        Job IDs that match no JobCodeLookup row land here. It is a bucket, never a discrepancy. Their earnings are shown
-        but excluded from every DALI total.
+        Jobs that aren&apos;t DALI jobs are listed here. Their earnings are left out of every DALI total.
       </Footnote>
     </div>
   );

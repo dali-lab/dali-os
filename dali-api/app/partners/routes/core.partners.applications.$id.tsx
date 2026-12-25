@@ -1079,10 +1079,10 @@ function Header({
           application.iconEmoji && <ProjectIcon iconEmoji={application.iconEmoji} size="lg" />
         )}
         <PageTitle>{application.title}</PageTitle>
+        <Pill dot={STAGE_TONE[application.stage]} className="ml-1">{STAGE_LABEL[application.stage]}</Pill>
       </div>
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-        <Pill dot={STAGE_TONE[application.stage]}>{STAGE_LABEL[application.stage]}</Pill>
         <span className="min-w-0">
           {application.applicant?.name ?? "Unknown applicant"}
           {application.partner && (

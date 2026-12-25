@@ -32,8 +32,12 @@ describe("sowStatus", () => {
 });
 
 describe("sowMetaLine", () => {
-  it("falls back to the state when the share event is unknown", () => {
-    expect(sowMetaLine("Shared", none, null)).toBe("In review");
+  it("says who shared it and when, or nothing when that is unknown", () => {
+    expect(sowMetaLine("Shared", none, null)).toBeNull();
+    expect(sowMetaLine("Shared", none, { sharedAt: "2026-11-05T17:00:00Z", sharedByName: "Mira Chen" })).toBe("Shared Nov 5 by Mira Chen");
+  });
+  it("leaves the status out, since the tag says it", () => {
+    expect(sowMetaLine("Accepted", { ...approved, editedSinceApproval: true }, null)).toBe(sowStatus("Accepted", approved)!.approvedNote);
   });
   it("is null for a draft", () => {
     expect(sowMetaLine("Draft", none, null)).toBeNull();
