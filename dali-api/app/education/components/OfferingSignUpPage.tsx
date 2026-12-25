@@ -127,7 +127,7 @@ function WithdrawButton({ approved }: { approved: boolean }) {
         pending={pending}
         onClick={async () => {
           const ok = await confirm({
-            title: "Withdraw from this offering?",
+            title: `Withdraw from ${title}?`,
             description: approved
               ? "You give up your seat in this course."
               : "This removes your sign-up. You can sign up again while sign-ups are open.",

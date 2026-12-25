@@ -93,7 +93,7 @@ export function useLinkActions({ afterDelete }: { afterDelete?: () => void } = {
       const ok = await dialog.confirm({
         title: `Delete ${target.title}?`,
         description: "The link stops working right away. Pausing the link instead stops new bookings and keeps the address.",
-        confirmLabel: "Delete link",
+        confirmLabel: "Delete",
         tone: "destructive",
       });
       if (ok) await runDelete(target, { upcoming: "keep", note: null });

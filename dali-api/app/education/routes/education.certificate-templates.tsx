@@ -1,3 +1,4 @@
+import { quoted } from "~/lib/confirm-copy";
 import { Notice } from "~/components/ui/Notice";
 import { ROW_CLASS, ROWS_CLASS } from "~/components/ui/Table";
 import { Pill } from "~/components/ui/Pill";
@@ -174,8 +175,8 @@ export default function CertificateTemplatesPage() {
 
   async function handleDelete(templateId: string, name: string) {
     const ok = await dialog.confirm({
-      title: "Delete this template?",
-      description: `"${name}" will be archived and can no longer be used for new certificates.`,
+      title: `Delete ${quoted(name, "this template")}?`,
+      description: "It can no longer be used for new certificates. Certificates already issued keep their design.",
       confirmLabel: "Delete",
       tone: "destructive",
     });

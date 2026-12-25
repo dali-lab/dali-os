@@ -774,7 +774,7 @@ export default function CalendarMeetingPage() {
     if (!on && busyWith) {
       // Pulls the iPads out from under another event's live check-in.
       const ok = await dialog.confirm({
-        title: `Switch iPads from "${busyWith}"?`,
+        title: `Switch iPads from “${busyWith}”?`,
         description: `Check-in stops for "${busyWith}" and every door display starts scanning for this event instead.`,
         confirmLabel: "Switch",
         tone: "destructive",

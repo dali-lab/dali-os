@@ -1,3 +1,4 @@
+import { quoted } from "~/lib/confirm-copy";
 import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Link, useFetcher, useNavigate, useSearchParams, useSubmit } from "react-router";
@@ -608,9 +609,9 @@ export function ItemRow({ item, choices, send }: { item: MilestoneItem; choices:
     const count = item.checklist.length;
     if (count > 0) {
       const ok = await dialog.confirm({
-        title: "Remove this checklist?",
+        title: `Remove the checklist from ${quoted(item.title, "this item")}?`,
         description: `${count === 1 ? "Its item is" : `Its ${count} items are`} deleted. You can't undo this.`,
-        confirmLabel: "Remove checklist",
+        confirmLabel: "Remove",
         tone: "destructive",
       });
       if (!ok) return;
@@ -627,7 +628,7 @@ export function ItemRow({ item, choices, send }: { item: MilestoneItem; choices:
   };
   const remove = async () => {
     const ok = await dialog.confirm({
-      title: `Delete "${item.title}"?`,
+      title: `Delete “${item.title}”?`,
       description: "Its notes and checklist go with it. You can't undo this.",
       confirmLabel: "Delete",
       tone: "destructive",

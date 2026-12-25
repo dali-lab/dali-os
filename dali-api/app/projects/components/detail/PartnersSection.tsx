@@ -149,7 +149,7 @@ function PartnersContactsOs({
                         title: `End the partnership with ${p.org.name}?`,
                         description:
                           "The record and its dates are kept — this only marks the partnership as ended today.",
-                        confirmLabel: "End partnership",
+                        confirmLabel: "End",
                         tone: "destructive",
                       })}
                     >

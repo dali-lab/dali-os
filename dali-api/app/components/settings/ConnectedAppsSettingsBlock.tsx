@@ -45,7 +45,7 @@ export function ConnectedAppsSettingsBlock({ grants }: { grants: GrantRowDTO[] }
             onSubmit={confirmSubmit({
               title: `Revoke ${g.clientName}?`,
               description: `${g.clientName} loses access to DALI OS right away and is signed out. You can authorize it again any time.`,
-              confirmLabel: "Revoke access",
+              confirmLabel: "Revoke",
               tone: "destructive",
             })}
           >

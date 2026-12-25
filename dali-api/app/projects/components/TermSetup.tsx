@@ -23,11 +23,11 @@ export function TermSetup({ termId, termCode }: { termId: string; termCode: stri
   }, [termId, termCode]);
 
   async function createChannel() {
-    const name = channel.trim();
-    if (!name) return;
-    const confirmed = await dialog.confirm({
-      title: `Create #${name}?`,
-      description: `This creates #${name} on Slack and invites Core, Admins and everyone staffed on a project this term. You can't undo it from here.`,
+    const entered = await dialog.prompt({
+      title: termCode ? `Create the Slack channel for ${termCode}?` : "Create the term's Slack channel?",
+      description: "Core, Admins and everyone staffed on a project this term are invited. You can't undo it from here.",
+      label: "Channel name",
+      defaultValue: sanitizeChannelName(termCode),
       confirmLabel: "Create",
     });
     if (!confirmed) return;

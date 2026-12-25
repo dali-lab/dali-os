@@ -222,7 +222,7 @@ function MessageItem({ msg, open, onToggle }: { msg: MessageRow; open: boolean; 
   async function cancel() {
     const failed = msg.status === "Dead";
     const ok = await dialog.confirm({
-      title: failed ? "Cancel this failed message?" : "Cancel this queued message?",
+      title: `Cancel “${title}”?`,
       description: failed
         ? "It stays in the outbox as canceled and can't be retried. Whatever triggered it would have to run again."
         : "It won't be delivered, and the queue won't retry it. Whatever triggered it would have to run again.",

@@ -97,9 +97,9 @@ export function ExpenseCard({
 
   const remove = async () => {
     const yes = await dialog.confirm({
-      title: expense.status === "DRAFT" ? "Delete this draft?" : "Delete this expense?",
+      title: `Delete the ${expense.merchant ? `${expense.merchant} ` : ""}${expense.status === "DRAFT" ? "draft" : "expense"}?`,
       description: "Its receipts are deleted too.",
-      confirmLabel: expense.status === "DRAFT" ? "Delete draft" : "Delete expense",
+      confirmLabel: "Delete",
       tone: "destructive",
     });
     if (yes) actions.submit("delete", { id: expense.id });

@@ -234,7 +234,8 @@ Ask: does the person need the page behind it while they use it?
   can't be walked back, such as making a document public.
 - A reversible move (a status change, an archive) offers Undo, or asks in the
   default tone. Removing an empty row from an unsaved draft needs no confirm.
-- The title is a question that names the thing. The button is the verb alone.
+- The title is a question that names the thing, a typed title in “ ” (`quoted()`),
+  a person or place bare. The button is the verb alone.
   The description says what is lost and whether it comes back. For a project or
   a database, `dialog.prompt` has them type the name.
 

@@ -298,7 +298,7 @@ describe("Timeline planning writes", () => {
     await openRowMenu("e1");
     await click(menuItem("Delete epic"));
     const dialog = q("[role=dialog]")!;
-    expect(dialog.textContent).toContain('Delete "Accounts"?');
+    expect(dialog.textContent).toContain('Delete “Accounts”?');
     expect(dialog.textContent).toContain("Deletes its 4 stories. 2 tasks stay.");
     expect(posts(calls)).toEqual([]);
     await click([...dialog.querySelectorAll("button")].find((b) => b.textContent === "Delete")!);

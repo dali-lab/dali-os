@@ -76,12 +76,12 @@ export function DeleteProjectSection({
     setError(null);
 
     const typed = await dialog.prompt({
-      title: `Delete "${projectName}"?`,
+      title: `Delete “${projectName}”?`,
       description:
         "This permanently removes the project. It can't be undone. Archiving keeps the project and its history instead.",
       label: `Type the project name to confirm`,
       placeholder: projectName,
-      confirmLabel: "Delete project",
+      confirmLabel: "Delete",
       tone: "destructive",
       validate: (value) =>
         value.trim() === projectName ? null : "That doesn't match the project name.",

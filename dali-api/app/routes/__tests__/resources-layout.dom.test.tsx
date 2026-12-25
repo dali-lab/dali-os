@@ -140,7 +140,7 @@ describe("Resources layout", () => {
     click(menuButton(container)!);
     click([...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((r) => r.textContent === "Delete hub")!);
     await settle();
-    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ title: "Delete this hub?", tone: "destructive" }));
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ title: "Delete “Design”?", tone: "destructive" }));
     expect(sent).toBe(intent);
   });
 

@@ -343,7 +343,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
     const ok = await confirm({
       title: "Change event time?",
       description: `${e.title || "Untitled event"} will move to ${dateLabel}, ${formatHourMinute(startHour)} to ${formatHourMinute(endHour)}.`,
-      confirmLabel: "Change time",
+      confirmLabel: "Change",
     });
     if (!ok) {
       hold();

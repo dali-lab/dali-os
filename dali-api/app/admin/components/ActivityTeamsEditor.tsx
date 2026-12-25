@@ -97,7 +97,7 @@ export function ActivityTeamsEditor({
       title: "Clear every team?",
       description:
         "All pairings are removed. Codes members already found are kept. They stop counting toward a team until you pair people up again.",
-      confirmLabel: "Clear teams",
+      confirmLabel: "Clear",
       tone: "destructive",
     });
     if (ok) onTeamsChange([]);

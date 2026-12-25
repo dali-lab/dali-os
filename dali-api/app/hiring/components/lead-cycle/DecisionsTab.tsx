@@ -241,7 +241,7 @@ export function DecisionList({ kind, decisions, ctx }: { kind: DecisionSlice; de
       !(await dialog.confirm({
         title: `Release ${ids.length} decision${ids.length === 1 ? "" : "s"}?`,
         description: `This emails ${ids.length === 1 ? "this applicant" : `all ${ids.length} applicants`} their decision right now. It can't be undone.${preemptionNote}`,
-        confirmLabel: `Release ${ids.length}`,
+        confirmLabel: "Release",
         tone: "destructive",
       }))
     )

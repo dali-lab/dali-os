@@ -324,7 +324,7 @@ function ActiveScanBanner({ scan }: { scan: NonNullable<Awaited<ReturnType<typeo
 
   const stop = async () => {
     const ok = await dialog.confirm({
-      title: `Stop scanning for "${scan.title}"?`,
+      title: `Stop scanning for “${scan.title}”?`,
       description: "Check-in from the iPads ends for that event and every door display goes back to showing its room.",
       confirmLabel: "Stop scanning",
       tone: "destructive",

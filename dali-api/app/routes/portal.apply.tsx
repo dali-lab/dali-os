@@ -197,7 +197,7 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
         title: `Start a new ${domainName} application?`,
         description:
           "Your waitlisted application stays on file, but your continued interest answers are cleared and you answer this cycle's questions instead.",
-        confirmLabel: "Start new",
+        confirmLabel: "Start",
         tone: "destructive",
       }))
     )

@@ -1,3 +1,4 @@
+import { quoted } from "~/lib/confirm-copy";
 import type { PageMenuItem } from "~/components/shell/page-menu";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "~/components/ui/Button";
@@ -418,7 +419,7 @@ export function SigningDocumentDetail() {
 
   async function archiveAgreement() {
     const ok = await dialog.confirm({
-      title: "Archive this agreement?",
+      title: `Archive ${quoted(document.name, "this agreement")}?`,
       description:
         "It moves out of the active list and stops accepting signatures. There's no unarchive. Signatures already collected are kept.",
       tone: "destructive",
@@ -618,7 +619,7 @@ export function SigningDocumentDetail() {
                   <Form
                     method="post"
                     onSubmit={confirmSubmit({
-                      title: "Delete this draft version?",
+                      title: `Delete the draft of ${quoted(document.name, "this agreement")}?`,
                       description: "This draft has never been published or signed, so it can be removed.",
                       tone: "destructive",
                       confirmLabel: "Delete",
@@ -665,7 +666,7 @@ export function BindingsPanel() {
 
   async function rescind(bindingId: string, context: string) {
     const note = await dialog.prompt({
-      title: "Rescind this agreement?",
+      title: `Rescind ${quoted(document.name, "this agreement")}?`,
       description: `"${document.name}" (${context}) stops accepting signatures. Everyone who was asked to sign is told it was withdrawn. Signed copies are kept. To fix a typo, you can put a corrected version in force instead.`,
       label: "Reason (optional, included in the message)",
       placeholder: "The stipend amount had a typo.",

@@ -98,7 +98,7 @@ export function ReviewerAssignmentCell({ domainApplicationId, reviews, cycleRevi
       description: submitted
         ? `${who} has already submitted. Removing them permanently deletes their scores and feedback.`
         : `${who} has a review in progress. Removing them discards it.`,
-      confirmLabel: submitted ? "Remove and delete review" : "Discard review",
+      confirmLabel: "Remove",
       tone: "destructive",
     });
     if (!ok) return;

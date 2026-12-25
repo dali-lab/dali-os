@@ -32,7 +32,7 @@ beforeEach(() => send.mockReset());
 
 describe("milestone row menu", () => {
   it.each([
-    ["Delete", 'Delete "Kickoff"?', { intent: "delete", id: "m1" }],
+    ["Delete", 'Delete “Kickoff”?', { intent: "delete", id: "m1" }],
     ["Remove notes", "Remove these notes?", { intent: "update", id: "m1", notesDoc: "null" }],
     ["Remove checklist", "Its item is deleted.", { intent: "checklist-clear", id: "m1" }],
   ])("%s asks first", async (row, asks, sent) => {

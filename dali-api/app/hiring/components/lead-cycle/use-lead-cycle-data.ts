@@ -251,7 +251,7 @@ export function useLeadCycleData({
       !(await dialog.confirm({
         title: `Remove ${name} as a reviewer?`,
         description: "They will no longer be assignable to applicants in this domain. Any reviews already submitted will be deleted.",
-        confirmLabel: "Remove reviewer",
+        confirmLabel: "Remove",
         tone: "destructive",
       }))
     )
@@ -281,7 +281,7 @@ export function useLeadCycleData({
     if (
       !(await dialog.confirm({
         title: `Remove ${name} as an interviewer?`,
-        confirmLabel: "Remove interviewer",
+        confirmLabel: "Remove",
         tone: "destructive",
       }))
     )

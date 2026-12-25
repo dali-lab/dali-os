@@ -58,7 +58,7 @@ test.describe.serial('Core announcements', () => {
     const sent = core.page.waitForResponse(
       (r) => r.url().includes('/api/notifications/send') && r.request().method() === 'POST',
     );
-    await core.page.getByRole('dialog').filter({ hasText: 'Send to 1 person?' }).getByRole('button', { name: 'Send now' }).click();
+    await core.page.getByRole('dialog').filter({ hasText: 'Send to 1 person?' }).getByRole('button', { name: 'Send', exact: true }).click();
     expect((await sent).ok()).toBe(true);
     await expect(core.page.getByText('Sent to 1 people')).toBeVisible();
 

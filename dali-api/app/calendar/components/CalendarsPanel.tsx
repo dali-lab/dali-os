@@ -535,10 +535,10 @@ function SubCalendarPanelRow({
               <deleteFetcher.Form
                 method="post"
                 onSubmit={confirmSubmit({
-                  title: `Delete "${summary}"?`,
+                  title: `Delete “${summary}”?`,
                   description: "Deletes this calendar and every event on it from Google.",
                   tone: "destructive",
-                  confirmLabel: "Delete calendar",
+                  confirmLabel: "Delete",
                 })}
               >
                 <input type="hidden" name="intent" value="cal-delete" />

@@ -87,9 +87,9 @@ export function CardsTab({
     }
     if (intent === "card-archive" && result.needsConfirm && lastArchive) {
       const yes = await dialog.confirm({
-        title: "Archive this card?",
+        title: `Archive ${tab.cards.find((c) => c.id === lastArchive)?.nickname ?? "this card"}?`,
         description: `${result.needsConfirm.submittedCount} expense${result.needsConfirm.submittedCount === 1 ? " is" : "s are"} waiting on review. They will go to staff instead of the card owner.`,
-        confirmLabel: "Archive card",
+        confirmLabel: "Archive",
         tone: "destructive",
       });
       if (yes) actions.submit("card-archive", { id: lastArchive, confirm: "1" });
@@ -105,7 +105,7 @@ export function CardsTab({
     const yes = await dialog.confirm({
       title: "Undo this upload?",
       description: `Removes the ${batch.count} ${batch.count === 1 ? "charge" : "charges"} it added. Expenses they matched go back to Not on the statement yet.`,
-      confirmLabel: "Undo upload",
+      confirmLabel: "Undo",
       tone: "destructive",
     });
     if (yes && selected) actions.submit("undo-statement", { cardId: selected.id, batchId: batch.id });
@@ -115,7 +115,7 @@ export function CardsTab({
     const yes = await dialog.confirm({
       title: `Archive ${c.label}?`,
       description: "People can't pick it on new expenses, and it can't be brought back.",
-      confirmLabel: "Archive category",
+      confirmLabel: "Archive",
       tone: "destructive",
     });
     if (yes) actions.submit("category-archive", { id: c.id });

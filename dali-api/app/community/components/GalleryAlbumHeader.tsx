@@ -61,7 +61,7 @@ export function GalleryAlbumHeader({
 
   async function remove() {
     const ok = await dialog.confirm({
-      title: `Delete "${album.title}"?`,
+      title: `Delete “${album.title}”?`,
       description: "Photos stay in the gallery.",
       confirmLabel: "Delete",
       tone: "destructive",

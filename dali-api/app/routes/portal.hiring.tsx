@@ -221,7 +221,7 @@ export default function Portal() {
       description: last
         ? `${da.domainName} is the only domain left on your application, so this withdraws your whole application. To undo this, contact the DALI team.`
         : `Your ${da.domainName} application comes out of review. Your other domains stay in review. To undo this, contact the DALI team.`,
-      confirmLabel: last ? "Withdraw application" : "Withdraw",
+      confirmLabel: "Withdraw",
       cancelLabel: "Keep it in review",
       tone: "destructive",
     });

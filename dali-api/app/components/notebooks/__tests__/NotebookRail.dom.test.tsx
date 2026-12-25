@@ -272,7 +272,7 @@ describe("NotebookRail move a note to Trash", () => {
   it("offers Move to trash on each note and asks first", async () => {
     await rail();
     await menuItem("Options for Agenda", "Move to trash");
-    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain("Move this note to Trash?");
+    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain("Move “Agenda” to Trash?");
     expect(posts).toEqual([]);
   });
 
@@ -1032,7 +1032,7 @@ describe("NoteLocationLine", () => {
     it("asks before detaching, then sends the detach", async () => {
       await line({ notebook: lone });
       await menuItem("Options for Oct 6", "Detach from meeting");
-      expect(document.body.textContent).toContain("Detach from the meeting?");
+      expect(document.body.textContent).toContain("Detach “Oct 6” from the meeting?");
       await click([...document.body.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Detach")!);
 
       expect(posts).toHaveLength(1);

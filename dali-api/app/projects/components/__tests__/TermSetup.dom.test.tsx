@@ -40,11 +40,11 @@ describe("TermSetup", () => {
     expect(getButton(document.body, "Issue").dataset.term).toBe("term-1");
   });
 
-  it("creates the channel under the edited name once confirmed", async () => {
-    mount();
-    typeInto(field(), "27w-lab");
-    await create();
-    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ title: "Create #27w-lab?" }));
+  it("offers the term code as the name and creates the channel under the edited one", async () => {
+    await pick("Create term Slack channel");
+    const opts = prompt.mock.calls[0][0];
+    expect(opts).toMatchObject({ title: "Create the Slack channel for 27W?", defaultValue: "27w", confirmLabel: "Create" });
+    expect(opts.validate(" ")).toBe("Enter a channel name.");
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ termId: "term-1", channel: "27w-lab" });
     expect(toast.success).toHaveBeenCalledWith("#27w created.");
     expect(document.body.querySelector("[role='status']")!.textContent).toBe("#27w created.");

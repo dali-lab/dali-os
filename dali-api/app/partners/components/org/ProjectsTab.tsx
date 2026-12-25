@@ -122,7 +122,7 @@ export function ProjectsTab({ org, linkableProjects, canEdit }: Props) {
                           title: `End the partnership on ${pp.project.name}?`,
                           description:
                             "The partner loses live access to it; the record stays.",
-                          confirmLabel: "End partnership",
+                          confirmLabel: "End",
                           tone: "destructive",
                         })}
                       >

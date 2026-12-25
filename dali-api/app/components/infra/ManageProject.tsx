@@ -129,7 +129,7 @@ function FlySection({ project: p, data, infra }: { project: ProjectFleet; data: 
   async function destroy(app: FlyApp, target: "machine" | "app", m?: FlyMachine) {
     const name = target === "app" ? app.name : m?.name || m?.id || "";
     const typed = await dialog.prompt({
-      title: `Destroy ${target} "${name}"?`,
+      title: `Destroy ${target} “${name}”?`,
       tone: "destructive",
       description: "This is irreversible.",
       label: `Type "${name}" to confirm`,
@@ -298,7 +298,7 @@ function NeonProjectCard({ project: p, np, data, infra }: { project: ProjectFlee
 
   async function deleteBranch(branchId: string, name: string) {
     const typed = await dialog.prompt({
-      title: `Delete branch "${name}"?`,
+      title: `Delete branch “${name}”?`,
       description: "This is irreversible.",
       tone: "destructive",
       label: `Type "${name}" to confirm`,
@@ -311,11 +311,11 @@ function NeonProjectCard({ project: p, np, data, infra }: { project: ProjectFlee
 
   async function deleteProject() {
     const typed = await dialog.prompt({
-      title: `Delete project "${np.name}"?`,
+      title: `Delete project “${np.name}”?`,
       description: "This destroys the database and all branches. Irreversible.",
       tone: "destructive",
       label: `Type "${np.name}" to confirm`,
-      confirmLabel: "Delete project",
+      confirmLabel: "Delete",
       validate: (v) => (v.trim() === np.name ? null : "Names don't match"),
     });
     if (typed === null) return;
@@ -509,7 +509,7 @@ function QuotaEditor({ project: p, np, infra, onClose }: { project: ProjectFleet
     const ok = await dialog.confirm({
       title: "Set project limits?",
       tone: "destructive",
-      confirmLabel: "Set limits",
+      confirmLabel: "Set",
       description:
         "When a usage limit is hit, Neon suspends this project's compute until the quota period resets. A normal connection will NOT wake it. Set 0 to leave unlimited.",
     });

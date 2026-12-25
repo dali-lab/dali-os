@@ -1,3 +1,4 @@
+import { quoted } from "~/lib/confirm-copy";
 import { SaveStatus } from "~/components/ui/SaveStatus";
 import { SkeletonRows } from "~/components/ui/Skeleton";
 import { useState, useEffect, useRef, type ReactNode } from "react";
@@ -307,9 +308,9 @@ export function FormDetail() {
 
   async function discardDraft() {
     const confirmed = await dialog.confirm({
-      title: "Discard this draft?",
+      title: `Discard the draft of ${quoted(form.name, "this form")}?`,
       description: "Your unpublished changes are deleted. The live version stays as it is.",
-      confirmLabel: "Discard draft",
+      confirmLabel: "Discard",
       tone: "destructive",
     });
     if (!confirmed) return;
@@ -956,7 +957,7 @@ function usePublishToggle({ formId, published, inUse }: { formId: string; publis
       published &&
       inUse &&
       !(await dialog.confirm({
-        title: "Unpublish this form?",
+        title: `Unpublish ${quoted(name, "this form")}?`,
         tone: "destructive",
         description: "It's in use elsewhere. Unpublishing hides it there until you publish again.",
         confirmLabel: "Unpublish",

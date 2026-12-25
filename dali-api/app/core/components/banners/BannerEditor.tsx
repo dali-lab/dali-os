@@ -1,3 +1,4 @@
+import { quoted } from "~/lib/confirm-copy";
 import { PageTitle } from "~/components/PageTitle";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useActionData, useNavigation, useSubmit } from "react-router";
@@ -161,9 +162,9 @@ export function BannerEditor({ data }: { data: EditorData }) {
 
   const remove = async () => {
     const ok = await dialog.confirm({
-      title: "Delete this banner?",
+      title: `Delete ${quoted(draft.name, "this banner")}?`,
       description: "It stops showing right away and its view counts are removed.",
-      confirmLabel: "Delete banner",
+      confirmLabel: "Delete",
       tone: "destructive",
     });
     if (ok) submit({ intent: "delete" }, { method: "post" });

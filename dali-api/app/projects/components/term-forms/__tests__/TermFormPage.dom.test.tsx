@@ -421,7 +421,7 @@ describe("close", () => {
       expect.objectContaining({
         title: "Close Intent to work?",
         description: "3 members haven't responded. They can't fill it out once it's closed. Core can still add a response or reopen it.",
-        confirmLabel: "Close form",
+        confirmLabel: "Close",
       }),
     );
     const body = fetchMock.mock.calls[0][1].body as FormData;

@@ -27,7 +27,7 @@ export function SessionEmsTag({ booking, canEdit }: { booking: OfferingEmsBookin
     const ok = await confirm({
       title: "Remove this room booking?",
       description: `This removes the ${booking.roomName} booking from DALI OS only. Cancel the reservation in EMS yourself.`,
-      confirmLabel: "Remove booking",
+      confirmLabel: "Remove",
       tone: "destructive",
     });
     if (ok) fetcher.submit({ intent: "remove-ems-booking", bookingId: booking.id }, { method: "post" });

@@ -1,3 +1,4 @@
+import { quoted } from "~/lib/confirm-copy";
 import { SkeletonRows } from "~/components/ui/Skeleton";
 import { Segmented } from "~/components/ui/Segmented";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
@@ -328,11 +329,7 @@ export function EventComposer({
             : "Only this occurrence is deleted. The rest of the series stays.";
     const notes = !stops ? guestCtx?.notes : null;
     const ok = await dialog.confirm({
-      title: title.trim()
-        ? `${stops ? STOP_TRACKING_LABEL : "Delete"} "${title.trim()}"?`
-        : stops
-          ? "Stop tracking this meeting?"
-          : "Delete this event?",
+      title: `${stops ? STOP_TRACKING_LABEL : "Delete"} ${quoted(title, stops ? "this meeting" : "this event")}?`,
       description: notes ? (
         <NotesConfirmBody body={deleteBody} notes={[notesStayLine(notes.count, notes.path)]} />
       ) : (

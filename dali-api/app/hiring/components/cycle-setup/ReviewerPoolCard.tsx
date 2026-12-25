@@ -49,7 +49,7 @@ export function ReviewerPoolCard({
       title: "Reset the pool to the graduating Core seniors?",
       description:
         "This replaces everyone currently in the pool with the graduating Core seniors. Anyone dropped stops reading this cycle's applications.",
-      confirmLabel: "Reset pool",
+      confirmLabel: "Reset",
       tone: "destructive",
     });
     if (!ok) return;

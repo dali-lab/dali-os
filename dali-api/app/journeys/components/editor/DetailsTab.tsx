@@ -31,7 +31,7 @@ export function DetailsTab({
     const ok = await dialog.confirm({
       title: `Delete ${moduleTitle(mod)}?`,
       description: "Its pages, slides, lab and quiz go with it. Modules that built on it lose that prerequisite.",
-      confirmLabel: "Delete module",
+      confirmLabel: "Delete",
       tone: "destructive",
     });
     if (!ok) return;

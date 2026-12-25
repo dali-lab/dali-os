@@ -73,7 +73,7 @@ test.describe('API keys', () => {
     expect(mcp.status()).toBe(401);
 
     await page.getByRole('button', { name: 'Revoke' }).first().click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Revoke key' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Revoke', exact: true }).click();
     await expect(page.getByText('E2E standup bot')).toHaveCount(0);
     expect((await request.get('/api/v1/tools', { headers: auth })).status()).toBe(401);
   });

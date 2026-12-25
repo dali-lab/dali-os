@@ -83,7 +83,7 @@ export function FormBindingRow({
     void confirm({
       title: "Move this form here?",
       description: needsMove.error ?? "",
-      confirmLabel: "Move it here",
+      confirmLabel: "Move",
       tone: "destructive",
     }).then((ok) => {
       if (ok) {

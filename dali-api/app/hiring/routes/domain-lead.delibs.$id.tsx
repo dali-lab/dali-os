@@ -319,7 +319,7 @@ export default function DelibsKanban() {
       await dialog.confirm({
         title: "Close delibs and create draft decisions?",
         description: closeSummary(round, columnOrder),
-        confirmLabel: "Close delibs",
+        confirmLabel: "Close",
         tone: "destructive",
       })
     )

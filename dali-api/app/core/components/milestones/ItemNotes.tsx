@@ -9,7 +9,7 @@ export const NOTES_SAVE_DELAY_MS = 700;
 export const REMOVE_NOTES_CONFIRM = {
   title: "Remove these notes?",
   description: "What's written here is deleted. You can't undo this.",
-  confirmLabel: "Remove notes",
+  confirmLabel: "Remove",
   tone: "destructive" as const,
 };
 

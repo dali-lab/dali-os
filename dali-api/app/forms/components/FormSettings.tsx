@@ -1,3 +1,4 @@
+import { quoted } from "~/lib/confirm-copy";
 import { Notice } from "~/components/ui/Notice";
 import { useState } from "react";
 import { Link, useFetcher } from "react-router";
@@ -402,8 +403,8 @@ function HiringLinkRow({
         <fetcher.Form
           method="post"
           onSubmit={confirmSubmit({
-            title: "Unlink this form?",
-            description: `This will remove the form from "${link.cycleName}". The form itself is kept.`,
+            title: `Unlink the form from ${quoted(link.cycleName, "this cycle")}?`,
+            description: "The form itself is kept.",
             tone: "destructive",
             confirmLabel: "Unlink",
           })}

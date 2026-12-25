@@ -66,8 +66,8 @@ afterEach(() => {
 describe("attendanceCancelCopy", () => {
   it("keeps the whole-event wording for a one-off", () => {
     expect(attendanceCancelCopy({ title: "Sync", recurring: false })).toEqual({
-      title: "Cancel this event?",
-      description: '"Sync" will be removed for everyone invited, and disappears from Attendance. This can\'t be undone.',
+      title: "Cancel “Sync”?",
+      description: "It's removed for everyone invited, and disappears from Attendance. This can't be undone.",
       confirmLabel: "Cancel event",
       cancelLabel: "Keep event",
     });
@@ -75,8 +75,8 @@ describe("attendanceCancelCopy", () => {
 
   it("says only this date goes for a repeating meeting", () => {
     expect(attendanceCancelCopy({ title: "Sync", recurring: true })).toMatchObject({
-      title: "Cancel this date?",
-      description: 'Only this date of "Sync" is cancelled. The other dates stay. This can\'t be undone.',
+      title: "Cancel this date of “Sync”?",
+      description: "Only this date is cancelled. The other dates stay. This can't be undone.",
       confirmLabel: "Cancel this date",
     });
   });

@@ -76,7 +76,7 @@ export function WebhookDetail({ detail }: { detail: Detail }) {
     const ok = await confirm({
       title: `Delete ${webhook.name}?`,
       description: "DALI OS stops calling this URL and its delivery history is removed.",
-      confirmLabel: "Delete webhook",
+      confirmLabel: "Delete",
       tone: "destructive",
     });
     if (ok) submit({ intent: "delete", next });
@@ -93,7 +93,7 @@ export function WebhookDetail({ detail }: { detail: Detail }) {
     const ok = await confirm({
       title: "Rotate the signing secret?",
       description: "Deliveries are signed with the new secret right away. Update your server first or checks will fail until you do.",
-      confirmLabel: "Rotate secret",
+      confirmLabel: "Rotate",
       tone: "destructive",
     });
     if (ok) submit({ intent: "rotate" });

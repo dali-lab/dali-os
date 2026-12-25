@@ -429,7 +429,7 @@ function WaitlistRow({
           entry.cycle.applicants === "Students"
             ? "They get the continued interest email, inviting them to reapply next cycle with this application. Their other waitlist entries are unaffected."
             : "No email will be sent. Their other waitlist entries are unaffected.",
-        confirmLabel: "Remove from waitlist",
+        confirmLabel: "Remove",
         tone: "destructive",
       }))
     )

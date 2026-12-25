@@ -1,3 +1,4 @@
+import { quoted } from "~/lib/confirm-copy";
 import { Button } from "~/components/ui/Button";
 import { Link, useFetcher, useLoaderData } from "react-router";
 import { ArrowLeft, Check, Pencil, Trash2 } from "lucide-react";
@@ -61,7 +62,7 @@ export default function BlogPostPage() {
 
   async function remove() {
     const ok = await dialog.confirm({
-      title: "Delete this post?",
+      title: `Delete ${quoted(post.title, "this post")}?`,
       description:
         post.isPublic && post.status === "published" ? "It also comes off the DALI website." : undefined,
       confirmLabel: "Delete",

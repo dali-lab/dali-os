@@ -89,7 +89,7 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
     const ok = await confirm({
       title: `Close ${config.label}?`,
       description: `${missingLine}Core can still add a response or reopen it.`,
-      confirmLabel: "Close form",
+      confirmLabel: "Close",
       onConfirm: async () => {
         const res = await postTermFormAction({ intent: "close", slot, termId: term.id });
         if (!res.ok) return res.error;

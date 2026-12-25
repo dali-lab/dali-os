@@ -305,12 +305,12 @@ export function ShareDialog({
         ? {
             title: "Remove the limit?",
             description: `Access from the space and from folders above will apply again to this folder.${inside} People listed here keep their access.`,
-            confirmLabel: "Remove limit",
+            confirmLabel: "Remove",
           }
         : {
             title: "Limit access to this folder?",
             description: `Only the people and groups listed above will be able to open it.${inside} General access on items inside will be ignored.`,
-            confirmLabel: "Limit access",
+            confirmLabel: "Limit",
             tone: "destructive",
           },
     );

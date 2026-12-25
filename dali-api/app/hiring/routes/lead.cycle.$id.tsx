@@ -173,7 +173,7 @@ export default function HiringLeadCycleDetails() {
         title: 'Close applications?',
         description:
           "This stops accepting new applications and moves the cycle to under review. Applicants who haven't submitted won't be able to submit.",
-        confirmLabel: 'Close applications',
+        confirmLabel: 'Close',
         tone: 'destructive',
       }))
     )

@@ -61,7 +61,7 @@ export function useRetimeTimeEntry(days: GridDay[], timezone: string) {
       const ok = await confirm({
         title: "Change entry time?",
         description: `Change this entry to ${formatDropDate(fields.startTime, timezone)}, ${formatHourMinute(startHour)} to ${formatHourMinute(endHour)}?`,
-        confirmLabel: "Change time",
+        confirmLabel: "Change",
       });
       if (ok) send(fields.intent, fields, { id: entry.id });
     } finally {

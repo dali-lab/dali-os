@@ -155,7 +155,7 @@ function LogMeetingForm({
       const ok = await dialog.confirm({
         title: "Email a meeting invite to the partner?",
         description: "This sends a meeting invitation to the partner's contact email.",
-        confirmLabel: "Send invite",
+        confirmLabel: "Send",
       });
       if (!ok) return;
     }

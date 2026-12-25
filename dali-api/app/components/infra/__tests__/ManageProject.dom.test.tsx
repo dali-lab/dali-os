@@ -69,7 +69,7 @@ describe("ManageProject Fly", () => {
   it("asks for the app's name before destroying it", async () => {
     await mount();
     await click(aria("Destroy app") ?? undefined);
-    expect(text()).toContain('Destroy app "deserto-web"?');
+    expect(text()).toContain("Destroy app “deserto-web”?");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -97,7 +97,7 @@ describe("ManageProject Neon", () => {
   it("deletes a branch only after its name is typed", async () => {
     await mount();
     await click(aria("Delete branch feature-x") ?? undefined);
-    expect(text()).toContain('Delete branch "feature-x"?');
+    expect(text()).toContain("Delete branch “feature-x”?");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

@@ -1130,7 +1130,7 @@ function WorkExperienceCard({
 
   async function onDelete(w: WorkExperienceItem) {
     const ok = await confirm({
-      title: "Remove this job?",
+      title: `Remove ${w.position} at ${w.company}?`,
       description: `${w.position} at ${w.company}`,
       confirmLabel: "Remove",
       tone: "destructive",
@@ -1447,7 +1447,7 @@ function WalletCard() {
               title: "Revoke this member's wallet pass?",
               description:
                 "Their current pass stops working immediately. They can add a new one from their own settings.",
-              confirmLabel: "Revoke pass",
+              confirmLabel: "Revoke",
               tone: "destructive",
             })}
           >

@@ -1,3 +1,4 @@
+import { quoted } from "~/lib/confirm-copy";
 import { useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { Check, Languages, Paperclip, PenLine, Send, Sparkles, SpellCheck, Trash2, Undo2, Wand2, X } from "lucide-react";
@@ -174,7 +175,7 @@ export function Composer({
   const discard = async () => {
     if (draftId) {
       const ok = await dialog.confirm({
-        title: "Discard this draft?",
+        title: `Discard ${quoted(subject, "this draft")}?`,
         description: draft?.shared ? "It's shared, so it disappears for your teammates too." : undefined,
         confirmLabel: "Discard",
         tone: "destructive",

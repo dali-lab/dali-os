@@ -87,7 +87,7 @@ export function ContactsTab({ org, pendingInvites, otherOrgs, allContacts, canEd
             onSubmit={confirmSubmit({
               title: "Send partner invite?",
               description: "This emails a join link to the address you entered.",
-              confirmLabel: "Send invite",
+              confirmLabel: "Send",
             })}
             className={cn(
               os.formClass,
@@ -128,7 +128,7 @@ export function ContactsTab({ org, pendingInvites, otherOrgs, allContacts, canEd
                     title: `Send a sign-in link to ${soleContact.email}?`,
                     description:
                       "This emails them a one-time link to sign in to the partner portal.",
-                    confirmLabel: "Send link",
+                    confirmLabel: "Send",
                   })}
                 >
                   <input type="hidden" name="intent" value="send-signin-link" />

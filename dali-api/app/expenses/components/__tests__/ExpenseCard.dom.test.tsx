@@ -207,7 +207,7 @@ describe("ExpenseCard as the filer", () => {
     mount({ actions, expense: view({ status: "RETURNED" }) });
     expect(button("Delete draft")).toBeFalsy();
     await act(async () => button("Delete expense")!.click());
-    expect(dialog.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: "Delete this expense?", confirmLabel: "Delete expense" }));
+    expect(dialog.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: expect.stringMatching(/^Delete .+\?$/), confirmLabel: "Delete" }));
     expect(actions.submit).toHaveBeenCalledWith("delete", { id: "e1" });
   });
 

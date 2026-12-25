@@ -707,7 +707,7 @@ function GroupCard({
                 <fetcher.Form
                   method="post"
                   onSubmit={confirmSubmit({
-                    title: `Delete group "${group.name}"?`,
+                    title: `Delete group “${group.name}”?`,
                     description:
                       "Any document shares and scheduling audiences that reference this group will stop working. This can't be undone.",
                     confirmLabel: "Delete",

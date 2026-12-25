@@ -193,7 +193,7 @@ function ModuleCard({
   const deletePage = async (page: LessonPage) => {
     const ok = await dialog.confirm({
       title: `Delete ${page.title.trim() || "this page"}?`,
-      confirmLabel: "Delete page",
+      confirmLabel: "Delete",
       tone: "destructive",
     });
     if (ok) setPages((ps) => ps.filter((p) => p.id !== page.id));
@@ -204,7 +204,7 @@ function ModuleCard({
     const ok = await dialog.confirm({
       title: `Delete ${moduleTitle(mod)}?`,
       description: "Its pages, slides, lab and quiz go with it. Modules that built on it lose that prerequisite.",
-      confirmLabel: "Delete module",
+      confirmLabel: "Delete",
       tone: "destructive",
     });
     if (ok) onChange((d) => removeModule(d, mod.id));
