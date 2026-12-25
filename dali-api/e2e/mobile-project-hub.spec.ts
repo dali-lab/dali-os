@@ -195,7 +195,7 @@ test.describe('project hub on phones @mobile', () => {
   });
 
   test('the projects list filter pill is tap-sized and cards are shorter', async ({ page }) => {
-    await page.goto('/projects', { waitUntil: 'domcontentloaded' });
+    await page.goto('/projects?f.status=Active', { waitUntil: 'domcontentloaded' });
     const remove = page.getByRole('button', { name: /^Remove .* filter$/ }).first();
     await hydrated(remove);
     await expectTouchTarget(remove, 40, 'Remove filter');
@@ -230,7 +230,7 @@ test.describe('project band header on phones @mobile', () => {
     await loginAs({ daliEmail: ADMIN });
   });
 
-  test('team avatars sit apart and Add icon reads on the band', async ({ page }) => {
+  test('team avatars sit apart and Add icon is in the page menu', async ({ page }) => {
     const band = await openBand(page);
     const avatars = band.locator('.ring-os-band');
     const n = await avatars.count();
@@ -239,16 +239,14 @@ test.describe('project band header on phones @mobile', () => {
       const cur = (await avatars.nth(i).boundingBox())!;
       expect(cur.x, `avatar ${i} overlaps`).toBeGreaterThanOrEqual(prev.x + prev.width - 0.5);
     }
-    const addIcon = band.getByRole('button', { name: 'Add icon' });
-    await expectTouchTarget(addIcon, 40, 'Add icon');
-    await expect(addIcon).toHaveClass(/text-os-on-band-meta/);
+    await page.getByRole('button', { name: 'More actions' }).tap();
+    await expect(page.getByRole('menuitem', { name: 'Add icon' })).toBeVisible();
   });
 
   test('the cover dialog shows Save without scrolling', async ({ page }) => {
-    const band = await openBand(page);
-    const change = band.getByRole('button', { name: 'Change cover' });
-    await hydrated(change);
-    await change.tap();
+    await openBand(page);
+    await page.getByRole('button', { name: 'More actions' }).tap();
+    await page.getByRole('menuitem', { name: 'Change cover' }).tap();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Save cover' })).toBeInViewport({ ratio: 1 });

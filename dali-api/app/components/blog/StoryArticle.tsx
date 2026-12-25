@@ -24,7 +24,7 @@ export function StoryArticle({
         features="resource"
         editable={false}
         // No block handles when reading, so no gutter for them either.
-        className="mt-4 [&_.bn-editor]:!px-0"
+        className="mt-4 [&_.bn-block-content>*]:!outline-none [&_.bn-editor]:!px-0"
         initialContent={content ?? []}
       />
       {children}

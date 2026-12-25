@@ -78,6 +78,13 @@ describe("EditorBar", () => {
     expect(text("#status")).toBe("Edited 2 hours ago");
   });
 
+  it("asks the bar for the trail's room only where there is a Publish or a status to show", () => {
+    mount(bar());
+    expect(container.querySelector("[data-editor-bar]")).not.toBeNull();
+    mount(<EditorBar save="saved" />);
+    expect(container.querySelector("[data-editor-bar]")).toBeNull();
+  });
+
   it("keeps Publish in place but off, and says why, when there is nothing to publish", () => {
     publish.mockClear();
     mount(bar({ hasChanges: false, publish: { label: "Publish changes", onClick: publish, disabledReason: "Everything is published." } }));

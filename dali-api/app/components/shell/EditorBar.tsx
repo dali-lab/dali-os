@@ -69,7 +69,7 @@ export function EditorBar({
   return (
     <>
       <PageBarPortal slot="status">
-        <div data-editor-bar="" className="flex min-w-0 items-center gap-2 max-md:hidden">
+        <div data-editor-bar={status || publish ? "" : undefined} className="flex min-w-0 items-center gap-2 max-md:hidden">
           {!phone && tags}
           {!phone && saved}
         </div>
