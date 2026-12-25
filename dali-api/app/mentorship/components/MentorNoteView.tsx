@@ -1,5 +1,6 @@
 import { formatDateShort } from "~/lib/display";
 import { SaveStatus } from "~/components/ui/SaveStatus";
+import { PageBarPortal } from "~/components/shell/page-bar-slot";
 import { PageTitle } from "~/components/PageTitle";
 import { useState } from "react";
 import { Link } from "react-router";
@@ -75,6 +76,10 @@ export function MentorNoteView({
   async function pickVibe(next: Vibe) {
     if (!data.canEdit || vibe === next) return;
     setVibe(next);
+    await saveVibe(next);
+  }
+
+  async function saveVibe(next: Vibe) {
     setStatus("saving");
     try {
       const res = await fetch(`/api/mentorship/notes/${data.id}`, {
@@ -94,6 +99,8 @@ export function MentorNoteView({
   // the card's own gutter.
   const editorClass = overlay ? OVERLAY_EDITOR_CLASS : EDITOR_CLASS;
   const rowPad = overlay ? "" : "px-3 sm:px-[54px]";
+
+  const saveStatus = <SaveStatus state={status} onRetry={() => vibe && void saveVibe(vibe)} />;
 
   const body = (
     <>
@@ -145,9 +152,9 @@ export function MentorNoteView({
             return vibeButton;
           })}
         </div>
-        <span className={cn(bodyText, "ml-auto")}>
-          {data.canEdit ? <SaveStatus state={status} /> : "Read only"}
-        </span>
+        {!data.canEdit && <span className={cn(bodyText, "ml-auto")}>Read only</span>}
+        {data.canEdit && overlay && <span className="ml-auto">{saveStatus}</span>}
+        {data.canEdit && !overlay && <PageBarPortal slot="status">{saveStatus}</PageBarPortal>}
       </div>
 
       {/* Subtle rule between the structured vibe check and the free-text notes. */}
