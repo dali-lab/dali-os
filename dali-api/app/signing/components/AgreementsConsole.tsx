@@ -363,8 +363,8 @@ function RemindButton({ binding, tz }: { binding: ConsoleBinding; tz: string }) 
         <input type="hidden" name="bindingId" value={binding.bindingId} />
         <Tooltip
           content={
-            throttled && binding.lastRemindedAt
-              ? `Already reminded ${timeAgo(binding.lastRemindedAt)}. Reminders are limited to once every 24 hours.`
+            throttled
+              ? null
               : `Send a reminder to the ${binding.outstanding.length} outstanding signer${
                   binding.outstanding.length !== 1 ? "s" : ""
                 }.`
@@ -372,7 +372,17 @@ function RemindButton({ binding, tz }: { binding: ConsoleBinding; tz: string }) 
           variant="rich"
         >
           <span>
-            <Button type="submit" variant="secondary" pending={sending} disabled={throttled || justSent}>
+            <Button
+              type="submit"
+              variant="secondary"
+              pending={sending}
+              disabled={justSent}
+              disabledReason={
+                throttled &&
+                !justSent &&
+                `Already reminded ${binding.lastRemindedAt ? timeAgo(binding.lastRemindedAt) : "today"}. Reminders are limited to once every 24 hours.`
+              }
+            >
               {justSent ? <CheckCircle2 className="size-icon-sm text-os-green" /> : <Send className="size-icon-sm" />}
               {justSent ? "Sent" : "Remind"}
             </Button>

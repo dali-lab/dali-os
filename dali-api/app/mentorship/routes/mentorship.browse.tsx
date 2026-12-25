@@ -1,5 +1,5 @@
 import { PageTitle } from "~/components/PageTitle";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { useEffect, useMemo, useState } from "react";
 import {
   redirect,
@@ -34,7 +34,6 @@ import { NudgeModal } from "../components/NudgeModal";
 import { MentorGridTable } from "../components/MentorGrid";
 import { MentorshipGridEmpty } from "~/mentorship/components/MentorshipEmptyStates";
 import { BackLink } from "../components/BackLink";
-import { Tooltip } from "~/components/ui/floating";
 import { TermFilter } from "~/components/TermFilter";
 import { browseTermId } from "../lib/browse-term";
 import { ALL_TERMS, type TermOption } from "~/lib/terms.shared";
@@ -489,19 +488,14 @@ export default function MentorshipBrowse() {
         end={
           <>
           {data.termForms && (
-            <Tooltip content={data.filters.termId ? null : "Pick a term first."}>
-              <span>
-                <button
-                  type="button"
-                  onClick={() => setLinkFormsOpen(true)}
-                  disabled={!data.filters.termId}
-                  className={buttonClasses("secondary")}
-                >
-                  <Link2 className="size-icon text-muted-foreground" aria-hidden />
-                  Link forms
-                </button>
-              </span>
-            </Tooltip>
+            <Button
+              variant="secondary"
+              onClick={() => setLinkFormsOpen(true)}
+              disabledReason={!data.filters.termId && "Pick a term first."}
+            >
+              <Link2 className="size-icon text-muted-foreground" aria-hidden />
+              Link forms
+            </Button>
           )}
           {canNudge && (
             <button

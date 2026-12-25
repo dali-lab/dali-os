@@ -161,7 +161,7 @@ export default function ManageOffering() {
               <Form method="post">
                 <input type="hidden" name="intent" value="set-status" />
                 <input type="hidden" name="status" value="Published" />
-                <Button type="submit" disabled={left > 0} title={left > 0 ? "Finish the setup checklist first" : undefined}>
+                <Button type="submit" disabledReason={left > 0 && "Finish the setup checklist first."}>
                   Publish
                 </Button>
               </Form>

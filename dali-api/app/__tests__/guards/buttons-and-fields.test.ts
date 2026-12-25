@@ -31,6 +31,14 @@ describe("buttons", () => {
     expect(APP_CSS).not.toMatch(retired);
   });
 
+  it("say why they can't be used with disabledReason, not a title nobody can reach", () => {
+    const offenders = files.filter((f) =>
+      /\btitle=/.test(readAppFile(f)) &&
+      tags(f).some((t) => /button$/i.test(t.name) && t.attrs.has("disabled") && /\bundefined\b/.test(t.attrs.get("title") ?? "")),
+    );
+    expect(offenders, GUIDE).toEqual(["components/ui/Segmented.tsx"]);
+  });
+
   it("are not built by hand", () => {
     const found: Record<string, number> = {};
     for (const f of files.filter((f) => /<(?:button|Link|a)\b/.test(readAppFile(f)))) {

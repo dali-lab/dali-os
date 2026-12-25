@@ -1,3 +1,4 @@
+import { useTabHref } from "~/hooks/useTabHref";
 import { Notice } from "~/components/ui/Notice";
 import { PageTitle } from "~/components/PageTitle";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -71,7 +72,7 @@ import { Button, buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { PixelBoardLink } from "./PixelBoardLink";
 import { MAX_LAB_GREETING } from "~/members/lib/profile-limits";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { Modal, ModalHeader, ModalCancel } from "~/components/Modal";
 import { ImportWorkHistoryModal } from "./ImportWorkHistoryModal";
 import { WorkExperienceFields, type WorkExperienceFieldValues } from "./WorkExperienceFields";
 import { modalCardClass } from "~/components/os-chrome";
@@ -168,16 +169,7 @@ export function MemberProfileView({
   const wantTab = isTab(tabParam) ? tabParam : "profile";
   const tab: Tab =
     wantTab === "mentorship" && !mentorshipPanel ? "profile" : wantTab;
-  const setTab = (next: Tab) => {
-    if (next === tab) return;
-    setSearchParams(
-      (prev) => {
-        prev.set("tab", next);
-        return prev;
-      },
-      { replace: true, preventScrollReset: true },
-    );
-  };
+  const { tabHref } = useTabHref();
 
   // The project hub deep-links to a member's assignments (#project-assignments)
   // to change a level, and those now live under Activity. Done in an effect
@@ -185,7 +177,15 @@ export function MemberProfileView({
   // hash — reading it during render would mismatch on hydration.
   const location = useLocation();
   useEffect(() => {
-    if (location.hash === "#project-assignments") setTab("activity");
+    if (location.hash === "#project-assignments" && tab !== "activity") {
+      setSearchParams(
+        (prev) => {
+          prev.set("tab", "activity");
+          return prev;
+        },
+        { replace: true, preventScrollReset: true },
+      );
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.hash]);
 
@@ -237,7 +237,7 @@ export function MemberProfileView({
           label: TAB_LABELS[t],
           icon: TAB_ICONS[t],
           active: tab === t,
-          onClick: () => setTab(t),
+          href: tabHref(t),
         }))}
       />
 
@@ -1367,9 +1367,7 @@ function WorkExperienceModal({
         />
 
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>
-            Cancel
-          </Button>
+          <ModalCancel onCancel={onClose} disabled={busy} />
           <Button type="submit" disabled={busy}>
             Save
           </Button>
@@ -1929,20 +1927,9 @@ function AddEligibility({
           options={allowedLevels.map((l) => ({ value: l, label: l }))}
         />
       </label>
-      <Tooltip
-        content={!domainId ? "Select a domain first." : undefined}
-        variant="rich"
-      >
-        <span>
-          <button
-            type="submit"
-            disabled={submitting || !domainId}
-            className={buttonClasses("primary")}
-          >
-            Add
-          </button>
-        </span>
-      </Tooltip>
+      <Button type="submit" disabled={submitting} disabledReason={!domainId && "Select a domain first."}>
+        Add
+      </Button>
       <button
         type="button"
         onClick={() => {

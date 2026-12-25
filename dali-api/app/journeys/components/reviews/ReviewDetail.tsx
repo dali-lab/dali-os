@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link, useFetcher } from "react-router";
 import { Check, FlaskConical, X } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
 import { cn } from "~/lib/cn";
 import { relativeTime } from "~/lib/relative-time";
@@ -77,16 +77,15 @@ export function ReviewDetail({ entry }: { entry: ReviewEntry }) {
       <div className="shrink-0 border-t border-border px-4 py-3">
         {pending ? (
           <div className="flex flex-wrap items-center justify-end gap-2">
-            <button
-              type="button"
-              disabled={!note.trim() || busy}
-              title={note.trim() ? undefined : "Say what to change in the feedback"}
+            <Button
+              variant="ghost"
+              disabled={busy}
+              disabledReason={!note.trim() && "Say what to change in the feedback."}
               onClick={() => decide("changes-requested")}
-              className={buttonClasses("ghost")}
             >
               <X className="size-icon" aria-hidden />
               Request changes
-            </button>
+            </Button>
             <button
               type="button"
               disabled={busy}

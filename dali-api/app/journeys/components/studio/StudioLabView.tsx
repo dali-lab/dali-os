@@ -3,7 +3,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { ArrowLeft, FileText, ListChecks, Presentation, RotateCcw, Send } from "lucide-react";
 import { DocEditor } from "~/components/doc";
 import { Tabs } from "~/components/ui/Tabs";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { Pill } from "~/components/ui/Pill";
 import { cn } from "~/lib/cn";
@@ -107,15 +107,9 @@ export function StudioLabView({
     );
   } else if (!hasMentor || status === "approved") {
     action = (
-      <button
-        type="button"
-        disabled={!ready || busy}
-        onClick={onComplete}
-        title={ready ? undefined : "Finish the checklist first"}
-        className={buttonClasses("primary")}
-      >
+      <Button disabled={busy} disabledReason={!ready && "Finish the checklist first."} onClick={onComplete}>
         {completeLabel}
-      </button>
+      </Button>
     );
   } else if (status === "submitted") {
     action = (
@@ -123,16 +117,14 @@ export function StudioLabView({
     );
   } else {
     action = (
-      <button
-        type="button"
-        disabled={!ready || busy}
+      <Button
+        disabled={busy}
+        disabledReason={!ready && "Finish the automatic checks and self-checks first."}
         onClick={onSubmit}
-        title={ready ? undefined : "Finish the automatic checks and self-checks first"}
-        className={buttonClasses("primary")}
       >
         <Send className="size-icon-sm" aria-hidden />
         {status === "changes-requested" ? "Resubmit for review" : "Submit for review"}
-      </button>
+      </Button>
     );
   }
 

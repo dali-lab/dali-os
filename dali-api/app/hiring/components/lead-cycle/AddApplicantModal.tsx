@@ -304,7 +304,7 @@ export function AddApplicantModal({
             </div>
           )}
           <ModalFooter onCancel={onClose}>
-            <Button onClick={() => setStep("confirm")} disabled={!ready} title={reasons[0] ?? blocked ?? undefined}>
+            <Button onClick={() => setStep("confirm")} disabled={!ready} disabledReason={!ready && (reasons[0] ?? blocked)}>
               Review and accept
             </Button>
           </ModalFooter>
@@ -344,7 +344,7 @@ export function AddApplicantModal({
               Preview the email
             </button>
           </div>
-          <ModalFooter onCancel={() => setStep("edit")} cancelLabel="Back" cancelDisabled={busy}>
+          <ModalFooter onCancel={() => setStep("edit")} keepsWork cancelLabel="Back" cancelDisabled={busy}>
             <Button variant="destructive" onClick={accept} pending={busy}>
               Accept and send
             </Button>

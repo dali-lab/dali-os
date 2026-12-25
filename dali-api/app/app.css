@@ -2189,6 +2189,10 @@ html.dark .guest-day--picked {
     opacity: 0.5;
     pointer-events: none;
   }
+  .dali-btn[data-explains] {
+    pointer-events: auto;
+    cursor: default;
+  }
   @media (prefers-reduced-motion: no-preference) {
     .dali-btn:active {
       scale: 0.98;

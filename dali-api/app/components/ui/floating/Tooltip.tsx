@@ -13,6 +13,7 @@ import {
   safePolygon,
   shift,
   size,
+  useClick,
   useDismiss,
   useFloating,
   useFocus,
@@ -28,6 +29,7 @@ import {
 import { Info } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { Z } from "~/components/ui/z";
+import { TOUCH_HIT_AREA } from "~/components/ui/touch-target";
 
 // The one tooltip primitive. Built on @floating-ui/react like the rest of this
 // folder (Popover/Menu/Select) so it flips/shifts off screen edges and portals
@@ -70,6 +72,8 @@ export const Tooltip = forwardRef<
     delay?: number;
     disabled?: boolean;
     className?: string;
+    /** A tap opens and closes it, for a tip that explains instead of naming a button that does something. */
+    openOnTap?: boolean;
     /** The element a rich tip must stay inside (a side panel), found from its trigger. Defaults to the viewport. */
     collisionBoundary?: (reference: Element) => Element | null;
     /** Placements to try, in order, when `placement` has no room on its side. */
@@ -84,6 +88,7 @@ export const Tooltip = forwardRef<
     delay = 250,
     disabled = false,
     className,
+    openOnTap = false,
     collisionBoundary,
     fallbackPlacements,
     // A parent floating primitive (Popover/Menu) that uses this Tooltip as its
@@ -133,8 +138,9 @@ export const Tooltip = forwardRef<
   });
   const focus = useFocus(context);
   const dismiss = useDismiss(context);
+  const tap = useClick(context, { enabled: openOnTap, ignoreMouse: true });
   const role = useRole(context, { role: "tooltip" });
-  const { getReferenceProps, getFloatingProps } = useInteractions([hover, focus, dismiss, role]);
+  const { getReferenceProps, getFloatingProps } = useInteractions([hover, focus, tap, dismiss, role]);
 
   const { isMounted, styles: transitionStyles } = useTransitionStyles(context, {
     duration: 120,
@@ -206,12 +212,13 @@ export function InfoTip({
   label?: string;
 }) {
   return (
-    <Tooltip content={content} placement={placement} variant="rich">
+    <Tooltip content={content} placement={placement} variant="rich" openOnTap>
       <button
         type="button"
         aria-label={label}
         className={cn(
           "inline-flex shrink-0 items-center justify-center align-middle text-muted-foreground/70 transition-colors hover:text-foreground focus-visible:text-foreground focus-visible:outline-none",
+          TOUCH_HIT_AREA,
           className,
         )}
       >

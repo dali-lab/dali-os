@@ -5,7 +5,7 @@ import { data, Link, redirect, useFetcher, useNavigate, useRevalidator, useSearc
 import { Check, Eye, History, MonitorPlay, Plus, Unlink2 } from "lucide-react";
 import { z } from "zod";
 import type { Route } from "./+types/journeys.$domain.$journeyId.edit";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { Segmented } from "~/components/ui/Segmented";
 import { useDialog } from "~/components/ui/dialog";
 import { InlineEdit } from "~/components/ui/InlineEdit";
@@ -369,31 +369,29 @@ function JourneyEditor({
             <History className="size-icon" aria-hidden />
             History
           </button>
-          <button
-            type="button"
+          <Button
+            variant="secondary"
             onClick={() => navigate(previewPath(domain.slug, draft.id))}
-            disabled={state !== "saved"}
-            title={state === "saved" ? "See the draft as a learner, with every module open" : "Wait for your changes to save"}
-            className={buttonClasses("secondary")}
+            disabledReason={state !== "saved" && "Wait for your changes to save."}
+            title={state === "saved" ? "See the draft as a learner, with every module open" : undefined}
           >
             <MonitorPlay className="size-icon" aria-hidden />
             Preview
-          </button>
+          </Button>
           {isLive && (
             <Link to={journeyPath(domain.slug, draft.id)} className={buttonClasses("secondary")}>
               <Eye className="size-icon" aria-hidden />
               View live
             </Link>
           )}
-          <button
-            type="button"
+          <Button
             onClick={publish}
-            disabled={!hasChanges || issues.length > 0 || publishing || state === "conflict"}
-            title={issues.length > 0 ? "Fix the listed issues first" : undefined}
-            className={buttonClasses("primary")}
+            pending={publishing}
+            disabled={!hasChanges || state === "conflict"}
+            disabledReason={issues.length > 0 && "Fix the listed issues first."}
           >
             Publish
-          </button>
+          </Button>
         </div>
       </header>
 

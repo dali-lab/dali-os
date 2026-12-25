@@ -196,18 +196,15 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
           {canAssignReviewersIn(currentStatus) && (
             <Tooltip
               content={
-                !canAssignReviewers
-                  ? "A rubric must be set before reviewers can be auto-assigned to applications."
-                  : cycleReviewersForDomain.length === 0
-                    ? "Add reviewers to this domain first."
-                    : !isUnderReview
-                      ? "Applications are still coming in. Run this again after the close to cover new ones."
-                      : null
+                canAssignReviewers && cycleReviewersForDomain.length > 0 && !isUnderReview
+                  ? "Applications are still coming in. Run this again after the close to cover new ones."
+                  : null
               }
               variant="rich"
             >
               <span>
-                <button
+                <Button
+                  variant="secondary"
                   onClick={async () => {
                     const res = await fetch(`/api/hiring/cycles/${cycleId}/domains/${domainId}/auto-assign`, {
                       method: "POST", credentials: "include",
@@ -219,11 +216,14 @@ export function DomainApplicationsTable({ apps, draftDecisions, cycleReviewersFo
                       toast.error(body.error ?? "Auto-assign failed. Check that rubrics are set and reviewers are added.");
                     }
                   }}
-                  disabled={!canAssignReviewers || cycleReviewersForDomain.length === 0}
-                  className={buttonClasses("secondary")}
+                  disabledReason={
+                    !canAssignReviewers
+                      ? "A rubric must be set before reviewers can be auto-assigned to applications."
+                      : cycleReviewersForDomain.length === 0 && "Add reviewers to this domain first."
+                  }
                 >
                   Auto-assign reviewers
-                </button>
+                </Button>
               </span>
             </Tooltip>
           )}

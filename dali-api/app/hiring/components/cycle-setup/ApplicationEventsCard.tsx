@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useFetcher } from "react-router";
 import { MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
-import { Select, Menu, Tooltip, type SelectOption } from "~/components/ui/floating";
+import { Select, Menu, type SelectOption } from "~/components/ui/floating";
 import { PersonPicker } from "~/components/ui/PersonPicker";
 import { DateField } from "~/components/ui/DateField";
 import { Button, buttonClasses } from "~/components/ui/Button";
@@ -306,27 +306,22 @@ function EventRow({
           >
             {checkInOpen ? "Close check-in" : "Open check-in"}
           </button>
-          <Tooltip content={checkInOpen ? null : "Open check-in first"}>
-            <button
-              type="button"
-              onClick={toggleBroadcast}
-              disabled={!checkInOpen || broadcastFetcher.state !== "idle"}
-              className={buttonClasses("secondary")}
-            >
-              {broadcasting ? "Take off iPads" : "Show on iPads"}
-            </button>
-          </Tooltip>
-          <Tooltip content={announcementTemplateBound ? null : "Bind the Application event announcement template first"}>
-            <Button
-              onClick={() => void sendAnnouncement()}
-              pending={announceFetcher.state !== "idle"} disabled={!announcementTemplateBound}
-              variant="secondary"
-            >
-              {event.announcementSentAt
-                  ? "Resend"
-                  : "Send announcement"}
-            </Button>
-          </Tooltip>
+          <Button
+            variant="secondary"
+            onClick={toggleBroadcast}
+            pending={broadcastFetcher.state !== "idle"}
+            disabledReason={!checkInOpen && "Open check-in first."}
+          >
+            {broadcasting ? "Take off iPads" : "Show on iPads"}
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => void sendAnnouncement()}
+            pending={announceFetcher.state !== "idle"}
+            disabledReason={!announcementTemplateBound && "Bind the Application event announcement template first."}
+          >
+            {event.announcementSentAt ? "Resend" : "Send announcement"}
+          </Button>
           <button type="button" onClick={toggleExpanded} aria-expanded={expanded} className={buttonClasses("secondary")}>
             Attendance
           </button>

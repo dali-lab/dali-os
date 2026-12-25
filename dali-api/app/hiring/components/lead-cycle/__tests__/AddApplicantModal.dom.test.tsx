@@ -157,9 +157,9 @@ describe("AddApplicantModal", () => {
     typeInto(fieldNamed("What are you studying?"), "Computer Science");
     typeInto(fieldNamed("Why DALI?"), "Small teams");
     typeInto(fieldNamed("Your mockups"), "https://example.com/mockups");
-    expect(review().disabled).toBe(true);
+    expect(review().getAttribute("aria-disabled")).toBe("true");
     typeInto(fieldNamed("Why they're being accepted after the cycle"), "UI/UX was short.");
-    expect(review().disabled).toBe(false);
+    expect(review().hasAttribute("aria-disabled")).toBe(false);
 
     click(review());
     expect(text()).toContain("Accept Ada Park into UI/UX Design?");
@@ -200,7 +200,7 @@ describe("AddApplicantModal", () => {
     await pickDomain();
     typeInto(fieldNamed("Why DALI?"), "I love rectangles and the teams that build with them.");
     typeInto(fieldNamed("Why they're being accepted after the cycle"), "Short.");
-    expect(review().disabled).toBe(false);
+    expect(review().hasAttribute("aria-disabled")).toBe(false);
     click(review());
     expect(text()).toContain("Left blank: Rate your skills, What are you studying?");
     expect(text()).not.toContain("?.");
@@ -229,13 +229,13 @@ describe("AddApplicantModal", () => {
     await enterPerson();
     await pickDomain();
     expect(text()).toContain("Ada is already a DALI member.");
-    expect(review().disabled).toBe(true);
+    expect(review().getAttribute("aria-disabled")).toBe("true");
   });
 
   it("says when there's no Accepted email", async () => {
     stubFetch(newPerson, { ...FORM, emailProblem: "There's no Accepted email yet. Write one on the Setup tab before accepting anyone." });
     await mount();
     expect(text()).toContain("There's no Accepted email yet.");
-    expect(review().disabled).toBe(true);
+    expect(review().getAttribute("aria-disabled")).toBe("true");
   });
 });

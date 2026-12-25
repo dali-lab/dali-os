@@ -8,7 +8,7 @@
 // reconciles it in saveActivityTeams. Nothing here writes on its own, so an
 // abandoned edit is just a page the operator never saved.
 
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { useMemo } from "react";
 import { Shuffle, Trash2, UserPlus, Users, X } from "lucide-react";
 import { Select, Tooltip } from "~/components/ui/floating";
@@ -160,22 +160,13 @@ export function ActivityTeamsEditor({
             <h3 className="mr-auto text-sm font-semibold text-foreground">
               Teams <span className="font-normal text-os-muted">{teams.length}</span>
             </h3>
-            <Tooltip
-              content={
-                unassigned.length === 0 ? "Everyone in the audience is already on a team." : null
-              }
+            <Button
+              variant="secondary"
+              onClick={autoAssign}
+              disabledReason={unassigned.length === 0 && "Everyone in the audience is already on a team."}
             >
-              <span tabIndex={unassigned.length === 0 ? 0 : -1} className="inline-flex">
-                <button
-                  type="button"
-                  onClick={autoAssign}
-                  disabled={unassigned.length === 0}
-                  className={cn(buttonClasses("secondary"), "disabled:pointer-events-none disabled:opacity-50")}
-                >
-                  <Shuffle className="size-icon" /> Auto-assign ({unassigned.length})
-                </button>
-              </span>
-            </Tooltip>
+              <Shuffle className="size-icon" aria-hidden /> Auto-assign ({unassigned.length})
+            </Button>
             <button
               type="button"
               onClick={() =>

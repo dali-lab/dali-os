@@ -1,6 +1,7 @@
-import type { ButtonHTMLAttributes, Ref } from "react";
+import type { ButtonHTMLAttributes, MouseEvent, Ref } from "react";
 import { LoaderCircle } from "lucide-react";
 import { cn } from "~/lib/cn";
+import { Tooltip } from "./floating/Tooltip";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "destructive";
 export type ButtonTone = "danger";
@@ -37,6 +38,8 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   tone?: ButtonTone;
   /** The action is running: a spinner takes the icon's place, and the words and width stay. */
   pending?: boolean;
+  /** Why it can't be used right now. The button turns grey but stays reachable, and says so on hover, focus and tap. */
+  disabledReason?: string | null | false;
   /** React 19 forwards `ref` as a plain prop; typed here so callers can pass one. */
   ref?: Ref<HTMLButtonElement>;
 }
@@ -50,9 +53,26 @@ export function Button({
   type = "button",
   pending = false,
   disabled,
+  disabledReason,
   children,
   ...props
 }: ButtonProps) {
+  if (disabledReason && !pending) {
+    return (
+      <Tooltip content={disabledReason} variant="rich" openOnTap>
+        <button
+          {...props}
+          type={type}
+          className={buttonClasses(variant, size, className, solid, tone)}
+          aria-disabled="true"
+          data-explains
+          onClick={(e: MouseEvent) => e.preventDefault()}
+        >
+          {children}
+        </button>
+      </Tooltip>
+    );
+  }
   return (
     <button
       type={type}

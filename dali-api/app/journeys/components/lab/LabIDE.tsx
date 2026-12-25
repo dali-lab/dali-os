@@ -2,7 +2,7 @@ import { Pill } from "~/components/ui/Pill";
 import { useState } from "react";
 import { ArrowLeft, BookOpenCheck, FolderTree, RotateCcw } from "lucide-react";
 import type { Lab } from "~/journeys/lib/types";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { useMediaQuery } from "~/hooks/useIsMobile";
 import { cn } from "~/lib/cn";
@@ -137,15 +137,9 @@ export function LabIDE({
           {isCompleted ? (
             <Pill dot="done">Completed</Pill>
           ) : (
-            <button
-              type="button"
-              disabled={!allPassed}
-              onClick={onComplete}
-              title={allPassed ? undefined : "Pass every check to finish"}
-              className={buttonClasses("primary")}
-            >
+            <Button onClick={onComplete} disabledReason={!allPassed && "Pass every check to finish."}>
               {completeLabel}
-            </button>
+            </Button>
           )}
         </div>
       </header>
