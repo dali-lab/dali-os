@@ -447,31 +447,34 @@ function CrumbGlyph({ crumb }: { crumb: Crumb }) {
   return crumb.emoji ? <span aria-hidden>{crumb.emoji}</span> : <>{crumb.icon}</>
 }
 
+/** On a phone the parent crumbs leave no room for the name field. */
+const HIDDEN_WHILE_RENAMING = 'max-md:group-has-[input]/trail:hidden'
+
 export function PageBarTrail({ crumbs }: { crumbs: Crumb[] }) {
   const title = usePageBarTitle()
   if (crumbs.length === 0) return null
   return (
     <nav
       aria-label="Breadcrumb"
-      className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-sm text-os-muted"
+      className="group/trail flex min-w-0 items-center gap-1.5 whitespace-nowrap text-sm text-os-muted"
     >
       {trailEntries(crumbs).map((c, i, entries) => {
         const leaf = i === entries.length - 1
         const separator = i > 0 && (
-          <span aria-hidden className="text-os-container-hi">
+          <span aria-hidden className={cn('text-os-container-hi', HIDDEN_WHILE_RENAMING)}>
             /
           </span>
         )
         if (Array.isArray(c)) {
           return (
-            <span key={i} className="flex shrink-0 items-center gap-1.5">
+            <span key={i} className={cn('flex shrink-0 items-center gap-1.5', HIDDEN_WHILE_RENAMING)}>
               {separator}
               <CrumbOverflow crumbs={c} />
             </span>
           )
         }
         return (
-          <span key={i} className={cn('flex items-center gap-1.5', leaf ? 'min-w-0' : 'shrink-0')}>
+          <span key={i} className={cn('flex items-center gap-1.5', leaf ? 'min-w-0' : cn('shrink-0', HIDDEN_WHILE_RENAMING))}>
             {separator}
             {leaf && title ? <TitleCrumbIcon title={title} fallback={<CrumbGlyph crumb={c} />} /> : <CrumbGlyph crumb={c} />}
             {leaf && title?.onRename && !c.to ? (
