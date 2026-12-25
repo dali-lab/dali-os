@@ -1,3 +1,4 @@
+import { RowLink } from "~/components/ui/RowLink";
 import { Table } from "~/components/ui/Table";
 import { type ReactNode } from "react";
 import { Link } from "react-router";
@@ -19,17 +20,6 @@ import {
 } from "../lib/partner-directory";
 import { PARTNER_ORG_TYPE_LABELS } from "../lib/partner-org";
 
-
-function RowLink({ to, children }: { to: string; children: ReactNode }) {
-  return (
-    <Link
-      to={to}
-      className="flex min-w-0 items-center gap-3 after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-os-accent-ink"
-    >
-      {children}
-    </Link>
-  );
-}
 
 function rowSubtitle(row: PartnerDirectoryRow): string | null {
   if (row.kind === "person") return row.title;

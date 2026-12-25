@@ -28,11 +28,11 @@ A week can have none, one or several of each.
 
 ## Read the term
 
-The term name at the top has arrows to step to the term before or after, summer included. The row of cards below it shows weeks 0 to 10. Week 0 is the week before the term starts. Each card shows the week's start date, its milestones and how many plan items it has. The current week has an outline. Select a card to open that week below it.
+Pick the term at the top. The row of cards below it shows weeks 0 to 10, and the arrows at the right show earlier or later weeks. Week 0 is the week before the term starts. Each card shows the week's start date, its milestones and how many plan items it has, and the current one says **This week**. Select a card to open that week below it. **New milestone** adds one to the open week.
 
-The panel shows the week's milestones and plan items. The side cards show notes from Core meetings held that week, the next two weeks' milestones, and what the same week looked like last term. Select a meeting note to open it, or an upcoming week to jump to it.
+Below the cards are the week's milestones and plan items. The side cards show notes from Core meetings held that week, the next two weeks' milestones, and what the same week looked like last term. Select a meeting note to open it, or an upcoming week to jump to it.
 
-If you step past the last term, the page says that term isn't set up yet. An admin has to create it first.
+A link to a term that isn't set up yet says so. An admin has to create the term first.
 
 ## Add and edit items
 

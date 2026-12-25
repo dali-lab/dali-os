@@ -16,7 +16,7 @@ Members sign from the sign request email or from [Documents to sign](/sign). See
 [Agreements](/core/agreements) shows the term you are working on. Use the term picker at the top to look at another term, for example to prepare next term early.
 
 - **Needs attention** lists agreements with nothing in force for the term, or an unpublished draft waiting. Click **Put in force** on a card to send sign requests, or **Open in Drive** to finish the draft.
-- **Completion** has one row per agreement in force, least complete first. A bar shows signed over total when the audience can be listed (returning members, new members, mentors). Other audiences show a signature count. Click the outstanding count to see who has not signed.
+- **Completion** has one row per agreement in force, least complete first. A bar shows signed over total when the audience can be listed (returning members, new members, mentors). Other audiences show a signature count. Click **still to sign** to see who has not signed.
 - **Remind** nudges everyone still outstanding on that row. It shows only when the audience can be listed, and it can be used once every 24 hours per row.
 - **Recent activity** lists the latest signatures. **All agreements** lists everything and links to each one.
 - **Show past terms** adds rows for earlier terms.
