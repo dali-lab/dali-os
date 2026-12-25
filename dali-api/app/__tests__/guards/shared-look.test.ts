@@ -94,13 +94,17 @@ describe("buttons", () => {
 
   it("say they are working on these actions", () => {
     const FIXED = [
+      "activities/mechanics/scavenger-hunt.tsx",
       "components/ClassNotificationActions.tsx",
       "components/settings/WalletSettingsBlock.tsx",
+      "education/components/CourseHub.tsx",
       "forms/components/FormSettings.tsx",
+      "hiring/components/cycle-setup/ChallengeLine.tsx",
       "hiring/components/InternalCyclePortalView.tsx",
     ];
-    const raw = elements.filter((e) => FIXED.includes(e.file) && e.name === "button" && e.attr("disabled") !== undefined).map((e) => e.file);
+    const raw = elements.filter((e) => FIXED.includes(e.file) && e.name === "button" && /busy|pending|submitting|revoking|state !== "idle"/i.test(e.attr("disabled") ?? "")).map((e) => e.file);
     expect(raw, "Use Button with pending.").toEqual([]);
+    expect(elements.filter((e) => e.name === "Button" && e.attr("pending") === "{revoking}").map((e) => e.file)).toContain("members/components/MemberProfileView.tsx");
   });
 
   it("ring a pressed grey button", () => {

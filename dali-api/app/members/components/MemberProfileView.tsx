@@ -488,7 +488,7 @@ function CardEditControls({
         >
           Cancel
         </button>
-        <Button variant="primary" onClick={onSave} disabled={busy}>
+        <Button variant="primary" onClick={onSave} pending={busy}>
           Save
         </Button>
       </div>
@@ -1370,7 +1370,7 @@ function WorkExperienceModal({
           <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
-          <Button type="submit" disabled={busy}>
+          <Button type="submit" pending={busy}>
             Save
           </Button>
         </div>
@@ -1924,13 +1924,9 @@ function AddEligibility({
         variant="rich"
       >
         <span>
-          <button
-            type="submit"
-            disabled={submitting || !domainId}
-            className={buttonClasses("primary")}
-          >
+          <Button type="submit" pending={submitting} disabled={submitting || !domainId}>
             Add
-          </button>
+          </Button>
         </span>
       </Tooltip>
       <button

@@ -384,13 +384,9 @@ function ClueRow({
         ) : clue.cost != null ? (
           <fetcher.Form method="post" action={submitAction} className="shrink-0">
             <input type="hidden" name="reveal" value={clue.id} />
-            <button
-              type="submit"
-              disabled={busy || !active}
-              className="text-xs font-medium text-os-accent-ink hover:underline disabled:opacity-50"
-            >
+            <Button type="submit" variant="ghost" size="sm" pending={busy} disabled={busy || !active}>
               {clue.cost > 0 ? `Reveal hint (−${clue.cost} pts)` : "Reveal hint"}
-            </button>
+            </Button>
           </fetcher.Form>
         ) : null}
       </div>
