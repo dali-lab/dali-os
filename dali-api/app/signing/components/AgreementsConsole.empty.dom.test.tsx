@@ -31,3 +31,17 @@ describe("AgreementsConsole empty states", () => {
     expect(el.textContent).toContain("No agreements yet");
   });
 });
+
+describe("AgreementsConsole rows", () => {
+  it("lists each agreement as a full row, not squeezed into a button", async () => {
+    const agreement = {
+      id: "a1", name: "Lab agreement", audience: "Members", cadence: "PerTerm", gateScope: "App",
+      draftPending: false, needsActivation: false, bindings: [],
+    };
+    const el = await mount({ ...base, agreements: [agreement] });
+    const row = el.querySelector<HTMLAnchorElement>('a[href="/documents/agreement/a1"]')!;
+    expect(row.textContent).toContain("Lab agreement");
+    expect(row.className.split(" ")).toEqual(expect.arrayContaining(["os-row", "group"]));
+    expect(row.className).not.toMatch(/(^| )h-/);
+  });
+});
