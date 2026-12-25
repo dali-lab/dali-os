@@ -820,7 +820,7 @@ export function CreateEventModal({
               {eventCanLogWork && timesheetSection && (
                 <div>
                   <span className={labelClass}>Add to this event</span>
-                  <div className="rounded-lg border border-border bg-muted/20 p-3">{timesheetSection}</div>
+                  <div className="rounded-lg border border-border bg-os-well p-3">{timesheetSection}</div>
                 </div>
               )}
 
@@ -978,7 +978,7 @@ export function CreateEventModal({
                   Meeting-only mounts (a partner interview) file no note. */}
               <div>
                 <span className={labelClass}>Add to this meeting</span>
-                <div className="space-y-3 rounded-lg border border-border bg-muted/20 p-3">
+                <div className="space-y-3 rounded-lg border border-border bg-os-well p-3">
                   {inviteDests.length > 0 && (
                     <Checkbox
                       checked={canAddMeet && addMeet}

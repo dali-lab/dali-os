@@ -100,7 +100,10 @@ export function CoverStudio({
           </div>
         </div>
       </div>
-      <p className="mb-2 mt-3 text-sm font-semibold text-foreground">Card color</p>
+      <p className="mb-2 mt-3 text-sm font-semibold text-foreground">
+        Card color
+        {!parsed && <span className="font-normal text-muted-foreground"> · Pick a style first</span>}
+      </p>
       <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Card color">
         {CARD_COLORS.map((c) => {
           const on = parsed?.card === c.id;
@@ -111,7 +114,6 @@ export function CoverStudio({
               role="radio"
               aria-checked={on}
               aria-label={c.name}
-              title={parsed ? c.name : "Pick a style first"}
               disabled={!parsed}
               onClick={() => parsed && setCover(buildCoverUrl(parsed.id, c.id))}
               style={{ backgroundColor: c.hex }}

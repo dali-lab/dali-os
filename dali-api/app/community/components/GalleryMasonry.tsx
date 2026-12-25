@@ -3,7 +3,7 @@ import { Link, useFetcher } from "react-router";
 import { EyeOff, Layers, MessageCircle } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { Avatar } from "~/components/ui/Avatar";
-import { Tooltip } from "~/components/ui/floating/Tooltip";
+import { IconLink } from "~/components/ui/IconButton";
 import { ReactionEmoji, ReactionPicker } from "~/components/ReactionBar";
 import { hasRoomForReaction, toggleReaction } from "~/lib/reactions";
 import type { FeedTile, GalleryTileData } from "~/community/lib/gallery.server";
@@ -129,15 +129,7 @@ function GalleryTile({
                 );
               }}
             />
-            <Tooltip content="Comment" placement="bottom">
-              <Link
-                to={href}
-                aria-label="Comment"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
-              >
-                <MessageCircle className="size-icon" aria-hidden />
-              </Link>
-            </Tooltip>
+            <IconLink label="Comment" icon={MessageCircle} to={href} size="md" className="rounded-full" />
           </div>
           <div className="rounded-full bg-card/95 p-0.5 shadow-sm">
             <GalleryPostMenu post={post} similar />

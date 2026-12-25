@@ -40,6 +40,10 @@ export const RULES = {
       PRESSED.test(e.name) && has(e.cls, "px-[\\d.]+") && !has(e.cls, ROW) && !e.cls.includes("--os-on-art") &&
       (has(e.cls, "border") || has(e.cls, "bg-(?:os-accent|os-container|os-well|muted|foreground|destructive|\\[.+?\\])"))),
     except: {
+      "calendar/components/role-fields.tsx": "the hours legend, which also hides a role",
+      "calendar/components/scheduling.tsx": "a time or person that lights up on the chart beside it",
+      "community/components/GallerySimilarStrip.tsx": "the last tile of a photo strip",
+      "community/routes/community.gallery.tsx": "the last tile of a photo strip",
       "components/ui/": "the shared parts themselves",
       "components/ReactionBar.tsx": "a reaction, drawn once here",
       "components/StatusCounts.tsx": "the counted chips, drawn once here",
@@ -71,6 +75,8 @@ export const RULES = {
       has(e.cls, "(?:rounded)(?:-[\\w-]+)?") && has(e.cls, "p-(?:1|1\\.5|2|\\[\\d+px\\])|(?:h|size)-(?:6|7|8|9|10|11|\\[\\d\\dpx\\])") &&
       !has(e.cls, ROW) && !has(e.cls, "px-[\\d.]+") && !e.cls.includes("--os-on-art")),
     except: {
+      "calendar/components/CalendarsPanel.tsx": "a star that acts as a radio",
+      "components/ProjectWorkList.tsx": "a round tick that acts as a checkbox",
       "components/ui/": "the shared parts themselves",
       "components/DesktopTabs.tsx": "the desktop app's own tab strip",
       "ask/components/AskPanel.tsx": "the filled Send of a message box",
@@ -138,7 +144,10 @@ export const RULES = {
       const picks = (attr: string | undefined) => /(?<!\?)\?(?![?.])|&&|\bundefined\b/.test(attr ?? "");
       return picks(e.attr("title")) || (e.parent?.name === "Tooltip" && picks(e.parent.attr("content")));
     }),
-    except: { "components/ui/": "the shared parts themselves" },
+    except: {
+      "components/ReactionBar.tsx": "its tip says who reacted",
+      "components/ui/": "the shared parts themselves",
+    },
     breaks: [
       '<Button disabled={!ready} title={ready ? "" : "Add a name first"}>Send</Button>',
       '<Tooltip content={ready ? null : "Add a name first"}><Button disabled={!ready}>Send</Button></Tooltip>',
@@ -164,6 +173,8 @@ export const RULES = {
       return false;
     }),
     except: {
+      "education/components/OfferingDiscussion.tsx": "sends the one reply that is open",
+      "education/components/manage/ApplicationsTab.tsx": "one of the three decisions, not one per row",
       "components/settings/PasskeysSettingsBlock.tsx": "saves the one name being edited",
       "partners/components/org/ContactsTab.tsx": "moves the one person whose row is open",
     },
@@ -175,6 +186,9 @@ export const RULES = {
     find: each((e) =>
       /^(Button|button|MenuItem)$/.test(e.name) &&
       words(e).some((t) => /^[A-Z][a-z]+(?: [A-Za-z]+)*$/.test(t) && t.split(" ").slice(1).some((w) => /^[A-Z][a-z]/.test(w) && !/^(Google|Technigala|Wallet|Slack|Drive|Dartmouth|Core|Admin|Staff|Meet|Figma|Work|Outlook|Apple)$/.test(w)))),
+    except: {
+      "booking/components/BookingLinksPage.tsx": "General meeting is the link's name",
+    },
     breaks: ["<Button>Create Project</Button>", '<button>{on ? "Sign Out" : "Sign in"}</button>'],
     allows: ["<Button>Create project</Button>", "<Button>Connect Slack</Button>"],
   },
@@ -184,6 +198,9 @@ export const RULES = {
       /^(Button|IconButton|IconLink|TextInput|SearchInput|NumberField|Select|MultiSelect|DateField)$/.test(e.name) &&
       !e.strings("variant").includes("bare") && e.attr("bare") === undefined &&
       has(`${e.cls} ${e.strings("buttonClassName").join(" ")}`, "(?:h|size)-(?:6|7|8|9|10|\\[\\d\\dpx\\])")),
+    except: {
+      "community/components/GallerySlideshow.tsx": "a full screen show's controls",
+    },
     breaks: ['<Button className={cn(wide && "w-full", "h-8")}>x</Button>', '<Select buttonClassName="h-7" />', '<IconButton className="size-8" />'],
     allows: ['<Button size="sm">x</Button>', '<TextInput variant="bare" className="h-8" />', '<Button className="touch:h-10">x</Button>'],
   },
@@ -282,7 +299,10 @@ export const RULES = {
     use: "SaveBar with useFormDirty.",
     find: (els) => els.filter((e) =>
       /^(Button|button)$/.test(e.name) && !inside(e, /^(ModalFooter|SaveBar|Menu|InlineForm|Drawer)$/) && words(e).some((t) => /^(?:Save (?:all )?changes|Discard(?: changes)?)$/.test(t))),
-    except: { "components/ui/": "the shared parts themselves" },
+    except: {
+      "calendar/components/composer.tsx": "the foot of a composer that opens like a dialog",
+      "components/ui/": "the shared parts themselves",
+    },
     breaks: ['<div className="sticky bottom-4"><Button>{isNew ? "Create" : "Save changes"}</Button></div>', "<Button>Discard</Button>"],
     allows: ["<ModalFooter><Button>Save changes</Button></ModalFooter>", "<SaveBar dirty={dirty} />"],
   },
@@ -299,6 +319,8 @@ export const RULES = {
     use: 'PageBarPortal slot="actions", or EditorBar.',
     find: each((e) => e.name === "SaveStatus" && !inside(e, /^(PageBarPortal|SidePanelContent|PanelHeader|ModalHeader|ModalFooter|EditorBar)$/)),
     except: {
+      "routes/resources.$pageId.tsx": "handed to the page bar as a control",
+      "education/components/manage/ApplicationsTab.tsx": "beside the one field it saves",
       "components/shell/EditorBar.tsx": "the component",
       "components/DocumentEditor.tsx": "held for the bar of whichever page or panel shows the document",
       "hiring/components/ReviewForm.tsx": "a form beside the application, with its own footer",
@@ -316,6 +338,9 @@ export const RULES = {
   "editor bar by hand": {
     use: "EditorBar, which draws the state, Preview and Publish.",
     find: each((e) => /^(Button|button)$/.test(e.name) && !inside(e, /^(ModalFooter|Menu|EditorBar)$/) && words(e).some((t) => /^(?:Publish|Publish changes|Unpublish)$/.test(t))),
+    except: {
+      "education/components/manage/ManageCourse.tsx": "a course's next step",
+    },
     breaks: ['<header><Button>{live ? "Publish changes" : "Publish"}</Button></header>'],
     allows: ['<EditorBar publish={{ label: "Publish", onClick }} />', "<ModalFooter><Button>Publish</Button></ModalFooter>"],
   },
@@ -379,6 +404,7 @@ export const RULES = {
       return own && /^(div|main|section|article|form)$/.test(e.name) && (has(e.cls, "mx-auto") || (/(^|\/)routes\//.test(file) && !e.parent));
     }),
     except: {
+      "routes/stories.write.$postId.tsx": "the reading width plus the editor's side handles",
       "components/InstructorChrome.tsx": "a chrome with its own frame",
       "hiring/components/RubricDetail.tsx": "a dialog-like editor column",
       "community/routes/community.gallery.$postId.tsx": "a photo beside its comments",
@@ -437,6 +463,8 @@ export const RULES = {
       /^(span|div|i)$/.test(e.name) && has(e.cls, "rounded-full") && has(e.cls, "(?:h|size)-(?:1\\.5|2|2\\.5|\\[[5-9]px\\])") && has(e.cls, "(?:w|size)-(?:1\\.5|2|2\\.5|\\[[5-9]px\\])") &&
       has(e.cls, "bg-(?:os-green|os-amber|os-red|destructive|os-dot-\\w+)") && !/animate-pulse/.test(e.cls)),
     except: {
+      "members/components/CommunityColumn.tsx": "who has been online",
+      "members/components/MemberProfileView.tsx": "who is online",
       "components/ui/": "the shared parts themselves",
       "components/meeting-recorder/": "the red light of a recording",
       "components/meeting/MeetingStrip.tsx": "the red light of a recording",
@@ -480,7 +508,11 @@ export const RULES = {
   "shadow on a card": {
     use: "A 1px line. Only what floats casts a shadow.",
     find: each((e) => has(e.cls, "bg-card") && /(?<![\w:-])shadow-(?:sm|md|lg|xl|2xl|\[)/.test(e.cls) && !has(e.cls, "absolute|fixed|sticky") && !/isDragging|dragging|overlay/i.test(e.attr("className") ?? "")),
-    except: { "components/meeting-recorder/": "floats over the notes", "components/settings/": "small drawings of the settings they sit in" },
+    except: {
+      "education/components/CertificateTemplateEditor.tsx": "a bar floating over the certificate",
+      "journeys/components/editor/EditorModuleList.tsx": "a row being dragged",
+      "components/meeting-recorder/": "floats over the notes", "components/settings/": "small drawings of the settings they sit in",
+    },
     breaks: ['<div className={cn("rounded-os-card bg-card", "shadow-sm")} />'],
     allows: ['<div className={cn("bg-card", isDragging && "shadow-lg")} />', '<div className="absolute bg-popover shadow-lg" />', '<div className="bg-card hover:shadow-md" />'],
   },
@@ -551,7 +583,10 @@ export const RULES = {
   "icon drawn by hand": {
     use: "The lucide-react icon.",
     find: each((e) => e.name === "svg" && /0 0 24 24/.test(e.attr("viewBox") ?? "")),
-    except: { "components/doc/ai/AiSparkleIcon.tsx": "Ask DALI's own mark", "components/form-builder/QuestionField.tsx": "service logos" },
+    except: {
+      "calendar/components/GoogleIcon.tsx": "Google's own mark",
+      "components/doc/ai/AiSparkleIcon.tsx": "Ask DALI's own mark", "components/form-builder/QuestionField.tsx": "service logos",
+    },
     breaks: ['<svg viewBox="0 0 24 24"><path d="M4 4" /></svg>'],
     allows: ['<svg viewBox="0 0 120 40" />'],
   },

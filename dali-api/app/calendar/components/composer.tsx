@@ -668,7 +668,7 @@ export function EventComposer({
               // it all-day, say). Say so rather than silently dropping the log
               // the save is about to clear.
               <p className="text-xs text-os-amber">
-                Saving will remove the {linkedEntry.hours}h logged against this event — hours need a
+                Saving will remove the {linkedEntry.hours}h logged against this event. Hours need a
                 single event with a start and end time.
               </p>
             ) : null}

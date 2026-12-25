@@ -231,10 +231,10 @@ export function AssignmentWorkArea({
                 ) : (
                   <Skeleton className="h-40" />
                 )
+              ) : collabToken ? (
+                <Skeleton className="h-40" />
               ) : (
-                <p className="text-sm text-muted-foreground">
-                  {collabToken ? "Loading editor…" : "Sign in again to edit your submission."}
-                </p>
+                <p className="text-sm text-muted-foreground">Sign in again to edit your submission.</p>
               )}
 
               {actionData?.error && (

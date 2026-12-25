@@ -30,7 +30,7 @@ import { Button, buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
-import { Pill } from "~/components/ui/Pill";
+import { Pill, StatusTag } from "~/components/ui/Pill";
 import { TextInput } from "~/components/ui/TextInput";
 
 export const handle = adminHandle("rooms");
@@ -406,7 +406,7 @@ function RoomCard({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className={chrome.sectionTitle}>{room.name}</h2>
-            {room.archived && <Pill dot="unset">Archived</Pill>}
+            {room.archived && <StatusTag word="Archived" />}
           </div>
           <p className={`mt-1 ${chrome.bodyText}`}>
             {[room.description, room.capacity ? `Seats ${room.capacity}` : null].filter(Boolean).join(" · ") ||

@@ -294,7 +294,7 @@ export function ParticipantPicker({
           const g = groupsById.get(gid);
           if (!g) return null;
           return (
-            <span key={`g:${gid}`} className={cn(chip, "bg-os-accent-ink/15 text-os-accent-ink")}>
+            <span key={`g:${gid}`} className={chip}>
               <UsersRound className="size-icon-sm" />
               {g.name}
               <button
@@ -1335,17 +1335,7 @@ export function ParticipantAvailabilityList({
             : "bg-muted text-muted-foreground hover:bg-muted/70",
         )}
       >
-        <span
-          aria-hidden
-          className={cn(
-            "h-1.5 w-1.5 shrink-0 rounded-full",
-            free === null
-              ? "bg-muted-foreground/40"
-              : free
-                ? "bg-os-green"
-                : "bg-destructive",
-          )}
-        />
+        <StatusMark meaning={free === null ? "unset" : free ? "done" : "stopped"} />
         {userLabel(user)}
       </button>
     );
@@ -1390,7 +1380,7 @@ export function ParticipantAvailabilityList({
           {unknown.map((u) => unknownChip(u))}
         </div>
         <div className="mt-1 text-[10px] text-os-muted">
-          Availability unknown — not counted as free.
+          Not counted as free, because we can't see their calendar.
         </div>
       </div>
     );

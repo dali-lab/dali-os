@@ -195,7 +195,7 @@ function PostMenu({ post }: { post: Post }) {
   }
 
   return (
-    <Menu trigger={<IconButton label="More" icon={MoreHorizontal} />} align="right">
+    <Menu ariaLabel="Actions for this post" trigger={<IconButton label="Actions for this post" icon={MoreHorizontal} />} align="right">
       {post.canClose && (
         <MenuItem onSelect={() => void closePost()}>
           {closeLabel}

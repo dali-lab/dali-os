@@ -72,7 +72,7 @@ export function StudioChecklist({
                     </>
                   )}
                   {detail && (
-                    <span className={cn("shrink-0 text-xs tabular-nums", state === "pass" ? "text-os-green" : "text-os-muted")}>{detail}</span>
+                    <span className="shrink-0 text-xs tabular-nums text-os-muted">{detail}</span>
                   )}
                 </li>
               ))}

@@ -2,14 +2,12 @@ import { describe, expect, it } from "vitest";
 import { appElements, sample, type El } from "./lib/elements";
 import { readAppFile } from "./lib/source";
 import leftovers from "./look-rules.baseline.json";
-import calendarAndEducation from "./look-rules.calendar-education.baseline.json";
 import { OWN_LOOK, RULES, type Rule } from "./look-rules.table";
 
-const GUIDE = "See STYLE_GUIDE.md. Baselines only shrink: don't add to them.";
+const GUIDE = "See STYLE_GUIDE.md. The baseline only shrinks: don't add to them.";
 const RULE_LIST = Object.entries(RULES) as [string, Rule][];
 const FILES = [...appElements()].filter(([f]) => !OWN_LOOK.test(f)).map(([file, els]) => ({ file, els, source: readAppFile(file) }));
-type Baseline = Record<string, Record<string, number>>;
-const BASELINES: Record<string, Baseline> = { leftovers, calendarAndEducation };
+const BASELINE: Record<string, Record<string, number>> = leftovers;
 
 const excused = (rule: Rule, file: string) => Object.keys(rule.except ?? {}).find((e) => (e.endsWith("/") ? file.startsWith(e) : file === e));
 const lineOf = (hit: El | number) => (typeof hit === "number" ? hit : hit.line);
@@ -34,20 +32,17 @@ describe.each(RULE_LIST)("%s", (name, rule) => {
       if (reason) used.add(reason);
       else found[file] = hits.map(lineOf);
     }
-    const allowed: Record<string, number> = {};
-    for (const baseline of Object.values(BASELINES)) for (const [f, n] of Object.entries(baseline[name] ?? {})) allowed[f] = (allowed[f] ?? 0) + n;
+    const allowed = BASELINE[name] ?? {};
     const added = Object.entries(found).filter(([f, lines]) => lines.length > (allowed[f] ?? 0)).map(([f, lines]) => `app/${f}:${lines.join(",")}`);
     expect(added, `Use ${rule.use} ${GUIDE}`).toEqual([]);
     const stale = Object.entries(allowed).filter(([f, n]) => n > (found[f]?.length ?? 0)).map(([f, n]) => `${f}: listed ${n}, now ${found[f]?.length ?? 0}`);
-    expect(stale, "Fixed. Lower or remove these in the look-rules baselines.").toEqual([]);
+    expect(stale, "Fixed. Lower or remove these in the look-rules.baseline.json.").toEqual([]);
     expect(Object.keys(rule.except ?? {}).filter((e) => !used.has(e)), "No longer needs an exception. Remove it from look-rules.table.ts.").toEqual([]);
   });
 });
 
-describe("the baselines", () => {
-  it("name only rules that exist, and list each file once", () => {
-    for (const [which, baseline] of Object.entries(BASELINES)) expect(Object.keys(baseline).filter((r) => !(r in RULES)), which).toEqual([]);
-    const both = Object.entries(BASELINES.leftovers!).flatMap(([r, files]) => Object.keys(files).filter((f) => BASELINES.calendarAndEducation![r]?.[f]));
-    expect(both).toEqual([]);
+describe("the baseline", () => {
+  it("names only rules that exist", () => {
+    expect(Object.keys(BASELINE).filter((r) => !(r in RULES))).toEqual([]);
   });
 });

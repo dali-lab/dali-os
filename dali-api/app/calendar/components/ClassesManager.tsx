@@ -11,10 +11,11 @@ import { useToast } from "~/components/ui/toast";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { IconButton } from "~/components/ui/IconButton";
-import { Button, buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
 import { TextInput } from "~/components/ui/TextInput";
 import { Z } from "~/components/ui/z";
 import { cn } from "~/lib/cn";
+import { ToggleChip } from "~/components/ui/ToggleChip";
 import { DARTMOUTH_PERIODS, getPeriod, periodSummary, periodMeetings } from "~/calendar/lib/dartmouth-periods";
 import {
   destinationValue,
@@ -325,11 +326,11 @@ function AddButton({
     );
   }
   return (
-    <button
-      type="button"
-      disabled={disabled}
-      className={buttonClasses("ghost", "sm")}
-      title={hitHasTimes(hit) ? "Add this class" : "Set its times, then add it"}
+    <Button
+      variant="ghost"
+      size="sm"
+      disabledReason={disabled && "Pick a calendar for your classes first."}
+      title={hitHasTimes(hit) ? undefined : "Set its times, then add it"}
       onClick={() => {
         if (!hitHasTimes(hit)) return onAddYourself();
         fetcher.submit(
@@ -346,7 +347,7 @@ function AddButton({
       }}
     >
       <Plus className="size-icon-sm" /> Add
-    </button>
+    </Button>
   );
 }
 
@@ -640,18 +641,9 @@ function ClassForm({
             {CUSTOM_WEEKDAYS.map((d) => {
               const on = customDays.includes(d.n);
               return (
-                <button
-                  key={d.n}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => setCustomDays((prev) => (on ? prev.filter((x) => x !== d.n) : [...prev, d.n]))}
-                  className={cn(
-                    "rounded-full border px-2.5 py-1 text-xs",
-                    on ? "border-transparent bg-os-accent text-os-on-accent" : "border-border text-muted-foreground",
-                  )}
-                >
+                <ToggleChip key={d.n} on={on} onToggle={() => setCustomDays((prev) => (on ? prev.filter((x) => x !== d.n) : [...prev, d.n]))}>
                   {d.label}
-                </button>
+                </ToggleChip>
               );
             })}
           </div>

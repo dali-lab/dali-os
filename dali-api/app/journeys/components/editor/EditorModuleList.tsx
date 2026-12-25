@@ -239,15 +239,14 @@ function ModuleCard({
     >
       <div className="flex items-center gap-4 px-2 py-2 pr-5">
         <DragHandle drag={sortable} label={`Drag to reorder ${moduleTitle(mod)}`} className="-mr-3 h-10 w-5" />
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
+        <IconButton
+          label={`${open ? "Collapse" : "Expand"} ${moduleTitle(mod)}`}
+          icon={ChevronDown}
+          size="md"
+          iconClassName={cn("transition-transform", !open && "-rotate-90")}
           aria-expanded={open}
-          aria-label={`${open ? "Collapse" : "Expand"} ${moduleTitle(mod)}`}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-os-item text-muted-foreground transition-colors hover:bg-os-hover"
-        >
-          <ChevronDown className={cn("size-icon transition-transform", !open && "-rotate-90")} aria-hidden />
-        </button>
+          onClick={() => setOpen((v) => !v)}
+        />
         <span className="w-6 shrink-0 text-center text-sm font-semibold tabular-nums text-muted-foreground">{index + 1}</span>
         <span className="h-6 w-px shrink-0 bg-muted" aria-hidden />
         <TextInput
