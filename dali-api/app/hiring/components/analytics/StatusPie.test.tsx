@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 
-import { StatusPie } from "./StatusPie";
+import { PIPELINE_STAGE_ORDER } from "~/hiring/lib/pipeline-stage";
+import { StatusPie, stageColor } from "./StatusPie";
 
 describe("slice colors", () => {
   const src = readFileSync(join(import.meta.dirname, "StatusPie.tsx"), "utf8");
@@ -13,6 +14,10 @@ describe("slice colors", () => {
     expect(src).toContain("--color-os-dot-");
     expect(src).toContain("HIRING_STATUS");
     expect(src).not.toMatch(/#(fff|000)\b/);
+  });
+
+  it("are different for every stage", () => {
+    expect(new Set(PIPELINE_STAGE_ORDER.map(stageColor)).size).toBe(PIPELINE_STAGE_ORDER.length);
   });
 
   it("stay off the legend's words, which use the text color", () => {

@@ -1,6 +1,24 @@
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from "recharts";
 import { HIRING_STATUS } from "~/hiring/lib/portal-cycle-card";
 
+const DARKER = "var(--color-foreground)";
+const LIGHTER = "var(--color-card)";
+
+/** Stages that share a status dot, told apart by shade. */
+const SHADE: Record<string, string> = {
+  InvitedToInterview: LIGHTER,
+  PostInterviewPending: DARKER,
+  Waitlisted: LIGHTER,
+  AcceptedElsewhere: DARKER,
+  Withdrawn: LIGHTER,
+};
+
+export function stageColor(stage: string): string {
+  const dot = stage === "InProgress" ? "active" : (HIRING_STATUS[stage]?.dot ?? "unset");
+  const base = `var(--color-os-dot-${dot})`;
+  return SHADE[stage] ? `color-mix(in srgb, ${base} 55%, ${SHADE[stage]})` : base;
+}
+
 export interface StatusSlice {
   status: string;
   label: string;
@@ -68,7 +86,7 @@ export function StatusPie({ data, selectedStatus, onSelect }: Props) {
               return (
                 <Cell
                   key={slice.status}
-                  fill={`var(--color-os-dot-${HIRING_STATUS[slice.status]?.dot ?? "unset"})`}
+                  fill={stageColor(slice.status)}
                   stroke={isSelected ? "var(--color-foreground)" : "var(--color-card)"}
                   strokeWidth={isSelected ? 3 : 1}
                   opacity={isDimmed ? 0.35 : 1}
