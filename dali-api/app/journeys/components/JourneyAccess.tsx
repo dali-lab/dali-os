@@ -3,7 +3,7 @@ import { personOption } from "~/components/ui/PersonPicker";
 import { useFetcher } from "react-router";
 import { UserMinus } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { IconButton } from "~/components/ui/IconButton";
 import { Combobox, Select } from "~/components/ui/floating";
@@ -94,9 +94,9 @@ function AddPeopleForm({ journeyId, people }: { journeyId: string; people: Journ
         <div className="w-32">
           <Select ariaLabel="Access for the new person" value={role} options={ROLE_OPTIONS} onChange={setRole} />
         </div>
-        <button type="button" onClick={add} disabled={!userId || fetcher.state !== "idle"} className={buttonClasses("primary")}>
+        <Button onClick={add} pending={fetcher.state !== "idle"} disabledReason={!userId && "Pick a lab member first."}>
           Add
-        </button>
+        </Button>
       </div>
       {fetcher.data && !fetcher.data.ok && <p className="mt-2 text-sm text-destructive">{fetcher.data.error}</p>}
     </div>
@@ -141,10 +141,11 @@ function CollaboratorRow({
           {isSelf && <span className="text-os-muted"> (you)</span>}
         </p>
         <p className="truncate text-xs text-os-muted">{person.email}</p>
+        {canManage && lockedReason && <p className="text-xs text-os-muted">{lockedReason}</p>}
         {fetcher.data && !fetcher.data.ok && <p className="mt-1 text-xs text-destructive">{fetcher.data.error}</p>}
       </div>
       {canManage ? (
-        <div className="flex shrink-0 items-center gap-1" title={lockedReason}>
+        <div className="flex shrink-0 items-center gap-1">
           <div className="os-form w-32">
             <Select
               ariaLabel={`Access for ${person.name}`}
@@ -155,7 +156,7 @@ function CollaboratorRow({
             />
           </div>
           <IconButton
-            label={lockedReason ?? (isSelf ? "Leave journey" : `Remove ${person.name}`)}
+            label={isSelf ? "Leave journey" : `Remove ${person.name}`}
             icon={UserMinus}
             tone="destructive"
             disabled={Boolean(lockedReason)}

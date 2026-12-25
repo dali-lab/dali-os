@@ -66,7 +66,7 @@ test.describe.serial('journey progress', () => {
     await answers.nth(0).fill('why');
     await answers.nth(1).fill('Warn when weekly hours exceed 20');
     await page.getByRole('button', { name: 'Check answers' }).click();
-    await expect(page.getByText(/Passed · \d of 3 correct/)).toBeVisible();
+    await expect(page.getByText(/Passed, \d of 3 correct/)).toBeVisible();
     // This module also has a lab, so passing the quiz moves on to the lab
     // instead of completing the module; the quiz step itself is recorded.
     const done = page.waitForResponse(isProgressPost);

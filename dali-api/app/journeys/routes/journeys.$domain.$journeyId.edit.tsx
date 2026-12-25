@@ -267,7 +267,7 @@ function JourneyEditor({
         ? {
             title: "Discard changes?",
             description: `${lost && changes ? `You lose ${plural(lost, "edit")}: ${sayChanges(changes)}.` : "Your edits are dropped."} The live version stays as it is.`,
-            confirmLabel: "Discard changes",
+            confirmLabel: "Discard",
             tone: "destructive",
           }
         : { title: "Discard this journey?", description: "It has never been published, so it's deleted.", confirmLabel: "Discard", tone: "destructive" },

@@ -203,10 +203,10 @@ export function SlidesTab({
       subtitle="Changes save to your draft as you type"
       onClose={() => setOpenAt(undefined)}
       actions={
-        <button type="button" onClick={() => setPreviewIndex(0)} disabled={slides.length === 0} className={buttonClasses("primary")}>
+        <Button onClick={() => setPreviewIndex(0)} disabledReason={slides.length === 0 && "Add a slide first."}>
           <Eye className="size-icon-sm" aria-hidden />
           Preview
-        </button>
+        </Button>
       }
     >
       <SlideEditorWorkspace slides={slides} initialSlideId={openAt ?? null} onChangeSlides={setSlides} />
@@ -234,7 +234,7 @@ export function SlidesTab({
     return (
       <div className="py-8 text-center">
         <Presentation className="mx-auto size-icon-xl text-os-muted" aria-hidden />
-        <h4 className="mt-3 font-medium">No slides in this module</h4>
+        <h3 className="mt-3 font-medium">No slides in this module</h3>
         <p className="mx-auto mt-1 max-w-xs text-sm text-muted-foreground">
           Add a short deck learners can click through or present. Build it here, use a deck from Drive, upload a PDF or images, or bring in a Google Slides deck.
         </p>
@@ -260,9 +260,9 @@ export function SlidesTab({
       </div>
 
       <section>
-        <h4 className="text-xs font-medium text-muted-foreground">
+        <h3 className="text-xs font-medium text-muted-foreground">
           {slides.length} {slides.length === 1 ? "slide" : "slides"}
-        </h4>
+        </h3>
         <ol className="mt-2 grid grid-cols-2 gap-3">
           {slides.slice(0, PREVIEW_COUNT).map((s, i) => (
             <li key={s.id}>

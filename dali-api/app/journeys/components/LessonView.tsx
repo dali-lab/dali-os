@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 import { ArrowLeft, ArrowRight, Check, FlaskConical, ListChecks } from "lucide-react";
 import { DocEditor } from "~/components/doc";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { LESSON_FEATURES } from "~/journeys/lib/doc-features";
 import { hasLab, richDocIsEmpty } from "~/journeys/lib/journey";
 import type { JourneyModule } from "~/journeys/lib/types";
@@ -56,10 +56,10 @@ export function LessonView({
     finalAction = (
       <span className="inline-flex items-center gap-2">
         <CoinBadge reason="journey_step" />
-        <button type="button" onClick={onComplete} disabled={completing} className={buttonClasses("primary")}>
+        <Button onClick={onComplete} pending={completing}>
           <Check className="size-icon" aria-hidden />
           Mark module complete
-        </button>
+        </Button>
       </span>
     );
   } else {

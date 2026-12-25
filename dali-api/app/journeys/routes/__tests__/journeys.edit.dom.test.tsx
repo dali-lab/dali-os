@@ -150,7 +150,7 @@ describe("journey editor", () => {
     await open({ published: { ...DRAFT, modules: [mod("a"), mod("z")] } });
     await select("discard");
     expect(document.body.textContent).toContain("You lose 1 edit: 1 module removed. The live version stays as it is.");
-    await click(button("Discard changes"));
+    await click(button("Discard"));
     expect(sent).toEqual([{ intent: "discard" }]);
   });
 

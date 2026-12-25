@@ -85,15 +85,10 @@ export function ReviewDetail({ entry }: { entry: ReviewEntry }) {
               <X className="size-icon" aria-hidden />
               Request changes
             </Button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => decide("approved")}
-              className={buttonClasses("primary")}
-            >
+            <Button disabled={busy} onClick={() => decide("approved")}>
               <Check className="size-icon" aria-hidden />
               Approve
-            </button>
+            </Button>
           </div>
         ) : (
           <p className="flex flex-wrap items-center gap-1.5 text-sm">

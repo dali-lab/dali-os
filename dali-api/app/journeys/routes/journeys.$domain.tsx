@@ -179,8 +179,9 @@ export default function DomainJourneys({ loaderData }: Route.ComponentProps) {
             <EmptyState
               art="path-flag"
               title={`No ${domain.name} journeys yet`}
-              description={canCreate ? "Journeys you publish for this domain show up here." : "Journeys show up here once someone publishes one for this domain."}
-            />
+            >
+              {canCreate ? "Journeys you publish for this domain show up here." : "Journeys show up here once someone publishes one for this domain."}
+            </EmptyState>
           )}
 
           {inProgress.length > 0 && (

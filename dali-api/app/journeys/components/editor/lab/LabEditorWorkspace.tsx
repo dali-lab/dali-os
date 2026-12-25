@@ -104,7 +104,7 @@ export function LabEditorWorkspace({ lab, onChange }: { lab: Lab; onChange: (fn:
           />
           <section>
             <div className="flex items-center justify-between">
-              <h4 className="text-xs font-medium text-muted-foreground">Guided steps</h4>
+              <h3 className="text-xs font-medium text-muted-foreground">Guided steps</h3>
               <button type="button" onClick={() => setSteps((s) => [...s, createStep()])} className={buttonClasses("ghost", "sm")}>
                 <Plus className="size-icon-sm" aria-hidden />
                 Add step
