@@ -5,6 +5,7 @@ import { withCors, handlePreflight } from "~/lib/cors";
 import { resolveUserTimeZone, zonedWallTimeUtc } from "~/lib/timezone";
 import { currentTerm, describeRole, getUserRoleInstances, type RoleTerm } from "~/lib/roles";
 import { formatPayPeriod, payPeriodFor, PAY_PERIOD_DAYS } from "~/lib/pay-period";
+import { recordExtensionConnected } from "~/calendar/lib/jobx-extension.server";
 import { timeEntryDayUtc } from "~/calendar/lib/timesheet-day";
 import { clockTime, offsetHireHandoffs, splitAtMidnight, type JobxRow } from "~/calendar/lib/jobx-rows";
 
@@ -230,6 +231,8 @@ export async function loader({ request }: Route.LoaderArgs) {
       description: r.description,
     })),
   };
+
+  await recordExtensionConnected(userId, request);
 
   return withCors(request, Response.json(payload));
 }

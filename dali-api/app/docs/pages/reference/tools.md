@@ -2572,7 +2572,7 @@ Manage time-boxed Activities (onboarding hunts and site modes). action=create: c
 | `codes[].id` | string | No | Existing code id, to keep members' finds. |
 | `codes[].label` | string | No | Short name shown in the clue list, e.g. Gallery. |
 | `codes[].points` | integer | No | Minimum 0. Maximum 1000. |
-| `codes[].spot` | enum | No | Where on the site the code shows. Omit for a code found elsewhere. One of `"gallery-albums"`, `"gallery-react"`, `"community-legend"`, `"pixel-fridge"`, `"pixel-lorie-note"`, `"calendar-checkin"`, `"calendar-classes"`, `"resources-hub"`, `"drive-star"`, `"recording-start"`, `"email-inbox"`, `"journeys-module"`. |
+| `codes[].spot` | enum | No | Where on the site the code shows. Omit for a code found elsewhere. One of `"gallery-albums"`, `"gallery-react"`, `"community-legend"`, `"pixel-fridge"`, `"pixel-lorie-note"`, `"calendar-checkin"`, `"calendar-classes"`, `"timesheet-entry"`, `"jobx-extension"`, `"resources-hub"`, `"drive-star"`, `"recording-start"`, `"email-inbox"`, `"journeys-module"`. |
 | `codes[].targetId` | string | No | calendar-checkin only: the meeting id. Anyone marked here for that meeting gets the code, whenever they checked in. |
 | `codes[].value` | string | No | What members type. Case doesn't matter. |
 | `endsAt` | string | No | ISO 8601 datetime for window end. |
