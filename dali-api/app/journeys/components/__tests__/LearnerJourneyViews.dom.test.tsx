@@ -65,6 +65,14 @@ afterEach(() => {
 });
 
 describe("journey map links", () => {
+  it("credits the creator in markup the browser keeps as sent", async () => {
+    await mount(() => (
+      <JourneyMapView data={mapData({ creator: { name: "Ada Park", photoUrl: null } })} links={PORTAL} />
+    ));
+    expect(document.body.textContent).toContain("Created by Ada Park");
+    expect(document.body.querySelector("p div")).toBeNull();
+  });
+
   it("keeps every link inside the portal", async () => {
     await mount(() => <JourneyMapView data={mapData()} links={PORTAL} />);
     expect(hrefs()).toContain("/portal/education/off1/journey/a");

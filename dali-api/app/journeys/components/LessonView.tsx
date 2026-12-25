@@ -83,7 +83,7 @@ export function LessonView({
           {richDocIsEmpty(page.content) ? (
             <p className="text-os-muted">This page doesn't have any content yet.</p>
           ) : (
-            <DocEditor key={page.id} editable={false} features={LESSON_FEATURES} initialContent={page.content} />
+            <DocEditor key={page.id} editable={false} features={LESSON_FEATURES} initialContent={page.content} className="[&_.bn-editor]:!px-0" />
           )}
         </div>
         <footer className="mt-14 flex items-center justify-between gap-4 border-t border-border pt-6">

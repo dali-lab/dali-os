@@ -65,7 +65,7 @@ describe("Certificate templates", () => {
 
   it("shows each template as it will look, with how many courses use it", async () => {
     await show(list);
-    expect(cards().map((c) => c.querySelector("h2")!.textContent)).toEqual(["Standard", "Miniseries", "Skillshop"]);
+    expect(cards().map((c) => c.querySelector("h2")!.textContent)).toEqual(["StandardDefault", "Miniseries", "Skillshop"]);
     expect(cards()[0]!.textContent).toContain("Ada Lovelace");
     expect(cards()[0]!.textContent).toContain("Used by 9 courses");
     expect(cards()[0]!.textContent).toContain("Default");

@@ -243,42 +243,46 @@ export default function CertificateTemplatesPage() {
             <CoverCard
               key={t.id}
               to={`/education/certificate-templates/${t.id}`}
-              title={t.name}
+              title={
+                <>
+                  {t.name}
+                  {t.isDefault && <Pill className="ml-2 align-middle">Default</Pill>}
+                </>
+              }
               facts={t.usedBy === 0 ? "Not used yet" : `Used by ${t.usedBy} ${t.usedBy === 1 ? "course" : "courses"}`}
-              status={t.isDefault && <Pill>Default</Pill>}
               cover={
                 <div className="absolute inset-0 flex items-center justify-center p-4">
                   <Picture template={t} className="border border-border" />
                 </div>
               }
-              action={
-                <div className="flex justify-end">
-                  <Menu
-                    align="right"
-                    ariaLabel={`Actions for ${t.name}`}
-                    trigger={<IconButton label={`Actions for ${t.name}`} icon={MoreHorizontal} size="md" />}
+              menu={
+                <Menu
+                  align="right"
+                  ariaLabel={`Actions for ${t.name}`}
+                  trigger={<IconButton label={`Actions for ${t.name}`} icon={MoreHorizontal} size="md" />}
+                >
+                  <Menu.Item icon={<Eye className="size-icon-sm" />} onSelect={() => setPreviewId(t.id)}>
+                    Preview
+                  </Menu.Item>
+                  <Menu.Separator />
+                  <Menu.Item icon={<Pencil className="size-icon-sm" />} onSelect={() => void handleRename(t.id, t.name)}>
+                    Rename
+                  </Menu.Item>
+                  <Menu.Item
+                    icon={<Check className="size-icon-sm" />}
+                    onSelect={() =>
+                      mutateFetcher.submit(t.isDefault ? { intent: "clear-default" } : { intent: "set-default", templateId: t.id }, {
+                        method: "post",
+                      })
+                    }
                   >
-                    <Menu.Item icon={<Eye className="size-icon-sm" />} onSelect={() => setPreviewId(t.id)}>
-                      Preview
-                    </Menu.Item>
-                    <Menu.Item icon={<Pencil className="size-icon-sm" />} onSelect={() => void handleRename(t.id, t.name)}>
-                      Rename
-                    </Menu.Item>
-                    <Menu.Item
-                      icon={<Check className="size-icon-sm" />}
-                      onSelect={() =>
-                        mutateFetcher.submit(t.isDefault ? { intent: "clear-default" } : { intent: "set-default", templateId: t.id }, {
-                          method: "post",
-                        })
-                      }
-                    >
-                      {t.isDefault ? "Stop using as default" : "Set as default"}
-                    </Menu.Item>
-                    <Menu.Item destructive icon={<Trash2 className="size-icon-sm" />} onSelect={() => void handleDelete(t.id, t.name)}>
-                      Delete template
-                    </Menu.Item>
-                  </Menu>
-                </div>
+                    {t.isDefault ? "Stop using as default" : "Set as default"}
+                  </Menu.Item>
+                  <Menu.Separator />
+                  <Menu.Item destructive icon={<Trash2 className="size-icon-sm" />} onSelect={() => void handleDelete(t.id, t.name)}>
+                    Delete template
+                  </Menu.Item>
+                </Menu>
               }
             />
           ))}

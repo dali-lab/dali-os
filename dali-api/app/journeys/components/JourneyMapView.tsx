@@ -128,10 +128,10 @@ export function JourneyMapView({ data, links }: { data: JourneyMapData; links: L
             <PageTitle>{journeyTitle(journey)}</PageTitle>
             {journey.description && <p className={cn(bodyText, "mt-2")}>{journey.description}</p>}
             {creator && (
-              <p className="mt-2 flex items-center gap-1.5 text-sm text-os-muted">
+              <div className="mt-2 flex items-center gap-1.5 text-sm text-os-muted">
                 <Avatar photoUrl={creator.photoUrl} name={creator.name} size="xs" className="shrink-0" />
                 Created by {creator.name}
-              </p>
+              </div>
             )}
           </div>
           {role && !preview && links.edit && (

@@ -63,10 +63,10 @@ export function HistoryDrawer({
                   <span className="ml-auto shrink-0 text-xs text-os-muted">{relativeTime(r.createdAt)}</span>
                 </div>
                 {r.author && (
-                  <p className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <div className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
                     <Avatar photoUrl={r.author.photoUrl} name={r.author.name} size="xs" />
                     {r.author.name}
-                  </p>
+                  </div>
                 )}
                 {r.changes.length > 0 ? (
                   <ul className="mt-2 space-y-0.5 text-sm text-foreground/85">

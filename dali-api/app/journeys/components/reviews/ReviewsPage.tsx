@@ -1,7 +1,7 @@
 import { PageTitle } from "~/components/PageTitle";
 import { useState } from "react";
 import { useLoaderData, useSearchParams } from "react-router";
-import { FileText, Inbox, Presentation } from "lucide-react";
+import { FileText, Presentation } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
 import { Segmented } from "~/components/ui/Segmented";
 import { cn } from "~/lib/cn";
@@ -52,11 +52,6 @@ export function ReviewsPage() {
             ]}
           />
           <ul className="max-h-[320px] min-h-0 flex-1 space-y-0.5 overflow-y-auto @3xl:max-h-none">
-            {visible.length === 0 && (
-              <li className={filter === "waiting" ? undefined : "px-3 py-6 text-sm text-os-muted"}>
-                {filter === "waiting" ? <NoReviewsWaitingState /> : "No reviewed work yet."}
-              </li>
-            )}
             {visible.map((e) => {
               const active = selected?.submission.id === e.submission.id;
               const KindIcon = e.studio.kind === "canvas" ? Presentation : FileText;
@@ -101,13 +96,10 @@ export function ReviewsPage() {
         <div className="min-h-0">
           {selected ? (
             <ReviewDetail key={`${selected.submission.id}:${selected.submission.status}`} entry={selected} />
+          ) : filter === "waiting" ? (
+            <NoReviewsWaitingState />
           ) : (
-            <div className="grid h-full min-h-[320px] place-items-center border border-border bg-card rounded-os-card p-5 text-center">
-              <div>
-                <Inbox className="mx-auto size-icon-xl text-os-muted" aria-hidden />
-                <p className="mt-3 text-muted-foreground">Pick a submission to review it.</p>
-              </div>
-            </div>
+            <p className="px-3 py-6 text-sm text-os-muted">No reviewed work yet.</p>
           )}
         </div>
       </div>

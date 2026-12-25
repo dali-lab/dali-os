@@ -1184,7 +1184,7 @@ export const NOTIFICATION_COPY = {
     description: "Sent when an applicant gets a seat.",
     variables: ["itemTitle"],
     subject: "You're in: {{itemTitle}}",
-    body: "Your spot in {{itemTitle}} is confirmed. Open the course hub for sessions and materials.",
+    body: "Your spot in {{itemTitle}} is confirmed. Open the course for sessions and materials.",
   },
   "education.decision.promoted": {
     eventType: "education.decision",

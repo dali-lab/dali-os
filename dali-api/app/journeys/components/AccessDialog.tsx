@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useFetcher } from "react-router";
-import { HelpCircle, X } from "lucide-react";
-import { Modal } from "~/components/Modal";
+import { HelpCircle } from "lucide-react";
+import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { SkeletonRows } from "~/components/ui/Skeleton";
 import { IconButton } from "~/components/ui/IconButton";
@@ -21,11 +21,11 @@ export function AccessDialog({ journeyId, onClose }: { journeyId: string; onClos
 
   return (
     <Modal open onClose={onClose} labelledBy="journey-access-title" containerClassName={modalCardClass("large")}>
-      <div className="mb-2 flex items-center justify-between">
-        <div className="flex items-center gap-1.5">
-          <h2 id="journey-access-title" className="text-base font-semibold text-foreground">
-            Access
-          </h2>
+      <ModalHeader
+        titleId="journey-access-title"
+        title="Access"
+        onClose={onClose}
+        actions={
           <IconButton
             label="What each role can do"
             tooltip={
@@ -46,9 +46,8 @@ export function AccessDialog({ journeyId, onClose }: { journeyId: string; onClos
             }
             icon={HelpCircle}
           />
-        </div>
-        <IconButton label="Close" icon={X} size="md" onClick={onClose} />
-      </div>
+        }
+      />
       {loaded && "entry" in loaded ? (
         <JourneyAccessDetail entry={loaded.entry} people={loaded.people} viewerId={loaded.viewerId} />
       ) : (
