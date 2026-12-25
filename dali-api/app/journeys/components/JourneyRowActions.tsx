@@ -47,7 +47,6 @@ export function JourneyRowActions({
         </Menu.Sub>
       )}
       {canManage && (
-        <>
           <Menu.Item
             destructive
             icon={<Trash2 className="size-icon" />}
@@ -63,7 +62,6 @@ export function JourneyRowActions({
           >
             Delete
           </Menu.Item>
-        </>
       )}
     </Menu>
   );

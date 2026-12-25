@@ -1,20 +1,19 @@
-import type { StatusMeaning } from "~/lib/status-meaning";
+import type { StatusWord } from "~/lib/status-meaning";
 import { useState } from "react";
 import { Link, useFetcher } from "react-router";
 import { Check, FlaskConical, X } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
 import { Button, buttonClasses } from "~/components/ui/Button";
-import { Pill } from "~/components/ui/Pill";
-import { cn } from "~/lib/cn";
+import { StatusTag } from "~/components/ui/Pill";
 import { relativeTime } from "~/lib/relative-time";
 import type { ReviewEntry } from "~/journeys/lib/studio.server";
 import type { SubmissionStatus } from "~/journeys/lib/studio-types";
 import { TextArea } from "~/components/ui/TextArea";
 
-const STATUS_PILLS: Partial<Record<SubmissionStatus, { label: string; dot: StatusMeaning }>> = {
-  submitted: { label: "In review", dot: "waiting" },
-  approved: { label: "Approved", dot: "done" },
-  "changes-requested": { label: "Needs changes", dot: "waiting" },
+const STATUS_WORD: Partial<Record<SubmissionStatus, StatusWord>> = {
+  submitted: "In review",
+  approved: "Approved",
+  "changes-requested": "Needs changes",
 };
 
 /** One submission: open the lab to see the work, leave feedback, decide. */
@@ -25,7 +24,7 @@ export function ReviewDetail({ entry }: { entry: ReviewEntry }) {
   const pending = submission.status === "submitted";
   const mentorIds = studio.criteria.filter((c) => c.mode === "mentor").map((c) => c.id);
   const busy = fetcher.state !== "idle";
-  const pill = STATUS_PILLS[submission.status];
+  const word = STATUS_WORD[submission.status];
   const firstName = learner.name.split(" ")[0] || "the learner";
 
   const decide = (decision: "approved" | "changes-requested") => {
@@ -45,14 +44,14 @@ export function ReviewDetail({ entry }: { entry: ReviewEntry }) {
           <div className="min-w-0">
             <h2 className="truncate text-sm font-semibold">{studio.title}</h2>
             <p className="truncate text-xs text-os-muted">
-              {learner.name} · {entry.moduleTitle} · {entry.journeyTitle}
-              {submission.submittedAt && <> · Submitted {relativeTime(submission.submittedAt)}</>}
+              {learner.name}, {entry.moduleTitle}, {entry.journeyTitle}
+              {submission.submittedAt && `. Submitted ${relativeTime(submission.submittedAt)}`}
             </p>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-3">
-          {pill && <Pill dot={pill.dot}>{pill.label}</Pill>}
-          <Link to={entry.labHref} className={buttonClasses("primary")}>
+          {word && <StatusTag word={word} />}
+          <Link to={entry.labHref} className={buttonClasses("secondary")}>
             <FlaskConical className="size-icon-sm" aria-hidden />
             Try the lab
           </Link>
@@ -97,10 +96,10 @@ export function ReviewDetail({ entry }: { entry: ReviewEntry }) {
             </button>
           </div>
         ) : (
-          <p className={cn("text-sm", submission.status === "approved" ? "text-os-green" : "text-destructive")}>
-            {submission.status === "approved" ? "Approved" : "Needs changes"}
+          <p className="flex flex-wrap items-center gap-1.5 text-sm">
+            <StatusTag word={submission.status === "approved" ? "Approved" : "Needs changes"} />
             {submission.reviewerName && <span className="text-muted-foreground"> by {submission.reviewerName}</span>}
-            {submission.reviewedAt && <span className="text-os-muted"> · {relativeTime(submission.reviewedAt)}</span>}
+            {submission.reviewedAt && <span className="text-muted-foreground"> {relativeTime(submission.reviewedAt)}</span>}
           </p>
         )}
       </div>

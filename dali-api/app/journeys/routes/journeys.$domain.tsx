@@ -2,14 +2,16 @@ import { journeyTrail } from "~/journeys/lib/journey-trail";
 import { PageTitle } from "~/components/PageTitle";
 import { useMemo, useState } from "react";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
-import { Inbox, Plus } from "lucide-react";
+import { MessagesSquare, Plus } from "lucide-react";
 import type { Route } from "./+types/journeys.$domain";
-import { buttonClasses } from "~/components/ui/Button";
+import { SectionHeading } from "~/components/SectionHeading";
+import { Button, buttonClasses } from "~/components/ui/Button";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { countWaitingReviews, isJourneyMentor } from "~/journeys/lib/studio.server";
 import { cn } from "~/lib/cn";
 import { DomainNav } from "~/journeys/components/DomainNav";
-import { JourneyFeatureCard, JourneyInProgressCard, JourneyRow } from "~/journeys/components/JourneyCards";
+import { JourneyFeatureCard, JourneyInProgressCard, JourneyRow, JourneyRows } from "~/journeys/components/JourneyCards";
 import { JourneyRowActions } from "~/journeys/components/JourneyRowActions";
 import { MyJourneys } from "~/journeys/components/MyJourneys";
 import { NoJourneysMatchState } from "~/journeys/components/JourneyEmptyStates";
@@ -134,119 +136,103 @@ export default function DomainJourneys({ loaderData }: Route.ComponentProps) {
   const href = (j: Journey) => journeyPath(domain.slug, j.id);
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
-      <div className="flex min-w-0 flex-col gap-10">
-        <header className="flex items-end justify-between gap-4">
-          <div className="flex min-w-0 flex-1 flex-col gap-3">
-            <PageTitle hidden>{domain.name}</PageTitle>
-            <DomainNav domains={tabs} active={domain.slug} />
-            {allJourneys.length + drafts.length > 0 && (
-              <SearchInput
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search journeys"
-                aria-label="Search journeys"
-                containerClassName="w-full max-w-2xl"
-              />
-            )}
-          </div>
+    <div className="flex flex-col gap-6">
+      <PageTitle hidden>{domain.name} journeys</PageTitle>
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <DomainNav domains={tabs} active={domain.slug} />
+          {allJourneys.length + drafts.length > 0 && (
+            <SearchInput
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search journeys"
+              aria-label="Search journeys"
+              containerClassName="w-full sm:w-72"
+            />
+          )}
+        </div>
+        <div className="flex items-center gap-2">
           {waitingReviews !== null && (
             <Link to={`${JOURNEYS_HOME}/reviews`} className={buttonClasses("secondary")}>
-              <Inbox className="size-icon-sm" aria-hidden />
+              <MessagesSquare className="size-icon" aria-hidden />
               Reviews
-              {waitingReviews > 0 && (
-                <span className="grid h-5 min-w-5 place-items-center rounded-full bg-os-accent px-1.5 text-xs font-bold text-os-on-accent">
-                  {waitingReviews}
-                </span>
-              )}
+              {waitingReviews > 0 && <span className="tabular-nums">{waitingReviews}</span>}
             </Link>
           )}
-        </header>
-
-        {allJourneys.length === 0 && !noMatches && (
-          <p className="text-muted-foreground">No journeys have been published for {domain.name} yet.</p>
-        )}
-
-        {noMatches && <NoJourneysMatchState onClear={() => setQuery("")} />}
-
-        {inProgress.length > 0 && (
-          <section aria-labelledby="in-progress-heading">
-            <h2 id="in-progress-heading" className="text-sm font-medium text-muted-foreground">
-              Continue where you left off
-            </h2>
-            <div className={cn("mt-3 grid gap-4", inProgress.length > 1 && "md:grid-cols-2")}>
-              {inProgress.map((j) => (
-                <JourneyInProgressCard key={j.id} journey={j} href={href(j)} completed={completedFor(j.id)} {...creators.get(j.id)} />
-              ))}
-            </div>
-          </section>
-        )}
-
-        {featured && <JourneyFeatureCard journey={featured} href={href(featured)} {...creators.get(featured.id)} />}
-
-        {otherNew.length > 0 && (
-          <section aria-labelledby="not-started-heading">
-            <h2 id="not-started-heading" className="text-sm font-medium text-muted-foreground">
-              {featured ? `More ${domain.name} journeys` : "Not started yet"}
-            </h2>
-            <ul className="mt-3 space-y-3">
-              {otherNew.map((j) => (
-                <JourneyRow key={j.id} journey={j} href={href(j)} variant="new" actions={actionsFor(j)} {...creators.get(j.id)} />
-              ))}
-            </ul>
-          </section>
-        )}
-
-        {finished.length > 0 && (
-          <section aria-labelledby="completed-heading">
-            <h2 id="completed-heading" className="text-sm font-medium text-muted-foreground">
-              Completed
-            </h2>
-            <ul className="mt-3 space-y-3">
-              {finished.map((j) => (
-                <JourneyRow key={j.id} journey={j} href={href(j)} variant="completed" actions={actionsFor(j)} {...creators.get(j.id)} />
-              ))}
-            </ul>
-          </section>
-        )}
-
-        {visibleDrafts.length > 0 && (
-          <section aria-labelledby="drafts-heading" className="mt-10">
-            <h2 id="drafts-heading" className="flex items-center gap-2 text-lg font-semibold text-foreground">
-              <span className="h-2 w-2 rounded-full bg-os-amber" aria-hidden />
-              Unpublished drafts
-              <span className="text-sm font-normal text-os-muted">{visibleDrafts.length}</span>
-            </h2>
-            <ul className="mt-3 space-y-3">
-              {visibleDrafts.map(({ journey, creator }) => (
-                <JourneyRow key={journey.id} journey={journey} href={editPath(domain.slug, journey.id)} variant="draft" creator={creator} actions={actionsFor(journey)} />
-              ))}
-            </ul>
-          </section>
-        )}
-
-        {canCreate && (
-          <Form method="post" className="border-t border-border pt-6">
-            <input type="hidden" name="intent" value="create" />
-            <button
-              type="submit"
-              disabled={creating}
-              className="flex w-full items-center gap-4 rounded-os-card border border-dashed border-border px-5 py-4 text-left transition-colors hover:border-os-container-hi hover:bg-os-hover disabled:opacity-60"
-            >
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-muted text-foreground">
+          {canCreate && (
+            <Form method="post">
+              <input type="hidden" name="intent" value="create" />
+              <Button type="submit" pending={creating}>
                 <Plus className="size-icon" aria-hidden />
-              </span>
-              <span className="min-w-0">
-                <span className="block font-medium text-foreground">New {domain.name} journey</span>
-                <span className="block text-sm text-muted-foreground">Starts as a private draft you own. Publish it when it's ready.</span>
-              </span>
-            </button>
-          </Form>
-        )}
+                New journey
+              </Button>
+            </Form>
+          )}
+        </div>
+      </header>
+
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="flex min-w-0 flex-col gap-8">
+          {noMatches && <NoJourneysMatchState onClear={() => setQuery("")} />}
+
+          {allJourneys.length === 0 && !noMatches && (
+            <EmptyState
+              art="path-flag"
+              title={`No ${domain.name} journeys yet`}
+              description={canCreate ? "Journeys you publish for this domain show up here." : "Journeys show up here once someone publishes one for this domain."}
+            />
+          )}
+
+          {inProgress.length > 0 && (
+            <section aria-labelledby="in-progress-heading" className="flex flex-col gap-2">
+              <SectionHeading id="in-progress-heading" title="Continue where you left off" />
+              <div className={cn("grid gap-4", inProgress.length > 1 && "xl:grid-cols-2")}>
+                {inProgress.map((j) => (
+                  <JourneyInProgressCard key={j.id} journey={j} href={href(j)} completed={completedFor(j.id)} {...creators.get(j.id)} />
+                ))}
+              </div>
+            </section>
+          )}
+
+          {featured && <JourneyFeatureCard journey={featured} href={href(featured)} quiet={inProgress.length > 0} {...creators.get(featured.id)} />}
+
+          {otherNew.length > 0 && (
+            <section aria-labelledby="not-started-heading" className="flex flex-col gap-2">
+              <SectionHeading id="not-started-heading" title={featured ? `More ${domain.name} journeys` : "Not started yet"} count={otherNew.length} />
+              <JourneyRows>
+                {otherNew.map((j) => (
+                  <JourneyRow key={j.id} journey={j} href={href(j)} variant="new" actions={actionsFor(j)} {...creators.get(j.id)} />
+                ))}
+              </JourneyRows>
+            </section>
+          )}
+
+          {finished.length > 0 && (
+            <section aria-labelledby="completed-heading" className="flex flex-col gap-2">
+              <SectionHeading id="completed-heading" title="Completed" count={finished.length} />
+              <JourneyRows>
+                {finished.map((j) => (
+                  <JourneyRow key={j.id} journey={j} href={href(j)} variant="completed" actions={actionsFor(j)} {...creators.get(j.id)} />
+                ))}
+              </JourneyRows>
+            </section>
+          )}
+
+          {visibleDrafts.length > 0 && (
+            <section aria-labelledby="drafts-heading" className="flex flex-col gap-2">
+              <SectionHeading id="drafts-heading" title="Unpublished drafts" count={visibleDrafts.length} hint="Hidden from learners" />
+              <JourneyRows>
+                {visibleDrafts.map(({ journey, creator }) => (
+                  <JourneyRow key={journey.id} journey={journey} href={editPath(domain.slug, journey.id)} variant="draft" creator={creator} actions={actionsFor(journey)} />
+                ))}
+              </JourneyRows>
+            </section>
+          )}
+        </div>
+        <aside aria-label="My journeys" className="lg:sticky lg:top-6 lg:self-start">
+          <MyJourneys journeys={myJourneys} />
+        </aside>
       </div>
-      <aside aria-label="My journeys" className="lg:sticky lg:top-6 lg:self-start">
-        <MyJourneys journeys={myJourneys} />
-      </aside>
     </div>
   );
 }

@@ -37,7 +37,6 @@ const moduleData = { journey, module: journey.modules[0], started: true, complet
 
 const PORTAL: LearnerJourneyLinks = {
   base: "/portal/education/off1/journey",
-  back: { to: "/portal/education/off1/hub", label: "Intro to design" },
   edit: null,
 };
 
@@ -68,8 +67,6 @@ afterEach(() => {
 describe("journey map links", () => {
   it("keeps every link inside the portal", async () => {
     await mount(() => <JourneyMapView data={mapData()} links={PORTAL} />);
-    expect(document.body.textContent).toContain("Intro to design");
-    expect(hrefs()).toContain("/portal/education/off1/hub");
     expect(hrefs()).toContain("/portal/education/off1/journey/a");
     expect(hrefs().every((h) => h?.startsWith("/portal/education/off1"))).toBe(true);
   });
@@ -82,10 +79,8 @@ describe("journey map links", () => {
   it("keeps the member route's links under /journeys", async () => {
     const loaderData = { domain: { slug: "web", name: "Web" }, ...mapData({ role: "owner" }) };
     await mount(() => <JourneyMapRoute {...({ loaderData } as unknown as Parameters<typeof JourneyMapRoute>[0])} />);
-    expect(hrefs()).toContain("/journeys/web");
     expect(hrefs()).toContain("/journeys/web/j1/a");
     expect(hrefs()).toContain("/journeys/web/j1/edit");
-    expect(document.body.textContent).toContain("Web journeys");
   });
 });
 

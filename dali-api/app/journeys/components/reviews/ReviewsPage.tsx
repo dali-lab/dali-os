@@ -2,7 +2,6 @@ import { PageTitle } from "~/components/PageTitle";
 import { useState } from "react";
 import { useLoaderData, useSearchParams } from "react-router";
 import { FileText, Inbox, Presentation } from "lucide-react";
-import { useOsChrome } from "~/components/os-chrome";
 import { Avatar } from "~/components/ui/Avatar";
 import { Segmented } from "~/components/ui/Segmented";
 import { cn } from "~/lib/cn";
@@ -11,8 +10,6 @@ import { LoadMore } from "~/components/ui/Pager";
 import { fetchCursorPage, useLoadMore } from "~/hooks/useLoadMore";
 import type { ReviewEntry } from "~/journeys/lib/studio.server";
 import type { loader } from "~/journeys/routes/journeys.reviews";
-import { BackLink } from "~/components/ui/BackLink";
-import { JOURNEYS_HOME } from "~/journeys/lib/paths";
 import { NoReviewsWaitingState } from "~/journeys/components/JourneyEmptyStates";
 import { ReviewDetail } from "./ReviewDetail";
 
@@ -21,7 +18,6 @@ type Filter = "waiting" | "reviewed";
 /** Lab work sent for review on journeys the viewer can edit. */
 export function ReviewsPage() {
   const data = useLoaderData<typeof loader>();
-  const { pageTitle, bodyText } = useOsChrome();
   const [params, setParams] = useSearchParams();
   const requested = params.get("submission");
   const [filter, setFilter] = useState<Filter>(() =>
@@ -41,10 +37,7 @@ export function ReviewsPage() {
 
   return (
     <div className="@container flex min-h-0 flex-1 flex-col gap-6">
-      <header className="shrink-0">
-        <BackLink to={JOURNEYS_HOME}>Journeys</BackLink>
-        <PageTitle hidden>Reviews</PageTitle>
-      </header>
+      <PageTitle hidden>Reviews</PageTitle>
 
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] gap-6 @3xl:grid-cols-[280px_minmax(0,1fr)] @3xl:grid-rows-1 @5xl:grid-cols-[320px_minmax(0,1fr)]">
         <div className="flex min-h-0 flex-col gap-3">
