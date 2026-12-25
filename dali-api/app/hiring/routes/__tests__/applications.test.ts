@@ -211,6 +211,15 @@ describe("applications.tsx loader: status and reviews in", () => {
     expect(result.rows[0].submittedAt).toBeNull();
   });
 
+  it("gives a reopened application no submitted date until it is sent again", async () => {
+    const statusUpdates = ["Submitted", "Withdrawn", "Draft"].map((newStatus, i) => ({ newStatus, createdAt: new Date(Date.UTC(2026, 0, i + 1)) })).reverse();
+    mockPrisma.domainApplication.findMany.mockResolvedValue([
+      submitted({ application: { ...baseDomainApp().application, statusUpdates } }),
+    ]);
+    const result: any = await callLoader();
+    expect(result.rows[0].submittedAt).toBeNull();
+  });
+
   it("never tells a plain reviewer the decision or the review count", async () => {
     useCycle("UnderReview");
     vi.mocked(getUserRoles).mockResolvedValue({ isCore: false, isAdmin: false, isDomainLead: false, isInterviewer: false } as any);

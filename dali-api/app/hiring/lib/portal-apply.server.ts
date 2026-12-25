@@ -41,7 +41,7 @@ async function pastStudentsCycleName(cycleId: string): Promise<string | null> {
   return cycle?.applicants === "Students" && status && status !== "Draft" ? cycle.name : null;
 }
 
-function isOpenStudentsCycle(cycle: ActiveCycle): boolean {
+export function isOpenStudentsCycle(cycle: ActiveCycle): boolean {
   return cycle.applicants === "Students" && cycle.currentStatus === "Open";
 }
 

@@ -14,7 +14,7 @@ import { selectActiveCycleForDomainLead } from "~/hiring/lib/cycle-picker";
 import { interviewerCalendars } from "~/hiring/lib/interview-availability.server";
 import { FIRST_INTERVIEW_ROUND_ID, delibRounds, parseTimeline } from "~/hiring/lib/cycle-timeline";
 import { getEngagementSummaries } from "~/hiring/lib/email-engagement.server";
-import { inReviewPipelineFilter } from "~/hiring/lib/application-pipeline-filter";
+import { inReviewWhere } from "~/hiring/lib/application-pipeline.server";
 import type { DomainRoundSummary } from "~/hiring/lib/domain-lead-types";
 
 export async function loadDomainLeadDashboard({ request }: { request: Request }) {
@@ -243,7 +243,7 @@ export async function loadDomainLeadDashboard({ request }: { request: Request })
                   where: {
                     selected: true,
                     ...daDomainMatch,
-                    application: { applicationCycleId: cycle.id, ...inReviewPipelineFilter },
+                    application: await inReviewWhere({ applicationCycleId: cycle.id }),
                     ...(await delibsQualifier(cycle, r.id, assignment.domainId)),
                   },
                 }),

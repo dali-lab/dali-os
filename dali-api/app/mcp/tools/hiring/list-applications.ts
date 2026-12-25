@@ -115,7 +115,9 @@ export async function runListApplications(userId: string, input: Input): Promise
       .map((da) => {
         const u = da.application.user;
         const updates = da.application.statusUpdates;
-        const submittedAt = updates.find((s) => s.newStatus === "Submitted")?.createdAt ?? null;
+        const status = updates[0]?.newStatus ?? "Draft";
+        const submittedAt =
+          status === "Draft" ? null : (updates.find((s) => s.newStatus === "Submitted")?.createdAt ?? null);
         return {
           domainApplicationId: da.id,
           applicationId: da.application.id,
@@ -124,7 +126,7 @@ export async function runListApplications(userId: string, input: Input): Promise
             (`${u.firstName ?? ""} ${u.lastName ?? ""}`.trim() || null),
           domain: da.domain?.displayName ?? da.domain?.name ?? null,
           domainId: da.domainId ?? null,
-          status: updates[0]?.newStatus ?? "Draft",
+          status,
           submittedAt: submittedAt ? submittedAt.toISOString() : null,
           reviewCount: da._count.reviews,
         };

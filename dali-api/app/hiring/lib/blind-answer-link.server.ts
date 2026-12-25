@@ -1,7 +1,7 @@
 import { prisma } from "~/lib/db.server";
 import { parseFileAnswer } from "~/forms/lib/form-answers";
 import { linkAnswer, neutralFileName } from "./blind-answers";
-import { overallApplicationStatus } from "./applicant-history.server";
+import { applicationState } from "./application-pipeline-filter";
 import { seesAllCycleDomains } from "./cycle-access.server";
 import type { Question } from "~/types";
 
@@ -29,7 +29,7 @@ export async function openBlindAnswer(args: {
     },
   });
   if (!application || application.userId !== current.userId) return null;
-  if (priorId && overallApplicationStatus(application.statusUpdates) === "Draft") return null;
+  if (priorId && applicationState(application.statusUpdates) === "Draft") return null;
 
   const [kind, domainApplicationId] = args.source.split("~");
   let questions = application.applicationFormVersion?.questions;

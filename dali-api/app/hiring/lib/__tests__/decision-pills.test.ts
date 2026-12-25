@@ -265,6 +265,14 @@ describe("synthesizePrePipelinePill", () => {
       }),
     ).toBe(null);
   });
+
+  it.each([
+    [null, ["Submitted", "Withdrawn", "Draft"]],
+    ["Reviewing", ["Submitted", "Withdrawn", "Draft", "Submitted"]],
+  ])("returns %s after %j", (expected, statuses) => {
+    const statusUpdates = statuses.map((newStatus, i) => ({ newStatus, createdAt: new Date(Date.UTC(2026, 0, i + 1)) }));
+    expect(synthesizePrePipelinePill({ application: { statusUpdates }, interviews: [], decisions: [] })).toBe(expected);
+  });
 });
 
 describe("currentDecisionId", () => {

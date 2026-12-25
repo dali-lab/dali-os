@@ -164,6 +164,23 @@ export type DecisionListContext = {
   slotFor: (d: { type: string; interviewRoundId?: string | null }) => TemplateSlot;
 };
 
+type SliceContext = Pick<DecisionListContext, "activeRoundInterviewRoundId" | "confidentialityRequired">;
+
+function inSlice(d: PendingDecision, kind: DecisionSlice, ctx: SliceContext): boolean {
+  return (
+    DECISION_SLICES[kind].include(d) &&
+    (kind !== "invites" || (d.interviewRoundId ?? FIRST_INTERVIEW_ROUND_ID) === ctx.activeRoundInterviewRoundId)
+  );
+}
+
+/** Whether these lists show a Release button, which is then the tab's one main button. */
+export function hasDecisionsToRelease(pending: PendingDecision[], kinds: DecisionSlice[], ctx: SliceContext): boolean {
+  return (
+    !ctx.confidentialityRequired &&
+    pending.some((d) => d.stage === "Final" && kinds.some((kind) => inSlice(d, kind, ctx)))
+  );
+}
+
 export function DecisionList({ kind, decisions, ctx }: { kind: DecisionSlice; decisions: PendingDecisionsState; ctx: DecisionListContext }) {
   const dialog = useDialog();
   const {
@@ -173,11 +190,7 @@ export function DecisionList({ kind, decisions, ctx }: { kind: DecisionSlice; de
   } = decisions;
 
   const { slotFor } = ctx;
-  const scoped = pendingDecisions.filter(
-    (d) =>
-      DECISION_SLICES[kind].include(d) &&
-      (kind !== "invites" || (d.interviewRoundId ?? FIRST_INTERVIEW_ROUND_ID) === ctx.activeRoundInterviewRoundId),
-  );
+  const scoped = pendingDecisions.filter((d) => inSlice(d, kind, ctx));
   const isBound = (d: PendingDecision) => !!ctx.hiringEmails[slotFor(d)];
   const termById = new Map(ctx.startTermCandidates.map((t) => [t.id, t]));
   const cycleTermSortKey = ctx.termId ? (termById.get(ctx.termId)?.sortKey ?? null) : null;

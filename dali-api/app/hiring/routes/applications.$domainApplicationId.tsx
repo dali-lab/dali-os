@@ -508,7 +508,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     .filter((u) => u.newStatus === "Submitted")
     .reduce<Date | null>((latest, u) => (!latest || u.createdAt > latest ? u.createdAt : latest), null);
   const lateBy = lateByLabel(
-    lastSubmittedAt,
+    da.submittedAt ? lastSubmittedAt : null,
     cycleDomain ? domainCloseDate(cycleDomain, da.application.applicationCycle) : null,
   );
 

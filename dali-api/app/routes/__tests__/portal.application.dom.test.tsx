@@ -7,6 +7,9 @@ import { createRoot, type Root } from "react-dom/client";
 
 const h = vi.hoisted(() => ({
   canEdit: false,
+  canReopen: true,
+  withdrawnAt: null as string | null,
+  confirm: vi.fn(),
   fetcher: { state: "idle", data: undefined as unknown, submit: () => {} },
   toast: { success: vi.fn(), error: vi.fn() },
 }));
@@ -17,7 +20,7 @@ vi.mock("~/hiring/lib/cycles");
 vi.mock("~/lib/s3.server", () => ({ getDownloadUrl: vi.fn() }));
 vi.mock("~/hiring/lib/application-reference-labels.server", () => ({ applicationReferenceLabels: vi.fn() }));
 vi.mock("~/hiring/lib/application-status.server", () => ({ withdrawApplication: vi.fn() }));
-vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm: vi.fn() }) }));
+vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm: h.confirm }) }));
 vi.mock("~/components/ui/toast", () => ({ useToast: () => h.toast }));
 vi.mock("react-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react-router")>()),
@@ -28,8 +31,9 @@ vi.mock("react-router", async (importOriginal) => ({
     deadline: "2026-12-20T04:59:00Z",
     originalDeadline: null,
     submittedAt: "2026-12-02T03:00:00Z",
-    withdrawnAt: null,
-    canWithdraw: true,
+    withdrawnAt: h.withdrawnAt,
+    canWithdraw: h.withdrawnAt === null,
+    canReopen: h.canReopen,
     generalQuestions: [{ key: "n", type: "short_text", required: false, data: { label: "Pronouns" } }],
     generalAnswers: {},
     domains: [],
@@ -57,6 +61,9 @@ beforeEach(() => {
   h.toast.error.mockReset();
   h.fetcher.data = undefined;
   h.canEdit = false;
+  h.canReopen = true;
+  h.withdrawnAt = null;
+  h.confirm.mockReset();
 });
 
 afterEach(async () => {
@@ -90,6 +97,40 @@ describe("portal.application page", () => {
     await mount();
     expect(links()).toContainEqual(["Edit application", "/portal/apply/c1"]);
     expect(host.textContent).toContain("You can change it until Sat, Dec 19, 11:59 PM ET.");
+  });
+
+  const clickWithdraw = async () =>
+    act(async () => [...host.querySelectorAll("button")].find((b) => /Withdraw/.test(b.textContent ?? ""))!.click());
+
+  it("says a withdrawal can be undone while applications are open", async () => {
+    await mount();
+    expect(host.textContent).toContain("Until applications close, you can reopen it and submit it again.");
+    expect(host.textContent).not.toContain("contact the DALI team");
+    await clickWithdraw();
+    expect(h.confirm.mock.calls[0][0].description).toContain("you can reopen it and submit it again");
+  });
+
+  it("sends the applicant to the team once applications have closed", async () => {
+    h.canReopen = false;
+    await mount();
+    expect(host.textContent).toContain("To undo it, you'd need to contact the DALI team.");
+    expect(host.textContent).not.toContain("reopen");
+    await clickWithdraw();
+    expect(h.confirm.mock.calls[0][0].description).toContain("contact the DALI team");
+  });
+
+  it("links a withdrawn application to reopening it only while that works", async () => {
+    h.withdrawnAt = "2026-12-05T03:00:00Z";
+    await mount();
+    const link = () => [...host.querySelectorAll("a")].find((a) => a.textContent === "Reopen application");
+    expect(link()?.getAttribute("href")).toBe("/portal/apply/c1");
+    expect(host.textContent).not.toContain("contact the DALI team");
+    await act(async () => root!.unmount());
+    host.remove();
+    h.canReopen = false;
+    await mount();
+    expect(link()).toBeUndefined();
+    expect(host.textContent).toContain("If you change your mind, contact the DALI team.");
   });
 
   it("confirms a withdrawal with a toast", async () => {

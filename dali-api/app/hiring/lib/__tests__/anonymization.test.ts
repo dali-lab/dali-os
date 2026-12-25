@@ -21,6 +21,7 @@ const mockPrisma = prisma as unknown as Record<
 
 beforeEach(() => {
   vi.resetAllMocks();
+  mockPrisma.applicationStatusUpdate.findMany.mockResolvedValue([]);
 });
 
 describe("anonLabel", () => {

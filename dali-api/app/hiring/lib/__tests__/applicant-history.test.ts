@@ -3,10 +3,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("~/lib/db.server");
 
 import { prisma } from "~/lib/db.server";
-import {
-  listMyHiringApplications,
-  overallApplicationStatus,
-} from "~/hiring/lib/applicant-history.server";
+import { listMyHiringApplications } from "~/hiring/lib/applicant-history.server";
 
 const mockPrisma = prisma as unknown as {
   application: { findMany: ReturnType<typeof vi.fn> };
@@ -15,32 +12,6 @@ const mockPrisma = prisma as unknown as {
 const d = (iso: string) => new Date(iso);
 
 beforeEach(() => vi.clearAllMocks());
-
-describe("overallApplicationStatus", () => {
-  it("is Draft with no Submitted entry", () => {
-    expect(overallApplicationStatus([{ newStatus: "Draft", createdAt: d("2026-01-01") }])).toBe(
-      "Draft",
-    );
-  });
-
-  it("is Submitted once submitted", () => {
-    expect(
-      overallApplicationStatus([
-        { newStatus: "Draft", createdAt: d("2026-01-01") },
-        { newStatus: "Submitted", createdAt: d("2026-01-02") },
-      ]),
-    ).toBe("Submitted");
-  });
-
-  it("lets a later Withdrawn win over the earlier Submitted", () => {
-    expect(
-      overallApplicationStatus([
-        { newStatus: "Submitted", createdAt: d("2026-01-02") },
-        { newStatus: "Withdrawn", createdAt: d("2026-01-05") },
-      ]),
-    ).toBe("Withdrawn");
-  });
-});
 
 describe("listMyHiringApplications", () => {
   it("resolves each cycle's per-domain status and the first submission date", async () => {

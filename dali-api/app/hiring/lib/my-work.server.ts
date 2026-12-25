@@ -8,7 +8,7 @@ import { confidentialityBlock, getCycleConfidentialityState } from "./confidenti
 import { buildColumnOrder } from "./delibs";
 import { findRound, parseTimeline } from "./cycle-timeline";
 import { delibsQualifier } from "./cycle-stages.server";
-import { inReviewPipelineFilter } from "./application-pipeline-filter";
+import { inReviewWhere } from "./application-pipeline.server";
 
 // Data for /hiring (My work): the viewer's own hiring work on live cycles.
 // Reviews + the live delibs mirror cover every cycle they review on; interviews
@@ -146,13 +146,11 @@ async function loadReviews(
 
   const myDomainIds = Array.from(new Set(reviewerRows.map((r) => r.domainId)));
 
-  // Withdrawn applications stay in the DB (audit log) but drop out of the
-  // active reviewer queue. Filter the parent `application` relation so the
-  // ApplicationReview rows themselves remain queryable from analytics paths.
+  const inReview = await inReviewWhere({ applicationCycleId: cycle.id });
   const myReviews: any[] = await prisma.applicationReview.findMany({
     where: {
       cycleReviewerId: { in: reviewerRows.map((r) => r.id) },
-      domainApplication: { application: inReviewPipelineFilter },
+      domainApplication: { application: inReview },
     },
     include: {
       domainApplication: {
@@ -195,10 +193,7 @@ async function loadReviews(
       where: {
         selected: true,
         domainId: session.domainId,
-        application: {
-          applicationCycleId: session.applicationCycleId,
-          ...inReviewPipelineFilter,
-        },
+        application: inReview,
         ...qualifyingFilter,
       },
       include: {

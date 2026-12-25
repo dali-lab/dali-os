@@ -32,6 +32,11 @@ const post = (method = "POST") =>
     context: {},
   } as any);
 
+const log = (...statuses: string[]) =>
+  statuses.map((newStatus, i) => ({ newStatus, createdAt: new Date(Date.UTC(2026, 0, i + 1)) }));
+const REOPENED = log("Submitted", "Withdrawn", "Draft");
+const RETURNED = log("Submitted", "Withdrawn", "Draft", "Submitted");
+
 const da = (interviews: unknown[], statusUpdates: unknown[] = [{ newStatus: "Submitted" }]) => ({
   id: "da1",
   application: { applicationCycleId: "c1", statusUpdates },
@@ -94,6 +99,12 @@ describe("POST reopen-scheduling", () => {
     expect((await post("PUT")).status).toBe(405);
   });
 
+  it("lets an applicant who reopened and sent their application again rebook", async () => {
+    mockPrisma.domainApplication.findUnique.mockResolvedValue(da([cancelled], RETURNED));
+    vi.mocked(invitedRoundId).mockResolvedValue("interviews");
+    expect((await post()).status).toBe(200);
+  });
+
   it("404s on an unknown application", async () => {
     mockPrisma.domainApplication.findUnique.mockResolvedValue(null);
     expect((await post()).status).toBe(404);
@@ -101,6 +112,7 @@ describe("POST reopen-scheduling", () => {
 
   it.each([
     ["withdrew the whole application", da([cancelled], [{ newStatus: "Withdrawn" }]), "interviews"],
+    ["reopened their application and hasn't sent it again", da([cancelled], REOPENED), "interviews"],
     ["isn't invited any more", da([cancelled]), null],
     ["never cancelled", da([]), "interviews"],
     ["already rebooked", da([cancelled, { id: "iv2", status: "Scheduled", interviewRoundId: "interviews" }]), "interviews"],

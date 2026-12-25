@@ -19,7 +19,7 @@ vi.mock("~/lib/submission-check", () => ({
   checkFigmaUrl: vi.fn(),
   checkDriveUrl: vi.fn(),
 }));
-vi.mock("~/hiring/lib/application-status.server", () => ({ submitApplication: vi.fn() }));
+vi.mock("~/hiring/lib/application-status.server", () => ({ reopenApplication: vi.fn(), submitApplication: vi.fn() }));
 vi.mock("~/hiring/lib/domain-application-write.server", () => ({ updateDomainApplications: vi.fn() }));
 vi.mock("~/hiring/lib/latest-form-version.server", () => ({ syncApplicationToLatestForms: vi.fn() }));
 
@@ -28,7 +28,7 @@ import { requireAuth } from "~/lib/auth";
 import { getActiveCycleById, getOpenCycles } from "~/hiring/lib/cycles";
 import { applicationLock, closedDomainIdsForCycle } from "~/hiring/lib/application-lock.server";
 import { checkGitHubUrl } from "~/lib/submission-check";
-import { submitApplication } from "~/hiring/lib/application-status.server";
+import { reopenApplication, submitApplication } from "~/hiring/lib/application-status.server";
 import { syncApplicationToLatestForms } from "~/hiring/lib/latest-form-version.server";
 import { runPortalApplyAction, WITHDRAWN_MESSAGE } from "../portal-apply-actions.server";
 import { loadPortalApply } from "../portal-apply.server";
@@ -289,16 +289,14 @@ describe("withdrawn applications", () => {
   it("reopens a withdrawn application as a draft, keeping its history", async () => {
     db.application.findFirst.mockResolvedValue(withdrawnApp);
     expect(await runPortalApplyAction(post({ intent: "reopen", applicationId: "app-1" }))).toEqual({ reopened: true });
-    expect(db.applicationStatusUpdate.create).toHaveBeenCalledWith({
-      data: { applicationId: "app-1", newStatus: "Draft", userId: "user-1" },
-    });
+    expect(reopenApplication).toHaveBeenCalledWith({ applicationId: "app-1", cycleId: "cycle-1", userId: "user-1" });
   });
 
   it("does not reopen an application that isn't withdrawn", async () => {
     db.application.findFirst.mockResolvedValue({ ...withdrawnApp, statusUpdates: [{ newStatus: "Submitted" }] });
     const res = (await runPortalApplyAction(post({ intent: "reopen", applicationId: "app-1" }))) as Response;
     expect(res.status).toBe(409);
-    expect(db.applicationStatusUpdate.create).not.toHaveBeenCalled();
+    expect(reopenApplication).not.toHaveBeenCalled();
   });
 
   it("does not reopen once the cycle has closed", async () => {
@@ -306,7 +304,7 @@ describe("withdrawn applications", () => {
     vi.mocked(getActiveCycleById).mockResolvedValue({ ...OPEN, currentStatus: "UnderReview" } as never);
     const res = (await runPortalApplyAction(post({ intent: "reopen", applicationId: "app-1" }))) as Response;
     expect(res.status).toBe(409);
-    expect(db.applicationStatusUpdate.create).not.toHaveBeenCalled();
+    expect(reopenApplication).not.toHaveBeenCalled();
   });
 });
 

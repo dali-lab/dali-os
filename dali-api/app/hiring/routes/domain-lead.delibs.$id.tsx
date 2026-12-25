@@ -18,7 +18,7 @@ import { KanbanBoard, type KanbanColumn } from "~/components/board/KanbanBoard";
 import { buildColumnOrder, dropCard, missingReviewsLabel } from "~/hiring/lib/delibs";
 import { closeSummary, findRound, parseTimeline } from "~/hiring/lib/cycle-timeline";
 import { delibsQualifier } from "~/hiring/lib/cycle-stages.server";
-import { inReviewPipelineFilter } from "~/hiring/lib/application-pipeline-filter";
+import { inReviewWhere } from "~/hiring/lib/application-pipeline.server";
 import { ApplicantPanel, delibsOrder } from "~/hiring/components/delibs/ApplicantPanel";
 import { useRecordPanel } from "~/components/side-panel/use-side-panel";
 import { Button, buttonClasses } from "~/components/ui/Button";
@@ -101,10 +101,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
           selected: true,
           // DomainApplication.domainId is the authoritative domain link.
           domainId: session.domainId,
-          application: {
-            applicationCycleId: session.applicationCycleId,
-            ...inReviewPipelineFilter,
-          },
+          application: await inReviewWhere({ applicationCycleId: session.applicationCycleId }),
           ...(await delibsQualifier(cycle, session.roundId, session.domainId)),
         },
     include: {

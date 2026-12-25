@@ -1,5 +1,5 @@
 import { prisma } from "~/lib/db.server";
-import { inReviewPipelineFilter } from "./application-pipeline-filter";
+import { inReviewWhere } from "./application-pipeline.server";
 import { FIRST_INTERVIEW_ROUND_ID as FIRST, delibRounds, interviewRounds, parseTimeline, type Timeline } from "./cycle-timeline";
 import { interviewTaskKey } from "./cycle-phases";
 
@@ -35,7 +35,7 @@ export async function getCycleProgress(cycleId: string): Promise<CycleProgress> 
   });
   const timeline = parseTimeline(cycle.timeline);
   const domainIds = cycle.domains.map((d) => d.domainId);
-  const inCycle = { application: { applicationCycleId: cycleId, ...inReviewPipelineFilter } };
+  const inCycle = { application: await inReviewWhere({ applicationCycleId: cycleId }) };
 
   const [
     reviewers,

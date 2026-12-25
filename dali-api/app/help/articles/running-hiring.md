@@ -35,7 +35,7 @@ When the close date is set, every domain is ready and the application form is ad
 
 The application is one long page: domains, start term, general questions, the questions for each domain they picked, then a check that lists every missing answer with a link to it. A page break in the general form or a domain form starts a new page, and applicants can move between pages freely. Answers save as they type.
 
-Applicants can submit one finished domain and leave another for later. A domain they haven't submitted reads **Not submitted**, and they can finish it until that domain closes. After they submit, their application page has a **Status** tab, with the steps for each domain, and an **Answers** tab. To withdraw from one domain, they use the page's **More actions** menu.
+Applicants can submit one finished domain and leave another for later. A domain they haven't submitted reads **Not submitted**, and they can finish it until that domain closes. After they submit, their application page has a **Status** tab, with the steps for each domain, and an **Answers** tab. To withdraw from one domain, they use the page's **More actions** menu. An applicant who withdraws can reopen their application while applications are open. It stays out of review until they submit it again.
 
 ## Staff the cycle
 

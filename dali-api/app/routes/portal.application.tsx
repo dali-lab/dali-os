@@ -1,15 +1,16 @@
 import { LISTS } from "~/lib/page-trails";
 import { useEffect, useRef } from "react";
-import { redirect, useLoaderData, useFetcher } from "react-router";
+import { Link, redirect, useLoaderData, useFetcher } from "react-router";
 import type { Route } from "./+types/portal.application";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { getActiveCycleById } from "~/hiring/lib/cycles";
+import { isOpenStudentsCycle } from "~/hiring/lib/portal-apply.server";
 import { presignAnswers } from "~/hiring/lib/presign";
 import type { Question } from "~/types";
 import { ApplicantErrorBoundary } from "~/components/ApplicantErrorBoundary";
-import { Button } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { useToast } from "~/components/ui/toast";
 import { useDialog } from "~/components/ui/dialog";
 import { QuestionList } from "~/hiring/components/ApplicationAnswers";
@@ -126,6 +127,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       submittedAt: submittedUpdate.createdAt.toISOString(),
       withdrawnAt: withdrawnUpdate?.createdAt.toISOString() ?? null,
       canWithdraw,
+      canReopen: !!active && isOpenStudentsCycle(active),
       generalQuestions,
       generalAnswers,
       domains,
@@ -212,7 +214,7 @@ export async function action({ request }: Route.ActionArgs) {
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function PortalApplication() {
-  const { cycleId, cycleName, canEdit, deadline, originalDeadline, submittedAt, withdrawnAt, canWithdraw, generalQuestions, generalAnswers, domains, referenceLabels } =
+  const { cycleId, cycleName, canEdit, deadline, originalDeadline, submittedAt, withdrawnAt, canWithdraw, canReopen, generalQuestions, generalAnswers, domains, referenceLabels } =
     useLoaderData<typeof loader>();
 
   const isWithdrawn = withdrawnAt !== null;
@@ -232,8 +234,9 @@ export default function PortalApplication() {
   async function withdraw() {
     const ok = await dialog.confirm({
       title: "Withdraw your application?",
-      description:
-        "Your application comes out of review. To undo this, you'd need to contact the DALI team.",
+      description: canReopen
+        ? "Your application comes out of review. Until applications close, you can reopen it and submit it again."
+        : "Your application comes out of review. To undo this, contact the DALI team.",
       confirmLabel: "Withdraw",
       cancelLabel: "Keep it in review",
       tone: "destructive",
@@ -261,8 +264,19 @@ export default function PortalApplication() {
 
       <div className="flex max-w-reading flex-col gap-6">
         {withdrawnAt && (
-          <Notice>
-            <span className="font-semibold">You withdrew this application on {formatDeadline(withdrawnAt)}.</span> Your answers stay here for you to read. If you change your mind, contact the DALI team.
+          <Notice
+            action={
+              canReopen && (
+                <Link to={`/portal/apply/${cycleId}`} className={buttonClasses("secondary", "sm")}>
+                  Reopen application
+                </Link>
+              )
+            }
+          >
+            <span className="font-semibold">You withdrew this application on {formatDeadline(withdrawnAt)}.</span> Your answers stay here for you to read.{" "}
+            {canReopen
+              ? "If you change your mind, reopen it and submit it again before applications close."
+              : "If you change your mind, contact the DALI team."}
           </Notice>
         )}
 
@@ -283,7 +297,10 @@ export default function PortalApplication() {
             <div className="min-w-0 flex-1 basis-[260px]">
               <h2 className="text-base font-semibold text-foreground">No longer want to be considered?</h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Withdrawing takes your application out of review. You can't undo it here.
+                Withdrawing takes your application out of review.{" "}
+                {canReopen
+                  ? "Until applications close, you can reopen it and submit it again."
+                  : "To undo it, you'd need to contact the DALI team."}
               </p>
             </div>
             <Button variant="secondary" tone="danger" onClick={() => void withdraw()} pending={submittingWithdraw}>

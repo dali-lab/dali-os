@@ -9,7 +9,7 @@ import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
 import { getHiringEmail } from "~/hiring/lib/hiring-emails.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { applicantCancelledInterview } from "~/hiring/lib/domain-application-status";
-import { isWithdrawn } from "~/hiring/lib/application-pipeline-filter";
+import { isReopenedDraft, isWithdrawn } from "~/hiring/lib/application-pipeline-filter";
 import { FIRST_INTERVIEW_ROUND_ID } from "~/hiring/lib/cycle-timeline";
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -33,7 +33,7 @@ export async function action({ request, params }: Route.ActionArgs) {
               netId: true,
             },
           },
-          statusUpdates: { select: { newStatus: true } },
+          statusUpdates: { select: { newStatus: true, createdAt: true } },
         },
       },
       decisions: {
@@ -79,6 +79,13 @@ export async function action({ request, params }: Route.ActionArgs) {
   ) {
     return Response.json(
       { error: "This applicant withdrew and can't book until a lead lets them rebook." },
+      { status: 409 },
+    );
+  }
+
+  if (isReopenedDraft(domainApp.application.statusUpdates)) {
+    return Response.json(
+      { error: "This applicant reopened their application and hasn't sent it again yet." },
       { status: 409 },
     );
   }

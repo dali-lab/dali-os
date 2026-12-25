@@ -6,7 +6,7 @@ import { reopenInterviewScheduling } from "~/hiring/lib/interviews.server";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
 import { applicantCancelledInterview } from "~/hiring/lib/domain-application-status";
 import { invitedRoundId } from "~/hiring/lib/interview-rounds.server";
-import { isWithdrawn } from "~/hiring/lib/application-pipeline-filter";
+import { isReopenedDraft, isWithdrawn } from "~/hiring/lib/application-pipeline-filter";
 
 // CancelledByAdmin isn't a withdrawal, so moving the applicant's cancellation
 // there puts them back at "invited" with their history intact.
@@ -25,7 +25,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       application: {
         select: {
           applicationCycleId: true,
-          statusUpdates: { select: { newStatus: true } },
+          statusUpdates: { select: { newStatus: true, createdAt: true } },
         },
       },
       interviews: {
@@ -46,6 +46,13 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (isWithdrawn(da.application.statusUpdates)) {
     return Response.json(
       { error: "This applicant withdrew their whole application." },
+      { status: 409 },
+    );
+  }
+
+  if (isReopenedDraft(da.application.statusUpdates)) {
+    return Response.json(
+      { error: "This applicant reopened their application and hasn't sent it again yet." },
       { status: 409 },
     );
   }

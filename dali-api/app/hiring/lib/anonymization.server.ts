@@ -1,5 +1,5 @@
 import { prisma } from "~/lib/db.server";
-import { inReviewPipelineFilter } from "./application-pipeline-filter";
+import { inReviewWhere } from "./application-pipeline.server";
 import { delibRounds, parseTimeline } from "./cycle-timeline";
 import { derivedCycleStatus } from "./cycles";
 import { domainReviewStatus } from "./domain-windows";
@@ -176,10 +176,7 @@ async function blindLabelsFor(
       ? []
       : (
           await prisma.application.findMany({
-            where: {
-              id: { in: [...new Set(toCheck.map((t) => t.applicationId))] },
-              ...inReviewPipelineFilter,
-            },
+            where: await inReviewWhere({ id: { in: [...new Set(toCheck.map((t) => t.applicationId))] } }),
             select: { id: true },
           })
         ).map((a) => a.id),

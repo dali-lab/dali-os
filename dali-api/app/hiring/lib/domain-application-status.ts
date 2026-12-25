@@ -4,6 +4,7 @@ import type {
 } from "~/generated/prisma/models/DomainApplication";
 import type { ApplicationCycleStatus } from "~/generated/prisma/enums";
 import type { DomainApplicationStatus } from "~/types";
+import { isReopenedDraft, isWithdrawn } from "./application-pipeline-filter";
 import { FIRST_INTERVIEW_ROUND_ID } from "./cycle-timeline";
 
 // ─── Include fragment ─────────────────────────────────────────────────────────
@@ -72,11 +73,6 @@ export function applicantCancelledInterview(
 
 // ─── inferDomainApplicationStatus ────────────────────────────────────────────
 
-function latestAt(updates: { newStatus: string; createdAt?: Date }[], status: string): number | null {
-  const times = updates.filter((u) => u.newStatus === status).map((u) => u.createdAt?.getTime() ?? 0);
-  return times.length > 0 ? Math.max(...times) : null;
-}
-
 /**
  * Derives a `DomainApplicationStatus` from a domain application's loaded
  * relations. No database calls are made — all required data must already be
@@ -114,11 +110,8 @@ export function inferDomainApplicationStatus(
 ): DomainApplicationStatus {
   const { application, decisions, interviews } = domainApplication;
 
-  const withdrawnAt = latestAt(application.statusUpdates, "Withdrawn");
-  const reopenedAt = latestAt(application.statusUpdates, "Draft");
-  const reopened = withdrawnAt !== null && reopenedAt !== null && reopenedAt > withdrawnAt;
-  if (withdrawnAt !== null && !reopened) return "Withdrawn";
-  if (reopened && (latestAt(application.statusUpdates, "Submitted") ?? 0) < reopenedAt) return "ApplicationOpen";
+  if (isWithdrawn(application.statusUpdates)) return "Withdrawn";
+  if (isReopenedDraft(application.statusUpdates)) return "ApplicationOpen";
 
   // Step 2: this DA was administratively closed because the applicant was
   // accepted into another domain in the same cycle (single placement). Only

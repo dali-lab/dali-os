@@ -47,6 +47,18 @@ describe("portal.application loader", () => {
   });
 });
 
+describe("portal.application reopen availability", () => {
+  it.each([
+    [true, { id: "c1", currentStatus: "Open", applicants: "Students" }],
+    [false, { id: "c1", currentStatus: "UnderReview", applicants: "Students" }],
+    [false, null],
+  ])("is %s for cycle %j", async (expected, cycle) => {
+    vi.mocked(getActiveCycleById).mockResolvedValue(cycle as never);
+    const data = (await loader({ request: new Request("http://localhost/portal/application") } as never)) as { canReopen: boolean };
+    expect(data.canReopen).toBe(expected);
+  });
+});
+
 describe("portal.application withdraw availability", () => {
   const da = (over: Record<string, unknown>) => ({
     id: "da",
