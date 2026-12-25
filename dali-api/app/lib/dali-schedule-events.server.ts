@@ -45,7 +45,7 @@ async function educationSessionEvents(
   return sessions
     .filter((s) => sessionEnd(s) > window.start)
     .map((s) => {
-      const href = `${base}/${s.offering.id}/hub`;
+      const href = `${base}/${s.offering.id}`;
       const e = inviteEvent(
         { title: s.offering.title, url: href },
         { ...s, inviteSignature: null },

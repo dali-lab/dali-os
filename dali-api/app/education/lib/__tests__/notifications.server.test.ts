@@ -313,7 +313,7 @@ describe("notifyNewAssignment", () => {
       itemTitle: "Wireframes",
       contextName: "Design Basics",
       // 03:59Z on Oct 15 is 11:59 PM ET on Oct 14.
-      itemDetail: "Due Oct 14. Open the course hub to submit.",
+      itemDetail: "Due Oct 14. Open the course to submit.",
     });
     expect(n.message.linkLabel).toBe("Open the assignment");
     expect(n.message.dedupKey).toBe("education.assignment:as-1");
@@ -325,7 +325,7 @@ describe("notifyNewAssignment", () => {
     mockPrisma.educationApplication.findMany.mockResolvedValue([{ applicant: member }]);
     await notifyNewAssignment(args);
     expect((vi.mocked(notify).mock.calls[0][0] as any).message.vars.itemDetail).toBe(
-      "Open the course hub to submit.",
+      "Open the course to submit.",
     );
   });
 
@@ -411,14 +411,14 @@ describe("notifySessionReminder", () => {
     const n = vi.mocked(notify).mock.calls[0][0] as any;
     expect(n.eventType).toBe("education.session_reminder");
     expect(n.recipients).toEqual([
-      { userId: "U-Ada", link: "/education/off-1/hub" },
-      { userId: "U-Grace", link: "/portal/education/off-1/hub" },
+      { userId: "U-Ada", link: "/education/off-1" },
+      { userId: "U-Grace", link: "/portal/education/off-1" },
     ]);
     expect(n.message.vars.itemTitle).toBe("Session 2");
     expect(n.message.vars.contextName).toBe("Design Basics");
     expect(n.message.vars.when).toBe("Wednesday, Oct 14, 2:30 PM (ET)");
     expect(n.message.vars.itemDetail).toBe("");
-    expect(n.message.linkLabel).toBe("Open the course hub");
+    expect(n.message.linkLabel).toBe("Open the course");
     expect(n.message.dedupKey).toBe("education.session_reminder:s-1");
     expect(sendEducationEmail).not.toHaveBeenCalled();
   });
@@ -441,7 +441,7 @@ describe("notifySessionReminder", () => {
 describe("notifyExternalInstructorInvite", () => {
   const base = { offeringId: "off-1", offeringTitle: "Design Basics" };
 
-  it("emails the Dartmouth address with a teaching-dashboard link", async () => {
+  it("emails the Dartmouth address with a link to the course", async () => {
     await notifyExternalInstructorInvite({
       ...base,
       user: { id: "U-Grace", firstName: "Grace", dartmouthEmail: "grace@example.edu", netId: "f00grace" },
@@ -452,7 +452,7 @@ describe("notifyExternalInstructorInvite", () => {
         recipientUserId: "U-Grace",
         dedupKey: "education.instructor-invite:off-1:u-grace",
         subject: "You're an instructor for Design Basics",
-        cta: { path: "/education/manage/off-1", label: "Open your teaching dashboard" },
+        cta: { path: "/education/off-1", label: "Open your course" },
       }),
     );
   });

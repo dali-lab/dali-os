@@ -13,8 +13,9 @@ import { MultiSelect } from "~/components/ui/floating";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { NO_REPEAT, RepeatField, repeatSpecToRRule, type RepeatSpec } from "~/calendar/components/RepeatField";
 import type { TermLite } from "~/calendar/lib/series-end";
-import { FIELD_COL } from "./manage-ui";
-import { formatDayLabel, minutesOf, timeFromMinutes } from "./session-calendar";
+import { formatDayLabel, minutesOf, timeFromMinutes } from "./session-times";
+
+const FIELD_COL = "flex flex-col gap-2";
 
 export type SessionDraft = {
   date: string;
@@ -206,7 +207,9 @@ export function SessionDialog({
         </div>
         <div className="flex items-center gap-2">
           <ModalCancel onCancel={onClose} />
-          <Button type="submit" form={formId} disabled={!draft.date || !draft.start || !draft.end || draft.end <= draft.start}>
+          <Button type="submit" form={formId} disabledReason={
+              !draft.date || !draft.start || !draft.end ? "Pick a day and both times." : draft.end <= draft.start && "The end has to be after the start."
+            }>
             {isNew ? (rule ? "Add sessions" : "Add session") : "Save"}
           </Button>
         </div>

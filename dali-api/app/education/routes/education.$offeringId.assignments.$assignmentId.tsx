@@ -20,7 +20,7 @@ export const handle = {
       | undefined,
   ) => {
     if (!data) return null;
-    const hub = `/education/${data.offeringId}/hub`;
+    const hub = `/education/${data.offeringId}`;
     return [
       LISTS.offerings,
       { label: data.offeringTitle, to: hub },

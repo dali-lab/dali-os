@@ -164,8 +164,8 @@ export async function notifyNewAssignment(args: {
   // Pinned to the lab zone: the server runs UTC on Fly, so an 11:59 PM ET
   // deadline would otherwise print the following day.
   const body = args.dueAt
-    ? `Due ${args.dueAt.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: APPLICATION_TZ })}. Open the course hub to submit.`
-    : "Open the course hub to submit.";
+    ? `Due ${args.dueAt.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: APPLICATION_TZ })}. Open the course to submit.`
+    : "Open the course to submit.";
 
   try {
     await notify({
@@ -259,12 +259,12 @@ export async function notifySessionReminder(args: {
         when: `${when} (ET)`,
         itemDetail: args.location ? ` · ${args.location}` : "",
       },
-      linkLabel: "Open the course hub",
+      linkLabel: "Open the course",
       dedupKey: `education.session_reminder:${args.sessionId}`,
     },
     recipients: enrollees.map(({ applicant }) => ({
       userId: applicant.id,
-      link: `${educationLink(applicant, args.offeringId)}/hub`,
+      link: `${educationLink(applicant, args.offeringId)}`,
     })),
   });
   return { recipients: enrollees.length };
@@ -368,8 +368,8 @@ export async function notifyExternalInstructorInvite(args: {
         "Sign in with Dartmouth to get started.",
       ],
       cta: {
-        path: `/education/manage/${args.offeringId}`,
-        label: "Open your teaching dashboard",
+        path: `/education/${args.offeringId}`,
+        label: "Open your course",
       },
     });
   } catch (err) {

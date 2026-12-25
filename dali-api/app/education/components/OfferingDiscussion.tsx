@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Form } from "react-router";
 import { Megaphone, Reply, Trash2 } from "lucide-react";
 import { Button, buttonClasses } from "~/components/ui/Button";
-import { cn } from "~/lib/cn";
+import { SectionHeading } from "~/components/SectionHeading";
 import { Avatar } from "~/components/ui/Avatar";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { AddFormModal } from "./AddFormModal";
@@ -54,11 +54,16 @@ function DeletePost({ id, canDelete }: { id: string; canDelete: boolean }) {
 }
 
 export function OfferingDiscussion({
+  title,
+  compose = true,
   posts,
   currentUserId,
   canAnnounce = false,
   readOnly = false,
 }: {
+  title: string;
+  /** False leaves out the New announcement button. */
+  compose?: boolean;
   posts: DiscussionPost[];
   currentUserId: string;
   canAnnounce?: boolean;
@@ -69,43 +74,31 @@ export function OfferingDiscussion({
   const [replyTo, setReplyTo] = useState<string | null>(null);
 
   return (
-    <div className="flex flex-col gap-4">
-      {canAnnounce && !readOnly && (
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="text-sm text-muted-foreground">
-            Announcements notify every enrollee in-app and by email.
-          </p>
-          <div className="ml-auto">
-            <Button type="button" onClick={() => setComposing(true)}>
+    <section className="flex flex-col gap-3">
+      <SectionHeading
+        title={title}
+        actions={
+          canAnnounce && compose && !readOnly ? (
+            <Button variant="secondary" size="sm" onClick={() => setComposing(true)}>
+              <Megaphone className="size-icon-sm" aria-hidden />
               New announcement
             </Button>
-          </div>
-        </div>
-      )}
-
+          ) : null
+        }
+      />
       {posts.length === 0 && !readOnly && (
-        <p className="text-sm text-muted-foreground">No announcements yet.</p>
+        <p className="text-sm text-muted-foreground">Nothing sent yet. An announcement goes to every enrolled student, in the app and by email.</p>
       )}
 
       {posts.map((p) => {
-        const announcement = p.kind === "Announcement";
         return (
           <article
             key={p.id}
-            className={cn(
-              "rounded-os-card p-5",
-              announcement ? "bg-os-accent-ink/10" : "bg-card",
-            )}
+            className="rounded-os-card border border-border bg-card p-5"
           >
             <header className="flex flex-wrap items-center gap-2">
               <Avatar name={name(p.author)} size="xs" />
               <span className="text-sm font-medium text-foreground">{name(p.author)}</span>
-              {announcement && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-os-accent-ink/20 px-2.5 py-0.5 text-xs font-semibold text-os-accent-ink">
-                  <Megaphone className="size-icon-sm" />
-                  Announcement
-                </span>
-              )}
               <span className="text-sm text-muted-foreground">
                 {formatDateTime(p.sentAt as never, tz)}
               </span>
@@ -198,19 +191,16 @@ export function OfferingDiscussion({
         open={composing}
         onClose={() => setComposing(false)}
         title="New announcement"
-        subtitle="Goes to every approved enrollee, in-app and by email."
+        subtitle="Goes to every enrolled student, in the app and by email."
         intent="post-announcement"
         submitLabel="Send announcement"
         hiddenFields={{ kind: "Announcement" }}
       >
         <label className="flex flex-col gap-2">
-          <span className="os-field-label inline-flex items-center gap-1.5">
-            <Megaphone className="size-icon-sm" />
-            Announcement
-          </span>
+          <span className="os-field-label">Announcement</span>
           <TextArea name="body" required rows={4} placeholder="Reminder: bring your laptops tomorrow…" />
         </label>
       </AddFormModal>
-    </div>
+    </section>
   );
 }

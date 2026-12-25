@@ -1,3 +1,5 @@
+import { issuesCertificates, type OfferingType } from "./offering-type";
+
 export type CompletionMode = "percent" | "sessions";
 
 export type CompletionRuleUpdate = {
@@ -15,4 +17,24 @@ export function parseCompletionRule(formData: FormData): CompletionRuleUpdate {
     completionThreshold: Math.min(100, Math.max(1, amount)) / 100,
     completionMinSessions: null,
   };
+}
+
+/** "80% attendance", "5 sessions attended", or null when the course gives no certificate. */
+export function certificateRule(o: {
+  type: OfferingType;
+  completionThreshold: number;
+  completionMinSessions: number | null;
+}): string | null {
+  if (!issuesCertificates(o.type)) return null;
+  if (!o.completionMinSessions) return `${Math.round(o.completionThreshold * 100)}% attendance`;
+  return `${o.completionMinSessions} ${o.completionMinSessions === 1 ? "session" : "sessions"} attended`;
+}
+
+/** How many sessions someone must attend for a certificate, or null when the course gives none. */
+export function sessionsForCertificate(
+  o: { type: OfferingType; completionThreshold: number; completionMinSessions: number | null },
+  totalSessions: number,
+): number | null {
+  if (!issuesCertificates(o.type)) return null;
+  return o.completionMinSessions ?? Math.ceil(Number((o.completionThreshold * totalSessions).toFixed(6)));
 }

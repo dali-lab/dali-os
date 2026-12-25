@@ -189,14 +189,14 @@ export async function listTeaching(userId: string) {
   if (offerings.length === 0) return [];
   const pastSessions = await prisma.educationSession.findMany({
     where: { offeringId: { in: offerings.map((o) => o.id) }, datetime: { lt: new Date() } },
-    select: { offeringId: true, sequence: true, _count: { select: { attendances: true } } },
+    select: { id: true, offeringId: true, sequence: true, _count: { select: { attendances: true } } },
     orderBy: { sequence: "asc" },
   });
   const pastCount = new Map<string, number>();
-  const unmarked = new Map<string, number>();
+  const unmarked = new Map<string, { id: string; sequence: number }>();
   for (const s of pastSessions) {
     pastCount.set(s.offeringId, (pastCount.get(s.offeringId) ?? 0) + 1);
-    if (s._count.attendances === 0 && !unmarked.has(s.offeringId)) unmarked.set(s.offeringId, s.sequence);
+    if (s._count.attendances === 0 && !unmarked.has(s.offeringId)) unmarked.set(s.offeringId, { id: s.id, sequence: s.sequence });
   }
   return offerings.map((o) => ({
     ...o,
@@ -724,7 +724,7 @@ export async function runOfferingAction(
         registrationOpensAt,
         registrationClosesAt,
         requiresReview: formData.get("requiresReview") === "true",
-        calendarEmail: String(formData.get("calendarEmail") ?? "").trim() || null,
+        ...(formData.has("calendarEmail") ? { calendarEmail: String(formData.get("calendarEmail")).trim() || null } : {}),
         ...completionRule,
       };
       await withEvents(async (db) => {
@@ -768,10 +768,22 @@ export async function runOfferingAction(
       return { ok: true, id: offeringId };
     }
 
+    case "close-sign-up": {
+      const now = new Date();
+      if (offering.status !== "Published" || offering.registrationOpensAt >= now)
+        return bad("Sign-up isn't open");
+      if (offering.registrationClosesAt <= now) return { ok: true, id: offeringId };
+      await withEvents(async (db) => {
+        await db.educationOffering.update({ where: { id: offeringId }, data: { registrationClosesAt: now } });
+        await emitOfferingUpdated(db, { offeringId, fields: ["registrationClosesAt"], actorId, request });
+      });
+      return { ok: true, id: offeringId };
+    }
+
     case "delete-offering": {
       if (!(await isCore(actorId))) return bad("Core only", 403);
       if (offering.status !== "Draft")
-        return bad("Only Draft offerings can be deleted — archive instead");
+        return bad("Only a draft can be deleted");
       await withEvents(async (db) => {
         await db.instructorAssignment.deleteMany({ where: { offeringId } });
         const invited = await db.educationSession.findMany({

@@ -12,7 +12,7 @@ vi.mock("~/components/collab/PresenceProvider", () => ({
 
 import { ToastProvider } from "~/components/ui/toast";
 import { DialogProvider } from "~/components/ui/dialog";
-import { CourseHub, resolveHubTab, type HubData } from "../CourseHub";
+import { CourseHub, type HubData } from "../CourseHub";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -37,14 +37,32 @@ const hub = (over: Partial<HubData> = {}): HubData =>
     ...over,
   }) as HubData;
 
+const course = {
+  id: "off1",
+  title: "Design",
+  type: "Miniseries",
+  status: "Published",
+  iconEmoji: null,
+  coverSrc: null,
+  capacity: 20,
+  approvedCount: 2,
+  closedOutAt: null,
+  registrationOpensAt: new Date("2026-12-01T15:00:00Z"),
+  registrationClosesAt: new Date("2027-01-10T04:59:00Z"),
+  endsAt: null,
+  sessions: [],
+  certificate: null,
+  sessionsForCertificate: null,
+} as unknown as Parameters<typeof CourseHub>[0]["course"];
+
 let container: HTMLDivElement | null = null;
 let root: Root | null = null;
 
-async function mount(data: HubData, entry: string, action?: () => Promise<unknown>) {
+async function mount(data: HubData, entry: string, action?: () => Promise<unknown>, courseOver: Partial<typeof course> = {}, preview = false) {
   const Stub = createRoutesStub([
     {
       path: "/",
-      Component: () => <CourseHub data={data} basePath="/portal/education/off1" />,
+      Component: () => <CourseHub course={{ ...course, ...courseOver }} data={data} basePath="/portal/education/off1" preview={preview} />,
       loader: () => null,
       action,
     },
@@ -72,15 +90,6 @@ afterEach(() => {
 const text = () => document.body.textContent ?? "";
 const button = (label: string) =>
   Array.from(document.body.querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent?.trim() === label);
-
-describe("resolveHubTab", () => {
-  it("falls back to Overview for a tab the hub doesn't have", () => {
-    expect(resolveHubTab("assignments")).toBe("overview");
-    expect(resolveHubTab(null)).toBe("overview");
-    expect(resolveHubTab("timeline")).toBe("sessions");
-    expect(resolveHubTab("people")).toBe("people");
-  });
-});
 
 describe("CourseHub for a student", () => {
   it("shows Overview instead of a blank page for an unknown tab", async () => {
@@ -151,9 +160,9 @@ describe("CourseHub for a student", () => {
         sessions: [session("s1", "Present"), session("s2", "Excused")],
         myAttendance: { attended: 2, held: 2, total: 2 },
       }),
-      "/?tab=sessions",
+      "/",
     );
-    expect(text()).toContain("2/2 attended");
+    expect(text()).toContain("2 of 2");
   });
 
   it("flags a graded assignment that was resubmitted as awaiting regrade", async () => {
@@ -279,5 +288,30 @@ describe("CourseHub for a student", () => {
     await mount(hub(), "/?tab=discussions");
     expect(text()).not.toContain("Announcements");
     expect(text()).toContain("No posts yet. Start the discussion above.");
+  });
+
+  const attended = { myAttendance: { attended: 1, held: 2, total: 5 } };
+  it("says how many more sessions earn the certificate, or that it can't be reached", async () => {
+    await mount(hub(attended), "/", undefined, { sessionsForCertificate: 4 });
+    expect(text()).toContain("1 of 2 so far");
+    expect(text()).toContain("Attend 3 more");
+    act(() => root!.unmount());
+    container!.remove();
+    await mount(hub(attended), "/", undefined, { sessionsForCertificate: 5 });
+    expect(text()).toContain("Not enough sessions left");
+  });
+
+  it("shows a previewing instructor no progress and no Withdraw, and keeps the preview from tab to tab", async () => {
+    await mount(hub(attended), "/?as=student", undefined, {}, true);
+    expect(text()).toContain("Each student sees their own attendance");
+    expect(button("Withdraw")).toBeUndefined();
+    const tabs = Array.from(document.body.querySelectorAll("nav a, [role='tablist'] a")).map((a) => a.getAttribute("href"));
+    expect(tabs).toContain("/portal/education/off1?as=student&tab=sessions");
+  });
+
+  it("only has the four tabs a student can use", async () => {
+    await mount(hub(), "/?tab=settings");
+    expect(text()).toContain("About this course");
+    expect(text()).not.toMatch(/Curriculum|Applications|Wrap up|Settings/);
   });
 });

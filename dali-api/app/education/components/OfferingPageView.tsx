@@ -1,14 +1,11 @@
 import { PageTitle } from "~/components/PageTitle";
 import { Link } from "react-router";
-import { useOsChrome } from "~/components/os-chrome";
 import { MaterialPageBody } from "~/education/components/MaterialPageBody";
 import { buttonClasses } from "~/components/ui/Button";
-import { BackLink } from "~/components/ui/BackLink";
 import type { OfferingSurface } from "~/education/lib/offering-surface";
 
 type OfferingPageViewProps = {
   surface: OfferingSurface;
-  offeringId: string;
   page: { id: string; title: string; studentEditable: boolean; content: Parameters<typeof MaterialPageBody>[0]["content"] };
   collabToken: Parameters<typeof MaterialPageBody>[0]["collabToken"];
   userName: string;
@@ -17,13 +14,11 @@ type OfferingPageViewProps = {
 
 export function OfferingPageView({
   surface,
-  offeringId,
   page,
   collabToken,
   userName,
   isManager,
 }: OfferingPageViewProps) {
-  const chrome = useOsChrome();
   const body = (
     <MaterialPageBody
       pageId={page.id}
@@ -38,8 +33,7 @@ export function OfferingPageView({
     return (
       <div className="w-full px-4 sm:px-6 py-8 flex flex-col gap-4">
         <header>
-          <BackLink to={`${surface.base}/${offeringId}/hub?tab=sessions`}>Sessions</BackLink>
-          <PageTitle className="mt-1">{page.title}</PageTitle>
+          <PageTitle>{page.title}</PageTitle>
         </header>
         {body}
       </div>

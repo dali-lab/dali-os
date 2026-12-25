@@ -2,7 +2,6 @@ import { useTabHref } from "~/hooks/useTabHref";
 import { LISTS } from "~/lib/page-trails";
 import { PageTitle } from "~/components/PageTitle";
 import { redirect, useLoaderData, useSearchParams } from "react-router";
-import { useOsChrome } from "~/components/os-chrome";
 import type { Route } from "./+types/portal.education";
 import { isLabMemberSession, requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
@@ -12,7 +11,6 @@ import { OfferingsBrowser } from "~/education/components/OfferingsBrowser";
 import { StudentDashboard } from "~/education/components/StudentDashboard";
 import { BookOpen, Compass } from "lucide-react";
 import { PageTabRow } from "~/components/os-page";
-import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { Button } from "~/components/ui/Button";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { ApplicantErrorBoundary } from "~/components/ApplicantErrorBoundary";
@@ -54,21 +52,15 @@ export const handle = {
 };
 
 export default function PortalEducation() {
-  const chrome = useOsChrome();
   const { browse, dashboard } = useLoaderData<typeof loader>();
-  const tz = useUserTimeZone();
   const hasCourses = dashboard.myCourses.some((c) => !c.isPast);
-  // My courses and the catalog are separate tabs. With nothing enrolled there
-  // is nothing to show on the first, so the page opens on Browse.
   const [searchParams] = useSearchParams();
   const { tabHref, openTab: goToTab } = useTabHref();
   const tab = openTab(dashboard, searchParams);
 
   return (
     <div className="px-6 py-10 flex flex-col gap-8">
-      <PageTitle hidden>
-          Education at DALI
-        </PageTitle>
+      <PageTitle hidden>Education at DALI</PageTitle>
 
       <PageTabRow
         label="Education sections"
@@ -84,9 +76,8 @@ export default function PortalEducation() {
         (hasCourses || dashboard.openCheckIns.length > 0 || dashboard.dueSoon.length > 0 ? (
           <StudentDashboard
             dashboard={dashboard}
-            tz={tz}
             paths={{
-              course: (id) => `/portal/education/${id}/hub`,
+              course: (id) => `/portal/education/${id}`,
               checkIn: (sessionId) => `/education/check-in/${sessionId}`,
               assignment: (offeringId, assignmentId) =>
                 `/portal/education/${offeringId}/assignments/${assignmentId}`,

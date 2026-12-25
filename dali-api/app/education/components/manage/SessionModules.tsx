@@ -32,7 +32,7 @@ export function SessionModules({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="text-muted-foreground">Journey modules:</span>
+      <span className="text-muted-foreground">Journey modules</span>
       {linked.map((m) => (
         <span key={m.id} className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1">
           <span className="text-foreground">{m.title}</span>
@@ -44,7 +44,6 @@ export function SessionModules({
           <IconButton
             label={`Unlink ${m.title} from this session`}
             icon={X}
-            tone="destructive"
             onClick={() => save(current.filter((id) => id !== m.id))}
           />
         </span>

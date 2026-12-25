@@ -323,7 +323,7 @@ function Teaching({ offerings }: { offerings: PortalData["teaching"]["offerings"
         {offerings.map((o) => (
           <li key={o.id} className={cn(ROW, "transition-colors hover:bg-os-card-hover")}>
             <div className="min-w-0">
-              <Link to={`/education/manage/${o.id}`} className={ROW_LINK}>
+              <Link to={`/education/${o.id}`} className={ROW_LINK}>
                 {o.title}
               </Link>
               <p className="text-sm text-muted-foreground">Sessions, applications, attendance and grading</p>

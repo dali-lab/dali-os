@@ -374,11 +374,12 @@ describe("closeOutOffering", () => {
     const applications = [
       { attendances: [{ status: "Present" }], certificate: null, applicant: { firstName: "Ada", lastName: "L" } },
       { attendances: [], certificate: null, applicant: { firstName: "Bo", lastName: "M" } },
+      { attendances: [], certificate: { id: "c1" }, applicant: { firstName: "Cy", lastName: "N" } },
     ];
     mockPrisma.educationOffering.findUnique.mockResolvedValueOnce(offeringRow({ applications }));
-    expect(await previewCloseOut("off-1")).toEqual({ eligible: ["Ada L"], belowThreshold: ["Bo M"], alreadyIssued: 0 });
+    expect(await previewCloseOut("off-1")).toEqual({ eligible: ["Ada L"], belowThreshold: ["Bo M"], issuedTo: ["Cy N"], alreadyIssued: 1 });
     mockPrisma.educationOffering.findUnique.mockResolvedValueOnce(offeringRow({ type: "Workshop", applications }));
-    expect(await previewCloseOut("off-1")).toEqual({ eligible: [], belowThreshold: [], alreadyIssued: 0 });
+    expect(await previewCloseOut("off-1")).toEqual({ eligible: [], belowThreshold: [], issuedTo: ["Cy N"], alreadyIssued: 1 });
   });
 
   it("closes out early when allowEarly is set", async () => {

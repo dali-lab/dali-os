@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { FeedbackResults, feedbackQuestionLines } from "../FeedbackTab";
+import { FeedbackResults, feedbackQuestionLines } from "../WrapUpTab";
 import type { ResponsesSummary } from "~/forms/lib/version-summary";
 
 const summary: ResponsesSummary = {
@@ -43,11 +43,10 @@ const rows = (n: number) => [
   { key: "f", label: "Notes", value: "notes.pdf", files: [{ name: "notes.pdf", key: "uploads/u/notes.pdf" }] },
 ].slice(0, n);
 
-const render = (props: Partial<Parameters<typeof FeedbackResults>[0]["results"]> = {}, anonymizedNote = false) =>
+const render = (props: Partial<Parameters<typeof FeedbackResults>[0]["results"]> = {}, anonymous = false) =>
   renderToStaticMarkup(
     createElement(FeedbackResults, {
-      title: "Session feedback",
-      anonymizedNote,
+      anonymous,
       results: {
         responded: 3,
         eligible: 4,
@@ -73,7 +72,8 @@ describe("feedbackQuestionLines", () => {
 describe("FeedbackResults", () => {
   it("lists answers per question with averages, file links and no object dumps", () => {
     const html = render();
-    expect(html).toContain("avg 4.5");
+    expect(html).toContain("4.5 of 5");
+    expect(html).toContain("3 of 4");
     expect(html).toContain("Pace (3), Slides (1)");
     expect(html).toContain("Pace, Slides");
     expect(html).toContain('href="/api/upload/raw?key=uploads%2Fu%2Fnotes.pdf"');
@@ -82,14 +82,15 @@ describe("FeedbackResults", () => {
     expect(html).toContain("Ada Example");
   });
 
-  it("shows the shared empty state with no responses", () => {
+  it("says where answers show up while there are none", () => {
     const html = render({ responded: 0, submissions: [] });
-    expect(html).toContain("No responses yet");
-    expect(html).toContain('data-empty-state-art="answer-card"');
+    expect(html).toContain("Answers show up here as people send the form");
   });
 
   it("keeps individual answers hidden under three anonymous responses", () => {
     const html = render({ responded: 2 }, true);
-    expect(html).toContain("Individual responses stay hidden until at least 3");
+    expect(html).toContain("Answers stay hidden until at least 3 people reply");
+    expect(html).not.toContain("Pace");
+    expect(html).not.toContain("4.5");
   });
 });

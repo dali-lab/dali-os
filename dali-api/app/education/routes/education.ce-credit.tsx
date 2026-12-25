@@ -1,4 +1,5 @@
 import { PageTitle } from "~/components/PageTitle";
+import { SectionHeading } from "~/components/SectionHeading";
 import { useEffect, useState } from "react";
 import { Form, useActionData, useLoaderData, useNavigation } from "react-router";
 import { Check } from "lucide-react";
@@ -23,7 +24,7 @@ import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { cn } from "~/lib/cn";
-import { formatDateShort, termCodeLabel } from "~/lib/display";
+import { formatDateShort } from "~/lib/display";
 
 export const meta: Route.MetaFunction = () => [{ title: "CE credit · DALI OS" }];
 
@@ -183,18 +184,11 @@ export default function CeCreditPage() {
   ];
 
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          {term && (
-            <p className={chrome.heading}>
-              {termCodeLabel(term.code)}
-            </p>
-          )}
-          <PageTitle hidden>CE credit</PageTitle>
-        </div>
-        <TermPicker terms={terms} selected={selected} includeAll={false} replace />
-      </header>
+    <div className="flex max-w-reading flex-col gap-6">
+      <PageTitle hidden>CE credit</PageTitle>
+      <div className="flex">
+        <TermPicker terms={terms} selected={selected} includeAll={false} replace fullNames />
+      </div>
 
       {!term ? (
         <CeCreditNoTermState />
@@ -211,8 +205,8 @@ export default function CeCreditPage() {
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-foreground">Your reflection</p>
                   <p className="text-xs text-muted-foreground">
-                    {reflectedOn} · submitted {formatDateShort(reflection.createdAt, tz)}
-                    {ended ? " · read only" : ` · you can edit until ${formatDateShort(term.endDate, "UTC")}`}
+                    {reflectedOn}. Submitted {formatDateShort(reflection.createdAt, tz)}
+                    {ended ? "" : `. You can edit it until ${formatDateShort(term.endDate, "UTC")}`}
                   </p>
                 </div>
                 {ended ? (
@@ -236,8 +230,8 @@ export default function CeCreditPage() {
               </Modal>
             </>
           ) : (
-          <section className={chrome.sectionShell}>
-            <h2 className={chrome.sectionTitle}>Reflection</h2>
+          <section className="flex flex-col gap-3">
+            <SectionHeading title="Reflection" />
             <Form method="post" className={cn(chrome.panel, chrome.panelPad, chrome.formClass, "flex flex-col gap-5")}>
               <input type="hidden" name="intent" value="submit-reflection" />
               <input type="hidden" name="termId" value={term.id} />
@@ -285,7 +279,11 @@ export default function CeCreditPage() {
                       Cancel
                     </Button>
                   )}
-                  <Button type="submit" disabled={!canWrite || !choice || submitting}>
+                  <Button
+                    type="submit"
+                    pending={submitting}
+                    disabledReason={ended ? "This term is over." : !didAttend ? "Attend a session first." : !choice && "Pick what you attended."}
+                  >
                     {reflected ? "Update reflection" : "Submit reflection"}
                   </Button>
                 </div>
@@ -296,8 +294,8 @@ export default function CeCreditPage() {
         </>
       )}
 
-      <section className={chrome.sectionShell}>
-        <h2 className={chrome.sectionTitle}>Why CE credit?</h2>
+      <section className="flex flex-col gap-3">
+        <SectionHeading title="Why CE credit?" />
         <p className={chrome.bodyText}>
           DALI wants the lab to be a place to learn and grow, not just ship projects. CE sessions
           are how that happens.

@@ -156,7 +156,7 @@ export async function postAnnouncement(args: {
         message: { vars: { itemTitle: offering.title }, body },
         recipients: recipients.map((u) => ({
           userId: u.id,
-          link: `${educationLink(u, offering.id)}/hub`,
+          link: `${educationLink(u, offering.id)}`,
         })),
       });
     } catch (err) {

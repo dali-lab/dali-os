@@ -18,7 +18,7 @@ function byPosition(a: Entry, b: Entry) {
   return ea.compareDocumentPosition(eb) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
 }
 
-export function SectionNavLayout({ label, children }: { label: string; children: ReactNode }) {
+export function SectionNavLayout({ label, side = "left", children }: { label: string; side?: "left" | "right"; children: ReactNode }) {
   const [sections, setSections] = useState<Entry[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
 
@@ -55,9 +55,14 @@ export function SectionNavLayout({ label, children }: { label: string; children:
 
   return (
     <NavContext.Provider value={register}>
-      <div className={cn(showNav && "lg:grid lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-8")}>
+      <div
+        className={cn(
+          showNav && "lg:grid lg:gap-8",
+          showNav && (side === "left" ? "lg:grid-cols-[12rem_minmax(0,1fr)]" : "lg:grid-cols-[minmax(0,720px)_12rem]"),
+        )}
+      >
         {showNav && (
-        <nav aria-label={label} className="hidden lg:block lg:sticky lg:top-6 self-start">
+        <nav aria-label={label} className={cn("hidden lg:block lg:sticky lg:top-6 self-start", side === "right" && "lg:order-2")}>
             <ul className="flex flex-col gap-0.5 border-l border-border">
               {sections.map((s) => (
                 <li key={s.id}>

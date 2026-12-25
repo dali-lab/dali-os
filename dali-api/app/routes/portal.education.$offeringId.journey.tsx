@@ -29,7 +29,6 @@ export default function PortalJourneyMap({ loaderData }: Route.ComponentProps) {
         data={loaderData}
         links={{
           base: portalJourneyPath(offering.id),
-          back: { to: `${PORTAL_SURFACE.base}/${offering.id}/hub`, label: offering.title },
           edit: null,
         }}
       />

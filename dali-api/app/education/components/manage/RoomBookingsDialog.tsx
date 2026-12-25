@@ -51,7 +51,7 @@ export function RoomBookingsDialog({
       <ModalHeader
         titleId={titleId}
         title="Room bookings"
-        subtitle={summary.length ? summary.join(" · ") : upcoming ? "Every upcoming session has a room" : "No upcoming sessions"}
+        subtitle={summary.length ? summary.join(", ") : upcoming ? "Every upcoming session has a room" : "No upcoming sessions"}
         onClose={onClose}
         actions={
           isCore && needsRoom > 0 ? (
@@ -72,7 +72,7 @@ export function RoomBookingsDialog({
                 <p className="text-sm font-medium text-foreground">{s.label}</p>
                 <p className="mt-0.5 text-sm text-muted-foreground">
                   {formatSessionWhen(s.datetime, s.endsAt, tz)}
-                  {` · ${booking?.roomName ?? s.location ?? "No room"}`}
+                  {`. ${booking?.roomName ?? s.location ?? "No room"}`}
                 </p>
               </div>
               <div className="shrink-0">
@@ -92,7 +92,7 @@ export function RoomBookingsDialog({
           <a href="/api/ems/extension.zip" download className="text-foreground underline underline-offset-2">
             Download the extension
           </a>
-          {" · "}
+          {". "}
           <a href="/help/articles/ems-booking-extension" target="_blank" rel="noreferrer" className="text-foreground underline underline-offset-2">
             How to install it
           </a>

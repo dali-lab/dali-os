@@ -4,8 +4,10 @@ import { useFetcher } from "react-router";
 import { ImagePlus, X } from "lucide-react";
 import { uploadOfferingImage, OFFERING_IMAGE_ACCEPT } from "~/education/lib/upload-offering-image";
 import { Button } from "~/components/ui/Button";
+import { SectionHeading } from "~/components/SectionHeading";
+import { useDialog } from "~/components/ui/dialog";
 import { Modal } from "~/components/Modal";
-import { modalCardClass, useOsChrome } from "~/components/os-chrome";
+import { modalCardClass } from "~/components/os-chrome";
 import { IconButton } from "~/components/ui/IconButton";
 
 export type OfferingPhoto = { key: string; src: string };
@@ -47,28 +49,56 @@ export function OfferingPhotosField({ photos }: { photos: OfferingPhoto[] }) {
     }
   };
 
+  const { confirm } = useDialog();
   const serverError = fetcher.data && "error" in fetcher.data ? fetcher.data.error : null;
 
+  const remove = async (key: string) => {
+    const ok = await confirm({
+      title: "Remove this photo?",
+      description: "It comes off the course page. You can add it again.",
+      confirmLabel: "Remove",
+      tone: "destructive",
+    });
+    if (ok) save(keys.filter((k) => k !== key));
+  };
+
   return (
-    <div className="flex flex-col gap-3">
-      <p className="text-sm text-muted-foreground">
-        Posters and photos from this offering. They show on its sign-up page.
-      </p>
-      {keys.length > 0 && (
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-3">
+    <section className="flex flex-col gap-3">
+      <SectionHeading
+        title="Posters and photos"
+        hint={keys.length > 0 ? `${keys.length} of ${MAX_PHOTOS}` : undefined}
+        actions={
+          <Button
+            variant="secondary"
+            size="sm"
+            pending={uploading}
+            disabledReason={keys.length >= MAX_PHOTOS && `A course can have ${MAX_PHOTOS} photos. Remove one first.`}
+            onClick={() => fileRef.current?.click()}
+          >
+            <ImagePlus className="size-icon-sm" aria-hidden />
+            Add photos
+          </Button>
+        }
+      />
+      {keys.length === 0 ? (
+        <p className="rounded-os-card border border-border bg-card px-5 py-4 text-sm text-muted-foreground">
+          No photos yet. Add up to {MAX_PHOTOS}.
+        </p>
+      ) : (
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {keys.map((key) => {
             const src = srcByKey.get(key);
             return (
               <li key={key} className="group relative overflow-hidden rounded-os-item bg-os-well">
                 {src ? (
-                  <img src={src} alt="" className="h-28 w-full object-cover" />
+                  <img src={src} alt="" className="h-32 w-full object-cover" />
                 ) : (
-                  <Skeleton className="h-28 w-full" />
+                  <Skeleton className="h-32 w-full" />
                 )}
                 <IconButton
                   label="Remove photo"
                   icon={X}
-                  onClick={() => save(keys.filter((k) => k !== key))}
+                  onClick={() => void remove(key)}
                   className="absolute right-1.5 top-1.5 rounded-full bg-popover/90 text-foreground opacity-0 transition-opacity hover:bg-popover group-hover:opacity-100 focus-visible:opacity-100 touch:opacity-100"
                 />
               </li>
@@ -76,20 +106,6 @@ export function OfferingPhotosField({ photos }: { photos: OfferingPhoto[] }) {
           })}
         </ul>
       )}
-      <div className="flex items-center gap-3">
-        <Button
-          type="button"
-          variant="secondary"
-          pending={uploading} disabled={keys.length >= MAX_PHOTOS}
-          onClick={() => fileRef.current?.click()}
-        >
-          <ImagePlus className="size-icon-sm" aria-hidden />
-          Add photos
-        </Button>
-        <span className="text-xs text-muted-foreground">
-          {keys.length} of {MAX_PHOTOS}
-        </span>
-      </div>
       <input
         ref={fileRef}
         type="file"
@@ -103,22 +119,16 @@ export function OfferingPhotosField({ photos }: { photos: OfferingPhoto[] }) {
           {error ?? serverError}
         </p>
       )}
-    </div>
+    </section>
   );
 }
 
 export function OfferingPhotoGallery({ photos }: { photos: OfferingPhoto[] }) {
-  const chrome = useOsChrome();
   const [open, setOpen] = useState<OfferingPhoto | null>(null);
   if (photos.length === 0) return null;
   return (
-    <section className={chrome.sectionShell}>
-      <div className="flex items-baseline justify-between">
-        <h2 className={chrome.sectionTitle}>Posters and photos</h2>
-        <span className="text-xs text-muted-foreground">
-          {photos.length} image{photos.length === 1 ? "" : "s"}
-        </span>
-      </div>
+    <section className="flex flex-col gap-3">
+      <SectionHeading title="Posters and photos" count={photos.length} />
       <div className="columns-2 gap-3 sm:columns-3">
         {photos.map((p) => (
           <button
@@ -131,7 +141,6 @@ export function OfferingPhotoGallery({ photos }: { photos: OfferingPhoto[] }) {
           </button>
         ))}
       </div>
-      <p className="text-xs text-muted-foreground">Posters keep their tall shape. Click any image to see it full size.</p>
       <Modal
         open={open !== null}
         onClose={() => setOpen(null)}

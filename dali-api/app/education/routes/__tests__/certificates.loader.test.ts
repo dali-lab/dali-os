@@ -76,17 +76,17 @@ describe("certificate back link", () => {
 
   it("sends a portal student back to their portal course", async () => {
     vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1", type: "dartmouth" } } as never);
-    expect((await run()).back).toEqual({ to: "/portal/education/o1/hub", label: "Back to course" });
+    expect((await run()).back).toEqual({ to: "/portal/education/o1", label: "Back to course" });
   });
 
   it("sends a member student back to the member course", async () => {
     vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1", type: "member" } } as never);
-    expect((await run()).back.to).toBe("/education/o1/hub");
+    expect((await run()).back.to).toBe("/education/o1");
   });
 
   it("sends an instructor back to the offering they manage", async () => {
     vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "i1", type: "member" } } as never);
     vi.mocked(isOfferingManager).mockResolvedValue(true);
-    expect((await run()).back).toEqual({ to: "/education/manage/o1", label: "Back to offering" });
+    expect((await run()).back).toEqual({ to: "/education/o1", label: "Back to course" });
   });
 });

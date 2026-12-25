@@ -6,7 +6,7 @@ const read = (p: string) => readFileSync(resolve(__dirname, "../..", p), "utf8")
 
 describe("status meanings use the os status tokens", () => {
   it.each([
-    ["education/components/RosterMatrix.tsx", "text-os-green"],
+    ["education/components/manage/OverviewTab.tsx", "text-os-green"],
     ["members/components/ComplianceBlock.tsx", "bg-os-green/10"],
     ["members/components/MemberProfileView.tsx", '"bg-os-green"'],
     ["admin/components/PayrollUploadModal.tsx", "text-os-green"],

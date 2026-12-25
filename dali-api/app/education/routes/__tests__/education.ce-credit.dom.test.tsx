@@ -101,7 +101,7 @@ describe("member CE credit page", () => {
     expect(tracker.querySelectorAll("li").length).toBe(3);
     expect(tracker.textContent).not.toContain("Submitted Nov 5");
     expect(tracker.textContent).not.toContain("Complete for 26F");
-    expect(text()).toContain("Portfolio Workshop · submitted Nov 5 · you can edit until Dec 12");
+    expect(text()).toContain("Portfolio Workshop. Submitted Nov 5. You can edit it until Dec 12");
     expect(container.querySelector("textarea")).toBeNull();
   });
 
@@ -124,7 +124,7 @@ describe("member CE credit page", () => {
   it("is read only after the term ends, with View opening the text in a floating dialog", async () => {
     await mount(data({ reflection: submitted, state: "auto", ended: true }));
     expect(button("Edit response")).toBeUndefined();
-    expect(text()).toContain("read only");
+    expect(text()).not.toContain("You can edit it");
     await act(async () => button("View")!.click());
     const dialog = document.querySelector<HTMLElement>('[role="dialog"][aria-labelledby="my-reflection-title"]')!;
     expect(dialog.textContent).toContain("Learned how to frame a case study");

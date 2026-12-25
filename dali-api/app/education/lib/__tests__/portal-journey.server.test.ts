@@ -127,14 +127,14 @@ describe("portal journey access", () => {
   it("only loads the journey paired with the offering", async () => {
     db.educationOffering.findUnique.mockResolvedValue({ id: "off1", title: "Intro", journey: null });
     const res = await thrown(loadPortalJourney(get(), "off1"));
-    expect(res.headers.get("Location")).toBe("/portal/education/off1/hub");
+    expect(res.headers.get("Location")).toBe("/portal/education/off1");
   });
 
   it("refuses a journey whose offering pairing doesn't cover the student", async () => {
     db.onboardingJourney.findFirst.mockResolvedValue(journeyRow({ offering: { id: "off9" } }));
     db.educationApplication.count.mockResolvedValue(0);
     const res = await thrown(loadPortalJourney(get(), "off1"));
-    expect(res.headers.get("Location")).toBe("/portal/education/off1/hub");
+    expect(res.headers.get("Location")).toBe("/portal/education/off1");
   });
 
   it("is off when the journeys flag is off for the student", async () => {
@@ -148,7 +148,7 @@ describe("portal journey access", () => {
     auth.requireAuth.mockResolvedValue({ ok: true, user: { sub: "mem", type: "member" } });
     auth.isLabMemberSession.mockResolvedValue(true);
     const res = await thrown(loadPortalJourney(get(), "off1"));
-    expect(res.headers.get("Location")).toBe("/education/off1/hub");
+    expect(res.headers.get("Location")).toBe("/education/off1");
   });
 
   it("grants no edit rights on the journey", async () => {
