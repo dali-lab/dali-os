@@ -12,6 +12,8 @@ export type ProjectWorkItem = {
   dueAt: string | null;
   activityAt: string;
   link: string;
+  /** Known once it's marked done: an assignee outside the project can finish a task but not reopen it. */
+  canReopen?: boolean;
 };
 
 export type ProjectWorkMeta = {

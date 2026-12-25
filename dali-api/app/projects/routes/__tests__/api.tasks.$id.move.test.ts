@@ -99,6 +99,7 @@ describe("POST /api/tasks/:id/move access and auto-assign", () => {
   it("lets an unstaffed assignee mark their own task Done", async () => {
     const res = await move({ status: "Done", position: 0 });
     expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ ok: true, canReopen: false });
     expect(mockPrisma.taskAssignee.findFirst).toHaveBeenCalledWith({
       where: { taskId: "t1", userId: "u2" },
       select: { taskId: true },

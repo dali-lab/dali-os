@@ -38,6 +38,7 @@ export async function moveTask(id: string, status: "Done" | ProjectWorkItem["sta
     body: JSON.stringify({ status, position: 0 }),
   });
   if (!res.ok) throw new Error(`move failed: ${res.status}`);
+  return (await res.json()) as { canReopen?: boolean };
 }
 
 export type ProjectWorkRow = { item: ProjectWorkItem; pings: string[]; done: boolean };
@@ -103,10 +104,10 @@ function WorkRow({
 
   const finish = () =>
     save(async () => {
-      await moveTask(item.id, "Done");
+      const canReopen = (await moveTask(item.id, "Done")).canReopen !== false;
       await clearPings(pings);
-      onDone(item);
-      toast.success(`${item.title} is done`, { actions: [{ label: "Undo", onClick: () => void reopen() }] });
+      onDone({ ...item, canReopen });
+      toast.success(`${item.title} is done`, canReopen ? { actions: [{ label: "Undo", onClick: () => void reopen() }] } : undefined);
     }, `Couldn't mark ${item.title} done.`);
 
   return (
@@ -116,7 +117,7 @@ function WorkRow({
         role="checkbox"
         aria-checked={done}
         aria-label={`${item.title} is done`}
-        disabled={saving}
+        disabled={saving || (done && item.canReopen === false)}
         onClick={done ? reopen : finish}
         className={cn(
           TOUCH_HIT_AREA,

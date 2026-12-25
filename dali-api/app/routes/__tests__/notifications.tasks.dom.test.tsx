@@ -280,6 +280,15 @@ describe("My tasks project work", () => {
     expect(tabs()[0]).toBe("Project work2");
   });
 
+  it("offers no Undo to someone who can finish the task but not reopen it", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ok: true, canReopen: false })));
+    await mount("/notifications", { ...base, projectTasks: [work("p1")], projectTotal: 1 });
+    await act(async () => tick("Work p1").click());
+    expect(tick("Work p1").getAttribute("aria-checked")).toBe("true");
+    expect((tick("Work p1") as HTMLButtonElement).disabled).toBe(true);
+    expect(toast.success).toHaveBeenLastCalledWith("Work p1 is done", undefined);
+  });
+
   it("says so when a task can't be marked done, and leaves it open", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 403 })));
     await mount("/notifications", { ...base, projectTasks: [work("p1")], projectTotal: 1 });
