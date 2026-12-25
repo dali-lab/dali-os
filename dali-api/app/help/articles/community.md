@@ -76,10 +76,10 @@ Under a published post you can add emoji reactions and comments. Type `@` in a c
 
 1. Click **Write**. A new draft opens, or your last empty draft is reused.
 2. Add a title and write in the editor. Press `/` for blocks. It saves as you type.
-3. Click the **Post details** icon to add a cover image, a short summary shown under the headline, and the **Public** switch. **Public** also puts the post on the DALI website. **Internal** posts stay in DALI OS.
-4. Click **Submit for review**.
+3. Open the three-dot menu and choose **Settings** to add a cover image, a short summary shown under the headline, and the **Public** switch. **Public** also puts the post on the DALI website. **Internal** posts stay in DALI OS.
+4. Click **Preview** in the top bar to read it the way others will, then **Submit for review** beside it.
 
-Only an Admin publishes. When you submit, Admins are notified and the post shows under **Your drafts** with a review status. You get a notification when it is approved. Click **Withdraw** to pull it back to a draft. After a post is published you can click **Unpublish**, which takes it back to a draft after you confirm.
+Only an Admin publishes. When you submit, Admins are notified and the post shows under **Your drafts** with a review status. You get a notification when it is approved. Click **Withdraw** to pull it back to a draft. After a post is published you can choose **Unpublish** in the three-dot menu, which takes it back to a draft after you confirm.
 
 When an Admin writes a post, the button reads **Publish**. Admins also see **Waiting for approval** on the front page and an **Approve** button on a submitted post.
 

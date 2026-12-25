@@ -6,7 +6,8 @@ import { useFetcher, useRevalidator, useSearchParams } from "react-router";
 import { useOsChrome } from "~/components/os-chrome";
 import { PageTabRow, type PageRowControl } from "~/components/os-page";
 import { PageBarMenuItems } from "~/components/shell/page-bar-slot";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { SaveBar } from "~/components/ui/SaveBar";
 import { useToast } from "~/components/ui/toast";
 import { useFormDirty } from "~/hooks/useFormDirty";
@@ -171,10 +172,19 @@ export function InfraPage({
           onStarted={started}
         />
       ) : !view ? (
-        <div className="rounded-os-card bg-card p-6 text-sm text-muted-foreground border border-border">
-          <p>No cloud infrastructure is linked to this project yet.</p>
-          {core && <p className="mt-1">Open settings, the gear on the right, to link a Fly org or a Neon database.</p>}
-        </div>
+        <EmptyState
+          art="toggles"
+          title="No infrastructure linked"
+          actions={
+            core && (
+              <Button variant="secondary" onClick={() => openTab("settings")}>
+                Open settings
+              </Button>
+            )
+          }
+        >
+          Apps, databases and their usage show up here once a Fly org or a Neon database is linked.
+        </EmptyState>
       ) : (
         <>
           <InfraStatusBanners

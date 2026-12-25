@@ -67,7 +67,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   recordRouteVisit(
     auth.user.sub,
     `/mentorship/notes/${note.id}`,
-    `${fullName(note.mentee)} — mentor note`,
+    `${fullName(note.mentee)}, mentor note`,
     request,
   );
 

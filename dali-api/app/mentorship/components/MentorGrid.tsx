@@ -507,7 +507,7 @@ function GridCellView({
   if (!cell.canCreate) {
     return (
       <Tooltip
-        content={`Week ${cell.week} · ${missing ? "no note written yet" : "not yet due"}`}
+        content={`Week ${cell.week}, ${missing ? "no note written yet" : "not yet due"}`}
       >
         <span className={`${base} ${style}`}>
           {num}

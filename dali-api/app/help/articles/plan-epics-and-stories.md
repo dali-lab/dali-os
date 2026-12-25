@@ -36,7 +36,7 @@ Open an epic or story to see its panel.
 - **Sprints** sets an epic's weeks. Pick **This sprint**, **Next 2 sprints**, **Until** the next lab milestone or **Rest of term**, or under **Pick sprints** click the first sprint and then the last. You can also drag its bar on the Timeline.
 - **Owner** is one person who answers for it. You can pick anyone on the project team, the same people tasks can be assigned to.
 - **Outcome** says what the epic is for, and **Success metric** says how you'll know it worked. Stories have a success metric too. A story's **Done when** list holds its acceptance criteria. These fields only show once they have something in them. Until then, pick them from the **Add a field** row under the panel's details.
-- **Depends on** lists what it waits on: other epics for an epic, other stories in the same epic for a story. Choose **Add** to pick one, or the **×** on a chip to remove it. When something waits on it, a **Blocks** line lists those too.
+- **Blocked by** lists what it waits on: other epics for an epic, other stories in the same epic for a story. Choose **Add** to pick one, or the **×** on a chip to remove it. When something waits on it, a **Blocks** line lists those too.
 - An epic's panel lists its stories with their owner and progress, its tasks without a story, and **Activity**, where the team can comment.
 - On a story, the **Epic** menu at the top moves it to another epic. Stories don't have a priority. Their order in the epic is their priority, so use **Move up** and **Move down**.
 
