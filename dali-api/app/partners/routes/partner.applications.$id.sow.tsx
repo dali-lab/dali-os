@@ -1,5 +1,6 @@
 import { LISTS } from "~/lib/page-trails";
 import { PageTitle } from "~/components/PageTitle";
+import { Pill } from "~/components/ui/Pill";
 import { redirect, useLoaderData } from "react-router";
 import { useOsChrome } from "~/components/os-chrome";
 import type { Route } from "./+types/partner.applications.$id.sow";
@@ -98,7 +99,10 @@ export default function PartnerSowPage() {
         above={
           <div className="mb-2 flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">
-              <PageTitle>Statement of work</PageTitle>
+              <div className="flex flex-wrap items-center gap-3">
+                <PageTitle>Statement of work</PageTitle>
+                {status && <Pill dot={status.pill.tone}>{status.pill.label}</Pill>}
+              </div>
               {metaLine && <p className="mt-1 text-sm text-muted-foreground">{metaLine}</p>}
             </div>
             <div className="flex items-center gap-3">

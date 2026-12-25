@@ -1,4 +1,5 @@
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from "recharts";
+import { useIsMobile } from "~/hooks/useIsMobile";
 import { pipelineStageMeaning } from "~/hiring/lib/pipeline-stage";
 
 const DARKER = "var(--color-foreground)";
@@ -22,6 +23,11 @@ export interface StatusSlice {
   status: string;
   label: string;
   count: number;
+}
+
+/** On a phone the labels round the chart don't fit, so its legend carries the counts. */
+export function legendWithCount(label: string, data: StatusSlice[]): string {
+  return `${label}: ${data.find((d) => d.label === label)?.count ?? 0}`;
 }
 
 interface Props {
@@ -48,6 +54,7 @@ function renderSliceLabel(props: any) {
 
 export function StatusPie({ data, selected, onPick }: Props) {
   const filtered = data.filter((d) => d.count > 0);
+  const phone = useIsMobile();
   const total = filtered.reduce((sum, d) => sum + d.count, 0);
 
   if (total === 0) return null;
@@ -62,9 +69,9 @@ export function StatusPie({ data, selected, onPick }: Props) {
             nameKey="label"
             cx="50%"
             cy="50%"
-            outerRadius="60%"
-            label={renderSliceLabel}
-            labelLine={{ stroke: "var(--color-muted-foreground)" }}
+            outerRadius={phone ? "85%" : "60%"}
+            label={phone ? false : renderSliceLabel}
+            labelLine={phone ? false : { stroke: "var(--color-muted-foreground)" }}
             onClick={(_, idx) => onPick(filtered[idx].status)}
             isAnimationActive={false}
           >
@@ -100,7 +107,9 @@ export function StatusPie({ data, selected, onPick }: Props) {
           <Legend
             iconType="circle"
             iconSize={8}
-            formatter={(label) => <span className="text-foreground">{label}</span>}
+            formatter={(label) => (
+              <span className="text-foreground">{phone ? legendWithCount(label, filtered) : label}</span>
+            )}
             wrapperStyle={{ fontSize: 12, cursor: "pointer" }}
             onClick={(entry: any) => {
               const slice = filtered.find((s) => s.label === entry.value);

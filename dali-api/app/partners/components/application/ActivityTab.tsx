@@ -1,3 +1,4 @@
+import { cn } from "~/lib/cn";
 // Activity tab, shared by PartnerApplicationModal and the full page:
 // PartnerActivityFeed's timeline plus a note composer kept OUTSIDE it (so the
 // same feed component works unmodified on both the modal, which can't rely
@@ -86,16 +87,16 @@ export function ActivityTab({
 
   const body = (
     <div className="flex flex-col gap-3">
-      <PartnerActivityFeed flat activities={shown} actorNames={actorNames} canEdit={false} />
+      <PartnerActivityFeed flat={card ? "card" : true} activities={shown} actorNames={actorNames} canEdit={false} />
 
       {truncated && viewAllHref && (
-        <Link to={viewAllHref} className="self-start text-xs font-medium text-os-accent-ink hover:underline">
+        <Link to={viewAllHref} className={cn("self-start text-xs font-medium text-os-accent-ink hover:underline", card && "mx-4 mb-4")}>
           View all {activities.length} activity rows →
         </Link>
       )}
 
       {emailThreads.length > 0 && (
-        <section className="rounded-xl bg-os-well">
+        <section className={cn("rounded-xl bg-os-well", card && "mx-4 mb-4")}>
           <header className="px-4 pt-3 pb-1">
             <h3 className="text-xs font-semibold text-foreground">Email with partners@</h3>
           </header>
@@ -131,7 +132,7 @@ export function ActivityTab({
         )}
       </header>
       {composing && composer && <div className="border-b border-border p-4">{composer}</div>}
-      <div className="p-4">{body}</div>
+      {body}
     </section>
   );
 }

@@ -239,7 +239,7 @@ export function PartnerActivityFeed({
    *  a tab body that already supplies its own composer (the application
    *  modal's Activity tab). The full page can opt into this once it adopts
    *  the same layout. */
-  flat?: boolean;
+  flat?: boolean | "card";
 }) {
   const [composing, setComposing] = useState(false);
   const [note, setNote] = useState("");
@@ -260,7 +260,7 @@ export function PartnerActivityFeed({
 
   const list =
     activities.length === 0 ? (
-      <p className={cn("text-center text-sm text-muted-foreground", flat ? "py-6" : "px-4 py-8")}>
+      <p className={cn("text-center text-sm text-muted-foreground", flat === true ? "py-6" : "px-4 py-8")}>
         No activity yet.
       </p>
     ) : (
@@ -268,7 +268,7 @@ export function PartnerActivityFeed({
         {activities.map((a) => {
           const { icon: Icon, title, detail } = render(a);
           return (
-            <li key={a.id} className={cn("flex gap-3", flat ? "py-3" : "px-4 py-3")}>
+            <li key={a.id} className={cn("flex gap-3", flat === true ? "py-3" : "px-4 py-3")}>
               <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted/50 text-muted-foreground">
                 <Icon className="size-icon-sm" />
               </div>
